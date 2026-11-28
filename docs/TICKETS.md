@@ -313,6 +313,8 @@ Dega `feat/vala-3-rikujtuesit`. Rikujtuesit e zgjuar (V37) ekzistonin: vala shto
 
 **Gjendja (28.11.2026):** prova te `reminders/plan.test.ts`, `data/reminders.test.ts`, `settings-reminders.test.tsx`, `week-now.test.ts`. Parë live në 390 px, OLED / Natë / Ditë: Rikujtuesit dhe Progresi. Njoftimet vetë (ora, butonat, prekja e "Mbyll ditën") provohen vetëm në telefon. Pa migrim: cilësimet rrinë te `user_settings.reminders`.
 
+**Lëshimi 0.32.0 (28.11.2026, 20:15):** "po, leshoje" e përdoruesit; vala 3 te `main` me fast-forward, kufiri ditor 5. Prova e plotë e Android-it 46176706380 e gjelbër te `8d01d6c`; pa migrim.
+
 ## Vala 2 · Stërvitja (V74–V78)
 
 Dega `feat/vala-2-stervitja`. Bordet 10 (Seanca), 11 (Pushimi) dhe 5 (Faqja e ushtrimit) ekzistonin që nga 0.41 (V58, V63) dhe nuk u prekën.

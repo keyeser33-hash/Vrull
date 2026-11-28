@@ -1,0 +1,6 @@
+Njoftimi i vaktit vjen 30 minuta më parë; kohën e zgjedh te Rikujtuesit
+Stërvitja ka një njoftim të dytë pak para orës së saj
+Uji vjen me çdo vakt, kur je prapa, ose çdo 2 orë
+"Mbyll ditën" si njoftim para gjumit, kur ka vakte pa shënuar
+Deri në 5 njoftime vaktesh në ditë, një për çdo vakt
+Progresi: "Kjo javë" me ditët e proteinës dhe hapin e radhës
