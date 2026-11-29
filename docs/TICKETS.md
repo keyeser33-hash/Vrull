@@ -313,6 +313,8 @@ Dega `feat/hapat-e-pare-ushqimi`. Dy pyetjet e hapura të Valës 1, të vendosur
 
 Pa SQL: gjithçka ruhet te `user_settings` (`reminders.targets_source`, `meal_plan`).
 
+**Gjendja (29.11.2026, 05:30):** PR #7, CI e gjelbër te `893c429`. Prova: `onboarding.test.tsx`, `schedule-settings.test.ts`, `nutrition.test.tsx`, `plan-card.test.ts`; e plota lokale 2 365 nga 2 366 (ra vetëm roja e orës te prova e re, e ndrequr me `store.now()`). Parë live në 390 px, OLED / Natë / Ditë: hapi 4 (bosh me gabimin, "Të miat" për 60 kg: 120 g proteinë, "Plani i Jimit"), hapi 5 (dy pyetje; një me Jimin), Ushqimi pas hapave me 4 vakte që nga dita e parë dhe kartën e Planit tim. Prova e Android-it 46221784620: `instalimi` me hapat e rinj kaloi; ra `njoftimi` te "sinkronizimi i setit nga njoftimi" (MESIMET, e njohur), dhe përsëritja vetëm e `njoftimi` + `anglishtja` (46222822928) kaloi. Pa ndryshim versioni; pret miratimin e shtesës së V94 dhe "po"-në e lëshimit.
+
 ## Vala 4b · Miqtë: sfidat, "Së fundi" dhe "Bravo" (V89–V93)
 
 Dega `feat/vala-4b-sfidat`, mbi `feat/vala-4a-miqte`. U ndërtua pas "vazhdo me ndërtimin" me rekomandimet e propozuara; V89, V91, V92 dhe V93 i miratoi përdoruesi më 29.11.2026 bashkë me lëshimin (V90 është vendimi i tij i së njëjtës ditë).
