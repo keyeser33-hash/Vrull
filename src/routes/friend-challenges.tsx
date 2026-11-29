@@ -1,0 +1,146 @@
+import { type FormEvent, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { BackHeader } from '@/components/layout/page'
+import { Button } from '@/components/ui/button'
+import { inputClass } from '@/components/ui/field-styles'
+import { surfaceClass } from '@/components/ui/surface'
+import { friendsRemote, store, useAuth } from '@/data/app-data'
+import { chooseChallenge, type FriendsView, loadFriends } from '@/data/friends'
+import { type Challenge, CHALLENGE_KINDS, type ChallengeKind, PRESETS, TITLE_MAX } from '@/friends/challenge'
+import { useI18n } from '@/i18n/use-i18n'
+import { cn } from '@/lib/cn'
+import { challengeTitle } from './friend-format'
+
+// Sfidat javore (V89–V91; bordi "19 · Sfidat javore" te kanavaca "Vrull - Propozimi UX"): pesë të gatshme dhe
+// "Krijo tënden" (emri, çfarë numërohet, sa herë). Një sfidë në javë për gjithë grupin: zgjedhja e parë e javës
+// mbetet, e dyta vlen nga e hëna. Çdo anëtar mund të zgjedhë.
+
+const same = (a: Challenge | null, b: Challenge) => a !== null && a.kind === b.kind && a.target === b.target && a.title === b.title
+
+export function FriendChallengesPage() {
+  const { t } = useI18n()
+  const { userId } = useAuth()
+  const navigate = useNavigate()
+  const [view, setView] = useState<FriendsView | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [title, setTitle] = useState('')
+  const [kind, setKind] = useState<ChallengeKind>('training')
+  const [target, setTarget] = useState(3)
+
+  useEffect(() => {
+    if (!userId) return
+    let alive = true
+    void loadFriends(friendsRemote, store, userId).then((next) => {
+      if (alive) setView(next)
+    })
+    return () => {
+      alive = false
+    }
+  }, [userId])
+
+  const header = <BackHeader title={t('friends.pick.title')} subtitle={t('friends.pick.intro')} fallback="/miqte" back={t('friends.profile.back')} />
+  if (!view || !userId) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy>
+        {header}
+        <div aria-hidden className="h-64 rounded-xl bg-surface" />
+      </div>
+    )
+  }
+
+  async function choose(challenge: Challenge) {
+    if (busy || !view || !userId) return
+    setBusy(true)
+    setNote(null)
+    try {
+      const monday = await chooseChallenge(friendsRemote, view, challenge)
+      if (monday === null) setNote(t('friends.pick.taken'))
+      else if (monday === view.monday) {
+        navigate('/miqte', { replace: true })
+        return
+      } else setNote(t('friends.pick.setNext', { title: challengeTitle(t, challenge) }))
+      setView(await loadFriends(friendsRemote, store, userId))
+    } catch {
+      setNote(t('friends.pick.failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const live = view.source === 'live'
+  const custom = (event: FormEvent) => {
+    event.preventDefault()
+    const name = title.trim().slice(0, TITLE_MAX)
+    if (name !== '') void choose({ kind, target, title: name })
+  }
+
+  return (
+    <div className="flex flex-col gap-[18px]">
+      {header}
+      <section aria-labelledby="challenge-ready" className="flex flex-col gap-2">
+        <h2 id="challenge-ready" className="type-label text-muted-foreground">
+          {t('friends.pick.ready')}
+        </h2>
+        <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
+          {PRESETS.map((preset) => {
+            const name = challengeTitle(t, preset)
+            const active = view.chosen ? same(view.challenge, preset) : preset === PRESETS[0]
+            const next = same(view.next, preset)
+            return (
+              <li key={preset.kind} className="flex items-center gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="type-body-strong">{name}</span>
+                  <span className="type-caption text-muted-foreground">{t(`friends.challenge.about.${preset.kind}`)}</span>
+                </span>
+                {active || next ? (
+                  <span className="shrink-0 type-caption font-semibold text-data">{t(active ? 'friends.pick.active' : 'friends.pick.nextWeek')}</span>
+                ) : (
+                  <Button variant="outline" aria-label={t('friends.pick.choose', { title: name })} className="shrink-0 normal-case" disabled={busy || !live} onClick={() => void choose(preset)}>
+                    {t('friends.pick.chooseShort')}
+                  </Button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      <form onSubmit={custom} aria-labelledby="challenge-own" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
+        <h2 id="challenge-own" className="type-display-s">
+          {t('friends.pick.own')}
+        </h2>
+        <label className="flex flex-col gap-2">
+          <span className="type-label text-muted-foreground">{t('friends.pick.ownName')}</span>
+          <input value={title} maxLength={TITLE_MAX} enterKeyHint="done" onChange={(event) => setTitle(event.target.value)} className={cn(inputClass, 'h-button text-[17px]')} />
+        </label>
+        <div role="group" aria-label={t('friends.pick.ownKind')} className="flex flex-col gap-2">
+          <span className="type-label text-muted-foreground">{t('friends.pick.ownKind')}</span>
+          <div className="grid grid-cols-2 gap-2">
+            {CHALLENGE_KINDS.map((value) => (
+              <Button key={value} variant={kind === value ? 'secondary' : 'outline'} aria-pressed={kind === value} className="h-auto min-h-touch px-2 py-2 text-[13px] leading-tight whitespace-normal normal-case" onClick={() => setKind(value)}>
+                {t(`friends.challenge.unit.${value}`)}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div role="group" aria-label={t('friends.pick.ownTarget')} className="flex flex-col gap-2">
+          <span className="type-label text-muted-foreground">{t('friends.pick.ownTarget')}</span>
+          <div className="grid grid-cols-7 gap-1.5">
+            {[1, 2, 3, 4, 5, 6, 7].map((value) => (
+              <Button key={value} variant={target === value ? 'secondary' : 'outline'} aria-pressed={target === value} className="px-0 tabular-nums" onClick={() => setTarget(value)}>
+                {value}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <Button type="submit" variant="primary" size="lg" disabled={busy || !live || title.trim() === ''}>
+          {t('friends.pick.ownSave')}
+        </Button>
+      </form>
+
+      <p aria-live="polite" className="type-caption text-muted-foreground">
+        {note ?? t('friends.pick.rule')}
+      </p>
+    </div>
+  )
+}

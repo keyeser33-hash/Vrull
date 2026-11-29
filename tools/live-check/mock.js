@@ -71,9 +71,20 @@
       }
       var day = function (offset) { var d = new Date(Date.now() - offset * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
       var seed = function (id, name, offsets, streak) {
-        return { user_id: id, name: name, updated_at: new Date().toISOString(), payload: { program: 'Shortcut to Size · Java 3', streakWeeks: streak, recordsTotal: 7, sessions: offsets.map(function (o) { return { date: day(o), dayName: 'Shpinë, biceps, bark', minutes: 52, sets: 27 } }), records: [{ exercise: 'Bench Press', weightKg: 60, reps: 10, e1rmKg: 80, date: day(offsets[0]) }] } }
+        return { user_id: id, name: name, updated_at: new Date().toISOString(), payload: { program: 'Shortcut to Size · Java 3', streakWeeks: streak, recordsTotal: 7, week: { monday: day((new Date().getDay() + 6) % 7), foodDays: streak + 1, proteinDays: streak, waterDays: 2, records: 1 }, sessions: offsets.map(function (o) { return { date: day(o), dayName: 'Shpinë, biceps, bark', minutes: 52, sets: 27 } }), records: [{ exercise: 'Bench Press', weightKg: 60, reps: 10, e1rmKg: 80, date: day(offsets[0]) }] } }
       }
       return json(200, [seed('mik-a', 'Arbri', [0, 1, 2], 3), seed('mik-d', 'Dea', [1], 0)].concat(window.__friendCards || []))
+    }
+    if (path === '/rest/v1/friend_challenges') {
+      if (method === 'GET') return json(200, window.__friendChallenges || [])
+      window.__friendChallenges = (window.__friendChallenges || []).concat([data])
+      return json(201, [])
+    }
+    if (path === '/rest/v1/friend_cheers') {
+      if (method === 'GET') return json(200, window.__friendCheers || [{ from_user: 'mik-a', to_user: USER_ID, subject: 'x' }])
+      if (method === 'DELETE') { window.__friendCheers = []; return json(200, []) }
+      window.__friendCheers = (window.__friendCheers || []).concat([{ from_user: USER_ID, to_user: data.to_user, subject: data.subject }])
+      return json(201, [])
     }
     if (path === '/rest/v1/friend_invites') {
       if (method === 'GET') return json(200, window.__friendInvites || [])

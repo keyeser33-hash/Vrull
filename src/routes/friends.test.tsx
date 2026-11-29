@@ -13,6 +13,8 @@ const data = vi.hoisted(() => ({
   offline: false,
   rows: [] as { user_id: string; name: string; payload: unknown; updated_at: string }[],
   invites: [] as { id: string; code: string; expiresAt: string; usedAt: string | null }[],
+  challenges: [] as { monday: string; kind: string; target: number; title: string | null }[],
+  cheers: [] as { from_user: string; to_user: string; subject: string }[],
 }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
@@ -31,6 +33,15 @@ vi.mock('@/data/app-data', async () => {
     createInvite: async (code: string, expiresAt: string) => void data.invites.unshift({ id: `i${data.invites.length + 1}`, code, expiresAt, usedAt: null }),
     removeInvite: async (id: string) => void (data.invites = data.invites.filter((invite) => invite.id !== id)),
     redeem: async () => ({ ok: true }),
+    challenges: async (mondays: string[]) => data.challenges.filter((row) => mondays.includes(row.monday)),
+    setChallenge: async (monday: string, challenge: { kind: string; target: number; title: string | null }) => {
+      if (data.challenges.some((row) => row.monday === monday)) return false
+      data.challenges.push({ monday, ...challenge })
+      return true
+    },
+    cheers: async () => data.cheers,
+    cheer: async (toUser: string, subject: string) => void data.cheers.push({ from_user: '11111111-1111-4111-8111-111111111111', to_user: toUser, subject }),
+    uncheer: async (toUser: string, subject: string) => void (data.cheers = data.cheers.filter((row) => !(row.to_user === toUser && row.subject === subject && row.from_user === '11111111-1111-4111-8111-111111111111'))),
   }
   return { store, friendsRemote, useAuth: () => ({ status: 'signed_in', userId: '11111111-1111-4111-8111-111111111111', email: 'a@example.com', admin: data.admin }), useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
@@ -46,10 +57,12 @@ async function renderAt(path: string) {
   const { FriendsPage } = await import('./friends')
   const { FriendProfilePage } = await import('./friend-profile')
   const { FriendInvitePage } = await import('./friend-invite')
+  const { FriendChallengesPage } = await import('./friend-challenges')
   const router = createMemoryRouter(
     [
       { path: '/miqte', element: <FriendsPage /> },
       { path: '/miqte/fto', element: <FriendInvitePage /> },
+      { path: '/miqte/sfida', element: <FriendChallengesPage /> },
       { path: '/miqte/:friendId', element: <FriendProfilePage /> },
     ],
     { initialEntries: [path] },
@@ -73,6 +86,8 @@ describe('Miqtë', () => {
     data.offline = false
     data.rows = [friend('a', 'Arbri', ['2026-12-09', '2026-12-08', '2026-12-07'], 3), friend('d', 'Dea', ['2026-12-07'], 0)]
     data.invites = []
+    data.challenges = []
+    data.cheers = []
     localStorage.clear()
   })
   afterEach(() => language.set('sq'))
@@ -82,15 +97,15 @@ describe('Miqtë', () => {
     await renderAt('/miqte')
     expect(await screen.findByRole('heading', { level: 2, name: 'Emri yt te miqtë' })).toBeInTheDocument()
     expect(screen.getByText('Java · 7 dhjetor – 13 dhjetor')).toBeInTheDocument()
-    const ranking = screen.getByRole('list')
-    expect(within(ranking).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Arbri, 3 stërvitje këtë javë. Hap profilin', 'Vendi 2: Dea, 1 stërvitje këtë javë. Hap profilin'])
+    const ranking = screen.getAllByRole('list')[0]
+    expect(within(ranking).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Arbri, 3 stërvitje të mbyllura. Hap profilin', 'Vendi 2: Dea, 1 stërvitje të mbyllura. Hap profilin'])
     await user.type(screen.getByLabelText('Emri'), 'Andi')
     await user.click(screen.getByRole('button', { name: 'Ruaj emrin' }))
     expect(await screen.findByRole('heading', { level: 2, name: '4 stërvitje këtë javë' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Ti: 0 nga 4 stërvitje' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Ti: 0 nga 4 stërvitje të mbyllura' })).toBeInTheDocument()
     expect(screen.getByText('Edhe 4 dhe e mbyll. Arbri është 3 përpara.')).toBeInTheDocument()
     expect(screen.getByText('edhe 4 ditë')).toBeInTheDocument()
-    expect(within(screen.getByRole('list')).getAllByRole('link').at(-1)).toHaveAccessibleName('Vendi 3: Ti, 0 stërvitje këtë javë. Hap profilin')
+    expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').at(-1)).toHaveAccessibleName('Vendi 3: Ti, 0 stërvitje të mbyllura. Hap profilin')
     expect(data.rows.find((row) => row.user_id === ME)).toMatchObject({ name: 'Andi', payload: { program: 'Shortcut to Size · Java 0', sessions: [] } })
     expect(screen.getByRole('link', { name: 'Fto një mik' })).toHaveAttribute('href', '/miqte/fto')
     expect(screen.getByText('Miqtë shohin stërvitjet, rekordet dhe vargun. Pesha, matjet, fotot, videot dhe ushqimi mbeten të tuat.')).toBeInTheDocument()
@@ -104,7 +119,7 @@ describe('Miqtë', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Miqtë duan internet' })).toBeInTheDocument()
     data.offline = false
     await user.click(screen.getByRole('button', { name: 'Provo sërish' }))
-    expect(await screen.findByRole('list')).toBeInTheDocument()
+    expect((await screen.findAllByRole('list')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: 'Fto një mik' })).not.toBeInTheDocument()
   })
 
@@ -139,5 +154,50 @@ describe('Miqtë', () => {
     data.admin = false
     await renderAt('/miqte/fto')
     expect(await screen.findByText('Ftesat i krijon vetëm pronari i app-it.')).toBeInTheDocument()
+  })
+
+  it('së fundi dhe Bravo (V92, V93): ngjarjet e grupit; Bravo ndizet, ruhet dhe hiqet', async () => {
+    const user = userEvent.setup()
+    data.rows.push({ user_id: ME, name: 'Andi', payload: {}, updated_at: '2026-12-09T08:00:00Z' })
+    await renderAt('/miqte')
+    const recent = await screen.findByRole('region', { name: 'Së fundi' })
+    const lines = within(recent).getAllByRole('listitem').map((item) => item.textContent)
+    expect(lines[0]).toContain('Arbri bëri rekord: Bench Press 60 × 10')
+    expect(lines[1]).toContain('Arbri mbylli Shpinë, biceps, bark')
+    const bravo = within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]
+    expect(bravo).toHaveAttribute('aria-pressed', 'false')
+    await user.click(bravo)
+    await waitFor(() => expect(data.cheers).toEqual([{ from_user: ME, to_user: 'a', subject: 's|2026-12-09|Shpinë, biceps, bark' }]))
+    expect(within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0])
+    await waitFor(() => expect(data.cheers).toEqual([]))
+  })
+
+  it('sfidat (V89–V91): e para zgjedhje bëhet sfida e javës dhe renditja ndjek atë; e dyta vlen nga e hëna', async () => {
+    const user = userEvent.setup()
+    data.rows = [
+      { ...friend('a', 'Arbri', ['2026-12-09', '2026-12-08', '2026-12-07'], 3), payload: { ...friend('a', 'Arbri', ['2026-12-09'], 3).payload, week: { monday: '2026-12-07', foodDays: 1, proteinDays: 1, waterDays: 2, records: 0 } } },
+      { ...friend('d', 'Dea', ['2026-12-07'], 0), payload: { ...friend('d', 'Dea', ['2026-12-07'], 0).payload, week: { monday: '2026-12-07', foodDays: 3, proteinDays: 3, waterDays: 1, records: 0 } } },
+    ]
+    const router = await renderAt('/miqte/sfida')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sfidat javore' })).toBeInTheDocument()
+    const ready = screen.getByRole('region', { name: 'Të gatshme' })
+    expect(within(ready).getAllByRole('listitem').map((item) => item.querySelector('span span')?.textContent)).toEqual(['4 stërvitje këtë javë', 'Ushqimi 5 nga 7', 'Proteina 5 nga 7', 'Uji 7 nga 7', 'Një rekord secili'])
+    expect(within(within(ready).getAllByRole('listitem')[0]).getByText('Aktive')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Zgjidh: Proteina 5 nga 7' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/miqte'))
+    expect(data.challenges).toEqual([{ monday: '2026-12-07', kind: 'protein', target: 5, title: null }])
+    expect(await screen.findByRole('heading', { level: 2, name: 'Emri yt te miqtë' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Renditja e javës · ditë proteine' })).toBeInTheDocument()
+    expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Dea, 3 ditë proteine. Hap profilin', 'Vendi 2: Arbri, 1 ditë proteine. Hap profilin'])
+
+    // Zgjedhja e dytë: një sfidë e krijuar vetë, që vlen nga e hëna.
+    await router.navigate('/miqte/sfida')
+    await user.type(await screen.findByLabelText('Emri i sfidës'), 'Uji i javës')
+    await user.click(within(screen.getByRole('group', { name: 'Çfarë numërohet' })).getByRole('button', { name: 'ditë uji' }))
+    await user.click(within(screen.getByRole('group', { name: 'Sa herë në javë' })).getByRole('button', { name: '6' }))
+    await user.click(screen.getByRole('button', { name: 'Krijo sfidë' }))
+    expect(await screen.findByText('Nga e hëna: Uji i javës')).toBeInTheDocument()
+    expect(data.challenges[1]).toEqual({ monday: '2026-12-14', kind: 'water', target: 6, title: 'Uji i javës' })
   })
 })

@@ -1,9 +1,11 @@
-import { cleanName, type FriendCard, type FriendRecord, type FriendSession, MAX_RECORDS, MAX_SESSIONS, parseCard } from '@/friends/card'
-import { localDate } from '@/lib/calendar'
+import { cleanName, type FriendCard, type FriendRecord, type FriendSession, type FriendWeek, MAX_RECORDS, MAX_SESSIONS, parseCard } from '@/friends/card'
+import { type Challenge, type Cheer, DEFAULT_CHALLENGE, parseChallenge, parseCheer } from '@/friends/challenge'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { recordsAtTheTime, sessionRecords } from '@/progress/history'
 import { mondayOf } from '@/progress/weekly-goals'
 import type { LocalStore } from './store'
 import { sessionSummary, trainingHistory, trainingSnapshot } from './training'
+import { weekNow } from './week-now'
 import { weekSummary } from './weekly-goals'
 
 // Miqtë, vala 4a (V84–V88). Telefoni shkruan kartën e vet te `friend_cards` dhe lexon kartat e grupit; asgjë nuk
@@ -17,19 +19,31 @@ export interface CardPayload {
   recordsTotal: number
   sessions: FriendSession[]
   records: FriendRecord[]
+  /** Numrat e javës për sfidat (V90): vetëm sa ditë. */
+  week: FriendWeek
 }
 
 /** Karta ime nga të dhënat e telefonit. */
 export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const today = localDate(store.now())
-  const [snapshot, history, rows, week] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekSummary(store, mondayOf(today))])
+  const monday = mondayOf(today)
+  const [snapshot, history, rows, week, now] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekSummary(store, monday), weekNow(store)])
   const completed = rows.filter((row) => row.status === 'completed').sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
   const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id)))).filter((summary) => summary !== null)
   const dateOf = new Map(completed.map((row) => [row.id, String(row.date).slice(0, 10)]))
   // Rekord është vetëm një më i mirë i thyer: seti i parë i një ushtrimi nuk numërohet.
   const atTheTime = recordsAtTheTime(history.sets)
-  const recordsTotal = completed.reduce((sum, row) => sum + sessionRecords(history.sets, row.id, atTheTime).filter((record) => record.previousBestKg > 0).length, 0)
+  const beaten = (id: string) => sessionRecords(history.sets, id, atTheTime).filter((record) => record.previousBestKg > 0).length
+  const recordsTotal = completed.reduce((sum, row) => sum + beaten(row.id), 0)
+  const sunday = shiftDate(monday, 6)
   return {
+    week: {
+      monday,
+      foodDays: now.food?.counted ?? 0,
+      proteinDays: now.proteinDays ?? 0,
+      waterDays: now.water?.counted ?? 0,
+      records: completed.filter((row) => String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday).reduce((sum, row) => sum + beaten(row.id), 0),
+    },
     program: snapshot ? `${snapshot.programName} · ${snapshot.label}` : '',
     streakWeeks: week?.streak ?? 0,
     recordsTotal,
@@ -65,6 +79,14 @@ export interface FriendsRemote {
   createInvite(code: string, expiresAt: string): Promise<void>
   removeInvite(id: string): Promise<void>
   redeem(request: { code: string; email: string; password: string; name: string }): Promise<{ ok: true } | { ok: false; problem: RedeemProblem }>
+  /** Rreshtat e `friend_challenges` për javët e dhëna, të papastruar. */
+  challenges(mondays: string[]): Promise<unknown[]>
+  /** Vendos sfidën e një jave; false kur java e ka tashmë (zgjedhja e parë mbetet). */
+  setChallenge(monday: string, challenge: Challenge): Promise<boolean>
+  /** Rreshtat e `friend_cheers` nga `since` e këtej, të papastruar. */
+  cheers(since: string): Promise<unknown[]>
+  cheer(toUser: string, subject: string): Promise<void>
+  uncheer(toUser: string, subject: string): Promise<void>
 }
 
 export interface FriendsView {
@@ -74,6 +96,13 @@ export interface FriendsView {
   /** Emri im te miqtë; null derisa të vihet (V88). */
   myName: string | null
   monday: string
+  /** Sfida e kësaj jave (V89); pa zgjedhje, "4 stërvitje këtë javë". */
+  challenge: Challenge
+  /** A e ka zgjedhur dikush sfidën e kësaj jave; kur po, zgjedhja tjetër vlen për javën tjetër. */
+  chosen: boolean
+  /** Sfida e zgjedhur për javën tjetër, nëse ka. */
+  next: Challenge | null
+  cheers: Cheer[]
 }
 
 const CACHE_KEY = 'vrull.friends.cards'
@@ -110,9 +139,31 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
       rows = await remote.cards()
     }
     writeCache(rows)
-    return { source: 'live', cards: rows.flatMap((row) => parseCard(row) ?? []), myName: myName === '' ? null : myName, monday }
+    // Sfidat dhe "Bravo" (4b) janë shtesë: një dështim i tyre nuk e prish javën, mbetet sfida e gatshme.
+    const nextMonday = shiftDate(monday, 7)
+    const [challengeRows, cheerRows] = await Promise.all([remote.challenges([monday, nextMonday]).catch(() => []), remote.cheers(shiftDate(monday, -21)).catch(() => [])])
+    const challenges = challengeRows.flatMap((row) => parseChallenge(row) ?? [])
+    const current = challenges.find((challenge) => challenge.monday === monday)
+    const next = challenges.find((challenge) => challenge.monday === nextMonday)
+    return {
+      source: 'live',
+      cards: rows.flatMap((row) => parseCard(row) ?? []),
+      myName: myName === '' ? null : myName,
+      monday,
+      challenge: current ? { kind: current.kind, target: current.target, title: current.title } : DEFAULT_CHALLENGE,
+      chosen: current !== undefined,
+      next: next ? { kind: next.kind, target: next.target, title: next.title } : null,
+      cheers: cheerRows.flatMap((row) => parseCheer(row) ?? []),
+    }
   } catch {
     const cards = readCache()
-    return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday }
+    return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [] }
   }
+}
+
+/** Vendos sfidën (V89, V91): për këtë javë kur s'ka ende, përndryshe për javën tjetër. Kthen javën ku u vendos, ose null kur të dyja janë zënë. */
+export async function chooseChallenge(remote: FriendsRemote, view: Pick<FriendsView, 'monday' | 'chosen'>, challenge: Challenge): Promise<string | null> {
+  const mondays = view.chosen ? [shiftDate(view.monday, 7)] : [view.monday, shiftDate(view.monday, 7)]
+  for (const monday of mondays) if (await remote.setChallenge(monday, challenge)) return monday
+  return null
 }

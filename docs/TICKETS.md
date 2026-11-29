@@ -299,6 +299,20 @@ Vendimet e miratuara më 26.11.2026 pas bordeve 1–3, 7, 13 dhe 22 të kanavac�
 
 **Gjendja (26.11.2026, 20:10), lëshimi 0.30.0:** "po" e përdoruesit; ikonat (V67) dhe vala 1 (V68–V73, porcionet shqip) te `main` me fast-forward. Prova e plotë e Android-it 45876981343 e gjelbër te `04354bc`; pa migrim (`user_settings.meal_plan`). Minutat: repo-ja është publike, ndaj vlerësimi i `actions-usage.mjs` nuk vlen si ndalesë (fjala e përdoruesit).
 
+## Vala 4b · Miqtë: sfidat, "Së fundi" dhe "Bravo" (V89–V93)
+
+Dega `feat/vala-4b-sfidat`, mbi `feat/vala-4a-miqte`. U ndërtua pas "vazhdo me ndërtimin" me rekomandimet e propozuara; V89, V91, V92 dhe V93 presin miratimin e përdoruesit para lëshimit (V90 është vendimi i tij i 29.11.2026).
+
+| Pjesa | Vendimi | Gjendja |
+|---|---|---|
+| Zgjedhja e sfidës dhe "Krijo tënden" | V89, V91 | Ndërtuar: `friend_challenges`, `src/friends/challenge.ts`, `chooseChallenge` te `data/friends.ts`, `friend-challenges.tsx` (`/miqte/sfida`) |
+| Numrat e javës te karta | V90 | Ndërtuar: `FriendWeek` te `friends/card.ts`, `myCardPayload` (nga `weekNow`) |
+| "Së fundi" dhe "Bravo" | V92, V93 | Ndërtuar: `friend_cheers`, `recentEvents` dhe `cheersFor`, lista te `friends.tsx` |
+
+**Para lëshimit, nga përdoruesi:** SQL `supabase/migrations/20261129030000_friend_challenges.sql`, pastaj prova `supabase/tests/friends_rls.sql` (tani mbulon 4a dhe 4b) me `failed = 0`. Pa SQL-në, sfida mbetet "4 stërvitje këtë javë" dhe "Bravo" nuk ruhet; pjesa tjetër e Miqve punon.
+
+**Gjendja (29.11.2026):** prova te `friends/challenge.test.ts`, `data/friends.test.ts`, `routes/friends.test.tsx`. Parë live në 390 px, OLED / Natë / Ditë, me miq prove: Miqtë me "Së fundi" dhe "Sfidat javore"; zgjedhja e një sfide dhe "Bravo" u provuan kundrejt mock-ut.
+
 ## Vala 4a · Miqtë: miku hyn dhe sheh javën (V84–V88)
 
 Dega `feat/vala-4a-miqte`. Etapa 4 (SPEC §0.4) ndahet në dy: 4a (ftesa, java bashkë, profili) dhe 4b (sfidat, "Bravo", "Së fundi").

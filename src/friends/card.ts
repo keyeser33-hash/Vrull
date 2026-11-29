@@ -36,15 +36,27 @@ export interface FriendCard {
   sessions: FriendSession[]
   /** Më i riu i pari; të shumtën `MAX_RECORDS`. */
   records: FriendRecord[]
+  /** Numrat e javës për sfidat (V90); null kur telefoni i personit s'i ka shkruar ende. */
+  week: FriendWeek | null
   updatedAt: string
+}
+
+/**
+ * Java e tanishme në numra, për sfidat e ushqimit, proteinës, ujit dhe rekordeve (V90). Vetëm sa ditë, kurrë çfarë
+ * u hëngër ose sa (V5): numrat vlejnë vetëm për javën `monday`.
+ */
+export interface FriendWeek {
+  monday: string
+  foodDays: number
+  proteinDays: number
+  waterDays: number
+  records: number
 }
 
 /** Sa stërvitje mban karta: mbulon javën e tanishme dhe të kaluarën edhe me 7 stërvitje në javë. */
 export const MAX_SESSIONS = 14
 export const MAX_RECORDS = 6
 export const NAME_MAX = 24
-/** Sfida e gatshme e 4a (V87). */
-export const WEEK_CHALLENGE = 4
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
@@ -78,6 +90,11 @@ export function parseCard(row: unknown): FriendCard | null {
     })
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_RECORDS)
+  const rawWeek = (typeof payload.week === 'object' && payload.week !== null ? payload.week : null) as Record<string, unknown> | null
+  const week: FriendWeek | null =
+    rawWeek && typeof rawWeek.monday === 'string' && DATE.test(rawWeek.monday)
+      ? { monday: rawWeek.monday, foodDays: count(rawWeek.foodDays, 7), proteinDays: count(rawWeek.proteinDays, 7), waterDays: count(rawWeek.waterDays, 7), records: count(rawWeek.records, 99) }
+      : null
   return {
     userId: raw.user_id,
     name,
@@ -86,6 +103,7 @@ export function parseCard(row: unknown): FriendCard | null {
     recordsTotal: count(payload.recordsTotal, 9999),
     sessions,
     records,
+    week,
     updatedAt: typeof raw.updated_at === 'string' ? raw.updated_at : '',
   }
 }
@@ -110,12 +128,12 @@ export interface RankedFriend {
 }
 
 /**
- * Renditja e javës (V87): më shumë stërvitje të mbyllura, pastaj vargu më i gjatë, pastaj emri. Numri i njëjtë i
- * stërvitjeve jep të njëjtin vend ("1, 1, 3").
+ * Renditja e javës (V87, V89): më shumë pikë te sfida (pa `score`, stërvitjet e mbyllura), pastaj vargu më i
+ * gjatë, pastaj emri. Numri i njëjtë jep të njëjtin vend ("1, 1, 3").
  */
-export function rankWeek(cards: readonly FriendCard[], monday: string, meId: string | null): RankedFriend[] {
+export function rankWeek(cards: readonly FriendCard[], monday: string, meId: string | null, score: (card: FriendCard) => number = (card) => weekCount(card, monday)): RankedFriend[] {
   const rows = cards
-    .map((card) => ({ card, count: weekCount(card, monday), me: card.userId === meId }))
+    .map((card) => ({ card, count: score(card), me: card.userId === meId }))
     .sort((a, b) => b.count - a.count || b.card.streakWeeks - a.card.streakWeeks || a.card.name.localeCompare(b.card.name))
   let rank = 0
   return rows.map((row, index) => {

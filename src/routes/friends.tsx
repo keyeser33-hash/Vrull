@@ -9,13 +9,17 @@ import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
 import { type FriendsView, loadFriends } from '@/data/friends'
-import { cleanName, initials, NAME_MAX, rankWeek, WEEK_CHALLENGE } from '@/friends/card'
+import { cleanName, initials, NAME_MAX, rankWeek } from '@/friends/card'
+import { challengeScore, cheersFor, type FriendEvent, recentEvents } from '@/friends/challenge'
+import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { challengeTitle } from './friend-format'
 
-// Miqtë: java bashkë (V85–V88; bordi "17 · Miqtë: java bashkë" te kanavaca "Vrull - Propozimi UX"). Sfida e
-// gatshme "4 stërvitje këtë javë", renditja e grupit sipas stërvitjeve të mbyllura dhe hyrja te profili i secilit.
+// Miqtë: java bashkë (V85–V88, V89–V93; bordi "17 · Miqtë: java bashkë" te kanavaca "Vrull - Propozimi UX"). Sfida e
+// javës (pa zgjedhje, "4 stërvitje këtë javë"), renditja e grupit sipas saj, "Së fundi" me "Bravo" dhe hyrja te
+// profili i secilit.
 // Ekrani lexon nga serveri sa herë hapet (dhe shkruan kartën time); pa internet tregon kopjen e fundit. Pa emër
 // përdoruesi nuk del te renditja, ndaj emri kërkohet këtu (V88). "Fto një mik" e sheh vetëm pronari (V84).
 
@@ -90,14 +94,31 @@ export function FriendsPage() {
     )
   }
 
-  const ranked = rankWeek(view.cards, view.monday, userId)
+  const { challenge } = view
+  const target = challenge.target
+  const unit = t(`friends.challenge.unit.${challenge.kind}`)
+  const ranked = rankWeek(view.cards, view.monday, userId, (card) => challengeScore(card, challenge, view.monday))
+  const events = recentEvents(view.cards)
+  const cheer = async (event: FriendEvent, mine: boolean) => {
+    // Shenja ndryshon menjëherë; rileximi e vërteton me serverin.
+    setView((current) =>
+      current && userId
+        ? { ...current, cheers: mine ? current.cheers.filter((row) => !(row.fromUser === userId && row.toUser === event.userId && row.subject === event.subject)) : [...current.cheers, { fromUser: userId, toUser: event.userId, subject: event.subject }] }
+        : current,
+    )
+    try {
+      await (mine ? friendsRemote.uncheer(event.userId, event.subject) : friendsRemote.cheer(event.userId, event.subject))
+    } catch {
+      void load()
+    }
+  }
   const mine = ranked.find((row) => row.me) ?? null
   const done = mine?.count ?? 0
   const leader = ranked.find((row) => !row.me && row.count > done) ?? null
   const today = localDate(store.now())
   const daysLeft = Math.max(0, Math.round((Date.parse(`${shiftDate(view.monday, 6)}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / 86_400_000))
   const sentence = [
-    done >= WEEK_CHALLENGE ? t('friends.challenge.done') : t('friends.challenge.toGo', { count: WEEK_CHALLENGE - done }),
+    done >= target ? t('friends.challenge.done') : t('friends.challenge.toGo', { count: target - done }),
     leader ? t('friends.challenge.ahead', { name: leader.card.name, count: leader.count - done }) : null,
   ]
     .filter(Boolean)
@@ -121,22 +142,28 @@ export function FriendsPage() {
             <span className="type-caption text-muted-foreground tabular-nums">{daysLeft === 0 ? t('friends.challenge.lastDay') : t('friends.challenge.left', { count: daysLeft })}</span>
           </div>
           <h2 id="friends-challenge" className="type-display-s">
-            {t('friends.challenge.title', { count: WEEK_CHALLENGE })}
+            {challengeTitle(t, challenge)}
           </h2>
-          <div role="group" aria-label={t('friends.challenge.mineLabel', { done, target: WEEK_CHALLENGE })} className="flex flex-col gap-2">
+          <div role="group" aria-label={t('friends.challenge.mineLabel', { done, target, unit })} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <span className="type-body-strong">{t('friends.you')}</span>
-              <span className="type-display-s text-data tabular-nums">{t('friends.challenge.mine', { done, target: WEEK_CHALLENGE })}</span>
+              <span className="type-display-s text-data tabular-nums">{t('friends.challenge.mine', { done, target })}</span>
             </div>
-            <ProgressTrack ratio={done / WEEK_CHALLENGE} />
+            <ProgressTrack ratio={done / target} />
           </div>
           <p className="type-body text-muted-foreground">{sentence}</p>
+          {view.next ? <p className="type-caption text-muted-foreground">{t('friends.challenge.next', { title: challengeTitle(t, view.next) })}</p> : null}
+          {view.source === 'live' ? (
+            <Link to="/miqte/sfida" className="min-h-touch content-center self-start text-sm font-medium text-muted-foreground underline underline-offset-4">
+              {t('friends.challenge.change')}
+            </Link>
+          ) : null}
         </section>
       )}
 
       <section aria-labelledby="friends-ranking" className="flex flex-col gap-2">
         <h2 id="friends-ranking" className="type-label text-muted-foreground">
-          {t('friends.ranking')}
+          {t('friends.rankingBy', { unit })}
         </h2>
         {ranked.length > 0 ? (
           <ol className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
@@ -144,7 +171,7 @@ export function FriendsPage() {
               <li key={row.card.userId} className="border-b border-subtle last:border-b-0">
                 <Link
                   to={`/miqte/${row.card.userId}`}
-                  aria-label={t('friends.rowLabel', { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count })}
+                  aria-label={t('friends.rowScore', { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count, unit })}
                   className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
                 >
                   <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>
@@ -163,6 +190,41 @@ export function FriendsPage() {
         ) : null}
         {ranked.filter((row) => !row.me).length === 0 ? <p className="type-body text-muted-foreground">{t(admin ? 'friends.alone' : 'friends.aloneFriend')}</p> : null}
       </section>
+
+      {events.length > 0 ? (
+        <section aria-labelledby="friends-recent" className="flex flex-col gap-2">
+          <h2 id="friends-recent" className="type-label text-muted-foreground">
+            {t('friends.recent')}
+          </h2>
+          <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
+            {events.map((event) => {
+              const own = event.userId === userId
+              const what = event.kind === 'session' ? programDayName(t, event.what) : event.what
+              const line =
+                event.kind === 'session'
+                  ? t(own ? 'friends.recent.mineSession' : 'friends.recent.session', { name: event.name, what })
+                  : t(own ? 'friends.recent.mineRecord' : 'friends.recent.record', { name: event.name, what, weight: fmt.number(event.weightKg ?? 0), reps: event.reps ?? 0 })
+              const cheers = cheersFor(view.cheers, event, userId)
+              return (
+                <li key={`${event.userId}|${event.subject}`} className="flex items-center gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="type-body">{line}</span>
+                    <span className="type-caption text-muted-foreground tabular-nums">
+                      {fmt.date(new Date(`${event.date}T12:00:00`))}
+                      {own && cheers.count > 0 ? ` · ${t('friends.cheered', { count: cheers.count })}` : ''}
+                    </span>
+                  </span>
+                  {own || view.source !== 'live' ? null : (
+                    <Button variant={cheers.mine ? 'secondary' : 'outline'} aria-pressed={cheers.mine} aria-label={t('friends.cheerFor', { name: event.name, what })} className="shrink-0 normal-case" onClick={() => void cheer(event, cheers.mine)}>
+                      {t('friends.cheer')}
+                    </Button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       {admin ? (
         <Link to="/miqte/fto" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}>

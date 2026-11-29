@@ -1,4 +1,5 @@
--- Prova e lejeve të Miqve (vala 4a, V84–V88), pas migrimit 20261129020000_friends.sql.
+-- Prova e lejeve të Miqve (valët 4a dhe 4b, V84–V93), pas migrimeve 20261129020000_friends.sql dhe
+-- 20261129030000_friend_challenges.sql.
 -- A është pronari (vrull_admin), B është mik. Pritet: të dy lexojnë kartat e grupit; secili shkruan vetëm të vetën;
 -- vetëm pronari krijon ftesë dhe vetëm ai e sheh; anon nuk lexon asgjë; B nuk lexon dot setet e A-së.
 -- Gjithçka ndodh në një transaksion që kthehet mbrapsht: projekti nuk ndryshon.
@@ -80,6 +81,51 @@ begin
   select count(*) into n from public.diary_entries where user_id <> user_b;
   results := results || format('B nuk sheh ushqimin e të tjerëve|%s|%s', n = 0, n);
 
+  -- 4b (pas 20261129030000_friend_challenges.sql): sfida e javës dhe "Bravo". B është ende i hyrë.
+  insert into public.friend_challenges (monday, kind, target) values (date_trunc('week', current_date)::date, 'protein', 5);
+  begin
+    insert into public.friend_challenges (monday, kind, target) values (date_trunc('week', current_date)::date, 'water', 7);
+    results := results || 'java ka vetëm një sfidë|false|u pranua e dyta'::text;
+  exception when unique_violation then
+    results := results || 'java ka vetëm një sfidë|true|refuzohet'::text;
+  end;
+  begin
+    update public.friend_challenges set target = 1;
+    get diagnostics n = row_count;
+    results := results || format('sfida nuk ndryshohet|%s|%s', n = 0, n);
+  exception when insufficient_privilege then
+    results := results || 'sfida nuk ndryshohet|true|refuzohet'::text;
+  end;
+  begin
+    insert into public.friend_challenges (monday, kind, target) values ((date_trunc('week', current_date) + interval '70 days')::date, 'food', 5);
+    results := results || 'sfida vetëm për këtë javë ose tjetrën|false|u pranua'::text;
+  exception when others then
+    results := results || 'sfida vetëm për këtë javë ose tjetrën|true|refuzohet'::text;
+  end;
+  insert into public.friend_cheers (to_user, subject) values (user_a, 's|2026-12-07|Gjoks');
+  select count(*) into n from public.friend_cheers where to_user = user_a;
+  results := results || format('B jep Bravo për A-në|%s|%s', n = 1, n);
+  begin
+    insert into public.friend_cheers (from_user, to_user, subject) values (user_a, user_b, 's|2026-12-07|Gjoks');
+    results := results || 'B nuk jep Bravo në emër të A-së|false|u pranua'::text;
+  exception when others then
+    results := results || 'B nuk jep Bravo në emër të A-së|true|refuzohet'::text;
+  end;
+  begin
+    insert into public.friend_cheers (to_user, subject) values (user_b, 's|2026-12-07|Gjoks');
+    results := results || 'askush nuk i jep Bravo vetes|false|u pranua'::text;
+  exception when others then
+    results := results || 'askush nuk i jep Bravo vetes|true|refuzohet'::text;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', user_a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.friend_challenges;
+  results := results || format('A lexon sfidën e vendosur nga B|%s|%s', n >= 1, n);
+  delete from public.friend_cheers where to_user = user_a;
+  get diagnostics n = row_count;
+  results := results || format('A nuk heq Bravo-n e B-së|%s|%s', n = 0, n);
+
   -- anon.
   reset role;
   perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
@@ -95,6 +141,18 @@ begin
     results := results || format('anon pa qasje te friend_invites|false|lexoi %s', n);
   exception when insufficient_privilege then
     results := results || 'anon pa qasje te friend_invites|true|refuzohet'::text;
+  end;
+  begin
+    select count(*) into n from public.friend_challenges;
+    results := results || format('anon pa qasje te friend_challenges|false|lexoi %s', n);
+  exception when insufficient_privilege then
+    results := results || 'anon pa qasje te friend_challenges|true|refuzohet'::text;
+  end;
+  begin
+    select count(*) into n from public.friend_cheers;
+    results := results || format('anon pa qasje te friend_cheers|false|lexoi %s', n);
+  exception when insufficient_privilege then
+    results := results || 'anon pa qasje te friend_cheers|true|refuzohet'::text;
   end;
 
   reset role;

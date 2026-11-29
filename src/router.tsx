@@ -76,6 +76,7 @@ const appScreens: RouteObject[] = [
       { path: 'trupi', element: <Moved to="/progresi/trupi" />, ...tab('progress') },
       { path: 'miqte', ...screen(() => import('@/routes/friends'), (m) => m.FriendsPage), ...tab('friends') },
       { path: 'miqte/fto', ...screen(() => import('@/routes/friend-invite'), (m) => m.FriendInvitePage), ...tab(null) },
+      { path: 'miqte/sfida', ...screen(() => import('@/routes/friend-challenges'), (m) => m.FriendChallengesPage), ...tab(null) },
       { path: 'miqte/:friendId', ...screen(() => import('@/routes/friend-profile'), (m) => m.FriendProfilePage), ...tab(null) },
       { path: 'cilesimet', ...screen(() => import('@/routes/settings'), (m) => m.SettingsPage), ...tab(null) },
       { path: 'cilesimet/pamja', ...screen(() => import('@/routes/settings-appearance'), (m) => m.AppearancePage), ...tab(null) },

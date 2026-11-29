@@ -638,4 +638,31 @@ export const friendsRemote: FriendsRemote = {
     }
     return { ok: false, problem: error instanceof FunctionsFetchError ? 'offline' : 'failed' }
   },
+  async challenges(mondays) {
+    const { data, error } = await supabase.from('friend_challenges').select('monday, kind, target, title').in('monday', mondays)
+    if (error) throw new Error(error.code ?? 'friend_challenges')
+    return data ?? []
+  },
+  async setChallenge(monday, challenge) {
+    const { error } = await supabase.from('friend_challenges').insert({ monday, kind: challenge.kind, target: challenge.target, title: challenge.title })
+    // 23505: java e ka tashmë sfidën (çelësi kryesor); zgjedhja e parë mbetet.
+    if (error?.code === '23505') return false
+    if (error) throw new Error(error.code ?? 'friend_challenges')
+    return true
+  },
+  async cheers(since) {
+    const { data, error } = await supabase.from('friend_cheers').select('from_user, to_user, subject').gte('created_at', `${since}T00:00:00Z`).limit(500)
+    if (error) throw new Error(error.code ?? 'friend_cheers')
+    return data ?? []
+  },
+  async cheer(toUser, subject) {
+    const { error } = await supabase.from('friend_cheers').insert({ to_user: toUser, subject })
+    if (error && error.code !== '23505') throw new Error(error.code ?? 'friend_cheers')
+  },
+  async uncheer(toUser, subject) {
+    const from = auth.getState().userId
+    if (!from) return
+    const { error } = await supabase.from('friend_cheers').delete().eq('from_user', from).eq('to_user', toUser).eq('subject', subject)
+    if (error) throw new Error(error.code ?? 'friend_cheers')
+  },
 }

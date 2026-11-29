@@ -1,5 +1,5 @@
 import { createDatabase } from './db'
-import { type CardPayload, type FriendsRemote, loadFriends, myCardPayload } from './friends'
+import { type CardPayload, chooseChallenge, type FriendsRemote, loadFriends, myCardPayload } from './friends'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
@@ -19,6 +19,7 @@ async function setup() {
 function memoryRemote(initial: unknown[] = [], fail = false) {
   let rows = [...initial]
   const saved: { userId: string; name: string; payload: CardPayload }[] = []
+  const challenges: { monday: string; kind: string; target: number; title: string | null }[] = []
   const remote: FriendsRemote = {
     cards: async () => {
       if (fail) throw new Error('pa rrjet')
@@ -32,16 +33,25 @@ function memoryRemote(initial: unknown[] = [], fail = false) {
     createInvite: async () => {},
     removeInvite: async () => {},
     redeem: async () => ({ ok: true }),
+    challenges: async (mondays) => challenges.filter((row) => mondays.includes(row.monday)),
+    setChallenge: async (monday, challenge) => {
+      if (challenges.some((row) => row.monday === monday)) return false
+      challenges.push({ monday, ...challenge })
+      return true
+    },
+    cheers: async () => [{ from_user: ARBRI, to_user: ME, subject: 's|2026-12-07|Gjoks' }],
+    cheer: async () => {},
+    uncheer: async () => {},
   }
-  return { remote, saved }
+  return { remote, saved, challenges }
 }
 
 describe('karta ime', () => {
   it('pa stërvitje: programi dhe java, asgjë tjetër; pesha dhe ushqimi nuk hyjnë', async () => {
     const { store } = await setup()
     const payload = await myCardPayload(store)
-    expect(payload).toEqual({ program: 'Shortcut to Size · Java 0', streakWeeks: 0, recordsTotal: 0, sessions: [], records: [] })
-    expect(JSON.stringify(payload)).not.toMatch(/weight_kg|kcal|protein/i)
+    expect(payload).toEqual({ program: 'Shortcut to Size · Java 0', streakWeeks: 0, recordsTotal: 0, sessions: [], records: [], week: { monday: '2026-12-07', foodDays: 0, proteinDays: 0, waterDays: 0, records: 0 } })
+    expect(JSON.stringify(payload)).not.toMatch(/weight_kg|kcal|proteinG|carbs|grams/i)
   })
 
   it('stërvitja e matur ka minuta; e shënuara më pas jo; seti i parë i një ushtrimi nuk është rekord', async () => {
@@ -94,5 +104,20 @@ describe('hapja e Miqve', () => {
     const offline = await loadFriends(memoryRemote([], true).remote, store, ME)
     expect(offline).toMatchObject({ source: 'cached', myName: 'Andi' })
     expect(offline.cards).toHaveLength(2)
+  })
+
+  it('sfida (V89): pa zgjedhje vlen "4 stërvitje"; e para zgjedhje merr këtë javë, e dyta javën tjetër, e treta asnjë', async () => {
+    const { store } = await setup()
+    const { remote } = memoryRemote([arbri])
+    const before = await loadFriends(remote, store, ME)
+    expect(before).toMatchObject({ challenge: { kind: 'training', target: 4, title: null }, chosen: false, next: null })
+    expect(before.cheers).toEqual([{ fromUser: ARBRI, toUser: ME, subject: 's|2026-12-07|Gjoks' }])
+    expect(await chooseChallenge(remote, before, { kind: 'protein', target: 5, title: null })).toBe('2026-12-07')
+    const chosen = await loadFriends(remote, store, ME)
+    expect(chosen).toMatchObject({ challenge: { kind: 'protein', target: 5 }, chosen: true, next: null })
+    expect(await chooseChallenge(remote, chosen, { kind: 'water', target: 7, title: 'Uji çdo ditë' })).toBe('2026-12-14')
+    const after = await loadFriends(remote, store, ME)
+    expect(after.next).toEqual({ kind: 'water', target: 7, title: 'Uji çdo ditë' })
+    expect(await chooseChallenge(remote, after, { kind: 'food', target: 5, title: null })).toBeNull()
   })
 })
