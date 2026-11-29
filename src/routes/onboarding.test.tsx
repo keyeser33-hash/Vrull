@@ -141,7 +141,7 @@ describe('hapat e parë', () => {
     const { MEAL_SETS, mealPlanOn, readSchedule } = await import('@/data/schedule-settings')
     const { currentFoodDate } = await import('@/data/nutrition')
     await vi.waitFor(async () => expect((await readSchedule(store)).plan.logging).toBe('day'))
-    const today = await currentFoodDate(store, new Date())
+    const today = await currentFoodDate(store, store.now())
     const removed = mealPlanOn((await readSchedule(store)).plan, today).removed
     expect(removed).toEqual(expect.arrayContaining(['breakfast_2', 'bedtime']))
     expect(removed.filter((meal) => MEAL_SETS[5].includes(meal))).toEqual([])
