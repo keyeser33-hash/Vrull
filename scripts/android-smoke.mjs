@@ -1710,9 +1710,14 @@ try {
     await clickButton(page, 'Vazhdo')
     await waitForHeading(page, 'Ditët dhe oraret')
     await clickButton(page, 'Vazhdo')
-    // Objektivat (V2-E2-03): hapi 4 kapërcehet me "Më vonë"; mbeten objektivat e Jimit.
+    // Objektivat (V95): hapi 4 nuk kapërcehet; zgjidhet "Plani i Jimit", që vaktet të mbeten ato të planit.
     await waitForHeading(page, 'Objektivat e tua')
-    await clickButton(page, 'Më vonë')
+    await clickButton(page, 'Plani i Jimit')
+    await clickButton(page, 'Vazhdo')
+    // "Si ha ti" (V94): "gjatë ditës", që rikujtuesit e vakteve të mbeten si më parë (në mbrëmje heshtin, V82).
+    await waitForHeading(page, 'Si ha ti')
+    await clickButton(page, 'Gjatë ditës, vakt pas vakti')
+    await clickButton(page, 'Vazhdo')
     await waitForHeading(page, 'Zgjidh programin')
     await clickButton(page, 'Fillo programin')
     await waitForPath(page, '/')

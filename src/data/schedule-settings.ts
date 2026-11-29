@@ -217,6 +217,13 @@ export async function saveFoodSetup(store: LocalStore, setup: { meals: 3 | 4 | 5
   await store.put('user_settings', { id: row.id, meal_plan: { ...saved.plan, logging: setup.logging } })
 }
 
+/** Vetëm mënyra e regjistrimit (V69, V94): hapat e parë me "Plani i Jimit", ku vaktet mbeten ato të planit. */
+export async function saveFoodLogging(store: LocalStore, logging: FoodLogging) {
+  const row = await settingsRow(store)
+  if (!row) return
+  await store.put('user_settings', { id: row.id, meal_plan: { ...(await readSchedule(store)).plan, logging } })
+}
+
 /**
  * Ora e stërvitjes (V76). `scope: 'day'`: vetëm për `date` (ruhet te `meal_plan.training`, pa migrim; një datë
  * tjetër e zëvendëson). `scope: 'weekday'`: për çdo javë në atë ditë, dhe ora "vetëm sot" e asaj date hiqet.

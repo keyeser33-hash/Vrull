@@ -48,11 +48,11 @@ async function toDays(user: ReturnType<typeof userEvent.setup>, weight = '80') {
 describe('hapat e parë', () => {
   afterEach(() => language.set('sq'))
 
-  it('kalon katër hapat në tri ekrane, ruan profilin dhe nis te Java 0 · Stërvitja 1', async () => {
+  it('kalon gjashtë hapat në pesë ekrane, ruan profilin dhe nis te Java 0 · Stërvitja 1', async () => {
     const router = renderOnboarding()
     const user = userEvent.setup()
 
-    expect(screen.getByText('Hapi 1 nga 5')).toBeInTheDocument()
+    expect(screen.getByText('Hapi 1 nga 6')).toBeInTheDocument()
     expect(progress()).toHaveAttribute('aria-valuenow', '1')
     expect(screen.getByRole('heading', { level: 1, name: 'Gjuha dhe pesha' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Shqip' })).toHaveAttribute('aria-pressed', 'true')
@@ -60,7 +60,7 @@ describe('hapat e parë', () => {
     expect(screen.queryByRole('button', { name: 'Mbrapa' })).not.toBeInTheDocument()
     await toDays(user, '80,5')
 
-    expect(screen.getByText('Hapat 2 dhe 3 nga 5')).toBeInTheDocument()
+    expect(screen.getByText('Hapat 2 dhe 3 nga 6')).toBeInTheDocument()
     expect(progress()).toHaveAttribute('aria-valuenow', '3')
     const days = screen.getByRole('group', { name: 'Ditët e stërvitjes' })
     expect(within(days).getAllByRole('button').map((day) => day.textContent)).toEqual(['H', 'M', 'M', 'E', 'P', 'Sh', 'D'])
@@ -76,19 +76,37 @@ describe('hapat e parë', () => {
 
     // Hapi 4 (V32): objektivat dalin sapo plotësohen gjinia, gjatësia dhe aktiviteti.
     expect(screen.getByRole('heading', { level: 1, name: 'Objektivat e tua' })).toBeInTheDocument()
-    expect(screen.getByText('Hapi 4 nga 5')).toBeInTheDocument()
+    expect(screen.getByText('Hapi 4 nga 6')).toBeInTheDocument()
     expect(progress()).toHaveAttribute('aria-valuenow', '4')
     expect(screen.queryByRole('region', { name: 'Objektivat e tua' })).not.toBeInTheDocument()
+    // V95: pa "Më vonë"; "Të miat" është parazgjedhja dhe pa të dhënat hapi nuk kalon.
+    expect(screen.queryByRole('button', { name: 'Më vonë' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Të miat' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Zgjidh gjininë, gjatësinë dhe aktivitetin, ose merr Planin e Jimit.')
+    expect(screen.getByRole('heading', { level: 1, name: 'Objektivat e tua' })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Burrë' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Gjatësia, cm'), '185')
     await user.click(screen.getByRole('radio', { name: /^Ulur/ }))
     expect(screen.getByRole('region', { name: 'Objektivat e tua' })).toHaveTextContent('Stërvitje2 800kcalPushim2 520kcalProteina161 gçdo ditë')
     expect(screen.getByText('Me peshën 80,5 kg nga hapi 1. Vlerësim, korrigjohet çdo javë.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Zgjidh programin' })).toBeInTheDocument()
-    expect(screen.getByText('Hapi 5 nga 5')).toBeInTheDocument()
+    // Hapi 5 (V94): dy pyetjet e "Si ha ti", të parazgjedhura (4 vakte, në mbrëmje).
+    expect(screen.getByRole('heading', { level: 1, name: 'Si ha ti' })).toBeInTheDocument()
+    expect(screen.getByText('Hapi 5 nga 6')).toBeInTheDocument()
     expect(progress()).toHaveAttribute('aria-valuenow', '5')
+    expect(screen.getByRole('button', { name: '4 vakte' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Në mbrëmje, të gjitha njëherësh' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/vlen nga nesër/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '5 vakte' }))
+    await user.click(screen.getByRole('button', { name: 'Gjatë ditës, vakt pas vakti' }))
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Zgjidh programin' })).toBeInTheDocument()
+    expect(screen.getByText('Hapi 6 nga 6')).toBeInTheDocument()
+    expect(progress()).toHaveAttribute('aria-valuenow', '6')
     const programmes = screen.getByRole('radiogroup', { name: 'Programi' })
     expect(within(programmes).getAllByRole('radio')).toHaveLength(1)
     expect(within(programmes).getByRole('radio', { name: /Shortcut to Size/ })).toHaveAttribute('aria-checked', 'true')
@@ -118,7 +136,15 @@ describe('hapat e parë', () => {
     })
     expect(await trainingSnapshot(store)).toMatchObject({ label: 'Java 0', plan: { dayNumber: 1 } })
     const { readTargetsProfile } = await import('@/data/targets-profile')
-    expect(await readTargetsProfile(store)).toMatchObject({ sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'gain', from: expect.any(String) })
+    await vi.waitFor(async () => expect(await readTargetsProfile(store)).toMatchObject({ sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'gain', from: expect.any(String), choice: null }))
+    // Vaktet e hapit 5 vlejnë që nga dita e parë, jo nga nesër.
+    const { MEAL_SETS, mealPlanOn, readSchedule } = await import('@/data/schedule-settings')
+    const { currentFoodDate } = await import('@/data/nutrition')
+    await vi.waitFor(async () => expect((await readSchedule(store)).plan.logging).toBe('day'))
+    const today = await currentFoodDate(store, new Date())
+    const removed = mealPlanOn((await readSchedule(store)).plan, today).removed
+    expect(removed).toEqual(expect.arrayContaining(['breakfast_2', 'bedtime']))
+    expect(removed.filter((meal) => MEAL_SETS[5].includes(meal))).toEqual([])
   })
 
   it('"Ndërto timin": ndërtuesi brenda hapave; "Ruaj programin" i mbyll me programin e ndërtuar', async () => {
@@ -126,8 +152,15 @@ describe('hapat e parë', () => {
     const user = userEvent.setup()
     await toDays(user, '82')
     await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
-    // "Më vonë": objektivat mbeten te plani i Jimit.
-    await user.click(screen.getByRole('button', { name: 'Më vonë' }))
+    // "Plani i Jimit" (V95): totalet e planit, pa të dhëna të tjera; hapi 5 kalohet me parazgjedhjet.
+    await user.click(screen.getByRole('radio', { name: 'Plani i Jimit' }))
+    expect(screen.getByText('Totalet e planit të Jimit, për 72,6–90,7 kg, pa shkallëzim sipas peshës. I ndryshon kur të duash te Ushqimi.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Gjatësia, cm')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    // Hapi 5 me "Plani i Jimit": vetëm pyetja e regjistrimit; vaktet mbeten ato të planit.
+    expect(screen.getByText('Një pyetje. Vaktet mbeten ato të planit të Jimit; i ndryshon kur të duash te Ushqimi.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '4 vakte' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
     await user.click(screen.getByRole('button', { name: /^Ndërto timin/ }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Ndërto programin tënd' })).toBeInTheDocument()
@@ -149,6 +182,10 @@ describe('hapat e parë', () => {
     expect((await store.all('user_settings'))[0]?.onboarded_at).toBeTruthy()
     const { trainingSnapshot } = await import('@/data/training')
     expect(await trainingSnapshot(store)).toMatchObject({ programName: 'Upper/Lower 4 ditë', plan: { blockName: 'Bazat', week: 1, dayName: 'Sipër A' } })
+    const { readTargetsProfile } = await import('@/data/targets-profile')
+    const { readSchedule } = await import('@/data/schedule-settings')
+    await vi.waitFor(async () => expect((await readTargetsProfile(store)).choice).toBe('jim'))
+    await vi.waitFor(async () => expect((await readSchedule(store)).plan.logging).toBe('evening'))
   })
 
   it('gjuha ndryshon menjëherë tekstet e hapave dhe ruhet në telefon', async () => {
@@ -159,13 +196,13 @@ describe('hapat e parë', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Language and weight' })).toBeInTheDocument()
     expect(language.get()).toBe('en')
     expect(window.localStorage.getItem('th-language')).toBe('en')
-    expect(screen.getByText('Step 1 of 5')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
     await user.type(screen.getByLabelText('Weight today'), '80.5')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Days and times' })).toBeInTheDocument()
-    expect(screen.getByText('Steps 2 and 3 of 5')).toBeInTheDocument()
+    expect(screen.getByText('Steps 2 and 3 of 6')).toBeInTheDocument()
     const days = screen.getByRole('group', { name: 'Training days' })
     expect(within(days).getAllByRole('button').map((day) => day.textContent)).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
     expect(screen.getByRole('button', { name: 'Monday' })).toHaveAttribute('aria-pressed', 'true')
@@ -175,12 +212,22 @@ describe('hapat e parë', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Your targets' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /^Sitting/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose your sex, height and activity, or take Jim’s plan.')
+    await user.click(screen.getByRole('radio', { name: 'Jim’s plan' }))
+    expect(screen.getByText('The totals of Jim’s plan, for 72.6–90.7 kg, not scaled to your weight. Change them any time in Food.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'How you eat' })).toBeInTheDocument()
+    expect(screen.getByText('Step 5 of 6')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'In the evening, all at once' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
 
     expect(screen.getByRole('heading', { level: 1, name: 'Choose your programme' })).toBeInTheDocument()
     expect(screen.getByText('12 weeks + Week 0 · Jim Stoppani')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start the programme' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Vazhdo|Hapi|Zgjidh programin|stërvitje/)
 
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     await user.click(screen.getByRole('button', { name: 'Back' }))
     await user.click(screen.getByRole('button', { name: 'Back' }))
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -196,7 +243,7 @@ describe('hapat e parë', () => {
     await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
     expect(screen.getByLabelText('Pesha sot')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Pesha sot')).toHaveAccessibleDescription(/mes 30 dhe 300 kg/)
-    expect(screen.getByText('Hapi 1 nga 5')).toBeInTheDocument()
+    expect(screen.getByText('Hapi 1 nga 6')).toBeInTheDocument()
   })
 
   it('pesha nuk vjen e mbushur: nis nga 80 kg me prekjen e parë dhe ndryshon me 0,5 kg', async () => {

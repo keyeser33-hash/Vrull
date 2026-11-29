@@ -6,15 +6,18 @@ import { DayHero, FoodHeader } from '@/components/food/day-summary'
 import { useFoodToast } from '@/components/food/use-food-toast'
 import { MealSheet } from '@/components/food/meal-sheet'
 import { SupplementsSheet, SupplementStrip } from '@/components/food/supplement-strip'
+import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { InsightCard } from '@/components/ui/insight-card'
 import { store, useLocalQuery } from '@/data/app-data'
 import { currentFoodDate, type NutritionDay, nutritionDay, removeDiaryEntry } from '@/data/nutrition'
 import { readSchedule } from '@/data/schedule-settings'
+import { readTargetsProfile } from '@/data/targets-profile'
 import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { planCard } from '@/lib/plan-card'
 import type { MealKey } from '@/nutrition/meals'
 import { JIM_RANGE_KG } from '@/nutrition/targets'
 import { FoodFactCard } from './learn-cards'
@@ -49,7 +52,7 @@ export function NutritionPage() {
     const today = await currentFoodDate(store, now)
     const last = shiftDate(today, 1)
     const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? (asked > last ? last : asked) : today
-    return { today, day: await nutritionDay(store, date, now), logging: (await readSchedule(store)).plan.logging }
+    return { today, day: await nutritionDay(store, date, now), logging: (await readSchedule(store)).plan.logging, jimChosen: (await readTargetsProfile(store)).choice === 'jim' }
   }, [now.getTime(), asked])
   // Pas shtimit nga shporta (Shto ushqim) vjen `location.state.added`: njoftimi "U shtua te <vakti>" me "Zhbëj", që heq regjistrimet.
   useEffect(() => {
@@ -81,7 +84,7 @@ export function NutritionPage() {
       </div>
     )
   }
-  const { day, today, logging } = view
+  const { day, today, logging, jimChosen } = view
   // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye; të tjerët poshtë ditës.
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
   const closeLink = day.isToday || (day.date === shiftDate(today, -1) && day.meals.some((meal) => meal.status !== 'done' && meal.status !== 'skipped')) ? <CloseDayLink day={day} /> : null
@@ -93,6 +96,7 @@ export function NutritionPage() {
       <FoodHeader day={day} today={today} onGo={(date) => go(date, today)} />
       <DayHero day={day} onToast={show} />
       {logging === null && day.isToday ? <SetupCard /> : null}
+      {logging !== null && day.isToday && !day.planCustom && !jimChosen ? <PlanCard /> : null}
       {logging === 'evening' ? closeLink : null}
       <SupplementStrip day={day} onOpenList={() => open({ suplementet: '1' })} onToast={show} />
       <DayTimeline day={day} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} after={fact && factMeal ? { meal: factMeal, node: <FoodFactCard entry={fact} /> } : null} />
@@ -122,6 +126,41 @@ function SetupCard() {
       <b className="font-semibold">{t('foodday.setup.card')}</b>
       <br />
       {t('foodday.setup.cardText')}
+    </InsightCard>
+  )
+}
+
+/**
+ * Pas përgjigjes te "Si ha ti" (V94): fton te Plani im sa kohë plani është ende ai i Jimit. Nuk del për kë ka zgjedhur
+ * "Plani i Jimit" te Objektivat; "Jo tani" e heq në këtë telefon.
+ */
+function PlanCard() {
+  const { t } = useI18n()
+  const [hidden, setHidden] = useState(() => planCard.dismissed())
+  if (hidden) return null
+  return (
+    <InsightCard
+      icon={null}
+      actions={
+        <>
+          <Link to="/ushqimi/plani" className={buttonVariants({ variant: 'secondary', ground: 'card' })}>
+            {t('foodday.plan.cardAction')}
+          </Link>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              planCard.dismiss()
+              setHidden(true)
+            }}
+          >
+            {t('foodday.plan.cardLater')}
+          </Button>
+        </>
+      }
+    >
+      <b className="font-semibold">{t('foodday.plan.card')}</b>
+      <br />
+      {t('foodday.plan.cardText')}
     </InsightCard>
   )
 }

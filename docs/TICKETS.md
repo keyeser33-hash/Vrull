@@ -299,6 +299,20 @@ Vendimet e miratuara më 26.11.2026 pas bordeve 1–3, 7, 13 dhe 22 të kanavac�
 
 **Gjendja (26.11.2026, 20:10), lëshimi 0.30.0:** "po" e përdoruesit; ikonat (V67) dhe vala 1 (V68–V73, porcionet shqip) te `main` me fast-forward. Prova e plotë e Android-it 45876981343 e gjelbër te `04354bc`; pa migrim (`user_settings.meal_plan`). Minutat: repo-ja është publike, ndaj vlerësimi i `actions-usage.mjs` nuk vlen si ndalesë (fjala e përdoruesit).
 
+## Hapat e parë · "Si ha ti" dhe objektivat pa "Më vonë" (V94, V95)
+
+Dega `feat/hapat-e-pare-ushqimi`. Dy pyetjet e hapura të Valës 1, të vendosura më 29.11.2026 ("a" e përdoruesit për të dy rekomandimet).
+
+| Pjesa | Vendimi | Gjendja |
+|---|---|---|
+| "Si ha ti" si hapi 5 nga 6 | V94 | Ndërtuar: `routes/food-setup-fields.tsx` (fushat e përbashkëta me `/ushqimi/nisja`), ekrani `ushqimi` te `onboarding.tsx`; vaktet ruhen me `saveFoodSetup` si të ndryshuara dje, që të vlejnë nga dita e parë |
+| Me "Plani i Jimit" vetëm mënyra e regjistrimit | V94 | Ndërtuar: `saveFoodLogging` te `schedule-settings.ts`; vaktet mbeten ato të planit. Shtesë e ndërtimit, pret miratimin |
+| Karta "Plani yt është ende ai i Jimit" | V94 | Ndërtuar: `PlanCard` te `nutrition.tsx`, `lib/plan-card.ts` ("Jo tani" mbahet në telefon) |
+| Hapi 4 pa "Më vonë" | V95 | Ndërtuar: burimi "Të miat" ose "Plani i Jimit" te `TargetsStep`; pa të dhënat hapi thotë çfarë mungon; `setTargetsChoice` në mbyllje |
+| Prova e Android-it | V94, V95 | Skripti kalon hapin 4 me "Plani i Jimit" dhe hapin 5 me "Gjatë ditës", që vaktet dhe rikujtuesit e pjesëve të tjera të mbeten si më parë |
+
+Pa SQL: gjithçka ruhet te `user_settings` (`reminders.targets_source`, `meal_plan`).
+
 ## Vala 4b · Miqtë: sfidat, "Së fundi" dhe "Bravo" (V89–V93)
 
 Dega `feat/vala-4b-sfidat`, mbi `feat/vala-4a-miqte`. U ndërtua pas "vazhdo me ndërtimin" me rekomandimet e propozuara; V89, V91, V92 dhe V93 i miratoi përdoruesi më 29.11.2026 bashkë me lëshimin (V90 është vendimi i tij i së njëjtës ditë).

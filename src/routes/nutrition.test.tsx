@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -368,5 +368,31 @@ describe('Ushqimi', () => {
     expect(await screen.findByText('Llogarit objektivat e tua')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Llogarit' })).toHaveAttribute('href', '/ushqimi/objektivat')
     expect(screen.getByRole('link', { name: 'Objektivat' })).toHaveAttribute('href', '/ushqimi/objektivat')
+  })
+
+  it('karta e Planit tim (V94): del pas përgjigjes te "Si ha ti" sa kohë plani është i Jimit; "Jo tani" e heq; jo me "Plani i Jimit"', async () => {
+    const { saveFoodLogging } = await import('@/data/schedule-settings')
+    const { setTargetsChoice } = await import('@/data/targets-profile')
+    window.localStorage.clear()
+    await renderPage()
+    // Pa përgjigje: karta e dy pyetjeve, jo ajo e planit.
+    expect(await screen.findByText('Bëje Ushqimin tëndin')).toBeInTheDocument()
+    expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
+    await saveFoodLogging(data.store, 'day')
+    expect(await screen.findByText('Plani yt është ende ai i Jimit')).toBeInTheDocument()
+    expect(screen.queryByText('Bëje Ushqimin tëndin')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Hap Planin tim' })).toHaveAttribute('href', '/ushqimi/plani')
+    await userEvent.click(screen.getByRole('button', { name: 'Jo tani' }))
+    expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
+    cleanup()
+
+    // Me "Plani i Jimit" te Objektivat plani i Jimit është zgjedhja, ndaj karta nuk del.
+    window.localStorage.clear()
+    await setTargetsChoice(data.store, 'jim', TODAY)
+    await renderPage()
+    await timeline()
+    expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bëje Ushqimin tëndin')).not.toBeInTheDocument()
+    window.localStorage.clear()
   })
 })

@@ -1,7 +1,7 @@
 import { createDatabase } from './db'
 import { nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
-import { mealPlanOn, moveMealTimes, readSchedule, saveFoodSetup, saveSchedule, setMealSkipped, SKIPPED_DAYS_KEPT, setTrainingTime, skippedOn, trainingTimeOn } from './schedule-settings'
+import { mealPlanOn, moveMealTimes, readSchedule, saveFoodLogging, saveFoodSetup, saveSchedule, setMealSkipped, SKIPPED_DAYS_KEPT, setTrainingTime, skippedOn, trainingTimeOn } from './schedule-settings'
 import { createLocalStore } from './store'
 
 // Oraret e përdoruesit (V35, V2-E2-06).
@@ -204,6 +204,22 @@ describe('nisja e Ushqimit', () => {
     // Ditë stërvitjeje: të njëjtat katër, pa vaktet rreth stërvitjes.
     const thursday = await nutritionDay(store, '2026-12-10', at('2026-12-10', '10:00'))
     expect(thursday.meals.map((meal) => meal.meal).sort()).toEqual(['breakfast_1', 'dinner', 'lunch', 'snack_pm'])
+  })
+
+  it('vetëm mënyra e regjistrimit (V94, hapat e parë me "Plani i Jimit"): vaktet mbeten ato të planit', async () => {
+    const store = await setup()
+    const before = await nutritionDay(store, '2026-12-09', at('2026-12-09', '10:00'))
+    await saveFoodLogging(store, 'evening')
+    const schedule = await readSchedule(store)
+    expect(schedule.plan.logging).toBe('evening')
+    expect(schedule.plan.removed).toEqual([])
+    expect((await nutritionDay(store, '2026-12-09', at('2026-12-09', '10:00'))).meals.map((meal) => meal.meal)).toEqual(before.meals.map((meal) => meal.meal))
+  })
+
+  it('vaktet e hapave të parë (V94) vlejnë që nga dita e parë kur ruhen si të ndryshuara dje', async () => {
+    const store = await setup()
+    await saveFoodSetup(store, { meals: 4, logging: 'evening' }, '2026-12-07')
+    expect((await nutritionDay(store, '2026-12-08', at('2026-12-08', '10:00'))).meals.map((meal) => meal.meal)).toEqual(['breakfast_1', 'lunch', 'snack_pm', 'dinner'])
   })
 
   it('tre dhe pesë vakte', async () => {
