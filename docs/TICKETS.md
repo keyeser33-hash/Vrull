@@ -301,7 +301,7 @@ Vendimet e miratuara më 26.11.2026 pas bordeve 1–3, 7, 13 dhe 22 të kanavac�
 
 ## Vala 4b · Miqtë: sfidat, "Së fundi" dhe "Bravo" (V89–V93)
 
-Dega `feat/vala-4b-sfidat`, mbi `feat/vala-4a-miqte`. U ndërtua pas "vazhdo me ndërtimin" me rekomandimet e propozuara; V89, V91, V92 dhe V93 presin miratimin e përdoruesit para lëshimit (V90 është vendimi i tij i 29.11.2026).
+Dega `feat/vala-4b-sfidat`, mbi `feat/vala-4a-miqte`. U ndërtua pas "vazhdo me ndërtimin" me rekomandimet e propozuara; V89, V91, V92 dhe V93 i miratoi përdoruesi më 29.11.2026 bashkë me lëshimin (V90 është vendimi i tij i së njëjtës ditë).
 
 | Pjesa | Vendimi | Gjendja |
 |---|---|---|
@@ -312,6 +312,8 @@ Dega `feat/vala-4b-sfidat`, mbi `feat/vala-4a-miqte`. U ndërtua pas "vazhdo me 
 **Para lëshimit, nga përdoruesi:** SQL `supabase/migrations/20261129030000_friend_challenges.sql`, pastaj prova `supabase/tests/friends_rls.sql` (tani mbulon 4a dhe 4b) me `failed = 0`. Pa SQL-në, sfida mbetet "4 stërvitje këtë javë" dhe "Bravo" nuk ruhet; pjesa tjetër e Miqve punon.
 
 **Gjendja (29.11.2026):** prova te `friends/challenge.test.ts`, `data/friends.test.ts`, `routes/friends.test.tsx`. Parë live në 390 px, OLED / Natë / Ditë, me miq prove: Miqtë me "Së fundi" dhe "Sfidat javore"; zgjedhja e një sfide dhe "Bravo" u provuan kundrejt mock-ut.
+
+**Lëshimi 0.33.0 (29.11.2026, 03:50):** "i kam bërë të gjitha dhe jam dakort për lëshimin" i përdoruesit: SQL e 4b, prova e lejeve dhe miratimi i V89, V91, V92 dhe V93. Me SELECT u panë katër tabelat `friend_*` me RLS, 11 rregullat dhe asnjë mbetje prove; rreshtin e provës (`passed`, `failed`) e pa vetëm përdoruesi. 4a dhe 4b te `main` me fast-forward. Prova e plotë e Android-it 46214581136 e gjelbër te `b41421a`. Mbetet prova e parë me një llogari të dytë.
 
 ## Vala 4a · Miqtë: miku hyn dhe sheh javën (V84–V88)
 
