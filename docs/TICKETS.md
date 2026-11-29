@@ -313,6 +313,8 @@ Dega `feat/vala-4a-miqte`. Etapa 4 (SPEC §0.4) ndahet në dy: 4a (ftesa, java b
 
 **Para lëshimit, nga përdoruesi:** (1) SQL `supabase/migrations/20261129020000_friends.sql` te SQL Editor; (2) prova `supabase/tests/friends_rls.sql` te SQL Editor, me `failed = 0`; (3) "po" për publikimin e `invite-redeem` me `verify_jwt` të fikur. Pa (1) faqja Miqtë tregon "Miqtë duan internet"; pa (3) hyrja me kod thotë "Nuk u krye".
 
+**Gjendja (29.11.2026, 02:30):** SQL-në e nisi përdoruesi; me SELECT u panë dy tabelat me RLS, gjashtë rregullat dhe lejet (anon pa asnjë). `invite-redeem` u publikua me "po"-në e tij (versioni 1, `verify_jwt` i fikur); tri thirrje me kode që nuk ekzistojnë kthyen 404 `invalid_code` dhe 400 `weak_password`, pa krijuar llogari. Mbetet: rreshti i provës `friends_rls.sql` nga përdoruesi dhe prova me një llogari të dytë.
+
 **Gjendja (29.11.2026):** prova te `friends/card.test.ts`, `data/friends.test.ts`, `routes/friends.test.tsx`, `routes/login.test.tsx`, `functions/invite-redeem/logic.test.ts`. Parë live në 390 px, OLED / Natë / Ditë, me miq prove te `tools/live-check/mock.js`: Miqtë, profili, "Fto një mik". Pa parë live: hyrja me kod. Prova e vërtetë me një llogari të dytë bëhet pas SQL-së dhe funksionit.
 
 ## Vala 3 · Rikujtuesit dhe progresi (V79–V83)
