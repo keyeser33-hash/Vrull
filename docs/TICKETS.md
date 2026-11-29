@@ -306,7 +306,7 @@ Dega `feat/hapat-e-pare-ushqimi`. Dy pyetjet e hapura të Valës 1, të vendosur
 | Pjesa | Vendimi | Gjendja |
 |---|---|---|
 | "Si ha ti" si hapi 5 nga 6 | V94 | Ndërtuar: `routes/food-setup-fields.tsx` (fushat e përbashkëta me `/ushqimi/nisja`), ekrani `ushqimi` te `onboarding.tsx`; vaktet ruhen me `saveFoodSetup` si të ndryshuara dje, që të vlejnë nga dita e parë |
-| Me "Plani i Jimit" vetëm mënyra e regjistrimit | V94 | Ndërtuar: `saveFoodLogging` te `schedule-settings.ts`; vaktet mbeten ato të planit. Shtesë e ndërtimit, pret miratimin |
+| Me "Plani i Jimit" vetëm mënyra e regjistrimit | V94 | Ndërtuar: `saveFoodLogging` te `schedule-settings.ts`; vaktet mbeten ato të planit. Shtesë e ndërtimit, miratuar më 29.11.2026 |
 | Karta "Plani yt është ende ai i Jimit" | V94 | Ndërtuar: `PlanCard` te `nutrition.tsx`, `lib/plan-card.ts` ("Jo tani" mbahet në telefon) |
 | Hapi 4 pa "Më vonë" | V95 | Ndërtuar: burimi "Të miat" ose "Plani i Jimit" te `TargetsStep`; pa të dhënat hapi thotë çfarë mungon; `setTargetsChoice` në mbyllje |
 | Prova e Android-it | V94, V95 | Skripti kalon hapin 4 me "Plani i Jimit" dhe hapin 5 me "Gjatë ditës", që vaktet dhe rikujtuesit e pjesëve të tjera të mbeten si më parë |
@@ -314,6 +314,8 @@ Dega `feat/hapat-e-pare-ushqimi`. Dy pyetjet e hapura të Valës 1, të vendosur
 Pa SQL: gjithçka ruhet te `user_settings` (`reminders.targets_source`, `meal_plan`).
 
 **Gjendja (29.11.2026, 05:30):** PR #7, CI e gjelbër te `893c429`. Prova: `onboarding.test.tsx`, `schedule-settings.test.ts`, `nutrition.test.tsx`, `plan-card.test.ts`; e plota lokale 2 365 nga 2 366 (ra vetëm roja e orës te prova e re, e ndrequr me `store.now()`). Parë live në 390 px, OLED / Natë / Ditë: hapi 4 (bosh me gabimin, "Të miat" për 60 kg: 120 g proteinë, "Plani i Jimit"), hapi 5 (dy pyetje; një me Jimin), Ushqimi pas hapave me 4 vakte që nga dita e parë dhe kartën e Planit tim. Prova e Android-it 46221784620: `instalimi` me hapat e rinj kaloi; ra `njoftimi` te "sinkronizimi i setit nga njoftimi" (MESIMET, e njohur), dhe përsëritja vetëm e `njoftimi` + `anglishtja` (46222822928) kaloi. Pa ndryshim versioni; pret miratimin e shtesës së V94 dhe "po"-në e lëshimit.
+
+**Lëshimi 0.34.0 (29.11.2026, 05:15):** "po për planin e jimit dhe po për lëshimin" i përdoruesit. Pa SQL. CI e gjelbër te `0bec7c1`; prova e Android-it si më sipër (46221784620 dhe përsëritja 46222822928). `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.34.0.
 
 ## Vala 4b · Miqtë: sfidat, "Së fundi" dhe "Bravo" (V89–V93)
 
