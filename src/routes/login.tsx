@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useId, useLayoutEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
@@ -9,14 +10,24 @@ import { useI18n } from '@/i18n/use-i18n'
 import { APP_NAME } from '@/lib/app-name'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
+import { InviteEntry } from './invite-entry'
 
 // Hyrja (SPEC §3a, bordi "Hyrja · Hyr", V2-E1-17): logoja me emrin, titulli, emaili dhe fjalëkalimi,
-// "Hyr" në fund. Llogaria krijohet nga admini; "Kam një kod ftese" vjen me Etapën 4 (bordi
-// "Hyrja · Ftesa"). Pas hyrjes, porta (gate.tsx) e çon app-in te marrja e të dhënave dhe te hapat e parë.
+// "Hyr" në fund. Llogaria e pronarit krijohet nga admini; miku hyn me "Kam një kod ftese" (V84, `?ftesa=1`,
+// `invite-entry.tsx`). Pas hyrjes, porta (gate.tsx) e çon app-in te marrja e të dhënave dhe te hapat e parë.
 
 const fieldClass = cn(inputClass, 'h-button text-[17px]')
 
 export function LoginPage() {
+  const [params] = useSearchParams()
+  // Gjuha ndjek telefonin edhe te hyrja me kod.
+  useLayoutEffect(() => {
+    followDeviceLanguage(language)
+  }, [])
+  return params.get('ftesa') === '1' ? <InviteEntry /> : <SignIn />
+}
+
+function SignIn() {
   const { t } = useI18n()
   const errorId = useId()
   const [email, setEmail] = useState('')
@@ -25,11 +36,6 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const online = useOnline()
-
-  // Para se të ketë llogari, gjuha ndjek telefonin (kur s'është zgjedhur më parë); para vizatimit, pa dridhje.
-  useLayoutEffect(() => {
-    followDeviceLanguage(language)
-  }, [])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -120,7 +126,9 @@ export function LoginPage() {
           <Button type="submit" variant="primary" size="xl" disabled={busy || !email.trim() || !password}>
             {t(busy ? 'entry.login.busy' : 'entry.login.submit')}
           </Button>
-          <p className="mt-2.5 text-center type-caption text-muted-foreground">{t('entry.login.inviteOnly')}</p>
+          <Link to="/hyrja?ftesa=1" replace className="min-h-touch content-center text-center text-sm font-medium text-muted-foreground underline underline-offset-4">
+            {t('entry.invite.open')}
+          </Link>
         </div>
       </form>
     </div>
@@ -128,7 +136,7 @@ export function LoginPage() {
 }
 
 /** Etiketa e bordit (`label`, gri) mbi fushën; fusha merr id-në nga etiketa. */
-function LabelledField({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+export function LabelledField({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId()
   return (
     <div className="flex flex-col gap-2">

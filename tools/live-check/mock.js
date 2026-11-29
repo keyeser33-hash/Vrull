@@ -62,6 +62,25 @@
     }
     if (path.indexOf('/functions/v1/') === 0) return json(200, {})
     if (path.indexOf('/rest/v1/rpc/') === 0) return json(200, null)
+    // Miqtë (vala 4a): dy miq prove dhe karta ime në kujtesë, që renditja dhe profili të shihen të mbushur.
+    if (path === '/rest/v1/friend_cards') {
+      if (method !== 'GET') {
+        var mine = Array.isArray(data) ? data[0] : data
+        if (mine) window.__friendCards = (window.__friendCards || []).filter(function (row) { return row.user_id !== mine.user_id }).concat([mine])
+        return json(201, [])
+      }
+      var day = function (offset) { var d = new Date(Date.now() - offset * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
+      var seed = function (id, name, offsets, streak) {
+        return { user_id: id, name: name, updated_at: new Date().toISOString(), payload: { program: 'Shortcut to Size · Java 3', streakWeeks: streak, recordsTotal: 7, sessions: offsets.map(function (o) { return { date: day(o), dayName: 'Shpinë, biceps, bark', minutes: 52, sets: 27 } }), records: [{ exercise: 'Bench Press', weightKg: 60, reps: 10, e1rmKg: 80, date: day(offsets[0]) }] } }
+      }
+      return json(200, [seed('mik-a', 'Arbri', [0, 1, 2], 3), seed('mik-d', 'Dea', [1], 0)].concat(window.__friendCards || []))
+    }
+    if (path === '/rest/v1/friend_invites') {
+      if (method === 'GET') return json(200, window.__friendInvites || [])
+      if (method === 'DELETE') { window.__friendInvites = []; return json(200, []) }
+      window.__friendInvites = [{ id: 'ftesa-1', code: data.code, expires_at: data.expires_at, used_at: null }]
+      return json(201, [])
+    }
     if (path.indexOf('/rest/v1/') === 0) {
       if (method === 'GET' || method === 'HEAD') return json(200, [])
       if (method === 'DELETE') return json(200, [])

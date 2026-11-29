@@ -299,6 +299,22 @@ Vendimet e miratuara më 26.11.2026 pas bordeve 1–3, 7, 13 dhe 22 të kanavac�
 
 **Gjendja (26.11.2026, 20:10), lëshimi 0.30.0:** "po" e përdoruesit; ikonat (V67) dhe vala 1 (V68–V73, porcionet shqip) te `main` me fast-forward. Prova e plotë e Android-it 45876981343 e gjelbër te `04354bc`; pa migrim (`user_settings.meal_plan`). Minutat: repo-ja është publike, ndaj vlerësimi i `actions-usage.mjs` nuk vlen si ndalesë (fjala e përdoruesit).
 
+## Vala 4a · Miqtë: miku hyn dhe sheh javën (V84–V88)
+
+Dega `feat/vala-4a-miqte`. Etapa 4 (SPEC §0.4) ndahet në dy: 4a (ftesa, java bashkë, profili) dhe 4b (sfidat, "Bravo", "Së fundi").
+
+| Pjesa | Vendimi | Gjendja |
+|---|---|---|
+| Ftesa dhe hyrja me kod | V84 | Ndërtuar: `friend_invites`, funksioni `supabase/functions/invite-redeem` (logjika te `logic.ts`), `friend-invite.tsx` (`/miqte/fto`), `invite-entry.tsx` (`/hyrja?ftesa=1`) |
+| Një grup, karta për miqtë | V85, V86 | Ndërtuar: `friend_cards`, `src/friends/card.ts` (`parseCard`, `rankWeek`), `src/data/friends.ts` (`myCardPayload`, `loadFriends`), `friendsRemote` te `app-data.ts` |
+| Java bashkë | V87 | Ndërtuar: `friends.tsx` |
+| Profili i mikut | V86 | Ndërtuar: `friend-profile.tsx` (`/miqte/:friendId`) |
+| Emri te miqtë | V88 | Ndërtuar te hyrja me kod dhe te faqja Miqtë. Ndryshim nga propozimi: jo te hapat e parë dhe te Cilësimet, sepse emri ruhet vetëm te `friend_cards` |
+
+**Para lëshimit, nga përdoruesi:** (1) SQL `supabase/migrations/20261129020000_friends.sql` te SQL Editor; (2) prova `supabase/tests/friends_rls.sql` te SQL Editor, me `failed = 0`; (3) "po" për publikimin e `invite-redeem` me `verify_jwt` të fikur. Pa (1) faqja Miqtë tregon "Miqtë duan internet"; pa (3) hyrja me kod thotë "Nuk u krye".
+
+**Gjendja (29.11.2026):** prova te `friends/card.test.ts`, `data/friends.test.ts`, `routes/friends.test.tsx`, `routes/login.test.tsx`, `functions/invite-redeem/logic.test.ts`. Parë live në 390 px, OLED / Natë / Ditë, me miq prove te `tools/live-check/mock.js`: Miqtë, profili, "Fto një mik". Pa parë live: hyrja me kod. Prova e vërtetë me një llogari të dytë bëhet pas SQL-së dhe funksionit.
+
 ## Vala 3 · Rikujtuesit dhe progresi (V79–V83)
 
 Dega `feat/vala-3-rikujtuesit`. Rikujtuesit e zgjuar (V37) ekzistonin: vala shton kohën përpara, mënyrat e ujit, "Mbyll ditën" dhe njoftimin e dytë të stërvitjes.

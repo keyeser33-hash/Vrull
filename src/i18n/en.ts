@@ -25,6 +25,7 @@ import * as videos from './areas/videos'
 import * as week from './areas/week'
 import * as after from './areas/after'
 import * as foodday from './areas/foodday'
+import * as friends from './areas/friends'
 import * as foodsearch from './areas/foodsearch'
 import * as learn from './areas/learn'
 import type { base as sqBase, Translation } from './sq'
@@ -81,14 +82,6 @@ const base: TranslationOf<typeof sqBase> = {
   'form.time.earlier': '{label} {minutes} minutes earlier',
   'form.time.later': '{label} {minutes} minutes later',
 
-  'friends.emptyTitle': 'Train together with friends',
-  'friends.emptyIntro': 'In a coming version, this is where you will see:',
-  'friends.invites': 'Invites',
-  'friends.invitesText': 'A friend joins with an invite code that works for 7 days.',
-  'friends.challenges': 'Challenges',
-  'friends.challengesText': 'Ready-made weekly ones or ones a friend creates, with a leaderboard.',
-  'friends.shared': 'Workouts and records',
-  'friends.sharedText': 'Friends see your workouts, records and streaks. Your weight, measurements and food stay yours.',
 
   'body.backToProgress': 'Back to Progress',
 
@@ -309,6 +302,7 @@ export const en: Translation = {
   ...lighter.en,
   ...daymode.en,
   ...foodday.en,
+  ...friends.en,
   ...after.en,
   ...foodsearch.en,
   ...learn.en,

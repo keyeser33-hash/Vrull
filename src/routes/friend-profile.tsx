@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router'
+import { BackHeader } from '@/components/layout/page'
+import { surfaceClass } from '@/components/ui/surface'
+import { friendsRemote, store, useAuth } from '@/data/app-data'
+import { type FriendsView, loadFriends } from '@/data/friends'
+import { initials, weekCount } from '@/friends/card'
+import { programDayName } from '@/i18n/domain'
+import { useI18n } from '@/i18n/use-i18n'
+import { cn } from '@/lib/cn'
+
+// Profili i mikut (V86; bordet "20 · Profili i mikut" dhe "21 · Çfarë shohin miqtë" te kanavaca "Vrull - Propozimi
+// UX"): tri numra (stërvitjet e javës, vargu, rekordet), stërvitjet dhe rekordet e fundit, dhe çfarë mbetet
+// private. Profili im hapet njësoj, që të shoh si më shohin të tjerët.
+
+export function FriendProfilePage() {
+  const { t, fmt } = useI18n()
+  const { userId } = useAuth()
+  const { friendId } = useParams()
+  const [view, setView] = useState<FriendsView | null>(null)
+  useEffect(() => {
+    if (userId) void loadFriends(friendsRemote, store, userId).then(setView)
+  }, [userId])
+
+  const card = view?.cards.find((entry) => entry.userId === friendId) ?? null
+  const back = <BackHeader title={card?.name ?? t('tab.friends')} subtitle={card?.program || undefined} fallback="/miqte" back={t('friends.profile.back')} />
+  if (!view) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy>
+        {back}
+        <div aria-hidden className="h-24 rounded-xl bg-surface" />
+        <div aria-hidden className="h-40 rounded-xl bg-surface" />
+      </div>
+    )
+  }
+  if (!card) {
+    return (
+      <div className="flex flex-col gap-4">
+        {back}
+        <p className="type-body text-muted-foreground">{t('friends.profile.missing')}</p>
+      </div>
+    )
+  }
+  const mine = card.userId === userId
+  const week = weekCount(card, view.monday)
+  const stats: [string, number, string][] = [
+    [t('friends.profile.week'), week, t('friends.profile.weekUnit', { count: week })],
+    [t('friends.profile.streak'), card.streakWeeks, t('friends.profile.streakUnit', { count: card.streakWeeks })],
+    [t('friends.profile.records'), card.recordsTotal, t('friends.profile.recordsUnit')],
+  ]
+  const day = (date: string) => fmt.date(new Date(`${date}T12:00:00`))
+  return (
+    <div className="flex flex-col gap-[18px]">
+      {back}
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-lg font-bold">
+          {initials(card.name)}
+        </span>
+        <dl className="grid flex-1 grid-cols-3 gap-2">
+          {stats.map(([label, value, unit]) => (
+            <div key={label} className={cn(surfaceClass, 'flex flex-col rounded-lg px-2.5 py-2')}>
+              <dt className="type-caption text-muted-foreground">{label}</dt>
+              <dd className="flex flex-col">
+                <span className="type-display-s tabular-nums">{value}</span>
+                <span className="type-caption text-muted-foreground">{unit}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <section aria-labelledby="friend-sessions" className="flex flex-col gap-2">
+        <h2 id="friend-sessions" className="type-label text-muted-foreground">
+          {t('friends.profile.sessions')}
+        </h2>
+        {card.sessions.length === 0 ? (
+          <p className="type-body text-muted-foreground">{t('friends.profile.noSessions')}</p>
+        ) : (
+          <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
+            {card.sessions.slice(0, 5).map((session, index) => (
+              <li key={`${session.date}-${index}`} className="flex flex-col border-b border-subtle px-3.5 py-2.5 last:border-b-0">
+                <span className="type-body-strong">{programDayName(t, session.dayName)}</span>
+                <span className="type-caption text-muted-foreground tabular-nums">
+                  {day(session.date)} · {session.minutes === null ? t('friends.profile.sessionNoTime', { sets: session.sets }) : t('friends.profile.session', { minutes: session.minutes, sets: session.sets })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {card.records.length > 0 ? (
+        <section aria-labelledby="friend-records" className="flex flex-col gap-2">
+          <h2 id="friend-records" className="type-label text-muted-foreground">
+            {t('friends.profile.lastRecords')}
+          </h2>
+          <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
+            {card.records.map((record, index) => (
+              <li key={`${record.exercise}-${index}`} className="flex items-center justify-between gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate type-body-strong">{record.exercise}</span>
+                  <span className="type-caption text-muted-foreground tabular-nums">{t('friends.profile.record', { weight: fmt.number(record.weightKg), reps: record.reps, e1rm: fmt.unit(record.e1rmKg, 'kg') })}</span>
+                </span>
+                <span className="shrink-0 type-caption text-muted-foreground">{day(record.date)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="friend-private" className="flex flex-col gap-1">
+        <h2 id="friend-private" className="type-label text-muted-foreground">
+          {t('friends.profile.private')}
+        </h2>
+        <p className="type-body text-muted-foreground">{mine ? t('friends.profile.privateMine') : t('friends.profile.privateText', { name: card.name })}</p>
+      </section>
+    </div>
+  )
+}

@@ -7,11 +7,14 @@ import { LoginPage } from './login'
 const auth = vi.hoisted(() => ({
   signIn: vi.fn(async (_email: string, _password: string) => ({ ok: true }) as { ok: true } | { ok: false; message: string }),
 }))
-vi.mock('@/data/app-data', () => ({ auth }))
+const friendsRemote = vi.hoisted(() => ({
+  redeem: vi.fn(async (_request: { code: string; email: string; password: string; name: string }) => ({ ok: true }) as { ok: true } | { ok: false; problem: string }),
+}))
+vi.mock('@/data/app-data', () => ({ auth, friendsRemote }))
 
-function renderLogin() {
+function renderLogin(entry = '/hyrja') {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <LoginPage />
     </MemoryRouter>,
   )
@@ -40,7 +43,7 @@ describe('hyrja', () => {
     expect(screen.getByLabelText('Fjalëkalimi')).toHaveAttribute('type', 'password')
     expect(screen.getByRole('button', { name: 'Hyr' })).toBeInTheDocument()
     expect(screen.getByText('Hyrja e parë kërkon internet. Pastaj Vrull punon edhe pa të.')).toBeInTheDocument()
-    expect(screen.getByText('Llogaritë hapen vetëm me ftesë nga admini.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Kam një kod ftese' })).toHaveAttribute('href', '/hyrja?ftesa=1')
   })
 
   it('pa kod ftese deri te Etapa 4 dhe pa fjalë teknike', () => {
@@ -101,7 +104,7 @@ describe('hyrja', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
     expect(screen.getByRole('button', { name: 'Show password' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
-    expect(screen.getByText('Accounts are opened only by invitation from the admin.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'I have an invite code' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Hyr|Fjalëkalimi|Mirë se erdhe/)
   })
 
@@ -117,5 +120,27 @@ describe('hyrja', () => {
     phone = ['en-GB']
     renderLogin()
     expect(screen.getByRole('heading', { level: 1, name: 'Mirë se erdhe' })).toBeInTheDocument()
+  })
+
+  it('hyrja me kod ftese (V84): krijon llogarinë me kodin e pastruar dhe hyn; gabimi i kodit thuhet me fjalë', async () => {
+    const user = userEvent.setup()
+    friendsRemote.redeem.mockClear()
+    renderLogin('/hyrja?ftesa=1')
+    expect(screen.getByRole('heading', { level: 1, name: 'Hyr me kod ftese' })).toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: 'Krijo llogarinë' })
+    expect(submit).toBeDisabled()
+    await user.type(screen.getByLabelText('Kodi i ftesës'), 'abcd-efgh')
+    await user.type(screen.getByLabelText('Emri yt te miqtë'), ' Arbri ')
+    await user.type(screen.getByLabelText('Emaili'), 'arbri@example.com')
+    await user.type(screen.getByLabelText('Fjalëkalimi (të paktën 8 shenja)'), '1234567')
+    expect(submit).toBeDisabled()
+    await user.type(screen.getByLabelText('Fjalëkalimi (të paktën 8 shenja)'), '8')
+    friendsRemote.redeem.mockResolvedValueOnce({ ok: false, problem: 'used' })
+    await user.click(submit)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ky kod është përdorur. Kërko një të ri.')
+    expect(auth.signIn).not.toHaveBeenCalled()
+    await user.click(submit)
+    expect(friendsRemote.redeem).toHaveBeenLastCalledWith({ code: 'ABCDEFGH', email: 'arbri@example.com', password: '12345678', name: 'Arbri' })
+    await vi.waitFor(() => expect(auth.signIn).toHaveBeenCalledWith('arbri@example.com', '12345678'))
   })
 })

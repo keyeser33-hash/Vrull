@@ -7,6 +7,7 @@ import { decidePhase } from './phase'
 import { createSupabaseRemote } from './remote-supabase'
 import { createSyncScheduler } from './scheduler'
 import { createLocalStore, DEVICE_TABLE } from './store'
+import type { FriendsRemote, RedeemProblem } from './friends'
 import { supabase } from './supabase'
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 // Pjesët e AI-së ngarkohen kur përdoren (F6): analizuesit e përgjigjeve nuk i duhen nisjes së app-it.
@@ -596,4 +597,45 @@ export function useUpdateChecker(ready: boolean) {
       onInstallStatus: (listener) => later(nativeUpdater.onInstallStatus(listener)),
     })
   }, [ready, userId])
+}
+
+/**
+ * Miqtë (vala 4a, V84–V88): kartat dhe ftesat lexohen dhe shkruhen drejt te Supabase, jashtë bazës lokale; RLS
+ * lejon leximin e kartave të grupit dhe shkrimin vetëm të kartës sime. Hyrja me kod kalon nga funksioni
+ * `invite-redeem` (pa sesion).
+ */
+export const friendsRemote: FriendsRemote = {
+  async cards() {
+    const { data, error } = await supabase.from('friend_cards').select('user_id, name, payload, updated_at')
+    if (error) throw new Error(error.code ?? 'friend_cards')
+    return data ?? []
+  },
+  async saveCard({ userId, name, payload }) {
+    const { error } = await supabase.from('friend_cards').upsert({ user_id: userId, name, payload, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+    if (error) throw new Error(error.code ?? 'friend_cards')
+  },
+  async invites() {
+    const { data, error } = await supabase.from('friend_invites').select('id, code, expires_at, used_at').order('created_at', { ascending: false }).limit(20)
+    if (error) throw new Error(error.code ?? 'friend_invites')
+    return (data ?? []).map((row) => ({ id: String(row.id), code: String(row.code), expiresAt: String(row.expires_at), usedAt: (row.used_at as string | null) ?? null }))
+  },
+  async createInvite(code, expiresAt) {
+    const { error } = await supabase.from('friend_invites').insert({ code, expires_at: expiresAt })
+    if (error) throw new Error(error.code ?? 'friend_invites')
+  },
+  async removeInvite(id) {
+    const { error } = await supabase.from('friend_invites').delete().eq('id', id)
+    if (error) throw new Error(error.code ?? 'friend_invites')
+  },
+  async redeem(request) {
+    if (!navigator.onLine) return { ok: false, problem: 'offline' }
+    const { error } = await supabase.functions.invoke('invite-redeem', { body: request })
+    if (!error) return { ok: true }
+    if (error instanceof FunctionsHttpError) {
+      const body = (await (error.context as Response).json().catch(() => null)) as { error?: string } | null
+      const known: RedeemProblem[] = ['bad_request', 'weak_password', 'invalid_code', 'expired', 'used', 'full', 'email_taken']
+      return { ok: false, problem: known.find((problem) => problem === body?.error) ?? 'failed' }
+    }
+    return { ok: false, problem: error instanceof FunctionsFetchError ? 'offline' : 'failed' }
+  },
 }

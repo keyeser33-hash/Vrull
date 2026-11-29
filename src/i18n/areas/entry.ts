@@ -17,7 +17,6 @@ export const sq = {
   'entry.login.offline': 'Pa internet tani. Hyrja e parë kërkon internet; pastaj Vrull punon edhe pa të.',
   'entry.login.submit': 'Hyr',
   'entry.login.busy': 'Po hyn',
-  'entry.login.inviteOnly': 'Llogaritë hapen vetëm me ftesë nga admini.',
 
   // Marrja e të dhënave pas hyrjes, para hapave të parë.
   'entry.fetch.tagline': 'Çdo set të çon përpara.',
@@ -100,7 +99,6 @@ export const en: TranslationOf<typeof sq> = {
   'entry.login.offline': 'No internet right now. The first sign-in needs it; after that, Vrull works without it too.',
   'entry.login.submit': 'Sign in',
   'entry.login.busy': 'Signing in',
-  'entry.login.inviteOnly': 'Accounts are opened only by invitation from the admin.',
 
   'entry.fetch.tagline': 'Every set moves you forward.',
   'entry.fetch.status': 'Getting your data',

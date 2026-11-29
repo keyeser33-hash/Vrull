@@ -25,6 +25,7 @@ import * as videos from './areas/videos'
 import * as week from './areas/week'
 import * as after from './areas/after'
 import * as foodday from './areas/foodday'
+import * as friends from './areas/friends'
 import * as foodsearch from './areas/foodsearch'
 import * as learn from './areas/learn'
 import type { Messages, TranslationOf } from './translate'
@@ -86,14 +87,6 @@ export const base = {
   'form.time.later': '{label} {minutes} minuta më vonë',
 
   // Miqtë: bosh deri te Etapa 4 (V2-E4).
-  'friends.emptyTitle': 'Stërvitu bashkë me miqtë',
-  'friends.emptyIntro': 'Me një version të ardhshëm, këtu shfaqen:',
-  'friends.invites': 'Ftesat',
-  'friends.invitesText': 'Miku hyn me një kod ftese që vlen 7 ditë.',
-  'friends.challenges': 'Sfidat',
-  'friends.challengesText': 'Javore të gatshme ose të krijuara nga një mik, me renditje.',
-  'friends.shared': 'Stërvitjet dhe rekordet',
-  'friends.sharedText': 'Miqtë shohin stërvitjet, rekordet dhe vargjet. Pesha, matjet dhe ushqimi mbeten të tuat.',
 
   // Progresi: tekstet e ekranit janë te areas/progress.ts; kthimi te Progresi nga ekranet brenda tij.
   'body.backToProgress': 'Mbrapa te Progresi',
@@ -300,7 +293,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends }
 
 export const sq = {
   ...base,
@@ -330,6 +323,7 @@ export const sq = {
   ...lighter.sq,
   ...daymode.sq,
   ...foodday.sq,
+  ...friends.sq,
   ...after.sq,
   ...foodsearch.sq,
   ...learn.sq,
