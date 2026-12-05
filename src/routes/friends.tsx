@@ -32,6 +32,7 @@ export function FriendsPage() {
   const [params, setParams] = useSearchParams()
   const [view, setView] = useState<FriendsView | null>(null)
   const [busy, setBusy] = useState(false)
+  const [restoreFailed, setRestoreFailed] = useState(false)
 
   const load = useCallback(
     async (name?: string) => {
@@ -45,6 +46,18 @@ export function FriendsPage() {
     },
     [userId],
   )
+  const restore = async (friendId: string) => {
+    setRestoreFailed(false)
+    setBusy(true)
+    try {
+      await friendsRemote.restoreFriend(friendId)
+      setView(await loadFriends(friendsRemote, store, userId ?? ''))
+    } catch {
+      setRestoreFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
   // Leximi i parë: pa `busy`, sepse ekrani tregon skeletin derisa të vijë pamja.
   useEffect(() => {
     if (!userId) return
@@ -74,6 +87,18 @@ export function FriendsPage() {
         </p>
         <div aria-hidden className="h-36 rounded-xl bg-surface" />
         <div aria-hidden className="h-48 rounded-xl bg-surface" />
+      </div>
+    )
+  }
+
+  if (view.removedSelf) {
+    return (
+      <div className="flex flex-col gap-[18px]">
+        {header}
+        <section className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
+          <h2 className="type-display-s">{t('friends.removed.title')}</h2>
+          <p className="type-body text-muted-foreground">{t('friends.removed.text')}</p>
+        </section>
       </div>
     )
   }
@@ -223,6 +248,29 @@ export function FriendsPage() {
               )
             })}
           </ul>
+        </section>
+      ) : null}
+
+      {admin && view.removedCards.length > 0 ? (
+        <section aria-labelledby="friends-removed" className="flex flex-col gap-2">
+          <h2 id="friends-removed" className="type-label text-muted-foreground">
+            {t('friends.removed.section')}
+          </h2>
+          <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
+            {view.removedCards.map((card) => (
+              <li key={card.userId} className="flex items-center gap-3 border-b border-subtle px-3.5 py-2 last:border-b-0">
+                <span className="min-w-0 flex-1 truncate type-body-strong">{card.name}</span>
+                <Button variant="secondary" aria-label={t('friends.removed.restoreFor', { name: card.name })} disabled={busy || view.source !== 'live'} className="shrink-0 normal-case" onClick={() => void restore(card.userId)}>
+                  {t('friends.removed.restore')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {restoreFailed ? (
+            <p role="alert" className="type-caption text-muted-foreground">
+              {t('friends.removed.failed')}
+            </p>
+          ) : null}
         </section>
       ) : null}
 
