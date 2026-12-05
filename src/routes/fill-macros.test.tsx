@@ -85,7 +85,7 @@ async function seedFoods() {
 }
 
 const cards = async (name = 'Propozimet') => Array.from((await screen.findByRole('list', { name })).children) as HTMLElement[]
-const head = (card: HTMLElement) => /^\d+ kcal · \d+ g P/.exec(card.textContent ?? '')?.[0]
+const head = (card: HTMLElement) => /^\d+ kcal · \d+ g proteinë/.exec(card.textContent ?? '')?.[0]
 const bySource = (list: HTMLElement[], source: string) => list.find((card) => card.textContent?.includes(source))!
 const clearAll = () => Promise.all([data.db.foods.clear(), data.db.diary_entries.clear(), data.db.supplements.clear(), data.db.supplement_logs.clear(), data.db.meal_templates.clear(), data.db.nutrition_targets.clear()])
 
@@ -115,12 +115,12 @@ describe('Plotëso makrot', () => {
     const list = await cards()
     expect(list).toHaveLength(3)
     // Të gjitha mbushin proteinën; renditen sipas kalorive, nga më pak. Toni (1 kanoçe) mbushet me 40 g fileto.
-    expect(list.map((card) => head(card))).toEqual(['213 kcal · 46 g P', '240 kcal · 48 g P', '252 kcal · 47 g P'])
+    expect(list.map((card) => head(card))).toEqual(['213 kcal · 46 g proteinë', '240 kcal · 48 g proteinë', '252 kcal · 47 g proteinë'])
     expect(list[0]).toHaveTextContent('Ushqimet e tuaTon albacore1 kanoçe · 142 gFileto gjeli40 gMbush proteinën · mbeten 307 kcal')
     // Pluhuri: 2 lugë = 48 g proteinë, 240 kcal.
-    expect(bySource(list, 'Suplementet e tua')).toHaveTextContent('240 kcal · 48 g PSuplementet e tuaPluhur proteine2 scoop · 60 gMbush proteinën · mbeten 280 kcal')
+    expect(bySource(list, 'Suplementet e tua')).toHaveTextContent('240 kcal · 48 g proteinëSuplementet e tuaPluhur proteine2 lugë matëse · 60 gMbush proteinën · mbeten 280 kcal')
     // Plani im: 210 g fileto = 252 kcal dhe 47 g proteinë.
-    expect(bySource(list, 'Plani im')).toHaveTextContent('252 kcal · 47 g PPlani imFileto gjeli210 gMbush proteinën · mbeten 268 kcal')
+    expect(bySource(list, 'Plani im')).toHaveTextContent('252 kcal · 47 g proteinëPlani imFileto gjeli210 gMbush proteinën · mbeten 268 kcal')
     for (const card of list) expect(within(card).getByRole('button', { name: /^Shto në shportë: / })).toHaveTextContent('Shto në shportë')
     expect(screen.getByText(/^Llogaritur në telefon nga ushqimet e tua, Plani im dhe suplementet, pa AI\./)).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
@@ -171,7 +171,7 @@ describe('Plotëso makrot', () => {
     const router = await renderPage()
     const list = await cards()
     // Pa fileton: pluhuri (100 %, 240 kcal), kanoçja me tri feta bukë (98 %, 375 kcal), pastaj katër feta (kufiri i porcioneve).
-    expect(list.map((card) => head(card))).toEqual(['240 kcal · 48 g P', '375 kcal · 45 g P', '280 kcal · 11 g P'])
+    expect(list.map((card) => head(card))).toEqual(['240 kcal · 48 g proteinë', '375 kcal · 45 g proteinë', '280 kcal · 11 g proteinë'])
     await user.click(within(bySource(list, 'Ton albacore')).getByRole('button', { name: 'Shto në shportë: Ton albacore, Bukë integrale' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/ushqimi/shto/lunch'))
     expect(await screen.findByTestId('where')).toHaveTextContent('/ushqimi/shto/lunch?ndrysho=shporta')
@@ -303,8 +303,8 @@ describe('Plotëso makrot', () => {
     expect(screen.getByRole('button', { name: 'Back to Food' })).toBeInTheDocument()
     const list = await cards('Suggestions')
     const powder = bySource(list, 'Your supplements')
-    expect(powder).toHaveTextContent('240 kcal · 48 g PYour supplementsProtein powder2 scoops · 60 gCovers your protein · 280 kcal left')
-    expect(bySource(list, 'My plan')).toHaveTextContent('252 kcal · 47 g PMy planFileto gjeli210 gCovers your protein · 268 kcal left')
+    expect(powder).toHaveTextContent('240 kcal · 48 g proteinYour supplementsProtein powder2 scoops · 60 gCovers your protein · 280 kcal left')
+    expect(bySource(list, 'My plan')).toHaveTextContent('252 kcal · 47 g proteinMy planFileto gjeli210 gCovers your protein · 268 kcal left')
     expect(bySource(list, 'Your foods')).toHaveTextContent('Ton albacore1 kanoçe · 142 g')
     expect(within(powder).getByRole('button', { name: 'Add to basket: Protein powder' })).toHaveTextContent('Add to basket')
     expect(screen.getByText(/^Worked out on your phone from your foods, My plan and your supplements, without AI\./)).toBeInTheDocument()

@@ -2,7 +2,7 @@ import type { I18n } from '@/i18n'
 import type { Macros } from '@/nutrition/targets'
 
 // Tekstet e ushqimit sipas gjuhës (SPEC §0.3a, Gjuhët): "2 900 kcal" / "2,900 kcal", gramët me
-// hapësirë që nuk thyhet, makrot "P 40 · K 62 · Y 9 g" dhe koha relative e vaktit nga katalogu.
+// hapësirë që nuk thyhet, makrot "40 g proteinë · 62 g karbo · 9 g yndyrë" dhe koha relative e vaktit nga katalogu.
 
 type Texts = Pick<I18n, 't' | 'fmt'>
 

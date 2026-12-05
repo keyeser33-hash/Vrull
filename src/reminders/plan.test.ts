@@ -50,7 +50,7 @@ describe('rikujtuesit (§13)', () => {
     expect(items).toContain('07:30 Sot: Faza 1 · Java 2 · Stërvitja 3: Stërvitja 18:00')
     expect(items.filter((item) => item.startsWith('17:45') || item.startsWith('19:15'))).toEqual([
       '17:45 Para stërvitjes: Mollë, pluhur proteine · me pluhur proteine, kreatinë, beta-alaninë, betainë, BCAA',
-      '19:15 Pas stërvitjes: Karamele gummy · me kreatinë, beta-alaninë, betainë, BCAA, karnitinë, glutaminë, dekstrozë ose gummy',
+      '19:15 Pas stërvitjes: Karamele të buta · me kreatinë, beta-alaninë, betainë, BCAA, karnitinë, glutaminë, dekstrozë ose karamele',
     ])
   })
 
