@@ -108,7 +108,7 @@ function Blocks({ home }: { home: ActiveProgramHome }) {
       <div className="flex items-baseline justify-between gap-2">
         <span className="type-title font-extrabold">{label}</span>
         <span className="type-caption whitespace-nowrap text-muted-foreground tabular-nums">
-          {t('programme.weekOf', { current: home.weekNumber, total: home.totalWeeks })}
+          {home.weekNumber === 0 ? t('programme.techniqueThen', { total: home.totalWeeks }) : t('programme.weekOf', { current: home.weekNumber, total: home.totalWeeks })}
         </span>
       </div>
       <div

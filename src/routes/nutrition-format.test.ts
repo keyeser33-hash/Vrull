@@ -23,21 +23,22 @@ describe('tekstet e ushqimit', () => {
 
   it('makrot në një rresht', () => {
     const macros = { kcal: 495, proteinG: 40.2, carbsG: 61.6, fatG: 9.4 }
-    expect(macrosLine(sq, macros)).toBe('40 g proteinë · 62 g karbo · 9 g yndyrë')
-    expect(macrosLine(en, macros)).toBe('40 g protein · 62 g carbs · 9 g fat')
+    // Numri, njësia dhe fjala nuk ndahen në dy rreshta (pamja në 390 px, vala 0.35).
+    expect(macrosLine(sq, macros)).toBe(`40${NBSP}g${NBSP}proteinë · 62${NBSP}g${NBSP}karbo · 9${NBSP}g${NBSP}yndyrë`)
+    expect(macrosLine(en, macros)).toBe(`40${NBSP}g${NBSP}protein · 62${NBSP}g${NBSP}carbs · 9${NBSP}g${NBSP}fat`)
   })
 
   it('koha relative e vaktit', () => {
     const now = new Date('2026-12-07T12:40:00')
-    expect(relativeTime(sq, '13:00', now)).toBe('pas 20 min')
+    expect(relativeTime(sq, '13:00', now)).toBe(`pas 20${NBSP}min`)
     expect(relativeTime(sq, '12:40', now)).toBe('tani')
     expect(relativeTime(sq, '15:30', now)).toBe('pas 2 orë 50 min')
     expect(relativeTime(sq, '14:40', now)).toBe('pas 2 orë')
-    expect(relativeTime(sq, '12:10', now)).toBe('para 30 min')
-    expect(relativeTime(en, '13:00', now)).toBe('in 20 min')
+    expect(relativeTime(sq, '12:10', now)).toBe(`para 30${NBSP}min`)
+    expect(relativeTime(en, '13:00', now)).toBe(`in 20${NBSP}min`)
     expect(relativeTime(en, '13:40', now)).toBe('in 1 hr')
     expect(relativeTime(en, '15:30', now)).toBe('in 2 hr 50 min')
-    expect(relativeTime(en, '12:10', now)).toBe('30 min ago')
+    expect(relativeTime(en, '12:10', now)).toBe(`30${NBSP}min ago`)
     expect(relativeTime(en, '12:40', now)).toBe('now')
   })
 

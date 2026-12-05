@@ -2,6 +2,7 @@ import { localDate, localDay } from '@/lib/calendar'
 import { groupsOf } from '@/program/exercise-catalog'
 import type { DayStatus } from '@/program/overview'
 import type { HistorySet } from '@/program/loads'
+import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
 import { upcomingDates, workoutMinutes } from '@/program/week-plan'
 import type { WeekRef, WeekWeightRow } from '@/progress/week-weights'
@@ -82,6 +83,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   ])
   const { programId, overview, pointer, exercises } = view
   const current = overview.weeks[overview.currentWeek]
+  const counted = overview.weeks.filter((entry) => !isTechniqueBlock(entry.blockName))
   const today = localDate(now)
   const trainedToday = sessions.some((session) => session.status === 'completed' && session.ended_at && localDay(String(session.ended_at)) === today)
   const trainingDays = (settings?.training_days as number[] | undefined) ?? []
@@ -146,8 +148,9 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     source: program?.source === 'shortcut_to_size' ? 'shortcut_to_size' : 'custom',
     completed: pointer.completed,
     blocks,
-    weekNumber: overview.currentWeek + 1,
-    totalWeeks: overview.weeks.length,
+    // Java 0 (teknika) nuk numërohet: "java 1 nga 12" për Shortcut to Size, si te lista e programeve (V97b).
+    weekNumber: isTechniqueBlock(current.blockName) ? 0 : counted.indexOf(current) + 1,
+    totalWeeks: counted.length,
     week: {
       blockId: current.blockId,
       blockName: current.blockName,
