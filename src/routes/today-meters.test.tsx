@@ -64,20 +64,17 @@ describe('matësit e drejtpërdrejtë te Sot', () => {
     await act(() => language.set('sq'))
   })
 
-  it('kaloritë dhe proteina: çfarë mbetet, ngrënë / objektiv, një segment për vakt; të dyja hapin Ushqimin', async () => {
+  it('kaloritë dhe proteina: çfarë mbetet dhe ngrënë nga objektivi, me unazat; të dyja hapin Ushqimin', async () => {
     const store = await setup()
     await store.put('diary_entries', { date: '2026-11-08', meal: 'breakfast_1', food_id: null, grams: 100, kcal: 400, protein_g: 38, carbs_g: 30, fat_g: 10, logged_at: at(8, 11, 8).toISOString() })
     const router = await renderMeters()
     const calories = await screen.findByRole('link', { name: /^Kalori: 400 nga [\d\s]+\. Hap ushqimin$/ })
     expect(calories).toHaveAttribute('href', '/ushqimi')
-    expect(calories).toHaveTextContent(/^Kalori[\d\s]+kcal mbeten400 \/ [\d\s]+$/)
+    expect(calories).toHaveTextContent(/^[\d\s]+Kalorikcal mbeten$/)
     const protein = screen.getByRole('link', { name: /^Proteina: 38 nga \d+ g\. Hap ushqimin$/ })
-    expect(protein).toHaveTextContent(/^Proteina38 g \/ \d+ g1 nga \d+ vakte$/)
-    // Një segment për çdo vakt të orarit.
-    const { todayView } = await import('@/data/today')
-    const meals = (await todayView(store)).meals
-    expect(protein.querySelectorAll('.h-1')).toHaveLength(meals.length)
-    expect(protein.querySelectorAll('.bg-foreground')).toHaveLength(1)
+    expect(protein).toHaveTextContent(/^38gProteinanga \d+\sg$/)
+    // Unaza e proteinës është pjesërisht e mbushur (38 g nga objektivi).
+    expect(protein.querySelectorAll('circle')).toHaveLength(2)
     await userEvent.click(protein)
     await waitFor(() => expect(router.state.location.pathname).toBe('/ushqimi'))
   })
@@ -88,15 +85,15 @@ describe('matësit e drejtpërdrejtë te Sot', () => {
     await renderMeters()
     const button = await waterButton()
     expect(button).toHaveAccessibleName(/^0,0 nga \d,\d+ litra\. Shto 250 ml ujë\. Mbaje shtypur për sasi të tjera$/)
-    expect(button).toHaveTextContent(/^Uji0,0 L \/ \d,\d+\+250\sml$/)
+    expect(button).toHaveTextContent(/^0,0\+250\smlUjinga \d,\d+\sL$/)
     await user.click(button)
     expect(await screen.findByRole('status')).toHaveTextContent('U shtua 250 ml')
-    await waitFor(() => expect(button).toHaveTextContent(/^Uji0,25 L/))
+    await waitFor(() => expect(button).toHaveTextContent(/^0,25\+/))
     expect(await waterMl()).toBe(250)
     await user.click(screen.getByRole('button', { name: 'Zhbëj' }))
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
     expect(await waterMl()).toBe(0)
-    await waitFor(() => expect(button).toHaveTextContent(/^Uji0,0 L/))
+    await waitFor(() => expect(button).toHaveTextContent(/^0,0\+/))
   })
 
   it('uji: prekja shfaqet menjëherë, edhe kur shkrimi në bazë vonon; një prekje e dytë mbledh mbi të', async () => {
@@ -108,10 +105,10 @@ describe('matësit e drejtpërdrejtë te Sot', () => {
     const put = store.put.bind(store)
     store.put = ((table, values) => (table === 'water_logs' ? new Promise(() => {}) : put(table, values))) as LocalStore['put']
     await user.click(button)
-    expect(button).toHaveTextContent(/^Uji0,25 L/)
+    expect(button).toHaveTextContent(/^0,25\+/)
     expect(button).toHaveAccessibleName(/^0,25 nga /)
     await user.click(button)
-    expect(button).toHaveTextContent(/^Uji0,5 L/)
+    expect(button).toHaveTextContent(/^0,5\+/)
     expect(await waterMl()).toBe(0)
   })
 
@@ -159,11 +156,11 @@ describe('matësit e drejtpërdrejtë te Sot', () => {
     await act(() => language.set('en'))
     await renderMeters()
     const button = await screen.findByRole('button', { name: /litres\. Add 250 ml of water/ })
-    expect(button).toHaveTextContent(/^Water0\.0 L \/ \d\.\d+\+250\sml$/)
+    expect(button).toHaveTextContent(/^0\.0\+250\smlWaterof \d\.\d+\sL$/)
     await user.click(button)
     expect(await screen.findByRole('status')).toHaveTextContent('Added 250 ml')
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Calories: 0 of [\d,]+\. Open food$/ })).toHaveTextContent('kcal left')
-    expect(screen.getByRole('link', { name: /^Protein: 0 of \d+ g\. Open food$/ })).toHaveTextContent(/0 of \d+ meals$/)
+    expect(screen.getByRole('link', { name: /^Protein: 0 of \d+ g\. Open food$/ })).toHaveTextContent(/of \d+\sg$/)
   })
 })

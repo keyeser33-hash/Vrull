@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icons'
 import { InsightCard } from '@/components/ui/insight-card'
 import { ListRow } from '@/components/ui/list-row'
 import { ProgressBar } from '@/components/ui/progress-bar'
+import { Ring } from '@/components/ui/ring'
 import { QuickAdd } from '@/components/ui/quick-add'
 import { RirPicker } from '@/components/ui/rir-picker'
 import { RollingNumber } from '@/components/ui/rolling-number'
@@ -182,6 +183,18 @@ function ThemeShowcase({ theme }: { theme: Theme }) {
           <ProgressBar label="Proteina" value={96} target={180} unitName="gramë" />
           <ProgressBar label="Karbohidr." value={120} target={340} unitName="gramë" tone="data" />
           <ProgressBar label="Yndyrat" value={92} target={80} unitName="gramë" tone="sand" />
+        </div>
+        {/* Unazat (V96): prushi, uji (`data`) dhe dita e lodhur (`sand`), mbi faqe dhe në kartë. */}
+        <div className="flex items-center justify-around">
+          <Ring ratio={0.36} size={64} stroke={6} ground="page">
+            <span className="font-display text-xl leading-none font-extrabold tabular-nums">96</span>
+          </Ring>
+          <Ring ratio={0.42} size={64} stroke={6} tone="data" ground="page">
+            <span className="font-display text-xl leading-none font-extrabold tabular-nums">1,2</span>
+          </Ring>
+          <Ring ratio={1.2} size={64} stroke={6} tone="sand" ground="page">
+            <span className="font-display text-xl leading-none font-extrabold tabular-nums">3 400</span>
+          </Ring>
         </div>
         <WeekStrip days={WEEK} />
         {/* Numri që rrotullohet (E2-23): vetëm shifrat që ndryshojnë, 200 ms, 40 ms mes shifrave. */}

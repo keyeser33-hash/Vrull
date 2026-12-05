@@ -103,13 +103,14 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 
 | Komponenti | Përdorimi |
 |---|---|
-| `Button` (`button-variants.ts`) | `primary` prush (një për ekran), `size="lg"` 52 px në kartë, `size="xl"` 58 px në fund të ekranit, `tired` në ditë të lodhura (rërë); `secondary` i mbushur (`ground="card" | "page"`); `outline` me kufi `border`; `ghost`; `ink` mbi kartën me prush; `size="icon"` 44 × 44 me `aria-label` |
+| `Button` (`button-variants.ts`) | `primary` prush (një për ekran; i çaktivizuar gri `surface-2` me tekst `muted-foreground`, V96), `size="lg"` 52 px në kartë, `size="xl"` 58 px në fund të ekranit, `tired` në ditë të lodhura (rërë); `secondary` i mbushur (`ground="card" | "page"`); `outline` me kufi `border`; `ghost`; `ink` mbi kartën me prush; `size="icon"` 44 × 44 me `aria-label` |
 | `Stepper` | Pesha × përsëritjet e setit: numrat `display-hero`, i fundit që ndryshoi në `ember-text`, katër butona 52 px |
 | `RirPicker` | Pesë çipa 44 px me `aria-pressed`; i zgjedhuri në bojë, jo prush |
 | `ListRow` | Rreshti 56 px brenda `<ul>`: emri, detaji, vlera djathtas; i gjithë rreshti preket, veprimi brenda ka zonën e vet |
 | `StatTile` | Numri i madh me etiketë; `aria-label` me fjalë të plota; `tone="data"` |
 | `ProgressBar`, `ProgressTrack` | Shiriti 6 px kundrejt objektivit: gjurma (`track` mbi faqe, `surface-2` në kartë) dhe mbushja `ember`; te Ushqimi (0.23) të tri makrot janë `ember`, emri i dallon; `data` dhe `sand` mbeten për shiritat e tjerë (kufiri i AI-së `data`); mbi 100% e thotë me fjalë |
 | `Expand` (`expand.tsx`) | Rreshti → detaji: lista hapet në vend, 250 ms ease-out (rreshti i rrjetës 0fr → 1fr); e mbyllur jashtë lexuesit të ekranit dhe radhës së Tab-it; butoni mban `aria-expanded` |
+| `Ring` (`ring.tsx`) | Unaza kundrejt objektivit (V96): gjurma `surface-2` në kartë (`track` mbi faqe), mbushja `ember-text`, `data` (uji) ose `sand-text`; numri në mes nga thirrësi, `badge` mbi vijën poshtë pa shtuar lartësi; mbi 100% plot, fjalët pranë e thonë |
 | `RollingNumber` (`rolling-number.tsx`) | Numri që ndryshon: `value` dhe `format` (parazgjedhja `fmt.number`); teksti është ai i `fmt`, shifrat që ndryshuan rrotullohen (Lëvizja); lexuesi i ekranit dëgjon vetëm vlerën e fundit |
 | `InsightCard` | Rekordi ose sugjerimi (`insight`), gatishmëria e ulët (`tired`, me "Prano" dhe "Jo sot"); një në ekran |
 | `FactCard` | "A e dije?" me burim ose "Shpjeguar nga AI" |

@@ -161,9 +161,12 @@ function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal:
             <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{names ? t('foodday.unloggedWith', { items: names }) : t('food.status.missed')}</span>
           </button>
           {meal.template.length > 0 ? (
+            // Drejtimi A (05.12.2026): vaktet e kaluara pa shënuar kanë një buton të qetë (i mbushur, pa shkronja të mëdha),
+            // që prushi i vaktit të radhës të mbetet i vetmi veprim i fortë i ditës.
             <Button
-              variant="outline"
-              className="px-3.5 text-base"
+              variant="secondary"
+              ground="page"
+              className="px-3 font-text text-sm font-semibold tracking-normal normal-case"
               aria-label={t('foodday.asPlanFor', { meal: name })}
               onClick={() => {
                 void (async () => {
