@@ -277,6 +277,26 @@ Faktet e bordeve janë të vërteta, me burim të kontrolluar. Shënimi "Si ta k
 
 **Gjendja (15.11.2026, 22:30), lëshimi 0.26.0:** përdoruesi e bëri repo-n publike (Actions falas për repo-t publike) dhe tha "Kontrolloje tani". 0.25.0 nuk u publikua kurrë; 0.26.0 mban 0.25.0 plus V62 (programi dhe ushqimi si te PDF-ja). Para publikimit: pa çelësa në histori [V, kërkim me modele çelësash]; shembujt me 185 cm/88 kg te SPEC-u nuk thonë më "përdoruesi". Email-i i autorit mbetet te 30 commit-e të vjetra (rishkrimi i historisë vetëm me fjalën e përdoruesit). **Doli** [V]: nisja 43764491916 (prova e Android-it e gjelbër, APK-ja e nënshkruar, Release v0.26.0 me `TrainingHub-0.26.0.apk`, përditësimi brenda app-it i publikuar); CI 43764491901 e gjelbër.
 
+## Vala 0.35 · Rregullimet e auditimit (V96–V99)
+
+Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0): 1 problem i rëndë dhe rreth 15 të mesme. Përdoruesi zgjodhi më 05.12.2026 valën me pikat 1–8 dhe 11–12; pikat 9–10 (dy telefona njëkohësisht) mbeten për më vonë. Dega `claude/project-thread-l2a51a`, katër ndërtues paralelë (ushqimi, stërvitja, gjuha, miqtë) në worktree.
+
+| Pjesa | Vendimi | Gjendja |
+|---|---|---|
+| "Zhvendos te dje" e fshihte vaktin | V96d | Ndërtuar: `nutritionDay` nuk lë asnjë regjistrim jashtë; `sameMealOn` te `meal-move.ts` |
+| "U krye" te Mbyll ditën | V96a | Ndërtuar: kapërcen vaktet që u ka ardhur ora, "Zhbëj" te Ushqimi |
+| Njoftimi i mbrëmjes "1 vakt pa shënuar" | V96b | Ndërtuar: `reminders/plan.ts` numëron vetëm vaktet deri te ora e rikujtuesit |
+| Ditët e ushqimit 7 kundrejt 5 | V96c | Ndërtuar: `GOAL_DAYS` edhe te Progresi |
+| Seancat e harruara | V97a | Ndërtuar: `closeForgottenSessions`, nisur nga Sot |
+| Fushat e kuqe te "E bëra, po e shënoj" | V97c | Ndërtuar |
+| "Vazhdo stërvitjen" e ngadaltë | V97d | Ndërtuar: `activePointer`; live 0,15 s (auditimi: 7–11 s) |
+| "Java 0" dhe "java 1 nga 13" | V97b | Ndërtuar: `programProgress` dhe `activeProgramHome` pa Javën 0 |
+| Anglishtja dhe RIR/e1RM pa shpjegim | V98 | Ndërtuar: emrat shqip vetëm, makrot me fjalë, `term-hint.tsx` |
+| Heqja e një miku | V99a | Ndërtuar; migrimi `20261205120000_friend_removed.sql` pret përdoruesin (SQL Editor) |
+| Karta e mikut e vjetër | V99b | Ndërtuar: `card-refresh.ts` pas sinkronizimit |
+
+**Gjendja (05.12.2026, natë):** lint, 2 401 prova dhe build të gjelbra. Pamja live në 390 px (OLED, Ditë, anglisht): "Vazhdo stërvitjen" 146–152 ms, fushat neutrale, "?" i RIR-it 44 px, "U krye" me "Zhbëj", pa gabime në konsolë; dy gjetje të pamjes u ndreqën (Programi "java 1 nga 13", makrot që ndaheshin në dy rreshta). Rishikimi: aksi Standards/Spec dhe aksi Adversarial; të ndrequra: mbyllja e seancës së harruar vetëm nga Sot dhe pa kapërcim vetvetiu të seancës pa sete (P1 i "E bëra" për dje dhe §4), politikat kufizuese për shkrimet e të hequrit dhe kopja e grupit e fshirë, "U krye" pa vaktet që s'kanë ardhur dhe pa prekje të dyfishtë. Mbeten: (1) SQL e `friend_removed` nga përdoruesi dhe kontrolli me SELECT; (2) prova e Android-it; (3) [S] rikujtuesi i një vakti mund të vijë kur regjistrimi i tij i paplanifikuar del te ai vakt (vetëm pas ndryshimit me dorë të llojit të ditës); (4) [S] me dy telefona, seanca e harruar mund të mbyllet para se të vijnë setet e telefonit tjetër (pikat 9–10, të shtyra); (5) lëshimi pas pyetjes te përdoruesi.
+
 ## Vala 1 · Ushqimi (V68–V73)
 
 Vendimet e miratuara më 26.11.2026 pas bordeve 1–3, 7, 13 dhe 22 të kanavacës "Vrull - Propozimi UX". Dega `feat/vala-1-ushqimi` (mbi `feat/ikonat-ushqimit`).

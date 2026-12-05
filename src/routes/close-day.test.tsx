@@ -156,14 +156,19 @@ describe('Mbyll ditën', () => {
     // Sot: e njëjta gjë; pastaj "Zhbëj" (e njëjta thirrje si te Ushqimi) i kthen.
     const today = JSON.parse((await run('/ushqimi/mbyll')).textContent ?? 'null') as { skippedAll: { date: string; meals: string[] } }
     expect(today.skippedAll.date).toBe(TODAY)
-    expect(await open(TODAY)).toHaveLength(0)
+    // Vaktet që s'u ka ardhur ora (para gjumit) mbeten të hapura, si te rikujtuesi i mbrëmjes (V96b).
+    const { minutesInFoodDay } = await import('@/nutrition/food-day')
+    const later = (await open(TODAY)).map((meal) => meal.meal)
+    expect(later).toContain('bedtime')
+    expect(today.skippedAll.meals).not.toContain('bedtime')
+    for (const meal of await open(TODAY)) expect(meal.minutes).toBeGreaterThan(minutesInFoodDay(data.store.now(), TODAY))
     for (const meal of today.skippedAll.meals) await setMealSkipped(data.store, TODAY, meal as never, false)
-    expect((await open(TODAY)).length).toBe(today.skippedAll.meals.length)
+    expect((await open(TODAY)).length).toBe(today.skippedAll.meals.length + later.length)
     cleanup()
-    // Të gjitha të shënuara: vetëm kthen mbrapa, pa njoftim.
+    // Të gjitha ato që u ka ardhur ora të shënuara: vetëm kthen mbrapa, pa njoftim.
     await run('/ushqimi/mbyll')
     cleanup()
-    expect(await open(TODAY)).toHaveLength(0)
+    expect((await open(TODAY)).map((meal) => meal.meal)).toEqual(later)
     expect(JSON.parse((await run('/ushqimi/mbyll')).textContent ?? 'null')).toBeNull()
   })
 })

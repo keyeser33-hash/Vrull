@@ -144,6 +144,8 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
     // Para kartës: i hequri nuk shkruan dhe nuk lexon asgjë (V99a). Pa migrimin ende, lista është bosh.
     const removed = await remote.removed().catch(() => [] as string[])
     if (removed.includes(userId)) {
+      // Kopja e fundit hiqet: pa internet i hequri nuk sheh më kartat e grupit, dhe rifreskimi i kartës ndalet.
+      writeCache([])
       return { source: 'live', cards: [], myName: null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: true, removedCards: [] }
     }
     const isRemoved = (row: unknown) => removed.includes(String((row as { user_id?: unknown }).user_id))

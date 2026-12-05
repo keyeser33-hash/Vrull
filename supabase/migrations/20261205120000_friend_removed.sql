@@ -1,5 +1,6 @@
 -- Miqtë, V99a (auditimi i 04.12.2026): pronari heq një mik nga grupi. Vetëm shtesë; kërkon 20261129020000_friends.sql
--- dhe 20261129030000_friend_challenges.sql. Ndryshojnë vetëm politikat e leximit të tabelave të grupit.
+-- dhe 20261129030000_friend_challenges.sql. Ndryshojnë politikat e leximit të tabelave të grupit dhe
+-- shtohen politika kufizuese për shkrimet e të hequrit.
 --
 -- 1. friend_removed: kush është hequr nga grupi. Vetëm pronari (app_metadata.vrull_admin) shton, heq dhe i sheh të
 --    gjithë; i hequri sheh vetëm rreshtin e vet, që app-i i tij të tregojë "Nuk je më në grup" në vend të gabimit.
@@ -66,6 +67,18 @@ create policy cheers_select on public.friend_cheers for select to authenticated
     and not public.friend_is_removed(from_user)
     and not public.friend_is_removed(to_user)
   );
+
+-- Shkrimet: i hequri nuk shkruan më te grupi (karta, sfidat, "Bravo"). Politika kufizuese (restrictive) shtohen
+-- me AND te ato ekzistuese, ndaj politikat e 4a/4b mbeten siç janë.
+create policy cards_insert_not_removed on public.friend_cards as restrictive for insert to authenticated
+  with check (not public.friend_is_removed((select auth.uid())));
+create policy cards_update_not_removed on public.friend_cards as restrictive for update to authenticated
+  using (not public.friend_is_removed((select auth.uid())))
+  with check (not public.friend_is_removed((select auth.uid())));
+create policy challenges_insert_not_removed on public.friend_challenges as restrictive for insert to authenticated
+  with check (not public.friend_is_removed((select auth.uid())));
+create policy cheers_insert_not_removed on public.friend_cheers as restrictive for insert to authenticated
+  with check (not public.friend_is_removed((select auth.uid())));
 
 -- Prova pas nisjes (vetëm lexim; zëvendëso <ID> me id-në e një përdoruesi): shih docs/TICKETS.md, "Vala 0.35".
 -- select tablename, policyname, cmd from pg_policies

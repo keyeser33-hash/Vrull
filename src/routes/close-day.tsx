@@ -13,6 +13,7 @@ import { foodName, mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { minutesInFoodDay } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
 import { kcalText } from './nutrition-format'
 
@@ -28,6 +29,7 @@ const closed = (meal: MealSlot) => meal.status === 'done' || meal.status === 'sk
 export function CloseDayPage() {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const [finishing, setFinishing] = useState(false)
   const [params] = useSearchParams()
   const asked = params.get('data')
   const view = useLocalQuery(async () => {
@@ -57,10 +59,14 @@ export function CloseDayPage() {
   const protein = Math.round(day.totals.proteinG)
   const target = day.targets ? Math.round(day.targets.proteinG) : null
 
-  // "U krye" (V96a): vaktet që kanë mbetur pa shënuar kapërcehen (V71), me "Zhbëj" te Ushqimi; pa të tillë kthen mbrapa.
+  // "U krye" (V96a): vaktet pa shënuar që u ka ardhur ora kapërcehen (V71), me "Zhbëj" te Ushqimi; ato që vijnë më
+  // vonë sot (para gjumit) mbeten të hapura, si te rikujtuesi i mbrëmjes (V96b). Pa të tilla kthen mbrapa.
   const finish = () => {
-    const open = day.meals.filter((meal) => !closed(meal)).map((meal) => meal.meal)
+    if (finishing) return
+    const nowMinutes = day.isToday ? minutesInFoodDay(store.now(), day.date) : Infinity
+    const open = day.meals.filter((meal) => !closed(meal) && meal.minutes <= nowMinutes).map((meal) => meal.meal)
     if (open.length === 0) return void navigate(back)
+    setFinishing(true)
     void (async () => {
       for (const meal of open) await setMealSkipped(store, day.date, meal, true)
       void navigate(back, { state: { skippedAll: { date: day.date, meals: open } } })

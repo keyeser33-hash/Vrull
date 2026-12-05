@@ -19,7 +19,7 @@ import { useStrengths, useSuggestionPending } from './readiness-suggestion-state
 import { strengthLine } from './readiness-suggestion-text'
 import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
-import { AUTO_CLOSED_KEY, type AutoClosed, restartProgram, skipWorkout, type TrainingSnapshot } from '@/data/training'
+import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -144,6 +144,10 @@ function whenLine(view: TodayView, { t, fmt }: I18n): string {
 /** Seanca e harruar që u mbyll vetë (V97a): një rresht i shkurtër, që hiqet me "Në rregull". */
 function AutoClosedNotice() {
   const { t, fmt } = useI18n()
+  // Seancat e harruara mbyllen kur hapet Sot (V97a), jo brenda leximeve të programit.
+  useEffect(() => {
+    void closeForgottenSessions(store)
+  }, [])
   const closed = useLocalQuery(async () => ((await store.readDevice(AUTO_CLOSED_KEY)) as AutoClosed[] | undefined) ?? [], [])
   const last = closed?.at(-1)
   if (!last) return null
