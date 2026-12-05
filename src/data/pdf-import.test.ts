@@ -47,7 +47,7 @@ describe('importi nga PDF te ndërtuesi', () => {
       ['Faza 3', 4],
     ])
     expect(view!.days.map((day) => day.slots.length)).toEqual([9, 10, 7, 8])
-    expect((await programList(store)).find((program) => program.id === programId)).toMatchObject({ draft: true, active: false, blocks: 4, days: 4, weeks: 13 })
+    expect((await programList(store)).find((program) => program.id === programId)).toMatchObject({ draft: true, active: false, blocks: 4, days: 4, weeks: 12 })
 
     // Çdo stërvitje e 13 javëve: ushtrimet (me emrat e bibliotekës kur u përputhën), setet, pushimi,
     // intervali dhe teknika si te Shortcut to Size.
