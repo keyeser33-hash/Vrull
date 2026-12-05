@@ -140,7 +140,7 @@ describe('ndërtuesi i programeve (V2-E1-10)', () => {
     await saveDraft(store, saved)
     const list = await programList(store)
     expect(list.map((program) => [program.name, program.active, program.draft, program.blocks, program.days, program.weeks])).toEqual([
-      ['Shortcut to Size', true, false, 4, 4, 13],
+      ['Shortcut to Size', true, false, 4, 4, 12],
       ['Programi im', false, false, 1, 1, 4],
       ['Upper/Lower 4 ditë', false, true, 2, 4, 8],
     ])

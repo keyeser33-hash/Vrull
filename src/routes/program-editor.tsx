@@ -40,7 +40,7 @@ import {
   updateBlock,
 } from '@/data/program-editor'
 import { switchProgram } from '@/data/training'
-import { programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
+import { programBlockName, programDayName, programProgress } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { progressionIncrement, weightStep } from '@/program/loads'
@@ -201,8 +201,8 @@ export function ProgramsPage() {
 function ActiveCard({ program }: { program: ProgramSummary }) {
   const { t } = useI18n()
   const { pointer } = program
-  const week = pointer ? programWeekLabel(t, pointer) : null
-  const current = pointer ? Math.min(pointer.weekOfProgram, program.weeks) : 0
+  const progress = pointer ? programProgress(t, pointer, program.weeks) : null
+  const week = progress?.label ?? null
   return (
     <Link to={`/programi/editori/${program.id}`} className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-xl p-3.5', focusRing)}>
       <span className="flex items-start justify-between gap-2.5">
@@ -214,11 +214,11 @@ function ActiveCard({ program }: { program: ProgramSummary }) {
       </span>
       {pointer ? (
         <span className="flex flex-col gap-1.5">
-          <span role="img" aria-label={t('builder.programmes.progressLabel', { current, total: program.weeks })}>
-            <ProgressTrack ratio={pointer.completed ? 1 : (current - 1) / program.weeks} />
+          <span role="img" aria-label={progress?.aria}>
+            <ProgressTrack ratio={pointer.completed ? 1 : Math.max((progress?.current ?? 1) - 1, 0) / program.weeks} />
           </span>
           <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
-            {pointer.completed ? t('builder.programmes.completed') : t('builder.programmes.progress', { current, total: program.weeks })}
+            {pointer.completed ? t('builder.programmes.completed') : progress?.text}
           </span>
         </span>
       ) : null}

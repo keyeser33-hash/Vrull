@@ -293,7 +293,82 @@ async function loadProgram(store: LocalStore, programId: string) {
 /** Programi aktiv si model i motorit, me treguesin; null pa program aktiv. */
 export async function activeProgram(store: LocalStore) {
   const programId = (await settings(store))?.active_program_id as string | undefined
-  return programId ? loadProgram(store, programId) : null
+  if (!programId) return null
+  await closeForgotten(store, programId)
+  return loadProgram(store, programId)
+}
+
+/**
+ * Vetëm treguesi i programit aktiv, pa ndërtuar modelin e motorit (ushtrimet, slotet, mbishkrimet): fillimi i
+ * stërvitjes nuk i duhet planit, dhe "Po përgatis seancën" nuk pret më leximin e gjithë programit.
+ */
+async function activePointer(store: LocalStore) {
+  const programId = (await settings(store))?.active_program_id as string | undefined
+  if (!programId) return null
+  await closeForgotten(store, programId)
+  const [row, [state]] = await Promise.all([store.get('programs', programId), store.where('program_state', 'program_id', programId)])
+  if (!row || !state?.block_id || !state.day_id) return null
+  const pointer: Pointer = {
+    run: Number(state.run ?? 1),
+    blockId: String(state.block_id),
+    week: Number(state.week),
+    dayId: String(state.day_id),
+    completed: Boolean(state.completed_at),
+  }
+  return { row, state, pointer }
+}
+
+/** Pas sa orësh pa set një seancë e hapur konsiderohet e harruar (V97a). */
+export const FORGOTTEN_AFTER_HOURS = 12
+/** Çelësi i telefonit me seancat e mbyllura vetë, që Sot e tregon një herë (V97a). */
+export const AUTO_CLOSED_KEY = 'auto-closed-sessions'
+
+export interface AutoClosed {
+  id: string
+  date: string
+}
+
+/**
+ * Seanca e harruar (V97a): e hapur ku seti i fundit (ose, pa sete, nisja) është më i vjetër se 12 orë mbyllet vetë.
+ * Me sete mbyllet "completed" me `ended_at` = seti i fundit (jo tani, që kohëzgjatja të mos numërojë orët e harruara)
+ * dhe treguesi kalon përpara si te `finishWorkout`; pa sete mbyllet "skipped" dhe treguesi nuk lëviz (e njëjta
+ * stërvitje mbetet e radhës). Vetëm lokale dhe idempotente: një seancë e mbyllur nuk është më "in_progress".
+ */
+async function closeForgotten(store: LocalStore, programId: string) {
+  const now = store.now()
+  const limit = FORGOTTEN_AFTER_HOURS * 3_600_000
+  const open = (await store.where('workout_sessions', 'program_id', programId))
+    .filter((row) => row.status === 'in_progress')
+    .sort((a, b) => String(a.started_at ?? a.created_at).localeCompare(String(b.started_at ?? b.created_at)))
+  if (open.length === 0) return
+  const closed: AutoClosed[] = []
+  for (const session of open) {
+    const lastSet = (await store.where('set_logs', 'session_id', session.id)).map((row) => String(row.logged_at)).sort().at(-1)
+    const started = session.started_at ? String(session.started_at) : null
+    // Pa sete matet nga nisja, ose nga krijimi i rreshtit kur nisja është e prapambetur (seanca e së djeshmes).
+    const reference = lastSet ?? [started, session.created_at ? String(session.created_at) : null].filter((v): v is string => !!v).sort().at(-1)
+    if (!reference || now.getTime() - new Date(reference).getTime() <= limit) continue
+    if (!lastSet) {
+      await store.put('workout_sessions', { id: session.id, status: 'skipped', ended_at: now.toISOString() })
+    } else {
+      const endedAt = started && started > lastSet ? started : lastSet
+      await store.put('workout_sessions', { id: session.id, status: 'completed', ended_at: endedAt })
+      const loaded = await loadProgram(store, programId)
+      const matches =
+        loaded &&
+        !loaded.pointer.completed &&
+        session.run === loaded.pointer.run &&
+        session.block_id === loaded.pointer.blockId &&
+        session.week === loaded.pointer.week &&
+        session.day_id === loaded.pointer.dayId
+      if (loaded && matches) await moveForward(store, loaded, new Date(endedAt))
+      closed.push({ id: session.id, date: String(session.date).slice(0, 10) })
+    }
+  }
+  if (closed.length > 0) {
+    const seen = ((await store.readDevice(AUTO_CLOSED_KEY)) as AutoClosed[] | undefined) ?? []
+    await store.writeDevice(AUTO_CLOSED_KEY, [...seen, ...closed])
+  }
 }
 
 /** Seanca e nisur për treguesin e tanishëm, nëse ka. */
@@ -349,7 +424,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
 
 /** Nis stërvitjen e radhës, ose kthen atë që është nisur. */
 export async function startWorkout(store: LocalStore): Promise<string> {
-  const loaded = await activeProgram(store)
+  const loaded = await activePointer(store)
   if (!loaded) throw new Error('Nuk ka program aktiv.')
   const { row, state, pointer } = loaded
   const open = await openSession(store, row.id, pointer)
