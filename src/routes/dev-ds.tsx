@@ -184,7 +184,7 @@ function ThemeShowcase({ theme }: { theme: Theme }) {
           <ProgressBar label="Karbohidr." value={120} target={340} unitName="gramë" tone="data" />
           <ProgressBar label="Yndyrat" value={92} target={80} unitName="gramë" tone="sand" />
         </div>
-        {/* Unazat (V96): prushi, uji (`data`) dhe dita e lodhur (`sand`), mbi faqe dhe në kartë. */}
+        {/* Unazat (V100): prushi, uji (`data`) dhe dita e lodhur (`sand`), mbi faqe dhe në kartë. */}
         <div className="flex items-center justify-around">
           <Ring ratio={0.36} size={64} stroke={6} ground="page">
             <span className="font-display text-xl leading-none font-extrabold tabular-nums">96</span>
