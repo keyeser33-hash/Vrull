@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
+import { Sheet } from '@/components/layout/sheet'
+import { Button } from '@/components/ui/button'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
 import { type FriendsView, loadFriends } from '@/data/friends'
@@ -15,9 +17,13 @@ import { cn } from '@/lib/cn'
 
 export function FriendProfilePage() {
   const { t, fmt } = useI18n()
-  const { userId } = useAuth()
+  const { userId, admin } = useAuth()
+  const navigate = useNavigate()
   const { friendId } = useParams()
   const [view, setView] = useState<FriendsView | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (userId) void loadFriends(friendsRemote, store, userId).then(setView)
   }, [userId])
@@ -42,6 +48,17 @@ export function FriendProfilePage() {
     )
   }
   const mine = card.userId === userId
+  const remove = async () => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      await friendsRemote.removeFriend(card.userId)
+      navigate('/miqte', { replace: true })
+    } catch {
+      setFailed(true)
+      setBusy(false)
+    }
+  }
   const week = weekCount(card, view.monday)
   const stats: [string, number, string][] = [
     [t('friends.profile.week'), week, t('friends.profile.weekUnit', { count: week })],
@@ -114,6 +131,34 @@ export function FriendProfilePage() {
         </h2>
         <p className="type-body text-muted-foreground">{mine ? t('friends.profile.privateMine') : t('friends.profile.privateText', { name: card.name })}</p>
       </section>
+
+      {admin && !mine ? (
+        <Button variant="outline" size="lg" className="w-full text-danger" onClick={() => setConfirming(true)}>
+          {t('friends.remove.button')}
+        </Button>
+      ) : null}
+      {confirming ? (
+        <Sheet
+          title={t('friends.remove.title', { name: card.name })}
+          description={t('friends.remove.text', { name: card.name })}
+          onClose={() => setConfirming(false)}
+          footer={
+            <div className="flex flex-col gap-2">
+              {failed ? (
+                <p role="alert" className="type-caption text-muted-foreground">
+                  {t('friends.removed.failed')}
+                </p>
+              ) : null}
+              <Button variant="outline" size="lg" className="w-full border-transparent bg-danger text-background" disabled={busy} onClick={() => void remove()}>
+                {t('friends.remove.confirm', { name: card.name })}
+              </Button>
+              <Button variant="ghost" size="lg" className="w-full" onClick={() => setConfirming(false)}>
+                {t('friends.remove.cancel')}
+              </Button>
+            </div>
+          }
+        />
+      ) : null}
     </div>
   )
 }
