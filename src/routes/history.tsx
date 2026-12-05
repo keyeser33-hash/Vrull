@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { TermHint } from '@/components/ui/term-hint'
 import { BackHeader } from '@/components/layout/page'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { Button } from '@/components/ui/button'
@@ -437,7 +438,10 @@ function E1rmValue({ value, size }: { value: number | null; size: 'l' | 'm' }) {
   return (
     <span className="flex shrink-0 flex-col items-end">
       <span className={size === 'l' ? 'type-display-s tabular-nums' : 'font-display text-[22px] leading-none font-bold tabular-nums'}>{kg1(fmt, value)}</span>
-      <span className="text-xs text-muted-foreground">{t('history.e1rmKg')}</span>
+      <span className="flex items-center text-xs text-muted-foreground">
+        {t('history.e1rmKg')}
+        {size === 'l' ? <TermHint term="e1rm" className="-my-2.5" /> : null}
+      </span>
     </span>
   )
 }

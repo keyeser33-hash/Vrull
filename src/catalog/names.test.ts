@@ -3,8 +3,8 @@ import { catalogNames, catalogSavedName, sourceLabelOf, sourceLabelOfId } from '
 const common = { nameEn: 'Egg, whole, raw, fresh', nameSq: 'Vezë', nameSqChecked: false }
 
 describe('emrat e listës', () => {
-  it('shqip i pakontrolluar: emri shqip dhe anglishti krahas', () => {
-    expect(catalogNames('sq', common)).toEqual({ name: 'Vezë', aside: 'Egg, whole, raw, fresh' })
+  it('shqip i pakontrolluar: vetëm emri shqip, pa anglishten krahas (V98)', () => {
+    expect(catalogNames('sq', common)).toEqual({ name: 'Vezë', aside: null })
   })
 
   it('shqip i kontrolluar: vetëm emri shqip', () => {

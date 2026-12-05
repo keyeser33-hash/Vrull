@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { TermHint } from '@/components/ui/term-hint'
 import { LibraryPicker } from '@/components/forms/library-picker'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -338,8 +339,11 @@ function RecipeForm({
         {showRir ? (
           <div role="group" aria-labelledby="slot-rir" className="flex flex-col gap-2 border-b border-border pt-2.5 pb-3">
             <div className="flex items-baseline justify-between gap-2">
-              <span id="slot-rir" className="type-body-strong">
-                {t('builder.slot.rir')}
+              <span className="flex items-center gap-1">
+                <span id="slot-rir" className="type-body-strong">
+                  {t('builder.slot.rir')}
+                </span>
+                <TermHint term="rir" className="-my-2.5" />
               </span>
               {rirSource ? <SourceText source={rirSource} /> : null}
             </div>

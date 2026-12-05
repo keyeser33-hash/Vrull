@@ -23,8 +23,8 @@ describe('tekstet e ushqimit', () => {
 
   it('makrot në një rresht', () => {
     const macros = { kcal: 495, proteinG: 40.2, carbsG: 61.6, fatG: 9.4 }
-    expect(macrosLine(sq, macros)).toBe('P 40 · K 62 · Y 9 g')
-    expect(macrosLine(en, macros)).toBe('P 40 · C 62 · F 9 g')
+    expect(macrosLine(sq, macros)).toBe('40 g proteinë · 62 g karbo · 9 g yndyrë')
+    expect(macrosLine(en, macros)).toBe('40 g protein · 62 g carbs · 9 g fat')
   })
 
   it('koha relative e vaktit', () => {

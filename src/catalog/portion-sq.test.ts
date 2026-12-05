@@ -17,6 +17,17 @@ describe('emri shqip i porcionit', () => {
     ['1 serving ( 3 oz )', '1 porcion'],
     ['1 thigh without skin', '1 kofshë, pa lëkurë'],
     ['1 sandwich, any size', '1 sanduiç'],
+    ['1 scoop', '1 lugë matëse'],
+    ['1 regular', '1 copë e zakonshme'],
+    ['1 regular sandwich', '1 sanduiç i zakonshëm'],
+    ['1 stick', '1 shkop'],
+    ['1 chip', '1 çips'],
+    ['1 biscuit', '1 biskotë'],
+    ['1 spear', '1 kërcell'],
+    ['1 floweret', '1 kokërr'],
+    ['1 bean', '1 kokërr'],
+    ['1 roast', '1 copë'],
+    ['1 submarine', '1 sanduiç'],
   ])('%s → %s', (label, expected) => {
     expect(portionSq(label)).toBe(expected)
   })

@@ -1,3 +1,4 @@
+import { TermHint } from '@/components/ui/term-hint'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 
@@ -21,7 +22,12 @@ export function RirPicker({
   const { t } = useI18n()
   return (
     <fieldset className={cn('m-0 min-w-0 border-0 p-0', className)}>
-      <legend className="mb-2 p-0 type-caption text-muted-foreground">{t('ui.rir.legend')}</legend>
+      <legend className="mb-2 p-0 type-caption text-muted-foreground">
+        <span className="flex items-center gap-1">
+          {t('ui.rir.legend')}
+          <TermHint term="rir" className="-my-2.5" />
+        </span>
+      </legend>
       <div className="grid grid-cols-5 gap-1.5">
         {VALUES.map((option) => {
           const selected = value === option
