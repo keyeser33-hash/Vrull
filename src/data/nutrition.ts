@@ -1,7 +1,7 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
 import { localDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
-import { foodDate, minutesInFoodDay } from '@/nutrition/food-day'
+import { FOOD_DAY_LEAD_MINUTES, foodDate, minutesInFoodDay } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence } from '@/nutrition/supplements'
@@ -132,6 +132,11 @@ async function weightFor(store: LocalStore, date: string) {
   )
 }
 
+/** Vakti i planit më afër një çasti (minuta nga mesnata e ditës së ushqimit). */
+export function nearestMeal(planned: readonly { meal: MealKey; minutes: number }[], at: number): MealKey {
+  return planned.reduce((best, entry) => (Math.abs(entry.minutes - at) < Math.abs(best.minutes - at) ? entry : best)).meal
+}
+
 export async function nutritionDay(store: LocalStore, date: string, now: Date): Promise<NutritionDay> {
   const [profile, targetsProfile, schedule] = await Promise.all([readProfile(store), readTargetsProfile(store), readSchedule(store)])
   const [{ dayType, manual, saved }, measuredKg, entries, foods, supplements, supplementLogs] = await Promise.all([
@@ -169,8 +174,21 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
   const nowMinutes = minutesInFoodDay(now, date)
   const minutesByMeal = new Map(planned.map((entry) => [entry.meal, entry.minutes]))
   const skipped = skippedOn(schedule.plan, date)
+  // Asnjë regjistrim nuk bie: ai që ka vakt të paplanifikuar atë ditë (zhvendosur nga një ditë stërvitjeje,
+  // ose lloji i ditës ndryshuar) shkon te vakti i planit më afër në kohë, sipas orës kur u shënua.
+  const wakeMinutes = profile.wakeTime.split(':').reduce((sum, part, index) => sum + Number(part) * (index === 0 ? 60 : 1), 0)
+  const dayStart = Math.max(0, wakeMinutes - FOOD_DAY_LEAD_MINUTES)
+  const plannedKeys = new Set<string>(planned.map((entry) => entry.meal))
+  const slotOf = (row: LocalRow): string => {
+    if (plannedKeys.has(String(row.meal)) || planned.length === 0) return String(row.meal)
+    const logged = new Date(String(row.logged_at))
+    let at = logged.getHours() * 60 + logged.getMinutes()
+    if (Number.isNaN(at)) at = 0
+    if (at < dayStart) at += 1440
+    return nearestMeal(planned, at)
+  }
   const meals: MealSlot[] = planned.map(({ meal, time, minutes }) => {
-    const rows = entries.filter((row) => row.meal === meal).sort(byLoggedAt)
+    const rows = entries.filter((row) => slotOf(row) === meal).sort(byLoggedAt)
     const list = rows.map((row) => {
       const food = foodsById.get(String(row.food_id))
       return {

@@ -57,6 +57,16 @@ export function CloseDayPage() {
   const protein = Math.round(day.totals.proteinG)
   const target = day.targets ? Math.round(day.targets.proteinG) : null
 
+  // "U krye" (V96a): vaktet që kanë mbetur pa shënuar kapërcehen (V71), me "Zhbëj" te Ushqimi; pa të tillë kthen mbrapa.
+  const finish = () => {
+    const open = day.meals.filter((meal) => !closed(meal)).map((meal) => meal.meal)
+    if (open.length === 0) return void navigate(back)
+    void (async () => {
+      for (const meal of open) await setMealSkipped(store, day.date, meal, true)
+      void navigate(back, { state: { skippedAll: { date: day.date, meals: open } } })
+    })()
+  }
+
   return (
     <div className="flex min-h-full flex-col gap-4">
       <BackHeader title={day.isToday ? t('foodday.close.title') : t('foodday.close.titleYesterday')} subtitle={t('foodday.close.intro')} fallback={back} back={t('foodday.close.back')} />
@@ -82,7 +92,7 @@ export function CloseDayPage() {
         <p role="status" className="text-center type-caption text-muted-foreground">
           {left === 0 ? t('foodday.close.done') : t('foodday.close.left', { count: left })}
         </p>
-        <Button variant={left === 0 ? 'primary' : 'outline'} size="xl" className="w-full" onClick={() => void navigate(back)}>
+        <Button variant={left === 0 ? 'primary' : 'outline'} size="xl" className="w-full" onClick={() => finish()}>
           {t('foodday.close.finish')}
         </Button>
       </div>

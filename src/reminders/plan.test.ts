@@ -339,11 +339,16 @@ describe('vala 3: koha përpara, uji, mbyllja e ditës (V79–V82)', () => {
 
   it('V82: "Mbyll ditën" 90 minuta para gjumit kur ka vakte pa shënuar; prekja hap ekranin e asaj dite', () => {
     const close = day({ closeDay: { only: false } }).filter((item) => item.kind === 'close')
-    expect(close.map((item) => `${line(item)}: ${item.body}`)).toEqual(['21:30 Mbyll ditën: 7 vakte pa shënuar. Mbylli me nga një prekje.'])
+    expect(close.map((item) => `${line(item)}: ${item.body}`)).toEqual(['21:30 Mbyll ditën: 6 vakte pa shënuar. Mbylli me nga një prekje.'])
     expect(reminderRoute(close[0].key ?? null)).toBe('/ushqimi/mbyll?data=2026-12-09')
     // Të gjitha të shënuara ose të kapërcyera: pa njoftim.
     const all = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime'].map((meal) => `2026-12-09|${meal}`)
     expect(day({ closeDay: { only: false }, logged: { meals: all, supplements: [], water: {} } }).filter((item) => item.kind === 'close')).toHaveLength(0)
+    // V96b: vakti para gjumit (pas orës së njoftimit) nuk numërohet; kur mbetet vetëm ai, teksti pa numër.
+    const noBedtime = all.filter((key) => !key.endsWith('|bedtime'))
+    const rest = day({ closeDay: { only: false }, logged: { meals: noBedtime, supplements: [], water: {} } }).filter((item) => item.kind === 'close')
+    expect(rest.map((item) => item.body)).toEqual(['Shëno çfarë ngrëve sot dhe mbylle ditën me një prekje.'])
+    expect(rest[0].body).not.toContain('pa shënuar')
     // "Në mbrëmje" (V69): vaktet e ditës heshtin, mbetet vetëm mbyllja.
     const evening = day({ closeDay: { only: true } })
     expect(evening.filter((item) => item.kind === 'meal')).toHaveLength(0)
