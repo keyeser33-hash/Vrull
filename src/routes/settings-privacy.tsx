@@ -35,6 +35,12 @@ export function PrivacyPage() {
         </h2>
         <p className="m-0 type-body text-muted-foreground">{t('watch.privacy.body')}</p>
       </section>
+      <section aria-labelledby="privacy-music" className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-lg p-4')}>
+        <h2 id="privacy-music" className="type-title">
+          {t('musicLocal.privacy.title')}
+        </h2>
+        <p className="m-0 type-body text-muted-foreground">{t('musicLocal.privacy.body')}</p>
+      </section>
       <Group title={t('privacy.links.title')}>
         <LinkRow to="/cilesimet/llogaria" label={t('privacy.links.export')} detail={t('privacy.links.exportDetail')} />
         <LinkRow to="/cilesimet/llogaria" label={t('privacy.links.delete')} detail={t('privacy.links.deleteDetail')} />

@@ -38,10 +38,14 @@ describe('privatësia', () => {
       'Reklama dhe ndjekje',
       'Moti dhe qyteti',
       'Ora',
+      'Muzika ime',
       'Të dhënat e tua',
     ])
     // Ora (V131): mostrat e zemrës mbeten në telefon, pa miqtë, AI-në dhe mentorin.
     expect(screen.getByRole('heading', { level: 2, name: 'Ora' }).parentElement).toHaveTextContent('nuk i shohin miqtë, AI-ja ose mentori')
+    // Muzika ime (V137): skedarët mbeten në telefon, lista nuk sinkronizohet dhe fshihet me llogarinë.
+    const music = screen.getByRole('heading', { level: 2, name: 'Muzika ime' }).parentElement as HTMLElement
+    for (const what of ['mbeten në telefon', 'nuk sinkronizohet me Supabase', 'nuk hyn te eksporti', 'Fshihet bashkë me të dhënat lokale']) expect(music).toHaveTextContent(what)
     // Moti (V127): vetëm koordinatat e qytetit, jo vendndodhja e telefonit.
     expect(screen.getByRole('heading', { level: 2, name: 'Moti dhe qyteti' }).parentElement).toHaveTextContent('Vendndodhja e telefonit nuk lexohet')
     expect(screen.getByRole('heading', { level: 2, name: 'Reklama dhe ndjekje' }).parentElement).toHaveTextContent('Asnjë reklamë dhe asnjë ndjekje')
@@ -60,6 +64,7 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('name you type into the city search')
     expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('never read')
     expect(screen.getByRole('heading', { level: 2, name: 'Watch' }).parentElement).toHaveTextContent('never see them')
+    expect(screen.getByRole('heading', { level: 2, name: 'My music' }).parentElement).toHaveTextContent('not synced with Supabase')
     expect(screen.getByRole('link', { name: /Delete account/ })).toHaveAttribute('href', '/cilesimet/llogaria')
   })
 })
