@@ -1,3 +1,4 @@
+import { ReadinessCycleNote } from './readiness-cycle-note'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { BodyFigure } from '@/components/body/body-figure'
 import { Button } from '@/components/ui/button'
@@ -495,6 +496,7 @@ function Ready({
             ))}
           </ul>
         </section>
+        <ReadinessCycleNote date={view.date} />
         {suggestion?.kind === 'suggest' ? (
           <section aria-label={t('lighter.card')} className="mt-auto flex flex-col gap-2 pb-1.5">
             <p className="m-0 type-body">{whyText(i18n, suggestion.reasons)}</p>
