@@ -22,6 +22,12 @@ export function PrivacyPage() {
           <p className="m-0 type-body text-muted-foreground">{t(`privacy.${key}.body`)}</p>
         </section>
       ))}
+      <section aria-labelledby="privacy-weather" className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-lg p-4')}>
+        <h2 id="privacy-weather" className="type-title">
+          {t('weather.privacy.title')}
+        </h2>
+        <p className="m-0 type-body text-muted-foreground">{t('weather.privacy.body')}</p>
+      </section>
       <Group title={t('privacy.links.title')}>
         <LinkRow to="/cilesimet/llogaria" label={t('privacy.links.export')} detail={t('privacy.links.exportDetail')} />
         <LinkRow to="/cilesimet/llogaria" label={t('privacy.links.delete')} detail={t('privacy.links.deleteDetail')} />

@@ -234,6 +234,10 @@ export const base = {
   'sources.off.license': 'Të dhënat nën Open Database License (ODbL), (c) kontribuesit e Open Food Facts; produktet mbahen të pandryshuara.',
   'sources.off.attribution': 'Contains data from Open Food Facts, available under the Open Database License',
   'sources.fonts.use': 'Shkronjat e app-it.',
+  'sources.openmeteo.use': 'Temperatura maksimale e ditës dhe kërkimi i qytetit për shtesën e ujit nga vapa.',
+  'sources.openmeteo.license': 'Open-Meteo.com, të dhënat CC BY 4.0 (https://open-meteo.com).',
+  'sources.sawka.use': 'Rregulli i shtesës së ujit nga vapa (docs/research/uji-moti.md).',
+  'sources.sawka.license': 'Sawka MN, Cheuvront SN, Carter R. Human water needs. Nutr Rev 2005;63:S30–9; IOM, Dietary Reference Intakes for Water, 2005.',
   'sources.fonts.license': 'Jeremy Tribby, SIL Open Font License 1.1.',
 
   // Përditësimi brenda app-it (SPEC §3b; bordi "Përditësimi").

@@ -163,4 +163,60 @@ describe('matësit e drejtpërdrejtë te Sot', () => {
     expect(screen.getByRole('link', { name: /^Calories: 0 of [\d,]+\. Open food$/ })).toHaveTextContent('kcal left')
     expect(screen.getByRole('link', { name: /^Protein: 0 of \d+ g\. Open food$/ })).toHaveTextContent(/of \d+\sg$/)
   })
+  describe('uji sipas motit (V127)', () => {
+    const forecast = (max: number) => vi.fn(async (_url: unknown) => ({ ok: true, json: async () => ({ daily: { time: ['2026-11-08'], temperature_2m_max: [max] } }) }) as Response)
+    const baseTarget = async () => (await (await import('@/data/water')).waterDay(data.store, '2026-11-08')).targetMl as number
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      window.localStorage.clear()
+    })
+
+    it('pa qytet nuk ka shtesë dhe nuk thirret rrjeti', async () => {
+      const fetcher = forecast(33)
+      vi.stubGlobal('fetch', fetcher)
+      await setup()
+      await renderMeters()
+      await waterButton()
+      expect(screen.queryByText(/nga vapa/)).not.toBeInTheDocument()
+      expect(fetcher).not.toHaveBeenCalled()
+    })
+
+    it('me qytet dhe 31°C: objektivi rritet me 0,5 L dhe thuhet "+0,5 L nga vapa (31°C)"', async () => {
+      window.localStorage.clear()
+      const store = await setup()
+      const base = await baseTarget()
+      const { saveWeatherPlace } = await import('@/data/weather-place')
+      await saveWeatherPlace(store, { name: 'Tiranë', lat: 41.33, lon: 19.82, country: 'Shqipëri' })
+      vi.stubGlobal('fetch', forecast(31))
+      await renderMeters()
+      expect(await screen.findByText('+0,5 L nga vapa (31°C)')).toBeInTheDocument()
+      const button = await screen.findByRole('button', { name: /litra\. Shto 250 ml ujë/ })
+      const expected = (base + 500) / 1000
+      expect(button).toHaveTextContent(new RegExp(`nga ${expected.toFixed(expected * 100 % 10 === 0 ? 1 : 2).replace('.', ',')}\\sL`))
+    })
+
+    it('pa internet (fetch dështon): pa shtesë dhe pa gabim', async () => {
+      const store = await setup()
+      const { saveWeatherPlace } = await import('@/data/weather-place')
+      await saveWeatherPlace(store, { name: 'Tiranë', lat: 41.33, lon: 19.82, country: 'Shqipëri' })
+      const fetcher = vi.fn(async () => {
+        throw new Error('offline')
+      })
+      vi.stubGlobal('fetch', fetcher)
+      await renderMeters()
+      await waterButton()
+      await waitFor(() => expect(fetcher).toHaveBeenCalled())
+      expect(screen.queryByText(/nga vapa/)).not.toBeInTheDocument()
+    })
+
+    it('anglisht', async () => {
+      const store = await setup()
+      await act(() => language.set('en'))
+      const { saveWeatherPlace } = await import('@/data/weather-place')
+      await saveWeatherPlace(store, { name: 'Tirana', lat: 41.33, lon: 19.82, country: 'Albania' })
+      vi.stubGlobal('fetch', forecast(36))
+      await renderMeters()
+      expect(await screen.findByText('+1.0 L from the heat (36°C)')).toBeInTheDocument()
+    })
+  })
 })
