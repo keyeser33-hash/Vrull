@@ -7,12 +7,14 @@ import { notifyHealthDays } from './store'
 
 // Leximi nga Health Connect në `_health_days` (V126): për çdo ditë ushqimi (V46) hapat (shuma), gjumi (seancat që mbarojnë
 // brenda ditës, minutat totale) dhe zemra në qetësi (mesatarja e mostrave), vetëm me lejet e dhëna. Një ditë e kaluar që
-// u lexua pas mbarimit nuk lexohet më; sot jo më shpesh se çdo 15 minuta. Asnjë gabim i plugin-it nuk del jashtë.
+// u lexua pas mbarimit me të njëjtat leje nuk lexohet më; sot jo më shpesh se çdo 15 minuta. Kur bashkësia e lejeve
+// ndryshon (një leje jepet më vonë) ditët rilexohen; leja e hequr fshin fushën e saj (pa asnjë leje: gjithë tabelën).
+// Asnjë gabim i plugin-it nuk del jashtë.
 
 export const TODAY_REFRESH_MS = 15 * 60_000
 export const HEALTH_DAYS = 14
 
-type DaysTable = Pick<Table<HealthDay, string>, 'get' | 'put' | 'bulkGet'>
+type DaysTable = Pick<Table<HealthDay, string>, 'get' | 'put' | 'bulkGet' | 'toArray' | 'clear' | 'delete'>
 
 /** Çasti lokal i një ore ("HH:MM") në një datë; `shift` ditë më vonë. */
 function atTime(date: string, time: string, shift = 0): Date {
@@ -25,6 +27,33 @@ function atTime(date: string, time: string, shift = 0): Date {
 export function foodDayRange(date: string, wakeTime: string): { start: Date; end: Date } {
   const change = foodDayChange(wakeTime)
   return { start: atTime(date, change), end: atTime(date, change, 1) }
+}
+
+/** Sa para mesnatës ("dita e ushqimit") kërkohet gjumi: Health Connect mund t'i filtrojë seancat sipas fillimit, jo mbivendosjes. */
+const SLEEP_LOOKBACK_MS = 24 * 3_600_000
+
+const READ_KEYS = ['steps', 'sleep', 'restingHeartRate'] as const
+
+/** Çelësi i lejeve të leximit të dhëna, që ruhet te rreshti. */
+export const grantsKey = (granted: Partial<HealthPermissions>) => READ_KEYS.filter((key) => granted[key]).join(',')
+
+/** Minutat e bashkimit të intervaleve (seancat e dy app-eve që mbivendosen, p.sh. Samsung Health dhe një tjetër, numërohen një herë). */
+function mergedMinutes(sessions: { start: string; end: string }[]): number {
+  const spans = sessions
+    .map((session) => ({ start: Date.parse(session.start), end: Date.parse(session.end) }))
+    .filter((span) => Number.isFinite(span.start) && Number.isFinite(span.end) && span.end > span.start)
+    .sort((a, b) => a.start - b.start)
+  let total = 0
+  let current: { start: number; end: number } | null = null
+  for (const span of spans) {
+    if (current && span.start <= current.end) current.end = Math.max(current.end, span.end)
+    else {
+      if (current) total += current.end - current.start
+      current = { ...span }
+    }
+  }
+  if (current) total += current.end - current.start
+  return total / 60_000
 }
 
 const average = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length
@@ -47,11 +76,10 @@ async function readDay(plugin: HealthConnectPlugin, granted: HealthPermissions, 
   }
   if (granted.sleep) {
     try {
-      const { sessions } = await plugin.readSleep({ start, end })
-      // Seanca i përket ditës ku mbaron (nata që mbaron mëngjesin e kësaj dite).
-      const minutes = sessions
-        .filter((session) => session.end >= start && session.end < end)
-        .reduce((total, session) => total + Math.max(0, (Date.parse(session.end) - Date.parse(session.start)) / 60_000), 0)
+      // Nga 24 orë para fillimit: nata fillon para ditës dhe nuk dimë nëse Health Connect filtron sipas mbivendosjes apo fillimit.
+      const { sessions } = await plugin.readSleep({ start: new Date(range.start.getTime() - SLEEP_LOOKBACK_MS).toISOString(), end })
+      // Seanca i përket ditës ku mbaron (nata që mbaron mëngjesin e kësaj dite); intervalet që mbivendosen bashkohen.
+      const minutes = mergedMinutes(sessions.filter((session) => session.end >= start && session.end < end))
       read.sleepMinutes = { value: minutes > 0 ? Math.round(minutes) : undefined }
     } catch {
       read.failed = true
@@ -68,30 +96,61 @@ async function readDay(plugin: HealthConnectPlugin, granted: HealthPermissions, 
   return read
 }
 
-/** Rifreskon `_health_days` për `days` ditët e fundit (parazgjedhur 14). Nuk hedh kurrë gabim. */
+/** Fshin nga rreshtat fushat pa leje; rreshti pa asnjë fushë hiqet. True kur ndryshoi diçka. */
+async function dropUngranted(table: DaysTable, granted: HealthPermissions): Promise<boolean> {
+  let changed = false
+  for (const row of await table.toArray()) {
+    const next: HealthDay = { ...row }
+    if (!granted.steps) delete next.steps
+    if (!granted.sleep) delete next.sleepMinutes
+    if (!granted.restingHeartRate) delete next.restingHeartRate
+    if (next.steps === row.steps && next.sleepMinutes === row.sleepMinutes && next.restingHeartRate === row.restingHeartRate) continue
+    changed = true
+    if (next.steps === undefined && next.sleepMinutes === undefined && next.restingHeartRate === undefined) await table.delete(row.date)
+    else await table.put(next)
+  }
+  return changed
+}
+
+/**
+ * Rifreskon `_health_days` për `days` ditët e fundit (parazgjedhur 14). `permissions`: lejet që zbatohen (aplikacioni jep ato
+ * të përdoruesit të lidhur); pa to merren nga plugin-i. Pa asnjë leje tabela pastrohet. Nuk hedh kurrë gabim.
+ */
 export async function refreshHealthDays(
   table: DaysTable,
   plugin: HealthConnectPlugin,
-  { now, wakeTime, days = HEALTH_DAYS }: { now: Date; wakeTime: string; days?: number },
+  { now, wakeTime, days = HEALTH_DAYS, permissions }: { now: Date; wakeTime: string; days?: number; permissions?: HealthPermissions },
 ): Promise<void> {
   try {
-    const granted = await plugin.permissions()
-    if (!granted.steps && !granted.sleep && !granted.restingHeartRate) return
+    const granted = permissions ?? (await plugin.permissions())
+    // Leja e hequr: çfarë u lexua me të nuk qëndron te telefoni dhe ekranet njoftohen.
+    const grants = grantsKey(granted)
+    if (grants === '') {
+      const had = (await table.toArray()).length > 0
+      await table.clear()
+      if (had) notifyHealthDays()
+      return
+    }
+    let changed = await dropUngranted(table, granted)
     const today = foodDate(now, wakeTime)
-    let changed = false
     for (let back = days - 1; back >= 0; back -= 1) {
       const date = shiftDate(today, -back)
       const range = foodDayRange(date, wakeTime)
       const existing = await table.get(date)
       if (existing) {
         const readAt = Date.parse(existing.readAt)
-        if (back > 0 && readAt >= range.end.getTime()) continue
-        if (back === 0 && now.getTime() - readAt < TODAY_REFRESH_MS && now.getTime() >= readAt) continue
+        // Me të njëjtat leje: dita e kaluar e lexuar pas mbarimit nuk rilexohet, sot jo më shpesh se çdo 15 minuta.
+        if (existing.grants === grants) {
+          if (back > 0 && readAt >= range.end.getTime()) continue
+          if (back === 0 && now.getTime() - readAt < TODAY_REFRESH_MS && now.getTime() >= readAt) continue
+        }
       }
       const read = await readDay(plugin, granted, range, now)
       // Fusha pa leje ose me lexim të dështuar mbetet siç ishte; një ditë me gabim nuk shënohet e lexuar (rilexohet herën tjetër).
       const pick = (field: keyof Fields) => (read[field] && (!read.failed || read[field].value !== undefined) ? read[field].value : existing?.[field])
       const row: HealthDay = { date, readAt: read.failed ? (existing?.readAt ?? new Date(0).toISOString()) : now.toISOString() }
+      const grantsRead = read.failed ? existing?.grants : grants
+      if (grantsRead !== undefined) row.grants = grantsRead
       const steps = pick('steps')
       const sleepMinutes = pick('sleepMinutes')
       const restingHeartRate = pick('restingHeartRate')

@@ -12,6 +12,10 @@ export interface FakeHealth extends HealthConnectPlugin {
     sleep: { start: string; end: string }[]
     restingHeartRate: { time: string; bpm: number }[]
     written: HealthExercise[]
+    /** Çfarë ka fshirë `deleteExercise`, sipas radhës. */
+    deleted: string[]
+    /** Si i filtron Health Connect seancat e gjumit: 'overlap' = ato që mbivendosen me intervalin, 'start' = ato që fillojnë brenda tij. */
+    sleepFilter: 'overlap' | 'start'
     openedSettings: number
     openedInstall: number
   }
@@ -24,7 +28,7 @@ const all: HealthPermissions = { steps: true, sleep: true, restingHeartRate: tru
 const within = (time: string, start: string, end: string) => time >= start && time < end
 
 export function createFakeHealth(initial: Partial<FakeHealth['state']> = {}): FakeHealth {
-  const state: FakeHealth['state'] = { status: 'available', granted: { ...none }, onRequest: { ...all }, steps: [], sleep: [], restingHeartRate: [], written: [], openedSettings: 0, openedInstall: 0, ...initial }
+  const state: FakeHealth['state'] = { status: 'available', granted: { ...none }, onRequest: { ...all }, steps: [], sleep: [], restingHeartRate: [], written: [], deleted: [], sleepFilter: 'overlap', openedSettings: 0, openedInstall: 0, ...initial }
   const rationale = new Set<() => void>()
   const need = (permission: keyof HealthPermissions) => {
     if (state.status !== 'available') throw new Error(state.status)
@@ -54,7 +58,8 @@ export function createFakeHealth(initial: Partial<FakeHealth['state']> = {}): Fa
     },
     async readSleep({ start, end }) {
       need('sleep')
-      return { sessions: state.sleep.filter((session) => session.end > start && session.start < end) }
+      const matches = (session: { start: string; end: string }) => (state.sleepFilter === 'overlap' ? session.end > start && session.start < end : within(session.start, start, end))
+      return { sessions: state.sleep.filter(matches) }
     },
     async readRestingHeartRate({ start, end }) {
       need('restingHeartRate')
@@ -63,6 +68,11 @@ export function createFakeHealth(initial: Partial<FakeHealth['state']> = {}): Fa
     async writeExercise(exercise) {
       need('writeExercise')
       state.written = [...state.written.filter((entry) => entry.id !== exercise.id), exercise]
+    },
+    async deleteExercise({ id }) {
+      need('writeExercise')
+      state.written = state.written.filter((entry) => entry.id !== id)
+      state.deleted = [...state.deleted, id]
     },
     async addListener(_event, listener) {
       rationale.add(listener)

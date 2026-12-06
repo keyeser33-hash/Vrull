@@ -1,7 +1,7 @@
 import type { CardioEntry } from './cardio'
 
 // Pika e vetme pas ruajtjes së një stërvitjeje (V126): "Mbyll stërvitjen" (`finishWorkout`) dhe kardio (`addCardio`,
-// `updateCardio`) njoftojnë dëgjuesit këtu; app-data.ts regjistron shkrimin te Health Connect. Dëgjuesit nisen pas
+// `updateCardio`) dhe fshirja e kardios (`removeCardio`) njoftojnë dëgjuesit këtu; app-data.ts regjistron shkrimin te Health Connect. Dëgjuesit nisen pas
 // ruajtjes dhe nuk priten: mbyllja e seancës nuk vonon dhe nuk ndalet kurrë nga ta, një gabim i tyre vetëm regjistrohet.
 
 export type TrainingSaved =
@@ -15,6 +15,8 @@ export type TrainingSaved =
       endedAt: string
     }
   | { kind: 'cardio'; entry: CardioEntry }
+  /** Një kardio e fshirë (`removeCardio`): ExerciseSession-i me të njëjtën id fshihet te Health Connect. */
+  | { kind: 'removed'; id: string }
 
 export type TrainingSavedListener = (event: TrainingSaved) => unknown
 

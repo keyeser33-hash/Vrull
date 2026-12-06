@@ -1,3 +1,4 @@
+import { HEALTH_CONSENT_KEY } from '@/health/consent'
 import { safeStorage } from '@/lib/safe-storage'
 import type { LocalDatabase } from './db'
 import { TABLES } from './tables'
@@ -135,10 +136,10 @@ export async function adoptAccount(
 
 /**
  * Kopjet e llogarisë në localStorage, jashtë bazës lokale: fotoja e profilit, kartat e miqve, shporta, lista e blerjeve,
- * teksti i kutisë së AI-së dhe njësia e peshës. Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
+ * teksti i kutisë së AI-së, njësia e peshës dhe pëlqimi për Health Connect (`health/consent.ts`: i përket llogarisë që shtypi "Lidhe"). Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
  * Parapëlqimet e telefonit (tema, gjuha, sfondi) mbeten.
  */
-export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit'] as const
+export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', HEALTH_CONSENT_KEY] as const
 
 export function clearAccountPhoneKeys(storage: Pick<Storage, 'removeItem'> = safeStorage) {
   for (const key of ACCOUNT_PHONE_KEYS) storage.removeItem(key)

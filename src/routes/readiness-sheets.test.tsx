@@ -5,7 +5,7 @@ import type { CheckInAnswers } from '@/data/daily-state'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n/language'
 import { createDatabase as createHealthDatabase } from '@/data/db'
-import { registerHealthDays } from '@/health/store'
+import { notifyHealthDays, registerHealthDays } from '@/health/store'
 
 // Rrathët "Si ndihesh?" dhe "Gati N%" dhe story-t e gjendjes së ditës (V50, V57, V2-E3-34b; bordet "Sot", "Story · Gjendja", "Story · Gjumi", "Story · Gati"):
 // me app-in e vërtetë mbi një bazë lokale prove. Sot është e diela 8 nëntor 2026 (ditë stërvitjeje),
@@ -217,6 +217,31 @@ describe('rrathët "Si ndihesh?" dhe "Gati" dhe story-t e tyre', () => {
     await userEvent.click(await screen.findByRole('button', level('Asnjë', 1)))
     // daily_states ruan gjumin në hapa 30 minutash (daily-state.ts): 435 → 450
     await waitFor(async () => expect(await stored()).toMatchObject({ sleepMinutes: 450 }))
+    registerHealthDays(null)
+  })
+
+  it('propozimi i gjumit që mbërrin vonë: hapi i paprekur e merr; ndryshimi i përdoruesit nuk fshihet', async () => {
+    const health = createHealthDatabase(`health-checkin-late-${crypto.randomUUID()}`)
+    registerHealthDays(health._health_days)
+    await setup()
+    await renderCard()
+    await userEvent.click(await screen.findByRole('button', { name: 'Si ndihesh?, e re' }))
+    await userEvent.click(await screen.findByRole('button', level('Normale', 3)))
+    await userEvent.click(screen.getByRole('button', level('Normale', 3)))
+    expect(await screen.findByText('6 orë')).toBeInTheDocument()
+    // Pa u prekur: leximi që vjen vonë e zëvendëson vlerën e profilit.
+    await health._health_days.put({ date: '2026-11-08', sleepMinutes: 438, readAt: '2026-11-08T08:00:00.000Z' })
+    act(() => notifyHealthDays())
+    expect(await screen.findByText('7,25 orë')).toBeInTheDocument()
+    // E prekur: leximi i ri (8 orë) nuk e fshin ndryshimin e përdoruesit dhe as cilësinë e zgjedhur.
+    await userEvent.click(screen.getByRole('button', { name: 'Rrit gjumin me gjysmë ore' }))
+    expect(screen.getByText('7,75 orë')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mirë' }))
+    await health._health_days.put({ date: '2026-11-08', sleepMinutes: 480, readAt: '2026-11-08T09:00:00.000Z' })
+    act(() => notifyHealthDays())
+    await waitFor(() => expect(screen.getByText('Nga Health Connect: 8 orë')).toBeInTheDocument())
+    expect(screen.getByText('7,75 orë')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mirë', pressed: true })).toBeInTheDocument()
     registerHealthDays(null)
   })
 

@@ -1,9 +1,11 @@
 import type { CardioEntry, CardioKind } from '@/data/cardio'
+import { grantHealthConsent, hasHealthConsent } from './consent'
 import type { HealthConnectPlugin, HealthExercise, HealthExerciseType, HealthPermissions, HealthStatus } from './plugin'
 
 // Lidhja me Health Connect (V125, V126, SPEC §0.3n), pa UI: gjendja sipas statusit dhe lejeve, "Lidhe", dhe
 // stërvitjet si ExerciseSession. `plugin` null = web (pa telefon): asgjë nuk lidhet dhe asgjë nuk shkruhet.
-// Shkrimi nuk e ndal kurrë mbylljen e seancës ose ruajtjen e kardios: gabimi vetëm regjistrohet.
+// Shkrimi nuk e ndal kurrë mbylljen e seancës ose ruajtjen e kardios: gabimi vetëm regjistrohet. Lejet e sistemit i
+// përkasin app-it, jo llogarisë: një përdorues që nuk shtypi "Lidhe" në këtë telefon e sheh "off" (`consent.ts`).
 
 /** unsupported: web ose Android nën 9; not_installed / update_required: app-i Health Connect; off / partial / on: lejet. */
 export type HealthState = 'unsupported' | 'not_installed' | 'update_required' | 'off' | 'partial' | 'on'
@@ -33,8 +35,8 @@ const permissionsState = (permissions: HealthPermissions): HealthState => {
 const onlyOurs = (permissions: Partial<HealthPermissions> | null | undefined): HealthPermissions =>
   Object.fromEntries(HEALTH_PERMISSIONS.map((key) => [key, permissions?.[key] === true])) as unknown as HealthPermissions
 
-/** Gjendja dhe lejet. Lejet lexohen vetëm kur Health Connect është gati. */
-export async function readHealth(plugin: HealthConnectPlugin | null): Promise<HealthConnection> {
+/** Gjendja dhe lejet për përdoruesin `userId`. Lejet lexohen vetëm kur Health Connect është gati; pa pëlqimin e tij: "off". */
+export async function readHealth(plugin: HealthConnectPlugin | null, userId: string | null): Promise<HealthConnection> {
   if (!plugin) return { state: 'unsupported', permissions: { ...NONE } }
   let status: HealthStatus
   try {
@@ -45,6 +47,7 @@ export async function readHealth(plugin: HealthConnectPlugin | null): Promise<He
   }
   if (status !== 'available') return { state: status === 'not_installed' || status === 'update_required' ? status : 'unsupported', permissions: { ...NONE } }
   try {
+    if (!hasHealthConsent(userId)) return { state: 'off', permissions: { ...NONE } }
     const permissions = onlyOurs(await plugin.permissions())
     return { state: permissionsState(permissions), permissions }
   } catch (error) {
@@ -53,23 +56,25 @@ export async function readHealth(plugin: HealthConnectPlugin | null): Promise<He
   }
 }
 
-export async function healthState(plugin: HealthConnectPlugin | null): Promise<HealthState> {
-  return (await readHealth(plugin)).state
+export async function healthState(plugin: HealthConnectPlugin | null, userId: string | null): Promise<HealthState> {
+  return (await readHealth(plugin, userId)).state
 }
 
 /**
  * "Lidhe": dialogu i lejeve të Health Connect, vetëm kur Health Connect është gati. Pas dy refuzimeve Android nuk e
  * tregon më dialogun dhe gjendja mbetet "off": faqja hap cilësimet e Health Connect.
  */
-export async function connectHealth(plugin: HealthConnectPlugin | null): Promise<HealthConnection> {
-  const current = await readHealth(plugin)
-  if (!plugin || current.state === 'unsupported' || current.state === 'not_installed' || current.state === 'update_required') return current
+export async function connectHealth(plugin: HealthConnectPlugin | null, userId: string | null): Promise<HealthConnection> {
+  const current = await readHealth(plugin, userId)
+  if (!plugin || !userId || current.state === 'unsupported' || current.state === 'not_installed' || current.state === 'update_required') return current
+  // Pëlqimi i këtij përdoruesi shënohet kur shtyp "Lidhe", edhe kur lejet e sistemit janë dhënë më parë (nga llogaria tjetër).
+  grantHealthConsent(userId)
   try {
     const permissions = onlyOurs(await plugin.requestPermissions())
     return { state: permissionsState(permissions), permissions }
   } catch (error) {
     warn('kërkesa e lejeve', error)
-    return readHealth(plugin)
+    return readHealth(plugin, userId)
   }
 }
 
@@ -110,24 +115,35 @@ export function exerciseFromCardio(entry: Pick<CardioEntry, 'id' | 'kind' | 'min
   return { id: entry.id, type: CARDIO_HEALTH_TYPES[entry.kind] ?? 'other', title, start: new Date(end - entry.minutes * 60_000).toISOString(), end: new Date(end).toISOString() }
 }
 
-/** Shkruan një stërvitje kur Health Connect është gati dhe leja e shkrimit është dhënë; true kur u shkrua. */
-async function writeExercise(plugin: HealthConnectPlugin | null, exercise: HealthExercise | null): Promise<boolean> {
-  if (!plugin || !exercise) return false
+/** Kryen një veprim te Health Connect kur është gati, përdoruesi e ka lidhur dhe leja e shkrimit është dhënë; true kur u kry. */
+async function withWriteAccess(plugin: HealthConnectPlugin | null, userId: string | null, what: string, act: (plugin: HealthConnectPlugin) => Promise<void>): Promise<boolean> {
+  if (!plugin) return false
   try {
-    const { state, permissions } = await readHealth(plugin)
+    const { state, permissions } = await readHealth(plugin, userId)
     if (state === 'unsupported' || state === 'not_installed' || state === 'update_required' || !permissions.writeExercise) return false
-    await plugin.writeExercise(exercise)
+    await act(plugin)
     return true
   } catch (error) {
-    warn('shkrimi i stërvitjes', error)
+    warn(what, error)
     return false
   }
 }
 
-export function writeSessionToHealth(plugin: HealthConnectPlugin | null, session: { id: string; startedAt: string | null; endedAt: string | null }, dayName: string) {
-  return writeExercise(plugin, exerciseFromSession(session, dayName))
+/** Shkruan një stërvitje; true kur u shkrua. */
+async function writeExercise(plugin: HealthConnectPlugin | null, userId: string | null, exercise: HealthExercise | null): Promise<boolean> {
+  if (!exercise) return false
+  return withWriteAccess(plugin, userId, 'shkrimi i stërvitjes', (ready) => ready.writeExercise(exercise))
 }
 
-export function writeCardioToHealth(plugin: HealthConnectPlugin | null, entry: Pick<CardioEntry, 'id' | 'kind' | 'minutes' | 'loggedAt'>, title = '') {
-  return writeExercise(plugin, exerciseFromCardio(entry, title))
+export function writeSessionToHealth(plugin: HealthConnectPlugin | null, userId: string | null, session: { id: string; startedAt: string | null; endedAt: string | null }, dayName: string) {
+  return writeExercise(plugin, userId, exerciseFromSession(session, dayName))
+}
+
+export function writeCardioToHealth(plugin: HealthConnectPlugin | null, userId: string | null, entry: Pick<CardioEntry, 'id' | 'kind' | 'minutes' | 'loggedAt'>, title = '') {
+  return writeExercise(plugin, userId, exerciseFromCardio(entry, title))
+}
+
+/** Fshin ExerciseSession-in me atë `clientRecordId` (kardio e fshirë); true kur u fshi. Një id që s'ekziston nuk është gabim. */
+export function removeExerciseFromHealth(plugin: HealthConnectPlugin | null, userId: string | null, id: string) {
+  return withWriteAccess(plugin, userId, 'fshirja e stërvitjes', (ready) => ready.deleteExercise({ id }))
 }

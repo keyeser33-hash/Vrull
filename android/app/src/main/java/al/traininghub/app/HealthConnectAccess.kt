@@ -147,6 +147,11 @@ internal class HealthConnectAccess(private val context: Context) {
         client.insertRecords(listOf(record))
     }
 
+    /** Fshin ExerciseSession-in e shkruar me atë `clientRecordId`; me lejen e shkrimit (SecurityException pa të). */
+    suspend fun deleteExercise(id: String) {
+        client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf(id))
+    }
+
     /** Cilësimet e Health Connect, nga më e sakta: lejet e Vrullit (Android 14+), faqja e Health Connect, të dhënat. */
     fun settingsIntents(): List<Intent> {
         val intents = mutableListOf<Intent>()

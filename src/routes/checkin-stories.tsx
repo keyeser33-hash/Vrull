@@ -156,7 +156,7 @@ function Flow({ view, start, onClose, loaded }: CheckInStoriesProps & { loaded: 
       key: 'sleep',
       label: t('checkin.sleep.title'),
       open: answers.sleepMinutes === undefined || answers.sleepQuality === undefined,
-      children: <Sleep key={`${profile ? 'profile' : 'wait'}-${proposal ?? 'none'}`} initial={answers} profile={profile} proposal={proposal ?? null} failed={failed} onNext={(patch) => answer(patch)} />,
+      children: <Sleep initial={answers} profile={profile} proposal={proposal ?? null} failed={failed} onNext={(patch) => answer(patch)} />,
     },
     {
       key: 'soreness',
@@ -291,7 +291,11 @@ function NextButton({ onClick }: { onClick: () => void }) {
 function Sleep({ initial, profile, proposal, failed, onNext }: { initial: Draft; profile: { sleepTime: string; wakeTime: string } | undefined; proposal: number | null; failed: boolean; onNext: (patch: Draft) => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
-  const [minutes, setMinutes] = useState(initial.sleepMinutes ?? proposal ?? (profile ? profileSleepMinutes(profile.sleepTime, profile.wakeTime) : 420))
+  // Vlera fillestare ndjek propozimin dhe profilin sa kohë përdoruesi s'e ka prekur hapin: një lexim që mbërrin vonë (Health
+  // Connect, profili) nuk e fshin ndryshimin e tij, sepse hapi nuk rikrijohet (pa `key` që varet nga propozimi).
+  const [touched, setTouched] = useState<number | null>(null)
+  const minutes = touched ?? initial.sleepMinutes ?? proposal ?? (profile ? profileSleepMinutes(profile.sleepTime, profile.wakeTime) : 420)
+  const setMinutes = (next: (value: number) => number) => setTouched(next(minutes))
   const [quality, setQuality] = useState<number>(initial.sleepQuality ?? 3)
   const hours = t('checkin.sleep.hours', { count: minutes / 60 })
   return (

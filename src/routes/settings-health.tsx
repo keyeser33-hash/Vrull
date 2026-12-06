@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readHealthNow, useAuth } from '@/data/app-data'
 import { Group, LinkRow, Row, rowClass } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
@@ -19,12 +20,12 @@ type Shown = HealthState | 'web'
 const AVAILABLE: readonly HealthState[] = ['off', 'partial', 'on']
 
 /** Gjendja e lidhjes nga plugin-i, e lexuar sërish kur app-i kthehet përpara; undefined sa kohë lexon. */
-function useHealthConnection(plugin: HealthConnectPlugin | null) {
+function useHealthConnection(plugin: HealthConnectPlugin | null, userId: string | null) {
   const [connection, setConnection] = useState<HealthConnection | undefined>(undefined)
   useEffect(() => {
     let live = true
     const read = () =>
-      void readHealth(plugin).then((next) => {
+      void readHealth(plugin, userId).then((next) => {
         if (live) setConnection(next)
       })
     read()
@@ -33,7 +34,7 @@ function useHealthConnection(plugin: HealthConnectPlugin | null) {
       live = false
       stop()
     }
-  }, [plugin])
+  }, [plugin, userId])
   return { connection, setConnection }
 }
 
@@ -43,9 +44,10 @@ const shownState = (plugin: HealthConnectPlugin | null, connection: HealthConnec
 export function HealthConnectPage() {
   const { t } = useI18n()
   const [plugin] = useState(healthPlugin)
-  const { connection, setConnection } = useHealthConnection(plugin)
+  const { userId } = useAuth()
+  const { connection, setConnection } = useHealthConnection(plugin, userId)
   const [busy, setBusy] = useState(false)
-  // "Lidhe" mbaroi pa asnjë leje: Android nuk e tregon më dialogun pas dy refuzimeve.
+  // "Lidhe" mbaroi pa asnjë leje: pas dy refuzimeve Android nuk e tregon më dialogun, ose dialogu u mbyll nga lidhja e privatësisë.
   const [noneGiven, setNoneGiven] = useState(false)
   const shown = shownState(plugin, connection)
   const available = shown !== undefined && shown !== 'web' && AVAILABLE.includes(shown)
@@ -53,9 +55,11 @@ export function HealthConnectPage() {
   const connect = async () => {
     setBusy(true)
     try {
-      const next = await connectHealth(plugin)
+      const next = await connectHealth(plugin, userId)
       setConnection(next)
       setNoneGiven(next.state === 'off')
+      // Hapat dhe pjesa tjetër lexohen menjëherë, jo vetëm kur app-i kthehet nga sfondi.
+      if (next.state === 'on' || next.state === 'partial') void readHealthNow()
     } finally {
       setBusy(false)
     }
@@ -127,7 +131,8 @@ export function HealthConnectPage() {
 export function HealthConnectRow() {
   const { t } = useI18n()
   const [plugin] = useState(healthPlugin)
-  const { connection } = useHealthConnection(plugin)
+  const { userId } = useAuth()
+  const { connection } = useHealthConnection(plugin, userId)
   const shown = shownState(plugin, connection)
   const value = shown ? t(`health.state.${shown}`) : undefined
   return <LinkRow to="/cilesimet/health-connect" label={t('health.title')} value={value} ariaLabel={value ? `${t('health.title')}, ${value}` : undefined} />

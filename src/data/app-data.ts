@@ -9,6 +9,7 @@ import { createSyncScheduler } from './scheduler'
 import { createLocalStore, DEVICE_TABLE, WEATHER_TABLE } from './store'
 import { createCardRefresher, syncChangedData } from './card-refresh'
 import { cleanName } from '@/friends/card'
+import { readHealth } from '@/health/connection'
 import { refreshHealthDays } from '@/health/days'
 import { HealthConnect } from '@/health/plugin'
 import { registerHealthDays } from '@/health/store'
@@ -162,26 +163,34 @@ export async function startData() {
   startHealthReading()
 }
 
+let healthReading = false
+
+/**
+ * Leximi nga Health Connect (V126) për përdoruesin e hyrë: lejet e tij (pëlqimi i "Lidhe", `health/consent.ts`) vendosin çfarë
+ * lexohet; pa asnjë leje `_health_days` pastrohet. Pa Health Connect në telefon (ose pa hyrje) asgjë nuk preket.
+ */
+export async function readHealthNow() {
+  if (!Capacitor.isNativePlatform() || healthReading) return
+  const id = userId()
+  if (!id) return
+  healthReading = true
+  try {
+    const { state, permissions } = await readHealth(HealthConnect, id)
+    if (state !== 'off' && state !== 'partial' && state !== 'on') return
+    await refreshHealthDays(db._health_days, HealthConnect, { now: store.now(), wakeTime: (await readProfile(store)).wakeTime, permissions })
+  } catch {
+    // Health Connect i palidhur ose plugin-i i padisponueshëm: asgjë nuk lexohet.
+  } finally {
+    healthReading = false
+  }
+}
+
 /** Leximi nga Health Connect (V126): në nisje dhe kur app-i kthehet në plan të parë; vetëm native dhe vetëm kur lejet janë dhënë. */
 function startHealthReading() {
   registerHealthDays(db._health_days)
   if (!Capacitor.isNativePlatform()) return
-  let running = false
-  const run = async () => {
-    if (running) return
-    running = true
-    try {
-      const granted = await HealthConnect.permissions()
-      if (!granted.steps && !granted.sleep && !granted.restingHeartRate) return
-      await refreshHealthDays(db._health_days, HealthConnect, { now: new Date(), wakeTime: (await readProfile(store)).wakeTime })
-    } catch {
-      // Health Connect i palidhur ose plugin-i i padisponueshëm: asgjë nuk lexohet.
-    } finally {
-      running = false
-    }
-  }
-  events.addEventListener('resume', () => void run())
-  void run()
+  events.addEventListener('resume', () => void readHealthNow())
+  void readHealthNow()
 }
 
 export function useAuth() {
