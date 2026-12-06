@@ -258,7 +258,7 @@ class LocalMusicPlugin : Plugin() {
                 .setTitle(track.optString("title"))
                 .setArtist(if (track.isNull("artist")) null else track.optString("artist"))
                 .build()
-            items.add(MediaItem.Builder().setMediaId(uri).setUri(Uri.parse(uri)).setMediaMetadata(metadata).build())
+            items.add(MediaItem.Builder().setMediaId(uri).setUri(Uri.parse(uri)).setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(uri)).build()).setMediaMetadata(metadata).build())
         }
         if (items.isEmpty()) {
             call.reject("Mungojnë këngët", "INVALID")

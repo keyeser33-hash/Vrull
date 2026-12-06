@@ -1,6 +1,10 @@
 package al.traininghub.app
 
 import android.content.Intent
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -32,7 +36,21 @@ class LocalMusicService : MediaSessionService() {
             .build()
         // Lista luhet në rreth: pas të fundit kthehet te e para.
         player.repeatMode = Player.REPEAT_MODE_ALL
-        session = MediaSession.Builder(this, player).build()
+        // MediaController-i nuk ia dërgon sesionit URI-në e këngës (`localConfiguration` hiqet gjatë kalimit): pa këtë
+        // callback, setMediaItems mbetej pa këngë. URI-ja vjen te `mediaId` (dhe te `requestMetadata.mediaUri`).
+        session = MediaSession.Builder(this, player)
+            .setCallback(object : MediaSession.Callback {
+                override fun onAddMediaItems(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    mediaItems: MutableList<MediaItem>,
+                ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
+                    mediaItems.map { item ->
+                        item.buildUpon().setUri(item.requestMetadata.mediaUri ?: Uri.parse(item.mediaId)).build()
+                    }.toMutableList(),
+                )
+            })
+            .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
