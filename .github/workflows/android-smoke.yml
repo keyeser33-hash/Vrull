@@ -209,4 +209,5 @@ jobs:
       # provën e telefonit (`:app:assembleDebug` më sipër ndërton vetëm app-in). Lëshimi kërkon që të dyja kalojnë.
       - name: Ora (ndërtimi dhe provat JVM)
         if: ${{ !cancelled() }}
-        run: (cd android && ./gradlew --no-daemon :wear:assembleDebug :wear:testDebugUnitTest)
+        # assembleRelease (pa çelës këtu, ndaj pa nënshkrim) nis edhe lintVital, si te lëshimi.
+        run: (cd android && ./gradlew --no-daemon :wear:assembleRelease :wear:testDebugUnitTest)
