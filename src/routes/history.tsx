@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
+import { formatWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
 import { BackHeader } from '@/components/layout/page'
@@ -22,7 +22,6 @@ import {
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
-import { weightStep } from '@/program/loads'
 import { monthMarks } from '@/progress/history'
 import {
   capitalize,
@@ -346,6 +345,7 @@ export function PastSessionPage() {
 
 function PastSessionView({ session }: { session: PastSession }) {
   const { t, fmt, lang } = useI18n()
+  const weightUnit = useWeightUnit()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -437,7 +437,7 @@ function PastSessionView({ session }: { session: PastSession }) {
           key={openSet.set.id}
           set={{ ...openSet.set, record: openSet.set.record !== null }}
           description={`${openSet.exercise.name} · ${capitalize(fmt.date(dayDate(session.date)), lang)}`}
-          step={weightStep(openSet.exercise.equipment, session.weightSteps)}
+          step={weightStep(openSet.exercise.equipment, weightUnit, session.weightSteps)}
           showRir={openSet.set.rir !== null || (openSet.exercise.target?.kind === 'reps' && openSet.exercise.target.rir !== undefined)}
           history={session.history}
           onClose={closeSheet}

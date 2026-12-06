@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatWeight, formatWeightNumber, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, fromKg, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
 import { TrendChart } from '@/components/charts/trend-chart'
 import { EmptyState } from '@/components/layout/empty-state'
@@ -39,6 +39,9 @@ const round1 = (value: number) => Math.round(value * 10) / 10
 const numberText = ({ fmt }: I18n, value: number) => formatWeightNumber(fmt, value, phoneUnit.get(), { maxDigits: 1 })
 const valueText = (i18n: I18n, metric: Metric, value: number) =>
   metric.unit === 'kg' ? formatWeight(i18n.fmt, value, phoneUnit.get(), { maxDigits: 1 }) : i18n.fmt.unit(round1(value), metric.unit, { maxDigits: 1 })
+// Grafikët punojnë me numrat që shfaqen: pesha kalon në njësinë e zgjedhur (V115), etiketa merr njësinë.
+const inUnit = <T extends { value: number }>(points: T[]): T[] => (phoneUnit.get() === 'kg' ? points : points.map((point) => ({ ...point, value: fromKg(point.value, phoneUnit.get()) })))
+const shownText = ({ fmt }: I18n, value: number) => fmt.unit(round1(value), phoneUnit.get(), { maxDigits: 1 })
 const deltaText = (i18n: I18n, metric: Metric, delta: number) => {
   const value = round1(delta)
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${valueText(i18n, metric, Math.abs(value))}`
@@ -212,12 +215,12 @@ function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>
       {weight.averages.length > 1 ? (
         <TrendChart
           ground="page"
-          line={since(weight.averages, 56)}
-          points={since(weight.points, 56)}
+          line={inUnit(since(weight.averages, 56))}
+          points={inUnit(since(weight.points, 56))}
           lineLabel={t('progress.average')}
           pointsLabel={t('progress.dailyWeight')}
           label={t('progress.weightChart', { value: valueText(i18n, WEIGHT, weight.latest!.value) })}
-          format={(value) => valueText(i18n, WEIGHT, value)}
+          format={(value) => shownText(i18n, value)}
         />
       ) : null}
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
@@ -317,12 +320,12 @@ export function MetricPage() {
       {line.length > 1 ? (
         <TrendChart
           ground="page"
-          line={line}
-          points={isWeight ? history : []}
+          line={isWeight ? inUnit(line) : line}
+          points={isWeight ? inUnit(history) : []}
           lineLabel={isWeight ? t('progress.average') : undefined}
           pointsLabel={isWeight ? t('progress.dailyWeight') : undefined}
           label={t('progress.metricChart', { name, count: history.length })}
-          format={(value) => valueText(i18n, metric, value)}
+          format={(value) => (isWeight ? shownText(i18n, value) : valueText(i18n, metric, value))}
         />
       ) : null}
       {history.length > 0 ? (

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
+import { weightUnit } from '@/lib/weight-unit'
 
 // Shto matjen (bordi "Trupi · Shto matjen"): e diel 8 nëntor 2026, pesha e djeshme 80,0 kg dhe
 // perimetrat e 1 nëntorit. Ruajtja me `saveMeasurement` ekzistuese.
@@ -40,7 +41,10 @@ describe('Shto matjen', () => {
     await saveMeasurement(data.store, '2026-11-07', { weight_kg: 80 })
   })
   afterAll(() => vi.useRealTimers())
-  afterEach(() => language.set('sq'))
+  afterEach(() => {
+    language.set('sq')
+    weightUnit.set('kg')
+  })
 
   async function renderAt(path = '/progresi/matja') {
     const { MeasurePage } = await import('./body-measure')
@@ -134,5 +138,49 @@ describe('Shto matjen', () => {
     expect(screen.getByRole('button', { name: 'Waist: down 0.1 cm' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How to measure' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save measurement' })).toBeInTheDocument()
+  })
+
+  it('lb: pesha shfaqet dhe shkruhet në lb, perimetrat mbeten cm, ruhet si kg', async () => {
+    weightUnit.set('lb')
+    const user = userEvent.setup()
+    await renderAt('/progresi/matja?data=2026-11-05')
+    // 1 nëntor 79,6 kg = 175,5 lb; matja e re merr vlerën e fundit.
+    expect(await screen.findByLabelText('Pesha e trupit')).toHaveValue('175,5')
+    expect(screen.getByRole('button', { name: 'Rrit peshën me 0,1 lb' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beli: ul me 0,1 cm' })).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Pesha e trupit'))
+    await user.type(screen.getByLabelText('Pesha e trupit'), '176,4')
+    await user.click(screen.getByRole('button', { name: 'Rrit peshën me 0,1 lb' }))
+    expect(screen.getByLabelText('Pesha e trupit')).toHaveValue('176,5')
+    expect(nbsp(screen.getByText(/^\+1,0 lb nga 1 nëntor/).textContent)).toBe('+1,0 lb nga 1 nëntor · mesatarja 7-ditore 175,5 lb')
+    await user.click(screen.getByRole('button', { name: 'Ruaj matjen' }))
+    expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
+    const [saved] = await data.store.where('body_measurements', 'date', '2026-11-05')
+    // 176,5 lb × 0,45359237 = 80,06 kg (2 shifra); perimetrat nuk preken.
+    expect(saved).toMatchObject({ weight_kg: 80.06, waist_cm: 84 })
+  })
+
+  it('lb: një peshë e pandryshuar nuk zhvendoset nga rrumbullakimi dhe gabimi del në lb; anglisht', async () => {
+    weightUnit.set('lb')
+    language.set('en')
+    const user = userEvent.setup()
+    await renderAt('/progresi/matja?data=2026-11-07')
+    // 80,0 kg = 176,4 lb; e ruajtur pa e prekur mbetet 80,0 kg, jo 80,01.
+    expect(await screen.findByLabelText('Body weight')).toHaveValue('176.4')
+    expect(screen.getByRole('button', { name: 'Decrease weight by 0.1 lb' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save measurement' }))
+    expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
+    const [saved] = await data.store.where('body_measurements', 'date', '2026-11-07')
+    expect(saved.weight_kg).toBe(80)
+  })
+
+  it('lb: një peshë jashtë kufijve del si gabim me lb', async () => {
+    weightUnit.set('lb')
+    const user = userEvent.setup()
+    await renderAt('/progresi/matja?data=2026-11-04')
+    await user.clear(await screen.findByLabelText('Pesha e trupit'))
+    await user.type(screen.getByLabelText('Pesha e trupit'), '20')
+    await user.click(screen.getByRole('button', { name: 'Ruaj matjen' }))
+    expect(within(screen.getByLabelText('Pesha e trupit').closest('section') as HTMLElement).getByRole('alert')).toHaveTextContent('duhet të jetë nga 44,1 deri në 881,8 lb')
   })
 })

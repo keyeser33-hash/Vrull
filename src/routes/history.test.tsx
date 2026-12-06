@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import type { Segment } from '@/data/training'
 import { language } from '@/i18n'
+import { weightUnit } from '@/lib/weight-unit'
 
 // Historiku dhe seanca e kaluar (V2-E1-15) me store të vërtetë: Java 0, Faza 1 · Java 1 dhe
 // Stërvitja 1 e Javës 2 (sot, e diel 8 nëntor 2026), si te bordet; ndryshimi i një seti nga fleta.
@@ -126,6 +127,7 @@ describe('Historiku', () => {
   afterEach(() => {
     vi.useRealTimers()
     language.set('sq')
+    weightUnit.set('kg')
   })
 
   it('pa seanca: gjendja bosh', async () => {
@@ -249,6 +251,30 @@ describe('Historiku', () => {
     expect(screen.queryByRole('button', { name: /^Ndrysho setin/ })).toBeNull()
   })
 
+  it('lb: rekordi, setet dhe kartat e seancës së kaluar në lb', async () => {
+    const { weekOne } = await seed()
+    weightUnit.set('lb')
+    await renderAt(`/progresi/historiku/${weekOne}`)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dita e gjoksit' })).toBeInTheDocument()
+    const record = screen.getByRole('region', { name: 'Bench Press' })
+    // 9,33 kg = 20,6 lb; 76,67 kg = 169,0 lb; 50 kg = 110,2 lb; 60 kg = 132,3 lb; e1RM 86,0 kg = 189,6 lb
+    expect(record).toHaveTextContent('+20,6 lb nga 169,0 te Java 0 (110,2 × 14, RIR 2)')
+    expect(within(record).getAllByRole('listitem')[0]).toHaveTextContent('Seti 1132,3 × 13Rekord189,6')
+    expect(record).toHaveTextContent('e1RM, lb')
+    const calves = within(screen.getByRole('list', { name: 'Ushtrimet e tjera' })).getByText('Standing Calf Raise').closest('li')!
+    expect(calves).toHaveTextContent('132,3 lb · 28pa e1RM')
+
+  })
+
+  it('lb, anglisht: rekordi në lb', async () => {
+    const { weekOne } = await seed()
+    weightUnit.set('lb')
+    language.set('en')
+    await renderAt(`/progresi/historiku/${weekOne}`)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Chest day' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Bench Press' })).toHaveTextContent('+20.6 lb from 169.0 in Week 0 (110.2 × 14, RIR 2)')
+  })
+
   it('anglisht: javët, datat, titulli i ditës dhe rekordi', async () => {
     await seed()
     language.set('en')
@@ -330,5 +356,25 @@ describe('Historiku', () => {
     await renderAt('/progresi/historiku')
     expect(await within(await screen.findByRole('region', { name: 'Phase 1 · Week 1' })).findByText('Walk · 30 min · 2.4 km')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Cardio · week of 12 October' })).toBeInTheDocument()
+  })
+
+  it('lb: fleta "Ndrysho setin" ecën me 5 lb dhe ruan kg (e fundit, ndryshon setin e seed-it)', async () => {
+    const { weekOne } = await seed()
+    weightUnit.set('lb')
+    const user = userEvent.setup()
+    const router = await renderAt(`/progresi/historiku/${weekOne}`)
+    await screen.findByRole('heading', { level: 1, name: 'Dita e gjoksit' })
+    await user.click(screen.getByRole('button', { name: 'Ndrysho një set' }))
+    await user.click(screen.getByRole('button', { name: 'Ndrysho setin 1 të Bench Press: 132,3 × 13' }))
+    const sheet = screen.getByRole('dialog', { name: 'Ndrysho setin 1' })
+    expect(within(sheet).getByText('e1RM 189,6 lb · rekord +20,6 lb')).toBeInTheDocument()
+    // Hapi i shufrës në lb: 5; 132,3 − 5 = 127,3 lb → 57,73 kg.
+    await user.click(within(sheet).getByRole('button', { name: 'Ul peshën me 5 lb' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj ndryshimin' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const [row] = (await data.store.where('set_logs', 'session_id', weekOne)).filter((set) => set.set_number === 1 && set.reps === 13)
+    expect(row).toMatchObject({ weight_kg: 57.73, reps: 13 })
+    await user.click(screen.getByRole('button', { name: 'Mbaro' }))
+    expect(router.state.location.search).toBe('')
   })
 })

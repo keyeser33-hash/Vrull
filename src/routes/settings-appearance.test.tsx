@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n/language'
 import { background } from '@/lib/background'
+import { weightUnit } from '@/lib/weight-unit'
 
 // Pamja (bordi "Pamja", V2-E1-05): tema me id-të e v1, sfondi i ri i sinkronizuar dhe gjuha.
 const data = vi.hoisted(() => ({ store: null as unknown as LocalStore }))
@@ -40,6 +41,26 @@ describe('Pamja', () => {
   afterEach(() => {
     act(() => language.set('sq'))
     act(() => background.set('solid'))
+    act(() => weightUnit.set('kg'))
+  })
+
+  it('njësia e peshës: kg ose lb, ruhet te rreshti i cilësimeve dhe te telefoni; anglisht', async () => {
+    const user = userEvent.setup()
+    await renderAppearance()
+    const units = screen.getByRole('radiogroup', { name: 'Njësia e peshës' })
+    expect(within(units).getByRole('radio', { name: 'Kilogramë (kg)' })).toBeChecked()
+    await user.click(within(units).getByRole('radio', { name: 'Paund (lb)' }))
+    await waitFor(() => expect(within(units).getByRole('radio', { name: 'Paund (lb)' })).toBeChecked())
+    expect(weightUnit.get()).toBe('lb')
+    expect(window.localStorage.getItem('th-weight-unit')).toBe('lb')
+    await waitFor(async () => expect((await data.store.all('user_settings'))[0].weight_unit).toBe('lb'))
+    expect(screen.getByText(/Baza ruan gjithmonë kilogramë/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByRole('radiogroup', { name: 'Weight unit' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Pounds (lb)' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Kilograms (kg)' }))
+    await waitFor(() => expect(weightUnit.get()).toBe('kg'))
+    await waitFor(async () => expect((await data.store.all('user_settings'))[0].weight_unit).toBe('kg'))
   })
 
   it('tema: tri zgjedhje me id-të e v1 dhe parapamje në vetë temën; ndërrohet menjëherë dhe ruhet', async () => {

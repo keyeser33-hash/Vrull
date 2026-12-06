@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { language } from '@/i18n/language'
+import { weightUnit } from '@/lib/weight-unit'
 import { OnboardingPage } from './onboarding'
 import { BuildStartPage, ProgramEditorPage } from './program-editor'
 
@@ -66,7 +67,10 @@ async function jimToProgramme(user: User) {
 
 // Hapat e parë sipas bordeve "Gjuha dhe pesha", "Ditët dhe oraret" dhe "Programi" (V2-E1-17).
 describe('hapat e parë', () => {
-  afterEach(() => language.set('sq'))
+  afterEach(() => {
+    language.set('sq')
+    weightUnit.set('kg')
+  })
 
   it('kalon shtatë hapat në gjashtë ekrane, ruan profilin dhe nis te Java 0 · Stërvitja 1', async () => {
     const router = renderOnboarding()
@@ -414,6 +418,42 @@ describe('hapat e parë', () => {
     await user.click(screen.getByRole('button', { name: 'Rrit peshën me 0,5 kg' }))
     await user.click(screen.getByRole('button', { name: 'Ul peshën me 0,5 kg' }))
     expect(weight).toHaveValue('80,5')
+  })
+
+  it('dy çipa kg/lb pranë peshës: lb shkruhet, hapi është 1 lb, kthehet në kg dhe shfaqet te objektivat', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    const chips = screen.getByRole('group', { name: 'Njësia e peshës: kg ose lb' })
+    expect(within(chips).getByRole('button', { name: 'kg', pressed: true })).toBeInTheDocument()
+    await user.click(within(chips).getByRole('button', { name: 'lb' }))
+    expect(within(chips).getByRole('button', { name: 'lb', pressed: true })).toBeInTheDocument()
+    expect(screen.getByText('lb · prek për ta shkruar')).toBeInTheDocument()
+    const weight = screen.getByLabelText('Pesha sot')
+    await user.type(weight, '176,4')
+    await user.click(screen.getByRole('button', { name: 'Rrit peshën me 1 lb' }))
+    expect(weight).toHaveValue('177,4')
+    await user.click(screen.getByRole('button', { name: 'Ul peshën me 1 lb' }))
+    expect(weight).toHaveValue('176,4')
+    // Baza mban kg (176,4 lb = 80,01 kg): kthimi te kg e tregon 80,0.
+    await user.click(within(chips).getByRole('button', { name: 'kg' }))
+    expect(weight).toHaveValue('80,0')
+    await user.click(within(chips).getByRole('button', { name: 'lb' }))
+    await user.clear(weight)
+    await toDays(user, '176,4')
+    await toTargets(user)
+    expect(screen.getByText('Me peshën 176,4 lb nga hapi 1. Vlerësim, korrigjohet çdo javë.')).toBeInTheDocument()
+  })
+
+  it('lb: pesha e pavlefshme del në lb; anglisht', async () => {
+    language.set('en')
+    renderOnboarding()
+    const user = userEvent.setup()
+    await user.click(within(screen.getByRole('group', { name: 'Weight unit: kg or lb' })).getByRole('button', { name: 'lb' }))
+    await user.type(screen.getByLabelText('Weight today'), '8')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByLabelText('Weight today')).toHaveAccessibleDescription(/between 66\.1 and 661\.4 lb/)
+    expect(screen.getByRole('button', { name: 'Increase weight by 1 lb' })).toBeInTheDocument()
+    expect(screen.getByText('lb · tap the number to type it')).toBeInTheDocument()
   })
 
   it('pa asnjë ditë stërvitjeje nuk vazhdon; "Mbrapa" kthen te hapi 1 me peshën', async () => {
