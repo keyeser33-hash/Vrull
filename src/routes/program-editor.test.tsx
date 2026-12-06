@@ -19,11 +19,13 @@ vi.mock('@/data/app-data', async () => {
 async function renderAt(path: string) {
   const { DayEditorPage, ProgramEditorPage, ProgramsPage } = await import('./program-editor')
   const { SlotEditorPage } = await import('./slot-editor')
+  const { ProgramDetailPage } = await import('./program-detail')
   const { ProgramPage } = await import('./program')
   const router = createMemoryRouter(
     [
       { path: '/programi', element: <ProgramPage /> },
       { path: '/programet', element: <ProgramsPage /> },
+      { path: '/programet/:templateId', element: <ProgramDetailPage /> },
       { path: '/programi/editori/:programId', element: <ProgramEditorPage /> },
       { path: '/programi/editori/:programId/dita/:dayId', element: <DayEditorPage /> },
       { path: '/programi/editori/:programId/sloti/:slotId', element: <SlotEditorPage /> },
@@ -87,19 +89,22 @@ describe('ndërtuesi i programeve', () => {
 
     const mine = screen.getByRole('region', { name: 'Të mitë' })
     expect(within(mine).getByRole('link', { name: /Upper\/Lower 4 ditë/ })).toHaveTextContent('Draft · 2 blloqe · 4 ditë')
-    const templates = screen.getByRole('region', { name: 'Shabllonet' })
-    expect(within(templates).getAllByRole('button').map((row) => row.textContent)).toEqual([
-      'Shortcut to Size13 javë · 4 ditë · Jim Stoppani',
-      'Full body 3 ditë8 javë · 3 ditë · për fillestarë',
-      'Upper/Lower 4 ditë8 javë · 4 ditë · sipër dhe poshtë',
-      'Bazat në shtëpi8 javë · 3 ditë · dumbbell',
-      'Full body me theks te këmbët dhe vithet8 javë · 3 ditë · palestër',
-      'Push/Pull/Legs10 javë · 6 ditë · palestër',
-      'Upper/Lower me theks poshtë10 javë · 4 ditë · palestër',
-      'Push/Pull/Legs me periodizim12 javë · 6 ditë · palestër',
-      'Powerbuilding12 javë · 5 ditë · palestër',
-      'Këmbët dhe vithet, 5 ditë12 javë · 5 ditë · palestër',
+    // Pa profil stërvitjeje: "Të gjitha" dhe palestra, pa "Për ty" dhe me ftesën te Cilësimet.
+    const templates = await screen.findByRole('region', { name: 'Palestër' })
+    expect(within(templates).getAllByRole('link').map((row) => row.getAttribute('href'))).toEqual([
+      '/cilesimet',
+      '/programet/shortcut_to_size',
+      '/programet/full_body_3',
+      '/programet/upper_lower_4',
+      '/programet/full_body_glutes_3',
+      '/programet/ppl_6',
+      '/programet/upper_lower_glutes_4',
+      '/programet/ppl_periodized_6',
+      '/programet/powerbuilding_5',
+      '/programet/glutes_legs_5',
     ])
+    expect(within(templates).getByText('9 programe')).toBeInTheDocument()
+    expect(within(templates).queryByText('Për ty')).not.toBeInTheDocument()
   })
 
   it('"Ndërto program" dhe "Mbyll" pa asnjë ushtrim: drafti bosh nuk mbetet te "Të mitë"', async () => {
@@ -118,10 +123,9 @@ describe('ndërtuesi i programeve', () => {
   it('Ndërto nga shablloni: struktura, javët e blloqeve, progresi i zgjuar, "Ruaj programin" dhe "Fillo programin"', async () => {
     const user = userEvent.setup()
     const router = await renderAt('/programi|/programet')
-    await user.click(await screen.findByRole('button', { name: /^Full body 3 ditë/ }))
-    const sheet = screen.getByRole('dialog', { name: 'Full body 3 ditë' })
-    expect(within(sheet).getAllByRole('listitem').map((day) => day.textContent)).toEqual(['1Dita A5 ushtrime', '2Dita B5 ushtrime', '3Dita C6 ushtrime'])
-    await user.click(within(sheet).getByRole('button', { name: 'Ndërto nga shablloni' }))
+    await user.click(await screen.findByRole('link', { name: /Full body 3 ditë/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Full body 3 ditë' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Përshtate para nisjes' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Program i ri' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mbrapa te programet' })).toBeInTheDocument()

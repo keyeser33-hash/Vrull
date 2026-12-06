@@ -1,16 +1,197 @@
-import { useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
+import { Button } from '@/components/ui/button'
+import { ProgressTrack } from '@/components/ui/progress-bar'
+import { store, useLocalQuery } from '@/data/app-data'
+import { createFromTemplate, programList } from '@/data/program-editor'
+import { daysForTemplate, startTemplate } from '@/data/program-start'
+import { readProfile } from '@/data/profile'
+import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
-import { isTemplateId } from '@/program/templates'
-import { useTemplateNames } from './builder-format'
+import { type LibraryExercise, loadLibrary } from '@/program/library'
+import { MUSCLE_GROUPS } from '@/program/muscles'
+import { blockOutline, blockWeek, sessionMinutes, templateMuscles, weeklySets } from '@/program/template-facts'
+import { isTemplateId, type ProgramTemplate, templateById, templateSummary } from '@/program/templates'
+import { repsRange, useTemplateNames } from './builder-format'
+import { NotFound } from './builder-parts'
+import { useSheet } from './editor-nav'
+import { SwitchSheet } from './program-switch'
 
-// Faqja e programit (V103, bordi "Faqja e programit"): skeleti i Valës 1; tiketi W1-04 e plotëson me
-// "Për kë është", "Si ecën", "Java tipike", "Setet në javë" dhe fletën "Ndërro programin".
+// Faqja e programit (V103, bordi "Faqja e programit"): për kë është, si ecën, java tipike, setet në javë,
+// "Fillo këtë program" (me fletën "Ndërro programin" kur ka program aktiv) dhe "Përshtate para nisjes".
+
+const SETS_SHOWN = 6
+const FIRST_EXERCISES = 3
 
 export function ProgramDetailPage() {
   const { t } = useI18n()
-  const names = useTemplateNames()
   const { templateId } = useParams()
-  const id = isTemplateId(templateId) ? templateId : null
-  return <BackHeader title={id ? names.program[id] : t('builder.programmes.title')} back={t('builder.programmes.title')} fallback="/programet" />
+  if (!isTemplateId(templateId)) return <NotFound text={t('programs.detail.notFound')} back={t('builder.programmes.title')} fallback="/programet" />
+  return <Detail template={templateById(templateId)} />
+}
+
+function Detail({ template }: { template: ProgramTemplate }) {
+  const { t, fmt } = useI18n()
+  const names = useTemplateNames()
+  const navigate = useNavigate()
+  const { sheet, open, close } = useSheet()
+  const [library, setLibrary] = useState<LibraryExercise[]>([])
+  const [busy, setBusy] = useState(false)
+  const [picked, setPicked] = useState<number[] | null>(null)
+  useEffect(() => {
+    void loadLibrary().then(setLibrary)
+  }, [])
+  const info = useLocalQuery(async () => ({ programs: await programList(store), days: (await readProfile(store)).trainingDays }), [])
+
+  const { id } = template
+  const { weeks, days } = templateSummary(template)
+  const active = info?.programs.find((program) => program.active) ?? null
+  const isActive = active?.template === id
+  const currentDays = info?.days ?? []
+  const nextDays = picked ?? daysForTemplate(id, currentDays)
+
+  const blockName = (name: string) => (template.localized ? (names.block[name] ?? name) : programBlockName(t, name))
+  const dayName = (name: string) => (template.localized ? (names.day[name] ?? name) : programDayName(t, name))
+  const muscles = templateMuscles(template, library)
+  const exerciseName = (exerciseId: string) => {
+    if (template.source.kind === 'defs') return template.source.exercises.find((exercise) => exercise.id === exerciseId)?.name ?? exerciseId
+    return library.find((exercise) => exercise.id === exerciseId)?.name ?? exerciseId.replaceAll('_', ' ')
+  }
+  const sets = Object.entries(weeklySets(template, muscles))
+    .filter(([, value]) => value > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, SETS_SHOWN)
+  const top = sets[0]?.[1] ?? 1
+  const week = blockWeek(template)
+  const sortedDays = [...template.program.days].sort((a, b) => a.position - b.position)
+  const groupName = (groupId: string) => muscleName(t, MUSCLE_GROUPS.find((group) => group.id === groupId)?.id ?? groupId)
+
+  async function start() {
+    if (active && !isActive) {
+      open('ndrysho')
+      return
+    }
+    await begin()
+  }
+  async function begin() {
+    setBusy(true)
+    try {
+      await startTemplate(store, id, names, picked ?? undefined)
+      navigate('/programi', { replace: true })
+    } catch {
+      setBusy(false)
+    }
+  }
+  async function adapt() {
+    setBusy(true)
+    try {
+      const programId = await createFromTemplate(store, id, names)
+      navigate(`/programi/editori/${programId}`)
+    } catch {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <BackHeader title={names.program[id]} subtitle={`${t(`programs.level.${template.level}`)} · ${t('builder.count.weeks', { count: weeks })}`} back={t('builder.programmes.title')} fallback="/programet" />
+
+      <ul className="flex flex-wrap gap-1.5">
+        {[t('programs.detail.daysPerWeek', { count: days }), t('programs.minutes', { minutes: sessionMinutes(template) }), t(`programs.placeShort.${template.place}`)].map((chip) => (
+          <li key={chip} className="flex h-7 items-center rounded-pill bg-surface-2 px-2.5 text-[13px] font-semibold tabular-nums">
+            {chip}
+          </li>
+        ))}
+      </ul>
+
+      <section aria-labelledby="detail-for" className="flex flex-col gap-1.5">
+        <h2 id="detail-for" className="type-label text-muted-foreground">
+          {t('programs.detail.for')}
+        </h2>
+        <p className="type-body">{t(`programs.for.${id}`)}</p>
+      </section>
+
+      <section aria-labelledby="detail-how" className="flex flex-col gap-1.5">
+        <h2 id="detail-how" className="type-label text-muted-foreground">
+          {t('programs.detail.how')}
+        </h2>
+        <ul className="grid grid-cols-2 gap-1.5">
+          {blockOutline(template).map((block, index) => (
+            <li key={`${block.name}-${index}`} className="flex flex-col rounded-lg bg-surface-2 px-2.5 py-2">
+              <span className="type-body-strong text-sm">{`${blockName(block.name)} · ${t('builder.count.weeks', { count: block.weeks })}`}</span>
+              {block.reps ? <span className="type-caption text-muted-foreground tabular-nums">{t('programs.detail.reps', { range: repsRange(fmt, block.reps) })}</span> : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="detail-week" className="flex flex-col gap-1.5">
+        <h2 id="detail-week" className="type-label text-muted-foreground">
+          {t('programs.detail.typical')}
+        </h2>
+        <ul className="flex flex-col gap-1.5">
+          {sortedDays.map((day, index) => {
+            const slots = week[index]?.slots ?? []
+            return (
+              <li key={day.id} className="flex min-h-[50px] items-center gap-3 rounded-lg border border-surface-border bg-surface px-3 py-1.5">
+                <span aria-hidden className="flex size-[30px] shrink-0 items-center justify-center rounded-pill border border-subtle text-sm font-bold">
+                  {String.fromCharCode(65 + index)}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="type-caption text-muted-foreground">{`${dayName(day.name)} · ${t('builder.count.exercises', { count: slots.length })}`}</span>
+                  <span className="truncate text-sm">{slots.slice(0, FIRST_EXERCISES).map((slot) => exerciseName(slot.exerciseId)).join(' · ')}</span>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      {template.source.kind === 'defs' || library.length > 0 ? (
+      <section aria-labelledby="detail-sets" className="flex flex-col gap-1.5">
+        <h2 id="detail-sets" className="type-label text-muted-foreground">
+          {t('programs.detail.sets')}
+        </h2>
+        <ul className="grid grid-cols-2 gap-x-3.5 gap-y-2">
+          {sets.map(([groupId, value]) => (
+            <li key={groupId} className="flex flex-col gap-1">
+              <span className="flex justify-between gap-2 text-[13px]">
+                <span>{groupName(groupId)}</span>
+                <span className="text-muted-foreground tabular-nums">{t('builder.count.sets', { count: value })}</span>
+              </span>
+              <ProgressTrack ratio={value / top} tone="data" ground="page" />
+            </li>
+          ))}
+        </ul>
+      </section>
+      ) : null}
+
+      <p className="text-center type-caption text-muted-foreground">{t('programs.detail.keep')}</p>
+      <div className="flex flex-col gap-2">
+        <Button variant="primary" size="xl" disabled={busy || info === undefined} onClick={() => (isActive ? navigate('/programi') : void start())}>
+          {isActive ? t('programs.detail.open') : t('programs.detail.start')}
+        </Button>
+        <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => void adapt()}>
+          {t('programs.detail.adapt')}
+        </Button>
+      </div>
+
+      {(sheet === 'ndrysho' || sheet === 'ditet') && active ? (
+        <SwitchSheet
+          step={sheet}
+          activeName={active.name}
+          week={active.pointer ? programWeekLabel(t, active.pointer) : null}
+          currentDays={currentDays}
+          days={nextDays}
+          programDays={days}
+          busy={busy}
+          onDays={setPicked}
+          onEditDays={() => open('ditet')}
+          onConfirm={() => void begin()}
+          onClose={close}
+        />
+      ) : null}
+    </div>
+  )
 }
