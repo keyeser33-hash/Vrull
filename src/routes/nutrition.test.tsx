@@ -35,7 +35,11 @@ describe('Ushqimi', () => {
     const { completeOnboarding } = await import('@/data/profile')
     await completeOnboarding(data.store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' })
     const { ensureSupplements } = await import('@/data/supplements')
+    // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+    const { setTargetsChoice } = await import('@/data/targets-profile')
+    await setTargetsChoice(data.store, 'jim', '2026-12-01')
     await ensureSupplements(data.store)
+    await setTargetsChoice(data.store, 'personal', '2026-12-01')
   })
   afterAll(() => vi.useRealTimers())
   afterEach(() => language.set('sq'))

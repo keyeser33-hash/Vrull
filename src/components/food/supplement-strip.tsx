@@ -157,6 +157,7 @@ export function SupplementsSheet({ day, onClose }: { day: NutritionDay; onClose:
       }
     >
       {toggle}
+      <p className="type-caption text-muted-foreground">{t('food.supplementsDoctor')}</p>
       {editing ? (
         <>
           <p className="text-sm leading-5 text-muted-foreground">{t('food.supplementsHint')}</p>

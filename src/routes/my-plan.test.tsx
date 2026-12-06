@@ -32,6 +32,8 @@ describe('Plani im', () => {
     const { resetMyPlan } = await import('@/data/my-plan')
     await resetMyPlan(data.store, 'training')
     await resetMyPlan(data.store, 'rest')
+    const { savePlanBase } = await import('@/data/plan-base')
+    await savePlanBase(data.store, 'jim')
   })
 
   async function renderPage() {
@@ -152,5 +154,97 @@ describe('Plani im', () => {
     const pdf = within(screen.getByRole('dialog', { name: /^Swap / })).getByRole('region', { name: 'Swaps from Jim’s PDF' })
     expect(within(pdf).getAllByRole('button')[0]).toHaveAccessibleName(/^Chicken breast · /)
     expect(within(pdf).getByRole('button', { name: /^Prawns · / })).toBeInTheDocument()
+  })
+
+  // Plani i Vrullit (V106): kalimi, konfirmimi kur ka ndryshime, dhe kthimi te plani i Jimit.
+  it('pa ndryshime: "Kalo te Plani i Vrullit" ruan bazën, vaktet bëhen me ushqime të Listës dhe "Kthehu te plani i Jimit" e kthen', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    const card = await screen.findByRole('region', { name: 'Plani i Vrullit' })
+    expect(card).toHaveTextContent('Ushqime të zakonshme këtu, në sasitë e objektivave të tua')
+    expect(screen.queryByRole('button', { name: 'Kthehu te plani i Jimit' })).not.toBeInTheDocument()
+    expect(lunchRow()).toHaveTextContent(/ton/i)
+    await user.click(within(card).getByRole('button', { name: 'Kalo te Plani i Vrullit' }))
+    await vi.waitFor(() => expect(lunchRow()).toHaveTextContent(/pule/i))
+    expect(screen.queryByRole('region', { name: 'Plani i Vrullit' })).not.toBeInTheDocument()
+    expect(screen.getByText(/^Nga plani i Vrullit, me ushqime/)).toBeInTheDocument()
+    const { readPlanBase } = await import('@/data/plan-base')
+    expect(await readPlanBase(data.store)).toBe('vrull')
+
+    // Artikulli i Vrullit ka ikonën e vet dhe ndërrohet me ushqime të Vrullit.
+    await user.click(lunchRow())
+    const sheet = screen.getByRole('dialog', { name: 'Dreka' })
+    await user.click(within(sheet).getAllByRole('button', { name: /^Ndërro / })[0])
+    const swaps = screen.getByRole('dialog', { name: /^Ndërro / })
+    expect(within(swaps).getByRole('region', { name: 'Nga plani i Vrullit' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mbyll' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Kthehu te plani i Jimit' }))
+    await vi.waitFor(() => expect(lunchRow()).toHaveTextContent(/ton/i))
+    expect(await readPlanBase(data.store)).toBe('jim')
+  })
+
+  it('me ndryshime: i njëjti buton hap konfirmimin; "Kalo" heq ndryshimet e të dy llojeve të ditës', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    const { saveMyPlanMeal, myPlan } = await import('@/data/my-plan')
+    const keys = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime', 'pre_workout', 'post_workout'] as const
+    for (const dayType of ['training', 'rest'] as const) {
+      const plan = await myPlan(data.store, dayType, keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
+      await saveMyPlanMeal(data.store, dayType, plan.meals, 'lunch', [])
+    }
+    const switchButton = await screen.findByRole('button', { name: 'Kalo te Plani i Vrullit' }, { timeout: 3000 })
+    await user.click(switchButton)
+    const sheet = await screen.findByRole('dialog', { name: 'Ndryshimet e tua te plani hiqen' })
+    expect(within(sheet).getByText(/për ditën e stërvitjes dhe atë të pushimit/)).toBeInTheDocument()
+    expect(await data.store.all('meal_templates')).not.toHaveLength(0)
+    await user.click(within(sheet).getByRole('button', { name: 'Anulo' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await data.store.all('meal_templates')).not.toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Kalo te Plani i Vrullit' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Ndryshimet e tua te plani hiqen' })).getByRole('button', { name: 'Kalo' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await data.store.all('meal_templates')).toHaveLength(0)
+    const { readPlanBase } = await import('@/data/plan-base')
+    expect(await readPlanBase(data.store)).toBe('vrull')
+    // Me bazë 'vrull' "Kthe planin bazë" del vetëm pas një ndryshimi të ri; kthimi te Jimi kërkon konfirmim vetëm me ndryshime.
+    expect(await screen.findByRole('button', { name: 'Kthehu te plani i Jimit' })).toBeInTheDocument()
+  })
+
+  it('me "Plani i Jimit" te objektivat asgjë nga kalimi nuk del', async () => {
+    const { setTargetsChoice } = await import('@/data/targets-profile')
+    await setTargetsChoice(data.store, 'jim', '2026-12-07')
+    try {
+      await renderPage()
+      expect(await screen.findByText('nga 3 700 kcal')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Plani i Vrullit' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Kalo te Plani i Vrullit' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Kthehu te plani i Jimit' })).not.toBeInTheDocument()
+    } finally {
+      await setTargetsChoice(data.store, 'personal', '2026-12-07')
+    }
+  })
+
+  it('në anglisht: karta, konfirmimi dhe "Back to the base plan" me bazë të Vrullit', async () => {
+    language.set('en')
+    const user = userEvent.setup()
+    await renderPage()
+    const { saveMyPlanMeal, myPlan } = await import('@/data/my-plan')
+    const keys = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime', 'pre_workout', 'post_workout'] as const
+    const plan = await myPlan(data.store, 'training', keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
+    await saveMyPlanMeal(data.store, 'training', plan.meals, 'lunch', [])
+    const card = await screen.findByRole('region', { name: 'Vrull plan' })
+    expect(card).toHaveTextContent('Everyday foods from here, in the amounts for your targets')
+    await user.click(within(card).getByRole('button', { name: 'Switch to the Vrull plan' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Your changes to the plan are removed' })
+    await user.click(within(sheet).getByRole('button', { name: 'Switch' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByRole('button', { name: 'Back to Jim’s plan' })).toBeInTheDocument()
+    expect(screen.getByText(/^From the Vrull plan, with everyday foods/)).toBeInTheDocument()
+    // Pas një ndryshimi të ri me bazë 'vrull': "Back to the base plan".
+    const next = await myPlan(data.store, 'training', keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
+    await saveMyPlanMeal(data.store, 'training', next.meals, 'lunch', [])
+    expect(await screen.findByRole('button', { name: 'Back to the base plan' })).toBeInTheDocument()
   })
 })

@@ -7,6 +7,8 @@ import { Icon } from '@/components/ui/icons'
 import { inputClass } from '@/components/ui/field-styles'
 import { store, useLocalQuery } from '@/data/app-data'
 import { targetsPageData } from '@/data/nutrition'
+import { adoptVrullBase } from '@/data/my-plan'
+import { ensureSupplements } from '@/data/supplements'
 import { adjustmentOn, EMPTY_TARGETS_PROFILE, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsChoice, type TargetsInput } from '@/data/targets-profile'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
@@ -111,6 +113,9 @@ function TargetsEditor({
     setFailed(false)
     try {
       await saveTargetsProfile(store, draft, date)
+      // Kalimi i parë nga "Plani i Jimit" te "Të miat" (V106): pa profil të ruajtur ose me zgjedhjen e Jimit.
+      if (from === null || choice === 'jim') await adoptVrullBase(store)
+      await ensureSupplements(store)
       navigate(-1)
     } catch {
       setFailed(true)
@@ -124,6 +129,10 @@ function TargetsEditor({
     setFailed(false)
     try {
       if (next === 'jim' || from !== null) await setTargetsChoice(store, next, date)
+      if (next === 'personal' && from !== null) {
+        await adoptVrullBase(store)
+        await ensureSupplements(store)
+      }
       setSource(next)
     } catch {
       setFailed(true)

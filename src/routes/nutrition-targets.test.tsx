@@ -80,6 +80,11 @@ describe('Objektivat', () => {
     expect(await readTargetsProfile(data.store)).toMatchObject({ sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'gain', from: '2026-12-09' })
     const { nutritionDay } = await import('@/data/nutrition')
     expect((await nutritionDay(data.store, '2026-12-09', new Date())).targets).toEqual({ kcal: 2630, proteinG: 176, carbsG: 304, fatG: 79 })
+    // Kalimi i parë te "Të miat" (V106, V109): baza e Planit tim bëhet Plani i Vrullit dhe suplementet janë lista e re.
+    const { readPlanBase } = await import('@/data/plan-base')
+    expect(await readPlanBase(data.store)).toBe('vrull')
+    const { supplementList } = await import('@/data/supplements')
+    expect((await supplementList(data.store)).map((item) => item.name)).toEqual(['Pluhur proteine', 'Kreatinë', 'Vitaminë D'])
   })
 
   it('yndyra me metër: 20% dhe objektivat me masën pa yndyrë', async () => {
@@ -133,8 +138,21 @@ describe('Objektivat', () => {
     const { readTargetsProfile } = await import('@/data/targets-profile')
     expect(await readTargetsProfile(data.store)).toMatchObject({ choice: 'jim', sex: 'male', heightCm: 185 })
 
+    const { readPlanBase, savePlanBase } = await import('@/data/plan-base')
+    await savePlanBase(data.store, 'jim')
     await user.click(screen.getByRole('radio', { name: 'Të miat' }))
     expect(await screen.findByRole('radio', { name: /^Ulur/ })).toHaveAttribute('aria-checked', 'true')
+    // Nga "Plani i Jimit" te "Të miat" pa ndryshime te Plani im: baza bëhet 'vrull'.
+    await vi.waitFor(async () => expect(await readPlanBase(data.store)).toBe('vrull'))
+    // Me ndryshime te Plani im baza nuk preket.
+    await savePlanBase(data.store, 'jim')
+    await data.store.put('meal_templates', { name: 'my_plan', meal: 'lunch', day_type: 'training', items: [], position: 0 })
+    await user.click(screen.getByRole('radio', { name: 'Plani i Jimit' }))
+    await screen.findByText('3 700')
+    await user.click(screen.getByRole('radio', { name: 'Të miat' }))
+    await screen.findByRole('radio', { name: /^Ulur/ })
+    expect(await readPlanBase(data.store)).toBe('jim')
+    for (const row of await data.store.all('meal_templates')) await data.store.remove('meal_templates', row.id)
     expect(within(screen.getByRole('region', { name: 'Objektivat' })).getByText('2 930')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /^Ulur/ })).toHaveAttribute('aria-checked', 'true')
     expect(await readTargetsProfile(data.store)).toMatchObject({ choice: null, sex: 'male' })

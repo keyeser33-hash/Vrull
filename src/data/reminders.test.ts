@@ -4,12 +4,15 @@ import { completeOnboarding } from './profile'
 import { muteIgnored, muteReminders, reminderInput, reminderSettings, setMeasurementDay, setQuietHours, setReminderToggle, unmuteReminders } from './reminders'
 import { createLocalStore } from './store'
 import { ensureSupplements } from './supplements'
+import { setTargetsChoice } from './targets-profile'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 
 async function setup() {
   const store = createLocalStore(createDatabase(`reminders-${crypto.randomUUID()}`), { userId: () => USER })
   await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+  // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+  await setTargetsChoice(store, 'jim', '2026-12-01')
   await ensureSupplements(store)
   return store
 }

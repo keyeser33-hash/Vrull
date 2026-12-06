@@ -188,6 +188,11 @@ describe('hapat e parë', () => {
     const removed = mealPlanOn((await readSchedule(store)).plan, today).removed
     expect(removed).toEqual(expect.arrayContaining(['breakfast_2', 'bedtime']))
     expect(removed.filter((meal) => MEAL_SETS[5].includes(meal))).toEqual([])
+    // "Të miat" (V106, V109): Plani im nis nga Plani i Vrullit dhe suplementet janë lista e re, pa të Jimit.
+    const { readPlanBase } = await import('@/data/plan-base')
+    await vi.waitFor(async () => expect(await readPlanBase(store)).toBe('vrull'))
+    const { supplementList } = await import('@/data/supplements')
+    await vi.waitFor(async () => expect((await supplementList(store)).map((item) => [item.name, item.enabled])).toEqual([['Pluhur proteine', false], ['Kreatinë', true], ['Vitaminë D', false]]))
   })
 
   it('"Ndërto timin": ndërtuesi brenda hapave; "Ruaj programin" i mbyll me programin e ndërtuar', async () => {
@@ -258,6 +263,8 @@ describe('hapat e parë', () => {
     expect(screen.getByRole('group', { name: 'Ditët e stërvitjes' })).toHaveAccessibleDescription('3 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
     // Niveli në formën e gjinisë (programs.levelFemale.*).
     await toTargets(user, 'Fillestare')
+    const { readPlanBase } = await import('@/data/plan-base')
+    const baseBefore = await readPlanBase(data.store as import('@/data/store').LocalStore)
     await jimToProgramme(user)
 
     const programmes = screen.getByRole('radiogroup', { name: 'Programi' })
@@ -290,6 +297,8 @@ describe('hapat e parë', () => {
     const { readTrainingProfile } = await import('@/data/training-profile')
     await vi.waitFor(async () => expect(await readTrainingProfile(store)).toEqual({ level: 'beginner', goal: 'mass', place: 'gym' }))
     await vi.waitFor(async () => expect((await store.all('user_settings'))[0]?.sex).toBe('female'))
+    // Me "Plani i Jimit" hapat nuk ruajnë asnjë bazë (V106).
+    expect(await readPlanBase(store)).toBe(baseBefore)
     expect(router.state.location.pathname).toBe('/fillimi')
   })
 
