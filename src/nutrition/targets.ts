@@ -45,3 +45,8 @@ export function bodyweightForTargets(measurements: { date: string; weightKg: num
 
 /** Pesha e Jimit vlen pa ndryshime për 160–200 lb; jashtë tyre app-i e thotë. */
 export const JIM_RANGE_KG = { min: 72.6, max: 90.7 }
+/** E njëjta gamë si te PDF-ja e Jimit, për tekstet me lb (V115). */
+export const JIM_RANGE_LB = { min: 160, max: 200 }
+
+/** Gama e Jimit në njësinë e zgjedhur, për tekstet. */
+export const jimRange = (unit: 'kg' | 'lb') => (unit === 'lb' ? JIM_RANGE_LB : JIM_RANGE_KG)

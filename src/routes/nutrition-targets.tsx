@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react'
-import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
+import { formatWeight, fromKg, shownWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
@@ -270,8 +270,9 @@ function TargetsEditor({
             <Row
               name={t('food.targets.rate')}
               detail={t('food.targets.rateHint', {
-                week: round2((result.ratePctPerWeek / 100) * weightKg!),
-                month: Math.round((result.ratePctPerWeek / 100) * weightKg! * 4.35 * 10) / 10,
+                week: shownWeight((result.ratePctPerWeek / 100) * weightKg!, weightUnit),
+                month: Math.round(fromKg((result.ratePctPerWeek / 100) * weightKg! * 4.35, weightUnit) * 10) / 10,
+                unit: weightUnit,
               })}
               last
             >
@@ -513,6 +514,7 @@ function BodyFatSheet({
   onClose: () => void
 }) {
   const { t } = useI18n()
+  const weightUnit = useWeightUnit()
   const [mode, setMode] = useState<'percent' | 'tape'>('tape')
   const [percent, setPercent] = useState(draft.bodyFatPct === null ? '' : String(draft.bodyFatPct))
   const [neck, setNeck] = useState('')
@@ -577,7 +579,7 @@ function BodyFatSheet({
         {rounded !== null ? (
           <div className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3.5">
             <span className="font-display text-[34px] leading-none font-extrabold tabular-nums">{t('food.targets.fatResult', { pct: rounded })}</span>
-            <span className="text-sm text-muted-foreground">{t('food.targets.lean', { kg: Math.round(weightKg * (1 - rounded / 100)) })}</span>
+            <span className="text-sm text-muted-foreground">{t('food.targets.lean', { weight: Math.round(fromKg(weightKg * (1 - rounded / 100), weightUnit)), unit: weightUnit })}</span>
             {preview ? <span className="text-[15px] leading-[1.4]">{t('food.targets.withThis', { training: preview.training.kcal, rest: preview.rest.kcal })}</span> : null}
           </div>
         ) : filled ? (

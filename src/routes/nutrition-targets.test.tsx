@@ -115,6 +115,29 @@ describe('Objektivat', () => {
     expect(screen.getByRole('button', { name: 'Save targets' })).toBeEnabled()
   })
 
+  it('me lb (V115): pesha, ritmi dhe masa pa yndyrë në lb; anglisht', async () => {
+    const { weightUnit } = await import('@/lib/weight-unit')
+    const user = userEvent.setup()
+    act(() => weightUnit.set('lb'))
+    try {
+      language.set('en')
+      await savedOwner()
+      await renderPage()
+      // 88 kg = 194,0 lb; +0,25% në javë = 0,22 kg = 0,5 lb; ×4,35 = 2,1 lb në muaj.
+      expect(await screen.findByText('≈ 0.5 lb a week, 2.1 lb a month')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /^I know my body fat/ }))
+      const sheet = await screen.findByRole('dialog')
+      await user.type(within(sheet).getByLabelText(/^Neck/), '40')
+      await user.type(within(sheet).getByLabelText(/^Waist/), '85')
+      // 80% e 88 kg = 70,4 kg = 155 lb.
+      expect(within(sheet).getByText('Lean mass ≈ 155 lb')).toBeInTheDocument()
+      // Raportet e ushqimit (g/kg, kcal për kg) mbeten metrike; asnjë peshë trupi në kg.
+      expect(document.body.textContent).not.toMatch(/\d\s?kg\b/)
+    } finally {
+      act(() => weightUnit.set('kg'))
+    }
+  })
+
   it('viti i lindjes: vendmbajtësja lexohet si shembull, jo si vlerë (F4)', async () => {
     await renderPage()
     expect(await screen.findByLabelText(/^Viti i lindjes/)).toHaveAttribute('placeholder', 'p.sh. 1996')

@@ -93,7 +93,11 @@ export type UniqueTable =
   | 'foods'
 
 export const UNIQUE_KEYS: Record<UniqueTable, readonly NaturalKey[]> = {
-  ...(Object.fromEntries(Object.entries(NATURAL_KEYS).map(([table, key]) => [table, [key]])) as Record<NaturalTable, readonly NaturalKey[]>),
+  body_measurements: [NATURAL_KEYS.body_measurements],
+  supplement_logs: [NATURAL_KEYS.supplement_logs],
+  exercises: [NATURAL_KEYS.exercises],
+  program_state: [NATURAL_KEYS.program_state],
+  slot_prescriptions: [NATURAL_KEYS.slot_prescriptions],
   user_settings: [{ columns: ['user_id'] }],
   nutrition_targets: [{ columns: ['user_id', 'date'] }],
   // block_id pa vlerë: indeksi s'ka coalesce, ndaj rreshti s'zë çelësin.

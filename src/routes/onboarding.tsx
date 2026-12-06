@@ -25,7 +25,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { bodyWeightRange, shownWeight, stepWeight, toKg, useWeightUnit, WEIGHT_UNITS } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
 import type { Sex } from '@/nutrition/calculator'
-import { JIM_RANGE_KG, JIM_TOTALS } from '@/nutrition/targets'
+import { JIM_TOTALS, jimRange } from '@/nutrition/targets'
 import { addMinutes, parseTimeInput } from '@/lib/time'
 import { LEVELS, nutritionGoal, PLACES, recommend, TRAINING_GOALS, type TrainingGoal } from '@/program/recommend'
 import { type Level, type Place, PROGRAM_TEMPLATES, templateById, templateSummary, type TemplateId } from '@/program/templates'
@@ -1003,7 +1003,7 @@ function TargetsStep({
       {source === 'jim' ? (
         <>
           <TargetsCard result={{ training: JIM_TOTALS.training, rest: JIM_TOTALS.rest }} />
-          <p className="text-[13px] leading-[1.4] text-muted-foreground">{t('entry.targets.jimNote', { min: JIM_RANGE_KG.min, max: JIM_RANGE_KG.max })}</p>
+          <p className="text-[13px] leading-[1.4] text-muted-foreground">{t('entry.targets.jimNote', { ...jimRange(weightUnit), unit: weightUnit })}</p>
         </>
       ) : (
         <>

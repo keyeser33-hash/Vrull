@@ -17,8 +17,11 @@ const ALLOWED: Record<string, string[]> = {
 }
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
-const DIRS = ['src/routes', 'src/share', 'src/progress']
-const FORBIDDEN = [/fmt\.unit\([^)]*,\s*'kg'/, /\bunit="kg"/, /0\.4536|2\.2046|0\.45359|2\.20462/]
+const DIRS = ['src/routes', 'src/share', 'src/progress', 'src/components', 'src/today', 'src/lib']
+// `fmt.unit(…, 'kg')` edhe me kllapa brenda, "kg" si tekst JSX (`>kg<`) ose pas një vlere në template (`} kg`).
+const FORBIDDEN = [/fmt\.unit\(.*,\s*'kg'\s*(,|\))/, /\bunit="kg"/, />\s*kg\s*</, /\}\s?kg\b/, /0\.4536|2\.2046|0\.45359|2\.20462/]
+// Vendi i vetëm që kthen njësitë.
+const OWNER = 'src/lib/weight-unit.ts'
 
 function* sources(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
@@ -34,6 +37,7 @@ describe('roja e njësisë së peshës', () => {
     for (const dir of DIRS) {
       for (const file of sources(join(root, dir))) {
         const name = relative(root, file).replaceAll('\\', '/')
+        if (name === OWNER) continue
         readFileSync(file, 'utf8')
           .split('\n')
           .forEach((line, index) => {
@@ -45,6 +49,15 @@ describe('roja e njësisë së peshës', () => {
       }
     }
     expect(found, 'përdor formatWeight / toKg / fromKg nga @/lib/weight-unit').toEqual([])
+  })
+
+  it('modelet kapin format e njohura', () => {
+    const caught = (line: string) => FORBIDDEN.some((pattern) => pattern.test(line))
+    expect(caught("fmt.unit(Math.round(x), 'kg')")).toBe(true)
+    expect(caught('<span className="type-caption">kg</span>')).toBe(true)
+    expect(caught('`${weight} kg`')).toBe(true)
+    expect(caught("fmt.unit(cm, 'cm')")).toBe(false)
+    expect(caught("t('x', { kg: 5 })")).toBe(false)
   })
 
   it('përjashtimet ekzistojnë ende (lista nuk mban skedarë të vjetër)', () => {
