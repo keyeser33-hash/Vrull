@@ -93,7 +93,7 @@ export function AdminFoodsPage() {
       {!problem && state.kind === 'ready' ? (
         <>
           <div className={cn(surfaceClass, 'flex flex-col gap-1 rounded-lg p-4')}>
-            <span className="type-display-s tabular-nums">{latest ? t('adminFoods.version', { version: latest.version }) : t('adminFoods.noPublish')}</span>
+            <span className={latest ? 'type-display-s tabular-nums' : 'type-body text-muted-foreground'}>{latest ? t('adminFoods.version', { version: latest.version }) : t('adminFoods.noPublish')}</span>
             {latest ? <span className="type-body text-muted-foreground tabular-nums">{t('adminFoods.lastPublished', { date: fmt.date(new Date(latest.publishedAt), { weekday: false }) })}</span> : null}
             {latest?.notes ? <span className="type-body">{latest.notes}</span> : null}
             {done !== null ? (
