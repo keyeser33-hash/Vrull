@@ -73,6 +73,8 @@ describe('zakonet te Progresi', () => {
     await setup()
     await renderAt('/progresi/zakonet')
     await user.click(await screen.findByRole('button', { name: 'Shtrirje 10 min' }))
+    // Shembulli zhduket kur zakoni ruhet; pa këtë pritje `findByText` mund të gjejë butonin që po hiqet.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Shtrirje 10 min' })).toBeNull())
     expect(await screen.findByText('Shtrirje 10 min')).toBeInTheDocument()
     const { activeHabits } = await import('@/data/habits')
     expect((await activeHabits(data.store))[0]).toMatchObject({ name: 'Shtrirje 10 min', days: [1, 2, 3, 4, 5, 6, 7] })
