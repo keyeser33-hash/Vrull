@@ -56,6 +56,10 @@ export function MyPlanPage() {
   return (
     <div className="flex flex-col gap-4">
       {header}
+      <Link to="/ushqimi/blerjet" className={cn(buttonVariants({ variant: 'secondary', ground: 'page', size: 'lg' }), 'gap-2')}>
+        <Icon name="pjata" size={20} />
+        {t('shopping.link')}
+      </Link>
       {data.training ? (
         <Segmented
           label={t('food.plan.dayType')}

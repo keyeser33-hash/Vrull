@@ -57,6 +57,7 @@ const appScreens: RouteObject[] = [
       { path: 'ushqimi/plotesomakrot', ...screen(() => import('@/routes/fill-macros'), (m) => m.FillMacrosPage), ...tab(null) },
       { path: 'ushqimi/objektivat', ...screen(() => import('@/routes/nutrition-targets'), (m) => m.TargetsPage), ...tab(null) },
       { path: 'ushqimi/oraret', ...screen(() => import('@/routes/meal-times'), (m) => m.MealTimesPage), ...tab(null) },
+      { path: 'ushqimi/blerjet', ...screen(() => import('@/routes/shopping-list'), (m) => m.ShoppingListPage), ...tab(null) },
       { path: 'ushqimi/plani', ...screen(() => import('@/routes/my-plan'), (m) => m.MyPlanPage), ...tab(null) },
       { path: 'ushqimi/suplementi', ...screen(() => import('@/routes/supplement-editor'), (m) => m.SupplementEditorPage), ...tab(null) },
       { path: 'ushqimi/suplementi/:id', ...screen(() => import('@/routes/supplement-editor'), (m) => m.SupplementEditorPage), ...tab(null) },
