@@ -42,7 +42,7 @@ App personal Android për palestrën (Shortcut to Size, ushqimi, matjet, modeli 
 - `src/routes`: ekranet. `src/router.tsx`: rrugët; çdo rrugë brenda kornizës thotë tab-in aktiv me `handle: { tab }` (`null` = pa tab-bar). Tab-et: `/`, `/programi`, `/ushqimi`, `/progresi` (Trupi: `/progresi/trupi`), `/miqte`; Cilësimet: `/cilesimet`, `/cilesimet/pamja`, `/cilesimet/rikujtuesit`. `routes/gate.tsx` është i vetmi vend që vendos rrugën sipas fazës (hyrja, marrja e të dhënave, hapat e para, app-i).
 - `src/components/forms`, `src/components/ui/field.tsx`: fushat dhe zgjedhja e ditëve (të v1, me tokenat e Vrullit).
 - `src/lib`: logjika e përbashkët (tema, `cn`, butoni mbrapa).
-- `src/program`: logjika e programit pa UI dhe pa bazë: motori (`engine.ts`), Shortcut to Size si të dhëna, biblioteka e ushtrimeve (`library.json`, nga `tools/exercise-library/build.mjs`).
+- `src/program`: logjika e programit pa UI dhe pa bazë: motori (`engine.ts`), Shortcut to Size si të dhëna, biblioteka e ushtrimeve (`library.json`, nga `tools/exercise-library/build.mjs`), superset-et dhe raundi (`supersets.ts`, `session-progress.ts`), alternativat e "Vetëm sot" (`alternatives.ts`).
 - `src/today`: logjika e Sot pa UI: ritmi i ditës (pikat, flluska, lëvizja e vakteve), rrathët e story-ve, pikat e rripit të javës (§0.3f).
 - `src/catalog`: Lista e Vrullit në telefon (V2-E3-27), pa rrjet: skedarët e app-it `data/foods-*.json` (nga `tools/food-catalog/app-file.mjs`), dekoduesi, ngarkimi (të zakonshmet menjëherë, pjesa tjetër një herë te Dexie `_catalog` me versionin), kërkimi pa UI (`search.ts`), porcionet shqip (`portion-sq.ts`), emrat shqip/anglisht (`names.ts`), ilustrimet e ushqimeve (`food-icons.ts`) me rregullat ushqim → ikonë (`food-icon-map.ts`, V67) dhe burimet me licencat (`sources.ts`, faqja te Cilësimet › Burimet). Produktet e grupit: `src/data/products.ts`.
 - `src/friends`: karta e mikut dhe kodi i ftesës, logjikë e pastër (`card.ts`); të dhënat te `src/data/friends.ts`, jashtë bazës lokale.
@@ -50,7 +50,7 @@ App personal Android për palestrën (Shortcut to Size, ushqimi, matjet, modeli 
 - `src/reminders`: plani i rikujtuesve pa UI (§13); njoftimet në telefon: `lib/reminders-native.ts`.
 - `src/update`: përditësimi brenda app-it pa UI (`updater.ts`); plugin-i native `AppUpdaterPlugin.java`, publikimi `scripts/publish-update.mjs` (SPEC §3b).
 - `tools/anatomy`: pipeline-i i modelit 3D nga BodyParts3D (`public/anatomy/body.glb`); shikuesi: `components/body/body-model.tsx`, i ngarkuar me `lazy`.
-- `src/data`: baza lokale (Dexie) dhe sinkronizimi. Ekranet lexojnë dhe shkruajnë vetëm përmes `store` nga `app-data.ts`; asnjë ekran nuk thërret Supabase direkt. Programi dhe stërvitjet: `training.ts`; editori: `program-editor.ts`; ushqimi: `nutrition.ts`. Një tabelë e re: migrim i ri, `TABLES` dhe `INDEXES` te `tables.ts` (testi i krahason me migrimet), dhe version i ri te `db.ts` kur ndryshojnë indekset.
+- `src/data`: baza lokale (Dexie) dhe sinkronizimi. Ekranet lexojnë dhe shkruajnë vetëm përmes `store` nga `app-data.ts`; asnjë ekran nuk thërret Supabase direkt. Programi dhe stërvitjet: `training.ts`; editori: `program-editor.ts`; ndërrimi "Vetëm sot": `session-swap.ts`; kardio: `cardio.ts`; ushqimi: `nutrition.ts`. Një tabelë e re: migrim i ri, `TABLES` dhe `INDEXES` te `tables.ts` (testi i krahason me migrimet), dhe version i ri te `db.ts` kur ndryshojnë indekset.
 
 ## Tekstet në dy gjuhë
 
