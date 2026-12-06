@@ -182,7 +182,7 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
                               }}
                               className={cn(inputClass, 'min-w-0 px-2 text-center font-display text-xl font-extrabold')}
                             />
-                            <span className="type-caption text-muted-foreground">kg</span>
+                            <span className="type-caption text-muted-foreground">{unit}</span>
                           </label>
                         ) : null}
                         <label className="flex min-w-0 flex-1 items-center gap-1.5">

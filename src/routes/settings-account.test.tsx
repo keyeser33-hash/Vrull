@@ -7,7 +7,7 @@ import { buildExport } from '@/data/export'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n/language'
 
-// Cilësimet › Llogaria (V113, V114): emaili, eksporti, rikthimi me parapamje dhe fshirja me fjalën "FSHI".
+// Cilësimet › Llogaria (V113, V114): emaili, eksporti, rikthimi me parapamje dhe fshirja me fjalën "fshi" (pa dallim shkronjash).
 const USER = '11111111-1111-4111-8111-111111111111'
 const data = vi.hoisted(() => ({
   admin: false,
@@ -94,7 +94,7 @@ describe('Llogaria', () => {
     expect(within(sheet).getByText(/versioni 0\.1\.0/)).toBeInTheDocument()
     await user.click(within(sheet).getByRole('button', { name: 'Rikthe' }))
     const done = await screen.findByRole('dialog', { name: 'U rikthye' })
-    expect(within(done).getByText(/U shtuan 4 rreshta, u ndryshuan 0, u anashkaluan 0/)).toBeInTheDocument()
+    expect(within(done).getByText('U shtuan 4 rreshta, u ndryshuan 0, u anashkaluan 0')).toBeInTheDocument()
     expect(await data.db.workout_sessions.count()).toBe(1)
     await user.click(within(done).getByRole('button', { name: 'Mbyll' }))
     // Rikthimi i dytë i të njëjtit skedar: asgjë e re.
@@ -125,9 +125,9 @@ describe('Llogaria', () => {
     expect(within(sheet).getByText('të gjitha të dhënat te serveri')).toBeInTheDocument()
     const confirm = within(sheet).getByRole('button', { name: 'Fshi llogarinë' })
     expect(confirm).toBeDisabled()
-    await user.type(within(sheet).getByLabelText('Shkruaj FSHI për të vazhduar'), 'FSH')
+    await user.type(within(sheet).getByLabelText('Shkruaj fshi për të vazhduar'), 'FSH')
     expect(confirm).toBeDisabled()
-    await user.type(within(sheet).getByLabelText('Shkruaj FSHI për të vazhduar'), 'I')
+    await user.type(within(sheet).getByLabelText('Shkruaj fshi për të vazhduar'), 'I')
     expect(confirm).toBeEnabled()
     await user.click(within(sheet).getByRole('button', { name: 'Eksporto më parë' }))
     expect(data.shareExport).toHaveBeenCalledOnce()
@@ -141,9 +141,9 @@ describe('Llogaria', () => {
     await renderAccount()
     await user.click(screen.getByRole('button', { name: /^Fshi llogarinë/ }))
     let sheet = await screen.findByRole('dialog', { name: 'Fshi llogarinë' })
-    await user.type(within(sheet).getByLabelText('Shkruaj FSHI për të vazhduar'), 'FSHI')
+    await user.type(within(sheet).getByLabelText('Shkruaj fshi për të vazhduar'), 'FSHI')
     expect(within(sheet).getByRole('alert')).toHaveTextContent('Fshirja kërkon internet')
-    expect(within(sheet).getByRole('button', { name: 'Fshi llogarinë' })).toBeDisabled()
+    expect(within(sheet).getByRole('button', { name: 'Duhet internet' })).toBeDisabled()
     await user.click(within(sheet).getByRole('button', { name: 'Mbyll' }))
 
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
@@ -162,27 +162,43 @@ describe('Llogaria', () => {
     await renderAccount()
     await user.click(screen.getByRole('button', { name: /^Fshi llogarinë/ }))
     const sheet = await screen.findByRole('dialog', { name: 'Fshi llogarinë' })
-    await user.type(within(sheet).getByLabelText('Shkruaj FSHI për të vazhduar'), 'fshi')
+    await user.type(within(sheet).getByLabelText('Shkruaj fshi për të vazhduar'), 'fshi')
     await user.click(within(sheet).getByRole('button', { name: 'Fshi llogarinë' }))
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Llogaria nuk u fshi. Provo përsëri.')
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Llogaria nuk u fshi. Provo përsëri. Nëse fotot ose videot e formës u fshinë para gabimit, ato nuk kthehen.')
     expect(within(sheet).getByRole('button', { name: 'Fshi llogarinë' })).toBeEnabled()
   })
 
-  it('anglisht: faqja, parapamja dhe fshirja me "DELETE"', async () => {
+  it('anglisht: faqja, rikthimi deri te rezultati, dhe fshirja me "delete" deri te thirrja, pa internet dhe me gabim', async () => {
     const user = userEvent.setup()
     act(() => language.set('en'))
     await renderAccount()
     expect(screen.getByRole('heading', { level: 1, name: 'Account' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Your data' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Danger zone' })).toBeInTheDocument()
     await user.upload(screen.getByTestId('restore-input'), jsonFile(await exportText()))
     const sheet = await screen.findByRole('dialog', { name: 'Restore data' })
     expect(within(sheet).getByText('1 workout')).toBeInTheDocument()
     expect(within(sheet).getByText('1 day of food')).toBeInTheDocument()
-    await user.click(within(sheet).getByRole('button', { name: 'Close' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Restore' }))
+    const done = await screen.findByRole('dialog', { name: 'Restored' })
+    // Baza e provave ndahet mes testeve: matja (id natyrore) mund të jetë tashmë aty.
+    expect(within(done).getByText(/^Added [34] rows, updated 0, skipped [01]$/)).toBeInTheDocument()
+    await user.click(within(done).getByRole('button', { name: 'Close' }))
+
+    data.deleteMyAccount.mockResolvedValueOnce({ ok: false, error: 'failed' })
     await user.click(screen.getByRole('button', { name: /^Delete account/ }))
     const del = await screen.findByRole('dialog', { name: 'Delete account' })
-    await user.type(within(del).getByLabelText('Type DELETE to continue'), 'DELETE')
-    expect(within(del).getByRole('button', { name: 'Delete account' })).toBeEnabled()
+    expect(within(del).getByText('all your data on the server')).toBeInTheDocument()
+    const confirm = within(del).getByRole('button', { name: 'Delete account' })
+    await user.type(within(del).getByLabelText('Type delete to continue'), 'Delete')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+    expect(await within(del).findByRole('alert')).toHaveTextContent('The account was not deleted. Try again.')
+    expect(data.deleteMyAccount).toHaveBeenCalledOnce()
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => window.dispatchEvent(new Event('offline')))
+    expect(within(del).getByRole('button', { name: 'Needs internet' })).toBeDisabled()
   })
 })
 

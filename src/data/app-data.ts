@@ -25,7 +25,9 @@ import { createSync } from './sync'
 import { PENDING, REJECTED, TABLES } from './tables'
 import { currentI18n, language } from '@/i18n'
 import { planReminders, staleKeys } from '@/reminders/plan'
+import { profilePhone } from '@/lib/profile-phone'
 import { nativeReminderQueue, scheduleReminders } from '@/lib/reminders-native'
+import { DEFAULT_WEIGHT_UNIT, weightUnit } from '@/lib/weight-unit'
 import { localDate } from '@/lib/calendar'
 import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
@@ -41,7 +43,7 @@ import { upgradeShortcutToSize } from './training'
 import { type CachedCheck, createUpdater, type UpdateState } from '@/update/updater'
 import { watchUpdates } from '@/update/watch'
 import { safeStorage } from '@/lib/safe-storage'
-import { createAccountRemote, type DeleteAccountResult, deleteAccount, markAccountDeleted, type SupabaseLike, wipeLocalData } from './account'
+import { clearAccountPhoneKeys, createAccountRemote, type DeleteAccountResult, deleteAccount, markAccountDeleted, type SupabaseLike, wipeLocalData } from './account'
 import type { ExportFile } from './export'
 import { type RestoreResult, restoreExport } from './restore'
 import { createReleaseRemote } from './releases'
@@ -729,6 +731,11 @@ export function deleteMyAccount(): Promise<DeleteAccountResult> {
     wipeLocal: async () => {
       markAccountDeleted()
       await wipeLocalData(db, () => auth.signOut())
+      // Kopjet e llogarisë jashtë bazës, dëgjuesit e tyre dhe rikujtuesit e vendosur në telefon.
+      clearAccountPhoneKeys()
+      profilePhone.setAvatar(null)
+      weightUnit.set(DEFAULT_WEIGHT_UNIT)
+      await scheduleReminders([]).catch(() => {})
     },
   })
 }

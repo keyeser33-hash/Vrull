@@ -140,7 +140,9 @@ function RestoreSheet({ file, onClose }: { file: Extract<ParsedExport, { ok: tru
   if (result) {
     return (
       <Sheet title={t('account.restore.doneTitle')} onClose={onClose}>
-        <p className="type-body tabular-nums">{t('account.restore.done', { added: result.added, updated: result.updated, skipped: result.skipped })}</p>
+        <p className="type-body tabular-nums">
+          {[t('account.restore.added', { count: result.added }), t('account.restore.updated', { count: result.updated }), t('account.restore.skipped', { count: result.skipped })].join(', ')}
+        </p>
         <p className="type-caption text-muted-foreground">{t('account.restore.doneNote')}</p>
       </Sheet>
     )
@@ -184,7 +186,8 @@ function DeleteSheet({ admin, onExport, onClose }: { admin: boolean; onExport: (
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<'failed' | 'offline' | 'admin' | null>(null)
   const word = t('account.delete.word')
-  const ready = typed.trim().toLocaleUpperCase() === word && online && !admin && !busy
+  // Fjala krahasohet pa dallim shkronjash; uppercase-i i etiketës vjen nga stili.
+  const ready = typed.trim().toLocaleLowerCase() === word.toLocaleLowerCase() && online && !admin && !busy
 
   async function remove() {
     setBusy(true)
@@ -204,7 +207,7 @@ function DeleteSheet({ admin, onExport, onClose }: { admin: boolean; onExport: (
       onClose={onClose}
       footer={
         <Button variant="danger" size="xl" disabled={!ready} onClick={() => void remove()}>
-          {busy ? t('account.delete.deleting') : t('account.delete.confirm')}
+          {busy ? t('account.delete.deleting') : !online ? t('account.delete.needsInternet') : t('account.delete.confirm')}
         </Button>
       }
     >

@@ -1,4 +1,4 @@
-import { type AccountBucket, type AccountRemote, createAccountRemote, deleteAccount, markAccountDeleted, takeAccountDeletedNotice, wipeLocalData } from './account'
+import { type AccountBucket, type AccountRemote, ACCOUNT_PHONE_KEYS, clearAccountPhoneKeys, createAccountRemote, deleteAccount, markAccountDeleted, takeAccountDeletedNotice, wipeLocalData } from './account'
 import { createDatabase } from './db'
 import { createLocalStore } from './store'
 
@@ -21,26 +21,29 @@ function fakeRemote(overrides: Partial<AccountRemote> = {}) {
     async deleteMyAccount() {
       calls.push('rpc')
     },
+    async checkDeleteMyAccount() {
+      calls.push('check')
+    },
     ...overrides,
   }
   return { remote, calls }
 }
 
 describe('deleteAccount', () => {
-  it('rendi: skedarët e të dyja bucket-eve (edhe nën dosje), pastaj rpc, pastaj pastrimi lokal', async () => {
+  it('rendi: kontrolli, skedarët e të dyja bucket-eve (edhe nën dosje), pastaj rpc, pastaj pastrimi lokal', async () => {
     const { remote, calls } = fakeRemote()
     const wipeLocal = vi.fn(async () => {
       calls.push('wipe')
     })
     const result = await deleteAccount(remote, { userId: USER, isAdmin: false, online: true, wipeLocal })
     expect(result).toEqual({ ok: true })
-    expect(calls.filter((call) => !call.startsWith('list'))).toEqual([`remove progress-photos ${USER}/a.jpg,${USER}/sub/b.jpg`, `remove form-videos ${USER}/v.mp4`, 'rpc', 'wipe'])
+    expect(calls.filter((call) => !call.startsWith('list'))).toEqual(['check', `remove progress-photos ${USER}/a.jpg,${USER}/sub/b.jpg`, `remove form-videos ${USER}/v.mp4`, 'rpc', 'wipe'])
   })
 
   it('pa skedarë: nuk thirret remove, rpc thirret prapë', async () => {
     const { remote, calls } = fakeRemote({ list: async () => [] })
     expect(await deleteAccount(remote, { userId: USER, isAdmin: false, online: true, wipeLocal: async () => {} })).toEqual({ ok: true })
-    expect(calls).toEqual(['rpc'])
+    expect(calls).toEqual(['check', 'rpc'])
   })
 
   it('pa internet: asgjë nuk thirret dhe asgjë nuk pastrohet', async () => {
@@ -68,6 +71,17 @@ describe('deleteAccount', () => {
     expect(storage.calls).not.toContain('rpc')
     expect(wipeLocal).not.toHaveBeenCalled()
   })
+
+  it('kontrolli dështon (admin pa shenjën te sesioni, funksioni mungon te serveri): asnjë skedar nuk fshihet', async () => {
+    const wipeLocal = vi.fn(async () => {})
+    const admin = fakeRemote({ checkDeleteMyAccount: async () => { throw new Error('admin_account') } })
+    expect(await deleteAccount(admin.remote, { userId: USER, isAdmin: false, online: true, wipeLocal })).toEqual({ ok: false, error: 'admin' })
+    expect(admin.calls).toEqual([])
+    const missing = fakeRemote({ checkDeleteMyAccount: async () => { throw new Error('Could not find the function public.delete_my_account') } })
+    expect(await deleteAccount(missing.remote, { userId: USER, isAdmin: false, online: true, wipeLocal })).toEqual({ ok: false, error: 'failed' })
+    expect(missing.calls).toEqual([])
+    expect(wipeLocal).not.toHaveBeenCalled()
+  })
 })
 
 describe('createAccountRemote', () => {
@@ -83,6 +97,8 @@ describe('createAccountRemote', () => {
     expect(entries).toHaveLength(102)
     expect(entries.at(-1)).toEqual({ name: 'dosje', folder: true })
     await expect(remote.deleteMyAccount()).rejects.toThrow('admin_account')
+    await expect(remote.checkDeleteMyAccount()).rejects.toThrow('admin_account')
+    expect(rpc.mock.calls).toEqual([['delete_my_account', { check_only: false }], ['delete_my_account', { check_only: true }]])
   })
 })
 
@@ -110,5 +126,16 @@ describe('shenja "Llogaria u fshi"', () => {
     markAccountDeleted()
     expect(takeAccountDeletedNotice()).toBe(true)
     expect(takeAccountDeletedNotice()).toBe(false)
+  })
+})
+
+describe('clearAccountPhoneKeys', () => {
+  it('heq kopjet e llogarisë (foto, kartat e miqve, shporta, njësia) dhe lë parapëlqimet e telefonit', () => {
+    for (const key of [...ACCOUNT_PHONE_KEYS, 'th-theme', 'th-language']) window.localStorage.setItem(key, 'x')
+    clearAccountPhoneKeys()
+    for (const key of ACCOUNT_PHONE_KEYS) expect(window.localStorage.getItem(key)).toBeNull()
+    expect(window.localStorage.getItem('th-theme')).toBe('x')
+    expect(window.localStorage.getItem('th-language')).toBe('x')
+    window.localStorage.clear()
   })
 })

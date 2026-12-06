@@ -80,11 +80,11 @@ describe('Përmbledhja e javës', () => {
     // Katër seanca 66 minuta: 4:24; setet e punës: 1 + 1 + 1 + 4.
     expect(within(training).getByText('Setet').nextSibling).toHaveTextContent('7')
     expect(within(training).getByText('Koha').nextSibling).toHaveTextContent('4:24')
-    expect(within(training).getByRole('list', { name: 'Rekordet e javës' })).toHaveTextContent(/^Bench Presse1RM .+\skg · \+\d+,\d$/)
+    expect(within(training).getByRole('list', { name: 'Rekordet e javës' })).toHaveTextContent(/^Bench Presse1RM .+\skg · \+\d+,\d\skg$/)
 
     const food = screen.getByRole('region', { name: 'Ushqimi, uji, pesha' })
     expect(food).toHaveTextContent('Mesatarja e ditës0 ditë me të paktën 60% të kalorive.Pa të dhëna')
-    expect(food).toHaveTextContent(/Pesha, mesatarja 7-ditore80,4\skg · \+0,4$/)
+    expect(food).toHaveTextContent(/Pesha, mesatarja 7-ditore80,4\skg · \+0,4\skg$/)
     expect(screen.getByRole('link', { name: /^Java tjetër · E diel, 8 nëntor · 17:15Faza 1 · Java 2 · Stërvitja 1: Gjoks, triceps, pulpa9 ushtrime · ~\d+ min$/ })).toHaveAttribute('href', '/programi')
     expect(screen.getByText('Karta tregon vetëm stërvitjen.')).toBeInTheDocument()
 
@@ -96,6 +96,13 @@ describe('Përmbledhja e javës', () => {
     expect(screen.getByRole('region', { name: 'Food, water, weight' })).toHaveTextContent('Daily average0 days with at least 60% of your calories.No data')
     expect(screen.getByRole('button', { name: 'Share your week' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/[ëç]/)
+
+    // V115: me lb edhe ndryshimet (rekordi, pesha) kthehen në lb, me njësinë.
+    const { weightUnit } = await import('@/lib/weight-unit')
+    act(() => weightUnit.set('lb'))
+    expect(screen.getByRole('list', { name: 'Records this week' })).toHaveTextContent(/e1RM .+\slb · \+\d+\.\d\slb$/)
+    expect(screen.getByRole('region', { name: 'Food, water, weight' })).toHaveTextContent(/177\.3\slb · \+0\.9\slb$/)
+    act(() => weightUnit.set('kg'))
   })
 
   it('"Ndaj javën" hap kartën: vetëm stërvitja, "Ruaj në galeri" dhe "Ndaj"', async () => {

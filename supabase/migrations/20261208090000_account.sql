@@ -4,9 +4,10 @@
 --    vjetër që nuk i njeh nuk i dërgon, ndaj vlera e serverit mbetet.
 -- 2. feedback (V117): sugjerimet dhe problemet që dërgon përdoruesi nga "Ndihmë dhe sugjerime". Nuk sinkronizohet me
 --    telefonin: secili shton vetëm për veten, vetëm admini (app_metadata.vrull_admin) i lexon dhe i shënon të lexuara.
--- 3. delete_my_account() (V113): fshin përdoruesin që thërret; çdo tabelë e tij ka `on delete cascade` te auth.users.
---    Skedarët e Storage-it i fshin app-i para thirrjes (Storage nuk lejon fshirje me SQL). Llogaria e adminit nuk
---    fshihet nga app-i.
+-- 3. delete_my_account(check_only) (V113): fshin përdoruesin që thërret; çdo tabelë e tij ka `on delete cascade` te
+--    auth.users. Skedarët e Storage-it i fshin app-i para thirrjes (Storage nuk lejon fshirje me SQL). Llogaria e adminit
+--    nuk fshihet nga app-i. Me `check_only => true` bën vetëm kontrollet dhe nuk fshin: app-i e thërret para skedarëve,
+--    që një admin ose një funksion që mungon të mos lërë llogarinë pa fotot.
 
 alter table public.user_settings
   add column weight_unit text not null default 'kg' check (weight_unit in ('kg', 'lb')),
@@ -40,7 +41,7 @@ create policy feedback_update on public.feedback for update to authenticated
   using (coalesce((select auth.jwt()) -> 'app_metadata' ->> 'vrull_admin', 'false') = 'true')
   with check (coalesce((select auth.jwt()) -> 'app_metadata' ->> 'vrull_admin', 'false') = 'true');
 
-create function public.delete_my_account() returns void
+create function public.delete_my_account(check_only boolean default false) returns void
   language plpgsql security definer set search_path = ''
   as $$
 declare
@@ -52,11 +53,14 @@ begin
   if exists (select 1 from auth.users where id = uid and coalesce((raw_app_meta_data ->> 'vrull_admin')::boolean, false)) then
     raise exception 'admin_account' using errcode = '42501';
   end if;
+  if check_only then
+    return;
+  end if;
   delete from auth.users where id = uid;
 end;
 $$;
-revoke all on function public.delete_my_account() from public, anon;
-grant execute on function public.delete_my_account() to authenticated;
+revoke all on function public.delete_my_account(boolean) from public, anon;
+grant execute on function public.delete_my_account(boolean) to authenticated;
 
 -- Kontrolli pas nisjes (vetëm lexim):
 --   select column_name, data_type, column_default from information_schema.columns

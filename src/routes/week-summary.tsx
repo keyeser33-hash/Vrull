@@ -10,7 +10,7 @@ import type { I18n } from '@/i18n'
 import { programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { atNoon, capitalize, goalCells, hoursText, metGoals, signedText, summaryCaption, summaryTitle } from './week-format'
+import { atNoon, capitalize, goalCells, hoursText, metGoals, signedWeightText, summaryCaption, summaryTitle } from './week-format'
 import { BackButton } from '@/components/layout/page'
 import { GoalSegments } from './week-parts'
 import { spokenDuration } from './session-format'
@@ -135,7 +135,7 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
               <li key={record.exerciseId} className="flex min-h-11 items-center justify-between gap-3 border-t border-border">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{record.name}</span>
                 <span className="shrink-0 type-caption text-muted-foreground tabular-nums">
-                  {t('week.summary.recordLine', { kg: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })} · <span className="text-ember-text">{signedText(i18n, record.gainKg)}</span>
+                  {t('week.summary.recordLine', { kg: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })} · <span className="text-ember-text">{signedWeightText(i18n, record.gainKg, weightUnit)}</span>
                 </span>
               </li>
             ))}
@@ -202,7 +202,7 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
             {weight.changeKg !== null ? (
               <>
                 {' · '}
-                <span className="text-data">{signedText(i18n, weight.changeKg)}</span>
+                <span className="text-data">{signedWeightText(i18n, weight.changeKg, weightUnit)}</span>
               </>
             ) : null}
           </>
