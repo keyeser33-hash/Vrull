@@ -115,11 +115,11 @@ export function ExercisePage() {
       ) : null}
       {sheet === 'videoja' && chosen ? <ExerciseVideoSheet chosen={chosen} name={detail.name} onClose={() => navigate(-1)} /> : null}
       {sheet === 'video' ? <VideoSheet detail={detail} onClose={() => navigate(-1)} /> : null}
-      {sheet === 'ushtrimi' && plan && slot ? (
+      {sheet === 'ushtrimi' && view && plan && slot ? (
         <ChangeExerciseSheet
           plan={plan}
           slot={slot}
-          exerciseName={detail.name}
+          exercises={view.exercises}
           onClose={() => navigate(`/programi/${blockId}/${week}/${dayId}`, { replace: true })}
         />
       ) : null}

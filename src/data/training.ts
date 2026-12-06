@@ -28,6 +28,7 @@ import type { LocalRow } from './tables'
 import { numberOrNull } from '@/lib/number'
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lighterDay, workoutKey } from './lighter-day'
+import { sessionSwaps } from './session-swap'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
 // programit (src/program) llogarit; ky modul lexon dhe shkruan rreshtat përmes store-it.
@@ -78,6 +79,8 @@ export interface TrainingSnapshot {
   exercises: Record<string, ExerciseRecord>
   /** Stërvitja e nisur për këtë tregues, nëse ka. */
   session: { id: string; startedAt: string; sets: SetRecord[] } | null
+  /** Slotet e ndërruara "Vetëm sot" (V111): slotId → ushtrimi i programit; ushtrimi i sotëm është te `plan`. */
+  swaps: Record<string, string>
 }
 
 const byPosition = (a: LocalRow, b: LocalRow) => Number(a.position) - Number(b.position)
@@ -402,12 +405,17 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
   const { row, state, engine, pointer, exercises } = loaded
   const planned = planSession(engine, pointer)
   const session = await openSession(store, row.id, pointer)
-  // "Seanca më e lehtë" (V50): setet dhe RIR-i e stërvitjes së ditës ndryshojnë këtu, në vendin e vetëm ku
-  // vendosen, që Sot, njoftimi i seancës dhe seanca të thonë të njëjtën gjë; pesha: `workoutWeights`.
-  const lighter = await lighterDay(store, workoutKey(pointer), session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
-  const plan = lighter ? { ...planned, slots: lightenPlan(planned.slots) } : planned
   const sets = session ? (await store.where('set_logs', 'session_id', session.id)).map(toSet) : []
   sets.sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))
+  // "Vetëm sot" (V111) dhe "Seanca më e lehtë" (V50): ushtrimi, setet dhe RIR-i i stërvitjes së ditës ndryshojnë
+  // këtu, në vendin e vetëm ku vendosen, që Sot, njoftimi i seancës dhe seanca të thonë të njëjtën gjë; pesha:
+  // `workoutWeights`. Programi nuk ndryshon.
+  const today = session ? await sessionSwaps(store, { sessionId: session.id, workout: workoutKey(pointer), planned: planned.slots, sets }) : {}
+  const swapped = planned.slots.filter((slot) => today[slot.slotId] && exercises[today[slot.slotId]])
+  const swaps = Object.fromEntries(swapped.map((slot) => [slot.slotId, slot.exerciseId]))
+  const todaySlots = planned.slots.map((slot) => (swaps[slot.slotId] ? { ...slot, exerciseId: today[slot.slotId] } : slot))
+  const lighter = await lighterDay(store, workoutKey(pointer), session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
+  const plan = { ...planned, slots: lighter ? lightenPlan(todaySlots) : todaySlots }
   return {
     programId: row.id,
     programName: String(row.name),
@@ -419,6 +427,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     plan,
     exercises,
     session: session ? { id: session.id, startedAt: String(session.started_at), sets } : null,
+    swaps,
   }
 }
 

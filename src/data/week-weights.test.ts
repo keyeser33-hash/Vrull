@@ -4,7 +4,9 @@ import { completeOnboarding } from './profile'
 import { activeProgramHome } from './programme'
 import { createLocalStore } from './store'
 import { todayView } from './today'
-import { finishWorkout, saveSet, skipWorkout, startWorkout, switchProgram, trainingSnapshot } from './training'
+import { exerciseFromLibrary, finishWorkout, saveSet, skipWorkout, startWorkout, switchProgram, trainingSnapshot } from './training'
+import { workoutKey } from './lighter-day'
+import { swapToday } from './session-swap'
 import { acceptWeekWeights, changeWeekWeight, postponeWeekWeights, weekWeightId, weekWeightsView, workoutWeights } from './week-weights'
 
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -180,6 +182,48 @@ describe('një peshë e javës për slotin: Sot, seanca, Programi dhe Peshat e j
     const next = (await weekWeightsView(store))!
     expect(next.block).toMatchObject({ blockName: 'Faza 1', week: 3 })
     expect(next.rows.find((row) => row.slotId === bench.slotId)?.weightKg).toBe(70)
+  })
+})
+
+describe('"Vetëm sot": pesha e ushtrimit të ri (V111)', () => {
+  const library = (id: string, equipment: 'dumbbell' | 'machine' | 'bodyweight') => ({ id, name: id.replace(/_/g, ' '), equipment, primary: ['chest'], secondary: [] })
+
+  it('propozimi i §7 nga e1RM-ja e ushtrimit të ri; Sot dhe seanca e thonë njësoj, Programi mban Bench Press', async () => {
+    const { store, bench } = await atPhaseOneWeekTwo()
+    // Dumbbell Bench Press 26 × 10 te seanca e Javës 1: e1RM 34,7 → 9–11 (deri në 11) → 25,4 → 24 kg (dumbbell 2 kg).
+    const dumbbell = await exerciseFromLibrary(store, library('Dumbbell_Bench_Press', 'dumbbell'))
+    const week1 = (await store.all('workout_sessions')).find((row) => row.status === 'completed')!
+    const loggedAt = new Date(2026, 10, 2, 18, 30).toISOString()
+    await saveSet(store, { sessionId: week1.id, slot: { slotId: null, exerciseId: dumbbell, position: 99 }, setNumber: 1, weightKg: 26, reps: 10, loggedAt })
+    const sessionId = await startWorkout(store)
+    const snapshot = (await trainingSnapshot(store))!
+    expect(snapshot.plan).toMatchObject({ blockName: 'Faza 1', week: 2, dayNumber: 1 })
+    const before = (await workoutWeights(store, snapshot.plan)).get(bench.slotId)!
+    await swapToday(store, { sessionId, workout: workoutKey(snapshot.pointer), slotId: bench.slotId, exerciseId: dumbbell })
+
+    const swapped = (await trainingSnapshot(store))!
+    const weight = (await workoutWeights(store, swapped.plan)).get(bench.slotId)
+    expect(weight).toMatchObject({ exerciseId: dumbbell, weightKg: 24, decision: null, proposal: { basis: { kind: 'one_rm' } }, sets: before.sets, target: before.target })
+    expect((await todayView(store)).workout?.first?.weightKg).toBe(24)
+    // Peshat e javës janë të programit: Bench Press mban peshën e vet.
+    const review = await weekWeightsView(store, { blockId: snapshot.plan.blockId, week: snapshot.plan.week })
+    expect(review?.rows.find((row) => row.slotId === bench.slotId)).toMatchObject({ exerciseId: bench.exerciseId, weightKg: before.weightKg })
+  })
+
+  it('pa histori pa peshë ("zgjidh peshën"); me peshën e trupit pa peshë të javës', async () => {
+    const { store, bench } = await atPhaseOneWeekTwo()
+    const sessionId = await startWorkout(store)
+    const { pointer } = (await trainingSnapshot(store))!
+    const machine = await exerciseFromLibrary(store, library('Machine_Chest_Press', 'machine'))
+    await swapToday(store, { sessionId, workout: workoutKey(pointer), slotId: bench.slotId, exerciseId: machine })
+    const plan = (await trainingSnapshot(store))!.plan
+    expect((await workoutWeights(store, plan)).get(bench.slotId)).toMatchObject({ exerciseId: machine, weightKg: null, proposal: { basis: { kind: 'choose' } } })
+
+    const pushups = await exerciseFromLibrary(store, library('Pushups', 'bodyweight'))
+    await swapToday(store, { sessionId, workout: workoutKey(pointer), slotId: bench.slotId, exerciseId: pushups })
+    const weights = await workoutWeights(store, (await trainingSnapshot(store))!.plan)
+    expect(weights.has(bench.slotId)).toBe(false)
+    expect(weights.size).toBeGreaterThan(0)
   })
 })
 

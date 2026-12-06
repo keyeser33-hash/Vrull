@@ -40,7 +40,7 @@ import { useSessionGuide } from './session-guide-hook'
 import { type KeypadChip, KeypadSheet } from './session-keypad'
 import { SessionLighter } from './session-lighter'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
-import { ChangeExerciseSheet, ExerciseListSheet } from './session-sheets'
+import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
 import { EditSetSheet } from './set-edit-sheet'
@@ -426,7 +426,7 @@ function ActiveSession({
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
         />
       ) : null}
-      {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exerciseName={exercise?.name ?? ''} onClose={closeSheet} /> : null}
+      {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
       {params.has('muskujt') && exercise ? <ExerciseMusclesSheet exercise={exercise} onClose={closeSheet} /> : null}
       {params.has('video') && videoTarget ? <FormVideoScreen target={videoTarget} onClose={closeSheet} /> : null}
       {params.has('videoja') && demo && exercise ? <ExerciseVideoSheet chosen={demo} name={exercise.name} onClose={closeSheet} /> : null}
@@ -579,6 +579,7 @@ function ActiveSession({
       mode={active ? 'set' : 'view'}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
+      todayOnly={slot.slotId in snapshot.swaps}
       tracking={segment && tracking !== 'weight_reps' ? 'bodyweight_reps' : tracking}
       target={slot.target}
       setNumber={setNumber}
@@ -726,6 +727,7 @@ function SetView({
   mode,
   exercise,
   exerciseName,
+  todayOnly,
   tracking,
   target,
   setNumber,
@@ -764,6 +766,8 @@ function SetView({
   mode: 'set' | 'view'
   exercise: ExerciseRecord | undefined
   exerciseName: string
+  /** Ushtrimi i ndërruar "Vetëm sot" (V111): etiketa e qetë pranë emrit. */
+  todayOnly: boolean
   tracking: Tracking
   target: Target
   setNumber: number
@@ -892,6 +896,7 @@ function SetView({
               </Button>
             ) : null}
           </div>
+          {todayOnly ? <SwapBadge /> : null}
           <p className="mt-1 type-body text-muted-foreground tabular-nums">
             {viewing ? (
               <span>{t('session.doneSubtitle', { done, sets, target: targetText(target, texts) })}</span>

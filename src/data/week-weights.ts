@@ -1,5 +1,6 @@
 import { localDate } from '@/lib/calendar'
-import { weightStep } from '@/program/loads'
+import { planSession } from '@/program/engine'
+import { lastWeight, weightFor, weightStep } from '@/program/loads'
 import type { ProgramWeek } from '@/program/types'
 import { lighterWeight } from '@/progress/weekly-goals'
 import {
@@ -17,6 +18,7 @@ import { naturalId } from './natural-id'
 import { lightenWeights } from '@/readiness/lighter-session'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
 import { lighterFirstSession } from './welcome-back'
+import { sessionSwaps } from './session-swap'
 
 // Peshat e javës (V23) mbi bazën lokale: propozimi i §7 për javën që shqyrtohet dhe vendimi i
 // përdoruesit (pranoi, ndryshoi, la për më vonë), i ruajtur te `week_weights`. Pesha e javës e një
@@ -58,12 +60,13 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
     .filter((row) => Number(row.run) === run && row.block_id === target.blockId && Number(row.week) === target.week && row.started_at)
     .map((row) => String(row.started_at))
     .sort()
+  // Setet e seancës së hapur nuk e lëvizin peshën e javës: seti i dytë i Bench Press nuk e ndryshon
+  // atë që Sot dhe Programi thanë për të para seancës. Pas mbylljes hyjnë te historia.
+  const proposalHistory = history.sets.filter((set) => set.sessionId !== open?.id && !lighterIds.has(set.sessionId))
   const rows = weekWeights({
     program: loaded.engine,
     week: target,
-    // Setet e seancës së hapur nuk e lëvizin peshën e javës: seti i dytë i Bench Press nuk e ndryshon
-    // atë që Sot dhe Programi thanë për të para seancës. Pas mbylljes hyjnë te historia.
-    history: history.sets.filter((set) => set.sessionId !== open?.id && !lighterIds.has(set.sessionId)),
+    history: proposalHistory,
     weekStartedAt: weekStarts[0] ?? null,
     now: store.now(),
     overrides: history.overrides,
@@ -84,7 +87,58 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
     block: { blockName: block.name, blockWeeks: block.weeks, week: target.week, run },
     rows,
   }
-  return { view, loaded, history, open }
+  return { view, loaded, history, open, proposalHistory }
+}
+
+type WeekRead = NonNullable<Awaited<ReturnType<typeof readWeek>>>
+
+/**
+ * "Vetëm sot" (V111): sloti i ndërruar i seancës së hapur merr propozimin e §7 për ushtrimin e ri (e1RM-ja e
+ * tij, ose pesha e fundit), ose pa peshë kur s'ka histori ("zgjidh peshën"); një ushtrim pa peshë mbetet pa
+ * rresht. Vendimet e javës janë të ushtrimit të programit dhe nuk vlejnë për të (`weekWeights`). Peshat e
+ * javës (`weekWeightsView`) mbeten të programit.
+ */
+async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeightRow[]): Promise<WeekWeightRow[]> {
+  const { loaded, open } = read
+  if (!open) return rows
+  const planned = planSession(loaded.engine, loaded.pointer)
+  const sets = (await store.where('set_logs', 'session_id', open.id)).map((row) => ({
+    slotId: (row.slot_id as string | null | undefined) ?? null,
+    exerciseId: String(row.exercise_id),
+    loggedAt: String(row.logged_at),
+  }))
+  const swaps = await sessionSwaps(store, { sessionId: open.id, workout: workoutKey(loaded.pointer), planned: planned.slots, sets })
+  if (Object.keys(swaps).length === 0) return rows
+  const history = read.proposalHistory
+  return planned.slots.flatMap((slot): WeekWeightRow[] => {
+    const exerciseId = swaps[slot.slotId]
+    const exercise = exerciseId ? loaded.exercises[exerciseId] : undefined
+    if (!exercise) return rows.filter((row) => row.slotId === slot.slotId)
+    if (exercise.tracking !== 'weight_reps') return []
+    const proposal = weightFor({
+      exerciseId,
+      target: slot.target,
+      exercise,
+      history,
+      now: store.now(),
+      override: read.history.overrides[exerciseId] ?? null,
+      steps: read.history.weightSteps,
+    })
+    return [
+      {
+        slotId: slot.slotId,
+        dayId: planned.dayId,
+        dayNumber: planned.dayNumber,
+        exerciseId,
+        sets: slot.sets,
+        target: slot.target,
+        previousKg: lastWeight(history, exerciseId),
+        proposal,
+        decision: null,
+        weightKg: proposal.weightKg,
+      },
+    ]
+  })
 }
 
 export interface WorkoutWeight extends WeekWeightRow {
@@ -105,9 +159,10 @@ export interface WorkoutWeight extends WeekWeightRow {
  */
 export async function workoutWeights(store: LocalStore, plan: WeekRef & { dayId: string }): Promise<Map<string, WorkoutWeight>> {
   const read = await readWeek(store, { blockId: plan.blockId, week: plan.week })
-  const rows = (read?.view.rows ?? []).filter((row) => row.dayId === plan.dayId)
   const pointer = read?.loaded.pointer
   const next = !!pointer && !pointer.completed && pointer.blockId === plan.blockId && pointer.week === plan.week && pointer.dayId === plan.dayId
+  const dayRows = (read?.view.rows ?? []).filter((row) => row.dayId === plan.dayId)
+  const rows = read && next ? await withTodaySwaps(store, read, dayRows) : dayRows
   // Me seancën të hapur vendos data e saj, jo ora: peshat nuk ndryshojnë kur kalon mesnata (rishikimi i 0.23).
   const day = read?.open?.date ? String(read.open.date).slice(0, 10) : localDate(store.now())
   const lighter = next && rows.length > 0 && (await lighterFirstSession(store, day))
