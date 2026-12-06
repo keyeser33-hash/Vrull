@@ -58,7 +58,7 @@ interface RemindersPlugin {
   pending(): Promise<{ actions: QueuedReminderAction[] }>
   ack(options: { ids: string[] }): Promise<void>
   log(): Promise<{ entries: ReminderLogEntry[] }>
-  /** Çelësi i njoftimit të prekur që hap një faqe ("week|2026-11-16|", "checkin|2026-11-16|"), një herë. */
+  /** Çelësi i njoftimit të prekur që hap një faqe ("week|2026-11-16|", "month|2026-11|", "checkin|2026-11-16|"), një herë. */
   consumeOpen(): Promise<{ key: string | null }>
   addListener(event: 'action' | 'open', listener: () => void): Promise<PluginListenerHandle>
 }
@@ -120,7 +120,7 @@ export const nativeReminderQueue = {
   },
 }
 
-/** Prekja e "Java jote është gati" (V43): çelësi i njoftimit, që app-i hap përmbledhjen. */
+/** Prekja e "Java jote është gati" (V43) ose e "Raporti i muajit është gati" (V120): çelësi i njoftimit, që app-i hap faqen. */
 export const reminderOpen = {
   consume: async () => (await Reminders.consumeOpen()).key,
   listen(listener: () => void) {

@@ -32,9 +32,10 @@ import { CLOSE_BEFORE_SLEEP, type MutableKind } from '@/reminders/plan'
 // Rikujtuesit (SPEC §13), nga Cilësimet › Njoftimet: leja e njoftimeve kur mungon, çfarë njofton
 // telefoni, dita e matjes javore (në fletë, ?ndrysho=matja) dhe, me rikujtuesit e zgjuar (V37), uji,
 // orët e qeta (?ndrysho=qete) dhe llojet e heshtura vetë me "Ndize përsëri". Vala 3 (V79–V82): sa më parë vjen
-// njoftimi (?ndrysho=para), si vjen uji (?ndrysho=uji) dhe ora e "Mbyll ditën" te hollësia e vakteve.
+// njoftimi (?ndrysho=para), si vjen uji (?ndrysho=uji) dhe ora e "Mbyll ditën" te hollësia e vakteve. Vala 5 (V120):
+// "Raporti i muajit" në datën 1, i ndezur si parazgjedhje.
 
-const TOGGLES = ['training', 'meals', 'supplements', 'water', 'measurements', 'week'] as const satisfies readonly (keyof ReminderSettings['toggles'])[]
+const TOGGLES = ['training', 'meals', 'supplements', 'water', 'measurements', 'week', 'month'] as const satisfies readonly (keyof ReminderSettings['toggles'])[]
 const MUTED_ORDER: readonly MutableKind[] = ['meal', 'supplements', 'water']
 
 export function RemindersPage() {
