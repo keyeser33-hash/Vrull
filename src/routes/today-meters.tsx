@@ -1,8 +1,8 @@
-import { type PointerEvent, useEffect, useId, useRef, useState } from 'react'
+import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icons'
+import { Ring } from '@/components/ui/ring'
 import { RollingNumber } from '@/components/ui/rolling-number'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
@@ -13,8 +13,8 @@ import { cn } from '@/lib/cn'
 import { GLASS_ML } from '@/nutrition/water'
 import { SHEET, useOpenSheet } from './sheet-params'
 
-// Matësit e drejtpërdrejtë te Sot (V57, SPEC §0.3f; bordi "Sot"): kaloritë (çfarë mbetet, hark), proteina (gramë, një
-// segment për vakt) dhe uji (litra, gota që mbushet). Kaloritë dhe proteina hapin Ushqimin. Uji: një prekje shton 250 ml
+// Matësit e drejtpërdrejtë te Sot (V57, SPEC §0.3f; bordi "Sot", drejtimi A): kaloritë (çfarë mbetet), proteina (gramë)
+// dhe uji (litra), secila me unazën e vet. Kaloritë dhe proteina hapin Ushqimin. Uji: një prekje shton 250 ml
 // me njoftimin "U shtua 250 ml · Zhbëj"; shtypja e gjatë hap 250, 330, 500 ml dhe "Sasi tjetër".
 
 const UNDO_MS = 6000
@@ -24,97 +24,47 @@ const WATER_SIZES = [250, 330, 500] as const
 const MIN_ML = 50
 const MAX_ML = 2000
 
-const tileClass = cn(surfaceClass, 'flex min-h-[104px] min-w-0 flex-col gap-0.5 rounded-lg p-3 text-left text-foreground')
-const numberClass = 'font-display text-[28px] leading-none font-extrabold whitespace-nowrap tabular-nums'
-
-function Title({ icon, children }: { icon: 'flaka' | 'kofsha' | 'pika-uji'; children: string }) {
-  return (
-    <span aria-hidden className="flex items-center gap-1.5 text-xs leading-[1.2] text-muted-foreground">
-      <Icon name={icon} size={16} className="text-ember-text" />
-      {children}
-    </span>
-  )
-}
-
-/** Harku i kalorive: sa pjesë e objektivit u ha (mbi 100% mbetet plot). */
-function Arc({ ratio }: { ratio: number }) {
-  const radius = 11
-  const length = 2 * Math.PI * radius
-  const shown = Math.max(0, Math.min(ratio, 1))
-  return (
-    <svg aria-hidden viewBox="0 0 28 28" className="absolute top-2.5 right-2.5 size-7 -rotate-90" fill="none" strokeWidth={3} strokeLinecap="round">
-      <circle cx="14" cy="14" r={radius} className="stroke-track" />
-      <circle cx="14" cy="14" r={radius} className="stroke-ember-text transition-[stroke-dashoffset] duration-320 ease-out motion-reduce:transition-none" strokeDasharray={length} strokeDashoffset={length * (1 - shown)} />
-    </svg>
-  )
-}
-
-/** Gota që mbushet me ujin e ditës. */
-function Glass({ ratio }: { ratio: number }) {
-  const id = useId()
-  const shown = Math.max(0, Math.min(ratio, 1))
-  return (
-    <svg aria-hidden viewBox="0 0 26 34" className="absolute top-2.5 right-2.5 h-[34px] w-[26px]">
-      <clipPath id={id}>
-        <path d="M3 2h20l-2.5 30h-15z" />
-      </clipPath>
-      <g clipPath={`url(#${id})`}>
-        <rect x="0" y="0" width="26" height="34" className="fill-data transition-transform duration-320 ease-out motion-reduce:transition-none" style={{ transform: `translateY(${32 - 30 * shown}px)` }} />
-      </g>
-      <path d="M3 2h20l-2.5 30h-15z" fill="none" className="stroke-subtle" strokeWidth={2} strokeLinejoin="round" />
-    </svg>
-  )
-}
+// Drejtimi A "Qartësi" (05.12.2026): të tria në një kartë, secila me unazën e vet kundrejt objektivit, numrin në mes,
+// emrin dhe objektivin poshtë. Kaloritë mbeten "çfarë mbetet"; unaza tregon sa u ha.
+const meterClass =
+  'flex min-w-0 flex-col items-center gap-0.5 rounded-lg px-1 text-center text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
+const numberClass = 'font-display text-[19px] leading-none font-extrabold whitespace-nowrap tabular-nums'
+const unitClass = 'font-text text-xs leading-none font-normal text-muted-foreground'
+const nameClass = 'mt-1.5 text-sm leading-[1.2] font-semibold'
+const noteClass = 'text-xs leading-[1.2] whitespace-nowrap text-muted-foreground tabular-nums'
 
 export function TodayMeters({ view }: { view: TodayView }) {
   const { t, fmt } = useI18n()
   const { kcal, targetKcal, proteinG, targetProteinG } = view.food
   const left = targetKcal === null ? kcal : targetKcal - kcal
-  const eatenMeals = view.meals.filter((meal) => meal.eaten).length
   return (
-    <section aria-label={t('sot.meters.label')} className="grid grid-cols-3 gap-2">
+    <section aria-label={t('sot.meters.label')} className={cn(surfaceClass, 'grid grid-cols-3 gap-1 rounded-xl px-1 py-2')}>
       <Link
         to="/ushqimi"
         aria-label={targetKcal === null ? t('sot.cal.spokenNoTarget', { eaten: fmt.number(kcal) }) : t('sot.cal.spoken', { eaten: fmt.number(kcal), target: fmt.number(targetKcal) })}
-        className={cn(tileClass, 'relative')}
+        className={meterClass}
       >
-        <Title icon="flaka">{t('sot.cal.title')}</Title>
-        {targetKcal ? <Arc ratio={kcal / targetKcal} /> : null}
-        <span className={cn(numberClass, 'mt-0.5')}>
-          <RollingNumber value={Math.abs(left)} />
-        </span>
-        <span aria-hidden className="text-xs leading-[1.2] text-muted-foreground">
-          {targetKcal === null ? t('sot.cal.noTarget') : left >= 0 ? t('sot.cal.left') : t('sot.cal.over')}
-        </span>
-        {targetKcal ? (
-          <span aria-hidden className="mt-auto text-xs leading-[1.2] whitespace-nowrap text-muted-foreground tabular-nums">
-            {fmt.number(kcal)} / {fmt.number(targetKcal)}
+        <Ring ratio={targetKcal ? kcal / targetKcal : 0} size={54} stroke={5}>
+          <span className={numberClass}>
+            <RollingNumber value={Math.abs(left)} />
           </span>
-        ) : null}
+        </Ring>
+        <span className={nameClass}>{t('sot.cal.title')}</span>
+        <span className={noteClass}>{targetKcal === null ? t('sot.cal.noTarget') : left >= 0 ? t('sot.cal.left') : t('sot.cal.over')}</span>
       </Link>
       <Link
         to="/ushqimi"
         aria-label={targetProteinG === null ? t('sot.protein.spokenNoTarget', { protein: fmt.number(proteinG) }) : t('sot.protein.spoken', { protein: fmt.number(proteinG), target: fmt.number(targetProteinG) })}
-        className={tileClass}
+        className={meterClass}
       >
-        <Title icon="kofsha">{t('sot.protein.title')}</Title>
-        <span className={cn(numberClass, 'mt-0.5')}>
-          <RollingNumber value={proteinG} />
-          <span className="font-text text-sm font-normal text-muted-foreground"> g</span>
-          <span className="font-text text-xs font-normal text-muted-foreground"> {targetProteinG === null ? '' : t('sot.protein.of', { target: fmt.number(targetProteinG) })}</span>
-        </span>
-        {view.meals.length > 0 ? (
-          <>
-            <span aria-hidden className="flex gap-0.5">
-              {view.meals.map((meal) => (
-                <span key={meal.meal} className={cn('h-1 min-w-0 flex-1 rounded-pill', meal.eaten ? 'bg-foreground' : 'bg-track')} />
-              ))}
-            </span>
-            <span aria-hidden className="mt-auto text-xs leading-[1.2] whitespace-nowrap text-muted-foreground tabular-nums">
-              {t('sot.protein.meals', { done: eatenMeals, count: view.meals.length })}
-            </span>
-          </>
-        ) : null}
+        <Ring ratio={targetProteinG ? proteinG / targetProteinG : 0} size={54} stroke={5}>
+          <span className={numberClass}>
+            <RollingNumber value={proteinG} />
+          </span>
+          <span className={unitClass}>g</span>
+        </Ring>
+        <span className={nameClass}>{t('sot.protein.title')}</span>
+        <span className={noteClass}>{targetProteinG === null ? t('sot.protein.ofNoTarget') : t('sot.meters.of', { target: fmt.unit(targetProteinG, 'g') })}</span>
       </Link>
       <WaterTile date={view.date} />
     </section>
@@ -188,7 +138,7 @@ function WaterTile({ date }: { date: string }) {
   const move = (event: PointerEvent) => {
     if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > MOVE_SLOP) cancel()
   }
-  if (!day) return <div aria-hidden className={cn(tileClass, 'min-h-[104px]')} />
+  if (!day) return <div aria-hidden className={cn(meterClass, 'min-h-[132px]')} />
 
   const shownMl = pending && waiting(day.totalMl, pending) ? pending.base + pending.ml : day.totalMl
   const total = litres(fmt, shownMl)
@@ -221,18 +171,25 @@ function WaterTile({ date }: { date: string }) {
           }
           void add(GLASS_ML)
         }}
-        className={cn(tileClass, 'relative touch-manipulation select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
+        className={cn(meterClass, 'touch-manipulation select-none')}
       >
-        <Title icon="pika-uji">{t('sot.water.title')}</Title>
-        {day.targetMl ? <Glass ratio={shownMl / day.targetMl} /> : <Glass ratio={0} />}
-        <span className={cn(numberClass, 'mt-0.5')}>
-          <RollingNumber value={shownMl / 1000} format={() => total} />
-          <span className="font-text text-sm font-normal text-muted-foreground"> L</span>
-          <span className="font-text text-xs font-normal text-muted-foreground"> {target === null ? '' : t('sot.water.of', { target })}</span>
-        </span>
-        <span aria-hidden className="mt-auto self-start rounded-pill border border-subtle px-2 py-0.5 text-xs font-semibold tabular-nums">
-          +{fmt.unit(GLASS_ML, 'ml')}
-        </span>
+        <Ring
+          ratio={day.targetMl ? shownMl / day.targetMl : 0}
+          size={54}
+          stroke={5}
+          tone="data"
+          badge={
+            <span aria-hidden className="block rounded-pill border border-subtle bg-surface px-1.5 py-px text-[11px] leading-4 font-semibold whitespace-nowrap tabular-nums">
+              +{fmt.unit(GLASS_ML, 'ml')}
+            </span>
+          }
+        >
+          <span className={numberClass}>
+            <RollingNumber value={shownMl / 1000} format={() => total} />
+          </span>
+        </Ring>
+        <span className={nameClass}>{t('sot.water.title')}</span>
+        <span className={noteClass}>{target === null ? '' : t('sot.meters.of', { target: `${target}\u00a0L` })}</span>
       </button>
       {added ? (
         <div role="status" className="fixed inset-x-4 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom)+84px)] z-30 mx-auto flex min-h-button max-w-[448px] items-center justify-between gap-3 rounded-md bg-foreground py-1 pr-1.5 pl-4 text-background">

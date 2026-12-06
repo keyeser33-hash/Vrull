@@ -337,7 +337,8 @@ function NextWorkoutRow({ view }: { view: TodayView }) {
       <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
     </>
   )
-  const className = 'flex min-h-row items-center gap-3 border-t border-border pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
+  // Drejtimi A (05.12.2026): stërvitja e radhës si kartë, jo si rresht pa sfond, që të duket si gjëja kryesore e ditës.
+  const className = cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')
   // Peshat e reja pret vendimin (bordi "Sot · e diel"): i gjithë rreshti hap peshat e javës.
   if (pending > 0) {
     return (

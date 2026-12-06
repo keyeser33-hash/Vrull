@@ -32,6 +32,7 @@ export const sq = {
 
   // Matësit e drejtpërdrejtë.
   'sot.meters.label': 'Kaloritë, proteina dhe uji sot',
+  'sot.meters.of': 'nga {target}',
   'sot.cal.title': 'Kalori',
   'sot.cal.left': 'kcal mbeten',
   'sot.cal.over': 'kcal mbi',
@@ -158,6 +159,7 @@ export const en: TranslationOf<typeof sq> = {
   'sot.mentor.learn': 'Learn',
 
   'sot.meters.label': 'Calories, protein and water today',
+  'sot.meters.of': 'of {target}',
   'sot.cal.title': 'Calories',
   'sot.cal.left': 'kcal left',
   'sot.cal.over': 'kcal over',
