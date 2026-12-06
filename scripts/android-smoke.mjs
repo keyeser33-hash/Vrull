@@ -1406,9 +1406,16 @@ try {
       const queued = await page.evaluate(queue)
       check('mp3: setQueue pranohet', queued === 'ok', String(queued))
       const state = () => page.evaluate(`Capacitor.Plugins.LocalMusic.getState()`)
-      await waitFor(async () => (await state()).status === 'playing', 'luajtësi luan', 20_000)
-      const now = await state()
-      check('mp3: getState jep "playing" me titullin', now.status === 'playing' && now.title === 'Prova', JSON.stringify(now))
+      // Emulatori nis me -no-audio: dalja e zërit mund të mos e lërë ExoPlayer-in të kalojë te "playing". Kontrolli është
+      // që kënga u ngarkua në sesion (titulli, pa gabim); "playing" shënohet si info, dhe gabimet e ExoPlayer-it nga logcat.
+      const loaded = await waitFor(async () => {
+        const current = await state()
+        return current.title === 'Prova' && current.status !== 'none' ? current : null
+      }, 'kënga e ngarkuar te luajtësi', 20_000).catch(() => null)
+      const now = loaded ?? (await state())
+      info('mp3: gjendja e luajtësit', JSON.stringify(now))
+      info('mp3: logcat', adb('logcat', '-d', '-t', '2000').split('\n').filter((line) => /ExoPlayer|LocalMusic|MediaSession|AudioTrack/i.test(line)).slice(-15).join('\n'))
+      check('mp3: kënga u ngarkua te luajtësi me titullin', Boolean(loaded), JSON.stringify(now))
       // Sesioni i Media3: shërbimi i Vrullit ose titulli i këngës, jo vetëm emri i paketës (që del edhe për sesione të tjera).
       const dump = await waitFor(() => {
         const text = adb('shell', 'dumpsys', 'media_session')

@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.util.Log
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
@@ -61,6 +62,7 @@ class LocalMusicPlugin : Plugin() {
             // Skedari nuk hapet (u fshi, u zhvendos, leja u hoq): JS-i e shënon "Nuk gjendet", elementi del nga radha
             // dhe vazhdon tjetri. Kur radha mbetet bosh, ose të gjithë skedarët dështuan radhazi, luajtësi ndalet.
             val uri = player.currentMediaItem?.mediaId
+            Log.w("LocalMusic", "Skedari nuk luhet: ${error.errorCodeName}", error)
             val wasPlaying = player.playWhenReady
             if (errorStreak == 0) streakLimit = player.mediaItemCount
             errorStreak++
