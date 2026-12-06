@@ -1,5 +1,6 @@
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
 import type { LibraryExercise } from '@/program/library'
+import { startCycle } from './cycle'
 import { createDatabase, type LocalDatabase } from './db'
 import { naturalId } from './natural-id'
 import { saveMeasurement } from './progress'
@@ -316,5 +317,22 @@ describe('dy telefona pa humbje të dhënash (V119)', () => {
       expect(await device.db.daily_states.toArray()).toHaveLength(1)
       expect(await device.db.achievements.toArray()).toHaveLength(1)
     }
+  })
+
+  it('cikli (V124): "Filloi sot" në dy telefona pa internet bëhet një rresht, me id të rastit (jo nga user_id dhe data)', async () => {
+    remote.offline = true
+    a.at('08:10:00')
+    await startCycle(a.store, '2026-12-01')
+    b.at('08:20:00')
+    await startCycle(b.store, '2026-12-01')
+    remote.offline = false
+    await syncInTurn(a, b)
+
+    const live = remote.rows('cycle_logs').filter((row) => row.deleted_at === null)
+    expect(live).toHaveLength(1)
+    expect(live[0]).toMatchObject({ start_date: '2026-12-01', end_date: null })
+    // Një mik i njeh user_id-të (friend_cards): id-ja nuk duhet të dalë prej tyre dhe datës.
+    expect(live[0].id).not.toBe(await naturalId(['cycle_logs', USER, '2026-12-01']))
+    for (const device of [a, b]) expect((await device.db.cycle_logs.toArray()).map((row) => row.id)).toEqual([live[0].id])
   })
 })

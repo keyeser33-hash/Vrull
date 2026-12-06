@@ -30,8 +30,12 @@ export interface LocalStore {
    * natyror bëhen një (vlera e parë jo-null e çdo fushe); një çelës që ekziston ndryshohet ose ringjallet, si te `put`.
    */
   insertMany(table: TableName, rows: Values[]): Promise<LocalRow[]>
-  /** Fshirje e butë: rreshti mbetet me deleted_at, që fshirja të arrijë edhe në Supabase. */
-  remove(table: TableName, id: string): Promise<void>
+  /**
+   * Fshirje e butë: rreshti mbetet me deleted_at, që fshirja të arrijë edhe në Supabase. `scrub`: vlerat që zëvendësojnë
+   * fushat e rreshtit në të njëjtin shkrim (p.sh. datat e ciklit, V124), që serveri të mos mbajë vlerën e vërtetë të një
+   * rreshti të fshirë; kolonat që vendos store-i nuk preken.
+   */
+  remove(table: TableName, id: string, options?: { scrub?: Values }): Promise<void>
   /** Rreshti, ose undefined kur nuk ekziston ose është fshirë; `deleted: true` e kthen edhe të fshirin. */
   get(table: TableName, id: string, options?: { deleted?: boolean }): Promise<LocalRow | undefined>
   all(table: TableName): Promise<LocalRow[]>
@@ -166,13 +170,15 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
       return rows
     },
 
-    async remove(table, id) {
+    async remove(table, id, { scrub = {} } = {}) {
       requireUser()
       const timestamp = now()
+      const scrubbed = ownValues(scrub)
+      delete scrubbed.id
       await db.transaction('rw', db[table], async () => {
         const existing = await db[table].get(id)
         if (!existing) return
-        const next: LocalRow = { ...existing, deleted_at: timestamp, updated_at: nextTimestamp(timestamp, existing.updated_at), _dirty: PENDING }
+        const next: LocalRow = { ...existing, ...scrubbed, deleted_at: timestamp, updated_at: nextTimestamp(timestamp, existing.updated_at), _dirty: PENDING }
         await db[table].put(trackChanges(table, existing, next))
       })
       notify(table)
