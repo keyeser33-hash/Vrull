@@ -8,6 +8,9 @@ import type { LocalRow } from './tables'
 
 export { MAX_HABITS }
 
+/** Pozicioni më i madh që pranon serveri. */
+const MAX_POSITION = 99
+
 export const toHabit = (row: LocalRow): Habit => ({
   id: row.id,
   name: String(row.name),
@@ -32,7 +35,12 @@ export async function addHabit(store: LocalStore, input: HabitInput): Promise<st
   if (!checked) return null
   const active = await activeHabits(store)
   if (active.length >= MAX_HABITS) return null
-  const position = active.reduce((top, habit) => Math.max(top, habit.position), -1) + 1
+  let position = active.reduce((top, habit) => Math.max(top, habit.position), -1) + 1
+  if (position > MAX_POSITION) {
+    // Serveri refuzon pozicionin mbi 99 (`habits_position_check`): rinumëro aktivët 0…n−1 me radhën e tanishme.
+    for (const [index, habit] of active.entries()) if (habit.position !== index) await store.put('habits', { id: habit.id, position: index })
+    position = active.length
+  }
   const row = await store.put('habits', { name: checked.name, days: checked.days, position, archived_at: null })
   return row.id
 }

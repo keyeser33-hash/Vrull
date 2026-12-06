@@ -32,6 +32,25 @@ describe('zakonet', () => {
     expect(await addHabit(store, { name: 'I shtati', days: [1] })).toBeTruthy()
   })
 
+  it('pozicioni nuk kalon kurrë 99 kur zakonet hiqen e shtohen shumë herë', async () => {
+    const store = newStore()
+    let last = (await addHabit(store, { name: 'Zakoni 0', days: [1] }))!
+    for (let index = 1; index <= 150; index++) {
+      // Gjithmonë dy aktivë: i riu del pas të vjetrit, pastaj i vjetri hiqet.
+      const next = (await addHabit(store, { name: `Zakoni ${index}`, days: [1] }))!
+      expect(next).toBeTruthy()
+      await archiveHabit(store, last)
+      last = next
+    }
+    const active = await activeHabits(store)
+    expect(active.map((habit) => habit.name)).toEqual(['Zakoni 150'])
+    expect(Math.max(...(await store.all('habits')).map((row) => Number(row.position)))).toBeLessThanOrEqual(99)
+    // Radha e aktivëve ruhet kur rinumërohen.
+    await addHabit(store, { name: 'B', days: [1] })
+    await addHabit(store, { name: 'C', days: [1] })
+    expect((await activeHabits(store)).map((habit) => habit.name)).toEqual(['Zakoni 150', 'B', 'C'])
+  })
+
   it('shenja ka id natyrore; heqja është done false, jo fshirje', async () => {
     const store = newStore()
     const id = (await addHabit(store, { name: 'Pa sheqer', days: [1, 2, 3] }))!
