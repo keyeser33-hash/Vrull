@@ -251,7 +251,8 @@ describe('rregulli i progresit i programeve të tua (V9)', () => {
       weightFor({ exerciseId: 'press', target, exercise: { equipment, tracking: 'weight_reps' }, history, now: NOW, progression: { ...progression, rule: { minRir: 2, incrementKg } } }).weightKg
     expect(at('barbell')).toBe(62.5)
     expect(at('cable')).toBe(65)
-    expect(at('machine', 10)).toBe(70)
+    // +10 kg mbi 60 është mbi 10%: pesha mbetet (V105)
+    expect(at('machine', 10)).toBe(60)
     expect(progressionIncrement(2.5, 2)).toBe(2)
     // Në mes të dy hapave fiton më i vogli: shtesa nuk e kalon atë që kërkoi përdoruesi.
     expect(progressionIncrement(5, 2)).toBe(4)
@@ -335,6 +336,72 @@ describe('progresioni çdo seancë dhe %1RM', () => {
   it('%1RM poshtë sipas hapit', () => {
     expect(percentWeight(100, 85, 2.5)).toBe(85)
     expect(percentWeight(93, 65, 2.5)).toBe(60)
+  })
+})
+
+describe('V105: ndërrimi i bllokut, RIR te e1RM, hapi deri 10%', () => {
+  const barbell = { equipment: 'barbell' as const, tracking: 'weight_reps' as const }
+  const cable = { equipment: 'cable' as const, tracking: 'weight_reps' as const }
+  const rule = { minRir: 2, incrementKg: 2.5 }
+  const session = (kg: number, reps: number, rir: number, exerciseId = 'press') =>
+    [1, 2].map((setNumber) => set({ exerciseId, sessionId: 'last', setNumber, weightKg: kg, reps, rir, loggedAt: daysAgo(3) }))
+  const target = (min: number, max: number, rir?: { min: number; max: number }) => ({ kind: 'reps' as const, min, max, beyond: false, rir })
+
+  it('Bench 1RM 100 me 3–5 · RIR 1: 100 / (1 + 6/30) = 83,3 → 82,5, me RIR te arsyeja', () => {
+    const history = [set({ exerciseId: 'bench', weightKg: 100, reps: 1, rir: 0, loggedAt: daysAgo(3) })] // 1RM 103,3
+    const proposal = weightFor({ exerciseId: 'bench', target: target(3, 5, { min: 1, max: 2 }), exercise: barbell, history: [{ ...history[0], weightKg: 100 / (1 + 1 / 30) }], now: NOW })
+    expect(proposal.weightKg).toBe(82.5)
+    expect(proposal.basis).toMatchObject({ kind: 'one_rm', reps: 5, rir: 1 })
+    if (proposal.basis?.kind !== 'one_rm') throw new Error('pa arsye')
+    expect(proposal.basis.oneRmKg).toBeCloseTo(100, 5)
+    expect(proposal.basis.exactKg).toBeCloseTo(83.33, 2)
+  })
+
+  it('pa RIR te targeti: rir 0, si më parë', () => {
+    const history = [set({ weightKg: 60, reps: 10, loggedAt: daysAgo(3) })] // 1RM 80
+    const proposal = weightFor({ exerciseId: 'bench', target: target(12, 15), exercise: barbell, history, now: NOW })
+    expect(proposal).toMatchObject({ weightKg: 52.5, basis: { kind: 'one_rm', rir: 0 } })
+  })
+
+  it('java e uljes 8–10 · RIR 4 pas Kulmit 3–5: nga e1RM, jo pesha e Kulmit', () => {
+    const history = session(90, 5, 1) // e1RM 90 × (1 + 6/30) = 108
+    const proposal = weightFor({
+      exerciseId: 'press', target: target(8, 10, { min: 4, max: 4 }), exercise: barbell, history, now: NOW,
+      progression: { rule, topReps: 5 },
+    })
+    // 108 / (1 + 14/30) = 73,6 → 72,5
+    expect(proposal.weightKg).toBe(72.5)
+    expect(proposal.basis).toMatchObject({ kind: 'one_rm', reps: 10, rir: 4 })
+  })
+
+  it('8–10 → 5–7: intervali ndryshon, rregulli nuk vlen; me të njëjtin interval vlen', () => {
+    const history = session(80, 10, 2)
+    const changed = weightFor({ exerciseId: 'press', target: target(5, 7, { min: 2, max: 2 }), exercise: barbell, history, now: NOW, progression: { rule, topReps: 10 } })
+    expect(changed.basis?.kind).toBe('one_rm')
+    const same = weightFor({ exerciseId: 'press', target: target(8, 10, { min: 2, max: 2 }), exercise: barbell, history, now: NOW, progression: { rule, topReps: 10 } })
+    expect(same).toMatchObject({ weightKg: 82.5, basis: { kind: 'progression', earned: true } })
+  })
+
+  it('intervali ndryshon dhe s\'ka e1RM: pesha e fundit', () => {
+    const history = session(20, 20, 3) // mbi 15 përsëritje
+    const proposal = weightFor({ exerciseId: 'press', target: target(5, 7), exercise: barbell, history, now: NOW, progression: { rule, topReps: 20 } })
+    expect(proposal).toEqual({ weightKg: 20, basis: { kind: 'last_weight', weightKg: 20 } })
+  })
+
+  it('kabllo 20 kg, +5 kg (25%): pesha mbetet 20 dhe duhen shtuar përsëritjet', () => {
+    const proposal = weightFor({ exerciseId: 'press', target: target(8, 12), exercise: cable, history: session(20, 12, 2), now: NOW, progression: { rule, topReps: 12 } })
+    expect(proposal).toEqual({
+      weightKg: 20,
+      basis: { kind: 'progression', lastKg: 20, incrementKg: 5, minRir: 2, topReps: 12, earned: true, repsFirst: true },
+    })
+  })
+
+  it('shufër 100 kg, +2,5: 102,5; 25 kg +2,5 është saktë 10%, jo mbi të', () => {
+    const at = (kg: number) => weightFor({ exerciseId: 'press', target: target(8, 12), exercise: barbell, history: session(kg, 12, 2), now: NOW, progression: { rule, topReps: 12 } })
+    expect(at(100)).toMatchObject({ weightKg: 102.5, basis: { earned: true } })
+    expect(at(100).basis).not.toHaveProperty('repsFirst')
+    expect(at(25).weightKg).toBe(27.5)
+    expect(at(20)).toMatchObject({ weightKg: 20, basis: { repsFirst: true } })
   })
 })
 

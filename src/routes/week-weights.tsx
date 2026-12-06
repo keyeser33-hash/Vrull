@@ -143,7 +143,9 @@ function formulaText(review: WeekReview, { t, fmt }: I18n) {
     ...new Set(fromOneRm.map((row) => review.exercises[row.exerciseId]?.equipment).filter((value): value is Equipment => Boolean(value)).map(family)),
   ]
   const steps = equipment.map((value) => `${equipmentName(t, value).toLocaleLowerCase(fmt.locale)} ${fmt.number(weightStep(value, review.steps))}`)
-  return t('programme.weights.formula', { reps: String(reps), steps: `${steps.join(' · ')} kg` })
+  // Me RIR të synuar te ndonjë rresht, formula e thotë: ÷ (1 + (11 + RIR)/30).
+  const withRir = fromOneRm.some((row) => row.proposal.basis?.kind === 'one_rm' && row.proposal.basis.rir > 0)
+  return t('programme.weights.formula', { reps: withRir ? `(${reps} + RIR)` : String(reps), steps: `${steps.join(' · ')} kg` })
 }
 
 function DaySection({
@@ -287,7 +289,7 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n): stri
     case 'one_rm': {
       const math = t('programme.weights.oneRm', {
         oneRm: one(basis.oneRmKg),
-        factor: fmt.number(1 + basis.reps / 30, { minDigits: 3, maxDigits: 3 }),
+        factor: fmt.number(1 + (basis.reps + basis.rir) / 30, { minDigits: 3, maxDigits: 3 }),
         exact: one(basis.exactKg),
         weight: fmt.number(row.proposal.weightKg ?? 0),
       })
@@ -301,6 +303,7 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n): stri
     case 'last_weight':
       return t('programme.weights.lastWeight')
     case 'progression':
+      if (basis.repsFirst) return t('programme.weights.repsFirst', { last: basis.lastKg, increment: basis.incrementKg })
       return basis.earned
         ? t('programme.weights.earned', { last: basis.lastKg, increment: basis.incrementKg, reps: basis.topReps, rir: basis.minRir })
         : t('programme.weights.notEarned', { last: basis.lastKg, reps: basis.topReps, rir: basis.minRir })
