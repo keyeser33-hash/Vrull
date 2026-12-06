@@ -1,4 +1,3 @@
-import { localDate } from '@/lib/calendar'
 import { GLASS_ML } from '@/nutrition/water'
 
 // Moti pa UI (V127, SPEC §0.3n; docs/research/uji-moti.md): Open-Meteo (falas jo-komercial, pa çelës, CC BY 4.0)
@@ -13,11 +12,16 @@ export interface Place {
   admin1: string
 }
 
-export type Fetcher = (url: string) => Promise<Response>
+export type Fetcher = (url: string, signal?: AbortSignal) => Promise<Response>
 
 const GEOCODING = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST = 'https://api.open-meteo.com/v1/forecast'
+/** Afati i çdo thirrjeje drejt Open-Meteo-s; pas tij ekrani vazhdon pa shtesë. */
+export const FETCH_TIMEOUT_MS = 8000
+/** Pas një dështimi nuk provohet përsëri për 30 minuta. */
+export const RETRY_AFTER_MS = 30 * 60 * 1000
 const STORAGE_KEY = 'th-weather'
+const FAILED_KEY = 'th-weather-failed'
 
 /** Rregulli i shtesës (docs/research/uji-moti.md §3): pa shtesë deri në 25 °C, pastaj 100 ml për gradë, kufi sipër 1 000 ml. */
 export const WEATHER_THRESHOLD_C = 25
@@ -31,7 +35,27 @@ export function weatherExtraMl(maxTempC: number): number {
   return Math.min(WEATHER_MAX_EXTRA_ML, Math.round(raw / GLASS_ML) * GLASS_ML)
 }
 
-const defaultFetcher: Fetcher = (url) => fetch(url)
+const defaultFetcher: Fetcher = (url, signal) => fetch(url, { signal })
+
+/**
+ * Një thirrje me afat (AbortController + setTimeout): kur afati mbaron, thirrja ndërpritet dhe rezultati është një gabim, edhe
+ * kur `fetcher` nuk e respekton sinjalin. `run` përfshin leximin e trupit, që edhe ai të mos varet pa fund.
+ */
+async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms = FETCH_TIMEOUT_MS): Promise<T> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error('timeout'))
+    }, ms)
+  })
+  try {
+    return await Promise.race([run(controller.signal), expired])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -41,9 +65,11 @@ export async function searchPlaces(query: string, lang: 'sq' | 'en', fetcher: Fe
   if (name.length < 2) return []
   try {
     const url = `${GEOCODING}?${new URLSearchParams({ name, count: '5', language: lang, format: 'json' })}`
-    const response = await fetcher(url)
-    if (!response.ok) return null
-    const body: unknown = await response.json()
+    const body = await withTimeout(async (signal) => {
+      const response = await fetcher(url, signal)
+      return response.ok ? ((await response.json()) as unknown) : undefined
+    })
+    if (body === undefined) return null
     const results = (body as { results?: unknown } | null)?.results
     if (results === undefined) return []
     if (!Array.isArray(results)) return []
@@ -61,7 +87,11 @@ export async function searchPlaces(query: string, lang: 'sq' | 'en', fetcher: Fe
   }
 }
 
-/** Temperatura maksimale e datës (°C) për qytetin, ose null. */
+/**
+ * Temperatura maksimale e datës (°C) për qytetin, ose null. Data është dita e ushqimit (V46), kërkohet vetë (`start_date` =
+ * `end_date`), me `timezone=auto`; vlera merret me `time.indexOf(date)`, ose `time[0]` kur përgjigja ka vetëm një ditë (qytet
+ * në zonë tjetër kohore).
+ */
 export async function fetchMaxTemperature(place: Pick<Place, 'lat' | 'lon'>, date: string, fetcher: Fetcher = defaultFetcher): Promise<number | null> {
   try {
     const params = new URLSearchParams({
@@ -69,58 +99,50 @@ export async function fetchMaxTemperature(place: Pick<Place, 'lat' | 'lon'>, dat
       longitude: String(place.lon),
       daily: 'temperature_2m_max',
       timezone: 'auto',
-      forecast_days: '1',
+      start_date: date,
+      end_date: date,
     })
-    const response = await fetcher(`${FORECAST}?${params}`)
-    if (!response.ok) return null
-    const daily = ((await response.json()) as { daily?: { time?: unknown; temperature_2m_max?: unknown } } | null)?.daily
+    const body = await withTimeout(async (signal) => {
+      const response = await fetcher(`${FORECAST}?${params}`, signal)
+      return response.ok ? ((await response.json()) as unknown) : undefined
+    })
+    const daily = (body as { daily?: { time?: unknown; temperature_2m_max?: unknown } } | null | undefined)?.daily
     if (!daily || !Array.isArray(daily.time) || !Array.isArray(daily.temperature_2m_max)) return null
     const index = daily.time.indexOf(date)
-    const value = index < 0 ? null : daily.temperature_2m_max[index]
+    const value = index >= 0 ? daily.temperature_2m_max[index] : daily.time.length === 1 ? daily.temperature_2m_max[0] : null
     return isNumber(value) ? value : null
   } catch {
     return null
   }
 }
 
-interface Saved {
-  date: string
-  lat: number
-  lon: number
-  max: number
-}
-
 type WeatherStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-function readSaved(storage: WeatherStorage): Saved | null {
+/** A lejohet një thirrje e re: jo brenda 30 minutave nga dështimi i fundit. */
+export function weatherRetryAllowed(storage: WeatherStorage, nowMs: number): boolean {
   try {
-    const value = JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null') as Partial<Saved> | null
-    return value && typeof value.date === 'string' && isNumber(value.lat) && isNumber(value.lon) && isNumber(value.max) ? (value as Saved) : null
+    const failedAt = Number(storage.getItem(FAILED_KEY))
+    return !Number.isFinite(failedAt) || failedAt <= 0 || nowMs < failedAt || nowMs - failedAt >= RETRY_AFTER_MS
   } catch {
-    return null
+    return true
   }
 }
 
-/**
- * Temperatura maksimale e sotme e qytetit: një thirrje në ditë (ruhet në telefon sipas ditës dhe koordinatave);
- * pa internet vlera e ruajtur e ditës, ose null. Pa qytet: null, pa thirrje.
- */
-export async function todayWeather(storage: WeatherStorage, place: Pick<Place, 'lat' | 'lon'> | null, now: Date, fetcher: Fetcher = defaultFetcher): Promise<number | null> {
-  if (!place) return null
-  const date = localDate(now)
-  const saved = readSaved(storage)
-  if (saved && saved.date === date && saved.lat === place.lat && saved.lon === place.lon) return saved.max
-  const max = await fetchMaxTemperature(place, date, fetcher)
-  if (max === null) return null
+/** Shënon dështimin e fundit të rrjetit. */
+export function markWeatherFailed(storage: WeatherStorage, nowMs: number) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify({ date, lat: place.lat, lon: place.lon, max } satisfies Saved))
+    storage.setItem(FAILED_KEY, String(nowMs))
   } catch {
-    // Vlera vlen për këtë thirrje edhe kur nuk ruhet.
+    // Pa shenjë, thirrja riprovohet herën tjetër; ekrani nuk pret.
   }
-  return max
 }
 
-/** Heq vlerën e ruajtur (kur hiqet qyteti). */
+/** Heq shenjën e dështimit (kur ndërrohet ose hiqet qyteti) dhe vlerën e vjetër të ruajtur te localStorage (para V127 temperatura rrinte atje). */
 export function clearSavedWeather(storage: WeatherStorage) {
-  storage.removeItem(STORAGE_KEY)
+  try {
+    storage.removeItem(FAILED_KEY)
+    storage.removeItem(STORAGE_KEY)
+  } catch {
+    // Asgjë për të pastruar.
+  }
 }

@@ -54,6 +54,7 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'What friends see' }).parentElement).toHaveTextContent('never shown')
     expect(screen.getByRole('heading', { level: 2, name: 'What is sent to the AI and when' }).parentElement).toHaveTextContent('Anthropic')
     expect(screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement).toHaveTextContent('stays on your phone')
+    expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('name you type into the city search')
     expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('never read')
     expect(screen.getByRole('link', { name: /Delete account/ })).toHaveAttribute('href', '/cilesimet/llogaria')
   })

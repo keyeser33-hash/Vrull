@@ -42,6 +42,19 @@ export interface CatalogRecord {
 }
 
 /**
+ * Temperatura maksimale e një dite ushqimi (V127): vetëm në telefon, nuk sinkronizohet. Ruhet sipas datës që ditët e kaluara
+ * të mbajnë objektivin e ujit që kishin; mbahen vetëm 30 ditët e fundit.
+ */
+export interface WeatherDay {
+  date: string
+  maxC: number
+  lat: number
+  lon: number
+  /** Kur u lexua (ISO). */
+  readAt: string
+}
+
+/**
  * Të dhënat e Health Connect për një ditë ushqimi (V126): vetëm në telefon, nuk sinkronizohen dhe nuk hyjnë te eksporti.
  * Fushat mungojnë kur leja ose të dhëna s'ka.
  */
@@ -57,6 +70,7 @@ export interface HealthDay {
 export type LocalDatabase = Dexie & { [T in TableName]: Table<LocalRow, string> } & {
   _meta: Table<MetaEntry, string>
   _health_days: Table<HealthDay, string>
+  _weather_days: Table<WeatherDay, string>
   _catalog: Table<CatalogRecord, string>
   _photo_files: Table<PhotoFile, string>
   _video_files: Table<VideoFile, string>
@@ -104,5 +118,7 @@ export function createDatabase(name = 'training-hub'): LocalDatabase {
   db.version(16).stores({ habits: tableSchema('habits'), habit_logs: tableSchema('habit_logs'), cycle_logs: tableSchema('cycle_logs') })
   // Versioni 17: ditët e Health Connect (V126), vetëm në telefon.
   db.version(17).stores({ _health_days: 'date' })
+  // Versioni 18: temperatura e ditës për ujin sipas motit (V127), vetëm në telefon.
+  db.version(18).stores({ _weather_days: 'date' })
   return db
 }

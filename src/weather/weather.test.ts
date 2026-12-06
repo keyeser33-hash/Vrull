@@ -1,4 +1,4 @@
-import { fetchMaxTemperature, searchPlaces, todayWeather, weatherExtraMl, type Place } from './weather'
+import { clearSavedWeather, fetchMaxTemperature, markWeatherFailed, RETRY_AFTER_MS, searchPlaces, weatherExtraMl, weatherRetryAllowed, type Place } from './weather'
 
 // Moti pa UI (V127, docs/research/uji-moti.md): kërkimi i qyteteve, temperatura maksimale e ditës, shtesa e ujit dhe
 // ruajtja në telefon (një thirrje në ditë). Çdo gabim i rrjetit kthen null, kurrë përjashtim.
@@ -73,10 +73,19 @@ describe('fetchMaxTemperature', () => {
     expect(url.searchParams.get('longitude')).toBe('19.82')
     expect(url.searchParams.get('daily')).toBe('temperature_2m_max')
     expect(url.searchParams.get('timezone')).toBe('auto')
-    expect(url.searchParams.get('forecast_days')).toBe('1')
+    expect(url.searchParams.get('start_date')).toBe('2026-12-06')
+    expect(url.searchParams.get('end_date')).toBe('2026-12-06')
+    expect(url.searchParams.has('forecast_days')).toBe(false)
   })
-  it('data tjetër, vlerë që mungon ose gabim: null', async () => {
-    expect(await fetchMaxTemperature(TIRANA, '2026-12-07', async () => json({ daily: { time: ['2026-12-06'], temperature_2m_max: [20] } }))).toBeNull()
+  it('përgjigje me një ditë tjetër (qytet në zonë tjetër kohore): merret vlera e vetme', async () => {
+    expect(await fetchMaxTemperature(TIRANA, '2026-12-07', async () => json({ daily: { time: ['2026-12-06'], temperature_2m_max: [20] } }))).toBe(20)
+  })
+  it('disa ditë: vlera e datës; pa datën: null', async () => {
+    const body = { daily: { time: ['2026-12-05', '2026-12-06'], temperature_2m_max: [10, 33] } }
+    expect(await fetchMaxTemperature(TIRANA, '2026-12-06', async () => json(body))).toBe(33)
+    expect(await fetchMaxTemperature(TIRANA, '2026-12-07', async () => json(body))).toBeNull()
+  })
+  it('vlerë që mungon ose gabim: null', async () => {
     expect(await fetchMaxTemperature(TIRANA, '2026-12-06', async () => json({ daily: { time: ['2026-12-06'], temperature_2m_max: [null] } }))).toBeNull()
     expect(await fetchMaxTemperature(TIRANA, '2026-12-06', async () => json({}))).toBeNull()
     expect(await fetchMaxTemperature(TIRANA, '2026-12-06', async () => { throw new Error('offline') })).toBeNull()
@@ -84,44 +93,48 @@ describe('fetchMaxTemperature', () => {
   })
 })
 
-describe('todayWeather', () => {
-  const now = new Date(2026, 11, 6, 10, 0)
-  const forecast = (max: number) => vi.fn(async (_url: string) => json({ daily: { time: ['2026-12-06'], temperature_2m_max: [max] } }))
+describe('afati i rrjetit', () => {
+  afterEach(() => vi.useRealTimers())
+  const hanging = () => new Promise<Response>(() => {})
 
-  it('merr temperaturën një herë në ditë dhe e ruan', async () => {
-    const storage = memoryStorage()
-    const fetcher = forecast(31)
-    expect(await todayWeather(storage, TIRANA, now, fetcher)).toBe(31)
-    expect(await todayWeather(storage, TIRANA, now, fetcher)).toBe(31)
-    expect(fetcher).toHaveBeenCalledTimes(1)
+  it('thirrja që nuk kthehet pas 8 s jep null (parashikim dhe kërkim) dhe ndërpret sinjalin', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let signal: AbortSignal | undefined
+    const forecast = fetchMaxTemperature(TIRANA, '2026-12-06', (_url, given) => {
+      signal = given
+      return hanging()
+    })
+    await vi.advanceTimersByTimeAsync(7999)
+    expect(signal?.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await forecast).toBeNull()
+    expect(signal?.aborted).toBe(true)
+    const search = searchPlaces('Tirana', 'sq', hanging)
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(await search).toBeNull()
   })
-  it('qytet tjetër ose ditë tjetër: thirrje e re', async () => {
-    const storage = memoryStorage()
-    const fetcher = forecast(30)
-    await todayWeather(storage, TIRANA, now, fetcher)
-    await todayWeather(storage, { lat: 41.3, lon: 19.4 }, now, fetcher)
-    expect(fetcher).toHaveBeenCalledTimes(2)
-    const nextDay = new Date(2026, 11, 7, 10, 0)
-    const tomorrow = vi.fn(async (_url: string) => json({ daily: { time: ['2026-12-07'], temperature_2m_max: [12] } }))
-    expect(await todayWeather(storage, TIRANA, nextDay, tomorrow)).toBe(12)
+  it('trupi që nuk vjen mbaron me afat', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const search = searchPlaces('Tirana', 'sq', async () => ({ ok: true, json: () => new Promise(() => {}) }) as unknown as Response)
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(await search).toBeNull()
   })
-  it('pa internet: vlera e ruajtur e ditës, ose null; dështimi nuk ruhet dhe riprovohet', async () => {
+})
+
+describe('riprovimi pas dështimit', () => {
+  it('pas një dështimi 30 minuta pa thirrje, pastaj lejohet', () => {
     const storage = memoryStorage()
-    const offline = vi.fn(async () => { throw new Error('offline') })
-    expect(await todayWeather(storage, TIRANA, now, offline)).toBeNull()
-    expect(await todayWeather(storage, TIRANA, now, offline)).toBeNull()
-    expect(offline).toHaveBeenCalledTimes(2)
-    expect(await todayWeather(storage, TIRANA, now, forecast(29))).toBe(29)
-    expect(await todayWeather(storage, TIRANA, now, offline)).toBe(29)
+    expect(weatherRetryAllowed(storage, 1_000_000)).toBe(true)
+    markWeatherFailed(storage, 1_000_000)
+    expect(weatherRetryAllowed(storage, 1_000_000 + RETRY_AFTER_MS - 1)).toBe(false)
+    expect(weatherRetryAllowed(storage, 1_000_000 + RETRY_AFTER_MS)).toBe(true)
   })
-  it('ruajtja e prishur injorohet', async () => {
+  it('ndërrimi i qytetit e heq shenjën; ruajtja e prishur lejon', () => {
     const storage = memoryStorage()
-    storage.setItem('th-weather', '{prishur')
-    expect(await todayWeather(storage, TIRANA, now, forecast(27))).toBe(27)
-  })
-  it('pa qytet: null, pa thirrje', async () => {
-    const fetcher = forecast(30)
-    expect(await todayWeather(memoryStorage(), null, now, fetcher)).toBeNull()
-    expect(fetcher).not.toHaveBeenCalled()
+    markWeatherFailed(storage, 5)
+    clearSavedWeather(storage)
+    expect(weatherRetryAllowed(storage, 6)).toBe(true)
+    storage.setItem('th-weather-failed', 'prishur')
+    expect(weatherRetryAllowed(storage, 6)).toBe(true)
   })
 })

@@ -88,8 +88,8 @@ function waiting(total: number, pending: PendingWater): boolean {
 
 function WaterTile({ date }: { date: string }) {
   const { t, fmt } = useI18n()
-  const weather = useTodayWeather()
-  const day = useLocalQuery(() => waterDay(store, date, weather.extraMl), [date, weather.extraMl])
+  const weather = useTodayWeather(date)
+  const day = useLocalQuery(() => waterDay(store, date), [date])
   const open = useOpenSheet()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -145,8 +145,8 @@ function WaterTile({ date }: { date: string }) {
   const shownMl = pending && waiting(day.totalMl, pending) ? pending.base + pending.ml : day.totalMl
   const total = litres(fmt, shownMl)
   const target = day.targetMl === null ? null : litres(fmt, day.targetMl)
-  const heat =
-    weather.maxC !== null && day.weatherExtraMl > 0 ? t('weather.heat', { extra: litres(fmt, day.weatherExtraMl), temp: fmt.number(Math.round(weather.maxC)) }) : null
+  const heatParams = weather.maxC !== null && day.weatherExtraMl > 0 ? { extra: litres(fmt, day.weatherExtraMl), temp: fmt.number(Math.round(weather.maxC)) } : null
+  const heat = heatParams ? t('weather.heat', heatParams) : null
   const sheet = params.get(SHEET)
   const close = () => navigate(-1)
   const pick = (ml: number) => {
@@ -194,7 +194,11 @@ function WaterTile({ date }: { date: string }) {
         </Ring>
         <span className={nameClass}>{t('sot.water.title')}</span>
         <span className={noteClass}>{target === null ? '' : t('sot.meters.of', { target: `${target}\u00a0L` })}</span>
-        {heat ? <span className={cn(noteClass, 'whitespace-normal')}>{heat}</span> : null}
+        {heat && heatParams ? (
+          <span aria-label={t('weather.heat.spoken', heatParams)} className={cn(noteClass, 'whitespace-normal')}>
+            {heat}
+          </span>
+        ) : null}
       </button>
       {added ? (
         <div role="status" className="fixed inset-x-4 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom)+84px)] z-30 mx-auto flex min-h-button max-w-[448px] items-center justify-between gap-3 rounded-md bg-foreground py-1 pr-1.5 pl-4 text-background">

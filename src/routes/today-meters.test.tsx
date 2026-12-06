@@ -190,6 +190,7 @@ describe('matësit e drejtpërdrejtë te Sot', () => {
       vi.stubGlobal('fetch', forecast(31))
       await renderMeters()
       expect(await screen.findByText('+0,5 L nga vapa (31°C)')).toBeInTheDocument()
+      expect(screen.getByLabelText('Objektivi përfshin +0,5 L nga vapa, 31 gradë')).toBeInTheDocument()
       const button = await screen.findByRole('button', { name: /litra\. Shto 250 ml ujë/ })
       const expected = (base + 500) / 1000
       expect(button).toHaveTextContent(new RegExp(`nga ${expected.toFixed(expected * 100 % 10 === 0 ? 1 : 2).replace('.', ',')}\\sL`))

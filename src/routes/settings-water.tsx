@@ -25,6 +25,7 @@ export function WaterSettingsPage() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Place[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [notSaved, setNotSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
   async function search(event: FormEvent) {
@@ -32,13 +33,22 @@ export function WaterSettingsPage() {
     if (!online || busy || query.trim().length < 2) return
     setBusy(true)
     setFailed(false)
-    const found = await searchPlaces(query, lang)
-    setBusy(false)
-    setFailed(found === null)
-    setResults(found)
+    setNotSaved(false)
+    try {
+      const found = await searchPlaces(query, lang)
+      setFailed(found === null)
+      setResults(found)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
   }
   async function pick(chosen: Place) {
-    await saveWeatherPlace(store, chosen)
+    // Kur qyteti nuk ruhet (pa rresht cilësimesh), lista mbetet dhe thuhet pse.
+    const saved = await saveWeatherPlace(store, chosen).catch(() => false)
+    setNotSaved(!saved)
+    if (!saved) return
     clearSavedWeather(safeStorage)
     setResults(null)
     setQuery('')
@@ -62,7 +72,7 @@ export function WaterSettingsPage() {
         ) : null}
       </Group>
       <form onSubmit={(event) => void search(event)} className="flex flex-col gap-2">
-        <label htmlFor={searchId} className="text-sm leading-5 font-medium text-foreground">
+        <label htmlFor={searchId} className="type-body-strong">
           {t('weather.search.label')}
         </label>
         <div className="flex gap-2">
@@ -83,6 +93,11 @@ export function WaterSettingsPage() {
         {failed ? (
           <p role="status" className="m-0 type-caption text-danger">
             {t('weather.search.failed')}
+          </p>
+        ) : null}
+        {notSaved ? (
+          <p role="status" className="m-0 type-caption text-danger">
+            {t('weather.city.notSaved')}
           </p>
         ) : null}
         {results && results.length === 0 ? (

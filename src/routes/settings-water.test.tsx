@@ -81,6 +81,24 @@ describe('Uji dhe moti', () => {
     expect(await screen.findByText('Kërkimi nuk u krye. Provo përsëri.')).toBeInTheDocument()
   })
 
+  it('kur qyteti nuk ruhet, thuhet dhe lista mbetet; kërkimi që hedh gabim nuk mbetet në pritje', async () => {
+    const user = userEvent.setup()
+    data.search.mockResolvedValue([TIRANA])
+    await renderPage()
+    await user.type(await screen.findByLabelText('Kërko qytetin'), 'Tiran')
+    await user.click(screen.getByRole('button', { name: 'Kërko' }))
+    const row = await screen.findByRole('button', { name: 'Zgjidh Tiranë, Tirana, Shqipëri' })
+    const all = vi.spyOn(data.store, 'all').mockResolvedValue([])
+    await user.click(row)
+    expect(await screen.findByRole('status')).toHaveTextContent('Qyteti nuk u ruajt. Provo përsëri.')
+    expect(screen.getByRole('button', { name: 'Zgjidh Tiranë, Tirana, Shqipëri' })).toBeInTheDocument()
+    all.mockRestore()
+    data.search.mockRejectedValueOnce(new Error('rrjeti'))
+    await user.click(screen.getByRole('button', { name: 'Kërko' }))
+    expect(await screen.findByText('Kërkimi nuk u krye. Provo përsëri.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Kërko' })).toBeEnabled())
+  })
+
   it('pa internet kërkimi është i fikur dhe e thotë', async () => {
     Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true })
     const user = userEvent.setup()

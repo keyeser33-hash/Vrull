@@ -103,7 +103,7 @@ export async function deleteAccount(
 
 /** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
 async function clearLocalData(db: LocalDatabase): Promise<void> {
-  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days]
+  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
   })

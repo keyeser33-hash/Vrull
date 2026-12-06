@@ -67,6 +67,8 @@ describe('cilësimet e rikujtuesve', () => {
   })
 })
 
+import { saveWeatherPlace } from './weather-place'
+
 describe('rikujtuesit e zgjuar: të dhënat', () => {
   it('të regjistruarat, objektivi i ujit sipas ditës dhe Plani im', async () => {
     const store = await setup()
@@ -84,6 +86,15 @@ describe('rikujtuesit e zgjuar: të dhënat', () => {
     expect([smart!.waterTargets['2026-12-07'], smart!.waterTargets['2026-12-09']]).toEqual([3250, 2750])
     expect(Object.keys(smart!.plan.training ?? {})).toContain('pre_workout')
     expect(smart!.plan.rest?.lunch?.items.length).toBeGreaterThan(0)
+  })
+
+  it('shtesa e vapës (V127): datat me temperaturë të ruajtur e marrin, datat e ardhshme jo', async () => {
+    const store = await setup()
+    await saveWeatherPlace(store, { name: 'Tiranë', lat: 41.33, lon: 19.82, country: 'Shqipëri' })
+    await store.saveWeatherDay({ date: '2026-12-07', maxC: 31, lat: 41.33, lon: 19.82, readAt: '2026-12-07T08:00:00.000Z' })
+    const { smart } = await reminderInput(store, new Date('2026-12-07T13:00:00'))
+    // 3 250 ml me +500 ml vapë; e mërkura (e ardhshme, pa rresht) mbetet 2 750.
+    expect([smart!.waterTargets['2026-12-07'], smart!.waterTargets['2026-12-09']]).toEqual([3750, 2750])
   })
 
   it('heshtja vetë: vaktet e injoruara 3 ditë rresht heshtin; një vakt i regjistruar e ndërpret', async () => {

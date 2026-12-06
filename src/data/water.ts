@@ -1,6 +1,7 @@
 import { GLASS_ML, waterTargetMl } from '@/nutrition/water'
 import { dayBasics } from './nutrition'
 import type { LocalStore } from './store'
+import { weatherExtraOn } from './weather-days'
 
 // Uji i ditës (V36, V2-E2-07): një gotë me një prekje te Sot, "Kthe mbrapsht" heq të fundit.
 // Rreshtat: `water_logs` (ml dhe ora), të sinkronizuar.
@@ -16,9 +17,9 @@ export interface WaterDay {
   weatherExtraMl: number
 }
 
-/** `weatherExtraMl`: shtesa e motit të sotëm; ditët e kaluara e lënë 0. */
-export async function waterDay(store: LocalStore, date: string, weatherExtraMl = 0): Promise<WaterDay> {
-  const [rows, { dayType, weightKg }] = await Promise.all([store.where('water_logs', 'date', date), dayBasics(store, date)])
+/** Objektivi përfshin shtesën e motit që ka ruajtur telefoni për atë datë (V127, `_weather_days`); pa rrjet. */
+export async function waterDay(store: LocalStore, date: string): Promise<WaterDay> {
+  const [rows, { dayType, weightKg }, weatherExtraMl] = await Promise.all([store.where('water_logs', 'date', date), dayBasics(store, date), weatherExtraOn(store, date)])
   const sorted = [...rows].sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
   return {
     date,

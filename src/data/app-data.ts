@@ -6,7 +6,7 @@ import { createDatabase } from './db'
 import { decidePhase } from './phase'
 import { createSupabaseRemote } from './remote-supabase'
 import { createSyncScheduler } from './scheduler'
-import { createLocalStore, DEVICE_TABLE } from './store'
+import { createLocalStore, DEVICE_TABLE, WEATHER_TABLE } from './store'
 import { createCardRefresher, syncChangedData } from './card-refresh'
 import { cleanName } from '@/friends/card'
 import { refreshHealthDays } from '@/health/days'
@@ -95,10 +95,10 @@ async function resetAccountPhoneState() {
 
 export const scheduler = createSyncScheduler({
   sync: { run: () => (adoption ? adoption.then(() => sync.run()) : sync.run()) },
-  // Vlerat vetëm të telefonit (`writeDevice`) nuk kanë çfarë të dërgojnë.
+  // Vlerat vetëm të telefonit (`writeDevice`, temperaturat) nuk kanë çfarë të dërgojnë.
   onLocalWrite: (listener) =>
     store.subscribe((table) => {
-      if (table !== DEVICE_TABLE) listener()
+      if (table !== DEVICE_TABLE && table !== WEATHER_TABLE) listener()
     }),
   events,
 })
@@ -543,6 +543,7 @@ const REMINDER_TABLES = new Set([
   'meal_templates',
   'body_measurements',
   'daily_states',
+  WEATHER_TABLE,
 ])
 
 /**

@@ -1,29 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { store, useLocalQuery } from '@/data/app-data'
+import { type DayWeather, refreshWeather, weatherOn } from '@/data/weather-days'
 import { weatherPlace } from '@/data/weather-place'
 import { safeStorage } from '@/lib/safe-storage'
-import { todayWeather, weatherExtraMl } from '@/weather/weather'
 
 /**
- * Moti i sotëm për objektivin e ujit (V127): temperatura maksimale e qytetit të zgjedhur dhe shtesa në ml.
- * Ekrani nuk pret rrjetin: deri sa vlera të vijë (ose kur nuk ka qytet, internet ose vlerë të ruajtur) shtesa është 0.
+ * Moti i ditës për objektivin e ujit (V127): temperatura e ruajtur te telefoni (`_weather_days`); kur vjen nga rrjeti,
+ * leximi rillogaritet vetë. Ekrani nuk pret rrjetin: pa qytet, internet ose vlerë të ruajtur shtesa është 0.
  */
-export function useTodayWeather(): { maxC: number | null; extraMl: number } {
+export function useTodayWeather(date: string): { maxC: number | null; extraMl: number } {
   const place = useLocalQuery(() => weatherPlace(store), [])
-  const [max, setMax] = useState<{ key: string; value: number } | null>(null)
-  const lat = place?.lat
-  const lon = place?.lon
-  const key = lat === undefined || lon === undefined ? null : `${lat},${lon}`
+  const key = place ? `${place.lat},${place.lon}` : null
   useEffect(() => {
-    if (lat === undefined || lon === undefined || !key) return
-    let cancelled = false
-    void todayWeather(safeStorage, { lat, lon }, store.now()).then((value) => {
-      if (!cancelled && value !== null) setMax({ key, value })
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [lat, lon, key])
-  const maxC = key && max?.key === key ? max.value : null
-  return { maxC, extraMl: maxC === null ? 0 : weatherExtraMl(maxC) }
+    if (key) void refreshWeather(store, safeStorage)
+  }, [key, date])
+  const day: DayWeather | null | undefined = useLocalQuery(() => weatherOn(store, date), [date])
+  return { maxC: day?.maxC ?? null, extraMl: day?.extraMl ?? 0 }
 }
