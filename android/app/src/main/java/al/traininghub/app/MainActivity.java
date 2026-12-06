@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SessionNotificationPlugin.class);
         registerPlugin(RemindersPlugin.class);
         registerPlugin(GalleryPlugin.class);
+        registerPlugin(HealthConnectPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

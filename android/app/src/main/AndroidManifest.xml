@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Health Connect (V125): connect-client kërkon API 26, app-i mbetet nga API 24. Nën Android 8 plugin-i nuk e
+         prek kurrë bibliotekën (HealthConnectPlugin.kt, HealthConnectAccess.kt). -->
+    <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
 
     <application
         android:allowBackup="true"
@@ -23,6 +28,28 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Health Connect (V125): arsyeja e lejeve hap app-in te Cilësimet › Privatësia (HealthConnectPlugin,
+             ngjarja "rationale"). Deri në Android 13: lidhja e privatësisë te dialogu i lejeve. -->
+        <activity-alias
+            android:name=".HealthPermissionsRationale"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Android 14+: "Përdorimi i lejeve" i Health Connect; vetëm sistemi mund ta hapë. -->
+        <activity-alias
+            android:name=".HealthPermissionUsage"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -102,6 +129,11 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Health Connect (V125): vetëm katër lejet që përdoren; i jep përdoruesi te dialogu i Health Connect. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
     <!-- Muzika (V2-E1-12): emri i app-it të muzikës që luan ("Luhet te Spotify"). Android 11+ i fsheh
          paketat e tjera; app-et e muzikës me shërbimin e shfletimit të medias bëhen të dukshme vetëm
          për emrin, pa QUERY_ALL_PACKAGES. -->
@@ -109,5 +141,7 @@
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
         </intent>
+        <!-- Health Connect (V125): a është i instaluar app-i i tij (Android 9–13). -->
+        <package android:name="com.google.android.apps.healthdata" />
     </queries>
 </manifest>

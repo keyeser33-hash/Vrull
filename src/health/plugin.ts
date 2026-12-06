@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core'
+import { type PluginListenerHandle, registerPlugin } from '@capacitor/core'
 
 // Ura me Health Connect (V125, SPEC §0.3n): plugin-i native `HealthConnectPlugin.kt` (pjesa 6a). Kohët janë çaste ISO
 // (UTC); ndarja sipas ditës së ushqimit (V46) bëhet te JS-i. Provat përdorin `fake-plugin.ts`, jo këtë.
@@ -38,6 +38,11 @@ export interface HealthConnectPlugin {
   readSleep(options: { start: string; end: string }): Promise<{ sessions: { start: string; end: string }[] }>
   readRestingHeartRate(options: { start: string; end: string }): Promise<{ samples: { time: string; bpm: number }[] }>
   writeExercise(options: HealthExercise): Promise<void>
+  /**
+   * 'rationale': Health Connect hapi faqen e arsyes së lejeve (lidhja e privatësisë te dialogu, ose "Përdorimi i
+   * lejeve" në Android 14+); app-i hap Cilësimet › Privatësia. Ngjarja ruhet derisa JS-i të dëgjojë (nisja e app-it).
+   */
+  addListener(event: 'rationale', listener: () => void): Promise<PluginListenerHandle>
 }
 
 export const HealthConnect = registerPlugin<HealthConnectPlugin>('HealthConnect')

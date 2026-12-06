@@ -30,6 +30,7 @@ import { numberOrNull } from '@/lib/number'
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lighterDay, workoutKey } from './lighter-day'
 import { sessionSwaps, swapToday } from './session-swap'
+import { trainingSaved } from './training-saved'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
 // programit (src/program) llogarit; ky modul lexon dhe shkruan rreshtat përmes store-it.
@@ -583,6 +584,14 @@ export async function finishWorkout(store: LocalStore, sessionId: string) {
   const at = store.now()
   await store.put('workout_sessions', { id: sessionId, status: 'completed', ended_at: at.toISOString() })
   await moveForward(store, loaded, at)
+  // Health Connect (V126) dhe dëgjuesit e tjerë: pas mbylljes, pa e pritur dhe pa e ndalur atë.
+  trainingSaved({
+    kind: 'session',
+    sessionId,
+    dayId: session.day_id ? String(session.day_id) : null,
+    startedAt: session.started_at ? String(session.started_at) : null,
+    endedAt: at.toISOString(),
+  })
 }
 
 /** "Kapërce këtë stërvitje": vetëm me dorë, kurrë vetvetiu (§4). */

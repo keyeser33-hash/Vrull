@@ -15,6 +15,8 @@ export interface FakeHealth extends HealthConnectPlugin {
     openedSettings: number
     openedInstall: number
   }
+  /** Imiton Health Connect që hap faqen e arsyes së lejeve (ngjarja 'rationale'). */
+  showRationale(): void
 }
 
 const none: HealthPermissions = { steps: false, sleep: false, restingHeartRate: false, writeExercise: false }
@@ -23,6 +25,7 @@ const within = (time: string, start: string, end: string) => time >= start && ti
 
 export function createFakeHealth(initial: Partial<FakeHealth['state']> = {}): FakeHealth {
   const state: FakeHealth['state'] = { status: 'available', granted: { ...none }, onRequest: { ...all }, steps: [], sleep: [], restingHeartRate: [], written: [], openedSettings: 0, openedInstall: 0, ...initial }
+  const rationale = new Set<() => void>()
   const need = (permission: keyof HealthPermissions) => {
     if (state.status !== 'available') throw new Error(state.status)
     if (!state.granted[permission]) throw new Error('permission')
@@ -60,6 +63,13 @@ export function createFakeHealth(initial: Partial<FakeHealth['state']> = {}): Fa
     async writeExercise(exercise) {
       need('writeExercise')
       state.written = [...state.written.filter((entry) => entry.id !== exercise.id), exercise]
+    },
+    async addListener(_event, listener) {
+      rationale.add(listener)
+      return { remove: async () => void rationale.delete(listener) }
+    },
+    showRationale() {
+      for (const listener of rationale) listener()
     },
   }
 }
