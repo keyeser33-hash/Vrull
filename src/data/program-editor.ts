@@ -3,6 +3,7 @@ import { planSession } from '@/program/engine'
 import { mondayOf } from '@/progress/weekly-goals'
 import { type LibraryExercise, loadLibrary, muscleKeys } from '@/program/library'
 import { type Scope, slotRules, type SlotRules } from '@/program/rules'
+import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
 import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
 import type { LocalStore } from './store'
@@ -570,9 +571,9 @@ export interface ProgramSummary {
   description: string | null
   blocks: number
   days: number
-  /** Javët gjithsej të programit. */
+  /** Javët e numëruara të programit: pa Java 0, javën e teknikës (V97b). */
   weeks: number
-  /** Treguesi, kur programi ka një: blloku, java dhe java e programit (nga 1). */
+  /** Treguesi, kur programi ka një: blloku, java dhe java e numëruar e programit (nga 1; 0 te Java 0, V97b). */
   pointer: (ProgramWeek & { weekOfProgram: number; completed: boolean }) | null
 }
 
@@ -591,7 +592,9 @@ export async function programList(store: LocalStore): Promise<ProgramSummary[]> 
       const own = blocks.filter((block) => block.program_id === row.id).sort(byPosition)
       const state = states.find((candidate) => candidate.program_id === row.id)
       const index = own.findIndex((block) => block.id === state?.block_id)
-      const before = own.slice(0, Math.max(index, 0)).reduce((sum, block) => sum + Number(block.weeks), 0)
+      // Java 0 (java e teknikës) nuk numërohet as te "java e tanishme", as te totali (V97b).
+      const counted = (list: LocalRow[]) => list.filter((block) => !isTechniqueBlock(String(block.name))).reduce((sum, block) => sum + Number(block.weeks), 0)
+      const before = counted(own.slice(0, Math.max(index, 0)))
       return {
         id: row.id,
         name: String(row.name),
@@ -601,7 +604,7 @@ export async function programList(store: LocalStore): Promise<ProgramSummary[]> 
         description: (row.description as string | null | undefined) || null,
         blocks: own.length,
         days: count(days, row.id),
-        weeks: own.reduce((sum, block) => sum + Number(block.weeks), 0),
+        weeks: counted(own),
         pointer:
           state && index >= 0
             ? {
@@ -609,7 +612,7 @@ export async function programList(store: LocalStore): Promise<ProgramSummary[]> 
                 blockWeeks: Number(own[index].weeks),
                 week: Number(state.week),
                 run: Number(state.run ?? 1),
-                weekOfProgram: before + Number(state.week),
+                weekOfProgram: isTechniqueBlock(String(own[index].name)) ? 0 : before + Number(state.week),
                 completed: Boolean(state.completed_at),
               }
             : null,

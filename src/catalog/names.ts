@@ -1,15 +1,16 @@
 import type { CatalogFood, CatalogSource } from './types'
 
 // Si del emri i një ushqimi të listës te ekrani (SPEC §0.3h): në anglisht emri i burimit; në shqip emri shqip, dhe kur është
-// i pakontrolluar (`name_sq_checked` false) emri anglisht del krahas; pa emër shqip, emri anglisht.
+// i pakontrolluar (`name_sq_checked` false) prapë vetëm emri shqip (V98); pa emër shqip, emri anglisht.
 
 export type CatalogLanguage = 'sq' | 'en'
 
-export function catalogNames(language: CatalogLanguage, food: Pick<CatalogFood, 'nameEn' | 'nameSq' | 'nameSqChecked'> & { dish?: unknown }): { name: string; aside: string | null; asideLang?: CatalogLanguage } {
+export function catalogNames(language: CatalogLanguage, food: Pick<CatalogFood, 'nameEn' | 'nameSq'> & { nameSqChecked?: boolean } & { dish?: unknown }): { name: string; aside: string | null; asideLang?: CatalogLanguage } {
   // Pjata shqiptare (V65): emri shqip dhe anglishti dalin gjithmonë krahas, në cilëndo gjuhë (byrek ka kuptim edhe për një lexues anglisht).
   if (food.dish && food.nameSq && food.nameSq !== food.nameEn) return language === 'sq' ? { name: food.nameSq, aside: food.nameEn, asideLang: 'en' } : { name: food.nameEn, aside: food.nameSq, asideLang: 'sq' }
   if (language === 'en' || !food.nameSq) return { name: food.nameEn, aside: null }
-  return { name: food.nameSq, aside: food.nameSqChecked ? null : food.nameEn }
+  // Emri shqip del vetëm (V98): anglishtja e burimit krahas ("Egg, whole, raw") ishte anglisht në ekranin shqip.
+  return { name: food.nameSq, aside: null }
 }
 
 /** Emri që ruhet te ushqimet e përdoruesit kur ushqimi shtohet (një emër, në gjuhën e atij çasti). */

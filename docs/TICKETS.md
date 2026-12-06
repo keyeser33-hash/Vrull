@@ -277,6 +277,28 @@ Faktet e bordeve janë të vërteta, me burim të kontrolluar. Shënimi "Si ta k
 
 **Gjendja (15.11.2026, 22:30), lëshimi 0.26.0:** përdoruesi e bëri repo-n publike (Actions falas për repo-t publike) dhe tha "Kontrolloje tani". 0.25.0 nuk u publikua kurrë; 0.26.0 mban 0.25.0 plus V62 (programi dhe ushqimi si te PDF-ja). Para publikimit: pa çelësa në histori [V, kërkim me modele çelësash]; shembujt me 185 cm/88 kg te SPEC-u nuk thonë më "përdoruesi". Email-i i autorit mbetet te 30 commit-e të vjetra (rishkrimi i historisë vetëm me fjalën e përdoruesit). **Doli** [V]: nisja 43764491916 (prova e Android-it e gjelbër, APK-ja e nënshkruar, Release v0.26.0 me `TrainingHub-0.26.0.apk`, përditësimi brenda app-it i publikuar); CI 43764491901 e gjelbër.
 
+## Vala 0.35 · Rregullimet e auditimit (V96–V99)
+
+Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0): 1 problem i rëndë dhe rreth 15 të mesme. Përdoruesi zgjodhi më 05.12.2026 valën me pikat 1–8 dhe 11–12; pikat 9–10 (dy telefona njëkohësisht) mbeten për më vonë. Dega `claude/project-thread-l2a51a`, katër ndërtues paralelë (ushqimi, stërvitja, gjuha, miqtë) në worktree.
+
+| Pjesa | Vendimi | Gjendja |
+|---|---|---|
+| "Zhvendos te dje" e fshihte vaktin | V96d | Ndërtuar: `nutritionDay` nuk lë asnjë regjistrim jashtë; `sameMealOn` te `meal-move.ts` |
+| "U krye" te Mbyll ditën | V96a | Ndërtuar: kapërcen vaktet që u ka ardhur ora, "Zhbëj" te Ushqimi |
+| Njoftimi i mbrëmjes "1 vakt pa shënuar" | V96b | Ndërtuar: `reminders/plan.ts` numëron vetëm vaktet deri te ora e rikujtuesit |
+| Ditët e ushqimit 7 kundrejt 5 | V96c | Ndërtuar: `GOAL_DAYS` edhe te Progresi |
+| Seancat e harruara | V97a | Ndërtuar: `closeForgottenSessions`, nisur nga Sot |
+| Fushat e kuqe te "E bëra, po e shënoj" | V97c | Ndërtuar |
+| "Vazhdo stërvitjen" e ngadaltë | V97d | Ndërtuar: `activePointer`; live 0,15 s (auditimi: 7–11 s) |
+| "Java 0" dhe "java 1 nga 13" | V97b | Ndërtuar: `programProgress` dhe `activeProgramHome` pa Javën 0 |
+| Anglishtja dhe RIR/e1RM pa shpjegim | V98 | Ndërtuar: emrat shqip vetëm, makrot me fjalë, `term-hint.tsx` |
+| Heqja e një miku | V99a | Ndërtuar; migrimi `20261205120000_friend_removed.sql` pret përdoruesin (SQL Editor) |
+| Karta e mikut e vjetër | V99b | Ndërtuar: `card-refresh.ts` pas sinkronizimit |
+
+**Gjendja (05.12.2026, natë):** lint, 2 401 prova dhe build të gjelbra. Pamja live në 390 px (OLED, Ditë, anglisht): "Vazhdo stërvitjen" 146–152 ms, fushat neutrale, "?" i RIR-it 44 px, "U krye" me "Zhbëj", pa gabime në konsolë; dy gjetje të pamjes u ndreqën (Programi "java 1 nga 13", makrot që ndaheshin në dy rreshta). Rishikimi: aksi Standards/Spec dhe aksi Adversarial; të ndrequra: mbyllja e seancës së harruar vetëm nga Sot dhe pa kapërcim vetvetiu të seancës pa sete (P1 i "E bëra" për dje dhe §4), politikat kufizuese për shkrimet e të hequrit dhe kopja e grupit e fshirë, "U krye" pa vaktet që s'kanë ardhur dhe pa prekje të dyfishtë. Mbeten: (1) bërë më 06.12.2026: SQL e `friend_removed` u nis te SQL Editor (Chrome i përdoruesit; `apply_migration` u refuzua pesë herë, sepse pyetja e lejes nuk arrinte te përdoruesi) dhe u kontrollua me SELECT: RLS, 0 rreshta, 3 politikat e tabelës, 4 politikat kufizuese, `friend_is_removed`; këshilluesi i sigurisë jep paralajmërimin e pritur për funksionin security definer; (2) bërë: prova e Android-it 47581788748 e gjelbër (pa `kamera,muzika`); (3) [S] rikujtuesi i një vakti mund të vijë kur regjistrimi i tij i paplanifikuar del te ai vakt (vetëm pas ndryshimit me dorë të llojit të ditës); (4) [S] me dy telefona, seanca e harruar mund të mbyllet para se të vijnë setet e telefonit tjetër (pikat 9–10, të shtyra); (5) lëshimi pas pyetjes te përdoruesi.
+
+**Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
+
 ## Vala 1 · Programi për çdo nivel (V101–V105)
 
 Dega `claude/project-thread-zeu0h3`, si PR. Lista e programeve dhe 8 bordet u miratuan më 06.12.2026; rishikimi i pavarur i programeve kundër burimeve (ACSM 2009, Schoenfeld 2016/2017, Roberts 2020, Bell 2023, Coleman 2024) dha 15 vërejtje, të zbatuara te V101 dhe V105. SQL: `20261206120000_program_templates.sql` (kontrolli i `programs.template` pranon shabllonet e reja), ekzekutuar në Supabase dhe kontrolluar më 06.12.2026; rishikimi i kodit në tre akse e gjeti si P0.

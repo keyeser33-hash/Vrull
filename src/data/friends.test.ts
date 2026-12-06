@@ -42,6 +42,9 @@ function memoryRemote(initial: unknown[] = [], fail = false) {
     cheers: async () => [{ from_user: ARBRI, to_user: ME, subject: 's|2026-12-07|Gjoks' }],
     cheer: async () => {},
     uncheer: async () => {},
+    removed: async () => [],
+    removeFriend: async () => {},
+    restoreFriend: async () => {},
   }
   return { remote, saved, challenges }
 }

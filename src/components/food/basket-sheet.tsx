@@ -48,7 +48,7 @@ export function BasketSheet({
   const label = mealName(t, meal)
   const tracks = [
     { key: 'kcal', value: kcalText(i18n, after.kcal), target: targets ? kcalText(i18n, targets.kcal) : null, unit: 'kcal', ratio: targets ? after.kcal / targets.kcal : 0 },
-    { key: 'protein', value: fmt.number(after.proteinG, { maxDigits: 1 }), target: targets ? fmt.number(targets.proteinG, { maxDigits: 0 }) : null, unit: 'g P', ratio: targets ? after.proteinG / targets.proteinG : 0 },
+    { key: 'protein', value: fmt.number(after.proteinG, { maxDigits: 1 }), target: targets ? fmt.number(targets.proteinG, { maxDigits: 0 }) : null, unit: t('foodsearch.basket.proteinUnit'), ratio: targets ? after.proteinG / targets.proteinG : 0 },
   ]
   return (
     <Sheet

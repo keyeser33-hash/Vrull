@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { ScreenHeader } from '@/components/layout/screen-header'
 import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
+import { Ring } from '@/components/ui/ring'
 import { RollingNumber } from '@/components/ui/rolling-number'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
@@ -16,7 +17,7 @@ import { GLASS_ML } from '@/nutrition/water'
 import type { ShowToast } from './meal-sheet'
 
 // Kreu dhe rreshti i ditës te Ushqimi (SPEC §0.3h, bordi "Ushqimi · Dita"): "Ushqimi", dita me ‹ › dhe llojin e ditës si çip;
-// proteina e ditës si numri i ekranit me vargun e ditëve të shënuara (V72), kaloritë dhe dy makrot e tjera me shiritat, dhe dy pllaka:
+// proteina e ditës si unaza e kartës me vargun e ditëve të shënuara (V72), kaloritë dhe dy makrot e tjera me shiritat, dhe dy pllaka:
 // uji (+250 ml me një prekje) dhe "Plotëso makrot".
 
 const atNoon = (date: string) => new Date(`${date}T12:00:00`)
@@ -72,7 +73,7 @@ function shift(date: string, days: number) {
 const litres = (fmt: { number: (value: number, options?: { minDigits?: number; maxDigits?: number }) => string }, ml: number) => fmt.number(ml / 1000, { minDigits: 1, maxDigits: 2 })
 
 /**
- * Proteina e ditës (numri i madh) me vargun e ditëve të shënuara (V72); poshtë kaloritë, karbohidratet dhe yndyrat me
+ * Proteina e ditës (unaza) me vargun e ditëve të shënuara (V72); pranë saj kaloritë, karbohidratet dhe yndyrat me
  * shiritat kundrejt objektivave, pastaj uji dhe "Plotëso makrot".
  */
 export function DayHero({ day, onToast }: { day: NutritionDay; onToast: ShowToast }) {
@@ -102,8 +103,9 @@ export function DayHero({ day, onToast }: { day: NutritionDay; onToast: ShowToas
   const streak = useLocalQuery(() => (day.isToday ? foodStreak(store, day.date, store.now()) : Promise.resolve(0)), [day.date, day.isToday])
   return (
     <div className="flex flex-col gap-3.5">
-      <section aria-label={spoken} className="flex flex-col gap-3.5">
-        <div className="flex items-end justify-between gap-3">
+      {/* Drejtimi A "Qartësi" (05.12.2026): proteina si unazë në të majtë, kaloritë dhe makrot me shiritat në të djathtë, në një kartë. */}
+      <section aria-label={spoken} className={cn(surfaceClass, 'flex items-center gap-4 rounded-xl p-4')}>
+        <div className="flex shrink-0 flex-col items-center gap-2">
           <div
             role="group"
             aria-label={
@@ -111,28 +113,29 @@ export function DayHero({ day, onToast }: { day: NutritionDay; onToast: ShowToas
                 ? t('foodday.hero.proteinOnly', { value: protein })
                 : t(protein > proteinTarget ? 'ui.progress.spokenOver' : 'ui.progress.spoken', { label: t('food.protein'), value: protein, target: proteinTarget, unit: t('food.gramsName') })
             }
-            className="flex min-w-0 items-end gap-3"
+            className="flex flex-col items-center gap-1.5 text-center"
           >
-            <RollingNumber aria-hidden value={protein} className="type-display-xl" />
-            <span aria-hidden className="flex min-w-0 flex-col gap-0.5 pb-0.5">
-              <span className="type-body-strong">{t(day.isToday ? 'foodday.hero.protein' : 'food.protein')}</span>
-              <span className="type-caption text-muted-foreground tabular-nums">{proteinTarget === null ? t('foodday.hero.grams') : t('foodday.hero.proteinOf', { target: proteinTarget })}</span>
+            <Ring ratio={proteinTarget ? protein / proteinTarget : 0} size={112} stroke={10}>
+              <RollingNumber aria-hidden value={protein} className="font-display text-[40px] leading-none font-extrabold tabular-nums" />
+            </Ring>
+            <span aria-hidden className="flex flex-col items-center gap-0.5">
+              <span className="text-sm leading-[1.2] font-semibold">{t(day.isToday ? 'foodday.hero.protein' : 'food.protein')}</span>
+              <span className="text-xs leading-[1.2] text-muted-foreground tabular-nums">{proteinTarget === null ? t('foodday.hero.grams') : t('foodday.hero.proteinOf', { target: proteinTarget })}</span>
             </span>
           </div>
           {streak ? (
-            <p aria-label={t('foodday.hero.streakLabel', { count: streak })} className="flex shrink-0 flex-col items-end gap-0.5 pb-0.5">
-              <span aria-hidden className="type-display-s text-data tabular-nums">
+            <p aria-label={t('foodday.hero.streakLabel', { count: streak })} className="flex items-baseline gap-1">
+              <span aria-hidden className="font-display text-lg leading-none font-extrabold text-data tabular-nums">
                 {streak}
               </span>
-              <span aria-hidden className="type-caption text-muted-foreground">
+              <span aria-hidden className="text-xs leading-[1.2] text-muted-foreground">
                 {t('foodday.hero.streak', { count: streak })}
               </span>
             </p>
           ) : null}
         </div>
-        {proteinTarget ? <ProgressTrack ratio={protein / proteinTarget} ground="page" /> : null}
         {day.targets ? (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
             {rows.map((row) => {
               const over = row.value > row.target
               return (
@@ -142,16 +145,16 @@ export function DayHero({ day, onToast }: { day: NutritionDay; onToast: ShowToas
                   aria-label={t(over ? 'ui.progress.spokenOver' : 'ui.progress.spoken', { label: row.label, value: row.value, target: row.target, unit: row.unitName })}
                   className="flex min-w-0 flex-col gap-1.5"
                 >
-                  <span aria-hidden className="truncate text-[13px] leading-[1.35] text-muted-foreground">
-                    {row.label}
+                  <span aria-hidden className="flex min-w-0 items-baseline justify-between gap-2">
+                    <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{row.label}</span>
+                    <span className="font-display text-[18px] leading-none font-extrabold whitespace-nowrap tabular-nums">
+                      <RollingNumber value={row.value} format={row.key === 'kcal' ? (value) => kcalText(i18n, value) : undefined} />
+                      <span className="font-text text-xs font-normal text-muted-foreground"> / {row.unit ? fmt.unit(row.target, 'g') : kcalText(i18n, row.target)}</span>
+                    </span>
                   </span>
-                  <span aria-hidden className="font-display text-[22px] leading-none font-extrabold whitespace-nowrap tabular-nums">
-                    <RollingNumber value={row.value} format={row.key === 'kcal' ? (value) => kcalText(i18n, value) : undefined} />
-                    <span className="font-text text-[13px] font-normal text-muted-foreground"> / {row.unit ? fmt.unit(row.target, 'g') : kcalText(i18n, row.target)}</span>
-                  </span>
-                  <ProgressTrack ratio={row.target > 0 ? row.value / row.target : 0} ground="page" />
+                  <ProgressTrack ratio={row.target > 0 ? row.value / row.target : 0} />
                   {over ? (
-                    <span aria-hidden className="text-[13px] leading-[1.35] text-muted-foreground">
+                    <span aria-hidden className="text-xs leading-[1.2] text-muted-foreground">
                       {t('ui.progress.over')}
                     </span>
                   ) : null}

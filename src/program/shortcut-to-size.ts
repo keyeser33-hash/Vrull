@@ -263,3 +263,7 @@ function build(): Program {
 export const SHORTCUT_RENAMES: readonly (readonly [string, string])[] = [['One-Arm Overhead Cable Triceps Extension', 'Cable Triceps Extension']]
 
 export const SHORTCUT_TO_SIZE = { name: 'Shortcut to Size', program: build(), exercises: EXERCISES }
+
+/** Blloku i teknikës (Java 0): java e parë pa ngarkesë të vërtetë, që nuk numërohet te progresi i programit (V97b). */
+export const TECHNIQUE_BLOCK = 'Java 0'
+export const isTechniqueBlock = (name: string | null | undefined) => name === TECHNIQUE_BLOCK

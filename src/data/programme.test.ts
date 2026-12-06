@@ -33,7 +33,7 @@ describe('Programi', () => {
   it('blloqet me javët e bëra dhe java e treguesit', async () => {
     const { store, now } = await atPhaseOneWeekTwo()
     const home = (await activeProgramHome(store, now()))!
-    expect(home).toMatchObject({ programName: 'Shortcut to Size', source: 'shortcut_to_size', completed: false, weekNumber: 3, totalWeeks: 13 })
+    expect(home).toMatchObject({ programName: 'Shortcut to Size', source: 'shortcut_to_size', completed: false, weekNumber: 2, totalWeeks: 12 })
     expect(home.blocks.map((block) => [block.name, block.weeks, block.doneWeeks, block.currentWeek])).toEqual([
       ['Java 0', 1, 1, null],
       ['Faza 1', 4, 1, 2],
@@ -42,6 +42,15 @@ describe('Programi', () => {
     ])
     expect(home.week).toMatchObject({ blockName: 'Faza 1', blockWeeks: 4, week: 2 })
     expect(home.doneDays).toBe(0)
+  })
+
+  it('Java 0 nuk numërohet: numri 0 dhe 12 javët pas saj (V97b)', async () => {
+    const clock = new Date(2026, 9, 25, 17, 0)
+    const store = createLocalStore(createDatabase(`programme-${crypto.randomUUID()}`), { userId: () => USER, now: () => clock })
+    await completeOnboarding(store, profile, () => clock)
+    const home = (await activeProgramHome(store, clock))!
+    expect(home).toMatchObject({ weekNumber: 0, totalWeeks: 12 })
+    expect(home.week).toMatchObject({ blockName: 'Java 0' })
   })
 
   it('ditët e javës me datat, kohën dhe ushtrimet që i hapin', async () => {

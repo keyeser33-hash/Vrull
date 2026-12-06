@@ -79,6 +79,9 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
   const [rows, setRows] = useState(initial)
   const [yesterday, setYesterday] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Fusha del si gabim vetëm pasi përdoruesi e preku (V74): të paprekurat mbeten asnjanëse.
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set())
+  const touch = (key: string) => setTouched((current) => (current.has(key) ? current : new Set(current).add(key)))
 
   const values = (row: AfterRow, state: RowState): AfterSet[] =>
     state.sets.map((set) => {
@@ -151,6 +154,7 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
                 <>
                   {(state.open ? state.sets.map((_, set) => set) : [null]).map((set) => {
                     const draft = state.sets[set ?? 0]
+                    const key = `${index}:${set ?? 'all'}`
                     const which = set === null ? name : t('after.setOf', { exercise: name, set: set + 1 })
                     return (
                       <div key={set ?? 'all'} className="flex items-center gap-2">
@@ -160,9 +164,13 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
                             <input
                               inputMode="decimal"
                               aria-label={t('after.weightFor', { exercise: which })}
-                              aria-invalid={parse(draft.weight, 999) === null || parse(draft.weight, 999) === 0 || undefined}
+                              aria-invalid={(touched.has(`${key}:weight`) && (parse(draft.weight, 999) === null || parse(draft.weight, 999) === 0)) || undefined}
                               value={draft.weight}
-                              onChange={(event) => setField(index, set, 'weight', event.target.value)}
+                              onBlur={() => touch(`${key}:weight`)}
+                              onChange={(event) => {
+                                touch(`${key}:weight`)
+                                setField(index, set, 'weight', event.target.value)
+                              }}
                               className={cn(inputClass, 'min-w-0 px-2 text-center font-display text-xl font-extrabold')}
                             />
                             <span className="type-caption text-muted-foreground">kg</span>
@@ -172,9 +180,13 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
                           <input
                             inputMode="numeric"
                             aria-label={t('after.amountFor', { amount: amountLabel, exercise: which })}
-                            aria-invalid={!parse(draft.reps, 999) || undefined}
+                            aria-invalid={(touched.has(`${key}:reps`) && !parse(draft.reps, 999)) || undefined}
                             value={draft.reps}
-                            onChange={(event) => setField(index, set, 'reps', event.target.value)}
+                            onBlur={() => touch(`${key}:reps`)}
+                            onChange={(event) => {
+                              touch(`${key}:reps`)
+                              setField(index, set, 'reps', event.target.value)
+                            }}
                             className={cn(inputClass, 'min-w-0 px-2 text-center font-display text-xl font-extrabold')}
                           />
                           <span className="type-caption text-muted-foreground">{row.exercise.tracking === 'timed' ? 's' : t('after.repsShort')}</span>

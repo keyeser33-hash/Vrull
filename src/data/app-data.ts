@@ -7,7 +7,8 @@ import { decidePhase } from './phase'
 import { createSupabaseRemote } from './remote-supabase'
 import { createSyncScheduler } from './scheduler'
 import { createLocalStore, DEVICE_TABLE } from './store'
-import type { FriendsRemote, RedeemProblem } from './friends'
+import { createCardRefresher, syncChangedData } from './card-refresh'
+import { cachedMyName, type FriendsRemote, myCardPayload, type RedeemProblem } from './friends'
 import { supabase } from './supabase'
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 // Pjesët e AI-së ngarkohen kur përdoren (F6): analizuesit e përgjigjeve nuk i duhen nisjes së app-it.
@@ -83,6 +84,26 @@ export async function startData() {
     void App.addListener('resume', () => events.dispatchEvent(new Event('resume')))
   }
   scheduler.restore(await sync.lastResult())
+  // Karta ime te miqtë rifreskohet në heshtje pas çdo sinkronizimi me ndryshim (V99b).
+  const cardRefresh = createCardRefresher({
+    now: () => Date.now(),
+    isOnline: () => navigator.onLine,
+    name: () => {
+      const id = userId()
+      return id ? cachedMyName(id) : null
+    },
+    publish: async (name) => {
+      const id = userId()
+      if (id) await friendsRemote.saveCard({ userId: id, name, payload: await myCardPayload(store) })
+    },
+  })
+  let seenSync = scheduler.getStatus().last?.at
+  scheduler.subscribe(() => {
+    const { syncing, last } = scheduler.getStatus()
+    if (syncing || !last || last.at === seenSync) return
+    seenSync = last.at
+    if (syncChangedData(last)) void cardRefresh.notify()
+  })
   scheduler.start()
 }
 
@@ -664,5 +685,19 @@ export const friendsRemote: FriendsRemote = {
     if (!from) return
     const { error } = await supabase.from('friend_cheers').delete().eq('from_user', from).eq('to_user', toUser).eq('subject', subject)
     if (error) throw new Error(error.code ?? 'friend_cheers')
+  },
+  // V99a: pa tabelën ende (migrimi s'është ekzekutuar) kthen bosh, që Miqtë të punojnë si më parë.
+  async removed() {
+    const { data, error } = await supabase.from('friend_removed').select('user_id')
+    if (error) return []
+    return (data ?? []).map((row) => String(row.user_id))
+  },
+  async removeFriend(userId) {
+    const { error } = await supabase.from('friend_removed').insert({ user_id: userId })
+    if (error && error.code !== '23505') throw new Error(error.code ?? 'friend_removed')
+  },
+  async restoreFriend(userId) {
+    const { error } = await supabase.from('friend_removed').delete().eq('user_id', userId)
+    if (error) throw new Error(error.code ?? 'friend_removed')
   },
 }

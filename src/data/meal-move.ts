@@ -1,6 +1,6 @@
 import type { MealKey } from '@/nutrition/meals'
 import { type MyPlanItem, myPlan, resetMyPlan, saveMyPlanMeal, userFoodItem } from './my-plan'
-import { dayTypeFor, type MealSlot, type NutritionDay, planFoodId, saveTargets } from './nutrition'
+import { dayTypeFor, type MealSlot, type NutritionDay, nearestMeal, nutritionDay, planFoodId, saveTargets } from './nutrition'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
 import { isSupplementSource } from './supplements'
@@ -8,6 +8,16 @@ import type { LocalRow } from './tables'
 
 // Zhvendosja e një vakti të regjistruar dhe "ruaje si të zakonshmin" (V73). Regjistrimet nuk
 // kopjohen: ndryshon vetëm data dhe vakti i tyre, kështu makrot e ruajtura mbeten siç u shënuan.
+
+/**
+ * Vakti i një dite tjetër ku shkon "Dje": i njëjti vakt kur ajo ditë e ka në plan, ndryshe vakti i
+ * planit më afër në kohë (p.sh. "Pas stërvitjes" te një ditë pushimi).
+ */
+export async function sameMealOn(store: LocalStore, date: string, meal: Pick<MealSlot, 'meal' | 'minutes'>): Promise<MealKey> {
+  const day = await nutritionDay(store, date, store.now())
+  if (day.meals.some((entry) => entry.meal === meal.meal)) return meal.meal
+  return day.meals.length === 0 ? meal.meal : nearestMeal(day.meals, meal.minutes)
+}
 
 /** I çon regjistrimet te një vakt ose ditë tjetër; `undo` i kthen ku ishin. */
 export async function moveDiaryEntries(store: LocalStore, ids: readonly string[], to: { date: string; meal: MealKey }): Promise<{ moved: number; undo: () => Promise<void> }> {

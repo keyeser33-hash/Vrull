@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -181,5 +181,17 @@ describe('Progresi', () => {
     expect(within(screen.getByRole('region', { name: 'History' })).getAllByRole('link')[0]).toHaveTextContent(/^4 December80\.5\skg$/)
     expect(screen.getByRole('link', { name: 'Add measurement' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/[ëç]/)
+  })
+
+  it('"Kjo javë": ditët me ushqim kundrejt të njëjtit qëllim si Qëllimet e javës, 5 (V96c), në të dyja gjuhët', async () => {
+    const { completeOnboarding } = await import('@/data/profile')
+    if (!(await data.store.all('user_settings')).length) await completeOnboarding(data.store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' })
+    await renderAt('/progresi')
+    const row = (await screen.findByText('Ditë me ushqim të shënuar')).parentElement as HTMLElement
+    expect(row).toHaveTextContent('0 nga 5')
+    cleanup()
+    language.set('en')
+    await renderAt('/progresi')
+    expect(((await screen.findByText('Days with food logged')).parentElement as HTMLElement)).toHaveTextContent('0 of 5')
   })
 })

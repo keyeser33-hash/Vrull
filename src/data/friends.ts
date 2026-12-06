@@ -87,6 +87,12 @@ export interface FriendsRemote {
   cheers(since: string): Promise<unknown[]>
   cheer(toUser: string, subject: string): Promise<void>
   uncheer(toUser: string, subject: string): Promise<void>
+  /** Id-të e të hequrve nga grupi (V99a): pronari i sheh të gjithë, i hequri vetëm veten; pa tabelë kthen []. */
+  removed(): Promise<string[]>
+  /** Vetëm pronari: heq një mik nga grupi. */
+  removeFriend(userId: string): Promise<void>
+  /** Vetëm pronari: e kthen mikun në grup. */
+  restoreFriend(userId: string): Promise<void>
 }
 
 export interface FriendsView {
@@ -103,6 +109,10 @@ export interface FriendsView {
   /** Sfida e zgjedhur për javën tjetër, nëse ka. */
   next: Challenge | null
   cheers: Cheer[]
+  /** Pronari më ka hequr nga grupi (V99a): ekrani tregon "Nuk je më në grup", jo gabim. */
+  removedSelf: boolean
+  /** Kartat e të hequrve; i sheh vetëm pronari, që t'i kthejë mbrapsht. */
+  removedCards: FriendCard[]
 }
 
 const CACHE_KEY = 'vrull.friends.cards'
@@ -131,12 +141,22 @@ function writeCache(rows: unknown[]) {
 export async function loadFriends(remote: FriendsRemote, store: LocalStore, userId: string, name?: string): Promise<FriendsView> {
   const monday = mondayOf(localDate(store.now()))
   try {
-    let rows = await remote.cards()
+    // Para kartës: i hequri nuk shkruan dhe nuk lexon asgjë (V99a). Pa migrimin ende, lista është bosh.
+    const removed = await remote.removed().catch(() => [] as string[])
+    if (removed.includes(userId)) {
+      // Kopja e fundit hiqet: pa internet i hequri nuk sheh më kartat e grupit, dhe rifreskimi i kartës ndalet.
+      writeCache([])
+      return { source: 'live', cards: [], myName: null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: true, removedCards: [] }
+    }
+    const isRemoved = (row: unknown) => removed.includes(String((row as { user_id?: unknown }).user_id))
+    let all = await remote.cards()
+    let rows = all.filter((row) => !isRemoved(row))
     const mine = rows.map(parseCard).find((card) => card?.userId === userId) ?? null
     const myName = cleanName(name ?? mine?.name ?? '')
     if (myName !== '') {
       await remote.saveCard({ userId, name: myName, payload: await myCardPayload(store) })
-      rows = await remote.cards()
+      all = await remote.cards()
+      rows = all.filter((row) => !isRemoved(row))
     }
     writeCache(rows)
     // Sfidat dhe "Bravo" (4b) janë shtesë: një dështim i tyre nuk e prish javën, mbetet sfida e gatshme.
@@ -154,11 +174,18 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
       chosen: current !== undefined,
       next: next ? { kind: next.kind, target: next.target, title: next.title } : null,
       cheers: cheerRows.flatMap((row) => parseCheer(row) ?? []),
+      removedSelf: false,
+      removedCards: all.filter(isRemoved).flatMap((row) => parseCard(row) ?? []),
     }
   } catch {
     const cards = readCache()
-    return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [] }
+    return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: false, removedCards: [] }
   }
+}
+
+/** Emri im te miqtë nga kopja e fundit e kartave (pa rrjet); null kur s'kam kartë. Për rishkrimin e heshtur të kartës. */
+export function cachedMyName(userId: string): string | null {
+  return readCache().find((card) => card.userId === userId)?.name ?? null
 }
 
 /** Vendos sfidën (V89, V91): për këtë javë kur s'ka ende, përndryshe për javën tjetër. Kthen javën ku u vendos, ose null kur të dyja janë zënë. */

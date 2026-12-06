@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -52,6 +52,27 @@ describe('vala 2 · Stërvitja', () => {
     expect(trainingTimeOn(await readSchedule(data.store), '2026-12-07')).toBe('20:30')
     expect(await screen.findByRole('button', { name: 'Ora e stërvitjes 20:30. Ndryshoje' })).toBeInTheDocument()
     await setTrainingTime(data.store, '2026-12-07', '18:00', 'day')
+  })
+
+  it('fushat e pa prekura nuk dalin si gabim; vetëm ajo që u preku e boshatis, në shqip dhe anglisht (V74)', async () => {
+    const user = userEvent.setup()
+    const { WorkoutAfterPage } = await import('./workout-after')
+    const router = createMemoryRouter([{ path: '/programi/shenoje', element: <WorkoutAfterPage /> }], { initialEntries: ['/programi/shenoje'] })
+    render(<RouterProvider router={router} />)
+    const rows = await screen.findAllByRole('listitem')
+    const invalid = () => screen.getAllByRole('textbox').filter((field) => field.getAttribute('aria-invalid') === 'true')
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThanOrEqual(8)
+    expect(invalid()).toHaveLength(0)
+    const weight = within(rows[0]).getByRole('textbox', { name: 'Pesha në kg, Bench Press' })
+    await user.type(weight, '4')
+    await user.clear(weight)
+    expect(invalid()).toEqual([weight])
+    act(() => language.set('en'))
+    expect(await screen.findAllByRole('textbox')).not.toHaveLength(0)
+    expect(invalid()).toHaveLength(1)
+    await user.click(within(rows[1]).getAllByRole('textbox')[0])
+    await user.tab()
+    expect(invalid()).toHaveLength(2)
   })
 
   it('tabela: pa peshë nuk ruhet; me peshë ruhen ushtrimet "Bërë" dhe hapet mbyllja', async () => {

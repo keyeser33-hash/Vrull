@@ -15,6 +15,7 @@ const data = vi.hoisted(() => ({
   invites: [] as { id: string; code: string; expiresAt: string; usedAt: string | null }[],
   challenges: [] as { monday: string; kind: string; target: number; title: string | null }[],
   cheers: [] as { from_user: string; to_user: string; subject: string }[],
+  removed: [] as string[],
 }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
@@ -24,7 +25,9 @@ vi.mock('@/data/app-data', async () => {
   const friendsRemote: FriendsRemote = {
     cards: async () => {
       if (data.offline) throw new Error('pa rrjet')
-      return data.rows
+      // Si RLS: i hequri lexon vetëm kartën e vet; të tjerët nuk e sheh kartën e të hequrit (pronari po).
+      if (data.removed.includes('11111111-1111-4111-8111-111111111111')) return data.rows.filter((row) => row.user_id === '11111111-1111-4111-8111-111111111111')
+      return data.admin ? data.rows : data.rows.filter((row) => !data.removed.includes(row.user_id))
     },
     saveCard: async (card: { userId: string; name: string; payload: CardPayload }) => {
       data.rows = [...data.rows.filter((row) => row.user_id !== card.userId), { user_id: card.userId, name: card.name, payload: card.payload, updated_at: '2026-12-09T10:00:00Z' }]
@@ -42,6 +45,9 @@ vi.mock('@/data/app-data', async () => {
     cheers: async () => data.cheers,
     cheer: async (toUser: string, subject: string) => void data.cheers.push({ from_user: '11111111-1111-4111-8111-111111111111', to_user: toUser, subject }),
     uncheer: async (toUser: string, subject: string) => void (data.cheers = data.cheers.filter((row) => !(row.to_user === toUser && row.subject === subject && row.from_user === '11111111-1111-4111-8111-111111111111'))),
+    removed: async () => data.removed,
+    removeFriend: async (id: string) => void data.removed.push(id),
+    restoreFriend: async (id: string) => void (data.removed = data.removed.filter((row) => row !== id)),
   }
   return { store, friendsRemote, useAuth: () => ({ status: 'signed_in', userId: '11111111-1111-4111-8111-111111111111', email: 'a@example.com', admin: data.admin }), useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
@@ -88,6 +94,7 @@ describe('Miqtë', () => {
     data.invites = []
     data.challenges = []
     data.cheers = []
+    data.removed = []
     localStorage.clear()
   })
   afterEach(() => language.set('sq'))
@@ -121,6 +128,35 @@ describe('Miqtë', () => {
     await user.click(screen.getByRole('button', { name: 'Provo sërish' }))
     expect((await screen.findAllByRole('list')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: 'Fto një mik' })).not.toBeInTheDocument()
+  })
+
+  it('pronari heq një mik nga profili (me konfirmim), ai zhduket nga renditja dhe kthehet nga lista e të hequrve (V99a)', async () => {
+    const user = userEvent.setup()
+    await renderAt('/miqte/a')
+    await user.click(await screen.findByRole('button', { name: 'Hiq nga grupi' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Ta heqim Arbri nga grupi?')
+    await user.click(screen.getByRole('button', { name: 'Anulo' }))
+    expect(data.removed).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Hiq nga grupi' }))
+    await user.click(screen.getByRole('button', { name: 'Hiq Arbri' }))
+    await waitFor(() => expect(data.removed).toEqual(['a']))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Hequr nga grupi' })).toBeInTheDocument()
+    expect(within(screen.getAllByRole('list')[0]).queryByText('Arbri')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ktheje Arbri në grup' }))
+    await waitFor(() => expect(data.removed).toEqual([]))
+    expect(screen.queryByRole('heading', { level: 2, name: 'Hequr nga grupi' })).not.toBeInTheDocument()
+  })
+
+  it('miku (jo pronari) nuk e sheh "Hiq nga grupi" dhe as listën e të hequrve; i hequri sheh "Nuk je më në grup" (V99a)', async () => {
+    data.admin = false
+    await renderAt('/miqte/a')
+    await screen.findByRole('heading', { level: 1, name: 'Arbri' })
+    expect(screen.queryByRole('button', { name: 'Hiq nga grupi' })).not.toBeInTheDocument()
+    data.removed = [ME]
+    language.set('en')
+    await renderAt('/miqte')
+    expect(await screen.findByRole('heading', { level: 2, name: 'You’re no longer in the group' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Provo sërish' })).not.toBeInTheDocument()
   })
 
   it('profili i mikut: tri numrat, stërvitjet, rekordet dhe çfarë mbetet private', async () => {

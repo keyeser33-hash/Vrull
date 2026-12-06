@@ -42,6 +42,9 @@ export const buttonVariants = cva(
       { variant: 'secondary', ground: 'card', class: 'bg-surface-2' },
       { variant: 'secondary', ground: 'page', class: 'bg-surface' },
       { variant: 'primary', tired: true, class: 'bg-sand' },
+      // I çaktivizuar (drejtimi A, 05.12.2026): prushi në 50% dilte kafe e turbullt dhe dukej si gabim; tani gri e qetë
+      // me tekst `muted-foreground` (≥ 4,5:1 në çdo temë), që thotë "ende jo" pa ngjyrë.
+      { variant: ['primary', 'brand'], class: 'disabled:bg-surface-2 disabled:text-muted-foreground disabled:opacity-100' },
     ],
     defaultVariants: { variant: 'default', size: 'default', ground: 'card', tired: false },
   },

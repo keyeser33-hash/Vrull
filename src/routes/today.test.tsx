@@ -107,6 +107,22 @@ describe('Sot', () => {
     await act(() => language.set('sq'))
   })
 
+  it('seanca e harruar mbyllet vetë dhe Sot e thotë një herë, në dy gjuhë (V97a)', async () => {
+    const store = await onboarded()
+    const { saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    data.clock = at(6, 11, 17, 15)
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    data.clock = at(8, 11)
+    await renderToday()
+    expect(await screen.findByText(/^Stërvitja e .*6 nëntor u mbyll vetë$/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(await screen.findByText(/^The workout of .*6 November was closed automatically$/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }))
+    await waitFor(() => expect(screen.queryByText(/closed automatically/)).not.toBeInTheDocument())
+  })
+
   it('dita e stërvitjes e bordit: rrathët, matësit, ritmi, karta me pilulën, java me pika dhe një veprim prushi; edhe në anglisht', async () => {
     await boardWeek()
     await renderToday()

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -120,5 +120,55 @@ describe('Mbyll ditën', () => {
   it('një datë më e vjetër se dje bie te sot', async () => {
     await renderPage('/ushqimi/mbyll?data=2026-12-01')
     expect(screen.getByRole('heading', { name: 'Mbyll ditën' })).toBeInTheDocument()
+  })
+
+  it('"U krye" kapërcen vaktet e mbetura të ditës (V96a), ushqimi përputhet, dhe pa vakte të hapura vetëm kthen mbrapa', async () => {
+    const user = userEvent.setup()
+    const { CloseDayPage } = await import('./close-day')
+    const { nutritionDay } = await import('@/data/nutrition')
+    const { setMealSkipped } = await import('@/data/schedule-settings')
+    function State() {
+      const location = useLocation()
+      return <p data-testid="state">{JSON.stringify(location.state)}</p>
+    }
+    const open = async (date: string) => (await nutritionDay(data.store, date, data.store.now())).meals.filter((meal) => meal.status !== 'done' && meal.status !== 'skipped')
+    const run = async (entry: string) => {
+      const router = createMemoryRouter(
+        [
+          { path: '/ushqimi/mbyll', element: <CloseDayPage /> },
+          { path: '/ushqimi', element: <State /> },
+        ],
+        { initialEntries: [entry] },
+      )
+      render(<RouterProvider router={router} />)
+      await screen.findAllByRole('listitem')
+      await user.click(screen.getByRole('button', { name: 'U krye' }))
+      return screen.findByTestId('state')
+    }
+    // Të djeshmen: vakte të hapura ka (ose Dreka u kapërcye më parë, jo e gjithë dita).
+    expect((await open('2026-12-08')).length).toBeGreaterThan(0)
+    const state = JSON.parse((await run('/ushqimi/mbyll?data=2026-12-08')).textContent ?? 'null') as { skippedAll: { date: string; meals: string[] } }
+    expect(state.skippedAll.date).toBe('2026-12-08')
+    expect(state.skippedAll.meals.length).toBeGreaterThan(0)
+    expect(await open('2026-12-08')).toHaveLength(0)
+    cleanup()
+    for (const meal of ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime', 'pre_workout', 'post_workout'] as const) await setMealSkipped(data.store, TODAY, meal, false)
+    // Sot: e njëjta gjë; pastaj "Zhbëj" (e njëjta thirrje si te Ushqimi) i kthen.
+    const today = JSON.parse((await run('/ushqimi/mbyll')).textContent ?? 'null') as { skippedAll: { date: string; meals: string[] } }
+    expect(today.skippedAll.date).toBe(TODAY)
+    // Vaktet që s'u ka ardhur ora (para gjumit) mbeten të hapura, si te rikujtuesi i mbrëmjes (V96b).
+    const { minutesInFoodDay } = await import('@/nutrition/food-day')
+    const later = (await open(TODAY)).map((meal) => meal.meal)
+    expect(later).toContain('bedtime')
+    expect(today.skippedAll.meals).not.toContain('bedtime')
+    for (const meal of await open(TODAY)) expect(meal.minutes).toBeGreaterThan(minutesInFoodDay(data.store.now(), TODAY))
+    for (const meal of today.skippedAll.meals) await setMealSkipped(data.store, TODAY, meal as never, false)
+    expect((await open(TODAY)).length).toBe(today.skippedAll.meals.length + later.length)
+    cleanup()
+    // Të gjitha ato që u ka ardhur ora të shënuara: vetëm kthen mbrapa, pa njoftim.
+    await run('/ushqimi/mbyll')
+    cleanup()
+    expect((await open(TODAY)).map((meal) => meal.meal)).toEqual(later)
+    expect(JSON.parse((await run('/ushqimi/mbyll')).textContent ?? 'null')).toBeNull()
   })
 })

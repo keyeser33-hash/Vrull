@@ -20,7 +20,7 @@ import { useStrengths, useSuggestionPending } from './readiness-suggestion-state
 import { strengthLine } from './readiness-suggestion-text'
 import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
-import { restartProgram, skipWorkout, type TrainingSnapshot } from '@/data/training'
+import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -97,6 +97,7 @@ export function TodayPage() {
       <DayLine view={view} />
       <ReadinessSuggestion view={view} />
       <UpdateNotice />
+      <AutoClosedNotice />
       {back ? null : <MissedDayCard view={view} />}
       <WeeklyCheckCard date={view.date} />
       {view.mode === 'none' ? (
@@ -140,6 +141,26 @@ function whenLine(view: TodayView, { t, fmt }: I18n): string {
   const tomorrow = view.nextDate === shiftDate(localDate(view.now), 1)
   const when = tomorrow ? t('today.when.tomorrow') : capitalize(fmt.date(atNoon(view.nextDate)))
   return [when, ...(view.nextTime ? [view.nextTime] : []), workout].join(' · ')
+}
+
+/** Seanca e harruar që u mbyll vetë (V97a): një rresht i shkurtër, që hiqet me "Në rregull". */
+function AutoClosedNotice() {
+  const { t, fmt } = useI18n()
+  // Seancat e harruara mbyllen kur hapet Sot (V97a), jo brenda leximeve të programit.
+  useEffect(() => {
+    void closeForgottenSessions(store)
+  }, [])
+  const closed = useLocalQuery(async () => ((await store.readDevice(AUTO_CLOSED_KEY)) as AutoClosed[] | undefined) ?? [], [])
+  const last = closed?.at(-1)
+  if (!last) return null
+  return (
+    <div className={cn(surfaceClass, 'flex items-center justify-between gap-3 rounded-xl p-3.5')}>
+      <p className="min-w-0 type-body">{t('today.autoClosed', { date: fmt.date(atNoon(last.date)) })}</p>
+      <Button variant="secondary" size="lg" className="shrink-0" onClick={() => void store.writeDevice(AUTO_CLOSED_KEY, [])}>
+        {t('today.autoClosed.ok')}
+      </Button>
+    </div>
+  )
 }
 
 function WorkoutCard({ view }: { view: TodayView }) {
@@ -318,7 +339,8 @@ function NextWorkoutRow({ view }: { view: TodayView }) {
       <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
     </>
   )
-  const className = 'flex min-h-row items-center gap-3 border-t border-border pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
+  // Drejtimi A (05.12.2026): stërvitja e radhës si kartë, jo si rresht pa sfond, që të duket si gjëja kryesore e ditës.
+  const className = cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')
   // Peshat e reja pret vendimin (bordi "Sot · e diel"): i gjithë rreshti hap peshat e javës.
   if (pending > 0) {
     return (
