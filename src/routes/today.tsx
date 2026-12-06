@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MUSCLE_ROLE } from '@/components/body/roles'
 import { ScreenHeader } from '@/components/layout/screen-header'
@@ -252,7 +253,7 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
   const first = workout?.first
   const example =
     first && first.weightKg !== null && first.weekKg !== null
-      ? t('today.back.lighterExample', { exercise: first.name, weight: fmt.number(first.weightKg), reps: repsText(first.target), week: fmt.number(first.weekKg) })
+      ? t('today.back.lighterExample', { exercise: first.name, weight: formatWeightNumber(fmt, first.weightKg, weightUnit.get()), reps: repsText(first.target), week: formatWeightNumber(fmt, first.weekKg, weightUnit.get()) })
       : null
   const detail = back.lighter ? (example ?? t('today.back.lighterOn')) : t('today.back.lighterOff')
 

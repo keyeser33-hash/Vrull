@@ -1,4 +1,5 @@
 import type { TemplateNames } from '@/data/program-editor'
+import { formatWeight, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import type { Scope } from '@/program/rules'
@@ -39,7 +40,7 @@ export function prescriptionValue(t: T, fmt: Fmt, prescription: Prescription | n
       return weeks.length > 1 ? `${step(weeks[0])} → ${step(weeks[weeks.length - 1])}` : step(weeks[0])
     }
     case 'linear':
-      return `${fmt.number(prescription.reps)} · +${fmt.unit(prescription.incrementKg, 'kg')}`
+      return `${fmt.number(prescription.reps)} · +${formatWeight(fmt, prescription.incrementKg, phoneUnit.get())}`
   }
 }
 

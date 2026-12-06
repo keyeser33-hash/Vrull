@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { youtubeId } from '@/lib/youtube'
 import { nameStatus, volumeShare } from '@/program/exercise-catalog'
-import { weightStep } from '@/program/loads'
+import { useWeightUnit, weightStep } from '@/lib/weight-unit'
 import type { Equipment, Tracking } from '@/program/types'
 import { Chip } from './programme-parts'
 import { musclesLine } from './programme-format'
@@ -33,6 +33,7 @@ type Role = 'primary' | 'secondary'
 
 export function CreateExercisePage() {
   const { t, fmt } = useI18n()
+  const unit = useWeightUnit()
   const navigate = useNavigate()
   const catalog = useLocalQuery(() => exerciseCatalog(store), [])
   const steps = useLocalQuery(async () => ((await store.all('user_settings'))[0]?.weight_steps as Partial<Record<Equipment, number>> | undefined) ?? {}, [])
@@ -151,7 +152,7 @@ export function CreateExercisePage() {
           ))}
         </div>
         {tracking === 'weight_reps' ? (
-          <span className="type-caption text-muted-foreground">{t('programme.stepHint', { step: weightStep(equipment, steps ?? {}) })}</span>
+          <span className="type-caption text-muted-foreground">{t('programme.stepHint', { step: weightStep(equipment, unit, steps ?? {}), unit })}</span>
         ) : null}
       </fieldset>
 

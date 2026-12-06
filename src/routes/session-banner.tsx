@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Icon } from '@/components/ui/icons'
 import { useI18n } from '@/i18n/use-i18n'
 import type { SetRecordResult } from '@/progress/records'
@@ -27,6 +28,7 @@ export function RecordBanner({ banner, onDone }: { banner: BannerRecord | null; 
 
 function BannerCard({ banner, onDone }: { banner: BannerRecord; onDone: () => void }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const { ref, dismiss } = useBannerMotion<HTMLDivElement>(onDone)
   const { record } = banner
   return (
@@ -42,11 +44,11 @@ function BannerCard({ banner, onDone }: { banner: BannerRecord; onDone: () => vo
             {banner.exercise} ·{' '}
             {record.kind === 'e1rm' ? (
               <>
-                <span className="whitespace-nowrap tabular-nums">{t('session.banner.e1rm', { e1rm: fmt.unit(record.e1rmKg, 'kg', { maxDigits: 1 }) })}</span>{' '}
-                <span className="font-semibold whitespace-nowrap text-ember-text tabular-nums">+{fmt.unit(record.gainKg, 'kg', { maxDigits: 1 })}</span>
+                <span className="whitespace-nowrap tabular-nums">{t('session.banner.e1rm', { e1rm: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })}</span>{' '}
+                <span className="font-semibold whitespace-nowrap text-ember-text tabular-nums">+{formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })}</span>
               </>
             ) : (
-              <span className="tabular-nums">{t('session.banner.weight', { count: record.reps, weight: fmt.unit(record.weightKg, 'kg') })}</span>
+              <span className="tabular-nums">{t('session.banner.weight', { count: record.reps, weight: formatWeight(fmt, record.weightKg, weightUnit) })}</span>
             )}
           </span>
         </span>

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react'
+import { formatWeight, incrementOptions, shownWeight, stepKg, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { LibraryPicker } from '@/components/forms/library-picker'
 import { BackHeader } from '@/components/layout/page'
@@ -44,7 +45,7 @@ import { switchProgram } from '@/data/training'
 import { programBlockName, programDayName, programProgress, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { progressionIncrement, weightStep } from '@/program/loads'
+import { progressionIncrement } from '@/program/loads'
 import { slotRules } from '@/program/rules'
 import { isTemplateId } from '@/program/templates'
 import type { Equipment, ProgressionRule } from '@/program/types'
@@ -77,7 +78,6 @@ import { clock } from './training-format'
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
 const MAX_WEEKS = 12
 const RIR_OPTIONS = [0, 1, 2, 3, 4]
-const INCREMENTS = [1, 1.25, 2, 2.5, 5, 10]
 
 /** Hapi i dumbbell-it nga cilësimet, për fjalinë "Me dumbbell shtesa është +2 kg". */
 function useWeightSteps() {
@@ -281,6 +281,7 @@ export function ProgramEditorPage() {
   const { programId = '' } = useParams()
   const view = useLocalQuery(() => programEditor(store, programId), [programId])
   const steps = useWeightSteps()
+  const unit = useWeightUnit()
   const { params, sheet, open, close } = useSheet()
   const [, setParams] = useSearchParams()
   const navigate = useNavigate()
@@ -432,7 +433,7 @@ export function ProgramEditorPage() {
         </ul>
       </section>
 
-      <SmartCard view={view} dumbbellStep={weightStep('dumbbell', steps ?? {})} />
+      <SmartCard view={view} dumbbellStep={stepKg('dumbbell', unit, steps ?? {})} />
 
       {footer ? (
         <EditorFooter>
@@ -546,6 +547,7 @@ function ProgramName({ view, hint }: { view: ProgramEditorView; hint: string | n
 /** "Progresi i zgjuar · Për gjithë programin": çelësi, pragu i RIR-it dhe shtesa (SPEC §4, V9). */
 function SmartCard({ view, dumbbellStep }: { view: ProgramEditorView; dumbbellStep: number }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const rule = view.progression
   const set = (next: ProgressionRule | null) => void setProgramProgression(store, view.id, next)
   return (
@@ -573,12 +575,12 @@ function SmartCard({ view, dumbbellStep }: { view: ProgramEditorView; dumbbellSt
             <SelectButton
               label={t('builder.smart.increment')}
               value={rule.incrementKg}
-              options={INCREMENTS.map((value) => ({ value, label: `+${fmt.unit(value, 'kg')}` }))}
+              options={incrementOptions(weightUnit, rule.incrementKg).map((value) => ({ value, label: `+${formatWeight(fmt, value, weightUnit)}` }))}
               onChange={(incrementKg) => set({ ...rule, incrementKg })}
             />
             <span>{t('builder.smart.nextTime')}</span>
           </div>
-          <p className="type-caption text-muted-foreground">{t('builder.smart.note', { dumbbell: progressionIncrement(rule.incrementKg, dumbbellStep) })}</p>
+          <p className="type-caption text-muted-foreground">{t('builder.smart.note', { dumbbell: shownWeight(progressionIncrement(rule.incrementKg, dumbbellStep), weightUnit), unit: weightUnit })}</p>
         </>
       ) : (
         <p className="type-caption text-muted-foreground">{t('builder.smart.off')}</p>

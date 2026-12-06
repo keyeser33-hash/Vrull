@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link } from 'react-router'
 import { baselineKind, SHAPE_MEASURES, type ShapeChange, type ShapeComparison, type ShapeScales } from '@/body/body-shape'
 import type { Tone } from '@/body/model-math'
@@ -131,6 +132,7 @@ export function BodyShapePage() {
 /** Gjendja bosh: modeli bazë (muskujt gri, pa ngjyra) me peshën, në kartë, dhe nën të sa matje ka. */
 function BaseModel({ weightKg, measured, three }: { weightKg: number | null; measured: boolean; three: boolean }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const label = t('bodyModel.shape.baseAlt')
   return (
     <section aria-label={label} className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
@@ -145,7 +147,7 @@ function BaseModel({ weightKg, measured, three }: { weightKg: number | null; mea
       </div>
       <div className="flex items-baseline justify-between gap-2 border-t border-border px-3.5 py-2.5">
         <span className="type-body-strong tabular-nums">
-          {weightKg === null ? t('bodyModel.shape.baseNoWeight') : t('bodyModel.shape.base', { weight: fmt.unit(weightKg, 'kg', { minDigits: 1, maxDigits: 1 }) })}
+          {weightKg === null ? t('bodyModel.shape.baseNoWeight') : t('bodyModel.shape.base', { weight: formatWeight(fmt, weightKg, weightUnit, { minDigits: 1, maxDigits: 1 }) })}
         </span>
         <span className="type-caption text-muted-foreground">{measured ? t('bodyModel.shape.oneCm') : t('bodyModel.shape.noCm')}</span>
       </div>

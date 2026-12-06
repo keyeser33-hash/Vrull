@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -56,6 +57,7 @@ export function WeekSummaryPage() {
 
 function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
   const i18n = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
   const navigate = useNavigate()
   const cells = goalCells(i18n, summary.goals, !!summary.spare)
@@ -133,7 +135,7 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
               <li key={record.exerciseId} className="flex min-h-11 items-center justify-between gap-3 border-t border-border">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{record.name}</span>
                 <span className="shrink-0 type-caption text-muted-foreground tabular-nums">
-                  {t('week.summary.recordLine', { kg: fmt.unit(record.e1rmKg, 'kg', { maxDigits: 1 }) })} · <span className="text-ember-text">{signedText(i18n, record.gainKg)}</span>
+                  {t('week.summary.recordLine', { kg: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })} · <span className="text-ember-text">{signedText(i18n, record.gainKg)}</span>
                 </span>
               </li>
             ))}
@@ -177,6 +179,7 @@ const litres = ({ fmt }: Pick<I18n, 'fmt'>, ml: number) => fmt.number(ml / 1000,
 /** Ushqimi, uji dhe pesha e javës: vetëm këtu, kurrë te karta për ndarje. */
 function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
   const i18n = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
   const none = t('week.summary.noData')
   const { food, water, weight, goals } = summary
@@ -195,7 +198,7 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
           none
         ) : (
           <>
-            {fmt.unit(weight.averageKg, 'kg', { minDigits: 1, maxDigits: 1 })}
+            {formatWeight(fmt, weight.averageKg, weightUnit, { minDigits: 1, maxDigits: 1 })}
             {weight.changeKg !== null ? (
               <>
                 {' · '}

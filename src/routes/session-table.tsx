@@ -1,3 +1,4 @@
+import { formatWeight, formatWeightNumber, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import type { ReactNode } from 'react'
 import { Icon } from '@/components/ui/icons'
 import type { SetRecord } from '@/data/training'
@@ -51,6 +52,7 @@ export function SetTable({
   className?: string
 }) {
   const { t } = useI18n()
+  const weightUnit = useWeightUnit()
   const timed = tracking === 'timed'
   const columns = timed ? COLUMNS.timed : COLUMNS.weighted
   return (
@@ -58,7 +60,7 @@ export function SetTable({
       <div aria-hidden className={cn('grid items-center gap-x-2 px-2 pb-1.5 text-xs leading-tight font-semibold text-muted-foreground', columns)}>
         <span>{t('session.table.set')}</span>
         <span className="truncate">{t('session.table.previous')}</span>
-        {timed ? null : <span>{t('session.table.kg')}</span>}
+        {timed ? null : <span>{t('session.table.kg', { unit: weightUnit })}</span>}
         <span className="truncate">{timed ? t('session.table.seconds') : t('session.table.reps')}</span>
         <span className="flex justify-center">
           <Icon name="zgjedhur" size={14} />
@@ -116,6 +118,7 @@ function TableRow({
   onEdit?: (set: SetRecord) => void
 }) {
   const texts = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = texts
   const { saved, state } = row
   const timed = tracking === 'timed'
@@ -124,7 +127,7 @@ function TableRow({
   const tag = record ? t('session.chip.record') : now ? t('session.chip.now') : techniqueTag(row, t)
   const big = 'font-display text-xl leading-none font-bold tabular-nums'
   const muted = !saved || now
-  const weight = row.weightKg ? fmt.number(row.weightKg) : '–'
+  const weight = row.weightKg ? formatWeightNumber(fmt, row.weightKg, weightUnit) : '–'
   let reps: string
   if (saved && !now) reps = timed ? fmt.unit(saved.seconds ?? 0, 's') : repsWithSegments(saved, fmt)
   else reps = targetShort(target, fmt)
@@ -192,7 +195,7 @@ function TableRow({
 function noteFor(note: ReturnType<typeof techniqueNote>, { t, fmt }: Pick<ReturnType<typeof useI18n>, 't' | 'fmt'>) {
   if (!note) return null
   if (note.kind === 'restPause') return t('session.table.restPause', { seconds: note.seconds })
-  return note.dropTo ? t('session.table.dropTo', { weight: fmt.unit(note.dropTo, 'kg') }) : t('session.table.dropSet')
+  return note.dropTo ? t('session.table.dropTo', { weight: formatWeight(fmt, note.dropTo, phoneUnit.get()) }) : t('session.table.dropSet')
 }
 
 /** Shënimi i teknikës te karta aktive, kur seti aktiv është i fundit ("Pastaj 52,5 kg, pa pushim"). */

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatWeight, weightUnit } from '@/lib/weight-unit'
 import { Button } from '@/components/ui/button'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
@@ -22,7 +23,7 @@ export function WeeklyCheckCard({ date, className }: { date: string; className?:
 }
 
 const oneDecimal = { minDigits: 1, maxDigits: 1 }
-const weightText = ({ fmt }: Pick<I18n, 'fmt'>, kg: number) => fmt.unit(kg, 'kg', oneDecimal)
+const weightText = ({ fmt }: Pick<I18n, 'fmt'>, kg: number) => formatWeight(fmt, kg, weightUnit.get(), oneDecimal)
 const signedWeight = (i18n: Pick<I18n, 'fmt'>, kg: number) => `${kg > 0 ? '+' : kg < 0 ? '−' : ''}${weightText(i18n, Math.abs(kg))}`
 
 function headline({ t, fmt }: I18n, change: number) {

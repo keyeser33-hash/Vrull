@@ -1,3 +1,4 @@
+import { formatWeight, formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import type { SetRecord } from '@/data/training'
 import type { Format, I18n, T } from '@/i18n'
 import type { Reference } from '@/program/loads'
@@ -41,7 +42,7 @@ export function targetText(target: Target, { t, fmt }: Texts): string {
 export function loadText(weightKg: number | null, target: Target, texts: Texts): string {
   const range = rangeText(target, texts.fmt)
   if (!weightKg || range === null || (target.kind === 'reps' && target.min === 0 && target.max === null)) return targetText(target, texts)
-  return `${texts.fmt.number(weightKg)} × ${range}`
+  return `${formatWeightNumber(texts.fmt, weightKg, weightUnit.get())} × ${range}`
 }
 
 const segmentsText = (set: Pick<SetRecord, 'segments'>, fmt: Format) => set.segments.map((segment) => ` + ${fmt.number(segment.reps)}`).join('')
@@ -53,7 +54,7 @@ export function setValue(set: SetRecord, { t, fmt }: Texts, { unit = false }: { 
   if (!set.weightKg) {
     return set.segments.length ? `${fmt.number(reps)}${segmentsText(set, fmt)}` : t('session.target.reps', { count: reps })
   }
-  return `${unit ? fmt.unit(set.weightKg, 'kg') : fmt.number(set.weightKg)} × ${fmt.number(reps)}${segmentsText(set, fmt)}`
+  return `${unit ? formatWeight(fmt, set.weightKg, weightUnit.get()) : formatWeightNumber(fmt, set.weightKg, weightUnit.get())} × ${fmt.number(reps)}${segmentsText(set, fmt)}`
 }
 
 /** Vetëm setet me përsëritje ndryshohen te fleta "Ndrysho setin" (pesha, përsëritjet, RIR-i), si te historiku. */
@@ -67,7 +68,7 @@ export function setsDetail(sets: SetRecord[], texts: Texts): string {
   const [weight] = weights
   if (weights.size === 1) {
     const reps = sets.map((set) => `${fmt.number(set.reps ?? 0)}${segmentsText(set, fmt)}`).join(', ')
-    return weight ? `${fmt.unit(weight, 'kg')} · ${reps}` : reps
+    return weight ? `${formatWeight(fmt, weight, weightUnit.get())} · ${reps}` : reps
   }
   return sets.map((set) => setValue(set, texts)).join(', ')
 }
@@ -100,7 +101,7 @@ export function previousText(previous: Reference | null, tracking: Tracking, fmt
   if (!previous) return null
   if (tracking === 'timed') return previous.reps === null ? null : fmt.number(previous.reps)
   if (previous.reps === null) return null
-  return previous.weightKg ? `${fmt.number(previous.weightKg)} × ${fmt.number(previous.reps)}` : fmt.number(previous.reps)
+  return previous.weightKg ? `${formatWeightNumber(fmt, previous.weightKg, weightUnit.get())} × ${fmt.number(previous.reps)}` : fmt.number(previous.reps)
 }
 
 /** Synimi i një seti që vjen: "6–8", "12+", "60 s"; përsëritjet e lira me vizë. */

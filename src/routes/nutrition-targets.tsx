@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useState } from 'react'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
@@ -95,6 +96,7 @@ function TargetsEditor({
   sessionsPerWeek: number
 }) {
   const i18n = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -238,7 +240,7 @@ function TargetsEditor({
         </Row>
         <Row name={t('food.targets.weight')} detail={weightKg === null ? t('food.targets.noWeight') : t('food.targets.weightHint')}>
           <Link to="/progresi/matja" className="flex min-h-touch items-center gap-1.5 font-display text-2xl font-extrabold tabular-nums">
-            {weightKg === null ? '–' : fmt.unit(weightKg, 'kg', { minDigits: 1, maxDigits: 1 })}
+            {weightKg === null ? '–' : formatWeight(fmt, weightKg, weightUnit, { minDigits: 1, maxDigits: 1 })}
             <Icon name="hap" size={18} className="text-muted-foreground" />
           </Link>
         </Row>

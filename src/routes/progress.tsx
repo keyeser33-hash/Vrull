@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatWeight, formatWeightNumber, fromKg, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
 import { TrendChart } from '@/components/charts/trend-chart'
 import { EmptyState } from '@/components/layout/empty-state'
@@ -34,8 +35,13 @@ import { summaryTitle, weekRangeText } from './week-format'
 
 // Një shifër pas presjes: sa mat peshorja dhe centimetri.
 const round1 = (value: number) => Math.round(value * 10) / 10
-const numberText = ({ fmt }: I18n, value: number) => fmt.number(round1(value), { maxDigits: 1 })
-const valueText = (i18n: I18n, metric: Metric, value: number) => i18n.fmt.unit(round1(value), metric.unit, { maxDigits: 1 })
+// Kg te Progresi (pesha, e1RM) shfaqen në njësinë e zgjedhur (V115); centimetrat dhe % mbeten.
+const numberText = ({ fmt }: I18n, value: number) => formatWeightNumber(fmt, value, phoneUnit.get(), { maxDigits: 1 })
+const valueText = (i18n: I18n, metric: Metric, value: number) =>
+  metric.unit === 'kg' ? formatWeight(i18n.fmt, value, phoneUnit.get(), { maxDigits: 1 }) : i18n.fmt.unit(round1(value), metric.unit, { maxDigits: 1 })
+// Grafikët punojnë me numrat që shfaqen: pesha kalon në njësinë e zgjedhur (V115), etiketa merr njësinë.
+const inUnit = <T extends { value: number }>(points: T[]): T[] => (phoneUnit.get() === 'kg' ? points : points.map((point) => ({ ...point, value: fromKg(point.value, phoneUnit.get()) })))
+const shownText = ({ fmt }: I18n, value: number) => fmt.unit(round1(value), phoneUnit.get(), { maxDigits: 1 })
 const deltaText = (i18n: I18n, metric: Metric, delta: number) => {
   const value = round1(delta)
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${valueText(i18n, metric, Math.abs(value))}`
@@ -179,6 +185,7 @@ function WeekLink() {
 /** Pesha (bordi "Progresi"): mesatarja 7-ditore me ndryshimin, grafiku, matjet, fotot dhe "Shto matjen". */
 function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>> }) {
   const i18n = useI18n()
+  const weightUnit = useWeightUnit()
   const { t } = i18n
   const timeline = useLocalQuery(() => photos.timeline(), [])
   const { weight } = view
@@ -198,7 +205,7 @@ function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>
         <div className="flex items-end gap-3">
           <span className="font-display text-[64px] leading-[0.85] font-extrabold tracking-[-0.02em] tabular-nums">{numberText(i18n, weight.latest.value)}</span>
           <span className="flex flex-col gap-px pb-0.5 text-[15px]">
-            <span className="text-muted-foreground">{t('progress.weightUnit')}</span>
+            <span className="text-muted-foreground">{t('progress.weightUnit', { unit: weightUnit })}</span>
             <span className="font-semibold text-data tabular-nums">{weight.change ? changeText(i18n, WEIGHT, weight.change) : t('progress.changeLater')}</span>
           </span>
         </div>
@@ -208,12 +215,12 @@ function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>
       {weight.averages.length > 1 ? (
         <TrendChart
           ground="page"
-          line={since(weight.averages, 56)}
-          points={since(weight.points, 56)}
+          line={inUnit(since(weight.averages, 56))}
+          points={inUnit(since(weight.points, 56))}
           lineLabel={t('progress.average')}
           pointsLabel={t('progress.dailyWeight')}
           label={t('progress.weightChart', { value: valueText(i18n, WEIGHT, weight.latest!.value) })}
-          format={(value) => valueText(i18n, WEIGHT, value)}
+          format={(value) => shownText(i18n, value)}
         />
       ) : null}
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
@@ -254,6 +261,7 @@ function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>
 /** Bordi "Gjendje · Bosh": grafikët nisin me setin e parë; Trupi dhe matjet hapen që tani. */
 function ProgressEmpty({ weightKg, snapshot, label }: { weightKg: number | null; snapshot: Snapshot | undefined; label?: string }) {
   const { t, fmt, lang } = useI18n()
+  const weightUnit = useWeightUnit()
   const starter = useStartWorkout()
   const plan = snapshot && !snapshot.completed ? snapshot.plan : null
 
@@ -269,7 +277,7 @@ function ProgressEmpty({ weightKg, snapshot, label }: { weightKg: number | null;
           { title: t('progress.body'), text: t('progress.bodyText'), to: '/progresi/trupi' },
           {
             title: t('progress.measurements'),
-            text: weightKg === null ? t('progress.measurementsText') : t('progress.measurementsWeight', { weight: fmt.unit(weightKg, 'kg', { minDigits: 1, maxDigits: 1 }) }),
+            text: weightKg === null ? t('progress.measurementsText') : t('progress.measurementsWeight', { weight: formatWeight(fmt, weightKg, weightUnit, { minDigits: 1, maxDigits: 1 }) }),
             to: '/progresi/matja',
           },
         ]}
@@ -312,12 +320,12 @@ export function MetricPage() {
       {line.length > 1 ? (
         <TrendChart
           ground="page"
-          line={line}
-          points={isWeight ? history : []}
+          line={isWeight ? inUnit(line) : line}
+          points={isWeight ? inUnit(history) : []}
           lineLabel={isWeight ? t('progress.average') : undefined}
           pointsLabel={isWeight ? t('progress.dailyWeight') : undefined}
           label={t('progress.metricChart', { name, count: history.length })}
-          format={(value) => valueText(i18n, metric, value)}
+          format={(value) => (isWeight ? shownText(i18n, value) : valueText(i18n, metric, value))}
         />
       ) : null}
       {history.length > 0 ? (
@@ -383,7 +391,7 @@ function Strength({ rows }: { rows: StrengthRow[] }) {
       <div className="flex items-end gap-3">
         <span className="font-display text-[72px] leading-[0.85] font-extrabold tracking-[-0.02em] tabular-nums">{numberText(i18n, lead.latest.value)}</span>
         <span className="flex flex-col gap-px pb-0.5 text-[15px]">
-          <span className="text-muted-foreground">{KG.unit}</span>
+          <span className="text-muted-foreground">{phoneUnit.get()}</span>
           <span className="font-semibold text-data tabular-nums">{lead.change ? changeText(i18n, KG, lead.change) : dayText(i18n, lead.latest.date)}</span>
         </span>
       </div>

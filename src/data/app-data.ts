@@ -31,6 +31,7 @@ import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
 import { adoptSavedLanguage } from './language'
 import { adoptSavedBackground } from './background'
+import { adoptSavedWeightUnit } from './weight-unit'
 import { addPhoto, type Pose, photoData, type PhotoRef, type PhotoRemote, photoTimeline, removePhoto, uploadPendingPhotos } from './photos'
 import { addFormVideo, type FormVideoRef, formVideoData, type NewFormVideo, removeFormVideo, syncFormVideoFiles, type VideoRemote } from './form-videos'
 import { ensureSupplements } from './supplements'
@@ -540,10 +541,11 @@ export function useBackgroundSync(ready: boolean) {
   const { userId } = useAuth()
   useEffect(() => {
     if (!ready || !userId) return
-    // Fotoja e profilit (V116) ndjek të njëjtin ritëm: nisja dhe çdo sinkronizim.
+    // Fotoja e profilit (V116) dhe njësia e peshës (V115) ndjekin të njëjtin ritëm: nisja dhe çdo sinkronizim.
     const adopt = () => {
       void adoptSavedBackground(store).catch(() => {})
       void adoptSavedProfile(store).catch(() => {})
+      void adoptSavedWeightUnit(store).catch(() => {})
     }
     adopt()
     return scheduler.subscribe(() => {

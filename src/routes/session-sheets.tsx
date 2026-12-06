@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { LibraryPicker } from '@/components/forms/library-picker'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -204,6 +205,7 @@ function DoneRow({
   onSelect: () => void
 }) {
   const texts = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = texts
   return (
     <li>
@@ -218,7 +220,7 @@ function DoneRow({
         {recordKg ? (
           <span className="flex items-center gap-1.5 type-caption tabular-nums">
             <Icon name="kupa" size={16} className="text-ember-text" />
-            {t('session.list.record', { e1rm: fmt.unit(recordKg, 'kg', { maxDigits: 1 }) })}
+            {t('session.list.record', { e1rm: formatWeight(fmt, recordKg, weightUnit, { maxDigits: 1 }) })}
           </span>
         ) : null}
       </span>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ListRow } from '@/components/ui/list-row'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,7 @@ const pad = (value: number) => String(value).padStart(2, '0')
 
 function SummaryView({ summary }: { summary: SessionSummary }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const navigate = useNavigate()
   const week = useLocalQuery(() => sessionCloseWeek(store, summary.id), [summary.id])
   const achievements = useLocalQuery(() => sessionAchievements(store, summary.id), [summary.id])
@@ -96,8 +98,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
                     key={record.exerciseId}
                     name={record.exerciseName}
                     detail={t('session.summary.otherRecord', {
-                      e1rm: fmt.unit(record.e1rmKg, 'kg', { maxDigits: 1 }),
-                      gain: fmt.unit(record.gainKg, 'kg', { maxDigits: 1 }),
+                      e1rm: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }),
+                      gain: formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 }),
                     })}
                   />
                 ))}
@@ -301,14 +303,15 @@ const SPARK_DOTS = [
 
 export function RecordHero({ record }: { record: SessionSummary['records'][number] }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const { sparks, number } = useRecordBurst<SVGSVGElement, HTMLSpanElement>()
   // Ditë e lodhur (V50): pa festim, ndaj pa shkëndija (as statike); numri mbetet.
   const sparkle = !isTiredDay()
   useEffect(() => {
     void recordPulse()
   }, [])
-  const e1rm = fmt.unit(record.e1rmKg, 'kg', { maxDigits: 1 })
-  const gain = fmt.unit(record.gainKg, 'kg', { maxDigits: 1 })
+  const e1rm = formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 })
+  const gain = formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })
   return (
     <section aria-label={t('session.summary.recordSpoken', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
       <h1 className="type-display-l">{t('session.summary.record')}</h1>
@@ -332,13 +335,13 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
         ) : null}
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
           <span ref={number} className="type-display-hero text-ember-text">
-            {fmt.number(record.e1rmKg, { maxDigits: 1 })}
+            {formatWeightNumber(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 })}
           </span>
-          <span className="type-body-l text-muted-foreground">{t('session.summary.e1rmUnit')}</span>
+          <span className="type-body-l text-muted-foreground">{t('session.summary.e1rmUnit', { unit: weightUnit })}</span>
         </div>
       </div>
       <span className="type-body-strong tabular-nums">
-        {t('session.summary.recordSet', { exercise: record.exerciseName, set: record.setNumber, value: `${fmt.number(record.weightKg)} × ${fmt.number(record.reps)}` })}
+        {t('session.summary.recordSet', { exercise: record.exerciseName, set: record.setNumber, value: `${formatWeightNumber(fmt, record.weightKg, weightUnit)} × ${fmt.number(record.reps)}` })}
       </span>
       <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span>
     </section>
