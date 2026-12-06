@@ -1393,14 +1393,14 @@ try {
   // Media3, sesioni i medias del te `dumpsys media_session` dhe njoftimi i medias te hija. `stop()` pastron radhën, që pjesët
   // e tjera të mos preken.
   await section('mp3', 'Muzika ime: luajtësi i MP3-ve me Media3', async () => {
-    const wavPath = join(tmpdir(), 'vrull-prove.wav')
-    writeFileSync(wavPath, sineWav(3, 440))
-    const folder = `/sdcard/Android/data/${PKG}/files/Music`
-    adb('shell', 'mkdir', '-p', folder)
-    adb('push', wavPath, `${folder}/vrull-prove.wav`)
+    // Skedari shkruhet nga vetë app-i (Filesystem, dosja e cache-it): një skedar i vendosur me `adb push` te
+    // Android/data i përket përdoruesit `shell` dhe app-i nuk e lexon dot (EACCES, prova e 06.12.2026).
+    const wav = sineWav(3, 440).toString('base64')
     launch()
     await sleep(1500)
-    const queue = `Capacitor.Plugins.LocalMusic.setQueue({ tracks: [{ uri: 'file://${folder}/vrull-prove.wav', title: 'Prova', artist: null, durationMs: 3000 }], index: 0, positionMs: 0, play: true }).then(() => 'ok', (e) => e.code || String(e))`
+    const uri = await page.evaluate(`Capacitor.Plugins.Filesystem.writeFile({ path: 'vrull-prove.wav', data: '${wav}', directory: 'CACHE' }).then((r) => r.uri, (e) => 'gabim: ' + (e.message || e))`)
+    info('mp3: skedari', uri)
+    const queue = `Capacitor.Plugins.LocalMusic.setQueue({ tracks: [{ uri: '${uri}', title: 'Prova', artist: null, durationMs: 3000 }], index: 0, positionMs: 0, play: true }).then(() => 'ok', (e) => e.code || String(e))`
     // `stop()` në `finally`: kur një kontroll bie, radha dhe njoftimi i medias nuk mbeten për pjesët e tjera.
     try {
       const queued = await page.evaluate(queue)
@@ -1414,7 +1414,7 @@ try {
       }, 'kënga e ngarkuar te luajtësi', 20_000).catch(() => null)
       const now = loaded ?? (await state())
       info('mp3: gjendja e luajtësit', JSON.stringify(now))
-      info('mp3: logcat', adb('logcat', '-d', '-t', '2000').split('\n').filter((line) => /ExoPlayer|LocalMusic|MediaSession|AudioTrack/i.test(line)).slice(-15).join('\n'))
+      info('mp3: logcat', adb('logcat', '-d', '-t', '2000').split('\n').filter((line) => /ExoPlayer|LocalMusic|MediaSession|AudioTrack/i.test(line) && !/Capacitor/.test(line)).slice(-15).join('\n'))
       check('mp3: kënga u ngarkua te luajtësi me titullin', Boolean(loaded), JSON.stringify(now))
       // Sesioni i Media3: shërbimi i Vrullit ose titulli i këngës, jo vetëm emri i paketës (që del edhe për sesione të tjera).
       const dump = await waitFor(() => {
