@@ -467,6 +467,19 @@ describe('superset-et dhe qarqet te editori (V110)', () => {
     expect(await rests(store, day)).toEqual([60, 60, 60])
   })
 
+  it('një slot që është vetë në superset hyn me gjithë superset-in e vet; mbi 4 refuzohet', async () => {
+    const { store, day, slots } = await dayWith(6)
+    await linkSlotToPrevious(store, slots[2]) // B–C
+    await linkSlotToPrevious(store, slots[1]) // A me B–C: A–B–C
+    const [a, b, c] = await groups(store, day)
+    expect(a).not.toBeNull()
+    expect([b, c]).toEqual([a, a])
+    expect((await rests(store, day)).slice(0, 3)).toEqual([60, 60, 60])
+    await linkSlotToPrevious(store, slots[4]) // D–E
+    await expect(linkSlotToPrevious(store, slots[3])).rejects.toThrow() // 3 + 2 > 4
+    expect((await groups(store, day)).slice(3, 5).every((group) => group !== null && group !== a)).toBe(true)
+  })
+
   it('grupi i mëparshëm me 4 slote nuk pranon të pestin', async () => {
     const { store, day, slots } = await dayWith(5)
     for (const id of slots.slice(1, 4)) await linkSlotToPrevious(store, id)

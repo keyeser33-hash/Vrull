@@ -82,6 +82,12 @@ describe('tabela e seteve', () => {
     ])
   })
 
+  it('pas "Vetëm sot" (V111) setet që vijnë nuk marrin peshën e ushtrimit të vjetër', () => {
+    const sets = [logged(1, { exerciseId: 'bench-ex', weightKg: 100 }), logged(2, { exerciseId: 'bench-ex', weightKg: 100 })]
+    const rows = setTable({ slot: { ...bench, exerciseId: 'db-bench-ex' }, sets, active: 3, segment: false, weekWeightKg: 30, history: [], at: { ...at, exerciseId: 'db-bench-ex' } })
+    expect(rows.map((row) => row.weightKg)).toEqual([100, 100, 30, 30])
+  })
+
   it('segmenti që pret: seti i fundit është i ruajtur dhe aktiv njëherësh', () => {
     const sets = [1, 2, 3].map((number) => logged(number)).concat(logged(4, { technique: 'drop_set' }))
     const rows = setTable({ slot: bench, sets, active: 4, segment: true, weekWeightKg: 62.5, history, at })

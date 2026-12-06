@@ -7,8 +7,8 @@ import { supersetGroups } from './supersets'
 /** Koha e një seti pune, pa pushimin: përsëritjet, vendosja e peshës dhe kalimi te tjetri. */
 const SET_SECONDS = 45
 
-/** Minutat e përafërta: çdo set 45 s plus pushimi i tij, rrumbullakuar te 5 minutat (të paktën 5). */
-export function workoutMinutes(slots: { sets: number; restSeconds: number; position?: number; supersetGroup?: number | null }[]): number {
+/** Sekondat e përafërta të stërvitjes (setet dhe pushimet; te një grup pushimi vetëm pas raundit), pa ngrohjen. */
+export function workoutSeconds(slots: { sets: number; restSeconds: number; position?: number; supersetGroup?: number | null }[]): number {
   // Te një grup (V110) pushimi vjen vetëm pas raundit: aq raunde sa sete ka ushtrimi me më shumë, me pushimin e grupit.
   const grouped = new Map<string, { rounds: number; rest: number }>()
   const places = supersetGroups(
@@ -27,6 +27,12 @@ export function workoutMinutes(slots: { sets: number; restSeconds: number; posit
     if (!inGroup.has(String(index))) seconds += slot.sets * slot.restSeconds
   })
   for (const { rounds, rest } of grouped.values()) seconds += rounds * rest
+  return seconds
+}
+
+/** Minutat e përafërta: çdo set 45 s plus pushimi i tij, rrumbullakuar te 5 minutat (të paktën 5). */
+export function workoutMinutes(slots: { sets: number; restSeconds: number; position?: number; supersetGroup?: number | null }[]): number {
+  const seconds = workoutSeconds(slots)
   if (seconds === 0) return 0
   return Math.max(5, Math.round(seconds / 300) * 5)
 }

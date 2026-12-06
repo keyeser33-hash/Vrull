@@ -323,11 +323,11 @@ export function WorkoutPage() {
           const group = place ? t('superset.place', { name: t(`superset.name.${place.group.kind}`, { letter: place.group.letter }), index: place.index + 1, size: place.group.keys.length }) : null
           const closes = place && place.index === place.group.keys.length - 1
           return (
-            <li key={slot.slotId} className={cn('border-b border-border last:border-b-0', place && 'border-l-4 border-l-data pl-2.5')}>
+            <li key={slot.slotId} className={cn('border-b border-border last:border-b-0', place && 'border-l-2 border-l-ember-text pl-2.5')}>
               <Link to={`/ushtrimi/${slot.exerciseId}?${query}`} className="flex min-h-row items-center gap-3 py-2 tabular-nums">
                 <span className="w-5 type-caption text-muted-foreground">{index + 1}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  {group ? <span className="type-caption text-data">{group}</span> : null}
+                  {group ? <span className="type-caption text-ember-text">{group}</span> : null}
                   <span className="type-body-strong">{exercise?.name}</span>
                   <span className="type-caption text-muted-foreground">
                     {dotted([setsText(fmt, slot.sets, slot.target), technique ? t('programme.lastSet', { technique }) : null, closes ? t('programs.superset.rest', { time: clock(slot.restSeconds) }) : null])}

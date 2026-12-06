@@ -47,7 +47,8 @@ export function setTable<S extends LoggedSet>(input: {
   for (let setNumber = 1; setNumber <= count; setNumber++) {
     const saved = mine.find((set) => set.setNumber === setNumber) ?? null
     const isActive = active === setNumber && (saved === null || segment)
-    if (saved) weight = saved.weightKg
+    // Pas "Vetëm sot" (V111) setet e ushtrimit të vjetër nuk e japin peshën e seteve që vijnë.
+    if (saved && (saved.exerciseId === undefined || saved.exerciseId === slot.exerciseId)) weight = saved.weightKg
     rows.push({
       setNumber,
       state: isActive ? 'active' : saved ? 'saved' : 'upcoming',

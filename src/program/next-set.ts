@@ -8,6 +8,8 @@ import type { PlannedSlot, SessionPlan, Technique } from './types'
 export interface LoggedSet {
   id: string
   slotId: string | null
+  /** Ushtrimi i setit; mungon te setet e simuluara pa ushtrim. */
+  exerciseId?: string
   setNumber: number
   weightKg: number | null
   reps: number | null
@@ -15,6 +17,14 @@ export interface LoggedSet {
   rir: number | null
   technique: Technique['type']
   segments: readonly { weightKg: number | null; reps: number }[]
+}
+
+/**
+ * Seti i fundit i slotit me ushtrimin që sloti ka tani: pas "Vetëm sot" (V111) setet e ushtrimit të vjetër nuk
+ * japin peshën as përsëritjet e ushtrimit të ri.
+ */
+export function lastInSlot<S extends LoggedSet>(sets: readonly S[], slot: Pick<PlannedSlot, 'slotId' | 'exerciseId'>): S | undefined {
+  return sets.filter((set) => set.slotId === slot.slotId && (set.exerciseId === undefined || set.exerciseId === slot.exerciseId)).at(-1)
 }
 
 export interface SetValues {

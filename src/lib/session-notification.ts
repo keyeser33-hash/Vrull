@@ -3,7 +3,7 @@ import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type 
 import { workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
 import { dropWeight, weightStep } from '@/program/loads'
-import { type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from '@/program/next-set'
+import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from '@/program/next-set'
 import { restAfterSet, sessionProgress } from '@/program/session-progress'
 import type { PlannedSlot, SessionPlan, Technique, Tracking } from '@/program/types'
 // Intervali i recetës ("9–11") është i njëjtë me atë të ekranit të seancës.
@@ -281,7 +281,7 @@ export function notificationSteps(input: {
     const { slot, done } = progress.slots[progress.current]
     const setNumber = done + 1
     const tracking = exercises[slot.exerciseId]?.tracking ?? 'weight_reps'
-    const values = setDefaults(slot, sets.filter((set) => set.slotId === slot.slotId).at(-1), weights.get(slot.slotId)?.weightKg ?? null)
+    const values = setDefaults(slot, lastInSlot(sets, slot), weights.get(slot.slotId)?.weightKg ?? null)
     const technique: Technique = setNumber === slot.sets ? slot.technique : { type: 'none' }
     const timed = tracking === 'timed'
     const key = keyOf(slot.slotId, setNumber)
@@ -306,7 +306,7 @@ export function notificationSteps(input: {
     steps.push(step)
     if (step.needsWeight) break
     chained.set(slot.slotId, key)
-    sets.push({ id: key, slotId: slot.slotId, setNumber, weightKg: step.weightKg, reps: step.reps, seconds: step.seconds, rir: step.rir, technique: technique.type, segments: [] })
+    sets.push({ id: key, slotId: slot.slotId, exerciseId: slot.exerciseId, setNumber, weightKg: step.weightKg, reps: step.reps, seconds: step.seconds, rir: step.rir, technique: technique.type, segments: [] })
   }
   return { steps, complete }
 }
@@ -512,6 +512,10 @@ export function createSessionNotifier(deps: {
           if (action.type === 'skip_rest') deps.rest(action.sessionId).skip()
           else if (action.restEndsAt && action.restEndsAt > now()) {
             deps.rest(action.sessionId).adopt(action.restEndsAt, action.restSeconds ?? Math.ceil((action.restEndsAt - action.at) / 1000))
+          } else {
+            // Seti i ri e mbyll pushimin, si te ekrani: brenda raundit të superset-it (V110) ose pas pushimit që mbaroi
+            // nuk nis tjetër, ndaj pushimi i vjetër nuk mbetet në app.
+            deps.rest(action.sessionId).skip()
           }
         }
       }

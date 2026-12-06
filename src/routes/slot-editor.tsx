@@ -209,7 +209,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
 
 /**
  * Superset-i ose qarku i ushtrimit (V110): "Lidhe me ushtrimin e mëparshëm" (jo për të parin e ditës; i çaktivizuar
- * kur grupi i mëparshëm ka 4) dhe "Shkëpute" (vetëm kur sloti është në grup).
+ * kur bashkë me të mëparshmin do të kalonin 4) dhe "Shkëpute" (vetëm kur sloti është në grup).
  */
 function SupersetSection({ day, slotId }: { day: ProgramEditorView['days'][number]; slotId: string }) {
   const { t } = useI18n()
@@ -218,7 +218,8 @@ function SupersetSection({ day, slotId }: { day: ProgramEditorView['days'][numbe
   const places = daySupersetPlaces(day.slots)
   const place = places.get(slotId)
   const previous = index > 0 ? places.get(day.slots[index - 1].id) : undefined
-  const full = (previous?.group.keys.length ?? 0) >= 4
+  // Bashkë me superset-in e vet, sloti dhe grupi i mëparshëm nuk kalojnë 4 ushtrime.
+  const full = (previous?.group.keys.length ?? 1) + (place?.group.keys.length ?? 1) > 4
   const name = place ? t(`superset.name.${place.group.kind}`, { letter: place.group.letter }) : null
   const run = (action: () => Promise<void>) => {
     setFailed(false)

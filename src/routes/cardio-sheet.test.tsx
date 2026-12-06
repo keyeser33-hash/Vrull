@@ -124,7 +124,11 @@ describe('kardio te Sot', () => {
     // Fshirja nga fleta e ndryshimit.
     await user.click(await screen.findByRole('button', { name: /Kardio sot: 55 min/ }))
     await user.click(await screen.findByRole('button', { name: 'Ecje · 30 min · 2,4\u00a0km' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Ndrysho kardion' })).getByRole('button', { name: 'Fshije' }))
+    const editDialog = await screen.findByRole('dialog', { name: 'Ndrysho kardion' })
+    await user.click(within(editDialog).getByRole('button', { name: 'Fshije' }))
+    // Prekja e parë kërkon konfirmimin; shënimi mbetet.
+    expect(await day()).toHaveLength(2)
+    await user.click(within(editDialog).getByRole('button', { name: 'Po, fshije' }))
     await waitFor(async () => expect(await day()).toHaveLength(1))
     expect(await screen.findByRole('button', { name: /Kardio sot: 25 min · Biçikletë/ })).toBeInTheDocument()
   })

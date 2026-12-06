@@ -1,4 +1,4 @@
-import { restAfterSet, sessionProgress } from './session-progress'
+import { groupNext, restAfterSet, sessionProgress } from './session-progress'
 import type { PlannedSlot, SessionPlan } from './types'
 
 const slot = (id: string, sets: number): PlannedSlot => ({
@@ -69,8 +69,19 @@ describe('superset-et dhe qarqet (V110)', () => {
   it('pa pushim mes ushtrimeve të raundit; pushimi i slotit pas setit të fundit të raundit', () => {
     expect(restAfterSet(superset, logged('a'), superset.slots[0])).toBe(90)
     expect(restAfterSet(superset, logged('a', 'b'), superset.slots[1])).toBe(0)
-    expect(restAfterSet(superset, logged('a', 'b', 'c'), superset.slots[2])).toBe(60)
+    expect(restAfterSet(superset, logged('a', 'b', 'c'), superset.slots[2])).toBe(75)
     expect(restAfterSet(superset, logged('a', 'b', 'c', 'b', 'c', 'b'), superset.slots[1])).toBe(75)
+  })
+
+  it('pushimi pas raundit është më i gjati i grupit, cilido ushtrim ta mbyllë', () => {
+    expect(restAfterSet(superset, logged('a', 'b', 'c'), superset.slots[2])).toBe(75)
+  })
+
+  it('grupi i nisur me dorë vazhdon: ushtrimi tjetër i raundit, pastaj raundi tjetër, edhe me një ushtrim para tij të hapur', () => {
+    expect(groupNext(superset, logged('b'), superset.slots[1])).toBe('c')
+    expect(groupNext(superset, logged('b', 'c'), superset.slots[2])).toBe('b')
+    expect(groupNext(superset, logged('b', 'c', 'b', 'c', 'b'), superset.slots[1])).toBeNull()
+    expect(groupNext(superset, logged('a'), superset.slots[0])).toBeNull()
   })
 
   it('pas setit të fundit të seancës s’ka pushim', () => {

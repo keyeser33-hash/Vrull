@@ -3,6 +3,7 @@ import { MUSCLE_GROUPS } from './muscles'
 import { planSession } from './engine'
 import type { ProgramTemplate } from './templates'
 import type { SessionPlan } from './types'
+import { workoutSeconds } from './week-plan'
 
 // Faktet e një shablloni për faqen e programit (V103: "Si ecën", "Java tipike", "Setet në javë", kohëzgjatja)
 // dhe për provat e programeve (V101), logjikë pa UI. Setet në javë numërohen nga muskujt e ushtrimit:
@@ -62,14 +63,14 @@ export function weeklySets(template: ProgramTemplate, muscles: (exerciseId: stri
   return totals
 }
 
-/** Sa zgjat një set pa pushimin, dhe ngrohja e seancës. */
-const SET_SECONDS = 45
+/** Ngrohja e seancës; setet dhe pushimet nga `workoutSeconds`. */
 const WARMUP_MINUTES = 8
 
 /** Kohëzgjatja mesatare e një seance te blloku i parë, e rrumbullakosur me 5 minuta ("~50 min"). */
 export function sessionMinutes(template: ProgramTemplate): number {
   const sessions = blockWeek(template)
-  const seconds = sessions.map((session) => session.slots.reduce((sum, slot) => sum + slot.sets * (SET_SECONDS + slot.restSeconds), 0))
+  // Superset-et (V110): pushimi vetëm pas raundit, si te `workoutMinutes`.
+  const seconds = sessions.map((session) => workoutSeconds(session.slots))
   const average = seconds.reduce((sum, value) => sum + value, 0) / sessions.length / 60 + WARMUP_MINUTES
   return Math.round(average / 5) * 5
 }

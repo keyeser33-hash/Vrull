@@ -151,7 +151,7 @@ function Detail({ template }: { template: ProgramTemplate }) {
                   <span className="type-caption text-muted-foreground">{`${dayName(day.name)} · ${t('builder.count.exercises', { count: slots.length })}`}</span>
                   <span className="truncate text-sm">{slots.slice(0, FIRST_EXERCISES).map((slot) => exerciseName(slot.exerciseId)).join(' · ')}</span>
                   {groups.map((group) => (
-                    <span key={group.key} className="type-caption border-l-4 border-l-data pl-2 text-data">
+                    <span key={group.key} className="type-caption border-l-2 border-l-ember-text pl-2 text-ember-text">
                       {group.text}
                     </span>
                   ))}

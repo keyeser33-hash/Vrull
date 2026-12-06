@@ -64,6 +64,8 @@ export function CardioSheet({ date, entry, onClose }: { date: string; entry: Car
   const [intensity, setIntensity] = useState<CardioIntensity>(entry?.intensity ?? defaultIntensity('walk'))
   const [touched, setTouched] = useState(Boolean(entry))
   const [busy, setBusy] = useState(false)
+  // "Fshije" kërkon një prekje të dytë, që një shënim të mos humbasë nga një prekje e gabuar.
+  const [confirming, setConfirming] = useState(false)
 
   const distanceKm = hasDistance(kind) && distance.trim() !== '' ? parseAmount(distance) : null
   const distanceBad = hasDistance(kind) && distance.trim() !== '' && distanceKm === null
@@ -93,14 +95,20 @@ export function CardioSheet({ date, entry, onClose }: { date: string; entry: Car
             {t('cardio.sheet.save')}
           </Button>
           {entry ? (
-            <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => finish(removeCardio(store, entry.id))}>
-              {t('cardio.sheet.delete')}
+            <Button
+              variant="outline"
+              size="lg"
+              className={cn('w-full', confirming && 'text-danger')}
+              disabled={busy}
+              onClick={() => (confirming ? finish(removeCardio(store, entry.id)) : setConfirming(true))}
+            >
+              {t(confirming ? 'cardio.sheet.deleteConfirm' : 'cardio.sheet.delete')}
             </Button>
           ) : null}
         </div>
       }
     >
-      <div role="group" aria-label={t('cardio.sheet.kind')} className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t('cardio.sheet.kind')} className="flex shrink-0 flex-wrap gap-2">
         {CARDIO_KINDS.map((item) => (
           <button key={item} type="button" aria-pressed={kind === item} onClick={() => pick(item)} className={chipClass(kind === item)}>
             {t(`cardio.kind.${item}`)}
@@ -108,6 +116,7 @@ export function CardioSheet({ date, entry, onClose }: { date: string; entry: Car
         ))}
       </div>
 
+      <div className="shrink-0">
       <ValueStepper
         label={t('cardio.sheet.minutes')}
         variant="hero"
@@ -123,9 +132,10 @@ export function CardioSheet({ date, entry, onClose }: { date: string; entry: Car
           if (value !== null && value >= MIN_MINUTES) setMinutes(clamp(value))
         }}
       />
+      </div>
 
       {hasDistance(kind) ? (
-        <label className="flex flex-col gap-1.5">
+        <label className="flex shrink-0 flex-col gap-1.5">
           <span className="type-caption text-muted-foreground">{t('cardio.sheet.distance')}</span>
           <input
             inputMode="decimal"
@@ -140,7 +150,7 @@ export function CardioSheet({ date, entry, onClose }: { date: string; entry: Car
         </label>
       ) : null}
 
-      <div role="group" aria-label={t('cardio.sheet.intensity')} className="grid grid-cols-2 gap-2">
+      <div role="group" aria-label={t('cardio.sheet.intensity')} className="grid shrink-0 grid-cols-2 gap-2">
         {INTENSITIES.map((item) => (
           <button
             key={item}

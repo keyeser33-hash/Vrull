@@ -116,7 +116,8 @@ export function TodayPage() {
           {view.mode === 'session' || view.postponed ? null : <SkipWorkout />}
         </>
       )}
-      {programme ? <TodayCardio view={view} /> : null}
+      {/* Kardio (V112) nuk varet nga programi: edhe pa program ose pas tij. */}
+      <TodayCardio view={view} />
       {programme ? <TodayWeek view={view} goals={goals} /> : null}
       <ReadinessSheets view={view} />
       {/* Vendi i kutisë së AI-së mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}

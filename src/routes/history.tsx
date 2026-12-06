@@ -101,12 +101,21 @@ export function HistoryPage() {
           <MonthCard overview={overview} today={today} />
         </>
       ) : null}
-      {overview.weeks.map((week) => (
-        <WeekSection key={week.key} week={week} today={today} activeProgram={overview.programName} />
-      ))}
-      {overview.cardioWeeks.map((week) => (
-        <CardioWeekSection key={week.monday} monday={week.monday} entries={week.entries} />
-      ))}
+      {/* Javët e programit dhe javët vetëm me kardio (V112) bashkë, nga më e reja, sipas datës së fundit të secilës. */}
+      {[
+        ...overview.weeks.map((week) => ({
+          key: week.key,
+          at: week.sessions.reduce((latest, session) => (session.date > latest ? session.date : latest), ''),
+          node: <WeekSection key={week.key} week={week} today={today} activeProgram={overview.programName} />,
+        })),
+        ...overview.cardioWeeks.map((week) => ({
+          key: `kardio-${week.monday}`,
+          at: week.entries.reduce((latest, entry) => (entry.date > latest ? entry.date : latest), week.monday),
+          node: <CardioWeekSection key={`kardio-${week.monday}`} monday={week.monday} entries={week.entries} />,
+        })),
+      ]
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map((section) => section.node)}
     </div>
   )
 }

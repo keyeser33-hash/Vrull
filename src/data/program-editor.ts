@@ -94,8 +94,9 @@ async function groupMates(store: LocalStore, slot: LocalRow): Promise<string[]> 
 }
 
 /**
- * "Lidhe me ushtrimin e mëparshëm": sloti bashkohet me grupin e slotit para tij, ose të dy marrin një numër
- * të ri të lirë në ditë. Refuzon sloti i parë dhe grupi i mëparshëm me 4 slote. Sloti merr pushimin e grupit.
+ * "Lidhe me ushtrimin e mëparshëm": sloti, bashkë me superset-in ose qarkun e vet kur ka, bashkohet me grupin e
+ * slotit para tij, ose të dy marrin një numër të ri të lirë në ditë. Refuzon slotin e parë dhe një bashkim mbi 4
+ * slote. Slotet që hyjnë marrin pushimin e grupit.
  */
 export async function linkSlotToPrevious(store: LocalStore, slotId: string) {
   const slot = await store.get('program_slots', slotId)
@@ -106,7 +107,8 @@ export async function linkSlotToPrevious(store: LocalStore, slotId: string) {
   const previous = slots[index - 1]
   const mates = await groupMates(store, previous)
   if (mates.includes(slotId)) return
-  if (mates.length >= MAX_GROUP_SIZE) throw new Error('Një grup ka deri në 4 ushtrime.')
+  const own = await groupMates(store, slot)
+  if (mates.length + own.length > MAX_GROUP_SIZE) throw new Error('Një superset ose qark ka deri në 4 ushtrime.')
   let group = groupOf(previous)
   if (group === null || mates.length < 2) {
     const used = new Set(slots.map(groupOf).filter((value): value is number => value !== null))
@@ -114,7 +116,7 @@ export async function linkSlotToPrevious(store: LocalStore, slotId: string) {
     if (group === null) throw new Error('Dita ka shumë grupe.')
     await store.put('program_slots', { id: previous.id, superset_group: group })
   }
-  await store.put('program_slots', { id: slotId, superset_group: group, rest_seconds: previous.rest_seconds })
+  for (const id of own) await store.put('program_slots', { id, superset_group: group, rest_seconds: previous.rest_seconds })
   await normalizeSupersets(store, String(slot.day_id))
 }
 

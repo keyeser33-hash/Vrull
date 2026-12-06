@@ -271,6 +271,18 @@ describe('"Vetëm sot" te plani i seancës (V111)', () => {
     expect(next.swaps).toEqual({})
   })
 
+  it('"Për gjithë fazën" me seancën e hapur: setet me ushtrimin e vjetër nuk e kthejnë si "Vetëm sot"', async () => {
+    const { store } = await onboarded()
+    const sessionId = await startWorkout(store)
+    const before = (await trainingSnapshot(store))!
+    const bench = before.plan.slots[0]
+    await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 10 })
+    await replaceExerciseForBlock(store, { plan: before.plan, slotId: bench.slotId, library: DUMBBELL_PRESS })
+    const after = (await trainingSnapshot(store))!
+    expect(names(after)?.[0]).toBe('Dumbbell Bench Press')
+    expect(after.swaps).toEqual({})
+  })
+
   it('me "Seancën më të lehtë" ushtrimi i sotëm merr setet e lehtësuara', async () => {
     const { store } = await onboarded()
     const sessionId = await startWorkout(store)

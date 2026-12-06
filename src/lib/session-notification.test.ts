@@ -385,6 +385,24 @@ describe('veprimet e njoftimit', () => {
     stop()
     expect(await setsOf(store, sessionId)).toHaveLength(1)
     expect(spy.adopted).toEqual([])
+    // Pushimi i mbaruar nuk mbetet as në app: seti i ri e mbyll, si te ekrani.
+    expect(spy.skipped).toEqual([sessionId])
+  })
+
+  it('një set pa pushim pas tij (brenda raundit të superset-it, V110) e mbyll pushimin që ecën në app', async () => {
+    const { store, sessionId } = await openSessionAtWeekTwo()
+    const before = fakePort()
+    await notifier(store, before.port).sync()
+    const state = before.last()!
+    // Një fund pushimi gjithnjë në të ardhmen, pa orën e vërtetë (roja e orës).
+    const endsAt = Date.UTC(2099, 0, 1)
+    const fake = fakePort([saveFrom(state, state.steps[0], { restEndsAt: endsAt, restSeconds: 90 }), saveFrom(state, state.steps[1], { restEndsAt: null, restSeconds: null })])
+    const spy = restSpy()
+    const stop = notifier(store, fake.port, spy.rest).start()
+    await vi.waitFor(() => expect(fake.queue).toHaveLength(0))
+    stop()
+    expect(spy.adopted).toEqual([{ sessionId, endsAt, seconds: 90 }])
+    expect(spy.skipped).toEqual([sessionId])
   })
 
   it('pas `stop` një prekje nuk zbatohet më nga ky dëgjues', async () => {

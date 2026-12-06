@@ -102,7 +102,7 @@ describe('seanca me superset (V110)', () => {
     expect(await heading('Incline Bench Press')).toBeInTheDocument()
     expect(screen.queryByRole('timer')).not.toBeInTheDocument()
     expect(screen.getByText('Superset A · 2 nga 2')).toBeInTheDocument()
-    expect(screen.getByText(/^Pas raundit: pushim \d+ s$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Pas raundit: pushim \d+:\d\d$/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
 
     // Pas A2 nis pushimi i slotit; seti që vjen është A1, pa kartën e ushtrimit të ri.

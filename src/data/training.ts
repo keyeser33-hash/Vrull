@@ -28,7 +28,7 @@ import type { LocalRow } from './tables'
 import { numberOrNull } from '@/lib/number'
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lighterDay, workoutKey } from './lighter-day'
-import { sessionSwaps } from './session-swap'
+import { sessionSwaps, swapToday } from './session-swap'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
 // programit (src/program) llogarit; ky modul lexon dhe shkruan rreshtat përmes store-it.
@@ -690,6 +690,10 @@ export async function replaceExerciseForBlock(
       exercise_id: exerciseId,
     })
   }
+  // Me seancën e hapur, ushtrimi i ri vlen që sot (V111): setet e bëra me ushtrimin e vjetër nuk e kthejnë si "Vetëm sot".
+  const today = loaded.pointer.blockId === plan.blockId && loaded.pointer.dayId === plan.dayId && sameIn.includes(loaded.pointer.week)
+  const session = today ? await openSession(store, loaded.row.id, loaded.pointer) : null
+  if (session) await swapToday(store, { sessionId: session.id, workout: workoutKey(loaded.pointer), slotId, exerciseId })
 }
 
 export interface TrainingHistory {

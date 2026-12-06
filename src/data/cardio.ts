@@ -8,7 +8,7 @@ import type { LocalRow } from './tables'
 // Kardio (V112, SPEC §0.3k): ecje, vrapim, biçikletë dhe të tjera, të shënuara më vete (nuk janë sete dhe nuk hyjnë
 // te vëllimi). Rreshtat: `cardio_logs` me datën e ditës së ushqimit (V46), të sinkronizuar. Kaloritë nuk llogariten.
 
-export const CARDIO_KINDS = ['walk', 'run', 'cycle', 'row', 'swim', 'hike', 'elliptical', 'stairs', 'jump_rope', 'other'] as const
+export const CARDIO_KINDS = ['walk', 'run', 'cycle', 'elliptical', 'row', 'swim', 'stairs', 'jump_rope', 'hike', 'other'] as const
 export type CardioKind = (typeof CARDIO_KINDS)[number]
 export type CardioIntensity = 'moderate' | 'vigorous'
 

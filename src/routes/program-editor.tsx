@@ -1012,7 +1012,7 @@ function SlotList({ items, to, onReorder }: { items: SlotItem[]; to: (slotId: st
                 'relative flex min-h-[76px] items-center rounded-lg border',
                 lifted ? 'z-10 border-foreground bg-surface-2' : 'border-surface-border bg-surface',
                 // Vija anash e grupit (V110): superset-i ose qarku.
-                item.group && 'border-l-4 border-l-data',
+                item.group && 'border-l-2 border-l-ember-text',
                 drag && !dragging && 'transition-transform duration-200 ease-out',
               )}
             >
@@ -1044,7 +1044,7 @@ function SlotList({ items, to, onReorder }: { items: SlotItem[]; to: (slotId: st
               <Link to={to(id)} draggable={false} className={cn('flex min-h-[74px] min-w-0 flex-1 items-center gap-3 py-2 pr-3', focusRing)}>
                 <ExercisePhoto libraryId={item.libraryId} size="square" ground="card" className="size-14 rounded-sm" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  {item.group ? <span className="type-caption text-data tabular-nums">{item.group}</span> : null}
+                  {item.group ? <span className="type-caption text-ember-text tabular-nums">{item.group}</span> : null}
                   <span className="type-body-strong break-words">{item.name}</span>
                   <span className="type-caption text-muted-foreground tabular-nums">{item.summary}</span>
                   {item.notes.map((note) => (

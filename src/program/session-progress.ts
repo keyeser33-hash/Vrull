@@ -83,6 +83,25 @@ export function restAfterSet(plan: Pick<SessionPlan, 'slots'>, after: { slotId: 
       return key !== slot.slotId && !!entry && entry.done < entry.slot.sets && entry.done < mine
     })
     if (roundGoesOn) return 0
+    // Pushimi pas raundit: më i gjati i grupit, që të mos varet nga ushtrimi që e mbyll raundin.
+    return Math.max(...place.group.keys.map((key) => doneOf(key)?.slot.restSeconds ?? 0))
   }
   return slot.restSeconds
+}
+
+/**
+ * Ushtrimi i grupit që vjen pas një seti të `slot` (setet bashkë me të, `after`): brenda raundit ushtrimi tjetër,
+ * pas raundit i pari i raundit tjetër; null kur sloti s'është në grup ose grupi mbaroi. Seanca e mban në ekran,
+ * që një grup i nisur me dorë nga lista të vazhdojë edhe kur një ushtrim para tij është ende i hapur.
+ */
+export function groupNext(plan: Pick<SessionPlan, 'slots'>, after: { slotId: string | null }[], slot: Pick<PlannedSlot, 'slotId'>): string | null {
+  const place = supersetPlaces(plan.slots, (entry) => entry.slotId).get(slot.slotId)
+  if (!place) return null
+  const progress = sessionProgress(plan, after)
+  let best: SlotProgress | null = null
+  for (const key of place.group.keys) {
+    const entry = progress.slots.find((candidate) => candidate.slot.slotId === key)
+    if (entry && entry.done < entry.slot.sets && (!best || entry.done < best.done)) best = entry
+  }
+  return best?.slot.slotId ?? null
 }
