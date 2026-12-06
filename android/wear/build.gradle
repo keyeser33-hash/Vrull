@@ -1,0 +1,86 @@
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+// Versioni vjen nga package.json, njësoj si te app/build.gradle, që telefoni dhe ora të kenë të njëjtin numër.
+def appVersion = new JsonSlurper().parse(file('../../package.json')).version as String
+def versionParts = (appVersion =~ /^(\d+)\.(\d+)\.(\d+)$/)
+if (!versionParts.matches()) {
+    throw new GradleException("Versioni '${appVersion}' te package.json duhet të jetë X.Y.Z")
+}
+def (major, minor, patch) = (1..3).collect { versionParts.group(it).toInteger() }
+if (minor > 99 || patch > 99) {
+    throw new GradleException("minor dhe patch duhet të jenë deri në 99 (${appVersion})")
+}
+def appVersionCode = major * 10000 + minor * 100 + patch
+
+// Çelësi i nënshkrimit: i njëjti me telefonin (variablat e mjedisit të app/build.gradle). Wearable Data Layer lidh
+// vetëm app-e me të njëjtin applicationId dhe të njëjtin nënshkrim.
+def keystorePath = System.getenv('TH_KEYSTORE_PATH')
+
+android {
+    // Namespace-i i klasave të orës; applicationId është ai i telefonit (Data Layer).
+    namespace = "al.traininghub.app.wear"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "al.traininghub.app"
+        minSdk 30
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode appVersionCode
+        versionName appVersion
+    }
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('TH_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('TH_KEY_ALIAS')
+                keyPassword System.getenv('TH_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (keystorePath) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    testOptions {
+        // android.jar në provat JVM kthen vlera bosh; logjika e provuar nuk e përdor, por kjo ndalon përjashtimet.
+        unitTests.returnDefaultValues = true
+    }
+    packaging {
+        resources {
+            excludes.add('META-INF/versions/9/OSGI-INF/MANIFEST.MF')
+        }
+    }
+}
+
+// Kotlin dhe Java me të njëjtën JVM (21), si te app.
+kotlin {
+    jvmToolchain(21)
+}
+
+dependencies {
+    // Versionet dhe burimet: docs/research/wear-os-watch.md.
+    implementation "com.google.android.gms:play-services-wearable:20.0.1"
+    implementation "androidx.wear:wear:1.4.0"
+    implementation "androidx.wear:wear-ongoing:1.1.1"
+    implementation "androidx.wear:wear-phone-interactions:1.1.1"
+    implementation "androidx.health:health-services-client:1.1.0"
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    implementation "androidx.concurrent:concurrent-futures-ktx:1.3.0"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:$kotlinxCoroutinesVersion"
+
+    testImplementation "junit:junit:$junitVersion"
+    // org.json i Android-it është cung te provat JVM; ky është zbatimi i vërtetë.
+    testImplementation "org.json:json:20260814"
+}

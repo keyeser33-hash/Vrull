@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.wear.widget.BoxInsetLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/watch_background">
+
+    <!-- Pa seancë -->
+    <FrameLayout
+        android:id="@+id/panel_wait"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:layout_boxedEdges="all">
+        <TextView
+            android:id="@+id/text_wait"
+            style="@style/Vrull.Text"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:textSize="18sp" />
+    </FrameLayout>
+
+    <!-- Leja e zemrës, herën e parë -->
+    <LinearLayout
+        android:id="@+id/panel_perm"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_boxedEdges="all">
+        <TextView
+            android:id="@+id/text_perm"
+            style="@style/Vrull.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:textSize="15sp" />
+        <Button
+            android:id="@+id/button_perm"
+            style="@style/Vrull.Primary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <!-- Seti: një kolonë me kufij të vetë (lart/poshtë i ngushtë në ekranin e rrumbullakët) -->
+    <LinearLayout
+        android:id="@+id/panel_set"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="22dp"
+        android:paddingBottom="22dp"
+        android:visibility="gone"
+        app:layout_boxedEdges="none">
+        <TextView
+            android:id="@+id/text_title"
+            style="@style/Vrull.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/text_info"
+            style="@style/Vrull.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:textColor="@color/watch_muted"
+            android:textSize="12sp" />
+        <TextView
+            android:id="@+id/text_detail"
+            style="@style/Vrull.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:textSize="14sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp">
+            <Button
+                android:id="@+id/button_minus"
+                style="@style/Vrull.Key"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:text="−" />
+            <TextView
+                android:id="@+id/text_count"
+                style="@style/Vrull.Text"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="34sp"
+                android:autoSizeMinTextSize="16sp"
+                android:autoSizeTextType="uniform"
+                android:maxLines="1"
+                android:textStyle="bold"
+                android:fontFeatureSettings="tnum" />
+            <Button
+                android:id="@+id/button_plus"
+                style="@style/Vrull.Key"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:text="+" />
+        </LinearLayout>
+        <Button
+            android:id="@+id/button_save"
+            style="@style/Vrull.Primary"
+            android:layout_width="124dp"
+            android:layout_height="wrap_content" />
+        <TextView
+            android:id="@+id/text_choose"
+            style="@style/Vrull.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:textColor="@color/watch_muted"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Pushimi -->
+    <LinearLayout
+        android:id="@+id/panel_rest"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_boxedEdges="all">
+        <FrameLayout
+            android:layout_width="96dp"
+            android:layout_height="96dp">
+            <al.traininghub.app.wear.RestRingView
+                android:id="@+id/ring"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/text_rest_label"
+                    style="@style/Vrull.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/watch_muted"
+                    android:textSize="12sp" />
+                <TextView
+                    android:id="@+id/text_rest_seconds"
+                    style="@style/Vrull.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textSize="36sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+        <Button
+            android:id="@+id/button_skip"
+            style="@style/Vrull.Key"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_key_pill"
+            android:minHeight="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- Të gjitha u ruajtën -->
+    <FrameLayout
+        android:id="@+id/panel_done"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        app:layout_boxedEdges="all">
+        <TextView
+            android:id="@+id/text_done"
+            style="@style/Vrull.Text"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:textColor="@color/watch_text"
+            android:textSize="18sp" />
+    </FrameLayout>
+</androidx.wear.widget.BoxInsetLayout>

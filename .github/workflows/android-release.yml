@@ -128,7 +128,8 @@ jobs:
         run: |
           export TH_KEYSTORE_PATH="$RUNNER_TEMP/traininghub-release.jks"
           printf '%s' "$TH_KEYSTORE_BASE64" | base64 --decode > "$TH_KEYSTORE_PATH"
-          ./gradlew --no-daemon assembleRelease
+          # assembleRelease ndërton gjithë modulet: telefoni (:app) dhe ora (:wear), të dyja me të njëjtin çelës.
+          ./gradlew --no-daemon assembleRelease :wear:testDebugUnitTest
           rm -f "$TH_KEYSTORE_PATH"
 
       - name: Verifiko nënshkrimin dhe versionin
@@ -147,6 +148,18 @@ jobs:
           mkdir -p out
           cp "$apk" "out/TrainingHub-$VERSION.apk"
           (cd out && sha256sum "TrainingHub-$VERSION.apk" > "TrainingHub-$VERSION.apk.sha256")
+          # APK-ja e orës (V129): i njëjti çelës dhe i njëjti applicationId, përndryshe Data Layer nuk i lidh.
+          wear=android/wear/build/outputs/apk/release/wear-release.apk
+          "$build_tools/apksigner" verify --verbose --print-certs "$wear" | tee signing-wear.txt
+          grep -q "certificate SHA-256 digest: $TH_SIGNING_CERT_SHA256" signing-wear.txt || {
+            echo "::error title=Çelës i gabuar::APK-ja e orës nuk është nënshkruar me çelësin e Training Hub."
+            exit 1
+          }
+          "$build_tools/aapt2" dump badging "$wear" | grep "^package:" | tee badging-wear.txt
+          grep -q "name='al.traininghub.app'" badging-wear.txt
+          grep -q "versionName='$VERSION'" badging-wear.txt
+          cp "$wear" "out/TrainingHub-wear-$VERSION.apk"
+          (cd out && sha256sum "TrainingHub-wear-$VERSION.apk" > "TrainingHub-wear-$VERSION.apk.sha256")
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -162,7 +175,7 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           tag="v$VERSION"
-          notes="Shkarko TrainingHub-$VERSION.apk në telefon dhe hape. Instalimi i parë dhe përditësimet: docs/INSTALL.md."
+          notes="Shkarko TrainingHub-$VERSION.apk në telefon dhe hape. TrainingHub-wear-$VERSION.apk është për orën (Wear OS). Instalimi i parë dhe përditësimet: docs/INSTALL.md."
           if gh release view "$tag" > /dev/null 2>&1; then
             # Release-i u krijua nga faqja e GitHub-it (ajo krijon edhe tag-un): shtohet APK-ja,
             # dhe shënimet vendosen vetëm kur janë bosh.
