@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,7 @@ import type { Format } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { compressPhoto } from '@/lib/image'
 import { cn } from '@/lib/cn'
+import { comparablePoses } from '@/progress/photo-compare'
 
 // Fotot e progresit (SPEC §8, TH-12; në Vrull me V2-E1-16b): para, anash, mbrapa. Pozat bosh hapin
 // kamerën; një foto e bërë hapet në fletë (?foto=id) me "Bëj foto të re sot" dhe "Fshi foton".
@@ -143,6 +144,12 @@ export function PhotosPage() {
     <div className="flex flex-col gap-5">
       <BackHeader title={t('photos.title')} back={t('body.backToProgress')} fallback="/progresi" />
       <PhotoSection />
+      {/* Krahaso (V123): kur një pozë ka të paktën dy data; jo prush, s'është veprimi kryesor i faqes. */}
+      {comparablePoses(timeline).length > 0 ? (
+        <Link to="/progresi/fotot/krahaso" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}>
+          {t('compare.open')}
+        </Link>
+      ) : null}
       {timeline.length === 0 ? <p className="type-body text-muted-foreground">{t('photos.none')}</p> : null}
       {timeline.map((day: PhotoDay) => (
         <section key={day.date} aria-label={dayText(fmt, day.date, true)} className="flex flex-col gap-2">

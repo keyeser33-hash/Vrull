@@ -182,6 +182,33 @@ describe('rikujtuesit e zgjuar (V37)', () => {
   const kinds = (items: ReturnType<typeof planReminders>, kind: string) => items.filter((item) => item.kind === kind)
   const food = (items: ReturnType<typeof planReminders>) => items.filter((item) => item.kind === 'meal' || item.kind === 'supplements').map((item) => `${hhmm(item.at)} ${item.title}`)
 
+  it('data 1 në 09:00 (V120): "Raporti i muajit është gati" për muajin e kaluar, jashtë kufirit ditor; prekja hap muajin', () => {
+    const items = planReminders(base({ from: new Date('2026-11-28T06:00:00'), days: 7, smart: smart() }), sq)
+    expect(kinds(items, 'month')).toEqual([
+      expect.objectContaining({
+        title: 'Raporti i muajit është gati',
+        body: 'Nëntori: stërvitja, trupi dhe ushqimi në një vështrim.',
+        key: 'month|2026-11|',
+        data: { date: '2026-11-01' },
+        at: new Date('2026-12-01T09:00:00'),
+      }),
+    ])
+    expect(kinds(items, 'month')[0].actions).toBeUndefined()
+    // E marta 1 dhjetor është ditë stërvitjeje: kufiri mbetet katër vakte, raporti vjen veç tyre.
+    expect(items.filter((item) => (item.kind === 'meal' || item.kind === 'supplements') && item.at.getDate() === 1)).toHaveLength(4)
+    // Janari: muaji i kaluar është dhjetori i vitit që mbaron; në gjuhën e app-it.
+    expect(kinds(planReminders(base({ from: new Date('2026-12-30T06:00:00'), days: 7 }), en), 'month')).toEqual([
+      expect.objectContaining({ title: 'Your monthly report is ready', body: 'December: training, body and food at a glance.', key: 'month|2026-12|', at: new Date('2027-01-01T09:00:00') }),
+    ])
+    // Orët e qeta e shtyjnë; i fikur nuk vjen; pas 09:00 të datës 1 nuk vjen më, as në ditët pa datën 1.
+    const quiet = planReminders(base({ from: new Date('2026-11-28T06:00:00'), days: 7, smart: smart({ quiet: { from: '08:30', to: '10:00' } }) }), sq)
+    expect(kinds(quiet, 'month').map((item) => item.at)).toEqual([new Date('2026-12-01T10:00:00')])
+    expect(kinds(planReminders(base({ from: new Date('2026-11-28T06:00:00'), days: 7, toggles: { ...base().toggles, month: false } }), sq), 'month')).toEqual([])
+    expect(kinds(planReminders(base({ from: new Date('2026-12-01T09:30:00'), days: 7 }), sq), 'month')).toEqual([])
+    expect(kinds(planReminders(base({ from: MONDAY, days: 7 }), sq), 'month')).toEqual([])
+    expect(planReminders(base({ from: new Date('2026-11-28T06:00:00'), days: 7 }), sq).every((item) => item.id >= 5000 && item.id < 5200)).toBe(true)
+  })
+
   it('kufiri: ditë stërvitjeje me nëntë vakte, katër njoftime sipas përparësisë; stërvitja nuk numërohet', () => {
     const items = planReminders(base({ from: MONDAY, smart: smart() }), sq)
     expect(food(items)).toEqual(['13:00 Dreka', '17:45 Para stërvitjes', '19:15 Pas stërvitjes', '22:30 Para gjumit'])
@@ -203,6 +230,7 @@ describe('rikujtuesit e zgjuar (V37)', () => {
     expect(kinds(planReminders(base({ from: new Date('2026-12-13T20:30:00'), days: 7 }), sq), 'week')).toEqual([])
     expect(kinds(planReminders(base({ from: MONDAY, days: 7 }), en), 'week')[0]).toMatchObject({ title: 'Your week is ready', body: 'Your goals, records and next week.' })
     expect(reminderRoute('week|2026-12-07|')).toBe('/progresi/java/2026-12-07')
+    expect(reminderRoute('month|2026-11|')).toBe('/progresi/muaji/2026-11')
     expect(reminderRoute('checkin|2026-12-07|')).toBe('/?fleta=gjendja')
     expect(reminderRoute('meal|2026-12-07|lunch')).toBeNull()
     expect(reminderRoute(null)).toBeNull()

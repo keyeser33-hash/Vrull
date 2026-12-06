@@ -43,7 +43,7 @@ import { upgradeShortcutToSize } from './training'
 import { type CachedCheck, createUpdater, type UpdateState } from '@/update/updater'
 import { watchUpdates } from '@/update/watch'
 import { safeStorage } from '@/lib/safe-storage'
-import { clearAccountPhoneKeys, createAccountRemote, type DeleteAccountResult, deleteAccount, markAccountDeleted, type SupabaseLike, wipeLocalData } from './account'
+import { adoptAccount, clearAccountPhoneKeys, createAccountRemote, type DeleteAccountResult, deleteAccount, markAccountDeleted, otherOwner, type SupabaseLike, wipeLocalData } from './account'
 import type { ExportFile } from './export'
 import { type RestoreResult, restoreExport } from './restore'
 import { createReleaseRemote } from './releases'
@@ -60,8 +60,34 @@ const userId = () => auth.getState().userId
 export const db = createDatabase()
 export const store = createLocalStore(db, { userId })
 export const sync = createSync({ db, remote: createSupabaseRemote(supabase), userId })
+
+// Telefon i përbashkët: dalja nuk fshin të dhënat, ndaj kur hyn një llogari tjetër nga pronari i tyre (`sync.pulledFor()`),
+// baza dhe kopjet e llogarisë në telefon pastrohen para sinkronizimit të parë (`adoptAccount`), pa dalë nga llogaria e re.
+// Kontrollet radhiten, dhe një sinkronizim i planifikuar sa kohë një kontroll është në punë e pret (`adoption`), që asnjë
+// sinkronizim të mos nisë mbi të dhënat e tjetrit; pa kontroll në punë, sinkronizimi nis menjëherë.
+let adoption: Promise<void> | null = null
+function adoptCurrentAccount(): Promise<void> {
+  const step = (adoption ?? Promise.resolve()).then(async () => {
+    if (await adoptAccount(db, { previousOwner: await sync.pulledFor(), userId: userId() })) await resetAccountPhoneState()
+  })
+  const settled = step.catch(() => {})
+  adoption = settled
+  void settled.then(() => {
+    if (adoption === settled) adoption = null
+  })
+  return step
+}
+
+/** Kopjet e llogarisë në kujtesë (fotoja, emri, njësia) dhe rikujtuesit e vendosur në telefon; localStorage e pastron `account.ts`. */
+async function resetAccountPhoneState() {
+  profilePhone.setAvatar(null)
+  profilePhone.setName(null)
+  weightUnit.set(DEFAULT_WEIGHT_UNIT)
+  await scheduleReminders([]).catch(() => {})
+}
+
 export const scheduler = createSyncScheduler({
-  sync,
+  sync: { run: () => (adoption ? adoption.then(() => sync.run()) : sync.run()) },
   // Vlerat vetëm të telefonit (`writeDevice`) nuk kanë çfarë të dërgojnë.
   onLocalWrite: (listener) =>
     store.subscribe((table) => {
@@ -79,11 +105,16 @@ export async function startData() {
   if (started) return
   started = true
   await auth.start()
+  // Sesioni i ruajtur i një llogarie tjetër nga pronari i të dhënave (p.sh. app-i u mbyll pas hyrjes): pastrohen edhe pa internet.
+  await adoptCurrentAccount().catch(() => {})
   let previous = userId()
   auth.subscribe(() => {
     const next = userId()
-    // Pas hyrjes: të dhënat ekzistuese merren menjëherë (faza "fetching").
-    if (next && next !== previous) void scheduler.syncNow()
+    // Pas hyrjes: të dhënat e një llogarie tjetër pastrohen, pastaj të dhënat ekzistuese merren menjëherë (faza "fetching").
+    if (next && next !== previous) {
+      void adoptCurrentAccount().catch(() => {})
+      void scheduler.syncNow()
+    }
     previous = next
   })
   window.addEventListener('online', () => events.dispatchEvent(new Event('online')))
@@ -172,7 +203,8 @@ export function useAppPhase() {
   const session = useAuth()
   const status = useSyncStatus()
   const onboarded = useLocalQuery(
-    async () => Boolean((await store.all('user_settings'))[0]?.onboarded_at),
+    // Të dhënat e një llogarie tjetër (telefon i përbashkët) nuk hapin app-in: pastrohen para sinkronizimit të parë.
+    async () => !otherOwner(await sync.pulledFor(), session.userId) && Boolean((await store.all('user_settings'))[0]?.onboarded_at),
     [session.userId],
   )
   const pulled = useLocalQuery(async () => (await sync.pulledFor()) === session.userId, [session.userId])
@@ -733,10 +765,7 @@ export function deleteMyAccount(): Promise<DeleteAccountResult> {
       await wipeLocalData(db, () => auth.signOut())
       // Kopjet e llogarisë jashtë bazës, dëgjuesit e tyre dhe rikujtuesit e vendosur në telefon.
       clearAccountPhoneKeys()
-      profilePhone.setAvatar(null)
-      profilePhone.setName(null)
-      weightUnit.set(DEFAULT_WEIGHT_UNIT)
-      await scheduleReminders([]).catch(() => {})
+      await resetAccountPhoneState()
     },
   })
 }

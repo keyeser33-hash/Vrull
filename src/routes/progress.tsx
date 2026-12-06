@@ -25,6 +25,9 @@ import { weekSummary } from '@/data/weekly-goals'
 import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { summaryTitle, weekRangeText } from './week-format'
+import { HabitsRow } from './progress-habits'
+import { MonthReportRow } from './progress-month'
+import { StrengthNormsSection } from './progress-strength-norms'
 
 // Progresi (V2-E1-05; pamja e 0.23, SPEC §0.3c, bordi "Progresi"): tab-et Trupi · Përmbledhja ·
 // Historiku · Arritjet, që hapet te Përmbledhja. Para setit të parë gjendja bosh e bordit "Gjendje ·
@@ -90,7 +93,10 @@ export function ProgressPage() {
       <TrainingSections />
       <WeightSection view={view} />
       <TrainingExtras />
+      <StrengthNormsSection />
       <Group>
+        <MonthReportRow />
+        <HabitsRow />
         <LinkRow to="/progresi/meso" label={t('learn.link')} detail={t('learn.linkDetail')} />
       </Group>
     </div>

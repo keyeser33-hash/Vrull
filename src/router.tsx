@@ -64,6 +64,9 @@ const appScreens: RouteObject[] = [
       { path: 'progresi', ...screen(progress, (m) => m.ProgressPage), ...tab('progress') },
       { path: 'progresi/matja', ...screen(() => import('@/routes/body-measure'), (m) => m.MeasurePage), ...tab(null) },
       { path: 'progresi/fotot', ...screen(() => import('@/routes/photos'), (m) => m.PhotosPage), ...tab('progress') },
+      { path: 'progresi/fotot/krahaso', ...screen(() => import('@/routes/photos-compare'), (m) => m.PhotosComparePage), ...tab(null) },
+      { path: 'progresi/muaji/:month', ...screen(() => import('@/routes/progress-month'), (m) => m.MonthPage), ...tab(null) },
+      { path: 'progresi/zakonet', ...screen(() => import('@/routes/progress-habits'), (m) => m.HabitsPage), ...tab('progress') },
       { path: 'progresi/trupi', ...screen(() => import('@/routes/body'), (m) => m.BodyPage), ...tab('progress') },
       { path: 'progresi/trupi/shtresat', ...screen(() => import('@/routes/body-layers'), (m) => m.BodyLayersPage), ...tab('progress') },
       { path: 'progresi/trupi/matjet', ...screen(() => import('@/routes/body-shape'), (m) => m.BodyShapePage), ...tab('progress') },
@@ -89,6 +92,7 @@ const appScreens: RouteObject[] = [
       { path: 'cilesimet/llogaria', ...screen(() => import('@/routes/settings-account'), (m) => m.AccountPage), ...tab(null) },
       { path: 'cilesimet/ndihme', ...screen(() => import('@/routes/settings-help'), (m) => m.HelpPage), ...tab(null) },
       { path: 'cilesimet/privatesia', ...screen(() => import('@/routes/settings-privacy'), (m) => m.PrivacyPage), ...tab(null) },
+      { path: 'cilesimet/cikli', ...screen(() => import('@/routes/settings-cycle'), (m) => m.CyclePage), ...tab(null) },
       { path: 'cilesimet/admin/sugjerimet', ...screen(() => import('@/routes/admin-feedback'), (m) => m.AdminFeedbackPage), ...tab(null) },
       // Adresë e panjohur: gjendje bosh brenda kornizës, jo faqja e gabimit të React Router.
       { path: '*', element: <NotFoundPage />, ...tab(null) },

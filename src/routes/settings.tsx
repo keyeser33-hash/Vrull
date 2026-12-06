@@ -35,6 +35,7 @@ import { readTheme } from '@/lib/theme'
 import type { ReminderToggles } from '@/reminders/plan'
 import { UpdateSheet } from './app-update'
 import { AiUsageGroup } from './settings-ai'
+import { CycleRow } from './settings-cycle'
 import { ProfileCard } from './settings-profile'
 import { SourcesSheet } from './settings-sources'
 import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
@@ -98,6 +99,8 @@ export function SettingsPage() {
       )}
 
       <TrainingGroup onOpen={open} />
+
+      <CycleRow />
 
       <Group title={t('settings.appearance')}>
         <LinkRow to="/cilesimet/pamja" label={t('settings.theme')} value={t(`settings.theme.${theme}`)} ariaLabel={`${t('settings.theme')}, ${t(`settings.theme.${theme}`)}`} />

@@ -211,6 +211,18 @@ describe('fushat e ndryshuara (_changed)', () => {
     expect(await db.diary_entries.get(row.id)).toMatchObject({ _changed: ['deleted_at'], _base: { deleted_at: null } })
   })
 
+  it('fshirja me `scrub`: vlerat e pastruara hyjnë në të njëjtin shkrim me deleted_at (serveri s\'mban vlerën e vërtetë); kolonat e store-it nuk preken', async () => {
+    const { db, store, tick } = setup()
+    const row = await store.put('cycle_logs', { start_date: '2026-11-24', end_date: '2026-11-28' })
+    await db.cycle_logs.put({ ...row, _dirty: CLEAN, _changed: undefined, _base: undefined })
+    tick()
+    await store.remove('cycle_logs', row.id, { scrub: { start_date: '1970-01-01', end_date: null, user_id: 'tjetër', deleted_at: null } })
+    const stored = await db.cycle_logs.get(row.id)
+    expect(stored).toMatchObject({ start_date: '1970-01-01', end_date: null, user_id: USER, deleted_at: '2026-11-30T08:00:01.000Z', _dirty: PENDING })
+    expect([...(stored?._changed ?? [])].sort()).toEqual(['deleted_at', 'end_date', 'start_date'])
+    expect(await store.get('cycle_logs', row.id)).toBeUndefined()
+  })
+
   it('një rresht i vjetër që pret dërgimin pa _changed mbetet pa të (dërgohet i tëri, si më parë)', async () => {
     const { db, store } = setup()
     const row = await store.put('body_measurements', { date: '2026-11-30', weight_kg: 80 })

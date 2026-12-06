@@ -6,7 +6,13 @@ import type { TableName } from './tables'
 // 23505 bashkohet me rreshtin e serverit me të njëjtin çelës (sync.ts), dhe rreshtat që e tregonin (FOREIGN_KEYS) kalojnë te ai.
 // `natural-keys.test.ts` i krahason të dyja hartat me migrimet.
 
-export type NaturalTable = 'body_measurements' | 'supplement_logs' | 'exercises' | 'program_state' | 'slot_prescriptions'
+export type NaturalTable =
+  | 'body_measurements'
+  | 'supplement_logs'
+  | 'exercises'
+  | 'program_state'
+  | 'slot_prescriptions'
+  | 'habit_logs'
 
 interface NaturalKey {
   /** Kolonat e indeksit unik, në radhën e tij. */
@@ -28,6 +34,8 @@ export const NATURAL_KEYS: Record<NaturalTable, NaturalKey> = {
   program_state: { columns: ['program_id'] },
   // Receta e slotit: një për fushëveprim (sloti, blloku ose i gjithë programi, java ose çdo javë).
   slot_prescriptions: { columns: ['slot_id', 'block_id', 'week'], nullable: ['block_id', 'week'] },
+  // Shenja e zakonit (V122): një për zakon dhe ditë.
+  habit_logs: { columns: ['habit_id', 'date'] },
 }
 
 /** Rreshtat që tregojnë një rresht të këtyre tabelave (çelësat e huaj të migrimeve). */
@@ -44,6 +52,7 @@ export const FOREIGN_KEYS: Record<NaturalTable, readonly { table: TableName; col
   ],
   program_state: [],
   slot_prescriptions: [],
+  habit_logs: [],
 }
 
 export const isNaturalTable = (table: TableName): table is NaturalTable => table in NATURAL_KEYS
@@ -80,9 +89,12 @@ export function sameNaturalKey(table: TableName, a: Record<string, unknown>, b: 
  * që serveri e refuzon me 23505 (dy telefona pa internet: arritja e njëjtë, gjendja e mëngjesit, cilësimet; ose rikthimi nga
  * një llogari tjetër) bashkohet me rreshtin e serverit si te tabelat natyrore, në vend që të mbetet i refuzuar përgjithmonë.
  * `learn_events` ka dy indekse, sipas `kind`.
+ * `cycle_logs` (V124) është këtu, jo te `NATURAL_KEYS`: një id nga `user_id` dhe data do të ishte orakull, sepse miqtë i
+ * njohin `user_id`-të (`friend_cards`) dhe një `insert` me id-në e llogaritur do të merrte 23505 për çdo datë fillimi.
  */
 export type UniqueTable =
   | NaturalTable
+  | 'cycle_logs'
   | 'user_settings'
   | 'nutrition_targets'
   | 'week_weights'
@@ -98,6 +110,9 @@ export const UNIQUE_KEYS: Record<UniqueTable, readonly NaturalKey[]> = {
   exercises: [NATURAL_KEYS.exercises],
   program_state: [NATURAL_KEYS.program_state],
   slot_prescriptions: [NATURAL_KEYS.slot_prescriptions],
+  habit_logs: [NATURAL_KEYS.habit_logs],
+  // Cikli: një i gjallë për datë fillimi; ndryshimi i datës ndryshon rreshtin në vend (id e rastit).
+  cycle_logs: [{ columns: ['user_id', 'start_date'] }],
   user_settings: [{ columns: ['user_id'] }],
   nutrition_targets: [{ columns: ['user_id', 'date'] }],
   // block_id pa vlerë: indeksi s'ka coalesce, ndaj rreshti s'zë çelësin.
@@ -116,6 +131,7 @@ export const UNIQUE_KEYS: Record<UniqueTable, readonly NaturalKey[]> = {
 /** Rreshtat që tregojnë një rresht të tabelave me indeks unik. */
 export const UNIQUE_FOREIGN_KEYS: Record<UniqueTable, readonly { table: TableName; column: string }[]> = {
   ...FOREIGN_KEYS,
+  cycle_logs: [],
   user_settings: [],
   nutrition_targets: [],
   week_weights: [],

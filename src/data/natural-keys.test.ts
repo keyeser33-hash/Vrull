@@ -1,4 +1,4 @@
-import { FOREIGN_KEYS, NATURAL_KEYS, type NaturalTable, sameUniqueKey, UNIQUE_FOREIGN_KEYS, UNIQUE_KEYS, type UniqueTable, uniqueKey } from './natural-keys'
+import { FOREIGN_KEYS, isNaturalTable, NATURAL_KEYS, type NaturalTable, naturalRowId, sameUniqueKey, UNIQUE_FOREIGN_KEYS, UNIQUE_KEYS, type UniqueTable, uniqueKey } from './natural-keys'
 import { TABLES } from './tables'
 
 // Çelësat natyrorë (V119) dhe çelësat e huaj që tregojnë rreshtat e tyre duhet të jenë ata të migrimeve: një indeks unik
@@ -97,6 +97,15 @@ describe('çelësat natyrorë (V119)', () => {
     expect(uniqueKey('learn_events', { ...fact, deleted_at: '2026-12-01T08:00:00Z' })).toBeNull()
     expect(uniqueKey('week_weights', { slot_id: 's', run: 1, block_id: null, week: 2 })).toBeNull()
     expect(uniqueKey('foods', { user_id: 'u', source: 'own', source_id: null })).toBeNull()
+  })
+
+  it('cycle_logs: id e rastit, jo nga çelësi (user_id-të i njohin miqtë: id-ja e llogaritur do t\'i tregonte datat), por çelësi unik bashkon dy telefona', async () => {
+    const row = { user_id: '11111111-1111-4111-8111-111111111111', start_date: '2026-12-01', deleted_at: null }
+    expect(isNaturalTable('cycle_logs')).toBe(false)
+    expect(await naturalRowId('cycle_logs', row)).toBeNull()
+    expect(UNIQUE_KEYS.cycle_logs).toEqual([{ columns: ['user_id', 'start_date'] }])
+    expect(UNIQUE_FOREIGN_KEYS.cycle_logs).toEqual([])
+    expect(uniqueKey('cycle_logs', row)).toEqual({ user_id: row.user_id, start_date: '2026-12-01' })
   })
 
   it('çelësat e huaj që tregojnë këto tabela përputhen me migrimet', () => {

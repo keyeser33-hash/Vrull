@@ -299,6 +299,21 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 5 · Progresi i thellë (V120–V124)
+
+Dega `claude/project-thread-zeu0h3`, si PR, version 0.42.0 (SPEC §0.3m). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. SQL: migrimi `20261209090000_progress_deep.sql` (habits, habit_logs, cycle_logs, `user_settings.cycle_tracking`), i ekzekutuar me lidhësin e Supabase-it më 06.12.2026 dhe i kontrolluar me SELECT (RLS, katër politikat, indekset).
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W5-a | Raporti mujor, PDF-ja pa varësi dhe njoftimi i datës 1 | V120 | `report/*`, `routes/progress-month.tsx`, `reminders/plan.ts`, `RemindersPlugin.java` (çelësi `month|`), `i18n/areas/report.ts` | Gati |
+| W5-b | Forca kundrejt garuesve dhe fotot krah për krah | V121, V123 | `progress/strength-norms.ts`, `data/strength-norms.ts`, `progress/photo-compare.ts`, `routes/progress-strength-norms.tsx`, `routes/photos-compare.tsx`, `docs/research/strength-norms.md` | Gati |
+| W5-c | Zakonet te Progresi dhe te Sot | V122 | `progress/habits.ts`, `data/habits.ts`, `routes/progress-habits.tsx`, `routes/habit-sheets.tsx`, `routes/today-habits.tsx` | Gati |
+| W5-d | Cikli, privat dhe i fikur | V124 | `cycle/*`, `data/cycle.ts`, `routes/settings-cycle.tsx`, `routes/today-cycle.tsx`, `routes/readiness-cycle-note.tsx` | Gati |
+
+**Rishikimi në tri akse:** 0 P0/P1, 6 P2, rreth 12 P3, të gjitha të ndrequra me provë. P2: id-ja natyrore e `cycle_logs` (`user_id` + data) mund të merrej me mend nga një mik dhe zbulonte datat përmes konfliktit të çelësit kryesor (tani id të rastit dhe bashkimi te 23505); "Fshi gjithë historinë" linte datat te serveri (tani pastrohen në të njëjtin shkrim me fshirjen); një llogari tjetër në të njëjtin telefon shihte të dhënat e të parit (tani pastrohen para sinkronizimit); shenja e ndryshimit të peshës në lb; çelësi i ciklit pas fshirjes; burimi i numrave të forcës.
+
+**Mbetet:** `body_measurements` ka të njëjtin orakull për datat e matjeve (jo vlerat); krahasimi me sy i Tabelave 3–4 me PDF-në e artikullit (numrat u lexuan nga faqja HTML, 12 vlera u kontrolluan me abstraktin dhe rreshtat janë rritës); një ndryshim pa internet i një cikli që një telefon tjetër e ka fshirë mund të refuzohet nga CHECK-u.
+
 ## Vala 4 · Llogaria dhe besueshmëria (V113–V119)
 
 Dega `claude/project-thread-zeu0h3`, si PR, version 0.41.0 (SPEC §0.3l). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. SQL: migrimi `20261208090000_account.sql` (kolonat e `user_settings`, tabela `feedback`, `delete_my_account()`); lidhësi i Supabase-it kërkoi konfirmim që nuk mori përgjigje (06.12.2026, 05:13), ndaj ekzekutohet para lëshimit.
