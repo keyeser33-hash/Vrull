@@ -220,7 +220,7 @@ describe('Miqtë', () => {
     ]
     const router = await renderAt('/miqte/sfida')
     expect(await screen.findByRole('heading', { level: 1, name: 'Sfidat javore' })).toBeInTheDocument()
-    const ready = screen.getByRole('region', { name: 'Të gatshme' })
+    const ready = await screen.findByRole('region', { name: 'Të gatshme' })
     expect(within(ready).getAllByRole('listitem').map((item) => item.querySelector('span span')?.textContent)).toEqual(['4 stërvitje këtë javë', 'Ushqimi 5 nga 7', 'Proteina 5 nga 7', 'Uji 7 nga 7', 'Një rekord secili'])
     expect(within(within(ready).getAllByRole('listitem')[0]).getByText('Aktive')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Zgjidh: Proteina 5 nga 7' }))
