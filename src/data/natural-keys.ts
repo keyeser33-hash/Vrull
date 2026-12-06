@@ -6,7 +6,14 @@ import type { TableName } from './tables'
 // 23505 bashkohet me rreshtin e serverit me të njëjtin çelës (sync.ts), dhe rreshtat që e tregonin (FOREIGN_KEYS) kalojnë te ai.
 // `natural-keys.test.ts` i krahason të dyja hartat me migrimet.
 
-export type NaturalTable = 'body_measurements' | 'supplement_logs' | 'exercises' | 'program_state' | 'slot_prescriptions'
+export type NaturalTable =
+  | 'body_measurements'
+  | 'supplement_logs'
+  | 'exercises'
+  | 'program_state'
+  | 'slot_prescriptions'
+  | 'habit_logs'
+  | 'cycle_logs'
 
 interface NaturalKey {
   /** Kolonat e indeksit unik, në radhën e tij. */
@@ -28,6 +35,10 @@ export const NATURAL_KEYS: Record<NaturalTable, NaturalKey> = {
   program_state: { columns: ['program_id'] },
   // Receta e slotit: një për fushëveprim (sloti, blloku ose i gjithë programi, java ose çdo javë).
   slot_prescriptions: { columns: ['slot_id', 'block_id', 'week'], nullable: ['block_id', 'week'] },
+  // Shenja e zakonit (V122): një për zakon dhe ditë.
+  habit_logs: { columns: ['habit_id', 'date'] },
+  // Cikli (V124): një për datë fillimi; data e re e fillimit = rresht i ri (i vjetri fshihet).
+  cycle_logs: { columns: ['user_id', 'start_date'] },
 }
 
 /** Rreshtat që tregojnë një rresht të këtyre tabelave (çelësat e huaj të migrimeve). */
@@ -44,6 +55,8 @@ export const FOREIGN_KEYS: Record<NaturalTable, readonly { table: TableName; col
   ],
   program_state: [],
   slot_prescriptions: [],
+  habit_logs: [],
+  cycle_logs: [],
 }
 
 export const isNaturalTable = (table: TableName): table is NaturalTable => table in NATURAL_KEYS
@@ -98,6 +111,8 @@ export const UNIQUE_KEYS: Record<UniqueTable, readonly NaturalKey[]> = {
   exercises: [NATURAL_KEYS.exercises],
   program_state: [NATURAL_KEYS.program_state],
   slot_prescriptions: [NATURAL_KEYS.slot_prescriptions],
+  habit_logs: [NATURAL_KEYS.habit_logs],
+  cycle_logs: [NATURAL_KEYS.cycle_logs],
   user_settings: [{ columns: ['user_id'] }],
   nutrition_targets: [{ columns: ['user_id', 'date'] }],
   // block_id pa vlerë: indeksi s'ka coalesce, ndaj rreshti s'zë çelësin.

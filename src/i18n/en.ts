@@ -37,6 +37,10 @@ import * as cardio from './areas/cardio'
 import * as account from './areas/account'
 import * as profile from './areas/profile'
 import * as units from './areas/units'
+import * as report from './areas/report'
+import * as strength from './areas/strength'
+import * as habits from './areas/habits'
+import * as cycle from './areas/cycle'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -331,4 +335,8 @@ export const en: Translation = {
   ...account.en,
   ...profile.en,
   ...units.en,
+  ...report.en,
+  ...strength.en,
+  ...habits.en,
+  ...cycle.en,
 }
