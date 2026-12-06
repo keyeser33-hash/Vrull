@@ -77,8 +77,9 @@ describe('zakonet te Sot', () => {
     const row = await screen.findByRole('button', { name: /1 nga 2 zakone/ })
     await user.click(row)
     const sheet = await screen.findByRole('dialog', { name: 'Zakonet e ditës' })
+    // Lista e fletës vjen pas të dhënave: së pari prit zakonin e sotëm, pastaj kontrollo që mungon ai i së hënës.
+    const stretch = await within(sheet).findByRole('checkbox', { name: 'Shtrirje 10 min' })
     expect(within(sheet).queryByRole('checkbox', { name: 'Hapa' })).toBeNull()
-    const stretch = within(sheet).getByRole('checkbox', { name: 'Shtrirje 10 min' })
     expect(stretch).toHaveAttribute('aria-checked', 'false')
     await user.click(stretch)
     await waitFor(() => expect(within(sheet).getByRole('checkbox', { name: 'Shtrirje 10 min' })).toHaveAttribute('aria-checked', 'true'))
