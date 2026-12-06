@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store } from '@/data/app-data'
 import { chooseLanguage } from '@/data/language'
+import { chooseWeightUnit } from '@/data/weight-unit'
 import { currentFoodDate } from '@/data/nutrition'
 import { createFromTemplate } from '@/data/program-editor'
 import { daysForTemplate } from '@/data/program-start'
@@ -21,9 +22,10 @@ import { weekdayInSentence } from '@/i18n/domain'
 import { LANGUAGE_NAMES, LANGUAGES, LOCALES } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
+import { bodyWeightRange, shownWeight, stepWeight, toKg, useWeightUnit, WEIGHT_UNITS } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
 import type { Sex } from '@/nutrition/calculator'
-import { JIM_RANGE_KG, JIM_TOTALS } from '@/nutrition/targets'
+import { JIM_TOTALS, jimRange } from '@/nutrition/targets'
 import { addMinutes, parseTimeInput } from '@/lib/time'
 import { LEVELS, nutritionGoal, PLACES, recommend, TRAINING_GOALS, type TrainingGoal } from '@/program/recommend'
 import { type Level, type Place, PROGRAM_TEMPLATES, templateById, templateSummary, type TemplateId } from '@/program/templates'
@@ -349,6 +351,8 @@ function LanguageAndWeight({
   onSex: (sex: Sex) => void
 }) {
   const { t, fmt, lang } = useI18n()
+  const unit = useWeightUnit()
+  const bodyStep = unit === 'lb' ? 1 : WEIGHT_STEP
   const legend = useId()
   const inputId = useId()
   const hintId = useId()
@@ -358,18 +362,19 @@ function LanguageAndWeight({
   const sexErrorId = useId()
   // Teksti gjatë shkrimit; jashtë fokusit numri shfaqet sipas gjuhës (80,5 / 80.5).
   const [draft, setDraft] = useState<string | null>(null)
-  const shown = draft ?? (weight === null ? '' : fmt.number(weight, { minDigits: 1 }))
+  const shown = draft ?? (weight === null ? '' : fmt.number(shownWeight(weight, unit), { minDigits: 1 }))
 
   function commit() {
     if (draft === null) return
     const text = draft.trim()
     const parsed = Number(text.replace(',', '.'))
     if (!text) onWeight(null)
-    else if (Number.isFinite(parsed)) onWeight(parsed)
+    else if (Number.isFinite(parsed)) onWeight(toKg(parsed, unit))
     setDraft(null)
   }
 
-  const step = (delta: number) => onWeight(weight === null ? WEIGHT_START : weight + delta)
+  // Hapi është në njësinë e zgjedhur (0,5 kg ose 1 lb); pesha mbahet në kg (V115).
+  const step = (delta: number) => onWeight(weight === null ? WEIGHT_START : stepWeight(weight, delta > 0 ? 1 : -1, bodyStep, unit))
 
   return (
     <>
@@ -424,9 +429,27 @@ function LanguageAndWeight({
       </div>
 
       <div className={cn(surfaceClass, 'flex flex-col gap-4 rounded-xl p-4')}>
-        <label htmlFor={inputId} className="type-label text-muted-foreground">
-          {t('settings.weightToday')}
-        </label>
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={inputId} className="type-label text-muted-foreground">
+            {t('settings.weightToday')}
+          </label>
+          <div role="group" aria-label={t('units.chooseLabel')} className="flex gap-1.5">
+            {WEIGHT_UNITS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={unit === option}
+                onClick={() => void chooseWeightUnit(store, option)}
+                className={cn(
+                  'h-touch min-w-touch rounded-md border px-3 font-display text-base font-bold uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                  unit === option ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
+                )}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex flex-col items-center gap-1.5">
           <input
             id={inputId}
@@ -452,20 +475,20 @@ function LanguageAndWeight({
             className={cn('h-[100px] w-full min-w-0 rounded-md bg-transparent text-center type-display-hero', invalid && 'text-danger')}
           />
           <span id={hintId} className="type-body text-muted-foreground">
-            {weight === null ? t('entry.weight.hintEmpty') : t('entry.weight.hint')}
+            {weight === null ? t('entry.weight.hintEmpty', { unit }) : t('entry.weight.hint', { unit })}
           </span>
           {invalid ? (
             <span id={errorId} className="text-center type-caption text-danger">
-              {t('profile.weightInvalid')}
+              {t('profile.weightInvalid', bodyWeightRange(unit))}
             </span>
           ) : null}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" size="xl" aria-label={t('ui.stepper.lowerWeight', { step: WEIGHT_STEP })} onClick={() => step(-WEIGHT_STEP)}>
-            {`−${fmt.number(WEIGHT_STEP)}`}
+          <Button variant="secondary" size="xl" aria-label={t('ui.stepper.lowerWeight', { step: bodyStep, unit })} onClick={() => step(-bodyStep)}>
+            {`−${fmt.number(bodyStep)}`}
           </Button>
-          <Button variant="secondary" size="xl" aria-label={t('ui.stepper.raiseWeight', { step: WEIGHT_STEP })} onClick={() => step(WEIGHT_STEP)}>
-            {`+${fmt.number(WEIGHT_STEP)}`}
+          <Button variant="secondary" size="xl" aria-label={t('ui.stepper.raiseWeight', { step: bodyStep, unit })} onClick={() => step(bodyStep)}>
+            {`+${fmt.number(bodyStep)}`}
           </Button>
         </div>
       </div>
@@ -951,6 +974,7 @@ function TargetsStep({
   onChange: (patch: Partial<TargetsInput>) => void
 }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const yearId = useId()
   const heightId = useId()
   const [yearText, setYearText] = useState(targets.birthYear === null ? '' : String(targets.birthYear))
@@ -979,7 +1003,7 @@ function TargetsStep({
       {source === 'jim' ? (
         <>
           <TargetsCard result={{ training: JIM_TOTALS.training, rest: JIM_TOTALS.rest }} />
-          <p className="text-[13px] leading-[1.4] text-muted-foreground">{t('entry.targets.jimNote', { min: JIM_RANGE_KG.min, max: JIM_RANGE_KG.max })}</p>
+          <p className="text-[13px] leading-[1.4] text-muted-foreground">{t('entry.targets.jimNote', { ...jimRange(weightUnit), unit: weightUnit })}</p>
         </>
       ) : (
         <>
@@ -1049,7 +1073,7 @@ function TargetsStep({
               ))}
             </section>
           ) : null}
-          <p className="text-[13px] leading-[1.4] text-muted-foreground">{t('entry.targets.note', { weight: weightKg })}</p>
+          <p className="text-[13px] leading-[1.4] text-muted-foreground">{t('entry.targets.note', { weight: shownWeight(weightKg, weightUnit), unit: weightUnit })}</p>
         </>
       )}
     </div>

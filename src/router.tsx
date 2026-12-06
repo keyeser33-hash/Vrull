@@ -85,6 +85,11 @@ const appScreens: RouteObject[] = [
       { path: 'cilesimet/rikujtuesit', ...screen(() => import('@/routes/settings-reminders'), (m) => m.RemindersPage), ...tab(null) },
       { path: 'cilesimet/admin', ...screen(() => import('@/routes/admin-ai'), (m) => m.AdminAiPage), ...tab(null) },
       { path: 'cilesimet/ai', ...screen(() => import('@/routes/settings-ai'), (m) => m.AiSettingsPage), ...tab(null) },
+      { path: 'cilesimet/profili', ...screen(() => import('@/routes/settings-profile'), (m) => m.ProfilePage), ...tab(null) },
+      { path: 'cilesimet/llogaria', ...screen(() => import('@/routes/settings-account'), (m) => m.AccountPage), ...tab(null) },
+      { path: 'cilesimet/ndihme', ...screen(() => import('@/routes/settings-help'), (m) => m.HelpPage), ...tab(null) },
+      { path: 'cilesimet/privatesia', ...screen(() => import('@/routes/settings-privacy'), (m) => m.PrivacyPage), ...tab(null) },
+      { path: 'cilesimet/admin/sugjerimet', ...screen(() => import('@/routes/admin-feedback'), (m) => m.AdminFeedbackPage), ...tab(null) },
       // Adresë e panjohur: gjendje bosh brenda kornizës, jo faqja e gabimit të React Router.
       { path: '*', element: <NotFoundPage />, ...tab(null) },
     ],

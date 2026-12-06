@@ -28,12 +28,14 @@ import { syncSummary } from '@/data/sync-status-text'
 import { LANGUAGE_NAMES } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
 import { useBackground } from '@/lib/background'
+import { bodyWeightRange, formatWeight, fromKg, roundShown, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
 import { batteryUnrestricted, requestBatteryExemption } from '@/lib/rest-alarm'
 import { readTheme } from '@/lib/theme'
 import type { ReminderToggles } from '@/reminders/plan'
 import { UpdateSheet } from './app-update'
 import { AiUsageGroup } from './settings-ai'
+import { ProfileCard } from './settings-profile'
 import { SourcesSheet } from './settings-sources'
 import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
 import { isTrainingEditor, type TrainingEditor } from './settings-training-logic'
@@ -60,6 +62,7 @@ export function SettingsPage() {
   const navigate = useNavigate()
   const [theme] = useState(readTheme)
   const background = useBackground()
+  const unit = useWeightUnit()
   const editor = params.get('ndrysho') as Editor | null
   const open = (name: Editor) => setParams({ ndrysho: name })
   const close = () => navigate(-1)
@@ -72,11 +75,13 @@ export function SettingsPage() {
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('settings.title')} back={t('common.back')} />
 
+      <ProfileCard />
+
       {profile ? (
         <Group title={t('settings.profile')}>
           <Row
             label={t('settings.weightToday')}
-            value={profile.weightKg === null ? t('settings.noWeight') : fmt.unit(profile.weightKg, 'kg', { minDigits: 1, maxDigits: 1 })}
+            value={profile.weightKg === null ? t('settings.noWeight') : formatWeight(fmt, profile.weightKg, unit, { minDigits: 1, maxDigits: 1 })}
             onClick={() => open('pesha')}
           />
           <SexRow onOpen={() => open('gjinia')} />
@@ -102,6 +107,7 @@ export function SettingsPage() {
           value={t(`settings.background.${background}`)}
           ariaLabel={`${t('settings.background')}, ${t(`settings.background.${background}`)}`}
         />
+        <LinkRow to="/cilesimet/pamja" label={t('units.weight')} value={unit} ariaLabel={`${t('units.weight')}, ${unit}`} />
         <LinkRow to="/cilesimet/pamja" label={t('settings.language')} value={LANGUAGE_NAMES[lang]} ariaLabel={`${t('settings.language')}, ${LANGUAGE_NAMES[lang]}`} />
       </Group>
 
@@ -121,6 +127,12 @@ export function SettingsPage() {
       ) : null}
 
       <SyncGroup />
+
+      <Group title={t('settings.accountGroup')}>
+        <LinkRow to="/cilesimet/llogaria" label={t('account.title')} />
+        <LinkRow to="/cilesimet/ndihme" label={t('help.title')} />
+        <LinkRow to="/cilesimet/privatesia" label={t('privacy.title')} />
+      </Group>
 
       <VersionGroup onOpenUpdate={() => open('perditesimi')} onOpenSources={() => open('burimet')} />
 
@@ -309,26 +321,29 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
   const { t, fmt } = useI18n()
   const daysLabel = useId()
   const errorId = useId()
-  const kg = (value: number) => fmt.number(value, { maxDigits: 2 })
+  const unit = useWeightUnit()
+  const shown = (value: number) => fmt.number(value, { maxDigits: unit === 'lb' ? 1 : 2 })
+  // Pesha në fletë mbahet në njësinë e zgjedhur; te baza hyn si kg (V115).
+  const bodyStep = unit === 'lb' ? 1 : 0.5
   const [days, setDays] = useState(profile.trainingDays)
   const [times, setTimes] = useState({ trainingTime: profile.trainingTime, wakeTime: profile.wakeTime, sleepTime: profile.sleepTime })
-  const [weight, setWeight] = useState<number | null>(profile.weightKg)
-  const [weightText, setWeightText] = useState(profile.weightKg === null ? '' : kg(profile.weightKg))
+  const [weight, setWeight] = useState<number | null>(profile.weightKg === null ? null : roundShown(fromKg(profile.weightKg, unit), unit))
+  const [weightText, setWeightText] = useState(profile.weightKg === null ? '' : shown(fromKg(profile.weightKg, unit)))
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const setWeightValue = (value: number) => {
-    const rounded = Math.round(value * 100) / 100
+    const rounded = roundShown(value, unit)
     setWeight(rounded)
-    setWeightText(kg(rounded))
+    setWeightText(shown(rounded))
     setProblem(null)
   }
 
   async function save() {
     let patch: Partial<Profile>
     if (editor === 'pesha') {
-      const value = weight === null ? null : parseWeight(String(weight))
-      if (value === null) return setProblem(t('profile.weightInvalid'))
+      const value = weight === null ? null : parseWeight(String(toKg(weight, unit)))
+      if (value === null) return setProblem(t('profile.weightInvalid', bodyWeightRange(unit)))
       patch = { weightKg: value }
     } else if (editor === 'dite') {
       if (days.length === 0) return setProblem(t('profile.daysInvalid'))
@@ -360,13 +375,13 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
             hideLabel
             label={t('profile.weight')}
             text={weightText}
-            unit="kg"
-            placeholder={kg(80.5)}
+            unit={unit}
+            placeholder={shown(unit === 'lb' ? 177.5 : 80.5)}
             inputMode="decimal"
-            minusLabel={t('ui.stepper.lowerWeight', { step: 0.5 })}
-            plusLabel={t('ui.stepper.raiseWeight', { step: 0.5 })}
-            onMinus={() => setWeightValue((weight ?? 80) - 0.5)}
-            onPlus={() => setWeightValue((weight ?? 80) + 0.5)}
+            minusLabel={t('ui.stepper.lowerWeight', { step: bodyStep, unit })}
+            plusLabel={t('ui.stepper.raiseWeight', { step: bodyStep, unit })}
+            onMinus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) - bodyStep)}
+            onPlus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) + bodyStep)}
             onCommit={(text) => {
               const parsed = Number(text.trim().replace(',', '.'))
               if (text.trim() && Number.isFinite(parsed)) setWeightValue(parsed)

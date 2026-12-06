@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { formatWeight, incrementOptions, shownWeight, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
 import { LibraryPicker } from '@/components/forms/library-picker'
@@ -33,7 +34,6 @@ type Level = 'programme' | 'block' | 'week'
 const FIELDS: RuleField[] = ['exerciseId', 'sets', 'restSeconds', 'prescription', 'technique', 'progression']
 const RIR_CHIPS = [0, 1, 2, 3, 4]
 const RIR_OPTIONS = [0, 1, 2, 3, 4]
-const INCREMENTS = [1, 1.25, 2, 2.5, 5, 10]
 const TECHNIQUES = ['none', 'rest_pause', 'drop_set'] as const
 
 export function SlotEditorPage() {
@@ -299,6 +299,7 @@ function RecipeForm({
   onCloseRecipe: () => void
 }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const base = scope.blockId === null && scope.week === null
   const [sets, setSets] = useState(rules.sets.value)
   const [rest, setRest] = useState(rules.restSeconds.value)
@@ -471,7 +472,7 @@ function RecipeForm({
             <SelectButton
               label={t('builder.smart.increment')}
               value={rule.incrementKg}
-              options={INCREMENTS.map((value) => ({ value, label: `+${fmt.unit(value, 'kg')}` }))}
+              options={incrementOptions(weightUnit, rule.incrementKg).map((value) => ({ value, label: `+${formatWeight(fmt, value, weightUnit)}` }))}
               onChange={(incrementKg) => changeRule({ ...rule, incrementKg })}
             />
           </div>
@@ -479,8 +480,8 @@ function RecipeForm({
         <p className="type-caption text-muted-foreground">
           {inherited.rule
             ? inherited.level
-              ? t('builder.smart.fromLevel', { level: levelTitle(t, inherited.level, blockNames), rir: inherited.rule.minRir, increment: inherited.rule.incrementKg })
-              : t('builder.smart.fromProgramme', { rir: inherited.rule.minRir, increment: inherited.rule.incrementKg })
+              ? t('builder.smart.fromLevel', { level: levelTitle(t, inherited.level, blockNames), rir: inherited.rule.minRir, increment: shownWeight(inherited.rule.incrementKg, weightUnit), unit: weightUnit })
+              : t('builder.smart.fromProgramme', { rir: inherited.rule.minRir, increment: shownWeight(inherited.rule.incrementKg, weightUnit), unit: weightUnit })
             : t('builder.smart.programmeOff')}
         </p>
       </section>

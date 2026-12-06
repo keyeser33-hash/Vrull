@@ -79,6 +79,10 @@ export interface SyncColumns {
 export interface LocalColumns {
   _dirty: DirtyState
   _error?: string
+  /** Fushat që ndryshoi telefoni sa kohë rreshti pret dërgimin (V119; `reminders.plan_base` për çelësat jsonb), `field-merge.ts`. */
+  _changed?: string[]
+  /** Vlera e secilës fushë të `_changed` para ndryshimit të parë (e fundit e njohur e serverit). */
+  _base?: Record<string, unknown>
 }
 
 export type Row = SyncColumns & Record<string, unknown>

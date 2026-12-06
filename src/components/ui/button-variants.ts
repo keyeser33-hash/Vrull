@@ -16,6 +16,8 @@ export const buttonVariants = cva(
         secondary: 'border border-surface-border text-foreground',
         outline: 'border border-border bg-transparent text-foreground',
         ghost: 'bg-transparent text-foreground',
+        // Fshirja e pakthyeshme (V113): vetëm në veprimin përfundimtar të fletës, gjithnjë me fjalë.
+        danger: 'bg-danger font-extrabold text-background',
         // Butoni i errët mbi kartën me prush, me tekst fiks në çdo temë.
         ink: 'bg-ink text-on-ink',
         // Emrat e v1 (Omal UI v2), që ekranet e v1 të hapen deri sa të rishikohen (E1-05 … E1-15).
@@ -44,7 +46,8 @@ export const buttonVariants = cva(
       { variant: 'primary', tired: true, class: 'bg-sand' },
       // I çaktivizuar (drejtimi A, 05.12.2026): prushi në 50% dilte kafe e turbullt dhe dukej si gabim; tani gri e qetë
       // me tekst `muted-foreground` (≥ 4,5:1 në çdo temë), që thotë "ende jo" pa ngjyrë.
-      { variant: ['primary', 'brand'], class: 'disabled:bg-surface-2 disabled:text-muted-foreground disabled:opacity-100' },
+      // E njëjta për `danger` (prova live e Valës 4: e kuqja në 50% dilte e turbullt pa fjalën "fshi").
+      { variant: ['primary', 'brand', 'danger'], class: 'disabled:bg-surface-2 disabled:text-muted-foreground disabled:opacity-100' },
     ],
     defaultVariants: { variant: 'default', size: 'default', ground: 'card', tired: false },
   },

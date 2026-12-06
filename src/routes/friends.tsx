@@ -1,15 +1,17 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ScreenHeader } from '@/components/layout/screen-header'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
+import { Avatar } from '@/components/ui/avatar'
 import { inputClass } from '@/components/ui/field-styles'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
 import { type FriendsView, loadFriends } from '@/data/friends'
-import { cleanName, initials, NAME_MAX, rankWeek } from '@/friends/card'
+import { cleanName, NAME_MAX, rankWeek } from '@/friends/card'
 import { challengeScore, cheersFor, type FriendEvent, recentEvents } from '@/friends/challenge'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -200,9 +202,7 @@ export function FriendsPage() {
                   className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
                 >
                   <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>
-                  <span aria-hidden className={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold', row.me ? 'bg-foreground text-background' : 'bg-surface-2 text-foreground')}>
-                    {initials(row.card.name)}
-                  </span>
+                  <Avatar name={row.card.name} src={row.card.avatar} tone={row.me ? 'strong' : 'neutral'} className="size-10 text-sm" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate type-body-strong">{row.me ? t('friends.you') : row.card.name}</span>
                     <span className="type-caption text-muted-foreground tabular-nums">{row.card.streakWeeks > 0 ? t('friends.streak', { count: row.card.streakWeeks }) : t('friends.noStreak')}</span>
@@ -228,7 +228,7 @@ export function FriendsPage() {
               const line =
                 event.kind === 'session'
                   ? t(own ? 'friends.recent.mineSession' : 'friends.recent.session', { name: event.name, what })
-                  : t(own ? 'friends.recent.mineRecord' : 'friends.recent.record', { name: event.name, what, weight: fmt.number(event.weightKg ?? 0), reps: event.reps ?? 0 })
+                  : t(own ? 'friends.recent.mineRecord' : 'friends.recent.record', { name: event.name, what, weight: formatWeightNumber(fmt, event.weightKg ?? 0, weightUnit.get()), reps: event.reps ?? 0 })
               const cheers = cheersFor(view.cheers, event, userId)
               return (
                 <li key={`${event.userId}|${event.subject}`} className="flex items-center gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">

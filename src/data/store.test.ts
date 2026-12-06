@@ -1,4 +1,5 @@
 import { createDatabase } from './db'
+import { naturalId } from './natural-id'
 import { createLocalStore, DEVICE_TABLE } from './store'
 import { CLEAN, PENDING } from './tables'
 
@@ -155,5 +156,170 @@ describe('vlerat vetëm të telefonit', () => {
     expect(notified).toEqual([DEVICE_TABLE])
     // Larg kursorëve të sinkronizimit, që jetojnë te e njëjta tabelë.
     expect((await db._meta.toArray()).map((entry) => entry.key)).toEqual(['device:lighter-first-session'])
+  })
+})
+
+// V119 (1): çdo shkrim lokal shënon te `_changed` fushat që ndryshoi, dhe te `_base` vlerën që kishin para ndryshimit të parë
+// (vlera e fundit e njohur e serverit), që sinkronizimi të bashkojë fushë për fushë me versionin e një telefoni tjetër.
+describe('fushat e ndryshuara (_changed)', () => {
+  it('një rresht i ri shënon të gjitha fushat e veta, pa kolonat që vendos store-i', async () => {
+    const { store } = setup()
+    const row = await store.put('body_measurements', { date: '2026-11-30', weight_kg: 80 })
+    expect([...(row._changed ?? [])].sort()).toEqual(['date', 'deleted_at', 'weight_kg'])
+    expect(row._base).toEqual({})
+  })
+
+  it('një rresht i sinkronizuar shënon vetëm fushat që ndryshuan, me vlerën e mëparshme; një vlerë e njëjtë nuk shënohet', async () => {
+    const { db, store, tick } = setup()
+    const row = await store.put('body_measurements', { date: '2026-11-30', weight_kg: 80, waist_cm: 84 })
+    await db.body_measurements.put({ ...row, _dirty: CLEAN, _changed: undefined, _base: undefined })
+    tick()
+    const first = await store.put('body_measurements', { id: row.id, weight_kg: 79.5, waist_cm: 84 })
+    expect(first._changed).toEqual(['weight_kg'])
+    expect(first._base).toEqual({ weight_kg: 80 })
+    tick()
+    const second = await store.put('body_measurements', { id: row.id, weight_kg: 79, neck_cm: 40 })
+    // Grumbullohen sa kohë rreshti pret dërgimin; vlera bazë mbetet ajo para ndryshimit të parë.
+    expect([...(second._changed ?? [])].sort()).toEqual(['neck_cm', 'weight_kg'])
+    expect(second._base).toEqual({ weight_kg: 80, neck_cm: undefined })
+  })
+
+  it('reminders dhe meal_plan te user_settings: shënohen çelësat e nivelit të parë që ndryshuan ose u hoqën', async () => {
+    const { db, store } = setup()
+    const row = await store.put('user_settings', {
+      reminders: { meals: true, plan_base: 'jim', old: 1 },
+      meal_plan: { logging: 'plan', skipped: [] },
+      training_times: { '1': '18:00' },
+    })
+    await db.user_settings.put({ ...row, _dirty: CLEAN, _changed: undefined, _base: undefined })
+    const next = await store.put('user_settings', {
+      id: row.id,
+      reminders: { meals: true, plan_base: 'mine' },
+      meal_plan: { logging: 'plan', skipped: ['lunch'] },
+      training_times: { '1': '19:00' },
+    })
+    expect([...(next._changed ?? [])].sort()).toEqual(['meal_plan.skipped', 'reminders.old', 'reminders.plan_base', 'training_times'])
+    expect(next._base).toEqual({ 'reminders.plan_base': 'jim', 'reminders.old': 1, 'meal_plan.skipped': [], training_times: { '1': '18:00' } })
+  })
+
+  it('fshirja shënon deleted_at', async () => {
+    const { db, store, tick } = setup()
+    const row = await store.put('diary_entries', { date: '2026-11-30', meal: 'lunch', kcal: 500 })
+    await db.diary_entries.put({ ...row, _dirty: CLEAN, _changed: undefined, _base: undefined })
+    tick()
+    await store.remove('diary_entries', row.id)
+    expect(await db.diary_entries.get(row.id)).toMatchObject({ _changed: ['deleted_at'], _base: { deleted_at: null } })
+  })
+
+  it('një rresht i vjetër që pret dërgimin pa _changed mbetet pa të (dërgohet i tëri, si më parë)', async () => {
+    const { db, store } = setup()
+    const row = await store.put('body_measurements', { date: '2026-11-30', weight_kg: 80 })
+    await db.body_measurements.put({ ...row, _changed: undefined, _base: undefined })
+    const next = await store.put('body_measurements', { id: row.id, weight_kg: 79 })
+    expect(next._changed).toBeUndefined()
+    expect(next._dirty).toBe(PENDING)
+  })
+
+  it('thirrësi nuk i vendos dot _changed dhe _base', async () => {
+    const { store } = setup()
+    const row = await store.put('programs', { name: 'STS', _changed: ['x'], _base: { x: 1 } })
+    expect([...(row._changed ?? [])].sort()).toEqual(['deleted_at', 'name'])
+    expect(row._base).toEqual({})
+  })
+
+  it('shumë rreshta njëherësh shënojnë fushat e secilit', async () => {
+    const { store } = setup()
+    const [row] = await store.insertMany('program_days', [{ program_id: 'p', position: 0, name: 'A' }])
+    expect([...(row._changed ?? [])].sort()).toEqual(['deleted_at', 'name', 'position', 'program_id'])
+  })
+})
+
+// V119 (2): rreshtat e rinj me çelës unik te serveri marrin id nga çelësi, që dy telefona të shkruajnë të njëjtin rresht.
+describe('id natyrore', () => {
+  const SLOT = '33333333-3333-4333-8333-333333333333'
+  const BLOCK = '44444444-4444-4444-8444-444444444444'
+  const PROGRAM = '55555555-5555-4555-8555-555555555555'
+  const SUPPLEMENT = '66666666-6666-4666-8666-666666666666'
+
+  it('matjet, suplementet e ditës, ushtrimet e bibliotekës, gjendja e programit dhe recetat e slotit', async () => {
+    const { store } = setup()
+    expect((await store.put('body_measurements', { date: '2026-11-30', weight_kg: 80 })).id).toBe(await naturalId(['body_measurements', USER, '2026-11-30']))
+    expect((await store.put('supplement_logs', { supplement_id: SUPPLEMENT, date: '2026-11-30', timing: 'breakfast', taken_at: '2026-11-30T08:00:00.000Z' })).id).toBe(
+      await naturalId(['supplement_logs', SUPPLEMENT, '2026-11-30', 'breakfast']),
+    )
+    expect((await store.put('exercises', { library_id: 'Barbell_Bench_Press', name: 'Bench Press', equipment: 'barbell' })).id).toBe(await naturalId(['exercises', USER, 'Barbell_Bench_Press']))
+    expect((await store.put('program_state', { program_id: PROGRAM, run: 1, week: 1 })).id).toBe(await naturalId(['program_state', PROGRAM]))
+    expect((await store.put('slot_prescriptions', { program_id: PROGRAM, slot_id: SLOT, block_id: BLOCK, week: 2, sets: 3 })).id).toBe(await naturalId(['slot_prescriptions', SLOT, BLOCK, 2]))
+    expect((await store.put('slot_prescriptions', { program_id: PROGRAM, slot_id: SLOT, block_id: null, week: null, sets: 4 })).id).toBe(await naturalId(['slot_prescriptions', SLOT, '', '']))
+  })
+
+  it('dy telefona marrin të njëjtën id; një ushtrim pa library_id merr id të rastit', async () => {
+    const phone = setup()
+    const other = setup()
+    const values = { date: '2026-11-30', weight_kg: 80 }
+    expect((await phone.store.put('body_measurements', values)).id).toBe((await other.store.put('body_measurements', { ...values, weight_kg: 81 })).id)
+    const own = await phone.store.put('exercises', { library_id: null, name: 'My curl', equipment: 'dumbbell' })
+    expect(own.id).not.toBe(await naturalId(['exercises', USER, '']))
+  })
+
+  it('i njëjti çelës pa id ndryshon rreshtin që ekziston, nuk krijon një të dytë', async () => {
+    const { db, store, tick } = setup()
+    const first = await store.put('body_measurements', { date: '2026-11-30', weight_kg: 80, waist_cm: 84 })
+    tick()
+    const second = await store.put('body_measurements', { date: '2026-11-30', weight_kg: 79 })
+    expect(second.id).toBe(first.id)
+    expect(second).toMatchObject({ weight_kg: 79, waist_cm: 84 })
+    expect(await db.body_measurements.count()).toBe(1)
+  })
+
+  it('një rresht i fshirë me të njëjtin çelës ringjallet si rresht i ri: fushat e vjetra nuk kthehen', async () => {
+    const { db, store, tick } = setup()
+    const values = { supplement_id: SUPPLEMENT, date: '2026-11-30', timing: 'breakfast', taken_at: '2026-11-30T08:00:00.000Z' }
+    const taken = await store.put('supplement_logs', { ...values, amount: 2 })
+    await db.supplement_logs.put({ ...taken, _dirty: CLEAN, _changed: undefined, _base: undefined })
+    tick()
+    await store.remove('supplement_logs', taken.id)
+    tick()
+    const again = await store.put('supplement_logs', { ...values, taken_at: '2026-11-30T08:00:02.000Z' })
+    expect(again.id).toBe(taken.id)
+    expect(again).toMatchObject({ deleted_at: null, amount: null, taken_at: '2026-11-30T08:00:02.000Z', _dirty: PENDING })
+    expect(await store.where('supplement_logs', 'date', '2026-11-30')).toHaveLength(1)
+    expect(again._changed).toEqual(expect.arrayContaining(['amount', 'deleted_at', 'taken_at']))
+  })
+
+  it('shumë rreshta njëherësh: një çelës që ekziston (edhe i fshirë) nuk e prish shtimin', async () => {
+    const { store, tick } = setup()
+    const rule = { program_id: PROGRAM, slot_id: SLOT, block_id: BLOCK, week: 1 }
+    const old = await store.put('slot_prescriptions', { ...rule, sets: 3, rest_seconds: 60 })
+    tick()
+    await store.remove('slot_prescriptions', old.id)
+    tick()
+    const rows = await store.insertMany('slot_prescriptions', [
+      { ...rule, sets: 5 },
+      { ...rule, week: 2, sets: 2 },
+    ])
+    expect(rows.map((row) => row.id)).toEqual([old.id, await naturalId(['slot_prescriptions', SLOT, BLOCK, 2])])
+    expect(await store.get('slot_prescriptions', old.id)).toMatchObject({ sets: 5, rest_seconds: null, deleted_at: null })
+    expect(await store.where('slot_prescriptions', 'slot_id', SLOT)).toHaveLength(2)
+  })
+
+  it('shumë rreshta njëherësh me të njëjtin çelës bëhen një: vlera e parë jo-null e çdo fushe (si motori)', async () => {
+    const { store } = setup()
+    // Shortcut to Size e ndan rregullin e një jave në dy: teknika në njërin, ushtrimi në tjetrin.
+    const rule = { program_id: PROGRAM, slot_id: SLOT, block_id: null, week: 2 }
+    const rows = await store.insertMany('slot_prescriptions', [
+      { ...rule, exercise_id: null, sets: 3, technique: { type: 'rest_pause' } },
+      { ...rule, exercise_id: 'e1', sets: 4, technique: null },
+    ])
+    expect(rows[0].id).toBe(rows[1].id)
+    expect(await store.where('slot_prescriptions', 'slot_id', SLOT)).toEqual([
+      expect.objectContaining({ exercise_id: 'e1', sets: 3, technique: { type: 'rest_pause' } }),
+    ])
+  })
+
+  it('id-ja e dhënë nga thirrësi mbetet (rreshtat ekzistues mbajnë id-në e tyre)', async () => {
+    const { store } = setup()
+    const id = '77777777-7777-4777-8777-777777777777'
+    expect((await store.put('body_measurements', { id, date: '2026-11-30', weight_kg: 80 })).id).toBe(id)
   })
 })

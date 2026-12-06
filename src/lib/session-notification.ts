@@ -3,6 +3,7 @@ import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type 
 import { workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
 import { dropWeight, weightStep } from '@/program/loads'
+import { formatWeightNumber, type WeightUnit, weightUnit } from '@/lib/weight-unit'
 import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from '@/program/next-set'
 import { restAfterSet, sessionProgress } from '@/program/session-progress'
 import type { PlannedSlot, SessionPlan, Technique, Tracking } from '@/program/types'
@@ -75,6 +76,8 @@ export interface NotificationTexts {
   repsRaise: string
   secondsLower: string
   secondsRaise: string
+  /** Njësia e peshës (V115): etiketa pranë peshës te njoftimi; pesha vjen e kthyer te `weight`. */
+  weightUnit: WeightUnit
   repsOne: string
   repsOther: string
   secondsOne: string
@@ -349,6 +352,7 @@ export function notificationTexts({ t }: Texts): NotificationTexts {
     repsRaise: t('notify.repsRaise'),
     secondsLower: t('notify.secondsLower'),
     secondsRaise: t('notify.secondsRaise'),
+    weightUnit: weightUnit.get(),
     repsOne: t('notify.reps', { count: 1 }),
     repsOther: t('notify.reps', { count: 2 }),
     secondsOne: t('notify.seconds', { count: 1 }),
@@ -388,7 +392,7 @@ export function notificationState(
       return {
         ...step,
         title,
-        weight: step.weightKg ? fmt.number(step.weightKg) : null,
+        weight: step.weightKg ? formatWeightNumber(fmt, step.weightKg, weightUnit.get()) : null,
         target: targetLine({ ...step, sets, needsWeight }, slot, texts),
         canSave: !needsWeight,
       }

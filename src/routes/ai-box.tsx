@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -791,9 +792,10 @@ const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.s
 /** Setet e një ushtrimi (bordi V22-Kutia-Setet): seanca, tabela, e1RM-ja me rekordin, ose pyetja për shtesën. */
 function ExerciseCard({ row, onExtra, onRemove }: { row: BoxExercise; onExtra: (accept: boolean) => void; onRemove: () => void }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const id = useId()
   const workout = t('box.sets.header', { date: capitalize(fmt.date(new Date(`${row.date}T12:00:00`))), workout: row.workoutLabel })
-  const kg = (value: number) => fmt.unit(value, 'kg', { minDigits: 1, maxDigits: 1 })
+  const kg = (value: number) => formatWeight(fmt, value, weightUnit, { minDigits: 1, maxDigits: 1 })
   const waiting = !row.slot && !row.extra
   return (
     <section aria-labelledby={id} className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-lg px-3.5 py-3', waiting && 'border-data')}>
@@ -822,7 +824,7 @@ function ExerciseCard({ row, onExtra, onRemove }: { row: BoxExercise; onExtra: (
           {row.sets.map((set, index) => (
             <tr key={index} className="border-t border-border">
               <td className="h-touch">{index + 1}</td>
-              <td>{set.weightKg === null ? t('box.sets.bodyweight') : fmt.unit(set.weightKg, 'kg')}</td>
+              <td>{set.weightKg === null ? t('box.sets.bodyweight') : formatWeight(fmt, set.weightKg, weightUnit)}</td>
               <td>{set.reps}</td>
               <td className={set.rir === null ? 'text-muted-foreground' : undefined}>{set.rir ?? '—'}</td>
             </tr>

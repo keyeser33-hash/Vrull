@@ -3,6 +3,7 @@ import type { I18n } from '@/i18n'
 import { programWeekLabel } from '@/i18n/domain'
 import { mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
+import { fromKg, type WeightUnit } from '@/lib/weight-unit'
 
 // Tekstet e javës (V43, SPEC §0.3c): data e javës, vlerat e qëllimeve dhe titulli i përmbledhjes, të
 // njëjta te Sot, te Qëllimet e javës, te përmbledhja dhe te karta për ndarje.
@@ -118,9 +119,9 @@ export const metGoals = (summary: Pick<WeekSummary, 'goals'>) =>
 /** "4:06": koha e seancave në orë dhe minuta. */
 export const hoursText = (minutes: number) => `${Math.floor(minutes / 60)}:${String(Math.round(minutes % 60)).padStart(2, '0')}`
 
-/** "+2,6" / "−0,4": ndryshimi me shenjë, një shifër pas presjes. */
-export function signedText({ fmt }: Pick<I18n, 'fmt'>, value: number): string {
-  const rounded = Math.round(value * 10) / 10
+/** "+2,5 kg" / "−1,1 lb": një ndryshim peshe nga kg në njësinë e zgjedhur (V115), me shenjë dhe njësinë. */
+export function signedWeightText({ fmt }: Pick<I18n, 'fmt'>, kg: number, unit: WeightUnit): string {
+  const rounded = Math.round(fromKg(kg, unit) * 10) / 10
   const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±'
-  return `${sign}${fmt.number(Math.abs(rounded), { minDigits: 1, maxDigits: 1 })}`
+  return `${sign}${fmt.unit(Math.abs(rounded), unit, { minDigits: 1, maxDigits: 1 })}`
 }

@@ -173,8 +173,9 @@ describe('të dhënat e v1 në v2', () => {
     await adoptSavedBackground(v2Store, createBackgroundStore())
     const [settingsAfter] = await v2.user_settings.toArray()
     expect(settingsAfter).toMatchObject({ language: 'sq', background: 'solid' })
-    const { language: _language, background: _background, updated_at: _updated, _dirty: _state, ...kept } = settingsAfter
-    const { updated_at: _updatedBefore, _dirty: _stateBefore, ...keptBefore } = settingsBefore
+    // Fushat lokale të sinkronizimit (`_changed`, `_base`, V119) ndryshojnë me shkrimin; kolonat e tjera jo.
+    const { language: _language, background: _background, updated_at: _updated, _dirty: _state, _changed: _changedAfter, _base: _baseAfter, ...kept } = settingsAfter
+    const { updated_at: _updatedBefore, _dirty: _stateBefore, _changed: _changedBefore, _base: _baseBefore, ...keptBefore } = settingsBefore
     expect(kept).toEqual(keptBefore)
     expect(await whatTheUserSees(v2Store, v2)).toEqual(seen)
     v2.close()

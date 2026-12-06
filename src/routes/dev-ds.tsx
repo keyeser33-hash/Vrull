@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useState } from 'react'
+import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { FactCard } from '@/components/ui/fact-card'
 import { Icon } from '@/components/ui/icons'
@@ -149,6 +150,14 @@ function ThemeShowcase({ theme }: { theme: Theme }) {
           <Button variant="secondary" ground="page" size="icon" aria-label="Foto e pjatës">
             <Icon name="kamera" size={22} />
           </Button>
+        </div>
+        <Button variant="danger" size="lg" className="w-full">
+          Fshi llogarinë
+        </Button>
+        <div className="flex items-center gap-3">
+          <Avatar name="Andi Krasniqi" className="size-11 text-[15px]" />
+          <Avatar name="Arbri" tone="strong" className="size-11 text-[15px]" />
+          <span className="type-body">Inicialet pa foto</span>
         </div>
         <div className="flex flex-col gap-3 rounded-xl bg-ember p-4 text-on-ember">
           <p className="m-0 type-title">Plotëso makrot</p>

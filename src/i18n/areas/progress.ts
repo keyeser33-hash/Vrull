@@ -42,7 +42,7 @@ export const sq = {
 
   // Pesha, matjet dhe fotot.
   'progress.weight': 'Pesha',
-  'progress.weightUnit': 'kg · mesatarja 7-ditore',
+  'progress.weightUnit': '{unit} · mesatarja 7-ditore',
   'progress.photosDetail': { one: '{count} foto · {date}', other: '{count} foto · {date}' },
   'progress.photosNone': 'Asnjë foto ende',
   'progress.noWeight': 'Pa peshë ende',
@@ -119,7 +119,7 @@ export const en: TranslationOf<typeof sq> = {
   'progress.week.streak': { one: 'Streak {count} week', other: 'Streak {count} weeks' },
 
   'progress.weight': 'Weight',
-  'progress.weightUnit': 'kg · 7-day average',
+  'progress.weightUnit': '{unit} · 7-day average',
   'progress.photosDetail': { one: '{count} photo · {date}', other: '{count} photos · {date}' },
   'progress.photosNone': 'No photos yet',
   'progress.noWeight': 'No weight yet',

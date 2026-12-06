@@ -8,6 +8,10 @@ import { createSupabaseRemote } from './remote-supabase'
 import { createSyncScheduler } from './scheduler'
 import { createLocalStore, DEVICE_TABLE } from './store'
 import { createCardRefresher, syncChangedData } from './card-refresh'
+import { cleanName } from '@/friends/card'
+import { settingsRow } from './settings-row'
+import { adoptSavedProfile } from './profile-card'
+import type { FeedbackRemote } from './feedback'
 import { cachedMyName, type FriendsRemote, myCardPayload, type RedeemProblem } from './friends'
 import { supabase } from './supabase'
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
@@ -21,12 +25,15 @@ import { createSync } from './sync'
 import { PENDING, REJECTED, TABLES } from './tables'
 import { currentI18n, language } from '@/i18n'
 import { planReminders, staleKeys } from '@/reminders/plan'
+import { profilePhone } from '@/lib/profile-phone'
 import { nativeReminderQueue, scheduleReminders } from '@/lib/reminders-native'
+import { DEFAULT_WEIGHT_UNIT, weightUnit } from '@/lib/weight-unit'
 import { localDate } from '@/lib/calendar'
 import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
 import { adoptSavedLanguage } from './language'
 import { adoptSavedBackground } from './background'
+import { adoptSavedWeightUnit } from './weight-unit'
 import { addPhoto, type Pose, photoData, type PhotoRef, type PhotoRemote, photoTimeline, removePhoto, uploadPendingPhotos } from './photos'
 import { addFormVideo, type FormVideoRef, formVideoData, type NewFormVideo, removeFormVideo, syncFormVideoFiles, type VideoRemote } from './form-videos'
 import { ensureSupplements } from './supplements'
@@ -36,6 +43,9 @@ import { upgradeShortcutToSize } from './training'
 import { type CachedCheck, createUpdater, type UpdateState } from '@/update/updater'
 import { watchUpdates } from '@/update/watch'
 import { safeStorage } from '@/lib/safe-storage'
+import { clearAccountPhoneKeys, createAccountRemote, type DeleteAccountResult, deleteAccount, markAccountDeleted, type SupabaseLike, wipeLocalData } from './account'
+import type { ExportFile } from './export'
+import { type RestoreResult, restoreExport } from './restore'
 import { createReleaseRemote } from './releases'
 import { nativeUpdater } from '@/lib/app-updater-native'
 
@@ -94,7 +104,9 @@ export async function startData() {
     },
     publish: async (name) => {
       const id = userId()
-      if (id) await friendsRemote.saveCard({ userId: id, name, payload: await myCardPayload(store) })
+      // Emri i Profilit (V116) fiton mbi kopjen e fundit të kartës, që një ndryshim pa internet të mos kthehet pas.
+      const saved = cleanName((await settingsRow(store))?.display_name)
+      if (id) await friendsRemote.saveCard({ userId: id, name: saved === '' ? name : saved, payload: await myCardPayload(store) })
     },
   })
   let seenSync = scheduler.getStatus().last?.at
@@ -531,7 +543,12 @@ export function useBackgroundSync(ready: boolean) {
   const { userId } = useAuth()
   useEffect(() => {
     if (!ready || !userId) return
-    const adopt = () => void adoptSavedBackground(store).catch(() => {})
+    // Fotoja e profilit (V116) dhe njësia e peshës (V115) ndjekin të njëjtin ritëm: nisja dhe çdo sinkronizim.
+    const adopt = () => {
+      void adoptSavedBackground(store).catch(() => {})
+      void adoptSavedProfile(store).catch(() => {})
+      void adoptSavedWeightUnit(store).catch(() => {})
+    }
     adopt()
     return scheduler.subscribe(() => {
       if (!scheduler.getStatus().syncing) adopt()
@@ -699,5 +716,58 @@ export const friendsRemote: FriendsRemote = {
   async restoreFriend(userId) {
     const { error } = await supabase.from('friend_removed').delete().eq('user_id', userId)
     if (error) throw new Error(error.code ?? 'friend_removed')
+  },
+}
+
+// Llogaria (V113, V114): fshirja dhe rikthimi nga eksporti. Remote-i i fshirjes përdor Storage dhe `rpc` të Supabase.
+const accountRemote = createAccountRemote(supabase as unknown as SupabaseLike)
+
+/** Fshin llogarinë (Storage → `delete_my_account` → baza lokale → dalja); ekrani thotë gabimet me fjalë. */
+export function deleteMyAccount(): Promise<DeleteAccountResult> {
+  const state = auth.getState()
+  return deleteAccount(accountRemote, {
+    userId: state.userId ?? '',
+    isAdmin: state.admin,
+    wipeLocal: async () => {
+      markAccountDeleted()
+      await wipeLocalData(db, () => auth.signOut())
+      // Kopjet e llogarisë jashtë bazës, dëgjuesit e tyre dhe rikujtuesit e vendosur në telefon.
+      clearAccountPhoneKeys()
+      profilePhone.setAvatar(null)
+      profilePhone.setName(null)
+      weightUnit.set(DEFAULT_WEIGHT_UNIT)
+      await scheduleReminders([]).catch(() => {})
+    },
+  })
+}
+
+/** Rikthen një eksport te baza lokale (vetëm bashkon) dhe nis dërgimin e rreshtave të rikthyer. */
+export async function restoreFromExport(file: ExportFile): Promise<RestoreResult> {
+  const id = userId()
+  if (!id) throw new Error('Pa përdorues: hyr në llogari para se të rikthesh.')
+  const result = await restoreExport(db, file, { userId: id, now: () => store.now() })
+  // Ekranet rilexojnë pas një shkrimi te store-i; rikthimi shkruan drejt bazës, ndaj e njoftojmë me një vlerë të telefonit.
+  await store.writeDevice('restored_at', store.now().toISOString())
+  void scheduler.syncNow()
+  return result
+}
+
+/**
+ * Sugjerimet (V117): `insert` direkt kur ka internet (RLS: secili shton vetëm për veten, `user_id` vihet nga serveri);
+ * lista dhe "lexuar" vetëm për adminin.
+ */
+export const feedbackRemote: FeedbackRemote = {
+  async send(entry) {
+    const { error } = await supabase.from('feedback').insert(entry)
+    if (error) throw new Error(error.code ?? 'feedback')
+  },
+  async list() {
+    const { data, error } = await supabase.from('feedback').select('id, kind, body, app_version, diagnostics, created_at, read_at').order('created_at', { ascending: false }).limit(200)
+    if (error) throw new Error(error.code ?? 'feedback')
+    return data ?? []
+  },
+  async markRead(id, at) {
+    const { error } = await supabase.from('feedback').update({ read_at: at }).eq('id', id)
+    if (error) throw new Error(error.code ?? 'feedback')
   },
 }

@@ -34,6 +34,9 @@ import * as shopping from './areas/shopping'
 import * as superset from './areas/superset'
 import * as swap from './areas/swap'
 import * as cardio from './areas/cardio'
+import * as account from './areas/account'
+import * as profile from './areas/profile'
+import * as units from './areas/units'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -145,6 +148,7 @@ const base: TranslationOf<typeof sqBase> = {
   'settings.restTimer': 'Rest timer',
   'settings.batteryUnrestricted': 'Battery unrestricted',
   'settings.removeBatteryLimit': 'Remove battery restriction',
+  'settings.accountGroup': 'Account and help',
   'settings.sync': 'Sync',
   'settings.syncNow': 'Sync now',
   'settings.export': 'Export your data',
@@ -163,7 +167,7 @@ const base: TranslationOf<typeof sqBase> = {
 
   'profile.weight': 'Weight',
   'profile.weightSaved': 'Saved as today’s measurement. Your weight history is in Progress.',
-  'profile.weightInvalid': 'Enter a weight between 30 and 300 kg, e.g. 80.5.',
+  'profile.weightInvalid': 'Enter a weight between {min} and {max} {unit}, e.g. {example}.',
   'profile.daysInvalid': 'Choose at least one training day.',
   'profile.daysHint': 'The programme order does not change: it moves on when you finish a workout.',
   'profile.trainingTime': 'Training time',
@@ -244,14 +248,14 @@ const base: TranslationOf<typeof sqBase> = {
   'update.failure.install': 'Android did not install the update. Try again.',
 
   'ui.ai': 'Explained by AI',
-  'ui.stepper.summary': { one: '{weight} kg, {count} rep', other: '{weight} kg, {count} reps' },
+  'ui.stepper.summary': { one: '{weight} {unit}, {count} rep', other: '{weight} {unit}, {count} reps' },
   'ui.stepper.labelled': '{label}: {summary}',
   'ui.stepper.repsUnit': { one: 'rep', other: 'reps' },
-  'ui.stepper.lowerWeight': 'Decrease weight by {step} kg',
-  'ui.stepper.raiseWeight': 'Increase weight by {step} kg',
+  'ui.stepper.lowerWeight': 'Decrease weight by {step} {unit}',
+  'ui.stepper.raiseWeight': 'Increase weight by {step} {unit}',
   'ui.stepper.lowerReps': 'Decrease reps',
   'ui.stepper.raiseReps': 'Increase reps',
-  'ui.stepper.editWeight': 'Type the weight, {weight} kg',
+  'ui.stepper.editWeight': 'Type the weight, {weight} {unit}',
   'ui.stepper.editReps': 'Type the reps, {reps}',
   'ui.rir.legend': 'Reps in reserve (RIR)',
   'ui.rir.orMore': '{value} or more',
@@ -324,4 +328,7 @@ export const en: Translation = {
   ...superset.en,
   ...swap.en,
   ...cardio.en,
+  ...account.en,
+  ...profile.en,
+  ...units.en,
 }

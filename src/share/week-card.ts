@@ -1,4 +1,5 @@
 import type { WeekSummary } from '@/data/weekly-goals'
+import { formatWeight, weightUnit } from '@/lib/weight-unit'
 import type { I18n } from '@/i18n'
 import { programWeekLabel } from '@/i18n/domain'
 import { goalCells, summaryTitle, weekRangeText } from '@/routes/week-format'
@@ -52,7 +53,7 @@ export function weekCardContent(summary: WeekCardSummary, i18n: Pick<I18n, 't' |
     { value: fmt.number(records.count), label: t('week.card.records', { count: records.count }) },
     { value: fmt.number(summary.streak), label: t('week.card.streak', { count: summary.streak }) },
   ]
-  const footer = [options.programme, top ? t('week.card.topRecord', { exercise: top.name, kg: fmt.unit(top.e1rmKg, 'kg', { maxDigits: 1 }) }) : null].filter(Boolean).join(' · ')
+  const footer = [options.programme, top ? t('week.card.topRecord', { exercise: top.name, kg: formatWeight(fmt, top.e1rmKg, weightUnit.get(), { maxDigits: 1 }) }) : null].filter(Boolean).join(' · ')
   const label = summary.programWeek ? programWeekLabel(t, summary.programWeek) : null
   // Titulli pa matësit e ushqimit dhe ujit: "e plotë" mbetet, sepse thotë vetëm që u arritën qëllimet.
   const title = summaryTitle(i18n, { goals: { ...summary.goals, food: null, water: null }, programWeek: summary.programWeek })

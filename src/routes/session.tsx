@@ -13,7 +13,8 @@ import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, t
 import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
-import { dropWeight, type HistorySet, type Reference, reference, type WeightBasis, weightStep } from '@/program/loads'
+import { dropWeight, type HistorySet, type Reference, reference, type WeightBasis } from '@/program/loads'
+import { formatWeight, formatWeightNumber, stepKg, stepWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
 import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues } from '@/program/next-set'
@@ -452,11 +453,14 @@ function ActiveSession({
   // (`program/next-set.ts`). Pesha e setit të parë: rreshti i "Peshave të javës", përndryshe propozimi i §7.
   const active = viewing === null
   const tracking: Tracking = exercise?.tracking ?? 'weight_reps'
-  const step = exercise ? weightStep(exercise.equipment, history.weightSteps) : 2.5
+  const weightUnit = useWeightUnit()
+  // Hapi në njësinë e zgjedhur (stepper-i) dhe në kg (drop set-i): 2,5 kg ose 5 lb për shufrën (V115).
+  const step = exercise ? weightStep(exercise.equipment, weightUnit, history.weightSteps) : weightUnit === 'lb' ? 5 : 2.5
+  const dropStepKg = exercise ? stepKg(exercise.equipment, weightUnit, history.weightSteps) : 2.5
   const lastSaved = slot ? lastInSlot(sets, slot) : undefined
   const week = slot ? weights.get(slot.slotId) : undefined
   const drop = (base: number) =>
-    slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, step) : null
+    slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg) : null
   const proposed: SetValues | null = !slot
     ? null
     : segment
@@ -818,6 +822,7 @@ function SetView({
   onSkipSegment?: () => void
 }) {
   const texts = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = texts
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -860,14 +865,14 @@ function SetView({
           repsCaption={range && !segment ? t('session.table.repsTarget', { range }) : undefined}
           canLowerWeight={weightKg > 0}
           canLowerReps={reps > 1}
-          onWeightStep={(direction) => setWeight((value) => clamp(value + direction * step))}
+          onWeightStep={(direction) => setWeight((value) => clamp(stepWeight(value, direction, step, weightUnit)))}
           onRepsStep={(direction) => setReps((value) => clamp(value + direction))}
           onEditWeight={() => edit('pesha')}
           onEditReps={() => edit('perseritjet')}
         />
       )}
       {!timed && weekKg !== null && weekKg !== weightKg ? (
-        <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: fmt.unit(weekKg, 'kg') })}</p>
+        <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: formatWeight(fmt, weekKg, weightUnit) })}</p>
       ) : null}
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
@@ -1053,6 +1058,7 @@ function ActiveHeader({
   tracking: Tracking
 }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const value = previousText(previous, tracking, fmt)
   const diff = weightKg && previous?.weightKg ? Math.round((weightKg - previous.weightKg) * 100) / 100 : 0
   const label = segment
@@ -1069,7 +1075,7 @@ function ActiveHeader({
               {' · '}
               <span className="font-semibold text-data">
                 {diff > 0 ? '+' : '−'}
-                {fmt.unit(Math.abs(diff), 'kg')}
+                {formatWeight(fmt, Math.abs(diff), weightUnit)}
               </span>
             </>
           ) : null}
@@ -1085,9 +1091,10 @@ function ActiveHeader({
  */
 function SetHints({ previous, basis, range, hint }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const choose = !previous ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
   if (!choose && !hint) return null
-  const e1rm = hint ? fmt.unit(hint.e1rmKg, 'kg', { maxDigits: 1 }) : ''
+  const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
@@ -1301,6 +1308,7 @@ function RestView({
   onSave: () => void
 }) {
   const texts = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = texts
   const size = 168
   const radius = 76
@@ -1370,8 +1378,8 @@ function RestView({
               <span className="type-label text-muted-foreground">{thenLabel}</span>
               {next.weightKg && target ? (
                 <span className="tabular-nums">
-                  <span className="font-display text-xl font-bold">{fmt.number(next.weightKg)}</span>{' '}
-                  <span className="text-sm text-muted-foreground">{t('session.rest.loadTail', { target })}</span>
+                  <span className="font-display text-xl font-bold">{formatWeightNumber(fmt, next.weightKg, weightUnit)}</span>{' '}
+                  <span className="text-sm text-muted-foreground">{t('session.rest.loadTail', { target, unit: weightUnit })}</span>
                 </span>
               ) : target ? (
                 <span className="font-display text-xl font-bold tabular-nums">{target}</span>
@@ -1427,9 +1435,10 @@ function RestSave({ label, onSave }: { label: string; onSave: () => void }) {
 /** Ushtrimi i ri pas pushimit (bordi "Pushimi · ushtrimi i ri"): "Pastaj", emri, seti, lëvizja me tempon dhe 3 sinjalet. */
 function NewExerciseCard({ next, target }: { next: RestNext; target: string | null }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const exercise = next.exercise
   const { guide, cues, hasMotion } = useSessionGuide(exercise ?? undefined)
-  const load = next.weightKg && target ? `${fmt.unit(next.weightKg, 'kg')} × ${target}` : target
+  const load = next.weightKg && target ? `${formatWeight(fmt, next.weightKg, weightUnit)} × ${target}` : target
   return (
     <section aria-labelledby="rest-next-title" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-3')}>
       <div className="flex flex-col gap-0.5">
@@ -1476,6 +1485,7 @@ function EditSavedSet({
   record: boolean
   onClose: () => void
 }) {
+  const weightUnit = useWeightUnit()
   const exercise = snapshot.exercises[set.exerciseId]
   const target = snapshot.plan.slots.find((slot) => slot.slotId === set.slotId)?.target
   return (
@@ -1483,7 +1493,7 @@ function EditSavedSet({
       key={set.id}
       set={{ id: set.id, setNumber: set.setNumber, weightKg: set.weightKg, reps: set.reps, rir: set.rir, record }}
       description={exercise?.name ?? ''}
-      step={exercise ? weightStep(exercise.equipment, history.weightSteps) : 2.5}
+      step={exercise ? weightStep(exercise.equipment, weightUnit, history.weightSteps) : weightUnit === 'lb' ? 5 : 2.5}
       showRir={set.rir !== null || (target?.kind === 'reps' && target.rir !== undefined)}
       history={history.sets}
       onClose={onClose}

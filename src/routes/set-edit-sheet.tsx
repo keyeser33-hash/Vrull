@@ -8,6 +8,7 @@ import { store } from '@/data/app-data'
 import { editSet } from '@/data/history'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { formatWeight, shownWeight, stepWeight, toKg, type WeightUnit, useWeightUnit } from '@/lib/weight-unit'
 import type { HistorySet } from '@/program/loads'
 import { previewEdit } from '@/progress/history'
 
@@ -17,7 +18,6 @@ import { previewEdit } from '@/progress/history'
 
 const MAX_WEIGHT = 500
 const MAX_REPS = 200
-const roundWeight = (value: number) => Math.round(value * 100) / 100
 
 /** Seti që ndryshohet: vlerat e ruajtura dhe nëse ishte rekord në kohën e vet. */
 export interface EditableSet {
@@ -40,7 +40,7 @@ export function EditSetSheet({
   set: EditableSet
   /** "Bench Press · e diel, 8 nëntor" te historiku; emri i ushtrimit te seanca. */
   description: string
-  /** Hapi i peshës së pajisjes (`weightStep`). */
+  /** Hapi i peshës së pajisjes në njësinë e zgjedhur (`weightStep`). */
   step: number
   /** RIR-i zgjidhet kur seti e ka, ose kur receta e kërkon. */
   showRir: boolean
@@ -49,6 +49,7 @@ export function EditSetSheet({
   onClose: () => void
 }) {
   const { t, fmt } = useI18n()
+  const unit = useWeightUnit()
   const [weight, setWeight] = useState(set.weightKg ?? 0)
   const [reps, setReps] = useState(set.reps ?? 1)
   const [rir, setRir] = useState<number | null>(set.rir)
@@ -59,12 +60,12 @@ export function EditSetSheet({
   const weightKg = set.weightKg === null && weight === 0 ? null : weight
   const changed = weightKg !== set.weightKg || reps !== set.reps || rir !== set.rir
   const preview = previewEdit(history, set.id, { weightKg, reps, rir })
-  const value = preview.e1rmKg === null ? null : fmt.unit(preview.e1rmKg, 'kg', { minDigits: 1, maxDigits: 1 })
+  const value = preview.e1rmKg === null ? null : formatWeight(fmt, preview.e1rmKg, unit, { minDigits: 1, maxDigits: 1 })
   const previewText =
     value === null
       ? t('history.edit.noE1rm')
       : preview.record
-        ? t('history.edit.previewRecord', { value, gain: `+${fmt.unit(preview.record.gainKg, 'kg', { minDigits: 1, maxDigits: 1 })}` })
+        ? t('history.edit.previewRecord', { value, gain: `+${formatWeight(fmt, preview.record.gainKg, unit, { minDigits: 1, maxDigits: 1 })}` })
         : `${t('history.edit.preview', { value })}${set.record ? ` · ${t('history.edit.loseRecord')}` : ''}`
 
   async function save() {
@@ -97,7 +98,7 @@ export function EditSetSheet({
         weightStep={step}
         canLowerWeight={weight > 0}
         canLowerReps={reps > 1}
-        onWeightStep={(direction) => setWeight((current) => Math.min(MAX_WEIGHT, Math.max(0, roundWeight(current + direction * step))))}
+        onWeightStep={(direction) => setWeight((current) => Math.min(MAX_WEIGHT, stepWeight(current, direction, step, unit)))}
         onRepsStep={(direction) => setReps((current) => Math.min(MAX_REPS, Math.max(1, current + direction)))}
         onEditWeight={() => setTyping('weight')}
         onEditReps={() => setTyping('reps')}
@@ -106,7 +107,8 @@ export function EditSetSheet({
         <TypeValue
           key={typing}
           kind={typing}
-          initial={typing === 'weight' ? fmt.number(weight) : String(reps)}
+          unit={unit}
+          initial={typing === 'weight' ? fmt.number(shownWeight(weight, unit)) : String(reps)}
           onApply={(next) => {
             if (typing === 'weight') setWeight(next)
             else setReps(next)
@@ -128,7 +130,7 @@ export function EditSetSheet({
 }
 
 /** Prekja e numrit te stepper-i: pesha ose përsëritjet me tastierën numerike. */
-function TypeValue({ kind, initial, onApply }: { kind: 'weight' | 'reps'; initial: string; onApply: (value: number) => void }) {
+function TypeValue({ kind, unit, initial, onApply }: { kind: 'weight' | 'reps'; unit: WeightUnit; initial: string; onApply: (value: number) => void }) {
   const { t, fmt } = useI18n()
   const id = useId()
   const [text, setText] = useState(initial.replace(/\s/g, ''))
@@ -137,20 +139,22 @@ function TypeValue({ kind, initial, onApply }: { kind: 'weight' | 'reps'; initia
     event.preventDefault()
     const normalized = text.trim().replace(',', '.')
     const value = Number(normalized)
+    // Pesha shkruhet në njësinë e zgjedhur dhe hyn si kg (V115).
+    const maxShown = shownWeight(MAX_WEIGHT, unit)
     const ok =
       kind === 'weight'
-        ? /^\d{1,3}(\.\d{1,2})?$/.test(normalized) && value <= MAX_WEIGHT
+        ? /^\d{1,4}(\.\d{1,2})?$/.test(normalized) && value <= maxShown
         : /^\d{1,3}$/.test(normalized) && value >= 1 && value <= MAX_REPS
     if (!ok) {
-      setError(kind === 'weight' ? t('history.edit.invalidWeight', { max: MAX_WEIGHT, example: fmt.number(62.5) }) : t('history.edit.invalidReps', { max: MAX_REPS }))
+      setError(kind === 'weight' ? t('history.edit.invalidWeight', { max: shownWeight(MAX_WEIGHT, unit), unit, example: fmt.number(unit === 'lb' ? 137.5 : 62.5) }) : t('history.edit.invalidReps', { max: MAX_REPS }))
       return
     }
-    onApply(value)
+    onApply(kind === 'weight' ? toKg(value, unit) : value)
   }
   return (
     <form onSubmit={apply} noValidate className="flex flex-col gap-1.5">
       <label htmlFor={id} className="type-caption font-medium">
-        {kind === 'weight' ? t('history.edit.weight') : t('history.edit.reps')}
+        {kind === 'weight' ? t('history.edit.weight', { unit }) : t('history.edit.reps')}
       </label>
       <div className="flex gap-2">
         <input

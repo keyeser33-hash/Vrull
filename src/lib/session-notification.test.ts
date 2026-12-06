@@ -4,6 +4,7 @@ import { createLocalStore, type LocalStore } from '@/data/store'
 import { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } from '@/data/training'
 import { changeWeekWeight, weekWeightsView, workoutWeights } from '@/data/week-weights'
 import { currentI18n, language } from '@/i18n'
+import { weightUnit } from '@/lib/weight-unit'
 import {
   applyNotificationAction,
   createSessionNotifier,
@@ -164,6 +165,22 @@ describe('njoftimi i seancës: çfarë tregon', () => {
     expect(state.texts).toMatchObject({ save: 'Ruaj setin', edit: 'Ndrysho', skipRest: 'Kapërce pushimin', restEnds: 'Pushimi mbaron për %s' })
     // Rreshti i muzikës (V29): native-i e vizaton vetë kur ndërrohet kënga, me tekstet e gjendjes së fundit.
     expect(state.texts).toMatchObject({ musicPlay: 'Luaj', musicPause: 'Pauzë', musicNext: 'Kënga tjetër', musicPrevious: 'Kënga e mëparshme', musicUntitled: 'Kënga pa titull' })
+  })
+
+  it('me lb (V115) pesha vjen e kthyer dhe etiketa e njësisë shkon te native-i; seti mbetet në kg', async () => {
+    weightUnit.set('lb')
+    try {
+      const { store, bench } = await openSessionAtWeekTwo()
+      const { week } = (await weekWeightsView(store))!
+      await changeWeekWeight(store, week, bench.slotId, 65)
+      const fake = fakePort()
+      await notifier(store, fake.port).sync()
+      const state = fake.last()!
+      expect(state.texts.weightUnit).toBe('lb')
+      expect(state.steps[0]).toMatchObject({ weightKg: 65, weight: '143,3' })
+    } finally {
+      weightUnit.set('kg')
+    }
   })
 
   it('pesha e ndryshuar te "Peshat e javës" është pesha e njoftimit', async () => {

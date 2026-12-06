@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { formatWeight, fromKg, shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Tone } from '@/body/model-math'
 import { BackHeader } from '@/components/layout/page'
@@ -14,7 +15,7 @@ import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
 import { isDayBefore, stepValue } from '@/progress/measure-form'
-import { metricByKey, type MetricKey, parseMetric } from '@/progress/metrics'
+import { metricByKey, type MetricKey, type MetricParse, parseMetric } from '@/progress/metrics'
 import { oneDecimal, signedDecimal } from './body-format'
 
 // Shto matjen (SPEC §8, V2-E1-14; bordi "Trupi · Shto matjen"). Data (sot, ose një ditë tjetër nga
@@ -72,14 +73,29 @@ export function MeasurePage() {
 function MeasureForm({ date, today, context, onDate }: { date: string; today: string; context: MeasureContext; onDate: (date: string) => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
+  const weightUnit = useWeightUnit()
   const navigate = useNavigate()
   const location = useLocation()
   const { saved, previous } = context
-  const text = (value: number | null | undefined) => (typeof value === 'number' ? oneDecimal(i18n, value) : '')
+  // Pesha e trupit shkruhet në njësinë e zgjedhur (V115) dhe ruhet në kg; perimetrat mbeten cm.
+  const shown = (key: MetricKey, value: number) => (key === 'weight_kg' ? shownWeight(value, weightUnit) : value)
+  const text = (key: MetricKey, value: number | null | undefined) => (typeof value === 'number' ? oneDecimal(i18n, shown(key, value)) : '')
+  const parseKey = (key: MetricKey, input: string): MetricParse => {
+    const metric = metricByKey(key)!
+    if (key !== 'weight_kg' || weightUnit === 'kg') return parseMetric(metric, input)
+    const trimmed = input.trim().replace(',', '.')
+    if (trimmed === '') return { ok: true, value: null }
+    // Pesha e pandryshuar mbetet siç ishte në kg (80,0 kg → 176,4 lb → përsëri 80,0), pa u zhvendosur nga rrumbullakimi.
+    const original = [saved?.weight_kg, previous.weight_kg?.value].find((value): value is number => typeof value === 'number' && text('weight_kg', value) === input.trim())
+    if (original !== undefined) return { ok: true, value: original }
+    const kg = toKg(Number(trimmed), weightUnit)
+    if (!/^\d+(\.\d+)?$/.test(trimmed) || kg < metric.min || kg > metric.max) return { ok: false, error: '' }
+    return { ok: true, value: kg }
+  }
   // Matja e re merr vlerat e fundit; data që ka matje mban vetëm të sajat.
   const [texts, setTexts] = useState<Partial<Record<MetricKey, string>>>(() =>
     Object.fromEntries(
-      (['weight_kg', ...MAIN.map((field) => field.key), ...MORE.map((field) => field.key)] as MetricKey[]).map((key) => [key, text(saved ? saved[key] : previous[key]?.value)]),
+      (['weight_kg', ...MAIN.map((field) => field.key), ...MORE.map((field) => field.key)] as MetricKey[]).map((key) => [key, text(key, saved ? saved[key] : previous[key]?.value)]),
     ),
   )
   const [more, setMore] = useState(() => Boolean(saved && MORE.some((field) => typeof saved[field.key] === 'number')))
@@ -89,7 +105,7 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
   const prefilledFrom = saved ? null : MAIN.map((field) => previous[field.key]?.date).filter((value): value is string => Boolean(value)).sort().at(-1)
 
   const valueOf = (key: MetricKey) => {
-    const parsed = parseMetric(metricByKey(key)!, texts[key] ?? '')
+    const parsed = parseKey(key, texts[key] ?? '')
     return parsed.ok ? parsed.value : null
   }
   const change = (key: MetricKey, next: string) => {
@@ -101,6 +117,16 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
     })
   }
   const step = (key: MetricKey, direction: -1 | 1) => {
+    if (key === 'weight_kg' && weightUnit === 'lb') {
+      // Hapi 0,1 në lb: nga numri i shfaqur, jo nga kg.
+      const metric = metricByKey(key)!
+      const from = valueOf(key) ?? previous[key]?.value ?? null
+      if (from === null) return
+      const next = Math.round((fromKg(from, weightUnit) + direction * STEP) * 10) / 10
+      const kg = Math.min(metric.max, Math.max(metric.min, toKg(next, weightUnit)))
+      change(key, oneDecimal(i18n, shownWeight(kg, weightUnit)))
+      return
+    }
     const next = stepValue(metricByKey(key)!, valueOf(key), previous[key]?.value ?? null, direction)
     if (next !== null) change(key, oneDecimal(i18n, next))
   }
@@ -112,8 +138,9 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
     const problems: typeof errors = {}
     for (const key of visible) {
       const metric = metricByKey(key)!
-      const parsed = parseMetric(metric, texts[key] ?? '')
-      if (!parsed.ok) problems[key] = t('measure.range', { name: labelOf(key), min: metric.min, max: metric.max, unit: metric.unit })
+      const parsed = parseKey(key, texts[key] ?? '')
+      const isWeight = key === 'weight_kg'
+      if (!parsed.ok) problems[key] = t('measure.range', { name: labelOf(key), min: shown(key, metric.min), max: shown(key, metric.max), unit: isWeight ? weightUnit : metric.unit })
       // Te një matje e re ruhen vetëm fushat me vlerë; te një datë që ka matje, fusha bosh e fshin.
       else if (parsed.value !== null || saved) values[key] = parsed.value
     }
@@ -130,10 +157,10 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
   const deltaLine = (key: MetricKey, unit: string): ReactNode => {
     const before = previous[key]
     if (!before) return t('measure.none')
-    const last = t('measure.last', { date: fmt.date(day(before.date), { weekday: false }), value: oneDecimal(i18n, before.value) })
+    const last = t('measure.last', { date: fmt.date(day(before.date), { weekday: false }), value: oneDecimal(i18n, shown(key, before.value)) })
     const current = valueOf(key)
     if (current === null) return last
-    const delta = Math.round((current - before.value) * 10) / 10
+    const delta = Math.round((shown(key, current) - shown(key, before.value)) * 10) / 10
     return (
       <>
         {last} ·{' '}
@@ -315,6 +342,7 @@ function WeightCard({
   onStep: (direction: -1 | 1) => void
 }) {
   const i18n = useI18n()
+  const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
   const id = useId()
   const helpId = useId()
@@ -322,12 +350,12 @@ function WeightCard({
   const before = context.previous.weight_kg
   const yesterday = before ? isDayBefore(before.date, date) : false
   const when = before ? fmt.date(day(before.date), { weekday: false }) : ''
-  const kg = (number: number) => fmt.unit(number, 'kg', { minDigits: 1, maxDigits: 1 })
+  const kg = (number: number) => formatWeight(fmt, number, weightUnit, { minDigits: 1, maxDigits: 1 })
   const comparison = (() => {
     if (!before || current === null) return null
-    const delta = Math.round((current - before.value) * 10) / 10
+    const delta = Math.round((shownWeight(current, weightUnit) - shownWeight(before.value, weightUnit)) * 10) / 10
     if (delta === 0) return yesterday ? t('measure.sameYesterday') : t('measure.sameOn', { date: when })
-    const signed = `${signedDecimal(i18n, delta)} kg`
+    const signed = `${signedDecimal(i18n, delta)} ${weightUnit}`
     return yesterday ? t('measure.diffYesterday', { delta: signed }) : t('measure.diffOn', { delta: signed, date: when })
   })()
   const help = before
@@ -346,7 +374,7 @@ function WeightCard({
         ) : null}
       </div>
       <div className="grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-2">
-        <StepButton label={t('ui.stepper.lowerWeight', { step: STEP })} onClick={() => onStep(-1)} large>
+        <StepButton label={t('ui.stepper.lowerWeight', { step: STEP, unit: weightUnit })} onClick={() => onStep(-1)} large>
           −{fmt.number(STEP)}
         </StepButton>
         <div className="flex flex-col items-center">
@@ -364,10 +392,10 @@ function WeightCard({
             )}
           />
           <span aria-hidden className="type-body text-muted-foreground">
-            kg
+            {weightUnit}
           </span>
         </div>
-        <StepButton label={t('ui.stepper.raiseWeight', { step: STEP })} onClick={() => onStep(1)} large>
+        <StepButton label={t('ui.stepper.raiseWeight', { step: STEP, unit: weightUnit })} onClick={() => onStep(1)} large>
           +{fmt.number(STEP)}
         </StepButton>
       </div>

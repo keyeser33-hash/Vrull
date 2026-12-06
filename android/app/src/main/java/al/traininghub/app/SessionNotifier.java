@@ -380,7 +380,9 @@ final class SessionNotifier {
             String weight = step.isNull("weight") ? null : step.optString("weight");
             String target = step.isNull("target") ? null : step.optString("target");
             String title = step.optString("title");
-            String summary = (weight == null ? "" : weight + " kg × ") + count + " " + unit;
+            // Njësia e peshës (V115) vjen nga JS-i bashkë me peshën e kthyer; njoftimet e vjetra pa të mbeten në kg.
+            String weightUnit = texts.optString("weightUnit", "kg");
+            String summary = (weight == null ? "" : weight + " " + weightUnit + " × ") + count + " " + unit;
             boolean canSave = step.optBoolean("canSave");
 
             for (RemoteViews views : new RemoteViews[] { small, big }) views.setTextViewText(R.id.title, title);
@@ -389,6 +391,7 @@ final class SessionNotifier {
             big.setViewVisibility(R.id.weight_unit, weight == null ? View.GONE : View.VISIBLE);
             big.setViewVisibility(R.id.times, weight == null ? View.GONE : View.VISIBLE);
             big.setTextViewText(R.id.weight, weight == null ? "" : weight);
+            big.setTextViewText(R.id.weight_unit, weightUnit);
             big.setTextViewText(R.id.count, String.valueOf(count));
             big.setTextViewText(R.id.count_unit, unit);
             big.setContentDescription(R.id.numbers, summary);

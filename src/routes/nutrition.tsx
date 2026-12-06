@@ -20,7 +20,8 @@ import { shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { planCard } from '@/lib/plan-card'
 import type { MealKey } from '@/nutrition/meals'
-import { JIM_RANGE_KG } from '@/nutrition/targets'
+import { jimRange } from '@/nutrition/targets'
+import { useWeightUnit } from '@/lib/weight-unit'
 import { FoodFactCard } from './learn-cards'
 import { useFoodFact } from './learn-hooks'
 
@@ -198,6 +199,7 @@ function CloseDayLink({ day }: { day: NutritionDay }) {
 /** Objektivat · Plani im · Oraret në një rresht; ftesa te kalkulatori dhe shënimet e planit të Jimit poshtë. */
 function PlanLinks({ day }: { day: NutritionDay }) {
   const { t } = useI18n()
+  const weightUnit = useWeightUnit()
   const link =
     'flex h-12 min-w-0 items-center justify-center rounded-md border border-border px-2 text-center text-sm leading-5 font-semibold transition-transform duration-100 ease-out hover:bg-surface motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
   return (
@@ -230,7 +232,7 @@ function PlanLinks({ day }: { day: NutritionDay }) {
       {day.targetsSource === 'jim' ? (
         <p className="text-xs leading-4 text-muted-foreground">{t('food.proteinNote', { jimLow: 3.3, jimHigh: 4.1, studyLow: 1.6, studyHigh: 2.2 })}</p>
       ) : null}
-      {day.outsideJimRange ? <p className="text-xs leading-4 text-muted-foreground">{t('food.outsideJim', { min: JIM_RANGE_KG.min, max: JIM_RANGE_KG.max })}</p> : null}
+      {day.outsideJimRange ? <p className="text-xs leading-4 text-muted-foreground">{t('food.outsideJim', { ...jimRange(weightUnit), unit: weightUnit })}</p> : null}
     </div>
   )
 }

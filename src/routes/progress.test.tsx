@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
+import { weightUnit } from '@/lib/weight-unit'
 
 // Progresi me store të vërtetë: matja e parë, pamja e peshës (0.23: tab-et, pesha, matjet dhe rreshti i
 // fotove, bordi "Progresi"), fotot te faqja e tyre dhe historia e një matjeje.
@@ -57,7 +58,10 @@ describe('Progresi', () => {
     URL.revokeObjectURL = () => {}
   })
   afterAll(() => vi.useRealTimers())
-  afterEach(() => language.set('sq'))
+  afterEach(() => {
+    language.set('sq')
+    weightUnit.set('kg')
+  })
 
   it('pa asgjë: gjendja bosh; matja hapet nga lista, gabimi tregohet te fusha; pas perimetrit del pamja e plotë', async () => {
     const user = userEvent.setup()
@@ -181,6 +185,29 @@ describe('Progresi', () => {
     expect(within(screen.getByRole('region', { name: 'History' })).getAllByRole('link')[0]).toHaveTextContent(/^4 December80\.5\skg$/)
     expect(screen.getByRole('link', { name: 'Add measurement' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/[ëç]/)
+  })
+
+  it('lb: pesha, mesatarja dhe historia e peshës në lb, në të dyja gjuhët; perimetrat mbeten cm', async () => {
+    weightUnit.set('lb')
+    await renderAt('/progresi')
+    const weight = await screen.findByRole('region', { name: 'Pesha' })
+    // 80,5 kg = 177,5 lb
+    expect(await within(weight).findByRole('img', { name: /^Pesha në 8 javët e fundit, mesatarja e fundit 177,5\slb$/ })).toBeInTheDocument()
+    expect(within(weight).getByText('lb · mesatarja 7-ditore')).toBeInTheDocument()
+    expect(within(weight).getByRole('link', { name: /^Beli/ })).toHaveTextContent('84 cm')
+    // Boshti i grafikut është në lb (177,5 ≈ 80,5 kg), jo në kg.
+    expect(within(weight).getAllByText('178').length).toBeGreaterThan(0)
+    cleanup()
+    await renderAt('/progresi/weight_kg')
+    expect(await screen.findByRole('img', { name: /^Pesha në kohë/ })).toBeInTheDocument()
+    const [newest] = within(screen.getByRole('region', { name: 'Historia' })).getAllByRole('link')
+    expect(newest).toHaveTextContent('177,5 lb')
+    cleanup()
+    language.set('en')
+    await renderAt('/progresi')
+    const english = await screen.findByRole('region', { name: 'Weight' })
+    expect(await within(english).findByRole('img', { name: /^Weight over the last 8 weeks, latest average 177\.5\slb$/ })).toBeInTheDocument()
+    expect(within(english).getByText('lb · 7-day average')).toBeInTheDocument()
   })
 
   it('"Kjo javë": ditët me ushqim kundrejt të njëjtit qëllim si Qëllimet e javës, 5 (V96c), në të dyja gjuhët', async () => {

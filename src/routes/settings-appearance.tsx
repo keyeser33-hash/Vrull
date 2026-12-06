@@ -4,6 +4,7 @@ import { BackHeader } from '@/components/layout/page'
 import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
 import { chooseBackground } from '@/data/background'
+import { chooseWeightUnit } from '@/data/weight-unit'
 import { followDayState, setFollowDayState } from '@/data/daily-state'
 import { chooseLanguage } from '@/data/language'
 import { LANGUAGE_NAMES, LANGUAGES, LOCALES } from '@/i18n/language'
@@ -11,6 +12,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { BACKGROUNDS, useBackground } from '@/lib/background'
 import { cn } from '@/lib/cn'
 import { readTheme, saveTheme, THEMES, type Theme } from '@/lib/theme'
+import { useWeightUnit, WEIGHT_UNITS } from '@/lib/weight-unit'
 
 // Pamja (bordi "Pamja", V2-E1-05): tema OLED, Natë, Ditë me një parapamje në vetë temën; sfondi
 // "I plotë" ose "Vija shpejtësie"; "Pamja ndjek gjendjen" (V2-E3-07, vetëm në telefon) me mostrën e dy
@@ -23,6 +25,8 @@ export function AppearancePage() {
   const themeTitle = useId()
   const backgroundTitle = useId()
   const languageTitle = useId()
+  const unitTitle = useId()
+  const unit = useWeightUnit()
   const follow = useLocalQuery(() => followDayState(store), []) ?? true
 
   return (
@@ -91,6 +95,33 @@ export function AppearancePage() {
           </span>
         </div>
       </Group>
+
+      <section aria-labelledby={unitTitle} className="flex flex-col gap-2.5">
+        <h2 id={unitTitle} className="type-label text-muted-foreground">
+          {t('units.weight')}
+        </h2>
+        <div role="radiogroup" aria-labelledby={unitTitle} className="grid grid-cols-2 gap-2">
+          {WEIGHT_UNITS.map((option) => {
+            const checked = unit === option
+            return (
+              <label key={option} className="cursor-pointer">
+                <input type="radio" name="weight-unit" value={option} checked={checked} onChange={() => void chooseWeightUnit(store, option)} aria-label={`${t(`units.option.${option}`)} (${option})`} className="peer sr-only" />
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex h-button items-center justify-center gap-2 rounded-md border font-display text-xl font-bold uppercase peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground',
+                    checked ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
+                  )}
+                >
+                  {checked ? <Icon name="zgjedhur" size={18} /> : null}
+                  {option}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+        <p className="type-caption text-muted-foreground">{t('units.weightHint')}</p>
+      </section>
 
       <section aria-labelledby={languageTitle} className="flex flex-col gap-2.5">
         <h2 id={languageTitle} className="type-label text-muted-foreground">

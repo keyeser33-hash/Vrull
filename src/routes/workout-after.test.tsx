@@ -106,6 +106,23 @@ describe('vala 2 · Stërvitja', () => {
     expect(await data.store.get('workout_sessions', sessionId)).toMatchObject({ status: 'completed', date: '2026-12-07' })
   })
 
+  it('me lb: etiketa pranë fushës është lb, jo kg (V115)', async () => {
+    const { weightUnit } = await import('@/lib/weight-unit')
+    act(() => weightUnit.set('lb'))
+    try {
+      const { WorkoutAfterPage } = await import('./workout-after')
+      const router = createMemoryRouter([{ path: '/programi/shenoje', element: <WorkoutAfterPage /> }], { initialEntries: ['/programi/shenoje'] })
+      render(<RouterProvider router={router} />)
+      await screen.findAllByRole('listitem')
+      const fields = screen.getAllByRole('textbox', { name: /^Pesha në lb, / })
+      expect(fields.length).toBeGreaterThan(0)
+      for (const field of fields) expect(field.closest('label')).toHaveTextContent(/lb$/)
+      expect(screen.queryByText('kg')).not.toBeInTheDocument()
+    } finally {
+      act(() => weightUnit.set('kg'))
+    }
+  })
+
   it('vakti pas stërvitjes: "Si në plan" e shënon dhe "Zhbëj" e heq', async () => {
     const user = userEvent.setup()
     const { PostWorkoutMeal } = await import('./post-workout-meal')

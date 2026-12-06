@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react'
+import { Group, LinkRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -57,6 +58,9 @@ export function AdminAiPage() {
   return (
     <div className="flex flex-col gap-4">
       <BackHeader title={t('admin.ai.title')} back={t('admin.ai.back')} fallback="/cilesimet" />
+      <Group>
+        <LinkRow to="/cilesimet/admin/sugjerimet" label={t('help.admin.title')} detail={t('help.admin.rowDetail')} />
+      </Group>
       {state.kind === 'loading' ? <div aria-hidden className="h-[320px] rounded-xl bg-surface" /> : null}
       {state.kind === 'error' ? (
         <div role="alert" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-4')}>

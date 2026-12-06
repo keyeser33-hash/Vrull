@@ -1,9 +1,16 @@
 // Supabase në memorie për testet e sinkronizimit. Imiton atë që bën skema e vërtetë:
-// - trigger-i sync_touch: një version më i vjetër nuk mbishkruan, created_at nuk ndryshon,
+// - trigger-i sync_touch: një version më i vjetër nuk mbishkruan (injorohet pa gabim), created_at nuk ndryshon,
 //   server_updated_at vendoset në çdo shkrim (në formatin e Postgres-it, +00:00);
+// - upsert-i i PostgREST: një rresht që ekziston ndryshon vetëm te kolonat e kërkesës; kolonat e kërkesës janë
+//   bashkimi i kolonave të të gjitha rreshtave, dhe një kolonë që mungon te një rresht merr vlerën e parazgjedhur (null);
+// - INSERT … ON CONFLICT: Postgres kontrollon NOT NULL te rreshti i propozuar para konfliktit, ndaj një UPDATE që
+//   dërgon vetëm disa kolona dështon me 23502 kur mungon një kolonë e detyrueshme; këtu çdo kolonë me vlerë te rreshti
+//   i serverit që mungon te kërkesa trajtohet si e detyrueshme (shumica e kolonave të tabelave janë NOT NULL);
+// - indekset unike të tabelave (`natural-keys.ts`, `UNIQUE_KEYS`, vetëm rreshtat e gjallë): 23505;
 // - një upsert me një rresht të pavlefshëm dështon i tëri (transaksion);
 // - pull me kursor keyset (server_updated_at, id), në rend rritës.
 import type { LocalDatabase } from '@/data/db'
+import { sameUniqueKey, uniqueKey } from '@/data/natural-keys'
 import { createSync, NetworkError, RemoteError, type Cursor, type Remote } from '@/data/sync'
 import type { Row, TableName } from '@/data/tables'
 
@@ -13,7 +20,7 @@ export interface FakeRemote extends Remote {
   rejectWhen: ((table: TableName, row: Row) => string | null) | null
   /** Kur vendoset, çdo shkrim merr këtë server_updated_at (shumë rreshta me të njëjtën kohë). */
   fixedTimestamp: string | null
-  calls: { op: 'upsert' | 'pull'; table: TableName; rows: number }[]
+  calls: { op: 'upsert' | 'pull' | 'find'; table: TableName; rows: number }[]
   rows(table: TableName): Row[]
   /** Një ndryshim nga një pajisje tjetër, direkt në server. */
   serverWrite(table: TableName, row: Row): Row
@@ -36,6 +43,7 @@ export function createFakeRemote(): FakeRemote {
     return new Date(clock).toISOString().replace('Z', '+00:00')
   }
 
+  /** Një shkrim i plotë nga një pajisje tjetër (`serverWrite`): rreshti zëvendësohet i tëri. */
   function write(remote: FakeRemote, name: TableName, row: Row): Row | null {
     const existing = table(name).get(row.id)
     if (existing && Date.parse(row.updated_at) < Date.parse(existing.updated_at)) return null
@@ -46,6 +54,12 @@ export function createFakeRemote(): FakeRemote {
     }
     table(name).set(row.id, stored)
     return structuredClone(stored)
+  }
+
+  /** Rreshti i gjallë me të njëjtin çelës unik dhe id tjetër, në tabelën e dhënë. */
+  function duplicateOf(name: TableName, rows: Map<string, Row>, row: Row) {
+    if (!uniqueKey(name, row)) return undefined
+    return [...rows.values()].find((other) => other.id !== row.id && sameUniqueKey(name, other, row))
   }
 
   const remote: FakeRemote = {
@@ -61,7 +75,36 @@ export function createFakeRemote(): FakeRemote {
         const message = remote.rejectWhen?.(name, row)
         if (message) throw new RemoteError(message, '23514')
       }
-      return rows.map((row) => write(remote, name, structuredClone(row))).filter((row) => row !== null)
+      const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))]
+      const staged = new Map(table(name))
+      const written: Row[] = []
+      for (const sent of rows.map((row) => structuredClone(row))) {
+        const existing = staged.get(sent.id)
+        // sync_touch: një UPDATE me updated_at më të vjetër nuk ndodh, pa gabim; rreshti nuk kthehet.
+        if (existing && Date.parse(sent.updated_at) < Date.parse(existing.updated_at)) continue
+        const missing = existing
+          ? Object.keys(existing).find((column) => column !== 'server_updated_at' && !columns.includes(column) && existing[column] !== null)
+          : undefined
+        if (missing) throw new RemoteError(`null value in column "${missing}" of relation "${name}" violates not-null constraint`, '23502')
+        const values = existing ? Object.fromEntries(columns.map((column) => [column, column in sent ? sent[column] : null])) : sent
+        const stored = { ...existing, ...values, created_at: existing?.created_at ?? sent.created_at, server_updated_at: timestamp(remote) } as Row
+        staged.set(sent.id, stored)
+        written.push(stored)
+      }
+      for (const row of written) {
+        if (duplicateOf(name, staged, row)) throw new RemoteError(`duplicate key value violates unique constraint "${name}_unique"`, '23505')
+      }
+      tables.set(name, staged)
+      return written.map((row) => structuredClone(row))
+    },
+
+    async findByKey(name, key) {
+      if (remote.offline) throw new NetworkError('Pa internet')
+      remote.calls.push({ op: 'find', table: name, rows: 0 })
+      const found = [...table(name).values()].find(
+        (row) => (row.deleted_at ?? null) === null && Object.entries(key).every(([column, value]) => String(row[column] ?? null) === String(value ?? null)),
+      )
+      return found ? structuredClone(found) : null
     },
 
     async pull(name, after, limit) {

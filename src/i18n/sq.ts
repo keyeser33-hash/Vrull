@@ -34,6 +34,9 @@ import * as shopping from './areas/shopping'
 import * as superset from './areas/superset'
 import * as swap from './areas/swap'
 import * as cardio from './areas/cardio'
+import * as account from './areas/account'
+import * as profile from './areas/profile'
+import * as units from './areas/units'
 import type { Messages, TranslationOf } from './translate'
 
 // Katalogu shqip: burimi i çelësave. Korniza dhe ekranet e v1 janë këtu (base, me anglishten te en.ts);
@@ -156,6 +159,7 @@ export const base = {
   'settings.restTimer': 'Timer-i i pushimit',
   'settings.batteryUnrestricted': 'Bateria pa kufizime',
   'settings.removeBatteryLimit': 'Hiq kufizimin e baterisë',
+  'settings.accountGroup': 'Llogaria dhe ndihma',
   'settings.sync': 'Sinkronizimi',
   'settings.syncNow': 'Sinkronizo tani',
   'settings.export': 'Eksporto të dhënat',
@@ -175,7 +179,7 @@ export const base = {
   // Profili te Cilësimet: fletët e peshës, ditëve dhe orareve.
   'profile.weight': 'Pesha',
   'profile.weightSaved': 'Ruhet si matja e sotme. Historia e peshës shfaqet te Progresi.',
-  'profile.weightInvalid': 'Shkruaj një peshë mes 30 dhe 300 kg, p.sh. 80,5.',
+  'profile.weightInvalid': 'Shkruaj një peshë mes {min} dhe {max} {unit}, p.sh. {example}.',
   'profile.daysInvalid': 'Zgjidh të paktën një ditë stërvitjeje.',
   'profile.daysHint': 'Radha e programit nuk ndryshon: ecën kur mbyll një stërvitje.',
   'profile.trainingTime': 'Ora e stërvitjes',
@@ -262,14 +266,14 @@ export const base = {
 
   // Komponentët e sistemit Vrull (src/components/ui).
   'ui.ai': 'Shpjeguar nga AI',
-  'ui.stepper.summary': { one: '{weight} kg, {count} përsëritje', other: '{weight} kg, {count} përsëritje' },
+  'ui.stepper.summary': { one: '{weight} {unit}, {count} përsëritje', other: '{weight} {unit}, {count} përsëritje' },
   'ui.stepper.labelled': '{label}: {summary}',
   'ui.stepper.repsUnit': { one: 'përsëritje', other: 'përsëritje' },
-  'ui.stepper.lowerWeight': 'Ul peshën me {step} kg',
-  'ui.stepper.raiseWeight': 'Rrit peshën me {step} kg',
+  'ui.stepper.lowerWeight': 'Ul peshën me {step} {unit}',
+  'ui.stepper.raiseWeight': 'Rrit peshën me {step} {unit}',
   'ui.stepper.lowerReps': 'Ul përsëritjet',
   'ui.stepper.raiseReps': 'Rrit përsëritjet',
-  'ui.stepper.editWeight': 'Shkruaj peshën, {weight} kg',
+  'ui.stepper.editWeight': 'Shkruaj peshën, {weight} {unit}',
   'ui.stepper.editReps': 'Shkruaj përsëritjet, {reps}',
   'ui.rir.legend': 'Sa të kishin mbetur (RIR)',
   'ui.rir.orMore': '{value} ose më shumë',
@@ -305,7 +309,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units }
 
 export const sq = {
   ...base,
@@ -345,6 +349,9 @@ export const sq = {
   ...superset.sq,
   ...swap.sq,
   ...cardio.sq,
+  ...account.sq,
+  ...profile.sq,
+  ...units.sq,
 } as const satisfies Messages
 
 /** Forma e çdo gjuhe tjetër: çdo çelës i shqipes, tekst ose shumës si te shqipja. */
