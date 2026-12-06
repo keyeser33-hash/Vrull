@@ -35,6 +35,7 @@ import { repsText, targetLine } from './today-format'
 import { atNoon, capitalize } from './week-format'
 import { DayRhythm } from './day-rhythm'
 import { ReadinessSheets } from './readiness-sheets'
+import { TodayCardio } from './today-cardio'
 import { TodayMeters } from './today-meters'
 import { TodayStories } from './today-stories'
 import { TodayWeek } from './today-week'
@@ -115,6 +116,7 @@ export function TodayPage() {
           {view.mode === 'session' || view.postponed ? null : <SkipWorkout />}
         </>
       )}
+      {programme ? <TodayCardio view={view} /> : null}
       {programme ? <TodayWeek view={view} goals={goals} /> : null}
       <ReadinessSheets view={view} />
       {/* Vendi i kutisë së AI-së mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}

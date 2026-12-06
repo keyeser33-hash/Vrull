@@ -118,11 +118,16 @@ function ThisWeek() {
       <span className="type-label text-muted-foreground">{t('progress.now.title')}</span>
       <span className="flex flex-col">
         {rows.map(([label, value, total]) => (
-          <span key={label} className="flex items-baseline justify-between gap-3 border-b border-subtle py-2 last:border-b-0">
+          <span key={label} className="flex items-baseline justify-between gap-3 border-b border-subtle py-2">
             <span className="type-body">{label}</span>
             <span className="type-body-strong tabular-nums">{t('progress.now.of', { value, total })}</span>
           </span>
         ))}
+        {/* Kardio (V112): minutat kundrejt 150, minuta e fortë vlen dy; nuk hyn te "Java e plotë". */}
+        <span className="flex items-baseline justify-between gap-3 py-2">
+          <span className="type-body">{t('cardio.title')}</span>
+          <span className="type-body-strong tabular-nums">{t('cardio.week.of', { minutes: week.cardio.minutes, goal: week.cardio.goal })}</span>
+        </span>
       </span>
       <span className="type-body text-muted-foreground">{next}</span>
     </Link>
