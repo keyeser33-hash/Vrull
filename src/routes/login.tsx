@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { VrullMark } from '@/components/ui/logo'
+import { takeAccountDeletedNotice } from '@/data/account'
 import { auth } from '@/data/app-data'
 import { followDeviceLanguage, language } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
@@ -36,6 +37,8 @@ function SignIn() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const online = useOnline()
+  // Pas fshirjes së llogarisë (V113) hyrja thotë "Llogaria u fshi" një herë.
+  const [deleted] = useState(takeAccountDeletedNotice)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -62,6 +65,11 @@ function SignIn() {
 
           <div className="flex flex-col gap-2.5 pt-7">
             <h1 className="type-display-m">{t('entry.login.title')}</h1>
+            {deleted ? (
+              <p role="status" className="type-body-strong">
+                {t('account.deleted')}
+              </p>
+            ) : null}
             <p className="type-body text-muted-foreground">{t('entry.login.intro')}</p>
           </div>
 

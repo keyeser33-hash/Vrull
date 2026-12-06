@@ -36,6 +36,9 @@ import { upgradeShortcutToSize } from './training'
 import { type CachedCheck, createUpdater, type UpdateState } from '@/update/updater'
 import { watchUpdates } from '@/update/watch'
 import { safeStorage } from '@/lib/safe-storage'
+import { createAccountRemote, type DeleteAccountResult, deleteAccount, markAccountDeleted, type SupabaseLike, wipeLocalData } from './account'
+import type { ExportFile } from './export'
+import { type RestoreResult, restoreExport } from './restore'
 import { createReleaseRemote } from './releases'
 import { nativeUpdater } from '@/lib/app-updater-native'
 
@@ -700,4 +703,31 @@ export const friendsRemote: FriendsRemote = {
     const { error } = await supabase.from('friend_removed').delete().eq('user_id', userId)
     if (error) throw new Error(error.code ?? 'friend_removed')
   },
+}
+
+// Llogaria (V113, V114): fshirja dhe rikthimi nga eksporti. Remote-i i fshirjes përdor Storage dhe `rpc` të Supabase.
+const accountRemote = createAccountRemote(supabase as unknown as SupabaseLike)
+
+/** Fshin llogarinë (Storage → `delete_my_account` → baza lokale → dalja); ekrani thotë gabimet me fjalë. */
+export function deleteMyAccount(): Promise<DeleteAccountResult> {
+  const state = auth.getState()
+  return deleteAccount(accountRemote, {
+    userId: state.userId ?? '',
+    isAdmin: state.admin,
+    wipeLocal: async () => {
+      markAccountDeleted()
+      await wipeLocalData(db, () => auth.signOut())
+    },
+  })
+}
+
+/** Rikthen një eksport te baza lokale (vetëm bashkon) dhe nis dërgimin e rreshtave të rikthyer. */
+export async function restoreFromExport(file: ExportFile): Promise<RestoreResult> {
+  const id = userId()
+  if (!id) throw new Error('Pa përdorues: hyr në llogari para se të rikthesh.')
+  const result = await restoreExport(db, file, { userId: id, now: () => store.now() })
+  // Ekranet rilexojnë pas një shkrimi te store-i; rikthimi shkruan drejt bazës, ndaj e njoftojmë me një vlerë të telefonit.
+  await store.writeDevice('restored_at', store.now().toISOString())
+  void scheduler.syncNow()
+  return result
 }
