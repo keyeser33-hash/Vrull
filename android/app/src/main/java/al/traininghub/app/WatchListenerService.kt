@@ -34,7 +34,7 @@ class WatchListenerService : WearableListenerService() {
             "save" -> if (key.isNotEmpty()) SessionNotifier.onSave(applicationContext, key)
             "lower" -> if (key.isNotEmpty()) SessionNotifier.onAdjust(applicationContext, key, -1)
             "raise" -> if (key.isNotEmpty()) SessionNotifier.onAdjust(applicationContext, key, 1)
-            "skipRest" -> SessionNotifier.onSkipRest(applicationContext)
+            "skipRest" -> SessionNotifier.onSkipRest(applicationContext, body.optLong("endsAt", 0L))
             else -> Unit
         }
     }

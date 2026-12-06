@@ -19,6 +19,9 @@ vi.mock('./auth', () => ({
 const awards = vi.hoisted(() => ({ award: vi.fn(async () => [] as string[]) }))
 vi.mock('./achievements', async (importOriginal) => ({ ...(await importOriginal<typeof import('./achievements')>()), awardAchievements: awards.award }))
 
+const watchMock = vi.hoisted(() => ({ plugin: null as unknown }))
+vi.mock('@/watch/native', () => ({ watchPlugin: () => watchMock.plugin }))
+
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -68,4 +71,21 @@ it('arritjet në hapje presin marrjen e parë të tabelës së tyre, pastaj jepe
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(awards.award).toHaveBeenCalledTimes(1)
   unmount()
+})
+
+it('trainingSaved (session) ruan përmbledhjen e zemrës te _session_hr dhe pastron mostrat; kardio jo', async () => {
+  const { createFakeWatch } = await import('@/watch/fake-plugin')
+  const { trainingSaved } = await import('./training-saved')
+  const { db } = await import('./app-data')
+  const at = 1_800_000_000_000
+  const samples = [120, 130, 140, 150, 160, 170].map((bpm, index) => [at + index * 10_000, bpm] as [number, number])
+  const watch = createFakeWatch({ samples: { s1: samples, s2: samples } })
+  watchMock.plugin = watch
+  trainingSaved({ kind: 'session', sessionId: 's1', dayId: null, startedAt: null, endedAt: new Date(at).toISOString() })
+  await vi.waitFor(async () => expect(await db._session_hr.get('s1')).toMatchObject({ avg: 145, max: 170, count: 6 }))
+  expect(watch.state.cleared).toEqual(['s1'])
+  trainingSaved({ kind: 'removed', id: 's2' })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(await db._session_hr.get('s2')).toBeUndefined()
+  watchMock.plugin = null
 })

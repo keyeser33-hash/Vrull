@@ -80,7 +80,7 @@ App-i i orës (Wear OS 3 e më të reja, Galaxy Watch4 e më të reja) pasqyron 
 
 **Instalimi, një herë:**
 
-1. Në orë: **Cilësimet → Rreth orës → Softuer**, prek shtatë herë **Numri i ndërtimit**. Te **Opsionet e zhvilluesit** aktivizo **Korrigjimi me ADB** dhe **Korrigjimi pa tel**.
+1. Në orë: **Cilësimet → Rreth orës → Informacioni i softuerit**, prek pesë herë **Versioni i softuerit**. Te **Opsionet e zhvilluesit** aktivizo **Korrigjimi me ADB** dhe **Korrigjimi pa tel**.
 2. Orën dhe kompjuterin lidhi në të njëjtin Wi-Fi. Te **Korrigjimi pa tel** prek **Çifto pajisjen e re**; ora tregon një kod dhe adresën `IP:porta` të çiftimit.
 3. Në kompjuter (me `adb` nga Android platform-tools): `adb pair <IP>:<porta e çiftimit>`, pastaj shkruaj kodin.
 4. Shkarko `TrainingHub-wear-<versioni>.apk` nga [Release-t](https://github.com/keyeser33-hash/Vrull/releases). Te **Korrigjimi pa tel** merr adresën kryesore `IP:porta` dhe: `adb connect <IP>:<porta>`, pastaj `adb install TrainingHub-wear-<versioni>.apk`.

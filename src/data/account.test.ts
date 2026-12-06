@@ -1,3 +1,4 @@
+import { createFakeWatch } from '@/watch/fake-plugin'
 import { createFakeRemote } from '@/test/fake-remote'
 import { type AccountBucket, type AccountRemote, ACCOUNT_PHONE_KEYS, adoptAccount, clearAccountPhoneKeys, createAccountRemote, deleteAccount, markAccountDeleted, takeAccountDeletedNotice, wipeLocalData } from './account'
 import { createDatabase } from './db'
@@ -120,6 +121,30 @@ describe('wipeLocalData', () => {
     expect(await db._photo_files.count()).toBe(0)
     expect(await db._video_files.count()).toBe(0)
     expect(signOut).toHaveBeenCalledOnce()
+  })
+})
+
+describe('ora gjatë pastrimit të llogarisë', () => {
+  it('wipeLocalData thërret WatchPlugin.clearAll; një gabim i plugin-it nuk e ndalon daljen', async () => {
+    const db = createDatabase(`wipe-${crypto.randomUUID()}`)
+    const watch = createFakeWatch({ samples: { s1: [[1, 120]] } })
+    const signOut = vi.fn(async () => {})
+    await wipeLocalData(db, signOut, watch)
+    expect(watch.state.clearedAll).toBe(1)
+    expect(watch.state.samples).toEqual({})
+    const broken = createFakeWatch({ failing: true })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await wipeLocalData(db, signOut, broken)
+    expect(signOut).toHaveBeenCalledTimes(2)
+  })
+
+  it('adoptAccount e pastron orën vetëm kur pronari ndryshon', async () => {
+    const db = createDatabase(`adopt-${crypto.randomUUID()}`)
+    const watch = createFakeWatch()
+    await adoptAccount(db, { previousOwner: USER, userId: USER, watch })
+    expect(watch.state.clearedAll).toBe(0)
+    await adoptAccount(db, { previousOwner: USER, userId: '22222222-2222-4222-8222-222222222222', watch })
+    expect(watch.state.clearedAll).toBe(1)
   })
 })
 

@@ -9,6 +9,8 @@ export interface FakeWatch extends WatchPlugin {
     /** Mostrat sipas seancës, siç i mban plugin-i native. */
     samples: Record<string, HeartSample[]>
     cleared: string[]
+    /** Sa herë u thirr `clearAll`. */
+    clearedAll: number
     /** Çdo thirrje refuzohet (plugin-i i prishur, ora e pa arritshme). */
     failing: boolean
   }
@@ -17,7 +19,7 @@ export interface FakeWatch extends WatchPlugin {
 }
 
 export function createFakeWatch(initial: Partial<FakeWatch['state']> = {}): FakeWatch {
-  const state: FakeWatch['state'] = { state: 'connected', watchVersion: '0.45.0', pings: 0, samples: {}, cleared: [], failing: false, ...initial }
+  const state: FakeWatch['state'] = { state: 'connected', watchVersion: '0.45.0', pings: 0, samples: {}, cleared: [], clearedAll: 0, failing: false, ...initial }
   const listeners = new Set<(sample: { bpm: number; at: number }) => void>()
   const guard = () => {
     if (state.failing) throw new Error('watch')
@@ -41,6 +43,12 @@ export function createFakeWatch(initial: Partial<FakeWatch['state']> = {}): Fake
       guard()
       delete state.samples[sessionId]
       state.cleared = [...state.cleared, sessionId]
+    },
+    async clearAll() {
+      guard()
+      state.samples = {}
+      state.watchVersion = null
+      state.clearedAll += 1
     },
     async addListener(_event, listener) {
       listeners.add(listener)

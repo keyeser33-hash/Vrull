@@ -19,6 +19,8 @@ export interface WatchPlugin {
   /** Mostrat e seancës që ka mbledhur telefoni (nga `/vrull/hr`), nga e para te e fundit. */
   heartRate(options: { sessionId: string }): Promise<{ samples: HeartSample[] }>
   clearHeartRate(options: { sessionId: string }): Promise<void>
+  /** Fshin mostrat dhe versionin e orës nga telefoni (llogaria u fshi ose dolën). */
+  clearAll(): Promise<void>
   /** Ritmi i fundit sapo vjen nga ora; ngjarja jeton vetëm sa kohë app-i është gjallë. */
   addListener(event: 'heartRate', listener: (sample: { bpm: number; at: number }) => void): Promise<PluginListenerHandle>
 }
