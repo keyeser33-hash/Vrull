@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { useNavigate } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
@@ -64,12 +65,20 @@ export function WorkoutAfterPage() {
 
 function AfterForm({ view }: { view: WorkoutAfter }) {
   const { t, fmt } = useI18n()
+  const unit = useWeightUnit()
   const navigate = useNavigate()
   const text = (value: number | null) => (value === null ? '' : fmt.number(value))
+  // Pesha shkruhet në njësinë e zgjedhur dhe ruhet në kg (V115).
+  const weightText = (kg: number | null) => (kg === null ? '' : fmt.number(shownWeight(kg, unit)))
+  const maxWeight = unit === 'lb' ? 2200 : 999
+  const kgOf = (input: string) => {
+    const value = parse(input, maxWeight)
+    return value === null ? null : toKg(value, unit)
+  }
   const initial = useMemo<RowState[]>(
     () =>
       view.rows.map((row) => {
-        const sets = row.sets.map((set) => ({ weight: text(set.weightKg), reps: text(row.exercise.tracking === 'timed' ? set.seconds : set.reps) }))
+        const sets = row.sets.map((set) => ({ weight: weightText(set.weightKg), reps: text(row.exercise.tracking === 'timed' ? set.seconds : set.reps) }))
         return { done: true, open: !uniform(sets), sets }
       }),
     // Vlerat fillestare lexohen një herë: një rilexim i bazës nuk i prish ato që po shkruhen.
@@ -86,7 +95,7 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
   const values = (row: AfterRow, state: RowState): AfterSet[] =>
     state.sets.map((set) => {
       const amount = parse(set.reps, 999)
-      return { weightKg: row.exercise.tracking === 'weight_reps' ? parse(set.weight, 999) : null, reps: row.exercise.tracking === 'timed' ? null : amount, seconds: row.exercise.tracking === 'timed' ? amount : null }
+      return { weightKg: row.exercise.tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: row.exercise.tracking === 'timed' ? null : amount, seconds: row.exercise.tracking === 'timed' ? amount : null }
     })
   const invalid = (index: number) => rows[index].done && values(view.rows[index], rows[index]).some((set) => !validAfterSet(set, view.rows[index].exercise.tracking))
   const done = rows.filter((row) => row.done).length
@@ -163,8 +172,8 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
                           <label className="flex min-w-0 flex-1 items-center gap-1.5">
                             <input
                               inputMode="decimal"
-                              aria-label={t('after.weightFor', { exercise: which })}
-                              aria-invalid={(touched.has(`${key}:weight`) && (parse(draft.weight, 999) === null || parse(draft.weight, 999) === 0)) || undefined}
+                              aria-label={t('after.weightFor', { exercise: which, unit })}
+                              aria-invalid={(touched.has(`${key}:weight`) && (kgOf(draft.weight) === null || kgOf(draft.weight) === 0)) || undefined}
                               value={draft.weight}
                               onBlur={() => touch(`${key}:weight`)}
                               onChange={(event) => {

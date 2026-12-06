@@ -138,3 +138,15 @@ export const roundShown = (value: number, unit: WeightUnit) => (unit === 'lb' ? 
 
 /** Parametrat e "Shkruaj një peshë mes {min} dhe {max} {unit}" për peshën e trupit (30–300 kg). */
 export const bodyWeightRange = (unit: WeightUnit) => ({ min: shownWeight(30, unit), max: shownWeight(300, unit), unit, example: unit === 'lb' ? 177.5 : 80.5 })
+
+const LB_INCREMENTS = [2, 2.5, 5, 10, 20]
+
+/**
+ * Shtesat e rregullit të progresit (kg në bazë): në kg 1–10; në lb 2–20 lb të kthyera në kg. Vlera e tanishme
+ * e rregullit hyn në listë kur nuk është aty (rregull i vjetër në kg, i parë me lb).
+ */
+export function incrementOptions(unit: WeightUnit, current: number | null = null): number[] {
+  const base = unit === 'lb' ? LB_INCREMENTS.map((value) => toKg(value, 'lb')) : [1, 1.25, 2, 2.5, 5, 10]
+  const extra = current !== null && !base.some((value) => Math.abs(value - current) < 0.005) ? [current] : []
+  return [...base, ...extra].sort((a, b) => a - b)
+}

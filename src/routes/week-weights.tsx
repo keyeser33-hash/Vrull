@@ -14,7 +14,8 @@ import type { I18n } from '@/i18n'
 import { equipmentName, programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { roundDown, weightStep } from '@/program/loads'
+import { formatWeight, formatWeightNumber, shownWeight, stepWeight, toKg, useWeightUnit, type WeightUnit, weightStep } from '@/lib/weight-unit'
+import { roundDown } from '@/program/loads'
 import type { Equipment } from '@/program/types'
 import { oneRmSource } from '@/progress/exercise-records'
 import { daySummary, rowChange } from '@/progress/week-review'
@@ -92,6 +93,7 @@ export function WeekWeightsPage() {
 /** "Faza 1 · Java 3, nga 15 nëntor. 6–8 përsëritje, drop set te seti i fundit." dhe llogaria. */
 function Intro({ review }: { review: WeekReview }) {
   const i18n = useI18n()
+  const unit = useWeightUnit()
   const { t, fmt } = i18n
   const label = weekLabel(t, review.block)
   const start = review.days[0]?.date
@@ -100,7 +102,7 @@ function Intro({ review }: { review: WeekReview }) {
   const plan = reps ? (technique ? t('programme.weights.plan', { reps, technique }) : t('programme.weights.planPlain', { reps })) : null
   const next = accusative(review.block, t)
   const lead = review.closed && review.previous ? t('programme.weights.closed', { week: weekShort(t, review.previous), next }) : t('programme.weights.open', { next })
-  const formula = formulaText(review, i18n)
+  const formula = formulaText(review, i18n, unit)
   return (
     <>
       <p className="type-caption text-muted-foreground">
@@ -133,19 +135,19 @@ function laterNote(review: WeekReview, t: I18n['t']) {
 }
 
 /** "Pesha = 1RM aktuale … ÷ (1 + 8/30), poshtë te hapi: shufër 2,5 · dumbbell 2 · kabëll 5 kg." */
-function formulaText(review: WeekReview, { t, fmt }: I18n) {
+function formulaText(review: WeekReview, { t, fmt }: I18n, unit: WeightUnit) {
   const fromOneRm = review.rows.filter((row) => row.proposal.basis?.kind === 'one_rm')
   const reps = fromOneRm[0]?.proposal.basis?.kind === 'one_rm' ? fromOneRm[0].proposal.basis.reps : null
   if (reps === null) return null
   // Shufra EZ ka hapin e shufrës: një emër, jo dy.
-  const family = (value: Equipment): Equipment => (value === 'ez_bar' && weightStep('ez_bar', review.steps) === weightStep('barbell', review.steps) ? 'barbell' : value)
+  const family = (value: Equipment): Equipment => (value === 'ez_bar' && weightStep('ez_bar', unit, review.steps) === weightStep('barbell', unit, review.steps) ? 'barbell' : value)
   const equipment = [
     ...new Set(fromOneRm.map((row) => review.exercises[row.exerciseId]?.equipment).filter((value): value is Equipment => Boolean(value)).map(family)),
   ]
-  const steps = equipment.map((value) => `${equipmentName(t, value).toLocaleLowerCase(fmt.locale)} ${fmt.number(weightStep(value, review.steps))}`)
+  const steps = equipment.map((value) => `${equipmentName(t, value).toLocaleLowerCase(fmt.locale)} ${fmt.number(weightStep(value, unit, review.steps))}`)
   // Me RIR të synuar te ndonjë rresht, formula e thotë: ÷ (1 + (11 + RIR)/30).
   const withRir = fromOneRm.some((row) => row.proposal.basis?.kind === 'one_rm' && row.proposal.basis.rir > 0)
-  return t('programme.weights.formula', { reps: withRir ? `(${reps} + RIR)` : String(reps), steps: `${steps.join(' · ')} kg` })
+  return t('programme.weights.formula', { reps: withRir ? `(${reps} + RIR)` : String(reps), steps: `${steps.join(' · ')} ${unit}` })
 }
 
 function DaySection({
@@ -243,16 +245,17 @@ function DaySection({
 
 function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: WeekWeightRow; name: string; onChange: () => void }) {
   const i18n = useI18n()
+  const unit = useWeightUnit()
   const { t, fmt } = i18n
   const change = rowChange(row)
   const weight = row.weightKg!
   const delta = row.previousKg !== null ? weight - row.previousKg : 0
   const spoken =
     change === 'same'
-      ? t('programme.weights.rowSame', { name, to: weight })
+      ? t('programme.weights.rowSame', { name, to: shownWeight(weight, unit), unit })
       : row.previousKg === null
-        ? t('programme.weights.rowNew', { name, to: weight })
-        : t('programme.weights.rowChange', { name, from: row.previousKg, to: weight })
+        ? t('programme.weights.rowNew', { name, to: shownWeight(weight, unit), unit })
+        : t('programme.weights.rowChange', { name, from: shownWeight(row.previousKg, unit), to: shownWeight(weight, unit), unit })
   return (
     <li aria-label={spoken} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-border py-1.5 last:border-b-0">
       <ExercisePhoto libraryId={review.exercises[row.exerciseId]?.libraryId ?? null} size="square" className="row-span-2" />
@@ -263,50 +266,50 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
       <span aria-hidden className="col-start-2 flex items-baseline gap-2 tabular-nums">
         {row.previousKg !== null ? (
           <>
-            <span className="text-base text-muted-foreground">{fmt.number(row.previousKg)}</span>
+            <span className="text-base text-muted-foreground">{formatWeightNumber(fmt, row.previousKg, unit)}</span>
             <span className="text-base text-muted-foreground">→</span>
           </>
         ) : null}
-        <span className="font-display text-[30px] leading-none font-extrabold">{fmt.number(weight)}</span>
-        <span className="text-sm text-muted-foreground">kg</span>
+        <span className="font-display text-[30px] leading-none font-extrabold">{formatWeightNumber(fmt, weight, unit)}</span>
+        <span className="text-sm text-muted-foreground">{unit}</span>
         {change === 'same' ? (
           <span className="text-[15px] font-semibold text-muted-foreground">{t('programme.weights.same')}</span>
         ) : row.previousKg !== null ? (
-          <span className={cn('text-[15px] font-semibold', delta > 0 ? 'text-data' : 'text-muted-foreground')}>{`${delta > 0 ? '+' : '−'}${fmt.unit(Math.abs(delta), 'kg')}`}</span>
+          <span className={cn('text-[15px] font-semibold', delta > 0 ? 'text-data' : 'text-muted-foreground')}>{`${delta > 0 ? '+' : '−'}${formatWeight(fmt, Math.abs(delta), unit)}`}</span>
         ) : null}
       </span>
-      <span className="col-span-3 pl-14 text-[13px] leading-5 text-muted-foreground tabular-nums">{explain(review, row, i18n)}</span>
+      <span className="col-span-3 pl-14 text-[13px] leading-5 text-muted-foreground tabular-nums">{explain(review, row, i18n, unit)}</span>
     </li>
   )
 }
 
 /** Llogaria e peshës (§7), si te bordi: "87,5 ÷ 1,267 = 69,1 → 67,5 · 1RM më 8 nëntor". */
-function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n): string {
-  if (row.decision?.status === 'changed') return t('programme.weights.changed', { weight: row.proposal.weightKg ?? row.weightKg ?? 0 })
+function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit: WeightUnit): string {
+  if (row.decision?.status === 'changed') return t('programme.weights.changed', { weight: shownWeight(row.proposal.weightKg ?? row.weightKg ?? 0, unit), unit })
   const basis = row.proposal.basis
-  const one = (value: number) => fmt.number(value, { minDigits: 1, maxDigits: 1 })
+  const one = (value: number) => formatWeightNumber(fmt, value, unit, { minDigits: 1, maxDigits: 1 })
   switch (basis?.kind) {
     case 'one_rm': {
       const math = t('programme.weights.oneRm', {
         oneRm: one(basis.oneRmKg),
         factor: fmt.number(1 + (basis.reps + basis.rir) / 30, { minDigits: 3, maxDigits: 3 }),
         exact: one(basis.exactKg),
-        weight: fmt.number(row.proposal.weightKg ?? 0),
+        weight: formatWeightNumber(fmt, row.proposal.weightKg ?? 0, unit),
       })
-      if (rowChange(row) === 'same') return dotted([math, t('programme.weights.step', { step: basis.stepKg })])
+      if (rowChange(row) === 'same') return dotted([math, t('programme.weights.step', { step: shownWeight(basis.stepKg, unit), unit })])
       const source = oneRmSource(review.history, row.exerciseId, basis.oneRmKg, review.overrides[row.exerciseId] ?? null)
       const note = source?.kind === 'manual' ? t('programme.weights.manual') : source ? t('programme.weights.oneRmOn', { date: fmt.date(new Date(source.at), { weekday: false }) }) : null
       return dotted([math, note])
     }
     case 'percent_1rm':
-      return t('programme.weights.percent', { percent: basis.percent, oneRm: one(basis.oneRmKg), exact: one(basis.exactKg), weight: fmt.number(row.proposal.weightKg ?? 0) })
+      return t('programme.weights.percent', { percent: basis.percent, oneRm: one(basis.oneRmKg), exact: one(basis.exactKg), weight: formatWeightNumber(fmt, row.proposal.weightKg ?? 0, unit) })
     case 'last_weight':
       return t('programme.weights.lastWeight')
     case 'progression':
-      if (basis.repsFirst) return t('programme.weights.repsFirst', { last: basis.lastKg, reps: basis.repsTarget ?? basis.topReps, increment: basis.incrementKg })
+      if (basis.repsFirst) return t('programme.weights.repsFirst', { last: shownWeight(basis.lastKg, unit), reps: basis.repsTarget ?? basis.topReps, increment: shownWeight(basis.incrementKg, unit), unit })
       return basis.earned
-        ? t('programme.weights.earned', { last: basis.lastKg, increment: basis.incrementKg, reps: basis.repsTarget ?? basis.topReps, rir: basis.minRir })
-        : t('programme.weights.notEarned', { last: basis.lastKg, reps: basis.topReps, rir: basis.minRir })
+        ? t('programme.weights.earned', { last: shownWeight(basis.lastKg, unit), increment: shownWeight(basis.incrementKg, unit), reps: basis.repsTarget ?? basis.topReps, rir: basis.minRir, unit })
+        : t('programme.weights.notEarned', { last: shownWeight(basis.lastKg, unit), reps: basis.topReps, rir: basis.minRir, unit })
     case 'linear':
       return t('programme.weights.linear')
     default:
@@ -338,8 +341,11 @@ function NoSuggestion({ rows, name }: { rows: WeekWeightRow[]; name: (row: WeekW
 function ChangeSheet({ review, row, onClose }: { review: WeekReview; row: WeekWeightRow; onClose: () => void }) {
   const { t, fmt } = useI18n()
   const exercise = review.exercises[row.exerciseId]
-  const step = weightStep(exercise?.equipment ?? 'other', review.steps)
-  const [weight, setWeight] = useState(row.weightKg ?? row.previousKg ?? step)
+  const unit = useWeightUnit()
+  const step = weightStep(exercise?.equipment ?? 'other', unit, review.steps)
+  const [weight, setWeight] = useState(row.weightKg ?? row.previousKg ?? toKg(step, unit))
+  // Hapi te fleta është në njësinë e zgjedhur; pesha ruhet në kg (V115).
+  const move = (value: number, direction: 1 | -1) => (unit === 'kg' ? roundDown(Math.max(0, value + direction * step), 0.25) : stepWeight(value, direction, step, unit))
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)
@@ -365,21 +371,21 @@ function ChangeSheet({ review, row, onClose }: { review: WeekReview; row: WeekWe
         <Button
           variant="secondary"
           className="size-button rounded-md px-0 text-3xl"
-          aria-label={t('programme.weights.lower', { step })}
-          disabled={weight - step < 0}
-          onClick={() => setWeight((value) => roundDown(Math.max(0, value - step), 0.25))}
+          aria-label={t('programme.weights.lower', { step, unit })}
+          disabled={weight <= 0}
+          onClick={() => setWeight((value) => move(value, -1))}
         >
           −
         </Button>
         <span className="flex items-end gap-1.5" aria-live="polite">
-          <span className="type-display-xl">{fmt.number(weight)}</span>
-          <span className="pb-2 type-body text-muted-foreground">kg</span>
+          <span className="type-display-xl">{formatWeightNumber(fmt, weight, unit)}</span>
+          <span className="pb-2 type-body text-muted-foreground">{unit}</span>
         </span>
         <Button
           variant="secondary"
           className="size-button rounded-md px-0 text-3xl"
-          aria-label={t('programme.weights.raise', { step })}
-          onClick={() => setWeight((value) => roundDown(value + step, 0.25))}
+          aria-label={t('programme.weights.raise', { step, unit })}
+          onClick={() => setWeight((value) => move(value, 1))}
         >
           +
         </Button>

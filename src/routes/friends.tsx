@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ScreenHeader } from '@/components/layout/screen-header'
 import { Sheet } from '@/components/layout/sheet'
@@ -228,7 +229,7 @@ export function FriendsPage() {
               const line =
                 event.kind === 'session'
                   ? t(own ? 'friends.recent.mineSession' : 'friends.recent.session', { name: event.name, what })
-                  : t(own ? 'friends.recent.mineRecord' : 'friends.recent.record', { name: event.name, what, weight: fmt.number(event.weightKg ?? 0), reps: event.reps ?? 0 })
+                  : t(own ? 'friends.recent.mineRecord' : 'friends.recent.record', { name: event.name, what, weight: formatWeightNumber(fmt, event.weightKg ?? 0, weightUnit.get()), reps: event.reps ?? 0 })
               const cheers = cheersFor(view.cheers, event, userId)
               return (
                 <li key={`${event.userId}|${event.subject}`} className="flex items-center gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">

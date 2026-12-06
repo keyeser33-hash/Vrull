@@ -378,8 +378,8 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
             unit={unit}
             placeholder={shown(unit === 'lb' ? 177.5 : 80.5)}
             inputMode="decimal"
-            minusLabel={t('ui.stepper.lowerWeight', { step: bodyStep })}
-            plusLabel={t('ui.stepper.raiseWeight', { step: bodyStep })}
+            minusLabel={t('ui.stepper.lowerWeight', { step: bodyStep, unit })}
+            plusLabel={t('ui.stepper.raiseWeight', { step: bodyStep, unit })}
             onMinus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) - bodyStep)}
             onPlus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) + bodyStep)}
             onCommit={(text) => {

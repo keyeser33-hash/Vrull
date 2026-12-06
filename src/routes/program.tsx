@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { ProfileButton, ScreenHeader } from '@/components/layout/screen-header'
@@ -176,6 +177,7 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
 function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: ProgrammeDay; now: Date }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const starter = useStartWorkout()
   const next = home.next!
   const first = next.first
@@ -204,7 +206,7 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
       {first ? (
         <div className="flex flex-col gap-1">
           <span className="type-body-strong tabular-nums">
-            {dotted([first.name, setsText(fmt, first.sets, first.target), first.weightKg !== null ? fmt.unit(first.weightKg, 'kg') : null])}
+            {dotted([first.name, setsText(fmt, first.sets, first.target), first.weightKg !== null ? formatWeight(fmt, first.weightKg, weightUnit) : null])}
           </span>
           {day.exercises.length > 1 ? (
             <span className="text-sm leading-[1.4] text-muted-foreground">

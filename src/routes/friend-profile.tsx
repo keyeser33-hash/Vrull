@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
 import { useNavigate, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
@@ -17,6 +18,7 @@ import { cn } from '@/lib/cn'
 
 export function FriendProfilePage() {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const { userId, admin } = useAuth()
   const navigate = useNavigate()
   const { friendId } = useParams()
@@ -116,7 +118,7 @@ export function FriendProfilePage() {
               <li key={`${record.exercise}-${index}`} className="flex items-center justify-between gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate type-body-strong">{record.exercise}</span>
-                  <span className="type-caption text-muted-foreground tabular-nums">{t('friends.profile.record', { weight: fmt.number(record.weightKg), reps: record.reps, e1rm: fmt.unit(record.e1rmKg, 'kg') })}</span>
+                  <span className="type-caption text-muted-foreground tabular-nums">{t('friends.profile.record', { weight: formatWeightNumber(fmt, record.weightKg, weightUnit), reps: record.reps, e1rm: formatWeight(fmt, record.e1rmKg, weightUnit) })}</span>
                 </span>
                 <span className="shrink-0 type-caption text-muted-foreground">{day(record.date)}</span>
               </li>

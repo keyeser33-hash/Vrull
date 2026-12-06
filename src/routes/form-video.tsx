@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -30,7 +31,7 @@ const LIMIT = clipTime(FORM_VIDEO_LIMITS.maxSeconds)
 function setLine(set: VideoSet | null, fmt: I18n['fmt']) {
   if (!set) return null
   if (set.reps === null) return set.seconds === null ? null : fmt.unit(set.seconds, 's')
-  return set.weightKg ? `${fmt.number(set.weightKg)} × ${fmt.number(set.reps)}` : `× ${fmt.number(set.reps)}`
+  return set.weightKg ? `${formatWeightNumber(fmt, set.weightKg, weightUnit.get())} × ${fmt.number(set.reps)}` : `× ${fmt.number(set.reps)}`
 }
 
 /** "8 nëntor · Seti 2" */

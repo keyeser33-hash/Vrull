@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import type { Prescription } from '@/program/types'
 import { type PercentRow, PRESCRIPTION_TYPES, type PrescriptionDraft, prescriptionDraft, prescriptionFromDraft, type RangeRow } from './prescription-form'
 
@@ -15,6 +16,15 @@ import { type PercentRow, PRESCRIPTION_TYPES, type PrescriptionDraft, prescripti
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
 const fieldClass = cn('h-touch w-full min-w-0 rounded-sm border border-border bg-surface-2 px-3 text-base text-foreground tabular-nums placeholder:text-muted-foreground', focusRing)
 const cellClass = cn(fieldClass, 'px-2 text-center')
+
+const WEIGHT_FIELDS = ['increaseMin', 'increaseMax', 'startKg', 'incrementKg'] as const
+
+/** Fushat e peshës në recetë: forma i mban në njësinë e zgjedhur (V115), receta në kg; `convert` kthen një tekst. */
+function convertWeightFields(draft: PrescriptionDraft, convert: (text: string) => string): PrescriptionDraft {
+  const next = { ...draft }
+  for (const field of WEIGHT_FIELDS) next[field] = convert(draft[field])
+  return next
+}
 
 function NumberField({ label, value, onChange, decimal = false, placeholder }: { label: string; value: string; onChange: (value: string) => void; decimal?: boolean; placeholder?: string }) {
   const id = useId()
@@ -93,7 +103,12 @@ export function PrescriptionSheet({
   onClose: () => void
 }) {
   const { t, fmt } = useI18n()
-  const [draft, setDraft] = useState<PrescriptionDraft>(() => prescriptionDraft(initial, (value) => fmt.number(value)))
+  const unit = useWeightUnit()
+  const [draft, setDraft] = useState<PrescriptionDraft>(() => {
+    const base = prescriptionDraft(initial, (value) => fmt.number(value))
+    if (unit === 'kg') return base
+    return convertWeightFields(base, (text) => (text.trim() === '' || Number.isNaN(Number(text.replace(',', '.'))) ? text : fmt.number(shownWeight(Number(text.replace(',', '.')), unit))))
+  })
   const [problem, setProblem] = useState<ReturnType<typeof prescriptionFromDraft> | null>(null)
   const typeId = useId()
   const hintId = useId()
@@ -104,8 +119,18 @@ export function PrescriptionSheet({
   const setLadder = (index: number, row: Partial<RangeRow>) => change({ ladder: draft.ladder.map((current, at) => (at === index ? { ...current, ...row } : current)) })
   const setWeek = (index: number, row: Partial<PercentRow>) => change({ weeks: draft.weeks.map((current, at) => (at === index ? { ...current, ...row } : current)) })
 
+  // Kufijtë e peshës te mesazhet shfaqen në njësinë e zgjedhur (vlerësimi bëhet në kg).
+  const problemText = (error: { key: string; params?: Record<string, number> }) => {
+    if (error.key === 'builder.recipe.error.increase') return t(error.key, { max: shownWeight(50, unit), unit })
+    if (error.key === 'builder.recipe.error.startKg') return t(error.key, { max: shownWeight(500, unit), unit })
+    if (error.key === 'builder.recipe.error.incrementKg') return t(error.key, { min: shownWeight(0.25, unit), max: shownWeight(20, unit), unit })
+    return error.params ? t(error.key as 'builder.recipe.error.weekReps', error.params as { number: number }) : t(error.key as 'builder.recipe.error.reps')
+  }
+
   function apply() {
-    const result = prescriptionFromDraft(draft)
+    // Në lb, fushat e peshës kthehen në kg para vlerësimit; një tekst i pavlefshëm mbetet siç është.
+    const inKg = unit === 'kg' ? draft : convertWeightFields(draft, (text) => (/^\d+([.,]\d+)?$/.test(text.trim()) ? String(toKg(Number(text.trim().replace(',', '.')), unit)) : text))
+    const result = prescriptionFromDraft(inKg)
     if (!result.ok) return setProblem(result)
     onApply(result.value)
   }
@@ -166,8 +191,8 @@ export function PrescriptionSheet({
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 type-body-strong">{t('builder.recipe.increase')}</legend>
             <div className="grid grid-cols-2 gap-2">
-              <NumberField label={t('builder.recipe.increaseMin')} decimal value={draft.increaseMin} onChange={(increaseMin) => change({ increaseMin })} placeholder={t('builder.recipe.noIncrease')} />
-              <NumberField label={t('builder.recipe.increaseMax')} decimal value={draft.increaseMax} onChange={(increaseMax) => change({ increaseMax })} placeholder={t('builder.recipe.noIncrease')} />
+              <NumberField label={t('builder.recipe.increaseMin', { unit })} decimal value={draft.increaseMin} onChange={(increaseMin) => change({ increaseMin })} placeholder={t('builder.recipe.noIncrease')} />
+              <NumberField label={t('builder.recipe.increaseMax', { unit })} decimal value={draft.increaseMax} onChange={(increaseMax) => change({ increaseMax })} placeholder={t('builder.recipe.noIncrease')} />
             </div>
           </fieldset>
         </>
@@ -193,8 +218,8 @@ export function PrescriptionSheet({
 
       {draft.type === 'linear' ? (
         <div className="grid grid-cols-2 gap-2">
-          <NumberField label={t('builder.recipe.startKg')} decimal value={draft.startKg} onChange={(startKg) => change({ startKg })} />
-          <NumberField label={t('builder.recipe.incrementKg')} decimal value={draft.incrementKg} onChange={(incrementKg) => change({ incrementKg })} />
+          <NumberField label={t('builder.recipe.startKg', { unit })} decimal value={draft.startKg} onChange={(startKg) => change({ startKg })} />
+          <NumberField label={t('builder.recipe.incrementKg', { unit })} decimal value={draft.incrementKg} onChange={(incrementKg) => change({ incrementKg })} />
           <NumberField label={t('builder.recipe.repsShort')} value={draft.linearReps} onChange={(linearReps) => change({ linearReps })} />
           <NumberField label={t('builder.recipe.failures')} value={draft.failures} onChange={(failures) => change({ failures })} />
           <NumberField label={t('builder.recipe.deload')} decimal value={draft.deloadPercent} onChange={(deloadPercent) => change({ deloadPercent })} />
@@ -211,7 +236,7 @@ export function PrescriptionSheet({
 
       {problem && !problem.ok ? (
         <p role="alert" className="type-caption text-danger">
-          {problem.error.params ? t(problem.error.key as 'builder.recipe.error.weekReps', problem.error.params) : t(problem.error.key as 'builder.recipe.error.reps')}
+          {problemText(problem.error)}
         </p>
       ) : null}
     </Sheet>
