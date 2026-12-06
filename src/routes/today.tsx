@@ -12,6 +12,7 @@ import { isTrainingMode, type TodayView, todayView } from '@/data/today'
 import { weekGoalsView } from '@/data/weekly-goals'
 import { mondayOf } from '@/progress/weekly-goals'
 import { setLighterFirstSession } from '@/data/welcome-back'
+import { FirstWeekCard } from './today-first-week'
 import { DayLine } from './day-line'
 import { MissedDayCard } from './missed-day-card'
 import { ReadinessSuggestion } from './readiness-suggestion'
@@ -88,6 +89,7 @@ export function TodayPage() {
   return (
     <div className="flex flex-col gap-3.5">
       <TodayHeader view={view} />
+      <FirstWeekCard view={view} />
       <TodayStories view={view} />
       <TodayMeters view={view} />
       <DayRhythm view={view} />

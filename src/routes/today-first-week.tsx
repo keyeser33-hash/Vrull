@@ -1,0 +1,105 @@
+import { Link } from 'react-router'
+import { buttonVariants } from '@/components/ui/button-variants'
+import { Icon } from '@/components/ui/icons'
+import { surfaceClass } from '@/components/ui/surface'
+import { store, useLocalQuery } from '@/data/app-data'
+import { isTrainingMode, type TodayView } from '@/data/today'
+import { settingsRow } from '@/data/settings-row'
+import { programDayName } from '@/i18n/domain'
+import { useI18n } from '@/i18n/use-i18n'
+import { localDate } from '@/lib/calendar'
+import { cn } from '@/lib/cn'
+import { firstWeek, type FirstWeek, type FirstWeekInput, type FirstWeekWhen } from '@/today/first-week'
+
+// "Mirë se erdhe" (V104, bordi "Sot, dita e parë"): tri hapa për javën e parë, në krye të Sot. Ikën kur
+// mbarojnë ose pas 7 ditësh. Nuk ka veprim në prush: veprimi kryesor i Sot mbetet stërvitja e sotme.
+
+/** Çfarë i duhet kartës nga baza lokale, përveç pamjes së Sot (ora vjen nga pamja). */
+async function readFirstWeek(view: TodayView): Promise<FirstWeek | null> {
+  const [settings, sessions, diary] = await Promise.all([settingsRow(store), store.all('workout_sessions'), store.all('diary_entries')])
+  const plan = view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null
+  const today = isTrainingMode(view)
+  const date = today ? localDate(view.now) : view.nextDate
+  const time = today ? view.trainingTime : view.nextTime
+  const input: FirstWeekInput = {
+    onboardedAt: typeof settings?.onboarded_at === 'string' ? settings.onboarded_at : null,
+    now: view.now,
+    hasClosedWorkout: sessions.some((row) => row.status === 'completed'),
+    hasFood: diary.length > 0,
+    programmeName: view.snapshot?.programName ?? null,
+    workout: plan && view.workout && date && time ? { date, time, dayName: plan.dayName, exercises: view.workout.exercises, minutes: view.workout.minutes } : null,
+    breakfastMinutes: view.meals[0]?.minutes ?? null,
+    nowMinutes: view.nowMinutes,
+  }
+  return firstWeek(input)
+}
+
+export function FirstWeekCard({ view }: { view: TodayView }) {
+  const card = useLocalQuery(() => readFirstWeek(view), [view.now.getTime(), view.mode, view.nowMinutes, view.snapshot?.programId])
+  if (!card) return null
+  return <Card card={card} />
+}
+
+function Mark({ done, n }: { done: boolean; n: number }) {
+  const { t } = useI18n()
+  return (
+    <span
+      className={cn(
+        'flex size-[30px] shrink-0 items-center justify-center rounded-pill type-body-strong tabular-nums',
+        done ? 'bg-foreground text-surface' : 'border border-subtle',
+      )}
+    >
+      {done ? <Icon name="zgjedhur" size={16} label={t('mytraining.first.done')} /> : n}
+    </span>
+  )
+}
+
+function Card({ card }: { card: FirstWeek }) {
+  const { t, fmt } = useI18n()
+  const when = (value: FirstWeekWhen) => (value.kind === 'weekday' ? t(`mytraining.weekday.${value.weekday}` as 'mytraining.weekday.1') : t(`mytraining.first.when.${value.kind}`))
+  const { workout } = card
+  const rows = [
+    { n: 1, done: true, title: t('mytraining.first.programme'), detail: card.programmeName },
+    {
+      n: 2,
+      done: card.steps.workout,
+      title: card.steps.workout ? t('mytraining.first.workoutDone') : workout ? t('mytraining.first.workout', { when: when(workout.when), time: workout.time }) : t('mytraining.first.workoutPlain'),
+      detail:
+        workout && !card.steps.workout
+          ? t('mytraining.first.workoutMeta', {
+              day: programDayName(t, workout.dayName),
+              exercises: t('today.exercises', { count: workout.exercises }),
+              minutes: t('today.minutes', { minutes: fmt.number(workout.minutes) }),
+            })
+          : null,
+    },
+    {
+      n: 3,
+      done: card.steps.food,
+      title: card.steps.food ? t('mytraining.first.foodDone') : t('mytraining.first.food', { when: t(`mytraining.first.when.${card.breakfast}`) }),
+      detail: card.steps.food ? null : t('mytraining.first.foodMeta'),
+    },
+  ]
+  return (
+    <section aria-labelledby="today-first-week" className={cn(surfaceClass, 'flex shrink-0 flex-col gap-2.5 rounded-xl p-4')}>
+      <h2 id="today-first-week" className="type-display-s">
+        {t('mytraining.first.title')}
+      </h2>
+      <p className="type-body text-muted-foreground">{t('mytraining.first.intro')}</p>
+      <ol aria-label={t('mytraining.first.steps')} className="flex flex-col gap-1">
+        {rows.map((row) => (
+          <li key={row.n} className="flex min-h-12 items-center gap-3">
+            <Mark done={row.done} n={row.n} />
+            <span className="flex min-w-0 flex-col">
+              <span className="type-body-strong tabular-nums">{row.title}</span>
+              {row.detail ? <span className="type-caption text-muted-foreground tabular-nums">{row.detail}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <Link to="/programi" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}>
+        {t(`mytraining.first.link.${card.link}`)}
+      </Link>
+    </section>
+  )
+}

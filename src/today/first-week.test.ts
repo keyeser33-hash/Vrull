@@ -1,0 +1,61 @@
+import { firstWeek, type FirstWeekInput } from './first-week'
+
+// Karta "Mirë se erdhe" (V104): tri hapat e javës së parë, kur del dhe kur ikën.
+const at = (day: number, hours = 20, minutes = 0) => new Date(2026, 11, day, hours, minutes)
+const base: FirstWeekInput = {
+  onboardedAt: at(6, 19).toISOString(),
+  now: at(6),
+  hasClosedWorkout: false,
+  hasFood: false,
+  programmeName: 'Full body',
+  workout: { date: '2026-12-07', time: '18:00', dayName: 'Dita A', exercises: 6, minutes: 50 },
+  breakfastMinutes: 450,
+  nowMinutes: 20 * 60,
+}
+
+describe('firstWeek', () => {
+  it('dita e parë: tri hapat, i pari i kryer, stërvitja nesër dhe mëngjesi nesër', () => {
+    const card = firstWeek(base)!
+    expect(card.steps).toEqual({ programme: true, workout: false, food: false })
+    expect(card.programmeName).toBe('Full body')
+    expect(card.workout).toEqual({ when: { kind: 'tomorrow' }, time: '18:00', dayName: 'Dita A', exercises: 6, minutes: 50 })
+    expect(card.breakfast).toBe('tomorrow')
+    expect(card.link).toBe('tomorrow')
+  })
+
+  it('stërvitja e sotme dhe mëngjesi para orës së tij thonë "sot"', () => {
+    const card = firstWeek({ ...base, now: at(6, 6), nowMinutes: 6 * 60, workout: { ...base.workout!, date: '2026-12-06' } })!
+    expect(card.workout?.when).toEqual({ kind: 'today' })
+    expect(card.breakfast).toBe('today')
+    expect(card.link).toBe('today')
+  })
+
+  it('një ditë më larg se nesër jep ditën e javës (ISO, 4 = e enjte)', () => {
+    const card = firstWeek({ ...base, workout: { ...base.workout!, date: '2026-12-10' } })!
+    expect(card.workout?.when).toEqual({ kind: 'weekday', weekday: 4 })
+    expect(card.link).toBe('next')
+  })
+
+  it('hapat e kryer vijnë nga seanca e mbyllur dhe ushqimi i shënuar; kur kryhen të tre, karta ikën', () => {
+    expect(firstWeek({ ...base, hasClosedWorkout: true })!.steps).toEqual({ programme: true, workout: true, food: false })
+    expect(firstWeek({ ...base, hasFood: true })!.steps).toEqual({ programme: true, workout: false, food: true })
+    expect(firstWeek({ ...base, hasClosedWorkout: true })!.link).toBe('programme')
+    expect(firstWeek({ ...base, hasClosedWorkout: true, hasFood: true })).toBeNull()
+  })
+
+  it('del deri në ditën e 7-të pas hapave të parë dhe ikën pas saj', () => {
+    expect(firstWeek({ ...base, now: at(13, 9) })).not.toBeNull()
+    expect(firstWeek({ ...base, now: at(14, 9) })).toBeNull()
+  })
+
+  it('pa datë të hapave të parë ose pa program nuk del', () => {
+    expect(firstWeek({ ...base, onboardedAt: null })).toBeNull()
+    expect(firstWeek({ ...base, programmeName: null })).toBeNull()
+  })
+
+  it('pa stërvitje të radhës mbetet hapi pa ditë dhe lidhja te programi', () => {
+    const card = firstWeek({ ...base, workout: null })!
+    expect(card.workout).toBeNull()
+    expect(card.link).toBe('programme')
+  })
+})

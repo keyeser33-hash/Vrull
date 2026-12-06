@@ -35,6 +35,8 @@ import type { ReminderToggles } from '@/reminders/plan'
 import { UpdateSheet } from './app-update'
 import { AiUsageGroup } from './settings-ai'
 import { SourcesSheet } from './settings-sources'
+import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
+import { isTrainingEditor, type TrainingEditor } from './settings-training-logic'
 import { versionRowDetail } from './update-format'
 
 // Cilësimet (bordi "Cilësimet", V2-E1-05): Profili, Pamja, Mëso (§0.3e), Njoftimet, AI (V2-E1-11), Sinkronizimi,
@@ -43,7 +45,7 @@ import { versionRowDetail } from './update-format'
 // ekran (Pamja, Rikujtuesit).
 
 type ProfileEditor = 'pesha' | 'dite' | 'oraret'
-type Editor = ProfileEditor | 'dil' | 'burimet' | 'perditesimi'
+type Editor = ProfileEditor | TrainingEditor | 'dil' | 'burimet' | 'perditesimi'
 const isProfileEditor = (value: Editor | null): value is ProfileEditor => value === 'pesha' || value === 'dite' || value === 'oraret'
 
 // Radha e bordit: "Stërvitja, vaktet, suplementet, matjet".
@@ -77,6 +79,7 @@ export function SettingsPage() {
             value={profile.weightKg === null ? t('settings.noWeight') : fmt.unit(profile.weightKg, 'kg', { minDigits: 1, maxDigits: 1 })}
             onClick={() => open('pesha')}
           />
+          <SexRow onOpen={() => open('gjinia')} />
           <Row label={t('settings.trainingDays')} value={days} onClick={() => open('dite')} />
           <Row
             label={t('settings.schedule')}
@@ -88,6 +91,8 @@ export function SettingsPage() {
       ) : (
         <div aria-hidden className="h-52 rounded-lg bg-surface" />
       )}
+
+      <TrainingGroup onOpen={open} />
 
       <Group title={t('settings.appearance')}>
         <LinkRow to="/cilesimet/pamja" label={t('settings.theme')} value={t(`settings.theme.${theme}`)} ariaLabel={`${t('settings.theme')}, ${t(`settings.theme.${theme}`)}`} />
@@ -126,6 +131,7 @@ export function SettingsPage() {
         <p className="text-center type-caption text-muted-foreground">{t('settings.signOutNote')}</p>
       </div>
 
+      {isTrainingEditor(editor) ? <TrainingSheet editor={editor} onClose={close} /> : null}
       {editor === 'dil' ? <SignOutSheet onClose={close} /> : null}
       {editor === 'burimet' ? <SourcesSheet onClose={close} /> : null}
       {editor === 'perditesimi' ? <UpdateSheet onClose={close} /> : null}
