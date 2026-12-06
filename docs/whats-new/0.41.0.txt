@@ -1,0 +1,5 @@
+Llogaria: eksporto, rikthe të dhënat nga një eksport (vetëm bashkon) dhe fshi llogarinë me fjalën "fshi"
+Profili: foto dhe emri për miqtë, që dalin te butoni i profilit dhe te karta e miqve
+Njësia e peshës: kg ose lb te Cilësimet › Pamja, në seancë, histori, progres, objektiva dhe njoftime
+Dy telefona: ndryshimet e të dyve bashkohen sipas fushës, pa humbur asnjë
+Ndihmë dhe sugjerime, me pyetjet e shpeshta, dhe faqja e Privatësisë
