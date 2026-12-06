@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RemindersPlugin.class);
         registerPlugin(GalleryPlugin.class);
         registerPlugin(HealthConnectPlugin.class);
+        registerPlugin(WatchPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

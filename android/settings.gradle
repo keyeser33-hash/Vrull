@@ -1,4 +1,6 @@
 include ':app'
+// App-i në orë (Wear OS, V129): modul i veçantë, me të njëjtin applicationId; nuk e prek `cap sync` (ai rishkruan vetëm capacitor.settings.gradle).
+include ':wear'
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 

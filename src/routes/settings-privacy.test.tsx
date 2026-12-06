@@ -37,8 +37,11 @@ describe('privatësia', () => {
       'Health Connect',
       'Reklama dhe ndjekje',
       'Moti dhe qyteti',
+      'Ora',
       'Të dhënat e tua',
     ])
+    // Ora (V131): mostrat e zemrës mbeten në telefon, pa miqtë, AI-në dhe mentorin.
+    expect(screen.getByRole('heading', { level: 2, name: 'Ora' }).parentElement).toHaveTextContent('nuk i shohin miqtë, AI-ja ose mentori')
     // Moti (V127): vetëm koordinatat e qytetit, jo vendndodhja e telefonit.
     expect(screen.getByRole('heading', { level: 2, name: 'Moti dhe qyteti' }).parentElement).toHaveTextContent('Vendndodhja e telefonit nuk lexohet')
     expect(screen.getByRole('heading', { level: 2, name: 'Reklama dhe ndjekje' }).parentElement).toHaveTextContent('Asnjë reklamë dhe asnjë ndjekje')
@@ -56,6 +59,7 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement).toHaveTextContent('stays on your phone')
     expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('name you type into the city search')
     expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('never read')
+    expect(screen.getByRole('heading', { level: 2, name: 'Watch' }).parentElement).toHaveTextContent('never see them')
     expect(screen.getByRole('link', { name: /Delete account/ })).toHaveAttribute('href', '/cilesimet/llogaria')
   })
 })

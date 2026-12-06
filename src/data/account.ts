@@ -1,5 +1,7 @@
 import { HEALTH_CONSENT_KEY } from '@/health/consent'
 import { safeStorage } from '@/lib/safe-storage'
+import type { WatchPlugin } from '@/watch/plugin'
+import { watchPlugin } from '@/watch/native'
 import type { LocalDatabase } from './db'
 import { TABLES } from './tables'
 
@@ -103,16 +105,22 @@ export async function deleteAccount(
 }
 
 /** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
-async function clearLocalData(db: LocalDatabase): Promise<void> {
-  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days]
+async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin()): Promise<void> {
+  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days, db._session_hr]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
   })
+  // Mostrat e zemrës dhe versioni i orës jetojnë te SharedPreferences të telefonit (`vrull_hr`, `vrull_watch`); në web nuk ka plugin.
+  try {
+    await watch?.clearAll()
+  } catch (error) {
+    console.warn('Pastrimi i orës', error)
+  }
 }
 
 /** Pastron të gjitha të dhënat lokale; pastaj del. */
-export async function wipeLocalData(db: LocalDatabase, signOut: () => Promise<void>): Promise<void> {
-  await clearLocalData(db)
+export async function wipeLocalData(db: LocalDatabase, signOut: () => Promise<void>, watch: WatchPlugin | null = watchPlugin()): Promise<void> {
+  await clearLocalData(db, watch)
   await signOut()
 }
 
@@ -126,10 +134,10 @@ export const otherOwner = (previousOwner: string | null, userId: string | null) 
  */
 export async function adoptAccount(
   db: LocalDatabase,
-  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'> },
+  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'>; watch?: WatchPlugin | null },
 ): Promise<boolean> {
   if (!otherOwner(options.previousOwner, options.userId)) return false
-  await clearLocalData(db)
+  await clearLocalData(db, options.watch)
   clearAccountPhoneKeys(options.storage)
   return true
 }

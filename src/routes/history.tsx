@@ -45,6 +45,7 @@ import { dayThemeName, muscleName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
 import { cardioLine } from './cardio-format'
 import type { CardioEntry } from '@/data/cardio'
+import { HeartSummaryLine } from '@/watch/heart-line'
 
 // Historiku (V2-E1-15; bordet "Hist-Seancat" dhe "Hist-Seanca"), brenda Progresit: seancat sipas
 // javës së programit me kalendarin e muajit, dhe seanca e kaluar me setet, rekordet dhe volumin.
@@ -407,6 +408,8 @@ function PastSessionView({ session }: { session: PastSession }) {
           {editing ? t('history.editPick') : t('history.editHint')}
         </p>
       </div>
+
+      <HeartSummaryLine sessionId={session.id} />
 
       {session.volume.length > 0 ? <VolumeCard session={session} /> : null}
 

@@ -27,6 +27,7 @@ import { cn } from '@/lib/cn'
 import { restFinishedInApp } from '@/lib/rest-alarm'
 import { openedSet, sessionView } from '@/lib/session-notification'
 import { useRestTimer } from '@/lib/use-rest-timer'
+import { HeartRateLine } from '@/watch/heart-line'
 import { CueList } from './exercise-guide'
 import { ExerciseMusclesSheet } from './exercise-muscles'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
@@ -692,6 +693,7 @@ function SessionFrame({
             ) : null}
           </div>
         </header>
+        <HeartRateLine />
         {top}
         {children}
       </div>

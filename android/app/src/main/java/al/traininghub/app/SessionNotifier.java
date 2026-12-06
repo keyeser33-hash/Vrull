@@ -132,6 +132,8 @@ final class SessionNotifier {
         NotificationManagerCompat.from(context).cancel(ID_SESSION);
         MusicRow row = musicRow;
         if (row != null) row.showing(context, false);
+        // Seanca u mbyll: ora kthehet te "Nis seancën te telefoni" (DataItem-i fshihet).
+        WatchBridge.INSTANCE.publish(context, null);
     }
 
     static JSONArray pending(Context context) {
@@ -194,6 +196,7 @@ final class SessionNotifier {
         }
         NotificationManagerCompat manager = NotificationManagerCompat.from(context);
         manager.cancel(ID_REST);
+        publishWatch(context);
         if (!manager.areNotificationsEnabled()) return;
         ensureRestChannel(context, rest.optString("channel"), rest.optString("channelText"));
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_REST_DONE)
@@ -205,6 +208,9 @@ final class SessionNotifier {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
+            // Me app-in e orës të instaluar, ora dridhet vetë në fund të pushimit (V130): njoftimi nuk kalon më në orë,
+            // që të mos dridhet dy herë. BridgingManager e ndal kalimin me këtë etiketë (7b).
+            .extend(new NotificationCompat.WearableExtender().setBridgeTag("rest"))
             .setContentIntent(openIntent(context, null, null, -1, ID_REST_DONE));
         notify(context, ID_REST_DONE, builder.build());
     }
@@ -283,6 +289,27 @@ final class SessionNotifier {
     }
 
     static void onSkipRest(Context context) {
+        onSkipRest(context, 0);
+    }
+
+    /** Id e seancës aktive (nga gjendja e ruajtur), ose bosh pa seancë; WatchBridge e përdor për mostrat e vonuara. */
+    static String activeSessionId(Context context) {
+        synchronized (LOCK) {
+            return object(prefs(context).getString(KEY_STATE, null)).optString("sessionId");
+        }
+    }
+
+    /**
+     * Kapërcimi nga ora: `watchEndsAt` është mbarimi i pushimit që tregonte ora (0 = njoftimi, pa kontroll). Një prekje e
+     * vjetër e orës, kur pushimi aktual ka ndryshuar më shumë se 2 s, nuk anulon pushimin e ri.
+     */
+    static void onSkipRest(Context context, long watchEndsAt) {
+        if (watchEndsAt > 0) {
+            synchronized (LOCK) {
+                long current = object(prefs(context).getString(KEY_REST, null)).optLong("endsAt");
+                if (Math.abs(current - watchEndsAt) > 2000) return;
+            }
+        }
         synchronized (LOCK) {
             State state = State.load(prefs(context));
             if (state != null) {
@@ -296,6 +323,7 @@ final class SessionNotifier {
             }
         }
         cancelRest(context);
+        publishWatch(context);
         SessionNotificationPlugin.emitAction();
     }
 
@@ -332,6 +360,89 @@ final class SessionNotifier {
             if (state == null || endsAt <= System.currentTimeMillis() || !manager.areNotificationsEnabled()) manager.cancel(ID_REST);
             else notify(context, ID_REST, restNotification(context, state, endsAt));
         }
+        publishWatch(context);
+    }
+
+    // ---- Ora (V129–V131, SPEC §0.3o) ----
+
+    /** Dërgon gjendjen e tanishme te ora, ose e fshin kur s'ka seancë; asnjë gabim nuk del nga këtu. */
+    private static void publishWatch(Context context) {
+        try {
+            WatchBridge.INSTANCE.publish(context, watchState(context));
+        } catch (RuntimeException | LinkageError ignored) {
+            // Pa Play Services ose me një gabim të orës, njoftimi i telefonit mbetet siç është.
+        }
+    }
+
+    /**
+     * JSON-i i marrëveshjes për orën (`/vrull/session`), nga e njëjta gjendje që vizaton njoftimi: seti i parë që s'është te
+     * radha, me −/+ të zbatuara, dhe pushimi nga KEY_REST. Null pa seancë. Format: SPEC §0.3o; `step.title` është emri i
+     * ushtrimit (segmenti mban emrin e plotë me teknikën), ora vendos "Seti {set} nga {sets}" nga `texts.setOf`.
+     */
+    @Nullable
+    static JSONObject watchState(Context context) {
+        State state;
+        JSONObject rest;
+        synchronized (LOCK) {
+            SharedPreferences prefs = prefs(context);
+            state = State.load(prefs);
+            rest = object(prefs.getString(KEY_REST, null));
+        }
+        if (state == null) return null;
+        JSONObject texts = state.texts;
+        int index = state.current();
+        JSONObject json = new JSONObject();
+        put(json, "v", 1);
+        put(json, "sessionId", state.sessionId);
+        put(json, "startedAt", state.startedAt);
+        boolean timed = false;
+        if (index < 0) {
+            put(json, "step", null);
+        } else {
+            JSONObject step = state.steps.optJSONObject(index);
+            timed = "timed".equals(step.optString("tracking"));
+            int count = state.count(index);
+            JSONObject out = new JSONObject();
+            put(out, "key", step.optString("key"));
+            boolean segment = !step.isNull("segment");
+            String exercise = step.optString("exercise");
+            put(out, "title", segment || exercise.isEmpty() ? step.optString("title") : exercise);
+            put(out, "weight", step.isNull("weight") ? null : step.optString("weight"));
+            put(out, "weightUnit", texts.optString("weightUnit", "kg"));
+            put(out, "count", count);
+            put(out, "unit", texts.optString(timed ? (count == 1 ? "secondsOne" : "secondsOther") : (count == 1 ? "repsOne" : "repsOther")));
+            put(out, "timed", timed);
+            put(out, "canSave", step.optBoolean("canSave"));
+            put(out, "target", step.isNull("target") ? null : step.optString("target"));
+            put(out, "set", step.optInt("setNumber"));
+            put(out, "sets", Math.max(step.optInt("sets"), step.optInt("setNumber")));
+            put(json, "step", out);
+        }
+        // Pa sete të mbetura: "Të gjitha setet u ruajtën" kur seanca s'ka më (complete), përndryshe "Hap Vrull për setin tjetër".
+        put(json, "done", index < 0);
+        put(json, "doneTitle", texts.optString(state.complete ? "allDone" : "openApp"));
+        long endsAt = rest.optLong("endsAt");
+        if (endsAt > System.currentTimeMillis()) {
+            JSONObject out = new JSONObject();
+            put(out, "endsAt", endsAt);
+            put(out, "title", texts.optString("rest"));
+            put(json, "rest", out);
+        } else {
+            put(json, "rest", null);
+        }
+        JSONObject out = new JSONObject();
+        put(out, "save", texts.optString("save"));
+        put(out, "skipRest", texts.optString("skipRest"));
+        put(out, "rest", texts.optString("rest"));
+        put(out, "waiting", texts.optString("waiting"));
+        put(out, "choosePhone", texts.optString("choosePhone"));
+        put(out, "lower", texts.optString(timed ? "secondsLower" : "repsLower"));
+        put(out, "raise", texts.optString(timed ? "secondsRaise" : "repsRaise"));
+        put(out, "bpm", texts.optString("bpm"));
+        put(out, "setOf", texts.optString("setOf"));
+        put(json, "texts", out);
+        put(json, "language", texts.optString("language", "sq"));
+        return json;
     }
 
     private static Notification sessionNotification(Context context, State state) {

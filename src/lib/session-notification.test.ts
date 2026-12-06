@@ -167,6 +167,19 @@ describe('njoftimi i seancës: çfarë tregon', () => {
     expect(state.texts).toMatchObject({ musicPlay: 'Luaj', musicPause: 'Pauzë', musicNext: 'Kënga tjetër', musicPrevious: 'Kënga e mëparshme', musicUntitled: 'Kënga pa titull' })
   })
 
+  it('hapi mban emrin e ushtrimit dhe numrin e seteve; tekstet e orës dhe gjuha vijnë në të dyja gjuhët (V130)', async () => {
+    const { store } = await openSessionAtWeekTwo()
+    const fake = fakePort()
+    await notifier(store, fake.port).sync()
+    const state = fake.last()!
+    expect(state.steps[0]).toMatchObject({ exercise: 'Bench Press', setNumber: 1, sets: 4 })
+    expect(state.texts).toMatchObject({ waiting: 'Nis seancën te telefoni', choosePhone: 'Zgjidhe te telefoni', bpm: 'bpm', setOf: 'Seti {set} nga {sets}', language: 'sq' })
+    language.set('en')
+    const english = fakePort()
+    await notifier(store, english.port).sync()
+    expect(english.last()!.texts).toMatchObject({ waiting: 'Start the session on your phone', choosePhone: 'Choose it on your phone', bpm: 'bpm', setOf: 'Set {set} of {sets}', language: 'en' })
+  })
+
   it('me lb (V115) pesha vjen e kthyer dhe etiketa e njësisë shkon te native-i; seti mbetet në kg', async () => {
     weightUnit.set('lb')
     try {

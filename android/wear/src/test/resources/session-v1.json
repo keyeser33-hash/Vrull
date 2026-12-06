@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "sessionId": "sess-2026-12-06-a",
+  "startedAt": 1796540000000,
+  "step": {
+    "key": "slot-7:set-2",
+    "title": "Back squat",
+    "weight": "62,5",
+    "weightUnit": "kg",
+    "count": 12,
+    "unit": "përsëritje",
+    "timed": false,
+    "canSave": true,
+    "target": "8–12",
+    "set": 2,
+    "sets": 4
+  },
+  "done": false,
+  "doneTitle": "Hap Vrull për setin tjetër",
+  "rest": { "endsAt": 1796540090000, "title": "Pushimi" },
+  "texts": {
+    "save": "Ruaj setin",
+    "skipRest": "Kapërce pushimin",
+    "rest": "Pushimi",
+    "waiting": "Nis seancën te telefoni",
+    "choosePhone": "Zgjidhe te telefoni",
+    "lower": "Më pak përsëritje",
+    "raise": "Më shumë përsëritje",
+    "bpm": "bpm",
+    "setOf": "Seti {set} nga {sets}"
+  },
+  "language": "sq"
+}

@@ -43,6 +43,7 @@ import * as habits from './areas/habits'
 import * as cycle from './areas/cycle'
 import * as health from './areas/health'
 import * as weather from './areas/weather'
+import * as watch from './areas/watch'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -347,4 +348,5 @@ export const en: Translation = {
   ...cycle.en,
   ...health.en,
   ...weather.en,
+  ...watch.en,
 }

@@ -69,10 +69,22 @@ export interface HealthDay {
   grants?: string
 }
 
+/** Përmbledhja e zemrës së një seance, nga mostrat e orës (V131); mostrat vetë nuk ruhen këtu. Vetëm në telefon. */
+export interface SessionHr {
+  sessionId: string
+  avg: number
+  max: number
+  count: number
+  /** Mostra e parë dhe e fundit (ms, epokë). */
+  from: number
+  to: number
+}
+
 export type LocalDatabase = Dexie & { [T in TableName]: Table<LocalRow, string> } & {
   _meta: Table<MetaEntry, string>
   _health_days: Table<HealthDay, string>
   _weather_days: Table<WeatherDay, string>
+  _session_hr: Table<SessionHr, string>
   _catalog: Table<CatalogRecord, string>
   _photo_files: Table<PhotoFile, string>
   _video_files: Table<VideoFile, string>
@@ -122,5 +134,7 @@ export function createDatabase(name = 'training-hub'): LocalDatabase {
   db.version(17).stores({ _health_days: 'date' })
   // Versioni 18: temperatura e ditës për ujin sipas motit (V127), vetëm në telefon.
   db.version(18).stores({ _weather_days: 'date' })
+  // Versioni 19: përmbledhja e zemrës së seancës nga ora (V131), vetëm në telefon.
+  db.version(19).stores({ _session_hr: 'sessionId' })
   return db
 }

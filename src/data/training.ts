@@ -369,6 +369,14 @@ async function closeForgotten(store: LocalStore, programId: string) {
       session.day_id === loaded.pointer.dayId
     if (loaded && matches) await moveForward(store, loaded, new Date(endedAt))
     closed.push({ id: session.id, date: String(session.date).slice(0, 10) })
+    // Si te `finishWorkout`: përmbledhja e zemrës (V131) dhe Health Connect (V126) nuk duhet të humbin kur seanca mbyllet vetë.
+    trainingSaved({
+      kind: 'session',
+      sessionId: session.id,
+      dayId: session.day_id ? String(session.day_id) : null,
+      startedAt: started,
+      endedAt,
+    })
   }
   if (closed.length > 0) {
     const seen = ((await store.readDevice(AUTO_CLOSED_KEY)) as AutoClosed[] | undefined) ?? []

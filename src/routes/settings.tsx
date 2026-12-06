@@ -38,6 +38,7 @@ import { AiUsageGroup } from './settings-ai'
 import { CycleRow } from './settings-cycle'
 import { HealthConnectRow } from './settings-health'
 import { WeatherRow } from './settings-water'
+import { WatchRow } from './settings-watch'
 import { ProfileCard } from './settings-profile'
 import { SourcesSheet } from './settings-sources'
 import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
@@ -107,6 +108,7 @@ export function SettingsPage() {
       <Group title={t('health.group')}>
         <HealthConnectRow />
         <WeatherRow />
+        <WatchRow />
       </Group>
 
       <Group title={t('settings.appearance')}>

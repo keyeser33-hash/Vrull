@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn'
 import { isTiredDay } from '@/lib/day-mode'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cardioDateAt } from '@/data/cardio'
+import { HeartSummaryLine } from '@/watch/heart-line'
 import { achievementName } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
 import { CardioSheetHost } from './cardio-sheet'
@@ -84,6 +85,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             ) : null}
             <StatTile label={t('session.summary.workSets')} value={fmt.number(summary.workSets)} ariaLabel={t('session.summary.workSetsSpoken', { count: summary.workSets })} />
           </div>
+
+          <HeartSummaryLine sessionId={summary.id} />
 
           {summary.volume ? <VolumeCard volume={summary.volume} /> : null}
 
