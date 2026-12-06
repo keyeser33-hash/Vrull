@@ -1,0 +1,76 @@
+import { mergeServerRow, sameValue } from './field-merge'
+import { CLEAN, type LocalRow, PENDING, type Row } from './tables'
+
+// Bashkimi në nivel fushe (V119 (1)): versioni i serverit + fushat e ndryshuara të telefonit.
+
+const NOW = '2026-12-01T09:00:00.000Z'
+
+const server = (values: Record<string, unknown>): Row => ({
+  id: 'r1',
+  user_id: 'u1',
+  created_at: '2026-12-01T07:00:00.000Z',
+  updated_at: '2026-12-01T08:10:00.000Z',
+  deleted_at: null,
+  server_updated_at: '2026-12-01T08:10:00.123+00:00',
+  ...values,
+})
+
+const local = (values: Record<string, unknown>, changed: string[], base: Record<string, unknown>, updatedAt = '2026-12-01T08:20:00.000Z'): LocalRow => ({
+  id: 'r1',
+  user_id: 'u1',
+  created_at: '2026-12-01T07:00:00.000Z',
+  updated_at: updatedAt,
+  deleted_at: null,
+  _dirty: PENDING,
+  _changed: changed,
+  _base: base,
+  ...values,
+})
+
+describe('bashkimi në nivel fushe', () => {
+  it('fusha të ndryshme: versioni i serverit + fushat e telefonit, me updated_at pas të dyve, dhe pret dërgimin', () => {
+    const merged = mergeServerRow(local({ language: 'sq', background: 'aurora' }, ['background'], { background: 'none' }), server({ language: 'en', background: 'none' }), NOW)
+    expect(merged).toMatchObject({ language: 'en', background: 'aurora', _dirty: PENDING, _changed: ['background'], _base: { background: 'none' } })
+    expect(merged.server_updated_at).toBe('2026-12-01T08:10:00.123+00:00')
+    expect(merged.updated_at).toBe(NOW)
+  })
+
+  it('updated_at pas të dyve edhe kur ora e telefonit është mbrapa', () => {
+    const merged = mergeServerRow(local({ waist_cm: 83 }, ['waist_cm'], { waist_cm: 84 }, '2026-12-01T10:00:00.000Z'), server({ waist_cm: 84 }), NOW)
+    expect(merged.updated_at).toBe('2026-12-01T10:00:00.001Z')
+  })
+
+  it('e njëjta fushë e ndryshuar në të dy: fiton më e reja', () => {
+    const newerHere = mergeServerRow(local({ weight_kg: 81 }, ['weight_kg'], { weight_kg: 80 }), server({ weight_kg: 82 }), NOW)
+    expect(newerHere).toMatchObject({ weight_kg: 81, _dirty: PENDING })
+    const olderHere = mergeServerRow(local({ weight_kg: 81 }, ['weight_kg'], { weight_kg: 80 }, '2026-12-01T08:05:00.000Z'), server({ weight_kg: 82 }), NOW)
+    expect(olderHere).toMatchObject({ weight_kg: 82 })
+  })
+
+  it('kur asnjë fushë e telefonit nuk mbetet, rreshti është ai i serverit, i sinkronizuar', () => {
+    const merged = mergeServerRow(local({ weight_kg: 82, waist_cm: 84 }, ['weight_kg', 'waist_cm'], { weight_kg: 80, waist_cm: 84 }), server({ weight_kg: 82, waist_cm: 85 }), NOW)
+    expect(merged).toEqual({ ...server({ weight_kg: 82, waist_cm: 85 }), _dirty: CLEAN })
+  })
+
+  it('jsonb: çelësat e ndryshuar kalojnë mbi objektin e serverit; një çelës i hequr hiqet', () => {
+    const phone = local({ reminders: { meals: false, supplements: true } }, ['reminders.meals', 'reminders.old'], { 'reminders.meals': true, 'reminders.old': 1 })
+    const merged = mergeServerRow(phone, server({ reminders: { meals: true, supplements: false, old: 1, plan_base: 'jim' } }), NOW)
+    expect(merged.reminders).toEqual({ meals: false, supplements: false, plan_base: 'jim' })
+    expect(merged._changed).toEqual(['reminders.meals', 'reminders.old'])
+  })
+
+  it('një rresht i ri që bie mbi rreshtin e serverit (id natyrore): null-i i telefonit nuk fshin vlerën e serverit', () => {
+    const merged = mergeServerRow(local({ date: '2026-12-01', weight_kg: 81, waist_cm: null }, ['date', 'weight_kg', 'waist_cm', 'deleted_at'], {}), server({ date: '2026-12-01', weight_kg: 80, waist_cm: 84 }), NOW)
+    expect(merged).toMatchObject({ weight_kg: 81, waist_cm: 84, _changed: ['weight_kg'] })
+  })
+
+  it('vlerat e njëjta në formate të ndryshme nuk janë ndryshim', () => {
+    expect(sameValue('2026-12-01T08:00:00+00:00', '2026-12-01T08:00:00.000Z')).toBe(true)
+    expect(sameValue('07:00:00', '07:00')).toBe(true)
+    expect(sameValue(null, undefined)).toBe(true)
+    expect(sameValue({ a: [1, { b: null }] }, { a: [1, {}] })).toBe(true)
+    expect(sameValue({ a: 1 }, { a: 2 })).toBe(false)
+    expect(sameValue([1, 2], [2, 1])).toBe(false)
+    expect(sameValue('07:30', '07:00')).toBe(false)
+  })
+})

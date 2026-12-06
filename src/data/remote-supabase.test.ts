@@ -10,7 +10,7 @@ function fakeClient(options: { insertError?: { code: string; message: string }; 
   const chain = (table: string, method: string, args: unknown[], result: () => unknown) => {
     calls.push({ table, method, args })
     const builder: Record<string, unknown> = {}
-    for (const name of ['select', 'order', 'limit', 'or']) {
+    for (const name of ['select', 'order', 'limit', 'or', 'eq', 'is']) {
       builder[name] = (...next: unknown[]) => {
         calls.push({ table, method: name, args: next })
         return builder
@@ -98,5 +98,27 @@ describe('sinkronizimi i produkteve të grupit', () => {
     expect(calls[0].method).toBe('upsert')
     await createSupabaseRemote(client).pull('water_logs', null, 10)
     expect(calls.findLast((call) => call.method === 'select')?.args[0]).toBe('*')
+  })
+})
+
+describe('rreshti i serverit sipas çelësit unik (V119 (3))', () => {
+  it('findByKey: rreshti i gjallë me të njëjtin çelës unik, null-i me is', async () => {
+    const found = { id: 'r1', slot_id: 's1', block_id: null, week: null } as unknown as Row
+    const { client, calls } = fakeClient({ pulled: [found] })
+    expect(await createSupabaseRemote(client).findByKey('slot_prescriptions', { slot_id: 's1', block_id: null, week: null })).toEqual(found)
+    expect(calls[0]).toMatchObject({ table: 'slot_prescriptions', method: 'select', args: ['*'] })
+    expect(calls.filter((call) => call.method === 'eq').map((call) => call.args)).toEqual([['slot_id', 's1']])
+    expect(calls.filter((call) => call.method === 'is').map((call) => call.args)).toEqual([
+      ['deleted_at', null],
+      ['block_id', null],
+      ['week', null],
+    ])
+    expect(calls.find((call) => call.method === 'limit')?.args).toEqual([1])
+  })
+
+  it('findByKey: pa rresht kthen null; gabimi i serverit shfaqet', async () => {
+    expect(await createSupabaseRemote(fakeClient({ pulled: [] }).client).findByKey('body_measurements', { user_id: 'u1', date: '2026-12-01' })).toBeNull()
+    const failing = fakeClient({ pullError: { code: '42501', message: 'permission denied', status: 403 } })
+    await expect(createSupabaseRemote(failing.client).findByKey('body_measurements', { user_id: 'u1', date: '2026-12-01' })).rejects.toBeInstanceOf(RemoteError)
   })
 })

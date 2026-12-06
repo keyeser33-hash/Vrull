@@ -1,0 +1,174 @@
+import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './tables'
+
+// Bashkimi në nivel fushe (SPEC V119 (1)). Çdo shkrim lokal shënon te `_changed` fushat që ndryshoi, dhe te `_base` vlerën
+// që kishin para ndryshimit të parë (vlera e fundit e njohur e serverit; mungon te një rresht i ri). Të dyja jetojnë vetëm në
+// telefon dhe grumbullohen sa kohë rreshti pret dërgimin. Kur vjen një version i serverit për një rresht të tillë, rreshti bëhet
+// versioni i serverit dhe sipër tij fushat e veta të ndryshuara:
+// - një fushë që serveri nuk e preku (vlera e tij = `_base`) mbetet e telefonit;
+// - një fushë që e ndryshuan të dy: fiton më e reja (updated_at i rreshtit);
+// - një fushë që u kthye te vlera e mëparshme, ose që ka të njëjtën vlerë në të dy, nuk është më ndryshim.
+// Te `reminders` dhe `meal_plan` të `user_settings` fusha është çelësi i nivelit të parë (`reminders.plan_base`).
+
+/** Kolonat jsonb ku ndryshimi shënohet sipas çelësit të nivelit të parë. */
+export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_settings: ['reminders', 'meal_plan'] }
+
+/** Dërgohen me çdo rresht, edhe kur dërgohen vetëm fushat e ndryshuara; nuk shënohen si ndryshim. */
+const ALWAYS_SENT = ['id', 'user_id', 'created_at', 'updated_at']
+const NOT_TRACKED = new Set([...ALWAYS_SENT, 'server_updated_at'])
+
+const tracked = (key: string) => !key.startsWith('_') && !NOT_TRACKED.has(key)
+const instant = (value: unknown) => Date.parse(String(value))
+
+/**
+ * Koha e një ndryshimi: ora e tanishme, por gjithmonë pas ndryshimit të mëparshëm të rreshtit.
+ * Sinkronizimi e njeh një ndryshim gjatë dërgimit nga updated_at (sync.ts, `acceptPushed`); dy shkrime
+ * në të njëjtën milisekondë, ose ora e telefonit që kthehet mbrapa, do ta humbnin pa këtë.
+ */
+export function nextTimestamp(now: string, previous: string | undefined): string {
+  if (!previous) return now
+  const after = Date.parse(previous) + 1
+  return Date.parse(now) >= after ? now : new Date(after).toISOString()
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
+const TIME = /^\d{2}:\d{2}(:\d{2})?$/
+
+/**
+ * E njëjta vlerë, edhe kur vjen në një format tjetër nga serveri: null dhe mungesa, koha me `Z` ose `+00:00`,
+ * ora `07:00` ose `07:00:00`, objektet jsonb me çelësat në një radhë tjetër.
+ */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (a === undefined || a === null || b === undefined || b === null) return (a ?? null) === (b ?? null)
+  if (typeof a === 'string' && typeof b === 'string') {
+    if (a === b) return true
+    if (TIMESTAMP.test(a) && TIMESTAMP.test(b)) return Date.parse(a) === Date.parse(b)
+    if (TIME.test(a) && TIME.test(b)) return a.padEnd(8, ':00') === b.padEnd(8, ':00')
+    return false
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => sameValue(item, b[index]))
+  }
+  if (isObject(a) && isObject(b)) return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => sameValue(a[key], b[key]))
+  return a === b
+}
+
+/** `reminders.plan_base` → kolona dhe çelësi; `weight_kg` → vetëm kolona. */
+function split(key: string): [string, string | null] {
+  const dot = key.indexOf('.')
+  return dot < 0 ? [key, null] : [key.slice(0, dot), key.slice(dot + 1)]
+}
+
+function read(row: Record<string, unknown>, key: string): unknown {
+  const [column, sub] = split(key)
+  const value = row[column]
+  if (sub === null) return value
+  return isObject(value) ? value[sub] : undefined
+}
+
+/** Vendos vlerën e një fushe në një kopje të objektit jsonb; `undefined` e heq çelësin. */
+function write(row: Record<string, unknown>, key: string, value: unknown) {
+  const [column, sub] = split(key)
+  if (sub === null) {
+    row[column] = value
+    return
+  }
+  const object = isObject(row[column]) ? { ...(row[column] as Record<string, unknown>) } : {}
+  if (value === undefined) delete object[sub]
+  else object[sub] = value
+  row[column] = object
+}
+
+function withoutLocal(row: Row | LocalRow): Row {
+  return Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('_'))) as Row
+}
+
+/**
+ * Rreshti pas një shkrimi lokal, me `_changed` dhe `_base` të përditësuar. `before`: rreshti para shkrimit (mungon te
+ * një rresht i ri, ku shënohen të gjitha fushat). Një rresht që pret dërgimin pa `_changed` (shkruar para V119) mbetet
+ * pa të: dërgohet i tëri dhe vlen rregulli i rreshtit.
+ */
+export function trackChanges(table: TableName, before: LocalRow | undefined, after: LocalRow): LocalRow {
+  const { _changed: _ignoredChanged, _base: _ignoredBase, ...row } = after
+  const next = row as LocalRow
+  if (before && before._dirty !== CLEAN && !before._changed) return next
+  const carried = before && before._dirty !== CLEAN
+  const changed = carried ? [...(before._changed ?? [])] : []
+  const base: Record<string, unknown> = carried ? { ...before._base } : {}
+  const mark = (key: string, previous: unknown) => {
+    if (changed.includes(key)) return
+    changed.push(key)
+    base[key] = previous
+  }
+
+  if (!before) {
+    for (const key of Object.keys(next)) if (tracked(key)) mark(key, undefined)
+    return { ...next, _changed: changed, _base: base }
+  }
+
+  for (const column of new Set([...Object.keys(before), ...Object.keys(next)])) {
+    if (!tracked(column)) continue
+    const was = before[column]
+    const now = next[column]
+    const keyed = KEYED_JSON[table]?.includes(column) ?? false
+    if (keyed && isObject(was) && isObject(now) && !changed.includes(column)) {
+      for (const sub of new Set([...Object.keys(was), ...Object.keys(now)])) {
+        if (!sameValue(was[sub], now[sub])) mark(`${column}.${sub}`, was[sub])
+      }
+      continue
+    }
+    if (sameValue(was, now)) continue
+    // Kolona e tërë (p.sh. jsonb që bëhet null): vlera bazë është objekti para ndryshimeve të çelësave të shënuar më parë.
+    const subs = changed.filter((key) => key.startsWith(`${column}.`))
+    if (subs.length > 0) {
+      const original: Record<string, unknown> = { [column]: isObject(was) ? { ...was } : {} }
+      for (const key of subs) {
+        write(original, key, base[key])
+        changed.splice(changed.indexOf(key), 1)
+        delete base[key]
+      }
+      mark(column, original[column])
+      continue
+    }
+    mark(column, was)
+  }
+  return { ...next, _changed: changed, _base: base }
+}
+
+/** Të gjitha fushat e rreshtit si të ndryshuara, pa vlerë bazë (një rresht pa `_changed` që bashkohet pas 23505). */
+export function allChanged(row: LocalRow): LocalRow {
+  return { ...row, _changed: Object.keys(row).filter(tracked), _base: {} }
+}
+
+/** Versioni i serverit + fushat e ndryshuara të telefonit që mbeten; pa asnjë të tillë, rreshti i serverit i sinkronizuar. */
+export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: string): LocalRow {
+  const base = local._base ?? {}
+  const localNewer = instant(local.updated_at) > instant(server.updated_at)
+  const kept = (local._changed ?? []).filter((key) => {
+    const mine = read(local, key)
+    // U kthye te vlera e mëparshme (ose null te një rresht i ri): s'ka ndryshim për të mbajtur.
+    if (sameValue(mine, base[key])) return false
+    const theirs = read(server, key)
+    if (sameValue(theirs, mine)) return false
+    // Serveri s'e preku: mbetet e telefonit. Përndryshe e ndryshuan të dy: fiton më e reja.
+    if (sameValue(theirs, base[key])) return true
+    return localNewer
+  })
+  const merged = withoutLocal(server) as LocalRow
+  if (kept.length === 0) return { ...merged, _dirty: CLEAN }
+  for (const key of kept) write(merged, key, read(local, key))
+  const later = instant(local.updated_at) >= instant(server.updated_at) ? local.updated_at : server.updated_at
+  return {
+    ...merged,
+    updated_at: nextTimestamp(now, later),
+    _dirty: PENDING,
+    _changed: kept,
+    _base: Object.fromEntries(kept.map((key) => [key, read(server, key)])),
+  }
+}
+
+/** Kolonat që dërgohen për një rresht me `_changed` (kolona e tërë për një çelës jsonb); null: rreshti i tërë. */
+export function sentColumns(row: LocalRow): Set<string> | null {
+  if (!row._changed) return null
+  return new Set([...ALWAYS_SENT, ...row._changed.map((key) => split(key)[0])])
+}

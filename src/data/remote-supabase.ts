@@ -75,5 +75,14 @@ export function createSupabaseRemote(client: SupabaseClient): Remote {
       if (error) fail(error, status)
       return (data ?? []) as unknown as Row[]
     },
+
+    // V119 (3): rreshti i gjallë që zë çelësin unik (indekset janë `where deleted_at is null`); null me `is`, si coalesce te indeksi.
+    async findByKey(table, key) {
+      let query = client.from(table).select('*').is('deleted_at', null)
+      for (const [column, value] of Object.entries(key)) query = value === null ? query.is(column, null) : query.eq(column, value)
+      const { data, error, status } = await query.limit(1)
+      if (error) fail(error, status)
+      return ((data ?? []) as unknown as Row[])[0] ?? null
+    },
   }
 }

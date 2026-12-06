@@ -1,4 +1,6 @@
 import type { LocalDatabase } from './db'
+import { nextTimestamp, trackChanges } from './field-merge'
+import { naturalRowId } from './natural-keys'
 import { tablePulledKey } from './sync'
 import { type LocalRow, PENDING, type TableName } from './tables'
 
@@ -16,13 +18,17 @@ export type StoreChange = TableName | typeof DEVICE_TABLE
 const DEVICE_PREFIX = 'device:'
 
 export interface LocalStore {
-  /** Krijon ose ndryshon (pjesërisht) një rresht dhe e shënon për dërgim. */
   /**
-   * Shton ose ndryshon një rresht. `revive`: një rresht i fshirë me këtë id kthehet (për id-të nga një çelës
-   * natyror, p.sh. `weekWeightId`); pa të, një rresht i fshirë mbetet i fshirë.
+   * Shton ose ndryshon (pjesërisht) një rresht dhe e shënon për dërgim, me fushat që ndryshuan (`_changed`, V119).
+   * `revive`: një rresht i fshirë me këtë id kthehet (për id-të nga një çelës natyror, p.sh. `weekWeightId`); pa të,
+   * një rresht i fshirë mbetet i fshirë. Pa id, një rresht i tabelave me çelës unik te serveri (`natural-keys.ts`) merr
+   * id nga çelësi: ndryshon rreshtin me të njëjtin çelës, ose ringjall si rresht të ri atë të fshirë.
    */
   put(table: TableName, values: Values, options?: { revive?: boolean }): Promise<LocalRow>
-  /** Shumë rreshta të rinj në një transaksion, me një njoftim të vetëm (p.sh. një program i plotë). */
+  /**
+   * Shumë rreshta të rinj në një transaksion, me një njoftim të vetëm (p.sh. një program i plotë). Rreshtat me të njëjtin çelës
+   * natyror bëhen një (vlera e parë jo-null e çdo fushe); një çelës që ekziston ndryshohet ose ringjallet, si te `put`.
+   */
   insertMany(table: TableName, rows: Values[]): Promise<LocalRow[]>
   /** Fshirje e butë: rreshti mbetet me deleted_at, që fshirja të arrijë edhe në Supabase. */
   remove(table: TableName, id: string): Promise<void>
@@ -51,19 +57,44 @@ export interface StoreOptions {
 }
 
 // Fushat që i vendos vetëm store-i (ose serveri), jo thirrësi.
-const PROTECTED = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at', '_dirty', '_error']
+const PROTECTED = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at', '_dirty', '_error', '_changed', '_base']
+// Kolonat që mbeten kur një rresht i fshirë ringjallet si rresht i ri.
+const KEPT_ON_REBIRTH = new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at'])
 
 const visible = (row: LocalRow | undefined) => (row && row.deleted_at === null ? row : undefined)
 
-/**
- * Koha e një ndryshimi: ora e tanishme, por gjithmonë pas ndryshimit të mëparshëm të rreshtit.
- * Sinkronizimi e njeh një ndryshim gjatë dërgimit nga updated_at (sync.ts, `acceptPushed`); dy shkrime
- * në të njëjtën milisekondë, ose ora e telefonit që kthehet mbrapa, do ta humbnin pa këtë.
- */
-function nextTimestamp(now: string, previous: string | undefined): string {
-  if (!previous) return now
-  const after = Date.parse(previous) + 1
-  return Date.parse(now) >= after ? now : new Date(after).toISOString()
+const ownValues = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => !PROTECTED.includes(key)))
+
+interface Compose {
+  id: string
+  userId: string
+  timestamp: string
+  /** Id-ja erdhi nga çelësi natyror (jo nga thirrësi). */
+  natural: boolean
+  revive: boolean
+}
+
+/** Rreshti pas shkrimit, me `_changed` dhe `_base` (field-merge.ts). */
+function compose(table: TableName, existing: LocalRow | undefined, changes: Record<string, unknown>, options: Compose): LocalRow {
+  let next: LocalRow
+  if (existing && options.natural && existing.deleted_at !== null) {
+    // Rreshti i fshirë me të njëjtin çelës ringjallet si rresht i ri: fushat e tij të vjetra bëhen null (edhe te serveri).
+    const cleared = Object.fromEntries(Object.keys(existing).filter((key) => !key.startsWith('_') && !KEPT_ON_REBIRTH.has(key)).map((key) => [key, null]))
+    next = { ...existing, ...cleared, ...changes, id: existing.id, deleted_at: null, updated_at: nextTimestamp(options.timestamp, existing.updated_at), _dirty: PENDING }
+  } else if (existing) {
+    next = {
+      ...existing,
+      ...changes,
+      id: existing.id,
+      ...(options.revive ? { deleted_at: null } : {}),
+      updated_at: nextTimestamp(options.timestamp, existing.updated_at),
+      _dirty: PENDING,
+    }
+  } else {
+    next = { ...changes, id: options.id, user_id: options.userId, created_at: options.timestamp, updated_at: options.timestamp, deleted_at: null, _dirty: PENDING }
+  }
+  delete next._error
+  return trackChanges(table, existing, next)
 }
 
 export function createLocalStore(db: LocalDatabase, options: StoreOptions): LocalStore {
@@ -83,28 +114,13 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     async put(table, values, { revive = false } = {}) {
       const userId = requireUser()
       const timestamp = now()
-      const changes = Object.fromEntries(Object.entries(values).filter(([key]) => !PROTECTED.includes(key)))
+      const changes = ownValues(values)
+      // V119 (2): llogaritet para transaksionit (Dexie e mbyll transaksionin kur pret një premtim të huaj).
+      const natural = values.id ? null : await naturalRowId(table, { ...changes, user_id: userId })
       const row = await db.transaction('rw', db[table], async () => {
-        const existing = values.id ? await db[table].get(values.id) : undefined
-        const next: LocalRow = existing
-          ? {
-              ...existing,
-              ...changes,
-              id: existing.id,
-              ...(revive ? { deleted_at: null } : {}),
-              updated_at: nextTimestamp(timestamp, existing.updated_at),
-              _dirty: PENDING,
-            }
-          : {
-              ...changes,
-              id: values.id ?? uuid(),
-              user_id: userId,
-              created_at: timestamp,
-              updated_at: timestamp,
-              deleted_at: null,
-              _dirty: PENDING,
-            }
-        delete next._error
+        const id = values.id ?? natural
+        const existing = id ? await db[table].get(id) : undefined
+        const next = compose(table, existing, changes, { id: id ?? uuid(), userId, timestamp, natural: natural !== null, revive })
         await db[table].put(next)
         return next
       })
@@ -115,16 +131,37 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     async insertMany(table, values) {
       const userId = requireUser()
       const timestamp = now()
-      const rows: LocalRow[] = values.map((row) => ({
-        ...Object.fromEntries(Object.entries(row).filter(([key]) => !PROTECTED.includes(key))),
-        id: row.id ?? uuid(),
-        user_id: userId,
-        created_at: timestamp,
-        updated_at: timestamp,
-        deleted_at: null,
-        _dirty: PENDING,
-      }))
-      await db[table].bulkAdd(rows)
+      const prepared = await Promise.all(
+        values.map(async (row) => {
+          const changes = ownValues(row)
+          const natural = row.id ? null : await naturalRowId(table, { ...changes, user_id: userId })
+          return { changes, id: row.id ?? natural ?? uuid(), natural: natural !== null }
+        }),
+      )
+      const rows = await db.transaction('rw', db[table], async () => {
+        // Një id nga çelësi që ekziston (edhe i fshirë, ose më lart te e njëjta listë) ndryshohet, jo shtohet përsëri.
+        const entries: { row: LocalRow; existed: boolean }[] = []
+        const byNaturalId = new Map<string, number>()
+        const result: LocalRow[] = []
+        for (const { changes, id, natural } of prepared) {
+          const index = natural ? byNaturalId.get(id) : undefined
+          const earlier = index === undefined ? undefined : entries[index]
+          const stored = natural && !earlier ? await db[table].get(id) : undefined
+          // Dy rreshta të listës me të njëjtin çelës janë një rresht i ndarë në pjesë (p.sh. rregullat e Shortcut to Size): vlera e
+          // parë jo-null e çdo fushe mbetet, si te motori (`resolveRow`).
+          const own = earlier ? Object.fromEntries(Object.entries(changes).filter(([key]) => earlier.row[key] === null || earlier.row[key] === undefined)) : changes
+          const row = compose(table, earlier?.row ?? stored, own, { id, userId, timestamp, natural, revive: false })
+          if (earlier) earlier.row = row
+          else {
+            entries.push({ row, existed: stored !== undefined })
+            if (natural) byNaturalId.set(id, entries.length - 1)
+          }
+          result.push(row)
+        }
+        await db[table].bulkAdd(entries.filter((entry) => !entry.existed).map((entry) => entry.row))
+        await db[table].bulkPut(entries.filter((entry) => entry.existed).map((entry) => entry.row))
+        return result
+      })
       notify(table)
       return rows
     },
@@ -135,7 +172,8 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
       await db.transaction('rw', db[table], async () => {
         const existing = await db[table].get(id)
         if (!existing) return
-        await db[table].put({ ...existing, deleted_at: timestamp, updated_at: nextTimestamp(timestamp, existing.updated_at), _dirty: PENDING })
+        const next: LocalRow = { ...existing, deleted_at: timestamp, updated_at: nextTimestamp(timestamp, existing.updated_at), _dirty: PENDING }
+        await db[table].put(trackChanges(table, existing, next))
       })
       notify(table)
     },

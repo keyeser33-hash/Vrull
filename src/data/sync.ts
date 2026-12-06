@@ -1,16 +1,24 @@
 import type { LocalDatabase } from './db'
-import { CLEAN, type LocalRow, PENDING, REJECTED, type Row, TABLES, type TableName } from './tables'
+import { allChanged, mergeServerRow, nextTimestamp, sentColumns, trackChanges } from './field-merge'
+import { FOREIGN_KEYS, isNaturalTable, naturalKey, type NaturalTable } from './natural-keys'
+import { CLEAN, INDEXES, type LocalRow, PENDING, REJECTED, type Row, TABLES, type TableName } from './tables'
 
-// Sinkronizimi (SPEC §3, TH-04). Telefoni është burimi i parë: çdo shkrim ndodh lokalisht
-// (store.ts) dhe këtu vetëm dërgohet dhe merret.
+// Sinkronizimi (SPEC §3, TH-04, V119). Telefoni është burimi i parë: çdo shkrim ndodh lokalisht
+// (store.ts) dhe këtu vetëm merret dhe dërgohet.
 //
-// 1. Dërgimi: për çdo tabelë, me radhën e lidhjeve (prindi para fëmijës), rreshtat që presin
-//    dërgohen me upsert. Serveri nuk pranon një version më të vjetër se i tiji (trigger-i
-//    sync_touch), dhe rreshti i tij vjen me pull-in.
-// 2. Marrja (paralelisht për tabelat): rreshtat me server_updated_at pas kursorit, në faqe keyset
+// 1. Marrja (paralelisht për tabelat): rreshtat me server_updated_at pas kursorit, në faqe keyset
 //    (server_updated_at, id). Kursori niset 60 s më herët, që një shkrim i serverit që u
 //    regjistrua pak më vonë se ora e tij të mos humbasë; rreshtat e njëjtë nuk rishkruhen.
-// 3. Konflikti: fiton updated_at më i ri (ora e pajisjes që bëri ndryshimin).
+//    Merret para dërgimit, që një rresht që pret dërgimin të bashkohet me versionin e serverit para se ta mbishkruajë.
+// 2. Dërgimi: për çdo tabelë, me radhën e lidhjeve (prindi para fëmijës), rreshtat që presin
+//    dërgohen me upsert. Një rresht me `_changed` dërgon vetëm fushat e ndryshuara (kolonat e tjera te serveri
+//    nuk preken); rreshtat me të njëjtat kolona shkojnë bashkë, sepse upsert-i i PostgREST u jep kolonave që
+//    mungojnë te një rresht vlerën e parazgjedhur. Serveri nuk pranon një version më të vjetër se i tiji
+//    (trigger-i sync_touch), dhe rreshti i tij vjen me marrjen e radhës.
+// 3. Konflikti (V119 (1), field-merge.ts): një rresht me `_changed` bëhet versioni i serverit + fushat e veta të
+//    ndryshuara, dhe dërgohet përsëri; pa `_changed` (rreshta të shkruar para V119) fiton updated_at më i ri.
+// 4. Çelësi unik (V119 (3)): një rresht që serveri e refuzon me 23505 bashkohet me rreshtin e serverit me të njëjtin
+//    çelës; rreshtat që e tregonin kalojnë te ai, dhe kopja fshihet nga baza lokale.
 
 export interface Cursor {
   at: string
@@ -22,6 +30,8 @@ export interface Remote {
   upsert(table: TableName, rows: Row[]): Promise<Row[]>
   /** Rreshtat pas kursorit, në rend (server_updated_at, id). */
   pull(table: TableName, after: Cursor | null, limit: number): Promise<Row[]>
+  /** Rreshti i gjallë me këtë çelës unik (null me null), ose null (V119 (3)). */
+  findByKey(table: TableName, key: Record<string, unknown>): Promise<Row | null>
 }
 
 /** Pa lidhje me serverin: provohet përsëri më vonë, asgjë nuk humbet. */
@@ -70,14 +80,31 @@ const cursorKey = (table: TableName) => `sync:cursor:${table}`
 export const tablePulledKey = (table: TableName) => `sync:pulled:${table}`
 
 const instant = (value: unknown) => Date.parse(String(value))
+const UNIQUE_VIOLATION = '23505'
 
-/** Rreshti siç dërgohet: pa fushat lokale dhe pa kursorin që e vendos serveri. */
+/**
+ * Rreshti siç dërgohet: pa fushat lokale dhe pa kursorin që e vendos serveri. Me `_changed`, vetëm fushat e
+ * ndryshuara dhe kolonat e sinkronizimit; pa të (rreshta të shkruar para V119), i tëri.
+ */
 function toRemote(row: LocalRow): Row {
+  const columns = sentColumns(row)
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(row)) {
-    if (!key.startsWith('_') && key !== 'server_updated_at') out[key] = value
+    if (key.startsWith('_') || key === 'server_updated_at') continue
+    if (columns && !columns.has(key)) continue
+    out[key] = value
   }
   return out as Row
+}
+
+/** Rreshtat sipas kolonave që dërgojnë, në radhën e tyre. */
+function bySentColumns(rows: LocalRow[]) {
+  const groups = new Map<string, LocalRow[]>()
+  for (const row of rows) {
+    const signature = Object.keys(toRemote(row)).sort().join(',')
+    groups.set(signature, [...(groups.get(signature) ?? []), row])
+  }
+  return [...groups.values()]
 }
 
 /** Ekzekuton punët me të shumtën `limit` njëkohësisht; gabimi i parë ndal pjesën tjetër. */
@@ -129,6 +156,48 @@ export function createSync(options: SyncOptions) {
     })
   }
 
+  /**
+   * V119 (3): kopja lokale e një rreshti që serveri e ka me një id tjetër (23505). Fushat e kopjes kalojnë te rreshti i serverit
+   * (si te `merge`; një rresht pa `_changed` me të gjitha fushat), rreshtat që e tregonin kalojnë te id-ja e serverit, dhe kopja
+   * fshihet nga baza lokale (serveri s'e ka). Kthen rreshtin e bashkuar, ose null kur serveri s'ka rresht tjetër me atë çelës.
+   */
+  async function joinServerRow(table: NaturalTable, row: LocalRow): Promise<LocalRow | null> {
+    const key = naturalKey(table, row)
+    const found = key ? await remote.findByKey(table, key) : null
+    if (!found || found.id === row.id) return null
+    const children = FOREIGN_KEYS[table]
+    const at = now().toISOString()
+    return db.transaction('rw', [db[table], ...children.map((child) => db[child.table])], async () => {
+      const copy = await db[table].get(row.id)
+      if (!copy) return null
+      const mine = copy._changed ? copy : allChanged(copy)
+      const current = await db[table].get(found.id)
+      let joined: LocalRow
+      if (current && current._dirty !== CLEAN) {
+        // Rreshti i serverit ka edhe ndryshimet e veta në këtë telefon: fushat e kopjes shtohen mbi to.
+        const onTop = mergeServerRow(mine, current, at)
+        if (onTop._dirty === CLEAN) joined = current
+        else if (current._changed) joined = { ...onTop, _changed: [...new Set([...current._changed, ...(onTop._changed ?? [])])], _base: { ...onTop._base, ...current._base } }
+        else joined = { ...onTop, _changed: undefined, _base: undefined }
+      } else {
+        joined = mergeServerRow(mine, found, at)
+      }
+      for (const { table: child, column } of children) {
+        const pointing = INDEXES[child].includes(column)
+          ? await db[child].where(column).equals(row.id).toArray()
+          : await db[child].filter((candidate) => candidate[column] === row.id).toArray()
+        for (const candidate of pointing) {
+          const moved: LocalRow = { ...candidate, [column]: found.id, updated_at: nextTimestamp(at, candidate.updated_at), _dirty: PENDING }
+          delete moved._error
+          await db[child].put(trackChanges(child, candidate, moved))
+        }
+      }
+      await db[table].delete(row.id)
+      await db[table].put(joined)
+      return joined
+    })
+  }
+
   /** Dërgon një nga një; një rresht i refuzuar shënohet dhe nuk ndal të tjerët. */
   async function pushOneByOne(table: TableName, rows: LocalRow[], rejectedIds: Set<string>) {
     let pushed = 0
@@ -140,6 +209,18 @@ export function createSync(options: SyncOptions) {
         pushed += 1
       } catch (error) {
         if (!(error instanceof RemoteError)) throw error
+        // V119 (3): i njëjti çelës me një id tjetër te serveri; rreshti i bashkuar dërgohet menjëherë (me id-në e serverit).
+        const joined = error.code === UNIQUE_VIOLATION && isNaturalTable(table) ? await joinServerRow(table, row) : null
+        if (joined?._dirty === CLEAN) {
+          pushed += 1
+          continue
+        }
+        if (joined) {
+          const retried = await pushOneByOne(table, [joined], rejectedIds)
+          pushed += retried.pushed
+          rejected += retried.rejected
+          continue
+        }
         await reject(table, row, error.message)
         rejectedIds.add(row.id)
         rejected += 1
@@ -154,15 +235,17 @@ export function createSync(options: SyncOptions) {
     const rejectedNow = new Set<string>()
     const pending = await db[table].where('_dirty').equals(PENDING).toArray()
     for (const chunk of chunks(pending, pageSize)) {
-      try {
-        const accepted = await remote.upsert(table, chunk.map(toRemote))
-        await acceptPushed(table, new Map(chunk.map((row) => [row.id, row])), accepted)
-        pushed += chunk.length
-      } catch (error) {
-        if (!(error instanceof RemoteError)) throw error
-        const result = await pushOneByOne(table, chunk, rejectedNow)
-        pushed += result.pushed
-        rejected += result.rejected
+      for (const group of bySentColumns(chunk)) {
+        try {
+          const accepted = await remote.upsert(table, group.map(toRemote))
+          await acceptPushed(table, new Map(group.map((row) => [row.id, row])), accepted)
+          pushed += group.length
+        } catch (error) {
+          if (!(error instanceof RemoteError)) throw error
+          const result = await pushOneByOne(table, group, rejectedNow)
+          pushed += result.pushed
+          rejected += result.rejected
+        }
       }
     }
     // Të refuzuarit e mëparshëm provohen përsëri, një nga një (p.sh. pasi u shfaq prindi i tyre).
@@ -175,11 +258,21 @@ export function createSync(options: SyncOptions) {
 
   async function merge(table: TableName, rows: Row[]) {
     let applied = 0
+    const at = now().toISOString()
     await db.transaction('rw', db[table], async () => {
       for (const row of rows) {
         const local = await db[table].get(row.id)
-        if (local && local._dirty !== CLEAN && instant(local.updated_at) > instant(row.updated_at)) continue
         if (local && local._dirty === CLEAN && local.server_updated_at === row.server_updated_at) continue
+        if (local && local._dirty !== CLEAN) {
+          // V119 (1): versioni i serverit + fushat e ndryshuara të telefonit; pret përsëri dërgimin.
+          if (local._changed) {
+            await db[table].put(mergeServerRow(local, row, at))
+            applied += 1
+            continue
+          }
+          // Rreshtat pa `_changed` (para V119): fiton i gjithë rreshti më i ri.
+          if (instant(local.updated_at) > instant(row.updated_at)) continue
+        }
         await db[table].put({ ...row, _dirty: CLEAN })
         applied += 1
       }
@@ -214,14 +307,14 @@ export function createSync(options: SyncOptions) {
     const result: SyncResult = { status: 'ok', at: now().toISOString(), pushed: 0, pulled: 0, rejected: 0 }
     if (!options.userId()) return { ...result, status: 'signed_out' }
     try {
+      // Marrja nuk ka varësi mes tabelave: kërkesat shkojnë paralelisht, 5 njëkohësisht.
+      const pulled = await inPool(tables, 5, pull)
+      result.pulled = pulled.reduce((sum, count) => sum + count, 0)
       for (const table of tables) {
         const { pushed, rejected } = await push(table)
         result.pushed += pushed
         result.rejected += rejected
       }
-      // Marrja nuk ka varësi mes tabelave: kërkesat shkojnë paralelisht, 5 njëkohësisht.
-      const pulled = await inPool(tables, 5, pull)
-      result.pulled = pulled.reduce((sum, count) => sum + count, 0)
       await db._meta.put({ key: PULLED_KEY, value: options.userId() })
       if (result.rejected > 0) {
         result.status = 'error'

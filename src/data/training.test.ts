@@ -1,3 +1,4 @@
+import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
@@ -67,6 +68,25 @@ describe('programi i plotë pas hyrjes së parë', () => {
       tracking: 'weight_reps',
       primary: ['pectoralis_major_sternocostal'],
     })
+  })
+
+  it('rregullat e ndara të një jave (teknika në njërin, ushtrimi në tjetrin) bëhen një rresht për fushëveprim, me të gjitha fushat (V119)', async () => {
+    const { store, db } = setup()
+    const program = await ensureShortcutToSize(store)
+    const definition = SHORTCUT_TO_SIZE.program
+    const scopes = new Set(definition.overrides.map((row) => `${row.slotId}|${row.blockId}|${row.week}`))
+    const rules = await db.slot_prescriptions.toArray()
+    // Indeksi unik i serverit: një rresht për (sloti, blloku, java).
+    expect(new Set(rules.map((rule) => `${rule.slot_id}|${rule.block_id}|${rule.week}`)).size).toBe(rules.length)
+    expect(rules).toHaveLength(scopes.size)
+
+    const slot = definition.slots.find((candidate) => candidate.id === 'dita-2-slot-8')!
+    const dayPosition = definition.days.find((day) => day.id === slot.dayId)!.position
+    const [day] = (await store.where('program_days', 'program_id', program.id)).filter((row) => row.position === dayPosition)
+    const [slotRow] = (await store.where('program_slots', 'day_id', day.id)).filter((row) => row.position === slot.position)
+    const [week2] = rules.filter((rule) => rule.slot_id === slotRow.id && rule.week === 2 && rule.block_id === null)
+    const hangingLegRaise = (await store.all('exercises')).find((row) => row.name === 'Hanging Leg Raise')
+    expect(week2).toMatchObject({ technique: { type: 'rest_pause' }, exercise_id: hangingLegRaise?.id })
   })
 
   it('plotëson skeletin e versionit 0.2.0 pa dyfishuar blloqet, ditët ose treguesin', async () => {
