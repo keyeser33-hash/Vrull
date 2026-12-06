@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { onAppResume, onAppVisibility } from './app-visibility'
 import { music, type NowPlaying, type QueueEntry } from './music'
+import { chooseSource, type MusicSource } from '@/music-local/source'
+import { useLocalPlayer, useTrackCount } from '@/music-local/hooks'
+import { localPlayer } from '@/music-local'
 import { type SongRef, type SongTempo, songKey, type TempoLookup } from './music-tempo'
 
 // Tempo vjen nga baza lokale dhe rrjeti (`data/song-tempo.ts`), që ngarkohet vetëm kur duhet.
@@ -12,11 +15,17 @@ const saveTapTempo = (song: SongRef, bpm: number) => import('@/data/song-tempo')
 
 export type MusicStatus = 'unavailable' | 'unknown' | 'no-access' | 'listening'
 
-/** Sesioni i app-it të muzikës sa kohë `enabled`; pas kthimit nga cilësimet kontrollon sërish lejen. */
-export function useNowPlaying(enabled: boolean): { status: MusicStatus; session: NowPlaying | null } {
+/**
+ * Burimi i muzikës sa kohë `enabled` (V137): luajtësi i Vrullit kur ka një këngë (`chooseSource`), përndryshe sesioni i
+ * app-it tjetër. Pas kthimit nga cilësimet kontrollon sërish lejen e njoftimeve. Kur lista e Vrullit ka këngë, muzika
+ * është e lidhur edhe pa lejen ("listening"); `tracks` është numri i këngëve të listës.
+ */
+export function useNowPlaying(enabled: boolean): { status: MusicStatus; session: NowPlaying | null; source: MusicSource | null; tracks: number } {
   const available = music.available()
   const state = useSyncExternalStore(music.onState, music.state)
   const [session, setSession] = useState<NowPlaying | null>(() => music.current() ?? null)
+  const local = useLocalPlayer(enabled)
+  const count = useTrackCount() ?? 0
   useEffect(() => {
     if (!enabled || !available) return
     return music.subscribe(setSession)
@@ -30,7 +39,11 @@ export function useNowPlaying(enabled: boolean): { status: MusicStatus; session:
       })
     })
   }, [enabled, available, state])
-  return { status: available ? state : 'unavailable', session: state === 'listening' ? session : null }
+  const other = state === 'listening' ? session : null
+  const chosen = chooseSource(local.session, other)
+  const base: MusicStatus = available ? state : 'unavailable'
+  const withLocal = localPlayer.available() && (count > 0 || local.session !== null)
+  return { status: withLocal ? 'listening' : base, session: chosen?.session ?? null, source: chosen?.source ?? null, tracks: count }
 }
 
 /** Thërret `listener` një herë kur app-i kthehet përpara (`onAppResume`). */

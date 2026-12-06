@@ -9,16 +9,17 @@
 // Rrjedha: v1 me të dhënat e veta (seanca me një set, ushqimi, matja, fotoja) → përditësimi nga app-i te v2
 // ("Vrull u përditësua" shqip, pa gjuhë të dërguar) → v2 i gjen të dhënat → seanca: "Ruaj setin", pushimi me
 // ekran të kyçur, seti nga njoftimi (prekja e dyfishtë, ekrani i kyçur, procesi i vrarë), videot e formës,
-// muzika, anglishtja, mbyllja → butoni mbrapa, tema → instalim i ri: hyrja dhe hapat e parë me gjuhën →
+// muzika, mp3 (muzika ime), anglishtja, mbyllja → butoni mbrapa, tema → instalim i ri: hyrja dhe hapat e parë me gjuhën →
 // përditësimi v2 → v3 në anglisht → hapja pa internet.
 //
 // Pjesët: A–C (v1, përditësimi, v2 me të dhënat) janë baza; kur dështojnë, prova ndalet. Pjesët e tjera
-// (njoftimi, kamera, muzika, anglishtja, mbyllja, navigimi, instalimi) e shënojnë gabimin, e kthejnë app-in te
+// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, instalimi) e shënojnë gabimin, e kthejnë app-in te
 // Sot dhe vazhdojnë, që një nisje të tregojë të gjitha gabimet. SMOKE_SKIP=kamera,muzika i kapërcen
 // (docs/MESIMET.md: pas një dështimi përsërit vetëm pjesën që dështoi).
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const PKG = 'al.traininghub.app'
@@ -43,6 +44,27 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ADB_OPTIONS = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120_000 }
 const adb = (...args) => execFileSync('adb', args, ADB_OPTIONS).trim()
 const shell = (command) => execFileSync('adb', ['shell', command], ADB_OPTIONS).trim()
+
+/** Një WAV mono 8 kHz, 16 bit, `seconds` sekonda me një ton sinus; pa varësi. */
+function sineWav(seconds, hz) {
+  const rate = 8000
+  const samples = rate * seconds
+  const buffer = Buffer.alloc(44 + samples * 2)
+  buffer.write('RIFF', 0)
+  buffer.writeUInt32LE(36 + samples * 2, 4)
+  buffer.write('WAVEfmt ', 8)
+  buffer.writeUInt32LE(16, 16)
+  buffer.writeUInt16LE(1, 20)
+  buffer.writeUInt16LE(1, 22)
+  buffer.writeUInt32LE(rate, 24)
+  buffer.writeUInt32LE(rate * 2, 28)
+  buffer.writeUInt16LE(2, 32)
+  buffer.writeUInt16LE(16, 34)
+  buffer.write('data', 36)
+  buffer.writeUInt32LE(samples * 2, 40)
+  for (let i = 0; i < samples; i += 1) buffer.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 8000), 44 + i * 2)
+  return buffer
+}
 
 function check(name, ok, detail = '') {
   report.checks.push({ name, ok, detail })
@@ -1365,6 +1387,40 @@ try {
       info('MusicBrainz përmes CapacitorHttp', tempoRecord ? tempoRecord.value : 'pa përgjigje (MusicBrainz ose rrjeti i runner-it)')
       adb('shell', 'am', 'force-stop', PLAYER)
     }
+  })
+
+  // D6b. Muzika ime (V137, V138): një WAV 3 s i krijuar këtu, te dosja e app-it (pa leje të qëndrueshme); luan LocalMusic me
+  // Media3, sesioni i medias del te `dumpsys media_session` dhe njoftimi i medias te hija. `stop()` pastron radhën, që pjesët
+  // e tjera të mos preken.
+  await section('mp3', 'Muzika ime: luajtësi i MP3-ve me Media3', async () => {
+    const wavPath = join(tmpdir(), 'vrull-prove.wav')
+    writeFileSync(wavPath, sineWav(3, 440))
+    const folder = `/sdcard/Android/data/${PKG}/files/Music`
+    adb('shell', 'mkdir', '-p', folder)
+    adb('push', wavPath, `${folder}/vrull-prove.wav`)
+    launch()
+    await sleep(1500)
+    const queue = `Capacitor.Plugins.LocalMusic.setQueue({ tracks: [{ uri: 'file://${folder}/vrull-prove.wav', title: 'Prova', artist: null, durationMs: 3000 }], index: 0, positionMs: 0, play: true }).then(() => 'ok', (e) => e.code || String(e))`
+    const queued = await page.evaluate(queue)
+    check('mp3: setQueue pranohet', queued === 'ok', String(queued))
+    const state = () => page.evaluate(`Capacitor.Plugins.LocalMusic.getState()`)
+    await waitFor(async () => (await state()).status === 'playing', 'luajtësi luan', 20_000)
+    const now = await state()
+    check('mp3: getState jep "playing" me titullin', now.status === 'playing' && now.title === 'Prova', JSON.stringify(now))
+    const dump = await waitFor(() => {
+      const text = adb('shell', 'dumpsys', 'media_session')
+      return text.includes(PKG) ? text : null
+    }, 'sesion i medias i al.traininghub.app', 15_000)
+    check('mp3: dumpsys media_session ka sesionin e Vrullit', Boolean(dump))
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    await sleep(1000)
+    await expandShade()
+    screenshot('njoftimi-mp3')
+    collapseShade()
+    launch()
+    const stopped = await page.evaluate(`Capacitor.Plugins.LocalMusic.stop().then(() => 'ok', (e) => e.code || String(e))`)
+    check('mp3: stop() pastron radhën', stopped === 'ok', String(stopped))
+    await waitFor(async () => (await state()).status === 'none', 'luajtësi pa këngë pas stop()', 15_000)
   })
 
   // D7. Anglishtja: njoftimi ndjek gjuhën e app-it.

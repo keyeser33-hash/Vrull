@@ -37,6 +37,7 @@ import { UpdateSheet } from './app-update'
 import { AiUsageGroup } from './settings-ai'
 import { CycleRow } from './settings-cycle'
 import { HealthConnectRow } from './settings-health'
+import { MusicRow } from './settings-music-row'
 import { WeatherRow } from './settings-water'
 import { WatchRow } from './settings-watch'
 import { ProfileCard } from './settings-profile'
@@ -109,6 +110,7 @@ export function SettingsPage() {
         <HealthConnectRow />
         <WeatherRow />
         <WatchRow />
+        <MusicRow />
       </Group>
 
       <Group title={t('settings.appearance')}>
