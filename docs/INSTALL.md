@@ -72,3 +72,17 @@ Një push te `main` pa version të ri nuk ndërton asgjë. Tag-u mund të krijoh
 Numri i versionit për Android llogaritet vetë: `major × 10000 + minor × 100 + patch` (0.2.0 → 200), prandaj `minor` dhe `patch` shkojnë deri në 99. Tag-u duhet të jetë i njëjtë me versionin te `package.json`, ndryshe ndërtimi ndalet.
 
 Për një provë pa Release: te **Actions → APK për Android → Run workflow**. APK-ja del si artifact i run-it.
+
+## 7. Ora (Galaxy Watch, nga 0.44.0)
+
+App-i i orës (Wear OS 3 e më të reja, Galaxy Watch4 e më të reja) pasqyron seancën që ke hapur te telefoni dhe mat zemrën gjatë saj (V129–V131). Nuk është në Play Store: APK-ja `TrainingHub-wear-<versioni>.apk` del te Release-i, pranë APK-së së telefonit, dhe instalohet nga kompjuteri me ADB pa tel. Të njëjtat hapa janë edhe te **Cilësimet → Ora** në app. Telefoni dhe ora duhet të kenë të njëjtin nënshkrim (çelësi i pikës 1), përndryshe nuk lidhen.
+
+**Instalimi, një herë:**
+
+1. Në orë: **Cilësimet → Rreth orës → Softuer**, prek shtatë herë **Numri i ndërtimit**. Te **Opsionet e zhvilluesit** aktivizo **Korrigjimi me ADB** dhe **Korrigjimi pa tel**.
+2. Orën dhe kompjuterin lidhi në të njëjtin Wi-Fi. Te **Korrigjimi pa tel** prek **Çifto pajisjen e re**; ora tregon një kod dhe adresën `IP:porta` të çiftimit.
+3. Në kompjuter (me `adb` nga Android platform-tools): `adb pair <IP>:<porta e çiftimit>`, pastaj shkruaj kodin.
+4. Shkarko `TrainingHub-wear-<versioni>.apk` nga [Release-t](https://github.com/keyeser33-hash/Vrull/releases). Te **Korrigjimi pa tel** merr adresën kryesore `IP:porta` dhe: `adb connect <IP>:<porta>`, pastaj `adb install TrainingHub-wear-<versioni>.apk`.
+5. Hap Vrull në orë dhe jep lejen e sensorëve. Në telefon, te **Cilësimet → Ora**, shtyp **Provo në orë**: ora dridhet një herë.
+
+**Përditësimi:** përditësimi brenda app-it (pika 3) nuk e arrin orën. Kur telefoni thotë "Ora ka X, telefoni Y: instalo versionin e ri në orë", shkarko APK-në e re të orës dhe përsërit vetëm `adb connect` (porta ndryshon me çdo ndezje të Korrigjimit pa tel) dhe `adb install -r`.

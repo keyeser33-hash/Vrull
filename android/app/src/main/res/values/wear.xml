@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wearable Data Layer (V129): aftësia e telefonit; ora e gjen telefonin me të (`vrull_phone`), telefoni orën me `vrull_watch`. -->
+    <string-array name="android_wear_capabilities">
+        <item>vrull_phone</item>
+    </string-array>
+</resources>

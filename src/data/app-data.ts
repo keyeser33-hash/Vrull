@@ -56,6 +56,8 @@ import { nativeUpdater } from '@/lib/app-updater-native'
 import { healthPlugin } from '@/health/native'
 import { writeTrainingToHealth } from '@/health/training-writer'
 import { onTrainingSaved } from './training-saved'
+import { watchPlugin } from '@/watch/native'
+import { notifySessionHr, registerSessionHr, saveSessionHeart } from '@/watch/store'
 
 // Të dhënat e app-it: sesioni, një bazë lokale, një store për shkrimet, një sinkronizim me
 // Supabase. Ekranet lexojnë dhe shkruajnë vetëm përmes `store`; asnjë ekran nuk pret rrjetin.
@@ -109,6 +111,12 @@ export const currentUserId = userId
 // Health Connect (V126): "Mbyll stërvitjen" dhe kardio shkruhen te Health Connect kur leja e shkrimit është dhënë;
 // në web asgjë. Pika e vetme e injektimit: `onTrainingSaved`; shkrimi nuk e pret dhe nuk e ndal ruajtjen.
 onTrainingSaved((event) => writeTrainingToHealth(healthPlugin(), store, event))
+
+// Zemra e seancës nga ora (V131): pas "Mbyll stërvitjen" mostrat e telefonit bëhen përmbledhje te `_session_hr` dhe
+// pastrohen; në web (pa plugin) asgjë. Dëgjuesi nuk pritet dhe nuk e ndalet kurrë mbyllja.
+onTrainingSaved(async (event) => {
+  if (event.kind === 'session' && (await saveSessionHeart(watchPlugin(), db._session_hr, event.sessionId))) notifySessionHr()
+})
 
 let started = false
 
@@ -188,6 +196,7 @@ export async function readHealthNow() {
 /** Leximi nga Health Connect (V126): në nisje dhe kur app-i kthehet në plan të parë; vetëm native dhe vetëm kur lejet janë dhënë. */
 function startHealthReading() {
   registerHealthDays(db._health_days)
+  registerSessionHr(db._session_hr)
   if (!Capacitor.isNativePlatform()) return
   events.addEventListener('resume', () => void readHealthNow())
   void readHealthNow()

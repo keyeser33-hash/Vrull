@@ -16,4 +16,6 @@ ext {
     // Health Connect (V125): versioni i fundit i qëndrueshëm; minSdk 26, compileSdk 36, AGP 8.9.1+.
     healthConnectVersion = '1.1.0'
     kotlinxCoroutinesVersion = '1.11.0'
+    // App-i në orë (V129): versioni i fundit i qëndrueshëm (28.04.2026).
+    playServicesWearableVersion = '20.0.1'
 }

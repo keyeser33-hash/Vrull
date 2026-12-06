@@ -2,6 +2,7 @@ import type { LocalStore } from '@/data/store'
 import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
+import { language, type Language } from '@/i18n/language'
 import { dropWeight, weightStep } from '@/program/loads'
 import { formatWeightNumber, type WeightUnit, weightUnit } from '@/lib/weight-unit'
 import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from '@/program/next-set'
@@ -49,9 +50,11 @@ export interface NotificationStep {
 }
 
 /** Hapi siç e merr plugin-i native: të dhënat dhe tekstet e gatshme. */
-export interface NativeStep extends Omit<NotificationStep, 'sets' | 'needsWeight'> {
+export interface NativeStep extends Omit<NotificationStep, 'needsWeight'> {
   /** "Bench Press · Seti 3 nga 4". */
   title: string
+  /** Emri i ushtrimit vetëm: ora e tregon me "Seti 3 nga 4" nga `set`/`sets` (V130). */
+  exercise: string
   /** "62,5"; null pa peshë. */
   weight: string | null
   /** "Synimi 9–11", ose si të zgjidhet pesha. */
@@ -94,6 +97,13 @@ export interface NotificationTexts {
   musicNext: string
   musicPrevious: string
   musicUntitled: string
+  /** App-i i orës (V130): pa seancë, kur pesha zgjidhet te telefoni, njësia e ritmit dhe "Seti {set} nga {sets}" (parametrat i vendos ora). */
+  waiting: string
+  choosePhone: string
+  bpm: string
+  setOf: string
+  /** Gjuha e app-it (`sq` ose `en`): ora e merr me gjendjen. */
+  language: Language
 }
 
 /** Gjithçka që i duhet njoftimit, edhe kur WebView-i nuk jeton (ruhet te telefoni). */
@@ -368,6 +378,11 @@ export function notificationTexts({ t }: Texts): NotificationTexts {
     musicNext: t('music.next'),
     musicPrevious: t('music.previous'),
     musicUntitled: t('music.untitled'),
+    waiting: t('notify.waiting'),
+    choosePhone: t('notify.choosePhone'),
+    bpm: t('notify.bpm'),
+    setOf: t('notify.setOf', { set: '{set}', sets: '{sets}' }),
+    language: language.get(),
   }
 }
 
@@ -383,7 +398,8 @@ export function notificationState(
     startedAt: Date.parse(snapshot.session.startedAt),
     complete,
     texts: notificationTexts(texts),
-    steps: steps.map(({ sets, needsWeight, ...step }) => {
+    steps: steps.map(({ needsWeight, ...step }) => {
+      const { sets } = step
       const exercise = snapshot.exercises[step.exerciseId]?.name ?? ''
       const slot = snapshot.plan.slots.find((candidate) => candidate.slotId === step.slotId)
       const title = step.segment
@@ -391,6 +407,7 @@ export function notificationState(
         : t('notify.title', { exercise, set: step.setNumber, sets })
       return {
         ...step,
+        exercise,
         title,
         weight: step.weightKg ? formatWeightNumber(fmt, step.weightKg, weightUnit.get()) : null,
         target: targetLine({ ...step, sets, needsWeight }, slot, texts),

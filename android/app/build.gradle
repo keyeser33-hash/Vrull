@@ -1,7 +1,7 @@
 import groovy.json.JsonSlurper
 
 apply plugin: 'com.android.application'
-// Kotlin vetëm për Health Connect (HealthConnectPlugin.kt); pjesa tjetër e kodit native mbetet Java.
+// Kotlin vetëm për Health Connect dhe orën (HealthConnectPlugin.kt, WatchPlugin.kt); pjesa tjetër e kodit native mbetet Java.
 apply plugin: 'org.jetbrains.kotlin.android'
 
 // Versioni vjen nga package.json, që web-i, APK-ja dhe tag-u i Release-it të jenë një.
@@ -87,6 +87,8 @@ dependencies {
     // Health Connect (V125, V126): Google, Apache 2.0. Coroutines për thirrjet suspend të tij (JetBrains, Apache 2.0).
     implementation "androidx.health.connect:connect-client:$healthConnectVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
+    // App-i në orë (V129): Wearable Data Layer (DataClient, MessageClient, CapabilityClient). Google Play Services; docs/research/wear-os-phone.md.
+    implementation "com.google.android.gms:play-services-wearable:$playServicesWearableVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

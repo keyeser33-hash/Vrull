@@ -31,6 +31,11 @@ export const sq = {
   // Njësia pranë numrit të madh; numrin e vendos njoftimi, ndaj forma zgjidhet sipas tij.
   'notify.reps': { one: 'përsëritje', other: 'përsëritje' },
   'notify.seconds': { one: 'sekondë', other: 'sekonda' },
+  // Tekstet e orës (V130): pa seancë, pesha zgjidhet te telefoni, njësia e ritmit, dhe numri i setit ({set} e {sets} i vendos ora).
+  'notify.waiting': 'Nis seancën te telefoni',
+  'notify.choosePhone': 'Zgjidhe te telefoni',
+  'notify.bpm': 'bpm',
+  'notify.setOf': 'Seti {set} nga {sets}',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -53,4 +58,8 @@ export const en: TranslationOf<typeof sq> = {
   'notify.secondsRaise': 'More seconds',
   'notify.reps': { one: 'rep', other: 'reps' },
   'notify.seconds': { one: 'second', other: 'seconds' },
+  'notify.waiting': 'Start the session on your phone',
+  'notify.choosePhone': 'Choose it on your phone',
+  'notify.bpm': 'bpm',
+  'notify.setOf': 'Set {set} of {sets}',
 }
