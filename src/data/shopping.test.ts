@@ -36,9 +36,9 @@ describe('lista e blerjeve (të dhënat)', () => {
     expect(foods).not.toContain('protein')
   })
 
-  it('pas mesnate, para ditës së re të ushqimit, ditët numërohen nga dita e djeshme', async () => {
+  it('pas mesnate, kur dita e ushqimit është ende dje, lista nis nga data e kalendarit', async () => {
     const data = await shoppingData(await setup('vrull', '01:00'))
-    expect(data.start).toBe('2026-12-08')
+    expect(data.start).toBe('2026-12-09')
     expect(data.training + data.rest).toBe(7)
   })
 

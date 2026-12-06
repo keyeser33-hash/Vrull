@@ -11,6 +11,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { InsightCard } from '@/components/ui/insight-card'
 import { store, useLocalQuery } from '@/data/app-data'
 import { currentFoodDate, lateNightUntil, type NutritionDay, nutritionDay, removeDiaryEntry } from '@/data/nutrition'
+import { readPlanBase } from '@/data/plan-base'
 import { readSchedule, setMealSkipped } from '@/data/schedule-settings'
 import { readTargetsProfile } from '@/data/targets-profile'
 import { mealName } from '@/i18n/domain'
@@ -52,7 +53,14 @@ export function NutritionPage() {
     const today = await currentFoodDate(store, now)
     const last = shiftDate(today, 1)
     const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? (asked > last ? last : asked) : today
-    return { today, lateUntil: await lateNightUntil(store, now), day: await nutritionDay(store, date, now), logging: (await readSchedule(store)).plan.logging, jimChosen: (await readTargetsProfile(store)).choice === 'jim' }
+    return {
+      today,
+      lateUntil: await lateNightUntil(store, now),
+      day: await nutritionDay(store, date, now),
+      logging: (await readSchedule(store)).plan.logging,
+      jimChosen: (await readTargetsProfile(store)).choice === 'jim',
+      vrullBase: (await readPlanBase(store)) === 'vrull',
+    }
   }, [now.getTime(), asked])
   // Pas shtimit nga shporta (Shto ushqim) vjen `location.state.added`: njoftimi "U shtua te <vakti>" me "Zhbëj", që heq regjistrimet.
   useEffect(() => {
@@ -93,7 +101,7 @@ export function NutritionPage() {
       </div>
     )
   }
-  const { day, today, lateUntil, logging, jimChosen } = view
+  const { day, today, lateUntil, logging, jimChosen, vrullBase } = view
   // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye; të tjerët poshtë ditës.
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
   const closeLink = day.isToday || (day.date === shiftDate(today, -1) && day.meals.some((meal) => meal.status !== 'done' && meal.status !== 'skipped')) ? <CloseDayLink day={day} /> : null
@@ -105,7 +113,8 @@ export function NutritionPage() {
       <FoodHeader day={day} today={today} lateUntil={lateUntil} onGo={(date) => go(date, today)} />
       <DayHero day={day} onToast={show} />
       {logging === null && day.isToday ? <SetupCard /> : null}
-      {logging !== null && day.isToday && !day.planCustom && !jimChosen ? <PlanCard /> : null}
+      {/* "Plani yt është ende ai i Jimit" nuk vlen kur Plani im nis nga Plani i Vrullit (V106). */}
+      {logging !== null && day.isToday && !day.planCustom && !jimChosen && !(vrullBase && day.targetsSource === 'personal' && day.targets) ? <PlanCard /> : null}
       {logging === 'evening' ? closeLink : null}
       <SupplementStrip day={day} onOpenList={() => open({ suplementet: '1' })} onToast={show} />
       <DayTimeline day={day} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} after={fact && factMeal ? { meal: factMeal, node: <FoodFactCard entry={fact} /> } : null} />

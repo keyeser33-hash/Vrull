@@ -149,7 +149,7 @@ export function scalePlan(meals: readonly PlanMeal[], target: Macros): { meals: 
 }
 
 /** Gabimi i planit: proteina në hapa 10 g, kaloritë 5%; yndyra (8 g) dhe karbohidratet (20 g) me më pak peshë. */
-const errorOf = (totals: Macros, target: Macros) =>
+export const errorOf = (totals: Macros, target: Macros) =>
   ((totals.proteinG - target.proteinG) / 10) ** 2 +
   ((totals.kcal - target.kcal) / Math.max(1, target.kcal * 0.05)) ** 2 +
   (target.fatG > 0 ? ((totals.fatG - target.fatG) / 8) ** 2 : 0) +
@@ -160,7 +160,7 @@ const MAX_NUDGES = 40
  * Pas rrumbullakimit: lëviz një porcion me një hap (lart ose poshtë) sa herë kjo e afron totalin te
  * objektivat, deri sa asnjë hap nuk ndihmon.
  */
-function refine(meals: PlanMeal[], target: Macros) {
+export function refine(meals: PlanMeal[], target: Macros, canNudge: (item: PlanItem, count: number, meal: MealKey) => boolean = () => true) {
   for (let nudge = 0; nudge < MAX_NUDGES; nudge++) {
     const current = errorOf(planTotals(meals), target)
     let best: { meal: number; item: number; next: PlanItem; error: number } | null = null
@@ -168,7 +168,7 @@ function refine(meals: PlanMeal[], target: Macros) {
       meal.items.forEach((item, itemIndex) => {
         for (const direction of [-1, 1]) {
           const count = Math.round((item.count + direction * item.step) * 100) / 100
-          if (count < item.step) continue
+          if (count < item.step || !canNudge(item, count, meal.meal)) continue
           const next = { ...item, count, grams: Math.round(count * item.unitGrams * 100) / 100 }
           const trial = meals.map((entry, index) => (index === mealIndex ? { ...entry, items: entry.items.map((other, k) => (k === itemIndex ? next : other)) } : entry))
           const error = errorOf(planTotals(trial), target)

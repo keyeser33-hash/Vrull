@@ -3,7 +3,7 @@ import type { MealKey } from '@/nutrition/meals'
 import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
-import { VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
+import { scaleVrullPlan, VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
 import { type PlanBase, readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -60,8 +60,9 @@ export async function myPlan(store: LocalStore, dayType: DayType, meals: readonl
     return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal) ?? [] })), custom: true }
   }
   if (!targets) return { meals: named(jimPlan(meals)), custom: false }
-  const base = (await readPlanBase(store)) === 'vrull' ? vrullPlan(meals) : jimPlan(meals)
-  return { meals: named(scalePlan(base, targets).meals), custom: false }
+  // Plani i Vrullit me tri grupet dhe kufijtë e porcioneve (`scaleVrullPlan`); i Jimit me dy faktorët e V34.
+  const scaled = (await readPlanBase(store)) === 'vrull' ? scaleVrullPlan(vrullPlan(meals), targets) : scalePlan(jimPlan(meals), targets)
+  return { meals: named(scaled.meals), custom: false }
 }
 
 export const myPlanTotals = (meals: readonly MyPlanMeal[]): Macros => planTotals(meals)

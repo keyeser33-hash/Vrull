@@ -356,19 +356,21 @@ Bordet: kanavaca "Vrull · Vala 1 · Bordet e programeve" (8 bordë). Lista e pr
 | Mëngjesi 2 | 150 g kos grek, 40 g tërshërë |
 | Snack paradite | 1 mollë, 20 g bajame |
 | Dreka | 150 g gjoks pule, 200 g oriz, 80 g sallatë, 1 lugë vaj ulliri |
-| Snack pasdite | 200 g kos grek, 30 g tërshërë, 1 lugë mjaltë |
+| Snack pasdite | 150 g kos grek, 30 g tërshërë, 1 lugë mjaltë |
 | Darka | 150 g viç, 250 g patate, 100 g fasule, 80 g sallatë, ½ lugë vaj ulliri |
 | Para gjumit | 200 g gjizë |
 | Para stërvitjes | 1 banane, 1 fetë bukë, ½ lugë mjaltë |
-| Pas stërvitjes | 250 g kos grek, 50 g tërshërë, 1 banane |
+| Pas stërvitjes | 200 g kos grek, 50 g tërshërë, 1 banane |
+
+**Shkallëzimi** (`scaleVrullPlan`): tre faktorë, një për ushqimet me proteinë (mishi, vezët, kosi, djathi, gjiza), një për karbohidratet (buka, orizi, tërshëra, patatet, fasulet, bananja) dhe një për yndyrën (vaji, bajamet), me gabimin më të vogël kundrejt proteinës, kalorive, yndyrës dhe karbohidrateve, dhe një peshë e vogël që i mban proteinat dhe karbohidratet afër njëra-tjetrës. Kufijtë kundrejt planit bazë: proteina 0,4–2,5×, karbohidratet 0,3–2,5×, yndyra 0,3–2,5×; mjalti dhe molla vetëm poshtë, kurrë mbi planin; perimet mbeten. Frutat lëvizin me gjysma. Pas rrumbullakimit, hapat e vegjël mbeten brenda ±30% të porcionit të shkallëzuar. (Prova live e 06.12: shkallëzimi me dy faktorë jepte 3,5 lugë mjaltë dhe 80 g pulë me 340 g oriz.)
 
 Provat (`vrull-plan.test.ts`): çdo ushqim ka emrin dhe vlerat e rreshtit të vet te Lista; me 3, 4 dhe 5 vakte, në ditë pushimi dhe stërvitjeje, objektivat 1 600/2 000/2 400/2 800/3 200 kcal bien brenda ±5% kcal dhe ±10 g proteinë, dhe 4·P + 4·K + 9·Y bie brenda 10% të kalorive. Regjistrimi nga plani krijon ushqimin `template` me `source_id` `vrull:<çelësi>` një herë; emri përkthehet me `food.vrull.*`.
 
 **Baza** (V106): `plan_base` te `user_settings.reminders`; pa vlerë = 'jim'. Hapat e parë me "Të miat" ruajnë 'vrull'. Te Objektivat, kalimi te "Të miat" e bën 'vrull' vetëm kur baza s'është ruajtur dhe Plani im s'ka ndryshime; kalimi te "Plani i Jimit" ngul bazën e tanishme (një llogari e vjetër me objektivat personale nuk kalon vetë). Pa objektiva (pa peshë) plani mbetet i Jimit.
 
-**Lista e blerjeve** (V107, `nutrition/shopping.ts`, `data/shopping.ts`, `/ushqimi/blerjet`): 7 ditë nga dita e ushqimit e sotme; sasitë e secilit lloj dite merren nga dita e parë e atij lloji dhe shumëzohen me ditët e tij (vaktet e kapërcyera dhe oraret sipas datës nuk hyjnë). Grupet: Fruta dhe perime, Mish dhe peshk, Bulmet dhe vezë, Furra, Ushqime të thata, Të tjera; brenda grupit sipas emrit në gjuhën e ekranit. Rrumbullakimi: vezët dhe frutat me copë (lart), buka në bukë (20 feta) me fetat, lugët në gramë të rrumbullakosur në 50, të tjerat në 50 g deri 500 g dhe 100 g mbi to, mbi 1 000 g në kg. Pluhuri i proteinës dhe suplementet jashtë. "E mora" vetëm në telefon, me datën e shënimit, 7 ditë. "Ndaj listën" si tekst (Capacitor Share, `navigator.share`, ose kopjimi).
+**Lista e blerjeve** (V107, `nutrition/shopping.ts`, `data/shopping.ts`, `/ushqimi/blerjet`): 7 ditë nga data e sotme e kalendarit (pas mesnate jo nga dita e djeshme e ushqimit); sasitë e secilit lloj dite merren nga dita e parë e atij lloji dhe shumëzohen me ditët e tij (vaktet e kapërcyera dhe oraret sipas datës nuk hyjnë). Grupet: Fruta dhe perime, Mish dhe peshk, Bulmet dhe vezë, Furra, Ushqime të thata, Të tjera; brenda grupit sipas emrit në gjuhën e ekranit. Rrumbullakimi: vezët dhe frutat me copë (lart), buka në bukë (20 feta) me fetat, lugët në gramë të rrumbullakosur në 50, të tjerat në 50 g deri 500 g dhe 100 g mbi to, mbi 1 000 g në kg. Pluhuri i proteinës dhe suplementet jashtë. "E mora" vetëm në telefon, me datën e shënimit, 7 ditë. "Ndaj listën" si tekst (Capacitor Share, `navigator.share`, ose kopjimi).
 
-**Dje pas mesnate** (V108): `foodDayChange(wakeTime)` = 3 orë para zgjimit (jo para mesnatës); kur dita e ushqimit ≠ data e kalendarit, kreu thotë "Dje · {data}" me shënimin "Pas mesnate, deri në {ora}, ushqimi shkon te kjo ditë".
+**Dje pas mesnate** (V108): `foodDayChange(wakeTime)` = 3 orë para zgjimit (jo para mesnatës); kur dita e ushqimit ≠ data e kalendarit, kreu thotë "Dje · {data}" me shënimin "Pas mesnate, deri në {ora}, ushqimi shkon te kjo ditë". Hapat e parë pas mesnate: pesha e parë ka datën e kalendarit, ndaj dita e ushqimit (dje) merr peshën e parë kur ajo u shkrua brenda saj (`weightFor`), që objektivat dhe Plani im të dalin që në fillim. Karta "Plani yt është ende ai i Jimit" nuk del me objektivat personale dhe bazën e Vrullit.
 
 **Suplementet** (V109, `ensureSupplements`): vetëm kur llogaria s'ka asnjë suplement; "Plani i Jimit" → lista e §10; objektivat personale të ruajtura → pluhuri i proteinës (i fikur), kreatina 3–5 g me drekën (e ndezur, "E fortë"), vitamina D vetëm pas analizës (e fikur, "Vetëm për mungesa"); pa zgjedhje asgjë. Dy thirrje njëkohësisht (nisja dhe hapat e parë) shtojnë një listë. Shënimi "Pyet mjekun kur ke një sëmundje ose merr ilaçe" te fleta e suplementeve.
 

@@ -1,7 +1,7 @@
 import catalog from '@/catalog/data/foods-common.json'
 import { MEAL_SETS } from '@/data/schedule-settings'
-import { planTotals, scalePlan, withinPlanTargets } from './my-plan'
-import { VRULL_FOODS, VRULL_MEALS, vrullKey, vrullPlan } from './vrull-plan'
+import { planTotals, withinPlanTargets } from './my-plan'
+import { scaleVrullPlan, VRULL_FOODS, VRULL_MEALS, vrullKey, vrullPlan, vrullRole } from './vrull-plan'
 
 // Plani i Vrullit (V106): ushqimet janë ato të Listës së Vrullit, dhe plani bie te objektivat nga 1 600 deri 3 200
 // kcal për 3, 4 dhe 5 vakte, në ditën e pushimit dhe të stërvitjes.
@@ -49,21 +49,31 @@ describe('Plani i Vrullit', () => {
         for (const [kcal, proteinG, fatShare] of GRID) {
           const fatG = (kcal * fatShare) / 9
           const target = { kcal, proteinG, fatG, carbsG: (kcal - proteinG * 4 - fatG * 9) / 4 }
-          const { meals: scaled, totals } = scalePlan(vrullPlan(meals), target)
+          const base = vrullPlan(meals)
+          const { meals: scaled, totals } = scaleVrullPlan(base, target)
           expect(withinPlanTargets(totals, target), `${kcal} kcal: ${Math.round(totals.kcal)} kcal, ${Math.round(totals.proteinG)} g`).toBe(true)
           // Kaloritë e Listës kundrejt 4·P + 4·K + 9·Y: brenda 10% (karbohidratet e disa burimeve janë pa fibrat).
           const atwater = totals.proteinG * 4 + totals.carbsG * 4 + totals.fatG * 9
           expect(Math.abs(atwater - totals.kcal) / totals.kcal).toBeLessThanOrEqual(0.1)
-          // Asnjë porcion bosh pas shkallëzimit.
-          for (const meal of scaled) for (const item of meal.items) expect(item.count).toBeGreaterThan(0)
+          // Asnjë porcion bosh; perimet si në plan, mjalti dhe molla jo mbi të; mishi, vezët dhe kosi jo nën 0,4×.
+          scaled.forEach((meal, mealIndex) =>
+            meal.items.forEach((item, itemIndex) => {
+              const from = base[mealIndex].items[itemIndex]
+              expect(item.count).toBeGreaterThan(0)
+              if (vrullRole(item) === 'fixed') expect(item.count, `${kcal} ${item.food}`).toBe(from.count)
+              if (vrullRole(item) === 'sweet') expect(item.count, `${kcal} ${item.food}`).toBeLessThanOrEqual(from.count)
+              if (vrullRole(item) === 'protein') expect(item.count, `${kcal} ${item.food}`).toBeGreaterThanOrEqual(from.count * 0.4 - from.step)
+              if (vrullRole(item) === 'carbs') expect(item.count, `${kcal} ${item.food}`).toBeLessThanOrEqual(from.count * 2.5 + from.step)
+            }),
+          )
         }
       })
     }
   }
 
-  it('plani bazë me 5 vakte është rreth 2 300 kcal dhe 170 g proteinë', () => {
+  it('plani bazë me 5 vakte është rreth 2 200 kcal dhe 160 g proteinë', () => {
     const totals = planTotals(vrullPlan(MEAL_SETS[5]))
-    expect(Math.round(totals.kcal / 100) * 100).toBe(2300)
-    expect(Math.round(totals.proteinG / 10) * 10).toBe(170)
+    expect(Math.round(totals.kcal / 100) * 100).toBe(2200)
+    expect(Math.round(totals.proteinG / 10) * 10).toBe(160)
   })
 })

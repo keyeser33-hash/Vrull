@@ -1,5 +1,5 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
 import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
@@ -127,11 +127,18 @@ async function autoDayType(store: LocalStore, date: string, trainingDays: number
 }
 
 async function weightFor(store: LocalStore, date: string) {
-  const rows = await store.all('body_measurements')
-  return bodyweightForTargets(
-    rows.filter((row) => row.weight_kg !== null && row.weight_kg !== undefined).map((row) => ({ date: String(row.date), weightKg: Number(row.weight_kg) })),
+  const rows = (await store.all('body_measurements')).filter((row) => row.weight_kg !== null && row.weight_kg !== undefined)
+  const weight = bodyweightForTargets(
+    rows.map((row) => ({ date: String(row.date), weightKg: Number(row.weight_kg) })),
     date,
   )
+  if (weight !== null) return weight
+  // Hapat e parë pas mesnate (V46, V108): pesha e parë ka datën e kalendarit (nesër për ditën e ushqimit), por u
+  // shkrua brenda kësaj dite të ushqimit; kjo ditë merr peshën e parë, që objektivat dhe Plani im të dalin që në fillim.
+  const first = rows.reduce<(typeof rows)[number] | null>((earliest, row) => (!earliest || String(row.date) < String(earliest.date) ? row : earliest), null)
+  if (!first || String(first.date) !== shiftDate(date, 1) || typeof first.created_at !== 'string') return null
+  const { wakeTime } = await readProfile(store)
+  return foodDate(new Date(first.created_at), wakeTime) === date ? Number(first.weight_kg) : null
 }
 
 /** Vakti i planit më afër një çasti (minuta nga mesnata e ditës së ushqimit). */

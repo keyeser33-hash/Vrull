@@ -1,12 +1,12 @@
-import { shiftDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { safeStorage } from '@/lib/safe-storage'
 import { type ShoppingLine, type ShopItem, shoppingList } from '@/nutrition/shopping'
 import type { DayType } from '@/nutrition/targets'
-import { currentFoodDate, dayTypeFor, nutritionDay } from './nutrition'
+import { dayTypeFor, nutritionDay } from './nutrition'
 import { readSchedule } from './schedule-settings'
 import type { LocalStore } from './store'
 
-// Lista e blerjeve (V107): Plani im për 7 ditët që vijnë nga dita e ushqimit e sotme, e grupuar sipas dyqanit.
+// Lista e blerjeve (V107): Plani im për 7 ditët që vijnë nga data e sotme e kalendarit, e grupuar sipas dyqanit.
 // Çdo lloj dite lexohet si e lexon ekrani i Planit tim (`nutritionDay`: baza e zgjedhur me objektivat personale,
 // ndryshimet e përdoruesit). Sasitë vijnë nga dita e parë e secilit lloj, shumëzuar me ditët e atij lloji (vaktet e
 // kapërcyera dhe oraret sipas datës nuk hyjnë). Shenjat "E mora" ruhen vetëm në telefon, me datën kur u shënuan, dhe
@@ -19,13 +19,15 @@ export interface ShoppingData {
   /** Sa nga 7 ditët janë stërvitje dhe sa pushim. */
   training: number
   rest: number
-  /** Dita e ushqimit e sotme, dita e parë e listës (ora e shenjave "E mora"). */
+  /** Data e sotme e kalendarit, dita e parë e listës (ora e shenjave "E mora"). */
   start: string
 }
 
 export async function shoppingData(store: LocalStore): Promise<ShoppingData> {
   const now = store.now()
-  const [start, schedule] = await Promise.all([currentFoodDate(store, now), readSchedule(store)])
+  // Nga data e kalendarit: pas mesnate dita e ushqimit është ende dje, por blerjet janë për ditët që vijnë.
+  const start = localDate(now)
+  const schedule = await readSchedule(store)
   const dates = Array.from({ length: SHOPPING_DAYS }, (_, index) => shiftDate(start, index))
   const week: DayType[] = []
   const firstOf = new Map<DayType, string>()

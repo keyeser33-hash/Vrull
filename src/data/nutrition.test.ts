@@ -168,6 +168,14 @@ describe('dita e ushqimit pas mesnate', () => {
     return store
   }
 
+  it('hapat e parë pas mesnate: dita e ushqimit (dje) merr peshën e parë dhe objektivat; dita para saj jo', async () => {
+    const store = createLocalStore(createDatabase(`nutrition-first-night-${crypto.randomUUID()}`), { userId: () => USER, now: () => at('2026-12-10', '01:30') })
+    // Pesha e parë shkruhet në 01:30 të 10 dhjetorit; dita e ushqimit është ende 9 dhjetori.
+    await completeOnboarding(store, { weightKg: 78, trainingDays: [1, 3, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => at('2026-12-10', '01:30'))
+    expect((await nutritionDay(store, '2026-12-09', at('2026-12-10', '01:30'))).targets).not.toBeNull()
+    expect((await nutritionDay(store, '2026-12-08', at('2026-12-10', '01:30'))).targets).toBeNull()
+  })
+
   it('në 14:00 vakti para gjumit nuk del "Pa regjistruar"', async () => {
     const store = await lateSetup()
     const day = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '14:00'))

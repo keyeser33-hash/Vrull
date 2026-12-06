@@ -390,6 +390,19 @@ describe('Ushqimi', () => {
     expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
     cleanup()
 
+    // Me objektivat personale dhe bazën e Vrullit plani nuk është i Jimit, ndaj karta nuk del (V106).
+    window.localStorage.clear()
+    const { savePlanBase } = await import('@/data/plan-base')
+    const { EMPTY_TARGETS_PROFILE, saveTargetsProfile } = await import('@/data/targets-profile')
+    await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'gain' }, '2026-12-01')
+    await savePlanBase(data.store, 'vrull')
+    await renderPage()
+    await timeline()
+    expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
+    await savePlanBase(data.store, 'jim')
+    expect(await screen.findByText('Plani yt është ende ai i Jimit')).toBeInTheDocument()
+    cleanup()
+
     // Me "Plani i Jimit" te Objektivat plani i Jimit është zgjedhja, ndaj karta nuk del.
     window.localStorage.clear()
     await setTargetsChoice(data.store, 'jim', TODAY)
