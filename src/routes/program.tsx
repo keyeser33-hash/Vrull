@@ -10,6 +10,8 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { type ProgrammeBlock, type ProgrammeDay, type ActiveProgramHome, activeProgramHome } from '@/data/programme'
 import { readSchedule, trainingTimeOn, type ScheduleSettings } from '@/data/schedule-settings'
 import { programView } from '@/data/training'
+import { supersetPlaces } from '@/program/supersets'
+import { clock } from './training-format'
 import type { DayStatus } from '@/program/overview'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { EditorFooter } from './builder-parts'
@@ -301,6 +303,7 @@ export function WorkoutPage() {
   const plan = view.plan(blockId, Number(week), dayId)
   const home = upcoming?.home
   const turn = upcoming ? <WorkoutTurn dayStatus={day.status} home={home ?? null} schedule={upcoming.schedule} starter={starter} /> : null
+  const places = supersetPlaces(plan.slots, (slot) => slot.slotId)
   const blockWeeks = view.overview.weeks.filter((candidate) => candidate.blockId === blockId).length
   return (
     <div className="flex flex-col gap-3">
@@ -315,14 +318,19 @@ export function WorkoutPage() {
           const exercise = view.exercises[slot.exerciseId]
           const technique = techniqueName(t, slot.technique)
           const query = new URLSearchParams({ blloku: blockId, java: week, dita: dayId, slot: slot.slotId })
+          // Superset-i ose qarku (V110): vija anash, emri dhe, te i fundit, pushimi pas raundit.
+          const place = places.get(slot.slotId)
+          const group = place ? t('superset.place', { name: t(`superset.name.${place.group.kind}`, { letter: place.group.letter }), index: place.index + 1, size: place.group.keys.length }) : null
+          const closes = place && place.index === place.group.keys.length - 1
           return (
-            <li key={slot.slotId} className="border-b border-border last:border-b-0">
+            <li key={slot.slotId} className={cn('border-b border-border last:border-b-0', place && 'border-l-4 border-l-data pl-2.5')}>
               <Link to={`/ushtrimi/${slot.exerciseId}?${query}`} className="flex min-h-row items-center gap-3 py-2 tabular-nums">
                 <span className="w-5 type-caption text-muted-foreground">{index + 1}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
+                  {group ? <span className="type-caption text-data">{group}</span> : null}
                   <span className="type-body-strong">{exercise?.name}</span>
                   <span className="type-caption text-muted-foreground">
-                    {dotted([setsText(fmt, slot.sets, slot.target), technique ? t('programme.lastSet', { technique }) : null])}
+                    {dotted([setsText(fmt, slot.sets, slot.target), technique ? t('programme.lastSet', { technique }) : null, closes ? t('programs.superset.rest', { time: clock(slot.restSeconds) }) : null])}
                   </span>
                 </span>
                 <Icon name="hap" size={20} className="text-muted-foreground" />

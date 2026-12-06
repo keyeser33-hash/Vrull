@@ -27,6 +27,35 @@ describe('kohëzgjatja e stërvitjes', () => {
     expect(workoutMinutes([])).toBe(0)
     expect(workoutMinutes([{ sets: 10, restSeconds: 90 }])).toBe(25)
   })
+
+  it('te superset-i pushimi numërohet vetëm pas raundit, jo mes ushtrimeve (V110)', () => {
+    const alone = [
+      { position: 0, sets: 3, restSeconds: 90 },
+      { position: 1, sets: 3, restSeconds: 90 },
+    ]
+    const superset = alone.map((slot) => ({ ...slot, supersetGroup: 1 }))
+    // Vetëm: 6 × (45 + 90) = 810 s ≈ 15 min; superset: 6 × 45 + 3 × 90 = 540 s = 10 min.
+    expect(workoutMinutes(alone)).toBe(15)
+    expect(workoutMinutes(superset)).toBe(10)
+  })
+
+  it('kur një ushtrim i grupit ka më pak sete, raundet e fundit janë pa të', () => {
+    const slots = [
+      { position: 0, sets: 4, restSeconds: 60, supersetGroup: 2 },
+      { position: 1, sets: 2, restSeconds: 60, supersetGroup: 2 },
+    ]
+    // 6 × 45 + 4 raunde × 60 = 510 s ≈ 10 min.
+    expect(workoutMinutes(slots)).toBe(10)
+  })
+
+  it('ushtrimet jashtë grupit mbajnë pushimin e tyre', () => {
+    const slots = [
+      { position: 0, sets: 3, restSeconds: 90 },
+      { position: 1, sets: 3, restSeconds: 90, supersetGroup: 1 },
+      { position: 2, sets: 3, restSeconds: 90, supersetGroup: 1 },
+    ]
+    expect(workoutMinutes(slots)).toBe(15)
+  })
 })
 
 describe('datat e stërvitjeve që vijnë', () => {

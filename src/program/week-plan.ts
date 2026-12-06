@@ -2,12 +2,31 @@
 // stërvitjeje dhe datat e stërvitjeve që vijnë sipas ditëve të stërvitjes. Radha ecën sipas
 // stërvitjeve (Q3), ndaj datat janë parashikim: një ditë e humbur i shtyn të gjitha.
 
+import { supersetGroups } from './supersets'
+
 /** Koha e një seti pune, pa pushimin: përsëritjet, vendosja e peshës dhe kalimi te tjetri. */
 const SET_SECONDS = 45
 
 /** Minutat e përafërta: çdo set 45 s plus pushimi i tij, rrumbullakuar te 5 minutat (të paktën 5). */
-export function workoutMinutes(slots: { sets: number; restSeconds: number }[]): number {
-  const seconds = slots.reduce((total, slot) => total + slot.sets * (SET_SECONDS + slot.restSeconds), 0)
+export function workoutMinutes(slots: { sets: number; restSeconds: number; position?: number; supersetGroup?: number | null }[]): number {
+  // Te një grup (V110) pushimi vjen vetëm pas raundit: aq raunde sa sete ka ushtrimi me më shumë, me pushimin e grupit.
+  const grouped = new Map<string, { rounds: number; rest: number }>()
+  const places = supersetGroups(
+    slots.map((slot, index) => ({ ...slot, position: slot.position ?? index, index })),
+    (slot) => String(slot.index),
+  )
+  const inGroup = new Set<string>()
+  for (const group of places) {
+    const members = group.keys.map((key) => slots[Number(key)])
+    group.keys.forEach((key) => inGroup.add(key))
+    grouped.set(group.keys[0], { rounds: Math.max(...members.map((slot) => slot.sets)), rest: Math.max(...members.map((slot) => slot.restSeconds)) })
+  }
+  let seconds = 0
+  slots.forEach((slot, index) => {
+    seconds += slot.sets * SET_SECONDS
+    if (!inGroup.has(String(index))) seconds += slot.sets * slot.restSeconds
+  })
+  for (const { rounds, rest } of grouped.values()) seconds += rounds * rest
   if (seconds === 0) return 0
   return Math.max(5, Math.round(seconds / 300) * 5)
 }

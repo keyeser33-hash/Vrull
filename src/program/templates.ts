@@ -580,8 +580,53 @@ const GLUTES_LEGS = build('glutes_legs_5', ADVANCED_BLOCKS, [
   ],
 ])
 
+/**
+ * Lidh slotet e dhëna (njëpasnjëshme në të njëjtën ditë) si superset ose qark (V110): të gjithë marrin të njëjtin
+ * numër, të lirë në ditë. Kthen programin e ri; i pari ruan pushimin e tij te të gjithë, që grupi të ketë një pushim.
+ */
+export function linkSupersets(program: Program, slotIds: string[]): Program {
+  const members = slotIds.map((id) => program.slots.find((slot) => slot.id === id))
+  if (members.length < 2 || members.some((slot) => !slot)) throw new Error('Një grup ka të paktën dy slote që ekzistojnë.')
+  const dayId = members[0]!.dayId
+  if (members.some((slot) => slot!.dayId !== dayId)) throw new Error('Slotet e një grupi janë në të njëjtën ditë.')
+  const positions = members.map((slot) => slot!.position)
+  if (positions.some((position, index) => index > 0 && position !== positions[index - 1] + 1)) throw new Error('Slotet e një grupi janë njëpasnjëshëm.')
+  const used = new Set(program.slots.filter((slot) => slot.dayId === dayId).flatMap((slot) => (slot.supersetGroup ? [slot.supersetGroup] : [])))
+  let group = 1
+  while (used.has(group)) group++
+  const rest = members[0]!.restSeconds
+  return { ...program, slots: program.slots.map((slot) => (slotIds.includes(slot.id) ? { ...slot, supersetGroup: group, restSeconds: rest } : slot)) }
+}
+
+/** Ushtrimet e çiftit biceps–triceps te shabllonet (V110): curl-et dhe ushtrimet e tricepsit me kabllo, shufër ose dumbbell. */
+const BICEPS_CURLS = new Set(['Dumbbell_Bicep_Curl', 'Barbell_Curl', 'Hammer_Curls', 'Preacher_Curl'])
+const TRICEPS_PUSHES = new Set(['Triceps_Pushdown', 'Cable_Rope_Overhead_Triceps_Extension', 'Lying_Triceps_Press'])
+
+/**
+ * Çiftet biceps–triceps njëri pas tjetrit (curl dhe pushdown ose extension) me të njëjtin numër setesh dhe pushim
+ * bëhen superset (V110; Zhang et al. 2025, Sports Medicine: superset-et antagoniste mbajnë vëllimin dhe kursejnë
+ * kohë). Setet nuk ndryshojnë, ndaj vëllimi në javë mbetet i njëjtë.
+ */
+export function pairBicepsTriceps(program: Program): Program {
+  let result = program
+  for (const day of program.days) {
+    const slots = program.slots.filter((slot) => slot.dayId === day.id).sort((a, b) => a.position - b.position)
+    for (let index = 0; index + 1 < slots.length; index++) {
+      const [first, second] = [slots[index], slots[index + 1]]
+      const opposite =
+        (BICEPS_CURLS.has(first.exerciseId) && TRICEPS_PUSHES.has(second.exerciseId)) || (TRICEPS_PUSHES.has(first.exerciseId) && BICEPS_CURLS.has(second.exerciseId))
+      if (!opposite || first.sets !== second.sets || first.restSeconds !== second.restSeconds) continue
+      result = linkSupersets(result, [first.id, second.id])
+      index++
+    }
+  }
+  return result
+}
+
 /** Shablloni me ushtrimet e bibliotekës, emrat si çelësa dhe "Progresin e zgjuar". */
 function library(id: TemplateId, program: Program, level: Level, place: Place, focus: Focus, tracking: Record<string, Tracking> = {}): ProgramTemplate {
+  // Superset-et vetëm te programet mesatare dhe të avancuara në palestër (V110); fillestarët mbeten pa to.
+  if (level !== 'beginner' && place === 'gym') program = pairBicepsTriceps(program)
   return { id, program, source: { kind: 'library', tracking }, localized: true, progression: SMART, author: null, level, place, focus }
 }
 
