@@ -34,6 +34,7 @@ import { readTheme } from '@/lib/theme'
 import type { ReminderToggles } from '@/reminders/plan'
 import { UpdateSheet } from './app-update'
 import { AiUsageGroup } from './settings-ai'
+import { ProfileCard } from './settings-profile'
 import { SourcesSheet } from './settings-sources'
 import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
 import { isTrainingEditor, type TrainingEditor } from './settings-training-logic'
@@ -71,6 +72,8 @@ export function SettingsPage() {
   return (
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('settings.title')} back={t('common.back')} />
+
+      <ProfileCard />
 
       {profile ? (
         <Group title={t('settings.profile')}>
@@ -121,6 +124,12 @@ export function SettingsPage() {
       ) : null}
 
       <SyncGroup />
+
+      <Group title={t('settings.accountGroup')}>
+        <LinkRow to="/cilesimet/llogaria" label={t('account.title')} />
+        <LinkRow to="/cilesimet/ndihme" label={t('help.title')} />
+        <LinkRow to="/cilesimet/privatesia" label={t('privacy.title')} />
+      </Group>
 
       <VersionGroup onOpenUpdate={() => open('perditesimi')} onOpenSources={() => open('burimet')} />
 

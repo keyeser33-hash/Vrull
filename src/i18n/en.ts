@@ -34,6 +34,9 @@ import * as shopping from './areas/shopping'
 import * as superset from './areas/superset'
 import * as swap from './areas/swap'
 import * as cardio from './areas/cardio'
+import * as account from './areas/account'
+import * as profile from './areas/profile'
+import * as units from './areas/units'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -145,6 +148,7 @@ const base: TranslationOf<typeof sqBase> = {
   'settings.restTimer': 'Rest timer',
   'settings.batteryUnrestricted': 'Battery unrestricted',
   'settings.removeBatteryLimit': 'Remove battery restriction',
+  'settings.accountGroup': 'Account and help',
   'settings.sync': 'Sync',
   'settings.syncNow': 'Sync now',
   'settings.export': 'Export your data',
@@ -324,4 +328,7 @@ export const en: Translation = {
   ...superset.en,
   ...swap.en,
   ...cardio.en,
+  ...account.en,
+  ...profile.en,
+  ...units.en,
 }
