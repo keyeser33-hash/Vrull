@@ -63,7 +63,7 @@ describe('tekstet e raportit', () => {
       { value: '2', label: 'seanca' },
     ])
     expect(habits.stats).toEqual([
-      { value: '25', label: 'herë nga 47 të planifikuara' },
+      { value: '25', label: 'të kryera nga 47 të planifikuara' },
       { value: '53%', label: 'e planit' },
     ])
     expect(readiness.stats).toEqual([{ value: '76%', label: 'mesatarja e 2 ditëve' }])
@@ -77,7 +77,7 @@ describe('tekstet e raportit', () => {
     expect(body.stats.map((stat) => stat.label)).toEqual(['first week average', 'last week average', 'change'])
     expect(body.rows[1].name).toBe('Waist')
     expect(food.stats.map((stat) => stat.label)).toEqual(['days logged of 30', 'kcal a day, target 3,100', `protein a day, target 176${_}g`, 'days with full water'])
-    expect(habits.stats[0].label).toBe('times of 47 planned')
+    expect(habits.stats[0].label).toBe('done of 47 planned')
     expect(readiness.stats[0].label).toBe('average of 2 days')
   })
 

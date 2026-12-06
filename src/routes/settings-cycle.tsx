@@ -55,7 +55,8 @@ export function CyclePage() {
           onChange={(next) => void setCycleTracking(store, next)}
         />
       </Group>
-      {!on ? <p className="type-caption text-muted-foreground">{t('cycle.offNote')}</p> : null}
+      {/* Shënimi për fshirjen vetëm kur ka histori: pa të s'ka buton më poshtë. */}
+      {!on && list.length > 0 ? <p className="type-caption text-muted-foreground">{t('cycle.offNote')}</p> : null}
 
       {on ? (
         <>

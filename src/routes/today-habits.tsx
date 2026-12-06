@@ -1,3 +1,4 @@
+import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { activeHabits, habitLogsBetween } from '@/data/habits'
@@ -23,11 +24,14 @@ export function TodayHabits({ view }: { view: TodayView }) {
         <section aria-label={t('habits.title')}>
           <button
             type="button"
-            className={cn(surfaceClass, 'flex min-h-row w-full flex-col justify-center rounded-xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
+            className={cn(surfaceClass, 'flex min-h-row w-full items-center gap-3 rounded-xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
             onClick={() => open(HABITS_SHEET, { [HABIT_DATE_PARAM]: view.date })}
           >
-            <span className="type-caption text-muted-foreground">{t('habits.title')}</span>
-            <span className="type-body-strong tabular-nums">{t('habits.today.summary', { done, count: rows.length })}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="type-caption text-muted-foreground">{t('habits.title')}</span>
+              <span className="type-body-strong tabular-nums">{t('habits.today.summary', { done, count: rows.length })}</span>
+            </span>
+            <Icon name="hap" size={18} className="shrink-0 text-muted-foreground" />
           </button>
         </section>
       ) : null}
