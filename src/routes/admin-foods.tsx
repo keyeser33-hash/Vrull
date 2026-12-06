@@ -13,7 +13,7 @@ import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { catalogAdmin, searchUsda, useAuth } from '@/data/app-data'
-import type { AdminError, ListVersion } from '@/data/catalog-admin'
+import { type AdminError, culpritOf, type ListVersion } from '@/data/catalog-admin'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
@@ -298,17 +298,25 @@ function PublishSheet({ ready, nextVersion, onClose, onDone, onRefresh }: { read
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<'not_admin' | 'nothing_ready' | 'offline' | 'failed' | null>(null)
+  // Ushqimi që dështoi, kur mesazhi i Postgres-it e ka (rreshti i dështuar mban ID-në e tij).
+  const [culprit, setCulprit] = useState<string | null>(null)
 
   async function publish() {
     setBusy(true)
     setError(null)
+    setCulprit(null)
     const result = await catalogAdmin.publish(notes)
     setBusy(false)
     if (result.ok) onDone(result.version)
     else if (result.error === 'nothing_ready') {
       setError('nothing_ready')
       onRefresh()
-    } else setError(result.error)
+    } else {
+      setError(result.error)
+      const id = culpritOf(ready.map((row) => row.id), result.detail)
+      const row = ready.find((item) => item.id === id)
+      if (row) setCulprit(nameOf(row.data))
+    }
   }
 
   const errorKey = { not_admin: 'adminFoods.publish.notAdmin', nothing_ready: 'adminFoods.publish.nothingReady', offline: 'adminFoods.publish.offline', failed: 'adminFoods.publish.failed' } as const
@@ -336,7 +344,7 @@ function PublishSheet({ ready, nextVersion, onClose, onDone, onRefresh }: { read
       </Field>
       {error ? (
         <p role="alert" className="m-0 type-body text-danger">
-          {t(errorKey[error])}
+          {culprit && error === 'failed' ? t('adminFoods.publish.failedFor', { name: culprit }) : t(errorKey[error])}
         </p>
       ) : null}
     </Sheet>

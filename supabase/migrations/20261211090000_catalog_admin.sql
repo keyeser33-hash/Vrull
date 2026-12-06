@@ -10,7 +10,7 @@
 -- 3. food_catalog_drafts: draftet dhe "gati" të Adminit, të padukshme për të tjerët. Publikimi i kopjon te
 --    food_catalog, që rreshti i publikuar të mos fshihet nga telefonat kur Admini e ndryshon sërish.
 -- 4. publish_food_catalog(notes): një transaksion: versioni i ri, rreshtat "gati" te lista, draftet e tyre hiqen.
--- 5. Storage "food-photos": fotot e pjatave, private; i lexon çdo përdorues i kyçur, i shkruan vetëm Admini.
+-- 5. Storage "food-photos": fotot e pjatave, private; përdoruesi lexon fotot e rreshtave të publikuar, i shkruan vetëm Admini.
 
 -- 1. Versioni 1 = skedarët që vijnë me app-in.
 insert into public.food_catalog_versions (version, published_at, row_count, notes)
@@ -66,13 +66,20 @@ as $$
 declare
   next_version int;
   ready int;
+  picked jsonb;
 begin
   if not coalesce(((select auth.jwt()) -> 'app_metadata' ->> 'vrull_admin')::boolean, false) then
     raise exception 'not_admin' using errcode = '42501';
   end if;
   -- Dy publikime njëherësh: i dyti pret të parin dhe merr versionin pas tij.
   perform pg_advisory_xact_lock(hashtext('publish_food_catalog'));
-  select count(*) into ready from public.food_catalog_drafts where status = 'gati';
+  -- Draftet "gati" lexohen dhe fshihen në të njëjtin hap (një snapshot): një draft që Admini e shënon "gati" gjatë
+  -- publikimit nuk fshihet pa u publikuar. Fshirja kthen rreshtat që ushqejnë futjen më poshtë (versioni futet para tyre, FK).
+  with taken as (
+    delete from public.food_catalog_drafts where status = 'gati' returning id, data
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'data', data)), '[]'::jsonb) into picked from taken;
+  ready := jsonb_array_length(picked);
   if ready = 0 then
     raise exception 'nothing_ready' using errcode = 'P0001';
   end if;
@@ -82,28 +89,27 @@ begin
 
   insert into public.food_catalog as c (
     id, source, source_id, license, name_en, name_source, name_sq, name_sq_checked, food_group, kcal, protein_g,
-    carbs_g, fat_g, fiber_g, portions, ingredients, recipe_source, also_in, common_rank, photo, icon, recipe,
+    carbs_g, carbs_note, fat_g, fiber_g, portions, ingredients, recipe_source, also_in, common_rank, photo, icon, recipe,
     deleted_at, status, list_version, updated_at
   )
   select
-    d.id, r.source, r.source_id, r.license, r.name_en, r.name_source, r.name_sq, coalesce(r.name_sq_checked, false),
-    r.food_group, r.kcal, r.protein_g, r.carbs_g, r.fat_g, r.fiber_g, coalesce(r.portions, '[]'::jsonb),
+    d_id.id, r.source, r.source_id, r.license, r.name_en, r.name_source, r.name_sq, coalesce(r.name_sq_checked, false),
+    r.food_group, r.kcal, r.protein_g, r.carbs_g, r.carbs_note, r.fat_g, r.fiber_g, coalesce(r.portions, '[]'::jsonb),
     r.ingredients, r.recipe_source, coalesce(r.also_in, '{}'), r.common_rank, r.photo, r.icon, r.recipe,
     r.deleted_at, 'publikuar', next_version, now()
-  from public.food_catalog_drafts d
-  cross join lateral jsonb_populate_record(null::public.food_catalog, d.data) r
-  where d.status = 'gati'
+  from jsonb_array_elements(picked) d
+  cross join lateral jsonb_populate_record(null::public.food_catalog, d.value -> 'data') r
+  cross join lateral (select d.value ->> 'id' as id) d_id
   on conflict (id) do update set
     source = excluded.source, source_id = excluded.source_id, license = excluded.license,
     name_en = excluded.name_en, name_source = excluded.name_source, name_sq = excluded.name_sq,
     name_sq_checked = excluded.name_sq_checked, food_group = excluded.food_group, kcal = excluded.kcal,
-    protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g, fiber_g = excluded.fiber_g,
+    protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, carbs_note = excluded.carbs_note, fat_g = excluded.fat_g, fiber_g = excluded.fiber_g,
     portions = excluded.portions, ingredients = excluded.ingredients, recipe_source = excluded.recipe_source,
     also_in = excluded.also_in, common_rank = excluded.common_rank, photo = excluded.photo, icon = excluded.icon,
     recipe = excluded.recipe, deleted_at = excluded.deleted_at, status = 'publikuar',
     list_version = excluded.list_version, updated_at = now();
 
-  delete from public.food_catalog_drafts where status = 'gati';
   return next_version;
 end;
 $$;
@@ -114,8 +120,18 @@ grant execute on function public.publish_food_catalog(text) to authenticated;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('food-photos', 'food-photos', false, 524288, array['image/jpeg', 'image/webp'])
 on conflict (id) do nothing;
+-- Një përdorues lexon vetëm fotot e rreshtave të publikuar (dhe jo të hequr); Admini çdo foto, edhe të drafteve.
 create policy food_photos_select on storage.objects for select to authenticated
-  using (bucket_id = 'food-photos');
+  using (
+    bucket_id = 'food-photos'
+    and (
+      coalesce(((select auth.jwt()) -> 'app_metadata' ->> 'vrull_admin')::boolean, false)
+      or exists (
+        select 1 from public.food_catalog c
+        where c.photo ->> 'path' = name and c.status = 'publikuar' and c.deleted_at is null
+      )
+    )
+  );
 create policy food_photos_insert on storage.objects for insert to authenticated
   with check (bucket_id = 'food-photos' and coalesce(((select auth.jwt()) -> 'app_metadata' ->> 'vrull_admin')::boolean, false));
 create policy food_photos_update on storage.objects for update to authenticated

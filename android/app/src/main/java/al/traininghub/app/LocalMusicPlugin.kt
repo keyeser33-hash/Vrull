@@ -25,10 +25,12 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONObject
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Ura me luajtësin e Vrullit (V137; src/music-local/types.ts, me të njëjtat metoda). Skedarët zgjidhen me Storage Access
- * Framework (ACTION_OPEN_DOCUMENT `audio/*` të shumëfishtë, ose ACTION_OPEN_DOCUMENT_TREE me skedarët audio brenda dosjes
+ * Framework (ACTION_OPEN_DOCUMENT me llojet audio, të shumëfishtë, ose ACTION_OPEN_DOCUMENT_TREE me skedarët audio brenda dosjes
  * pa nëndosje) dhe mbahen me `takePersistableUriPermission`, pa lejen e skedarëve. Luan `LocalMusicService` (Media3); ky
  * plugin e komandon me një `MediaController` (`SessionToken` + `buildAsync`), gjithmonë nga fija kryesore. Ngjarja `state`
  * niset sa herë ndryshon luajtësi; një skedar që nuk hapet raportohet me `missingUri` dhe radha vazhdon me tjetrin.
@@ -41,25 +43,46 @@ class LocalMusicPlugin : Plugin() {
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
 
+    // Leximi i etiketave (MediaMetadataRetriever) është i ngadaltë: bëhet jashtë fijes kryesore, një skedar në herë.
+    private val io: ExecutorService = Executors.newSingleThreadExecutor()
+
+    // Gabimet radhazi të një skedari që nuk hapet: kur arrijnë sa kishte radha, luajtësi ndalet (pa cikël pa fund).
+    private var errorStreak = 0
+    private var streakLimit = 0
+
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            if (player.isPlaying) errorStreak = 0
             notifyListeners("state", describe(player, null))
         }
 
         override fun onPlayerError(error: PlaybackException) {
             val player = controller ?: return
-            // Skedari nuk hapet (u fshi, u zhvendos, leja u hoq): JS-i e shënon "Nuk gjendet", radha vazhdon me tjetrin.
+            // Skedari nuk hapet (u fshi, u zhvendos, leja u hoq): JS-i e shënon "Nuk gjendet", elementi del nga radha
+            // dhe vazhdon tjetri. Kur radha mbetet bosh, ose të gjithë skedarët dështuan radhazi, luajtësi ndalet.
             val uri = player.currentMediaItem?.mediaId
+            val wasPlaying = player.playWhenReady
+            if (errorStreak == 0) streakLimit = player.mediaItemCount
+            errorStreak++
             notifyListeners("state", describe(player, uri))
-            if (player.mediaItemCount > 1) {
-                player.prepare()
-                player.seekToNextMediaItem()
-                player.play()
+            if (player.currentMediaItemIndex in 0 until player.mediaItemCount) {
+                player.removeMediaItem(player.currentMediaItemIndex)
             }
+            if (player.mediaItemCount == 0 || errorStreak >= streakLimit) {
+                errorStreak = 0
+                player.stop()
+                player.clearMediaItems()
+                notifyListeners("state", describe(player, null))
+                return
+            }
+            player.prepare()
+            // Pauza e përdoruesit respektohet: prepare() nuk nis luajtjen kur `playWhenReady` është false.
+            if (wasPlaying) player.play()
         }
     }
 
     override fun handleOnDestroy() {
+        io.shutdown()
         main.post {
             future?.let { MediaController.releaseFuture(it) }
             future = null
@@ -105,39 +128,48 @@ class LocalMusicPlugin : Plugin() {
                 data.data?.let { uris.add(it) }
             }
         }
-        val tracks = JSArray()
-        for (uri in uris) {
-            persist(uri)
-            tracks.put(describeFile(uri))
+        io.execute {
+            val tracks = JSArray()
+            for (uri in uris) {
+                tracks.put(describeFile(uri, persist(uri)))
+            }
+            resolveTracks(call, tracks, null)
         }
-        resolveTracks(call, tracks)
     }
 
     @ActivityCallback
     private fun pickFolderResult(call: PluginCall?, result: ActivityResult) {
         if (call == null) return
         val tree = result.data?.data
-        val tracks = JSArray()
-        if (result.resultCode == android.app.Activity.RESULT_OK && tree != null) {
-            // Leja e dosjes mbulon skedarët brenda saj; vetëm dosja mbahet (kufiri i lejeve të qëndrueshme).
-            persist(tree)
-            for (uri in audioIn(tree)) tracks.put(describeFile(uri))
+        if (result.resultCode != android.app.Activity.RESULT_OK || tree == null) {
+            resolveTracks(call, JSArray(), null)
+            return
         }
-        resolveTracks(call, tracks)
+        io.execute {
+            // Leja e dosjes mbulon skedarët brenda saj; vetëm dosja mbahet (kufiri i lejeve të qëndrueshme).
+            val granted = persist(tree)
+            val tracks = JSArray()
+            for (uri in audioIn(tree)) tracks.put(describeFile(uri, granted))
+            resolveTracks(call, tracks, tree.toString())
+        }
     }
 
-    private fun resolveTracks(call: PluginCall, tracks: JSArray) {
+    private fun resolveTracks(call: PluginCall, tracks: JSArray, folder: String?) {
         val result = JSObject()
         result.put("tracks", tracks)
+        // URI-ja e dosjes (leja e pemës), kur zgjidhet dosje.
+        if (folder != null) result.put("folder", folder)
         call.resolve(result)
     }
 
-    private fun persist(uri: Uri) {
-        if (uri.scheme != "content") return
-        try {
+    /** Merr lejen e qëndrueshme; false kur ofruesi nuk e jep (skedari vjen me `missing: true`). `file://` nuk ka nevojë. */
+    private fun persist(uri: Uri): Boolean {
+        if (uri.scheme != "content") return true
+        return try {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            true
         } catch (e: SecurityException) {
-            // Ofruesi nuk jep leje të qëndrueshme: skedari luhet sa kohë leja e përkohshme jeton.
+            false
         }
     }
 
@@ -165,7 +197,7 @@ class LocalMusicPlugin : Plugin() {
     }
 
     /** { uri, title, artist, durationMs } nga etiketat; pa titull, emri i skedarit pa prapashtesë. */
-    private fun describeFile(uri: Uri): JSObject {
+    private fun describeFile(uri: Uri, granted: Boolean): JSObject {
         var title: String? = null
         var artist: String? = null
         var duration: Long? = null
@@ -185,6 +217,7 @@ class LocalMusicPlugin : Plugin() {
         track.put("title", if (title.isNullOrBlank()) fileName(uri) else title)
         track.put("artist", if (artist.isNullOrBlank()) JSONObject.NULL else artist)
         track.put("durationMs", if (duration != null && duration > 0) duration else JSONObject.NULL)
+        if (!granted) track.put("missing", true)
         return track
     }
 
@@ -287,7 +320,21 @@ class LocalMusicPlugin : Plugin() {
     @PluginMethod
     fun getState(call: PluginCall) {
         main.post {
-            connect(call) { player -> call.resolve(describe(player, null)) }
+            connect(call) { player ->
+                val state = describe(player, null)
+                // Pas rinisjes së WebView-së radha ndërtohet përsëri nga këtu.
+                val queue = JSArray()
+                for (i in 0 until player.mediaItemCount) {
+                    val item = player.getMediaItemAt(i)
+                    val entry = JSObject()
+                    entry.put("uri", item.mediaId)
+                    entry.put("title", item.mediaMetadata.title?.toString() ?: JSONObject.NULL)
+                    entry.put("artist", item.mediaMetadata.artist?.toString() ?: JSONObject.NULL)
+                    queue.put(entry)
+                }
+                state.put("queue", queue)
+                call.resolve(state)
+            }
         }
     }
 
@@ -323,6 +370,19 @@ class LocalMusicPlugin : Plugin() {
                 } catch (e: Exception) {
                     // Nuk kishte leje të qëndrueshme për këtë lidhje.
                 }
+            }
+        }
+        call.resolve()
+    }
+
+    /** Liron çdo leje të qëndrueshme të app-it (skedarët dhe dosjet): fshirja e llogarisë. */
+    @PluginMethod
+    fun releaseAll(call: PluginCall) {
+        for (permission in context.contentResolver.persistedUriPermissions) {
+            try {
+                context.contentResolver.releasePersistableUriPermission(permission.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Exception) {
+                // Leja ishte hequr tashmë.
             }
         }
         call.resolve()

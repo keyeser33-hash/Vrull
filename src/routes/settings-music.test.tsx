@@ -24,7 +24,7 @@ const track = (n: number, patch: Record<string, unknown> = {}) => ({ uri: `conte
 
 async function renderPage() {
   const { MusicLibraryPage } = await import('./settings-music')
-  render(
+  return render(
     <MemoryRouter>
       <MusicLibraryPage />
     </MemoryRouter>,
@@ -105,18 +105,38 @@ describe('Muzika ime', () => {
     await waitFor(() => expect(mocks.bridge.queue.map((item) => item.title)).toEqual(['Kënga 1']))
   })
 
-  it('heq një këngë, lë lejen dhe "Zhbëj" e kthen', async () => {
+  it('heq një këngë, lë lejen dhe "Zhbëj" e kthen me leje', async () => {
     const user = userEvent.setup()
     await seed(1, 2)
     await renderPage()
     await user.click(await screen.findByRole('button', { name: 'Hiq Kënga 1' }))
     expect(await screen.findByRole('status')).toHaveTextContent('U hoq Kënga 1')
-    expect(mocks.bridge.released).toEqual(['content://m/1'])
+    expect(mocks.bridge.released).toEqual([])
     expect(screen.queryByRole('button', { name: 'Kënga 1' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Zhbëj' }))
     expect(await screen.findByRole('button', { name: 'Kënga 1' })).toBeInTheDocument()
     const titles = within(screen.getByRole('list')).getAllByRole('listitem').map((item) => item.textContent)
     expect(titles[0]).toContain('Kënga 1')
+    expect(mocks.bridge.released).toEqual([])
+  })
+
+  it('lejet lirohen kur "Zhbëj" zëvendësohet ose faqja mbyllet', async () => {
+    const user = userEvent.setup()
+    await seed(1, 2, 3)
+    const view = await renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Hiq Kënga 1' }))
+    await screen.findByRole('status')
+    await user.click(screen.getByRole('button', { name: 'Hiq Kënga 2' }))
+    await waitFor(() => expect(mocks.bridge.released).toEqual(['content://m/1']))
+    view.unmount()
+    await waitFor(() => expect(mocks.bridge.released).toEqual(['content://m/1', 'content://m/2']))
+  })
+
+  it('kënga pa titull ka emrin e saj', async () => {
+    const { localLibrary } = await import('@/music-local')
+    await localLibrary.add([track(9, { title: '  ' })])
+    await renderPage()
+    expect(await screen.findByRole('button', { name: 'Kënga pa titull' })).toBeInTheDocument()
   })
 
   it('në anglisht', async () => {

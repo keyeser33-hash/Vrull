@@ -26,13 +26,33 @@ export interface CatalogAdminRemote {
   /** Kthen versionin e ri; hedh `not_admin`, `nothing_ready` ose një gabim tjetër. */
   publish(notes: string | null): Promise<number>
   uploadPhoto(path: string, data: ArrayBuffer): Promise<void>
+  /** Fshin një skedar të ngarkuar (kur ruajtja e draftit dështon pas ngarkimit). */
+  removePhoto(path: string): Promise<void>
   signedUrl(path: string): Promise<string | null>
 }
 
 export type AdminError = 'offline' | 'forbidden' | 'failed'
 export type AdminResult<T> = { ok: true; value: T } | { ok: false; error: AdminError }
 export type PublishError = 'not_admin' | 'nothing_ready' | 'offline' | 'failed'
-export type PublishResult = { ok: true; version: number } | { ok: false; error: PublishError }
+/** `code` dhe `detail` vijnë nga Postgres kur funksioni dështon (p.sh. `23514`, "…violates check constraint…" me rreshtin që dështoi). */
+export type PublishResult = { ok: true; version: number } | { ok: false; error: PublishError; code?: string; detail?: string }
+
+/** Gabimi i serverit me kodin dhe mesazhin e Postgres-it (pa to mbetet vetëm kodi si mesazh). */
+export class CatalogRemoteError extends Error {
+  code: string | null
+  detail: string | null
+  constructor(message: string, code: string | null, detail: string | null) {
+    super(message)
+    this.code = code
+    this.detail = detail
+  }
+}
+
+/** ID e draftit "gati" që del te teksti i gabimit të Postgres-it (rreshti që dështoi), ose null. */
+export function culpritOf(ids: readonly string[], detail: string | null | undefined): string | null {
+  if (!detail) return null
+  return ids.find((id) => detail.includes(id)) ?? null
+}
 
 export const RECENT_PUBLISHED = 200
 export const NOTES_MAX = 500
@@ -52,6 +72,7 @@ export interface CatalogAdmin {
   remove(id: string): Promise<AdminResult<null>>
   publish(notes: string): Promise<PublishResult>
   uploadPhoto(path: string, data: ArrayBuffer): Promise<AdminResult<null>>
+  removePhoto(path: string): Promise<AdminResult<null>>
   photoUrl(path: string): Promise<string | null>
 }
 
@@ -85,10 +106,14 @@ export function createCatalogAdmin(remote: CatalogAdminRemote, online: () => boo
         return { ok: true, version: await remote.publish(text === '' ? null : text) }
       } catch (error) {
         const message = error instanceof Error ? error.message : ''
-        return { ok: false, error: message === 'not_admin' ? 'not_admin' : message === 'nothing_ready' ? 'nothing_ready' : 'failed' }
+        if (message === 'not_admin') return { ok: false, error: 'not_admin' }
+        if (message === 'nothing_ready') return { ok: false, error: 'nothing_ready' }
+        if (error instanceof CatalogRemoteError) return { ok: false, error: 'failed', ...(error.code ? { code: error.code } : {}), ...(error.detail ? { detail: error.detail } : {}) }
+        return { ok: false, error: 'failed' }
       }
     },
     uploadPhoto: (path, data) => run(() => remote.uploadPhoto(path, data).then(none)),
+    removePhoto: (path) => run(() => remote.removePhoto(path).then(none)),
     async photoUrl(path) {
       if (!online()) return null
       try {
@@ -102,11 +127,11 @@ export function createCatalogAdmin(remote: CatalogAdminRemote, online: () => boo
 
 /** Zbatimi me Supabase: tabelat `food_catalog_drafts`, `food_catalog`, `food_catalog_versions`, funksioni dhe kova `food-photos`. */
 export function createSupabaseCatalogAdminRemote(client: SupabaseClient): CatalogAdminRemote {
-  const fail = (error: { code?: string; message?: string }): never => {
+  const fail = (error: { code?: string; message?: string; details?: string }): never => {
     // 42501 = jo Admin (RLS ose funksioni); `nothing_ready` vjen te mesazhi i përjashtimit të funksionit.
     if (error.code === '42501') throw new Error('not_admin')
     if (error.message?.includes('nothing_ready')) throw new Error('nothing_ready')
-    throw new Error(error.code ?? 'failed')
+    throw new CatalogRemoteError(error.code ?? 'failed', error.code ?? null, [error.message, error.details].filter(Boolean).join(' · ') || null)
   }
   return {
     async listDrafts() {
@@ -161,6 +186,10 @@ export function createSupabaseCatalogAdminRemote(client: SupabaseClient): Catalo
     },
     async uploadPhoto(path, data) {
       const { error } = await client.storage.from('food-photos').upload(path, new Blob([data], { type: 'image/jpeg' }), { contentType: 'image/jpeg', upsert: true })
+      if (error) throw new Error('failed')
+    },
+    async removePhoto(path) {
+      const { error } = await client.storage.from('food-photos').remove([path])
       if (error) throw new Error('failed')
     },
     async signedUrl(path) {

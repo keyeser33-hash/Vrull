@@ -68,6 +68,10 @@ export interface CatalogFood {
   photo?: CatalogFoodPhoto | null
   /** Ikona që zgjodhi Admini (çelësi i `FOOD_ICONS`); mungon = rregullat e `food-icon-map.ts`. */
   icon?: string | null
+  /** Emri në gjuhën e burimit (frëngjisht, suedisht…), kur ndryshon nga anglishtja; vetëm te rreshtat e serverit, që drafti ta ruajë. */
+  nameSource?: string | null
+  /** Shënimi i karbohidrateve të burimit (`computed` | `includes_fiber`); vetëm te rreshtat e serverit, që drafti ta ruajë. */
+  carbsNote?: 'computed' | 'includes_fiber' | null
   /** Versioni i listës ku u publikua (V134); mungon te rreshtat e skedarëve (versioni 1). */
   listVersion?: number
 }

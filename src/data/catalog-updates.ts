@@ -1,5 +1,6 @@
 import type { CatalogServerRow } from '@/catalog/server-row'
-import { toUpdate } from '@/catalog/updates'
+import type { CatalogFood } from '@/catalog/types'
+import { decodeServerRow, toUpdate } from '@/catalog/updates'
 import type { LocalDatabase } from './db'
 
 // Përditësimet e Listës së Vrullit nga serveri (V134, V136; SPEC §0.3p): pas çdo sinkronizimi me internet telefoni krahason
@@ -20,6 +21,8 @@ export interface CatalogUpdatesResult {
   version: number
   /** Sa rreshta u ruajtën (0 = asgjë e re). */
   changed: number
+  /** Ushqimet e ndryshuara (jo të hequrit), që kopjet e përdoruesit të përditësohen (`refreshCatalogCopies`). */
+  foods: CatalogFood[]
 }
 
 /** Versioni i përditësimeve të ruajtura (0 kur s'ka). */
@@ -29,18 +32,46 @@ export async function storedUpdatesVersion(db: LocalDatabase): Promise<number> {
 }
 
 export async function pullCatalogUpdates(db: LocalDatabase, remote: CatalogUpdatesRemote, filesVersion: number): Promise<CatalogUpdatesResult> {
+  const result = await pullRows(db, remote, filesVersion)
+  // Fotot që nuk u shkarkuan herën e kaluar provohen sërish (rreshti është ruajtur dhe versioni nuk i rikërkon).
+  await fetchMissingPhotos(db, remote)
+  return result
+}
+
+/** Shkarkon fotot e rreshtave të ruajtur që ende s'i ka; një foto që mungon te serveri nuk e prish asgjë. */
+async function fetchMissingPhotos(db: LocalDatabase, remote: CatalogUpdatesRemote): Promise<void> {
+  const updates = await db._catalog_updates.toArray()
+  for (const entry of updates) {
+    if (entry.deleted) continue
+    const path = (entry.food as { photo?: { path?: string } | null }).photo?.path
+    if (!path || (await db._catalog_photos.get(path))) continue
+    try {
+      await db._catalog_photos.put({ path, foodId: entry.id, blob: await remote.downloadPhoto(path) })
+    } catch {
+      // Provohet sërish në sinkronizimin tjetër.
+    }
+  }
+}
+
+async function pullRows(db: LocalDatabase, remote: CatalogUpdatesRemote, filesVersion: number): Promise<CatalogUpdatesResult> {
   const stored = await storedUpdatesVersion(db)
   const local = Math.max(stored, filesVersion)
   const latest = await remote.latestVersion()
-  if (latest <= local) return { version: stored, changed: 0 }
+  if (latest <= local) return { version: stored, changed: 0, foods: [] }
   const rows = (await remote.rowsAfter(local)).filter((row) => row.status === 'publikuar' && row.list_version > local)
-  if (rows.length === 0) return { version: stored, changed: 0 }
+  if (rows.length === 0) return { version: stored, changed: 0, foods: [] }
 
-  // Fotot shkarkohen para transaksionit: një shkarkim që dështon hedh gabim dhe asgjë nuk ruhet.
+  // Fotot shkarkohen para transaksionit; një foto që mungon te Storage (ose dështon) kapërcehet: rreshti ruhet dhe fotoja
+  // provohet sërish herën tjetër (`fetchMissingPhotos`).
   const photos = new Map<string, Blob>()
   for (const row of rows) {
     const path = row.deleted_at === null ? row.photo?.path : undefined
-    if (path && !photos.has(path) && !(await db._catalog_photos.get(path))) photos.set(path, await remote.downloadPhoto(path))
+    if (!path || photos.has(path) || (await db._catalog_photos.get(path))) continue
+    try {
+      photos.set(path, await remote.downloadPhoto(path))
+    } catch {
+      // Pa foto për tani.
+    }
   }
 
   const version = Math.max(...rows.map((row) => row.list_version))
@@ -56,5 +87,5 @@ export async function pullCatalogUpdates(db: LocalDatabase, remote: CatalogUpdat
     await db._catalog_updates.bulkPut(rows.map(toUpdate))
     await db._meta.put({ key: CATALOG_UPDATES_VERSION_KEY, value: version })
   })
-  return { version, changed: rows.length }
+  return { version, changed: rows.length, foods: rows.filter((row) => row.deleted_at === null).map(decodeServerRow) }
 }

@@ -23,6 +23,10 @@ const ID_PREFIX: Record<CatalogServerSource, string> = {
   vrull_recipe: DISH_ID_PREFIX,
 }
 
+/** Kufijtë e SQL-it (`food_catalog`): kaloritë deri në 950, makrot dhe fibrat deri në 100 g për 100 g. */
+export const KCAL_MAX = 950
+export const MACRO_MAX = 100
+
 const round1 = (value: number) => Math.round(value * 10) / 10
 
 // Kontrolli i makrove
@@ -51,7 +55,7 @@ export function checkMacros(input: MacroInput): MacroCheck {
 
 // Kontrolli i draftit
 
-export type IssueField = 'id' | 'sourceId' | 'nameEn' | 'nameSq' | 'group' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber' | 'portions' | 'photo' | 'icon' | 'ingredients' | 'recipe'
+export type IssueField = 'id' | 'sourceId' | 'nameEn' | 'nameSq' | 'nameSource' | 'rank' | 'carbsNote' | 'group' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber' | 'portions' | 'photo' | 'icon' | 'ingredients' | 'recipe'
 export type IssueCode = 'required' | 'too_long' | 'range' | 'grams' | 'photo_source' | 'photo_license' | 'photo_path' | 'bad_id' | 'ingredients' | 'recipe_source' | 'icon'
 export interface DraftIssue {
   field: IssueField
@@ -73,16 +77,20 @@ export function validateDraft(id: string, data: CatalogServerData): DraftIssue[]
   if (nameEn.length < 1) add('nameEn', 'required')
   else if (nameEn.length > 200) add('nameEn', 'too_long')
   if ((data.name_sq ?? '').length > 200) add('nameSq', 'too_long')
+  if ((data.name_source ?? '').length > 300) add('nameSource', 'too_long')
   if ((data.food_group ?? '').length > 80) add('group', 'too_long')
-  if (!inRange(data.kcal, 0, 950)) add('kcal', 'range')
-  if (!inRange(data.protein_g, 0, 100)) add('protein', 'range')
-  if (!inRange(data.carbs_g, 0, 100)) add('carbs', 'range')
-  if (!inRange(data.fat_g, 0, 100)) add('fat', 'range')
-  if (data.fiber_g !== null && !inRange(data.fiber_g, 0, 100)) add('fiber', 'range')
+  if (!inRange(data.kcal, 0, KCAL_MAX)) add('kcal', 'range')
+  if (!inRange(data.protein_g, 0, MACRO_MAX)) add('protein', 'range')
+  if (!inRange(data.carbs_g, 0, MACRO_MAX)) add('carbs', 'range')
+  if (!inRange(data.fat_g, 0, MACRO_MAX)) add('fat', 'range')
+  if (data.fiber_g !== null && !inRange(data.fiber_g, 0, MACRO_MAX)) add('fiber', 'range')
   data.portions.forEach((portion, index) => {
     if (portion.label_en.trim() === '') add('portions', 'required', index)
     else if (!(Number.isFinite(portion.grams) && portion.grams > 0)) add('portions', 'grams', index)
   })
+  if (data.common_rank !== null && !(Number.isInteger(data.common_rank) && data.common_rank > 0)) add('rank', 'range')
+  if (data.carbs_note != null && data.carbs_note !== 'computed' && data.carbs_note !== 'includes_fiber') add('carbsNote', 'range')
+  if ((data.recipe_source ?? '').length > 500) add('recipe', 'too_long')
   if (data.icon !== null && !(data.icon in FOOD_ICONS)) add('icon', 'icon')
   const photo = data.photo
   if (photo) {
@@ -99,6 +107,8 @@ export function validateDraft(id: string, data: CatalogServerData): DraftIssue[]
       if (!(Number.isFinite(item.grams) && item.grams > 0 && item.grams <= 5000)) add('ingredients', 'grams', index)
       else if (item.text.trim() === '' || !FOOD_ID.test(item.id)) add('ingredients', 'required', index)
     })
+    // Pjata ka të paktën një porcion të përdorshëm: pa të, kërkimi nuk do të kishte çfarë të shfaqte (1–1000 g).
+    if (!data.portions.some((portion) => portion.label_en.trim() !== '' && inRange(portion.grams, 1, 1000))) add('portions', 'grams')
     const recipe = data.recipe
     if (!recipe || recipe.source.label.trim() === '' || recipe.source.title.trim() === '' || !data.recipe_source) add('recipe', 'recipe_source')
   }
@@ -207,12 +217,14 @@ export function draftFromFood(food: CatalogFood): CatalogServerData {
     source_id: food.id.startsWith(prefix) ? food.id.slice(prefix.length) : food.id,
     license: (food.license === 'Vrull-recipe' ? 'vrull' : food.license) as CatalogServerLicense,
     name_en: food.nameEn,
+    name_source: food.nameSource ?? null,
     name_sq: food.nameSq,
     name_sq_checked: food.nameSqChecked,
     food_group: food.group || null,
     kcal: food.kcal,
     protein_g: food.proteinG,
     carbs_g: food.carbsG,
+    carbs_note: food.carbsNote ?? null,
     fat_g: food.fatG,
     fiber_g: food.fiberG,
     portions: food.portions.map((portion) => ({ label_en: portion.label, label_sq: portion.labelSq ?? null, grams: portion.grams })),
@@ -266,15 +278,10 @@ export function draftFromUsda(food: ExternalFood): { id: string; data: CatalogSe
 /** Shtegu te kova `food-photos`: `<id>/<ms>.jpg` (13 shifra). */
 export const photoPath = (id: string, now: number) => `${id}/${now}.jpg`
 
-/** Prerja 4:3 në qendër (horizontale ose vertikale sipas fotos), në pikselat e burimit. */
+/** Prerja 4:3 horizontale në qendër (gjerësia : lartësia = 4 : 3), në pikselat e burimit; një foto vertikale pritet sipër dhe poshtë. */
 export function crop43(width: number, height: number): { x: number; y: number; width: number; height: number } {
-  const [long, short] = width >= height ? [width, height] : [height, width]
-  let cropLong = long
-  let cropShort = short
-  if (long / short > 4 / 3) cropLong = Math.round((short * 4) / 3)
-  else cropShort = Math.round((long * 3) / 4)
-  const w = width >= height ? cropLong : cropShort
-  const h = width >= height ? cropShort : cropLong
+  const w = width * 3 > height * 4 ? Math.round((height * 4) / 3) : width
+  const h = width * 3 > height * 4 ? height : Math.round((width * 3) / 4)
   return { x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), width: w, height: h }
 }
 

@@ -24,6 +24,7 @@ export const nativeLocalMusic: LocalMusicBridge = {
   getState: () => LocalMusic.getState(),
   checkFiles: (options) => LocalMusic.checkFiles(options),
   releaseFiles: (options) => LocalMusic.releaseFiles(options),
+  releaseAll: () => LocalMusic.releaseAll(),
   addListener: (event, listener) => LocalMusic.addListener(event, listener),
 }
 

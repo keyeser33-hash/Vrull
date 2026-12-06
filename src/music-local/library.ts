@@ -11,9 +11,11 @@ export interface MusicLibrary {
   list(): Promise<MusicTrack[]>
   /** Shton pa dyfishim sipas `uri` në fund të listës; kthen vetëm të rejat. */
   add(tracks: LocalTrack[]): Promise<MusicTrack[]>
-  /** Heq këngët dhe lë lejet e skedarëve; kthen rreshtat e hequr (për "Zhbëj"). */
+  /** Heq këngët dhe lë lejet e skedarëve (që "Zhbëj" t'i kthejë me leje); kthen rreshtat e hequr. */
   remove(uris: string[]): Promise<MusicTrack[]>
-  /** Kthen rreshtat e hequr në vendet e tyre (Zhbëj); lejet e lëna nuk kthehen, ndaj kontrollohen skedarët. */
+  /** Liron lejet e skedarëve të hequr, kur "Zhbëj" skadon ose faqja mbyllet; ato që u kthyen te lista mbeten. */
+  release(uris: string[]): Promise<void>
+  /** Kthen rreshtat e hequr në vendet e tyre (Zhbëj); lejet ishin lënë, ndaj skedarët hapen si më parë. */
   restore(tracks: MusicTrack[]): Promise<void>
   setMissing(uri: string, missing: boolean): Promise<void>
   /** Pyet plugin-in cilët skedarë nuk hapen më dhe shënon `missing` (edhe e heq kur skedari u kthye). */
@@ -51,7 +53,7 @@ export function createMusicLibrary(getDb: () => Promise<LocalDatabase>, bridge: 
           durationMs: track.durationMs,
           order: last + 1 + added.length,
           addedAt: now().toISOString(),
-          missing: false,
+          missing: track.missing ?? false,
         })
       }
       if (added.length) {
@@ -68,9 +70,14 @@ export function createMusicLibrary(getDb: () => Promise<LocalDatabase>, bridge: 
       // Rreshtat e mbetur marrin radhë të vazhdueshme.
       const rest = await rows.orderBy('order').toArray()
       await rows.bulkPut(rest.map((row, order) => ({ ...row, order })))
-      if (bridge.available()) await bridge.releaseFiles({ uris: removed.map((row) => row.uri) }).catch(() => undefined)
       changed()
       return removed
+    },
+    async release(uris) {
+      if (!bridge.available() || uris.length === 0) return
+      const back = new Set((await (await table()).bulkGet(uris)).flatMap((row) => (row ? [row.uri] : [])))
+      const free = uris.filter((uri) => !back.has(uri))
+      if (free.length) await bridge.releaseFiles({ uris: free }).catch(() => undefined)
     },
     async restore(tracks) {
       const rows = await table()

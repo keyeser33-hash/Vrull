@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { draftFromFood } from '@/catalog/admin'
+import { draftFromFood, newDishData } from '@/catalog/admin'
 import { buildIndex } from '@/catalog/search'
 import type { CatalogDraftRow, CatalogServerData } from '@/catalog/server-row'
 import type { CatalogFood } from '@/catalog/types'
@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   saveDraft: vi.fn(async (_id: string, _data: CatalogServerData, _status: string): Promise<void> => undefined),
   deleteDraft: vi.fn(async (_id: string): Promise<void> => undefined),
   uploadPhoto: vi.fn(async (_path: string, _data: ArrayBuffer): Promise<void> => undefined),
+  removePhoto: vi.fn(async (_path: string): Promise<void> => undefined),
 }))
 
 vi.mock('@/catalog/use-catalog', () => ({ useCatalog: () => ({ index: buildIndex([EGG, FLOUR]), complete: true, failed: false }) }))
@@ -60,6 +61,7 @@ vi.mock('@/data/app-data', async () => {
         latestVersion: async () => null,
         publish: async () => 1,
         uploadPhoto: (path, data) => state.uploadPhoto(path, data),
+        removePhoto: (path) => state.removePhoto(path),
         signedUrl: async () => 'https://example.test/signed.jpg',
       },
       () => true,
@@ -90,6 +92,7 @@ describe('Redaktori i ushqimit', () => {
     state.saveDraft.mockClear()
     state.deleteDraft.mockClear()
     state.uploadPhoto.mockClear()
+    state.removePhoto.mockClear()
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
   })
@@ -168,8 +171,8 @@ describe('Redaktori i ushqimit', () => {
     await screen.findByDisplayValue('Vezë')
     const group = screen.getByRole('radiogroup', { name: 'Ikona e ushqimit' })
     expect(within(group).getByRole('radio', { name: 'Automatike' })).toBeChecked()
-    await user.click(within(group).getByRole('radio', { name: 'molle' }))
-    expect(within(group).getByRole('radio', { name: 'molle' })).toBeChecked()
+    await user.click(within(group).getByRole('radio', { name: 'Molle' }))
+    expect(within(group).getByRole('radio', { name: 'Molle' })).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Ruaj draftin' }))
     await waitFor(() => expect(state.saveDraft.mock.calls[0]?.[1].icon).toBe('molle'))
   })
@@ -207,6 +210,7 @@ describe('Pjata e re dhe fotoja', () => {
     state.drafts = []
     state.saveDraft.mockClear()
     state.uploadPhoto.mockClear()
+    state.removePhoto.mockClear()
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
   })
@@ -231,6 +235,10 @@ describe('Pjata e re dhe fotoja', () => {
     await user.type(screen.getAllByRole('textbox', { name: 'Gramë' })[0], '200')
     await user.type(field('Burimi i recetës: emri'), 'Gatim')
     await user.type(field('Burimi i recetës: titulli'), 'Tavë dheu')
+    // Pjata ka të paktën një porcion 1–1000 g.
+    await user.click(screen.getByRole('button', { name: 'Shto porcion' }))
+    await user.type(field('Etiketa anglisht'), '1 serving')
+    await user.type(screen.getAllByRole('textbox', { name: 'Gramë' })[0], '250')
   }
 
   it('pjata e re: përbërësit nga lista, makrot llogariten, ID vrull-dish-<slug>', async () => {
@@ -239,6 +247,9 @@ describe('Pjata e re dhe fotoja', () => {
     await fillDish(user)
     // 200 g miell + 100 g vezë: kcal (728 + 143) / 300 · 100 = 290,3
     expect(field('Kalori')).toHaveValue('290.3')
+    // Makrot llogariten nga përbërësit: fushat janë vetëm për lexim.
+    expect(field('Kalori')).toHaveAttribute('aria-readonly', 'true')
+    expect(field('Kalori')).toHaveAttribute('readonly')
     expect(screen.getByText('Makrot llogariten nga përbërësit dhe nuk shkruhen me dorë.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ruaj draftin' }))
     await waitFor(() => expect(state.saveDraft).toHaveBeenCalledTimes(1))
@@ -250,6 +261,51 @@ describe('Pjata e re dhe fotoja', () => {
       { text: 'Vezë', grams: 100, id: 'usda-fdc-1' },
     ])
     await waitFor(() => expect(router.state.location.pathname).toBe('/cilesimet/admin/ushqimet/vrull-dish-tave-dheu'))
+  })
+
+  it('përbërës i ndryshuar me një përbërës që mungon te lista: ruajtja refuzon me gabim te ai përbërës', async () => {
+    const user = userEvent.setup()
+    const dish = newDishData()
+    state.drafts = [
+      {
+        id: 'vrull-dish-tave',
+        status: 'draft',
+        created_at: '',
+        updated_at: '',
+        data: {
+          ...dish,
+          source_id: 'tave',
+          name_en: 'Tave',
+          portions: [{ label_en: '1 serving', label_sq: null, grams: 200 }],
+          ingredients: [
+            { text: 'Miell', grams: 200, id: 'usda-fdc-2' },
+            { text: 'Diçka e hequr', grams: 100, id: 'usda-fdc-404' },
+          ],
+          recipe_source: 'Gatim, Tavë',
+          recipe: { ...dish.recipe!, source: { label: 'Gatim', title: 'Tavë', url: null } },
+        },
+      },
+    ]
+    await renderPage('/cilesimet/admin/ushqimet/vrull-dish-tave')
+    await screen.findByRole('heading', { name: 'Receta' })
+    await user.clear(screen.getAllByRole('textbox', { name: 'Gramë' })[1])
+    await user.type(screen.getAllByRole('textbox', { name: 'Gramë' })[1], '150')
+    await user.click(screen.getByRole('button', { name: 'Ruaj draftin' }))
+    expect((await screen.findAllByText(/makrot nuk llogariten/)).length).toBeGreaterThan(0)
+    expect(state.saveDraft).not.toHaveBeenCalled()
+  })
+
+  it('ruajtja dështon pas ngarkimit të fotos: skedari i ngarkuar fshihet', async () => {
+    const user = userEvent.setup()
+    vi.useFakeTimers({ toFake: ['Date'], now: 1733480000000 })
+    state.saveDraft.mockRejectedValueOnce(new Error('rrjeti'))
+    await renderPage('/cilesimet/admin/ushqimet/re')
+    await fillDish(user)
+    await user.upload(screen.getByTestId('photo-gallery'), new File(['x'], 'pjata.jpg', { type: 'image/jpeg' }))
+    await screen.findByDisplayValue('Vrull')
+    await user.click(screen.getByRole('radio', { name: 'E jona' }))
+    await user.click(screen.getByRole('button', { name: 'Ruaj draftin' }))
+    await waitFor(() => expect(state.removePhoto).toHaveBeenCalledWith('vrull-dish-tave-dheu/1733480000000.jpg'))
   })
 
   it('një pjatë me një përbërës nuk ruhet', async () => {

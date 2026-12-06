@@ -27,6 +27,8 @@ export function decodeServerRow(row: CatalogServerRow): CatalogFood {
     id: row.id,
     nameEn: row.name_en,
     nameSq: row.name_sq,
+    nameSource: row.name_source ?? null,
+    carbsNote: row.carbs_note ?? null,
     nameSqChecked: row.name_sq !== null && row.name_sq_checked,
     group: row.food_group ?? '',
     source: row.source as CatalogSource,

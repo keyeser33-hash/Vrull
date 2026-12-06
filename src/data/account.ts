@@ -108,8 +108,7 @@ export async function deleteAccount(
 
 /** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
 async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin(), music: LocalMusicBridge | null = localMusicPlugin()): Promise<void> {
-  // Muzika ime (V137): lista jeton vetëm në telefon; luajtësi ndalet dhe lejet e skedarëve lirohen sa të mundet.
-  const uris = (await db._music_tracks.toArray()).map((track) => track.uri)
+  // Muzika ime (V137): lista jeton vetëm në telefon; luajtësi ndalet dhe lejet e qëndrueshme lirohen të gjitha.
   const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days, db._session_hr, db._music_tracks]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
@@ -122,7 +121,8 @@ async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = wat
   }
   try {
     await music?.stop()
-    if (uris.length) await music?.releaseFiles({ uris })
+    // Çdo leje e qëndrueshme, edhe ato të dosjeve, jo vetëm të skedarëve që dihen.
+    await music?.releaseAll()
   } catch (error) {
     console.warn('Pastrimi i muzikës', error)
   }

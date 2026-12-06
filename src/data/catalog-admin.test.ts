@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { draftFromFood } from '@/catalog/admin'
 import type { CatalogDraftRow, CatalogServerRow } from '@/catalog/server-row'
-import { type CatalogAdminRemote, createCatalogAdmin, createSupabaseCatalogAdminRemote, dataFromRow } from './catalog-admin'
+import { CatalogRemoteError, type CatalogAdminRemote, createCatalogAdmin, createSupabaseCatalogAdminRemote, culpritOf, dataFromRow } from './catalog-admin'
 
 const data = draftFromFood({
   id: 'usda-fdc-1',
@@ -36,6 +36,7 @@ function fake(patch: Partial<CatalogAdminRemote> = {}): CatalogAdminRemote {
     latestVersion: vi.fn(async () => ({ version: 3, publishedAt: '2026-12-06T10:00:00Z', notes: 'Admini' })),
     publish: vi.fn(async () => 4),
     uploadPhoto: vi.fn(async () => undefined),
+    removePhoto: vi.fn(async () => undefined),
     signedUrl: vi.fn(async () => 'https://x/signed'),
     ...patch,
   }
@@ -96,6 +97,10 @@ describe('Admini i Listës: të dhënat', () => {
     expect(await notAdmin.publish('')).toEqual({ ok: false, error: 'not_admin' })
     const nothing = createCatalogAdmin(fake({ publish: vi.fn(async () => Promise.reject(new Error('nothing_ready'))) }), () => true)
     expect(await nothing.publish('')).toEqual({ ok: false, error: 'nothing_ready' })
+    const withDetail = createCatalogAdmin(fake({ publish: vi.fn(async () => Promise.reject(new CatalogRemoteError('23514', '23514', 'Failing row contains (vrull-dish-tave)'))) }), () => true)
+    expect(await withDetail.publish('')).toEqual({ ok: false, error: 'failed', code: '23514', detail: 'Failing row contains (vrull-dish-tave)' })
+    expect(culpritOf(['usda-fdc-1', 'vrull-dish-tave'], 'Failing row contains (vrull-dish-tave)')).toBe('vrull-dish-tave')
+    expect(culpritOf(['usda-fdc-1'], 'pa id')).toBeNull()
     const broken = createCatalogAdmin(fake({ publish: vi.fn(async () => Promise.reject(new Error('boom'))) }), () => true)
     expect(await broken.publish('')).toEqual({ ok: false, error: 'failed' })
   })
@@ -115,6 +120,8 @@ describe('Zbatimi me Supabase: gabimet e funksionit', () => {
     await expect(remote.publish(null)).rejects.toThrow('not_admin')
     rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'nothing_ready' } })
     await expect(remote.publish(null)).rejects.toThrow('nothing_ready')
+    rpc.mockResolvedValueOnce({ data: null, error: { code: '23514', message: 'new row violates check constraint', details: 'Failing row contains (vrull-dish-tave, ciqual).' } })
+    await expect(remote.publish(null)).rejects.toMatchObject({ code: '23514', detail: 'new row violates check constraint · Failing row contains (vrull-dish-tave, ciqual).' })
     rpc.mockResolvedValueOnce({ data: 14, error: null })
     await expect(remote.publish('shënim')).resolves.toBe(14)
     expect(rpc).toHaveBeenLastCalledWith('publish_food_catalog', { notes: 'shënim' })

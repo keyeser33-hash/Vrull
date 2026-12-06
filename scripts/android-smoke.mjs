@@ -1401,26 +1401,37 @@ try {
     launch()
     await sleep(1500)
     const queue = `Capacitor.Plugins.LocalMusic.setQueue({ tracks: [{ uri: 'file://${folder}/vrull-prove.wav', title: 'Prova', artist: null, durationMs: 3000 }], index: 0, positionMs: 0, play: true }).then(() => 'ok', (e) => e.code || String(e))`
-    const queued = await page.evaluate(queue)
-    check('mp3: setQueue pranohet', queued === 'ok', String(queued))
-    const state = () => page.evaluate(`Capacitor.Plugins.LocalMusic.getState()`)
-    await waitFor(async () => (await state()).status === 'playing', 'luajtësi luan', 20_000)
-    const now = await state()
-    check('mp3: getState jep "playing" me titullin', now.status === 'playing' && now.title === 'Prova', JSON.stringify(now))
-    const dump = await waitFor(() => {
-      const text = adb('shell', 'dumpsys', 'media_session')
-      return text.includes(PKG) ? text : null
-    }, 'sesion i medias i al.traininghub.app', 15_000)
-    check('mp3: dumpsys media_session ka sesionin e Vrullit', Boolean(dump))
-    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-    await sleep(1000)
-    await expandShade()
-    screenshot('njoftimi-mp3')
-    collapseShade()
-    launch()
-    const stopped = await page.evaluate(`Capacitor.Plugins.LocalMusic.stop().then(() => 'ok', (e) => e.code || String(e))`)
-    check('mp3: stop() pastron radhën', stopped === 'ok', String(stopped))
-    await waitFor(async () => (await state()).status === 'none', 'luajtësi pa këngë pas stop()', 15_000)
+    // `stop()` në `finally`: kur një kontroll bie, radha dhe njoftimi i medias nuk mbeten për pjesët e tjera.
+    try {
+      const queued = await page.evaluate(queue)
+      check('mp3: setQueue pranohet', queued === 'ok', String(queued))
+      const state = () => page.evaluate(`Capacitor.Plugins.LocalMusic.getState()`)
+      await waitFor(async () => (await state()).status === 'playing', 'luajtësi luan', 20_000)
+      const now = await state()
+      check('mp3: getState jep "playing" me titullin', now.status === 'playing' && now.title === 'Prova', JSON.stringify(now))
+      // Sesioni i Media3: shërbimi i Vrullit ose titulli i këngës, jo vetëm emri i paketës (që del edhe për sesione të tjera).
+      const dump = await waitFor(() => {
+        const text = adb('shell', 'dumpsys', 'media_session')
+        return text.includes('LocalMusicService') || text.includes('Prova') ? text : null
+      }, 'sesion i medias i LocalMusicService (ose "Prova")', 15_000)
+      check('mp3: dumpsys media_session ka sesionin e Vrullit', Boolean(dump))
+      // Njoftimi i medias (Media3): një njoftim i paketës së Vrullit me titullin e këngës.
+      const shade = await waitFor(() => {
+        const text = adb('shell', 'dumpsys', 'notification', '--noredact')
+        return text.includes(`pkg=${PKG}`) && text.includes('android.title=Prova') ? text : null
+      }, 'njoftimi i medias me titullin "Prova"', 15_000).catch(() => null)
+      check('mp3: njoftimi i medias ka titullin e këngës', Boolean(shade))
+      adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+      await sleep(1000)
+      await expandShade()
+      screenshot('njoftimi-mp3')
+      collapseShade()
+      launch()
+    } finally {
+      const stopped = await page.evaluate(`Capacitor.Plugins.LocalMusic.stop().then(() => 'ok', (e) => e.code || String(e))`).catch((error) => String(error))
+      check('mp3: stop() pastron radhën', stopped === 'ok', String(stopped))
+      await waitFor(async () => (await page.evaluate(`Capacitor.Plugins.LocalMusic.getState()`)).status === 'none', 'luajtësi pa këngë pas stop()', 15_000)
+    }
   })
 
   // D7. Anglishtja: njoftimi ndjek gjuhën e app-it.

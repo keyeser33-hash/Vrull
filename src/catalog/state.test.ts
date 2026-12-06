@@ -54,6 +54,13 @@ describe('gjendja e listës', () => {
     expect(searchCatalog(loader.getState().index!, 'veze')).toHaveLength(1)
   })
 
+  it('kur dështojnë edhe të zakonshmet: failed, pa indeks', async () => {
+    const base = files(async () => built.rest as never)
+    const loader = createCatalogLoader(createDatabase(`state-${crypto.randomUUID()}`), { ...base, common: async () => Promise.reject(new Error('skedar i prishur')) })
+    await loader.start()
+    expect(loader.getState()).toEqual({ index: null, complete: false, failed: true })
+  })
+
   it('njofton dëgjuesit kur ndryshon gjendja', async () => {
     const loader = createCatalogLoader(createDatabase(`state-${crypto.randomUUID()}`), files(async () => built.rest as never))
     const listener = vi.fn()

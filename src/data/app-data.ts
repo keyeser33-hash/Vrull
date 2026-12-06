@@ -38,6 +38,7 @@ import { localDate } from '@/lib/calendar'
 import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
 import { adoptSavedLanguage } from './language'
+import { refreshCatalogCopies } from './foods'
 import { adoptSavedBackground } from './background'
 import { adoptSavedWeightUnit } from './weight-unit'
 import { addPhoto, type Pose, photoData, type PhotoRef, type PhotoRemote, photoTimeline, removePhoto, uploadPendingPhotos } from './photos'
@@ -58,6 +59,7 @@ import { healthPlugin } from '@/health/native'
 import { writeTrainingToHealth } from '@/health/training-writer'
 import { onTrainingSaved } from './training-saved'
 import { pullCatalogUpdates, type CatalogUpdatesRemote } from './catalog-updates'
+import { catalogCursorFilter } from '@/catalog/cursor'
 import { catalogMeta } from '@/catalog/files'
 import { notifyCatalogUpdated } from '@/catalog/updated'
 import { CATALOG_SERVER_COLUMNS, type CatalogServerRow } from '@/catalog/server-row'
@@ -311,19 +313,19 @@ export const catalogUpdatesRemote: CatalogUpdatesRemote = {
   },
   async rowsAfter(version) {
     const rows: CatalogServerRow[] = []
-    // Faqe me nga 500 rreshta, sipas versionit dhe ID-së (Supabase kthen më së shumti 1000 në një kërkesë).
+    // Faqe me nga 500 rreshta (Supabase kthen më së shumti 1000 në një kërkesë), me kursor `(list_version, id)`: një rresht
+    // i ri ose i hequr mes dy faqeve nuk zhvendos asnjë rresht (me `range` do të kapërcehej).
+    let cursor: { version: number; id: string } | null = null
     for (;;) {
-      const { data, error } = await supabase
-        .from('food_catalog')
-        .select(CATALOG_SERVER_COLUMNS)
-        .eq('status', 'publikuar')
-        .gt('list_version', version)
-        .order('list_version')
-        .order('id')
-        .range(rows.length, rows.length + 499)
+      let query = supabase.from('food_catalog').select(CATALOG_SERVER_COLUMNS).eq('status', 'publikuar')
+      query = cursor ? query.or(catalogCursorFilter(cursor)) : query.gt('list_version', version)
+      const { data, error } = await query.order('list_version').order('id').limit(500)
       if (error) throw error
-      rows.push(...((data ?? []) as unknown as CatalogServerRow[]))
-      if (!data || data.length < 500) return rows
+      const page = (data ?? []) as unknown as CatalogServerRow[]
+      rows.push(...page)
+      const last = page.at(-1)
+      if (!last || page.length < 500) return rows
+      cursor = { version: last.list_version, id: last.id }
     }
   },
   async downloadPhoto(path) {
@@ -344,8 +346,11 @@ export function useCatalogUpdates(ready: boolean) {
       if (running || !navigator.onLine) return
       running = true
       void pullCatalogUpdates(db, catalogUpdatesRemote, catalogMeta.version)
-        .then((result) => {
-          if (result.changed > 0) notifyCatalogUpdated()
+        .then(async (result) => {
+          if (result.changed === 0) return
+          // Kopjet e përdoruesit të ushqimeve të ndryshuara përditësohen para njoftimit të kërkimit.
+          await refreshCatalogCopies(store, result.foods, language.get()).catch(() => undefined)
+          notifyCatalogUpdated()
         })
         // Gabimi i rrjetit lë gjendjen siç është; provohet sërish në sinkronizimin tjetër.
         .catch(() => undefined)

@@ -91,6 +91,19 @@ describe('kontrolli i draftit sipas SQL-it', () => {
     expect(fields(valid({ photo: { ...photo, url: 'x'.repeat(501) } }))).toEqual(['photo:too_long'])
   })
 
+  it('kufijtë e tjerë të SQL-it: recipe_source ≤ 500, name_source ≤ 300, radha > 0, carbs_note', () => {
+    expect(validateDraft('usda-fdc-1', valid({ recipe_source: 'x'.repeat(501) }))).toEqual([{ field: 'recipe', code: 'too_long' }])
+    expect(validateDraft('usda-fdc-1', valid({ name_source: 'x'.repeat(301) }))).toEqual([{ field: 'nameSource', code: 'too_long' }])
+    expect(validateDraft('usda-fdc-1', valid({ common_rank: 0 }))).toEqual([{ field: 'rank', code: 'range' }])
+    expect(validateDraft('usda-fdc-1', valid({ common_rank: 3 }))).toEqual([])
+    expect(validateDraft('usda-fdc-1', valid({ carbs_note: 'x' as never }))).toEqual([{ field: 'carbsNote', code: 'range' }])
+  })
+
+  it('drafti nga një ushqim i serverit ruan name_source dhe carbs_note', () => {
+    const data = draftFromFood({ ...egg, nameSource: 'Œuf', carbsNote: 'includes_fiber' })
+    expect(data).toMatchObject({ name_source: 'Œuf', carbs_note: 'includes_fiber' })
+  })
+
   it('pjata ka përbërës, burim dhe recetë', () => {
     const dish = newDishData()
     expect(validateDraft('vrull-dish-byrek', { ...dish, name_en: 'Byrek' }).map((issue) => issue.field)).toEqual(expect.arrayContaining(['ingredients', 'recipe']))
@@ -98,6 +111,7 @@ describe('kontrolli i draftit sipas SQL-it', () => {
       ...dish,
       name_en: 'Byrek',
       source_id: 'byrek',
+      portions: [{ label_en: '1 piece', label_sq: null, grams: 136 }],
       ingredients: [
         { text: '500 gr miell', grams: 500, id: 'usda-fdc-1' },
         { text: '2 vezë', grams: 100, id: 'usda-fdc-2' },
@@ -106,6 +120,9 @@ describe('kontrolli i draftit sipas SQL-it', () => {
       recipe: { ...dish.recipe!, source: { label: 'Burimi', title: 'Titulli', url: null } },
     }
     expect(validateDraft('vrull-dish-byrek', ok)).toEqual([])
+    // Pjata pa asnjë porcion 1–1000 g nuk publikohet.
+    expect(validateDraft('vrull-dish-byrek', { ...ok, portions: [] })).toEqual([{ field: 'portions', code: 'grams' }])
+    expect(validateDraft('vrull-dish-byrek', { ...ok, portions: [{ label_en: '1 tray', label_sq: null, grams: 1500 }] })).toEqual([{ field: 'portions', code: 'grams' }])
     expect(validateDraft('vrull-dish-byrek', { ...ok, ingredients: [ok.ingredients![0]] })).toEqual([{ field: 'ingredients', code: 'ingredients' }])
     expect(validateDraft('vrull-dish-byrek', { ...ok, ingredients: [ok.ingredients![0], { text: 'x', grams: 0, id: 'usda-fdc-2' }] })).toEqual([{ field: 'ingredients', code: 'grams', index: 1 }])
     expect(validateDraft('vrull-dish-byrek', { ...ok, recipe: { ...ok.recipe!, source: { label: '', title: 'T', url: null } } })).toEqual([{ field: 'recipe', code: 'recipe_source' }])
@@ -299,7 +316,8 @@ describe('fotoja', () => {
   it('prerja 4:3 në qendër: horizontale dhe vertikale', () => {
     expect(crop43(4000, 3000)).toEqual({ x: 0, y: 0, width: 4000, height: 3000 })
     expect(crop43(4000, 2000)).toEqual({ x: 667, y: 0, width: 2667, height: 2000 })
-    expect(crop43(3000, 4000)).toEqual({ x: 0, y: 0, width: 3000, height: 4000 })
-    expect(crop43(2000, 4000)).toEqual({ x: 0, y: 667, width: 2000, height: 2667 })
+    // Gjithmonë 4:3 horizontale: një foto vertikale pritet sipër dhe poshtë.
+    expect(crop43(3000, 4000)).toEqual({ x: 0, y: 875, width: 3000, height: 2250 })
+    expect(crop43(2000, 4000)).toEqual({ x: 0, y: 1250, width: 2000, height: 1500 })
   })
 })

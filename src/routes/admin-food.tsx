@@ -1,6 +1,6 @@
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { checkMacros, dishId, dishMacros, DISH_ID_PREFIX, type DraftIssue, draftFromFood, newDishData, photoPath, validateDraft } from '@/catalog/admin'
+import { checkMacros, dishId, dishMacros, DISH_ID_PREFIX, type DraftIssue, draftFromFood, KCAL_MAX, MACRO_MAX, newDishData, photoPath, validateDraft } from '@/catalog/admin'
 import { type FormState, dataFromForm, formFromData, parseNumber, recipeTouched } from '@/catalog/admin-form'
 import { preparePhoto } from '@/catalog/admin-photo'
 import type { CatalogServerData } from '@/catalog/server-row'
@@ -18,7 +18,8 @@ import { useI18n } from '@/i18n/use-i18n'
 import type { MessageKey } from '@/i18n'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
-import { type Errors, GuideSheet, IconGrid, IngredientSheet, LICENSES, Chip, Section, TextField, Toggle } from './admin-food-parts'
+import { type Errors, GuideSheet, IconGrid, IngredientSheet, Chip, Section, TextField, Toggle } from './admin-food-parts'
+import { LICENSES } from './admin-food-licenses'
 
 // Redaktori i një ushqimi ose pjate të Listës (V135, V136, SPEC §0.3p): `/cilesimet/admin/ushqimet/:id`, `re` = pjatë e re.
 // Hapet nga drafti i serverit, pastaj nga rreshti i publikuar, pastaj nga ushqimi i Listës në telefon (ndryshimi krijon
@@ -36,7 +37,9 @@ export function AdminFoodPage() {
   const auth = useAuth()
   const isAdmin = auth.status === 'signed_in' && auth.admin
   const catalog = useCatalog()
-  const [load, setLoad] = useState<Load>({ kind: 'loading' })
+  // Rezultati mban ID-në e ushqimit: kur rruga ndryshon, ngarkimi kthehet te "po ngarkohet" pa e ndezur me efekt.
+  const [loaded, setLoaded] = useState<{ id: string; load: Load } | null>(null)
+  const load: Load = loaded && loaded.id === routeId ? loaded.load : { kind: 'loading' }
 
   useEffect(() => {
     if (!isAdmin) return
@@ -56,7 +59,7 @@ export function AdminFoodPage() {
           next = published && !published.ok ? { kind: 'error', error: published.error } : { kind: 'ready', server: { draft: draft.value, published: published?.ok ? published.value : null, taken: new Set() } }
         }
       }
-      if (active) setLoad(next)
+      if (active) setLoaded({ id: routeId, load: next })
     })()
     return () => {
       active = false
@@ -103,7 +106,7 @@ const ISSUE_KEY: Record<string, MessageKey> = {
   icon: 'adminFoods.error.icon',
 }
 
-const FIELD_OF: Record<string, string> = { nameEn: 'nameEn', nameSq: 'nameSq', group: 'group', kcal: 'kcal', protein: 'protein', carbs: 'carbs', fat: 'fat', fiber: 'fiber', icon: 'icon', photo: 'photo', ingredients: 'ingredients', recipe: 'recipe', id: 'name', sourceId: 'name' }
+const FIELD_OF: Record<string, string> = { nameEn: 'nameEn', nameSq: 'nameSq', group: 'group', kcal: 'kcal', protein: 'protein', carbs: 'carbs', fat: 'fat', fiber: 'fiber', icon: 'icon', photo: 'photo', portions: 'portions', ingredients: 'ingredients', recipe: 'recipe', id: 'name', sourceId: 'name', nameSource: 'nameEn', rank: 'group', carbsNote: 'group' }
 
 type Pending = { data: ArrayBuffer; preview: string }
 type Notice = null | 'saved' | 'savedReady' | 'failed' | 'fix' | 'uploadFailed'
@@ -186,7 +189,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
       const field = FIELD_OF[issue.field] ?? issue.field
       const key = issue.field === 'portions' || issue.field === 'ingredients' ? (issue.index === undefined ? field : `${field}:${issue.index}`) : field
       let message: string
-      if (issue.code === 'range') message = t(issue.field === 'kcal' ? 'adminFoods.error.range.kcal' : 'adminFoods.error.range.macro')
+      if (issue.code === 'range') message = issue.field === 'kcal' ? t('adminFoods.error.range.kcal', { max: KCAL_MAX }) : issue.field === 'rank' || issue.field === 'carbsNote' ? t('adminFoods.error.range') : t('adminFoods.error.range.macro', { max: MACRO_MAX })
       else message = t(ISSUE_KEY[issue.code] ?? 'adminFoods.error.required')
       out[key] ??= message
     }
@@ -201,8 +204,16 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
     const photoWithPath = current.photo && pending ? { ...current.photo, path: photoPath(id, Date.now()) } : current.photo
     const data = dataFromForm({ ...current, photo: photoWithPath }, initial, sourceId, derived)
     const issues = validateDraft(id, data)
-    if (issues.length > 0) {
-      setErrors(errorsFrom(issues))
+    // Përbërës ndryshuar dhe makrot nuk llogariten (një përbërës mungon te lista): ruajtja do të mbante makrot e vjetra, ndaj refuzohet
+    // me gabim te përbërësi që mungon.
+    const missing: Errors = {}
+    if (dish && touched && !derived) {
+      current.ingredients.forEach((item, index) => {
+        if (!byId.has(item.id)) missing[`ingredients:${index}`] = t('adminFoods.error.ingredientMissing')
+      })
+    }
+    if (issues.length > 0 || Object.keys(missing).length > 0) {
+      setErrors({ ...missing, ...errorsFrom(issues) })
       setNotice('fix')
       return
     }
@@ -219,6 +230,8 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
     const saved = await catalogAdmin.save(id, data, next)
     setBusy(false)
     if (!saved.ok) {
+      // Fotoja u ngarkua por drafti nuk u ruajt: skedari i ngarkuar nuk lihet pa pronar te kova.
+      if (pending && photoWithPath) void catalogAdmin.removePhoto(photoWithPath.path)
       setNotice('failed')
       return
     }
@@ -247,6 +260,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
       label={t(label)}
       numeric
       value={derived ? fmtNumber(derived, key) : form[key]}
+      readOnly={derived !== null}
       error={e[key]}
       onChange={(value) => set({ [key]: value })}
     />
@@ -291,6 +305,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
       </Section>
 
       <Section title={t('adminFoods.section.portions')}>
+        {e.portions ? <p className="m-0 type-caption text-danger">{e.portions}</p> : null}
         {form.portions.map((portion, index) => (
           <div key={index} className="flex flex-col gap-2 border-b border-border pb-3 last:border-b-0 last:pb-0">
             <div className="grid grid-cols-[1fr_1fr] gap-2">

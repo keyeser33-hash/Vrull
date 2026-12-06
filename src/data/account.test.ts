@@ -231,14 +231,14 @@ describe('clearAccountPhoneKeys', () => {
 describe('muzika ime gjatë pastrimit të llogarisë (V137)', () => {
   const track = { uri: 'content://m/1', title: 'Kënga', artist: null, durationMs: 1000, order: 0, addedAt: '2026-12-06T10:00:00Z', missing: false }
 
-  it('wipeLocalData fshin listën, ndalon luajtësin dhe liron lejet e skedarëve', async () => {
+  it('wipeLocalData fshin listën, ndalon luajtësin dhe liron të gjitha lejet e qëndrueshme', async () => {
     const db = createDatabase(`wipe-${crypto.randomUUID()}`)
     await db._music_tracks.put(track)
     const music = createFakeLocalMusic()
     await wipeLocalData(db, async () => {}, null, music)
     expect(await db._music_tracks.count()).toBe(0)
-    expect(music.calls).toEqual(['stop', 'releaseFiles'])
-    expect(music.released).toEqual(['content://m/1'])
+    expect(music.calls).toEqual(['stop', 'releaseAll'])
+    expect(music.releasedAll).toBe(true)
   })
 
   it('një gabim i plugin-it nuk e ndalon daljen', async () => {
@@ -261,6 +261,6 @@ describe('muzika ime gjatë pastrimit të llogarisë (V137)', () => {
     expect(await db._music_tracks.count()).toBe(1)
     expect(await adoptAccount(db, { previousOwner: USER, userId: '22222222-2222-4222-8222-222222222222', music, watch: null })).toBe(true)
     expect(await db._music_tracks.count()).toBe(0)
-    expect(music.calls).toEqual(['stop', 'releaseFiles'])
+    expect(music.calls).toEqual(['stop', 'releaseAll'])
   })
 })

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { FoodToastBar } from '@/components/food/food-toast'
+import { useFoodToast } from '@/components/food/use-food-toast'
 import { EmptyState } from '@/components/layout/empty-state'
 import { Group } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
@@ -16,37 +18,44 @@ import { clock } from './training-format'
 // Cilësimet › Muzika ime (V137, SPEC §0.3p): skedarët audio të telefonit që luan Vrull me Media3 (njoftimi i medias dhe
 // ekrani i kyçur vijnë nga shërbimi). "Shto skedarë" dhe "Shto një dosje" hapin zgjedhësin e sistemit; lista ruhet vetëm
 // në telefon. Këngën që luan e dallon pika e prushit dhe fjala "Po luan"; skedari që mungon del "Nuk gjendet" dhe
-// kapërcehet; "Hiq" ka "Zhbëj" si te Ushqimi.
-
-const UNDO_MS = 6000
-
-interface Notice {
-  text: string
-  undo?: () => Promise<void>
-}
+// kapërcehet; "Hiq" ka "Zhbëj" si te Ushqimi (`FoodToastBar` mbi tab-bar-in). Lejet e skedarit të hequr lirohen vetëm kur
+// "Zhbëj" skadon, kur hiqet një këngë tjetër ose kur largohesh nga faqja; para kësaj "Zhbëj" e kthen me leje.
 
 const length = (track: MusicTrack) => (track.durationMs ? clock(Math.round(track.durationMs / 1000)) : null)
 
 export function MusicLibraryPage() {
   const { t } = useI18n()
+  const titleOf = (track: MusicTrack) => track.title.trim() || t('musicLocal.untitled')
   const tracks = useMusicTracks()
   const { state, session } = useLocalPlayer(true)
   const available = localPlayer.available()
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<Notice | null>(null)
-  const timer = useRef<number | undefined>(undefined)
+  const { toast, show, clear } = useFoodToast()
+  // Skedarët e hequr që presin "Zhbëj": lejet lirohen kur ai skadon.
+  const pending = useRef<string[]>([])
+  const releasePending = () => {
+    const uris = pending.current
+    pending.current = []
+    if (uris.length) void localLibrary.release(uris)
+  }
 
   // Skedarët që u fshinë ose u zhvendosën që nga hera e fundit.
   useEffect(() => {
     void localLibrary.checkFiles()
   }, [])
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  // "Zhbëj" skadoi (ose u zëvendësua): lejet lirohen. Largimi nga faqja bën të njëjtën.
+  useEffect(() => {
+    if (!toast) releasePending()
+  }, [toast])
+  useEffect(() => releasePending, [])
 
-  const show = (next: Notice) => {
-    window.clearTimeout(timer.current)
-    setNotice(next)
-    timer.current = window.setTimeout(() => setNotice(null), UNDO_MS)
-  }
+  // Mesazhet pa "Zhbëj" (shtimi, gabimi) dalin në të njëjtin vend dhe zhduken pas 6 sekondash.
+  const [info, setInfo] = useState<string | null>(null)
+  useEffect(() => {
+    if (!info) return
+    const timer = window.setTimeout(() => setInfo(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [info])
 
   async function pick(kind: 'pickFiles' | 'pickFolder') {
     setBusy(true)
@@ -54,19 +63,28 @@ export function MusicLibraryPage() {
       const { tracks: picked } = await nativeLocalMusic[kind]()
       const added = await localLibrary.add(picked)
       // Anulimi kthen listë bosh: asnjë mesazh.
-      if (picked.length > 0) show({ text: added.length > 0 ? t('musicLocal.added', { count: added.length }) : t('musicLocal.addedNone') })
+      if (picked.length > 0) setInfo(added.length > 0 ? t('musicLocal.added', { count: added.length }) : t('musicLocal.addedNone'))
     } catch {
-      show({ text: t('musicLocal.failed') })
+      setInfo(t('musicLocal.failed'))
     } finally {
       setBusy(false)
     }
   }
 
   async function remove(track: MusicTrack) {
+    // Heqja e re zëvendëson njoftimin e vjetër: lejet e asaj të vjetrës lirohen tani.
+    releasePending()
     const removed = await localLibrary.remove([track.uri])
     // Kënga që po luan hiqet edhe nga luajtësi: radha ndalet.
     if (state?.uri === track.uri) await localPlayer.stop()
-    show({ text: t('musicLocal.removed', { song: track.title }), undo: removed.length ? () => localLibrary.restore(removed) : undefined })
+    if (removed.length === 0) return
+    setInfo(null)
+    pending.current = removed.map((row) => row.uri)
+    show(t('musicLocal.removed', { song: titleOf(track) }), () => {
+      // "Zhbëj": lejet mbeten, rreshti kthehet.
+      pending.current = []
+      return localLibrary.restore(removed)
+    })
   }
 
   const rows = tracks ?? []
@@ -115,7 +133,7 @@ export function MusicLibraryPage() {
               <Icon name="kenga-para" size={22} />
             </Button>
             <Button
-              variant={shuffle ? 'primary' : 'secondary'}
+              variant={shuffle ? 'ink' : 'secondary'}
               size="icon"
               className="rounded-pill"
               aria-label={t(shuffle ? 'musicLocal.shuffleOn' : 'musicLocal.shuffle')}
@@ -137,13 +155,13 @@ export function MusicLibraryPage() {
                     name={
                       <span className="flex items-center gap-2">
                         {current ? <span data-current aria-hidden className="size-2 shrink-0 rounded-pill bg-ember-text" /> : null}
-                        <span className={cn('truncate', current && 'text-ember-text')}>{track.title}</span>
+                        <span className={cn('truncate', current && 'text-ember-text')}>{titleOf(track)}</span>
                       </span>
                     }
                     detail={current ? [t(playing ? 'musicLocal.playing' : 'musicLocal.paused'), detail].filter(Boolean).join(' · ') : detail}
                     onSelect={available && !track.missing ? () => playFrom(track.uri, shuffle) : undefined}
                     action={
-                      <Button variant="ghost" size="icon" className="rounded-pill text-muted-foreground" aria-label={t('musicLocal.remove', { song: track.title })} onClick={() => void remove(track)}>
+                      <Button variant="ghost" size="icon" className="rounded-pill text-muted-foreground" aria-label={t('musicLocal.remove', { song: titleOf(track) })} onClick={() => void remove(track)}>
                         <Icon name="mbyll-vrull" size={20} />
                       </Button>
                     }
@@ -155,24 +173,15 @@ export function MusicLibraryPage() {
           </Group>
         </>
       )}
-      {notice ? (
-        <div role="status" className="mx-auto flex min-h-button w-full max-w-[448px] items-center justify-between gap-3 rounded-md bg-foreground py-1 pr-1.5 pl-4 text-background">
-          <span className="min-w-0 text-[15px] leading-5 font-semibold tabular-nums">{notice.text}</span>
-          {notice.undo ? (
-            <Button
-              variant="ghost"
-              className="text-background underline underline-offset-[3px]"
-              onClick={() => {
-                const undo = notice.undo
-                setNotice(null)
-                void undo?.()
-              }}
-            >
-              {t('musicLocal.undo')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom))] z-20 flex flex-col gap-2 px-4 pb-2.5 empty:hidden">
+        {toast ? (
+          <FoodToastBar toast={toast} onClear={clear} />
+        ) : info ? (
+          <div role="status" className="mx-auto flex min-h-button w-full max-w-[448px] items-center rounded-md bg-foreground px-4 py-1 text-background">
+            <span className="min-w-0 text-[15px] leading-5 font-semibold tabular-nums">{info}</span>
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }

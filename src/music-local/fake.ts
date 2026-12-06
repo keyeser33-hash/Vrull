@@ -12,6 +12,7 @@ export interface FakeLocalMusic extends LocalMusicBridge {
   /** Lidhjet që `checkFiles` i raporton si që mungojnë. */
   gone: Set<string>
   released: string[]
+  releasedAll: boolean
   /** Dërgon një gjendje si ngjarje (p.sh. skedari që nuk hapet). */
   emit(patch?: Partial<LocalPlayerState>): void
 }
@@ -27,6 +28,7 @@ export function createFakeLocalMusic(options: { available?: boolean } = {}): Fak
     picked: [],
     gone: new Set(),
     released: [],
+    releasedAll: false,
     emit(patch = {}) {
       fake.state = { ...fake.state, ...patch }
       listeners.forEach((listener) => listener(fake.state))
@@ -97,6 +99,10 @@ export function createFakeLocalMusic(options: { available?: boolean } = {}): Fak
     async releaseFiles({ uris }) {
       fake.calls.push('releaseFiles')
       fake.released.push(...uris)
+    },
+    async releaseAll() {
+      fake.calls.push('releaseAll')
+      fake.releasedAll = true
     },
     async addListener(_event, listener) {
       listeners.add(listener)

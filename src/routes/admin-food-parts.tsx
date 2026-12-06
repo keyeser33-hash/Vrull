@@ -2,7 +2,6 @@ import { type ReactNode, useMemo, useState } from 'react'
 import type { FormState } from '@/catalog/admin-form'
 import { FOOD_ICONS, type FoodIconKey } from '@/catalog/food-icons'
 import { type CatalogIndex, searchCatalog } from '@/catalog/search'
-import type { PhotoLicense } from '@/catalog/server-row'
 import type { CatalogFood } from '@/catalog/types'
 import { FoodIcon } from '@/components/food/food-icon'
 import { Sheet } from '@/components/layout/sheet'
@@ -29,21 +28,21 @@ export function Section({ title, children }: { title: string; children: ReactNod
   )
 }
 
-export function TextField({ label, value, onChange, error, hint, numeric, area }: { label: string; value: string; onChange: (value: string) => void; error?: string; hint?: string; numeric?: boolean; area?: boolean }) {
+export function TextField({ label, value, onChange, error, hint, numeric, area, readOnly }: { label: string; value: string; onChange: (value: string) => void; error?: string; hint?: string; numeric?: boolean; area?: boolean; readOnly?: boolean }) {
   return (
     <Field label={label} error={error} hint={hint}>
       {(props) =>
         area ? (
-          <textarea {...props} rows={3} className={cn(inputClass, 'h-auto min-h-touch py-2.5')} value={value} onChange={(event) => onChange(event.target.value)} />
+          <textarea {...props} rows={3} readOnly={readOnly} aria-readonly={readOnly || undefined} className={cn(inputClass, 'h-auto min-h-touch py-2.5')} value={value} onChange={(event) => onChange(event.target.value)} />
         ) : (
-          <input {...props} type="text" inputMode={numeric ? 'decimal' : undefined} className={inputClass} value={value} onChange={(event) => onChange(event.target.value)} />
+          <input {...props} type="text" readOnly={readOnly} aria-readonly={readOnly || undefined} inputMode={numeric ? 'decimal' : undefined} className={inputClass} value={value} onChange={(event) => onChange(event.target.value)} />
         )
       }
     </Field>
   )
 }
 
-/** Çip i zgjedhur me aria-pressed? Këtu një zgjedhje e vetme, ndaj radio. */
+/** Çip për një zgjedhje të vetme: `radio` me `aria-checked`, jo `aria-pressed`. */
 export function Chip({ selected, onSelect, children, label }: { selected: boolean; onSelect: () => void; children: ReactNode; label?: string }) {
   return (
     <button
@@ -74,6 +73,9 @@ export function Toggle({ label, hint, checked, onChange }: { label: string; hint
   )
 }
 
+/** Emri i lexueshëm i ikonës nga çelësi ("fruit-bowl" → "Fruit bowl"); ikonat nuk kanë tekst tjetër për lexuesin e ekranit. */
+const iconName = (key: string) => key.replace(/-/g, ' ').replace(/^./, (first) => first.toUpperCase())
+
 /** Ikona nga `FOOD_ICONS`: rrjetë me pllaka 48, emri për lexuesin e ekranit; "Automatike" kthen rregullat e listës. */
 export function IconGrid({ value, onChange, error }: { value: string | null; onChange: (value: string | null) => void; error?: string }) {
   const { t } = useI18n()
@@ -96,7 +98,7 @@ export function IconGrid({ value, onChange, error }: { value: string | null; onC
             type="button"
             role="radio"
             aria-checked={value === key}
-            aria-label={key}
+            aria-label={iconName(key)}
             onClick={() => onChange(key)}
             className={cn('flex size-12 items-center justify-center rounded-md border-2 bg-surface-2', value === key ? 'border-foreground' : 'border-transparent')}
           >
@@ -108,13 +110,6 @@ export function IconGrid({ value, onChange, error }: { value: string | null; onC
     </div>
   )
 }
-
-export const LICENSES: { id: PhotoLicense; label: MessageKey }[] = [
-  { id: 'own', label: 'adminFoods.photo.license.own' },
-  { id: 'CC0-1.0', label: 'adminFoods.photo.license.cc0' },
-  { id: 'CC-BY-4.0', label: 'adminFoods.photo.license.ccBy' },
-  { id: 'CC-BY-SA-4.0', label: 'adminFoods.photo.license.ccBySa' },
-]
 
 /** Udhëzuesi para kamerës (V136): kornizë 4:3 e errët me pjatën në dy të tretat e gjerësisë dhe pesë rregullat. */
 export function GuideSheet({ onClose, onOpen }: { onClose: () => void; onOpen: () => void }) {

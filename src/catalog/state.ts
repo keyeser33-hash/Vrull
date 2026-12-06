@@ -11,7 +11,7 @@ export interface CatalogState {
   index: CatalogIndex | null
   /** true kur pjesa tjetër e listës është në indeks (jo vetëm të zakonshmet). */
   complete: boolean
-  /** true kur ngarkimi i pjesës tjetër dështoi: kërkimi vazhdon me të zakonshmet. */
+  /** true kur ngarkimi dështoi: kërkimi vazhdon me të zakonshmet, ose (index null) pa asgjë kur dështuan edhe ato. */
   failed: boolean
 }
 
@@ -65,7 +65,9 @@ export function createCatalogLoader(db: LocalDatabase, files: CatalogFiles): Cat
         } catch {
           // Lista e plotë nuk u ngarkua (skedar ose bazë me gabim): kërkimi mbetet me ato që ka.
           baseRest = null
-          await build({ complete: false, failed: true }).catch(() => undefined)
+          // Pa të zakonshmet nuk ka indeks: gjendja thotë "dështoi" (index null), jo "po ngarkon".
+          if (!baseCommon) set({ index: null, complete: false, failed: true })
+          else await build({ complete: false, failed: true }).catch(() => undefined)
         }
       })()
       return started

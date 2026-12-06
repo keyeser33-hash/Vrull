@@ -32,18 +32,18 @@ describe('pullCatalogUpdates', () => {
   it('merr rreshtat pas versionit, ruan versionin dhe fotot; pa të reja nuk bën asgjë', async () => {
     const db = createDatabase(`cu-${crypto.randomUUID()}`)
     const { state, remote } = fake([row('a', 2, { photo: photo('a/1.jpg') }), row('b', 3, { deleted_at: '2026-12-02T00:00:00Z' })])
-    expect(await pullCatalogUpdates(db, remote, 1)).toEqual({ version: 3, changed: 2 })
+    expect(await pullCatalogUpdates(db, remote, 1)).toMatchObject({ version: 3, changed: 2 })
     expect(await storedUpdatesVersion(db)).toBe(3)
     expect((await db._catalog_updates.toArray()).map((entry) => [entry.id, entry.deleted])).toEqual([['a', false], ['b', true]])
     expect(await db._catalog_photos.get('a/1.jpg')).toMatchObject({ foodId: 'a' })
-    expect(await pullCatalogUpdates(db, remote, 1)).toEqual({ version: 3, changed: 0 })
+    expect(await pullCatalogUpdates(db, remote, 1)).toMatchObject({ version: 3, changed: 0 })
     expect(state.downloads).toEqual(['a/1.jpg'])
   })
 
   it('rreshtat me version ≤ versionit të skedarëve nuk merren', async () => {
     const db = createDatabase(`cu-${crypto.randomUUID()}`)
     const { remote } = fake([row('a', 1)])
-    expect(await pullCatalogUpdates(db, remote, 1)).toEqual({ version: 0, changed: 0 })
+    expect(await pullCatalogUpdates(db, remote, 1)).toMatchObject({ version: 0, changed: 0 })
     expect(await db._catalog_updates.count()).toBe(0)
   })
 
@@ -57,21 +57,27 @@ describe('pullCatalogUpdates', () => {
     expect(await storedUpdatesVersion(db)).toBe(2)
     expect(await db._catalog_updates.count()).toBe(1)
     state.fail = false
-    expect(await pullCatalogUpdates(db, remote, 1)).toEqual({ version: 3, changed: 1 })
+    expect(await pullCatalogUpdates(db, remote, 1)).toMatchObject({ version: 3, changed: 1 })
     expect(await db._catalog_photos.count()).toBe(1)
   })
 
-  it('foto që nuk shkarkohet: asgjë nuk ruhet, as versioni', async () => {
+  it('foto që nuk shkarkohet: rreshti ruhet, fotoja kapërcehet dhe provohet sërish', async () => {
     const db = createDatabase(`cu-${crypto.randomUUID()}`)
-    const { state, remote } = fake([row('a', 2, { photo: photo('a/1.jpg') })])
-    remote.latestVersion = async () => 2
-    remote.downloadPhoto = async () => {
-      throw new Error('foto')
+    const { state, remote } = fake([row('a', 2, { photo: photo('a/1.jpg') }), row('b', 2, { photo: photo('b/1.jpg') })])
+    const download = remote.downloadPhoto
+    remote.downloadPhoto = async (path) => {
+      if (path === 'a/1.jpg') throw new Error('foto')
+      return download(path)
     }
-    await expect(pullCatalogUpdates(db, remote, 1)).rejects.toThrow('foto')
-    expect(await storedUpdatesVersion(db)).toBe(0)
-    expect(await db._catalog_updates.count()).toBe(0)
-    expect(state.downloads).toEqual([])
+    expect(await pullCatalogUpdates(db, remote, 1)).toMatchObject({ version: 2, changed: 2 })
+    expect(await storedUpdatesVersion(db)).toBe(2)
+    expect(await db._catalog_updates.count()).toBe(2)
+    expect((await db._catalog_photos.toArray()).map((entry) => entry.path)).toEqual(['b/1.jpg'])
+    // Herën tjetër fotoja shkarkohet, pa rreshta të rinj.
+    remote.downloadPhoto = download
+    expect(await pullCatalogUpdates(db, remote, 1)).toMatchObject({ version: 2, changed: 0 })
+    expect((await db._catalog_photos.toArray()).map((entry) => entry.path).sort()).toEqual(['a/1.jpg', 'b/1.jpg'])
+    expect(state.downloads).toEqual(['b/1.jpg', 'a/1.jpg'])
   })
 
   it('fotoja e vjetër fshihet kur ndryshon ose ushqimi hiqet', async () => {

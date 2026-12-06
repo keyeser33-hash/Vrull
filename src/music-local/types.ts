@@ -9,6 +9,8 @@ export interface LocalTrack {
   title: string
   artist: string | null
   durationMs: number | null
+  /** Plugin-i nuk e mori lejen e qëndrueshme: skedari hyn në listë si "Nuk gjendet". */
+  missing?: boolean
 }
 
 export type LocalStatus = 'playing' | 'paused' | 'buffering' | 'stopped' | 'none'
@@ -27,6 +29,8 @@ export interface LocalPlayerState {
   shuffle: boolean
   /** Skedari që nuk u hap (u fshi ose u zhvendos): JS-i e shënon `missing`. */
   missingUri?: string
+  /** Vetëm te `getState()`: radha e plotë, që pas rinisjes së WebView-së `queue` të rindërtohet. */
+  queue?: { uri: string; title: string | null; artist: string | null }[]
 }
 
 export interface QueueRequest {
@@ -40,7 +44,8 @@ export interface LocalMusicBridge {
   /** Plugin-i ekziston (vetëm app-i në Android). */
   available(): boolean
   pickFiles(): Promise<{ tracks: LocalTrack[] }>
-  pickFolder(): Promise<{ tracks: LocalTrack[] }>
+  /** `folder`: URI-ja e dosjes (leja e pemës), kur zgjidhet dosje. */
+  pickFolder(): Promise<{ tracks: LocalTrack[]; folder?: string }>
   setQueue(request: QueueRequest): Promise<void>
   play(): Promise<void>
   pause(): Promise<void>
@@ -53,5 +58,7 @@ export interface LocalMusicBridge {
   getState(): Promise<LocalPlayerState>
   checkFiles(options: { uris: string[] }): Promise<{ missing: string[] }>
   releaseFiles(options: { uris: string[] }): Promise<void>
+  /** Liron çdo leje të qëndrueshme të app-it (skedarët dhe dosjet). */
+  releaseAll(): Promise<void>
   addListener(event: 'state', listener: (state: LocalPlayerState) => void): Promise<{ remove: () => Promise<void> }>
 }

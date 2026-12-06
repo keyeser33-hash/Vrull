@@ -27,7 +27,8 @@ export function toNowPlaying(state: LocalPlayerState | null, queue: LocalTrack[]
     positionMs: Math.max(0, state.positionMs),
     positionAt: state.positionAt,
     actions: queue.length > 1 ? VRULL_ACTIONS : VRULL_ACTIONS.filter((action) => action !== 'next' && action !== 'previous' && action !== 'skipToQueueItem'),
-    queue: queue.length > 0 ? upcoming : null,
+    // Me përziej të ndezur radha nuk ndjek listën: "Pastaj" do të gënjente.
+    queue: queue.length > 0 && !state.shuffle ? upcoming : null,
     canOpen: true,
   }
 }
@@ -52,7 +53,9 @@ export function createLocalPlayer(bridge: LocalMusicBridge) {
     const listener = await bridge.addListener('state', deliver)
     // Shërbimi mund të luajë ende kur WebView-ja është rindezur: gjendja e tanishme vjen pa pritur ngjarjen.
     void bridge.getState().then((initial) => {
-      if (state === null) deliver(initial)
+      if (state !== null) return
+      if (queue.length === 0 && initial.queue) queue = initial.queue.map((item) => ({ uri: item.uri, title: item.title ?? '', artist: item.artist, durationMs: null }))
+      deliver(initial)
     }, () => undefined)
     return listener
   }

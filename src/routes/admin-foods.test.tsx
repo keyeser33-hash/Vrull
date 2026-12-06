@@ -58,6 +58,7 @@ vi.mock('@/data/app-data', async () => {
     latestVersion: async () => ({ version: 3, publishedAt: '2026-12-04T10:00:00Z', notes: 'Admini: 2 pjata' }),
     publish: (notes) => state.publish(notes),
     uploadPhoto: async () => undefined,
+    removePhoto: async () => undefined,
     signedUrl: async () => null,
   }
   return {

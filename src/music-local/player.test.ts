@@ -30,6 +30,11 @@ describe('gjendja e luajtësit si NowPlaying', () => {
     expect(toNowPlaying(state({ index: 2, title: 'Kënga 3' }), tracks)!.queue).toEqual([])
   })
 
+  it('me përziej të ndezur "Pastaj" nuk del (radha nuk ndjek listën)', () => {
+    expect(toNowPlaying(state({ shuffle: true }), tracks)!.queue).toBeNull()
+    expect(toNowPlaying(state({ shuffle: false }), tracks)!.queue).toHaveLength(2)
+  })
+
   it('një këngë e vetme: pa para/mbrapa dhe pa radhë', () => {
     const controls = controlsOf(toNowPlaying(state(), [tracks[0]])!)
     expect(controls).toEqual({ playPause: true, previous: false, next: false, seek: true, queue: false })
@@ -112,5 +117,20 @@ describe('luajtësi', () => {
     await vi.waitFor(() => expect(seen).toHaveBeenCalled())
     expect(player.snapshot().session?.title).toBe('Kënga 1')
     expect(player.snapshot().session?.queue).toBeNull()
+  })
+})
+
+describe('rinisja e WebView-së', () => {
+  it('radha rindërtohet nga getState e plugin-it', async () => {
+    const bridge = createFakeLocalMusic()
+    bridge.state = state({ index: 0, queue: tracks.map(({ uri, title, artist }) => ({ uri, title, artist })) })
+    const player = createLocalPlayer(bridge)
+    const seen = vi.fn()
+    const stop = player.subscribe(seen)
+    await vi.waitFor(() => expect(player.snapshot().session?.queue).toEqual([
+      { id: 1, title: 'Kënga 2', artist: 'Artisti' },
+      { id: 2, title: 'Kënga 3', artist: null },
+    ]))
+    stop()
   })
 })

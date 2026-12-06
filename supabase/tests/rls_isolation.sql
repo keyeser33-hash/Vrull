@@ -1,7 +1,8 @@
 -- Prova e izolimit (TH-03): një përdorues tjetër nuk sheh, nuk ndryshon dhe nuk fshin asnjë rresht
 -- dhe asnjë foto ose video të përdoruesit të parë (bucket-et progress-photos dhe form-videos);
 -- anon nuk ka qasje; fiton ndryshimi i fundit. Kostoja e AI-së (ai_usage, V2-E1-11) shkruhet vetëm me
--- service role: pronari e lexon, por nuk e shton, nuk e ndryshon dhe nuk e fshin.
+-- service role: pronari e lexon, por nuk e shton, nuk e ndryshon dhe nuk e fshin. Lista e Vrullit (V134–V136): draftet dhe
+-- publikimi janë vetëm të Adminit, fotot e pjatave lexohen vetëm kur rreshti është i publikuar.
 -- Gjithçka ndodh në një transaksion që kthehet mbrapsht: projekti nuk ndryshon.
 -- Ekzekutimi: psql "$DATABASE_URL" -f supabase/tests/rls_isolation.sql (ose SQL Editor / MCP).
 -- Rezultati: një rresht për çdo kontroll, me ok = true. Çdo ok = false është gabim.
@@ -14,6 +15,7 @@ do $$
 declare
   user_a uuid := gen_random_uuid();
   user_b uuid := gen_random_uuid();
+  catalog_before int; catalog_version int;
   ex uuid; prog uuid; blk uuid; dy uuid; slot uuid; sess uuid; fd uuid; rcp uuid; supp uuid;
   t text;
   n bigint;
@@ -211,6 +213,73 @@ begin
       results := results || format('B nuk fshin asnjë skedar te %s|true|SQL i bllokuar: %s', bucket, sqlerrm);
     end;
   end loop;
+
+  -- Lista e Vrullit (V134–V136, migrimi 20261211090000): draftet janë vetëm të Adminit; publikimi kërkon Adminin; një
+  -- përdorues lexon vetëm fotot e rreshtave të publikuar. Admini = app_metadata.vrull_admin te JWT.
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', user_a, 'role', 'authenticated', 'app_metadata', json_build_object('vrull_admin', true))::text, true);
+  set local role authenticated;
+  select max(version) into catalog_before from public.food_catalog_versions;
+  insert into public.food_catalog_drafts (id, status, data) values
+    ('ciqual-prova-1', 'draft', '{"source": "ciqual", "source_id": "prova-1", "license": "etalab-2.0", "name_en": "Prova", "name_source": "Épreuve", "name_sq": "Provë", "kcal": 100, "protein_g": 5, "carbs_g": 10, "carbs_note": "computed", "fat_g": 2, "portions": [], "photo": {"path": "ciqual-prova-1/1733480000000.jpg", "source": "Vrull", "license": "own"}}');
+  insert into public.food_catalog_drafts (id, status, data) values
+    ('ciqual-prova-2', 'draft', '{"source": "ciqual", "source_id": "prova-2", "license": "etalab-2.0", "name_en": "Prova dy", "kcal": 50, "protein_g": 1, "carbs_g": 1, "fat_g": 1, "photo": {"path": "ciqual-prova-2/1733480000001.jpg", "source": "Vrull", "license": "own"}}');
+  insert into storage.objects (bucket_id, name) values ('food-photos', 'ciqual-prova-1/1733480000000.jpg'), ('food-photos', 'ciqual-prova-2/1733480000001.jpg');
+  -- Asnjë draft nuk është "gati": publikimi refuzon me nothing_ready.
+  begin
+    perform public.publish_food_catalog('prove');
+    results := results || 'Admini pa "gati": publikimi refuzon|false|u publikua'::text;
+  exception when others then
+    results := results || format('Admini pa "gati": publikimi refuzon me nothing_ready|%s|%s', sqlerrm like '%nothing_ready%', sqlerrm);
+  end;
+  update public.food_catalog_drafts set status = 'gati' where id = 'ciqual-prova-1';
+
+  -- Miku (B) nuk sheh, nuk shkruan dhe nuk publikon.
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', user_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.food_catalog_drafts;
+  results := results || format('B nuk sheh draftet e Adminit|%s|%s', n = 0, n);
+  begin
+    insert into public.food_catalog_drafts (id, status, data) values ('ciqual-prova-3', 'gati', '{"source": "ciqual"}');
+    results := results || 'B nuk shton draft|false|u lejua'::text;
+  exception when insufficient_privilege then
+    results := results || 'B nuk shton draft|true|refuzohet'::text;
+  end;
+  with changed as (update public.food_catalog_drafts set status = 'draft' returning 1) select count(*) into n from changed;
+  results := results || format('B nuk ndryshon draftet|%s|%s', n = 0, n);
+  with gone as (delete from public.food_catalog_drafts returning 1) select count(*) into n from gone;
+  results := results || format('B nuk fshin draftet|%s|%s', n = 0, n);
+  begin
+    perform public.publish_food_catalog('prove');
+    results := results || 'B nuk publikon (42501)|false|u publikua'::text;
+  exception when insufficient_privilege then
+    results := results || 'B nuk publikon (42501)|true|refuzohet'::text;
+  end;
+  select count(*) into n from storage.objects where bucket_id = 'food-photos';
+  results := results || format('B nuk sheh foto të pa publikuara te food-photos|%s|%s', n = 0, n);
+
+  -- Admini publikon: versioni rritet me 1, drafti "gati" hyn te lista me fushat e tij, draft-i tjetër mbetet.
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', user_a, 'role', 'authenticated', 'app_metadata', json_build_object('vrull_admin', true))::text, true);
+  set local role authenticated;
+  select public.publish_food_catalog('prove') into catalog_version;
+  results := results || format('Admini publikon dhe merr versionin pas të fundit|%s|%s', catalog_version = catalog_before + 1, catalog_version);
+  select count(*) into n from public.food_catalog_drafts where status = 'gati';
+  results := results || format('Pas publikimit nuk mbetet asnjë draft "gati"|%s|%s', n = 0, n);
+  select count(*) into n from public.food_catalog_drafts where id = 'ciqual-prova-2' and status = 'draft';
+  results := results || format('Drafti jo "gati" mbetet|%s|%s', n = 1, n);
+  select count(*) into n from public.food_catalog where id = 'ciqual-prova-1' and status = 'publikuar' and list_version = catalog_version and carbs_note = 'computed' and name_source = 'Épreuve';
+  results := results || format('Rreshti i publikuar mban carbs_note dhe name_source|%s|%s', n = 1, n);
+
+  -- Miku sheh rreshtin e publikuar dhe vetëm fotot e rreshtave të publikuar.
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', user_b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.food_catalog where id = 'ciqual-prova-1';
+  results := results || format('B sheh rreshtin e publikuar te food_catalog|%s|%s', n = 1, n);
+  select count(*) into n from storage.objects where bucket_id = 'food-photos';
+  results := results || format('B sheh vetëm foton e rreshtit të publikuar|%s|%s', n = 1, n);
 
   -- Pa sesion (anon): asnjë qasje në asnjë tabelë.
   reset role;
