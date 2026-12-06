@@ -39,6 +39,7 @@ export const sq = {
   'cardio.lineDistance': '{kind} · {minutes} min · {distance}',
   'cardio.list.edit': 'Ndrysho: {entry}',
   'cardio.week.of': '{minutes} nga {goal} min',
+  'cardio.week.vigorous': '{minutes} min të bëra, minuta e fortë vlen dy',
   'cardio.history.week': 'Kardio · java e {date}',
   'cardio.history.heading': 'Kardio',
 } as const satisfies Messages
@@ -79,6 +80,7 @@ export const en: TranslationOf<typeof sq> = {
   'cardio.lineDistance': '{kind} · {minutes} min · {distance}',
   'cardio.list.edit': 'Edit: {entry}',
   'cardio.week.of': '{minutes} of {goal} min',
+  'cardio.week.vigorous': '{minutes} min done, a vigorous minute counts as two',
   'cardio.history.week': 'Cardio · week of {date}',
   'cardio.history.heading': 'Cardio',
 }

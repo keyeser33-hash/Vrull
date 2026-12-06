@@ -204,3 +204,4 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 - `getByRole` me emër që ka njësi ("2,4 km") nuk gjente butonin: `fmt.unit` vendos hapësirë që nuk thyhet → në emër përdor ` ` ose regex.
 - Dy prova të reja përdorën `Date.now()` dhe `new Date()` dhe roja e orës i kapi në CI → në prova ora vjen nga `now` i store-it ose nga një datë e fiksuar (`Date.parse('2026-…')`, `Date.UTC(2099, 0, 1)`).
 - Pas ndreqjeve të rishikimit u nis gjithë `npm test` (~8 min) kur kishin rënë dy skedarë → nis vetëm skedarët e prekur dhe ata që ranë; i gjithë suita mbetet për CI-në.
+- Vala 3: 30 min vrapim dilnin "60 nga 150 min" te Progresi, sipas rregullit të OBSH-së që provat e kishin të saktë → një numër që del nga një rregull i fshehtë (dyfishimi, peshimi) e thotë rregullin pranë numrit; dhe një `<button>` me `flex` nuk zë gjithë gjerësinë pa `w-full` (rreshti bosh i kardios dilte gjysmë).

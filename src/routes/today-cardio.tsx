@@ -16,7 +16,7 @@ import { CARDIO_DATE_PARAM, CARDIO_ID_PARAM, CARDIO_LIST_SHEET, CARDIO_SHEET, SH
 // Rreshti "Kardio" te Sot (V112): pas kartës së stërvitjes, para javës. Bosh: "Shto kardio"; me shënime: "{minutat} min ·
 // {llojet}" dhe prekja hap listën e ditës (ndryshim), plus "Shto". Prushi mbetet i stërvitjes: rreshti nuk e përdor.
 
-const rowClass = cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')
+const rowClass = cn(surfaceClass, 'flex min-h-row w-full items-center gap-3 rounded-xl px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')
 
 export function TodayCardio({ view }: { view: TodayView }) {
   const i18n = useI18n()

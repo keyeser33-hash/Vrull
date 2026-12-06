@@ -22,7 +22,8 @@ export interface WeekNow {
   /** Sa mungon për "Javën e plotë"; të gjitha zero kur u arrit. */
   left: { training: number; food: number; water: number }
   /** Kardio (V112): minutat e javës kundrejt 150, ku minuta e fortë vlen dy. Nuk hyn te "Java e plotë". */
-  cardio: { minutes: number; goal: number }
+  /** `minutes`: kundrejt qëllimit (e forta vlen dy); `done`: minutat e bëra. */
+  cardio: { minutes: number; done: number; goal: number }
   complete: boolean
 }
 
@@ -48,7 +49,7 @@ export async function weekNow(store: LocalStore): Promise<WeekNow> {
     water: goals.water ? { counted: goals.water.counted, goal: goals.water.goal } : null,
     proteinDays,
     left: { training: goals.training.met ? 0 : Math.max(0, goals.training.target - goals.training.done), food: short(goals.food), water: short(goals.water) },
-    cardio: { minutes: cardio.weighted, goal: CARDIO_WEEK_GOAL },
+    cardio: { minutes: cardio.weighted, done: cardio.minutes, goal: CARDIO_WEEK_GOAL },
     complete: goals.complete,
   }
 }

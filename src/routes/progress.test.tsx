@@ -208,10 +208,12 @@ describe('Progresi', () => {
       await addCardio(data.store, '2026-12-06', { kind: 'walk', minutes: 90, distanceKm: null, intensity: 'moderate' })
       await renderAt('/progresi')
       expect(((await screen.findByText('Kardio')).parentElement as HTMLElement)).toHaveTextContent('50 nga 150 min')
+      expect(screen.getByText('30 min të bëra, minuta e fortë vlen dy')).toBeInTheDocument()
       cleanup()
       language.set('en')
       await renderAt('/progresi')
       expect(((await screen.findByText('Cardio')).parentElement as HTMLElement)).toHaveTextContent('50 of 150 min')
+      expect(screen.getByText('30 min done, a vigorous minute counts as two')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
