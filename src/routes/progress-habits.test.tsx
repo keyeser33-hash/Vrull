@@ -119,6 +119,50 @@ describe('zakonet te Progresi', () => {
     expect(within(sheet).getByRole('button', { name: 'Ruaj' })).toBeDisabled()
   })
 
+  it('fleta e re pa emër nuk e tregon gabimin në të kuqe; del pasi shkruhet dhe fshihet emri', async () => {
+    const user = userEvent.setup()
+    await setup()
+    await seed()
+    await renderAt('/progresi/zakonet')
+    await user.click(await screen.findByRole('button', { name: 'Shto zakon' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Shto zakon' })
+    expect(within(sheet).queryByText(/Emri nga 1 në 40 shenja/)).toBeNull()
+    const name = within(sheet).getByRole('textbox', { name: 'Emri' })
+    expect(name).toHaveAttribute('maxLength', '40')
+    await user.type(name, 'A')
+    await user.clear(name)
+    expect(within(sheet).getByText('Emri nga 1 në 40 shenja dhe të paktën një ditë.')).toBeInTheDocument()
+  })
+
+  it('fleta mbetet e hapur kur zakoni nuk shtohet (kufiri 6)', async () => {
+    const user = userEvent.setup()
+    await setup()
+    const { addHabit } = await import('@/data/habits')
+    for (let index = 0; index < 6; index++) await addHabit(data.store, { name: `Zakoni ${index}`, days: [1] })
+    const { HabitSheet } = await import('./habit-sheets')
+    const onClose = vi.fn()
+    // `count` i vjetruar: fleta mendon se ka vend, por baza ka 6 aktivë.
+    render(
+      <RouterProvider router={createMemoryRouter([{ path: '/', element: <HabitSheet habit={null} count={0} onClose={onClose} /> }])} />,
+    )
+    const sheet = await screen.findByRole('dialog', { name: 'Shto zakon' })
+    await user.type(within(sheet).getByRole('textbox', { name: 'Emri' }), 'I shtati')
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+    expect(await within(sheet).findByText('Mund të kesh deri në 6 zakone.')).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Shto zakon' })).toBeInTheDocument()
+  })
+
+  it('dy prekje të shpejta te një shembull shtojnë vetëm një zakon', async () => {
+    const user = userEvent.setup()
+    await setup()
+    await renderAt('/progresi/zakonet')
+    await user.dblClick(await screen.findByRole('button', { name: 'Shtrirje 10 min' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Shtrirje 10 min' })).toBeNull())
+    const { activeHabits } = await import('@/data/habits')
+    expect((await activeHabits(data.store)).map((habit) => habit.name)).toEqual(['Shtrirje 10 min'])
+  })
+
   it('anglisht: titulli, rreshti dhe shembujt', async () => {
     await setup()
     await act(() => language.set('en'))

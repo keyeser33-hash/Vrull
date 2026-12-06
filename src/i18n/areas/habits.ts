@@ -34,7 +34,7 @@ export const sq = {
   'habits.sheet.remove': 'Hiq zakonin',
   'habits.sheet.removeConfirm': 'Po, hiq zakonin',
   'habits.sheet.removeNote': 'Historiku mbetet, zakoni nuk del më.',
-  'habits.sheet.invalid': 'Emri nga 1 në 40 shenja dhe të paktën një ditë.',
+  'habits.sheet.invalid': 'Emri nga 1 në {max} shenja dhe të paktën një ditë.',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -69,5 +69,5 @@ export const en: TranslationOf<typeof sq> = {
   'habits.sheet.remove': 'Remove habit',
   'habits.sheet.removeConfirm': 'Yes, remove it',
   'habits.sheet.removeNote': 'The history stays; the habit no longer shows.',
-  'habits.sheet.invalid': 'A name of 1 to 40 characters and at least one day.',
+  'habits.sheet.invalid': 'A name of 1 to {max} characters and at least one day.',
 }
