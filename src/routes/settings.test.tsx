@@ -150,7 +150,7 @@ describe('cilësimet', () => {
     expect(mine.parentElement).toHaveAttribute('id', 'stervitja')
     expect(within(mine).getByRole('link', { name: /^Programi/ })).toHaveAttribute('href', '/programet')
     expect(within(mine).getByRole('link', { name: /^Programi/ })).toHaveTextContent('Shortcut to Size')
-    expect(within(mine).getByRole('link', { name: /^Java/ })).toHaveTextContent('Java1 nga 13 · Java 0')
+    expect(within(mine).getByRole('link', { name: /^Java/ })).toHaveTextContent('JavaJava 0 · pastaj 12 javë')
     for (const name of ['Niveli', 'Qëllimi', 'Vendi']) expect(within(mine).getByRole('button', { name: new RegExp(`^${name}`) })).toHaveTextContent('Zgjidh')
     expect(screen.getByText(/^Kur mbaron programi, të propozojmë nivelin tjetër\./)).toHaveTextContent('programi aktiv mbetet derisa ta ndërrosh ti.')
 

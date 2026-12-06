@@ -46,7 +46,12 @@ export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => 
           <LinkRow
             to="/programi"
             label={t('mytraining.week')}
-            value={t('mytraining.weekValue', { current: home.weekNumber, total: home.totalWeeks, block: programBlockName(t, home.week.blockName) })}
+            value={
+              // Java 0 nuk numërohet (V97b): "Java 0 · pastaj 12 javë".
+              home.weekNumber === 0
+                ? t('mytraining.weekTechnique', { block: programBlockName(t, home.week.blockName), total: home.totalWeeks })
+                : t('mytraining.weekValue', { current: home.weekNumber, total: home.totalWeeks, block: programBlockName(t, home.week.blockName) })
+            }
           />
         ) : null}
         <Row label={t('mytraining.level')} value={chosen('level')} onClick={() => onOpen('niveli')} />
