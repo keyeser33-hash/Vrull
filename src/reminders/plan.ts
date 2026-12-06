@@ -34,6 +34,8 @@ export interface ReminderToggles {
   water?: boolean
   /** "Java jote është gati" të dielën në 20:00 (V43); pa vlerë, i ndezur. */
   week?: boolean
+  /** "Raporti i muajit është gati" në datën 1 në 09:00 (V120); pa vlerë, i ndezur. */
+  month?: boolean
 }
 
 /** Llojet që heshtin vetë pas 3 ditëve të injoruara (V37). */
@@ -93,7 +95,7 @@ export interface ReminderInput {
 }
 
 export type WaterMode = 'behind' | 'meals' | 'hours'
-export type ReminderKind = 'meal' | 'supplements' | 'water' | 'training' | 'measurement' | 'missed' | 'week' | 'close'
+export type ReminderKind = 'meal' | 'supplements' | 'water' | 'training' | 'measurement' | 'missed' | 'week' | 'month' | 'close'
 export type ReminderActionId = 'ate' | 'snooze' | 'drank' | 'took' | 'yes' | 'no'
 
 export interface Reminder {
@@ -104,7 +106,7 @@ export interface Reminder {
   kind: ReminderKind
   /** Butonat te njoftimi (V37), që telefoni i zbaton pa hapur app-in. */
   actions?: { id: ReminderActionId; title: string }[]
-  /** Çfarë regjistron një buton: dita, vakti, suplementet ose gota; te "Java jote" e hëna e javës. */
+  /** Çfarë regjistron një buton: dita, vakti, suplementet ose gota; te "Java jote" e hëna e javës, te raporti dita e parë e muajit. */
   data?: { date: string; meal?: MealKey; supplementIds?: string[]; ml?: number }
   /** Njoftimi pas butonit, sipas butonit ("Dreka u regjistrua"). */
   done?: Partial<Record<ReminderActionId, { title: string; body: string }>>
@@ -137,6 +139,8 @@ const WATER_CHECKS = [0.5, 0.75]
 const WATER_EVERY_MINUTES = 120
 /** "Mbyll ditën" vjen kaq minuta para gjumit (V82). */
 export const CLOSE_BEFORE_SLEEP = 90
+/** Ora e datës 1 kur vjen "Raporti i muajit është gati" (V120). */
+export const MONTH_REPORT_HOUR = 9
 
 const minutesOf = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
@@ -222,6 +226,20 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
         kind: 'week',
         key: `week|${monday}|`,
         data: { date: monday },
+      })
+    }
+    // "Raporti i muajit është gati" (V120, SPEC §0.3m): data 1 në 09:00, për muajin e kaluar, jashtë kufirit ditor;
+    // orët e qeta e shtyjnë si çdo njoftim. Prekja hap Progresi › Muaji (`reminderRoute`).
+    if (!late && day.getDate() === 1 && input.toggles.month !== false) {
+      const previous = new Date(day.getFullYear(), day.getMonth() - 1, 1)
+      const month = `${previous.getFullYear()}-${pad(previous.getMonth() + 1)}`
+      dayItems.push({
+        at: new Date(day.getFullYear(), day.getMonth(), 1, MONTH_REPORT_HOUR, 0),
+        title: t('reminders.notify.month'),
+        body: t('reminders.notify.monthText', { month: t(`report.month.${previous.getMonth() + 1}` as 'report.month.1') }),
+        kind: 'month',
+        key: `month|${month}|`,
+        data: { date: `${month}-01` },
       })
     }
     if (training && !done.has(date) && !late) pending += 1
@@ -424,12 +442,15 @@ function nextTrainingDay(day: Date, isTraining: (date: Date) => boolean): Date |
 }
 
 /**
- * Rruga që hap një njoftim i prekur: "week|2026-11-16|" → përmbledhja e asaj jave; "checkin|2026-11-16|" → Sot me story-n e
- * parë pa përgjigje të gjendjes së ditës (V57; shikuesi zgjedh pyetjen); null për të tjerët.
+ * Rruga që hap një njoftim i prekur: "week|2026-11-16|" → përmbledhja e asaj jave; "month|2026-11|" → raporti i atij muaji
+ * (V120); "checkin|2026-11-16|" → Sot me story-n e parë pa përgjigje të gjendjes së ditës (V57; shikuesi zgjedh pyetjen);
+ * null për të tjerët.
  */
 export function reminderRoute(key: string | null): string | null {
   const week = key ? /^week\|(\d{4}-\d{2}-\d{2})\|$/.exec(key) : null
   if (week) return `/progresi/java/${week[1]}`
+  const month = key ? /^month\|(\d{4}-\d{2})\|$/.exec(key) : null
+  if (month) return `/progresi/muaji/${month[1]}`
   // "Mbyll ditën" (V82) hap ekranin e ditës së vet: sot, ose dje kur njoftimi preket pas mesnate.
   const close = key ? /^close\|(\d{4}-\d{2}-\d{2})\|$/.exec(key) : null
   if (close) return `/ushqimi/mbyll?data=${close[1]}`

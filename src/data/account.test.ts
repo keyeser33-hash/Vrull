@@ -1,6 +1,9 @@
-import { type AccountBucket, type AccountRemote, ACCOUNT_PHONE_KEYS, clearAccountPhoneKeys, createAccountRemote, deleteAccount, markAccountDeleted, takeAccountDeletedNotice, wipeLocalData } from './account'
+import { createFakeRemote } from '@/test/fake-remote'
+import { type AccountBucket, type AccountRemote, ACCOUNT_PHONE_KEYS, adoptAccount, clearAccountPhoneKeys, createAccountRemote, deleteAccount, markAccountDeleted, takeAccountDeletedNotice, wipeLocalData } from './account'
 import { createDatabase } from './db'
+import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
+import { createSync } from './sync'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 
@@ -117,6 +120,61 @@ describe('wipeLocalData', () => {
     expect(await db._photo_files.count()).toBe(0)
     expect(await db._video_files.count()).toBe(0)
     expect(signOut).toHaveBeenCalledOnce()
+  })
+})
+
+describe('adoptAccount (telefon i përbashkët)', () => {
+  const OTHER = '22222222-2222-4222-8222-222222222222'
+
+  /** Telefoni me të dhënat e llogarisë A të marra nga serveri (pronari = A) dhe kopjet e saj në localStorage. */
+  async function phoneOfA() {
+    const db = createDatabase(`adopt-${crypto.randomUUID()}`)
+    const storeA = createLocalStore(db, { userId: () => USER })
+    await completeOnboarding(storeA, { weightKg: 80, trainingDays: [1, 3, 5], trainingTime: '17:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T09:00:00Z'))
+    await storeA.put('cycle_logs', { start_date: '2026-11-24', end_date: null })
+    await db._photo_files.put({ id: 'p', data: new ArrayBuffer(1), type: 'image/jpeg', uploaded: 1, storagePath: 'p' })
+    const syncA = createSync({ db, remote: createFakeRemote(), userId: () => USER })
+    expect(await syncA.run()).toMatchObject({ status: 'ok' })
+    const storage = new Map<string, string>(ACCOUNT_PHONE_KEYS.map((key) => [key, 'A']))
+    storage.set('vrull.theme', 'oled')
+    const phoneStorage = { removeItem: (key: string) => void storage.delete(key) }
+    return { db, syncA, storage, phoneStorage }
+  }
+
+  it('hyn llogaria B: rreshtat dhe kopjet e A zhduken, B mbetet e hyrë dhe sinkronizimi i saj nis nga e para', async () => {
+    const { db, syncA, storage, phoneStorage } = await phoneOfA()
+    // Serveri i B-së (RLS: B sheh vetëm rreshtat e vet).
+    const remoteB = createFakeRemote()
+    remoteB.serverWrite('body_measurements', { id: '33333333-3333-4333-8333-333333333333', user_id: OTHER, date: '2026-12-02', weight_kg: 61, created_at: '2026-12-02T08:00:00Z', updated_at: '2026-12-02T08:00:00Z', deleted_at: null })
+
+    expect(await adoptAccount(db, { previousOwner: await syncA.pulledFor(), userId: OTHER, storage: phoneStorage })).toBe(true)
+    expect(await db.user_settings.count()).toBe(0)
+    expect(await db.cycle_logs.count()).toBe(0)
+    expect(await db.body_measurements.count()).toBe(0)
+    expect(await db._photo_files.count()).toBe(0)
+    expect([...storage.keys()]).toEqual(['vrull.theme'])
+
+    // B s'del nga llogaria: store-i i saj shkruan, dhe sinkronizimi merr të dhënat e saj e dërgon vetëm të sajat.
+    const storeB = createLocalStore(db, { userId: () => OTHER })
+    await storeB.put('body_measurements', { date: '2026-12-03', weight_kg: 60 })
+    const syncB = createSync({ db, remote: remoteB, userId: () => OTHER })
+    expect(await syncB.pulledFor()).toBeNull()
+    expect(await syncB.run()).toMatchObject({ status: 'ok', rejected: 0 })
+    expect(await syncB.pulledFor()).toBe(OTHER)
+    expect((await db.body_measurements.toArray()).map((row) => row.user_id)).toEqual([OTHER, OTHER])
+    expect(remoteB.rows('body_measurements').every((row) => row.user_id === OTHER)).toBe(true)
+    expect(remoteB.rows('cycle_logs')).toEqual([])
+  })
+
+  it('i njëjti pronar, ose pronar i panjohur (null), ose pa përdorues: asgjë s\'preket', async () => {
+    const { db, storage, phoneStorage } = await phoneOfA()
+    const rows = await db.user_settings.count()
+    expect(await adoptAccount(db, { previousOwner: USER, userId: USER, storage: phoneStorage })).toBe(false)
+    expect(await adoptAccount(db, { previousOwner: null, userId: OTHER, storage: phoneStorage })).toBe(false)
+    expect(await adoptAccount(db, { previousOwner: USER, userId: null, storage: phoneStorage })).toBe(false)
+    expect(await db.user_settings.count()).toBe(rows)
+    expect(await db.cycle_logs.count()).toBe(1)
+    expect(storage.size).toBe(ACCOUNT_PHONE_KEYS.length + 1)
   })
 })
 

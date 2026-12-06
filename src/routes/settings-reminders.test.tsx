@@ -44,6 +44,7 @@ describe('Rikujtuesit', () => {
       'Uji',
       'Matja javore',
       'Përmbledhja e javës',
+      'Raporti i muajit',
     ])
     const meals = screen.getByRole('switch', { name: /^Vaktet/ })
     expect(meals).toBeChecked()
@@ -56,6 +57,20 @@ describe('Rikujtuesit', () => {
     await user.click(within(sheet).getByRole('radio', { name: 'E hënë' }))
     expect(await screen.findByRole('button', { name: 'Dita e matjes, E hënë' })).toBeInTheDocument()
     expect((await data.store.all('user_settings'))[0].measurement_day).toBe(1)
+  })
+
+  it('raporti i muajit (V120): i ndezur si parazgjedhje, me orën; fiket; në anglisht', async () => {
+    const user = userEvent.setup()
+    await renderReminders()
+    const month = screen.getByRole('switch', { name: 'Raporti i muajitMë 1 të muajit në 09:00: muaji i kaluar në një vështrim' })
+    expect(month).toBeChecked()
+    await user.click(month)
+    await waitFor(() => expect(screen.getByRole('switch', { name: /^Raporti i muajit/ })).not.toBeChecked())
+    expect((await data.store.all('user_settings'))[0].reminders).toMatchObject({ month: false, week: true })
+    await user.click(screen.getByRole('switch', { name: /^Raporti i muajit/ }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: /^Raporti i muajit/ })).toBeChecked())
+    act(() => language.set('en'))
+    expect(await screen.findByRole('switch', { name: 'Monthly reportOn the 1st at 09:00: last month at a glance' })).toBeChecked()
   })
 
   it('vala 3 (V79, V81): "Sa më parë" dhe "Uji vjen" tregojnë parazgjedhjet dhe ruajnë zgjedhjen', async () => {

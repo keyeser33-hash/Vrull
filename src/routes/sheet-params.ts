@@ -31,3 +31,9 @@ export function useOpenSheet() {
 export function trainingsAhead(week: TodayView['week'], today: string, date: string): number {
   return week.filter((day) => day.date >= today && day.date < date && day.state === 'planned').length
 }
+
+// Zakonet (V122): fleta e ditës (`fleta=zakonet&data=…`) dhe fleta e ndryshimit (`fleta=zakoni`, me `zakoni=<id>` për një ekzistues).
+export const HABITS_SHEET = 'zakonet'
+export const HABIT_SHEET = 'zakoni'
+export const HABIT_DATE_PARAM = 'data'
+export const HABIT_ID_PARAM = 'zakoni'

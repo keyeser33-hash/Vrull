@@ -101,13 +101,36 @@ export async function deleteAccount(
   return { ok: true }
 }
 
-/** Pastron të gjitha të dhënat lokale: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove; pastaj del. */
-export async function wipeLocalData(db: LocalDatabase, signOut: () => Promise<void>): Promise<void> {
+/** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
+async function clearLocalData(db: LocalDatabase): Promise<void> {
   const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
   })
+}
+
+/** Pastron të gjitha të dhënat lokale; pastaj del. */
+export async function wipeLocalData(db: LocalDatabase, signOut: () => Promise<void>): Promise<void> {
+  await clearLocalData(db)
   await signOut()
+}
+
+/** Të dhënat lokale janë të një llogarie tjetër: pronari (`sync.pulledFor()`) është i njohur dhe nuk është përdoruesi i hyrë. */
+export const otherOwner = (previousOwner: string | null, userId: string | null) => previousOwner !== null && userId !== null && previousOwner !== userId
+
+/**
+ * Telefon i përbashkët: dalja nuk fshin të dhënat, ndaj kur hyn një llogari tjetër nga pronari i tyre (`previousOwner`,
+ * `sync.pulledFor()`), baza lokale dhe kopjet e llogarisë në localStorage pastrohen para sinkronizimit të parë, pa dalë nga
+ * llogaria e re. Me të njëjtin pronar, ose pronar të panjohur (null), asgjë s'preket. True kur pastroi.
+ */
+export async function adoptAccount(
+  db: LocalDatabase,
+  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'> },
+): Promise<boolean> {
+  if (!otherOwner(options.previousOwner, options.userId)) return false
+  await clearLocalData(db)
+  clearAccountPhoneKeys(options.storage)
+  return true
 }
 
 /**

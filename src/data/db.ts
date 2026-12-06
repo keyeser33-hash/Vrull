@@ -86,5 +86,7 @@ export function createDatabase(name = 'training-hub'): LocalDatabase {
   db.version(14).stores({ food_products: tableSchema('food_products') })
   // Versioni 15: kardio (V112).
   db.version(15).stores({ cardio_logs: tableSchema('cardio_logs') })
+  // Versioni 16: zakonet (V122) dhe cikli (V124).
+  db.version(16).stores({ habits: tableSchema('habits'), habit_logs: tableSchema('habit_logs'), cycle_logs: tableSchema('cycle_logs') })
   return db
 }

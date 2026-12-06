@@ -21,10 +21,13 @@ describe('cilësimet e rikujtuesve', () => {
   it('parazgjedhja: të gjitha ndezur, matja të dielën; ndryshimet ruhen', async () => {
     const store = await setup()
     const empty = { quiet: null, muted: {}, resumed: {}, lead: 30, water: 'meals' }
-    expect(await reminderSettings(store)).toEqual({ toggles: { meals: true, supplements: true, training: true, measurements: true, water: true, week: true }, measurementDay: 7, ...empty })
+    expect(await reminderSettings(store)).toEqual({ toggles: { meals: true, supplements: true, training: true, measurements: true, water: true, week: true, month: true }, measurementDay: 7, ...empty })
     await setReminderToggle(store, 'meals', false)
     await setMeasurementDay(store, 1)
-    expect(await reminderSettings(store)).toEqual({ toggles: { meals: false, supplements: true, training: true, measurements: true, water: true, week: true }, measurementDay: 1, ...empty })
+    expect(await reminderSettings(store)).toEqual({ toggles: { meals: false, supplements: true, training: true, measurements: true, water: true, week: true, month: true }, measurementDay: 1, ...empty })
+    // Raporti i muajit (V120): i ndezur si parazgjedhje, fiket si çelësat e tjerë.
+    await setReminderToggle(store, 'month', false)
+    expect((await reminderSettings(store)).toggles).toMatchObject({ meals: false, month: false, week: true })
   })
 
   it('orët e qeta dhe heshtja (V37) ruhen te i njëjti jsonb pa prekur çelësat', async () => {
