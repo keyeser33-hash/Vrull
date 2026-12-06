@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tokenat e Vrullit (src/styles/globals.css, tema OLED) për orën; app-i i orës ka vetëm këtë temë, sfond i zi. -->
+    <!-- background -->
+    <color name="watch_background">#000000</color>
+    <!-- foreground dhe muted-foreground -->
+    <color name="watch_text">#FAFAFA</color>
+    <color name="watch_muted">#A1A1AA</color>
+    <!-- ember (veprimi kryesor) dhe on-ember (teksti mbi të): të njëjtat vlera si notification_ember te app-i -->
+    <color name="watch_ember">#FF5B2E</color>
+    <color name="watch_on_ember">#0B0B0C</color>
+    <!-- surface-2 (−/+) dhe track (gjurma e rrethit) -->
+    <color name="watch_key">#1C1C1F</color>
+    <color name="watch_track">#27272A</color>
+</resources>

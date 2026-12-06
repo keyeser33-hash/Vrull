@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Aftësia që telefoni kërkon për të ditur se ora ka app-in (CapabilityClient, SPEC §0.3o). -->
+    <string-array name="android_wear_capabilities">
+        <item>vrull_watch</item>
+    </string-array>
+</resources>
