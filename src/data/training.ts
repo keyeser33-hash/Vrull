@@ -256,6 +256,7 @@ export async function programModel(store: LocalStore, programId: string) {
       exerciseId: String(row.exercise_id),
       sets: Number(row.sets),
       restSeconds: Number(row.rest_seconds),
+      supersetGroup: numberOrNull(row.superset_group),
     })),
     overrides: overrides.map(
       (row): SlotOverride => ({

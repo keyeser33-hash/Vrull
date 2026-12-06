@@ -1,4 +1,4 @@
-import { sessionProgress } from './session-progress'
+import { restAfterSet, sessionProgress } from './session-progress'
 import type { PlannedSlot, SessionPlan } from './types'
 
 const slot = (id: string, sets: number): PlannedSlot => ({
@@ -36,5 +36,49 @@ describe('ecuria e seancës', () => {
 
   it('setet e tepërta nuk e kalojnë numrin e planit', () => {
     expect(sessionProgress(plan, logged('c', 'c')).doneSets).toBe(1)
+  })
+})
+
+describe('superset-et dhe qarqet (V110)', () => {
+  const grouped = (id: string, position: number, sets: number, supersetGroup?: number, restSeconds = 90): PlannedSlot => ({
+    ...slot(id, sets),
+    position,
+    restSeconds,
+    ...(supersetGroup ? { supersetGroup } : {}),
+  })
+  // a vetëm; b dhe c superset (c ka një set më pak); d vetëm.
+  const superset = { slots: [grouped('a', 0, 1), grouped('b', 1, 3, 1, 75), grouped('c', 2, 2, 1, 60), grouped('d', 3, 1)] } as SessionPlan
+
+  it('një set i çdo ushtrimi me radhë: b, c, b, c, pastaj b vetëm', () => {
+    const order: string[] = []
+    const sets: { slotId: string }[] = []
+    for (;;) {
+      const progress = sessionProgress(superset, sets)
+      if (progress.current === null) break
+      const id = progress.slots[progress.current].slot.slotId
+      order.push(id)
+      sets.push({ slotId: id })
+    }
+    expect(order).toEqual(['a', 'b', 'c', 'b', 'c', 'b', 'd'])
+  })
+
+  it('ushtrimi i zgjedhur mbetet në ekran edhe brenda grupit', () => {
+    expect(sessionProgress(superset, logged('a'), 'c').current).toBe(2)
+  })
+
+  it('pa pushim mes ushtrimeve të raundit; pushimi i slotit pas setit të fundit të raundit', () => {
+    expect(restAfterSet(superset, logged('a'), superset.slots[0])).toBe(90)
+    expect(restAfterSet(superset, logged('a', 'b'), superset.slots[1])).toBe(0)
+    expect(restAfterSet(superset, logged('a', 'b', 'c'), superset.slots[2])).toBe(60)
+    expect(restAfterSet(superset, logged('a', 'b', 'c', 'b', 'c', 'b'), superset.slots[1])).toBe(75)
+  })
+
+  it('pas setit të fundit të seancës s’ka pushim', () => {
+    expect(restAfterSet(superset, logged('a', 'b', 'c', 'b', 'c', 'b', 'd'), superset.slots[3])).toBe(0)
+  })
+
+  it('pa grupe, pushimi i slotit si më parë', () => {
+    expect(restAfterSet(plan, logged('a'), plan.slots[0])).toBe(90)
+    expect(restAfterSet(plan, logged('a', 'a', 'b', 'b', 'c'), plan.slots[2])).toBe(0)
   })
 })

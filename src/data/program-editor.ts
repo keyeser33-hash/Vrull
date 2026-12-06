@@ -74,6 +74,7 @@ export async function duplicateProgram(store: LocalStore, programId: string, nam
       sets: slot.sets,
       rest_seconds: slot.rest_seconds,
       notes: slot.notes ?? null,
+      superset_group: slot.superset_group ?? null,
     })
     slotIds.set(slot.id, created.id)
   }
@@ -446,6 +447,7 @@ export async function insertProgramParts(
       exercise_id: exerciseIds.get(slot.exerciseId),
       sets: slot.sets,
       rest_seconds: slot.restSeconds,
+      superset_group: slot.supersetGroup ?? null,
     })),
   )
   const slotId = new Map(definition.slots.map((slot, index) => [slot.id, slotRows[index].id]))
@@ -527,6 +529,7 @@ export async function copyDay(store: LocalStore, dayId: string, name: string): P
       sets: slot.sets,
       rest_seconds: slot.rest_seconds,
       notes: slot.notes ?? null,
+      superset_group: slot.superset_group ?? null,
     })),
   )
   const slotIds = new Map(slots.map((slot, index) => [slot.id, created[index].id]))

@@ -87,6 +87,7 @@ export function planSession(program: Program, pointer: Pointer): SessionPlan {
           ? { blockIncreaseKg: prescription.blockIncreaseKg }
           : {}),
         ...(progression ? { progression } : {}),
+        ...(slot.supersetGroup ? { supersetGroup: slot.supersetGroup } : {}),
       }
     }),
   }

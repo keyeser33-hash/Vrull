@@ -118,6 +118,9 @@ Data: 08.11.2026. v2.0 shton vendimet e seancës së pyetjeve të 08.11.2026 (V1
 | V107 | Lista e blerjeve (06.12.2026, Vala 2): nga Plani im për 7 ditët që vijnë (dita e stërvitjes ose e pushimit sipas orarit), e grupuar sipas dyqanit (fruta dhe perime, mish dhe peshk, bulmet dhe vezë, furra, ushqime të thata), me sasitë e rrumbullakosura për blerje (vezët me copë, buka me feta dhe bukë, të tjerat në 50 g ose 100 g), shenjë "E mora" që mbetet në telefon për atë javë, dhe "Ndaj" si tekst. Hapet nga Ushqimi › Plani im. |
 | V108 | Dita e ushqimit pas mesnate (06.12.2026, Vala 2; rregulli V46 mbetet): kur dita e ushqimit është dita e djeshme (pas mesnate, para ndërrimit të ditës 3 orë para zgjimit), kreu i Ushqimit thotë "Dje · 5 dhjetor" në vend të "Sot", me shënimin "Pas mesnate, deri në 05:20, ushqimi shkon te kjo ditë". Kodi: `foodDayChange` te `nutrition/food-day.ts`, `lateNightUntil` te `data/nutrition.ts`. |
 | V109 | Suplementet sipas planit (06.12.2026, Vala 2; ndryshon §10 vetëm për llogaritë e reja): lista e §10 (e Jimit) shtohet vetëm për kë zgjedh "Plani i Jimit". Me "Të miat" lista nis me suplementet me prova të forta: pluhuri i proteinës (i fikur, kur nuk mjafton ushqimi), kreatina 3–5 g në ditë (ISSN 2017), dhe vitamina D vetëm pas analizës (e fikur). Çdo suplement ka shënimin "Pyet mjekun kur ke një sëmundje ose merr ilaçe". Llogaritë që kanë tashmë suplemente nuk preken. |
+| V110 | Superset-et dhe qarqet (06.12.2026, Vala 3; vendim i Claude-it me lejen e përdoruesit "merre ti vendimin"; heq superset-et dhe qarqet nga §16): ushtrimet njëra pas tjetrës në një ditë me të njëjtin `program_slots.superset_group` janë një grup: 2 ushtrime superset, 3–4 qark, me shkronjën sipas radhës në ditë ("Superset A", "Qark B"). Te seanca bëhet një set i çdo ushtrimi me radhë (A1, A2, A1, A2…), pa pushim mes tyre; pushimi i slotit vjen pas setit të fundit të raundit. Kur një ushtrim ka më pak sete, raundet e fundit janë pa të. Njoftimi i seancës ndjek të njëjtën radhë dhe të njëjtin pushim. Editori: "Lidhe me ushtrimin e mëparshëm" dhe "Shkëpute"; pushimi pas raundit ndryshon për gjithë grupin. Shabllonet: vetëm çiftet biceps–triceps të njëpasnjëshme te programet mesatare dhe të avancuara në palestër; Shortcut to Size nuk ndryshon. Burimi: Zhang et al. 2025 (Sports Med), superset-et kursejnë kohë, dhe çiftet antagoniste mbajnë vëllimin. |
+| V111 | Ndërrimi "Vetëm sot" (06.12.2026, Vala 3; ndryshon §6 "Ndrysho ushtrimin për këtë fazë"): fleta "Ndrysho ushtrimin" te seanca nis me "Alternativa për të njëjtin muskul" (deri në 6 ushtrime të bibliotekës me të njëjtin muskul kryesor, ato që mund të bëhen te vendi i stërvitjes të parat) dhe pastaj kërkimin; zgjedhja ka "Vetëm sot" (parazgjedhja) dhe "Për gjithë fazën" (si më parë). "Vetëm sot" ndryshon vetëm seancën e hapur: ruhet në telefon me çelësin e stërvitjes, dhe pas setit të parë njihet edhe nga setet e ruajtura. Pesha e parë vjen nga §7 për ushtrimin e ri, ose zgjidhet. Historiku, rekordet dhe e1RM-ja shkojnë te ushtrimi i ri; programi nuk ndryshon dhe seanca tjetër ka ushtrimin e programit. "Kthe ushtrimin e programit" e zhbën. |
+| V112 | Kardio (06.12.2026, Vala 3): tabela `cardio_logs` (data e ditës së ushqimit V46, lloji, minutat 1–600, distanca opsionale, intensiteti mesatar ose i fortë, ora). Llojet: ecje, vrapim, biçikletë, eliptik, kanotazh, not, shkallë, litar, ecje në mal, tjetër; distanca vetëm te ecja, vrapimi, biçikleta, noti, kanotazhi dhe ecja në mal; intensiteti parazgjedhur sipas llojit (vrapimi, litari dhe shkallët të forta). Shënohet nga Sot ("Shto kardio") dhe nga mbyllja e stërvitjes; ndryshohet dhe fshihet nga e njëjta fletë. Progresi › Kjo javë tregon minutat kundrejt 150, ku minuta e fortë vlen dy (OBSH 2020: 150–300 min mesatare ose 75–150 të forta). Kaloritë e djegura nuk tregohen dhe objektivat e ushqimit nuk ndryshojnë (niveli i aktivitetit i Shtojcës C e përfshin lëvizjen). Miqtë nuk e shohin. |
 | D1 | Drejtimi vizual: **B · Vrull** (08.11.2026), nga pesë drejtime (Puls, Vrull, Hap, Flaka, Arena) te kanavaca "Training Hub v2 · Drejtimet vizuale". Emri i ri i app-it: **Vrull**; logo me vijën e shpejtësisë. Ngjyrat: prush `#FF5B2E` (veprimi, tekst i errët mbi të), vjollcë `#8B7CFF` (të dhënat), rërë `#E0B48A` (ditë e lodhur), natë `#0B0B0C`, asfalt `#18181B`; Barlow Condensed për titujt dhe numrat, Barlow për tekstin. |
 
 ### 0.3 Sistemi i ri vizual
@@ -374,6 +377,19 @@ Provat (`vrull-plan.test.ts`): çdo ushqim ka emrin dhe vlerat e rreshtit të ve
 
 **Suplementet** (V109, `ensureSupplements`): vetëm kur llogaria s'ka asnjë suplement; "Plani i Jimit" → lista e §10; objektivat personale të ruajtura → pluhuri i proteinës (i fikur), kreatina 3–5 g me drekën (e ndezur, "E fortë"), vitamina D vetëm pas analizës (e fikur, "Vetëm për mungesa"); pa zgjedhje asgjë. Dy thirrje njëkohësisht (nisja dhe hapat e parë) shtojnë një listë. Shënimi "Pyet mjekun kur ke një sëmundje ose merr ilaçe" te fleta e suplementeve.
 
+### 0.3k Seanca si app-et më të mira (Vala 3; V110–V112)
+
+**Superset-et dhe qarqet** (V110). Kolona e re `program_slots.superset_group` (smallint 1–20, null = vetëm; migrimi `20261207100000_supersets_cardio.sql`). Një grup janë slotet e njëpasnjëshme të ditës me të njëjtin numër, 2–4 slote; një numër që nuk është ngjitur me të njëjtin numër nuk krijon grup (slot vetëm). Shkronja e grupit: A, B, C sipas radhës së grupeve në ditë. Logjika pa UI te `program/supersets.ts` (grupet e planit) dhe `program/session-progress.ts`:
+- Ushtrimi në ekran: sloti i parë i hapur sipas radhës; kur është në grup, ai me më pak sete të bëra brenda grupit (barazimi: i pari sipas radhës).
+- Pushimi pas një seti (`restAfterSet`): rest-pause dhe drop set si më parë; 0 kur seanca mbaroi; 0 kur një slot tjetër i hapur i grupit ka më pak sete se ky pas ruajtjes (vazhdon raundi); përndryshe pushimi i slotit.
+- Seanca: çipi "Superset A · 1 nga 2" mbi emrin, rreshti "Pastaj: {ushtrimi}, pa pushim" ose "Pas raundit: pushim {sekonda}"; lista e ushtrimeve, Programi, editori dhe faqja e programit e tregojnë grupin me një vijë anash dhe emrin.
+- Editori i ditës: te menyja e slotit "Lidhe me ushtrimin e mëparshëm" (deri në 4 në grup) dhe "Shkëpute"; lëvizja e një sloti jashtë grupit e shkëput; pushimi i një sloti në grup ruhet te çdo slot i grupit.
+- Shabllonet: çiftet biceps–triceps të njëpasnjëshme te programet mesatare dhe të avancuara në palestër. Kopja merr numrin e grupit.
+
+**"Vetëm sot"** (V111, `data/session-swap.ts`, `program/alternatives.ts`). Alternativat: ushtrimet e bibliotekës me të njëjtin muskul kryesor të parë, pa ushtrimin e tanishëm dhe pa ato të seancës; radha: pajisja që ka vendi i stërvitjes (shtëpia: dumbbell, pesha e trupit, llastiku, kettlebell), i njëjti lloj regjistrimi, më shumë muskuj kryesorë të përbashkët, me foto. Ndërrimi ruhet me `writeDevice` për çelësin e stërvitjes (`workoutKey`) dhe seancën; `trainingSnapshot` e vendos te plani, si "Seanca më e lehtë", që Sot, seanca, njoftimi dhe peshat e javës të thonë të njëjtën gjë. Pa vlerë në telefon, ushtrimi i setit të fundit të slotit në seancë, kur ndryshon nga ai i programit.
+
+**Kardio** (V112, `data/cardio.ts`, `routes/cardio-sheet.tsx`). Llojet: `walk`, `run`, `cycle`, `elliptical`, `row`, `swim`, `stairs`, `jump_rope`, `hike`, `other`. Fleta: lloji (çipa), minutat (stepper, 5 min hapi, parazgjedhur 30), distanca (km, opsionale, vetëm për llojet me distancë), intensiteti (dy çipa); "Ruaj"; në ndryshim edhe "Fshije". Sot: rreshti "Kardio" pas kartës së stërvitjes (bosh: "Shto kardio · ecje, vrapim, biçikletë"; me shënime: "{minuta} min · {lloji}" dhe "Shto"). Mbyllja e stërvitjes: "Shto kardio" dytësor. Progresi › Kjo javë: "Kardio {minuta} nga 150 min". Historiku i ditës: rreshtat e kardios.
+
 ### 0.4 Etapat
 
 | Etapa | Versioni | Përmbajtja |
@@ -515,7 +531,8 @@ Programi futet si program i parë, i gatshëm, sipas Shtojcës A. Rregullat:
 - Pas çdo seti nis timer-i i pushimit. Kur mbaron, vjen njoftim me zë dhe dridhje edhe me ekran të kyçur. Gjatë rest-pause, timer-i është 15 s.
 - Rekordet personale (peshë më e madhe për një numër përsëritjesh, e1RM më e lartë) shënohen në moment.
 - Seanca mund të ndërpritet dhe të vazhdohet; mbyllja e saj e çon treguesin përpara.
-- Nëse mungon pajisja, nga seanca hapet direkt "Ndrysho ushtrimin për këtë fazë" (e njëjta logjikë si në editor), pa dalë nga stërvitja.
+- Nëse mungon pajisja, nga seanca hapet direkt "Ndrysho ushtrimin" me alternativat për të njëjtin muskul, "Vetëm sot" ose "Për gjithë fazën" (V111), pa dalë nga stërvitja.
+- Superset-et dhe qarqet ndjekin radhën e raundit, pa pushim mes ushtrimeve të grupit (V110). Kardio shënohet më vete (V112).
 
 ## 7. 1RM dhe pesha e sugjeruar
 
@@ -682,7 +699,7 @@ Skema jeton te `supabase/migrations/`. Kolonat e përbashkëta: `id` (UUID nga t
 
 ## 16. Jashtë planit
 
-Play Store, iOS, superset-e dhe qarqe, deload automatik, bisedë me trajner AI, përdorues publikë jashtë miqve të ftuar, sinkronizim me ora përveç Galaxy Watch (v2: miqtë, ora dhe AI për ushqimin e PDF-të janë në plan, §0).
+Play Store, iOS, deload automatik, bisedë me trajner AI, përdorues publikë jashtë miqve të ftuar, sinkronizim me ora përveç Galaxy Watch (v2: miqtë, ora dhe AI për ushqimin e PDF-të janë në plan, §0).
 
 ## 17. Radha e ndërtimit
 
