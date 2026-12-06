@@ -289,6 +289,27 @@ final class SessionNotifier {
     }
 
     static void onSkipRest(Context context) {
+        onSkipRest(context, 0);
+    }
+
+    /** Id e seancës aktive (nga gjendja e ruajtur), ose bosh pa seancë; WatchBridge e përdor për mostrat e vonuara. */
+    static String activeSessionId(Context context) {
+        synchronized (LOCK) {
+            return object(prefs(context).getString(KEY_STATE, null)).optString("sessionId");
+        }
+    }
+
+    /**
+     * Kapërcimi nga ora: `watchEndsAt` është mbarimi i pushimit që tregonte ora (0 = njoftimi, pa kontroll). Një prekje e
+     * vjetër e orës, kur pushimi aktual ka ndryshuar më shumë se 2 s, nuk anulon pushimin e ri.
+     */
+    static void onSkipRest(Context context, long watchEndsAt) {
+        if (watchEndsAt > 0) {
+            synchronized (LOCK) {
+                long current = object(prefs(context).getString(KEY_REST, null)).optLong("endsAt");
+                if (Math.abs(current - watchEndsAt) > 2000) return;
+            }
+        }
         synchronized (LOCK) {
             State state = State.load(prefs(context));
             if (state != null) {

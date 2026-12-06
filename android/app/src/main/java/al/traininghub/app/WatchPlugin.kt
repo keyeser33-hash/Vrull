@@ -66,6 +66,12 @@ class WatchPlugin : Plugin() {
         call.resolve()
     }
 
+    @PluginMethod
+    fun clearAll(call: PluginCall) {
+        WatchBridge.clearAll(context)
+        call.resolve()
+    }
+
     companion object {
         @Volatile
         private var instance: WatchPlugin? = null

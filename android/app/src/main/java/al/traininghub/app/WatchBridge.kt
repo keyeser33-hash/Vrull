@@ -141,6 +141,8 @@ object WatchBridge {
     /** Shton mostrat `[[ms, bpm], …]` të seancës; kufi `MAX_SAMPLES`; seancat e tjera pastrohen (një seancë e hapur në një kohë). */
     fun appendSamples(context: Context, sessionId: String, samples: JSONArray) {
         if (sessionId.isEmpty() || samples.length() == 0) return
+        // Një paketë e vonuar e seancës së mbyllur nuk duhet t'i rikrijojë mostrat dhe as t'i fshijë ato të seancës aktive.
+        if (sessionId != SessionNotifier.activeSessionId(context)) return
         synchronized(HR_LOCK) {
             val prefs = context.getSharedPreferences(HR_PREFS, Context.MODE_PRIVATE)
             val editor = prefs.edit()
@@ -170,6 +172,14 @@ object WatchBridge {
         synchronized(HR_LOCK) {
             context.getSharedPreferences(HR_PREFS, Context.MODE_PRIVATE).edit().remove(sessionId).apply()
         }
+    }
+
+    /** Llogaria u fshi ose dolën: mostrat dhe versioni i orës pastrohen. */
+    fun clearAll(context: Context) {
+        synchronized(HR_LOCK) {
+            context.getSharedPreferences(HR_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        }
+        context.getSharedPreferences(WATCH_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 
     private fun readArray(json: String?): JSONArray =

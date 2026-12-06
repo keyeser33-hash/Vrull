@@ -21,6 +21,7 @@ import {
 } from './training'
 import { workoutKey } from './lighter-day'
 import { swapToday } from './session-swap'
+import { onTrainingSaved, type TrainingSaved } from './training-saved'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 
@@ -497,6 +498,19 @@ describe('seanca e harruar (V97a)', () => {
     expect(await store.get('workout_sessions', id)).toMatchObject({ status: 'in_progress' })
     expect(await startWorkout(store)).toBe(id)
     expect((await store.get('workout_sessions', id))?.started_at).toBe(now().toISOString())
+  })
+
+  it('seanca e mbyllur vetë njofton trainingSaved me orën e setit të fundit (përmbledhja e zemrës)', async () => {
+    const { store, id, advanceMinutes, now } = await withSet(5)
+    const lastSet = now().toISOString()
+    advanceMinutes(13 * 60)
+    const events: TrainingSaved[] = []
+    const off = onTrainingSaved((event) => void events.push(event))
+    await closeForgottenSessions(store)
+    await closeForgottenSessions(store)
+    off()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(events).toEqual([expect.objectContaining({ kind: 'session', sessionId: id, endedAt: lastSet })])
   })
 
   it('Sot e shënon mbylljen një herë te telefoni', async () => {
