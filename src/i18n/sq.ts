@@ -41,6 +41,8 @@ import * as report from './areas/report'
 import * as strength from './areas/strength'
 import * as habits from './areas/habits'
 import * as cycle from './areas/cycle'
+import * as health from './areas/health'
+import * as weather from './areas/weather'
 import type { Messages, TranslationOf } from './translate'
 
 // Katalogu shqip: burimi i çelësave. Korniza dhe ekranet e v1 janë këtu (base, me anglishten te en.ts);
@@ -313,7 +315,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather }
 
 export const sq = {
   ...base,
@@ -360,6 +362,8 @@ export const sq = {
   ...strength.sq,
   ...habits.sq,
   ...cycle.sq,
+  ...health.sq,
+  ...weather.sq,
 } as const satisfies Messages
 
 /** Forma e çdo gjuhe tjetër: çdo çelës i shqipes, tekst ose shumës si te shqipja. */

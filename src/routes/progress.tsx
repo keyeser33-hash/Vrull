@@ -25,6 +25,7 @@ import { weekSummary } from '@/data/weekly-goals'
 import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { summaryTitle, weekRangeText } from './week-format'
+import { HealthSection } from './progress-health'
 import { HabitsRow } from './progress-habits'
 import { MonthReportRow } from './progress-month'
 import { StrengthNormsSection } from './progress-strength-norms'
@@ -94,6 +95,7 @@ export function ProgressPage() {
       <WeightSection view={view} />
       <TrainingExtras />
       <StrengthNormsSection />
+      <HealthSection />
       <Group>
         <MonthReportRow />
         <HabitsRow />

@@ -92,6 +92,8 @@ const appScreens: RouteObject[] = [
       { path: 'cilesimet/llogaria', ...screen(() => import('@/routes/settings-account'), (m) => m.AccountPage), ...tab(null) },
       { path: 'cilesimet/ndihme', ...screen(() => import('@/routes/settings-help'), (m) => m.HelpPage), ...tab(null) },
       { path: 'cilesimet/privatesia', ...screen(() => import('@/routes/settings-privacy'), (m) => m.PrivacyPage), ...tab(null) },
+      { path: 'cilesimet/health-connect', ...screen(() => import('@/routes/settings-health'), (m) => m.HealthConnectPage), ...tab(null) },
+      { path: 'cilesimet/uji', ...screen(() => import('@/routes/settings-water'), (m) => m.WaterSettingsPage), ...tab(null) },
       { path: 'cilesimet/cikli', ...screen(() => import('@/routes/settings-cycle'), (m) => m.CyclePage), ...tab(null) },
       { path: 'cilesimet/admin/sugjerimet', ...screen(() => import('@/routes/admin-feedback'), (m) => m.AdminFeedbackPage), ...tab(null) },
       // Adresë e panjohur: gjendje bosh brenda kornizës, jo faqja e gabimit të React Router.
