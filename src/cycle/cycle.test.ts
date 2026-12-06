@@ -1,4 +1,4 @@
-import { averageLength, cycleDay, cyclePhase, DEFAULT_LENGTH, validateCycle, type CycleSpan } from './cycle'
+import { averageLength, canStartToday, cycleDay, cyclePhase, DEFAULT_LENGTH, validateCycle, type CycleSpan } from './cycle'
 
 // Cikli (V124): gjatësia mesatare, dita e ciklit, faza e vlerësuar dhe kufijtë e shënimit. Pa UI, pa bazë.
 
@@ -24,8 +24,41 @@ describe('averageLength', () => {
   })
 
   it('kufizohet 21–45', () => {
-    expect(averageLength([c('2026-01-01'), c('2026-01-10'), c('2026-01-19')])).toBe(21)
-    expect(averageLength([c('2026-01-01'), c('2026-03-31')])).toBe(45)
+    expect(averageLength([c('2026-01-01'), c('2026-01-17'), c('2026-02-02')])).toBe(21)
+    expect(averageLength([c('2026-01-01'), c('2026-02-20')])).toBe(45)
+  })
+
+  it('injoron hendeqet nën 15 ose mbi 60 ditë (një "Filloi sot" i gabuar, muaj pa shënuar)', () => {
+    // 28, pastaj një shtypje e dytë pas 2 ditësh, pastaj 26 ditë: vetëm 28 vlen nga çifti i parë.
+    expect(averageLength([c('2026-09-01'), c('2026-09-29'), c('2026-10-01'), c('2026-10-27')])).toBe(27)
+    expect(averageLength([c('2026-09-01'), c('2026-09-03')])).toBe(DEFAULT_LENGTH)
+    // Tre muaj pa shënuar (91 ditë) nuk e çon mesataren te 45.
+    expect(averageLength([c('2026-05-01'), c('2026-05-31'), c('2026-08-30')])).toBe(30)
+    // Kufijtë: 15 dhe 60 vlejnë.
+    expect(averageLength([c('2026-01-01'), c('2026-01-16')])).toBe(21)
+    expect(averageLength([c('2026-01-01'), c('2026-03-02')])).toBe(45)
+  })
+
+  it('vetëm 3 hendeqet e fundit të vlefshme', () => {
+    // Hendeqet: 24, 30, 5 (injorohet), 30, 30 → 30, 30, 30.
+    const list = [c('2026-05-01'), c('2026-05-25'), c('2026-06-24'), c('2026-06-29'), c('2026-07-29'), c('2026-08-28')]
+    expect(averageLength(list)).toBe(30)
+  })
+})
+
+describe('canStartToday', () => {
+  it('pa cikle, ose kur fillimi i fundit është 15 e më shumë ditë më parë', () => {
+    expect(canStartToday([], '2026-12-09')).toBe(true)
+    expect(canStartToday([c('2026-11-24', '2026-11-28')], '2026-12-09')).toBe(true)
+    expect(canStartToday([c('2026-11-24')], '2026-12-09')).toBe(true)
+  })
+
+  it('jo kur cikli i fundit nisi më pak se 15 ditë më parë (edhe sot ose dje)', () => {
+    expect(canStartToday([c('2026-11-25')], '2026-12-09')).toBe(false)
+    expect(canStartToday([c('2026-12-08')], '2026-12-09')).toBe(false)
+    expect(canStartToday([c('2026-12-09')], '2026-12-09')).toBe(false)
+    // Radha e dhënë nuk ka rëndësi: vendos fillimi më i ri.
+    expect(canStartToday([c('2026-12-01'), c('2026-10-01')], '2026-12-09')).toBe(false)
   })
 })
 

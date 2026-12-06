@@ -1,5 +1,3 @@
-import { shiftDate } from '@/lib/calendar'
-
 // Cikli menstrual (V124, SPEC §0.3m): logjika pa UI dhe pa bazë. Faza është vlerësim nga gjatësia mesatare; app-i
 // nuk ndryshon stërvitjen sipas saj (dëshmitë janë të dobëta, McNulty et al. 2020, Sports Med).
 
@@ -23,6 +21,12 @@ export const DEFAULT_PERIOD_DAYS = 5
 export const MAX_PERIOD_GAP = 14
 /** Mbi gjatësinë mesatare + kaq ditë, faza është e panjohur. */
 export const OVERDUE_DAYS = 7
+/**
+ * Hendeqet mes fillimeve që hyjnë te mesatarja: më pak se 15 ditë është një shënim i gabuar ose i dyfishtë ("Filloi sot"
+ * të nesërmen), më shumë se 60 janë muaj pa shënuar. Nën 15 ditë nga fillimi i fundit "Filloi sot" nuk ofrohet.
+ */
+export const MIN_GAP = 15
+export const MAX_GAP = 60
 /** Ovulimi: gjatësia − 14, me ±1 ditë. */
 const LUTEAL_DAYS = 14
 
@@ -46,14 +50,14 @@ export function daysBetween(from: string, to: string): number {
 const byStart = (a: CycleSpan, b: CycleSpan) => a.start.localeCompare(b.start)
 
 /**
- * Gjatësia mesatare: hendeqet mes fillimeve të njëpasnjëshme, 3 të fundit (cikli që po vazhdon s'ka fund, ndaj nuk
- * hyn); pa asnjë hendek 28; e rrumbullakët dhe e kufizuar 21–45.
+ * Gjatësia mesatare: hendeqet mes fillimeve të njëpasnjëshme, 3 të fundit të vlefshme (15–60 ditë; cikli që po vazhdon
+ * s'ka fund, ndaj nuk hyn); pa asnjë hendek 28; e rrumbullakët dhe e kufizuar 21–45.
  */
 export function averageLength(cycles: readonly CycleSpan[]): number {
   const sorted = [...cycles].sort(byStart)
   const gaps: number[] = []
   for (let index = 1; index < sorted.length; index++) gaps.push(daysBetween(sorted[index - 1].start, sorted[index].start))
-  const recent = gaps.slice(-AVERAGE_OF)
+  const recent = gaps.filter((gap) => gap >= MIN_GAP && gap <= MAX_GAP).slice(-AVERAGE_OF)
   if (recent.length === 0) return DEFAULT_LENGTH
   const mean = recent.reduce((sum, gap) => sum + gap, 0) / recent.length
   return Math.min(MAX_LENGTH, Math.max(MIN_LENGTH, Math.round(mean)))
@@ -104,8 +108,8 @@ export function validateCycle(input: CycleSpan): CycleCheck {
   return { ok: true, value: { start: input.start, end: input.end } }
 }
 
-/** Fillimi i ciklit të pritur (për tekstin "mund të ketë ardhur"): fillimi i fundit + gjatësia mesatare. */
-export const expectedNext = (cycles: readonly CycleSpan[], today: string): string | null => {
-  const current = currentCycle(cycles, today)
-  return current ? shiftDate(current.start, averageLength(cycles)) : null
+/** "Filloi sot" ofrohet pa cikle, ose kur fillimi më i ri është të paktën 15 ditë para `today`. */
+export function canStartToday(cycles: readonly CycleSpan[], today: string): boolean {
+  const last = [...cycles].sort(byStart).pop()
+  return !last || daysBetween(last.start, today) >= MIN_GAP
 }
