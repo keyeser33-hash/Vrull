@@ -194,4 +194,28 @@ describe('Progresi', () => {
     await renderAt('/progresi')
     expect(((await screen.findByText('Days with food logged')).parentElement as HTMLElement)).toHaveTextContent('0 of 5')
   })
+  it('"Kjo javë": kardio kundrejt 150 minutave, minuta e fortë vlen dy (V112), në të dyja gjuhët', async () => {
+    const { completeOnboarding } = await import('@/data/profile')
+    if (!(await data.store.all('user_settings')).length) await completeOnboarding(data.store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' })
+    // E mërkurë 9 dhjetor 2026, mesditë: dita e ushqimit është sot dhe java nis të hënën 7 dhjetor.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 9, 12, 0))
+    try {
+      const { addCardio } = await import('@/data/cardio')
+      await addCardio(data.store, '2026-12-09', { kind: 'run', minutes: 20, distanceKm: 3, intensity: 'vigorous' })
+      await addCardio(data.store, '2026-12-07', { kind: 'walk', minutes: 10, distanceKm: null, intensity: 'moderate' })
+      // Java e kaluar nuk numërohet.
+      await addCardio(data.store, '2026-12-06', { kind: 'walk', minutes: 90, distanceKm: null, intensity: 'moderate' })
+      await renderAt('/progresi')
+      expect(((await screen.findByText('Kardio')).parentElement as HTMLElement)).toHaveTextContent('50 nga 150 min')
+      expect(screen.getByText('30 min të bëra, minuta e fortë vlen dy')).toBeInTheDocument()
+      cleanup()
+      language.set('en')
+      await renderAt('/progresi')
+      expect(((await screen.findByText('Cardio')).parentElement as HTMLElement)).toHaveTextContent('50 of 150 min')
+      expect(screen.getByText('30 min done, a vigorous minute counts as two')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

@@ -1,16 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LibraryPicker } from '@/components/forms/library-picker'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
 import { Icon } from '@/components/ui/icons'
 import { store } from '@/data/app-data'
-import { replaceExerciseForBlock, type SetRecord, type TrainingSnapshot } from '@/data/training'
-import { programBlockName } from '@/i18n/domain'
+import { workoutKey } from '@/data/lighter-day'
+import { revertToday, swapToday } from '@/data/session-swap'
+import { exerciseFromLibrary, type ExerciseRecord, replaceExerciseForBlock, type SetRecord, type TrainingSnapshot } from '@/data/training'
+import { readTrainingProfile } from '@/data/training-profile'
+import { equipmentName, programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
+import { alternatives } from '@/program/alternatives'
+import { type LibraryExercise, loadLibrary } from '@/program/library'
 import type { HistorySet } from '@/program/loads'
 import { sessionBests } from '@/progress/records'
 import type { SessionProgress, SlotProgress } from '@/program/session-progress'
+import { type SupersetGroup, supersetPlaces } from '@/program/supersets'
 import type { PlannedSlot, SessionPlan } from '@/program/types'
 import { cn } from '@/lib/cn'
 import { rangeText, setsDetail, setValue, targetText } from './session-format'
@@ -54,6 +60,56 @@ export function ExerciseListSheet({
   const remaining = progress.totalSets - progress.doneSets
   const records = new Map(sessionBests(history, sessionId).map((record) => [record.exerciseId, record]))
 
+  const places = supersetPlaces(snapshot.plan.slots, (slot) => slot.slotId)
+  const renderRow = (entry: SlotProgress, index: number) => {
+      const name = snapshot.exercises[entry.slot.exerciseId]?.name ?? ''
+      const slotSets = sets.filter((set) => set.slotId === entry.slot.slotId)
+      const libraryId = snapshot.exercises[entry.slot.exerciseId]?.libraryId ?? null
+      const select = () => {
+        onSelect(entry.slot.slotId)
+        onClose()
+      }
+      if (entry.done >= entry.slot.sets) {
+        return (
+          <DoneRow
+            key={entry.slot.slotId}
+            index={index}
+            name={name}
+            libraryId={libraryId}
+            entry={entry}
+            sets={slotSets}
+            recordKg={records.get(entry.slot.exerciseId)?.e1rmKg ?? null}
+            onSelect={select}
+          />
+        )
+      }
+      if (index === progress.current) {
+        return (
+          <CurrentRow
+            key={entry.slot.slotId}
+            index={index}
+            name={name}
+            libraryId={libraryId}
+            entry={entry}
+            last={slotSets.at(-1) ?? null}
+            onSelect={onClose}
+            onChange={onChange}
+          />
+        )
+      }
+      return (
+        <PendingRow key={entry.slot.slotId} index={index} name={name} libraryId={libraryId} entry={entry} onSelect={select} />
+      )
+  }
+  // Rreshtat e listës: slotet e njëpasnjëshme të një grupi dalin bashkë.
+  const rows: { group: SupersetGroup | null; items: { entry: SlotProgress; index: number }[] }[] = []
+  progress.slots.forEach((entry, index) => {
+    const group = places.get(entry.slot.slotId)?.group ?? null
+    const last = rows.at(-1)
+    if (group && last?.group === group) last.items.push({ entry, index })
+    else rows.push({ group, items: [{ entry, index }] })
+  })
+
   // "Mbyll stërvitjen" mbetet me kontur derisa të ruhen të gjitha setet, pastaj bëhet veprimi kryesor (§0.3a).
   const footer =
     confirm && remaining > 0 ? (
@@ -86,46 +142,17 @@ export function ExerciseListSheet({
   return (
     <Sheet title={t('session.list.title')} description={t('session.list.summary', { done: progress.doneSets, total: progress.totalSets, elapsed })} onClose={onClose} footer={footer}>
       <ol className="flex flex-col gap-1.5">
-        {progress.slots.map((entry, index) => {
-          const name = snapshot.exercises[entry.slot.exerciseId]?.name ?? ''
-          const slotSets = sets.filter((set) => set.slotId === entry.slot.slotId)
-          const libraryId = snapshot.exercises[entry.slot.exerciseId]?.libraryId ?? null
-          const select = () => {
-            onSelect(entry.slot.slotId)
-            onClose()
-          }
-          if (entry.done >= entry.slot.sets) {
-            return (
-              <DoneRow
-                key={entry.slot.slotId}
-                index={index}
-                name={name}
-                libraryId={libraryId}
-                entry={entry}
-                sets={slotSets}
-                recordKg={records.get(entry.slot.exerciseId)?.e1rmKg ?? null}
-                onSelect={select}
-              />
-            )
-          }
-          if (index === progress.current) {
-            return (
-              <CurrentRow
-                key={entry.slot.slotId}
-                index={index}
-                name={name}
-                libraryId={libraryId}
-                entry={entry}
-                last={slotSets.at(-1) ?? null}
-                onSelect={onClose}
-                onChange={onChange}
-              />
-            )
-          }
-          return (
-            <PendingRow key={entry.slot.slotId} index={index} name={name} libraryId={libraryId} entry={entry} onSelect={select} />
-          )
-        })}
+        {rows.map((row) =>
+          row.group ? (
+            // Grupi (V110): slotet e tij bashkë, me një vijë anash dhe titullin "Superset A" / "Qark B".
+            <li key={row.group.keys[0]} className="flex flex-col gap-1 border-l-2 border-ember-text pl-2">
+              <p className="px-1 type-label text-ember-text">{t(`superset.name.${row.group.kind}`, { letter: row.group.letter })}</p>
+              <ol className="flex flex-col gap-1.5">{row.items.map(({ entry, index }) => renderRow(entry, index))}</ol>
+            </li>
+          ) : (
+            renderRow(row.items[0].entry, row.items[0].index)
+          ),
+        )}
       </ol>
     </Sheet>
   )
@@ -269,20 +296,142 @@ function PendingRow({ index, name, libraryId, entry, onSelect }: { index: number
   )
 }
 
-/** "Ndrysho ushtrimin për këtë fazë" (§6): nga seanca, pa dalë nga stërvitja; edhe nga Programi. */
-export function ChangeExerciseSheet({ plan, slot, exerciseName, onClose }: { plan: SessionPlan; slot: PlannedSlot; exerciseName: string; onClose: () => void }) {
+/**
+ * "Ndrysho ushtrimin" (§6, V111): nga seanca, pa dalë nga stërvitja, me "Vetëm sot" (parazgjedhja) ose "Për
+ * gjithë fazën"; nga faqja e ushtrimit te Programi, pa seancë, vetëm "Për gjithë fazën". Sipër "Alternativa për
+ * të njëjtin muskul" (deri në 6, `program/alternatives.ts`), pastaj kërkimi i plotë. Kur sloti është ndërruar
+ * sot, rreshti "Kthe ushtrimin e programit" e zhbën.
+ */
+export function ChangeExerciseSheet({
+  plan,
+  slot,
+  exercises,
+  snapshot = null,
+  onClose,
+}: {
+  /** Plani i stërvitjes; te seanca me ushtrimet e sotme (`snapshot.plan`). */
+  plan: SessionPlan
+  slot: PlannedSlot
+  exercises: Record<string, ExerciseRecord>
+  /** Seanca e hapur: "Vetëm sot" dhe "Kthe". Pa të, vetëm "Për gjithë fazën". */
+  snapshot?: TrainingSnapshot | null
+  onClose: () => void
+}) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
+  const session = snapshot?.session ?? null
+  const [scope, setScope] = useState<'today' | 'block'>(session ? 'today' : 'block')
+  const swaps = snapshot?.swaps ?? {}
+  const current = exercises[slot.exerciseId]
+  const programExerciseId = swaps[slot.slotId] ?? null
+  const programExercise = programExerciseId ? exercises[programExerciseId] : undefined
+  // "Për gjithë fazën" zëvendëson ushtrimin e programit, jo atë të sotëm.
+  const programPlan: SessionPlan = { ...plan, slots: plan.slots.map((entry) => (swaps[entry.slotId] ? { ...entry, exerciseId: swaps[entry.slotId] } : entry)) }
+  const others = plan.slots.filter((entry) => entry.slotId !== slot.slotId).map((entry) => entry.exerciseId)
+  const choices = useAlternatives(current, programExerciseId ? [...others, programExerciseId] : others, exercises)
+  const today = session && snapshot ? { sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId: slot.slotId } : null
+
+  const run = (task: () => Promise<unknown>) => {
+    setBusy(true)
+    void task().then(onClose, () => setBusy(false))
+  }
+  const pick = (item: LibraryExercise) =>
+    run(async () => {
+      const exerciseId = await exerciseFromLibrary(store, item)
+      if (!today || scope === 'block') await replaceExerciseForBlock(store, { plan: programPlan, slotId: slot.slotId, exerciseId })
+      // Pas "Për gjithë fazën" ushtrimi i sotëm është ai i programit: ndërrimi i mëparshëm i sotëm largohet.
+      if (today) await swapToday(store, { ...today, exerciseId })
+    })
+  const block = programBlockName(t, plan.blockName)
+  const name = current?.name ?? ''
+  const description = scope === 'today' ? t('swap.todayText', { exercise: name }) : t('session.change.text', { exercise: programExercise?.name ?? name, block })
+
   return (
-    <Sheet title={t('session.change.title')} onClose={onClose}>
-      <p className="type-body text-muted-foreground">{t('session.change.text', { exercise: exerciseName, block: programBlockName(t, plan.blockName) })}</p>
-      <LibraryPicker
-        busy={busy}
-        onPick={(item) => {
-          setBusy(true)
-          void replaceExerciseForBlock(store, { plan, slotId: slot.slotId, library: item }).then(onClose)
-        }}
-      />
+    <Sheet title={t('session.change.title')} description={description} onClose={onClose}>
+      {today ? (
+        <div role="group" aria-label={t('swap.scope')} className="grid shrink-0 grid-cols-2 gap-1.5">
+          {(['today', 'block'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={scope === option}
+              onClick={() => setScope(option)}
+              className={cn(
+                'h-touch rounded-md border px-2 type-body-strong',
+                FOCUS_RING,
+                scope === option ? 'border-foreground bg-foreground text-background' : 'border-surface-border bg-surface-2 text-foreground',
+              )}
+            >
+              {t(option === 'today' ? 'swap.today' : 'swap.block')}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {today && programExerciseId && programExercise ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(() => revertToday(store, { ...today, programExerciseId }))}
+          className={cn('flex min-h-row w-full shrink-0 items-center gap-3 rounded-lg border border-subtle px-3 py-1.5 text-left disabled:opacity-50', FOCUS_RING)}
+        >
+          <Icon name="nderro" size={20} className="shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 type-body-strong">{t('swap.revert', { exercise: programExercise.name })}</span>
+        </button>
+      ) : null}
+      <section aria-label={t('swap.alternatives')} className="flex shrink-0 flex-col gap-1">
+        <h3 className="type-label text-muted-foreground">{t('swap.alternatives')}</h3>
+        {choices === null ? (
+          <p role="status" className="type-body text-muted-foreground">
+            {t('swap.loading')}
+          </p>
+        ) : (
+          <ul className="flex flex-col">
+            {choices.map((item) => (
+              <li key={item.id} className="border-t border-border first:border-t-0">
+                <button type="button" disabled={busy} onClick={() => pick(item)} className={cn('flex min-h-row w-full items-center gap-3 py-1.5 text-left disabled:opacity-50', FOCUS_RING)}>
+                  <ExercisePhoto libraryId={item.id} size="square" ground="card" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span lang="en" className="type-body-strong">
+                      {item.name}
+                    </span>
+                    <span className="type-caption text-muted-foreground">{equipmentName(t, item.equipment)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <LibraryPicker busy={busy} onPick={pick} />
     </Sheet>
   )
+}
+
+const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
+
+/** Alternativat e ushtrimit (V111): biblioteka dhe vendi i stërvitjes lexohen kur hapet fleta. */
+function useAlternatives(current: ExerciseRecord | undefined, excluded: string[], exercises: Record<string, ExerciseRecord>): LibraryExercise[] | null {
+  const [choices, setChoices] = useState<{ key: string; items: LibraryExercise[] } | null>(null)
+  const key = `${current?.id ?? ''}|${excluded.join(',')}`
+  const exclude = excluded.flatMap((id) => (exercises[id] ? [{ name: exercises[id].name, libraryId: exercises[id].libraryId }] : []))
+  useEffect(() => {
+    let cancelled = false
+    if (!current) return
+    void Promise.all([loadLibrary(), readTrainingProfile(store)]).then(([library, profile]) => {
+      if (!cancelled) setChoices({ key, items: alternatives({ library, current, exclude, place: profile?.place ?? null }) })
+    })
+    return () => {
+      cancelled = true
+    }
+    // Leximi varet vetëm nga ushtrimi dhe ushtrimet e seancës (`key`).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  if (!current) return []
+  return choices?.key === key ? choices.items : null
+}
+
+/** Etiketa e qetë "Vetëm sot" pranë emrit të ushtrimit të ndërruar te seanca (V111). */
+export function SwapBadge() {
+  const { t } = useI18n()
+  return <span className="mt-1 self-start rounded-pill border border-surface-border px-2 py-px type-caption text-muted-foreground">{t('swap.today')}</span>
 }

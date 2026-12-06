@@ -31,6 +31,9 @@ import * as friends from './areas/friends'
 import * as foodsearch from './areas/foodsearch'
 import * as learn from './areas/learn'
 import * as shopping from './areas/shopping'
+import * as superset from './areas/superset'
+import * as swap from './areas/swap'
+import * as cardio from './areas/cardio'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -318,4 +321,7 @@ export const en: Translation = {
   ...foodsearch.en,
   ...learn.en,
   ...shopping.en,
+  ...superset.en,
+  ...swap.en,
+  ...cardio.en,
 }

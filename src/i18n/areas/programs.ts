@@ -74,6 +74,9 @@ export const sq = {
   'programs.switch.pickHint': 'Zgjidh {count} ditë; ke zgjedhur {chosen}.',
   'programs.switch.pickDone': 'Gati',
   'programs.health': 'Programet ndjekin udhëzimet e ACSM, por nuk zëvendësojnë trajnerin ose mjekun. Me dëmtim, shtatzëni ose sëmundje, pyet mjekun para se të nisësh.',
+  // Rreshti i grupit te "Java tipike": "Superset A: Triceps Pushdown + Hammer Curls".
+  'programs.superset.line': '{name}: {exercises}',
+  'programs.superset.rest': 'Pushim pas raundit: {time}',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -146,4 +149,6 @@ export const en: TranslationOf<typeof sq> = {
   'programs.switch.pickHint': 'Pick {count} days; you have picked {chosen}.',
   'programs.switch.pickDone': 'Done',
   'programs.health': 'The programmes follow ACSM guidance but don’t replace a coach or a doctor. With an injury, pregnancy or illness, ask a doctor before you start.',
+  'programs.superset.line': '{name}: {exercises}',
+  'programs.superset.rest': 'Rest after the round: {time}',
 }

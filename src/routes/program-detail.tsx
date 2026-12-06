@@ -11,6 +11,7 @@ import { muscleName, programBlockName, programDayName, programWeekLabel } from '
 import { useI18n } from '@/i18n/use-i18n'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { MUSCLE_GROUPS } from '@/program/muscles'
+import { supersetGroups } from '@/program/supersets'
 import { blockOutline, blockWeek, sessionMinutes, templateMuscles, weeklySets } from '@/program/template-facts'
 import { isTemplateId, type ProgramTemplate, templateById, templateSummary } from '@/program/templates'
 import { repsRange, useTemplateNames } from './builder-format'
@@ -133,6 +134,14 @@ function Detail({ template }: { template: ProgramTemplate }) {
         <ul className="flex flex-col gap-1.5">
           {sortedDays.map((day, index) => {
             const slots = week[index]?.slots ?? []
+            // Superset-et dhe qarqet e ditës (V110): "Superset A: Triceps Pushdown + Hammer Curls".
+            const groups = supersetGroups(slots, (slot) => slot.slotId).map((group) => ({
+              key: group.keys.join(),
+              text: t('programs.superset.line', {
+                name: t(`superset.name.${group.kind}`, { letter: group.letter }),
+                exercises: group.keys.map((key) => exerciseName(slots.find((slot) => slot.slotId === key)!.exerciseId)).join(' + '),
+              }),
+            }))
             return (
               <li key={day.id} className="flex min-h-[50px] items-center gap-3 rounded-lg border border-surface-border bg-surface px-3 py-1.5">
                 <span aria-hidden className="flex size-[30px] shrink-0 items-center justify-center rounded-pill border border-subtle text-sm font-bold">
@@ -141,6 +150,11 @@ function Detail({ template }: { template: ProgramTemplate }) {
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="type-caption text-muted-foreground">{`${dayName(day.name)} · ${t('builder.count.exercises', { count: slots.length })}`}</span>
                   <span className="truncate text-sm">{slots.slice(0, FIRST_EXERCISES).map((slot) => exerciseName(slot.exerciseId)).join(' · ')}</span>
+                  {groups.map((group) => (
+                    <span key={group.key} className="type-caption border-l-2 border-l-ember-text pl-2 text-ember-text">
+                      {group.text}
+                    </span>
+                  ))}
                 </span>
               </li>
             )

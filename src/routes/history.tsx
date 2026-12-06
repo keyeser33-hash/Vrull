@@ -43,6 +43,8 @@ import {
 } from './history-format'
 import { dayThemeName, muscleName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
+import { cardioLine } from './cardio-format'
+import type { CardioEntry } from '@/data/cardio'
 
 // Historiku (V2-E1-15; bordet "Hist-Seancat" dhe "Hist-Seanca"), brenda Progresit: seancat sipas
 // javës së programit me kalendarin e muajit, dhe seanca e kaluar me setet, rekordet dhe volumin.
@@ -75,7 +77,7 @@ export function HistoryPage() {
       </div>
     )
   }
-  if (overview.total === 0) {
+  if (overview.total === 0 && overview.cardioWeeks.length === 0) {
     return (
       <div className="flex flex-col gap-3.5">
         {header}
@@ -86,18 +88,34 @@ export function HistoryPage() {
       </div>
     )
   }
-  const since = fmt.date(dayDate(overview.first!), { weekday: false })
+  const since = overview.first ? fmt.date(dayDate(overview.first), { weekday: false }) : ''
   const subtitle = overview.programName
     ? t('history.subtitle', { programme: overview.programName, count: overview.total, date: since })
     : t('history.subtitleNoProgramme', { count: overview.total, date: since })
   return (
     <div className="flex flex-col gap-3.5">
       <ProgressHeader active="history" />
-      <span className="type-caption text-muted-foreground tabular-nums">{subtitle}</span>
-      <MonthCard overview={overview} today={today} />
-      {overview.weeks.map((week) => (
-        <WeekSection key={week.key} week={week} today={today} activeProgram={overview.programName} />
-      ))}
+      {overview.total > 0 ? (
+        <>
+          <span className="type-caption text-muted-foreground tabular-nums">{subtitle}</span>
+          <MonthCard overview={overview} today={today} />
+        </>
+      ) : null}
+      {/* Javët e programit dhe javët vetëm me kardio (V112) bashkë, nga më e reja, sipas datës së fundit të secilës. */}
+      {[
+        ...overview.weeks.map((week) => ({
+          key: week.key,
+          at: week.sessions.reduce((latest, session) => (session.date > latest ? session.date : latest), ''),
+          node: <WeekSection key={week.key} week={week} today={today} activeProgram={overview.programName} />,
+        })),
+        ...overview.cardioWeeks.map((week) => ({
+          key: `kardio-${week.monday}`,
+          at: week.entries.reduce((latest, entry) => (entry.date > latest ? entry.date : latest), week.monday),
+          node: <CardioWeekSection key={`kardio-${week.monday}`} monday={week.monday} entries={week.entries} />,
+        })),
+      ]
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map((section) => section.node)}
     </div>
   )
 }
@@ -206,8 +224,41 @@ function WeekSection({ week, today, activeProgram }: { week: HistoryWeek; today:
             <SessionLink session={session} today={today} />
           </li>
         ))}
+        {week.cardio.length ? <CardioRows entries={week.cardio} /> : null}
       </ul>
     </section>
+  )
+}
+
+/** Kardio e një jave pa stërvitje të mbyllur (V112). */
+function CardioWeekSection({ monday, entries }: { monday: string; entries: CardioEntry[] }) {
+  const { t, fmt } = useI18n()
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="flex flex-col">
+      <h2 id={id} className="pb-0.5 type-label text-muted-foreground">
+        {t('cardio.history.week', { date: fmt.date(dayDate(monday), { weekday: false }) })}
+      </h2>
+      <ul className="flex flex-col border-t border-border">
+        <CardioRows entries={entries} />
+      </ul>
+    </section>
+  )
+}
+
+/** Rreshta të qetë, pa lidhje: "Ecje · 30 min · 2,4 km" me datën poshtë. */
+function CardioRows({ entries }: { entries: CardioEntry[] }) {
+  const i18n = useI18n()
+  const { fmt } = i18n
+  return (
+    <>
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex min-h-12 flex-col justify-center border-b border-border py-2 last:border-b-0">
+          <span className="type-body tabular-nums">{cardioLine(i18n, entry)}</span>
+          <span className="type-caption text-muted-foreground">{fmt.date(dayDate(entry.date))}</span>
+        </li>
+      ))}
+    </>
   )
 }
 

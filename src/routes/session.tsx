@@ -16,10 +16,11 @@ import { useI18n } from '@/i18n/use-i18n'
 import { dropWeight, type HistorySet, type Reference, reference, type WeightBasis, weightStep } from '@/program/loads'
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
-import { pendingSegment, segmentDefaults, setDefaults, type SetValues } from '@/program/next-set'
+import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues } from '@/program/next-set'
 import { type SetRow, setTable } from '@/program/set-table'
 import { type RecordHint, recordHint, sessionBests, sessionSetRecords, setRecord, type SetRecordResult } from '@/progress/records'
-import { type SessionProgress, sessionProgress } from '@/program/session-progress'
+import { groupNext, restAfterSet, type SessionProgress, sessionProgress } from '@/program/session-progress'
+import { supersetPlaces } from '@/program/supersets'
 import type { PlannedSlot, SessionPlan, Target, Technique, Tracking } from '@/program/types'
 import { cn } from '@/lib/cn'
 import { restFinishedInApp } from '@/lib/rest-alarm'
@@ -39,7 +40,7 @@ import { useSessionGuide } from './session-guide-hook'
 import { type KeypadChip, KeypadSheet } from './session-keypad'
 import { SessionLighter } from './session-lighter'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
-import { ChangeExerciseSheet, ExerciseListSheet } from './session-sheets'
+import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
 import { EditSetSheet } from './set-edit-sheet'
@@ -286,12 +287,14 @@ function ActiveSession({
   }
   /** Pesha e ushtrimit në këtë seancë: e setit të fundit, ose pesha e javës për setin e parë. */
   const weightOf = (target: PlannedSlot) => {
-    const inSession = sets.filter((set) => set.slotId === target.slotId).at(-1)
+    const inSession = lastInSlot(sets, target)
     return inSession ? inSession.weightKg : (weights.get(target.slotId)?.weightKg ?? null)
   }
-  function startRest(after: PlannedSlot, newSet: boolean) {
-    const remaining = progress.totalSets - progress.doneSets - (newSet ? 1 : 0)
-    if (remaining > 0) rest.start(after.restSeconds)
+  // Pushimi pas setit: pushimi i slotit, ose 0 kur raundi i grupit vazhdon pa pushim ose seanca mbaroi (V110).
+  const places = supersetPlaces(plan.slots, (entry) => entry.slotId)
+  function startRest(after: PlannedSlot, afterSets: { slotId: string | null }[]) {
+    const seconds = restAfterSet(plan, afterSets, after)
+    if (seconds > 0) rest.start(seconds)
   }
   /** Ushtrimi tjetër ose i mëparshmi (rrëshqitja anash), edhe kur është bërë. */
   const go = (index: number) => {
@@ -336,7 +339,7 @@ function ActiveSession({
       setUndo({ key, token, slotId: at.slotId, setId: due.set.id, setNumber: number, segment: true, base: due.set, text: setValue(withSegment, texts), values, done })
       void savePulse()
       setSelected(null)
-      startRest(due.slot, false)
+      startRest(due.slot, sets)
       return
     }
     const id = crypto.randomUUID()
@@ -369,12 +372,14 @@ function ActiveSession({
       void recordPulse()
     } else void savePulse()
     // Ushtrimi i zgjedhur mbetet në ekran derisa t'i mbarojnë setet.
-    if (number >= at.sets) setSelected(null)
+    // Te superset-i (V110) mbetet në ekran ushtrimi i radhës i grupit, edhe kur grupi u nis me dorë nga lista.
+    if (places.has(at.slotId)) setSelected(groupNext(plan, [...sets, saved], at))
+    else if (number >= at.sets) setSelected(null)
     if (technique.type === 'rest_pause' || technique.type === 'drop_set') {
       if (technique.type === 'rest_pause') rest.start(technique.restSeconds ?? 15)
       return
     }
-    startRest(at, true)
+    startRest(at, [...sets, saved])
   }
 
   /** "Zhbëj": seti (ose segmenti) hiqet menjëherë nga ekrani, pushimi dhe njoftimi i tij ndalen. */
@@ -423,7 +428,7 @@ function ActiveSession({
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
         />
       ) : null}
-      {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exerciseName={exercise?.name ?? ''} onClose={closeSheet} /> : null}
+      {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
       {params.has('muskujt') && exercise ? <ExerciseMusclesSheet exercise={exercise} onClose={closeSheet} /> : null}
       {params.has('video') && videoTarget ? <FormVideoScreen target={videoTarget} onClose={closeSheet} /> : null}
       {params.has('videoja') && demo && exercise ? <ExerciseVideoSheet chosen={demo} name={exercise.name} onClose={closeSheet} /> : null}
@@ -448,7 +453,7 @@ function ActiveSession({
   const active = viewing === null
   const tracking: Tracking = exercise?.tracking ?? 'weight_reps'
   const step = exercise ? weightStep(exercise.equipment, history.weightSteps) : 2.5
-  const lastInSlot = slot ? sets.filter((set) => set.slotId === slot.slotId).at(-1) : undefined
+  const lastSaved = slot ? lastInSlot(sets, slot) : undefined
   const week = slot ? weights.get(slot.slotId) : undefined
   const drop = (base: number) =>
     slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, step) : null
@@ -456,14 +461,14 @@ function ActiveSession({
     ? null
     : segment
       ? segmentDefaults(segment.set, segment.set.technique === 'drop_set' ? drop(segment.set.weightKg ?? 0) : null)
-      : setDefaults(slot, lastInSlot, week?.weightKg ?? null)
+      : setDefaults(slot, lastSaved, week?.weightKg ?? null)
   // "Ndrysho" te njoftimi hap këtë set me përsëritjet ose sekondat e zgjedhura atje (V2-E1-08).
   const fromNotification = opened !== null && slot !== null && !segment && opened.slotId === slot.slotId && opened.setNumber === setNumber
   const stepKey = slot ? `${setKey({ slotId: slot.slotId, setNumber })}${segment ? ':segment' : ''}` : ''
   const defaults: SetValues | null =
     proposed && restored?.key === stepKey ? restored.values : proposed && fromNotification ? { ...proposed, ...opened.values } : proposed
   const technique: Technique = slot && setNumber === slot.sets && !segment ? slot.technique : { type: 'none' }
-  const dropTo = slot?.technique.type === 'drop_set' ? drop(lastInSlot?.weightKg ?? defaults?.weightKg ?? 0) : null
+  const dropTo = slot?.technique.type === 'drop_set' ? drop(lastSaved?.weightKg ?? defaults?.weightKg ?? 0) : null
   const restPauseSeconds = slot?.technique.type === 'rest_pause' ? (slot.technique.restSeconds ?? 15) : null
   const rowsFor = (at: PlannedSlot, activeSet: number | null) =>
     setTable({
@@ -521,7 +526,7 @@ function ActiveSession({
             slot,
             setNumber,
             segment: segment ? segment.set.technique : null,
-            newExercise: lastSet.slotId !== slot.slotId && !segment,
+            newExercise: lastSet.slotId !== slot.slotId && current.done === 0 && !segment,
             weightKg: tracking === 'timed' ? null : defaults.weightKg,
             tracking,
             rows: rowsFor(slot, setNumber),
@@ -555,18 +560,36 @@ function ActiveSession({
   const nextIndex = progress.current
   const continueTo = !active && nextIndex !== null ? (exercises[progress.slots[nextIndex].slot.exerciseId]?.name ?? '') : null
 
+  // Superset-i ose qarku (V110): çipi mbi emrin dhe rreshti i raundit poshtë sinjaleve.
+  const place = places.get(slot.slotId)
+  const groupLabel = place
+    ? t('superset.place', { name: t(`superset.name.${place.group.kind}`, { letter: place.group.letter }), index: place.index + 1, size: place.group.keys.length })
+    : null
+  let roundNote: string | null = null
+  if (place && active && !segment) {
+    // Si pas ruajtjes së këtij seti: raundi vazhdon (ushtrimi tjetër, pa pushim) ose mbyllet (pushimi i slotit).
+    const after = [...sets, { slotId: slot.slotId }]
+    const seconds = restAfterSet(plan, after, slot)
+    const coming = plan.slots.find((entry) => entry.slotId === groupNext(plan, after, slot))
+    if (seconds > 0) roundNote = t('superset.session.afterRound', { time: clock(seconds) })
+    else if (coming) roundNote = t('superset.session.then', { exercise: exercises[coming.exerciseId]?.name ?? '' })
+  }
+
   return frame(
     <SetView
-      key={`${slot.slotId}:${setNumber}:${active ? '' : 'view:'}${segment ? 'segment' : 'set'}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}${lastInSlot ? '' : `:${week?.weightKg ?? ''}:${slot.sets}`}${restored?.key === stepKey ? ':zhbere' : ''}`}
+      key={`${slot.slotId}:${setNumber}:${active ? '' : 'view:'}${segment ? 'segment' : 'set'}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}${lastSaved ? '' : `:${week?.weightKg ?? ''}:${slot.sets}`}${restored?.key === stepKey ? ':zhbere' : ''}`}
       mode={active ? 'set' : 'view'}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
+      todayOnly={slot.slotId in snapshot.swaps}
       tracking={segment && tracking !== 'weight_reps' ? 'bodyweight_reps' : tracking}
       target={slot.target}
       setNumber={setNumber}
       sets={slot.sets}
       done={current.done}
       restSeconds={slot.restSeconds}
+      group={groupLabel}
+      round={roundNote}
       segment={segment ? segment.set.technique : null}
       defaults={defaults}
       step={step}
@@ -595,7 +618,7 @@ function ActiveSession({
         segment
           ? () => {
               setDismissed(segment.set.id)
-              startRest(segment.slot, false)
+              startRest(segment.slot, sets)
             }
           : undefined
       }
@@ -706,12 +729,15 @@ function SetView({
   mode,
   exercise,
   exerciseName,
+  todayOnly,
   tracking,
   target,
   setNumber,
   sets,
   done,
   restSeconds,
+  group,
+  round,
   segment,
   defaults,
   step,
@@ -742,6 +768,8 @@ function SetView({
   mode: 'set' | 'view'
   exercise: ExerciseRecord | undefined
   exerciseName: string
+  /** Ushtrimi i ndërruar "Vetëm sot" (V111): etiketa e qetë pranë emrit. */
+  todayOnly: boolean
   tracking: Tracking
   target: Target
   setNumber: number
@@ -750,6 +778,10 @@ function SetView({
   done: number
   /** Pushimi pas setit (receta e slotit), te nëntitulli. */
   restSeconds: number
+  /** Çipi i grupit ('Superset A · 1 nga 2'), kur sloti është në grup. */
+  group: string | null
+  /** Rreshti i raundit poshtë sinjaleve: 'Pastaj: …, pa pushim' ose 'Pas raundit: pushim …'. */
+  round: string | null
   /** Segmenti që po regjistrohet, ose null për një set të zakonshëm. */
   segment: Technique['type'] | null
   defaults: SetValues
@@ -849,6 +881,7 @@ function SetView({
       <main className="flex flex-1 touch-pan-y flex-col gap-3 px-4 pt-1" {...swipe}>
         <Dots {...dots} />
         <div className="flex flex-col">
+          {group ? <p className="mb-1 type-label text-ember-text tabular-nums">{group}</p> : null}
           <div className="flex items-start justify-between gap-2">
             <h1 className="min-w-0 type-display-l">{exerciseName}</h1>
             {guide.hasMotion ? (
@@ -865,6 +898,7 @@ function SetView({
               </Button>
             ) : null}
           </div>
+          {todayOnly ? <SwapBadge /> : null}
           <p className="mt-1 type-body text-muted-foreground tabular-nums">
             {viewing ? (
               <span>{t('session.doneSubtitle', { done, sets, target: targetText(target, texts) })}</span>
@@ -878,6 +912,7 @@ function SetView({
         </div>
 
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
+        {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
 
         <SetTable
           rows={rows}

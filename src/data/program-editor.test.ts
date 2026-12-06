@@ -8,11 +8,13 @@ import {
   addSlot,
   addSlotFromLibrary,
   copyBlock,
+  copyDay,
   copyWeek,
   createProgram,
   deleteProgram,
   duplicateProgram,
   editSlot,
+  linkSlotToPrevious,
   moveDay,
   programEditor,
   programList,
@@ -20,9 +22,11 @@ import {
   removeDay,
   removeSlot,
   renameProgram,
+  reorderSlots,
   setRule,
   setSlotExercise,
   startProgram,
+  unlinkSlot,
   updateBlock,
 } from './program-editor'
 import { createLocalStore } from './store'
@@ -422,5 +426,140 @@ describe('editori i programeve (TH-11)', () => {
     await deleteProgram(store, copyId)
     expect(await programModel(store, copyId)).toBeNull()
     expect((await store.all('program_slots')).map((row) => row.program_id)).toEqual([programId])
+  })
+})
+
+describe('superset-et dhe qarqet te editori (V110)', () => {
+  /** Një ditë me `count` slote; kthen id-të sipas radhës. */
+  async function dayWith(count: number) {
+    const store = setup()
+    const programId = await createProgram(store, 'Prova')
+    await addBlock(store, programId, { name: 'Blloku 1', weeks: 1 })
+    const day = await addDay(store, programId, 'A')
+    const slots: string[] = []
+    for (let index = 0; index < count; index++) {
+      const exercise = await store.put('exercises', { name: `Ushtrimi ${index + 1}`, equipment: 'cable' })
+      slots.push(await addSlot(store, day, { exerciseId: exercise.id, sets: 3, restSeconds: 60 + index * 30 }))
+    }
+    return { store, programId, day, slots }
+  }
+  const groups = async (store: ReturnType<typeof setup>, day: string) => (await store.where('program_slots', 'day_id', day)).sort((a, b) => Number(a.position) - Number(b.position)).map((row) => row.superset_group ?? null)
+  const rests = async (store: ReturnType<typeof setup>, day: string) => (await store.where('program_slots', 'day_id', day)).sort((a, b) => Number(a.position) - Number(b.position)).map((row) => row.rest_seconds)
+
+  it('lidhja e dy sloteve u jep një numër të ri dhe pushimin e të parit', async () => {
+    const { store, day, slots } = await dayWith(3)
+    await linkSlotToPrevious(store, slots[1])
+    const [first, second, third] = await groups(store, day)
+    expect(first).not.toBeNull()
+    expect(second).toBe(first)
+    expect(third).toBeNull()
+    expect(await rests(store, day)).toEqual([60, 60, 120])
+  })
+
+  it('sloti i parë nuk lidhet; një slot i lidhur bashkohet me grupin e mëparshëm', async () => {
+    const { store, day, slots } = await dayWith(3)
+    await expect(linkSlotToPrevious(store, slots[0])).rejects.toThrow()
+    await linkSlotToPrevious(store, slots[1])
+    await linkSlotToPrevious(store, slots[2])
+    const [a, b, c] = await groups(store, day)
+    expect(new Set([a, b, c]).size).toBe(1)
+    expect(a).not.toBeNull()
+    expect(await rests(store, day)).toEqual([60, 60, 60])
+  })
+
+  it('një slot që është vetë në superset hyn me gjithë superset-in e vet; mbi 4 refuzohet', async () => {
+    const { store, day, slots } = await dayWith(6)
+    await linkSlotToPrevious(store, slots[2]) // B–C
+    await linkSlotToPrevious(store, slots[1]) // A me B–C: A–B–C
+    const [a, b, c] = await groups(store, day)
+    expect(a).not.toBeNull()
+    expect([b, c]).toEqual([a, a])
+    expect((await rests(store, day)).slice(0, 3)).toEqual([60, 60, 60])
+    await linkSlotToPrevious(store, slots[4]) // D–E
+    await expect(linkSlotToPrevious(store, slots[3])).rejects.toThrow() // 3 + 2 > 4
+    expect((await groups(store, day)).slice(3, 5).every((group) => group !== null && group !== a)).toBe(true)
+  })
+
+  it('grupi i mëparshëm me 4 slote nuk pranon të pestin', async () => {
+    const { store, day, slots } = await dayWith(5)
+    for (const id of slots.slice(1, 4)) await linkSlotToPrevious(store, id)
+    await expect(linkSlotToPrevious(store, slots[4])).rejects.toThrow()
+    expect((await groups(store, day))[4]).toBeNull()
+  })
+
+  it('shkëputja e një sloti të grupit prej dy e shpërndan grupin; te qarku mbetet çifti', async () => {
+    const { store, day, slots } = await dayWith(3)
+    await linkSlotToPrevious(store, slots[1])
+    await unlinkSlot(store, slots[1])
+    expect(await groups(store, day)).toEqual([null, null, null])
+    await linkSlotToPrevious(store, slots[1])
+    await linkSlotToPrevious(store, slots[2])
+    await unlinkSlot(store, slots[2])
+    const [a, b, c] = await groups(store, day)
+    expect(a).not.toBeNull()
+    expect(b).toBe(a)
+    expect(c).toBeNull()
+  })
+
+  it('shkëputja e slotit në mes të qarkut lë dy slote vetëm', async () => {
+    const { store, day, slots } = await dayWith(3)
+    await linkSlotToPrevious(store, slots[1])
+    await linkSlotToPrevious(store, slots[2])
+    await unlinkSlot(store, slots[1])
+    expect(await groups(store, day)).toEqual([null, null, null])
+  })
+
+  it('pushimi i një sloti në grup ndryshon gjithë grupin, edhe në një nivel bllok', async () => {
+    const { store, programId, day, slots } = await dayWith(3)
+    await linkSlotToPrevious(store, slots[1])
+    await editSlot(store, slots[1], { blockId: null, week: null }, { restSeconds: 75 })
+    expect(await rests(store, day)).toEqual([75, 75, 120])
+    const view = (await programEditor(store, programId))!
+    await editSlot(store, slots[0], { blockId: view.blocks[0].id, week: null }, { restSeconds: 45 })
+    expect(view.rules(slots[0], { blockId: null, week: null }).restSeconds.value).toBe(75)
+    const after = (await programEditor(store, programId))!
+    const scope = { blockId: view.blocks[0].id, week: null }
+    expect(after.rules(slots[1], scope).restSeconds.value).toBe(45)
+    expect(after.rules(slots[2], scope).restSeconds.value).toBe(120)
+  })
+
+  it('lëvizja jashtë grupit e shkëput: numri që mbetet vetëm bëhet null', async () => {
+    const { store, day, slots } = await dayWith(4)
+    await linkSlotToPrevious(store, slots[1])
+    // Sloti 1 shkon në fund: sloti 0 mbetet vetëm, sloti 1 është vetëm te fundi.
+    await reorderSlots(store, day, [slots[0], slots[2], slots[3], slots[1]])
+    expect(await groups(store, day)).toEqual([null, null, null, null])
+  })
+
+  it('dy pjesë të ndara të të njëjtit numër marrin numra të ndryshëm', async () => {
+    const { store, day, slots } = await dayWith(5)
+    await linkSlotToPrevious(store, slots[1])
+    await linkSlotToPrevious(store, slots[2])
+    await linkSlotToPrevious(store, slots[3])
+    // Një slot i pestë futet në mes: A B [E] C D → numri i përbashkët ndahet në dy çifte.
+    await reorderSlots(store, day, [slots[0], slots[1], slots[4], slots[2], slots[3]])
+    const [a, b, , c, d] = await groups(store, day)
+    expect(a).not.toBeNull()
+    expect(b).toBe(a)
+    expect(c).not.toBeNull()
+    expect(d).toBe(c)
+    expect(c).not.toBe(a)
+  })
+
+  it('heqja e një sloti nga një çift e lë tjetrin vetëm', async () => {
+    const { store, day, slots } = await dayWith(3)
+    await linkSlotToPrevious(store, slots[1])
+    await removeSlot(store, slots[0])
+    expect(await groups(store, day)).toEqual([null, null])
+  })
+
+  it('pamja e editorit jep numrin e grupit të çdo sloti dhe kopja e ditës e mban', async () => {
+    const { store, programId, day, slots } = await dayWith(3)
+    await linkSlotToPrevious(store, slots[1])
+    const view = (await programEditor(store, programId))!
+    expect(view.days[0].slots.map((slot) => slot.supersetGroup !== null)).toEqual([true, true, false])
+    expect(view.days[0].slots[0].supersetGroup).toBe(view.days[0].slots[1].supersetGroup)
+    const copy = await copyDay(store, day, 'B')
+    expect(await groups(store, copy)).toEqual(await groups(store, day))
   })
 })

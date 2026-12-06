@@ -95,6 +95,22 @@ _Avoid_: katalogu (në UI)
 Ushtrim që e krijoi përdoruesi me "Krijo ushtrim": emër në anglisht, unik kundrejt bibliotekës; di vetëm grupet e muskujve, si ushtrimet e bibliotekës. Në UI shënohet "I yti".
 _Avoid_: ushtrim i personalizuar
 
+**Superset-i**:
+Dy ushtrime njëra pas tjetrës në një ditë që bëhen me radhë, një set secili, pa pushim mes tyre (V110); me 3–4 ushtrime quhet **qark**. Emri me shkronjën e grupit: "Superset A", "Qark B".
+_Avoid_: grup (në UI), circuit
+
+**Raundi**:
+Një set i çdo ushtrimi të superset-it ose qarkut; pushimi vjen pas raundit.
+_Avoid_: xhiro (xhiro është përsëritja e gjithë programit)
+
+**Vetëm sot**:
+Ndërrimi i ushtrimit të një sloti vetëm për seancën e hapur (V111); programi nuk ndryshon. Kundër tij: "Për gjithë fazën".
+_Avoid_: zëvendësim i përkohshëm
+
+**Kardio**:
+Ecje, vrapim, biçikletë dhe të tjera, të shënuara më vete me minutat, distancën dhe intensitetin (V112); nuk janë sete dhe nuk hyjnë te vëllimi.
+_Avoid_: aerobik
+
 **Seti**:
 Një seri përsëritjesh (ose sekondash) me një peshë në një slot të seancës.
 

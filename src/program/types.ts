@@ -64,6 +64,11 @@ export interface Slot {
   exerciseId: string
   sets: number
   restSeconds: number
+  /**
+   * Superset-i ose qarku (V110, `program_slots.superset_group`): slotet e njëpasnjëshme të ditës me të njëjtin
+   * numër bëhen një grup (`program/supersets.ts`). Null ose mungon: ushtrim vetëm.
+   */
+  supersetGroup?: number | null
 }
 
 /**
@@ -139,6 +144,8 @@ export interface PlannedSlot {
   blockIncreaseKg?: { min: number; max: number }
   /** Rregulli i progresit që vlen për slotin në këtë bllok dhe javë, kur programi e ka. */
   progression?: ProgressionRule
+  /** Numri i grupit të superset-it ose qarkut (V110); mungon për ushtrimin vetëm. */
+  supersetGroup?: number
 }
 
 export interface SessionPlan {

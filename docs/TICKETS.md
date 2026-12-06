@@ -299,6 +299,21 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 3a · Seanca: superset-et, "Vetëm sot", kardio (V110–V112)
+
+Dega `claude/project-thread-zeu0h3`, si PR, version 0.39.0. Zgjedhjet e shijes i bëri Claude (çiftet e shablloneve, kardio pa kalori, "Vetëm sot" si parazgjedhje te ndërrimi) dhe ia tregon Andit pas lëshimit. SQL: migrimi `20261207100000_supersets_cardio.sql`, i ekzekutuar më 06.12.2026 me lidhësin e Supabase dhe i kontrolluar me SELECT (kolona `superset_group`, tabela `cardio_logs` me RLS, 4 politika si `water_logs`, trigger-i i `updated_at`).
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W3-01 | Superset-et te seanca dhe njoftimi: raundi, pushimi pas raundit, çipi, lista e grupuar | V110 | `program/supersets.ts`, `program/session-progress.ts`, `routes/session.tsx`, `lib/session-notification.ts`, `i18n/areas/superset.ts` | Ndërtuar |
+| W3-02 | Superset-et te editori, Programi, faqja e programit dhe shabllonet | V110 | `data/program-editor.ts`, `routes/slot-editor.tsx`, `routes/program*.tsx`, `program/templates.ts` | Ndërtuar |
+| W3-03 | "Vetëm sot" me alternativat e të njëjtit muskul | V111 | `program/alternatives.ts`, `data/session-swap.ts`, `data/training.ts`, `routes/session.tsx` | Ndërtuar |
+| W3-04 | Kardio: fleta, Sot, mbyllja, Progresi, historiku | V112 | `data/cardio.ts`, `routes/cardio-sheet.tsx`, `routes/today-cardio.tsx`, `routes/history.tsx`, `i18n/areas/cardio.ts` | Ndërtuar |
+
+**Rishikimi në tri akse (Standards, Spec, Adversarial):** 0 P0. Të rregulluara: pesha pas "Vetëm sot" merrej nga setet e ushtrimit tjetër (`lastInSlot` me `exerciseId`), superset-i i nisur me dorë nga lista kalonte te ushtrimi i gabuar (`groupNext`), pushimi pas raundit merrte pushimin e slotit të fundit (tani më i gjati i grupit), njoftimi linte pushimin e vjetër të ndezur kur ruajtja vazhdonte raundin, "Lidhe me të mëparshmin" humbiste grupin e vet të slotit dhe kalonte kufirin 4, ndërrimi i fazës pa seancë të hapur, kardio që nuk dilte pa program, javët vetëm me kardio që mungonin te Historiku, fshirja e kardios pa konfirmim, ngjyra e grupit me `ember` në vend të `ember-text`, minutat e seancës pa pushimin e raundit. Mbeten: ushtrimi i ndërruar mungon te `exercises` kur nuk është në bibliotekë (i rrallë); java e kardios ndjek javën e qëllimeve të tjera edhe të hënën pas mesnate; `cardio_logs` lexohet e gjitha (tabelë e vogël).
+
+**Prova live (06.12.2026, 390 px, OLED, Natë, Ditë, anglisht):** hapat e parë me Grua dhe Mesatare japin `upper_lower_glutes_4` me Superset A te Sipër B; lidhja te editori (Lying Leg Curls + Thigh Abductor) del te dita, lista e seancës dhe Programi; seanca: pas setit të parë kalon te Thigh Abductor pa pushim, pas raundit pushim 1:00 dhe pesha mbetet; "Vetëm sot" (Barbell Squat → Dumbbell Squat) mbetet pas rifreskimit, me etiketën dhe Sot me ushtrimin e ri; kardio: shto, ndrysho, "Fshije" → "Po, fshije", Historiku me javën vetëm me kardio. Të ndrequra pas pamjes: rreshti bosh i kardios te Sot zinte gjysmën e gjerësisë; Progresi tregonte "60 nga 150 min" pas 30 min vrapim pa thënë pse (tani rreshti "30 min të bëra, minuta e fortë vlen dy") dhe "Stërvitje 0 nga 0" kur programi nis të dielën (rreshti fshihet). Pa scroll anësor, pa gabime në konsolë.
+
 ## Vala 2 · Ushqimi sipas qëllimit (V106–V109)
 
 Dega `claude/project-thread-zeu0h3`, si PR. Andi tha më 06.12.2026 "vazhdojme por mos ndalo me deri sa te kesh permfundurare cfo faqe dhje detaj" dhe "mos krijo varesi prej meje, dhe kur dicka nuk ecen merre ti vendimin": zgjedhjet e shijes (ushqimet e Planit të Vrullit) i bëri Claude dhe ia tregon pas lëshimit. Pa SQL (plani dhe baza te jsonb).

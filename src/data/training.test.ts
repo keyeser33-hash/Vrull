@@ -4,6 +4,7 @@ import { createLocalStore } from './store'
 import {
   closeForgottenSessions,
   ensureShortcutToSize,
+  exerciseFromLibrary,
   finishWorkout,
   replaceExerciseForBlock,
   restartProgram,
@@ -17,6 +18,8 @@ import {
   trainingHistory,
   trainingSnapshot,
 } from './training'
+import { workoutKey } from './lighter-day'
+import { swapToday } from './session-swap'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 
@@ -226,6 +229,71 @@ describe('"Ndrysho ushtrimin për këtë fazë"', () => {
     expect(names(await trainingSnapshot(store))?.[7]).toBe('Cable Crunch')
     for (let workout = 0; workout < 4; workout++) await skipWorkout(store)
     expect(names(await trainingSnapshot(store))?.[7]).toBe('Plank')
+  })
+})
+
+describe('"Vetëm sot" te plani i seancës (V111)', () => {
+  const DUMBBELL_PRESS = { id: 'Dumbbell_Bench_Press', name: 'Dumbbell Bench Press', equipment: 'dumbbell' as const, primary: ['chest'], secondary: ['shoulders', 'triceps'] }
+
+  it('seanca e hapur merr ushtrimin e sotëm; programi nuk ndryshon dhe seanca tjetër ka ushtrimin e programit', async () => {
+    const { store } = await onboarded()
+    const sessionId = await startWorkout(store)
+    const before = (await trainingSnapshot(store))!
+    expect(before.swaps).toEqual({})
+    const bench = before.plan.slots[0]
+    const dumbbell = await exerciseFromLibrary(store, DUMBBELL_PRESS)
+    await swapToday(store, { sessionId, workout: workoutKey(before.pointer), slotId: bench.slotId, exerciseId: dumbbell })
+
+    const today = (await trainingSnapshot(store))!
+    expect(names(today)?.[0]).toBe('Dumbbell Bench Press')
+    expect(today.plan.slots[0]).toMatchObject({ slotId: bench.slotId, sets: bench.sets, target: bench.target })
+    expect(names(today)?.slice(1)).toEqual(names(before)?.slice(1))
+    expect(today.swaps).toEqual({ [bench.slotId]: bench.exerciseId })
+    // Programi nuk ndryshon.
+    const view = (await programView(store))!
+    expect(view.exercises[view.plan(before.plan.blockId, before.plan.week, before.plan.dayId).slots[0].exerciseId].name).toBe('Bench Press')
+    expect((await store.all('slot_prescriptions')).filter((row) => row.exercise_id === dumbbell)).toEqual([])
+
+    // Historiku shkon te ushtrimi i ri.
+    await saveSet(store, { sessionId, slot: today.plan.slots[0], setNumber: 1, weightKg: 24, reps: 10 })
+    expect((await trainingHistory(store)).sets.map((set) => set.exerciseId)).toEqual([dumbbell])
+
+    // Pa vlerën në telefon, seti i ruajtur e mban ndërrimin.
+    await store.writeDevice('session-swaps', null)
+    expect(names(await trainingSnapshot(store))?.[0]).toBe('Dumbbell Bench Press')
+
+    await finishWorkout(store, sessionId)
+    for (let workout = 0; workout < 3; workout++) await skipWorkout(store)
+    await startWorkout(store)
+    const next = (await trainingSnapshot(store))!
+    expect(next.label).toBe('Faza 1 · Java 1')
+    expect(names(next)?.[0]).toBe('Bench Press')
+    expect(next.swaps).toEqual({})
+  })
+
+  it('"Për gjithë fazën" me seancën e hapur: setet me ushtrimin e vjetër nuk e kthejnë si "Vetëm sot"', async () => {
+    const { store } = await onboarded()
+    const sessionId = await startWorkout(store)
+    const before = (await trainingSnapshot(store))!
+    const bench = before.plan.slots[0]
+    await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 10 })
+    await replaceExerciseForBlock(store, { plan: before.plan, slotId: bench.slotId, library: DUMBBELL_PRESS })
+    const after = (await trainingSnapshot(store))!
+    expect(names(after)?.[0]).toBe('Dumbbell Bench Press')
+    expect(after.swaps).toEqual({})
+  })
+
+  it('me "Seancën më të lehtë" ushtrimi i sotëm merr setet e lehtësuara', async () => {
+    const { store } = await onboarded()
+    const sessionId = await startWorkout(store)
+    const before = (await trainingSnapshot(store))!
+    const { chooseLighter } = await import('./day-choice')
+    await chooseLighter(store, '2026-12-07')
+    const lighter = (await trainingSnapshot(store))!
+    const dumbbell = await exerciseFromLibrary(store, DUMBBELL_PRESS)
+    await swapToday(store, { sessionId, workout: workoutKey(before.pointer), slotId: before.plan.slots[0].slotId, exerciseId: dumbbell })
+    const both = (await trainingSnapshot(store))!
+    expect(both.plan.slots[0]).toMatchObject({ exerciseId: dumbbell, sets: lighter.plan.slots[0].sets, target: lighter.plan.slots[0].target })
   })
 })
 

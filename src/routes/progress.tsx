@@ -99,7 +99,9 @@ function ThisWeek() {
   const { t } = useI18n()
   const week = useLocalQuery(() => weekNow(store), [])
   if (!week) return null
-  const rows: [string, number, number][] = [[t('progress.now.training'), week.training.done, week.training.target]]
+  const rows: [string, number, number][] = []
+  // Programi i nisur në fund të javës nuk ka stërvitje këtë javë: "0 nga 0" s'thotë gjë.
+  if (week.training.target > 0 || week.training.done > 0) rows.push([t('progress.now.training'), week.training.done, week.training.target])
   // Ushqimi kundrejt të njëjtit qëllim si te Qëllimet e javës (V96c, `GOAL_DAYS`); mbi qëllimin shfaqet qëllimi i plotë.
   if (week.food) rows.push([t('progress.now.food'), Math.min(week.food.counted, week.food.goal), week.food.goal])
   if (week.proteinDays !== null) rows.push([t('progress.now.protein'), week.proteinDays, 7])
@@ -118,11 +120,19 @@ function ThisWeek() {
       <span className="type-label text-muted-foreground">{t('progress.now.title')}</span>
       <span className="flex flex-col">
         {rows.map(([label, value, total]) => (
-          <span key={label} className="flex items-baseline justify-between gap-3 border-b border-subtle py-2 last:border-b-0">
+          <span key={label} className="flex items-baseline justify-between gap-3 border-b border-subtle py-2">
             <span className="type-body">{label}</span>
             <span className="type-body-strong tabular-nums">{t('progress.now.of', { value, total })}</span>
           </span>
         ))}
+        {/* Kardio (V112): minutat kundrejt 150, minuta e fortë vlen dy; nuk hyn te "Java e plotë". */}
+        <span className="flex items-baseline justify-between gap-3 pt-2">
+          <span className="type-body">{t('cardio.title')}</span>
+          <span className="type-body-strong tabular-nums">{t('cardio.week.of', { minutes: week.cardio.minutes, goal: week.cardio.goal })}</span>
+        </span>
+        {/* Pa këtë rresht, 30 min vrapim që dalin "60" duken si gabim. */}
+        {week.cardio.minutes > week.cardio.done ? <span className="type-caption text-muted-foreground tabular-nums">{t('cardio.week.vigorous', { minutes: week.cardio.done })}</span> : null}
+        <span className="pb-2" />
       </span>
       <span className="type-body text-muted-foreground">{next}</span>
     </Link>

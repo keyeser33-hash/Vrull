@@ -42,6 +42,8 @@ export const TABLES = [
   'mentor_notes',
   // Mëso (V56, §0.3e): faktet e para (dita, vendi, fakti) dhe kuizet e së dielës, me id nga çelësi natyror.
   'learn_events',
+  // Kardio (V112, §0.3k): ecja, vrapimi, biçikleta…, me datën e ditës së ushqimit.
+  'cardio_logs',
   // Produktet e grupit (V59, §0.3h, V2-E3-27): barkodi, emri dhe makrot e produkteve që skanon dikush; të përbashkëta për të gjithë
   // përdoruesit e kyçur (pa pronar te leximi, `added_by` nuk lexohet). Shtohet vetëm; sinkronizimi e dërgon me `insert` dhe e merr
   // me kolona të emërtuara (`remote-supabase.ts`). Nuk hyn te eksporti i të dhënave të përdoruesit.
@@ -117,5 +119,6 @@ export const INDEXES: Record<TableName, string[]> = {
   daily_choices: ['date'],
   mentor_notes: ['kind', 'session_id'],
   learn_events: ['kind'],
+  cardio_logs: ['date'],
   food_products: ['barcode'],
 }

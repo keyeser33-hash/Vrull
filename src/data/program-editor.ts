@@ -4,6 +4,7 @@ import { mondayOf } from '@/progress/weekly-goals'
 import { type LibraryExercise, loadLibrary, muscleKeys } from '@/program/library'
 import { type Scope, slotRules, type SlotRules } from '@/program/rules'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
+import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supersets'
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
 import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
 import type { LocalStore } from './store'
@@ -26,6 +27,105 @@ async function renumber(store: LocalStore, table: 'program_blocks' | 'program_da
   for (const [position, row] of ordered.entries()) {
     if (Number(row.position) !== position) await store.put(table, { id: row.id, position })
   }
+}
+
+const MAX_GROUP_NUMBER = 20
+
+const groupOf = (row: LocalRow): number | null => (row.superset_group as number | null | undefined) ?? null
+
+/** Slotet e ditës sipas radhës. */
+async function daySlots(store: LocalStore, dayId: string) {
+  return (await store.where('program_slots', 'day_id', dayId)).sort(byPosition)
+}
+
+/**
+ * Numrat e superset-eve të ditës pas një ndryshimi të radhës (V110): një numër që mbetet vetëm te një slot
+ * bëhet null; pjesët e ndara të të njëjtit numër (ose mbi 4 slote) marrin numra të ndryshëm.
+ */
+export async function normalizeSupersets(store: LocalStore, dayId: string) {
+  const slots = await daySlots(store, dayId)
+  const next = new Map<string, number | null>()
+  const used = new Set<number>()
+  // Vargjet e njëpasnjëshme me të njëjtin numër, në çdo kufi prej MAX_GROUP_SIZE.
+  const runs: LocalRow[][] = []
+  for (const slot of slots) {
+    const group = groupOf(slot)
+    const last = runs[runs.length - 1]
+    if (group !== null && last && groupOf(last[0]) === group && last.length < MAX_GROUP_SIZE) last.push(slot)
+    else runs.push([slot])
+  }
+  const free = () => Array.from({ length: MAX_GROUP_NUMBER }, (_, index) => index + 1).find((number) => !used.has(number)) ?? null
+  const taken = new Set<number>()
+  for (const run of runs) {
+    const group = groupOf(run[0])
+    if (group === null || run.length < 2) {
+      for (const slot of run) next.set(slot.id, null)
+      continue
+    }
+    // Pjesa e parë e një numri e mban; një pjesë tjetër e të njëjtit numër merr numrin e lirë të parë.
+    const number = taken.has(group) ? null : group
+    if (number !== null) {
+      taken.add(number)
+      used.add(number)
+    }
+    for (const slot of run) next.set(slot.id, number)
+  }
+  for (const run of runs) {
+    if (run.length < 2 || next.get(run[0].id) !== null) continue
+    if (groupOf(run[0]) === null) continue
+    const number = free()
+    if (number !== null) used.add(number)
+    for (const slot of run) next.set(slot.id, number)
+  }
+  for (const slot of slots) {
+    const value = next.get(slot.id) ?? null
+    if (groupOf(slot) !== value) await store.put('program_slots', { id: slot.id, superset_group: value })
+  }
+}
+
+/** Slotet e grupit ku bën pjesë sloti (vetë sloti i pari), sipas radhës; vetëm vetë slotin kur nuk është në grup. */
+async function groupMates(store: LocalStore, slot: LocalRow): Promise<string[]> {
+  const slots = await daySlots(store, String(slot.day_id))
+  const group = supersetGroups(
+    slots.map((row) => ({ id: row.id, position: Number(row.position), supersetGroup: groupOf(row) })),
+    (row) => row.id,
+  ).find((candidate) => candidate.keys.includes(slot.id))
+  return group ? group.keys : [slot.id]
+}
+
+/**
+ * "Lidhe me ushtrimin e mëparshëm": sloti, bashkë me superset-in ose qarkun e vet kur ka, bashkohet me grupin e
+ * slotit para tij, ose të dy marrin një numër të ri të lirë në ditë. Refuzon slotin e parë dhe një bashkim mbi 4
+ * slote. Slotet që hyjnë marrin pushimin e grupit.
+ */
+export async function linkSlotToPrevious(store: LocalStore, slotId: string) {
+  const slot = await store.get('program_slots', slotId)
+  if (!slot) throw new Error('Sloti nuk gjendet.')
+  const slots = await daySlots(store, String(slot.day_id))
+  const index = slots.findIndex((row) => row.id === slotId)
+  if (index <= 0) throw new Error('Ushtrimi i parë i ditës nuk ka të mëparshëm.')
+  const previous = slots[index - 1]
+  const mates = await groupMates(store, previous)
+  if (mates.includes(slotId)) return
+  const own = await groupMates(store, slot)
+  if (mates.length + own.length > MAX_GROUP_SIZE) throw new Error('Një superset ose qark ka deri në 4 ushtrime.')
+  let group = groupOf(previous)
+  if (group === null || mates.length < 2) {
+    const used = new Set(slots.map(groupOf).filter((value): value is number => value !== null))
+    group = Array.from({ length: MAX_GROUP_NUMBER }, (_, number) => number + 1).find((number) => !used.has(number)) ?? null
+    if (group === null) throw new Error('Dita ka shumë grupe.')
+    await store.put('program_slots', { id: previous.id, superset_group: group })
+  }
+  for (const id of own) await store.put('program_slots', { id, superset_group: group, rest_seconds: previous.rest_seconds })
+  await normalizeSupersets(store, String(slot.day_id))
+}
+
+/** "Shkëpute": sloti del nga grupi; ai që mbetet vetëm bëhet ushtrim vetëm. */
+export async function unlinkSlot(store: LocalStore, slotId: string) {
+  const slot = await store.get('program_slots', slotId)
+  if (!slot) return
+  await store.put('program_slots', { id: slotId, superset_group: null })
+  await normalizeSupersets(store, String(slot.day_id))
 }
 
 /** Treguesi i programit drejt një blloku dhe një dite që ekzistojnë (pas shtimit ose heqjes së tyre). */
@@ -74,6 +174,7 @@ export async function duplicateProgram(store: LocalStore, programId: string, nam
       sets: slot.sets,
       rest_seconds: slot.rest_seconds,
       notes: slot.notes ?? null,
+      superset_group: slot.superset_group ?? null,
     })
     slotIds.set(slot.id, created.id)
   }
@@ -195,7 +296,7 @@ export async function addSlot(
   const day = await store.get('program_days', dayId)
   if (!day) throw new Error('Dita nuk gjendet.')
   const position = (await store.where('program_slots', 'day_id', dayId)).length
-  return (
+  const id = (
     await store.put('program_slots', {
       program_id: day.program_id,
       day_id: dayId,
@@ -205,15 +306,22 @@ export async function addSlot(
       rest_seconds: slot.restSeconds,
     })
   ).id
+  await normalizeSupersets(store, dayId)
+  return id
 }
 
 export async function updateSlot(store: LocalStore, slotId: string, changes: { exerciseId?: string; sets?: number; restSeconds?: number }) {
-  await store.put('program_slots', {
+  const slot = await store.put('program_slots', {
     id: slotId,
     ...(changes.exerciseId ? { exercise_id: changes.exerciseId } : {}),
     ...(changes.sets ? { sets: changes.sets } : {}),
     ...(changes.restSeconds !== undefined ? { rest_seconds: changes.restSeconds } : {}),
   })
+  // Pushimi pas raundit është i gjithë grupit (V110): ruhet i njëjtë te çdo slot i tij.
+  if (changes.restSeconds === undefined) return
+  for (const mate of await groupMates(store, slot)) {
+    if (mate !== slotId) await store.put('program_slots', { id: mate, rest_seconds: changes.restSeconds })
+  }
 }
 
 export async function moveSlot(store: LocalStore, slotId: string, direction: -1 | 1) {
@@ -225,6 +333,7 @@ export async function moveSlot(store: LocalStore, slotId: string, direction: -1 
   if (target < 0 || target >= ordered.length) return
   ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
   await renumber(store, 'program_slots', ordered)
+  await normalizeSupersets(store, String(slot.day_id))
 }
 
 export async function removeSlot(store: LocalStore, slotId: string) {
@@ -234,6 +343,7 @@ export async function removeSlot(store: LocalStore, slotId: string) {
   await store.remove('program_slots', slotId)
   const rest = (await store.where('program_slots', 'day_id', String(slot.day_id))).sort(byPosition)
   await renumber(store, 'program_slots', rest)
+  await normalizeSupersets(store, String(slot.day_id))
 }
 
 export type RuleScope = Scope
@@ -310,6 +420,11 @@ const BASE_FIELDS = ['exerciseId', 'sets', 'restSeconds'] as const
  * (dhe hiqen nga rregulli pa bllok e pa javë, që të mos e mbulojnë); çdo gjë tjetër bëhet rregull.
  */
 export async function editSlot(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
+  // Pushimi i një sloti në grup ndryshon gjithë grupin (V110), në të njëjtin nivel.
+  if (fields.restSeconds !== undefined && (scope.blockId !== null || scope.week !== null)) {
+    const slot = await store.get('program_slots', slotId)
+    if (slot) for (const mate of await groupMates(store, slot)) if (mate !== slotId) await setRule(store, mate, scope, { restSeconds: fields.restSeconds })
+  }
   if (scope.blockId !== null || scope.week !== null) return setRule(store, slotId, scope, fields)
   const base = Object.fromEntries(BASE_FIELDS.filter((key) => fields[key] !== undefined && fields[key] !== null).map((key) => [key, fields[key]]))
   if (Object.keys(base).length > 0) {
@@ -446,6 +561,7 @@ export async function insertProgramParts(
       exercise_id: exerciseIds.get(slot.exerciseId),
       sets: slot.sets,
       rest_seconds: slot.restSeconds,
+      superset_group: slot.supersetGroup ?? null,
     })),
   )
   const slotId = new Map(definition.slots.map((slot, index) => [slot.id, slotRows[index].id]))
@@ -508,6 +624,7 @@ export async function reorderSlots(store: LocalStore, dayId: string, slotIds: st
     'program_slots',
     slotIds.map((id) => byId.get(id)!),
   )
+  await normalizeSupersets(store, dayId)
 }
 
 /** Kopje e ditës në fund të programit, me ushtrimet dhe rregullat e tyre. */
@@ -527,6 +644,7 @@ export async function copyDay(store: LocalStore, dayId: string, name: string): P
       sets: slot.sets,
       rest_seconds: slot.rest_seconds,
       notes: slot.notes ?? null,
+      superset_group: slot.superset_group ?? null,
     })),
   )
   const slotIds = new Map(slots.map((slot, index) => [slot.id, created[index].id]))
@@ -629,7 +747,12 @@ export interface EditorSlot {
   libraryId: string | null
   sets: number
   restSeconds: number
+  /** Numri i grupit të superset-it ose qarkut (V110); null kur ushtrimi është vetëm. */
+  supersetGroup: number | null
 }
+
+/** Grupi dhe vendi i çdo sloti të ditës që është në superset ose qark (V110); slotet vetëm nuk janë te harta. */
+export const daySupersetPlaces = (slots: EditorSlot[]) => supersetPlaces(slots.map((slot, position) => ({ ...slot, position })), (slot) => slot.id)
 
 export interface EditorDay {
   id: string
@@ -690,6 +813,7 @@ export async function programEditor(store: LocalStore, programId: string): Promi
         libraryId: exercises[slot.exerciseId]?.libraryId ?? null,
         sets: slot.sets,
         restSeconds: slot.restSeconds,
+        supersetGroup: slot.supersetGroup ?? null,
       })),
     })),
     startsOn,

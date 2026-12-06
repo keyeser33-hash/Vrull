@@ -1,4 +1,4 @@
-import { type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from './next-set'
+import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from './next-set'
 import type { PlannedSlot, SessionPlan } from './types'
 
 // Vlerat e propozuara të setit të radhës (V2-E1-07), të përbashkëta për ekranin e seancës dhe
@@ -76,5 +76,19 @@ describe('segmenti që pret', () => {
     const drop = logged({ slotId: 'bench', setNumber: 4, weightKg: 70, reps: 6, technique: 'drop_set' })
     expect(segmentDefaults(drop, 50)).toMatchObject({ weightKg: 50, reps: 2 })
     expect(segmentDefaults(drop, null)).toMatchObject({ weightKg: 70 })
+  })
+})
+
+describe('seti i fundit i slotit pas "Vetëm sot" (V111)', () => {
+  it('setet e ushtrimit të vjetër nuk japin peshën e ushtrimit të ri', () => {
+    const sets = [logged({ slotId: 'bench', setNumber: 1, exerciseId: 'bench-ex', weightKg: 100 }), logged({ slotId: 'bench', setNumber: 2, exerciseId: 'bench-ex', weightKg: 100 })]
+    const swapped = { ...bench, exerciseId: 'db-bench-ex' }
+    expect(lastInSlot(sets, swapped)).toBeUndefined()
+    expect(setDefaults(swapped, lastInSlot(sets, swapped), null).weightKg).toBe(0)
+    expect(lastInSlot(sets, bench)?.setNumber).toBe(2)
+  })
+
+  it('setet pa ushtrim (të simuluara) mbeten të slotit', () => {
+    expect(lastInSlot([logged({ slotId: 'bench', setNumber: 1 })], bench)?.setNumber).toBe(1)
   })
 })

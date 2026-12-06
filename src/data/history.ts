@@ -18,6 +18,10 @@ import {
 import { lighterSessions } from './lighter-day'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
+import type { CardioEntry } from './cardio'
+import { toCardioEntry } from './cardio'
+import { mondayOf } from '@/progress/weekly-goals'
+import { shiftDate } from '@/lib/calendar'
 import { programModel, trainingHistory } from './training'
 import { numberOrNull } from '@/lib/number'
 
@@ -66,6 +70,8 @@ export interface HistoryWeek {
   done: number
   days: number
   sessions: HistorySession[]
+  /** Kardio e javës së programit (V112): nga dita ku nis java deri para javës tjetër. */
+  cardio: CardioEntry[]
 }
 
 export interface HistoryOverview {
@@ -77,6 +83,8 @@ export interface HistoryOverview {
   /** Dita e javës kur nis java e programit: 0 = e diel … 6 = e shtunë. */
   weekStart: number
   weeks: HistoryWeek[]
+  /** Kardio e javëve pa stërvitje të mbyllur, sipas javës kalendarike (hëna), nga më e reja. */
+  cardioWeeks: { monday: string; entries: CardioEntry[] }[]
   /** Seancat dhe rekordet e çdo date, për kalendarin e muajit. */
   byDate: Record<string, { sessions: number; records: number }>
 }
@@ -153,6 +161,27 @@ function toSession(row: LocalRow, data: Context): HistorySession {
 
 const completed = (row: LocalRow) => row.status === 'completed' && Boolean(row.ended_at)
 
+const dayOfWeek = (date: string) => new Date(`${date}T12:00:00`).getDay()
+
+/**
+ * Kardio te java e programit ku bie (V112): java nis te dita `weekStart` e seancës së parë të saj dhe vazhdon 7 ditë.
+ * Ato që nuk bien te asnjë javë me stërvitje kthehen sipas javës kalendarike (hëna).
+ */
+function attachCardio(weeks: HistoryWeek[], entries: CardioEntry[], weekStart: number): HistoryOverview['cardioWeeks'] {
+  const windows = weeks.map((week) => {
+    const first = week.sessions.map((session) => session.date).sort()[0]
+    const start = shiftDate(first, -((dayOfWeek(first) - weekStart + 7) % 7))
+    return { week, start, end: shiftDate(start, 7) }
+  })
+  const orphans = new Map<string, CardioEntry[]>()
+  for (const entry of [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.loggedAt.localeCompare(b.loggedAt))) {
+    const hit = windows.find((window) => entry.date >= window.start && entry.date < window.end)
+    if (hit) hit.week.cardio.push(entry)
+    else orphans.set(mondayOf(entry.date), [...(orphans.get(mondayOf(entry.date)) ?? []), entry])
+  }
+  return [...orphans].map(([monday, list]) => ({ monday, entries: list })).sort((a, b) => b.monday.localeCompare(a.monday))
+}
+
 /** Seancat e mbyllura sipas javës së programit, për ekranin Historiku. */
 export async function historyOverview(store: LocalStore): Promise<HistoryOverview> {
   const data = await context(store)
@@ -171,6 +200,7 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
       done: list.length,
       days: newest.programId ? (data.days.get(newest.programId)?.length ?? 0) : 0,
       sessions: list,
+      cardio: [],
     }
   })
   const byDate: HistoryOverview['byDate'] = {}
@@ -183,12 +213,15 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
   const [state] = activeId ? await store.where('program_state', 'program_id', activeId) : []
   // Java e programit nis ditën kur nisi programi (Shortcut to Size: e diela e Javës 0).
   const startedAt = (state?.started_at as string | null | undefined) ?? sessions.map((session) => session.startedAt).filter(Boolean).sort()[0] ?? null
+  const weekStart = startedAt ? new Date(startedAt).getDay() : 1
+  const cardioWeeks = attachCardio(weeks, (await store.all('cardio_logs')).map(toCardioEntry), weekStart)
   return {
     programName: activeId ? (programs.get(activeId) ?? null) : null,
     total: sessions.length,
     first: dates[0] ?? null,
-    weekStart: startedAt ? new Date(startedAt).getDay() : 1,
+    weekStart,
     weeks,
+    cardioWeeks,
     byDate,
   }
 }

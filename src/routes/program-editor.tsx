@@ -22,6 +22,7 @@ import {
   createFromTemplate,
   deleteProgram,
   discardEmptyDrafts,
+  daySupersetPlaces,
   duplicateProgram,
   editSlot,
   moveBlock,
@@ -709,6 +710,8 @@ interface SlotItem {
   libraryId: string | null
   summary: string
   notes: string[]
+  /** "Superset A · 1 nga 2" kur sloti është në grup (V110). */
+  group: string | null
 }
 
 export function DayEditorPage() {
@@ -728,6 +731,7 @@ export function DayEditorPage() {
   const only = view.days.length === 1
   const dayName = programDayName(t, day.name)
   const base = { blockId: null, week: null }
+  const places = daySupersetPlaces(day.slots)
   const items: SlotItem[] = day.slots.map((slot, position) => {
     const at = (blockId: string | null) => {
       const rules = slotRules(view.engine, slot.id, blockId ? { blockId, week: null } : base)
@@ -746,7 +750,11 @@ export function DayEditorPage() {
       const summary = [own.exercise !== program.exercise ? own.exercise : null, short.join(' · ')].filter(Boolean).join(' · ')
       return [t('builder.day.inBlock', { block: programBlockName(t, block.name), summary })]
     })
-    return { id: slot.id, name: `${fmt.number(position + 1)} · ${slot.name}`, exercise: slot.name, libraryId: slot.libraryId, summary: program.text, notes }
+    const place = places.get(slot.id)
+    const group = place
+      ? t('superset.place', { name: t(`superset.name.${place.group.kind}`, { letter: place.group.letter }), index: place.index + 1, size: place.group.keys.length })
+      : null
+    return { id: slot.id, name: `${fmt.number(position + 1)} · ${slot.name}`, exercise: slot.name, libraryId: slot.libraryId, summary: program.text, notes, group }
   })
   const plan = view.plan(view.blocks[0].id, 1, day.id)
   const meta = [
@@ -1003,6 +1011,8 @@ function SlotList({ items, to, onReorder }: { items: SlotItem[]; to: (slotId: st
               className={cn(
                 'relative flex min-h-[76px] items-center rounded-lg border',
                 lifted ? 'z-10 border-foreground bg-surface-2' : 'border-surface-border bg-surface',
+                // Vija anash e grupit (V110): superset-i ose qarku.
+                item.group && 'border-l-2 border-l-ember-text',
                 drag && !dragging && 'transition-transform duration-200 ease-out',
               )}
             >
@@ -1034,6 +1044,7 @@ function SlotList({ items, to, onReorder }: { items: SlotItem[]; to: (slotId: st
               <Link to={to(id)} draggable={false} className={cn('flex min-h-[74px] min-w-0 flex-1 items-center gap-3 py-2 pr-3', focusRing)}>
                 <ExercisePhoto libraryId={item.libraryId} size="square" ground="card" className="size-14 rounded-sm" />
                 <span className="flex min-w-0 flex-1 flex-col">
+                  {item.group ? <span className="type-caption text-ember-text tabular-nums">{item.group}</span> : null}
                   <span className="type-body-strong break-words">{item.name}</span>
                   <span className="type-caption text-muted-foreground tabular-nums">{item.summary}</span>
                   {item.notes.map((note) => (
