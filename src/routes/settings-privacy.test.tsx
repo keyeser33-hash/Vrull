@@ -26,6 +26,18 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Çfarë shohin miqtë' }).parentElement).toHaveTextContent('nuk shihen kurrë')
     const ai = screen.getByRole('heading', { level: 2, name: 'Çfarë i dërgohet AI-së dhe kur' }).parentElement as HTMLElement
     for (const what of ['kutia e ushqimit', 'fotoja e ushqimit', 'PDF-ja e programit', 'trajnerit', 'Anthropic']) expect(ai).toHaveTextContent(what)
+    // Health Connect (V125): çfarë lexohet dhe pse, çfarë shkruhet, ku mbeten të dhënat.
+    const health = screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement as HTMLElement
+    for (const what of ['hapat (për Sot dhe Progresin)', 'gjumin (për check-in-in e mëngjesit)', 'zemrën në qetësi (për gatishmërinë)', 'shkruan stërvitjet', 'mbeten në telefon', 'nuk i shohin miqtë, AI-ja ose mentori', 'cilësimet e Health Connect'])
+      expect(health).toHaveTextContent(what)
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      'Çfarë ruhet dhe ku',
+      'Çfarë shohin miqtë',
+      'Çfarë i dërgohet AI-së dhe kur',
+      'Health Connect',
+      'Reklama dhe ndjekje',
+      'Të dhënat e tua',
+    ])
     expect(screen.getByRole('heading', { level: 2, name: 'Reklama dhe ndjekje' }).parentElement).toHaveTextContent('Asnjë reklamë dhe asnjë ndjekje')
     const links = screen.getByRole('region', { name: 'Të dhënat e tua' })
     expect(within(links).getByRole('link', { name: /Eksporto të dhënat/ })).toHaveAttribute('href', '/cilesimet/llogaria')
@@ -38,6 +50,7 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'What friends see' }).parentElement).toHaveTextContent('never shown')
     expect(screen.getByRole('heading', { level: 2, name: 'What is sent to the AI and when' }).parentElement).toHaveTextContent('Anthropic')
+    expect(screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement).toHaveTextContent('stays on your phone')
     expect(screen.getByRole('link', { name: /Delete account/ })).toHaveAttribute('href', '/cilesimet/llogaria')
   })
 })

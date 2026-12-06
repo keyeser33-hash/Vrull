@@ -4,6 +4,7 @@ import { foodDate } from '@/nutrition/food-day'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
+import { trainingSaved } from './training-saved'
 
 // Kardio (V112, SPEC §0.3k): ecje, vrapim, biçikletë dhe të tjera, të shënuara më vete (nuk janë sete dhe nuk hyjnë
 // te vëllimi). Rreshtat: `cardio_logs` me datën e ditës së ushqimit (V46), të sinkronizuar. Kaloritë nuk llogariten.
@@ -82,6 +83,8 @@ export async function addCardio(store: LocalStore, date: string, input: CardioIn
     intensity: checked.intensity,
     logged_at: at.toISOString(),
   })
+  // Health Connect (V126): pas ruajtjes, pa e pritur.
+  trainingSaved({ kind: 'cardio', entry: toCardioEntry(row) })
   return row.id
 }
 
@@ -89,7 +92,9 @@ export async function addCardio(store: LocalStore, date: string, input: CardioIn
 export async function updateCardio(store: LocalStore, id: string, input: CardioInput): Promise<boolean> {
   const checked = checkCardio(input)
   if (!checked || !(await store.get('cardio_logs', id))) return false
-  await store.put('cardio_logs', { id, kind: checked.kind, minutes: checked.minutes, distance_km: checked.distanceKm, intensity: checked.intensity })
+  const row = await store.put('cardio_logs', { id, kind: checked.kind, minutes: checked.minutes, distance_km: checked.distanceKm, intensity: checked.intensity })
+  // E njëjta id: Health Connect përditëson rreshtin që shkroi më parë.
+  trainingSaved({ kind: 'cardio', entry: toCardioEntry(row) })
   return true
 }
 

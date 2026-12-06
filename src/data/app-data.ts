@@ -52,6 +52,9 @@ import type { ExportFile } from './export'
 import { type RestoreResult, restoreExport } from './restore'
 import { createReleaseRemote } from './releases'
 import { nativeUpdater } from '@/lib/app-updater-native'
+import { healthPlugin } from '@/health/native'
+import { writeTrainingToHealth } from '@/health/training-writer'
+import { onTrainingSaved } from './training-saved'
 
 // Të dhënat e app-it: sesioni, një bazë lokale, një store për shkrimet, një sinkronizim me
 // Supabase. Ekranet lexojnë dhe shkruajnë vetëm përmes `store`; asnjë ekran nuk pret rrjetin.
@@ -101,6 +104,10 @@ export const scheduler = createSyncScheduler({
 })
 
 export const currentUserId = userId
+
+// Health Connect (V126): "Mbyll stërvitjen" dhe kardio shkruhen te Health Connect kur leja e shkrimit është dhënë;
+// në web asgjë. Pika e vetme e injektimit: `onTrainingSaved`; shkrimi nuk e pret dhe nuk e ndal ruajtjen.
+onTrainingSaved((event) => writeTrainingToHealth(healthPlugin(), store, event))
 
 let started = false
 
