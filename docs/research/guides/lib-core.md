@@ -29,3 +29,10 @@ Burimet: Stoppani Ab and Core Workouts, NASM Best Abs Exercises, NASM Red Flags.
 - NASM faqja "dead bug" në `nasm.org/exercise-library` (u hap versioni te `www.nasm.org/resource-center/...`); ACE dead bug (client_error).
 - NASM/ACE për cable crunch dhe hanging leg raise: nuk u gjetën.
 - Escamilla 2006 (JOSPT 36(2):45-57): abstrakti u lexua vetëm në përmbledhje; nuk u përdor.
+
+## Ndreqjet pas kontrollit (06.12.2026)
+
+Kontrolluesi `vrull-reviewer` hapi lidhjet e këshillave dhe të sigurisë dhe një pjesë të të tjerave. Ndreqjet:
+
+- Dead Bug: hiqet "bëj lëvizje më të vogël" (pa burim).
+- Hanging Leg Raise: rreshti i vrullit thotë se NASM e jep te ngritja e gjunjëve.

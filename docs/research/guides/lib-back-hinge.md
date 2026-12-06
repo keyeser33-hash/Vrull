@@ -54,3 +54,12 @@ Shënim ndershmërie. WebFetch kthen përmbledhje, jo tekst fjalë për fjalë; 
 - NASM sumo deadlift, NASM barbell bent over row, ACE technique series deadlift (Pete McCall, 2015): client_error.
 - NSCA Standards 3.2 u hap (spotting për pesha mbi trup); nuk përmend deadlift-in, ndaj nuk u përdor.
 - Videot nuk u përdorën.
+
+## Ndreqjet pas kontrollit (06.12.2026)
+
+Kontrolluesi `vrull-reviewer` hapi lidhjet e këshillave dhe të sigurisë dhe një pjesë të të tjerave. Ndreqjet:
+
+- Barbell Deadlift: "ngre kraharorin" → "shpina neutrale dhe e sheshtë".
+- Sumo Deadlift: hiqen thembrat dhe "afër këmbëve" (Stoppani nuk i thotë për sumo-n) dhe dy gabimet e NASM-it për ngarkesën dhe vrullin; shtohet qëndrimi i gjerë sipas Stoppanit.
+- Stiff-Legged Dumbbell Deadlift: rreshti i parë thotë hapur se udhëzuesi ndjek Romanian deadlift me dumbbell të NASM-it (si edhe përshkrimi i bibliotekës: gjunjë pak të përkulur, "bending at the waist").
+- Bent Over Barbell Row: gabimet thonë "ACE e përshkruan me…", jo se ACE i rendit si gabime.

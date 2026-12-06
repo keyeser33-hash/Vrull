@@ -88,8 +88,8 @@
             "en": "Cutting the top of the range to lift more weight: Brown says many lifters lose 10–15% of the end range."
           },
           {
-            "sq": "Ta bësh ushtrimin vetëm me sete të rënda: Brown e ka gjetur më efektiv me 8–12 përsëritje.",
-            "en": "Using it only for heavy work: Brown has found it works better in the 8–12 rep range."
+            "sq": "Ijët që nuk arrijnë lart: Brown kërkon që ijët të jenë paralel me dyshemenë, me gluteët të shtrënguar.",
+            "en": "Hips that stop short at the top: Brown asks for your hips to be parallel to the floor with your glutes squeezed."
           },
           {
             "sq": "Harku i belit në vend të ijës: dhimbja e belit shpesh vjen nga shtrirja e tepërt e shtyllës.",
@@ -115,8 +115,8 @@
         {
           "who": "Contreras dhe kolegët, 2015 · Journal of Applied Biomechanics",
           "text": {
-            "sq": "Në 13 gra të stërvitura, me peshë të vlerësuar për 10 përsëritje, hip thrust-i dha aktivitet EMG më të lartë se squat-i në pjesën e sipërme dhe të poshtme të gluteus maximus dhe te biceps femoris. Autorët thonë se studimet afatgjata duhen për të parë nëse kjo sjell rritje.",
-            "en": "In 13 trained women using estimated 10-rep-max loads, the hip thrust gave higher EMG activity than the back squat in the upper and lower gluteus maximus and the biceps femoris. The authors say longitudinal studies are needed to show whether this brings gains."
+            "sq": "Në 13 gra të stërvitura, me peshë të vlerësuar për 10 përsëritje, hip thrust-i dha aktivitet EMG më të lartë se squat-i në pjesën e sipërme dhe të poshtme të gluteus maximus dhe te biceps femoris. Autorët thonë se studimet afatgjata duhen për të parë nëse kjo sjell më shumë forcë.",
+            "en": "In 13 trained women using estimated 10-rep-max loads, the hip thrust gave higher EMG activity than the back squat in the upper and lower gluteus maximus and the biceps femoris. The authors say longitudinal studies are needed to show whether this leads to greater strength."
           },
           "sources": [
             "contreras15"
@@ -135,8 +135,8 @@
         {
           "who": "Neto dhe kolegët, 2020 · Journal of Sports Science & Medicine",
           "text": {
-            "sq": "Rishikim sistematik me 16 studime: aktivizimi i gluteus maximus ishte më i larti te hapat mbi stol (step-up), pastaj deadlift-i, hip thrust-i, hapat përpara dhe squat-i.",
-            "en": "A systematic review of 16 studies: gluteus maximus activation was highest in step-up variations, followed by deadlifts, hip thrusts, lunges and squats."
+            "sq": "Rishikim sistematik me 16 studime: aktivizimi i gluteus maximus ishte më i larti te hapat mbi stol (step-up), pastaj te ushtrime me ngarkesë si deadlift, hip thrust, lunge dhe squat.",
+            "en": "A systematic review of 16 studies: gluteus maximus activation was highest in step-up variations, then in loaded exercises such as deadlifts, hip thrusts, lunges and squats."
           },
           "sources": [
             "neto20"
@@ -146,8 +146,8 @@
       "safety": {
         "items": [
           {
-            "sq": "Mësoje lëvizjen me peshë të lehtë dhe jastëk të fortë nën shufër; mos e kalo amplitudën për të ngritur më shumë.",
-            "en": "Learn the movement with a light load and a firm pad under the bar; don't sacrifice range of motion to lift more."
+            "sq": "Vër jastëk ose peshqir nën shufër dhe mos e shkurto amplitudën për të ngritur më shumë.",
+            "en": "Put a pad or towel under the bar and do not cut the range of motion to lift more."
           },
           {
             "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin; ndalo edhe kur ka mpirje, ndjesi që rrezaton ose marramendje, dhe kërko vlerësim mjekësor.",
@@ -189,143 +189,6 @@
         "neto20": {
           "label": "Neto dhe kolegët, 2020, Journal of Sports Science & Medicine",
           "url": "https://pubmed.ncbi.nlm.nih.gov/32132843/",
-          "checked": "2026-12-06"
-        }
-      }
-    },
-    {
-      "exercise": "Barbell_Glute_Bridge",
-      "tempo": {
-        "eccentricS": 2,
-        "concentricS": 1
-      },
-      "setup": {
-        "items": [
-          {
-            "sq": "Shtrihu në dysheme me gjunjët e përkulur dhe këmbët të sheshta, gjerësia e ijëve, gishtat përpara; thembrat rreth 15–20 cm nga vithet.",
-            "en": "Lie on the floor with knees bent and feet flat, hip-width apart, toes forward; heels about 15–20 cm from your glutes."
-          },
-          {
-            "sq": "Vendose shufrën mbi legen me një jastëk ose peshqir të palosur, si te hip thrust-i; NASM e përmend ngarkesën me peshë, jo shufrën posaçërisht.",
-            "en": "Roll the bar over your pelvis with a pad or folded towel, as in the hip thrust; NASM mentions weighted bridges, not the barbell specifically."
-          }
-        ],
-        "sources": [
-          "nasm_bridge",
-          "brown_ht"
-        ]
-      },
-      "steps": {
-        "items": [
-          {
-            "sq": "Forco bërthamën dhe shtrëngo lehtë glutet.",
-            "en": "Brace your core and gently contract your glutes."
-          },
-          {
-            "sq": "Ngre ijët deri sa trupi të formojë një vijë të drejtë nga gjunjët te shpatullat.",
-            "en": "Lift your hips until your body forms a straight line from knees to shoulders."
-          },
-          {
-            "sq": "Ndalo lart, me tension te glutet dhe bërthama; pastaj ule me kontroll.",
-            "en": "Pause at the top, keeping tension in the glutes and core, then lower under control."
-          }
-        ],
-        "sources": [
-          "nasm_bridge"
-        ]
-      },
-      "breathing": {
-        "items": [
-          {
-            "sq": "NASM nuk jep udhëzim për frymën; mbaje bërthamën të forcuar gjatë gjithë përsëritjes.",
-            "en": "NASM gives no breathing instruction; keep your core braced throughout the rep."
-          }
-        ],
-        "sources": [
-          "nasm_bridge"
-        ]
-      },
-      "cues": {
-        "items": [
-          {
-            "sq": "Ngritu me ijët, jo me belin",
-            "en": "Lift with hips, not back"
-          },
-          {
-            "sq": "Vijë e drejtë gjunjë-shpatull",
-            "en": "Straight line, knees to shoulders"
-          },
-          {
-            "sq": "Shtrëngo glutet lart",
-            "en": "Squeeze your glutes at the top"
-          }
-        ],
-        "sources": [
-          "nasm_bridge"
-        ]
-      },
-      "mistakes": {
-        "items": [
-          {
-            "sq": "Pjesa e pasme e kofshës merr punën: zakonisht është çështje pozicioni, afroji këmbët pak më pranë vitheve.",
-            "en": "The hamstrings take over: usually a setup issue, so move your feet slightly closer to your glutes."
-          },
-          {
-            "sq": "Shqetësim në bel nga shtrirja e tepërt e shtyllës: forco para ngritjes, mbaje shtyllën neutrale dhe shtrëngo glutet.",
-            "en": "Lower-back discomfort from excessive spinal extension: brace before lifting, keep a neutral spine and squeeze your glutes."
-          },
-          {
-            "sq": "Ngritja me belin në vend të ijëve.",
-            "en": "Lifting with the lower back instead of the hips."
-          }
-        ],
-        "sources": [
-          "nasm_bridge"
-        ]
-      },
-      "tips": [
-        {
-          "who": "NASM · Heather Cherry, NBC-HWC, CPT",
-          "text": {
-            "sq": "Për punën e rëndë me ngarkesë, lër 1–2 ditë pushim mes seancave të rënda për glutet. Teksti i përmend progresionet me njëkëmbësh, dumbbell, thes me rërë dhe peshë, jo shufrën.",
-            "en": "For heavily loaded work, leave 1–2 days of recovery between heavy glute sessions. The article lists single-leg, dumbbell, sandbag and weighted progressions, not the barbell."
-          },
-          "sources": [
-            "nasm_bridge"
-          ]
-        }
-      ],
-      "safety": {
-        "items": [
-          {
-            "sq": "Fillo me peshë të lehtë dhe jastëk nën shufër.",
-            "en": "Start light with a pad under the bar."
-          },
-          {
-            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin; ndalo edhe kur ka mpirje, ndjesi që rrezaton ose marramendje, dhe kërko vlerësim mjekësor.",
-            "en": "Sharp or sudden pain is a signal to stop the exercise; also stop with numbness, radiating sensations or dizziness, and seek a medical assessment."
-          }
-        ],
-        "sources": [
-          "brown_ht",
-          "nasm_red"
-        ]
-      },
-      "history": null,
-      "sources": {
-        "nasm_bridge": {
-          "label": "NASM, Why the glute bridge belongs in almost every client program (Cherry)",
-          "url": "https://www.nasm.org/resource-center/blog/training/why-the-glute-bridge-belongs-in-almost-every-client-program",
-          "checked": "2026-12-06"
-        },
-        "brown_ht": {
-          "label": "Brown, Lower Body Training (Human Kinetics, 2023), Barbell glute hip thrust",
-          "url": "https://us.humankinetics.com/blogs/excerpt/barbell-glute-hip-thrust",
-          "checked": "2026-12-06"
-        },
-        "nasm_red": {
-          "label": "NASM, Corrective Exercise Red Flags",
-          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
           "checked": "2026-12-06"
         }
       }

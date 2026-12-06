@@ -58,3 +58,12 @@ Asnjë burim i hapur nuk e emërton "dumbbell lunge" si ushtrim më vete. Teknik
 2. Kredencialet e Boyd (PhD, CSCS) dhe Milton vijnë vetëm nga PDF-ja e NSCA, botuesi i vetë artikullit.
 3. NASM goblet: autore Heather Cherry është Content Strategist; pranuar si organizatë (NASM).
 4. Walking lunge me shufër: pranohet NSCA Undervalued Lunge si burim për lunge-n e ecjes? Nuk e emërton.
+
+## Ndreqjet pas kontrollit (06.12.2026)
+
+Kontrolluesi `vrull-reviewer` hapi lidhjet e këshillave dhe të sigurisë dhe një pjesë të të tjerave. Ndreqjet:
+
+- Goblet Squat: hiqet "ule aq sa beli të mos rrumbullakoset"; këshillat me NASM si organizatë.
+- Dumbbell Lunges: këshilla vetëm me "Joni Boyd, PhD, CSCS · NSCA" (MS i Milton nuk u vërtetua); dumbbell-et anash "si te split squat-i i NASM-it"; gabimi i gjurit pa "këmbën".
+- Front Squat: "power rack" në vend të pinave.
+- Dumbbell Step-Ups: animi i lehtë përpara është normal; gabim është vetëm përtej vertikales.

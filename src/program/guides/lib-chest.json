@@ -54,8 +54,8 @@
             "en": "Breathe in as you lower the dumbbells, breathe out as you press them up."
           },
           {
-            "sq": "Një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
-            "en": "A repetition of 2 to 8 s is enough for muscle growth; keep the lowering under control."
+            "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+            "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the lowering under control."
           }
         ],
         "sources": [
@@ -124,8 +124,8 @@
         {
           "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Chest Workouts)",
           "text": {
-            "sq": "Stoppani shkruan se disa e shohin shtytjen me dumbbell si zgjedhje më të mirë për rritjen e muskulit, por ai preferon shufrën; ai përmend një studim ku të stërvitur e shtynin shufrën me të paktën 15% më shumë peshë se dumbbell-et.",
-            "en": "Stoppani writes that some see the dumbbell press as the better choice for muscle growth, but he prefers the barbell; he cites a study in which trained lifters pressed at least 15% more with a barbell than with dumbbells."
+            "sq": "Stoppani shkruan se disa e shohin shtytjen me dumbbell si zgjedhje më të mirë për rritjen e muskulit; kërkimi që ai përmend tregon se të stërviturit e shtynin shufrën me të paktën 15% më shumë peshë se dumbbell-et.",
+            "en": "Stoppani writes that some see the dumbbell press as the better choice for muscle growth; the research he cites shows trained lifters pressed at least 15% more with a barbell than with dumbbells."
           },
           "sources": [
             "stoppani_chest"
@@ -145,8 +145,8 @@
       "safety": {
         "items": [
           {
-            "sq": "Me pesha të rënda, përdor një rojë: ACE e quan sigurinë shumë të rëndësishme te ky ushtrim. Roja qëndron në gjysmë gjunjë ose me këmbët një para tjetrës.",
-            "en": "With heavy weights, use a spotter: ACE calls safety very important in this exercise. The spotter stands half-kneeling or in a split stance."
+            "sq": "Përdor një rojë: ACE e quan sigurinë shumë të rëndësishme te ky ushtrim.",
+            "en": "Use a spotter: ACE calls safety very important in this exercise."
           },
           {
             "sq": "Në fund të setit, jepi rojës shenjë që t'i marrë dumbbell-et.",
@@ -230,8 +230,8 @@
       "breathing": {
         "items": [
           {
-            "sq": "Ule trupin ngadalë dhe shtyje lart me kontroll; një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit.",
-            "en": "Lower your body slowly and press up with control; a repetition of 2 to 8 s is enough for muscle growth."
+            "sq": "Ule trupin ngadalë dhe shtyje lart me kontroll; një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit.",
+            "en": "Lower your body slowly and press up with control; a repetition of 2 to 8 s appears to be enough for muscle growth."
           }
         ],
         "sources": [
@@ -303,8 +303,8 @@
         {
           "who": "Marcolin dhe kolegët, 2015 · Journal of Athletic Training",
           "text": {
-            "sq": "Në një studim EMG me tetë të rritur, push-up me bazë të ngushtë (narrow) dha aktivitetin më të lartë te tricepsi dhe gjoksi; variantet forward dhe backward i ngarkuan më shumë barkun e shpinën, prandaj autorët këshillojnë kujdes me dhimbjen e belit.",
-            "en": "In an EMG study of eight adults, a push-up with a narrow base gave the highest triceps and chest activity; the forward and backward variants loaded the abdomen and back more, so the authors advise caution with low back pain."
+            "sq": "Në një studim pilot me tetë të rritur dhe pesë variante, push-up me bazë të ngushtë (narrow) dha aktivitetin më të lartë te tricepsi dhe gjoksi; variantet forward dhe backward i ngarkuan më shumë barkun e shpinën, prandaj autorët këshillojnë kujdes me dhimbjen e belit.",
+            "en": "In a pilot EMG study of eight adults and five variants, a push-up with a narrow base gave the highest triceps and chest activity; the forward and backward variants loaded the abdomen and back more, so the authors advise caution with low back pain."
           },
           "sources": [
             "marcolin"
@@ -314,8 +314,8 @@
       "safety": {
         "items": [
           {
-            "sq": "ACE e radhit ushtrimin si të nivelit mesatar dhe e fillon nga gjunjët; nëse nuk e mban dot formën e drejtë, bëje në gjunjë.",
-            "en": "ACE rates the exercise as intermediate and starts it from the knees; if you cannot hold a straight body line, do it on your knees."
+            "sq": "ACE e radhit push-up-in si ushtrim të nivelit mesatar.",
+            "en": "ACE rates the push-up as an intermediate exercise."
           },
           {
             "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
@@ -346,7 +346,7 @@
         },
         "marcolin": {
           "label": "Marcolin dhe kolegët, 2015, Journal of Athletic Training",
-          "url": "https://europepmc.org/article/MED/26488636",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4732391",
           "checked": "2026-12-06"
         }
       }
@@ -396,8 +396,8 @@
       "breathing": {
         "items": [
           {
-            "sq": "Ule trupin ngadalë dhe shtyje lart me kontroll; një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit.",
-            "en": "Lower your body slowly and press up with control; a repetition of 2 to 8 s is enough for muscle growth."
+            "sq": "Ule trupin ngadalë dhe shtyje lart me kontroll; një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit.",
+            "en": "Lower your body slowly and press up with control; a repetition of 2 to 8 s appears to be enough for muscle growth."
           }
         ],
         "sources": [
@@ -482,8 +482,8 @@
       "safety": {
         "items": [
           {
-            "sq": "ACE e radhit ushtrimin si të nivelit mesatar dhe e fillon nga gjunjët; nëse nuk e mban dot formën e drejtë, bëje në gjunjë.",
-            "en": "ACE rates the exercise as intermediate and starts it from the knees; if you cannot hold a straight body line, do it on your knees."
+            "sq": "ACE e radhit push-up-in si ushtrim të nivelit mesatar.",
+            "en": "ACE rates the push-up as an intermediate exercise."
           },
           {
             "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
@@ -558,8 +558,8 @@
       "breathing": {
         "items": [
           {
-            "sq": "Një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
-            "en": "A repetition of 2 to 8 s is enough for muscle growth; keep the lowering under control."
+            "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+            "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the lowering under control."
           }
         ],
         "sources": [
@@ -600,8 +600,8 @@
             "en": "Hands inside shoulder width with your elbows tucked in: this also moves the work to the triceps."
           },
           {
-            "sq": "Ulje më e thellë se paralelja: Stoppani këshillon të ulesh vetëm deri sa krahët e sipërm të jenë paralel me dyshemenë.",
-            "en": "Lowering past parallel: Stoppani advises lowering only until your upper arms are parallel to the floor."
+            "sq": "Ulja përtej paraleles: Stoppani këshillon të ndalesh kur krahët e sipërm janë paralel me dyshemenë.",
+            "en": "Lowering past parallel: Stoppani advises stopping when your upper arms are parallel to the floor."
           }
         ],
         "sources": [
@@ -623,8 +623,8 @@
       "safety": {
         "items": [
           {
-            "sq": "Ule vetëm deri sa krahët e sipërm të jenë paralel me dyshemenë, siç këshillon Stoppani.",
-            "en": "Lower only until your upper arms are parallel to the floor, as Stoppani advises."
+            "sq": "Stoppani këshillon të ndalesh kur krahët e sipërm janë paralel me dyshemenë.",
+            "en": "Stoppani advises stopping when your upper arms are parallel to the floor."
           },
           {
             "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",

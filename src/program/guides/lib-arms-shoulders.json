@@ -84,8 +84,8 @@
       "mistakes": {
         "items": [
           {
-            "sq": "Harkimi i shpinës për të ngritur peshën: ngarkon belin dhe muskuli punon më pak.",
-            "en": "Arching your back to lift the weight: it loads the lower back and the muscle works less."
+            "sq": "Harkimi i shpinës për të ngritur peshën.",
+            "en": "Arching your back to lift the weight."
           },
           {
             "sq": "Bërrylat që shkojnë përpara ose ngritja e shpatullave: puna kalon te shpatulla.",
@@ -243,8 +243,8 @@
             "en": "Bending your wrists under load."
           },
           {
-            "sq": "Bërrylat që shkojnë përpara dhe e kthejnë lëvizjen në ngritje me shpatull.",
-            "en": "Elbows drifting forward, turning the curl into a shoulder raise."
+            "sq": "Bërrylat që shkojnë përpara.",
+            "en": "Elbows drifting forward."
           }
         ],
         "sources": [
@@ -464,8 +464,8 @@
       "steps": {
         "items": [
           {
-            "sq": "Nxirre frymën dhe shtyj dumbbell-et lart së bashku derisa bërrylat të drejtohen; mos e harko belin. Bërrylat pak përpara trupit mund të jenë më të rehatshëm.",
-            "en": "Breathe out and press the dumbbells up together until your elbows are straight; do not arch your lower back. Elbows slightly in front of you can feel more comfortable."
+            "sq": "Nxirre frymën dhe shtyj dumbbell-et lart së bashku derisa krahët të shtrihen; mos e harko belin. ACE i shtrin bërrylat plotësisht, Stoppani ndalon pak para bllokimit: shtrije pa e përplasur bërrylin.",
+            "en": "Breathe out and press the dumbbells up together until your arms are extended; do not arch your lower back. ACE extends the elbows fully, Stoppani stops just short of lockout: extend without snapping the elbow."
           },
           {
             "sq": "Merr frymë dhe ule dumbbell-et ngadalë duke përkulur bërrylat, me trupin të fortë; mundohu t'i tërheqësh poshtë me latet, jo t'i lësh të bien.",
@@ -473,7 +473,8 @@
           }
         ],
         "sources": [
-          "ace_seated"
+          "ace_seated",
+          "st_press"
         ]
       },
       "breathing": {
@@ -532,8 +533,8 @@
             "en": "Sliding your hips forward and leaning back: the press becomes an incline press and the work shifts to the front of the shoulder."
           },
           {
-            "sq": "Bllokimi i bërrylave lart.",
-            "en": "Locking your elbows at the top."
+            "sq": "Përplasja e bërrylave në bllokim lart.",
+            "en": "Snapping your elbows into lockout at the top."
           },
           {
             "sq": "Lënia e dumbbell-eve të bien pa kontroll gjatë uljes.",
@@ -560,8 +561,8 @@
       "safety": {
         "items": [
           {
-            "sq": "ACE thotë se roja ka rëndësi në këtë ushtrim; nëse s'ke rojë, zgjidh një peshë që e kontrollon vetë gjatë gjithë setit.",
-            "en": "ACE says spotting is important in this exercise; with no spotter, choose a weight you can control yourself for the whole set."
+            "sq": "ACE thotë se roja është e rëndësishme për sigurinë në këtë ushtrim; nëse s'ke rojë, zgjidh një peshë që e kontrollon vetë gjatë gjithë setit.",
+            "en": "ACE says spotting is important for safety in this exercise; with no spotter, choose a weight you can control yourself for the whole set."
           },
           {
             "sq": "Stoli nuk thith goditjet; Stoppani thotë se me probleme në bel presat në këmbë janë më të sigurta.",
@@ -612,16 +613,16 @@
       "setup": {
         "items": [
           {
-            "sq": "Vër shufrën në raft afër lartësisë së shpatullave. Kap shufrën pak më gjerë se shpatullat.",
-            "en": "Set a barbell in a rack at about shoulder height. Grip the bar a little wider than your shoulders."
+            "sq": "Vër shufrën në raft afër lartësisë së shpatullave. Kap shufrën afërsisht sa gjerësia e shpatullave.",
+            "en": "Set a barbell in a rack at about shoulder height. Grip the bar at about shoulder width."
           },
           {
             "sq": "Futu nën shufër, lëre mbi pjesën e sipërme të shpatullave me bërrylat përpara, hap një hap mbrapa dhe qëndro i drejtë e i gjatë.",
             "en": "Dip under the bar, let it rest across the tops of your shoulders with your elbows pointing forward, step back and stand tall."
           },
           {
-            "sq": "Mbaji gjunjët pak të përkulur, që këmbët ta thithin ngarkesën, jo beli.",
-            "en": "Keep a slight bend in your knees so your legs, not your lower back, absorb the load."
+            "sq": "Mbaji gjunjët pak të përkulur.",
+            "en": "Keep a slight bend in your knees."
           },
           {
             "sq": "Tërhiq shpatullat bashkë dhe shtrëngo latet për të stabilizuar nyjen.",
@@ -700,8 +701,8 @@
             "en": "Locking your elbows at the top."
           },
           {
-            "sq": "Gjunjët të bllokuar dhe harkimi i belit, që ngarkon shtyllën kurrizore.",
-            "en": "Locked knees and an arched lower back, which loads your spine."
+            "sq": "Gjunjët të bllokuar: Stoppani i mban pak të përkulur.",
+            "en": "Locked knees: Stoppani keeps them slightly bent."
           }
         ],
         "sources": [
@@ -712,8 +713,8 @@
         {
           "who": "Jim Stoppani, PhD · autori i Shortcut to Size",
           "text": {
-            "sq": "Presa në këmbë angazhon më shumë bark dhe është më e mirë për belin se ajo ulur. Bërrylat mund të qëndrojnë pak përpara trupit, sepse shufra duhet ta kalojë kokën.",
-            "en": "The standing press works your core more and is better for your lower back than the seated version. Your elbows can stay slightly in front of your body, because the bar has to clear your head."
+            "sq": "Presa në këmbë angazhon më shumë bark dhe është më e mirë për belin se ajo ulur. Mbaji bërrylat pak përpara trupit: kur shkojnë shumë pas, rëndohet nyja e shpatullës.",
+            "en": "The standing press works your core more and is better for your lower back than the seated version. Keep your elbows slightly in front of your body: when they go too far back, you compromise your shoulder joint."
           },
           "sources": [
             "st_press"
@@ -723,12 +724,12 @@
       "safety": {
         "items": [
           {
-            "sq": "Mësoje lëvizjen me shufër të lehtë; ACE e vlerëson ushtrimin si të avancuar dhe sugjeron të ta kontrollojë formën një profesionist.",
-            "en": "Learn the movement with a light bar; ACE rates it advanced and suggests a qualified professional check your form."
+            "sq": "ACE e vlerëson këtë ushtrim si të avancuar.",
+            "en": "ACE rates this exercise as advanced."
           },
           {
-            "sq": "Përdor një raft me mbajtëse sigurie dhe mos e shtyj peshën nëse nuk e kontrollon.",
-            "en": "Use a rack with safety catches and do not press a weight you cannot control."
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
           }
         ],
         "sources": [
@@ -862,10 +863,6 @@
           {
             "sq": "Peshë aq e rëndë sa prish formën ose e shkurton lëvizjen.",
             "en": "A weight so heavy that it ruins your form or shortens the range of motion."
-          },
-          {
-            "sq": "Përdorimi i vrullit në vend të kontrollit.",
-            "en": "Using momentum instead of control."
           }
         ],
         "sources": [
@@ -944,16 +941,15 @@
       "setup": {
         "items": [
           {
-            "sq": "Mbaj nga një dumbbell në çdo dorë dhe përkulu përpara nga ijët me gjunjët pak të përkulur, shpinën të drejtë e të sheshtë.",
-            "en": "Hold a dumbbell in each hand and hinge forward at the hips with a slight bend in your knees, keeping your back straight and flat."
+            "sq": "Rregullo stolin në pjerrësi 45–60° dhe shtrihu me kraharorin mbi të, me një dumbbell në çdo dorë.",
+            "en": "Set a bench to a 45–60° incline and lie chest-down on it with a dumbbell in each hand."
           },
           {
-            "sq": "Krahët varen nën shpatulla, bërrylat pak të përkulur, pëllëmbët nga njëra-tjetra. Forco barkun.",
+            "sq": "Krahët varen poshtë shpatullave, bërrylat pak të përkulur, pëllëmbët nga njëra-tjetra. Forco barkun.",
             "en": "Let your arms hang below your shoulders with your elbows slightly bent and your palms facing each other. Brace your core."
           }
         ],
         "sources": [
-          "ace_row",
           "ace_rev"
         ]
       },
@@ -996,8 +992,8 @@
       "cues": {
         "items": [
           {
-            "sq": "Shpina e sheshtë",
-            "en": "Keep your back flat"
+            "sq": "Kraharori mbi stol",
+            "en": "Chest on the bench"
           },
           {
             "sq": "Ngri anash, jo prapa",
@@ -1008,12 +1004,11 @@
             "en": "Squeeze your shoulder blades"
           },
           {
-            "sq": "Lëviz me kontroll, pa vrull",
-            "en": "Controlled, no swinging"
+            "sq": "Lëviz me kontroll",
+            "en": "Move with control"
           }
         ],
         "sources": [
-          "ace_row",
           "ace_rev"
         ]
       },
@@ -1024,8 +1019,8 @@
             "en": "Raising the dumbbells behind the line of your ears: the work shifts to the lats."
           },
           {
-            "sq": "Peshë aq e rëndë sa e lëkund trupin.",
-            "en": "A weight so heavy that you swing your body."
+            "sq": "Ngritja me vrull: ACE kërkon lëvizje të kontrolluar.",
+            "en": "Using momentum: ACE asks for controlled movement."
           },
           {
             "sq": "Harkimi i shpinës.",
@@ -1051,22 +1046,21 @@
       "safety": {
         "items": [
           {
-            "sq": "Mbaje shpinën të sheshtë dhe barkun të forcuar që të mbrosh shtyllën kurrizore; mos e harko belin.",
-            "en": "Keep your back flat and your core braced to protect your spine; do not arch your lower back."
+            "sq": "Mos e harko shpinën; mbaje kraharorin mbi stol gjatë gjithë setit.",
+            "en": "Do not arch your back; keep your chest on the bench for the whole set."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
           }
         ],
         "sources": [
-          "nasm_red",
-          "ace_rev"
+          "ace_rev",
+          "nasm_red"
         ]
       },
       "history": null,
       "sources": {
-        "ace_row": {
-          "label": "ACE, Bent-over Row",
-          "url": "https://www.acefitness.org/resources/everyone/exercise-library/12/bent-over-row/",
-          "checked": "2026-12-06"
-        },
         "ace_rev": {
           "label": "ACE, Incline Reverse Fly",
           "url": "https://www.acefitness.org/resources/everyone/exercise-library/34/incline-reverse-fly/",

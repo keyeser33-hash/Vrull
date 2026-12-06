@@ -42,3 +42,10 @@ Nuk u shkruan: One-Legged_Cable_Kickback dhe Thigh_Abductor (kabllo/makinë, nuk
 ## Burime që nuk u hapën
 
 Europe PMC (Wilk 2021 teksti i plotë, Korakakis 2023, Contreras përmes REST): kufiri i WebFetch; jimstoppani.com/training/hip-thrust (nuk ekziston/gabim); ACE Glute Bridge (/exercise-library/2/glute-bridge/, gabim); MDPI Korakakis (kufiri i buxhetit).
+
+## Ndreqjet pas kontrollit (06.12.2026)
+
+Kontrolluesi `vrull-reviewer` hapi lidhjet e këshillave dhe të sigurisë dhe një pjesë të të tjerave. Ndreqjet:
+
+- Barbell Glute Bridge: udhëzuesi u hoq, sepse asnjë burim i pranuar nuk e përshkruan me shufër; mbetet video e urës në dysheme.
+- Barbell Hip Thrust: hiqet "gabimi" i seteve të rënda (Brown thotë vetëm se është efektiv me 8–12); në vend të tij ijët paralel me dyshemenë (Brown); siguria me jastëkun nën shufër; Contreras "më shumë forcë"; Neto si renditje e step-up-it, pastaj ushtrimet me ngarkesë.

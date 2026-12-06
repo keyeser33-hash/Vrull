@@ -63,3 +63,12 @@ NASM, Corrective Exercise Red Flags (Heather Cherry) [D]: "Sharp or sudden pain 
 - Dumbbell Bicep Curl: ACE ka vetëm variantin ulur; udhëzuesi e përshkruan vetëm ulur (varianti në këmbë nuk ka burim).
 - Standing Military Press: ACE ka kapje nga poshtë, që nuk u mor.
 - Reverse Flyes: bazuar në variantin e pjerrët të ACE; të kontrollohet.
+
+## Ndreqjet pas kontrollit (06.12.2026)
+
+Kontrolluesi `vrull-reviewer` hapi lidhjet e këshillave dhe të sigurisë dhe një pjesë të të tjerave. Ndreqjet:
+
+- Reverse Flyes: rishkruar sipas ACE Incline Reverse Fly (stol 45–60°, kraharori mbi stol), që është edhe varianti i bibliotekës (free-exercise-db: "lie down on an incline bench with the chest and stomach pressing against the incline"); ACE Bent-over Row hiqet. Video e NASM-it ishte e përkulur në këmbë, ndaj ushtrimi kaloi te `LIBRARY_WITHOUT_VIDEO`.
+- Standing Military Press: kapja "afërsisht sa gjerësia e shpatullave"; hiqen "profesionist" (nuk është te ACE), "raft me mbajtëse sigurie" dhe shpjegimet e shtuara te gjunjët e beli; këshilla e bërrylave sipas fjalisë së Stoppanit.
+- Seated Dumbbell Press: thuhet hapur se ACE i shtrin bërrylat plotësisht dhe Stoppani ndalon pak para bllokimit; gabimi bëhet "përplasja e bërrylave".
+- Dumbbell Bicep Curl, Hammer Curls, Face Pull: hiqen shpjegimet dhe rreshti i vrullit pa burim.

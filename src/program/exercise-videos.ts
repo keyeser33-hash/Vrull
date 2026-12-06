@@ -477,9 +477,10 @@ const squatU3b = source('Squat University', 'Dr. Aaron Horschig, DPT, CSCS', CHE
 /**
  * Ushtrimet e shablloneve pa video nga një burim i pranuar (kërkimi në YouTube, 06.12.2026): te NASM, Jim
  * Stoppani, ATHLEAN-X dhe Squat University nuk u gjet një video që tregon këtë ushtrim (Jimi e ka hip thrust-in
- * vetëm për barkun). Linku i përdoruesit (§12) vlen edhe për to.
+ * vetëm për barkun). Reverse Flyes te biblioteka është varianti i pjerrët (kraharori mbi stol); video e NASM-it
+ * është e përkulur në këmbë, ndaj nuk u përdor. Linku i përdoruesit (§12) vlen edhe për to.
  */
-export const LIBRARY_WITHOUT_VIDEO = ['Barbell_Hip_Thrust', 'Glute_Kickback', 'One-Legged_Cable_Kickback', 'Thigh_Abductor']
+export const LIBRARY_WITHOUT_VIDEO = ['Barbell_Hip_Thrust', 'Glute_Kickback', 'One-Legged_Cable_Kickback', 'Reverse_Flyes', 'Thigh_Abductor']
 
 /** Videot e ushtrimeve të bibliotekës që nuk janë te Shortcut to Size, sipas ID-së së bibliotekës. */
 export const LIBRARY_VIDEOS: Record<string, ExerciseVideos> = {
@@ -503,7 +504,6 @@ export const LIBRARY_VIDEOS: Record<string, ExerciseVideos> = {
   // Varianti me dumbbell, jo me kabllo
   'Cable_Seated_Lateral_Raise': { main: nasm3b('XPPfnSEATJA', 'How to do a Dumbbell Lateral Raise', 18), more: [] },
   'Face_Pull': { main: nasm3b('eTCBSFlCJ_s', 'How to do a Face Pull | Proper Form & Technique | NASM', 26), more: [] },
-  'Reverse_Flyes': { main: nasm3b('kLW7nbw4lcY', 'How to do a Bent-Over Dumbbell Rear Fly', 28), more: [] },
   'Pullups': { main: nasm3b('9yVGh3XbJ34', 'How to do a Pull-Up | Proper Form & Technique | NASM', 20), more: [] },
   'Band_Assisted_Pull-Up': { main: nasm3b('B_VkNQS5YLs', 'How to do a Band Assisted Pull-Up | Proper Form & Technique | NASM', 16), more: [] },
   'Bent_Over_Barbell_Row': { main: nasm3b('bm0_q9bR_HA', 'How to do a Barbell Bent Over Row Pronated', 18), more: [] },

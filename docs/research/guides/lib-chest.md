@@ -44,3 +44,12 @@ Burimet: Stoppani "Jim Tip: Dipping Differences", Korakakis, NASM Red Flags.
 - NASM `two-arm-dumbbell-chest-press` dhe `dumbbell-bench-press` (WebFetch ktheu faqen kryesore ose dështoi).
 - Wilk, Zając dhe Tufano 2021 (Europe PMC, teksti i plotë dështoi dy herë; REST dha vetëm përmbledhjen e abstraktit pa rekomandimin e tempos): nuk u përdor.
 - Human Kinetics "Master standard and sport-specific auxiliary lifts" (dips): kufiri i WebFetch.
+
+## Ndreqjet pas kontrollit (06.12.2026)
+
+Kontrolluesi `vrull-reviewer` hapi lidhjet e këshillave dhe të sigurisë dhe një pjesë të të tjerave. Ndreqjet:
+
+- Dumbbell Bench Press: këshilla e Stoppanit thotë "kërkimi që ai përmend", jo "ai preferon shufrën"; roja pa "me pesha të rënda" dhe pa pozicionin e rojës (kopja e ruajtur nuk u vërtetua).
+- Pushups dhe Push-Ups With Feet Elevated: hiqet "bëje në gjunjë" me ACE si burim; mbetet vetëm niveli mesatar i ACE.
+- Pushups: Marcolin 2015 me lidhjen PMC4732391 dhe "studim pilot me pesë variante"; "mjafton" → "duket se mjafton" te tempo (Korakakis).
+- Dips: ulja përtej paraleles thuhet si këshillë e Stoppanit ("këshillon të ndalesh"), jo si gabim që e quan ai.

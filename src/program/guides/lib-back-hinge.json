@@ -462,16 +462,16 @@
       "mistakes": {
         "items": [
           {
-            "sq": "Shpinë e rrumbullakosur ose e harkuar: ACE kërkon shpinë të sheshtë gjatë gjithë lëvizjes.",
-            "en": "A rounded or arched back: ACE asks for a flat back throughout."
+            "sq": "Shpina e rrumbullakosur ose e harkuar: ACE e përshkruan me shpinë të sheshtë gjatë gjithë lëvizjes.",
+            "en": "A rounded or arched back: ACE describes it with a flat back throughout."
           },
           {
-            "sq": "Gjunjë të bllokuar drejt: ACE kërkon një përkulje të lehtë.",
-            "en": "Knees locked straight: ACE asks for a slight bend."
+            "sq": "Gjunjët të bllokuar drejt: ACE e përshkruan me një përkulje të lehtë.",
+            "en": "Knees locked straight: ACE describes it with a slight bend."
           },
           {
-            "sq": "Kyçe, bërryla dhe shpatulla jashtë vijës gjatë kapjes.",
-            "en": "Wrists, elbows and shoulders out of line in the grip."
+            "sq": "Kyçet, bërrylat dhe shpatullat jashtë vijës: ACE i mban në një vijë gjatë kapjes.",
+            "en": "Wrists, elbows and shoulders out of line: ACE keeps them aligned in the grip."
           }
         ],
         "sources": [
@@ -739,8 +739,8 @@
             "en": "Shoulders over the bar and shins vertical; take the slack out of the bar before you lift."
           },
           {
-            "sq": "Ngre kraharorin dhe mbaje shpinën të drejtë.",
-            "en": "Lift your chest and keep your back straight."
+            "sq": "Mbaje shpinën neutrale dhe të sheshtë.",
+            "en": "Keep your back neutral and flat."
           }
         ],
         "sources": [
@@ -958,8 +958,8 @@
             "en": "The bar travels less, because the wide stance shortens its path."
           },
           {
-            "sq": "Nise duke shtyrë thembrat dhe shtrirë gjunjët; ktheje shufrën në dysheme në rend të kundërt, duke e mbajtur afër këmbëve.",
-            "en": "Start by pushing through your heels and extending your knees; return the bar to the floor in reverse order, keeping it close to your legs."
+            "sq": "Nise duke shtrirë gjunjët; ktheje shufrën në dysheme në rend të kundërt.",
+            "en": "Start by extending your knees; return the bar to the floor in reverse order."
           }
         ],
         "sources": [
@@ -1021,16 +1021,13 @@
             "en": "The bar drifting away from your body: it increases the load on your lower back (NASM, barbell deadlift)."
           },
           {
-            "sq": "Lëvizje të dridhura ose vrull i tepërt: ul forcën dhe sigurinë (NASM, deadlift me shufër).",
-            "en": "Jerky movements or excess momentum: they reduce force production and safety (NASM, barbell deadlift)."
-          },
-          {
-            "sq": "Peshë aq e rëndë sa prish pozicionin e shtyllës ose teknikën (NASM, deadlift me shufër).",
-            "en": "A load so heavy that it compromises spine position or technique (NASM, barbell deadlift)."
+            "sq": "Qëndrim i ngushtë si te deadlift-i konvencional: Stoppani e përshkruan sumo-n me këmbët rreth dy herë më gjerë, me gishtat pak jashtë.",
+            "en": "A narrow, conventional stance: Stoppani describes the sumo with your feet about twice as wide, toes turned out slightly."
           }
         ],
         "sources": [
-          "nasm_dl"
+          "nasm_dl",
+          "stop_dl"
         ]
       },
       "tips": [
@@ -1117,6 +1114,10 @@
       },
       "setup": {
         "items": [
+          {
+            "sq": "Ky udhëzues ndjek Romanian deadlift me dumbbell të NASM-it: gjunjët pak të përkulur, ijët shkojnë pas.",
+            "en": "This guide follows NASM's dumbbell Romanian deadlift: knees slightly bent, hips moving back."
+          },
           {
             "sq": "Qëndro me këmbët në gjerësinë e ijëve dhe një dumbbell në secilën dorë, të varur anash me kapje neutrale.",
             "en": "Stand with your feet hip-width apart and a dumbbell in each hand, hanging at your sides with a neutral grip."

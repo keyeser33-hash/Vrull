@@ -140,7 +140,7 @@
       },
       "tips": [
         {
-          "who": "NASM · Heather Cherry, CPT (Content Strategist)",
+          "who": "NASM · National Academy of Sports Medicine",
           "text": {
             "sq": "Goblet squat-i e kufizon vetë ngarkesën: mund të ulesh vetëm me aq peshë sa mban në gjoks, që ul rrezikun për shtyllën kurrizore.",
             "en": "The goblet squat is self-limiting: you can only squat as much as you can hold at chest height, which lowers the risk to your spine."
@@ -150,7 +150,7 @@
           ]
         },
         {
-          "who": "NASM · Heather Cherry, CPT (Content Strategist)",
+          "who": "NASM · National Academy of Sports Medicine",
           "text": {
             "sq": "Pesha para trupit funksionon si kundërpeshë: shpesh të lejon të ulesh më thellë midis gjunjëve.",
             "en": "The weight in front acts as a counterbalance: it often lets you sit deeper between your knees."
@@ -163,8 +163,8 @@
       "safety": {
         "items": [
           {
-            "sq": "Zgjidh peshë që e mban formën të pastër dhe ule aq sa beli të mos rrumbullakoset.",
-            "en": "Choose a load that keeps your form clean and lower only as far as your lower back does not round."
+            "sq": "Zgjidh një peshë që e mban formën të pastër.",
+            "en": "Choose a load that keeps your form clean."
           },
           {
             "sq": "Dhimbje e vazhdueshme në gju, ijë ose shpinë gjatë squat-it: ndrysho ushtrimin; nëse vazhdon, shko te mjeku ose fizioterapisti.",
@@ -213,8 +213,8 @@
       "setup": {
         "items": [
           {
-            "sq": "Bëje në raft me pina sigurie; me pesha të rënda kërko rojë: NSCA kërkon rojë të vëmendshme bashkë me pajisje si rafti kur pesha mbahet mbi trup.",
-            "en": "Do it in a rack with safety pins; with heavy loads, use a spotter: the NSCA requires attentive spotting, together with equipment such as racks, whenever a weight is supported on the trunk."
+            "sq": "Bëje brenda një power rack-u; me pesha të rënda kërko rojë: NSCA kërkon rojë të vëmendshme bashkë me pajisje si rafti kur pesha mbahet mbi trup.",
+            "en": "Do it inside a power rack; with heavy loads, use a spotter: the NSCA requires attentive spotting, together with equipment such as racks, whenever a weight is supported on the trunk."
           },
           {
             "sq": "Mbaje shufrën para trupit me kapje clean (ose me krahët e kryqëzuar).",
@@ -441,8 +441,8 @@
       "setup": {
         "items": [
           {
-            "sq": "Nis me këmbët afërsisht sa gjerësia e ijëve dhe një dumbbell në secilën dorë, anash trupit.",
-            "en": "Start with your feet about hip-width apart and a dumbbell in each hand at your sides."
+            "sq": "Nis me këmbët afërsisht sa gjerësia e ijëve; mbaj një dumbbell në secilën dorë anash trupit, si te split squat-i i NASM-it.",
+            "en": "Start with your feet about hip-width apart; hold a dumbbell in each hand at your sides, as in NASM's split squat."
           },
           {
             "sq": "Shpatullat poshtë dhe pas, barku i forcuar, shpina e drejtë, shikimi përpara.",
@@ -532,8 +532,8 @@
             "en": "Feet too close: a short stride increases stress on the knee, particularly the patellar tendon."
           },
           {
-            "sq": "Gjuri ose këmba e përparme kthehet nga brenda: rrit çiftin e forcave në gju.",
-            "en": "Your front knee or foot turns inward: it increases torque on the knee."
+            "sq": "Gjuri i përparmë që kthehet nga brenda: rrit çiftin e forcave në gju.",
+            "en": "Your front knee caving inward: it increases torque on the knee."
           },
           {
             "sq": "Këmba e pasme hapet nga jashtë për balancë: shton stres në nyje.",
@@ -555,7 +555,7 @@
       },
       "tips": [
         {
-          "who": "Joni Boyd, PhD, CSCS, dhe Katy Milton, MS · NSCA, The undervalued lunge",
+          "who": "Joni Boyd, PhD, CSCS · NSCA",
           "text": {
             "sq": "Mbaje gjurin e përparmë mbi kyç, jo përtej gishtave, dhe mbaje trupin të drejtë me barkun të forcuar.",
             "en": "Keep your front knee over your ankle, not past your toes, and keep your torso upright with your abdominals braced."
@@ -700,8 +700,8 @@
             "en": "Shrugging your shoulders towards your ears: keep them down."
           },
           {
-            "sq": "Anim i tepërt përpara: trupi dhe kërciri shkojnë përtej vertikales gjatë ngritjes.",
-            "en": "Excess forward lean: your torso and shin move past vertical on the way up."
+            "sq": "Anim përpara përtej vertikales: një anim i lehtë është normal, por trupi dhe kërciri nuk e kalojnë vertikalen gjatë ngritjes.",
+            "en": "Leaning forward past vertical: a slight lean is normal, but your torso and shin should not move past vertical on the way up."
           },
           {
             "sq": "Gjuri ose kyçi i këmbës bie nga brenda ose jashtë: mbaje gjurin mbi gishtin e dytë.",
