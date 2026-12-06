@@ -135,6 +135,7 @@ export function SettingsPage() {
       {session.admin ? (
         <Group title={t('admin.group')}>
           <LinkRow to="/cilesimet/admin" label={t('admin.row')} value={t('admin.rowDetail')} ariaLabel={`${t('admin.row')}, ${t('admin.rowDetail')}`} />
+          <LinkRow to="/cilesimet/admin/ushqimet" label={t('adminFoods.row')} detail={t('adminFoods.rowDetail')} ariaLabel={`${t('adminFoods.row')}, ${t('adminFoods.rowDetail')}`} />
         </Group>
       ) : null}
 
