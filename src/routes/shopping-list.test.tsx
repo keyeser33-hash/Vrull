@@ -50,7 +50,7 @@ describe('Lista e blerjeve', () => {
     const bakery = screen.getByRole('region', { name: 'Furra' })
     expect(within(bakery).getByText('Bukë integrale')).toBeInTheDocument()
     expect(within(bakery).getByText(/bukë · \d+ feta/)).toBeInTheDocument()
-    expect(screen.getByText('Sasitë vijnë nga Plani im dhe objektivat e tua; ndryshimi i planit e ndryshon listën.')).toBeInTheDocument()
+    expect(screen.getByText('Sasitë vijnë nga Plani im dhe objektivat e tua; ndryshimi i planit e ndryshon listën. Orizi, fasulet, mishi dhe patatet janë në peshën para gatimit.')).toBeInTheDocument()
   })
 
   it('"E mora" mbetet pas rivizatimit dhe rreshti i marrë zbret në fund të grupit', async () => {
@@ -78,7 +78,7 @@ describe('Lista e blerjeve', () => {
     expect(title).toBe('Lista e blerjeve')
     expect(text).toContain('Lista e blerjeve\n\nFruta dhe perime\n- ')
     expect(text).toMatch(/- Vezë: \d+ vezë/)
-    expect(text).toMatch(/- Oriz i zier: \d+\sg/)
+    expect(text).toMatch(/- Oriz i bardhë: \d+\sg/)
     expect(text).not.toMatch(/E mora/)
   })
 

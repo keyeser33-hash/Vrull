@@ -7,10 +7,21 @@ const find = (lines: ReturnType<typeof shoppingList>, food: string) => lines.fin
 
 describe('lista e blerjeve', () => {
   it('mbledh dy llojet e ditëve sipas radhës së javës', () => {
-    const plans = { training: [item('vrull:rice', 200)], rest: [item('vrull:rice', 100), item('vrull:beans', 100)] }
+    const plans = { training: [item('vrull:oats', 200)], rest: [item('vrull:oats', 100), item('vrull:almonds', 100)] }
     const lines = shoppingList(plans, ['training', 'rest', 'training', 'rest', 'training', 'rest', 'training'])
-    expect(find(lines, 'vrull:rice')?.amount).toEqual({ kind: 'mass', grams: 1100 })
-    expect(find(lines, 'vrull:beans')?.amount).toEqual({ kind: 'mass', grams: 300 })
+    expect(find(lines, 'vrull:oats')?.amount).toEqual({ kind: 'mass', grams: 1100 })
+    expect(find(lines, 'vrull:almonds')?.amount).toEqual({ kind: 'mass', grams: 300 })
+  })
+
+  it('orizi, fasulet, mishi dhe patatet blihen para gatimit (gramët e planit janë të gatuar)', () => {
+    const plans = { training: [item('vrull:rice', 200), item('vrull:beans', 100), item('vrull:chicken_breast', 150), item('vrull:potato', 250), item('vrull:oats', 40)], rest: [] }
+    const lines = shoppingList(plans, Array(7).fill('training'))
+    // 1 400 g oriz i zier ≈ 504 g i thatë; 700 g fasule ≈ 294 g; 1 050 g pulë e pjekur ≈ 1 397 g e papjekur.
+    expect(find(lines, 'vrull:rice')).toMatchObject({ amount: { kind: 'mass', grams: 600 }, raw: true })
+    expect(find(lines, 'vrull:beans')).toMatchObject({ amount: { kind: 'mass', grams: 300 }, raw: true })
+    expect(find(lines, 'vrull:chicken_breast')).toMatchObject({ amount: { kind: 'mass', grams: 1400 }, raw: true })
+    expect(find(lines, 'vrull:potato')).toMatchObject({ amount: { kind: 'mass', grams: 2000 }, raw: true })
+    expect(find(lines, 'vrull:oats')).toMatchObject({ amount: { kind: 'mass', grams: 300 }, raw: false })
   })
 
   it('një lloj dite pa plan nuk prish asgjë', () => {
@@ -52,14 +63,14 @@ describe('lista e blerjeve', () => {
   it('lugët dhe të tjerat rrumbullakosen në 50 g, mbi 500 g në 100 g, mbi 1 000 g në kg', () => {
     const lines = shoppingList(
       {
-        training: [item('vrull:olive_oil', 13.5, 'tbsp', 13.5), item('vrull:chicken_breast', 150), item('vrull:rice', 200), item('vrull:salad', 80)],
+        training: [item('vrull:olive_oil', 13.5, 'tbsp', 13.5), item('vrull:greek_yogurt', 150), item('vrull:oats', 200), item('vrull:salad', 80)],
         rest: [],
       },
       Array(7).fill('training'),
     )
     expect(find(lines, 'vrull:olive_oil')?.amount).toEqual({ kind: 'mass', grams: 100 })
-    expect(find(lines, 'vrull:chicken_breast')?.amount).toEqual({ kind: 'mass', grams: 1100 })
-    expect(find(lines, 'vrull:rice')?.amount).toEqual({ kind: 'mass', grams: 1400 })
+    expect(find(lines, 'vrull:greek_yogurt')?.amount).toEqual({ kind: 'mass', grams: 1100 })
+    expect(find(lines, 'vrull:oats')?.amount).toEqual({ kind: 'mass', grams: 1400 })
     expect(find(lines, 'vrull:salad')?.amount).toEqual({ kind: 'mass', grams: 600 })
     const small = shoppingList({ training: [item('vrull:almonds', 20)], rest: [] }, ['training', 'training', 'training'])
     expect(small[0].amount).toEqual({ kind: 'mass', grams: 100 })

@@ -139,7 +139,9 @@ export function OnboardingPage() {
     }
     if (level) await saveTrainingProfile(store, { level, goal: trainingGoal, place })
     if (sex) await saveSex(store, sex)
-    const today = localDate(new Date())
+    // Dita e ushqimit, jo e kalendarit: pas mesnate hapat e parë i përkasin ditës që po mbaron (V46, V108), dhe
+    // objektivat personale vlejnë që nga ajo ditë.
+    const today = await currentFoodDate(store, store.now())
     if (source === 'jim') {
       await setTargetsChoice(store, 'jim', today)
       await saveFoodLogging(store, logging)

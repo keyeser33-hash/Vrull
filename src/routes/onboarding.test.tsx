@@ -183,6 +183,8 @@ describe('hapat e parë', () => {
     // Vaktet e hapit 5 vlejnë që nga dita e parë, jo nga nesër.
     const { MEAL_SETS, mealPlanOn, readSchedule } = await import('@/data/schedule-settings')
     const { currentFoodDate } = await import('@/data/nutrition')
+    // Objektivat vlejnë nga dita e ushqimit (pas mesnate dita e djeshme, V108), jo nga data e kalendarit.
+    expect((await readTargetsProfile(store)).from).toBe(await currentFoodDate(store, store.now()))
     await vi.waitFor(async () => expect((await readSchedule(store)).plan.logging).toBe('day'))
     const today = await currentFoodDate(store, store.now())
     const removed = mealPlanOn((await readSchedule(store)).plan, today).removed

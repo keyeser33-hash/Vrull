@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { shareText } from '@/lib/share-text'
 import { SHOP_AISLES, type ShoppingLine, shoppingText } from '@/nutrition/shopping'
-import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
+import { isVrullRaw, VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 
 // Ushqimi › Lista e blerjeve (V107): Plani im për 7 ditët që vijnë, e grupuar sipas dyqanit. "E mora" ruhet vetëm në
 // telefon për javën; rreshtat e marrë zbehen dhe zbresin në fund të grupit. "Ndaj listën" jep tekstin pa shenjat.
@@ -47,7 +47,11 @@ function ShoppingBody({ data }: { data: ShoppingData }) {
     if (amount.kind === 'loaf') return t('shopping.loaf', { count: amount.loaves, slices: amount.slices })
     return amount.grams >= 1000 ? fmt.unit(amount.grams / 1000, 'kg') : fmt.unit(amount.grams, 'g')
   }
-  const nameOf = (line: ShoppingLine) => foodName(t, { name: line.name, sourceId: line.sourceId })
+  // Orizi, fasulet dhe mishi blihen të papërpunuara: emri i dyqanit, jo ai i planit ("Oriz i bardhë, i zier").
+  const nameOf = (line: ShoppingLine) => {
+    const key = vrullKey(line.food)
+    return line.raw && isVrullRaw(key) ? t(`shopping.raw.${key}`) : foodName(t, { name: line.name, sourceId: line.sourceId })
+  }
   const toggle = (food: string) => {
     const next = new Set(checked)
     if (!next.delete(food)) next.add(food)

@@ -21,7 +21,13 @@ export const sq = {
   'shopping.shareTitle': 'Lista e blerjeve',
   'shopping.copied': 'Lista u kopjua',
   'shopping.shareFailed': 'Lista nuk u nda. Provo përsëri.',
-  'shopping.note': 'Sasitë vijnë nga Plani im dhe objektivat e tua; ndryshimi i planit e ndryshon listën.',
+  'shopping.note': 'Sasitë vijnë nga Plani im dhe objektivat e tua; ndryshimi i planit e ndryshon listën. Orizi, fasulet, mishi dhe patatet janë në peshën para gatimit.',
+  // Emrat e dyqanit për ushqimet që plani i ka të gatuara (`VRULL_RAW`).
+  'shopping.raw.rice': 'Oriz i bardhë',
+  'shopping.raw.beans': 'Fasule të bardha të thata',
+  'shopping.raw.chicken_breast': 'Gjoks pule pa lëkurë',
+  'shopping.raw.beef': 'Mish viçi pa dhjamë',
+  'shopping.raw.potato': 'Patate',
   'shopping.empty.title': 'Plani nuk ka ushqime',
   'shopping.empty.text': 'Shto ushqime te Plani im dhe lista del këtu.',
 } as const satisfies Messages
@@ -43,7 +49,12 @@ export const en: TranslationOf<typeof sq> = {
   'shopping.shareTitle': 'Shopping list',
   'shopping.copied': 'List copied',
   'shopping.shareFailed': 'The list was not shared. Try again.',
-  'shopping.note': 'Amounts come from My plan and your targets; changing the plan changes the list.',
+  'shopping.note': 'Amounts come from My plan and your targets; changing the plan changes the list. Rice, beans, meat and potatoes are weighed before cooking.',
+  'shopping.raw.rice': 'White rice',
+  'shopping.raw.beans': 'Dried white beans',
+  'shopping.raw.chicken_breast': 'Skinless chicken breast',
+  'shopping.raw.beef': 'Lean veal',
+  'shopping.raw.potato': 'Potatoes',
   'shopping.empty.title': 'The plan has no foods',
   'shopping.empty.text': 'Add foods to My plan and the list appears here.',
 }

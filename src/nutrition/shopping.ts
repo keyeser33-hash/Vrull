@@ -32,6 +32,8 @@ export interface ShoppingLine {
   sourceId: string | null
   aisle: ShopAisle
   amount: ShoppingAmount
+  /** Sasia është para gatimit (oriz i thatë, mish i papjekur): ekrani e quan me emrin e dyqanit. */
+  raw: boolean
 }
 
 /** Sa feta ka një bukë. */
@@ -114,7 +116,12 @@ export function shoppingList(plans: Record<DayType, readonly ShopItem[]>, week: 
       else totals.set(item.food, { item, grams: item.grams })
     }
   }
-  const lines = [...totals.values()].map(({ item, grams }) => ({ food: item.food, name: item.name, sourceId: item.sourceId, aisle: aisleOf(item.food), amount: amountOf(item, grams) }))
+  const lines = [...totals.values()].map(({ item, grams }) => {
+    // Plani e ka orizin, fasulet dhe mishin të gatuar; blihen të thata ose të papjekura.
+    const vrull = vrullKey(item.food)
+    const buy = vrull ? (VRULL_FOODS[vrull] as { buy?: number }).buy : undefined
+    return { food: item.food, name: item.name, sourceId: item.sourceId, aisle: aisleOf(item.food), amount: amountOf(item, buy ? grams * buy : grams), raw: buy !== undefined }
+  })
   return lines.sort((a, b) => SHOP_AISLES.indexOf(a.aisle) - SHOP_AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, 'sq'))
 }
 

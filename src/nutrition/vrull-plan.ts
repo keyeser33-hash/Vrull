@@ -23,6 +23,11 @@ export interface VrullFood extends Macros {
   /** Grupi i listës së blerjeve (V107). */
   aisle: VrullAisle
   /**
+   * Gramët për blerje për çdo gram në plan, kur plani e ka ushqimin të gatuar: orizi dhe fasulet të thata (zihen
+   * rreth 2,8 dhe 2,4 herë), mishi dhe patatet të papjekura (humbin rreth 25% dhe 10% të peshës).
+   */
+  buy?: number
+  /**
    * Grupi i shkallëzimit: proteina, karbohidratet ose yndyra ndjekin objektivat; `sweet` (mjalti, molla) ndjek
    * karbohidratet vetëm poshtë, kurrë mbi planin; `fixed` (perimet) mbetet si në plan.
    */
@@ -30,6 +35,11 @@ export interface VrullFood extends Macros {
 }
 
 export type VrullRole = 'protein' | 'carbs' | 'sweet' | 'fat' | 'fixed'
+
+/** Ushqimet e Vrullit që blihen të papërpunuara (`buy`): lista i jep me emrin e dyqanit. */
+export const VRULL_RAW = ['rice', 'beans', 'chicken_breast', 'beef', 'potato'] as const
+export type VrullRawKey = (typeof VRULL_RAW)[number]
+export const isVrullRaw = (key: string | null): key is VrullRawKey => key !== null && (VRULL_RAW as readonly string[]).includes(key)
 
 /** Grupet e listës së blerjeve, me radhën e dyqanit. */
 export type VrullAisle = 'produce' | 'meat' | 'dairy' | 'bakery' | 'pantry'
@@ -46,13 +56,13 @@ export const VRULL_FOODS = {
   honey: { catalogId: 'usda-fdc-169640', name: 'Mjaltë', nameEn: 'Honey', kcal: 304, proteinG: 0.3, carbsG: 82.2, fatG: 0, unit: 'tbsp', unitGrams: 21, aisle: 'pantry', role: 'sweet' },
   apple: { catalogId: 'usda-fdc-171688', name: 'Mollë', nameEn: 'Apples, raw, with skin (Includes foods for USDA\'s Food Distribution Program)', kcal: 52, proteinG: 0.3, carbsG: 11.4, fatG: 0.2, unit: 'piece', unitGrams: 180, aisle: 'produce', role: 'sweet' },
   almonds: { catalogId: 'usda-fdc-2346393', name: 'Bajame', nameEn: 'Nuts, almonds, whole, raw', kcal: 583.6, proteinG: 21.5, carbsG: 9.3, fatG: 51.1, unit: 'gram', unitGrams: 1, aisle: 'pantry', role: 'fat' },
-  chicken_breast: { catalogId: 'usda-fdc-171477', name: 'Gjoks pule pa lëkurë, i pjekur', nameEn: 'Chicken, broilers or fryers, breast, meat only, cooked, roasted', kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6, unit: 'gram', unitGrams: 1, aisle: 'meat', role: 'protein' },
-  rice: { catalogId: 'usda-fdc-168878', name: 'Oriz i bardhë, i zier', nameEn: 'Rice, white, long-grain, regular, enriched, cooked', kcal: 130, proteinG: 2.7, carbsG: 27.8, fatG: 0.3, unit: 'gram', unitGrams: 1, aisle: 'pantry', role: 'carbs' },
+  chicken_breast: { catalogId: 'usda-fdc-171477', name: 'Gjoks pule pa lëkurë, i pjekur', nameEn: 'Chicken, broilers or fryers, breast, meat only, cooked, roasted', kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6, unit: 'gram', unitGrams: 1, aisle: 'meat', role: 'protein', buy: 1.33 },
+  rice: { catalogId: 'usda-fdc-168878', name: 'Oriz i bardhë, i zier', nameEn: 'Rice, white, long-grain, regular, enriched, cooked', kcal: 130, proteinG: 2.7, carbsG: 27.8, fatG: 0.3, unit: 'gram', unitGrams: 1, aisle: 'pantry', role: 'carbs', buy: 0.36 },
   salad: { catalogId: 'usda-fdc-169249', name: 'Sallatë jeshile', nameEn: 'Lettuce, green leaf, raw', kcal: 15, proteinG: 1.4, carbsG: 1.6, fatG: 0.2, unit: 'gram', unitGrams: 1, aisle: 'produce', role: 'fixed' },
   olive_oil: { catalogId: 'usda-fdc-171413', name: 'Vaj ulliri', nameEn: 'Oil, olive, salad or cooking', kcal: 884, proteinG: 0, carbsG: 0, fatG: 100, unit: 'tbsp', unitGrams: 13.5, aisle: 'pantry', role: 'fat' },
-  beans: { catalogId: 'usda-fdc-175203', name: 'Fasule të bardha, të ziera', nameEn: 'Beans, white, mature seeds, cooked, boiled, without salt', kcal: 139, proteinG: 9.7, carbsG: 18.8, fatG: 0.4, unit: 'gram', unitGrams: 1, aisle: 'pantry', role: 'carbs' },
-  beef: { catalogId: 'usda-fdc-173822', name: 'Mish viçi, i pjekur', nameEn: 'Veal, leg (top round), separable lean only, cooked, roasted', kcal: 150, proteinG: 28.1, carbsG: 0, fatG: 3.4, unit: 'gram', unitGrams: 1, aisle: 'meat', role: 'protein' },
-  potato: { catalogId: 'usda-fdc-170093', name: 'Patate e pjekur me lëkurë', nameEn: 'Potatoes, baked, flesh and skin, without salt', kcal: 93, proteinG: 2.5, carbsG: 19, fatG: 0.1, unit: 'gram', unitGrams: 1, aisle: 'produce', role: 'carbs' },
+  beans: { catalogId: 'usda-fdc-175203', name: 'Fasule të bardha, të ziera', nameEn: 'Beans, white, mature seeds, cooked, boiled, without salt', kcal: 139, proteinG: 9.7, carbsG: 18.8, fatG: 0.4, unit: 'gram', unitGrams: 1, aisle: 'pantry', role: 'carbs', buy: 0.42 },
+  beef: { catalogId: 'usda-fdc-173822', name: 'Mish viçi, i pjekur', nameEn: 'Veal, leg (top round), separable lean only, cooked, roasted', kcal: 150, proteinG: 28.1, carbsG: 0, fatG: 3.4, unit: 'gram', unitGrams: 1, aisle: 'meat', role: 'protein', buy: 1.35 },
+  potato: { catalogId: 'usda-fdc-170093', name: 'Patate e pjekur me lëkurë', nameEn: 'Potatoes, baked, flesh and skin, without salt', kcal: 93, proteinG: 2.5, carbsG: 19, fatG: 0.1, unit: 'gram', unitGrams: 1, aisle: 'produce', role: 'carbs', buy: 1.1 },
   cottage_cheese: { catalogId: 'usda-fdc-328841', name: 'Gjizë me pak yndyrë', nameEn: 'Cheese, cottage, lowfat, 2% milkfat', kcal: 84, proteinG: 11, carbsG: 4.3, fatG: 2.3, unit: 'gram', unitGrams: 1, aisle: 'dairy', role: 'protein' },
   banana: { catalogId: 'usda-fdc-173944', name: 'Banane', nameEn: 'Bananas, raw', kcal: 89, proteinG: 1.1, carbsG: 20.2, fatG: 0.3, unit: 'piece', unitGrams: 118, aisle: 'produce', role: 'carbs' },
 } satisfies Record<string, VrullFood>
