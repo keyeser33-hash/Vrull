@@ -80,7 +80,7 @@ describe('Shto suplement', () => {
     expect(screen.getByText('U lexuan 7 nga 8 fusha')).toBeInTheDocument()
     expect(screen.getByText(/^Fotoja fshihet pas leximit\. AI: 0,01\s€, mbeten 9,74\s€ këtë muaj\.$/)).toBeInTheDocument()
     expect(screen.getByText('Nuk u lexua')).toBeInTheDocument()
-    expect(screen.getByText('Shkruaje nga etiketa, te "Serving size".')).toBeInTheDocument()
+    expect(screen.getByText('Shkruaje nga etiketa, te "Serving size" (madhësia e porcionit).')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
     expect(screen.getByLabelText('Emri')).toHaveValue('Gold Standard 100% Whey')
     expect(screen.getByLabelText('kcal')).toHaveValue('120')

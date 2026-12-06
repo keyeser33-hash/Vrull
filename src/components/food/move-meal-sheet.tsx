@@ -1,7 +1,7 @@
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { store } from '@/data/app-data'
-import { moveDiaryEntries } from '@/data/meal-move'
+import { moveDiaryEntries, sameMealOn } from '@/data/meal-move'
 import type { MealSlot, NutritionDay } from '@/data/nutrition'
 import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -21,6 +21,16 @@ export function MoveMealSheet({ day, meal, onClose, onMoved, onToast }: { day: N
       onToast(t('foodday.move.toast', { meal: label, target }), undo)
     })()
   }
+  // Dje: i njëjti vakt, ose vakti i planit të djeshëm më afër në kohë kur dita e djeshme nuk e ka.
+  const moveToYesterday = () => {
+    void (async () => {
+      const date = shiftDate(day.date, -1)
+      const target = await sameMealOn(store, date, meal)
+      const { undo } = await moveDiaryEntries(store, meal.entries.map((entry) => entry.id), { date, meal: target })
+      onMoved()
+      onToast(t('foodday.move.toast', { meal: label, target: target === meal.meal ? t('foodday.move.yesterdayTarget') : t('foodday.move.yesterdayMeal', { meal: mealName(t, target) }) }), undo)
+    })()
+  }
   return (
     <Sheet title={t('foodday.move.title', { meal: label })} description={t('foodday.move.intro')} onClose={onClose}>
       <ul className="flex shrink-0 flex-col gap-2">
@@ -38,7 +48,7 @@ export function MoveMealSheet({ day, meal, onClose, onMoved, onToast }: { day: N
             )
           })}
         <li>
-          <Button variant="outline" size="lg" className="w-full justify-between normal-case" onClick={() => move({ date: shiftDate(day.date, -1), meal: meal.meal }, t('foodday.move.yesterdayTarget'))}>
+          <Button variant="outline" size="lg" className="w-full justify-between normal-case" onClick={moveToYesterday}>
             <span>{t('foodday.move.yesterday', { meal: label })}</span>
           </Button>
         </li>

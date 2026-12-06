@@ -1,5 +1,5 @@
 import { createDatabase } from './db'
-import { mealAsPlanItems, moveDiaryEntries, saveMealAsUsual } from './meal-move'
+import { mealAsPlanItems, moveDiaryEntries, sameMealOn, saveMealAsUsual } from './meal-move'
 import { myPlan } from './my-plan'
 import { logFood, logTemplateMeal, nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
@@ -78,5 +78,44 @@ describe('ruaje si të zakonshmin', () => {
     await saveMealAsUsual(store, day, day.meals.find((meal) => meal.meal === 'lunch')!)
     const after = (await myPlan(store, 'rest', day.meals.map((meal) => meal.meal), null)).meals.find((meal) => meal.meal === 'lunch')!.items
     expect(after.map((item) => [item.food, item.unit, item.grams])).toEqual(before.map((item) => [item.food, item.unit, item.grams]))
+  })
+})
+
+describe('te dita e djeshme pa atë vakt', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('"Pas stërvitjes" nga e enjtja te e mërkura e pushimit nuk zhduket: vjen në vaktin më të afërt, dhe totali e numëron', async () => {
+    const store = await setup()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at('2026-12-10', '19:30'))
+    await logTemplateMeal(store, '2026-12-10', 'post_workout')
+    const thursday = await nutritionDay(store, '2026-12-10', at('2026-12-10', '21:00'))
+    const post = thursday.meals.find((entry) => entry.meal === 'post_workout')!
+    expect(post.entries.length).toBeGreaterThan(0)
+    const wednesday = await nutritionDay(store, '2026-12-09', at('2026-12-09', '21:00'))
+    expect(wednesday.meals.some((entry) => entry.meal === 'post_workout')).toBe(false)
+
+    const target = await sameMealOn(store, '2026-12-09', post)
+    expect(target).not.toBe('post_workout')
+    expect(wednesday.meals.map((entry) => entry.meal)).toContain(target)
+    await moveDiaryEntries(store, post.entries.map((entry) => entry.id), { date: '2026-12-09', meal: target })
+    const moved = await nutritionDay(store, '2026-12-09', at('2026-12-09', '21:00'))
+    expect(Math.round(moved.totals.kcal)).toBe(Math.round(post.totals.kcal))
+    expect(moved.meals.find((entry) => entry.meal === target)!.entries).toHaveLength(post.entries.length)
+  })
+
+  it('një regjistrim me vakt që dita nuk e ka në plan (ndryshim me dorë) mbetet në total dhe në vaktin më të afërt', async () => {
+    const store = await setup()
+    // Dita e pushimit, por me një rresht të vaktit të stërvitjes (p.sh. ditë e ndryshuar nga stërvitje në pushim).
+    const food = await store.put('foods', { source: 'custom', source_id: null, name: 'Oriz', kcal: 130, protein_g: 3, carbs_g: 28, fat_g: 0.3 })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at('2026-12-09', '19:00'))
+    await logFood(store, { date: '2026-12-09', meal: 'post_workout', foodId: food.id, grams: 200 })
+    const day = await nutritionDay(store, '2026-12-09', at('2026-12-09', '21:00'))
+    expect(day.meals.some((entry) => entry.meal === 'post_workout')).toBe(false)
+    expect(Math.round(day.totals.kcal)).toBe(260)
+    const slotWith = day.meals.filter((entry) => entry.entries.length > 0)
+    expect(slotWith).toHaveLength(1)
+    expect(Math.abs(slotWith[0].minutes - 19 * 60)).toBeLessThanOrEqual(120)
   })
 })

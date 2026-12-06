@@ -2,6 +2,7 @@ import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import {
+  closeForgottenSessions,
   ensureShortcutToSize,
   finishWorkout,
   replaceExerciseForBlock,
@@ -360,5 +361,81 @@ describe('përmbledhja e seancës së mbyllur (V2-E1-07)', () => {
   it('një seancë që nuk ekziston: null', async () => {
     const { store } = await onboarded()
     expect(await sessionSummary(store, crypto.randomUUID())).toBeNull()
+  })
+})
+
+describe('seanca e harruar (V97a)', () => {
+  async function withSet(minutes: number) {
+    const context = await onboarded()
+    const { store } = context
+    const id = await startWorkout(store)
+    const snapshot = await trainingSnapshot(store)
+    const slot = snapshot!.plan.slots[0]
+    context.advanceMinutes(minutes)
+    await saveSet(store, { sessionId: id, slot, setNumber: 1, weightKg: 60, reps: 10 })
+    return { ...context, id }
+  }
+
+  it('me sete, pas 12 orësh mbyllet "completed" në orën e setit të fundit dhe treguesi kalon përpara', async () => {
+    const { store, id, advanceMinutes, now } = await withSet(20)
+    const lastSet = now().toISOString()
+    advanceMinutes(12 * 60 + 1)
+    // Leximi i programit nuk mbyll asgjë: vetëm Sot e nis mbylljen.
+    expect(await trainingSnapshot(store)).toMatchObject({ session: { id } })
+    await closeForgottenSessions(store)
+    const next = await trainingSnapshot(store)
+    const row = await store.get('workout_sessions', id)
+    expect(row).toMatchObject({ status: 'completed', ended_at: lastSet })
+    expect(next).toMatchObject({ session: null, plan: { dayNumber: 2 } })
+    expect(await sessionSummary(store, id)).toMatchObject({ durationSeconds: 20 * 60 })
+    // idempotent: thirrja e dytë nuk e kalon treguesin përsëri
+    await closeForgottenSessions(store)
+    expect(await trainingSnapshot(store)).toMatchObject({ plan: { dayNumber: 2 } })
+  })
+
+  it('para 12 orësh seanca mbetet e hapur', async () => {
+    const { store, id, advanceMinutes } = await withSet(0)
+    advanceMinutes(11 * 60)
+    await closeForgottenSessions(store)
+    expect(await trainingSnapshot(store)).toMatchObject({ session: { id }, plan: { dayNumber: 1 } })
+    expect((await store.get('workout_sessions', id))?.status).toBe('in_progress')
+  })
+
+  it('pa sete nuk kapërcehet vetvetiu (§4); "Vazhdo" rinis orën e saj', async () => {
+    const { store, advanceMinutes, now } = await onboarded()
+    const id = await startWorkout(store)
+    advanceMinutes(13 * 60)
+    await closeForgottenSessions(store)
+    expect(await store.get('workout_sessions', id)).toMatchObject({ status: 'in_progress' })
+    expect(await startWorkout(store)).toBe(id)
+    expect((await store.get('workout_sessions', id))?.started_at).toBe(now().toISOString())
+  })
+
+  it('Sot e shënon mbylljen një herë te telefoni', async () => {
+    const { store, id, advanceMinutes } = await withSet(5)
+    advanceMinutes(13 * 60)
+    await closeForgottenSessions(store)
+    await closeForgottenSessions(store)
+    expect(await store.readDevice('auto-closed-sessions')).toEqual([{ id, date: '2026-12-07' }])
+  })
+})
+
+describe('fillimi i stërvitjes (V97c)', () => {
+  it('nuk ndërton modelin e programit dhe nuk lexon gjithë historinë', async () => {
+    const { store } = await onboarded()
+    const calls: string[] = []
+    for (const key of ['all', 'where', 'get'] as const) {
+      const original = store[key].bind(store) as (...args: unknown[]) => Promise<unknown>
+      ;(store as unknown as Record<string, unknown>)[key] = (...args: unknown[]) => {
+        calls.push(`${key}:${String(args[0])}`)
+        return original(...args)
+      }
+    }
+    await startWorkout(store)
+    await startWorkout(store)
+    for (const heavy of ['all:exercises', 'where:program_slots', 'where:slot_prescriptions', 'all:set_logs', 'all:workout_sessions']) {
+      expect(calls).not.toContain(heavy)
+    }
+    expect(calls.length).toBeLessThan(25)
   })
 })

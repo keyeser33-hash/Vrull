@@ -100,7 +100,8 @@ function ThisWeek() {
   const week = useLocalQuery(() => weekNow(store), [])
   if (!week) return null
   const rows: [string, number, number][] = [[t('progress.now.training'), week.training.done, week.training.target]]
-  if (week.food) rows.push([t('progress.now.food'), week.food.counted, 7])
+  // Ushqimi kundrejt të njëjtit qëllim si te Qëllimet e javës (V96c, `GOAL_DAYS`); mbi qëllimin shfaqet qëllimi i plotë.
+  if (week.food) rows.push([t('progress.now.food'), Math.min(week.food.counted, week.food.goal), week.food.goal])
   if (week.proteinDays !== null) rows.push([t('progress.now.protein'), week.proteinDays, 7])
   const left = [
     week.left.training > 0 ? t('progress.now.leftTraining', { count: week.left.training }) : null,

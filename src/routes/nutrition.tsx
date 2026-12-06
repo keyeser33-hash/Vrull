@@ -11,7 +11,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { InsightCard } from '@/components/ui/insight-card'
 import { store, useLocalQuery } from '@/data/app-data'
 import { currentFoodDate, type NutritionDay, nutritionDay, removeDiaryEntry } from '@/data/nutrition'
-import { readSchedule } from '@/data/schedule-settings'
+import { readSchedule, setMealSkipped } from '@/data/schedule-settings'
 import { readTargetsProfile } from '@/data/targets-profile'
 import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -60,6 +60,15 @@ export function NutritionPage() {
     if (!added) return
     show(t('foodday.added', { meal: mealName(t, added.meal), kcal: added.kcal }), async () => {
       for (const id of added.ids) await removeDiaryEntry(store, id)
+    })
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location, navigate, show, t])
+  // Pas "U krye" te Mbyll ditën (V96a) vjen `location.state.skippedAll`: vaktet e mbetura u kapërcyen, "Zhbëj" i kthen.
+  useEffect(() => {
+    const skipped = (location.state as { skippedAll?: { date: string; meals: MealKey[] } } | null)?.skippedAll
+    if (!skipped) return
+    show(t('foodday.close.skippedToast', { count: skipped.meals.length }), async () => {
+      for (const meal of skipped.meals) await setMealSkipped(store, skipped.date, meal, false)
     })
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
   }, [location, navigate, show, t])

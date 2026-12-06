@@ -83,7 +83,7 @@ describe('Ushqimi', () => {
     expect(water).toHaveTextContent('Uji0,0 / 2,75 L+250')
     const fill = screen.getByRole('link', { name: 'Plotëso makrot: mbeten 260 gramë proteinë' })
     expect(fill).toHaveAttribute('href', '/ushqimi/plotesomakrot')
-    expect(fill).toHaveTextContent('Plotëso makrotmbeten 260 g P')
+    expect(fill).toHaveTextContent('Plotëso makrotmbeten 260 g proteinë')
     expect(within(screen.getByRole('navigation', { name: 'Plani i ushqimit' })).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Objektivat', '/ushqimi/objektivat'],
       ['Plani im', '/ushqimi/plani'],
@@ -125,7 +125,7 @@ describe('Ushqimi', () => {
     expect(within(line).getByRole('button', { name: 'Si në plan: Snack paradite' })).toBeInTheDocument()
     const next = within(line).getByRole('region', { name: 'Dreka' })
     expect(within(next).getByText('I radhës · pas 20 min')).toBeInTheDocument()
-    expect(within(next).getByText(/^495 kcal · 42 g P$/)).toBeInTheDocument()
+    expect(within(next).getByText(/^495 kcal · 42 g proteinë$/)).toBeInTheDocument()
     expect(within(next).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Ton albacore në ujë1 kanoçe', 'Bukë integrale2 feta', 'Majonezë light1 lugë gjelle', 'Mollë1 e madhe'])
     expect(within(next).getByText('Me multivitaminë')).toBeInTheDocument()
     expect(within(next).getByRole('button', { name: 'Si në plan' })).toBeInTheDocument()
@@ -147,7 +147,7 @@ describe('Ushqimi', () => {
     expect(toast).toHaveTextContent('U shtua te Dreka · 495 kcalZhbëj')
     expect(await hero(/^Sot: 495 nga 3\s037 kcal, mbeten 2\s542$/)).toHaveTextContent(/^42Proteina sotnga 260 gKalori495 \/ 3 037/)
     const row = await within(await timeline()).findByRole('button', { name: 'Dreka, 13:00, 495 kcal, 42 g proteinë' })
-    expect(row).toHaveTextContent('Dreka495 kcal42 g P')
+    expect(row).toHaveTextContent('Dreka495 kcal42 g proteinë')
     expect(row.querySelectorAll('span.size-6')).toHaveLength(4)
     expect(await screen.findByRole('region', { name: 'Snack pasdite' })).toHaveTextContent('I radhës')
     await user.click(within(toast).getByRole('button', { name: 'Zhbëj' }))
@@ -259,7 +259,7 @@ describe('Ushqimi', () => {
     await renderPage()
     await user.click(await within(await screen.findByRole('region', { name: 'Dreka' })).findByRole('button', { name: 'Ndrysho' }))
     const sheet = await screen.findByRole('dialog', { name: 'Dreka · 13:00' })
-    expect(sheet).toHaveTextContent('Në plan · 495 kcal · P 42')
+    expect(sheet).toHaveTextContent('Në plan · 495 kcal · 42 g proteinë')
     expect(within(sheet).getByRole('link', { name: 'Ndërro Ton albacore në ujë' })).toHaveAttribute('href', '/ushqimi/plani?vakti=lunch&dita=pushimi&nderro=0')
     expect(within(sheet).getByRole('link', { name: /^Ndrysho sasinë e Ton albacore në ujë: 1 kanoçe$/ })).toHaveAttribute('href', '/ushqimi/plani?vakti=lunch&dita=pushimi')
     expect(within(sheet).getByRole('link', { name: 'Shto ushqim' })).toHaveAttribute('href', '/ushqimi/shto/lunch')

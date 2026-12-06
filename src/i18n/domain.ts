@@ -5,7 +5,7 @@ import { PDF_FOODS, pdfKey } from '@/nutrition/pdf-swaps'
 import type { MealKey } from '@/nutrition/meals'
 import { type DoseUnit, type Evidence, supplementByName } from '@/nutrition/supplements'
 import { MUSCLE_GROUPS } from '@/program/muscles'
-import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
+import { isTechniqueBlock, SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek } from '@/program/types'
 import type { DayTheme } from '@/progress/history'
 
@@ -47,6 +47,24 @@ export function programWeekLabel(t: T, week: Omit<ProgramWeek, 'blockName'> & { 
   const block = programBlockName(t, week.blockName)
   const label = week.blockName && week.blockWeeks > 1 ? `${block} · ${t('plan.week', { week: week.week })}` : block
   return week.run > 1 ? `${label} · ${t('plan.run', { run: week.run })}` : label
+}
+
+/**
+ * Progresi i kartës së programit, nga një funksion i vetëm që etiketa dhe numëruesi të mos ndahen (V97b): Java 0 nuk
+ * numërohet as te e tanishmja, as te totali ("java 1 nga 12" në Fazën 1); gjatë Javës 0 teksti thotë javën e teknikës.
+ * `weekOfProgram` vjen pa Java 0 (0 gjatë saj), `total` po ashtu.
+ */
+export function programProgress(
+  t: T,
+  pointer: Omit<ProgramWeek, 'blockName'> & { blockName: string | null; weekOfProgram: number },
+  total: number,
+): { label: string; text: string; aria: string; current: number; total: number } {
+  const label = programWeekLabel(t, pointer)
+  if (isTechniqueBlock(pointer.blockName)) {
+    return { label, text: t('builder.programmes.progressTechnique'), aria: t('builder.programmes.techniqueLabel'), current: 0, total }
+  }
+  const current = Math.min(pointer.weekOfProgram, total)
+  return { label, text: t('builder.programmes.progress', { current, total }), aria: t('builder.programmes.progressLabel', { current, total }), current, total }
 }
 
 /** "Dita e gjoksit" / "Chest day": tema e ditës nga muskuli kryesor i ushtrimit të parë (`dayTheme`). */

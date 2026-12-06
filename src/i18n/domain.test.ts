@@ -67,6 +67,10 @@ describe('emrat e ushqimit', () => {
     expect(supplementDose(en, 'Kreatinë', '1,5–5 g')).toBe('1.5–5 g')
     expect(supplementDose(en, 'Multivitaminë', '1 dozë')).toBe('1 dose')
     expect(supplementDose(en, 'Kreatinë', '3 g')).toBe('3 g')
+    // V98: në shqip pluhuri nuk del me "scoop" ose "shake" (anglisht në ekranin shqip).
+    expect(supplementDose(sq, 'Pluhur proteine', '2 scoop')).toBe('2 lugë matëse')
+    expect(supplementDose(sq, 'Pluhur proteine', '1–2 scoop')).toBe('1 lugë matëse; 2 lugë matëse te pija')
+    expect(portionText(sq, i18nFor('sq').fmt, { count: 2, unit: 'scoopShake' })).toBe('2 lugë matëse në pije')
     expect(supplementDose(en, 'Pluhur proteine', '2 scoop')).toBe('2 scoops')
     expect(supplementDose(en, 'Pluhur proteine', '1 scoop')).toBe('1 scoop')
     expect(supplementDose(en, 'Pluhur proteine', '1–2 scoop')).toBe('1 scoop; 2 scoops in the shake')

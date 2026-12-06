@@ -1,0 +1,12 @@
+"Zhvendos te dje" nuk e fsheh më vaktin
+"U krye" te Mbyll ditën mbyll vaktet që kanë kaluar, me "Zhbëj"
+Njoftimi i mbrëmjes nuk numëron më vaktin para gjumit
+Ditët e ushqimit: 5 nga 7 kudo
+Një stërvitje e harruar mbyllet vetë pas 12 orësh
+"E bëra, po e shënoj" pa fusha të kuqe para se të shkruash
+"Vazhdo stërvitjen" hapet menjëherë
+Programi: Java 0 nuk numërohet, "java 1 nga 12"
+Ushqimet dalin vetëm në shqip, makrot me fjalë
+RIR dhe e1RM kanë "?" me shpjegimin
+Miqtë: pronari mund të heqë një mik nga grupi
+Karta jote te Miqtë rifreskohet vetë

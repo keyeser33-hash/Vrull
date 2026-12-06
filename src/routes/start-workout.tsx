@@ -36,9 +36,11 @@ export function useStartWorkout() {
     }
   }, [busy])
 
-  async function run(allow: boolean) {
-    // Lejet e timer-it kërkohen kur nevojiten: në stërvitjen e parë (SPEC §3a).
-    if (allow) await prepareRestNotifications()
+  async function run(allow: boolean, asked: boolean) {
+    // Lejet e timer-it kërkohen kur nevojiten: në stërvitjen e parë (SPEC §3a). Kur përdoruesi e ka lejuar tashmë,
+    // kontrolli i lejeve vazhdon në sfond: seanca nuk pret plugin-in native.
+    if (allow && asked) await prepareRestNotifications()
+    else if (allow) void prepareRestNotifications()
     await startWorkout(store)
     navigate('/seanca', { replace: asking })
   }
@@ -52,7 +54,7 @@ export function useStartWorkout() {
         setParams({ [SHEET_PARAM]: '1' })
         return
       }
-      await run(choice !== 'declined')
+      await run(choice !== 'declined', choice === undefined)
     } finally {
       setBusy(false)
     }
@@ -63,7 +65,7 @@ export function useStartWorkout() {
     setBusy(true)
     try {
       await store.writeDevice(CHOICE_KEY, allow ? 'allowed' : 'declined')
-      await run(allow)
+      await run(allow, true)
     } finally {
       setBusy(false)
     }

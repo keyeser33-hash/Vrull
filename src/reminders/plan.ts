@@ -251,7 +251,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const lead = smart?.lead ?? 0
     // Uji brenda njoftimit të vaktit (V81): vetëm sa kohë objektivi i ditës nuk është mbyllur.
     const waterLeft = smart?.water === 'meals' && input.toggles.water !== false && !smart.muted.water && (smart.waterTargets[date] ?? 0) > (smart.logged.water[date] ?? []).reduce((sum, entry) => sum + entry.ml, 0)
-    const open: MealKey[] = []
+    const open: { meal: MealKey; minutes: number }[] = []
     const withSupplements = input.toggles.supplements && !smart?.muted.supplements
     const myPlan = smart?.plan[training ? 'training' : 'rest']
     const candidates: (Omit<Reminder, 'id'> & { priority: number })[] = []
@@ -260,7 +260,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       const mealAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes)
       const mealKey = `${date}|${meal}`
       const mealLogged = loggedMeals.has(mealKey)
-      if (!mealLogged) open.push(meal)
+      if (!mealLogged) open.push({ meal, minutes })
       // Njoftimi vjen `lead` minuta para vaktit (V79) dhe titulli mban orën e vaktit.
       const notifyAt = new Date(mealAt.getTime() - lead * 60_000)
       const taken = withSupplements ? input.supplements.filter((item) => item.enabled && item.timing.includes(meal) && !loggedSupplements.has(`${mealKey}|${item.id}`)) : []
@@ -327,10 +327,12 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       const sleep = minutesOf(input.sleepTime)
       // Gjumi pas mesnate i përket së nesërmes kalendarike (V46).
       const sleepMinute = sleep <= minutesOf(input.wakeTime) ? sleep + 1440 : sleep
+      // Numërohen vetëm vaktet që ora e tyre ka ardhur (V96b): vakti para gjumit nuk është ende "pa shënuar".
+      const count = open.filter((entry) => entry.minutes <= sleepMinute - CLOSE_BEFORE_SLEEP).length
       dayItems.push({
         at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, sleepMinute - CLOSE_BEFORE_SLEEP),
         title: t('reminders.notify.close'),
-        body: t('reminders.notify.closeText', { count: open.length }),
+        body: count > 0 ? t('reminders.notify.closeText', { count }) : t('reminders.notify.closeTextNone'),
         kind: 'close',
         key: `close|${date}|`,
         data: { date },

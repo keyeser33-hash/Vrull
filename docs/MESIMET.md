@@ -70,6 +70,10 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 - Po aty, setet "këtë javë" dolën 1,5 në një nisje dhe 9,5 në tjetrën: stërvitja e provës "para 50 orësh" binte minuta para mesnatës së të hënës, dhe setet e saj hynin ose jo te java sipas minutës së nisjes → të dhënat e provës për një rregull me javë kalendarike vendosen me data të fiksuara larg kufirit të javës, jo "para N orësh" nga ora e vërtetë.
 - `library.test.tsx` ("kërkimi gjen ushtrimin e përdoruesit") ra në CI te PR #2 dhe kaloi lokalisht tri herë: prova lexonte rreshtat menjëherë pas shkrimit, para se leximi i telefonit të sillte ushtrimin e përdoruesit → një listë që varet nga një lexim i telefonit pritet me `waitFor`, nuk lexohet një herë pas `user.type`.
 
+- Mbyllja vetvetiu e seancës së harruar u vu brenda `activeProgram`, një lexim që e thërrasin edhe "E bëra, po e shënoj" dhe ekranet me query live; rishikimi gjeti treguesin që kalonte dy herë → një shkrim me rregull kohe niset nga një vend i vetëm dhe i dukshëm (Sot), jo nga leximet e përbashkëta.
+- `isolation: worktree` i Agent-it u refuzua nga lejet e sesionit → orkestruesi krijon vetë `git worktree add` me `node_modules` si lidhje dhe i jep agjentit shtegun absolut.
+- Prova e plotë (`npm test`) zgjat 3–8 min, më shumë se kufiri 120 s i një komande → niset në sfond ose me afat 600 s.
+
 ## Bashkimet (merge) e degëve paralele
 
 - Çelësa të dyfishtë te `icon-paths-vrull.ts` (TS1117) dhe një rresht i humbur te `session.tsx` (`lastSlot`) pas merge-ve → pas çdo merge: `tsc`, pastaj provat e skedarëve në konflikt, pastaj të gjitha.

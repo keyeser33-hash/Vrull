@@ -28,6 +28,9 @@ export const sq = {
   'builder.programmes.activeMeta': { one: '{week} · {count} ditë në javë', other: '{week} · {count} ditë në javë' },
   'builder.programmes.progress': 'java {current} nga {total} · historia dhe treguesi ruhen',
   'builder.programmes.progressLabel': 'Java {current} nga {total}',
+  // Gjatë Javës 0 (V97b) pa numër: ajo nuk numërohet te javët e programit.
+  'builder.programmes.progressTechnique': 'java e teknikës · historia dhe treguesi ruhen',
+  'builder.programmes.techniqueLabel': 'Java e teknikës',
   'builder.programmes.completed': 'Përfunduar · historia dhe treguesi ruhen',
   'builder.programmes.mine': 'Të mitë',
   'builder.programmes.draft': 'Draft',
@@ -327,6 +330,8 @@ export const en: TranslationOf<typeof sq> = {
   'builder.programmes.activeMeta': { one: '{week} · {count} day a week', other: '{week} · {count} days a week' },
   'builder.programmes.progress': 'week {current} of {total} · history and progress are kept',
   'builder.programmes.progressLabel': 'Week {current} of {total}',
+  'builder.programmes.progressTechnique': 'technique week · history and progress are kept',
+  'builder.programmes.techniqueLabel': 'Technique week',
   'builder.programmes.completed': 'Completed · history and progress are kept',
   'builder.programmes.mine': 'Mine',
   'builder.programmes.draft': 'Draft',

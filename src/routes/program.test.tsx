@@ -60,7 +60,7 @@ describe('Programi', () => {
 
     const blocks = screen.getByRole('region', { name: 'Blloqet e programit' })
     expect(blocks).toHaveTextContent('Faza 1 · Java 2')
-    expect(blocks).toHaveTextContent('java 3 nga 13')
+    expect(blocks).toHaveTextContent('java 2 nga 12')
     expect(within(blocks).getByRole('img')).toHaveAccessibleName(
       'Java 0: 1 javë e bërë nga 1. Faza 1: 1 javë e bërë nga 4. Faza 2: 0 javë të bëra nga 4. Faza 3: 0 javë të bëra nga 4. Tani: Faza 1 · Java 2',
     )
@@ -93,7 +93,7 @@ describe('Programi', () => {
     expect(await screen.findByText('Active programme · Jim Stoppani')).toBeInTheDocument()
     const blocks = screen.getByRole('region', { name: 'Programme blocks' })
     expect(blocks).toHaveTextContent('Phase 1 · Week 2')
-    expect(blocks).toHaveTextContent('week 3 of 13')
+    expect(blocks).toHaveTextContent('week 2 of 12')
     const week = screen.getByRole('region', { name: 'Week 2 · days' })
     expect(week).toHaveTextContent('0 of 4 done')
     expect(week).toHaveTextContent('Today · Sunday, 8 November · ~65 min')

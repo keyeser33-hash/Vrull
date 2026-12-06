@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -82,8 +82,10 @@ describe('ndërtuesi i programeve', () => {
     const active = await screen.findByRole('link', { name: /^Shortcut to Size/ })
     expect(active).toHaveTextContent('Java 0 · 4 ditë në javë')
     expect(active).toHaveTextContent('Aktiv')
-    expect(active).toHaveTextContent('java 1 nga 13 · historia dhe treguesi ruhen')
-    expect(within(active).getByRole('img', { name: 'Java 1 nga 13' })).toBeInTheDocument()
+    // Java 0 nuk numërohet (V97b): teksti thotë javën e teknikës, jo "java 1 nga 13".
+    expect(active).toHaveTextContent('java e teknikës · historia dhe treguesi ruhen')
+    expect(active).not.toHaveTextContent(/java \d+ nga/)
+    expect(within(active).getByRole('img', { name: 'Java e teknikës' })).toBeInTheDocument()
 
     const mine = screen.getByRole('region', { name: 'Të mitë' })
     expect(within(mine).getByRole('link', { name: /Upper\/Lower 4 ditë/ })).toHaveTextContent('Draft · 2 blloqe · 4 ditë')
@@ -93,6 +95,19 @@ describe('ndërtuesi i programeve', () => {
       'Full body 3 ditë8 javë · 3 ditë · për fillestarë',
       'Upper/Lower 4 ditë8 javë · 4 ditë · sipër dhe poshtë',
     ])
+  })
+
+  it('Programet: pas Javës 0 numëruesi është 1 nga 12, në shqip dhe anglisht (V97b)', async () => {
+    const { skipWorkout } = await import('@/data/training')
+    for (let day = 0; day < 4; day++) await skipWorkout(data.store)
+    await renderAt('/programet')
+    const active = await screen.findByRole('link', { name: /^Shortcut to Size/ })
+    expect(active).toHaveTextContent('Faza 1 · Java 1')
+    expect(active).toHaveTextContent('java 1 nga 12 · historia dhe treguesi ruhen')
+    expect(within(active).getByRole('img', { name: 'Java 1 nga 12' })).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(await screen.findByText(/week 1 of 12 · history and progress are kept/)).toBeInTheDocument()
+    expect(within(active).getByRole('img', { name: 'Week 1 of 12' })).toBeInTheDocument()
   })
 
   it('"Ndërto program" dhe "Mbyll" pa asnjë ushtrim: drafti bosh nuk mbetet te "Të mitë"', async () => {
