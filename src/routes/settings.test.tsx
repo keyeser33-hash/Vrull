@@ -154,6 +154,20 @@ describe('cilësimet', () => {
     for (const name of ['Niveli', 'Qëllimi', 'Vendi']) expect(within(mine).getByRole('button', { name: new RegExp(`^${name}`) })).toHaveTextContent('Zgjidh')
     expect(screen.getByText(/^Kur mbaron programi, të propozojmë nivelin tjetër\./)).toHaveTextContent('programi aktiv mbetet derisa ta ndërrosh ti.')
 
+    // Pa profil (llogari e vjetër): të tria pyetjet në një fletë, "Ruaj" vetëm kur janë zgjedhur të tria.
+    await user.click(row(/^Qëllimi/))
+    const first = await screen.findByRole('dialog', { name: 'Stërvitja ime' })
+    const save = within(first).getByRole('button', { name: 'Ruaj' })
+    expect(save).toBeDisabled()
+    await user.click(within(first).getByRole('radio', { name: 'Fillestar' }))
+    await user.click(within(first).getByRole('radio', { name: 'Masë muskulore' }))
+    expect(save).toBeDisabled()
+    await user.click(within(first).getByRole('radio', { name: 'Palestër' }))
+    await user.click(save)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const { readTrainingProfile } = await import('@/data/training-profile')
+    expect(await readTrainingProfile(data.store)).toEqual({ level: 'beginner', goal: 'mass', place: 'gym' })
+
     await user.click(row(/^Niveli/))
     await user.click(within(await screen.findByRole('dialog', { name: 'Niveli' })).getByRole('radio', { name: 'Mesatar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -166,7 +180,6 @@ describe('cilësimet', () => {
     await waitFor(() => expect(row(/^Vendi/)).toHaveTextContent('Shtëpi, me dumbbell'))
     expect(row(/^Niveli/)).toHaveTextContent('Mesatar')
     expect(row(/^Qëllimi/)).toHaveTextContent('Forcë')
-    const { readTrainingProfile } = await import('@/data/training-profile')
     expect(await readTrainingProfile(data.store)).toEqual({ level: 'intermediate', goal: 'strength', place: 'home' })
     // Ndryshimi prek vetëm rekomandimin: programi aktiv mbetet.
     expect(within(screen.getByRole('region', { name: 'Stërvitja ime' })).getByRole('link', { name: /^Programi/ })).toHaveTextContent('Shortcut to Size')

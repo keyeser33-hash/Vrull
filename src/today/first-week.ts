@@ -3,7 +3,7 @@ import { localDate } from '@/lib/calendar'
 // Karta "Mirë se erdhe" te Sot (V104; bordi "Sot, dita e parë"): tri hapat e javës së parë pas hapave të parë.
 // Logjikë e pastër: të dhënat i sjell ekrani, ora vjen nga thirrësi (roja e orës).
 
-/** Dita e fundit që karta del: 7 ditë pas ditës së hapave të parë. */
+/** Sa ditë del karta: dita e hapave të parë dhe 6 të tjera. */
 export const FIRST_WEEK_DAYS = 7
 
 export interface FirstWeekWorkout {
@@ -52,13 +52,22 @@ function whenOf(date: string, today: string): FirstWeekWhen {
   return { kind: 'weekday', weekday: new Date(`${date}T12:00:00`).getDay() || 7 }
 }
 
+/**
+ * Brenda javës së parë: ditët 0–6 nga dita e hapave të parë (7 ditë gjithsej). Ekrani e pyet para se të
+ * lexojë stërvitjet dhe ditarin, që pas javës së parë Sot të mos i lexojë fare.
+ */
+export function inFirstWeek(onboardedAt: string | null, now: Date): boolean {
+  if (!onboardedAt) return false
+  const started = new Date(onboardedAt)
+  if (Number.isNaN(started.getTime())) return false
+  const gap = dayNumber(localDate(now)) - dayNumber(localDate(started))
+  return gap >= 0 && gap < FIRST_WEEK_DAYS
+}
+
 /** Karta e javës së parë, ose null kur nuk del (jashtë javës, hapat e kryer, pa program). */
 export function firstWeek(input: FirstWeekInput): FirstWeek | null {
-  if (!input.onboardedAt || !input.programmeName) return null
-  const started = new Date(input.onboardedAt)
-  if (Number.isNaN(started.getTime())) return null
+  if (!input.programmeName || !inFirstWeek(input.onboardedAt, input.now)) return null
   const today = localDate(input.now)
-  if (dayNumber(today) - dayNumber(localDate(started)) > FIRST_WEEK_DAYS) return null
   if (input.hasClosedWorkout && input.hasFood) return null
 
   const workout = input.workout ? { ...input.workout, when: whenOf(input.workout.date, today) } : null

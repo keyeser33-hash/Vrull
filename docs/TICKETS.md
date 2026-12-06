@@ -279,16 +279,16 @@ Faktet e bordeve janë të vërteta, me burim të kontrolluar. Shënimi "Si ta k
 
 ## Vala 1 · Programi për çdo nivel (V101–V105)
 
-Dega `claude/project-thread-zeu0h3`, si PR. Lista e programeve dhe 8 bordet u miratuan më 06.12.2026; rishikimi i pavarur i programeve kundër burimeve (ACSM 2009, Schoenfeld 2016/2017, Roberts 2020, Bell 2023, Coleman 2024) dha 15 vërejtje, të zbatuara te V101 dhe V105. Pa SQL.
+Dega `claude/project-thread-zeu0h3`, si PR. Lista e programeve dhe 8 bordet u miratuan më 06.12.2026; rishikimi i pavarur i programeve kundër burimeve (ACSM 2009, Schoenfeld 2016/2017, Roberts 2020, Bell 2023, Coleman 2024) dha 15 vërejtje, të zbatuara te V101 dhe V105. SQL: `20261206120000_program_templates.sql` (kontrolli i `programs.template` pranon shabllonet e reja), ekzekutuar në Supabase dhe kontrolluar më 06.12.2026; rishikimi i kodit në tre akse e gjeti si P0.
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W1-01 | 7 shabllonet e reja, blloqet e të avancuarve dhe Ulja, fotot e ushtrimeve në app | V101 | `program/templates.ts`, `template-facts.ts`, `tools/exercise-library/photos.mjs`, `i18n/areas/builder.ts` | Skeleti |
-| W1-02 | Rekomandimi, ditët sipas programit, profili i stërvitjes, nisja e shabllonit | V102, V103 | `program/recommend.ts`, `data/training-profile.ts`, `data/program-start.ts`, `i18n/areas/programs.ts` | Skeleti |
-| W1-03 | Hapat e parë me 7 hapa: gjinia te hapi 1, hapi 4 "Stërvitja jote", hapi 7 "Programi për ty" | V102 | `routes/onboarding.tsx`, `i18n/areas/entry.ts`, `scripts/android-smoke.mjs` | |
-| W1-04 | Programet me filtra dhe "Për ty", faqja e programit, fleta "Ndërro programin" | V103 | `routes/program-editor.tsx` (ProgramsPage), `routes/program-detail.tsx`, `routes/builder-parts.tsx`, `i18n/areas/programs.ts` | |
-| W1-05 | Sot: karta "Mirë se erdhe"; Cilësimet: "Stërvitja ime" | V104 | `routes/today.tsx` (kartë e re), `routes/settings.tsx`, `i18n/areas/mytraining.ts` | |
-| W1-06 | Pesha në ndërrimin e bllokut (e1RM me RIR, rregulli vetëm me të njëjtin interval, hapi deri 10%) | V105 | `program/loads.ts`, `routes/week-weights.tsx`, `i18n/areas/programme.ts` | |
+| W1-01 | 7 shabllonet e reja, blloqet e të avancuarve dhe Ulja, fotot e ushtrimeve në app | V101 | `program/templates.ts`, `template-facts.ts`, `tools/exercise-library/photos.mjs`, `i18n/areas/builder.ts` | Ndërtuar; ndreqje pas rishikimit: migrimi i kontrollit të shablloneve dhe prova që e mbron |
+| W1-02 | Rekomandimi, ditët sipas programit, profili i stërvitjes, nisja e shabllonit | V102, V103 | `program/recommend.ts`, `data/training-profile.ts`, `data/program-start.ts`, `i18n/areas/programs.ts` | Ndërtuar; rekomandimi mesatar/avancuar që zbret një nivel tregohet te filtrat |
+| W1-03 | Hapat e parë me 7 hapa: gjinia te hapi 1, hapi 4 "Stërvitja jote", hapi 7 "Programi për ty" | V102 | `routes/onboarding.tsx`, `i18n/areas/entry.ts`, `scripts/android-smoke.mjs` | Ndërtuar; ndreqje: "Të gjitha" me fletën e 10 programeve, çipat të lexueshëm, ditët e javës me shkronjë të vogël |
+| W1-04 | Programet me filtra dhe "Për ty", faqja e programit, fleta "Ndërro programin" | V103 | `routes/program-editor.tsx` (ProgramsPage), `routes/program-detail.tsx`, `routes/builder-parts.tsx`, `i18n/areas/programs.ts` | Ndërtuar; ndreqje: filtrat nisin nga programi "Për ty", Shortcut to Size i vjetër njihet si aktiv |
+| W1-05 | Sot: karta "Mirë se erdhe"; Cilësimet: "Stërvitja ime" | V104 | `routes/today.tsx` (kartë e re), `routes/settings.tsx`, `i18n/areas/mytraining.ts` | Ndërtuar; ndreqje: karta 7 ditë saktë dhe pa lexuar stërvitjet pas javës së parë; pa profil, të tria pyetjet në një fletë |
+| W1-06 | Pesha në ndërrimin e bllokut (e1RM me RIR, rregulli vetëm me të njëjtin interval, hapi deri 10%) | V105 | `program/loads.ts`, `routes/week-weights.tsx`, `i18n/areas/programme.ts` | Ndërtuar; ndreqje: progresion i dyfishtë (kufiri + 2) kur shtesa është mbi 10% |
 
 ## Vala 1 · Ushqimi (V68–V73)
 

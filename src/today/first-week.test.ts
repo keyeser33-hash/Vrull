@@ -1,4 +1,4 @@
-import { firstWeek, type FirstWeekInput } from './first-week'
+import { firstWeek, type FirstWeekInput, inFirstWeek } from './first-week'
 
 // Karta "Mirë se erdhe" (V104): tri hapat e javës së parë, kur del dhe kur ikën.
 const at = (day: number, hours = 20, minutes = 0) => new Date(2026, 11, day, hours, minutes)
@@ -43,9 +43,11 @@ describe('firstWeek', () => {
     expect(firstWeek({ ...base, hasClosedWorkout: true, hasFood: true })).toBeNull()
   })
 
-  it('del deri në ditën e 7-të pas hapave të parë dhe ikën pas saj', () => {
-    expect(firstWeek({ ...base, now: at(13, 9) })).not.toBeNull()
-    expect(firstWeek({ ...base, now: at(14, 9) })).toBeNull()
+  it('del 7 ditë (6–12 dhjetor kur hapat e parë u bënë më 6) dhe ikën më 13', () => {
+    expect(firstWeek({ ...base, now: at(12, 23) })).not.toBeNull()
+    expect(firstWeek({ ...base, now: at(13, 9) })).toBeNull()
+    expect(inFirstWeek(base.onboardedAt, at(5, 9))).toBe(false)
+    expect(inFirstWeek('jo datë', at(6))).toBe(false)
   })
 
   it('pa datë të hapave të parë ose pa program nuk del', () => {

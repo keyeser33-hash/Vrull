@@ -15,6 +15,7 @@ import { type FoodLogging, saveFoodLogging, saveFoodSetup } from '@/data/schedul
 import { EMPTY_TARGETS_PROFILE, isComplete, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsInput, type TargetsSource } from '@/data/targets-profile'
 import { saveSex, saveTrainingProfile } from '@/data/training-profile'
 import type { MessageKey } from '@/i18n'
+import { weekdayInSentence } from '@/i18n/domain'
 import { LANGUAGE_NAMES, LANGUAGES, LOCALES } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -23,7 +24,7 @@ import type { Sex } from '@/nutrition/calculator'
 import { JIM_RANGE_KG, JIM_TOTALS } from '@/nutrition/targets'
 import { addMinutes, parseTimeInput } from '@/lib/time'
 import { LEVELS, nutritionGoal, PLACES, recommend, TRAINING_GOALS, type TrainingGoal } from '@/program/recommend'
-import { type Level, type Place, templateById, templateSummary, type TemplateId } from '@/program/templates'
+import { type Level, type Place, PROGRAM_TEMPLATES, templateById, templateSummary, type TemplateId } from '@/program/templates'
 import { Segmented } from './builder-parts'
 import { useTemplateNames, useTemplateText } from './builder-format'
 import { ONBOARDING_BUILD, type OnboardingBuild } from './editor-nav'
@@ -746,12 +747,12 @@ function ChooseProgramme({
   goal: TrainingGoal
   days: number[]
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const levelName = useLevelName()
   const text = useTemplateText()
   const ownTitle = useId()
   const alsoTitle = useId()
-  const lower = (value: string) => value.toLocaleLowerCase()
+  const lower = (value: string) => value.toLocaleLowerCase(lang)
   const summary = (id: TemplateId) => {
     const template = templateById(id)
     const { weeks, days: count } = templateSummary(template)
@@ -763,12 +764,15 @@ function ChooseProgramme({
   const fitted = daysForTemplate(selected, days)
   const changed = fitted.join() !== sorted.join()
   const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: days.length }), t(`programs.goal.${goal}`)]
+  const [allOpen, setAllOpen] = useState(false)
+  // Një program i zgjedhur te "Të gjitha" del i zgjedhur te lista, mbi dy alternativat.
+  const others = [selected, ...recommendation.alternatives].filter((id, index, list) => id !== recommendation.id && list.indexOf(id) === index)
 
   return (
     <>
       <h1 className="type-display-m">{t('entry.programme.title')}</h1>
 
-      <ul aria-hidden className="flex flex-wrap gap-1.5">
+      <ul className="flex flex-wrap gap-1.5">
         {chips.map((chip) => (
           <li key={chip} className="flex h-7 items-center rounded-pill bg-surface-2 px-2.5 text-[13px] leading-[1.2] font-semibold">
             {chip}
@@ -798,10 +802,19 @@ function ChooseProgramme({
           <span className="type-body">{t(`programs.for.${recommendation.id}`)}</span>
         </button>
 
-        <h2 id={alsoTitle} className="mt-2 type-label text-muted-foreground">
-          {t('entry.programme.alsoTitle')}
-        </h2>
-        {recommendation.alternatives.map((id) => {
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <h2 id={alsoTitle} className="type-label text-muted-foreground">
+            {t('entry.programme.alsoTitle')}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setAllOpen(true)}
+            className="-mr-2 flex min-h-touch items-center px-2 type-body-strong text-ember-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            {t('entry.programme.all')}
+          </button>
+        </div>
+        {others.map((id) => {
           const item = summary(id)
           const checked = selected === id
           return (
@@ -826,9 +839,44 @@ function ChooseProgramme({
         })}
       </div>
 
+      {allOpen ? (
+        <Sheet title={t('entry.programme.allTitle')} onClose={() => setAllOpen(false)}>
+          <div role="radiogroup" aria-label={t('entry.programme.allTitle')} className="flex flex-col gap-2">
+            {PROGRAM_TEMPLATES.map((template) => {
+              const item = summary(template.id)
+              const checked = selected === template.id
+              return (
+                <button
+                  key={template.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  onClick={() => {
+                    onSelect(template.id)
+                    setAllOpen(false)
+                  }}
+                  className={cn(
+                    'flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border bg-surface px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                    checked ? 'border-2 border-foreground' : 'border-subtle',
+                  )}
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="type-body-strong">{text.name(template.id)}</span>
+                    <span className="type-caption text-muted-foreground tabular-nums">
+                      {[levelName(template.level, sex), item.weeks, item.days, item.place].join(' · ')}
+                    </span>
+                  </span>
+                  {checked ? <Icon name="zgjedhur" size={20} /> : null}
+                </button>
+              )
+            })}
+          </div>
+        </Sheet>
+      ) : null}
+
       {changed ? (
         <p role="status" className="type-caption text-muted-foreground tabular-nums">
-          {t('entry.programme.days', { count: fitted.length, days: fitted.map((day) => lower(t(`day.${day}` as 'day.1'))).join(', ') })}
+          {t('entry.programme.days', { count: fitted.length, days: fitted.map((day) => weekdayInSentence(t, lang, day)).join(', ') })}
         </p>
       ) : null}
 

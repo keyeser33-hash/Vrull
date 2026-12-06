@@ -12,6 +12,7 @@ import { blockOutline, sessionMinutes, templateMuscles, weeklySets } from './tem
 
 const LIBRARY_IDS = new Set(library.exercises.map((exercise) => exercise.id))
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
+const MIGRATIONS = import.meta.glob<string>('../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true })
 const MUSCLE_KEYS = Object.fromEntries(MUSCLE_GROUPS.map((group) => [group.id, group.keys]))
 const LIBRARY_TEMPLATES = PROGRAM_TEMPLATES.filter((template) => template.source.kind === 'library')
 
@@ -113,6 +114,17 @@ describe('programet sipas nivelit (V101)', () => {
     for (const { id, program } of LIBRARY_TEMPLATES) {
       for (const slot of program.slots) expect(bundled.has(slot.exerciseId), `${id}: ${slot.exerciseId}`).toBe(true)
     }
+  })
+
+  it('serveri pranon ID-në e çdo shablloni te programs.template (migrimi i fundit që e prek)', () => {
+    const checks = Object.keys(MIGRATIONS)
+      .sort()
+      .map((file) => MIGRATIONS[file])
+      .filter((sql) => sql.includes('programs_template_check') || /add column template text check/.test(sql))
+    const last = checks[checks.length - 1]
+    const pattern = /template ~ '([^']+)'/.exec(last)?.[1]
+    expect(pattern, 'migrimi i fundit duhet të kontrollojë me një shprehje').toBeDefined()
+    for (const { id } of PROGRAM_TEMPLATES) expect(new RegExp(pattern!).test(id), id).toBe(true)
   })
 
   it('Bazat në shtëpi: vetëm dumbbell dhe pesha e trupit', () => {

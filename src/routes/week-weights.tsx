@@ -303,9 +303,9 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n): stri
     case 'last_weight':
       return t('programme.weights.lastWeight')
     case 'progression':
-      if (basis.repsFirst) return t('programme.weights.repsFirst', { last: basis.lastKg, increment: basis.incrementKg })
+      if (basis.repsFirst) return t('programme.weights.repsFirst', { last: basis.lastKg, reps: basis.repsTarget ?? basis.topReps, increment: basis.incrementKg })
       return basis.earned
-        ? t('programme.weights.earned', { last: basis.lastKg, increment: basis.incrementKg, reps: basis.topReps, rir: basis.minRir })
+        ? t('programme.weights.earned', { last: basis.lastKg, increment: basis.incrementKg, reps: basis.repsTarget ?? basis.topReps, rir: basis.minRir })
         : t('programme.weights.notEarned', { last: basis.lastKg, reps: basis.topReps, rir: basis.minRir })
     case 'linear':
       return t('programme.weights.linear')

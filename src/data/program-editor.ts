@@ -551,6 +551,15 @@ export async function addSlotFromLibrary(store: LocalStore, dayId: string, libra
   return addSlot(store, dayId, { exerciseId, sets: 3, restSeconds })
 }
 
+/**
+ * Shablloni nga i cili nisi programi. Programi i parë Shortcut to Size (i krijuar para V101 nga `training.ts`)
+ * nuk ka `template`, por ka `source`: njihet si i njëjti shabllon, që Programet ta tregojnë si "Aktiv".
+ */
+function rowTemplate(row: LocalRow): TemplateId | null {
+  if (isTemplateId(row.template)) return row.template
+  return row.source === 'shortcut_to_size' ? 'shortcut_to_size' : null
+}
+
 export interface ProgramSummary {
   id: string
   name: string
@@ -588,7 +597,7 @@ export async function programList(store: LocalStore): Promise<ProgramSummary[]> 
         name: String(row.name),
         active: settings?.active_program_id === row.id,
         draft: Boolean(row.draft),
-        template: isTemplateId(row.template) ? row.template : null,
+        template: rowTemplate(row),
         description: (row.description as string | null | undefined) || null,
         blocks: own.length,
         days: count(days, row.id),

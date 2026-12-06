@@ -25,13 +25,6 @@ export const sq = {
   'mytraining.first.link.tomorrow': 'Shiko stërvitjen e nesërme',
   'mytraining.first.link.next': 'Shiko stërvitjen e radhës',
   'mytraining.first.link.programme': 'Shiko programin',
-  'mytraining.weekday.1': 'e hënë',
-  'mytraining.weekday.2': 'e martë',
-  'mytraining.weekday.3': 'e mërkurë',
-  'mytraining.weekday.4': 'e enjte',
-  'mytraining.weekday.5': 'e premte',
-  'mytraining.weekday.6': 'e shtunë',
-  'mytraining.weekday.7': 'e diel',
   // Cilësimet.
   'mytraining.sex': 'Gjinia',
   'mytraining.sex.male': 'Burrë',
@@ -46,6 +39,7 @@ export const sq = {
   'mytraining.choose': 'Zgjidh',
   'mytraining.note': 'Kur mbaron programi, të propozojmë nivelin tjetër. Ndryshimi i nivelit, qëllimit ose vendit ndryshon vetëm rekomandimin; programi aktiv mbetet derisa ta ndërrosh ti.',
   'mytraining.saveFailed': 'Nuk u ruajt. Provo përsëri.',
+  'mytraining.allThree': 'Zgjidh nivelin, qëllimin dhe vendin, që programi i propozuar të të përshtatet.',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -69,13 +63,6 @@ export const en: TranslationOf<typeof sq> = {
   'mytraining.first.link.tomorrow': 'See tomorrow’s workout',
   'mytraining.first.link.next': 'See the next workout',
   'mytraining.first.link.programme': 'See the programme',
-  'mytraining.weekday.1': 'Monday',
-  'mytraining.weekday.2': 'Tuesday',
-  'mytraining.weekday.3': 'Wednesday',
-  'mytraining.weekday.4': 'Thursday',
-  'mytraining.weekday.5': 'Friday',
-  'mytraining.weekday.6': 'Saturday',
-  'mytraining.weekday.7': 'Sunday',
   'mytraining.sex': 'Sex',
   'mytraining.sex.male': 'Man',
   'mytraining.sex.female': 'Woman',
@@ -89,4 +76,5 @@ export const en: TranslationOf<typeof sq> = {
   'mytraining.choose': 'Choose',
   'mytraining.note': 'When the programme ends, we suggest the next level. Changing level, goal or place only changes the recommendation; your active programme stays until you switch it.',
   'mytraining.saveFailed': 'Not saved. Try again.',
+  'mytraining.allThree': 'Choose your level, goal and place so the programme we suggest fits you.',
 }

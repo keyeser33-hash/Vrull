@@ -388,12 +388,26 @@ describe('V105: ndërrimi i bllokut, RIR te e1RM, hapi deri 10%', () => {
     expect(proposal).toEqual({ weightKg: 20, basis: { kind: 'last_weight', weightKg: 20 } })
   })
 
-  it('kabllo 20 kg, +5 kg (25%): pesha mbetet 20 dhe duhen shtuar përsëritjet', () => {
+  it('kabllo 20 kg, +5 kg (25%): pesha mbetet 20 dhe duhen shtuar përsëritjet deri te 14', () => {
     const proposal = weightFor({ exerciseId: 'press', target: target(8, 12), exercise: cable, history: session(20, 12, 2), now: NOW, progression: { rule, topReps: 12 } })
     expect(proposal).toEqual({
       weightKg: 20,
-      basis: { kind: 'progression', lastKg: 20, incrementKg: 5, minRir: 2, topReps: 12, earned: true, repsFirst: true },
+      basis: { kind: 'progression', lastKg: 20, incrementKg: 5, minRir: 2, topReps: 12, earned: false, repsTarget: 14, repsFirst: true },
     })
+  })
+
+  it('progresion i dyfishtë: me 14 përsëritje në çdo set kablloja kalon 20 → 25, që të mos ngecë përgjithmonë', () => {
+    const proposal = weightFor({ exerciseId: 'press', target: target(8, 12), exercise: cable, history: session(20, 14, 2), now: NOW, progression: { rule, topReps: 12 } })
+    expect(proposal).toEqual({
+      weightKg: 25,
+      basis: { kind: 'progression', lastKg: 20, incrementKg: 5, minRir: 2, topReps: 12, earned: true, repsTarget: 14 },
+    })
+  })
+
+  it('shtesë e madhe pa arritur as kufirin: mbetet pesha, pa "shto përsëritje"', () => {
+    const proposal = weightFor({ exerciseId: 'press', target: target(8, 12), exercise: cable, history: session(20, 10, 2), now: NOW, progression: { rule, topReps: 12 } })
+    expect(proposal).toMatchObject({ weightKg: 20, basis: { earned: false, repsTarget: 14 } })
+    expect(proposal.basis).not.toHaveProperty('repsFirst')
   })
 
   it('shufër 100 kg, +2,5: 102,5; 25 kg +2,5 është saktë 10%, jo mbi të', () => {

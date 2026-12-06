@@ -229,10 +229,11 @@ export type WeightBasis =
   /** Progresion çdo seancë (§4): nga seancat e mëparshme të ushtrimit. */
   | { kind: 'linear' }
   /**
-   * Rregulli i progresit (V9): pesha e seancës së kaluar, plus shtesa kur u fitua. `repsFirst` (V105):
-   * shtesa është mbi 10% të peshës, ndaj pesha mbetet dhe shtohen përsëritjet.
+   * Rregulli i progresit (V9): pesha e seancës së kaluar, plus shtesa kur u fitua. `repsTarget` (V105):
+   * shtesa është mbi 10% të peshës, ndaj shtesa fitohet vetëm me kaq përsëritje (kufiri i sipërm + 2).
+   * `repsFirst`: kufiri u arrit, por jo `repsTarget`, ndaj pesha mbetet dhe shtohen përsëritjet.
    */
-  | { kind: 'progression'; lastKg: number; incrementKg: number; minRir: number; topReps: number; earned: boolean; repsFirst?: true }
+  | { kind: 'progression'; lastKg: number; incrementKg: number; minRir: number; topReps: number; earned: boolean; repsTarget?: number; repsFirst?: true }
 
 export interface WeightProposal {
   weightKg: number | null
@@ -277,6 +278,8 @@ export function progressionIncrement(incrementKg: number, stepKg: number): numbe
 
 /** Shtesa më e madhe e lejuar si pjesë e peshës së fundit (V105). */
 const MAX_INCREASE = 0.1
+/** Përsëritjet mbi kufirin e sipërm që fitojnë një shtesë të madhe (progresioni i dyfishtë, V105). */
+const EXTRA_REPS = 2
 
 /**
  * Rregulli i progresit (V9): pesha më e rëndë e seancës së kaluar, plus shtesa kur çdo set arriti
@@ -292,12 +295,25 @@ function progressionWeight(input: WeightInput): WeightProposal | null {
   const lastKg = Math.max(...last.map((set) => set.weightKg ?? 0))
   const incrementKg = progressionIncrement(rule.incrementKg, weightStep(input.exercise.equipment, input.steps ?? {}))
   // RIR-i i paregjistruar vlen 0, si te e1RM-ja (§7).
-  const earned = last.every((set) => (set.reps ?? 0) >= topReps && (set.rir ?? 0) >= rule.minRir)
-  // Shtesa mbi 10% të peshës (kabllo 20 kg + 5): pesha mbetet, shtohen përsëritjet (V105, ACSM 2–10%).
-  const repsFirst = earned && incrementKg > lastKg * MAX_INCREASE + 1e-9
+  const reached = (reps: number) => last.every((set) => (set.reps ?? 0) >= reps && (set.rir ?? 0) >= rule.minRir)
+  // Shtesa mbi 10% të peshës (kabllo 20 kg + 5, V105, ACSM 2–10%): progresion i dyfishtë. Pesha mbetet
+  // dhe shtohen përsëritjet derisa çdo set të arrijë kufirin + 2; atëherë fitohet shtesa e plotë.
+  const big = incrementKg > lastKg * MAX_INCREASE + 1e-9
+  const repsTarget = big ? topReps + EXTRA_REPS : topReps
+  const earned = reached(repsTarget)
+  const repsFirst = big && !earned && reached(topReps)
   return {
-    weightKg: earned && !repsFirst ? Math.round((lastKg + incrementKg) * 100) / 100 : lastKg,
-    basis: { kind: 'progression', lastKg, incrementKg, minRir: rule.minRir, topReps, earned, ...(repsFirst ? { repsFirst: true as const } : {}) },
+    weightKg: earned ? Math.round((lastKg + incrementKg) * 100) / 100 : lastKg,
+    basis: {
+      kind: 'progression',
+      lastKg,
+      incrementKg,
+      minRir: rule.minRir,
+      topReps,
+      earned,
+      ...(big ? { repsTarget } : {}),
+      ...(repsFirst ? { repsFirst: true as const } : {}),
+    },
   }
 }
 

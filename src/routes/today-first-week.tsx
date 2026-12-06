@@ -5,24 +5,28 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { isTrainingMode, type TodayView } from '@/data/today'
 import { settingsRow } from '@/data/settings-row'
-import { programDayName } from '@/i18n/domain'
+import { programDayName, weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
-import { firstWeek, type FirstWeek, type FirstWeekInput, type FirstWeekWhen } from '@/today/first-week'
+import { firstWeek, type FirstWeek, type FirstWeekInput, type FirstWeekWhen, inFirstWeek } from '@/today/first-week'
 
 // "Mirë se erdhe" (V104, bordi "Sot, dita e parë"): tri hapa për javën e parë, në krye të Sot. Ikën kur
 // mbarojnë ose pas 7 ditësh. Nuk ka veprim në prush: veprimi kryesor i Sot mbetet stërvitja e sotme.
 
 /** Çfarë i duhet kartës nga baza lokale, përveç pamjes së Sot (ora vjen nga pamja). */
 async function readFirstWeek(view: TodayView): Promise<FirstWeek | null> {
-  const [settings, sessions, diary] = await Promise.all([settingsRow(store), store.all('workout_sessions'), store.all('diary_entries')])
+  const settings = await settingsRow(store)
+  const onboardedAt = typeof settings?.onboarded_at === 'string' ? settings.onboarded_at : null
+  // Pas javës së parë karta s'del: stërvitjet dhe ditari nuk lexohen fare.
+  if (!view.snapshot || !inFirstWeek(onboardedAt, view.now)) return null
+  const [sessions, diary] = await Promise.all([store.all('workout_sessions'), store.all('diary_entries')])
   const plan = view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null
   const today = isTrainingMode(view)
   const date = today ? localDate(view.now) : view.nextDate
   const time = today ? view.trainingTime : view.nextTime
   const input: FirstWeekInput = {
-    onboardedAt: typeof settings?.onboarded_at === 'string' ? settings.onboarded_at : null,
+    onboardedAt,
     now: view.now,
     hasClosedWorkout: sessions.some((row) => row.status === 'completed'),
     hasFood: diary.length > 0,
@@ -55,8 +59,8 @@ function Mark({ done, n }: { done: boolean; n: number }) {
 }
 
 function Card({ card }: { card: FirstWeek }) {
-  const { t, fmt } = useI18n()
-  const when = (value: FirstWeekWhen) => (value.kind === 'weekday' ? t(`mytraining.weekday.${value.weekday}` as 'mytraining.weekday.1') : t(`mytraining.first.when.${value.kind}`))
+  const { t, fmt, lang } = useI18n()
+  const when = (value: FirstWeekWhen) => (value.kind === 'weekday' ? weekdayInSentence(t, lang, value.weekday) : t(`mytraining.first.when.${value.kind}`))
   const { workout } = card
   const rows = [
     { n: 1, done: true, title: t('mytraining.first.programme'), detail: card.programmeName },

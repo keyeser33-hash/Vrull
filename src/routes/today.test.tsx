@@ -635,12 +635,12 @@ describe('Sot · javën e parë', () => {
     expect(within(card).getByRole('link', { name: 'Shiko programin' })).toHaveAttribute('href', '/programi')
   })
 
-  it('ikën pas 7 ditësh nga hapat e parë, por del ende në ditën e 7-të', async () => {
-    await firstDay(at(14, 11, 12))
+  it('del 7 ditë: hapat e parë më 7, ende më 13 (dita e 7-të), jo më 14', async () => {
+    await firstDay(at(13, 11, 12))
     await renderToday()
     expect(await screen.findByRole('region', { name: 'Mirë se erdhe' })).toBeInTheDocument()
     cleanup()
-    data.clock = at(15, 11, 12)
+    data.clock = at(14, 11, 12)
     await renderToday()
     await screen.findByRole('list', { name: 'Rrathët e ditës' })
     expect(screen.queryByRole('region', { name: 'Mirë se erdhe' })).not.toBeInTheDocument()

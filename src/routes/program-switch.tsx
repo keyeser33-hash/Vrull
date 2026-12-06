@@ -3,6 +3,7 @@ import { DayPicker } from '@/components/forms/day-picker'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
+import { weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 
 // Fleta "Ndërro programin" (V103, bordi "Ndërro programin"): çfarë mbetet, çfarë ndryshon (ditët e
@@ -34,7 +35,7 @@ function Item({ icon, children }: { icon: 'zgjedhur' | 'dergo'; children: string
 }
 
 export function SwitchSheet(props: SwitchSheetProps) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const labelId = useId()
   const { days, programDays } = props
   if (props.step === 'ditet') {
@@ -58,7 +59,7 @@ export function SwitchSheet(props: SwitchSheetProps) {
     )
   }
   const changed = days.join() !== props.currentDays.join()
-  const dayNames = days.map((day) => t(`day.${day as 1}`).toLocaleLowerCase()).join(', ')
+  const dayNames = days.map((day) => weekdayInSentence(t, lang, day)).join(', ')
   return (
     <Sheet
       title={t('programs.switch.title')}

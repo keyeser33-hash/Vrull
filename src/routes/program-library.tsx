@@ -7,7 +7,7 @@ import { readTrainingProfile, recommendationFor } from '@/data/training-profile'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { LEVELS, PLACES } from '@/program/recommend'
-import { type Level, PROGRAM_TEMPLATES, type Place, type ProgramTemplate, type TemplateId, templateSummary } from '@/program/templates'
+import { type Level, PROGRAM_TEMPLATES, type Place, type ProgramTemplate, type TemplateId, templateById, templateSummary } from '@/program/templates'
 import { useTemplateNames } from './builder-format'
 
 // Biblioteka e programeve (V103, bordi "Programet"): filtrat Niveli, Ditë dhe Vendi si çipa 44 px, rreshti
@@ -32,7 +32,10 @@ function filterTemplates(filters: LibraryFilters): ProgramTemplate[] {
   )
 }
 
-/** Filtrat nga adresa; ato që mungojnë vijnë nga profili i stërvitjes, ose "të gjitha" dhe palestra. */
+/**
+ * Filtrat nga adresa; ato që mungojnë vijnë nga shablloni "Për ty" (që karta e tij të dalë edhe kur rekomandimi
+ * zbret një nivel, p.sh. mesatar me 3 ditë merr Full body 3), pastaj nga profili, ose "të gjitha" dhe palestra.
+ */
 function readFilters(params: URLSearchParams, profile: { level: Level; place: Place } | null): LibraryFilters {
   const level = params.get('niveli')
   const days = Number(params.get('ditet'))
@@ -77,7 +80,8 @@ export function ProgramLibrary() {
   const [params, setParams] = useSearchParams()
   const info = useLocalQuery(async () => ({ profile: await readTrainingProfile(store), recommended: (await recommendationFor(store))?.id ?? null }), [])
   if (info === undefined) return <div aria-hidden className="h-40 rounded-xl bg-surface" />
-  const filters = readFilters(params, info.profile)
+  const forYou = info.recommended ? templateById(info.recommended) : null
+  const filters = readFilters(params, forYou ? { level: forYou.level, place: forYou.place } : info.profile)
   const set = (key: string, value: string) =>
     setParams(
       (current) => {
@@ -163,9 +167,9 @@ export function ProgramLibrary() {
               <li key={template.id}>
                 <Link to={`/programet/${template.id}`} className={cn(surfaceClass, 'flex min-h-[76px] items-center gap-2.5 rounded-xl px-3.5 py-3', focusRing)}>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex items-center gap-2 type-caption font-bold tracking-[0.06em] uppercase">
-                      <span className="text-muted-foreground">{t(`programs.level.${template.level}`)}</span>
-                      {template.id === info.recommended ? <span className="text-ember-text normal-case tracking-normal">{t('programs.forYou')}</span> : null}
+                    <span className="flex items-center gap-2">
+                      <span className="type-label text-muted-foreground">{t(`programs.level.${template.level}`)}</span>
+                      {template.id === info.recommended ? <span className="type-caption font-bold text-ember-text">{t('programs.forYou')}</span> : null}
                     </span>
                     <span className="type-body-strong break-words text-[17px]">{names.program[template.id]}</span>
                     <span className="type-caption text-muted-foreground tabular-nums">

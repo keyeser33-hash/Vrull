@@ -100,6 +100,12 @@ export function missedNo(t: T, weekday: number | null): string {
   return key ? t(key) : t('today.missed.no')
 }
 
+/** Emri i ditës brenda një fjalie: "e hënë" në shqip, "Monday" në anglisht (1 = e hënë, ISO). */
+export function weekdayInSentence(t: T, lang: string, weekday: number): string {
+  const name = t(`day.${weekday}` as 'day.1')
+  return lang === 'en' ? name : name.toLocaleLowerCase(lang)
+}
+
 export function nameInSentence(name: string, lang: string): string {
   // Shkurtimet ("ZMA") dhe emrat e markave me shkronjë të madhe në mes ("Clif Bar") mbeten siç janë.
   return /^[\p{Lu}\d-]{2,}$/u.test(name) || /\s\p{Lu}/u.test(name) ? name : name.toLocaleLowerCase(lang)
