@@ -1,0 +1,319 @@
+{
+  "group": "lib-core",
+  "guides": [
+    {
+      "exercise": "Dead_Bug",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Shtrihu në shpinë me krahët drejt tavanit, pingul me trupin.",
+            "en": "Lie on your back with your arms pointing up towards the ceiling, perpendicular to your torso."
+          },
+          {
+            "sq": "Përkul të dy gjunjët dhe të dy ijët në 90°.",
+            "en": "Bend both knees and both hips to 90 degrees."
+          }
+        ],
+        "sources": [
+          "nasm_db"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Forco barkun duke e tërhequr kërthizën drejt shtyllës; mbaje shtyllën neutrale dhe shtype belin e poshtëm në dysheme.",
+            "en": "Brace your core by drawing your navel towards your spine; keep your spine neutral and press your lower back into the floor."
+          },
+          {
+            "sq": "Shtriji një krah mbi kokë dhe këmbën e kundërt, me barkun të forcuar; ndalo para se krahu e këmba të prekin dyshemenë dhe kthehu në fillim.",
+            "en": "Extend one arm overhead and the opposite leg, core braced; stop just short of touching the floor, then return to the start."
+          },
+          {
+            "sq": "Ndërro krahun dhe këmbën, me lëvizje të kontrolluar e barkun të forcuar gjatë gjithë përsëritjeve.",
+            "en": "Switch to the other arm and leg, moving with control and keeping your core braced for every repetition."
+          }
+        ],
+        "sources": [
+          "nasm_db"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Mos e mbaj frymën: kjo ul presionin brenda barkut dhe qëndrueshmërinë e bërthamës.",
+            "en": "Don't hold your breath: it lowers pressure inside the abdomen and core stability."
+          },
+          {
+            "sq": "Mos nxito: mbaje kontrollin e shtyllës në çdo shpejtësi.",
+            "en": "Don't rush: keep control of your spine at every speed."
+          }
+        ],
+        "sources": [
+          "nasm_db"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Beli i poshtëm në dysheme",
+            "en": "Lower back to the floor"
+          },
+          {
+            "sq": "Barku i forcuar",
+            "en": "Keep your core braced"
+          },
+          {
+            "sq": "Ngadalë dhe me kontroll",
+            "en": "Slow and controlled"
+          },
+          {
+            "sq": "Ndalo para dyshemesë",
+            "en": "Stop short of the floor"
+          },
+          {
+            "sq": "Frymë e vazhdueshme",
+            "en": "Keep breathing"
+          }
+        ],
+        "sources": [
+          "nasm_db",
+          "nasm_abs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Beli i poshtëm ngrihet nga dyshemeja: NASM e quan shenjë se bërthama ka lëshuar.",
+            "en": "Your lower back lifts off the floor: NASM calls this a sign of core disengagement."
+          },
+          {
+            "sq": "Lëvizje e dridhur ose pa kontroll e krahëve e këmbëve: prish qëndrueshmërinë e bërthamës.",
+            "en": "Jerky or uncontrolled arm and leg movement: it compromises core stability."
+          },
+          {
+            "sq": "Nxitimi i përsëritjeve: shtylla humb kontrollin.",
+            "en": "Rushing the repetitions: your spine loses control."
+          },
+          {
+            "sq": "Shtrirja shumë larg e gjymtyrëve: heq tensionin nga bërthama.",
+            "en": "Extending your limbs too far: it removes tension from the core."
+          },
+          {
+            "sq": "Mbajtja e frymës.",
+            "en": "Holding your breath."
+          },
+          {
+            "sq": "Brinjët që hapen nga jashtë.",
+            "en": "Your ribs flaring out."
+          }
+        ],
+        "sources": [
+          "nasm_db",
+          "nasm_abs"
+        ]
+      },
+      "tips": [
+        {
+          "who": "NASM · Best Abs Exercises",
+          "text": {
+            "sq": "Mbaje belin e poshtëm në kontakt me dyshemenë gjatë gjithë lëvizjes dhe vëzhgo brinjët që hapen ose belin që harkohet.",
+            "en": "Keep your lower back in contact with the floor throughout the movement and watch for your ribs flaring or your lower back arching."
+          },
+          "sources": [
+            "nasm_abs"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Ndalo shtrirjen kur beli fillon të ngrihet nga dyshemeja; bëj lëvizje më të vogël, që bërthama të mbetet e forcuar.",
+            "en": "Stop reaching when your lower back starts to lift; use a smaller range so your core stays braced."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "nasm_db",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "nasm_db": {
+          "label": "NASM, Dead Bug",
+          "url": "https://www.nasm.org/resource-center/exercise-library/dead-bug",
+          "checked": "2026-12-06"
+        },
+        "nasm_abs": {
+          "label": "NASM, Best Abs Exercises",
+          "url": "https://www.nasm.org/resource-center/blog/training/best-abs-exercises",
+          "checked": "2026-12-06"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Hanging_Leg_Raise",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendosu në një stol vertikal (karrige romake) ose varu nga një shufër për tërheqje, me këmbët të shtrira poshtë.",
+            "en": "Position yourself on a vertical bench (Roman chair) or hang from a pull-up bar, with your legs straight down."
+          },
+          {
+            "sq": "Bëje ushtrimin herët në stërvitjen e barkut, kur barku i poshtëm nuk është lodhur.",
+            "en": "Do it early in your ab workout, while the lower abs are not yet fatigued."
+          }
+        ],
+        "sources": [
+          "stoppani_abs"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ngri këmbët sa më lart që mundesh, duke e përkulur shtyllën nga poshtë lart.",
+            "en": "Raise your legs as high as you can, flexing your spine from the bottom up."
+          },
+          {
+            "sq": "Në krye synoje që këmbët të shkojnë drejt tavanit dhe mbaji një çast.",
+            "en": "At the top, aim to point your feet towards the ceiling and hold for a moment."
+          },
+          {
+            "sq": "Ule këmbët ngadalë dhe me kontroll.",
+            "en": "Lower your legs slowly and under control."
+          }
+        ],
+        "sources": [
+          "stoppani_abs"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Mbaje fazën e uljes të ngadaltë e të kontrolluar: ajo ngarkon më shumë fijet e barkut të poshtëm.",
+            "en": "Keep the lowering slow and controlled: it places more stress on the lower ab fibres."
+          }
+        ],
+        "sources": [
+          "stoppani_abs"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Ngri këmbët mbi paralelen",
+            "en": "Raise legs above parallel"
+          },
+          {
+            "sq": "Shtylla përkulet nga poshtë lart",
+            "en": "Curl up from the bottom"
+          },
+          {
+            "sq": "Pa u tundur",
+            "en": "No swinging"
+          },
+          {
+            "sq": "Ulje e ngadaltë",
+            "en": "Lower slowly"
+          }
+        ],
+        "sources": [
+          "stoppani_abs",
+          "nasm_abs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ngritja e këmbëve vetëm deri në paralele: Stoppani thotë se ky gabim i zakonshëm i punon kryesisht fleksorët e ijës, jo barkun e poshtëm.",
+            "en": "Raising the legs only to parallel: Stoppani says this common error mainly works the hip flexors rather than the lower abs."
+          },
+          {
+            "sq": "Tundja për të ngritur këmbët me vrull: NASM këshillon të shmangësh vrullin.",
+            "en": "Swinging to throw the legs up: NASM advises avoiding momentum."
+          },
+          {
+            "sq": "Ulja e shpejtë e këmbëve: Stoppani thotë se ulja e ngadaltë ngarkon më shumë barkun e poshtëm.",
+            "en": "Dropping the legs quickly: Stoppani says a slow lowering stresses the lower abs more."
+          }
+        ],
+        "sources": [
+          "stoppani_abs",
+          "nasm_abs"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Ab and Core Workouts)",
+          "text": {
+            "sq": "Kur ngec në setin me këmbë të drejta, vazhdo me përkulje të gjunjëve (hanging knee raise) deri në lodhjen e radhës.",
+            "en": "When you fail the straight-leg set, carry on by bending your knees (hanging knee raises) until you reach failure again."
+          },
+          "sources": [
+            "stoppani_abs"
+          ]
+        },
+        {
+          "who": "NASM · Best Abs Exercises",
+          "text": {
+            "sq": "Hanging knee raise kërkon që bërthama të kontrollojë ngritjen dhe uljen duke ulur tundjen; kur e kontrollon, kalo te ngritja me këmbë të drejta.",
+            "en": "The hanging knee raise asks your core to control both raising and lowering while minimising swinging; as your control improves, progress to straight-leg raises."
+          },
+          "sources": [
+            "nasm_abs"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Nëse nuk e kontrollon dot ngritjen me këmbë të drejta, bëj hanging knee raise me gjunjë të përkulur: NASM e vendos si hapin para ngritjes me këmbë të drejta.",
+            "en": "If you cannot control the straight-leg raise, do hanging knee raises with bent knees: NASM places them before the straight-leg raise."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "nasm_abs",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stoppani_abs": {
+          "label": "Jim Stoppani, PhD, Ab and Core Workouts",
+          "url": "https://www.jimstoppani.com/training/ab-and-core-workouts",
+          "checked": "2026-12-06"
+        },
+        "nasm_abs": {
+          "label": "NASM, Best Abs Exercises",
+          "url": "https://www.nasm.org/resource-center/blog/training/best-abs-exercises",
+          "checked": "2026-12-06"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    }
+  ]
+}

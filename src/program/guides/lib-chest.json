@@ -1,0 +1,659 @@
+{
+  "group": "lib-chest",
+  "guides": [
+    {
+      "exercise": "Dumbbell_Bench_Press",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu në stol me një dumbbell në çdo dorë, pastaj shtrihu mbrapa dhe sill dumbbell-et mbi shpatulla.",
+            "en": "Sit on the bench with a dumbbell in each hand, then lie back and bring the dumbbells over your shoulders."
+          },
+          {
+            "sq": "Këmbët të sheshta e të forta në dysheme; ul shpatullat dhe tërhiqi pas, që shpina e sipërme të prekë fort stolin.",
+            "en": "Plant your feet firmly on the floor; pull your shoulder blades down and back so your upper back sits firmly on the bench."
+          },
+          {
+            "sq": "Kapi dumbbell-et fort, me pëllëmbët përpara dhe gishtat e mëdhenj rreth dorezës.",
+            "en": "Grip the dumbbells firmly, palms facing forward and thumbs wrapped around the handle."
+          }
+        ],
+        "sources": [
+          "ace_chest",
+          "hk_db"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ule dumbbell-et ngadalë dhe me kontroll drejt mesit të gjoksit, në të njëjtën kohë.",
+            "en": "Lower both dumbbells slowly and under control towards your mid-chest."
+          },
+          {
+            "sq": "Prek gjoksin lehtë me dumbbell, pa i kërcyer.",
+            "en": "Touch the dumbbells to your chest gently, without bouncing."
+          },
+          {
+            "sq": "Shtyj dumbbell-et lart deri sa krahët të shtrihen plotësisht; në krye mund t'i afrosh pak duart.",
+            "en": "Press the dumbbells up until your arms are fully extended; at the top you can bring your hands slightly closer together."
+          }
+        ],
+        "sources": [
+          "ace_chest",
+          "hk_db"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Merr frymë ndërsa i ul dumbbell-et, nxirre ndërsa i shtyn lart.",
+            "en": "Breathe in as you lower the dumbbells, breathe out as you press them up."
+          },
+          {
+            "sq": "Një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+            "en": "A repetition of 2 to 8 s is enough for muscle growth; keep the lowering under control."
+          }
+        ],
+        "sources": [
+          "ace_chest",
+          "hk_db",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shpatullat poshtë e pas",
+            "en": "Shoulder blades down and back"
+          },
+          {
+            "sq": "Këmbët të forta në dysheme",
+            "en": "Feet firm on the floor"
+          },
+          {
+            "sq": "Ule ngadalë drejt mesit të gjoksit",
+            "en": "Lower slowly to mid-chest"
+          },
+          {
+            "sq": "Prek gjoksin pa kërcyer",
+            "en": "Touch the chest, no bounce"
+          },
+          {
+            "sq": "Pa harkim në bel",
+            "en": "No arch in your lower back"
+          },
+          {
+            "sq": "Kyçet e dorës neutrale",
+            "en": "Keep your wrists neutral"
+          }
+        ],
+        "sources": [
+          "ace_chest",
+          "hk_db"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Kërcimi i dumbbell-eve nga gjoksi: prek lehtë dhe shtyj lart nga pozicioni i kontrolluar.",
+            "en": "Bouncing the dumbbells off your chest: touch lightly and press from a controlled position."
+          },
+          {
+            "sq": "Harkim i belit për ta ngritur peshën; ACE kërkon ta shmangësh.",
+            "en": "Arching your lower back to lift the weight; ACE says to avoid it."
+          },
+          {
+            "sq": "Kyçet që përkulen mbrapa ose përpara: mbaji në pozicion neutral.",
+            "en": "Wrists bending back or forward: keep them in a neutral position."
+          },
+          {
+            "sq": "Dumbbell-et që bien pa kontroll gjatë uljes: ulja është pjesë e ushtrimit, jo vetëm ngritja.",
+            "en": "Letting the dumbbells drop during the lowering: the descent is part of the exercise, not only the press."
+          }
+        ],
+        "sources": [
+          "ace_chest",
+          "hk_db"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Chest Workouts)",
+          "text": {
+            "sq": "Stoppani shkruan se disa e shohin shtytjen me dumbbell si zgjedhje më të mirë për rritjen e muskulit, por ai preferon shufrën; ai përmend një studim ku të stërvitur e shtynin shufrën me të paktën 15% më shumë peshë se dumbbell-et.",
+            "en": "Stoppani writes that some see the dumbbell press as the better choice for muscle growth, but he prefers the barbell; he cites a study in which trained lifters pressed at least 15% more with a barbell than with dumbbells."
+          },
+          "sources": [
+            "stoppani_chest"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, zgjidh një lëvizje që e lejon gjoksin të shtrihet plotësisht, pa e shkurtuar uljen.",
+            "en": "For muscle growth, choose a range of motion that lets the chest stretch fully, and don't cut the lowering short."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Me pesha të rënda, përdor një rojë: ACE e quan sigurinë shumë të rëndësishme te ky ushtrim. Roja qëndron në gjysmë gjunjë ose me këmbët një para tjetrës.",
+            "en": "With heavy weights, use a spotter: ACE calls safety very important in this exercise. The spotter stands half-kneeling or in a split stance."
+          },
+          {
+            "sq": "Në fund të setit, jepi rojës shenjë që t'i marrë dumbbell-et.",
+            "en": "At the end of the set, signal your spotter to take the dumbbells."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "ace_chest",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_chest": {
+          "label": "ACE, Chest Press (dumbbell)",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/",
+          "checked": "2026-12-06"
+        },
+        "hk_db": {
+          "label": "Tapp dhe Wludyga, Exercises for Resistance Training (Human Kinetics), Dumbbell bench press",
+          "url": "https://us.humankinetics.com/blogs/excerpt/how-to-perform-a-dumbbell-bench-press",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "stoppani_chest": {
+          "label": "Jim Stoppani, PhD, Chest Workouts",
+          "url": "https://www.jimstoppani.com/training/chest-workouts",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Pushups",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Pëllëmbët të sheshta në dysheme, afërsisht sa gjerësia e shpatullave, me gishtat përpara ose pak nga brenda.",
+            "en": "Palms flat on the floor, about shoulder-width apart, fingers pointing forward or slightly inward."
+          },
+          {
+            "sq": "Çoji shpatullat mbi duar; forco barkun, vithet dhe kofshët dhe mbaje kokën në vijë me shtyllën kurrizore.",
+            "en": "Bring your shoulders over your hands; brace your core, glutes and quads, and keep your head in line with your spine."
+          }
+        ],
+        "sources": [
+          "ace_push"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ule trupin ngadalë drejt dyshemesë, me trupin e ngurtë dhe kokën në vijë me shtyllën, deri sa gjoksi ose mjekra të prekë dyshemenë; bërrylat shkojnë nga jashtë.",
+            "en": "Lower your body slowly towards the floor, torso rigid and head in line with your spine, until your chest or chin touches the floor; your elbows flare outward."
+          },
+          {
+            "sq": "Shtyj dyshemenë larg me krahët, me trupin e ngurtë, deri sa bërrylat të shtrihen plotësisht.",
+            "en": "Press the floor away with your arms, torso rigid, until your elbows are fully extended."
+          }
+        ],
+        "sources": [
+          "ace_push"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule trupin ngadalë dhe shtyje lart me kontroll; një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit.",
+            "en": "Lower your body slowly and press up with control; a repetition of 2 to 8 s is enough for muscle growth."
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Trup i drejtë, nga koka te thembrat",
+            "en": "One straight line, head to heels"
+          },
+          {
+            "sq": "Forco barkun dhe vithet",
+            "en": "Brace your core and glutes"
+          },
+          {
+            "sq": "Shpatullat mbi duar",
+            "en": "Shoulders over your hands"
+          },
+          {
+            "sq": "Ule trupin ngadalë",
+            "en": "Lower yourself slowly"
+          },
+          {
+            "sq": "Shtyj dyshemenë larg",
+            "en": "Push the floor away"
+          }
+        ],
+        "sources": [
+          "ace_push"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Shpina e poshtme që lëshohet poshtë: ACE paralajmëron kundër këtij gabimi gjatë uljes.",
+            "en": "Your lower back sagging: ACE warns against this on the way down."
+          },
+          {
+            "sq": "Vithet që ngrihen lart gjatë uljes: trupi duhet të mbetet drejt.",
+            "en": "Your hips hiking up on the way down: your body should stay straight."
+          },
+          {
+            "sq": "Përkulja në ije ose gjunjë: prish pozicionin e drejtë të trupit.",
+            "en": "Bending at the hips or knees: it breaks the straight body line."
+          },
+          {
+            "sq": "Koka që bie ose ngrihet: mbaje në vijë me shtyllën.",
+            "en": "Your head dropping or craning up: keep it in line with your spine."
+          }
+        ],
+        "sources": [
+          "ace_push"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE · Push-up",
+          "text": {
+            "sq": "Për më shumë punë për tricepsin dhe më pak stres në shpatull, ktheji duart përpara dhe mbaji bërrylat afër trupit gjatë uljes.",
+            "en": "For more triceps work and less stress on the shoulder, turn your hands forward and keep your elbows close to your body as you lower."
+          },
+          "sources": [
+            "ace_push"
+          ]
+        },
+        {
+          "who": "Marcolin dhe kolegët, 2015 · Journal of Athletic Training",
+          "text": {
+            "sq": "Në një studim EMG me tetë të rritur, push-up me bazë të ngushtë (narrow) dha aktivitetin më të lartë te tricepsi dhe gjoksi; variantet forward dhe backward i ngarkuan më shumë barkun e shpinën, prandaj autorët këshillojnë kujdes me dhimbjen e belit.",
+            "en": "In an EMG study of eight adults, a push-up with a narrow base gave the highest triceps and chest activity; the forward and backward variants loaded the abdomen and back more, so the authors advise caution with low back pain."
+          },
+          "sources": [
+            "marcolin"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "ACE e radhit ushtrimin si të nivelit mesatar dhe e fillon nga gjunjët; nëse nuk e mban dot formën e drejtë, bëje në gjunjë.",
+            "en": "ACE rates the exercise as intermediate and starts it from the knees; if you cannot hold a straight body line, do it on your knees."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_push": {
+          "label": "ACE, Push-up",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "marcolin": {
+          "label": "Marcolin dhe kolegët, 2015, Journal of Athletic Training",
+          "url": "https://europepmc.org/article/MED/26488636",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Push-Ups_With_Feet_Elevated",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendos këmbët mbi një stol ose kuti, dhe duart në dysheme.",
+            "en": "Place your feet on a bench or box, with your hands on the floor."
+          },
+          {
+            "sq": "Pëllëmbët të sheshta në dysheme, afërsisht sa gjerësia e shpatullave, me gishtat përpara ose pak nga brenda.",
+            "en": "Palms flat on the floor, about shoulder-width apart, fingers pointing forward or slightly inward."
+          },
+          {
+            "sq": "Çoji shpatullat mbi duar; forco barkun, vithet dhe kofshët dhe mbaje kokën në vijë me shtyllën kurrizore.",
+            "en": "Bring your shoulders over your hands; brace your core, glutes and quads, and keep your head in line with your spine."
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "stoppani_chest"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ule trupin ngadalë drejt dyshemesë, me trupin e ngurtë dhe kokën në vijë me shtyllën, deri sa gjoksi ose mjekra të prekë dyshemenë; bërrylat shkojnë nga jashtë.",
+            "en": "Lower your body slowly towards the floor, torso rigid and head in line with your spine, until your chest or chin touches the floor; your elbows flare outward."
+          },
+          {
+            "sq": "Shtyj dyshemenë larg me krahët, me trupin e ngurtë, deri sa bërrylat të shtrihen plotësisht.",
+            "en": "Press the floor away with your arms, torso rigid, until your elbows are fully extended."
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "stoppani_chest"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule trupin ngadalë dhe shtyje lart me kontroll; një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit.",
+            "en": "Lower your body slowly and press up with control; a repetition of 2 to 8 s is enough for muscle growth."
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Trup i drejtë, nga koka te thembrat",
+            "en": "One straight line, head to heels"
+          },
+          {
+            "sq": "Forco barkun dhe vithet",
+            "en": "Brace your core and glutes"
+          },
+          {
+            "sq": "Shpatullat mbi duar",
+            "en": "Shoulders over your hands"
+          },
+          {
+            "sq": "Ule trupin ngadalë",
+            "en": "Lower yourself slowly"
+          },
+          {
+            "sq": "Shtyj dyshemenë larg",
+            "en": "Push the floor away"
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "stoppani_chest"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Shpina e poshtme që lëshohet poshtë: ACE paralajmëron kundër këtij gabimi gjatë uljes.",
+            "en": "Your lower back sagging: ACE warns against this on the way down."
+          },
+          {
+            "sq": "Vithet që ngrihen lart gjatë uljes: trupi duhet të mbetet drejt.",
+            "en": "Your hips hiking up on the way down: your body should stay straight."
+          },
+          {
+            "sq": "Përkulja në ije ose gjunjë: prish pozicionin e drejtë të trupit.",
+            "en": "Bending at the hips or knees: it breaks the straight body line."
+          },
+          {
+            "sq": "Koka që bie ose ngrihet: mbaje në vijë me shtyllën.",
+            "en": "Your head dropping or craning up: keep it in line with your spine."
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "stoppani_chest"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Chest Workouts)",
+          "text": {
+            "sq": "Stoppani përmend një studim ku këmbët mbi një kuti rreth 30 cm të lartë e ngritën pjesën e peshës së trupit që ngre nga 65% në 70%, dhe një kuti rreth 60 cm në 75%. Për gjoksin e sipërm ai sugjeron push-up me këmbët mbi stol.",
+            "en": "Stoppani cites a study in which feet on a box about 30 cm (one foot) high raised the share of body weight you lift from 65% to 70%, and a box about 60 cm high to 75%. For the upper chest he suggests push-ups with your feet on a bench."
+          },
+          "sources": [
+            "stoppani_chest"
+          ]
+        },
+        {
+          "who": "ACE · Push-up",
+          "text": {
+            "sq": "Për më shumë punë për tricepsin dhe më pak stres në shpatull, ktheji duart përpara dhe mbaji bërrylat afër trupit gjatë uljes.",
+            "en": "For more triceps work and less stress on the shoulder, turn your hands forward and keep your elbows close to your body as you lower."
+          },
+          "sources": [
+            "ace_push"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "ACE e radhit ushtrimin si të nivelit mesatar dhe e fillon nga gjunjët; nëse nuk e mban dot formën e drejtë, bëje në gjunjë.",
+            "en": "ACE rates the exercise as intermediate and starts it from the knees; if you cannot hold a straight body line, do it on your knees."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "ace_push",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_push": {
+          "label": "ACE, Push-up",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "stoppani_chest": {
+          "label": "Jim Stoppani, PhD, Chest Workouts",
+          "url": "https://www.jimstoppani.com/training/chest-workouts",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Dips_-_Chest_Version",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Kap shufrat me duart jashtë gjerësisë së shpatullave.",
+            "en": "Take the bars with your hands outside shoulder width."
+          },
+          {
+            "sq": "Çoji këmbët sa më mbrapa, që trupi të jetë më i shtrirë dhe të ngarkohet më shumë gjoksi.",
+            "en": "Push your legs back as far as possible, so your torso is more horizontal and the chest takes more of the load."
+          }
+        ],
+        "sources": [
+          "stoppani_dips"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ule trupin duke i lënë bërrylat të shkojnë nga jashtë, deri sa krahët e sipërm të jenë paralel me dyshemenë.",
+            "en": "Lower your body, letting your elbows flare outward, until your upper arms are parallel to the floor."
+          },
+          {
+            "sq": "Shtyj trupin lart në pozicionin e fillimit.",
+            "en": "Press your body back up to the start position."
+          }
+        ],
+        "sources": [
+          "stoppani_dips"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Një përsëritje prej 2 deri në 8 s mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+            "en": "A repetition of 2 to 8 s is enough for muscle growth; keep the lowering under control."
+          }
+        ],
+        "sources": [
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Këmbët mbrapa, trupi i anuar",
+            "en": "Legs back, torso leaning"
+          },
+          {
+            "sq": "Bërrylat nga jashtë",
+            "en": "Elbows flare out"
+          },
+          {
+            "sq": "Ule deri sa krahët të jenë paralel",
+            "en": "Lower to parallel upper arms"
+          },
+          {
+            "sq": "Duart jashtë shpatullave",
+            "en": "Hands outside shoulder width"
+          }
+        ],
+        "sources": [
+          "stoppani_dips"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Këmbët poshtë trupit dhe trupi vertikal: kjo e kthen ushtrimin në dips për triceps.",
+            "en": "Legs hanging below you with a vertical torso: this turns it into a triceps dip."
+          },
+          {
+            "sq": "Duart brenda gjerësisë së shpatullave dhe bërrylat të mbledhur: edhe kjo e zhvendos punën te tricepsi.",
+            "en": "Hands inside shoulder width with your elbows tucked in: this also moves the work to the triceps."
+          },
+          {
+            "sq": "Ulje më e thellë se paralelja: Stoppani këshillon të ulesh vetëm deri sa krahët e sipërm të jenë paralel me dyshemenë.",
+            "en": "Lowering past parallel: Stoppani advises lowering only until your upper arms are parallel to the floor."
+          }
+        ],
+        "sources": [
+          "stoppani_dips"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Dipping Differences)",
+          "text": {
+            "sq": "Dips për gjoks dhe dips për triceps ndahen nga këndi i trupit dhe gjerësia e kapjes: për gjoksin, këmbët mbrapa dhe duart jashtë shpatullave; për tricepsin, trupi sa më vertikal, këmbët poshtë dhe duart jo më të gjera se shpatullat.",
+            "en": "Chest dips and triceps dips differ in body angle and grip: for the chest, legs back and hands outside the shoulders; for the triceps, torso as vertical as possible, legs straight down and hands no wider than the shoulders."
+          },
+          "sources": [
+            "stoppani_dips"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Ule vetëm deri sa krahët e sipërm të jenë paralel me dyshemenë, siç këshillon Stoppani.",
+            "en": "Lower only until your upper arms are parallel to the floor, as Stoppani advises."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "stoppani_dips",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stoppani_dips": {
+          "label": "Jim Stoppani, PhD, Jim Tip: Dipping Differences",
+          "url": "https://www.jimstoppani.com/training/a-great-multi-joint-movement-triceps",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    }
+  ]
+}
