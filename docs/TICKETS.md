@@ -305,7 +305,7 @@ Dega `claude/project-thread-zeu0h3`, si PR, version 0.40.0. Pa SQL dhe pa kod t�
 
 | Tiketi | Pjesa | Skedarët | Gjendja |
 |---|---|---|---|
-| W3-05 | Videot e 31 ushtrimeve të shablloneve (NASM, Jim Stoppani, ATHLEAN-X, Squat University), 5 pa video me arsyen | `program/exercise-videos.ts` (`LIBRARY_VIDEOS`, `LIBRARY_WITHOUT_VIDEO`) | Gati |
+| W3-05 | Videot e 30 ushtrimeve të shablloneve (NASM, Jim Stoppani, ATHLEAN-X, Squat University), 5 pa video me arsyen | `program/exercise-videos.ts` (`LIBRARY_VIDEOS`, `LIBRARY_WITHOUT_VIDEO`) | Gati |
 | W3-06 | Udhëzuesit e 27 ushtrimeve në 6 grupe, të kontrolluar nga `vrull-reviewer`; 10 pa udhëzues me arsyen | `program/guides/lib-*.json`, `program/exercise-guide-data.ts` (`LIBRARY_WITHOUT_GUIDE`), `docs/research/guides/lib-*.md` | Gati |
 
 **Kontrolli i burimeve:** 12 P1 dhe rreth 20 P2. Barbell Glute Bridge pa udhëzues (asnjë burim me shufër), Reverse Flyes sipas ACE Incline Reverse Fly (varianti i bibliotekës) dhe pa videon e përkulur, Stiff-Legged Dumbbell Deadlift e thotë hapur se ndjek RDL-në e NASM-it; pohimet që burimi nuk i kishte u hoqën (lista te `docs/research/guides/lib-*.md` › Ndreqjet).
