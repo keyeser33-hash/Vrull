@@ -103,7 +103,7 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 
 | Komponenti | Përdorimi |
 |---|---|
-| `Button` (`button-variants.ts`) | `primary` prush (një për ekran; i çaktivizuar gri `surface-2` me tekst `muted-foreground`, V100), `size="lg"` 52 px në kartë, `size="xl"` 58 px në fund të ekranit, `tired` në ditë të lodhura (rërë); `secondary` i mbushur (`ground="card" | "page"`); `outline` me kufi `border`; `ghost`; `ink` mbi kartën me prush; `danger` (V113) sfond `danger` me tekst `background`, vetëm për veprimin e pakthyeshëm të një flete ("Fshi llogarinë"), në vend të prushit; `size="icon"` 44 × 44 me `aria-label` |
+| `Button` (`button-variants.ts`) | `primary` prush (një për ekran; i çaktivizuar gri `surface-2` me tekst `muted-foreground`, V100), `size="lg"` 52 px në kartë, `size="xl"` 58 px në fund të ekranit, `tired` në ditë të lodhura (rërë); `secondary` i mbushur (`ground="card" | "page"`); `outline` me kufi `border`; `ghost`; `ink` mbi kartën me prush; `danger` (V113) sfond `danger` me tekst `background` (i çaktivizuar gri si `primary`), vetëm për veprimin e pakthyeshëm të një flete ("Fshi llogarinë"), në vend të prushit; `size="icon"` 44 × 44 me `aria-label` |
 | `Stepper` | Pesha × përsëritjet e setit: numrat `display-hero`, i fundit që ndryshoi në `ember-text`, katër butona 52 px |
 | `RirPicker` | Pesë çipa 44 px me `aria-pressed`; i zgjedhuri në bojë, jo prush |
 | `ListRow` | Rreshti 56 px brenda `<ul>`: emri, detaji, vlera djathtas; i gjithë rreshti preket, veprimi brenda ka zonën e vet |
