@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Ura me Health Connect (V125, V126; SPEC §0.3n; src/health/plugin.ts, me të njëjtat metoda). Lexon hapat, gjumin dhe
- * zemrën në qetësi, dhe shkruan stërvitjet si ExerciseSession; lejet janë vetëm këto katër (manifesti). Çdo metodë e
+ * zemrën në qetësi, dhe shkruan (e fshin) stërvitjet si ExerciseSession; lejet janë vetëm këto katër (manifesti). Çdo metodë e
  * kontrollon Health Connect para se ta prekë: nën Android 8 (API 26) ose kur `getSdkStatus` nuk është gati, `status`
  * jep "unsupported", "not_installed" ose "update_required", lejet dalin të gjitha false, dhe leximet/shkrimi refuzohen me
  * atë status si kod (si plugin-i i rremë i provave). Leje që mungon: kodi "permission".
@@ -39,7 +39,7 @@ class HealthConnectPlugin : Plugin() {
     private var access: HealthConnectAccess? = null
     private var permissionLauncher: ActivityResultLauncher<Set<String>>? = null
 
-    /** Kërkesa e lejeve që pret dialogun; një në një kohë. */
+    /** Kërkesa e lejeve që pret dialogun; një në një kohë (një e re zgjidh të vjetrën). */
     @Volatile
     private var permissionCall: PluginCall? = null
 
@@ -80,11 +80,14 @@ class HealthConnectPlugin : Plugin() {
             call.resolve(noPermissions())
             return
         }
-        if (permissionCall != null) {
-            call.reject("Një kërkesë për lejet është ende e hapur", "BUSY")
-            return
+        // Kërkesa e vjetër mund të mos mbyllet kurrë (aktiviteti u rikrijua, ose `singleTask` e mbylli dialogun): zgjidhet me
+        // lejet e tanishme dhe kërkesa e re vazhdon, në vend që çdo kërkesë tjetër të kthehej BUSY.
+        val previous = synchronized(this) {
+            val old = permissionCall
+            permissionCall = call
+            old
         }
-        permissionCall = call
+        if (previous != null) withHealth(previous) { previous.resolve(it.granted()) }
         activity.runOnUiThread {
             try {
                 current.launchPermissionRequest(launcher)
@@ -97,8 +100,11 @@ class HealthConnectPlugin : Plugin() {
 
     /** Dialogu u mbyll: lejet lexohen sërish nga Health Connect, që të jenë ato të vërtetat edhe pas një refuzimi. */
     private fun onPermissionResult() {
-        val call = permissionCall ?: return
-        permissionCall = null
+        val call = synchronized(this) {
+            val pending = permissionCall
+            permissionCall = null
+            pending
+        } ?: return
         withHealth(call) { call.resolve(it.granted()) }
     }
 
@@ -172,6 +178,20 @@ class HealthConnectPlugin : Plugin() {
         }
         withHealth(call) {
             it.writeExercise(id, type, call.getString("title"), call.getString("start"), call.getString("end"))
+            call.resolve()
+        }
+    }
+
+    /** Fshin ExerciseSession-in me atë `clientRecordId` (kardio e fshirë); një id që s'ekziston nuk është gabim. */
+    @PluginMethod
+    fun deleteExercise(call: PluginCall) {
+        val id = call.getString("id")
+        if (id.isNullOrBlank()) {
+            call.reject("Mungon id-ja e stërvitjes", "INVALID")
+            return
+        }
+        withHealth(call) {
+            it.deleteExercise(id)
             call.resolve()
         }
     }

@@ -1,10 +1,11 @@
-import { addCardio, updateCardio } from '@/data/cardio'
+import { addCardio, removeCardio, updateCardio } from '@/data/cardio'
 import { createDatabase } from '@/data/db'
 import { completeOnboarding } from '@/data/profile'
 import { createLocalStore } from '@/data/store'
 import { finishWorkout, startWorkout, trainingSnapshot } from '@/data/training'
 import { onTrainingSaved } from '@/data/training-saved'
 import { language } from '@/i18n/language'
+import { HEALTH_CONSENT_KEY } from './consent'
 import { createFakeHealth, type FakeHealth } from './fake-plugin'
 import type { HealthPermissions } from './plugin'
 import { writeTrainingToHealth } from './training-writer'
@@ -41,9 +42,12 @@ async function setup(plugin: FakeHealth | null, listener?: 'writer' | 'throws') 
 }
 
 beforeEach(() => {
+  // USER e ka shtypur "Lidhe" në këtë telefon.
+  window.localStorage.setItem(HEALTH_CONSENT_KEY, USER)
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
 afterEach(() => {
+  window.localStorage.removeItem(HEALTH_CONSENT_KEY)
   stop?.()
   stop = null
   vi.restoreAllMocks()
@@ -87,6 +91,33 @@ describe('stërvitjet te Health Connect', () => {
     await updateCardio(store, id, { kind: 'run', minutes: 45, distanceKm: 7, intensity: 'vigorous' })
     await vi.waitFor(() => expect(plugin.state.written[0].start).toBe(new Date(START.getTime() - 45 * 60_000).toISOString()))
     expect(plugin.state.written).toHaveLength(1)
+  })
+
+  it('fshirja e kardios fshin ExerciseSession-in me të njëjtën id; gabimi vetëm regjistrohet', async () => {
+    const plugin = createFakeHealth({ granted: all })
+    const { db, store } = await setup(plugin)
+    const id = await addCardio(store, '2026-12-07', { kind: 'run', minutes: 30, distanceKm: 5, intensity: 'vigorous' }, START)
+    await vi.waitFor(() => expect(plugin.state.written).toHaveLength(1))
+    await removeCardio(store, id)
+    await vi.waitFor(() => expect(plugin.state.deleted).toEqual([id]))
+    expect(plugin.state.written).toEqual([])
+    expect((await db.cardio_logs.get(id))?.deleted_at).not.toBeNull()
+    vi.spyOn(plugin, 'deleteExercise').mockRejectedValue(new Error('SecurityException'))
+    const other = await addCardio(store, '2026-12-07', { kind: 'walk', minutes: 20, distanceKm: null, intensity: 'moderate' }, START)
+    await expect(removeCardio(store, other)).resolves.toBeUndefined()
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalled())
+  })
+
+  it('një llogari tjetër në telefon (pa "Lidhe") nuk shkruan dhe nuk fshin', async () => {
+    window.localStorage.setItem(HEALTH_CONSENT_KEY, 'dikush-tjeter')
+    const plugin = createFakeHealth({ granted: all })
+    const { store, writes } = await setup(plugin)
+    const id = await addCardio(store, '2026-12-07', { kind: 'run', minutes: 30, distanceKm: 5, intensity: 'vigorous' }, START)
+    await removeCardio(store, id)
+    await vi.waitFor(() => expect(writes).toHaveLength(2))
+    expect(await Promise.all(writes)).toEqual([false, false])
+    expect(plugin.state.written).toEqual([])
+    expect(plugin.state.deleted).toEqual([])
   })
 
   it('pa lejen e shkrimit ose pa kohëzgjatje të matur nuk shkruhet asgjë', async () => {

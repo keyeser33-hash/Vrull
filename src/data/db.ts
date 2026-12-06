@@ -52,6 +52,8 @@ export interface HealthDay {
   restingHeartRate?: number
   /** Kur u lexua (ISO), që leximi të mos përsëritet pa nevojë. */
   readAt: string
+  /** Lejet e leximit me të cilat u lexua rreshti (`steps,sleep,restingHeartRate`, ato të dhëna); kur ndryshojnë, dita rilexohet. */
+  grants?: string
 }
 
 export type LocalDatabase = Dexie & { [T in TableName]: Table<LocalRow, string> } & {

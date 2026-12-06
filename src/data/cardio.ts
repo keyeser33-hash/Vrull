@@ -100,6 +100,8 @@ export async function updateCardio(store: LocalStore, id: string, input: CardioI
 
 export async function removeCardio(store: LocalStore, id: string) {
   await store.remove('cardio_logs', id)
+  // Health Connect (V126): ExerciseSession-i i kësaj kardioje fshihet gjithashtu, pa e pritur.
+  trainingSaved({ kind: 'removed', id })
 }
 
 export async function cardioDay(store: LocalStore, date: string): Promise<CardioEntry[]> {

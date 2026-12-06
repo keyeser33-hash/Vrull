@@ -196,4 +196,8 @@ describe('clearAccountPhoneKeys', () => {
     expect(window.localStorage.getItem('th-language')).toBe('x')
     window.localStorage.clear()
   })
+
+  it('pëlqimi për Health Connect është një nga kopjet e llogarisë (një llogari tjetër e sheh "Lidhe")', () => {
+    expect(ACCOUNT_PHONE_KEYS).toContain('vrull.health.user')
+  })
 })
