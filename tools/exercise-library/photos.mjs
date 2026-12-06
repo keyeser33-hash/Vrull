@@ -1,4 +1,4 @@
-// Fotot e ushtrimeve të Shortcut to Size (fillimi 0.jpg dhe fundi 1.jpg), të paketuara në app që të shfaqen pa internet (SPEC §0.3a,
+// Fotot e ushtrimeve të Shortcut to Size dhe të shablloneve (fillimi 0.jpg dhe fundi 1.jpg), të paketuara në app që të shfaqen pa internet (SPEC §0.3a,
 // "Fotot e ushtrimeve"; V10). Burimi: free-exercise-db (github.com/yuhonas/free-exercise-db,
 // Unlicense, domain publik), në të njëjtin commit si library.json. Për çdo ushtrim të programit me ID
 // në bibliotekë merret foto e parë (0.jpg, 850 × 567), bëhet bardh e zi dhe 640 px e gjerë (JPEG 72,
@@ -19,7 +19,12 @@ if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`Commit-i i bibliotekës nuk
 
 // Node 22 i heq vetë tipet e TypeScript-it; skedari i programit importon vetëm tipe.
 const { SHORTCUT_TO_SIZE } = await import(join(root, 'src/program/shortcut-to-size.ts'))
-const ids = [...new Set(SHORTCUT_TO_SIZE.exercises.map((exercise) => exercise.libraryId).filter(Boolean))].sort()
+// Edhe ushtrimet e shablloneve (V101), që programet sipas nivelit të kenë fotot pa internet. templates.ts
+// importon vlera nga skedarë pa prapashtesë, ndaj ID-të lexohen nga teksti i tij (`['ID', setet, pushimi, …]`);
+// templates.test.ts kontrollon që lista e app-it i ka të gjitha.
+const templates = readFileSync(join(root, 'src/program/templates.ts'), 'utf8')
+const templateIds = [...templates.matchAll(/\['([A-Za-z0-9_()-]+)', \d+, \d+,/g)].map((match) => match[1])
+const ids = [...new Set([...SHORTCUT_TO_SIZE.exercises.map((exercise) => exercise.libraryId).filter(Boolean), ...templateIds])].sort()
 
 const out = join(root, 'public/exercise-photos')
 rmSync(out, { recursive: true, force: true })

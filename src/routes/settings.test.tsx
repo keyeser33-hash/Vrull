@@ -65,6 +65,8 @@ async function renderSettings() {
   )
   render(<RouterProvider router={router} />)
   await screen.findByRole('button', { name: /^Oraret/ })
+  await screen.findByRole('region', { name: 'Stërvitja ime' })
+  await screen.findByRole('button', { name: /^Gjinia/ })
   return router
 }
 
@@ -95,7 +97,7 @@ describe('cilësimet', () => {
     // AI (V2-E1-11): përdorimi i muajit, që hap Cilësimet › AI.
     expect(await screen.findByRole('link', { name: 'Përdorimi këtë muaj, 0,00\u00a0€ nga 10\u00a0€' })).toHaveAttribute('href', '/cilesimet/ai')
     expect(await screen.findByRole('switch', { name: /^A e dije\?/ })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profili', 'Pamja', 'Mëso', 'Njoftimet', 'AI', 'Sinkronizimi', 'Versioni'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profili', 'Stërvitja ime', 'Pamja', 'Mëso', 'Njoftimet', 'AI', 'Sinkronizimi', 'Versioni'])
     expect(row(/^Pesha sot/)).toHaveTextContent('80,5 kg')
     expect(row(/^Ditët e stërvitjes/)).toHaveTextContent('Hën, Mar, Enj, Pre')
     expect(row(/^Oraret/)).toHaveTextContent('18:00 · zgjimi 07:00 · gjumi 23:00')
@@ -105,6 +107,90 @@ describe('cilësimet', () => {
     expect(within(appearance).getByRole('link', { name: 'Gjuha, Shqip' })).toHaveAttribute('href', '/cilesimet/pamja')
     expect(within(group('Njoftimet')).getByRole('link', { name: /^Rikujtuesit/ })).toHaveTextContent('Stërvitja, vaktet, suplementet, uji, matjet')
     for (const later of ['Admini', 'Ora dhe Health Connect']) expect(screen.queryByRole('region', { name: later })).toBeNull()
+  })
+
+  it('gjinia te Profili: "Zgjidh" para zgjedhjes, pastaj ruhet; edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    await renderSettings()
+    expect(row(/^Gjinia/)).toHaveTextContent('Zgjidh')
+    await user.click(row(/^Gjinia/))
+    const dialog = await screen.findByRole('dialog', { name: 'Gjinia' })
+    expect(within(dialog).getByRole('radio', { name: 'Burrë' })).not.toBeChecked()
+    await user.click(within(dialog).getByRole('radio', { name: 'Grua' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(row(/^Gjinia/)).toHaveTextContent('Grua'))
+    expect((await data.store.all('user_settings'))[0].sex).toBe('female')
+    expect((await data.store.all('user_settings'))[0].targets_from ?? null).toBeNull()
+    act(() => language.set('en'))
+    expect(row(/^Sex/)).toHaveTextContent('Woman')
+  })
+
+  it('gjinia me objektivat personale aktive rillogarit objektivat nga sot', async () => {
+    const { saveTargetsProfile, EMPTY_TARGETS_PROFILE, readTargetsProfile } = await import('@/data/targets-profile')
+    await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'light', goal: 'gain' }, '2026-12-01')
+    const before = await readTargetsProfile(data.store)
+    const user = userEvent.setup()
+    await renderSettings()
+    await user.click(row(/^Gjinia/))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Gjinia' })).getByRole('radio', { name: 'Grua' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(row(/^Gjinia/))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Gjinia' })).getByRole('radio', { name: 'Burrë' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const after = await readTargetsProfile(data.store)
+    expect(after).toMatchObject({ sex: 'male', heightCm: 185, goal: 'gain' })
+    // Data e fillimit mbetet ajo e ruajtjes së parë.
+    expect(after.from).toBe(before.from)
+  })
+
+  it('"Stërvitja ime": programi, java, niveli, qëllimi, vendi dhe shënimi; zgjedhjet ruhen; edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    await renderSettings()
+    const mine = await screen.findByRole('region', { name: 'Stërvitja ime' })
+    expect(mine.parentElement).toHaveAttribute('id', 'stervitja')
+    expect(within(mine).getByRole('link', { name: /^Programi/ })).toHaveAttribute('href', '/programet')
+    expect(within(mine).getByRole('link', { name: /^Programi/ })).toHaveTextContent('Shortcut to Size')
+    expect(within(mine).getByRole('link', { name: /^Java/ })).toHaveTextContent('JavaJava 0 · pastaj 12 javë')
+    for (const name of ['Niveli', 'Qëllimi', 'Vendi']) expect(within(mine).getByRole('button', { name: new RegExp(`^${name}`) })).toHaveTextContent('Zgjidh')
+    expect(screen.getByText(/^Kur mbaron programi, të propozojmë nivelin tjetër\./)).toHaveTextContent('programi aktiv mbetet derisa ta ndërrosh ti.')
+
+    // Pa profil (llogari e vjetër): të tria pyetjet në një fletë, "Ruaj" vetëm kur janë zgjedhur të tria.
+    await user.click(row(/^Qëllimi/))
+    const first = await screen.findByRole('dialog', { name: 'Stërvitja ime' })
+    const save = within(first).getByRole('button', { name: 'Ruaj' })
+    expect(save).toBeDisabled()
+    await user.click(within(first).getByRole('radio', { name: 'Fillestar' }))
+    await user.click(within(first).getByRole('radio', { name: 'Masë muskulore' }))
+    expect(save).toBeDisabled()
+    await user.click(within(first).getByRole('radio', { name: 'Palestër' }))
+    await user.click(save)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const { readTrainingProfile } = await import('@/data/training-profile')
+    expect(await readTrainingProfile(data.store)).toEqual({ level: 'beginner', goal: 'mass', place: 'gym' })
+
+    await user.click(row(/^Niveli/))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Niveli' })).getByRole('radio', { name: 'Mesatar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(row(/^Qëllimi/))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Qëllimi' })).getByRole('radio', { name: 'Forcë' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(row(/^Vendi/))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Vendi' })).getByRole('radio', { name: 'Shtëpi, me dumbbell' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(row(/^Vendi/)).toHaveTextContent('Shtëpi, me dumbbell'))
+    expect(row(/^Niveli/)).toHaveTextContent('Mesatar')
+    expect(row(/^Qëllimi/)).toHaveTextContent('Forcë')
+    expect(await readTrainingProfile(data.store)).toEqual({ level: 'intermediate', goal: 'strength', place: 'home' })
+    // Ndryshimi prek vetëm rekomandimin: programi aktiv mbetet.
+    expect(within(screen.getByRole('region', { name: 'Stërvitja ime' })).getByRole('link', { name: /^Programi/ })).toHaveTextContent('Shortcut to Size')
+
+    act(() => language.set('en'))
+    const english = screen.getByRole('region', { name: 'My training' })
+    expect(within(english).getByRole('link', { name: /^Programme/ })).toHaveTextContent('Shortcut to Size')
+    expect(within(english).getByRole('button', { name: /^Level/ })).toHaveTextContent('Intermediate')
+    expect(within(english).getByRole('button', { name: /^Goal/ })).toHaveTextContent('Strength')
+    expect(within(english).getByRole('button', { name: /^Place/ })).toHaveTextContent('Home, with dumbbells')
+    expect(screen.getByText(/^When the programme ends, we suggest the next level\./)).toBeInTheDocument()
   })
 
   it('admini (V42) sheh "Kufiri i AI-së" te grupi Admini', async () => {
@@ -284,7 +370,7 @@ describe('cilësimet', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Use this month, €0.00 of €10' })).toBeInTheDocument()
     expect(await screen.findByRole('switch', { name: /^Did you know\?/ })).toBeChecked()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profile', 'Appearance', 'Learn', 'Notifications', 'AI', 'Sync', 'Version'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profile', 'My training', 'Appearance', 'Learn', 'Notifications', 'AI', 'Sync', 'Version'])
     // Provat e mësipërme kanë ndryshuar peshën, ditët dhe oraret: formatet britanike kontrollohen këtu.
     expect(row(/^Weight today/)).toHaveTextContent(/^Weight today\d+\.\d\skg$/)
     expect(row(/^Training days/)).toHaveTextContent(/^Training daysMon, Tue, Thu, Fri/)

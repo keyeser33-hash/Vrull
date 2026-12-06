@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useNavigate, useOutlet, useSearchParams } from 'react-router'
 import { DayPicker } from '@/components/forms/day-picker'
 import { Sheet } from '@/components/layout/sheet'
@@ -8,11 +8,14 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store } from '@/data/app-data'
 import { chooseLanguage } from '@/data/language'
 import { currentFoodDate } from '@/data/nutrition'
+import { createFromTemplate } from '@/data/program-editor'
+import { daysForTemplate } from '@/data/program-start'
 import { completeOnboarding, DEFAULT_PROFILE, isTime, parseWeight } from '@/data/profile'
 import { type FoodLogging, saveFoodLogging, saveFoodSetup } from '@/data/schedule-settings'
 import { EMPTY_TARGETS_PROFILE, isComplete, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsInput, type TargetsSource } from '@/data/targets-profile'
+import { saveSex, saveTrainingProfile } from '@/data/training-profile'
 import type { MessageKey } from '@/i18n'
-import { programBlockName } from '@/i18n/domain'
+import { weekdayInSentence } from '@/i18n/domain'
 import { LANGUAGE_NAMES, LANGUAGES, LOCALES } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -20,33 +23,39 @@ import { cn } from '@/lib/cn'
 import type { Sex } from '@/nutrition/calculator'
 import { JIM_RANGE_KG, JIM_TOTALS } from '@/nutrition/targets'
 import { addMinutes, parseTimeInput } from '@/lib/time'
-import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
+import { LEVELS, nutritionGoal, PLACES, recommend, TRAINING_GOALS, type TrainingGoal } from '@/program/recommend'
+import { type Level, type Place, PROGRAM_TEMPLATES, templateById, templateSummary, type TemplateId } from '@/program/templates'
 import { Segmented } from './builder-parts'
+import { useTemplateNames, useTemplateText } from './builder-format'
 import { ONBOARDING_BUILD, type OnboardingBuild } from './editor-nav'
 import { FoodSetupFields, type MealCount } from './food-setup-fields'
 import { DEFAULT_GOAL, GOAL_ORDER } from './targets-format'
 import { ActivityPicker, TargetsCard } from './targets-parts'
 
-// Hapat e parë (SPEC §3a, V2-E1-17; bordet "Gjuha dhe pesha", "Ditët dhe oraret", "Programi"): gjashtë
-// hapa në pesë ekrane, ditët dhe oraret bashkë si hapat 2 dhe 3; hapi 4 janë objektivat (V32, V95: pa
-// "Më vonë", burimi zgjidhet këtu) dhe hapi 5 dy pyetjet e "Si ha ti" (V94). Ekrani është në adresë (`?hapi=`) dhe
-// zëvendësohet pa shtuar histori, që pas hapave butoni mbrapa i Android-it te Sot të mos kalojë nëpër
-// hapat e mbyllur; fleta e orës (`&ora=`) shton një hap historie, që butoni mbrapa ta mbyllë. Çdo vlerë
-// ndryshohet më vonë te Cilësimet; lejet e njoftimeve nuk kërkohen këtu. "Ndërto timin" (V2-E1-10) hap
+// Hapat e parë (SPEC §3a, V2-E1-17, V102; bordet "Ti", "Ditët dhe oraret", "Stërvitja jote", "Programi për ty"): shtatë
+// hapa në gjashtë ekrane, ditët dhe oraret bashkë si hapat 2 dhe 3. Hapi 1 është gjuha, gjinia (V102) dhe pesha;
+// hapi 4 niveli, qëllimi dhe vendi, nga të cilët dalin rekomandimi i hapit 7 dhe qëllimi i ushqimit; hapi 5 janë
+// objektivat (V32, V95: pa "Më vonë", burimi zgjidhet këtu) dhe hapi 6 dy pyetjet e "Si ha ti" (V94). Ekrani është në
+// adresë (`?hapi=`) dhe zëvendësohet pa shtuar histori, që pas hapave butoni mbrapa i Android-it te Sot të mos
+// kalojë nëpër hapat e mbyllur; fleta e orës (`&ora=`) shton një hap historie, që butoni mbrapa ta mbyllë. Çdo
+// vlerë ndryshohet më vonë te Cilësimet; lejet e njoftimeve nuk kërkohen këtu. "Ndërto timin" (V2-E1-10) hap
 // ndërtuesin brenda kësaj faqeje (`/fillimi/programi/…`, rrugët fëmijë te router.tsx), që pesha, ditët
 // dhe oraret të mbeten këtu deri te "Ruaj programin", që i mbyll hapat me programin e ndërtuar.
 
-type Screen = 'gjuha' | 'ditet' | 'objektivat' | 'ushqimi' | 'programi'
+type Screen = 'gjuha' | 'ditet' | 'stervitja' | 'objektivat' | 'ushqimi' | 'programi'
 type TimeKey = 'fillimi' | 'zgjimi' | 'gjumi'
 type Times = Record<TimeKey, string>
 
-const STEPS = 6
-/** Hapat e çdo ekrani, për rreshtin "Hapi 1 nga 6" dhe shiritin e përparimit. */
-const SCREEN_STEPS: Record<Screen, readonly number[]> = { gjuha: [1], ditet: [2, 3], objektivat: [4], ushqimi: [5], programi: [6] }
-const PREVIOUS: Record<Screen, Screen | null> = { gjuha: null, ditet: 'gjuha', objektivat: 'ditet', ushqimi: 'objektivat', programi: 'ushqimi' }
-/** Parazgjedhjet e hapit 5 (V94): kalohet me një prekje. */
+const STEPS = 7
+/** Hapat e çdo ekrani, për rreshtin "Hapi 1 nga 7" dhe shiritin e përparimit. */
+const SCREEN_STEPS: Record<Screen, readonly number[]> = { gjuha: [1], ditet: [2, 3], stervitja: [4], objektivat: [5], ushqimi: [6], programi: [7] }
+const PREVIOUS: Record<Screen, Screen | null> = { gjuha: null, ditet: 'gjuha', stervitja: 'ditet', objektivat: 'stervitja', ushqimi: 'objektivat', programi: 'ushqimi' }
+/** Parazgjedhjet e hapit 6 (V94): kalohet me një prekje. */
 const DEFAULT_MEALS: MealCount = 4
 const DEFAULT_LOGGING: FoodLogging = 'evening'
+/** Parazgjedhjet e hapit 4 (V102): masë në palestër; niveli kërkohet. */
+const DEFAULT_TRAINING_GOAL: TrainingGoal = 'mass'
+const DEFAULT_PLACE: Place = 'gym'
 const isScreen = (value: string | null): value is Screen => value !== null && Object.hasOwn(SCREEN_STEPS, value)
 const isTimeKey = (value: string | null): value is TimeKey => value === 'fillimi' || value === 'zgjimi' || value === 'gjumi'
 
@@ -54,15 +63,6 @@ const WEIGHT_STEP = 0.5
 const WEIGHT_START = 80
 const TIME_STEP = 15
 const TIME_LABELS: Record<TimeKey, MessageKey> = { fillimi: 'profile.trainingTime', zgjimi: 'profile.wake', gjumi: 'profile.sleep' }
-
-// Shortcut to Size si e thotë karta: Java 0, pastaj fazat; stërvitjet në javë janë ditët e programit.
-const STS_AUTHOR = 'Jim Stoppani'
-const [STS_WEEK_0, ...STS_PHASES] = [...SHORTCUT_TO_SIZE.program.blocks].sort((a, b) => a.position - b.position)
-const STS_PHASE_WEEKS = STS_PHASES.reduce((sum, block) => sum + block.weeks, 0)
-const STS_WEEKS = STS_WEEK_0.weeks + STS_PHASE_WEEKS
-const STS_WORKOUTS = SHORTCUT_TO_SIZE.program.days.length
-/** Pamja e modelit 3D të app-it me volumin e një jave të programit (public/anatomy/LICENSE.txt). */
-const STS_IMAGE = '/anatomy/shortcut-to-size.webp'
 
 /**
  * Mënyrat e tjera të nisjes, poshtë "Ose nis vetë": "Ndërto timin" (E1-10) dhe "Importo nga PDF" (E1-11).
@@ -86,7 +86,15 @@ export function OnboardingPage() {
     zgjimi: DEFAULT_PROFILE.wakeTime,
     gjumi: DEFAULT_PROFILE.sleepTime,
   })
-  const [targets, setTargets] = useState<TargetsInput>({ ...EMPTY_TARGETS_PROFILE, goal: DEFAULT_GOAL })
+  const [sex, setSex] = useState<Sex | null>(null)
+  const [sexProblem, setSexProblem] = useState(false)
+  const [level, setLevel] = useState<Level | null>(null)
+  const [trainingGoal, setTrainingGoal] = useState<TrainingGoal>(DEFAULT_TRAINING_GOAL)
+  const [place, setPlace] = useState<Place>(DEFAULT_PLACE)
+  const [picked, setPicked] = useState<TemplateId | null>(null)
+  // Qëllimi i ushqimit ndjek qëllimin e stërvitjes (V102) derisa përdoruesi e ndryshon vetë te hapi 5.
+  const [chosenTargets, setTargets] = useState<TargetsInput>(EMPTY_TARGETS_PROFILE)
+  const targets: TargetsInput = { ...chosenTargets, sex, goal: chosenTargets.goal ?? nutritionGoal(trainingGoal) }
   const [source, setSource] = useState<TargetsSource>('personal')
   const [meals, setMeals] = useState<MealCount>(DEFAULT_MEALS)
   const [logging, setLogging] = useState<FoodLogging>(DEFAULT_LOGGING)
@@ -94,6 +102,12 @@ export function OnboardingPage() {
   const [busy, setBusy] = useState(false)
 
   const weightValid = weight !== null && parseWeight(String(weight)) !== null
+  const names = useTemplateNames()
+  const recommendation = useMemo(
+    () => recommend({ sex, level: level ?? 'intermediate', goal: trainingGoal, place, days: days.length }),
+    [sex, level, trainingGoal, place, days.length],
+  )
+  const selected = picked ?? recommendation.id
   const profile = () => ({ weightKg: weight!, trainingDays: days, trainingTime: times.fillimi, wakeTime: times.zgjimi, sleepTime: times.gjumi })
   // "Ndërto timin": ndërtuesi brenda hapave; "Ruaj programin" i mbyll me programin e ndërtuar si aktiv.
   // Pa peshë (p.sh. app-i u rihap në mes të ndërtimit) hapat nisin nga e para; drafti mbetet te Programet.
@@ -111,7 +125,18 @@ export function OnboardingPage() {
   // vaktet vlejnë që nga dita e parë, ndaj ruhen si të ndryshuara dje (çdo ndryshim orari vlen nga dita tjetër).
   // Me "Plani i Jimit" vaktet mbeten ato të planit dhe ruhet vetëm mënyra e regjistrimit.
   async function finish(programId?: string) {
-    await completeOnboarding(store, profile(), undefined, programId)
+    if (programId) {
+      // "Ndërto timin": programi i ndërtuar mbetet siç e ndërtoi përdoruesi, me ditët e zgjedhura.
+      await completeOnboarding(store, profile(), undefined, programId)
+    } else if (selected === 'shortcut_to_size') {
+      // Shortcut to Size ka burimin e vet (`completeOnboarding` pa `programId`).
+      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) })
+    } else {
+      const created = await createFromTemplate(store, selected, names)
+      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, created)
+    }
+    if (level) await saveTrainingProfile(store, { level, goal: trainingGoal, place })
+    if (sex) await saveSex(store, sex)
     const today = localDate(new Date())
     if (source === 'jim') {
       await setTargetsChoice(store, 'jim', today)
@@ -129,6 +154,7 @@ export function OnboardingPage() {
 
   const go = (next: Screen) => {
     setProblem(null)
+    setPicked(null)
     setParams({ hapi: next }, { replace: true })
   }
   const previous = PREVIOUS[screen]
@@ -140,11 +166,17 @@ export function OnboardingPage() {
 
   async function next() {
     if (screen === 'gjuha') {
-      if (!weightValid) return setWeightProblem(true)
+      if (!weightValid) setWeightProblem(true)
+      if (sex === null) setSexProblem(true)
+      if (!weightValid || sex === null) return
       return go('ditet')
     }
     if (screen === 'ditet') {
       if (days.length === 0) return setProblem('profile.daysInvalid')
+      return go('stervitja')
+    }
+    if (screen === 'stervitja') {
+      if (level === null) return setProblem('entry.training.required')
       return go('objektivat')
     }
     if (screen === 'objektivat') {
@@ -196,7 +228,7 @@ export function OnboardingPage() {
             aria-valuemax={STEPS}
             aria-valuenow={last}
             aria-valuetext={stepText}
-            className="grid grid-cols-6 gap-1.5 px-4"
+            className="grid grid-cols-7 gap-1.5 px-4"
           >
             {Array.from({ length: STEPS }, (_, index) => (
               <span key={index} className={cn('h-1 rounded-pill', index < last ? 'bg-ember' : 'bg-track')} />
@@ -204,10 +236,30 @@ export function OnboardingPage() {
           </div>
         </header>
 
-        <main className={cn('flex flex-1 flex-col px-4 pt-6', screen === 'programi' ? 'gap-4' : 'gap-7')}>
-          {screen === 'gjuha' ? <LanguageAndWeight weight={weight} invalid={weightProblem} onWeight={changeWeight} /> : null}
+        <main className={cn('flex flex-1 flex-col px-4 pt-6', screen === 'programi' ? 'gap-4' : screen === 'stervitja' ? 'gap-5' : 'gap-7')}>
+          {screen === 'gjuha' ? (
+            <LanguageAndWeight
+              weight={weight}
+              invalid={weightProblem}
+              onWeight={changeWeight}
+              sex={sex}
+              sexInvalid={sexProblem}
+              onSex={(next) => (setSex(next), setSexProblem(false))}
+            />
+          ) : null}
           {screen === 'ditet' ? (
             <DaysAndTimes days={days} times={times} onDays={(next) => (setDays(next), setProblem(null))} onOpenTime={(key) => setParams({ hapi: 'ditet', ora: key })} />
+          ) : null}
+          {screen === 'stervitja' ? (
+            <TrainingStep
+              sex={sex}
+              level={level}
+              goal={trainingGoal}
+              place={place}
+              onLevel={(next) => (setLevel(next), setProblem(null))}
+              onGoal={setTrainingGoal}
+              onPlace={setPlace}
+            />
           ) : null}
           {screen === 'objektivat' ? (
             <TargetsStep
@@ -216,7 +268,7 @@ export function OnboardingPage() {
               targets={targets}
               weightKg={weight!}
               sessionsPerWeek={days.length}
-              onChange={(next) => (setTargets(next), setProblem(null))}
+              onChange={(patch) => (setTargets((current) => ({ ...current, ...patch })), setProblem(null))}
             />
           ) : null}
           {screen === 'ushqimi' ? (
@@ -228,7 +280,18 @@ export function OnboardingPage() {
               <FoodSetupFields meals={source === 'jim' ? null : meals} logging={logging} onMeals={setMeals} onLogging={setLogging} />
             </div>
           ) : null}
-          {screen === 'programi' ? <ChooseProgramme /> : null}
+          {screen === 'programi' ? (
+            <ChooseProgramme
+              recommendation={recommendation}
+              selected={selected}
+              onSelect={setPicked}
+              sex={sex}
+              level={level ?? 'intermediate'}
+              place={place}
+              goal={trainingGoal}
+              days={days}
+            />
+          ) : null}
         </main>
 
         <footer className="shrink-0 px-4 pt-3 pb-6">
@@ -260,12 +323,29 @@ export function OnboardingPage() {
 }
 
 /** Hapi 1: gjuha (ndryshon menjëherë tekstet) dhe pesha e sotme, me numrin e madh që shkruhet ose ndryshon me 0,5 kg. */
-function LanguageAndWeight({ weight, invalid, onWeight }: { weight: number | null; invalid: boolean; onWeight: (weight: number | null) => void }) {
+function LanguageAndWeight({
+  weight,
+  invalid,
+  onWeight,
+  sex,
+  sexInvalid,
+  onSex,
+}: {
+  weight: number | null
+  invalid: boolean
+  onWeight: (weight: number | null) => void
+  sex: Sex | null
+  sexInvalid: boolean
+  onSex: (sex: Sex) => void
+}) {
   const { t, fmt, lang } = useI18n()
   const legend = useId()
   const inputId = useId()
   const hintId = useId()
   const errorId = useId()
+  const sexLegend = useId()
+  const sexNoteId = useId()
+  const sexErrorId = useId()
   // Teksti gjatë shkrimit; jashtë fokusit numri shfaqet sipas gjuhës (80,5 / 80.5).
   const [draft, setDraft] = useState<string | null>(null)
   const shown = draft ?? (weight === null ? '' : fmt.number(weight, { minDigits: 1 }))
@@ -310,6 +390,27 @@ function LanguageAndWeight({ weight, invalid, onWeight }: { weight: number | nul
             )
           })}
         </div>
+      </div>
+
+      <div role="group" aria-labelledby={sexLegend} aria-describedby={sexInvalid ? `${sexErrorId} ${sexNoteId}` : sexNoteId} className="flex flex-col gap-2.5">
+        <h2 id={sexLegend} className="type-label text-muted-foreground">
+          {t('food.targets.sex')}
+        </h2>
+        <div className="grid grid-cols-2 gap-2">
+          {(['male', 'female'] as const).map((option) => (
+            <OptionButton key={option} pressed={sex === option} onClick={() => onSex(option)} className="h-14 text-[17px]">
+              {t(`food.targets.${option}`)}
+            </OptionButton>
+          ))}
+        </div>
+        {sexInvalid ? (
+          <span id={sexErrorId} className="type-caption text-danger">
+            {t('entry.sex.required')}
+          </span>
+        ) : null}
+        <p id={sexNoteId} className="type-caption text-muted-foreground">
+          {t('entry.sex.note')}
+        </p>
       </div>
 
       <div className={cn(surfaceClass, 'flex flex-col gap-4 rounded-xl p-4')}>
@@ -373,12 +474,7 @@ function DaysAndTimes({ days, times, onDays, onOpenTime }: { days: number[]; tim
   const restTitle = useId()
 
   const count = days.length
-  const hint =
-    count === 0
-      ? t('profile.daysInvalid')
-      : count === STS_WORKOUTS
-        ? t('entry.days.match', { count, programme: SHORTCUT_TO_SIZE.name })
-        : t(count < STS_WORKOUTS ? 'entry.days.fewer' : 'entry.days.more', { count, workouts: STS_WORKOUTS, weeks: STS_WEEKS })
+  const hint = count === 0 ? t('profile.daysInvalid') : t('entry.days.hint', { count })
 
   return (
     <>
@@ -514,38 +610,280 @@ function TimeSheet({
   )
 }
 
-/** Hapi 4: programi. Sot vetëm Shortcut to Size; programet e ndara nga miqtë vijnë me Etapën 4. */
-function ChooseProgramme() {
+/** Zgjedhja e një opsioni (gjuha, gjinia, qëllimi, vendi): i zgjedhuri në bojë, 44 px prekja. */
+function OptionButton({ pressed, onClick, className, children }: { pressed: boolean; onClick: () => void; className?: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        'flex min-h-touch items-center justify-center gap-2 rounded-md border px-3 text-center font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+        pressed ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
+        className,
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Niveli në formën e gjinisë (`programs.levelFemale.*` për gruan). */
+function useLevelName() {
   const { t } = useI18n()
+  return (level: Level, sex: Sex | null) => t(sex === 'female' ? `programs.levelFemale.${level}` : `programs.level.${level}`)
+}
+
+/** Hapi 4 (V102, bordi "Stërvitja jote"): niveli (kërkohet), qëllimi dhe vendi, që japin rekomandimin e hapit 7. */
+function TrainingStep({
+  sex,
+  level,
+  goal,
+  place,
+  onLevel,
+  onGoal,
+  onPlace,
+}: {
+  sex: Sex | null
+  level: Level | null
+  goal: TrainingGoal
+  place: Place
+  onLevel: (level: Level) => void
+  onGoal: (goal: TrainingGoal) => void
+  onPlace: (place: Place) => void
+}) {
+  const { t } = useI18n()
+  const levelName = useLevelName()
+  const levelLegend = useId()
+  const goalLegend = useId()
+  const placeLegend = useId()
+  const hintId = useId()
+  return (
+    <>
+      <div className="flex flex-col gap-1.5">
+        <h1 className="type-display-m">{t('entry.training.title')}</h1>
+        <p className="type-body text-muted-foreground">{t('entry.training.text')}</p>
+      </div>
+
+      <section role="group" aria-labelledby={levelLegend} className="flex flex-col gap-2">
+        <h2 id={levelLegend} className="type-label text-muted-foreground">
+          {t('entry.training.level')}
+        </h2>
+        {LEVELS.map((option) => {
+          const pressed = level === option
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={pressed}
+              aria-label={levelName(option, sex)}
+              aria-describedby={`${hintId}-${option}`}
+              onClick={() => onLevel(option)}
+              className={cn(
+                'flex min-h-14 flex-col justify-center rounded-lg border px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                pressed ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
+              )}
+            >
+              <span id={`${hintId}-${option}`} className="type-body-strong">
+                {t(`programs.levelHint.${option}`)}
+              </span>
+              <span aria-hidden className={cn('type-caption', pressed ? 'text-background' : 'text-muted-foreground')}>
+                {levelName(option, sex)}
+              </span>
+            </button>
+          )
+        })}
+      </section>
+
+      <section role="group" aria-labelledby={goalLegend} className="flex flex-col gap-2">
+        <h2 id={goalLegend} className="type-label text-muted-foreground">
+          {t('entry.training.goal')}
+        </h2>
+        <div className="grid grid-cols-2 gap-2">
+          {TRAINING_GOALS.map((option) => (
+            <OptionButton key={option} pressed={goal === option} onClick={() => onGoal(option)} className="min-h-12 text-[15px]">
+              {t(`programs.goal.${option}`)}
+            </OptionButton>
+          ))}
+        </div>
+      </section>
+
+      <section role="group" aria-labelledby={placeLegend} className="flex flex-col gap-2">
+        <h2 id={placeLegend} className="type-label text-muted-foreground">
+          {t('entry.training.place')}
+        </h2>
+        <div className="grid grid-cols-2 gap-2">
+          {PLACES.map((option) => (
+            <OptionButton key={option} pressed={place === option} onClick={() => onPlace(option)} className="min-h-12 text-[15px]">
+              {t(`programs.place.${option}`)}
+            </OptionButton>
+          ))}
+        </div>
+      </section>
+    </>
+  )
+}
+
+/**
+ * Hapi 7 (V102, bordi "Programi për ty"): çipat e arsyes, programi i rekomanduar, dy alternativat si rreshta që
+ * zgjidhen (radio), shënimi i shëndetit dhe, poshtë, "Ndërto timin" / "Importo nga PDF".
+ */
+function ChooseProgramme({
+  recommendation,
+  selected,
+  onSelect,
+  sex,
+  level,
+  place,
+  goal,
+  days,
+}: {
+  recommendation: ReturnType<typeof recommend>
+  selected: TemplateId
+  onSelect: (id: TemplateId) => void
+  sex: Sex | null
+  level: Level
+  place: Place
+  goal: TrainingGoal
+  days: number[]
+}) {
+  const { t, lang } = useI18n()
+  const levelName = useLevelName()
+  const text = useTemplateText()
   const ownTitle = useId()
-  const firstBlock = programBlockName(t, STS_WEEK_0.name)
+  const alsoTitle = useId()
+  const lower = (value: string) => value.toLocaleLowerCase(lang)
+  const summary = (id: TemplateId) => {
+    const template = templateById(id)
+    const { weeks, days: count } = templateSummary(template)
+    return { weeks: t('builder.count.weeks', { count: weeks }), count, days: t('builder.count.days', { count }), place: lower(t(`programs.placeShort.${template.place}`)) }
+  }
+  const main = summary(recommendation.id)
+  // Programi i zgjedhur me tjetër numër ditësh: ditët bëhen ato të programit (V102, `daysForTemplate`).
+  const sorted = [...days].sort((a, b) => a - b)
+  const fitted = daysForTemplate(selected, days)
+  const changed = fitted.join() !== sorted.join()
+  const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: days.length }), t(`programs.goal.${goal}`)]
+  const [allOpen, setAllOpen] = useState(false)
+  // Një program i zgjedhur te "Të gjitha" del i zgjedhur te lista, mbi dy alternativat.
+  const others = [selected, ...recommendation.alternatives].filter((id, index, list) => id !== recommendation.id && list.indexOf(id) === index)
+
   return (
     <>
       <h1 className="type-display-m">{t('entry.programme.title')}</h1>
+
+      <ul className="flex flex-wrap gap-1.5">
+        {chips.map((chip) => (
+          <li key={chip} className="flex h-7 items-center rounded-pill bg-surface-2 px-2.5 text-[13px] leading-[1.2] font-semibold">
+            {chip}
+          </li>
+        ))}
+      </ul>
 
       <div role="radiogroup" aria-label={t('tab.programme')} className="flex flex-col gap-2">
         <button
           type="button"
           role="radio"
-          aria-checked
-          className="relative flex min-h-[220px] w-full flex-col items-start gap-2 overflow-hidden rounded-xl border-2 border-foreground bg-surface p-4 text-left"
+          aria-checked={selected === recommendation.id}
+          onClick={() => onSelect(recommendation.id)}
+          className={cn(
+            'flex w-full flex-col items-start gap-2 rounded-xl border-2 bg-surface p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+            selected === recommendation.id ? 'border-foreground' : 'border-subtle',
+          )}
         >
-          <img src={STS_IMAGE} alt="" aria-hidden className="pointer-events-none absolute top-2.5 -right-11 h-60 w-auto opacity-90" />
-          <span className="relative flex items-center gap-2">
-            <span aria-hidden className="flex size-6 items-center justify-center rounded-pill bg-foreground text-background">
-              <Icon name="zgjedhur" size={16} />
-            </span>
-            <span className="flex h-7 items-center rounded-pill bg-surface-2 px-2.5 text-[13px] leading-[1.2] font-semibold">{t('entry.programme.recommended')}</span>
+          <span className="flex items-center gap-2 type-label text-ember-text">
+            <Icon name="zgjedhur" size={18} />
+            {t('entry.programme.recommended')}
           </span>
-          <span className="relative mt-1 max-w-[200px] type-display-s">{SHORTCUT_TO_SIZE.name}</span>
-          <span className="relative max-w-[210px] type-caption text-muted-foreground tabular-nums">
-            {t('entry.programme.stsMeta', { weeks: STS_PHASE_WEEKS, firstBlock, author: STS_AUTHOR })}
+          <span className="type-display-s">{text.name(recommendation.id)}</span>
+          <span className="type-caption text-muted-foreground tabular-nums">
+            {t('entry.programme.meta', { weeks: main.weeks, days: t('builder.count.days', { count: main.count }), place: main.place })}
           </span>
-          <span className="relative max-w-[196px] type-body tabular-nums">
-            {t('entry.programme.stsText', { firstBlock, phases: STS_PHASES.length, phaseWeeks: STS_PHASES[0].weeks, workouts: STS_WORKOUTS })}
-          </span>
+          <span className="type-body">{t(`programs.for.${recommendation.id}`)}</span>
         </button>
+
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <h2 id={alsoTitle} className="type-label text-muted-foreground">
+            {t('entry.programme.alsoTitle')}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setAllOpen(true)}
+            className="-mr-2 flex min-h-touch items-center px-2 type-body-strong text-ember-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            {t('entry.programme.all')}
+          </button>
+        </div>
+        {others.map((id) => {
+          const item = summary(id)
+          const checked = selected === id
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              onClick={() => onSelect(id)}
+              className={cn(
+                'flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border bg-surface px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                checked ? 'border-2 border-foreground' : 'border-subtle',
+              )}
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="type-body-strong">{text.name(id)}</span>
+                <span className="type-caption text-muted-foreground tabular-nums">{[item.weeks, item.days, item.place].join(' · ')}</span>
+              </span>
+              {checked ? <Icon name="zgjedhur" size={20} /> : null}
+            </button>
+          )
+        })}
       </div>
+
+      {allOpen ? (
+        <Sheet title={t('entry.programme.allTitle')} onClose={() => setAllOpen(false)}>
+          <div role="radiogroup" aria-label={t('entry.programme.allTitle')} className="flex flex-col gap-2">
+            {PROGRAM_TEMPLATES.map((template) => {
+              const item = summary(template.id)
+              const checked = selected === template.id
+              return (
+                <button
+                  key={template.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={checked}
+                  onClick={() => {
+                    onSelect(template.id)
+                    setAllOpen(false)
+                  }}
+                  className={cn(
+                    'flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border bg-surface px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                    checked ? 'border-2 border-foreground' : 'border-subtle',
+                  )}
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="type-body-strong">{text.name(template.id)}</span>
+                    <span className="type-caption text-muted-foreground tabular-nums">
+                      {[levelName(template.level, sex), item.weeks, item.days, item.place].join(' · ')}
+                    </span>
+                  </span>
+                  {checked ? <Icon name="zgjedhur" size={20} /> : null}
+                </button>
+              )
+            })}
+          </div>
+        </Sheet>
+      ) : null}
+
+      {changed ? (
+        <p role="status" className="type-caption text-muted-foreground tabular-nums">
+          {t('entry.programme.days', { count: fitted.length, days: fitted.map((day) => weekdayInSentence(t, lang, day)).join(', ') })}
+        </p>
+      ) : null}
+
+      <p className="flex items-start gap-2 type-caption text-muted-foreground">
+        <Icon name="paralajmerim" size={18} />
+        <span>{t('programs.health')}</span>
+      </p>
 
       {OWN_STARTS.length > 0 ? (
         <section aria-labelledby={ownTitle} className="flex flex-col gap-2.5">
@@ -555,8 +893,6 @@ function ChooseProgramme() {
           <OwnStarts />
         </section>
       ) : null}
-
-      <p className="type-caption text-muted-foreground">{t('entry.programme.footnote', { firstBlock })}</p>
     </>
   )
 }
@@ -586,8 +922,8 @@ function OwnStarts() {
 }
 
 /**
- * Hapi 4 (V32, bordi "Hapat e parë · Objektivat"): gjinia, viti i lindjes, gjatësia, aktiviteti dhe
- * qëllimi, me objektivat që dalin menjëherë. Pesha vjen nga hapi 1, seancat nga ditët e hapit 2.
+ * Hapi 5 (V32, bordi "Hapat e parë · Objektivat"): viti i lindjes, gjatësia, aktiviteti dhe
+ * qëllimi, me objektivat që dalin menjëherë. Pesha dhe gjinia vijnë nga hapi 1, seancat nga ditët e hapit 2, qëllimi nga hapi 4.
  */
 function TargetsStep({
   source,
@@ -602,7 +938,7 @@ function TargetsStep({
   targets: TargetsInput
   weightKg: number
   sessionsPerWeek: number
-  onChange: (next: TargetsInput) => void
+  onChange: (patch: Partial<TargetsInput>) => void
 }) {
   const { t, fmt } = useI18n()
   const yearId = useId()
@@ -611,7 +947,7 @@ function TargetsStep({
   const [heightText, setHeightText] = useState(targets.heightCm === null ? '' : String(targets.heightCm))
   const [today] = useState(() => localDate(new Date()))
   const year = Number(today.slice(0, 4))
-  const set = (patch: Partial<TargetsInput>) => onChange({ ...targets, ...patch })
+  const set = onChange
   const result = personalTargets(targets, { weightKg, sessionsPerWeek, date: today })
   const fieldClass = 'h-[50px] w-full rounded-md border border-border bg-surface-2 px-3 font-display text-[22px] font-extrabold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
 
@@ -637,19 +973,7 @@ function TargetsStep({
         </>
       ) : (
         <>
-          <div className="grid grid-cols-[1.1fr_1fr_1fr] items-end gap-2">
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] text-muted-foreground">{t('food.targets.sex')}</span>
-              <Segmented<Sex>
-                label={t('food.targets.sex')}
-                value={targets.sex ?? ('' as Sex)}
-                onChange={(sex) => set({ sex })}
-                options={[
-                  { value: 'male', label: t('food.targets.male') },
-                  { value: 'female', label: t('food.targets.female') },
-                ]}
-              />
-            </div>
+          <div className="grid grid-cols-2 items-end gap-2">
             <label htmlFor={yearId} className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
               {t('food.targets.birthYear')}
               <input

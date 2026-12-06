@@ -26,7 +26,7 @@ import {
   updateBlock,
 } from './program-editor'
 import { createLocalStore } from './store'
-import { programModel, switchProgram, trainingSnapshot } from './training'
+import { ensureShortcutToSize, programModel, switchProgram, trainingSnapshot } from './training'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 
@@ -338,6 +338,16 @@ describe('editori i programeve (TH-11)', () => {
       { id: third, name: 'Arnold split', active: false, ...summary, pointer: null },
       { id: second, name: 'PPL', active: false, ...summary, pointer: null },
     ])
+  })
+
+  it('Shortcut to Size i krijuar para shablloneve (pa `template`) njihet si shablloni i tij te lista', async () => {
+    const store = setup()
+    const sts = await ensureShortcutToSize(store)
+    expect(sts.template ?? null).toBeNull()
+    const own = await startProgram(store, 'Imi')
+    const list = await programList(store)
+    expect(list.find((row) => row.id === sts.id)?.template).toBe('shortcut_to_size')
+    expect(list.find((row) => row.id === own)?.template).toBeNull()
   })
 
   it('ushtrimi nga biblioteka: pushim 60 s për barkun dhe pulpat, pa dyfishuar një ushtrim me të njëjtin emër', async () => {

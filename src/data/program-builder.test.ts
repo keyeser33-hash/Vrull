@@ -34,7 +34,7 @@ function setup(start = '2026-11-09T16:00:00.000Z') {
 
 // Emrat e shablloneve në gjuhën e përdoruesit (në app vijnë nga katalogu, `builder.template.*`).
 const NAMES: TemplateNames = {
-  program: { full_body_3: 'Full body 3 ditë', upper_lower_4: 'Upper/Lower 4 ditë', shortcut_to_size: 'Shortcut to Size' },
+  program: { full_body_3: 'Full body 3 ditë', upper_lower_4: 'Upper/Lower 4 ditë', shortcut_to_size: 'Shortcut to Size', home_basics_3: 'Bazat në shtëpi', full_body_glutes_3: 'Full body me theks te këmbët dhe vithet', ppl_6: 'Push/Pull/Legs', upper_lower_glutes_4: 'Upper/Lower me theks poshtë', ppl_periodized_6: 'Push/Pull/Legs me periodizim', powerbuilding_5: 'Powerbuilding', glutes_legs_5: 'Këmbët dhe vithet, 5 ditë' },
   block: { base: 'Bazat', strength: 'Forca' },
   day: { upperA: 'Sipër A', lowerA: 'Poshtë A', upperB: 'Sipër B', lowerB: 'Poshtë B', fullA: 'Dita A', fullB: 'Dita B', fullC: 'Dita C' },
 }

@@ -23,6 +23,8 @@ import * as today from './areas/today'
 import * as sot from './areas/sot'
 import * as videos from './areas/videos'
 import * as week from './areas/week'
+import * as programs from './areas/programs'
+import * as mytraining from './areas/mytraining'
 import * as after from './areas/after'
 import * as foodday from './areas/foodday'
 import * as friends from './areas/friends'
@@ -309,6 +311,8 @@ export const en: Translation = {
   ...daymode.en,
   ...foodday.en,
   ...friends.en,
+  ...programs.en,
+  ...mytraining.en,
   ...after.en,
   ...foodsearch.en,
   ...learn.en,

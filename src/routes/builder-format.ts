@@ -3,7 +3,7 @@ import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import type { Scope } from '@/program/rules'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
-import { type ProgramTemplate, type TemplateId, templateSummary } from '@/program/templates'
+import { PROGRAM_TEMPLATES, type ProgramTemplate, TEMPLATE_BLOCKS, TEMPLATE_DAYS, type TemplateId, templateSummary } from '@/program/templates'
 import type { Prescription, RepRange } from '@/program/types'
 import { clock } from './training-format'
 
@@ -97,22 +97,11 @@ export function saveLabel(t: T, scope: Scope, blocks: BlockNames): string {
 /** Emrat e shablloneve në gjuhën e përdoruesit, për kopjen (`createFromTemplate`). */
 export function useTemplateNames(): TemplateNames {
   const { t } = useI18n()
+  const name = (id: Exclude<TemplateId, 'shortcut_to_size'>) => t(`builder.template.name.${id}`)
   return {
-    program: {
-      shortcut_to_size: SHORTCUT_TO_SIZE.name,
-      full_body_3: t('builder.template.name.full_body_3'),
-      upper_lower_4: t('builder.template.name.upper_lower_4'),
-    },
-    block: { base: t('builder.template.block.base'), strength: t('builder.template.block.strength') },
-    day: {
-      upperA: t('builder.template.day.upperA'),
-      lowerA: t('builder.template.day.lowerA'),
-      upperB: t('builder.template.day.upperB'),
-      lowerB: t('builder.template.day.lowerB'),
-      fullA: t('builder.template.day.fullA'),
-      fullB: t('builder.template.day.fullB'),
-      fullC: t('builder.template.day.fullC'),
-    },
+    program: Object.fromEntries(PROGRAM_TEMPLATES.map(({ id }) => [id, id === 'shortcut_to_size' ? SHORTCUT_TO_SIZE.name : name(id)])) as Record<TemplateId, string>,
+    block: Object.fromEntries(TEMPLATE_BLOCKS.map((key) => [key, t(`builder.template.block.${key}`)])),
+    day: Object.fromEntries(TEMPLATE_DAYS.map((key) => [key, t(`builder.template.day.${key}`)])),
   }
 }
 

@@ -61,8 +61,8 @@ export function roundDown(weightKg: number, step: number): number {
   return Math.round(steps * step * 100) / 100
 }
 
-/** 1RM / (1 + përsëritjet / 30): pesha e saktë për një numër përsëritjesh, para rrumbullakimit. */
-const exactWeight = (oneRmKg: number, reps: number) => oneRmKg / (1 + reps / 30)
+/** 1RM / (1 + (përsëritjet + RIR) / 30): pesha e saktë për një numër përsëritjesh, para rrumbullakimit. */
+const exactWeight = (oneRmKg: number, reps: number, rir = 0) => oneRmKg / (1 + (reps + rir) / 30)
 
 /** Pesha për një interval përsëritjesh: 1RM / (1 + kufiri i sipërm / 30), poshtë sipas hapit. */
 export function suggestedWeight(oneRmKg: number, maxReps: number, step: number): number {
@@ -218,7 +218,7 @@ export function percentWeight(oneRmKg: number, percent: number, step: number): n
 
 /** Nga vjen pesha e propozuar: llogaria që i tregohet përdoruesit pranë peshës. */
 export type WeightBasis =
-  | { kind: 'one_rm'; oneRmKg: number; reps: number; exactKg: number; stepKg: number }
+  | { kind: 'one_rm'; oneRmKg: number; reps: number; /** RIR i synuar (0 kur targeti s'ka). */ rir: number; exactKg: number; stepKg: number }
   /** Ushtrim me histori, por pa e1RM (setet mbi 15 përsëritje): pesha e fundit e përdorur. */
   | { kind: 'last_weight'; weightKg: number }
   /** Ushtrim pa histori: "Zgjidh peshën ku mbyll X–Y përsëritje". */
@@ -228,8 +228,12 @@ export type WeightBasis =
   | { kind: 'needs_one_rm' }
   /** Progresion çdo seancë (§4): nga seancat e mëparshme të ushtrimit. */
   | { kind: 'linear' }
-  /** Rregulli i progresit (V9): pesha e seancës së kaluar, plus shtesa kur u fitua. */
-  | { kind: 'progression'; lastKg: number; incrementKg: number; minRir: number; topReps: number; earned: boolean }
+  /**
+   * Rregulli i progresit (V9): pesha e seancës së kaluar, plus shtesa kur u fitua. `repsTarget` (V105):
+   * shtesa është mbi 10% të peshës, ndaj shtesa fitohet vetëm me kaq përsëritje (kufiri i sipërm + 2).
+   * `repsFirst`: kufiri u arrit, por jo `repsTarget`, ndaj pesha mbetet dhe shtohen përsëritjet.
+   */
+  | { kind: 'progression'; lastKg: number; incrementKg: number; minRir: number; topReps: number; earned: boolean; repsTarget?: number; repsFirst?: true }
 
 export interface WeightProposal {
   weightKg: number | null
@@ -272,6 +276,11 @@ export function progressionIncrement(incrementKg: number, stepKg: number): numbe
   return Math.round(steps * stepKg * 100) / 100
 }
 
+/** Shtesa më e madhe e lejuar si pjesë e peshës së fundit (V105). */
+const MAX_INCREASE = 0.1
+/** Përsëritjet mbi kufirin e sipërm që fitojnë një shtesë të madhe (progresioni i dyfishtë, V105). */
+const EXTRA_REPS = 2
+
 /**
  * Rregulli i progresit (V9): pesha më e rëndë e seancës së kaluar, plus shtesa kur çdo set arriti
  * kufirin e sipërm me RIR të mjaftueshëm. Null pa rregull, pa javë të kaluar ose pa seancë.
@@ -279,15 +288,32 @@ export function progressionIncrement(incrementKg: number, stepKg: number): numbe
 function progressionWeight(input: WeightInput): WeightProposal | null {
   const rule = input.progression?.rule
   const topReps = input.progression?.topReps ?? null
+  // Intervali i javës që shqyrtohet ndryshon nga ai i javës së kaluar (V105): rregulli nuk vlen.
+  if (input.target.kind !== 'reps' || topReps !== (input.target.max ?? input.target.min)) return null
   const last = lastSessionSets(input.progression?.history ?? input.history, input.exerciseId)
   if (!rule || topReps === null || last.length === 0) return null
   const lastKg = Math.max(...last.map((set) => set.weightKg ?? 0))
   const incrementKg = progressionIncrement(rule.incrementKg, weightStep(input.exercise.equipment, input.steps ?? {}))
   // RIR-i i paregjistruar vlen 0, si te e1RM-ja (§7).
-  const earned = last.every((set) => (set.reps ?? 0) >= topReps && (set.rir ?? 0) >= rule.minRir)
+  const reached = (reps: number) => last.every((set) => (set.reps ?? 0) >= reps && (set.rir ?? 0) >= rule.minRir)
+  // Shtesa mbi 10% të peshës (kabllo 20 kg + 5, V105, ACSM 2–10%): progresion i dyfishtë. Pesha mbetet
+  // dhe shtohen përsëritjet derisa çdo set të arrijë kufirin + 2; atëherë fitohet shtesa e plotë.
+  const big = incrementKg > lastKg * MAX_INCREASE + 1e-9
+  const repsTarget = big ? topReps + EXTRA_REPS : topReps
+  const earned = reached(repsTarget)
+  const repsFirst = big && !earned && reached(topReps)
   return {
     weightKg: earned ? Math.round((lastKg + incrementKg) * 100) / 100 : lastKg,
-    basis: { kind: 'progression', lastKg, incrementKg, minRir: rule.minRir, topReps, earned },
+    basis: {
+      kind: 'progression',
+      lastKg,
+      incrementKg,
+      minRir: rule.minRir,
+      topReps,
+      earned,
+      ...(big ? { repsTarget } : {}),
+      ...(repsFirst ? { repsFirst: true as const } : {}),
+    },
   }
 }
 
@@ -322,6 +348,7 @@ export function weightFor(input: WeightInput): WeightProposal {
       : { weightKg: lastKg, basis: { kind: 'last_weight', weightKg: lastKg } }
   }
   const reps = target.max ?? target.min
-  const exactKg = exactWeight(oneRmKg, reps)
-  return { weightKg: roundDown(exactKg, stepKg), basis: { kind: 'one_rm', oneRmKg, reps, exactKg, stepKg } }
+  const rir = target.rir?.min ?? 0
+  const exactKg = exactWeight(oneRmKg, reps, rir)
+  return { weightKg: roundDown(exactKg, stepKg), basis: { kind: 'one_rm', oneRmKg, reps, rir, exactKg, stepKg } }
 }

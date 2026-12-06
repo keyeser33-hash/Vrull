@@ -25,15 +25,17 @@ export const sq = {
   'entry.fetch.failedText':
     'Pas hyrjes, edhe ky hap kërkon internet, që profili dhe historia jote të vijnë në këtë telefon. Lidhu dhe provo përsëri.',
 
-  // Hapat e parë: katër hapa në tri ekrane (ditët dhe oraret janë hapat 2 dhe 3).
+  // Hapat e parë (V102): shtatë hapa në gjashtë ekrane (ditët dhe oraret janë hapat 2 dhe 3).
   'entry.steps.label': 'Hapat e parë',
   'entry.steps.one': 'Hapi {step} nga {total}',
   'entry.steps.two': 'Hapat {first} dhe {second} nga {total}',
   'entry.continue': 'Vazhdo',
   'entry.saveFailed': 'Ruajtja nuk u krye. Provo përsëri.',
 
-  // Hapi 1: gjuha ndryshon menjëherë tekstet e hapave.
-  'entry.language.title': 'Gjuha dhe pesha',
+  // Hapi 1: gjuha ndryshon menjëherë tekstet e hapave; gjinia kërkohet para "Vazhdo".
+  'entry.language.title': 'Ti',
+  'entry.sex.note': 'Për objektivat e ushqimit dhe programin që të sugjerojmë. Miqtë nuk e shohin.',
+  'entry.sex.required': 'Zgjidh gjininë.',
   'entry.weight.hint': 'kg · prek numrin për ta shkruar',
   'entry.weight.hintEmpty': 'kg · prek për ta shkruar',
   'entry.weight.note': 'Nga pesha dalin objektivat e ushqimit. Gjuhën dhe peshën i ndryshon kur të duash te Cilësimet.',
@@ -47,17 +49,9 @@ export const sq = {
   'entry.days.letter.5': 'P',
   'entry.days.letter.6': 'Sh',
   'entry.days.letter.7': 'D',
-  'entry.days.match': {
-    one: '{count} ditë në javë, sa stërvitjet e {programme}. Stërvitjet ndjekin radhën: një ditë e humbur nuk kapërcen asnjë.',
-    other: '{count} ditë në javë, sa stërvitjet e {programme}. Stërvitjet ndjekin radhën: një ditë e humbur nuk kapërcen asnjë.',
-  },
-  'entry.days.fewer': {
-    one: '{count} ditë në javë për {workouts} stërvitje: stërvitjet ndjekin radhën, ndaj programi zgjat më shumë se {weeks} javë.',
-    other: '{count} ditë në javë për {workouts} stërvitje: stërvitjet ndjekin radhën, ndaj programi zgjat më shumë se {weeks} javë.',
-  },
-  'entry.days.more': {
-    one: '{count} ditë në javë për {workouts} stërvitje: stërvitjet ndjekin radhën, ndaj programi mbaron para {weeks} javëve.',
-    other: '{count} ditë në javë për {workouts} stërvitje: stërvitjet ndjekin radhën, ndaj programi mbaron para {weeks} javëve.',
+  'entry.days.hint': {
+    one: '{count} stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.',
+    other: '{count} stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.',
   },
   'entry.times.start': 'Fillimi',
   'entry.times.startDetail': {
@@ -69,19 +63,29 @@ export const sq = {
   'entry.times.note': 'Nga këto tri orë dalin orari i vakteve dhe rikujtuesit.',
   'entry.times.hint': 'Prek orën për ta shkruar',
 
-  // Hapi 4. Programet e ndara nga miqtë vijnë me Etapën 4; "Ndërto timin" dhe "Importo nga PDF" me E1-10 dhe E1-11.
-  // {firstBlock}: blloku i parë sipas gjuhës ("Java 0" / "Week 0"), nga programBlockName (@/i18n/domain).
-  'entry.programme.title': 'Zgjidh programin',
-  'entry.programme.recommended': 'I rekomanduar për fillestarë',
-  'entry.programme.stsMeta': '{weeks} javë + {firstBlock} · {author}',
-  'entry.programme.stsText': '{firstBlock} për teknikën, pastaj {phases} faza nga {phaseWeeks} javë, {workouts} stërvitje në javë.',
+  // Hapi 4: tri pyetjet e stërvitjes; tekstet e niveleve, qëllimeve dhe vendeve vijnë nga 'programs.*'.
+  'entry.training.title': 'Stërvitja jote',
+  'entry.training.text': 'Tri pyetje, që programi të të përshtatet. I ndryshon kur të duash te Cilësimet.',
+  'entry.training.level': 'Sa kohë stërvitesh me pesha',
+  'entry.training.goal': 'Qëllimi kryesor',
+  'entry.training.place': 'Ku stërvitesh',
+  'entry.training.required': 'Zgjidh sa kohë stërvitesh me pesha.',
+
+  // Hapi 7: rekomandimi, dy alternativa dhe shënimi i shëndetit ('programs.for.*', 'programs.health'). "Ndërto timin" dhe
+  // "Importo nga PDF" vijnë me E1-10 dhe E1-11.
+  'entry.programme.title': 'Programi për ty',
+  'entry.programme.recommended': 'I rekomanduar për ty',
+  'entry.programme.meta': '{weeks} · {days} në javë · {place}',
+  'entry.programme.alsoTitle': 'Ose një nga këto',
+  'entry.programme.days': 'Ditët e stërvitjes bëhen {count}: {days}',
   'entry.programme.orStartOwn': 'Ose nis vetë',
-  'entry.programme.footnote': 'Nis te {firstBlock} · Stërvitja 1. Programin e ndryshon më vonë te Programi.',
+  'entry.programme.all': 'Të gjitha',
+  'entry.programme.allTitle': 'Të gjitha programet',
   'entry.programme.start': 'Fillo programin',
   'entry.programme.saving': 'Po ruhet',
   'entry.targets.title': 'Objektivat e tua',
   'entry.targets.text': 'Sa të hash për të shtuar muskul. I ndryshon kur të duash te Ushqimi.',
-  'entry.targets.required': 'Zgjidh gjininë, gjatësinë dhe aktivitetin, ose merr Planin e Jimit.',
+  'entry.targets.required': 'Zgjidh gjatësinë dhe aktivitetin, ose merr Planin e Jimit.',
   'entry.targets.jimNote': 'Totalet e planit të Jimit, për {min}–{max} kg, pa shkallëzim sipas peshës. I ndryshon kur të duash te Ushqimi.',
   'entry.food.text': 'Dy pyetje. I ndryshon kur të duash te Ushqimi.',
   'entry.food.textJim': 'Një pyetje. Vaktet mbeten ato të planit të Jimit; i ndryshon kur të duash te Ushqimi.',
@@ -115,7 +119,9 @@ export const en: TranslationOf<typeof sq> = {
   'entry.continue': 'Continue',
   'entry.saveFailed': 'Saving did not work. Try again.',
 
-  'entry.language.title': 'Language and weight',
+  'entry.language.title': 'You',
+  'entry.sex.note': 'For your food targets and the programme we suggest. Friends don’t see it.',
+  'entry.sex.required': 'Choose your sex.',
   'entry.weight.hint': 'kg · tap the number to type it',
   'entry.weight.hintEmpty': 'kg · tap to type it',
   'entry.weight.note': 'Your food targets come from your weight. You can change the language and weight any time in Settings.',
@@ -128,17 +134,9 @@ export const en: TranslationOf<typeof sq> = {
   'entry.days.letter.5': 'F',
   'entry.days.letter.6': 'S',
   'entry.days.letter.7': 'S',
-  'entry.days.match': {
-    one: '{count} day a week, as many as the {programme} workouts. Workouts follow the order: a missed day never skips one.',
-    other: '{count} days a week, as many as the {programme} workouts. Workouts follow the order: a missed day never skips one.',
-  },
-  'entry.days.fewer': {
-    one: '{count} day a week for {workouts} workouts: workouts follow the order, so the programme takes longer than {weeks} weeks.',
-    other: '{count} days a week for {workouts} workouts: workouts follow the order, so the programme takes longer than {weeks} weeks.',
-  },
-  'entry.days.more': {
-    one: '{count} day a week for {workouts} workouts: workouts follow the order, so the programme finishes in under {weeks} weeks.',
-    other: '{count} days a week for {workouts} workouts: workouts follow the order, so the programme finishes in under {weeks} weeks.',
+  'entry.days.hint': {
+    one: '{count} workout a week; the programme we suggest follows this number.',
+    other: '{count} workouts a week; the programme we suggest follows this number.',
   },
   'entry.times.start': 'Start',
   'entry.times.startDetail': {
@@ -150,17 +148,26 @@ export const en: TranslationOf<typeof sq> = {
   'entry.times.note': 'Your meal times and reminders come from these three times.',
   'entry.times.hint': 'Tap the time to type it',
 
-  'entry.programme.title': 'Choose your programme',
-  'entry.programme.recommended': 'Recommended for beginners',
-  'entry.programme.stsMeta': '{weeks} weeks + {firstBlock} · {author}',
-  'entry.programme.stsText': '{firstBlock} for technique, then {phases} phases of {phaseWeeks} weeks, {workouts} workouts a week.',
+  'entry.training.title': 'Your training',
+  'entry.training.text': 'Three questions, so the programme fits you. Change them any time in Settings.',
+  'entry.training.level': 'How long you have trained with weights',
+  'entry.training.goal': 'Main goal',
+  'entry.training.place': 'Where you train',
+  'entry.training.required': 'Choose how long you have trained with weights.',
+
+  'entry.programme.title': 'Your programme',
+  'entry.programme.recommended': 'Recommended for you',
+  'entry.programme.meta': '{weeks} · {days} a week · {place}',
+  'entry.programme.alsoTitle': 'Or one of these',
+  'entry.programme.days': 'Your training days become {count}: {days}',
   'entry.programme.orStartOwn': 'Or start your own',
-  'entry.programme.footnote': 'You start at {firstBlock} · Workout 1. You can change the programme later in Programme.',
+  'entry.programme.all': 'All',
+  'entry.programme.allTitle': 'All programmes',
   'entry.programme.start': 'Start the programme',
   'entry.programme.saving': 'Saving',
   'entry.targets.title': 'Your targets',
   'entry.targets.text': 'How much to eat to build muscle. Change them any time in Food.',
-  'entry.targets.required': 'Choose your sex, height and activity, or take Jim’s plan.',
+  'entry.targets.required': 'Choose your height and activity, or take Jim’s plan.',
   'entry.targets.jimNote': 'The totals of Jim’s plan, for {min}–{max} kg, not scaled to your weight. Change them any time in Food.',
   'entry.food.text': 'Two questions. Change them any time in Food.',
   'entry.food.textJim': 'One question. The meals stay those of Jim’s plan; change them any time in Food.',

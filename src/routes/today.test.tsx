@@ -568,3 +568,97 @@ describe('Sot', () => {
     expect(screen.getByRole('link', { name: 'Choose a programme' })).toBeInTheDocument()
   })
 })
+
+// "Mirë se erdhe" (V104, bordi "Sot, dita e parë"): tri hapat e javës së parë. Hapat e parë: e shtuna 7 nëntor, 19:30.
+describe('Sot · javën e parë', () => {
+  afterEach(async () => {
+    cleanup()
+    await act(() => language.set('sq'))
+  })
+
+  async function firstDay(now: Date) {
+    const store = await freshStore()
+    const { completeOnboarding } = await import('@/data/profile')
+    await completeOnboarding(store, PROFILE, () => at(7, 11, 19, 30))
+    data.clock = now
+    return store
+  }
+
+  it('dita e parë: tri hapat, stërvitja nesër dhe lidhja te programi, pa veprim në prush; edhe në anglisht', async () => {
+    await firstDay(at(7, 11, 20))
+    await renderToday()
+    const card = await screen.findByRole('region', { name: 'Mirë se erdhe' })
+    expect(card).toHaveTextContent('Tri hapa për javën e parë. Kjo kartë ikën kur i mbaron.')
+    const steps = within(within(card).getByRole('list', { name: 'Hapat e javës së parë' })).getAllByRole('listitem')
+    expect(steps).toHaveLength(3)
+    expect(steps[0]).toHaveTextContent('Programi është gati')
+    expect(steps[0]).toHaveTextContent('Shortcut to Size')
+    expect(within(steps[0]).getByRole('img', { name: 'E kryer' })).toBeInTheDocument()
+    expect(steps[1]).toHaveTextContent('2Stërvitja e parë: nesër, 17:15')
+    expect(steps[1]).toHaveTextContent('Gjoks, triceps, pulpa · 9 ushtrime · ~45 min')
+    expect(steps[2]).toHaveTextContent('3Shëno mëngjesin nesër')
+    expect(steps[2]).toHaveTextContent('Një prekje: "Si në plan" ose "Çfarë hëngre?"')
+    expect(within(card).getByRole('link', { name: 'Shiko stërvitjen e nesërme' })).toHaveAttribute('href', '/programi')
+    expect(card.querySelector('.bg-ember')).toBeNull()
+    // Karta është e para pas kreut.
+    expect(card.compareDocumentPosition(await screen.findByRole('list', { name: 'Rrathët e ditës' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    act(() => language.set('en'))
+    expect(screen.getByRole('region', { name: 'Welcome' })).toHaveTextContent('Three steps for your first week.')
+    expect(screen.getByText('First workout: tomorrow, 17:15')).toBeInTheDocument()
+    expect(screen.getByText('Log breakfast tomorrow')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See tomorrow’s workout' })).toBeInTheDocument()
+  })
+
+  it('ushqimi i shënuar e kryen hapin 3; stërvitja e mbyllur hapin 2; kur kryhen të tre karta ikën', async () => {
+    const store = await firstDay(at(8, 11, 9))
+    await renderToday()
+    await screen.findByRole('region', { name: 'Mirë se erdhe' })
+    expect(screen.getByText('Stërvitja e parë: sot, 17:15')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Shiko stërvitjen e sotme' })).toBeInTheDocument()
+    cleanup()
+
+    await store.put('diary_entries', { date: '2026-11-08', meal: 'breakfast_1', food_id: null, grams: 100, kcal: 400, protein_g: 38, carbs_g: 30, fat_g: 10, logged_at: at(8, 11, 8).toISOString() })
+    await renderToday()
+    expect(await screen.findByText('Ushqimi i parë u shënua')).toBeInTheDocument()
+    expect(screen.getByText('Stërvitja e parë: sot, 17:15')).toBeInTheDocument()
+    cleanup()
+
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    data.clock = at(8, 11, 17, 15)
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10, rir: 2 })
+    data.clock = at(8, 11, 18, 20)
+    await finishWorkout(store, sessionId)
+    await renderToday()
+    await screen.findByRole('list', { name: 'Rrathët e ditës' })
+    expect(screen.queryByRole('region', { name: 'Mirë se erdhe' })).not.toBeInTheDocument()
+  })
+
+  it('stërvitja e mbyllur pa ushqim: hapi 2 i kryer dhe lidhja te programi', async () => {
+    const store = await firstDay(at(8, 11, 17, 15))
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10, rir: 2 })
+    data.clock = at(8, 11, 18, 20)
+    await finishWorkout(store, sessionId)
+    await renderToday()
+    const card = await screen.findByRole('region', { name: 'Mirë se erdhe' })
+    expect(card).toHaveTextContent('Stërvitja e parë u bë')
+    expect(card).toHaveTextContent('Shëno mëngjesin nesër')
+    expect(within(card).getByRole('link', { name: 'Shiko programin' })).toHaveAttribute('href', '/programi')
+  })
+
+  it('del 7 ditë: hapat e parë më 7, ende më 13 (dita e 7-të), jo më 14', async () => {
+    await firstDay(at(13, 11, 12))
+    await renderToday()
+    expect(await screen.findByRole('region', { name: 'Mirë se erdhe' })).toBeInTheDocument()
+    cleanup()
+    data.clock = at(14, 11, 12)
+    await renderToday()
+    await screen.findByRole('list', { name: 'Rrathët e ditës' })
+    expect(screen.queryByRole('region', { name: 'Mirë se erdhe' })).not.toBeInTheDocument()
+  })
+})

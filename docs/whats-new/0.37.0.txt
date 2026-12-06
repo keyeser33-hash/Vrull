@@ -1,0 +1,8 @@
+10 programe sipas nivelit: fillestar, mesatar, i avancuar, palestër ose shtëpi
+Programe për gra: Full body dhe Upper/Lower me theks te këmbët dhe vithet, Këmbët dhe vithet 5 ditë
+Hapat e parë pyesin gjininë, nivelin, qëllimin dhe vendin, dhe propozojnë programin
+Programet: filtrat, "Për ty", faqja e çdo programi me setet në javë
+"Ndërro programin" pa humbur historinë dhe rekordet
+Sot: "Mirë se erdhe" me tri hapat e javës së parë
+Cilësimet › Stërvitja ime: programi, java, niveli, qëllimi dhe vendi
+Peshat: kur shtesa është e madhe, shto përsëritjet para peshës

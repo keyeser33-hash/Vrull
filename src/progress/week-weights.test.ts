@@ -130,7 +130,7 @@ describe('peshat e javës (V23, §7)', () => {
   })
 
   describe('programi i përdoruesit me rregull progresi', () => {
-    // Sipër/poshtë: dy blloqe, një ditë, Dumbbell Shoulder Press 8–12 javët tek dhe 6–10 javët çift.
+    // Sipër/poshtë: dy blloqe, një ditë, Dumbbell Shoulder Press 8–12 çdo javë (V105: kur intervali ndryshon, rregulli nuk vlen).
     // Shtesa +2,5 kg ndjek hapin e dumbbell-it (2 kg): +2 (V2-E1-10).
     const custom: Program = {
       id: 'custom',
@@ -141,7 +141,7 @@ describe('peshat e javës (V23, §7)', () => {
       days: [{ id: 'd1', position: 0, name: 'Sipër' }],
       slots: [{ id: 's1', dayId: 'd1', position: 0, exerciseId: 'press', sets: 3, restSeconds: 90 }],
       overrides: [
-        { slotId: 's1', blockId: null, week: null, prescription: { type: 'rep_ladder', ladder: [{ min: 8, max: 12 }, { min: 6, max: 10 }] } },
+        { slotId: 's1', blockId: null, week: null, prescription: { type: 'rep_ladder', ladder: [{ min: 8, max: 12 }] } },
         { slotId: 's1', blockId: null, week: null, progression: { minRir: 2, incrementKg: 2.5 } },
       ],
       exercises: { press: { tracking: 'weight_reps', equipment: 'dumbbell' } },
@@ -153,15 +153,27 @@ describe('peshat e javës (V23, §7)', () => {
       expect(rows[0]).toMatchObject({ weightKg: 22, proposal: { basis: { kind: 'progression', topReps: 12, earned: true } } })
     })
 
-    it('java 1 e bllokut 2: krahasohet me javën e fundit të bllokut 1 (6–10)', () => {
-      const rows = weekWeights(input({ program: custom, week: { blockId: 'b2', week: 1 }, history: [press(10, 2), press(10, 3)] }))
-      expect(rows[0]).toMatchObject({ weightKg: 22, proposal: { basis: { kind: 'progression', topReps: 10, earned: true } } })
+    it('java 1 e bllokut 2: krahasohet me javën e fundit të bllokut 1 (12)', () => {
+      const rows = weekWeights(input({ program: custom, week: { blockId: 'b2', week: 1 }, history: [press(12, 2), press(12, 3)] }))
+      expect(rows[0]).toMatchObject({ weightKg: 22, proposal: { basis: { kind: 'progression', topReps: 12, earned: true } } })
+    })
+
+    it('intervali ndryshon nga java e kaluar (8–12 → 6–10): rregulli nuk vlen, pesha vjen nga e1RM (V105)', () => {
+      const changed: Program = {
+        ...custom,
+        overrides: [{ ...custom.overrides[0], prescription: { type: 'rep_ladder', ladder: [{ min: 8, max: 12 }, { min: 6, max: 10 }] } }, custom.overrides[1]],
+      }
+      const rows = weekWeights(input({ program: changed, week: { blockId: 'b1', week: 2 }, history: [press(12, 2), press(12, 2)] }))
+      // e1RM 20 × (1 + 14/30) = 29,3 → 29,3 / (1 + 10/30) = 22,0 → 22 (hapi 2)
+      expect(rows[0]).toMatchObject({ weightKg: 22, proposal: { basis: { kind: 'one_rm', reps: 10 } } })
     })
 
     it('java e kaluar pa kufi të sipërm ("10+"): krahasohet me kufirin e poshtëm', () => {
       const open: Program = {
         ...custom,
-        overrides: [...custom.overrides, { slotId: 's1', blockId: 'b1', week: 1, prescription: { type: 'rep_ladder', ladder: [{ min: 10, max: null }] } }],
+        overrides: [...custom.overrides, { slotId: 's1', blockId: 'b1', week: 1, prescription: { type: 'rep_ladder', ladder: [{ min: 10, max: null }] } },
+          { slotId: 's1', blockId: 'b1', week: 2, prescription: { type: 'rep_ladder', ladder: [{ min: 10, max: null }] } },
+        ],
       }
       const rows = weekWeights(input({ program: open, week: { blockId: 'b1', week: 2 }, history: [press(10, 2)] }))
       expect(rows[0]).toMatchObject({ weightKg: 22, proposal: { basis: { topReps: 10 } } })
