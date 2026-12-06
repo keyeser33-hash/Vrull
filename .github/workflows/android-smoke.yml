@@ -93,7 +93,7 @@ jobs:
           npm ci
           VITE_SUPABASE_URL=https://smoke.invalid npm run build
           npx cap sync android
-          (cd android && ./gradlew --no-daemon assembleDebug $SMOKE_SIGNING)
+          (cd android && ./gradlew --no-daemon :app:assembleDebug $SMOKE_SIGNING)
           mkdir -p "$GITHUB_WORKSPACE/apks"
           cp android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/apks/v1.apk"
 
@@ -105,14 +105,10 @@ jobs:
             npm version patch --no-git-tag-version
             VITE_SUPABASE_URL=https://smoke.invalid npm run build
             npx cap sync android
-            (cd android && ./gradlew --no-daemon assembleDebug $SMOKE_SIGNING)
+            (cd android && ./gradlew --no-daemon :app:assembleDebug $SMOKE_SIGNING)
             cp android/app/build/outputs/apk/debug/app-debug.apk "apks/$apk.apk"
           done
           git checkout -- package.json package-lock.json
-
-      # Moduli i orës (V129): assembleDebug më sipër e ndërton tashmë; këtu nisin provat JVM të logjikës së tij.
-      - name: Provat e orës
-        run: (cd android && ./gradlew --no-daemon :wear:testDebugUnitTest)
 
       # Përditësimi v1 → v2 → v3 kërkon të njëjtin çelës: kontrollohet këtu, para se të niset emulatori.
       - name: Të njëjtin çelës te v1, v2 dhe v3
@@ -208,3 +204,9 @@ jobs:
             smoke-out/
             emulator.log
           retention-days: 5
+
+      # Moduli i orës (V129) ndërtohet vetëm pas provës së telefonit, në hap të veçantë: një gabim i orës nuk e ndalon
+      # provën e telefonit (`:app:assembleDebug` më sipër ndërton vetëm app-in). Lëshimi kërkon që të dyja kalojnë.
+      - name: Ora (ndërtimi dhe provat JVM)
+        if: ${{ !cancelled() }}
+        run: (cd android && ./gradlew --no-daemon :wear:assembleDebug :wear:testDebugUnitTest)
