@@ -18,4 +18,6 @@ ext {
     kotlinxCoroutinesVersion = '1.11.0'
     // App-i në orë (V129): versioni i fundit i qëndrueshëm (28.04.2026).
     playServicesWearableVersion = '20.0.1'
+    // Muzika ime (V137): versioni i fundit i qëndrueshëm sipas developer.android.com/jetpack/androidx/versions (25.11.2026).
+    media3Version = '1.11.1'
 }

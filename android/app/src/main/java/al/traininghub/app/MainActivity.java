@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GalleryPlugin.class);
         registerPlugin(HealthConnectPlugin.class);
         registerPlugin(WatchPlugin.class);
+        registerPlugin(LocalMusicPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

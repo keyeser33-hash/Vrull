@@ -6,6 +6,7 @@ import {
   scheduler,
   useAppPhase,
   useBackgroundSync,
+  useCatalogUpdates,
   useDataUpgrades,
   useFormVideoUploader,
   useLanguageSync,
@@ -30,6 +31,7 @@ export function AppGate() {
   usePhotoUploader(phase === 'ready')
   useFormVideoUploader(phase === 'ready')
   useUpdateChecker(phase === 'ready')
+  useCatalogUpdates(phase === 'ready')
   useLanguageSync(phase === 'ready')
   useBackgroundSync(phase === 'ready')
   useSessionNotification(phase === 'ready')

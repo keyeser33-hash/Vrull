@@ -2,6 +2,8 @@ import { type ReactNode, useId } from 'react'
 import { catalogMeta } from '@/catalog/files'
 import { FOOD_SOURCES, type FoodSourceInfo, sourceFacts } from '@/catalog/sources'
 import { Sheet } from '@/components/layout/sheet'
+import { db, useLocalQuery } from '@/data/app-data'
+import { storedUpdatesVersion } from '@/data/catalog-updates'
 import { useI18n } from '@/i18n/use-i18n'
 
 // Burimet dhe licencat (SPEC §0.3h, §11, §9; Cilësimet › "Burimet dhe licencat"): atribuimi që kërkon secila licencë, me lidhjet te burimi
@@ -66,10 +68,13 @@ function FoodSource({ source }: { source: FoodSourceInfo }) {
 
 export function SourcesSheet({ onClose }: { onClose: () => void }) {
   const { t } = useI18n()
+  // Versioni i përditësimeve që ka marrë telefoni (V134); pa përditësime nuk del rresht.
+  const updatesVersion = useLocalQuery(() => storedUpdatesVersion(db), []) ?? 0
   return (
     <Sheet title={t('settings.sources')} onClose={onClose}>
       <Section title={t('sources.food.title')}>
         <p className="type-caption text-muted-foreground tabular-nums">{t('sources.food.summary', { version: String(catalogMeta.version), count: catalogMeta.total })}</p>
+        {updatesVersion > catalogMeta.version ? <p className="type-caption text-muted-foreground tabular-nums">{t('foodsearch.listVersion', { version: String(updatesVersion) })}</p> : null}
         <p className="type-caption text-muted-foreground">{t('sources.food.names')}</p>
         <ul className="flex flex-col">
           {FOOD_SOURCES.map((source) => (

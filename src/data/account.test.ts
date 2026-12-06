@@ -1,3 +1,4 @@
+import { createFakeLocalMusic } from '@/music-local/fake'
 import { createFakeWatch } from '@/watch/fake-plugin'
 import { createFakeRemote } from '@/test/fake-remote'
 import { type AccountBucket, type AccountRemote, ACCOUNT_PHONE_KEYS, adoptAccount, clearAccountPhoneKeys, createAccountRemote, deleteAccount, markAccountDeleted, takeAccountDeletedNotice, wipeLocalData } from './account'
@@ -224,5 +225,42 @@ describe('clearAccountPhoneKeys', () => {
 
   it('pëlqimi për Health Connect është një nga kopjet e llogarisë (një llogari tjetër e sheh "Lidhe")', () => {
     expect(ACCOUNT_PHONE_KEYS).toContain('vrull.health.user')
+  })
+})
+
+describe('muzika ime gjatë pastrimit të llogarisë (V137)', () => {
+  const track = { uri: 'content://m/1', title: 'Kënga', artist: null, durationMs: 1000, order: 0, addedAt: '2026-12-06T10:00:00Z', missing: false }
+
+  it('wipeLocalData fshin listën, ndalon luajtësin dhe liron të gjitha lejet e qëndrueshme', async () => {
+    const db = createDatabase(`wipe-${crypto.randomUUID()}`)
+    await db._music_tracks.put(track)
+    const music = createFakeLocalMusic()
+    await wipeLocalData(db, async () => {}, null, music)
+    expect(await db._music_tracks.count()).toBe(0)
+    expect(music.calls).toEqual(['stop', 'releaseAll'])
+    expect(music.releasedAll).toBe(true)
+  })
+
+  it('një gabim i plugin-it nuk e ndalon daljen', async () => {
+    const db = createDatabase(`wipe-${crypto.randomUUID()}`)
+    const music = createFakeLocalMusic()
+    music.stop = async () => {
+      throw new Error('x')
+    }
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const signOut = vi.fn(async () => {})
+    await wipeLocalData(db, signOut, null, music)
+    expect(signOut).toHaveBeenCalledOnce()
+  })
+
+  it('hyn një llogari tjetër: lista pastrohet; me të njëjtin pronar mbetet', async () => {
+    const db = createDatabase(`wipe-${crypto.randomUUID()}`)
+    await db._music_tracks.put(track)
+    const music = createFakeLocalMusic()
+    expect(await adoptAccount(db, { previousOwner: USER, userId: USER, music, watch: null })).toBe(false)
+    expect(await db._music_tracks.count()).toBe(1)
+    expect(await adoptAccount(db, { previousOwner: USER, userId: '22222222-2222-4222-8222-222222222222', music, watch: null })).toBe(true)
+    expect(await db._music_tracks.count()).toBe(0)
+    expect(music.calls).toEqual(['stop', 'releaseAll'])
   })
 })

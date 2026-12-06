@@ -299,6 +299,16 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 8 · Admini i ushqimeve dhe muzika ime (V134–V138)
+
+Dega `claude/project-thread-zeu0h3`, si PR, version 0.45.0 (SPEC §0.3p). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. SQL: `20261211090000_catalog_admin.sql`.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W8-a1 | Telefoni merr listën: përditësimet e publikuara dhe fotot në sinkronizim, bashkimi me skedarët, fotoja te sasia dhe kërkimi | V134, V136 | `src/catalog/updates.ts`, `src/data/catalog-updates.ts`, `catalog/state.ts`, `components/food/*` | Gati |
+| W8-a2 | Faqet e Adminit: lista, redaktori, pjata me recetën, USDA, fotografimi me udhëzuesin, publikimi | V135, V136 | `src/catalog/admin.ts`, `src/data/catalog-admin.ts`, `routes/admin-foods.tsx`, `routes/admin-food.tsx`, `i18n/areas/admin-foods.ts` | Gati |
+| W8-b | Muzika ime: plugin-i `LocalMusic` me Media3, faqja, burimi i "Trupi në ritëm", prova e Android-it `mp3` | V137, V138 | `LocalMusicPlugin.kt`, `LocalMusicService.kt`, `src/music-local/*`, `lib/music.ts`, `routes/settings-music.tsx`, `i18n/areas/music-local.ts` | Gati |
+
 ## Vala 7 · App-i në Galaxy Watch (V129–V133)
 
 Dega `claude/project-thread-zeu0h3`, si PR, version 0.44.0 (SPEC §0.3o). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. Pa SQL: mostrat e zemrës mbeten në telefon. Pse jo vetëm njoftimi: Wear OS nuk e kalon në orë njoftimin e vazhdueshëm të seancës dhe pamjet e tij.

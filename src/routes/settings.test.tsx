@@ -21,11 +21,13 @@ const data = vi.hoisted(() => ({
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
-  const store = createLocalStore(createDatabase(`settings-${crypto.randomUUID()}`), {
+  const db = createDatabase(`settings-${crypto.randomUUID()}`)
+  const store = createLocalStore(db, {
     userId: () => '11111111-1111-4111-8111-111111111111',
   })
   data.store = store
   return {
+    db,
     store,
     auth: { signOut: data.signOut },
     useAuth: () => ({ status: 'signed_in', userId: '11111111-1111-4111-8111-111111111111', email: null, admin: data.admin }),
@@ -201,6 +203,21 @@ describe('cilësimet', () => {
     } finally {
       data.admin = false
     }
+  })
+
+  it('admini sheh "Lista e ushqimeve" te grupi Admini; miku jo (V135)', async () => {
+    data.admin = true
+    try {
+      await renderSettings()
+      expect(within(group('Admini')).getByRole('link', { name: 'Lista e ushqimeve, Drafte, pjata dhe publikimi' })).toHaveAttribute('href', '/cilesimet/admin/ushqimet')
+    } finally {
+      data.admin = false
+    }
+  })
+
+  it('miku nuk sheh grupin Admini as "Lista e ushqimeve"', async () => {
+    await renderSettings()
+    expect(screen.queryByRole('link', { name: /Lista e ushqimeve/ })).not.toBeInTheDocument()
   })
 
   it('mbrapa kthehet aty nga erdhi përdoruesi', async () => {

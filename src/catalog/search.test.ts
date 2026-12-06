@@ -167,6 +167,14 @@ describe('porcioni i zakonshëm', () => {
     expect(commonPortion(food({ id: 'usda-fdc-36', nameEn: 'x', portions: portions(['1 oz', 28.35], ['1 rack', 400]) }), 'sq')).toEqual({ label: null, grams: 100 })
   })
 
+  it('etiketa shqipe e Adminit ka përparësi mbi përkthimin e portion-sq', () => {
+    const withLabel = food({ id: 'usda-fdc-40', nameEn: 'x', portions: [{ label: '1 slice', labelSq: 'një fete e trashë', grams: 40 }, { label: '1 cup', grams: 240 }] })
+    expect(commonPortion(withLabel, 'sq')).toEqual({ label: 'një fete e trashë', grams: 40 })
+    expect(commonPortion(withLabel, 'en')).toEqual({ label: '1 slice', grams: 40 })
+    const blank = food({ id: 'usda-fdc-41', nameEn: 'x', portions: [{ label: '1 cup', labelSq: '  ', grams: 240 }] })
+    expect(commonPortion(blank, 'sq').label).toBe('1 filxhan')
+  })
+
   it('"2 tablespoon", etiketat e gjata dhe gramët e pavlefshme anashkalohen', () => {
     const skipped = portions(['2 tablespoon', 33.9], ['1 cup (4.86 large eggs)', 243], ['1 bad', 0], ['1 tub', 5000], ['1 slice', 30])
     expect(commonPortion(food({ id: 'usda-fdc-32', nameEn: 'x', portions: skipped }))).toEqual({ label: '1 slice', grams: 30 })

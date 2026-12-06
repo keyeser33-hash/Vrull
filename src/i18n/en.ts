@@ -44,6 +44,8 @@ import * as cycle from './areas/cycle'
 import * as health from './areas/health'
 import * as weather from './areas/weather'
 import * as watch from './areas/watch'
+import * as adminFoods from './areas/admin-foods'
+import * as musicLocal from './areas/music-local'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -349,4 +351,6 @@ export const en: Translation = {
   ...health.en,
   ...weather.en,
   ...watch.en,
+  ...adminFoods.en,
+  ...musicLocal.en,
 }

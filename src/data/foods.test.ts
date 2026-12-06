@@ -1,6 +1,6 @@
 import { createDatabase } from './db'
 import type { CatalogFood } from '@/catalog/types'
-import { createCustomFood, foodById, recentFoods, saveCatalogFood, saveExternalFood, searchFoods } from './foods'
+import { createCustomFood, foodById, recentFoods, refreshCatalogCopies, saveCatalogFood, saveExternalFood, searchFoods } from './foods'
 import { logFood, logTemplateMeal, nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
@@ -126,5 +126,23 @@ describe('ushqimet', () => {
     expect(await foodById(store, dishId)).toMatchObject({ name: 'Spinach byrek', servingG: 136, servingLabel: '1 piece' })
     const noPortion = await saveCatalogFood(store, { ...egg, id: 'ciqual-22000', portions: [], nameSq: null }, 'sq')
     expect(await foodById(store, noPortion)).toMatchObject({ name: 'Egg, whole, raw, fresh', servingG: null, servingLabel: null })
+  })
+
+  it('pas një përditësimi të Listës kopja e përdoruesit merr vlerat e reja; vaktet e regjistruara nuk preken', async () => {
+    const store = await setup()
+    const food: CatalogFood = {
+      id: 'vrull-dish-tave', nameEn: 'Tave', nameSq: 'Tavë', nameSqChecked: true, group: 'G', source: 'vrull_recipe', license: 'Vrull-recipe',
+      kcal: 100, proteinG: 5, carbsG: 10, fatG: 2, fiberG: null, portions: [{ label: '1 piece', labelSq: '1 fetë', grams: 100 }], alsoIn: [], commonRank: null, dish: null,
+    }
+    const id = await saveCatalogFood(store, food, 'sq')
+    await logFood(store, { date: DAY, meal: 'snack_am', foodId: id, grams: 100 })
+    const before = (await store.all('diary_entries'))[0]
+    const other = await saveCatalogFood(store, { ...food, id: 'ciqual-1', nameEn: 'Other' }, 'sq')
+    expect(await refreshCatalogCopies(store, [{ ...food, kcal: 120, nameSq: 'Tavë me kos', portions: [{ label: '1 piece', labelSq: '1 pjesë e madhe', grams: 150 }] }], 'sq')).toBe(1)
+    expect(await foodById(store, id)).toMatchObject({ name: 'Tavë me kos', kcal: 120, servingG: 150, servingLabel: '1 pjesë e madhe' })
+    expect(await foodById(store, other)).toMatchObject({ name: 'Tavë', kcal: 100 })
+    expect((await store.all('diary_entries'))[0]).toEqual(before)
+    // Pa ndryshim nuk shkruhet asgjë; ushqimi që s'e ka kopjen kapërcehet.
+    expect(await refreshCatalogCopies(store, [{ ...food, kcal: 120, nameSq: 'Tavë me kos', portions: [{ label: '1 piece', labelSq: '1 pjesë e madhe', grams: 150 }] }, { ...food, id: 'tjetër' }], 'sq')).toBe(0)
   })
 })

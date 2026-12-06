@@ -1,7 +1,7 @@
 import groovy.json.JsonSlurper
 
 apply plugin: 'com.android.application'
-// Kotlin vetëm për Health Connect dhe orën (HealthConnectPlugin.kt, WatchPlugin.kt); pjesa tjetër e kodit native mbetet Java.
+// Kotlin vetëm për Health Connect, orën dhe muzikën ime (HealthConnectPlugin.kt, WatchPlugin.kt, LocalMusicPlugin.kt); pjesa tjetër e kodit native mbetet Java.
 apply plugin: 'org.jetbrains.kotlin.android'
 
 // Versioni vjen nga package.json, që web-i, APK-ja dhe tag-u i Release-it të jenë një.
@@ -89,6 +89,11 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
     // App-i në orë (V129): Wearable Data Layer (DataClient, MessageClient, CapabilityClient). Google Play Services; docs/research/wear-os-phone.md.
     implementation "com.google.android.gms:play-services-wearable:$playServicesWearableVersion"
+    // Muzika ime (V137): luajtësi i skedarëve audio (ExoPlayer) dhe sesioni i medias me njoftimin (MediaSessionService, MediaController). Google, Apache 2.0.
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-session:$media3Version"
+    // ListenableFuture e `MediaController.buildAsync()`; media3 e ka si varësi, por e shpallim që importi të mos varet nga tranzitivja (si te :wear).
+    implementation "com.google.guava:guava:33.8.0-android"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

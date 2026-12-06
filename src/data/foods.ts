@@ -136,9 +136,14 @@ export async function saveExternalFood(store: LocalStore, food: ExternalFood): P
  */
 export async function saveCatalogFood(store: LocalStore, food: CatalogFood, language: CatalogLanguage): Promise<string> {
   const [existing] = await store.where('foods', '[source+source_id]', ['catalog', food.id])
+  const row = await store.put('foods', { id: existing?.id, ...catalogCopy(food, language) })
+  return row.id
+}
+
+/** Fushat e kopjes së përdoruesit për një ushqim të Listës (emri, makrot, porcioni i zakonshëm). */
+function catalogCopy(food: CatalogFood, language: CatalogLanguage) {
   const portion = commonPortion(food, language)
-  const row = await store.put('foods', {
-    id: existing?.id,
+  return {
     source: 'catalog',
     source_id: food.id,
     name: catalogSavedName(language, food),
@@ -150,8 +155,26 @@ export async function saveCatalogFood(store: LocalStore, food: CatalogFood, lang
     fiber_g: food.fiberG,
     serving_g: portion.label ? portion.grams : null,
     serving_label: portion.label,
-  })
-  return row.id
+  }
+}
+
+/**
+ * Pas një përditësimi të Listës (V134): kopjet e përdoruesit (`foods` me `source = 'catalog'`) të ushqimeve që Admini ndryshoi
+ * marrin emrin, makrot dhe porcionin e ri. Janë rreshta të përdoruesit (sinkronizohen); vaktet e regjistruara mbajnë vlerat e tyre
+ * dhe nuk preken. Kopja që nuk ndryshon nuk shkruhet. Kthen sa kopje u përditësuan.
+ */
+export async function refreshCatalogCopies(store: LocalStore, foods: CatalogFood[], language: CatalogLanguage): Promise<number> {
+  let updated = 0
+  for (const food of foods) {
+    const [existing] = await store.where('foods', '[source+source_id]', ['catalog', food.id])
+    if (!existing) continue
+    const next = catalogCopy(food, language)
+    const same = (Object.keys(next) as (keyof typeof next)[]).every((key) => (existing[key] ?? null) === next[key])
+    if (same) continue
+    await store.put('foods', { id: existing.id, ...next })
+    updated++
+  }
+  return updated
 }
 
 /** Ushqimet sipas id-së: burimi dhe porcioni i rreshtave të kërkimit që vijnë si porcione (të fundit, të preferuarat). */

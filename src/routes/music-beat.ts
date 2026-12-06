@@ -6,6 +6,8 @@ import { muscleName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { type ControlResult, isPlaying, music, type MusicAction, type NowPlaying } from '@/lib/music'
 import { type CurrentTempo, type MusicStatus, useNowPlaying, usePageActive, useReducedMotion, useSongTempo } from '@/lib/music-hooks'
+import { localPlayer, VRULL_PACKAGE } from '@/music-local'
+import type { MusicSource } from '@/music-local/source'
 import { type BeatPhase, type Pulse, pulse as pulseOf } from '@/lib/music-pulse'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import type { PlannedSlot } from '@/program/types'
@@ -17,6 +19,10 @@ import type { PlannedSlot } from '@/program/types'
 export interface SessionBeat {
   status: MusicStatus
   session: NowPlaying | null
+  /** Burimi i sesionit: luajtësi i Vrullit (V137) ose një app tjetër. */
+  source: MusicSource | null
+  /** Këngët te "Muzika ime"; kur ka, ekrani ofron "Luaj muzikën time". */
+  tracks: number
   tempo: CurrentTempo
   phase: BeatPhase
   pulse: Pulse
@@ -43,7 +49,7 @@ export function useSessionBeat({
   phase: BeatPhase
 }): SessionBeat {
   const { t, lang } = useI18n()
-  const { status, session } = useNowPlaying(true)
+  const { status, session, source, tracks } = useNowPlaying(true)
   const tempo = useSongTempo(session)
   const active = usePageActive()
   const reducedMotion = useReducedMotion()
@@ -66,6 +72,8 @@ export function useSessionBeat({
   return {
     status,
     session,
+    source,
+    tracks,
     tempo,
     phase,
     pulse,
@@ -76,7 +84,7 @@ export function useSessionBeat({
     muscles,
     refusal,
     async act(action, options) {
-      const result = await music.control(action, options)
+      const result = session?.packageName === VRULL_PACKAGE ? await localPlayer.control(action, options) : await music.control(action, options)
       setRefusal(result === 'ok' ? null : result)
     },
   }

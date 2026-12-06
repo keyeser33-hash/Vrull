@@ -38,6 +38,7 @@ export function usdaFromJson(json: Json): ExternalFood[] {
         fiberG: nutrient(nutrients, ['291'])?.value ?? null,
         servingG: null,
         servingLabel: null,
+        usdaType: food.dataType === 'Foundation' ? ('foundation' as const) : food.dataType === 'SR Legacy' ? ('sr_legacy' as const) : null,
       },
     ]
   })

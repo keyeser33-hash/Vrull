@@ -80,11 +80,47 @@ export interface SessionHr {
   to: number
 }
 
+/**
+ * Një rresht i Listës së Vrullit që Admini publikoi pas skedarëve (V134): ushqimi i dekoduar me versionin e listës ku
+ * u publikua; `deleted` = Admini e hoqi nga lista. Vetëm në telefon, jashtë sinkronizimit dhe eksportit.
+ */
+export interface CatalogUpdate {
+  id: string
+  listVersion: number
+  deleted: boolean
+  /** `CatalogFood` i dekoduar (src/catalog/updates.ts); `unknown` këtu, që baza të mos varet nga katalogu. */
+  food: Record<string, unknown>
+}
+
+/** Fotoja e një pjate të publikuar (V136), e shkarkuar nga kova `food-photos` për t'u parë pa internet. */
+export interface CatalogPhoto {
+  path: string
+  foodId: string
+  blob: Blob
+}
+
+/** Një këngë e "Muzikës sime" (V137): skedari mbetet në telefon; këtu vetëm lidhja dhe etiketat. */
+export interface MusicTrack {
+  /** Lidhja `content://` me leje të qëndrueshme. */
+  uri: string
+  title: string
+  artist: string | null
+  durationMs: number | null
+  /** Radha në listë (0, 1, 2…). */
+  order: number
+  addedAt: string
+  /** true kur skedari nuk gjendet më (u fshi ose u zhvendos). */
+  missing: boolean
+}
+
 export type LocalDatabase = Dexie & { [T in TableName]: Table<LocalRow, string> } & {
   _meta: Table<MetaEntry, string>
   _health_days: Table<HealthDay, string>
   _weather_days: Table<WeatherDay, string>
   _session_hr: Table<SessionHr, string>
+  _catalog_updates: Table<CatalogUpdate, string>
+  _catalog_photos: Table<CatalogPhoto, string>
+  _music_tracks: Table<MusicTrack, string>
   _catalog: Table<CatalogRecord, string>
   _photo_files: Table<PhotoFile, string>
   _video_files: Table<VideoFile, string>
@@ -136,5 +172,7 @@ export function createDatabase(name = 'training-hub'): LocalDatabase {
   db.version(18).stores({ _weather_days: 'date' })
   // Versioni 19: përmbledhja e zemrës së seancës nga ora (V131), vetëm në telefon.
   db.version(19).stores({ _session_hr: 'sessionId' })
+  // Versioni 20: përditësimet e Listës nga Admini dhe fotot e pjatave (V134, V136), "Muzika ime" (V137); vetëm në telefon.
+  db.version(20).stores({ _catalog_updates: 'id', _catalog_photos: 'path, foodId', _music_tracks: 'uri, order' })
   return db
 }

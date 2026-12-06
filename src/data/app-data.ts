@@ -26,6 +26,7 @@ import type { LabelRemote } from './supplement-label'
 import type { BoxRemote } from './ai-box'
 import type { ExplainRemote } from './exercise-explain'
 import { type AdminRemote, adminResultFrom } from './ai-admin'
+import { createCatalogAdmin, createSupabaseCatalogAdminRemote } from './catalog-admin'
 import { createSync } from './sync'
 import { PENDING, REJECTED, TABLES } from './tables'
 import { currentI18n, language } from '@/i18n'
@@ -37,6 +38,7 @@ import { localDate } from '@/lib/calendar'
 import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
 import { adoptSavedLanguage } from './language'
+import { refreshCatalogCopies } from './foods'
 import { adoptSavedBackground } from './background'
 import { adoptSavedWeightUnit } from './weight-unit'
 import { addPhoto, type Pose, photoData, type PhotoRef, type PhotoRemote, photoTimeline, removePhoto, uploadPendingPhotos } from './photos'
@@ -56,6 +58,11 @@ import { nativeUpdater } from '@/lib/app-updater-native'
 import { healthPlugin } from '@/health/native'
 import { writeTrainingToHealth } from '@/health/training-writer'
 import { onTrainingSaved } from './training-saved'
+import { pullCatalogUpdates, type CatalogUpdatesRemote } from './catalog-updates'
+import { catalogCursorFilter } from '@/catalog/cursor'
+import { catalogMeta } from '@/catalog/files'
+import { notifyCatalogUpdated } from '@/catalog/updated'
+import { CATALOG_SERVER_COLUMNS, type CatalogServerRow } from '@/catalog/server-row'
 import { watchPlugin } from '@/watch/native'
 import { notifySessionHr, registerSessionHr, saveSessionHeart } from '@/watch/store'
 
@@ -297,6 +304,75 @@ export const photoRemote: PhotoRemote = {
   },
 }
 
+/** Rrjeti i përditësimeve të Listës (V134, V136): `food_catalog_versions`, `food_catalog` dhe kova privat `food-photos`. */
+export const catalogUpdatesRemote: CatalogUpdatesRemote = {
+  async latestVersion() {
+    const { data, error } = await supabase.from('food_catalog_versions').select('version').order('version', { ascending: false }).limit(1)
+    if (error) throw error
+    return (data?.[0] as { version: number } | undefined)?.version ?? 0
+  },
+  async rowsAfter(version) {
+    const rows: CatalogServerRow[] = []
+    // Faqe me nga 500 rreshta (Supabase kthen më së shumti 1000 në një kërkesë), me kursor `(list_version, id)`: një rresht
+    // i ri ose i hequr mes dy faqeve nuk zhvendos asnjë rresht (me `range` do të kapërcehej).
+    let cursor: { version: number; id: string } | null = null
+    for (;;) {
+      let query = supabase.from('food_catalog').select(CATALOG_SERVER_COLUMNS).eq('status', 'publikuar')
+      query = cursor ? query.or(catalogCursorFilter(cursor)) : query.gt('list_version', version)
+      const { data, error } = await query.order('list_version').order('id').limit(500)
+      if (error) throw error
+      const page = (data ?? []) as unknown as CatalogServerRow[]
+      rows.push(...page)
+      const last = page.at(-1)
+      if (!last || page.length < 500) return rows
+      cursor = { version: last.list_version, id: last.id }
+    }
+  },
+  async downloadPhoto(path) {
+    const { data, error } = await supabase.storage.from('food-photos').download(path)
+    if (error || !data) throw error ?? new Error('Fotoja e pjatës nuk u shkarkua')
+    return data
+  },
+}
+
+/** Pas çdo sinkronizimi të suksesshëm me internet: përditësimet e Listës (një kërkesë e vogël për versionin). */
+export function useCatalogUpdates(ready: boolean) {
+  const { userId } = useAuth()
+  useEffect(() => {
+    if (!ready || !userId) return
+    let running = false
+    let seen: string | undefined
+    const run = () => {
+      if (running || !navigator.onLine) return
+      running = true
+      void pullCatalogUpdates(db, catalogUpdatesRemote, catalogMeta.version)
+        .then(async (result) => {
+          if (result.changed === 0) return
+          // Kopjet e përdoruesit të ushqimeve të ndryshuara përditësohen para njoftimit të kërkimit.
+          await refreshCatalogCopies(store, result.foods, language.get()).catch(() => undefined)
+          notifyCatalogUpdated()
+        })
+        // Gabimi i rrjetit lë gjendjen siç është; provohet sërish në sinkronizimin tjetër.
+        .catch(() => undefined)
+        .finally(() => {
+          running = false
+        })
+    }
+    const stop = scheduler.subscribe(() => {
+      const { syncing, last } = scheduler.getStatus()
+      if (syncing || last?.status !== 'ok' || last.at === seen) return
+      seen = last.at
+      run()
+    })
+    // Sinkronizimi mund të ketë mbaruar para se të hapet kjo pikë.
+    if (scheduler.getStatus().last?.status === 'ok') {
+      seen = scheduler.getStatus().last?.at
+      run()
+    }
+    return stop
+  }, [ready, userId])
+}
+
 /** Ushqimet e përgjithshme nga USDA, përmes funksionit `usda-search` (vetëm me sesion). */
 export async function searchUsda(query: string): Promise<ExternalFood[]> {
   const { data, error } = await supabase.functions.invoke('usda-search', { body: { query } })
@@ -395,6 +471,9 @@ export const exerciseExplainRemote: ExplainRemote = {
     return result
   },
 }
+
+/** Lista e ushqimeve te Admini (V135, V136): draftet, publikimi dhe fotot e pjatave; vetëm me internet dhe vetëm për Adminin. */
+export const catalogAdmin = createCatalogAdmin(createSupabaseCatalogAdminRemote(supabase), () => navigator.onLine)
 
 /** Kufiri i AI-së te Admini (V42), përmes funksionit `ai-admin`: vetëm me internet dhe vetëm për adminin. */
 async function invokeAdmin(body: Record<string, unknown>) {
