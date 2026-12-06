@@ -8,7 +8,8 @@ import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { jimFoodOptions, type MyPlanItem, myPlanTotals, pdfFoodOptions, resetMyPlan, saveMyPlanMeal, userFoodOptions } from '@/data/my-plan'
+import { hasCustomPlan, jimFoodOptions, type MyPlanItem, myPlanTotals, pdfFoodOptions, resetMyPlan, saveMyPlanMeal, switchPlanBase, userFoodOptions, vrullFoodOptions } from '@/data/my-plan'
+import { type PlanBase, readPlanBase } from '@/data/plan-base'
 import { type MealSlot, type NutritionDay, planDay } from '@/data/nutrition'
 import { readProfile } from '@/data/profile'
 import { foodName, mealName, nameInSentence, portionText } from '@/i18n/domain'
@@ -17,6 +18,8 @@ import { cn } from '@/lib/cn'
 import { sumMacros } from '@/nutrition/jim'
 import { isProteinFood, macrosOf, withinPlanTargets } from '@/nutrition/my-plan'
 import type { DayType } from '@/nutrition/targets'
+import { FoodTile } from '@/components/food/food-tile'
+import { vrullKey, VRULL_FOODS } from '@/nutrition/vrull-plan'
 import { Segmented, StepButton } from './builder-parts'
 import { kcalText } from './nutrition-format'
 
@@ -36,8 +39,8 @@ export function MyPlanPage() {
   const [now] = useState(() => new Date())
   const dayType: DayType = params.get('dita') === REST ? 'rest' : 'training'
   const data = useLocalQuery(async () => {
-    const [day, profile] = await Promise.all([planDay(store, dayType, now), readProfile(store)])
-    return { day, training: profile.trainingDays.length > 0 }
+    const [day, profile, base, custom] = await Promise.all([planDay(store, dayType, now), readProfile(store), readPlanBase(store), hasCustomPlan(store)])
+    return { day, training: profile.trainingDays.length > 0, base, custom }
   }, [dayType, now])
   const header = <BackHeader title={t('food.plan.title')} back={t('tab.food')} fallback="/ushqimi" />
   if (!data) {
@@ -49,13 +52,21 @@ export function MyPlanPage() {
       </div>
     )
   }
-  const { day } = data
+  const { day, base, custom } = data
+  // Baza vlen vetëm me objektivat personale (V106); me "Plani i Jimit" te objektivat asgjë nga kalimi nuk del.
+  const personal = day.targetsSource === 'personal'
+  // Pa objektiva (pa peshë) plani mbetet i Jimit edhe me bazën e Vrullit, ndaj shënimi i Vrullit nuk del.
+  const vrullBase = personal && base === 'vrull' && day.targets !== null
   const open = (next: Record<string, string>) => setParams({ ...Object.fromEntries(params), ...next })
   const opened = day.meals.find((entry) => entry.meal === params.get('vakti'))
 
   return (
     <div className="flex flex-col gap-4">
       {header}
+      <Link to="/ushqimi/blerjet" className={cn(buttonVariants({ variant: 'secondary', ground: 'page', size: 'lg' }), 'gap-2')}>
+        <Icon name="pjata" size={20} />
+        {t('shopping.link')}
+      </Link>
       {data.training ? (
         <Segmented
           label={t('food.plan.dayType')}
@@ -69,14 +80,17 @@ export function MyPlanPage() {
       ) : null}
       <PlanTotals day={day} />
       <p className="text-sm leading-[1.4] text-muted-foreground">
-        {t(day.jimChosen ? 'food.plan.noteJimChosen' : day.targetsSource === 'jim' ? 'food.plan.noteJim' : day.planCustom ? 'food.plan.noteCustom' : 'food.plan.note')}
+        {t(day.jimChosen ? 'food.plan.noteJimChosen' : day.targetsSource === 'jim' ? 'food.plan.noteJim' : day.planCustom ? 'food.plan.noteCustom' : vrullBase ? 'food.plan.noteVrull' : 'food.plan.note')}
       </p>
+      {personal && base === 'jim' ? <VrullCard custom={custom} onConfirm={() => open({ kalo: 'vrull' })} /> : null}
       <MealList day={day} onOpen={(meal) => open({ vakti: meal })} />
       <Link to="/ushqimi/oraret" className={cn(buttonVariants({ variant: 'secondary', ground: 'page', size: 'lg' }), 'gap-2')}>
         <Icon name="kalendari" size={20} />
         {t('food.schedule.title')}
       </Link>
-      {day.planCustom ? <ResetPlan dayType={day.dayType} /> : null}
+      {day.planCustom ? <ResetPlan dayType={day.dayType} base={vrullBase ? 'vrull' : 'jim'} /> : null}
+      {vrullBase ? <BackToJim custom={custom} onConfirm={() => open({ kalo: 'jim' })} /> : null}
+      {params.get('kalo') === 'vrull' || params.get('kalo') === 'jim' ? <SwitchSheet to={params.get('kalo') as PlanBase} onClose={() => navigate(-1)} /> : null}
       {opened ? (
         <MealSheet
           key={`${day.dayType}-${opened.meal}`}
@@ -186,19 +200,74 @@ function MealList({ day, onOpen }: { day: NutritionDay; onOpen: (meal: MealSlot[
   )
 }
 
-function ResetPlan({ dayType }: { dayType: DayType }) {
+/** Kalimi te Plani i Vrullit: pa ndryshime ruhet menjëherë; me ndryshime hapet fleta e konfirmimit. */
+function VrullCard({ custom, onConfirm }: { custom: boolean; onConfirm: () => void }) {
+  const { t } = useI18n()
+  return (
+    <section aria-label={t('food.plan.vrull.title')} className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
+      <div className="flex flex-col gap-1">
+        <h2 className="type-title">{t('food.plan.vrull.title')}</h2>
+        <p className="text-sm leading-[1.4] text-muted-foreground">{t('food.plan.vrull.body')}</p>
+      </div>
+      <Button variant="secondary" ground="card" onClick={() => (custom ? onConfirm() : void switchPlanBase(store, 'vrull'))}>
+        {t('food.plan.vrull.switch')}
+      </Button>
+    </section>
+  )
+}
+
+function BackToJim({ custom, onConfirm }: { custom: boolean; onConfirm: () => void }) {
+  const { t } = useI18n()
+  return (
+    <Button variant="ghost" className="self-center text-[15px] font-normal text-muted-foreground underline underline-offset-[3px]" onClick={() => (custom ? onConfirm() : void switchPlanBase(store, 'jim'))}>
+      {t('food.plan.vrull.backToJim')}
+    </Button>
+  )
+}
+
+function SwitchSheet({ to, onClose }: { to: PlanBase; onClose: () => void }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <Sheet
+      title={t('food.plan.switch.title')}
+      description={t(to === 'vrull' ? 'food.plan.switch.toVrull' : 'food.plan.switch.toJim')}
+      onClose={onClose}
+      footer={
+        <div className="flex gap-2">
+          <Button variant="ghost" className="flex-1" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            className="flex-1"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void switchPlanBase(store, to).then(onClose, () => setBusy(false))
+            }}
+          >
+            {t('food.plan.switch.confirm')}
+          </Button>
+        </div>
+      }
+    />
+  )
+}
+
+function ResetPlan({ dayType, base }: { dayType: DayType; base: PlanBase }) {
   const { t } = useI18n()
   const [confirming, setConfirming] = useState(false)
   if (!confirming) {
     return (
       <Button variant="ghost" className="self-center text-[15px] font-normal text-muted-foreground underline underline-offset-[3px]" onClick={() => setConfirming(true)}>
-        {t('food.plan.reset')}
+        {t(base === 'vrull' ? 'food.plan.resetBase' : 'food.plan.reset')}
       </Button>
     )
   }
   return (
-    <div role="group" aria-label={t('food.plan.reset')} className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-4')}>
-      <p className="text-sm leading-5">{t('food.plan.resetConfirm')}</p>
+    <div role="group" aria-label={t(base === 'vrull' ? 'food.plan.resetBase' : 'food.plan.reset')} className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-4')}>
+      <p className="text-sm leading-5">{t(base === 'vrull' ? 'food.plan.resetConfirmVrull' : 'food.plan.resetConfirm')}</p>
       <div className="flex gap-2">
         <Button variant="secondary" className="flex-1" onClick={() => void resetMyPlan(store, dayType)}>
           {t('food.plan.resetYes')}
@@ -347,10 +416,12 @@ function ItemRow({ item, expanded, onExpand, onSwap, onChange }: { item: MyPlanI
   const macroText = t('food.plan.itemMacros', { kcal: kcalText(i18n, macros.kcal), protein: Math.round(macros.proteinG) })
   const detail = item.unit === 'gram' ? macroText : `${fmt.unit(Math.round(item.grams), 'g')} · ${macroText}`
   const atMinimum = item.count - item.step < item.step - 1e-9
+  const vrull = vrullKey(item.food)
   return (
     <li className="flex flex-col gap-2 border-t border-border py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <FoodTile size="md" names={[vrull ? VRULL_FOODS[vrull].nameEn : null, item.name, name]} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-base font-semibold">{expanded ? name : `${name} · ${portion}`}</span>
           <span className="text-[13px] text-muted-foreground tabular-nums">{detail}</span>
         </span>
@@ -394,6 +465,8 @@ function SwapSheet({ item, onPick, onClose }: { item: MyPlanItem | null; onPick:
   // Zëvendësimet e PDF-së së pari (V34), pastaj ushqimet e shabllonit dhe ato të përdoruesit.
   const pdf = pdfFoodOptions(item, matches, query.trim() !== '')
   const jim = jimFoodOptions(item).filter((option) => matches(option) && !pdf.some((entry) => entry.food === option.food))
+  // Artikulli i Vrullit ndërrohet me ushqime të tjera të Vrullit; pa artikull, ato dalin vetëm me kërkim (si të PDF-së).
+  const vrull = (item ? (vrullKey(item.food) ? vrullFoodOptions(item) : []) : query.trim() ? vrullFoodOptions(null) : []).filter(matches)
   const base = item ? macrosOf(item) : null
   const name = item ? nameInSentence(foodName(t, item), lang) : ''
   const hint = !item || !base ? t('food.plan.addHint') : isProteinFood(item) ? t('food.plan.swapHintProtein', { grams: fmt.unit(Math.round(base.proteinG), 'g') }) : t('food.plan.swapHintKcal', { kcal: kcalText(i18n, base.kcal) })
@@ -446,6 +519,14 @@ function SwapSheet({ item, onPick, onClose }: { item: MyPlanItem | null; onPick:
             {t('food.plan.fromPdf')}
           </h3>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">{pdf.map(row)}</ul>
+        </section>
+      ) : null}
+      {vrull.length > 0 ? (
+        <section aria-labelledby="swap-vrull" className="flex flex-col gap-2">
+          <h3 id="swap-vrull" className="type-label text-muted-foreground">
+            {t('food.plan.fromVrull')}
+          </h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">{vrull.map(row)}</ul>
         </section>
       ) : null}
       {jim.length > 0 ? (

@@ -1,6 +1,7 @@
 import type { MealKey } from '@/nutrition/meals'
-import { type DoseUnit, type Evidence, SUPPLEMENTS, supplementByName, type SupplementDef, type SupplementKind } from '@/nutrition/supplements'
+import { type DoseUnit, type Evidence, PERSONAL_SUPPLEMENTS, SUPPLEMENTS, supplementByName, type SupplementDef, type SupplementKind } from '@/nutrition/supplements'
 import type { Macros } from '@/nutrition/targets'
+import { readTargetsProfile } from './targets-profile'
 import type { LocalStore } from './store'
 
 // Suplementet (SPEC §10, TH-17): lista e planit shtohet një herë; çdo ditë ato dalin te vaktet e
@@ -61,18 +62,37 @@ export async function mealPowder(store: LocalStore, date: string, meal: MealKey)
   }
 }
 
-/** Lista e §10, vetëm kur përdoruesi nuk ka asnjë suplement. */
-export async function ensureSupplements(store: LocalStore) {
+/**
+ * Lista fillestare, vetëm kur përdoruesi nuk ka asnjë suplement (V109): me "Plani i Jimit" te objektivat lista e §10;
+ * me objektivat personale lista e re (pluhuri i fikur, kreatina e ndezur, vitamina D e fikur). Para hapave të parë
+ * (pa rresht cilësimesh) ose pa zgjedhje (as "Plani i Jimit", as objektiva të ruajtur) nuk shton asgjë.
+ */
+export function ensureSupplements(store: LocalStore): Promise<void> {
+  // Nisja e app-it dhe fundi i hapave të parë e thërrasin njëkohësisht: thirrja e dytë pret të parën, që lista të
+  // mos shtohet dy herë.
+  const running = seeding.get(store)
+  if (running) return running
+  const next = seedSupplements(store).finally(() => seeding.delete(store))
+  seeding.set(store, next)
+  return next
+}
+
+const seeding = new WeakMap<LocalStore, Promise<void>>()
+
+async function seedSupplements(store: LocalStore) {
   if ((await store.all('supplements')).length > 0) return
+  const profile = await readTargetsProfile(store)
+  const list = profile.choice === 'jim' ? SUPPLEMENTS.map((supplement) => ({ ...supplement, enabled: true })) : profile.from !== null ? PERSONAL_SUPPLEMENTS : null
+  if (!list || !(await store.all('user_settings')).length) return
   await store.insertMany(
     'supplements',
-    SUPPLEMENTS.map((supplement, position) => ({
+    list.map((supplement, position) => ({
       name: supplement.name,
       dose_amount: supplement.doseAmount,
       dose_unit: supplement.doseUnit,
       timing: supplement.timing,
       evidence: supplement.evidence,
-      enabled: true,
+      enabled: supplement.enabled,
       position,
       notes: supplement.doseText,
     })),

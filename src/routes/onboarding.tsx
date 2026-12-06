@@ -12,6 +12,8 @@ import { createFromTemplate } from '@/data/program-editor'
 import { daysForTemplate } from '@/data/program-start'
 import { completeOnboarding, DEFAULT_PROFILE, isTime, parseWeight } from '@/data/profile'
 import { type FoodLogging, saveFoodLogging, saveFoodSetup } from '@/data/schedule-settings'
+import { savePlanBase } from '@/data/plan-base'
+import { ensureSupplements } from '@/data/supplements'
 import { EMPTY_TARGETS_PROFILE, isComplete, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsInput, type TargetsSource } from '@/data/targets-profile'
 import { saveSex, saveTrainingProfile } from '@/data/training-profile'
 import type { MessageKey } from '@/i18n'
@@ -137,14 +139,22 @@ export function OnboardingPage() {
     }
     if (level) await saveTrainingProfile(store, { level, goal: trainingGoal, place })
     if (sex) await saveSex(store, sex)
-    const today = localDate(new Date())
+    // Dita e ushqimit, jo e kalendarit: pas mesnate hapat e parë i përkasin ditës që po mbaron (V46, V108), dhe
+    // objektivat personale vlejnë që nga ajo ditë.
+    const today = await currentFoodDate(store, store.now())
     if (source === 'jim') {
       await setTargetsChoice(store, 'jim', today)
       await saveFoodLogging(store, logging)
+      await ensureSupplements(store)
       return
     }
-    if (isComplete(targets)) await saveTargetsProfile(store, targets, today)
+    // "Të miat" (V106): Plani im nis nga Plani i Vrullit; "Plani i Jimit" nuk ruan asnjë bazë.
+    if (isComplete(targets)) {
+      await saveTargetsProfile(store, targets, today)
+      await savePlanBase(store, 'vrull')
+    }
     await saveFoodSetup(store, { meals, logging }, shiftDate(await currentFoodDate(store, store.now()), -1))
+    await ensureSupplements(store)
   }
   // Pa peshë të vlefshme (p.sh. kur app-i rihapet në mes) hapat nisin nga e para.
   const requested = params.get('hapi')

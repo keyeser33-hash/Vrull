@@ -16,6 +16,13 @@ export function foodDate(now: Date, wakeTime: string): string {
   return isoDate(previous)
 }
 
+/** Ora kur nis dita e re e ushqimit ("HH:MM"): 3 orë para zgjimit, jo para mesnatës (V108). */
+export function foodDayChange(wakeTime: string): string {
+  const [hours, minutes] = wakeTime.split(':').map(Number)
+  const start = Math.max(0, hours * 60 + minutes - FOOD_DAY_LEAD_MINUTES)
+  return `${pad(Math.floor(start / 60))}:${pad(start % 60)}`
+}
+
 /** Minutat e një çasti nga mesnata e datës së dhënë (pas mesnate kalojnë 1440). */
 export function minutesInFoodDay(now: Date, date: string): number {
   const [year, month, day] = date.split('-').map(Number)

@@ -1,4 +1,4 @@
-import { foodDate, minutesInFoodDay } from './food-day'
+import { foodDate, foodDayChange, minutesInFoodDay } from './food-day'
 import { mealSchedule } from './schedule'
 
 // Dita e ushqimit (V46): nuk ndërrohet në mesnatë, por 3 orë para zgjimit.
@@ -17,6 +17,12 @@ describe('dita e ushqimit', () => {
 
   it('zgjimi shumë herët: ndërrimi mbetet në mesnatë', () => {
     expect(foodDate(at('2026-12-08', '00:10'), '02:00')).toBe('2026-12-08')
+  })
+
+  it('ora e ndërrimit të ditës (V108)', () => {
+    expect(foodDayChange('08:20')).toBe('05:20')
+    expect(foodDayChange('07:05')).toBe('04:05')
+    expect(foodDayChange('02:00')).toBe('00:00')
   })
 
   it('kalon nga një muaj te tjetri', () => {

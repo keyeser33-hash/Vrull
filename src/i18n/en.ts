@@ -30,6 +30,7 @@ import * as foodday from './areas/foodday'
 import * as friends from './areas/friends'
 import * as foodsearch from './areas/foodsearch'
 import * as learn from './areas/learn'
+import * as shopping from './areas/shopping'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -316,4 +317,5 @@ export const en: Translation = {
   ...after.en,
   ...foodsearch.en,
   ...learn.en,
+  ...shopping.en,
 }

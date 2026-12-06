@@ -13,6 +13,7 @@ import { metricHistory, saveMeasurement } from './progress'
 import { reminderSettings, setMeasurementDay, setReminderToggle } from './reminders'
 import { createLocalStore, type LocalStore } from './store'
 import { ensureSupplements, supplementList, toggleSupplement } from './supplements'
+import { setTargetsChoice } from './targets-profile'
 import { createSync } from './sync'
 import { finishWorkout, saveSet, startWorkout, trainingHistory, trainingSnapshot } from './training'
 import { CLEAN, TABLES, type TableName } from './tables'
@@ -100,6 +101,8 @@ async function useV1(store: LocalStore, db: LocalDatabase) {
   await finishWorkout(store, sessionId)
   await saveMeasurement(store, TODAY, { weight_kg: 80.4, waist_cm: 84 })
   await logTemplateMeal(store, TODAY, 'breakfast_1')
+  // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+  await setTargetsChoice(store, 'jim', '2026-12-01')
   await ensureSupplements(store)
   const [supplement] = await supplementList(store)
   await toggleSupplement(store, { date: TODAY, supplementId: supplement.id, meal: 'breakfast_1' })

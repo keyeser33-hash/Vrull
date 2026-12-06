@@ -22,6 +22,7 @@ export type SupplementKey =
   | 'dextrose'
   | 'multivitamin'
   | 'zma'
+  | 'vitamin_d'
 
 export interface SupplementDef {
   key: SupplementKey
@@ -60,8 +61,18 @@ export const SUPPLEMENTS: SupplementDef[] = [
   { key: 'zma', name: 'ZMA', doseAmount: 1, doseUnit: 'dose', doseText: '1 dozë', timing: ['bedtime'], evidence: 'weak' },
 ]
 
+/**
+ * Lista për objektivat personale (V109): pluhuri i proteinës i fikur, kreatina 3–5 g me një vakt e ndezur, vitamina D e
+ * fikur (vetëm pas analizës). Pjesa tjetër e §10 (Jimi) shtohet vetëm me "Plani i Jimit" te objektivat.
+ */
+export const PERSONAL_SUPPLEMENTS: (SupplementDef & { enabled: boolean })[] = [
+  { key: 'protein', name: 'Pluhur proteine', doseAmount: 1, doseUnit: 'scoop', doseText: PROTEIN_DOSE_TEXT, timing: ['breakfast_1', 'snack_pm', 'bedtime', 'pre_workout'], evidence: 'food', enabled: false },
+  { key: 'creatine', name: 'Kreatinë', doseAmount: 3, doseUnit: 'g', doseText: '3–5 g', timing: ['lunch'], evidence: 'strong', enabled: true },
+  { key: 'vitamin_d', name: 'Vitaminë D', doseAmount: 1, doseUnit: 'dose', doseText: 'vetëm pas analizës', timing: ['breakfast_1'], evidence: 'deficiency_only', enabled: false },
+]
+
 /** Suplementi i planit me këtë emër (si ruhet te baza), ose null për një suplement tjetër. */
-export const supplementByName = (name: string): SupplementDef | null => SUPPLEMENTS.find((supplement) => supplement.name === name) ?? null
+export const supplementByName = (name: string): SupplementDef | null => SUPPLEMENTS.find((supplement) => supplement.name === name) ?? PERSONAL_SUPPLEMENTS.find((supplement) => supplement.name === name) ?? null
 
 export interface PlannedSupplement {
   id: string

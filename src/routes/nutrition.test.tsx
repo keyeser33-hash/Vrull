@@ -35,7 +35,11 @@ describe('Ushqimi', () => {
     const { completeOnboarding } = await import('@/data/profile')
     await completeOnboarding(data.store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' })
     const { ensureSupplements } = await import('@/data/supplements')
+    // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+    const { setTargetsChoice } = await import('@/data/targets-profile')
+    await setTargetsChoice(data.store, 'jim', '2026-12-01')
     await ensureSupplements(data.store)
+    await setTargetsChoice(data.store, 'personal', '2026-12-01')
   })
   afterAll(() => vi.useRealTimers())
   afterEach(() => language.set('sq'))
@@ -386,6 +390,19 @@ describe('Ushqimi', () => {
     expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
     cleanup()
 
+    // Me objektivat personale dhe bazën e Vrullit plani nuk është i Jimit, ndaj karta nuk del (V106).
+    window.localStorage.clear()
+    const { savePlanBase } = await import('@/data/plan-base')
+    const { EMPTY_TARGETS_PROFILE, saveTargetsProfile } = await import('@/data/targets-profile')
+    await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'gain' }, '2026-12-01')
+    await savePlanBase(data.store, 'vrull')
+    await renderPage()
+    await timeline()
+    expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
+    await savePlanBase(data.store, 'jim')
+    expect(await screen.findByText('Plani yt është ende ai i Jimit')).toBeInTheDocument()
+    cleanup()
+
     // Me "Plani i Jimit" te Objektivat plani i Jimit është zgjedhja, ndaj karta nuk del.
     window.localStorage.clear()
     await setTargetsChoice(data.store, 'jim', TODAY)
@@ -394,5 +411,29 @@ describe('Ushqimi', () => {
     expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
     expect(screen.queryByText('Bëje Ushqimin tëndin')).not.toBeInTheDocument()
     window.localStorage.clear()
+  })
+  it('pas mesnate kreu thotë "Dje" dhe deri kur shkon ushqimi te dita e djeshme (V108)', async () => {
+    // 01:30 e 10 dhjetorit, zgjimi 07:00: dita e ushqimit mbetet 9 dhjetori deri në 04:00.
+    vi.setSystemTime(new Date('2026-12-10T01:30:00'))
+    try {
+      await renderPage()
+      expect(await screen.findByText('Dje · 9 dhjetor')).toBeInTheDocument()
+      expect(screen.getByText('Pas mesnate, deri në 04:00, ushqimi shkon te kjo ditë')).toBeInTheDocument()
+      expect(screen.queryByText(/^Sot · /)).not.toBeInTheDocument()
+      cleanup()
+      language.set('en')
+      await renderPage()
+      expect(await screen.findByText('Yesterday · 9 December')).toBeInTheDocument()
+      expect(screen.getByText('After midnight, until 04:00, food goes to this day')).toBeInTheDocument()
+      cleanup()
+      // Pas ndërrimit të ditës kreu kthehet te "Sot".
+      language.set('sq')
+      vi.setSystemTime(new Date('2026-12-10T04:00:00'))
+      await renderPage()
+      expect(await screen.findByText('Sot · 10 dhjetor')).toBeInTheDocument()
+      expect(screen.queryByText(/^Pas mesnate/)).not.toBeInTheDocument()
+    } finally {
+      vi.setSystemTime(new Date('2026-12-09T12:40:00'))
+    }
   })
 })

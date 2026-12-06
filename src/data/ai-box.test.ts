@@ -6,6 +6,7 @@ import { completeOnboarding } from './profile'
 import { logQuickMacros } from './quick-food'
 import { createLocalStore } from './store'
 import { ensureSupplements, saveSupplement } from './supplements'
+import { setTargetsChoice } from './targets-profile'
 import { i18nFor } from '@/i18n'
 
 // Kutia e AI-së në telefon (V40, V2-E2-13): konteksti që dërgohet, drafti me vaktet e zgjidhura dhe regjistrimi.
@@ -27,6 +28,8 @@ async function setup() {
     },
     () => new Date('2026-12-01T08:00:00'),
   )
+  // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+  await setTargetsChoice(store, 'jim', '2026-12-01')
   await ensureSupplements(store)
   const wheyId = await saveSupplement(store, {
     name: 'Gold Standard 100% Whey',

@@ -2,6 +2,7 @@ import { createDatabase } from './db'
 import { logTemplateMeal, nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
+import { EMPTY_TARGETS_PROFILE, saveTargetsProfile, setTargetsChoice } from './targets-profile'
 import { ensureSupplements, removeSupplement, saveSupplement, setSupplementEnabled, supplementList, toggleSupplement } from './supplements'
 
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -11,12 +12,63 @@ const NOON = new Date('2026-12-09T12:00:00')
 async function setup() {
   const store = createLocalStore(createDatabase(`supplements-${crypto.randomUUID()}`), { userId: () => USER })
   await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+  // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+  await setTargetsChoice(store, 'jim', '2026-12-01')
   await ensureSupplements(store)
   return store
 }
 
 const names = (day: Awaited<ReturnType<typeof nutritionDay>>, meal: string) =>
   day.meals.find((slot) => slot.meal === meal)!.supplements.map((item) => `${item.name}${item.taken ? ' ✓' : ''}`)
+
+describe('lista fillestare sipas objektivave (V109)', () => {
+  const fresh = (withRow = true) => {
+    const store = createLocalStore(createDatabase(`supplements-start-${crypto.randomUUID()}`), { userId: () => USER })
+    return withRow ? completeOnboarding(store, { weightKg: 62, trainingDays: [1, 3, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00')).then(() => store) : Promise.resolve(store)
+  }
+
+  it('me objektivat personale: pluhuri i fikur, kreatina 3–5 g e ndezur me një vakt, vitamina D e fikur', async () => {
+    const store = await fresh()
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'female', heightCm: 165, activity: 'light', goal: 'lose' }, '2026-12-01')
+    await ensureSupplements(store)
+    await ensureSupplements(store)
+    const list = await supplementList(store)
+    expect(list.map((item) => [item.name, item.enabled])).toEqual([['Pluhur proteine', false], ['Kreatinë', true], ['Vitaminë D', false]])
+    expect(list[1]).toMatchObject({ doseText: '3–5 g', evidence: 'strong', timing: ['lunch'] })
+    expect(list[2]).toMatchObject({ doseText: 'vetëm pas analizës', evidence: 'deficiency_only' })
+  })
+
+  it('me "Plani i Jimit": lista e §10', async () => {
+    const store = await fresh()
+    await setTargetsChoice(store, 'jim', '2026-12-01')
+    await ensureSupplements(store)
+    expect(await supplementList(store)).toHaveLength(10)
+  })
+
+  it('pa rresht cilësimesh ose pa zgjedhje: asgjë', async () => {
+    const noRow = await fresh(false)
+    await ensureSupplements(noRow)
+    expect(await noRow.all('supplements')).toHaveLength(0)
+    const noChoice = await fresh()
+    await ensureSupplements(noChoice)
+    expect(await noChoice.all('supplements')).toHaveLength(0)
+  })
+
+  it('dy thirrje njëkohësisht (nisja dhe hapat e parë) e shtojnë listën një herë', async () => {
+    const store = await fresh()
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'female', heightCm: 165, activity: 'light', goal: 'lose' }, '2026-12-01')
+    await Promise.all([ensureSupplements(store), ensureSupplements(store)])
+    expect(await store.all('supplements')).toHaveLength(3)
+  })
+
+  it('llogaritë që kanë suplemente nuk preken', async () => {
+    const store = await fresh()
+    await store.put('supplements', { name: 'Kreatinë', dose_amount: 5, dose_unit: 'g', timing: ['post_workout'], enabled: false, position: 0 })
+    await setTargetsChoice(store, 'jim', '2026-12-01')
+    await ensureSupplements(store)
+    expect(await store.all('supplements')).toHaveLength(1)
+  })
+})
 
 describe('suplementet e ditës', () => {
   it('lista e §10 shtohet një herë, me dozën dhe evidencën', async () => {

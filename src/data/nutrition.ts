@@ -1,11 +1,13 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
-import { FOOD_DAY_LEAD_MINUTES, foodDate, minutesInFoodDay } from '@/nutrition/food-day'
+import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
+import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence } from '@/nutrition/supplements'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
+import { naturalId } from './natural-id'
 import { readProfile } from './profile'
 import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
@@ -125,11 +127,18 @@ async function autoDayType(store: LocalStore, date: string, trainingDays: number
 }
 
 async function weightFor(store: LocalStore, date: string) {
-  const rows = await store.all('body_measurements')
-  return bodyweightForTargets(
-    rows.filter((row) => row.weight_kg !== null && row.weight_kg !== undefined).map((row) => ({ date: String(row.date), weightKg: Number(row.weight_kg) })),
+  const rows = (await store.all('body_measurements')).filter((row) => row.weight_kg !== null && row.weight_kg !== undefined)
+  const weight = bodyweightForTargets(
+    rows.map((row) => ({ date: String(row.date), weightKg: Number(row.weight_kg) })),
     date,
   )
+  if (weight !== null) return weight
+  // Hapat e parë pas mesnate (V46, V108): pesha e parë ka datën e kalendarit (nesër për ditën e ushqimit), por u
+  // shkrua brenda kësaj dite të ushqimit; kjo ditë merr peshën e parë, që objektivat dhe Plani im të dalin që në fillim.
+  const first = rows.reduce<(typeof rows)[number] | null>((earliest, row) => (!earliest || String(row.date) < String(earliest.date) ? row : earliest), null)
+  if (!first || String(first.date) !== shiftDate(date, 1) || typeof first.created_at !== 'string') return null
+  const { wakeTime } = await readProfile(store)
+  return foodDate(new Date(first.created_at), wakeTime) === date ? Number(first.weight_kg) : null
 }
 
 /** Vakti i planit më afër një çasti (minuta nga mesnata e ditës së ushqimit). */
@@ -295,11 +304,17 @@ export async function planFoodId(store: LocalStore, food: string): Promise<strin
 
 async function templateFood(store: LocalStore, food: string) {
   const pdf = pdfKey(food)
-  const sourceId = pdf ? `${PDF_PREFIX}${pdf}` : `jim:${food}`
+  const vrull = vrullKey(food)
+  // Plani i Vrullit (V106): `vrull:<çelësi>` me vlerat e Listës së Vrullit.
+  const sourceId = pdf ? `${PDF_PREFIX}${pdf}` : vrull ? food : `jim:${food}`
   const [existing] = await store.where('foods', '[source+source_id]', ['template', sourceId])
   if (existing) return existing.id
-  const values = pdf ? PDF_FOODS[pdf] : JIM_FOODS[food as JimFoodKey]
+  const values = pdf ? PDF_FOODS[pdf] : vrull ? VRULL_FOODS[vrull] : JIM_FOODS[food as JimFoodKey]
+  // Id nga çelësi natyror (përdoruesi, burimi, çelësi): dy telefona që regjistrojnë të njëjtin artikull pa u sinkronizuar
+  // shkruajnë të njëjtin rresht, që `foods_source_unique` i serverit të mos refuzojë të dytin (MESIMET › id natyrore).
+  const userId = store.userId()
   const row = await store.put('foods', {
+    ...(userId ? { id: await naturalId(['foods', userId, 'template', sourceId]) } : {}),
     source: 'template',
     source_id: sourceId,
     name: values.name,
@@ -307,7 +322,7 @@ async function templateFood(store: LocalStore, food: string) {
     protein_g: values.proteinG,
     carbs_g: values.carbsG,
     fat_g: values.fatG,
-  })
+  }, { revive: true })
   return row.id
 }
 
@@ -415,6 +430,15 @@ export const targetsWeight = weightFor
 /** Dita e ushqimit e tanishme sipas orës së zgjimit (V46). */
 export async function currentFoodDate(store: LocalStore, now: Date): Promise<string> {
   return foodDate(now, (await readProfile(store)).wakeTime)
+}
+
+/**
+ * Pas mesnate, kur dita e ushqimit është ende dita e djeshme (V46): ora kur nis dita e re ("HH:MM"), që kreu i
+ * Ushqimit të thotë "Dje" dhe pse (V108). Ndryshe `null`.
+ */
+export async function lateNightUntil(store: LocalStore, now: Date): Promise<string | null> {
+  const { wakeTime } = await readProfile(store)
+  return foodDate(now, wakeTime) === localDate(now) ? null : foodDayChange(wakeTime)
 }
 
 /**

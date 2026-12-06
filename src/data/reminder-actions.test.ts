@@ -4,6 +4,7 @@ import { nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { ensureSupplements, saveSupplement, supplementList } from './supplements'
+import { setTargetsChoice } from './targets-profile'
 
 // Butonat te rikujtuesit (V37, V2-E2-08) të zbatuar nga radha: e mërkurë 9 dhjetor 2026.
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -12,6 +13,8 @@ const DATE = '2026-12-09'
 async function setup() {
   const store = createLocalStore(createDatabase(`reminder-actions-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date(`${DATE}T13:05:00`) })
   await completeOnboarding(store, { weightKg: 88, trainingDays: [1, 2, 4, 5], trainingTime: '21:00', wakeTime: '08:20', sleepTime: '01:00' }, () => new Date('2026-12-01T08:00:00'))
+  // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+  await setTargetsChoice(store, 'jim', '2026-12-01')
   await ensureSupplements(store)
   return store
 }

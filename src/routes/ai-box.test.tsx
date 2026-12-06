@@ -129,7 +129,11 @@ describe('Kutia e AI-së', () => {
       },
       () => new Date('2026-11-08T08:00:00'),
     )
+    // Lista e §10 vlen me "Plani i Jimit" te objektivat (V109).
+    const { setTargetsChoice } = await import('@/data/targets-profile')
+    await setTargetsChoice(data.store, 'jim', '2026-12-01')
     await ensureSupplements(data.store)
+    await setTargetsChoice(data.store, 'personal', '2026-12-01')
   })
   beforeEach(async () => {
     data.requests = []

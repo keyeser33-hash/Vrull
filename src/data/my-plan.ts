@@ -1,15 +1,17 @@
 import { JIM_FOODS, type JimFoodKey, type PortionUnit } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
-import { jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
+import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
+import { scaleVrullPlan, VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
+import { type PlanBase, readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
 // Plani im (V34, V2-E2-05): vaktet e përdoruesit për ditën e stërvitjes dhe të pushimit. Pa
 // ndryshime, plani i Jimit i shkallëzuar te objektivat e ditës (`scalePlan`); ndryshimi i parë e
 // ruan gjithë ditën te `meal_templates` (një rresht për vakt, artikujt si jsonb), që vaktet e tjera
-// të mos lëvizin më vetë. "Kthe planin e Jimit" i heq rreshtat.
+// të mos lëvizin më vetë. "Kthe planin bazë" i heq rreshtat; baza është Plani i Vrullit ose i Jimit (V106).
 
 export const MY_PLAN = 'my_plan'
 
@@ -27,10 +29,12 @@ export interface MyPlanMeal {
 
 const isJimKey = (food: string): food is JimFoodKey => Object.hasOwn(JIM_FOODS, food)
 
-/** Emri dhe burimi i një artikulli të shabllonit: i Jimit ose i zëvendësimeve të PDF-së. */
+/** Emri dhe burimi i një artikulli të shabllonit: i Jimit, i zëvendësimeve të PDF-së ose i Planit të Vrullit. */
 function withName(item: PlanItem): MyPlanItem {
   const pdf = pdfKey(item.food)
   if (pdf) return { ...item, name: PDF_FOODS[pdf].name, sourceId: item.food }
+  const vrull = vrullKey(item.food)
+  if (vrull) return { ...item, name: VRULL_FOODS[vrull].name, sourceId: item.food }
   return { ...item, name: isJimKey(item.food) ? JIM_FOODS[item.food].name : item.food, sourceId: isJimKey(item.food) ? `jim:${item.food}` : null }
 }
 
@@ -45,15 +49,20 @@ function itemsOf(row: LocalRow): MyPlanItem[] {
   return Array.isArray(row.items) ? (row.items as MyPlanItem[]).filter((item) => typeof item?.food === 'string' && typeof item?.grams === 'number') : []
 }
 
-/** Vaktet e planit për një lloj dite; `custom` kur përdoruesi e ka ndryshuar. */
+/**
+ * Vaktet e planit për një lloj dite; `custom` kur përdoruesi e ka ndryshuar. Pa ndryshime: me objektivat personale
+ * (`targets`) baza e zgjedhur (V106) e shkallëzuar; pa to ("Plani i Jimit" te objektivat), vaktet e Jimit siç janë.
+ */
 export async function myPlan(store: LocalStore, dayType: DayType, meals: readonly MealKey[], targets: Macros | null): Promise<{ meals: MyPlanMeal[]; custom: boolean }> {
   const rows = await rowsFor(store, dayType)
   if (rows.length > 0) {
     const byMeal = new Map(rows.map((row) => [row.meal as MealKey, itemsOf(row)]))
     return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal) ?? [] })), custom: true }
   }
-  const base = jimPlan(meals)
-  return { meals: named(targets ? scalePlan(base, targets).meals : base), custom: false }
+  if (!targets) return { meals: named(jimPlan(meals)), custom: false }
+  // Plani i Vrullit me tri grupet dhe kufijtë e porcioneve (`scaleVrullPlan`); i Jimit me dy faktorët e V34.
+  const scaled = (await readPlanBase(store)) === 'vrull' ? scaleVrullPlan(vrullPlan(meals), targets) : scalePlan(jimPlan(meals), targets)
+  return { meals: named(scaled.meals), custom: false }
 }
 
 export const myPlanTotals = (meals: readonly MyPlanMeal[]): Macros => planTotals(meals)
@@ -119,4 +128,66 @@ export function pdfFoodOptions(item: MyPlanItem | null, matches: (option: MyPlan
 export function jimFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
   if (item) return jimSwaps(item).map(withName)
   return (Object.keys(JIM_FOODS) as JimFoodKey[]).map((food) => withName(jimFoodItem(food)))
+}
+
+/** Ndryshimet e Planit tim kudo qofshin (ditë stërvitjeje ose pushimi). */
+export async function hasCustomPlan(store: LocalStore): Promise<boolean> {
+  return (await store.all('meal_templates')).some((row) => row.name === MY_PLAN)
+}
+
+/** Kalon bazën e Planit tim (V106): heq ndryshimet e të dy llojeve të ditës dhe ruan bazën. */
+export async function switchPlanBase(store: LocalStore, base: PlanBase) {
+  await resetMyPlan(store, 'training')
+  await resetMyPlan(store, 'rest')
+  await savePlanBase(store, base)
+}
+
+/** Lloji i makros së një ushqimi të Vrullit për ndërrimin: proteinë, yndyrë (mbi gjysmën e kalorive) ose karbohidrat. */
+function vrullKind(per100: Macros): 'protein' | 'fat' | 'carbs' {
+  if (isProteinFood({ per100 })) return 'protein'
+  return per100.kcal > 0 && (per100.fatG * 9) / per100.kcal >= 0.5 ? 'fat' : 'carbs'
+}
+
+const vrullPer100 = (key: VrullFoodKey): Macros => {
+  const { kcal, proteinG, carbsG, fatG } = VRULL_FOODS[key]
+  return { kcal, proteinG, carbsG, fatG }
+}
+
+/** Një ushqim i Vrullit si artikull plani; me `from`, porcioni mban proteinën ose kaloritë e tij. */
+function vrullFoodItem(key: VrullFoodKey, from: MyPlanItem | null): MyPlanItem {
+  const def = VRULL_FOODS[key]
+  const step = stepFor(def.unit, def.unitGrams)
+  const per100 = vrullPer100(key)
+  const rounded = roundToPortion(from ? matchingGrams(from, per100) : def.unit === 'gram' ? 100 : def.unitGrams, step)
+  return withName({ food: `${VRULL_PREFIX}${key}`, unit: def.unit, per100, ...step, ...rounded })
+}
+
+/**
+ * Ndërrimet nga Plani i Vrullit për një artikull: ushqimet e tjera me të njëjtin grup dyqani (`aisle`) ose të njëjtin
+ * lloj makroje, me porcionin që mban proteinën ose kaloritë; pa artikull ("Shto ushqim"), të gjitha me një njësi.
+ */
+export function vrullFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
+  const keys = Object.keys(VRULL_FOODS) as VrullFoodKey[]
+  if (!item) return keys.map((key) => vrullFoodItem(key, null))
+  const own = vrullKey(item.food)
+  const kind = vrullKind(item.per100)
+  return keys
+    .filter((key) => key !== own && (VRULL_FOODS[key].aisle === (own ? VRULL_FOODS[own].aisle : null) || vrullKind(vrullPer100(key)) === kind))
+    .map((key) => vrullFoodItem(key, item))
+}
+
+/**
+ * Kalimi i parë nga "Plani i Jimit" te "Të miat" (V106): kur baza s'është zgjedhur ende dhe Plani im s'ka ndryshime,
+ * baza bëhet Plani i Vrullit. Një bazë e ruajtur (edhe 'jim', p.sh. "Kthehu te plani i Jimit") nuk preket.
+ */
+export async function adoptVrullBase(store: LocalStore) {
+  if ((await savedPlanBase(store)) === null && !(await hasCustomPlan(store))) await savePlanBase(store, 'vrull')
+}
+
+/**
+ * Ngul bazën e tanishme kur s'është ruajtur ende (kalimi te "Plani i Jimit" te Objektivat): një llogari e vjetër me
+ * objektivat personale që kthehet te "Të miat" e mban planin e Jimit, nuk kalon vetë te Plani i Vrullit (V106).
+ */
+export async function pinPlanBase(store: LocalStore) {
+  if ((await savedPlanBase(store)) === null) await savePlanBase(store, await readPlanBase(store))
 }
