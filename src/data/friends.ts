@@ -1,8 +1,10 @@
 import { cleanName, type FriendCard, type FriendRecord, type FriendSession, type FriendWeek, MAX_RECORDS, MAX_SESSIONS, parseCard } from '@/friends/card'
 import { type Challenge, type Cheer, DEFAULT_CHALLENGE, parseChallenge, parseCheer } from '@/friends/challenge'
+import { isAvatar } from '@/lib/avatar'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { recordsAtTheTime, sessionRecords } from '@/progress/history'
 import { mondayOf } from '@/progress/weekly-goals'
+import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import { sessionSummary, trainingHistory, trainingSnapshot } from './training'
 import { weekNow } from './week-now'
@@ -14,6 +16,8 @@ import { weekSummary } from './weekly-goals'
 // setet), rekordet dhe vargun. Pesha, matjet, fotot dhe ushqimi nuk lexohen fare këtu.
 
 export interface CardPayload {
+  /** Fotoja e profilit (V116), kur ka; miqtë shohin vetëm emrin dhe foton. */
+  avatar?: string
   program: string
   streakWeeks: number
   recordsTotal: number
@@ -27,7 +31,7 @@ export interface CardPayload {
 export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const today = localDate(store.now())
   const monday = mondayOf(today)
-  const [snapshot, history, rows, week, now] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekSummary(store, monday), weekNow(store)])
+  const [snapshot, history, rows, week, now, settings] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekSummary(store, monday), weekNow(store), settingsRow(store)])
   const completed = rows.filter((row) => row.status === 'completed').sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
   const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id)))).filter((summary) => summary !== null)
   const dateOf = new Map(completed.map((row) => [row.id, String(row.date).slice(0, 10)]))
@@ -36,7 +40,9 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const beaten = (id: string) => sessionRecords(history.sets, id, atTheTime).filter((record) => record.previousBestKg > 0).length
   const recordsTotal = completed.reduce((sum, row) => sum + beaten(row.id), 0)
   const sunday = shiftDate(monday, 6)
+  const avatar = settings?.avatar
   return {
+    ...(isAvatar(avatar) ? { avatar } : {}),
     week: {
       monday,
       foodDays: now.food?.counted ?? 0,
@@ -152,7 +158,10 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
     let all = await remote.cards()
     let rows = all.filter((row) => !isRemoved(row))
     const mine = rows.map(parseCard).find((card) => card?.userId === userId) ?? null
-    const myName = cleanName(name ?? mine?.name ?? '')
+    // Emri i Profilit (V116) është i njëjti emër i kartës: kur vendoset këtu, ruhet edhe te cilësimet.
+    const settings = await settingsRow(store)
+    const myName = cleanName(name ?? settings?.display_name ?? mine?.name ?? '')
+    if (name !== undefined && myName !== '' && settings && settings.display_name !== myName) await store.put('user_settings', { id: settings.id, display_name: myName })
     if (myName !== '') {
       await remote.saveCard({ userId, name: myName, payload: await myCardPayload(store) })
       all = await remote.cards()

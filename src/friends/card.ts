@@ -4,6 +4,8 @@
 // Rreshtat e të tjerëve vijnë nga serveri dhe trajtohen si të dhëna të pabesuara: `parseCard` mban vetëm fushat e
 // njohura, me gjatësi dhe numra brenda kufijve.
 
+import { isAvatar } from '@/lib/avatar'
+
 export interface FriendSession {
   /** Data e stërvitjes, "2026-12-07". */
   date: string
@@ -26,6 +28,8 @@ export interface FriendRecord {
 export interface FriendCard {
   userId: string
   name: string
+  /** Fotoja e profilit (V116): data URL JPEG deri 16 000 shenja; null pa foto, atëherë inicialet. */
+  avatar: string | null
   /** "Shortcut to Size · Java 3"; bosh pa program aktiv. */
   program: string
   /** Javë rresht me qëllimin e stërvitjes të arritur. */
@@ -98,6 +102,7 @@ export function parseCard(row: unknown): FriendCard | null {
   return {
     userId: raw.user_id,
     name,
+    avatar: isAvatar(payload.avatar) ? payload.avatar : null,
     program: text(payload.program, 80),
     streakWeeks: count(payload.streakWeeks, 999),
     recordsTotal: count(payload.recordsTotal, 9999),
