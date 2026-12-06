@@ -262,7 +262,8 @@ class WatchStateTest {
     @Test fun actionJson() {
         // Radha e çelësave te org.json s'është e garantuar: krahasohen fushat.
         val o = org.json.JSONObject(WatchAction("save", "s2").toJson())
-        assertEquals(setOf("type", "key"), o.keySet())
+        // `keySet()` nuk ekziston te org.json i Android-it, që del para org.json:json në classpath-in e provave
+        assertEquals(setOf("type", "key"), o.keys().asSequence().toSet())
         assertEquals("s2", o.getString("key"))
     }
 
