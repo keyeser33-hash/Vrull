@@ -1,0 +1,1092 @@
+{
+  "group": "lib-arms-shoulders",
+  "guides": [
+    {
+      "exercise": "Dumbbell_Bicep_Curl",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu në stol me shpinën te mbështetësja dhe këmbët të sheshta në dysheme; mbaj nga një dumbbell në çdo dorë me pëllëmbët përpara.",
+            "en": "Sit on a bench with your back against the backrest and your feet flat on the floor; hold a dumbbell in each hand with your palms facing forward."
+          },
+          {
+            "sq": "Krahët varen anash trupit, shpatullat poshtë e pas.",
+            "en": "Let your arms hang at your sides, with your shoulder blades down and back."
+          }
+        ],
+        "sources": [
+          "ace_curl"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Nxirre frymën dhe përkul të dy bërrylat së bashku, duke çuar dumbbell-et drejt gjoksit. Mos e harko shpinën dhe mos i ço bërrylat përpara.",
+            "en": "Breathe out and bend both elbows together, bringing the dumbbells towards your chest. Do not arch your back or move your elbows forward."
+          },
+          {
+            "sq": "Merr frymë dhe ule dumbbell-et ngadalë deri në pozicionin e nisjes.",
+            "en": "Breathe in and lower the dumbbells slowly to the starting position."
+          }
+        ],
+        "sources": [
+          "ace_curl"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ulja 2 s, ngritja 1 s: faza e ngadaltë e kontrolluar dhe faza e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Lowering 2 s, lifting 1 s: a slower controlled phase paired with a faster one looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën kur i ngre dumbbell-et, merr frymë kur i ul.",
+            "en": "Breathe out as you lift the dumbbells, breathe in as you lower them."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_curl"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Bërrylat pranë trupit",
+            "en": "Elbows close to your body"
+          },
+          {
+            "sq": "Mos e harko shpinën",
+            "en": "Do not arch your back"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          },
+          {
+            "sq": "Shpatullat poshtë, pa shkundje",
+            "en": "Shoulders down, no shrug"
+          }
+        ],
+        "sources": [
+          "ace_curl"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Harkimi i shpinës për të ngritur peshën.",
+            "en": "Arching your back to lift the weight."
+          },
+          {
+            "sq": "Bërrylat që shkojnë përpara ose ngritja e shpatullave: puna kalon te shpatulla.",
+            "en": "Elbows drifting forward or shrugging: the work shifts to the shoulder."
+          },
+          {
+            "sq": "Kyçet të përkulur nën peshë në vend që të mbeten drejt me parakrahun.",
+            "en": "Wrists bent under load instead of staying straight with the forearm."
+          }
+        ],
+        "sources": [
+          "ace_curl"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE, Seated Biceps Curl",
+          "text": {
+            "sq": "Për më shumë punë të bicepsit, nise me pëllëmbët nga trupi dhe rrotulloji përpara gjatë ngritjes, përpara se parakrahët të arrijnë horizontalen; kthejini brenda gjatë uljes.",
+            "en": "For more biceps work, start with your palms facing your sides and rotate them forward during the lift, before your forearms reach horizontal; rotate back in on the way down."
+          },
+          "sources": [
+            "ace_curl"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mbaji kyçet drejt me parakrahun; nëse struktura e bërrylit nuk të lë t'i mbash dumbbell-et anash pa i përkulur kyçet, zgjidh një pozicion të rehatshëm.",
+            "en": "Keep your wrists straight with your forearm; if your elbow structure stops you holding the dumbbells at your sides without bending your wrists, choose a comfortable position."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "ace_curl"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_curl": {
+          "label": "ACE, Seated Biceps Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/",
+          "checked": "2026-12-06"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Hammer_Curls",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro me nga një dumbbell në çdo dorë, kapje neutrale: pëllëmbët drejt trupit, dumbbell-et pranë kofshëve dhe bërrylat të drejtuar.",
+            "en": "Stand holding a dumbbell in each hand with a neutral grip: palms facing your body, dumbbells beside your thighs and elbows fully straight."
+          },
+          {
+            "sq": "Hap pak këmbët për ekuilibër, forco barkun dhe tërhiq shpatullat poshtë e pas.",
+            "en": "Take a split stance for balance, brace your core and pull your shoulder blades down and back."
+          }
+        ],
+        "sources": [
+          "ace_hammer"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Nxirre frymën dhe përkul një ose të dy bërrylat ngadalë, duke çuar dumbbell-et drejt pjesës së përparme të shpatullave. Trupi mbetet drejt dhe bërrylat nuk shkojnë përpara.",
+            "en": "Breathe out and slowly bend one or both elbows, raising the dumbbells towards the front of your shoulders. Keep your torso upright and your elbows from drifting forward."
+          },
+          {
+            "sq": "Merr frymë dhe ule dumbbell-et ngadalë derisa bërrylat të drejtohen plotësisht; nëse i alternon, përsëri në anën tjetër.",
+            "en": "Breathe in and slowly lower the dumbbells until your elbows are fully straight; if you alternate, repeat on the other side."
+          }
+        ],
+        "sources": [
+          "ace_hammer"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ulja 2 s, ngritja 1 s: faza e ngadaltë e kontrolluar dhe faza e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Lowering 2 s, lifting 1 s: a slower controlled phase paired with a faster one looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën kur i ngre dumbbell-et, merr frymë kur i ul.",
+            "en": "Breathe out as you lift the dumbbells, breathe in as you lower them."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_hammer"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Pëllëmbët nga trupi",
+            "en": "Palms facing your body"
+          },
+          {
+            "sq": "Bërrylat pranë trupit",
+            "en": "Elbows close to your body"
+          },
+          {
+            "sq": "Trup i drejtë, pa harkim",
+            "en": "Torso tall, no arching"
+          },
+          {
+            "sq": "Kyçet drejt",
+            "en": "Wrists straight"
+          }
+        ],
+        "sources": [
+          "ace_hammer"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Harkimi i belit për ta ngritur peshën.",
+            "en": "Arching your lower back to lift the weight."
+          },
+          {
+            "sq": "Ngritja e shpatullave gjatë lëvizjes.",
+            "en": "Shrugging your shoulders during the lift."
+          },
+          {
+            "sq": "Kyçet të përkulur nën peshë.",
+            "en": "Bending your wrists under load."
+          },
+          {
+            "sq": "Bërrylat që shkojnë përpara.",
+            "en": "Elbows drifting forward."
+          }
+        ],
+        "sources": [
+          "ace_hammer"
+        ]
+      },
+      "tips": [],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mos e harko belin dhe mos i ngre shpatullat; kyçet mbahen drejt që të mos përkulen nën peshë.",
+            "en": "Do not arch your lower back or shrug; keep your wrists straight so they do not bend under load."
+          },
+          {
+            "sq": "Nëse nuk i mban dumbbell-et anash pa përkulur kyçet për shkak të strukturës së bërrylit, zgjidh pozicionin që të vjen më rehat.",
+            "en": "If your elbow structure stops you holding the dumbbells at your sides without bending your wrists, choose the position that is most comfortable."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "ace_hammer"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_hammer": {
+          "label": "ACE, Hammer Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/10/hammer-curl/",
+          "checked": "2026-12-06"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Tricep_Dumbbell_Kickback",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Mbaj një dumbbell me një dorë. Hap këmbët në pozicion të ndarë, me njërën përpara, dhe peshën në të dyja thembrat.",
+            "en": "Hold a dumbbell in one hand. Step into a split stance, one leg forward, with your weight even through both heels."
+          },
+          {
+            "sq": "Forco barkun, vër dorën tjetër te kofsha ose gjuri dhe përkulu përpara. Shpatulla e krahut që punon qëndron poshtë e pas gjatë gjithë ushtrimit; koka në vijë me shpinën.",
+            "en": "Brace your core, rest your other hand on your thigh or knee and lean forward. Keep the working shoulder down and back for the whole exercise, with your head in line with your spine."
+          }
+        ],
+        "sources": [
+          "ace_kick"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Mbaje krahun e sipërm paralel dhe pranë trupit, me bërrylin të përkulur rreth 90° ose derisa parakrahu të varet drejt dyshemesë.",
+            "en": "Keep your upper arm parallel to and close to your torso, with the elbow bent to about 90° or until the forearm hangs towards the floor."
+          },
+          {
+            "sq": "Nxirre frymën dhe drejto bërrylin ngadalë duke shtrënguar tricepsin, derisa të drejtohet plotësisht; krahu i sipërm qëndron i palëvizur.",
+            "en": "Breathe out and slowly straighten the elbow by squeezing the triceps until it is fully straight; the upper arm stays still."
+          },
+          {
+            "sq": "Merr frymë dhe kthe krahun ngadalë në nisje pa e ndryshuar pozicionin e trupit.",
+            "en": "Breathe in and slowly return the arm to the start without changing your torso position."
+          }
+        ],
+        "sources": [
+          "ace_kick"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Kthimi 2 s, drejtimi i krahut 1 s: faza e ngadaltë e kontrolluar dhe faza e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Return 2 s, extension 1 s: a slower controlled phase paired with a faster one looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën kur e drejton bërrylin, merr frymë kur e kthen.",
+            "en": "Breathe out as you straighten the elbow, breathe in as you return."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_kick"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Krahu i sipërm i palëvizur",
+            "en": "Upper arm stays still"
+          },
+          {
+            "sq": "Trupi i fortë, pa rrotullim",
+            "en": "Torso firm, no twisting"
+          },
+          {
+            "sq": "Drejto plotësisht bërrylin",
+            "en": "Fully straighten the elbow"
+          },
+          {
+            "sq": "Shpatulla poshtë e pas",
+            "en": "Shoulder down and back"
+          }
+        ],
+        "sources": [
+          "ace_kick"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ngritja e krahut të sipërm gjatë lëvizjes: puna del nga triceps.",
+            "en": "Letting the upper arm lift during the movement: the work moves away from the triceps."
+          },
+          {
+            "sq": "Harkimi ose varja e belit.",
+            "en": "Arching or sagging the lower back."
+          },
+          {
+            "sq": "Rrotullimi i trupit gjatë lëvizjes.",
+            "en": "Rotating your torso during the movement."
+          }
+        ],
+        "sources": [
+          "ace_kick"
+        ]
+      },
+      "tips": [],
+      "safety": {
+        "items": [
+          {
+            "sq": "Forca e barkut dhe forma e pastër e ulin ngarkesën e panevojshme mbi shtyllën kurrizore.",
+            "en": "A braced core and clean form limit unnecessary load on your spine."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "ace_kick"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_kick": {
+          "label": "ACE, Triceps Kickback",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/55/triceps-kickback/",
+          "checked": "2026-12-06"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Seated_Dumbbell_Press",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu në stol me shpinën te mbështetësja dhe këmbët fort në dysheme; koka, shpatullat dhe vithet mbeten në stol.",
+            "en": "Sit on a bench with your back against the backrest and your feet firmly on the floor; keep your head, shoulders and glutes on the bench."
+          },
+          {
+            "sq": "Mbaji dumbbell-et në lartësinë e shpatullave me kapje nga lart, pak më gjerë se shpatullat, me kyçet neutrale.",
+            "en": "Hold the dumbbells at shoulder level with an overhand grip, slightly wider than your shoulders, with neutral wrists."
+          },
+          {
+            "sq": "Forco barkun dhe mbaje shpatullat poshtë e pas gjatë gjithë setit.",
+            "en": "Brace your core and keep your shoulder blades down and back for the whole set."
+          },
+          {
+            "sq": "Me pesha të rënda, kërko një rojë: ajo qëndron pas teje, me duart afër kyçeve pa i prekur.",
+            "en": "With heavy loads, use a spotter: they stand behind you with their hands near your wrists without touching them."
+          }
+        ],
+        "sources": [
+          "ace_seated"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Nxirre frymën dhe shtyj dumbbell-et lart së bashku derisa krahët të shtrihen; mos e harko belin. ACE i shtrin bërrylat plotësisht, Stoppani ndalon pak para bllokimit: shtrije pa e përplasur bërrylin.",
+            "en": "Breathe out and press the dumbbells up together until your arms are extended; do not arch your lower back. ACE extends the elbows fully, Stoppani stops just short of lockout: extend without snapping the elbow."
+          },
+          {
+            "sq": "Merr frymë dhe ule dumbbell-et ngadalë duke përkulur bërrylat, me trupin të fortë; mundohu t'i tërheqësh poshtë me latet, jo t'i lësh të bien.",
+            "en": "Breathe in and lower the dumbbells slowly by bending your elbows, keeping your torso rigid; try to pull them down with your lats rather than letting gravity do it."
+          }
+        ],
+        "sources": [
+          "ace_seated",
+          "st_press"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ulja 2 s, shtytja 1 s: faza e ngadaltë e kontrolluar dhe faza e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Lowering 2 s, press 1 s: a slower controlled phase paired with a faster one looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën kur shtyn, merr frymë kur i ul.",
+            "en": "Breathe out as you press, breathe in as you lower."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_seated"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shpina dhe koka në stol",
+            "en": "Back and head on the bench"
+          },
+          {
+            "sq": "Shpatullat poshtë e pas",
+            "en": "Shoulders down and back"
+          },
+          {
+            "sq": "Mos e harko belin",
+            "en": "Do not arch your lower back"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower under control"
+          }
+        ],
+        "sources": [
+          "ace_seated",
+          "st_press"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Harkimi i belit për ta shtyrë peshën.",
+            "en": "Arching your lower back to push the weight."
+          },
+          {
+            "sq": "Rrëshqitja e vitheve përpara dhe mbështetja mbrapa: ushtrimi bëhet shtytje në stol të pjerrët dhe puna kalon te shpatulla e përparme.",
+            "en": "Sliding your hips forward and leaning back: the press becomes an incline press and the work shifts to the front of the shoulder."
+          },
+          {
+            "sq": "Përplasja e bërrylave në bllokim lart.",
+            "en": "Snapping your elbows into lockout at the top."
+          },
+          {
+            "sq": "Lënia e dumbbell-eve të bien pa kontroll gjatë uljes.",
+            "en": "Letting the dumbbells drop without control on the way down."
+          }
+        ],
+        "sources": [
+          "ace_seated",
+          "st_press"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size",
+          "text": {
+            "sq": "Ngrije stolin në 90°, jo të pjerrët, dhe ndalo pak para bllokimit të bërrylave lart. Tërhiq shpatullat bashkë dhe shtrëngo latet për të stabilizuar nyjen.",
+            "en": "Set the bench to 90°, not reclined, and stop just short of locking your elbows at the top. Pull your shoulder blades together and tighten your lats to stabilise the joint."
+          },
+          "sources": [
+            "st_press"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "ACE thotë se roja është e rëndësishme për sigurinë në këtë ushtrim; nëse s'ke rojë, zgjidh një peshë që e kontrollon vetë gjatë gjithë setit.",
+            "en": "ACE says spotting is important for safety in this exercise; with no spotter, choose a weight you can control yourself for the whole set."
+          },
+          {
+            "sq": "Stoli nuk thith goditjet; Stoppani thotë se me probleme në bel presat në këmbë janë më të sigurta.",
+            "en": "The seat gives no shock absorption; Stoppani says standing presses are the safer choice if you have lower back issues."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "ace_seated",
+          "st_press"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_seated": {
+          "label": "ACE, Seated Overhead Press",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/45/seated-overhead-press/",
+          "checked": "2026-12-06"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "st_press": {
+          "label": "Jim Stoppani, PhD, Shoulder Press",
+          "url": "https://www.jimstoppani.com/training/shoulder-press",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Standing_Military_Press",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vër shufrën në raft afër lartësisë së shpatullave. Kap shufrën afërsisht sa gjerësia e shpatullave.",
+            "en": "Set a barbell in a rack at about shoulder height. Grip the bar at about shoulder width."
+          },
+          {
+            "sq": "Futu nën shufër, lëre mbi pjesën e sipërme të shpatullave me bërrylat përpara, hap një hap mbrapa dhe qëndro i drejtë e i gjatë.",
+            "en": "Dip under the bar, let it rest across the tops of your shoulders with your elbows pointing forward, step back and stand tall."
+          },
+          {
+            "sq": "Mbaji gjunjët pak të përkulur.",
+            "en": "Keep a slight bend in your knees."
+          },
+          {
+            "sq": "Tërhiq shpatullat bashkë dhe shtrëngo latet për të stabilizuar nyjen.",
+            "en": "Pull your shoulder blades together and tighten your lats to stabilise the joint."
+          }
+        ],
+        "sources": [
+          "ace_stand",
+          "st_press"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Shtyj shufrën drejt lart mbi kokë, derisa të jetë mbi trup; ndalo pak para bllokimit të bërrylave.",
+            "en": "Press the bar straight overhead until it is above your body; stop just short of locking your elbows."
+          },
+          {
+            "sq": "Ule shufrën ngadalë te klavikulat dhe kthehu në nisje.",
+            "en": "Lower the bar slowly to your collarbones and return to the start."
+          }
+        ],
+        "sources": [
+          "ace_stand",
+          "st_press"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ulja 2 s, shtytja 1 s: faza e ngadaltë e kontrolluar dhe faza e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Lowering 2 s, press 1 s: a slower controlled phase paired with a faster one looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Qëndro i drejtë e i gjatë",
+            "en": "Stand tall"
+          },
+          {
+            "sq": "Shtyj shufrën drejt lart",
+            "en": "Press the bar straight up"
+          },
+          {
+            "sq": "Bërrylat jo pas trupit",
+            "en": "Elbows not behind your torso"
+          },
+          {
+            "sq": "Mos i blloko bërrylat",
+            "en": "Do not lock your elbows"
+          }
+        ],
+        "sources": [
+          "ace_stand",
+          "st_press"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Bërrylat që shkojnë shumë pas trupit: ngarkon nyjen e shpatullës.",
+            "en": "Elbows drifting too far behind your torso: it stresses the shoulder joint."
+          },
+          {
+            "sq": "Bllokimi i bërrylave lart.",
+            "en": "Locking your elbows at the top."
+          },
+          {
+            "sq": "Gjunjët të bllokuar: Stoppani i mban pak të përkulur.",
+            "en": "Locked knees: Stoppani keeps them slightly bent."
+          }
+        ],
+        "sources": [
+          "st_press"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size",
+          "text": {
+            "sq": "Presa në këmbë angazhon më shumë bark dhe është më e mirë për belin se ajo ulur. Mbaji bërrylat pak përpara trupit: kur shkojnë shumë pas, rëndohet nyja e shpatullës.",
+            "en": "The standing press works your core more and is better for your lower back than the seated version. Keep your elbows slightly in front of your body: when they go too far back, you compromise your shoulder joint."
+          },
+          "sources": [
+            "st_press"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "ACE e vlerëson këtë ushtrim si të avancuar.",
+            "en": "ACE rates this exercise as advanced."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "ace_stand"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_stand": {
+          "label": "ACE, Standing Shoulder Press",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/71/standing-shoulder-press/",
+          "checked": "2026-12-06"
+        },
+        "st_press": {
+          "label": "Jim Stoppani, PhD, Shoulder Press",
+          "url": "https://www.jimstoppani.com/training/shoulder-press",
+          "checked": "2026-12-06"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Face_Pull",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Lidh një litar në kabllo afërsisht në lartësinë e syve.",
+            "en": "Attach a rope handle to a cable machine at about eye height."
+          },
+          {
+            "sq": "Qëndro përballë makinës me këmbët sa ijët dhe gjunjët pak të përkulur.",
+            "en": "Stand facing the machine with your feet hip-width apart and your knees slightly bent."
+          },
+          {
+            "sq": "Kap litarin me të dy duart dhe hap një hap mbrapa që kablloja të ngarkohet. Forco barkun, shpatullat pas e poshtë.",
+            "en": "Take the rope in both hands and step back to load the cable. Brace your core and set your shoulders back and down."
+          }
+        ],
+        "sources": [
+          "nasm_face"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Tërhiq litarin drejt fytyrës duke tërhequr shpatullat pas dhe duke çuar bërrylat prapa; mendoje si ngjeshje të deltoidit të pasmë dhe shpinës së sipërme.",
+            "en": "Pull the rope towards your face by drawing your shoulder blades back and driving your elbows backward; think of squeezing your rear delts and upper back."
+          },
+          {
+            "sq": "Zgjat krahët ngadalë, me kontroll, duke mbajtur tensionin te shpatulla e pasme.",
+            "en": "Extend your arms slowly and under control, keeping tension in the back of the shoulder."
+          }
+        ],
+        "sources": [
+          "nasm_face"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Kthimi 2 s, tërheqja 1 s: faza e ngadaltë e kontrolluar dhe faza e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Return 2 s, pull 1 s: a slower controlled phase paired with a faster one looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Lëvize me kontroll, pa vrull, për të mbajtur tensionin.",
+            "en": "Move with control, without momentum, to keep the tension."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "nasm_face"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Bërrylat prapa",
+            "en": "Drive your elbows back"
+          },
+          {
+            "sq": "Shpatullat pas, pa ngritje",
+            "en": "Shoulders back, no shrug"
+          },
+          {
+            "sq": "Tërhiq me deltoidin e pasëm",
+            "en": "Pull with your rear delts"
+          },
+          {
+            "sq": "Kthe ngadalë",
+            "en": "Return slowly"
+          }
+        ],
+        "sources": [
+          "nasm_face"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ngritja e shpatullave: tregon se deltoidi i pasëm nuk punon.",
+            "en": "Shrugging your shoulders: it suggests the rear delts are not doing the work."
+          },
+          {
+            "sq": "Tërheqja me krahë në vend të deltoidit të pasëm.",
+            "en": "Pulling with your arms instead of your rear delts."
+          },
+          {
+            "sq": "Peshë aq e rëndë sa prish formën ose e shkurton lëvizjen.",
+            "en": "A weight so heavy that it ruins your form or shortens the range of motion."
+          }
+        ],
+        "sources": [
+          "nasm_face"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size",
+          "text": {
+            "sq": "Face pull është ushtrim shumë-nyjësh që mund ta bësh me peshë reale për masë te deltoidi i pasëm; e bën me litar, zakonisht nga fundi i punës për shpatullat.",
+            "en": "The face pull is a multi-joint exercise you can do with real weight to build mass in the rear delts; he does it with a rope, usually near the end of delt work."
+          },
+          "sources": [
+            "st_delts"
+          ]
+        },
+        {
+          "who": "NASM · Face Pull",
+          "text": {
+            "sq": "Për qëndrueshmëri të shpatullës dhe qëndrim, NASM sugjeron 3 sete me 12–15 përsëritje.",
+            "en": "For shoulder stability and posture, NASM suggests 3 sets of 12 to 15 repetitions."
+          },
+          "sources": [
+            "nasm_face"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Zgjidh një peshë që lejon lëvizje të kontrolluar pa vrull dhe pa shkurtuar lëvizjen.",
+            "en": "Choose a weight that allows controlled movement without momentum or a shortened range of motion."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "nasm_face"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "nasm_face": {
+          "label": "NASM, Face Pull",
+          "url": "https://www.nasm.org/resource-center/exercise-library/face-pull",
+          "checked": "2026-12-06"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "st_delts": {
+          "label": "Jim Stoppani, PhD, Best Workouts for Bigger Shoulders",
+          "url": "https://www.jimstoppani.com/training/best-workouts-for-bigger-shoulders",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Reverse_Flyes",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Rregullo stolin në pjerrësi 45–60° dhe shtrihu me kraharorin mbi të, me një dumbbell në çdo dorë.",
+            "en": "Set a bench to a 45–60° incline and lie chest-down on it with a dumbbell in each hand."
+          },
+          {
+            "sq": "Krahët varen poshtë shpatullave, bërrylat pak të përkulur, pëllëmbët nga njëra-tjetra. Forco barkun.",
+            "en": "Let your arms hang below your shoulders with your elbows slightly bent and your palms facing each other. Brace your core."
+          }
+        ],
+        "sources": [
+          "ace_rev"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Nxirre frymën dhe ngri dumbbell-et anash, krahët së bashku, derisa të arrijnë afër lartësisë së shpatullave. Shtrëngo shpatullat bashkë lart.",
+            "en": "Breathe out and raise the dumbbells out to the sides, with your arms moving together, until they are near shoulder height. Squeeze your shoulder blades together at the top."
+          },
+          {
+            "sq": "Merr frymë dhe ule dumbbell-et ngadalë në nisje.",
+            "en": "Breathe in and slowly lower the dumbbells back to the start."
+          }
+        ],
+        "sources": [
+          "ace_rev"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ulja 2 s, ngritja 1 s: faza e ngadaltë e kontrolluar dhe faza e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Lowering 2 s, lifting 1 s: a slower controlled phase paired with a faster one looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën kur i ngre dumbbell-et, merr frymë kur i ul.",
+            "en": "Breathe out as you raise the dumbbells, breathe in as you lower them."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_rev"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Kraharori mbi stol",
+            "en": "Chest on the bench"
+          },
+          {
+            "sq": "Ngri anash, jo prapa",
+            "en": "Raise out to the sides"
+          },
+          {
+            "sq": "Shtrëngo shpatullat bashkë",
+            "en": "Squeeze your shoulder blades"
+          },
+          {
+            "sq": "Lëviz me kontroll",
+            "en": "Move with control"
+          }
+        ],
+        "sources": [
+          "ace_rev"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ngritja e dumbbell-eve pas vijës së veshëve: puna kalon te latet.",
+            "en": "Raising the dumbbells behind the line of your ears: the work shifts to the lats."
+          },
+          {
+            "sq": "Ngritja me vrull: ACE kërkon lëvizje të kontrolluar.",
+            "en": "Using momentum: ACE asks for controlled movement."
+          },
+          {
+            "sq": "Harkimi i shpinës.",
+            "en": "Arching your back."
+          }
+        ],
+        "sources": [
+          "ace_rev"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size",
+          "text": {
+            "sq": "Ngritjet e deltoidit të pasëm me dumbbell, përfshirë ato përmbys, janë pjesë e stërvitjeve të tij për shpatulla; në një nga stërvitjet i vë 3–4 sete me 12 përsëritje.",
+            "en": "Dumbbell rear delt raises, including prone ones, are part of his shoulder workouts; in one of them he programmes 3 to 4 sets of 12 reps."
+          },
+          "sources": [
+            "st_delts"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mos e harko shpinën; mbaje kraharorin mbi stol gjatë gjithë setit.",
+            "en": "Do not arch your back; keep your chest on the bench for the whole set."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+            "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+          }
+        ],
+        "sources": [
+          "ace_rev",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_rev": {
+          "label": "ACE, Incline Reverse Fly",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/34/incline-reverse-fly/",
+          "checked": "2026-12-06"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-06"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-06"
+        },
+        "st_delts": {
+          "label": "Jim Stoppani, PhD, Best Workouts for Bigger Shoulders",
+          "url": "https://www.jimstoppani.com/training/best-workouts-for-bigger-shoulders",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    }
+  ]
+}

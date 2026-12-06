@@ -1,0 +1,477 @@
+{
+  "group": "lib-glutes",
+  "guides": [
+    {
+      "exercise": "Barbell_Hip_Thrust",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu në dysheme përpara anës së gjatë të stolit; stoli ose kutia 30–40 cm e lartë. Mbështet mesin e shpinës te stoli, këmbët rreth gjerësisë së ijëve.",
+            "en": "Sit on the floor in front of the long side of a bench; the bench or box is 30–40 cm high. Rest your mid-back on the bench, feet about hip-width apart."
+          },
+          {
+            "sq": "Vendose shufrën mbi legen, me jastëk ose peshqir të palosur nën të.",
+            "en": "Roll the bar over your pelvis, with a pad or folded towel under it."
+          },
+          {
+            "sq": "Vendosi këmbët që gjunjët të jenë rreth 90° gjatë lëvizjes.",
+            "en": "Place your feet so your legs make roughly 90° angles during the movement."
+          }
+        ],
+        "sources": [
+          "brown_ht"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Shtyj nëpër thembra dhe ngre ijët me glutet deri sa të jenë paralele me dyshemenë.",
+            "en": "Push through your heels and drive your hips up with your glutes until they are parallel to the floor."
+          },
+          {
+            "sq": "Lart mblidhe mjekrën dhe shtrëngo glutet.",
+            "en": "At the top, tuck your chin and squeeze your glutes."
+          },
+          {
+            "sq": "Ule vithet deri 2,5–5 cm mbi dysheme: kjo është një përsëritje.",
+            "en": "Lower until your backside is 2.5–5 cm above the floor: that is one rep."
+          }
+        ],
+        "sources": [
+          "brown_ht"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Burimi nuk jep udhëzim për frymën; mbaje bërthamën të forcuar dhe lëvizjen nga ijët, jo nga beli.",
+            "en": "The source gives no breathing instruction; keep your core braced and move from the hips, not the lower back."
+          }
+        ],
+        "sources": [
+          "brown_ht",
+          "nasm_bridge"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shtyj nëpër thembra",
+            "en": "Push through your heels"
+          },
+          {
+            "sq": "Mjekra e mbledhur",
+            "en": "Chin tucked"
+          },
+          {
+            "sq": "Shtrëngo glutet lart",
+            "en": "Squeeze your glutes at the top"
+          },
+          {
+            "sq": "Ngritu me ijët, jo me belin",
+            "en": "Lift with hips, not back"
+          }
+        ],
+        "sources": [
+          "brown_ht",
+          "nasm_bridge"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Shkurtimi i fundit të lëvizjes për të ngritur më shumë peshë: sipas Brown, shumë njerëz humbin 10–15% të amplitudës së fundit.",
+            "en": "Cutting the top of the range to lift more weight: Brown says many lifters lose 10–15% of the end range."
+          },
+          {
+            "sq": "Ijët që nuk arrijnë lart: Brown kërkon që ijët të jenë paralel me dyshemenë, me glutet të shtrënguar.",
+            "en": "Hips that stop short at the top: Brown asks for your hips to be parallel to the floor with your glutes squeezed."
+          },
+          {
+            "sq": "Harku i belit në vend të ijës: dhimbja e belit shpesh vjen nga shtrirja e tepërt e shtyllës.",
+            "en": "Arching through the lower back instead of the hips: low-back discomfort often comes from excessive spinal extension."
+          }
+        ],
+        "sources": [
+          "brown_ht",
+          "nasm_bridge"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Brown, MS, CSCS · Lower Body Training (Human Kinetics)",
+          "text": {
+            "sq": "Setet tipike në libër: 4–5 sete me 8–10 përsëritje dhe 90 s pushim. Varianti 1¼: ngrihu vetëm një të katërtën, ulu deri te dyshemeja, pastaj ngrihu plotësisht: kjo është një përsëritje.",
+            "en": "The book's typical protocol: 4–5 sets of 8–10 reps with 90 s rest. The 1-1/4 variation: rise only a quarter of the way, lower to the floor, then rise fully, counting as one rep."
+          },
+          "sources": [
+            "brown_ht"
+          ]
+        },
+        {
+          "who": "Contreras dhe kolegët, 2015 · Journal of Applied Biomechanics",
+          "text": {
+            "sq": "Në 13 gra të stërvitura, me peshë të vlerësuar për 10 përsëritje, hip thrust-i dha aktivitet EMG më të lartë se squat-i në pjesën e sipërme dhe të poshtme të gluteus maximus dhe te biceps femoris. Autorët thonë se studimet afatgjata duhen për të parë nëse kjo sjell më shumë forcë.",
+            "en": "In 13 trained women using estimated 10-rep-max loads, the hip thrust gave higher EMG activity than the back squat in the upper and lower gluteus maximus and the biceps femoris. The authors say longitudinal studies are needed to show whether this leads to greater strength."
+          },
+          "sources": [
+            "contreras15"
+          ]
+        },
+        {
+          "who": "Plotkin dhe kolegët, 2023 · Frontiers in Physiology",
+          "text": {
+            "sq": "Në 34 të rritur të patrajnuar, 9 javë, hip thrust-i dhe squat-i dhanë rritje të ngjashme të gluteve me volum të barabartë; squat-i rriti më shumë kuadricepsin dhe adduktorët. EMG-ja më e lartë te hip thrust-i nuk e parashikoi rritjen.",
+            "en": "In 34 untrained adults over 9 weeks, hip thrust and squat training with equated volume gave similar glute growth; the squat grew the quadriceps and adductors more. The higher EMG in hip thrusts did not predict growth."
+          },
+          "sources": [
+            "plotkin23"
+          ]
+        },
+        {
+          "who": "Neto dhe kolegët, 2020 · Journal of Sports Science & Medicine",
+          "text": {
+            "sq": "Rishikim sistematik me 16 studime: aktivizimi i gluteus maximus ishte më i larti te hapat mbi stol (step-up), pastaj te ushtrime me ngarkesë si deadlift, hip thrust, lunge dhe squat.",
+            "en": "A systematic review of 16 studies: gluteus maximus activation was highest in step-up variations, then in loaded exercises such as deadlifts, hip thrusts, lunges and squats."
+          },
+          "sources": [
+            "neto20"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Vër jastëk ose peshqir nën shufër dhe mos e shkurto amplitudën për të ngritur më shumë.",
+            "en": "Put a pad or towel under the bar and do not cut the range of motion to lift more."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin; ndalo edhe kur ka mpirje, ndjesi që rrezaton ose marramendje, dhe kërko vlerësim mjekësor.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise; also stop with numbness, radiating sensations or dizziness, and seek a medical assessment."
+          }
+        ],
+        "sources": [
+          "brown_ht",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "brown_ht": {
+          "label": "Brown, Lower Body Training (Human Kinetics, 2023), Barbell glute hip thrust",
+          "url": "https://us.humankinetics.com/blogs/excerpt/barbell-glute-hip-thrust",
+          "checked": "2026-12-06"
+        },
+        "nasm_bridge": {
+          "label": "NASM, Why the glute bridge belongs in almost every client program (Cherry)",
+          "url": "https://www.nasm.org/resource-center/blog/training/why-the-glute-bridge-belongs-in-almost-every-client-program",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "contreras15": {
+          "label": "Contreras dhe kolegët, 2015, Journal of Applied Biomechanics",
+          "url": "https://ro.ecu.edu.au/ecuworkspost2013/1592",
+          "checked": "2026-12-06"
+        },
+        "plotkin23": {
+          "label": "Plotkin dhe kolegët, 2023, Frontiers in Physiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10593473/",
+          "checked": "2026-12-06"
+        },
+        "neto20": {
+          "label": "Neto dhe kolegët, 2020, Journal of Sports Science & Medicine",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/32132843/",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Single_Leg_Glute_Bridge",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Shtrihu me shpinë, gjunjët e përkulur, këmbët të sheshta e gjerësia e ijëve, duart anash me pëllëmbët lart.",
+            "en": "Lie on your back with knees bent, feet flat and hip-width apart, arms at your sides, palms up."
+          },
+          {
+            "sq": "Ngre një këmbë, kap pjesën e pasme të kofshës dhe tërhiq lehtë gjurin drejt gjoksit; këmba tjetër afrohet te qendra e trupit.",
+            "en": "Lift one leg, hold the back of the thigh and gently pull the knee towards your chest; slide the other foot in towards the centre of your body."
+          },
+          {
+            "sq": "Forco barkun që beli të shtypet drejt dyshemesë.",
+            "en": "Tighten your abs so your lower back presses towards the floor."
+          }
+        ],
+        "sources": [
+          "ace_sl"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Shtyj këmbën në dysheme, shtrëngo gluteun dhe ngre ijën; shtyj thembrën poshtë për qëndrueshmëri.",
+            "en": "Press the planted foot into the floor, squeeze the glute and raise your hips; press the heel down for stability."
+          },
+          {
+            "sq": "Ule ijën ngadalë me kontroll, pastaj ndërro këmbën.",
+            "en": "Lower your hip slowly with control, then switch legs."
+          }
+        ],
+        "sources": [
+          "ace_sl"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Nxirre frymën kur ngre ijën, thithe kur e ul.",
+            "en": "Exhale as you lift your hips, inhale as you lower."
+          }
+        ],
+        "sources": [
+          "ace_sl"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Barku i forcuar",
+            "en": "Abs braced"
+          },
+          {
+            "sq": "Shtyj thembrën, shtrëngo gluteun",
+            "en": "Press heel, squeeze glute"
+          },
+          {
+            "sq": "Mos e ngri ijën shumë lart",
+            "en": "Don't lift too high"
+          },
+          {
+            "sq": "Ule me kontroll",
+            "en": "Lower with control"
+          }
+        ],
+        "sources": [
+          "ace_sl"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ngritja e ijës shumë lart: rrit harkimin e belit.",
+            "en": "Pushing the hips too high: this generally increases arching in the lower back."
+          },
+          {
+            "sq": "Humbja e forcimit të barkut: beli harkohet.",
+            "en": "Losing the abdominal brace: the lower back arches."
+          },
+          {
+            "sq": "Thembra e këmbës mbështetëse nuk shtyhet poshtë: ijët humbasin qëndrueshmërinë.",
+            "en": "Not pressing the planted heel down: your hips lose stability."
+          }
+        ],
+        "sources": [
+          "ace_sl"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE · American Council on Exercise",
+          "text": {
+            "sq": "Ngrije gishtat e këmbës që punon për ta mbajtur në dorsifleksion: kjo e ngarkon pjesën e përparme të kërcirit dhe, sipas ACE, mund t'u ndihmojë vrapuesve të ulin rrezikun e shin splint.",
+            "en": "Lift the toes of the working foot to hold it in dorsiflexion: this works the front of the shin and, ACE notes, may help runners reduce shin-splint risk."
+          },
+          "sources": [
+            "ace_sl"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mbaje forcimin e barkut gjatë gjithë kohës që të kufizosh harkimin e belit.",
+            "en": "Keep your abdominal brace throughout to limit low-back arching."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin; ndalo edhe kur ka mpirje, ndjesi që rrezaton ose marramendje, dhe kërko vlerësim mjekësor.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise; also stop with numbness, radiating sensations or dizziness, and seek a medical assessment."
+          }
+        ],
+        "sources": [
+          "ace_sl",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_sl": {
+          "label": "ACE, Glute Bridge: Single-leg Progression",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/145/glute-bridge-single-leg-progression/",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Glute_Kickback",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Gjunjëzohu në dysheme me gjunjët dhe këmbët gjerësia e ijëve, gishtat larg trupit.",
+            "en": "Kneel on the floor with knees and feet hip-width apart, toes pointing away from your body."
+          },
+          {
+            "sq": "Duart nën shpatulla, gjerësia e shpatullave, gishtat përpara; gjunjët nën ije.",
+            "en": "Hands under your shoulders, shoulder-width apart, fingers forward; knees under your hips."
+          },
+          {
+            "sq": "Forco barkun dhe vendos shtyllën në pozicion neutral.",
+            "en": "Stiffen your abdominals and put your spine in a neutral position."
+          }
+        ],
+        "sources": [
+          "ace_quad"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Mbaje gjurin e përkulur, shtrëngo gluteun dhe ngre këmbën; lëviz vetëm nga ija.",
+            "en": "Keeping the knee bent, squeeze the glute and lift the leg; move only from the hip."
+          },
+          {
+            "sq": "Ngre këmbën vetëm aq sa mban belin të qëndrueshëm, pastaj ule me kontroll.",
+            "en": "Raise the leg only as high as you can keep your lower back stable, then lower with control."
+          },
+          {
+            "sq": "Mbaje numrin e përsëritjeve nga njëra anë, pastaj bëj të njëjtin numër në tjetrën.",
+            "en": "Complete your reps on one side, then match the count on the other."
+          }
+        ],
+        "sources": [
+          "ace_quad"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "ACE nuk jep udhëzim për frymën; mbaje barkun të forcuar dhe shtyllën neutrale gjatë gjithë lëvizjes.",
+            "en": "ACE gives no breathing instruction; keep your core braced and spine neutral throughout the movement."
+          }
+        ],
+        "sources": [
+          "ace_quad"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shtyllë neutrale",
+            "en": "Neutral spine"
+          },
+          {
+            "sq": "Shtrëngo gluteun",
+            "en": "Squeeze the glute"
+          },
+          {
+            "sq": "Lëviz vetëm nga ija",
+            "en": "Move only at the hip"
+          },
+          {
+            "sq": "Mos e ngri shumë lart",
+            "en": "Don't lift too high"
+          }
+        ],
+        "sources": [
+          "ace_quad"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Belli lëshohet ose harkohet gjatë ngritjes së këmbës.",
+            "en": "The lower back sags or arches as the leg rises."
+          },
+          {
+            "sq": "Ngritja e këmbës më lart sesa mban belin të qëndrueshëm.",
+            "en": "Raising the leg higher than your core can stabilise."
+          },
+          {
+            "sq": "Duart dhe gjunjët jo nën shpatulla e ije në fillim.",
+            "en": "Hands and knees not under shoulders and hips at the start."
+          }
+        ],
+        "sources": [
+          "ace_quad"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE · American Council on Exercise",
+          "text": {
+            "sq": "Për ta vështirësuar, vendos një dumbbell te pjesa e pasme e gjurit. Në një rishikim të ACE-së, shtrirja e ijës në katër këmbë është ushtrim me peshën e trupit që mund të progresohet me pesha te kyçi i këmbës.",
+            "en": "To make it harder, place a dumbbell behind the knee. In an ACE article, the quadruped hip extension is a body-weight exercise that can be progressed with ankle weights."
+          },
+          "sources": [
+            "ace_quad",
+            "ace_glutes"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Qëndro brenda amplitudës ku belin e mban të qëndrueshëm.",
+            "en": "Stay within the range where your lower back stays stable."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin; ndalo edhe kur ka mpirje, ndjesi që rrezaton ose marramendje, dhe kërko vlerësim mjekësor.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise; also stop with numbness, radiating sensations or dizziness, and seek a medical assessment."
+          }
+        ],
+        "sources": [
+          "ace_quad",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_quad": {
+          "label": "ACE, Quadruped Bent-knee Hip Extensions",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/270/quadruped-bent-knee-hip-extensions/",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "ace_glutes": {
+          "label": "ACE, Strength Training the Glutes: An Evidence-based Approach",
+          "url": "https://www.acefitness.org/resources/pros/expert-articles/8807/strength-training-the-glutes-an-evidence-based-approach/",
+          "checked": "2026-12-06"
+        }
+      }
+    }
+  ]
+}

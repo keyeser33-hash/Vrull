@@ -1,0 +1,757 @@
+{
+  "group": "lib-legs",
+  "guides": [
+    {
+      "exercise": "Goblet_Squat",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Këmbët midis gjerësisë së ijëve dhe asaj të shpatullave, gishtat përpara ose paksa nga jashtë.",
+            "en": "Feet between hip-width and shoulder-width apart, toes pointing forward or slightly out."
+          },
+          {
+            "sq": "Mbaje një dumbbell ose kettlebell vertikalisht në lartësinë e gjoksit, me të dyja duart nën majën e peshës.",
+            "en": "Hold a dumbbell or kettlebell vertically at chest height, with both hands cupping the top of the weight."
+          },
+          {
+            "sq": "Bërrylat afër kafazit të kraharorit, shpatullat të vendosura dhe shpina e drejtë.",
+            "en": "Keep your elbows close to your rib cage, your shoulder blades set and your back straight."
+          },
+          {
+            "sq": "Forco barkun para se të nisësh dhe mbaje qëndrimin e drejtë.",
+            "en": "Brace your core before you start and keep an upright posture."
+          }
+        ],
+        "sources": [
+          "nasm_goblet",
+          "nasm_blog",
+          "ace_goblet"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Forco barkun, pastaj çoji ijët pas dhe poshtë, midis gjunjëve, me kraharorin të lartë.",
+            "en": "Brace, then sit your hips back and down between your knees, keeping your chest tall."
+          },
+          {
+            "sq": "Ule sa kofshët të bëhen afërsisht paralele me dyshemenë, ose më thellë nëse lëvizshmëria e lejon, dhe sa shpina të mbetet neutrale.",
+            "en": "Lower until your thighs are roughly parallel to the floor, or deeper if your mobility allows, as long as your spine stays neutral."
+          },
+          {
+            "sq": "Peshën e mban të sigurt në lartësinë e gjoksit gjatë gjithë uljes.",
+            "en": "Keep the weight secure at chest height for the whole descent."
+          },
+          {
+            "sq": "Shtyj thembrat në dysheme dhe ngrihu drejt; shtrëngo glutet në krye.",
+            "en": "Drive through your heels and stand up tall; squeeze your glutes at the top."
+          }
+        ],
+        "sources": [
+          "nasm_goblet",
+          "nasm_blog",
+          "ace_goblet"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: tempo bazë i programit, pa burim të veçantë; NASM e lidh lëvizjen e shkundur me rrezik më të madh dëmtimi, ndaj ule peshën me kontroll.",
+            "en": "Down 2 s, up 1 s: the programme's baseline tempo, with no source of its own; NASM links jerky movement with a higher injury risk, so lower the weight under control."
+          },
+          {
+            "sq": "Merr frymë dhe forco barkun para çdo përsëritjeje.",
+            "en": "Take a breath and brace your core before every rep."
+          }
+        ],
+        "sources": [
+          "nasm_goblet",
+          "nasm_blog"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Kraharori lart",
+            "en": "Chest tall"
+          },
+          {
+            "sq": "Ijët pas e poshtë, midis gjunjëve",
+            "en": "Hips back and down, between knees"
+          },
+          {
+            "sq": "Gjunjët mbi gishtat",
+            "en": "Knees over your toes"
+          },
+          {
+            "sq": "Pesha afër gjoksit",
+            "en": "Weight close to your chest"
+          },
+          {
+            "sq": "Forco para çdo përsëritjeje",
+            "en": "Brace before every rep"
+          },
+          {
+            "sq": "Shtyj thembrat",
+            "en": "Drive through your heels"
+          }
+        ],
+        "sources": [
+          "nasm_goblet",
+          "nasm_blog",
+          "ace_goblet"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Gjunjët mbyllen nga brenda: tregon kontroll të dobët; mbaji mbi gishtat. Një brez i lehtë mbi gjunjë mund të të japë ndjesi për ta ndrequr.",
+            "en": "Your knees cave inward: it signals poor motor control; keep them over your toes. A light band above the knees can give you feedback."
+          },
+          {
+            "sq": "Anim i tepërt përpara: pesha e kalon ngarkesën te beli; qëndro i gjatë dhe lëre peshën të të balancojë.",
+            "en": "Leaning too far forward: it shifts the load onto the lower back; stay tall and let the weight counterbalance you."
+          },
+          {
+            "sq": "Këmbët hapen nga jashtë shumë: ktheji drejt përpara.",
+            "en": "Your feet turn out too far: reset them to point straight ahead."
+          },
+          {
+            "sq": "Ulje e cekët: stimuli për këmbët mbetet i kufizuar; uli ijët midis gjunjëve.",
+            "en": "Shallow depth: the stimulus for your legs stays limited; sit your hips between your knees."
+          },
+          {
+            "sq": "Kraharori bie ose pesha largohet nga trupi: humbet pozicioni.",
+            "en": "Your chest drops or the weight drifts away from your body: you lose position."
+          },
+          {
+            "sq": "Lëvizje e shkundur ose pa kontroll: rrit rrezikun e dëmtimit.",
+            "en": "Jerky or uncontrolled movement: it raises the risk of injury."
+          }
+        ],
+        "sources": [
+          "nasm_goblet",
+          "nasm_blog"
+        ]
+      },
+      "tips": [
+        {
+          "who": "NASM · National Academy of Sports Medicine",
+          "text": {
+            "sq": "Goblet squat-i e kufizon vetë ngarkesën: mund të ulesh vetëm me aq peshë sa mban në gjoks, që ul rrezikun për shtyllën kurrizore.",
+            "en": "The goblet squat is self-limiting: you can only squat as much as you can hold at chest height, which lowers the risk to your spine."
+          },
+          "sources": [
+            "nasm_blog"
+          ]
+        },
+        {
+          "who": "NASM · National Academy of Sports Medicine",
+          "text": {
+            "sq": "Pesha para trupit funksionon si kundërpeshë: shpesh të lejon të ulesh më thellë midis gjunjëve.",
+            "en": "The weight in front acts as a counterbalance: it often lets you sit deeper between your knees."
+          },
+          "sources": [
+            "nasm_blog"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Zgjidh një peshë që e mban formën të pastër.",
+            "en": "Choose a load that keeps your form clean."
+          },
+          {
+            "sq": "Dhimbje e vazhdueshme në gju, ijë ose shpinë gjatë squat-it: ndrysho ushtrimin; nëse vazhdon, shko te mjeku ose fizioterapisti.",
+            "en": "Persistent knee, hip or back pain while squatting: modify the exercise; if it continues, see a physician or physical therapist."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur: ndalo ushtrimin. Djegia e muskulit në setet e forta është e zakonshme.",
+            "en": "Sharp or sudden pain: stop the exercise. Muscle burn on hard sets is common."
+          }
+        ],
+        "sources": [
+          "nasm_blog",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "nasm_goblet": {
+          "label": "NASM, Goblet Squat",
+          "url": "https://www.nasm.org/resource-center/exercise-library/goblet-squat",
+          "checked": "2026-12-06"
+        },
+        "nasm_blog": {
+          "label": "NASM, The Goblet Squat: A Trainer's Coaching and Programming Guide",
+          "url": "https://www.nasm.org/resource-center/blog/training/how-to-perform-goblet-squats",
+          "checked": "2026-12-06"
+        },
+        "ace_goblet": {
+          "label": "ACE, Goblet Squat",
+          "url": "https://acefitness.org/education-and-resources/lifestyle/exercise-library/362/goblet-squat",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Front_Squat_Clean_Grip",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Bëje brenda një power rack-u; me pesha të rënda kërko rojë: NSCA kërkon rojë të vëmendshme bashkë me pajisje si rafti kur pesha mbahet mbi trup.",
+            "en": "Do it inside a power rack; with heavy loads, use a spotter: the NSCA requires attentive spotting, together with equipment such as racks, whenever a weight is supported on the trunk."
+          },
+          {
+            "sq": "Mbaje shufrën para trupit me kapje clean (ose me krahët e kryqëzuar).",
+            "en": "Hold the bar in front of your body in a clean grip (or with your arms crossed)."
+          },
+          {
+            "sq": "Mbaji bërrylat lart gjatë gjithë setit: kur bien, shufra del nga vendi.",
+            "en": "Keep your elbows high for the whole set: when they drop, the bar shifts out of place."
+          },
+          {
+            "sq": "Një ngritje e lehtë e shpatullave krijon një raft ku shufra mbështetet.",
+            "en": "A slight shrug of your shoulders creates a shelf for the bar to rest on."
+          },
+          {
+            "sq": "Këmbët sa gjerësia e shpatullave, gishtat paksa nga jashtë (varianti me dumbbell te NASM); kraharori lart.",
+            "en": "Feet shoulder-width apart, toes slightly turned out (NASM's dumbbell variant); chest lifted."
+          }
+        ],
+        "sources": [
+          "hk_front",
+          "nsca",
+          "nasm_dbfront"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Merr frymë, forco barkun dhe nis uljen duke çuar ijët pas dhe duke përkulur gjunjët; kraharori mbetet i lartë.",
+            "en": "Take a breath, brace your core and start the descent by pushing your hips back and bending your knees; keep your chest tall."
+          },
+          {
+            "sq": "Gjunjët mbeten në vijë me kyçet e këmbëve dhe mbi gishtat, pa u mbyllur nga brenda.",
+            "en": "Your knees stay in line with your ankles and over your toes, without collapsing inward."
+          },
+          {
+            "sq": "Ule sa kreshta e ijëve të kalojë nën majën e gjurit (të paktën kofshët paralele); ndalo para se thembrat të ngrihen ose shpina të rrumbullakoset.",
+            "en": "Lower until the crease of your hips passes below the crest of your knee (at least thighs parallel); stop before your heels lift or your back rounds."
+          },
+          {
+            "sq": "Shtyj thembrat; ijët dhe kraharori ngrihen së bashku, bërrylat mbeten lart. Në krye shtrije plotësisht ijët dhe gjunjët.",
+            "en": "Drive through your heels; your hips and chest rise together, elbows staying high. At the top, fully extend your hips and knees."
+          }
+        ],
+        "sources": [
+          "hk_front",
+          "nasm_dbfront",
+          "ace_front"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: tempo bazë i programit, pa burim të veçantë për front squat.",
+            "en": "Down 2 s, up 1 s: the programme's baseline tempo, with no source of its own for the front squat."
+          },
+          {
+            "sq": "Merr një frymë të thellë dhe forco barkun para uljes.",
+            "en": "Take a deep breath and brace your core before you descend."
+          },
+          {
+            "sq": "Nxirre ajrin ndërsa shtyn përmes thembrave gjatë ngritjes.",
+            "en": "Breathe out as you drive through your heels on the way up."
+          }
+        ],
+        "sources": [
+          "nasm_dbfront",
+          "ace_front"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Bërrylat lart",
+            "en": "Elbows high"
+          },
+          {
+            "sq": "Kraharori i gjatë",
+            "en": "Chest tall"
+          },
+          {
+            "sq": "Gjunjët në vijë me kyçet",
+            "en": "Knees in line with ankles"
+          },
+          {
+            "sq": "Thembrat poshtë",
+            "en": "Heels down"
+          },
+          {
+            "sq": "Ijët pas, pastaj poshtë",
+            "en": "Hips back, then down"
+          },
+          {
+            "sq": "Forco barkun",
+            "en": "Brace your core"
+          }
+        ],
+        "sources": [
+          "hk_front",
+          "nasm_dbfront",
+          "ace_front"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Bërrylat bien: shufra zhvendoset nga pozicioni; mbaji lart gjatë gjithë setit.",
+            "en": "Your elbows drop: the bar shifts out of position; keep them high for the whole set."
+          },
+          {
+            "sq": "Anim përpara gjatë uljes: mbaje kraharorin të gjatë; ACE këshillon t'i çosh gjunjët përpara me thembrat poshtë dhe ta drejtosh trupin nga ijët, jo nga beli.",
+            "en": "Leaning forward on the way down: keep your chest tall; ACE advises moving your knees forward with your heels down and raising your torso from the hips, not the lower back."
+          },
+          {
+            "sq": "Gjunjët mbyllen nga brenda: mbaji mbi gishtat.",
+            "en": "Your knees collapse inward: keep them over your toes."
+          },
+          {
+            "sq": "Shpina e sipërme rrumbullakoset: mbaje të zgjatur.",
+            "en": "Your upper back rounds: keep it extended."
+          },
+          {
+            "sq": "Thembrat ngrihen: ndalo uljen para kësaj pike.",
+            "en": "Your heels lift: stop the descent before this point."
+          },
+          {
+            "sq": "Ulje më e cekët se paralelja: NASM kërkon të mos e shkurtosh thellësinë.",
+            "en": "Stopping short of parallel: NASM says not to cut depth short."
+          }
+        ],
+        "sources": [
+          "hk_front",
+          "nasm_dbfront",
+          "ace_front"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Dan Austin, MSCC, dhe Bryan Mann, PhD, CSCS · Powerlifting, 2nd edition (Human Kinetics)",
+          "text": {
+            "sq": "Vëre me kujdes të veçantë thembrat: në këtë pozicion mund të arrish t'i mbash të sheshta në tokë.",
+            "en": "Pay special attention to your heels: in this position you may be able to keep them flat on the ground."
+          },
+          "sources": [
+            "hk_front"
+          ]
+        },
+        {
+          "who": "Dan Austin, MSCC, dhe Bryan Mann, PhD, CSCS · Powerlifting, 2nd edition (Human Kinetics)",
+          "text": {
+            "sq": "Nëse ke zakon të anohesh përpara, kraharori i gjatë dhe bërrylat lart e prishin atë zakon.",
+            "en": "If you tend to lean forward, a tall chest and high elbows help break the habit."
+          },
+          "sources": [
+            "hk_front"
+          ]
+        },
+        {
+          "who": "ACE · Front Squat",
+          "text": {
+            "sq": "Përdor një pasqyrë për të parë formën gjatë uljes.",
+            "en": "Use a mirror to check your form during the descent."
+          },
+          "sources": [
+            "ace_front"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Me pesha të rënda përdor raftin me mbajtëse sigurie dhe kërko rojë; NSCA kërkon rojë të vëmendshme kur pesha mbahet mbi trup.",
+            "en": "With heavy loads use a rack with safety pins and a spotter; the NSCA requires attentive spotting whenever a weight is supported on the trunk."
+          },
+          {
+            "sq": "Nëse bërrylat bien ose shpina rrumbullakoset, ule peshën: pozicioni i shufrës varet nga ato.",
+            "en": "If your elbows drop or your back rounds, lower the weight: the bar position depends on them."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur: ndalo ushtrimin; djegia e muskulit në setet e forta është e zakonshme.",
+            "en": "Sharp or sudden pain: stop the exercise; muscle burn on hard sets is common."
+          }
+        ],
+        "sources": [
+          "nsca",
+          "hk_front",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "hk_front": {
+          "label": "Austin dhe Mann, Powerlifting, 2nd edition (Human Kinetics), Front Squat",
+          "url": "https://us.humankinetics.com/blogs/excerpt/learn-this-foundational-exercise-front-squat",
+          "checked": "2026-12-06"
+        },
+        "nasm_dbfront": {
+          "label": "NASM, Dumbbell Front Squat",
+          "url": "https://www.nasm.org/resource-center/exercise-library/dumbbell-front-squat",
+          "checked": "2026-12-06"
+        },
+        "ace_front": {
+          "label": "ACE, Front Squat (dumbbell)",
+          "url": "https://www.acefitness.org/education-and-resources/lifestyle/exercise-library/22/front-squat",
+          "checked": "2026-12-06"
+        },
+        "nsca": {
+          "label": "NSCA, Strength and Conditioning Professional Standards and Guidelines, 2017, Standard 3.2",
+          "url": "https://dxpprod.nsca.com/globalassets/education/nsca_strength_and_conditioning_professional_standards_and_guidelines.pdf",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Dumbbell_Lunges",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Nis me këmbët afërsisht sa gjerësia e ijëve; mbaj një dumbbell në secilën dorë anash trupit, si te split squat-i i NASM-it.",
+            "en": "Start with your feet about hip-width apart; hold a dumbbell in each hand at your sides, as in NASM's split squat."
+          },
+          {
+            "sq": "Shpatullat poshtë dhe pas, barku i forcuar, shpina e drejtë, shikimi përpara.",
+            "en": "Shoulders down and back, core braced, back straight, eyes forward."
+          },
+          {
+            "sq": "Hapi duhet të jetë më i gjatë se një hap normal ecjeje.",
+            "en": "Your step should be longer than a normal walking stride."
+          }
+        ],
+        "sources": [
+          "nsca_lunge",
+          "ace_lunge",
+          "nasm_bulg"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ngri një këmbë dhe hap përpara; thembra prek e para dhe pesha kalon te këmba e përparme.",
+            "en": "Lift one foot and step forward; your heel lands first and your weight moves onto the front foot."
+          },
+          {
+            "sq": "Ule ijët drejt dyshemesë, jo përpara, deri sa të dy gjunjët të përkulen rreth 90° dhe kofsha e përparme të jetë paralele me dyshemenë.",
+            "en": "Drop your hips towards the floor, not forward, until both knees bend to about 90° and your front thigh is parallel to the floor."
+          },
+          {
+            "sq": "Gjuri i përparmë qëndron mbi kyç; thembra e pasme ngrihet dhe këmba e pasme shikon drejt përpara.",
+            "en": "Your front knee stays above your ankle; your back heel lifts and your back foot points straight ahead."
+          },
+          {
+            "sq": "Shtyj fort me këmbën e përparme për t'u kthyer në qëndrim, duke përdorur kuadricepsin dhe glutet.",
+            "en": "Push off firmly with your front leg to return to standing, working your quads and glutes."
+          }
+        ],
+        "sources": [
+          "nsca_lunge",
+          "ace_lunge",
+          "nasm_bulg"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: tempo bazë i programit; asnjë burim i hapur nuk jep frymë të veçantë për lunge-n.",
+            "en": "Down 2 s, up 1 s: the programme's baseline tempo; no source I opened gives a specific breathing pattern for the lunge."
+          }
+        ],
+        "sources": [
+          "nsca_lunge",
+          "ace_lunge"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Hap më i gjatë se ecja",
+            "en": "Step longer than a walking stride"
+          },
+          {
+            "sq": "Ule ijët, jo përpara",
+            "en": "Drop your hips, not forward"
+          },
+          {
+            "sq": "Gjuri mbi kyç",
+            "en": "Front knee over your ankle"
+          },
+          {
+            "sq": "Gjoksi lart",
+            "en": "Chest lifted"
+          },
+          {
+            "sq": "Shtyj me thembrën e përparme",
+            "en": "Push through your front heel"
+          }
+        ],
+        "sources": [
+          "nsca_lunge",
+          "ace_lunge",
+          "nasm_bulg"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Këmbët shumë afër: hapi i shkurtër rrit stresin në gju, sidomos në tendinin e patelës.",
+            "en": "Feet too close: a short stride increases stress on the knee, particularly the patellar tendon."
+          },
+          {
+            "sq": "Gjuri i përparmë që kthehet nga brenda: rrit çiftin e forcave në gju.",
+            "en": "Your front knee caving inward: it increases torque on the knee."
+          },
+          {
+            "sq": "Këmba e pasme hapet nga jashtë për balancë: shton stres në nyje.",
+            "en": "Your back foot turns outward for balance: it adds joint stress."
+          },
+          {
+            "sq": "Anim përpara gjatë uljes: rrit forcën prerëse në gju; mbaje kraharorin lart.",
+            "en": "Leaning forward on the way down: it increases shear force at the knee; keep your chest lifted."
+          },
+          {
+            "sq": "Anim ose lëkundje anash e trupit, ose zhvendosje e këmbës mbështetëse.",
+            "en": "Tilting or swaying sideways, or moving your supporting foot."
+          }
+        ],
+        "sources": [
+          "nsca_lunge",
+          "ace_lunge"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Joni Boyd, PhD, CSCS · NSCA",
+          "text": {
+            "sq": "Mbaje gjurin e përparmë mbi kyç, jo përtej gishtave, dhe mbaje trupin të drejtë me barkun të forcuar.",
+            "en": "Keep your front knee over your ankle, not past your toes, and keep your torso upright with your abdominals braced."
+          },
+          "sources": [
+            "nsca_lunge"
+          ]
+        },
+        {
+          "who": "ACE · Forward Lunge",
+          "text": {
+            "sq": "Mëso më parë qëndrimin në një këmbë në tokë; ACE e sugjeron para lunge-s.",
+            "en": "Learn single-leg standing on the ground first; ACE suggests it before the forward lunge."
+          },
+          "sources": [
+            "ace_lunge"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Lunge-t mund t'i përkeqësojnë dëmtimet e mëparshme të këmbëve: teknika e saktë është thelbësore.",
+            "en": "Lunges can aggravate previous lower-body injuries: correct technique is essential."
+          },
+          {
+            "sq": "Për fillestarët, kur je i lodhur ose me dëmtim: përdor mbështetje, zvogëlo lëvizjen ose përdor karrige.",
+            "en": "For novices, when fatigued, or when recovering from injury: use support, reduce your range of motion or use a chair."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur: ndalo ushtrimin.",
+            "en": "Sharp or sudden pain: stop the exercise."
+          }
+        ],
+        "sources": [
+          "nsca_lunge",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "nsca_lunge": {
+          "label": "NSCA, Boyd dhe Milton, The Undervalued Lunge (Personal Trainer Quarterly)",
+          "url": "https://dxpprod.nsca.com/contentassets/24dd7222ed1b4caeb8a0a46b81bd11f3/ptq-4.4.9-the-undervalued-lunge.pdf",
+          "checked": "2026-12-06"
+        },
+        "ace_lunge": {
+          "label": "ACE, Forward Lunge",
+          "url": "https://acefitness.org/resources/everyone/exercise-library/94/forward-lunge/",
+          "checked": "2026-12-06"
+        },
+        "nasm_bulg": {
+          "label": "NASM, Bulgarian Split Squat",
+          "url": "https://www.nasm.org/resource-center/exercise-library/bulgarian-split-squat",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Dumbbell_Step_Ups",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro me këmbët paralele, afërsisht sa gjerësia e ijëve, me një dumbbell në secilën dorë dhe pëllëmbët nga trupi.",
+            "en": "Stand with your feet parallel, about hip-width apart, holding a dumbbell in each hand with your palms facing in."
+          },
+          {
+            "sq": "Shpatullat poshtë dhe pas; mos i ngri drejt veshëve.",
+            "en": "Pull your shoulders down and back; do not shrug them towards your ears."
+          }
+        ],
+        "sources": [
+          "ace_stepup"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Hap me një këmbë mbi platformë dhe vendose fort; shtyj me këmbën tjetër për ta sjellë pranë asaj.",
+            "en": "Step one foot onto the platform and plant it firmly; push off the other leg to bring it up beside it."
+          },
+          {
+            "sq": "Për të zbritur, kalo peshën te këmba e sipërme, hap me këmbën tjetër në dysheme duke u anuar paksa përpara, pastaj zbrit edhe me të parën.",
+            "en": "To come down, shift your weight into the top foot, step the other foot back to the floor leaning slightly forward, then step off with the first foot."
+          },
+          {
+            "sq": "Përsërite në anën tjetër.",
+            "en": "Repeat on the other side."
+          }
+        ],
+        "sources": [
+          "ace_stepup"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: tempo bazë i programit; ACE nuk jep frymë të veçantë për këtë ushtrim.",
+            "en": "Down 2 s, up 1 s: the programme's baseline tempo; ACE gives no specific breathing for this exercise."
+          }
+        ],
+        "sources": [
+          "ace_stepup"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shpatullat poshtë",
+            "en": "Shoulders down"
+          },
+          {
+            "sq": "Vendose fort këmbën në platformë",
+            "en": "Plant your foot firmly"
+          },
+          {
+            "sq": "Gjuri mbi gishtin e dytë",
+            "en": "Knee over your second toe"
+          },
+          {
+            "sq": "Mos u ano shumë përpara",
+            "en": "Don't lean too far forward"
+          }
+        ],
+        "sources": [
+          "ace_stepup"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ngritje e shpatullave drejt veshëve: mbaji poshtë.",
+            "en": "Shrugging your shoulders towards your ears: keep them down."
+          },
+          {
+            "sq": "Anim përpara përtej vertikales: një anim i lehtë është normal, por trupi dhe kërciri nuk e kalojnë vertikalen gjatë ngritjes.",
+            "en": "Leaning forward past vertical: a slight lean is normal, but your torso and shin should not move past vertical on the way up."
+          },
+          {
+            "sq": "Gjuri ose kyçi i këmbës bie nga brenda ose jashtë: mbaje gjurin mbi gishtin e dytë.",
+            "en": "Your knee or ankle rolls in or out: keep the knee aligned over your second toe."
+          }
+        ],
+        "sources": [
+          "ace_stepup"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE · Dumbbell Step Up",
+          "text": {
+            "sq": "Kur ta mësosh, ngjitu dhe qëndro në një këmbë para se të zbresësh.",
+            "en": "Once you have learned it, step up and stand on one leg before stepping back down."
+          },
+          "sources": [
+            "ace_stepup"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Ndalo kur siguria ose kontrolli i lëvizjes humbet.",
+            "en": "Stop when safety or movement integrity is compromised."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur: ndalo ushtrimin.",
+            "en": "Sharp or sudden pain: stop the exercise."
+          }
+        ],
+        "sources": [
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_stepup": {
+          "label": "ACE, Dumbbell Step Up",
+          "url": "https://www.acefitness.org/exerciselibrary/28/dumbbell-step-up",
+          "checked": "2026-12-06"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    }
+  ]
+}

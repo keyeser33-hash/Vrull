@@ -38,8 +38,8 @@ const CHECKED = '2026-11-15'
 
 /** Një burim i pranuar: kanali si në YouTube dhe autori me titull që e bën burim. */
 const source =
-  (channel: string, author: string) =>
-  (id: string, title: string, seconds: number): ExerciseVideo => ({ id, title, channel, author, seconds, startS: 0, checked: CHECKED })
+  (channel: string, author: string, checked = CHECKED) =>
+  (id: string, title: string, seconds: number): ExerciseVideo => ({ id, title, channel, author, seconds, startS: 0, checked })
 
 const nasm = source('National Academy of Sports Medicine (NASM)', 'NASM')
 const stoppani = source('Jim Stoppani, PhD', 'Jim Stoppani, PhD')
@@ -465,6 +465,76 @@ export const EXERCISE_VIDEOS: Record<string, ExerciseVideos> = {
   },
 }
 
+// Vala 3b (06.12.2026): ushtrimet e bibliotekës te shabllonet e programeve. Çdo video u hap në Chrome:
+// titulli, kanali, lengthSeconds dhe playableInEmbed nga ytInitialPlayerResponse, dhe përshkrimi kur titulli
+// nuk e thotë qartë ushtrimin.
+const CHECKED_3B = '2026-12-06'
+const nasm3b = source('National Academy of Sports Medicine (NASM)', 'NASM', CHECKED_3B)
+const stoppani3b = source('Jim Stoppani, PhD', 'Jim Stoppani, PhD', CHECKED_3B)
+const athleanX3b = source('ATHLEAN-X™', 'Jeff Cavaliere, MSPT, CSCS', CHECKED_3B)
+const squatU3b = source('Squat University', 'Dr. Aaron Horschig, DPT, CSCS', CHECKED_3B)
+
+/**
+ * Ushtrimet e shablloneve pa video nga një burim i pranuar (kërkimi në YouTube, 06.12.2026): te NASM, Jim
+ * Stoppani, ATHLEAN-X dhe Squat University nuk u gjet një video që tregon këtë ushtrim (Jimi e ka hip thrust-in
+ * vetëm për barkun). Reverse Flyes te biblioteka është varianti i pjerrët (kraharori mbi stol); video e NASM-it
+ * është e përkulur në këmbë, ndaj nuk u përdor. Linku i përdoruesit (§12) vlen edhe për to.
+ */
+export const LIBRARY_WITHOUT_VIDEO = ['Barbell_Hip_Thrust', 'Glute_Kickback', 'One-Legged_Cable_Kickback', 'Reverse_Flyes', 'Thigh_Abductor']
+
+/** Videot e ushtrimeve të bibliotekës që nuk janë te Shortcut to Size, sipas ID-së së bibliotekës. */
+export const LIBRARY_VIDEOS: Record<string, ExerciseVideos> = {
+  'Dumbbell_Bench_Press': { main: nasm3b('4_QuyfOCI5U', 'How to do a Dumbbell Bench Press', 15), more: [] },
+  // Varianti me shufër të lirë, jo me makinën Smith
+  'Smith_Machine_Incline_Bench_Press': { main: nasm3b('BjGLs6KGWUc', 'How to do a Incline Barbell Bench Press  | Proper Form & Technique | NASM', 24), more: [] },
+  'Pushups': { main: nasm3b('WDIpL0pjun0', 'How to do a Push-Up | Proper Form & Technique | NASM', 14), more: [] },
+  'Push-Ups_With_Feet_Elevated': { main: nasm3b('DBz85WuXqMk', 'How to do a Decline Push-Up  | Proper Form & Technique | NASM', 18), more: [] },
+  'Dips_-_Chest_Version': { main: athleanX3b('vi1-BOcj3cQ', 'Are You Doing Dips Properly? (AVOID MISTAKES!)', 303), more: [] },
+  // Varianti me kettlebell
+  'Dumbbell_Floor_Press': { main: nasm3b('yXstm050X84', 'How to do a Kettlebell Floor Press', 13), more: [] },
+  'Dumbbell_Bicep_Curl': { main: athleanX3b('yTWO2th-RIY', 'Stop Doing Dumbbell Bicep Curls Like This!', 271), more: [] },
+  'Hammer_Curls': { main: nasm3b('CFBZ4jN1CMI', 'How to do a Dumbbell Hammer Curl', 19), more: [] },
+  'Tricep_Dumbbell_Kickback': {
+    main: stoppani3b('lVTgoChNHzY', 'Triceps Kickback Benefits', 221),
+    more: [stoppani3b('F--adYlhM0k', 'Prone Dumbbell Triceps Kickback', 149)],
+  },
+  // NASM e tregon shtytjen me dumbbell mbi kokë; te programi bëhet ulur
+  'Seated_Dumbbell_Press': { main: nasm3b('MMjBnEBnZKM', 'How to do a Dumbbell Overhead Press', 11), more: [] },
+  'Standing_Military_Press': { main: nasm3b('cGnhixvC8uA', 'How to do a Barbell Overhead Press', 11), more: [] },
+  // Varianti me dumbbell, jo me kabllo
+  'Cable_Seated_Lateral_Raise': { main: nasm3b('XPPfnSEATJA', 'How to do a Dumbbell Lateral Raise', 18), more: [] },
+  'Face_Pull': { main: nasm3b('eTCBSFlCJ_s', 'How to do a Face Pull | Proper Form & Technique | NASM', 26), more: [] },
+  'Pullups': { main: nasm3b('9yVGh3XbJ34', 'How to do a Pull-Up | Proper Form & Technique | NASM', 20), more: [] },
+  'Band_Assisted_Pull-Up': { main: nasm3b('B_VkNQS5YLs', 'How to do a Band Assisted Pull-Up | Proper Form & Technique | NASM', 16), more: [] },
+  'Bent_Over_Barbell_Row': { main: nasm3b('bm0_q9bR_HA', 'How to do a Barbell Bent Over Row Pronated', 18), more: [] },
+  // Me një krah, me dorën tjetër te stoli ("pull back toward the armpit")
+  'One-Arm_Dumbbell_Row': { main: nasm3b('DmUX88nWClo', 'How to do a Supported Bent-Over Dumbbell Row', 16), more: [] },
+  'Barbell_Deadlift': { main: nasm3b('Z6gcRfPNcZo', 'How to Do a Barbell Deadlift | Proper Form & Technique | NASM', 16), more: [] },
+  'Sumo_Deadlift': {
+    main: squatU3b('FLbh7Di2KM8', 'The GREATEST Sumo Deadlift Tutorial ft. Ryan Baylark |#AskSquatU Show Ep. 41|', 409),
+    more: [stoppani3b('XgiSgoXUCyo', 'Sumo Deadlift vs Regular Deadlift by Jim Stoppani', 517)],
+  },
+  // Romanian deadlift me dumbbell: gjunjët pak më të përkulur se te stiff-legged
+  'Stiff-Legged_Dumbbell_Deadlift': { main: nasm3b('aa57T45iFSE', 'How to do a Dumbbell Romanian Deadlift | Proper Form & Technique | NASM', 30), more: [] },
+  // Ura pa shufër
+  'Barbell_Glute_Bridge': {
+    main: nasm3b('Z3cY3d3BBo4', 'How to do a Floor Bridge', 41),
+    more: [squatU3b('tl6xvm4-Qk0', 'How To Properly Perform The Glute Bridge |#AskSquatU Show Ep. 39|', 542)],
+  },
+  'Single_Leg_Glute_Bridge': { main: nasm3b('lHXShY-FivU', 'How to do a Single-Leg Floor Bridge', 35), more: [] },
+  // Dumbbell-ët te supet, jo anash
+  'Dumbbell_Squat': { main: nasm3b('hZI8Yy5elZs', 'How to do a Dumbbell Front Squat | Proper Form & Technique | NASM', 25), more: [] },
+  'Goblet_Squat': { main: nasm3b('nfX7IFK9UNI', 'How to do a Goblet Squat  | Proper Form & Technique | NASM', 29), more: [] },
+  'Front_Squat_Clean_Grip': { main: nasm3b('yr_8VuSqhmM', 'How to do a Barbell Front Squat with Clean Position', 11), more: [] },
+  // Varianti me këmbën e pasme mbi stol
+  'Split_Squat_with_Dumbbells': { main: nasm3b('hbw7hdyOpq0', 'How to do a Bulgarian Split Squat  | Proper Form & Technique | NASM', 21), more: [] },
+  // Lunge përpara, mbrapa dhe në ecje
+  'Dumbbell_Lunges': { main: stoppani3b('687kU4JuWio', '3 Types of Lunges', 168), more: [] },
+  'Barbell_Walking_Lunge': { main: stoppani3b('u9Dklt6z3FM', 'Walking Lunge by Jim Stoppani', 243), more: [] },
+  'Dumbbell_Step_Ups': { main: nasm3b('URHdW9js6DM', 'Understanding Proper Step Up Form and Technique', 63), more: [] },
+  'Dead_Bug': { main: nasm3b('bxn9FBrt4-A', 'How to do a Dead Bug | Proper Form & Technique | NASM', 30), more: [] },
+}
+
 export interface VideoKey {
   libraryId: string | null
   name: string
@@ -477,7 +547,7 @@ const BY_LIBRARY_ID = new Map(
 /** Videot e zgjedhura të ushtrimit, sipas ID-së së bibliotekës ose emrit; null kur nuk ka. */
 export function curatedVideos(exercise: VideoKey): ExerciseVideos | null {
   const id = (exercise.libraryId && BY_LIBRARY_ID.get(exercise.libraryId)) || exercise.name
-  return EXERCISE_VIDEOS[id] ?? null
+  return EXERCISE_VIDEOS[id] ?? (exercise.libraryId ? LIBRARY_VIDEOS[exercise.libraryId] : undefined) ?? null
 }
 
 /** Videoja që luan "Shiko videon": linku i përdoruesit (§12) zë vendin e të zgjedhurit. */

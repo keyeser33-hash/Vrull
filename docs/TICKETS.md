@@ -299,6 +299,19 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 3b · Udhëzuesit dhe videot e ushtrimeve të shablloneve
+
+Dega `claude/project-thread-zeu0h3`, si PR, version 0.40.0. Pa SQL dhe pa kod të ri UI: faqja e ushtrimit i lexon udhëzuesit dhe videot që ka. Procesi: `docs/agents/PLANI-UDHEZUESIT.md`.
+
+| Tiketi | Pjesa | Skedarët | Gjendja |
+|---|---|---|---|
+| W3-05 | Videot e 30 ushtrimeve të shablloneve (NASM, Jim Stoppani, ATHLEAN-X, Squat University), 5 pa video me arsyen | `program/exercise-videos.ts` (`LIBRARY_VIDEOS`, `LIBRARY_WITHOUT_VIDEO`) | Gati |
+| W3-06 | Udhëzuesit e 27 ushtrimeve në 6 grupe, të kontrolluar nga `vrull-reviewer`; 10 pa udhëzues me arsyen | `program/guides/lib-*.json`, `program/exercise-guide-data.ts` (`LIBRARY_WITHOUT_GUIDE`), `docs/research/guides/lib-*.md` | Gati |
+
+**Kontrolli i burimeve:** 12 P1 dhe rreth 20 P2. Barbell Glute Bridge pa udhëzues (asnjë burim me shufër), Reverse Flyes sipas ACE Incline Reverse Fly (varianti i bibliotekës) dhe pa videon e përkulur, Stiff-Legged Dumbbell Deadlift e thotë hapur se ndjek RDL-në e NASM-it; pohimet që burimi nuk i kishte u hoqën (lista te `docs/research/guides/lib-*.md` › Ndreqjet).
+
+**Mbetet:** një video e pranuar për Reverse Flyes (varianti i pjerrët) kur YouTube-i përgjigjet; udhëzuesit e 10 ushtrimeve kur del një burim i pranuar.
+
 ## Vala 3a · Seanca: superset-et, "Vetëm sot", kardio (V110–V112)
 
 Dega `claude/project-thread-zeu0h3`, si PR, version 0.39.0. Zgjedhjet e shijes i bëri Claude (çiftet e shablloneve, kardio pa kalori, "Vetëm sot" si parazgjedhje te ndërrimi) dhe ia tregon Andit pas lëshimit. SQL: migrimi `20261207100000_supersets_cardio.sql`, i ekzekutuar më 06.12.2026 me lidhësin e Supabase dhe i kontrolluar me SELECT (kolona `superset_group`, tabela `cardio_logs` me RLS, 4 politika si `water_logs`, trigger-i i `updated_at`).
