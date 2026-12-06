@@ -3,6 +3,7 @@ import { localDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
 import { FOOD_DAY_LEAD_MINUTES, foodDate, minutesInFoodDay } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
+import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence } from '@/nutrition/supplements'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
@@ -295,10 +296,12 @@ export async function planFoodId(store: LocalStore, food: string): Promise<strin
 
 async function templateFood(store: LocalStore, food: string) {
   const pdf = pdfKey(food)
-  const sourceId = pdf ? `${PDF_PREFIX}${pdf}` : `jim:${food}`
+  const vrull = vrullKey(food)
+  // Plani i Vrullit (V106): `vrull:<çelësi>` me vlerat e Listës së Vrullit.
+  const sourceId = pdf ? `${PDF_PREFIX}${pdf}` : vrull ? food : `jim:${food}`
   const [existing] = await store.where('foods', '[source+source_id]', ['template', sourceId])
   if (existing) return existing.id
-  const values = pdf ? PDF_FOODS[pdf] : JIM_FOODS[food as JimFoodKey]
+  const values = pdf ? PDF_FOODS[pdf] : vrull ? VRULL_FOODS[vrull] : JIM_FOODS[food as JimFoodKey]
   const row = await store.put('foods', {
     source: 'template',
     source_id: sourceId,

@@ -299,6 +299,17 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 2 · Ushqimi sipas qëllimit (V106–V109)
+
+Dega `claude/project-thread-zeu0h3`, si PR. Andi tha më 06.12.2026 "vazhdojme por mos ndalo me deri sa te kesh permfundurare cfo faqe dhje detaj" dhe "mos krijo varesi prej meje, dhe kur dicka nuk ecen merre ti vendimin": zgjedhjet e shijes (ushqimet e Planit të Vrullit) i bëri Claude dhe ia tregon pas lëshimit. Pa SQL (plani dhe baza te jsonb).
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W2-01 | Plani i Vrullit, baza e planit, regjistrimi dhe emrat | V106 | `nutrition/vrull-plan.ts`, `data/plan-base.ts`, `data/my-plan.ts`, `data/nutrition.ts`, `i18n/domain.ts` | Skeleti |
+| W2-02 | Plani im: kalimi te Plani i Vrullit, "Kthe planin bazë", hapat e parë ruajnë bazën, ikonat; suplementet sipas planit | V106, V109 | `routes/my-plan.tsx`, `routes/onboarding.tsx`, `data/supplements.ts`, `nutrition/supplements.ts` | |
+| W2-03 | Lista e blerjeve | V107 | `nutrition/shopping.ts`, `data/shopping.ts`, `routes/shopping-list.tsx` | |
+| W2-04 | Dita e ushqimit pas mesnate | V108 | `components/food/day-summary.tsx`, `i18n/areas/foodday.ts` | |
+
 ## Vala 1 · Programi për çdo nivel (V101–V105)
 
 Dega `claude/project-thread-zeu0h3`, si PR. Lista e programeve dhe 8 bordet u miratuan më 06.12.2026; rishikimi i pavarur i programeve kundër burimeve (ACSM 2009, Schoenfeld 2016/2017, Roberts 2020, Bell 2023, Coleman 2024) dha 15 vërejtje, të zbatuara te V101 dhe V105. SQL: `20261206120000_program_templates.sql` (kontrolli i `programs.template` pranon shabllonet e reja), ekzekutuar në Supabase dhe kontrolluar më 06.12.2026; rishikimi i kodit në tre akse e gjeti si P0.

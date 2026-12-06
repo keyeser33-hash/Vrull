@@ -3,13 +3,15 @@ import type { MealKey } from '@/nutrition/meals'
 import { jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
+import { VRULL_FOODS, vrullKey, vrullPlan } from '@/nutrition/vrull-plan'
+import { readPlanBase } from './plan-base'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
 // Plani im (V34, V2-E2-05): vaktet e përdoruesit për ditën e stërvitjes dhe të pushimit. Pa
 // ndryshime, plani i Jimit i shkallëzuar te objektivat e ditës (`scalePlan`); ndryshimi i parë e
 // ruan gjithë ditën te `meal_templates` (një rresht për vakt, artikujt si jsonb), që vaktet e tjera
-// të mos lëvizin më vetë. "Kthe planin e Jimit" i heq rreshtat.
+// të mos lëvizin më vetë. "Kthe planin bazë" i heq rreshtat; baza është Plani i Vrullit ose i Jimit (V106).
 
 export const MY_PLAN = 'my_plan'
 
@@ -27,10 +29,12 @@ export interface MyPlanMeal {
 
 const isJimKey = (food: string): food is JimFoodKey => Object.hasOwn(JIM_FOODS, food)
 
-/** Emri dhe burimi i një artikulli të shabllonit: i Jimit ose i zëvendësimeve të PDF-së. */
+/** Emri dhe burimi i një artikulli të shabllonit: i Jimit, i zëvendësimeve të PDF-së ose i Planit të Vrullit. */
 function withName(item: PlanItem): MyPlanItem {
   const pdf = pdfKey(item.food)
   if (pdf) return { ...item, name: PDF_FOODS[pdf].name, sourceId: item.food }
+  const vrull = vrullKey(item.food)
+  if (vrull) return { ...item, name: VRULL_FOODS[vrull].name, sourceId: item.food }
   return { ...item, name: isJimKey(item.food) ? JIM_FOODS[item.food].name : item.food, sourceId: isJimKey(item.food) ? `jim:${item.food}` : null }
 }
 
@@ -45,15 +49,19 @@ function itemsOf(row: LocalRow): MyPlanItem[] {
   return Array.isArray(row.items) ? (row.items as MyPlanItem[]).filter((item) => typeof item?.food === 'string' && typeof item?.grams === 'number') : []
 }
 
-/** Vaktet e planit për një lloj dite; `custom` kur përdoruesi e ka ndryshuar. */
+/**
+ * Vaktet e planit për një lloj dite; `custom` kur përdoruesi e ka ndryshuar. Pa ndryshime: me objektivat personale
+ * (`targets`) baza e zgjedhur (V106) e shkallëzuar; pa to ("Plani i Jimit" te objektivat), vaktet e Jimit siç janë.
+ */
 export async function myPlan(store: LocalStore, dayType: DayType, meals: readonly MealKey[], targets: Macros | null): Promise<{ meals: MyPlanMeal[]; custom: boolean }> {
   const rows = await rowsFor(store, dayType)
   if (rows.length > 0) {
     const byMeal = new Map(rows.map((row) => [row.meal as MealKey, itemsOf(row)]))
     return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal) ?? [] })), custom: true }
   }
-  const base = jimPlan(meals)
-  return { meals: named(targets ? scalePlan(base, targets).meals : base), custom: false }
+  if (!targets) return { meals: named(jimPlan(meals)), custom: false }
+  const base = (await readPlanBase(store)) === 'vrull' ? vrullPlan(meals) : jimPlan(meals)
+  return { meals: named(scalePlan(base, targets).meals), custom: false }
 }
 
 export const myPlanTotals = (meals: readonly MyPlanMeal[]): Macros => planTotals(meals)
