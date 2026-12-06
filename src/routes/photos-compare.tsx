@@ -129,7 +129,7 @@ export function PhotosComparePage() {
           <SidePhoto key={side.date} i18n={i18n} pose={pair.pose} side={side} withYear={withYear} />
         ))}
       </section>
-      <BeforeAfter key={`${pair.pose}|${pair.before.date}|${pair.after.date}`} pose={pair.pose} before={pair.before} after={pair.after} withYear={withYear} />
+      <BeforeAfter key={`${pair.pose}|${pair.before.date}|${pair.after.date}`} before={pair.before} after={pair.after} withYear={withYear} />
     </div>
   )
 }
@@ -155,12 +155,11 @@ function SidePhoto({ i18n, pose, side, withYear }: { i18n: I18n; pose: Pose; sid
  * "Para · Pas": fotoja e parë poshtë, e dyta sipër e prerë nga e majta deri te kufiri. Rrëshqitësi (input range,
  * 44 px) e lëviz kufirin; majtas tij del fotoja e parë, djathtas e dyta.
  */
-function BeforeAfter({ pose, before, after, withYear }: { pose: Pose; before: ComparedPhoto; after: ComparedPhoto; withYear: boolean }) {
+function BeforeAfter({ before, after, withYear }: { before: ComparedPhoto; after: ComparedPhoto; withYear: boolean }) {
   const i18n = useI18n()
   const { t } = i18n
   const [edge, setEdge] = useState(50)
   const id = useId()
-  const poseName = t(`photos.pose.${pose}`)
   const beforeDate = dateText(i18n, before.date, withYear)
   const afterDate = dateText(i18n, after.date, withYear)
   return (
@@ -169,9 +168,9 @@ function BeforeAfter({ pose, before, after, withYear }: { pose: Pose; before: Co
         {t('compare.overlay')}
       </h2>
       <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-surface-2">
-        <Photo photo={before.photo} alt={t('compare.photoAlt', { pose: poseName, date: beforeDate })} className="absolute inset-0 size-full" />
+        <Photo photo={before.photo} alt="" className="absolute inset-0 size-full" />
         <div data-testid="compare-after" className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${edge}%)` }}>
-          <Photo photo={after.photo} alt={t('compare.photoAlt', { pose: poseName, date: afterDate })} className="size-full" />
+          <Photo photo={after.photo} alt="" className="size-full" />
         </div>
         <span aria-hidden className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-on-ink" style={{ left: `${edge}%` }} />
         <span aria-hidden className="absolute top-2 left-2 rounded-sm bg-scrim px-2 py-1 text-xs leading-4 font-semibold text-on-ink tabular-nums">

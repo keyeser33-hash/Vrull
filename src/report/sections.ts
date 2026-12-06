@@ -1,5 +1,5 @@
 import type { I18n } from '@/i18n'
-import { formatWeight, formatWeightNumber, weightUnit } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, fromKg, weightUnit } from '@/lib/weight-unit'
 import { metricByKey } from '@/progress/metrics'
 import type { MonthReport } from './month'
 
@@ -33,10 +33,10 @@ export interface ReportSection {
 type Texts = Pick<I18n, 't' | 'fmt'>
 
 const atNoon = (date: string) => new Date(`${date}T12:00:00`)
-/** Ndryshimi me shenjë ("+2,7 kg", "−1,2 kg"); zero kur nuk ndryshon në shifrën e treguar. */
+/** Ndryshimi me shenjë ("+2,7 kg", "−1,2 kg"), në njësinë e treguar: shenja vjen nga vlera e rrumbullakosur me hapin 0,1; zero kur nuk ndryshon në shifrën e treguar. */
 const signed = (delta: number, text: (value: number) => string) => {
   const rounded = Math.round(delta * 10) / 10
-  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${text(Math.abs(delta))}`
+  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${text(Math.abs(rounded))}`
 }
 
 /** "Nëntori" / "November". */
@@ -60,6 +60,8 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
   const { t, fmt } = i18n
   const unit = weightUnit.get()
   const weight = (kg: number) => formatWeight(fmt, kg, unit, { maxDigits: 1 })
+  /** Vlera tashmë në njësinë e treguar. */
+  const shown = (value: number) => fmt.unit(value, unit, { maxDigits: 1 })
   const weightNumber = (kg: number) => formatWeightNumber(fmt, kg, unit, { maxDigits: 1 })
   const percent = (value: number) => `${fmt.number(value)}%`
   const sections: ReportSection[] = []
@@ -81,12 +83,12 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       ],
       rowsTitle: training.lifts.length > 0 ? t('report.lifts') : undefined,
       rows: training.lifts.map((lift) => {
-        const delta = lift.endKg - lift.startKg
-        const same = Math.abs(delta) < 0.05
+        const delta = fromKg(lift.endKg - lift.startKg, unit)
+        const same = Math.round(delta * 10) === 0
         return {
           name: lift.name,
           value: same ? weight(lift.endKg) : `${weightNumber(lift.startKg)} → ${weight(lift.endKg)}`,
-          detail: same ? t('report.liftSets', { count: lift.sets }) : t('report.liftChange', { count: lift.sets, change: signed(delta, weight) }),
+          detail: same ? t('report.liftSets', { count: lift.sets }) : t('report.liftChange', { count: lift.sets, change: signed(delta, shown) }),
         }
       }),
     })
@@ -100,7 +102,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
         stats.push(
           { value: weight(first.averageKg), label: t('report.weightFirst') },
           { value: weight(last.averageKg), label: t('report.weightLast') },
-          { value: signed(last.averageKg - first.averageKg, weight), label: t('report.weightChange') },
+          { value: signed(fromKg(last.averageKg - first.averageKg, unit), shown), label: t('report.weightChange') },
         )
       } else stats.push({ value: weight(first.averageKg), label: t('report.weightWeek') })
     }

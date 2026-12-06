@@ -88,11 +88,22 @@ export function HabitSheet({ habit, count, onClose }: { habit: Habit | null; cou
   const [days, setDays] = useState<number[]>(habit?.days ?? [...ALL_DAYS])
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  // Gabimi i emrit del vetëm pasi përdoruesi ka shkruar ose ka provuar ruajtjen (jo sapo hapet fleta bosh).
+  const [touched, setTouched] = useState(false)
+  const [rejected, setRejected] = useState(false)
   const valid = validateHabit({ name, days }) !== null
   const full = !habit && count >= MAX_HABITS
+  // Fleta mbyllet vetëm kur puna u krye; null/false (kufiri 6, vlerë e pavlefshme) e lë të hapur me mesazhin.
   const finish = (work: Promise<unknown>) => {
     setBusy(true)
-    void work.then(onClose).finally(() => setBusy(false))
+    void work
+      .then((result) => {
+        if (result === null || result === false) {
+          setTouched(true)
+          setRejected(true)
+        } else onClose()
+      })
+      .finally(() => setBusy(false))
   }
   const save = () => finish(habit ? updateHabit(store, habit.id, { name, days }) : addHabit(store, { name, days }))
   return (
@@ -101,8 +112,8 @@ export function HabitSheet({ habit, count, onClose }: { habit: Habit | null; cou
       onClose={onClose}
       footer={
         <div className="flex flex-col gap-2">
-          {!valid ? <p className="type-caption text-danger">{t('habits.sheet.invalid')}</p> : null}
-          {full ? <p className="type-caption text-muted-foreground">{t('habits.limit', { count: MAX_HABITS })}</p> : null}
+          {(!valid && touched) || (rejected && habit) ? <p className="type-caption text-danger">{t('habits.sheet.invalid', { max: MAX_NAME })}</p> : null}
+          {full || (rejected && !habit) ? <p className="type-caption text-muted-foreground">{t('habits.limit', { count: MAX_HABITS })}</p> : null}
           <Button variant="primary" size="lg" className="w-full" disabled={!valid || busy || full} onClick={save}>
             {t('habits.sheet.save')}
           </Button>
@@ -119,13 +130,20 @@ export function HabitSheet({ habit, count, onClose }: { habit: Habit | null; cou
     >
       <label className="flex shrink-0 flex-col gap-1.5">
         <span className="type-caption text-muted-foreground">{t('habits.sheet.name')}</span>
-        <input value={name} maxLength={MAX_NAME + 10} autoComplete="off" placeholder={t('habits.sheet.namePlaceholder')} onChange={(event) => setName(event.currentTarget.value)} className={inputClass} />
+        <input value={name} maxLength={MAX_NAME} autoComplete="off" placeholder={t('habits.sheet.namePlaceholder')} onChange={(event) => {
+            setTouched(true)
+            setRejected(false)
+            setName(event.currentTarget.value)
+          }} className={inputClass} />
       </label>
       <div className="flex shrink-0 flex-col gap-1.5">
         <span id="habit-days" className="type-caption text-muted-foreground">
           {t('habits.sheet.days')}
         </span>
-        <DayPicker value={days} onChange={setDays} labelledBy="habit-days" />
+        <DayPicker value={days} onChange={(next) => {
+            setTouched(true)
+            setDays(next)
+          }} labelledBy="habit-days" />
       </div>
       {!habit && count === 0 ? <Examples onAdded={onClose} /> : null}
     </Sheet>
@@ -135,6 +153,18 @@ export function HabitSheet({ habit, count, onClose }: { habit: Habit | null; cou
 /** Katër shembuj, çdo ditë: një prekje e shton zakonin dhe e mbyll fletën. */
 export function Examples({ onAdded }: { onAdded?: () => void }) {
   const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const add = async (name: string) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      // Pa dublikat: i njëjti emër aktiv nuk shtohet dy herë.
+      if ((await activeHabits(store)).some((habit) => habit.name === name)) return
+      if ((await addHabit(store, { name, days: [...ALL_DAYS] })) !== null) onAdded?.()
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <div className="flex shrink-0 flex-col gap-2">
       <h3 className="type-label text-muted-foreground">{t('habits.examples.title')}</h3>
@@ -143,7 +173,8 @@ export function Examples({ onAdded }: { onAdded?: () => void }) {
           <button
             key={key}
             type="button"
-            onClick={() => void addHabit(store, { name: t(`habits.example.${key}`), days: [...ALL_DAYS] }).then(() => onAdded?.())}
+            disabled={busy}
+            onClick={() => void add(t(`habits.example.${key}`))}
             className="min-h-11 rounded-pill border border-subtle bg-surface px-3.5 text-[15px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             {t(`habits.example.${key}`)}

@@ -146,8 +146,10 @@ describe('Krahaso fotot', () => {
     fireEvent.change(slider, { target: { value: '20' } })
     expect(slider).toHaveAttribute('aria-valuetext', '80% e fotos së dytë')
     expect(within(overlay).getByTestId('compare-after')).toHaveStyle({ clipPath: 'inset(0 0 0 20%)' })
-    expect(await within(overlay).findByRole('img', { name: 'Para, 5 tetor' })).toBeInTheDocument()
-    expect(await within(overlay).findByRole('img', { name: 'Para, 1 dhjetor' })).toBeInTheDocument()
+    // Të njëjtat dy foto lexohen tashmë te krah-për-krah: këtu `alt=""`, që lexuesi i ekranit të mos i lexojë dy herë.
+    await waitFor(() => expect(overlay.querySelectorAll('img')).toHaveLength(2))
+    for (const image of overlay.querySelectorAll('img')) expect(image).toHaveAttribute('alt', '')
+    expect(within(overlay).queryByRole('img', { name: /Para, / })).toBeNull()
   })
 
   it('dy poza me dy data: zgjedhja e pozës nis nga data e parë dhe e fundit e saj', async () => {
@@ -182,7 +184,7 @@ describe('Krahaso fotot', () => {
     expect(captions(sides)).toEqual(['5 October' + nb('185.2 lb that week'), '1 December' + nb('177.5 lb that week')])
     const overlay = screen.getByRole('region', { name: 'Before · After' })
     expect(within(overlay).getByRole('slider', { name: 'How much of the second photo shows' })).toHaveAttribute('aria-valuetext', '50% of the second photo')
-    expect(await within(overlay).findByRole('img', { name: 'Front, 5 October' })).toBeInTheDocument()
+    await waitFor(() => expect(overlay.querySelectorAll('img')).toHaveLength(2))
     expect(document.body.textContent).not.toMatch(/[ëç]/)
   })
 })
