@@ -138,20 +138,35 @@ describe('Objektivat', () => {
     const { readTargetsProfile } = await import('@/data/targets-profile')
     expect(await readTargetsProfile(data.store)).toMatchObject({ choice: 'jim', sex: 'male', heightCm: 185 })
 
-    const { readPlanBase, savePlanBase } = await import('@/data/plan-base')
-    await savePlanBase(data.store, 'jim')
+    const { readPlanBase, savedPlanBase } = await import('@/data/plan-base')
+    // Baza pa vlerë (llogari e vjetër ose "Plani i Jimit" te hapat e parë).
+    const clearBase = async () => {
+      const [row] = await data.store.all('user_settings')
+      const reminders = Object.fromEntries(Object.entries((row.reminders ?? {}) as Record<string, unknown>).filter(([key]) => key !== 'plan_base'))
+      await data.store.put('user_settings', { id: row.id, reminders })
+    }
+    await clearBase()
     await user.click(screen.getByRole('radio', { name: 'Të miat' }))
     expect(await screen.findByRole('radio', { name: /^Ulur/ })).toHaveAttribute('aria-checked', 'true')
-    // Nga "Plani i Jimit" te "Të miat" pa ndryshime te Plani im: baza bëhet 'vrull'.
+    // Kalimi i parë nga "Plani i Jimit" te "Të miat" pa ndryshime te Plani im: baza bëhet 'vrull'.
     await vi.waitFor(async () => expect(await readPlanBase(data.store)).toBe('vrull'))
-    // Me ndryshime te Plani im baza nuk preket.
-    await savePlanBase(data.store, 'jim')
-    await data.store.put('meal_templates', { name: 'my_plan', meal: 'lunch', day_type: 'training', items: [], position: 0 })
+    // Llogari e vjetër me objektivat personale (baza pa vlerë): "Plani i Jimit" e ngul 'jim', dhe kthimi te
+    // "Të miat" nuk e ndryshon vetë (V106).
+    await clearBase()
     await user.click(screen.getByRole('radio', { name: 'Plani i Jimit' }))
     await screen.findByText('3 700')
+    await vi.waitFor(async () => expect(await savedPlanBase(data.store)).toBe('jim'))
     await user.click(screen.getByRole('radio', { name: 'Të miat' }))
     await screen.findByRole('radio', { name: /^Ulur/ })
     expect(await readPlanBase(data.store)).toBe('jim')
+    // Me ndryshime te Plani im baza nuk preket, edhe pa vlerë.
+    await user.click(screen.getByRole('radio', { name: 'Plani i Jimit' }))
+    await screen.findByText('3 700')
+    await clearBase()
+    await data.store.put('meal_templates', { name: 'my_plan', meal: 'lunch', day_type: 'training', items: [], position: 0 })
+    await user.click(screen.getByRole('radio', { name: 'Të miat' }))
+    await screen.findByRole('radio', { name: /^Ulur/ })
+    expect(await savedPlanBase(data.store)).toBeNull()
     for (const row of await data.store.all('meal_templates')) await data.store.remove('meal_templates', row.id)
     expect(within(screen.getByRole('region', { name: 'Objektivat' })).getByText('2 930')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /^Ulur/ })).toHaveAttribute('aria-checked', 'true')

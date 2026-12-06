@@ -7,6 +7,7 @@ import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence } from '@/nutrition/supplements'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
+import { naturalId } from './natural-id'
 import { readProfile } from './profile'
 import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
@@ -302,7 +303,11 @@ async function templateFood(store: LocalStore, food: string) {
   const [existing] = await store.where('foods', '[source+source_id]', ['template', sourceId])
   if (existing) return existing.id
   const values = pdf ? PDF_FOODS[pdf] : vrull ? VRULL_FOODS[vrull] : JIM_FOODS[food as JimFoodKey]
+  // Id nga çelësi natyror (përdoruesi, burimi, çelësi): dy telefona që regjistrojnë të njëjtin artikull pa u sinkronizuar
+  // shkruajnë të njëjtin rresht, që `foods_source_unique` i serverit të mos refuzojë të dytin (MESIMET › id natyrore).
+  const userId = store.userId()
   const row = await store.put('foods', {
+    ...(userId ? { id: await naturalId(['foods', userId, 'template', sourceId]) } : {}),
     source: 'template',
     source_id: sourceId,
     name: values.name,
@@ -310,7 +315,7 @@ async function templateFood(store: LocalStore, food: string) {
     protein_g: values.proteinG,
     carbs_g: values.carbsG,
     fat_g: values.fatG,
-  })
+  }, { revive: true })
   return row.id
 }
 

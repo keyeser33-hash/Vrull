@@ -310,6 +310,8 @@ Dega `claude/project-thread-zeu0h3`, si PR. Andi tha më 06.12.2026 "vazhdojme p
 | W2-03 | Lista e blerjeve | V107 | `nutrition/shopping.ts`, `data/shopping.ts`, `routes/shopping-list.tsx` | Gati |
 | W2-04 | Dita e ushqimit pas mesnate | V108 | `components/food/day-summary.tsx`, `i18n/areas/foodday.ts` | Gati |
 
+**Rishikimi në tri akse (Standards, Spec, Adversarial):** 0 P0, 0 P1. Të rregulluara: baza e llogarive të vjetra që kalonte vetë te Vrulli (P2, `savedPlanBase`/`pinPlanBase`), id natyrore për ushqimet e planit (P2), ndihmësit e datave të kopjuar (P2), "E mora" 7 ditë nga shënimi (P3), suplementet dy herë në hapat e parë (P3), radha e listës në anglisht, ora me `fmt.time`, anglishtja "common local foods", teksti i papërdorur, shënimi i Vrullit pa objektiva. Mbeten për Valën 4 (sinkronizimi në dy telefona): `user_settings.reminders` jsonb fiton i tëri me rreshtin më të ri, ndaj `plan_base` (si `training_profile`) mund të humbasë kur dy telefona shkruajnë pa u sinkronizuar. Mbeten të vogla: suplementet kthehen kur fshihen të gjitha (si më parë), ndërrimi i bazës në tre shkrime, buka e Jimit dhe e Vrullit në dy rreshta.
+
 ## Vala 1 · Programi për çdo nivel (V101–V105)
 
 Dega `claude/project-thread-zeu0h3`, si PR. Lista e programeve dhe 8 bordet u miratuan më 06.12.2026; rishikimi i pavarur i programeve kundër burimeve (ACSM 2009, Schoenfeld 2016/2017, Roberts 2020, Bell 2023, Coleman 2024) dha 15 vërejtje, të zbatuara te V101 dhe V105. SQL: `20261206120000_program_templates.sql` (kontrolli i `programs.template` pranon shabllonet e reja), ekzekutuar në Supabase dhe kontrolluar më 06.12.2026; rishikimi i kodit në tre akse e gjeti si P0.

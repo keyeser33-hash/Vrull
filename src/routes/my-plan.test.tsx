@@ -229,19 +229,20 @@ describe('Plani im', () => {
   it('në anglisht: karta, konfirmimi dhe "Back to the base plan" me bazë të Vrullit', async () => {
     language.set('en')
     const user = userEvent.setup()
-    await renderPage()
     const { saveMyPlanMeal, myPlan } = await import('@/data/my-plan')
     const keys = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime', 'pre_workout', 'post_workout'] as const
     const plan = await myPlan(data.store, 'training', keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
+    // Ndryshimi para hapjes, që karta të dalë me ndryshimet që në vizatimin e parë (pa garë me rivizatimin).
     await saveMyPlanMeal(data.store, 'training', plan.meals, 'lunch', [])
+    await renderPage()
     const card = await screen.findByRole('region', { name: 'Vrull plan' })
-    expect(card).toHaveTextContent('Everyday foods from here, in the amounts for your targets')
+    expect(card).toHaveTextContent('Common local foods, in the amounts for your targets')
     await user.click(within(card).getByRole('button', { name: 'Switch to the Vrull plan' }))
     const sheet = await screen.findByRole('dialog', { name: 'Your changes to the plan are removed' })
     await user.click(within(sheet).getByRole('button', { name: 'Switch' }))
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByRole('button', { name: 'Back to Jim’s plan' })).toBeInTheDocument()
-    expect(screen.getByText(/^From the Vrull plan, with everyday foods/)).toBeInTheDocument()
+    expect(screen.getByText(/^From the Vrull plan, with common local foods/)).toBeInTheDocument()
     // Pas një ndryshimi të ri me bazë 'vrull': "Back to the base plan".
     const next = await myPlan(data.store, 'training', keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
     await saveMyPlanMeal(data.store, 'training', next.meals, 'lunch', [])

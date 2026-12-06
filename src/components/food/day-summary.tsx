@@ -61,7 +61,7 @@ export function FoodHeader({ day, today, lateUntil, onGo }: { day?: NutritionDay
           </button>
         </div>
       ) : null}
-      {late ? <p className="type-caption text-muted-foreground tabular-nums">{t('foodday.lateNightNote', { time: lateUntil })}</p> : null}
+      {late ? <p className="type-caption text-muted-foreground tabular-nums">{t('foodday.lateNightNote', { time: fmt.time(new Date(`2000-01-01T${lateUntil}:00`)) })}</p> : null}
     </header>
   )
 }

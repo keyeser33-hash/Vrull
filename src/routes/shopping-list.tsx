@@ -37,8 +37,8 @@ export function ShoppingListPage() {
 }
 
 function ShoppingBody({ data }: { data: ShoppingData }) {
-  const { t, fmt } = useI18n()
-  const [checked, setChecked] = useState(() => loadChecked(data.week))
+  const { t, fmt, lang } = useI18n()
+  const [checked, setChecked] = useState(() => loadChecked(data.start))
   const [status, setStatus] = useState<'copied' | 'failed' | null>(null)
 
   const amountText = (line: ShoppingLine) => {
@@ -52,7 +52,7 @@ function ShoppingBody({ data }: { data: ShoppingData }) {
     const next = new Set(checked)
     if (!next.delete(food)) next.add(food)
     setChecked(next)
-    saveChecked(data.week, next)
+    saveChecked(data.start, next)
   }
   const share = async () => {
     setStatus(null)
@@ -80,7 +80,9 @@ function ShoppingBody({ data }: { data: ShoppingData }) {
           const lines = data.lines.filter((line) => line.aisle === aisle)
           if (lines.length === 0) return null
           // Të marrat zbresin në fund të grupit; brenda secilës pjesë radha e listës mbetet.
-          const ordered = [...lines.filter((line) => !checked.has(line.food)), ...lines.filter((line) => checked.has(line.food))]
+          // Radha alfabetike sipas emrit në gjuhën e ekranit.
+          const sorted = [...lines].sort((a, b) => nameOf(a).localeCompare(nameOf(b), lang))
+          const ordered = [...sorted.filter((line) => !checked.has(line.food)), ...sorted.filter((line) => checked.has(line.food))]
           return (
             <Group key={aisle} title={t(`shopping.aisle.${aisle}`)}>
               {ordered.map((line) => {
@@ -93,7 +95,7 @@ function ShoppingBody({ data }: { data: ShoppingData }) {
                       <span className={cn('type-body-strong', done && 'line-through')}>{nameOf(line)}</span>
                       <span className="type-caption text-muted-foreground tabular-nums">{amountText(line)}</span>
                     </span>
-                    <input type="checkbox" role="checkbox" checked={done} onChange={() => toggle(line.food)} aria-label={t('shopping.got', { name: nameOf(line) })} className="peer sr-only" />
+                    <input type="checkbox" checked={done} onChange={() => toggle(line.food)} aria-label={t('shopping.got', { name: nameOf(line) })} className="peer sr-only" />
                     <span aria-hidden className="flex size-11 shrink-0 items-center justify-center">
                       <span className={cn('flex size-6 items-center justify-center rounded-sm border-2', done ? 'border-foreground bg-foreground text-background' : 'border-muted-foreground')}>
                         {done ? <Icon name="zgjedhur" size={16} /> : null}

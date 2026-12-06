@@ -10,12 +10,17 @@ export type PlanBase = 'vrull' | 'jim'
 
 const KEY = 'plan_base'
 
-const parse = (raw: unknown): PlanBase => {
+const parse = (raw: unknown): PlanBase | null => {
   const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>)[KEY] : null
-  return value === 'vrull' ? 'vrull' : 'jim'
+  return value === 'vrull' || value === 'jim' ? value : null
 }
 
 export async function readPlanBase(store: LocalStore): Promise<PlanBase> {
+  return (await savedPlanBase(store)) ?? 'jim'
+}
+
+/** Baza e ruajtur, ose null kur askush s'e ka zgjedhur ende (llogari e vjetër ose "Plani i Jimit" te hapat e parë). */
+export async function savedPlanBase(store: LocalStore): Promise<PlanBase | null> {
   return parse((await settingsRow(store))?.reminders)
 }
 

@@ -1,6 +1,7 @@
 import { createDatabase } from './db'
 import { logTemplateMeal, nutritionDay } from './nutrition'
-import { readPlanBase, savePlanBase } from './plan-base'
+import { adoptVrullBase, pinPlanBase } from './my-plan'
+import { readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { EMPTY_TARGETS_PROFILE, saveTargetsProfile } from './targets-profile'
@@ -25,6 +26,20 @@ describe('baza e Planit tim', () => {
     const store = await setup()
     expect(await readPlanBase(store)).toBe('jim')
     expect(await lunchFoods(store)).toContain('tuna')
+  })
+
+  it('kalimi i parë te "Të miat" zgjedh Vrullin vetëm kur baza s\'është ruajtur; e nguli ndalon kalimin', async () => {
+    const store = await setup()
+    expect(await savedPlanBase(store)).toBeNull()
+    await pinPlanBase(store)
+    expect(await savedPlanBase(store)).toBe('jim')
+    await adoptVrullBase(store)
+    expect(await readPlanBase(store)).toBe('jim')
+    const fresh = await setup()
+    await adoptVrullBase(fresh)
+    expect(await readPlanBase(fresh)).toBe('vrull')
+    await pinPlanBase(fresh)
+    expect(await savedPlanBase(fresh)).toBe('vrull')
   })
 
   it('Plani i Vrullit me objektivat personale: ushqime të Listës, dita te objektivat', async () => {

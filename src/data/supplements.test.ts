@@ -54,6 +54,13 @@ describe('lista fillestare sipas objektivave (V109)', () => {
     expect(await noChoice.all('supplements')).toHaveLength(0)
   })
 
+  it('dy thirrje njëkohësisht (nisja dhe hapat e parë) e shtojnë listën një herë', async () => {
+    const store = await fresh()
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'female', heightCm: 165, activity: 'light', goal: 'lose' }, '2026-12-01')
+    await Promise.all([ensureSupplements(store), ensureSupplements(store)])
+    expect(await store.all('supplements')).toHaveLength(3)
+  })
+
   it('llogaritë që kanë suplemente nuk preken', async () => {
     const store = await fresh()
     await store.put('supplements', { name: 'Kreatinë', dose_amount: 5, dose_unit: 'g', timing: ['post_workout'], enabled: false, position: 0 })

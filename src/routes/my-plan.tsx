@@ -55,7 +55,8 @@ export function MyPlanPage() {
   const { day, base, custom } = data
   // Baza vlen vetëm me objektivat personale (V106); me "Plani i Jimit" te objektivat asgjë nga kalimi nuk del.
   const personal = day.targetsSource === 'personal'
-  const vrullBase = personal && base === 'vrull'
+  // Pa objektiva (pa peshë) plani mbetet i Jimit edhe me bazën e Vrullit, ndaj shënimi i Vrullit nuk del.
+  const vrullBase = personal && base === 'vrull' && day.targets !== null
   const open = (next: Record<string, string>) => setParams({ ...Object.fromEntries(params), ...next })
   const opened = day.meals.find((entry) => entry.meal === params.get('vakti'))
 

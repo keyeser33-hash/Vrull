@@ -1,4 +1,4 @@
-import { localDate } from '@/lib/calendar'
+import { shiftDate } from '@/lib/calendar'
 import { safeStorage } from '@/lib/safe-storage'
 import { type ShoppingLine, type ShopItem, shoppingList } from '@/nutrition/shopping'
 import type { DayType } from '@/nutrition/targets'
@@ -8,7 +8,9 @@ import type { LocalStore } from './store'
 
 // Lista e blerjeve (V107): Plani im për 7 ditët që vijnë nga dita e ushqimit e sotme, e grupuar sipas dyqanit.
 // Çdo lloj dite lexohet si e lexon ekrani i Planit tim (`nutritionDay`: baza e zgjedhur me objektivat personale,
-// ndryshimet e përdoruesit). Shenjat "E mora" ruhen vetëm në telefon, për javën (e hëna), dhe pastrohen kur kalon java.
+// ndryshimet e përdoruesit). Sasitë vijnë nga dita e parë e secilit lloj, shumëzuar me ditët e atij lloji (vaktet e
+// kapërcyera dhe oraret sipas datës nuk hyjnë). Shenjat "E mora" ruhen vetëm në telefon, me datën kur u shënuan, dhe
+// mbeten 7 ditë: blerja e së dielës nuk zhduket të hënën.
 
 export const SHOPPING_DAYS = 7
 
@@ -17,25 +19,14 @@ export interface ShoppingData {
   /** Sa nga 7 ditët janë stërvitje dhe sa pushim. */
   training: number
   rest: number
-  /** E hëna e javës së ditës së ushqimit (çelësi i shenjave "E mora"). */
-  week: string
-}
-
-const addDays = (date: string, days: number) => {
-  const [year, month, day] = date.split('-').map(Number)
-  return localDate(new Date(year, month - 1, day + days))
-}
-
-/** E hëna e javës që përmban datën. */
-export function mondayOf(date: string): string {
-  const [year, month, day] = date.split('-').map(Number)
-  return addDays(date, -((new Date(year, month - 1, day).getDay() + 6) % 7))
+  /** Dita e ushqimit e sotme, dita e parë e listës (ora e shenjave "E mora"). */
+  start: string
 }
 
 export async function shoppingData(store: LocalStore): Promise<ShoppingData> {
   const now = store.now()
   const [start, schedule] = await Promise.all([currentFoodDate(store, now), readSchedule(store)])
-  const dates = Array.from({ length: SHOPPING_DAYS }, (_, index) => addDays(start, index))
+  const dates = Array.from({ length: SHOPPING_DAYS }, (_, index) => shiftDate(start, index))
   const week: DayType[] = []
   const firstOf = new Map<DayType, string>()
   for (const date of dates) {
@@ -52,24 +43,42 @@ export async function shoppingData(store: LocalStore): Promise<ShoppingData> {
     lines: shoppingList(plans, week),
     training: week.filter((type) => type === 'training').length,
     rest: week.filter((type) => type === 'rest').length,
-    week: mondayOf(start),
+    start,
   }
 }
 
 const CHECKED_KEY = 'vrull.shopping.checked'
 
-/** Shenjat "E mora" të javës; një javë tjetër nga ajo e ruajtura i pastron. */
-export function loadChecked(week: string, storage: Pick<Storage, 'getItem' | 'removeItem'> = safeStorage): Set<string> {
+/** Sa ditë mbetet një shenjë "E mora": një javë nga dita kur u shënua. */
+export const CHECKED_DAYS = 7
+
+type Stored = Record<string, string>
+
+const readStored = (storage: Pick<Storage, 'getItem'>): Stored => {
   try {
-    const stored = JSON.parse(storage.getItem(CHECKED_KEY) ?? 'null') as { week?: unknown; foods?: unknown } | null
-    if (stored?.week === week && Array.isArray(stored.foods)) return new Set(stored.foods.filter((food): food is string => typeof food === 'string'))
+    const stored = JSON.parse(storage.getItem(CHECKED_KEY) ?? 'null') as { foods?: unknown } | null
+    const foods = stored?.foods
+    if (!foods || typeof foods !== 'object' || Array.isArray(foods)) return {}
+    return Object.fromEntries(Object.entries(foods).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry[1])))
   } catch {
-    // Vlera e dëmtuar trajtohet si pa shenja.
+    // Vlera e dëmtuar (ose forma e vjetër me javën) trajtohet si pa shenja.
+    return {}
   }
-  storage.removeItem(CHECKED_KEY)
-  return new Set()
 }
 
-export function saveChecked(week: string, foods: ReadonlySet<string>, storage: Pick<Storage, 'setItem'> = safeStorage) {
-  storage.setItem(CHECKED_KEY, JSON.stringify({ week, foods: [...foods] }))
+const fresh = (stored: Stored, today: string) => Object.fromEntries(Object.entries(stored).filter(([, date]) => date <= today && date > shiftDate(today, -CHECKED_DAYS)))
+
+/** Shenjat "E mora" që s'kanë kaluar 7 ditë; të vjetrat hiqen nga telefoni. */
+export function loadChecked(today: string, storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = safeStorage): Set<string> {
+  const stored = readStored(storage)
+  const kept = fresh(stored, today)
+  if (Object.keys(kept).length === 0) storage.removeItem(CHECKED_KEY)
+  else if (Object.keys(kept).length !== Object.keys(stored).length) storage.setItem(CHECKED_KEY, JSON.stringify({ foods: kept }))
+  return new Set(Object.keys(kept))
+}
+
+/** Ruan shenjat: një ushqim i shënuar më parë mban datën e vet, një i ri merr datën e sotme. */
+export function saveChecked(today: string, foods: ReadonlySet<string>, storage: Pick<Storage, 'getItem' | 'setItem'> = safeStorage) {
+  const before = fresh(readStored(storage), today)
+  storage.setItem(CHECKED_KEY, JSON.stringify({ foods: Object.fromEntries([...foods].map((food) => [food, before[food] ?? today])) }))
 }

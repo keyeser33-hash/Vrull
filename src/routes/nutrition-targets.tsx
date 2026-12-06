@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/icons'
 import { inputClass } from '@/components/ui/field-styles'
 import { store, useLocalQuery } from '@/data/app-data'
 import { targetsPageData } from '@/data/nutrition'
-import { adoptVrullBase } from '@/data/my-plan'
+import { adoptVrullBase, pinPlanBase } from '@/data/my-plan'
 import { ensureSupplements } from '@/data/supplements'
 import { adjustmentOn, EMPTY_TARGETS_PROFILE, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsChoice, type TargetsInput } from '@/data/targets-profile'
 import { useI18n } from '@/i18n/use-i18n'
@@ -128,6 +128,8 @@ function TargetsEditor({
     if (next === source) return
     setFailed(false)
     try {
+      // Para "Plani i Jimit" baza e tanishme ngulet, që kthimi te "Të miat" të mos e ndryshojë vetë (V106).
+      if (next === 'jim') await pinPlanBase(store)
       if (next === 'jim' || from !== null) await setTargetsChoice(store, next, date)
       if (next === 'personal' && from !== null) {
         await adoptVrullBase(store)

@@ -67,7 +67,19 @@ export async function mealPowder(store: LocalStore, date: string, meal: MealKey)
  * me objektivat personale lista e re (pluhuri i fikur, kreatina e ndezur, vitamina D e fikur). Para hapave të parë
  * (pa rresht cilësimesh) ose pa zgjedhje (as "Plani i Jimit", as objektiva të ruajtur) nuk shton asgjë.
  */
-export async function ensureSupplements(store: LocalStore) {
+export function ensureSupplements(store: LocalStore): Promise<void> {
+  // Nisja e app-it dhe fundi i hapave të parë e thërrasin njëkohësisht: thirrja e dytë pret të parën, që lista të
+  // mos shtohet dy herë.
+  const running = seeding.get(store)
+  if (running) return running
+  const next = seedSupplements(store).finally(() => seeding.delete(store))
+  seeding.set(store, next)
+  return next
+}
+
+const seeding = new WeakMap<LocalStore, Promise<void>>()
+
+async function seedSupplements(store: LocalStore) {
   if ((await store.all('supplements')).length > 0) return
   const profile = await readTargetsProfile(store)
   const list = profile.choice === 'jim' ? SUPPLEMENTS.map((supplement) => ({ ...supplement, enabled: true })) : profile.from !== null ? PERSONAL_SUPPLEMENTS : null

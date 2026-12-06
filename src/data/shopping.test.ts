@@ -1,7 +1,7 @@
 import { createDatabase } from './db'
 import { savePlanBase } from './plan-base'
 import { completeOnboarding } from './profile'
-import { loadChecked, mondayOf, saveChecked, shoppingData } from './shopping'
+import { loadChecked, saveChecked, shoppingData } from './shopping'
 import { createLocalStore } from './store'
 import { EMPTY_TARGETS_PROFILE, saveTargetsProfile } from './targets-profile'
 
@@ -21,7 +21,7 @@ describe('lista e blerjeve (të dhënat)', () => {
   it('7 ditët nga e mërkura: 3 stërvitje dhe 4 pushim; ushqimet e Vrullit', async () => {
     const data = await shoppingData(await setup('vrull'))
     // E mërkurë, e enjte, e premte, e shtunë, e diel, e hënë, e martë: stërvitje mër, premte, hënë.
-    expect(data).toMatchObject({ training: 3, rest: 4, week: '2026-12-07' })
+    expect(data).toMatchObject({ training: 3, rest: 4, start: '2026-12-09' })
     const foods = data.lines.map((line) => line.food)
     expect(foods).toEqual(expect.arrayContaining(['vrull:egg', 'vrull:chicken_breast', 'vrull:rice', 'vrull:wholegrain_bread']))
     expect(foods.every((food) => food.startsWith('vrull:'))).toBe(true)
@@ -36,26 +36,30 @@ describe('lista e blerjeve (të dhënat)', () => {
     expect(foods).not.toContain('protein')
   })
 
-  it('pas mesnate, para ditës së re të ushqimit, javët numërohen nga dita e djeshme', async () => {
+  it('pas mesnate, para ditës së re të ushqimit, ditët numërohen nga dita e djeshme', async () => {
     const data = await shoppingData(await setup('vrull', '01:00'))
-    expect(data.week).toBe('2026-12-07')
+    expect(data.start).toBe('2026-12-08')
     expect(data.training + data.rest).toBe(7)
   })
 
-  it('e hëna e javës', () => {
-    expect(mondayOf('2026-12-09')).toBe('2026-12-07')
-    expect(mondayOf('2026-12-13')).toBe('2026-12-07')
-    expect(mondayOf('2026-12-14')).toBe('2026-12-14')
-  })
-
-  it('shenjat "E mora" ruhen për javën dhe pastrohen kur kalon java', () => {
+  it('shenjat "E mora" mbeten 7 ditë nga dita kur u shënuan, edhe kur ndërron java', () => {
     const memory = new Map<string, string>()
     const storage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) }
-    saveChecked('2026-12-07', new Set(['vrull:egg']), storage)
-    expect([...loadChecked('2026-12-07', storage)]).toEqual(['vrull:egg'])
-    expect(loadChecked('2026-12-14', storage).size).toBe(0)
+    // E diela 13 dhjetor: vezët; e hëna 14: edhe orizi. Vezët mbeten deri të shtunën 19.
+    saveChecked('2026-12-13', new Set(['vrull:egg']), storage)
+    saveChecked('2026-12-14', new Set(['vrull:egg', 'vrull:rice']), storage)
+    expect([...loadChecked('2026-12-14', storage)].sort()).toEqual(['vrull:egg', 'vrull:rice'])
+    expect([...loadChecked('2026-12-19', storage)].sort()).toEqual(['vrull:egg', 'vrull:rice'])
+    expect([...loadChecked('2026-12-20', storage)]).toEqual(['vrull:rice'])
+    expect(loadChecked('2026-12-21', storage).size).toBe(0)
     expect(memory.size).toBe(0)
+    // Hiqet shenja: kthehet sërish me datën e re.
+    saveChecked('2026-12-13', new Set(['vrull:egg']), storage)
+    saveChecked('2026-12-15', new Set(), storage)
+    expect(loadChecked('2026-12-15', storage).size).toBe(0)
     memory.set('vrull.shopping.checked', '{dëmtuar')
     expect(loadChecked('2026-12-07', storage).size).toBe(0)
+    memory.set('vrull.shopping.checked', JSON.stringify({ week: '2026-12-07', foods: ['vrull:egg'] }))
+    expect(loadChecked('2026-12-09', storage).size).toBe(0)
   })
 })

@@ -364,6 +364,14 @@ Bordet: kanavaca "Vrull · Vala 1 · Bordet e programeve" (8 bordë). Lista e pr
 
 Provat (`vrull-plan.test.ts`): çdo ushqim ka emrin dhe vlerat e rreshtit të vet te Lista; me 3, 4 dhe 5 vakte, në ditë pushimi dhe stërvitjeje, objektivat 1 600/2 000/2 400/2 800/3 200 kcal bien brenda ±5% kcal dhe ±10 g proteinë, dhe 4·P + 4·K + 9·Y bie brenda 10% të kalorive. Regjistrimi nga plani krijon ushqimin `template` me `source_id` `vrull:<çelësi>` një herë; emri përkthehet me `food.vrull.*`.
 
+**Baza** (V106): `plan_base` te `user_settings.reminders`; pa vlerë = 'jim'. Hapat e parë me "Të miat" ruajnë 'vrull'. Te Objektivat, kalimi te "Të miat" e bën 'vrull' vetëm kur baza s'është ruajtur dhe Plani im s'ka ndryshime; kalimi te "Plani i Jimit" ngul bazën e tanishme (një llogari e vjetër me objektivat personale nuk kalon vetë). Pa objektiva (pa peshë) plani mbetet i Jimit.
+
+**Lista e blerjeve** (V107, `nutrition/shopping.ts`, `data/shopping.ts`, `/ushqimi/blerjet`): 7 ditë nga dita e ushqimit e sotme; sasitë e secilit lloj dite merren nga dita e parë e atij lloji dhe shumëzohen me ditët e tij (vaktet e kapërcyera dhe oraret sipas datës nuk hyjnë). Grupet: Fruta dhe perime, Mish dhe peshk, Bulmet dhe vezë, Furra, Ushqime të thata, Të tjera; brenda grupit sipas emrit në gjuhën e ekranit. Rrumbullakimi: vezët dhe frutat me copë (lart), buka në bukë (20 feta) me fetat, lugët në gramë të rrumbullakosur në 50, të tjerat në 50 g deri 500 g dhe 100 g mbi to, mbi 1 000 g në kg. Pluhuri i proteinës dhe suplementet jashtë. "E mora" vetëm në telefon, me datën e shënimit, 7 ditë. "Ndaj listën" si tekst (Capacitor Share, `navigator.share`, ose kopjimi).
+
+**Dje pas mesnate** (V108): `foodDayChange(wakeTime)` = 3 orë para zgjimit (jo para mesnatës); kur dita e ushqimit ≠ data e kalendarit, kreu thotë "Dje · {data}" me shënimin "Pas mesnate, deri në {ora}, ushqimi shkon te kjo ditë".
+
+**Suplementet** (V109, `ensureSupplements`): vetëm kur llogaria s'ka asnjë suplement; "Plani i Jimit" → lista e §10; objektivat personale të ruajtura → pluhuri i proteinës (i fikur), kreatina 3–5 g me drekën (e ndezur, "E fortë"), vitamina D vetëm pas analizës (e fikur, "Vetëm për mungesa"); pa zgjedhje asgjë. Dy thirrje njëkohësisht (nisja dhe hapat e parë) shtojnë një listë. Shënimi "Pyet mjekun kur ke një sëmundje ose merr ilaçe" te fleta e suplementeve.
+
 ### 0.4 Etapat
 
 | Etapa | Versioni | Përmbajtja |

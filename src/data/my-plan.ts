@@ -4,7 +4,7 @@ import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodIt
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
 import { VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
-import { type PlanBase, readPlanBase, savePlanBase } from './plan-base'
+import { type PlanBase, readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
@@ -175,7 +175,18 @@ export function vrullFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
     .map((key) => vrullFoodItem(key, item))
 }
 
-/** Kalimi nga "Plani i Jimit" te "Të miat" (V106): pa ndryshime te Plani im, baza bëhet Plani i Vrullit. */
+/**
+ * Kalimi i parë nga "Plani i Jimit" te "Të miat" (V106): kur baza s'është zgjedhur ende dhe Plani im s'ka ndryshime,
+ * baza bëhet Plani i Vrullit. Një bazë e ruajtur (edhe 'jim', p.sh. "Kthehu te plani i Jimit") nuk preket.
+ */
 export async function adoptVrullBase(store: LocalStore) {
-  if (!(await hasCustomPlan(store))) await savePlanBase(store, 'vrull')
+  if ((await savedPlanBase(store)) === null && !(await hasCustomPlan(store))) await savePlanBase(store, 'vrull')
+}
+
+/**
+ * Ngul bazën e tanishme kur s'është ruajtur ende (kalimi te "Plani i Jimit" te Objektivat): një llogari e vjetër me
+ * objektivat personale që kthehet te "Të miat" e mban planin e Jimit, nuk kalon vetë te Plani i Vrullit (V106).
+ */
+export async function pinPlanBase(store: LocalStore) {
+  if ((await savedPlanBase(store)) === null) await savePlanBase(store, await readPlanBase(store))
 }
