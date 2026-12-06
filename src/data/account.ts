@@ -115,7 +115,7 @@ export async function wipeLocalData(db: LocalDatabase, signOut: () => Promise<vo
  * teksti i kutisë së AI-së dhe njësia e peshës. Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
  * Parapëlqimet e telefonit (tema, gjuha, sfondi) mbeten.
  */
-export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.friends.cards', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit'] as const
+export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit'] as const
 
 export function clearAccountPhoneKeys(storage: Pick<Storage, 'removeItem'> = safeStorage) {
   for (const key of ACCOUNT_PHONE_KEYS) storage.removeItem(key)

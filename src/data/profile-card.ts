@@ -58,6 +58,7 @@ export async function saveProfile(store: LocalStore, patch: ProfilePatch, publis
   if (!row) return { ok: false, problem: 'no_settings' }
   await store.put('user_settings', { id: row.id, ...values })
   if (patch.avatar !== undefined) phone.setAvatar(patch.avatar)
+  if (values.display_name !== undefined) phone.setName(values.display_name)
 
   const name = values.display_name ?? cleanName(row.display_name)
   if (!publisher?.userId || !publisher.online() || name === '') return { ok: true, published: false }
@@ -69,9 +70,12 @@ export async function saveProfile(store: LocalStore, patch: ProfilePatch, publis
   }
 }
 
-/** Në nisje dhe pas çdo sinkronizimi: fotoja e ruajtur (mund të vijë nga telefoni tjetër) fiton te kopja e telefonit. */
+/**
+ * Në nisje dhe pas çdo sinkronizimi: fotoja dhe emri i ruajtur (mund të vijnë nga telefoni tjetër) fitojnë te kopja e
+ * telefonit; pa rresht cilësimesh (llogari e re në këtë telefon) kopjet hiqen.
+ */
 export async function adoptSavedProfile(store: LocalStore, phone: ProfilePhone = profilePhone) {
   const row = await settingsRow(store)
-  if (!row) return
-  phone.setAvatar(isAvatar(row.avatar) ? row.avatar : null)
+  phone.setAvatar(row && isAvatar(row.avatar) ? row.avatar : null)
+  phone.setName(row ? cleanName(row.display_name) || null : null)
 }

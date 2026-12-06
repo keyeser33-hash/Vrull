@@ -103,7 +103,7 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 
 | Komponenti | Përdorimi |
 |---|---|
-| `Button` (`button-variants.ts`) | `primary` prush (një për ekran; i çaktivizuar gri `surface-2` me tekst `muted-foreground`, V100), `size="lg"` 52 px në kartë, `size="xl"` 58 px në fund të ekranit, `tired` në ditë të lodhura (rërë); `secondary` i mbushur (`ground="card" | "page"`); `outline` me kufi `border`; `ghost`; `ink` mbi kartën me prush; `size="icon"` 44 × 44 me `aria-label` |
+| `Button` (`button-variants.ts`) | `primary` prush (një për ekran; i çaktivizuar gri `surface-2` me tekst `muted-foreground`, V100), `size="lg"` 52 px në kartë, `size="xl"` 58 px në fund të ekranit, `tired` në ditë të lodhura (rërë); `secondary` i mbushur (`ground="card" | "page"`); `outline` me kufi `border`; `ghost`; `ink` mbi kartën me prush; `danger` (V113) sfond `danger` me tekst `background`, vetëm për veprimin e pakthyeshëm të një flete ("Fshi llogarinë"), në vend të prushit; `size="icon"` 44 × 44 me `aria-label` |
 | `Stepper` | Pesha × përsëritjet e setit: numrat `display-hero`, i fundit që ndryshoi në `ember-text`, katër butona 52 px |
 | `RirPicker` | Pesë çipa 44 px me `aria-pressed`; i zgjedhuri në bojë, jo prush |
 | `ListRow` | Rreshti 56 px brenda `<ul>`: emri, detaji, vlera djathtas; i gjithë rreshti preket, veprimi brenda ka zonën e vet |
@@ -118,6 +118,7 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 | `TabBar` | Navigimi 72 px, aktivi `ember-text` 700 me `aria-current="page"` |
 | `QuickAdd` | "Me fjalë", foto e pjatës dhe barkodi; me kufirin e AI-së foto e thotë |
 | `Icon` | Vijë 2 px në rrjetë 24, `currentColor`; ikonat e reja te `icon-paths-vrull.ts` |
+| `Avatar` (`avatar.tsx`, V116) | Rrethi i personit: fotoja kur ka, përndryshe inicialet (`bg-surface-2`, ose `tone="strong"` me bojë); dekorativ, emri vjen nga teksti pranë; te Cilësimet, te miqtë dhe te butoni i profilit pa foto |
 | `VrullMark` (`logo.tsx`) | Shenja e Vrullit: katror `ember` (rreze 14) me V-në dhe dy vijat e shpejtësisë në `on-ember`, si `assets/Logos/vrull-mark.svg`; dekorative |
 | `ExercisePhoto` (`exercise-photo.tsx`) | Foto e ushtrimit sipas `library_id`: bardh e zi, 72 × 48 (`row`) ose 44 (`square`); pa foto "Pa foto", gjatë pritjes vetëm ikona; dekorative pranë emrit |
 
@@ -128,7 +129,7 @@ Tekstet e komponentëve vijnë nga katalogu (`ui.*`); numrat i formatojnë vetë
 | Pjesa | Përdorimi |
 |---|---|
 | `AppShell` | Rripi "Pa internet" sipër (`OfflineBanner`), ekrani, `TabBar` poshtë; sfondi "Vija shpejtësie". Tab-i aktiv vjen nga `handle: { tab }` i rrugës (`router.tsx`); `null` = pa tab-bar (cilësimet, editorët, shtimi) |
-| `ScreenHeader` | Kreu i pesë ekraneve kryesore: rreshti i vogël (`caption`), titulli `display-m`, fjalia poshtë; djathtas veprimet e ekranit dhe `ProfileButton` (logo 36 px në 44 px, "Profili dhe cilësimet", hap `/cilesimet`) |
+| `ScreenHeader` | Kreu i pesë ekraneve kryesore: rreshti i vogël (`caption`), titulli `display-m`, fjalia poshtë; djathtas veprimet e ekranit dhe `ProfileButton` (36 px në 44 px: fotoja e profilit, pa të inicialet e emrit për miqtë, pa emër logoja; "Profili dhe cilësimet", hap `/cilesimet`) |
 | `BackHeader`, `BackButton` (`page.tsx`) | Ekranet brenda një vendi: shigjeta 44 px dhe titulli `display-m`; mbrapa kthehet aty nga erdhi përdoruesi, ose te `fallback` kur ekrani është i pari në histori |
 | `Group`, `Row`, `LinkRow`, `SwitchRow`, `ChoiceRow` | Grupet e rreshtave (Cilësimet): etiketa `label`, karta `rounded-lg`, rreshta 52 px me vlerën dhe shigjetën; çelësi i ndezur në bojë |
 | `Sheet` | Fleta: `surface`, cepat 20 px, doreza, titulli `display-s` me `description` poshtë, "Mbyll" 44 px; `footer` mban veprimin kryesor jashtë pjesës që lëviz; `hero` vë një shenjë të madhe mbi titull dhe e qendërzon kreun (bordi "Arritjet · detaji") |

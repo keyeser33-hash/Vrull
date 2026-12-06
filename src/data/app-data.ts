@@ -734,6 +734,7 @@ export function deleteMyAccount(): Promise<DeleteAccountResult> {
       // Kopjet e llogarisë jashtë bazës, dëgjuesit e tyre dhe rikujtuesit e vendosur në telefon.
       clearAccountPhoneKeys()
       profilePhone.setAvatar(null)
+      profilePhone.setName(null)
       weightUnit.set(DEFAULT_WEIGHT_UNIT)
       await scheduleReminders([]).catch(() => {})
     },

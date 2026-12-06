@@ -26,7 +26,14 @@ async function setup() {
       },
     },
   }
-  const phone = { avatar: null as string | null, getAvatar: () => phone.avatar, setAvatar: (next: string | null) => void (phone.avatar = next) }
+  const phone = {
+    avatar: null as string | null,
+    name: null as string | null,
+    getAvatar: () => phone.avatar,
+    setAvatar: (next: string | null) => void (phone.avatar = next),
+    getName: () => phone.name,
+    setName: (next: string | null) => void (phone.name = next),
+  }
   return { store, saved, publisher, phone, setOnline: (next: boolean) => (online = next), setFail: (next: boolean) => (fail = next) }
 }
 
@@ -37,6 +44,7 @@ describe('leximi dhe ruajtja', () => {
     expect(await saveProfile(store, { name: '  Arbri  ', avatar: PHOTO }, undefined, phone)).toEqual({ ok: true, published: false })
     expect(await readProfile(store)).toEqual({ name: 'Arbri', avatar: PHOTO })
     expect(phone.avatar).toBe(PHOTO)
+    expect(phone.name).toBe('Arbri')
   })
 
   it('emri 1–24 shenja: bosh dhe më i gjatë refuzohen, asgjë nuk shkruhet', async () => {
@@ -118,8 +126,20 @@ describe('karta e miqve', () => {
 describe('foto nga telefoni tjetër', () => {
   it('pas sinkronizimit kopja e telefonit ndjek rreshtin', async () => {
     const { store, phone } = await setup()
-    await saveProfile(store, { avatar: PHOTO }, undefined, { getAvatar: () => null, setAvatar: () => {} })
+    await saveProfile(store, { name: 'Arbri', avatar: PHOTO }, undefined, { getAvatar: () => null, setAvatar: () => {}, getName: () => null, setName: () => {} })
     await adoptSavedProfile(store, phone)
     expect(phone.avatar).toBe(PHOTO)
+    expect(phone.name).toBe('Arbri')
+  })
+
+  it('pa rresht cilësimesh (llogari e re në këtë telefon) kopjet e mëparshme hiqen', async () => {
+    const { createDatabase } = await import('./db')
+    const { createLocalStore } = await import('./store')
+    const empty = createLocalStore(createDatabase(`profile-empty-${crypto.randomUUID()}`), { userId: () => '22222222-2222-4222-8222-222222222222' })
+    const { phone } = await setup()
+    phone.avatar = PHOTO
+    phone.name = 'Arbri'
+    await adoptSavedProfile(empty, phone)
+    expect(phone).toMatchObject({ avatar: null, name: null })
   })
 })
