@@ -24,11 +24,16 @@ import kotlin.math.roundToInt
 /**
  * Ritmi i zemrës gjatë seancës (V131). Rruga e parë: ExerciseClient (forcë, vetëm HEART_RATE_BPM), që mat edhe kur
  * dora ulet. Nëse një app tjetër (p.sh. Samsung Health) ka stërvitje të hapur, nuk e ndalim: matet me MeasureClient,
- * vetëm kur aktiviteti është i dukshëm. Mostrat dërgohen te telefoni çdo ~10 s.
+ * vetëm kur aktiviteti është i dukshëm. Mostrat mblidhen në dritare 5 s ([HeartWindows]) dhe dërgohen te telefoni çdo ~10 s.
+ * `sessionId` ruhet kur nis matja: mostrat i përkasin asaj seance edhe kur DataItem fshihet (WatchStore bëhet bosh).
  */
 class HeartRate(private val context: Context, private val scope: CoroutineScope) {
+    /** Seanca për të cilën nisi matja (null = s'ka nisur). */
+    var sessionId: String? = null
+        private set
+
     private val client = HealthServices.getClient(context)
-    private val samples = ArrayList<Pair<Long, Int>>()
+    private val windows = HeartWindows()
     private var job: Job? = null
     private var ownsExercise = false
     private var measureMode = false
@@ -57,17 +62,13 @@ class HeartRate(private val context: Context, private val scope: CoroutineScope)
 
     private fun add(bpm: Double) {
         if (bpm <= 0.0) return
-        val value = bpm.roundToInt()
-        WatchStore.lastBpm = value
-        synchronized(samples) {
-            samples.add(System.currentTimeMillis() to value)
-            // Kufi: një orë pa lidhje me telefonin nuk e rrit kujtesën pa fund.
-            if (samples.size > MAX_SAMPLES) samples.removeAt(0)
-        }
+        WatchStore.lastBpm = bpm.roundToInt()
+        windows.add(System.currentTimeMillis(), bpm)
     }
 
     fun start() {
         if (!Perms.hasHeart(context)) return
+        sessionId = WatchStore.read { it.session?.sessionId }
         job = scope.launch {
             try {
                 startExercise()
@@ -128,17 +129,25 @@ class HeartRate(private val context: Context, private val scope: CoroutineScope)
     }
 
     private suspend fun flush() {
-        val sessionId = WatchStore.read { it.session?.sessionId } ?: return
-        val batch = synchronized(samples) { ArrayList(samples) }
+        val id = sessionId ?: return
+        val batch = windows.pending(System.currentTimeMillis())
         if (batch.isEmpty()) return
-        if (PhoneLink.sendHeartRate(context, sessionId, batch)) {
-            synchronized(samples) { repeat(batch.size) { if (samples.isNotEmpty()) samples.removeAt(0) } }
+        // Mesazhet kanë kufi madhësie: dërgohet me copa, dhe ndalet te e para që dështon.
+        for (chunk in batch.chunked(CHUNK)) {
+            if (!PhoneLink.sendHeartRate(context, id, chunk)) return
+            windows.ack(chunk.size)
         }
     }
 
     /** Seanca u mbyllë: mbaron stërvitja jonë (jo ajo e tjetrit) dhe lirohet matja. */
     fun stop() {
         job?.cancel()
+        // Mostrat e fundit (edhe dritarja e hapur) shkojnë me seancën e matjes, jo me atë që ka WatchStore tani.
+        val id = sessionId
+        if (id != null) {
+            val rest = windows.drainAll()
+            if (rest.isNotEmpty()) PhoneLink.sendHeartRateLater(context, id, rest)
+        }
         try {
             if (ownsExercise) {
                 client.exerciseClient.endExerciseAsync()
@@ -154,6 +163,6 @@ class HeartRate(private val context: Context, private val scope: CoroutineScope)
 
     private companion object {
         const val SEND_EVERY_MS = 10_000L
-        const val MAX_SAMPLES = 1_800
+        const val CHUNK = 400
     }
 }

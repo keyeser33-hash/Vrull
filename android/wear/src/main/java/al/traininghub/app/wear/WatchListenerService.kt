@@ -8,6 +8,12 @@ import com.google.android.gms.wearable.WearableListenerService
 
 /** Merr nga Data Layer ndryshimet e `/vrull/session` dhe mesazhin `/vrull/ping` (dridhje e shkurtër). */
 class WatchListenerService : WearableListenerService() {
+    override fun onCreate() {
+        super.onCreate()
+        // Proces i ri (p.sh. i zgjuar nga telefoni): përjashtimi i etiketës `rest` ndjek shërbimin e vërtetë.
+        Bridging.sync(this)
+    }
+
     override fun onDataChanged(dataEvents: DataEventBuffer) {
         var touched = false
         for (event in dataEvents) {
@@ -20,6 +26,8 @@ class WatchListenerService : WearableListenerService() {
             }
         }
         if (touched) {
+            // Gjendja e parë pas nisjes së procesit: telefoni merr versionin e orës (nëse s'e ka marrë te onResume).
+            PhoneLink.helloOnce(this)
             SessionService.sync(this)
             // Telefoni arrihet: dërgohen prekjet që prisnin.
             PhoneLink.flush(this)

@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var textRestSeconds: TextView
     private lateinit var buttonSkip: Button
     private lateinit var textDone: TextView
+    private lateinit var textOffline: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +74,7 @@ class MainActivity : Activity() {
         textRestSeconds = findViewById(R.id.text_rest_seconds)
         buttonSkip = findViewById(R.id.button_skip)
         textDone = findViewById(R.id.text_done)
+        textOffline = findViewById(R.id.text_offline)
 
         buttonMinus.setOnClickListener { adjust(raise = false) }
         buttonPlus.setOnClickListener { adjust(raise = true) }
@@ -99,8 +101,7 @@ class MainActivity : Activity() {
             }
         }
 
-        Bridging.apply(this)
-        PhoneLink.hello(this)
+        Bridging.sync(this)
     }
 
     override fun onResume() {
@@ -111,6 +112,8 @@ class MainActivity : Activity() {
         // E vërteta është DataItem-i: pas rihapjes ose nisjes së procesit rilexohet, pastaj niset shërbimi.
         PhoneLink.refresh(this) { runOnUiThread { SessionService.sync(this) } }
         PhoneLink.flush(this)
+        // Versioni i orës te telefoni: çdo herë që hapet app-i (jo vetëm te onCreate, që nuk përsëritet kur rikthehet).
+        PhoneLink.hello(this)
         handler.post(tick)
     }
 
@@ -124,8 +127,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_PERMS) return
-        // Me ose pa lejen, ndryshon mënyra si e dridh ora fundin e pushimit (Bridging), dhe niset zemra.
-        Bridging.apply(this)
+        // Me lejen niset shërbimi (dhe zemra); përjashtimin e njoftimit të pushimit e vendos vetë shërbimi kur niset.
         SessionService.sync(this)
         render()
     }
@@ -150,10 +152,13 @@ class MainActivity : Activity() {
             ViewState(st.session, st.screen(now), st.displayCount(), st.restSecondsLeft(now), st.restFraction(now))
         }
         val session = view.session
-        val texts = session?.texts ?: WatchTexts.forLanguage(java.util.Locale.getDefault().language)
+        // Gjuha e telefonit kur e dimë; përndryshe tekstet vijnë nga burimet e orës (gjuha e sistemit).
+        val language = WatchStore.language()
+        val texts = session?.texts ?: WatchTexts.forLanguage(language ?: java.util.Locale.getDefault().language)
         val needPerm = session != null && !Perms.hasHeart(this) && !prefs().getBoolean(KEY_ASKED, false)
 
         val shown = when {
+            view.screen == Screen.UPDATE -> panelWait
             needPerm -> panelPerm
             view.screen == Screen.SET -> panelSet
             view.screen == Screen.REST -> panelRest
@@ -165,16 +170,21 @@ class MainActivity : Activity() {
         }
 
         when (shown) {
-            panelWait -> textWait.text = texts.waiting
+            panelWait -> textWait.text = when {
+                view.screen == Screen.UPDATE ->
+                    language?.let { WatchTexts.updateWatchApp(it) } ?: getString(R.string.update_watch_app)
+                session == null -> language?.let { texts.waiting } ?: getString(R.string.waiting)
+                else -> texts.waiting
+            }
             panelPerm -> {
-                textPerm.text = WatchTexts.heartPermission(session?.language)
-                buttonPerm.text = WatchTexts.allow(session?.language)
+                textPerm.text = language?.let { WatchTexts.heartPermission(it) } ?: getString(R.string.heart_permission)
+                buttonPerm.text = language?.let { WatchTexts.allow(it) } ?: getString(R.string.allow)
             }
             panelSet -> {
                 val step = session!!.step!!
                 textTitle.text = step.title
                 val bpm = if (WatchStore.lastBpm > 0) " · ${WatchStore.lastBpm} ${texts.bpm}" else ""
-                textInfo.text = WatchTexts.setLine(session.language, step.set, step.sets) + bpm
+                textInfo.text = texts.setLine(step.set, step.sets) + bpm
                 val detail = listOfNotNull(
                     step.weight?.let { "$it ${step.weightUnit} ×" },
                     step.unit.takeIf { it.isNotBlank() },
@@ -201,6 +211,11 @@ class MainActivity : Activity() {
             }
             panelDone -> textDone.text = session?.doneTitle.orEmpty()
         }
+
+        // Prekja pret më shumë se ~5 s ose dërgimi dështoi: përdoruesi sheh pse "Ruaj setin" i dytë nuk bën asgjë.
+        val offline = WatchStore.queue.unreachable(now)
+        textOffline.visibility = if (offline) View.VISIBLE else View.GONE
+        if (offline) textOffline.text = language?.let { WatchTexts.phoneUnreachable(it) } ?: getString(R.string.phone_unreachable)
     }
 
     private class ViewState(

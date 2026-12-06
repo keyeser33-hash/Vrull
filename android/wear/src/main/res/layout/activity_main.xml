@@ -203,4 +203,17 @@
             android:textColor="@color/watch_text"
             android:textSize="18sp" />
     </FrameLayout>
+
+    <!-- Telefoni s'arrihet: një prekje pret në radhë -->
+    <TextView
+        android:id="@+id/text_offline"
+        style="@style/Vrull.Text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:paddingTop="6dp"
+        android:textColor="@color/watch_ember"
+        android:textSize="11sp"
+        android:visibility="gone"
+        app:layout_boxedEdges="none" />
 </androidx.wear.widget.BoxInsetLayout>

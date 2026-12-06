@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Anglisht (gjuha bazë). Shqip: values-sq/strings.xml. Kur telefoni dërgon `language` (seanca ose mesazhi), tekstet vijnë
+     nga WatchTexts; këto janë për çfarë s'ka gjuhë nga telefoni (kanali, teksti bazë para lidhjes) dhe rezerva. -->
 <resources>
     <string name="app_name">Vrull</string>
-    <string name="channel_session">Seanca</string>
+    <string name="channel_session">Session</string>
+    <string name="heart_permission">Vrull reads your heart rate during the session</string>
+    <string name="allow">Allow</string>
+    <string name="waiting">Start the session on your phone</string>
+    <string name="phone_unreachable">Phone not reachable</string>
+    <string name="update_watch_app">Update the watch app</string>
 </resources>

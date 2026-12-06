@@ -62,13 +62,21 @@ object PhoneLink {
 
     private suspend fun flushQueue(context: Context) = flushLock.withLock {
         while (true) {
-            val action = WatchStore.queue.peek() ?: return@withLock
-            if (!send(context, "/vrull/action", action.toJson())) return@withLock
-            WatchStore.queue.pop()
+            val action = WatchStore.queue.peek() ?: break
+            if (!send(context, "/vrull/action", action.toJson())) {
+                WatchStore.queue.markFailed()
+                break
+            }
+            WatchStore.queue.pop(action)
         }
+        WatchStore.notifyChanged()
     }
 
+    @Volatile private var helloSent = false
+
+    /** `/vrull/hello` me versionin e orës: te onResume dhe me gjendjen e parë pas nisjes së procesit (shih [helloOnce]). */
     fun hello(context: Context) {
+        helloSent = true
         val app = context.applicationContext
         scope.launch {
             val version = try {
@@ -80,12 +88,23 @@ object PhoneLink {
         }
     }
 
+    /** Gjendja e parë që vjen pasi nisi procesi (p.sh. kur telefoni e zgjon shërbimin e mesazheve): hello një herë. */
+    fun helloOnce(context: Context) {
+        if (!helloSent) hello(context)
+    }
+
     /** Mostrat e zemrës: true kur u dërguan. */
     suspend fun sendHeartRate(context: Context, sessionId: String, samples: List<Pair<Long, Int>>): Boolean {
         val arr = org.json.JSONArray()
         samples.forEach { arr.put(org.json.JSONArray().put(it.first).put(it.second)) }
         val body = JSONObject().put("sessionId", sessionId).put("samples", arr)
         return send(context, "/vrull/hr", body.toString())
+    }
+
+    /** Dërgimi i fundit kur matja mbyllet (shërbimi po shuhet): pa pritur, një herë, pa radhë. */
+    fun sendHeartRateLater(context: Context, sessionId: String, samples: List<Pair<Long, Int>>) {
+        val app = context.applicationContext
+        scope.launch { samples.chunked(400).forEach { sendHeartRate(app, sessionId, it) } }
     }
 
     /** Rilexon DataItem-in e seancës (kur hapet app-i ose niset shërbimi pa ngjarje): e vërteta është te Data Layer. */

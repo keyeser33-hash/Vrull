@@ -9,18 +9,20 @@ object Bridging {
     const val REST_TAG = "rest"
 
     /**
-     * Ora e dridh vetë në fund të pushimit, ndaj njoftimi i telefonit me etiketën `rest` nuk kalon në orë (që të mos
-     * dridhet dy herë). Vetëm kur ora mund ta bëjë këtë (leja e sensorëve, pra shërbimi në plan të parë mund të niset);
-     * pa të, njoftimi i telefonit mbetet i vetmi paralajmërim dhe kalon si zakonisht.
+     * Ora e dridh vetë në fund të pushimit vetëm sa punon [SessionService]; atëherë njoftimi i telefonit me etiketën `rest`
+     * nuk kalon në orë (që të mos dridhet dy herë). Përjashtimi vendoset nga shërbimi kur niset me sukses dhe hiqet kur
+     * ndalet (ose kur nisja dështon), që kur shërbimi s'punon njoftimi i telefonit të kalojë dhe ora të dridhet nga ai.
      */
-    fun apply(context: Context) {
+    fun setRestExcluded(context: Context, excluded: Boolean) {
         try {
-            val skipRest = Perms.hasHeart(context)
             val builder = BridgingConfig.Builder(context, true)
-            if (skipRest) builder.addExcludedTag(REST_TAG)
+            if (excluded) builder.addExcludedTag(REST_TAG)
             BridgingManager.fromContext(context).setConfig(builder.build())
         } catch (e: Exception) {
             // Mbetet sjellja e sistemit: njoftimi kalon.
         }
     }
+
+    /** Pas nisjes së procesit: konfigurimi ndjek gjendjen e vërtetë të shërbimit (një proces i ri s'e ka shërbimin). */
+    fun sync(context: Context) = setRestExcluded(context, SessionService.running)
 }
