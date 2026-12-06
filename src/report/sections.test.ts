@@ -90,6 +90,28 @@ describe('tekstet e raportit', () => {
     expect(body.rows[1].value).toBe(`86 → 84,5${_}cm`)
   })
 
+  it('ndryshimi i peshës merr shenjën nga vlera e treguar, në kg dhe në lb', () => {
+    const withWeights = (startKg: number, endKg: number, firstKg: number, lastKg: number) => ({
+      ...EMPTY,
+      training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg, endKg }] },
+      body: { weight: { first: { monday: '2026-11-02', averageKg: firstKg }, last: { monday: '2026-11-30', averageKg: lastKg } }, measurements: [] },
+    })
+    const change = (report: ReturnType<typeof withWeights>) => {
+      const [training, body] = reportSections(report, sq)
+      return { lift: training.rows[0].detail, weight: body.stats[2].value }
+    }
+    // 0,04 kg: në kg del zero pa shenjë; në lb është 0,088 lb, që del "+0,1 lb".
+    expect(change(withWeights(80, 80.04, 80, 80.04))).toEqual({ lift: '3 sete', weight: `0${_}kg` })
+    weightUnit.set('lb')
+    expect(change(withWeights(80, 80.04, 80, 80.04))).toEqual({ lift: `3 sete · +0,1${_}lb`, weight: `+0,1${_}lb` })
+    // 0,02 kg = 0,044 lb: zero pa shenjë në lb.
+    expect(change(withWeights(80, 80.02, 80, 80.02))).toEqual({ lift: '3 sete', weight: `0${_}lb` })
+    expect(change(withWeights(80, 79.96, 80, 79.96)).weight).toBe(`−0,1${_}lb`)
+    weightUnit.set('kg')
+    expect(change(withWeights(80, 80.04, 80, 79.96)).weight).toBe(`0${_}kg`)
+    expect(change(withWeights(80, 82.7, 88, 86.8)).weight).toBe(`−1,2${_}kg`)
+  })
+
   it('pjesët pa të dhëna nuk dalin; pjesët e pjesshme vetëm me atë që kanë', () => {
     expect(reportSections(EMPTY, sq)).toEqual([])
     const partial = reportSections(

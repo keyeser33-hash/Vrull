@@ -266,8 +266,11 @@ async function monthHabits(store: LocalStore, first: string, until: string): Pro
   let done = 0
   for (const habit of habits) {
     const days = new Set(Array.isArray(habit.days) ? habit.days.map(Number) : [])
-    // Zakoni numërohet nga dita kur u krijua deri në ditën para arkivimit.
-    const from = habit.created_at ? localDate(new Date(String(habit.created_at))) : first
+    // Zakoni numërohet nga dita kur u krijua (ose nga shenja e parë, nëse është më e hershme: pas mesnate dita e
+    // ushqimit është ende e djeshme, V46) deri në ditën para arkivimit.
+    const created = habit.created_at ? localDate(new Date(String(habit.created_at))) : first
+    const firstMark = logs.filter((row) => row.habit_id === habit.id).map((row) => dateOf(row)).reduce((min, date) => (date < min ? date : min), created)
+    const from = firstMark < created ? firstMark : created
     const archived = habit.archived_at ? localDate(new Date(String(habit.archived_at))) : null
     for (let date = from > first ? from : first; date <= until; date = shiftDate(date, 1)) {
       if (archived !== null && date >= archived) break

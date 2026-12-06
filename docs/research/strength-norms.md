@@ -103,4 +103,4 @@ Artikulli përdor klasat e moshës së OKB-së: 12–17 (adoleshentë), 18–35 
 | 60–79 | 60–79 |
 | 80 e lart | 80+ |
 
-SPEC-u (§0.3m) thotë "grupi 18–35 për moshat 18–39"; artikulli e ndan te 35/36, ndaj moshat 36–39 shkojnë te 36–59, si te burimi. Pa gjini: burrat; pa moshë: 18–35; ekrani thotë me cilin grup krahason dhe çfarë mungonte.
+SPEC-u (§0.3m, V121) thotë që moshat 36–39 krahasohen me grupin 36–59, si te artikulli, që e ndan te 35/36; grupi 18–35 vlen për moshat 18–35. Pa gjini: burrat; pa moshë: 18–35; ekrani thotë me cilin grup krahason dhe çfarë mungonte.

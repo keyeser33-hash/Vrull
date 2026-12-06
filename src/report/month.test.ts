@@ -193,6 +193,17 @@ describe('raporti i muajit (V120)', () => {
     expect(report!.readiness).toEqual({ average: 76, days: 2 })
   })
 
+  it('zakoni i krijuar pas mesnate, kur dita e ushqimit është ende dje, numërohet nga shenja e parë', async () => {
+    const context = await setup()
+    const id = await habit(context, '2026-12-01', { name: 'Pa sheqer', days: [1, 2, 3, 4, 5, 6, 7] })
+    // Krijuar 1 dhjetor 00:30; shenja është për 30 nëntor (dita e ushqimit ende e djeshme).
+    context.setClock(at('2026-12-01', '00:30'))
+    await context.store.put('habits', { id, created_at: at('2026-12-01', '00:30').toISOString() })
+    await context.store.put('habit_logs', { habit_id: id, date: '2026-11-30', done: true })
+    const report = await monthReport(context.store, '2026-11', { now: NOW })
+    expect(report!.habits).toEqual({ done: 1, planned: 1 })
+  })
+
   it('muaji i tanishëm deri sot (dita e ushqimit); muaji që s\'ka ardhur nuk ka raport', async () => {
     const { store } = await november()
     const december = await monthReport(store, '2026-12', { now: NOW })
