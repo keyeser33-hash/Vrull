@@ -8,6 +8,10 @@ import { createSupabaseRemote } from './remote-supabase'
 import { createSyncScheduler } from './scheduler'
 import { createLocalStore, DEVICE_TABLE } from './store'
 import { createCardRefresher, syncChangedData } from './card-refresh'
+import { cleanName } from '@/friends/card'
+import { settingsRow } from './settings-row'
+import { adoptSavedProfile } from './profile-card'
+import type { FeedbackRemote } from './feedback'
 import { cachedMyName, type FriendsRemote, myCardPayload, type RedeemProblem } from './friends'
 import { supabase } from './supabase'
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
@@ -94,7 +98,9 @@ export async function startData() {
     },
     publish: async (name) => {
       const id = userId()
-      if (id) await friendsRemote.saveCard({ userId: id, name, payload: await myCardPayload(store) })
+      // Emri i Profilit (V116) fiton mbi kopjen e fundit të kartës, që një ndryshim pa internet të mos kthehet pas.
+      const saved = cleanName((await settingsRow(store))?.display_name)
+      if (id) await friendsRemote.saveCard({ userId: id, name: saved === '' ? name : saved, payload: await myCardPayload(store) })
     },
   })
   let seenSync = scheduler.getStatus().last?.at
@@ -531,7 +537,11 @@ export function useBackgroundSync(ready: boolean) {
   const { userId } = useAuth()
   useEffect(() => {
     if (!ready || !userId) return
-    const adopt = () => void adoptSavedBackground(store).catch(() => {})
+    // Fotoja e profilit (V116) ndjek të njëjtin ritëm: nisja dhe çdo sinkronizim.
+    const adopt = () => {
+      void adoptSavedBackground(store).catch(() => {})
+      void adoptSavedProfile(store).catch(() => {})
+    }
     adopt()
     return scheduler.subscribe(() => {
       if (!scheduler.getStatus().syncing) adopt()
@@ -699,5 +709,25 @@ export const friendsRemote: FriendsRemote = {
   async restoreFriend(userId) {
     const { error } = await supabase.from('friend_removed').delete().eq('user_id', userId)
     if (error) throw new Error(error.code ?? 'friend_removed')
+  },
+}
+
+/**
+ * Sugjerimet (V117): `insert` direkt kur ka internet (RLS: secili shton vetëm për veten, `user_id` vihet nga serveri);
+ * lista dhe "lexuar" vetëm për adminin.
+ */
+export const feedbackRemote: FeedbackRemote = {
+  async send(entry) {
+    const { error } = await supabase.from('feedback').insert(entry)
+    if (error) throw new Error(error.code ?? 'feedback')
+  },
+  async list() {
+    const { data, error } = await supabase.from('feedback').select('id, kind, body, app_version, diagnostics, created_at, read_at').order('created_at', { ascending: false }).limit(200)
+    if (error) throw new Error(error.code ?? 'feedback')
+    return data ?? []
+  },
+  async markRead(id, at) {
+    const { error } = await supabase.from('feedback').update({ read_at: at }).eq('id', id)
+    if (error) throw new Error(error.code ?? 'feedback')
   },
 }

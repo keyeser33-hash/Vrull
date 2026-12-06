@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { VrullMark } from '@/components/ui/logo'
+import { useAvatar } from '@/lib/profile-phone'
 import { useI18n } from '@/i18n/use-i18n'
 
 // Kreu i pesë ekraneve kryesore (bordi "Sot"): rreshti i vogël sipër (data, java), titulli
@@ -36,13 +37,15 @@ export function ScreenHeader({
 
 export function ProfileButton() {
   const { t } = useI18n()
+  // Fotoja e profilit (V116) kur ka; pa të, shenja e Vrullit.
+  const avatar = useAvatar()
   return (
     <Link
       to="/cilesimet"
       aria-label={t('shell.profile')}
       className="-mr-1 flex size-touch shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
     >
-      <VrullMark size={36} />
+      {avatar ? <img src={avatar} alt="" draggable={false} className="size-9 rounded-full object-cover" /> : <VrullMark size={36} />}
     </Link>
   )
 }

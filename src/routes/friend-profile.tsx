@@ -3,10 +3,11 @@ import { useNavigate, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
+import { Avatar } from '@/components/ui/avatar'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
 import { type FriendsView, loadFriends } from '@/data/friends'
-import { initials, weekCount } from '@/friends/card'
+import { weekCount } from '@/friends/card'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -70,9 +71,7 @@ export function FriendProfilePage() {
     <div className="flex flex-col gap-[18px]">
       {back}
       <div className="flex items-center gap-3">
-        <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-lg font-bold">
-          {initials(card.name)}
-        </span>
+        <Avatar name={card.name} src={card.avatar} className="size-14 text-lg" />
         <dl className="grid flex-1 grid-cols-3 gap-2">
           {stats.map(([label, value, unit]) => (
             <div key={label} className={cn(surfaceClass, 'flex flex-col rounded-lg px-2.5 py-2')}>

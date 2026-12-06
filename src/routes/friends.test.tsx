@@ -87,7 +87,10 @@ describe('Miqtë', () => {
     vi.setSystemTime(new Date('2026-12-09T20:00:00'))
   })
   afterAll(() => vi.useRealTimers())
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Emri i Profilit (V116) ruhet te cilësimet; çdo provë nis pa emër.
+    const row = (await data.store.all('user_settings'))[0]
+    await data.store.put('user_settings', { id: row.id, display_name: null, avatar: null })
     data.admin = true
     data.offline = false
     data.rows = [friend('a', 'Arbri', ['2026-12-09', '2026-12-08', '2026-12-07'], 3), friend('d', 'Dea', ['2026-12-07'], 0)]
@@ -235,5 +238,28 @@ describe('Miqtë', () => {
     await user.click(screen.getByRole('button', { name: 'Krijo sfidë' }))
     expect(await screen.findByText('Nga e hëna: Uji i javës')).toBeInTheDocument()
     expect(data.challenges[1]).toEqual({ monday: '2026-12-14', kind: 'water', target: 6, title: 'Uji i javës' })
+  })
+
+  it('foto e mikut (V116): te renditja dhe te profili del fotoja, pa foto inicialet; foto e pavlefshme nuk hyn', async () => {
+    const photo = `data:image/jpeg;base64,${'QUJD'.repeat(100)}`
+    data.rows = [
+      { ...friend('a', 'Arbri', ['2026-12-09'], 1), payload: { ...friend('a', 'Arbri', ['2026-12-09'], 1).payload, avatar: photo } },
+      { ...friend('d', 'Dea', ['2026-12-07'], 0), payload: { ...friend('d', 'Dea', ['2026-12-07'], 0).payload, avatar: 'https://example.com/a.jpg' } },
+    ]
+    await renderAt('/miqte')
+    const links = await within((await screen.findAllByRole('list'))[0]).findAllByRole('link')
+    expect(links[0].querySelector('img')).toHaveAttribute('src', photo)
+    expect(links[1].querySelector('img')).toBeNull()
+    expect(links[1]).toHaveTextContent('D')
+  })
+
+  it('emri i Profilit (V116) vlen si emër i kartës: nuk kërkohet përsëri dhe karta del me foton', async () => {
+    const photo = `data:image/jpeg;base64,${'QUJD'.repeat(100)}`
+    const row = (await data.store.all('user_settings'))[0]
+    await data.store.put('user_settings', { id: row.id, display_name: 'Andi', avatar: photo })
+    await renderAt('/miqte')
+    expect(await screen.findByRole('heading', { level: 2, name: '4 stërvitje këtë javë' })).toBeInTheDocument()
+    expect(data.rows.find((item) => item.user_id === ME)).toMatchObject({ name: 'Andi', payload: { avatar: photo } })
+    await data.store.put('user_settings', { id: row.id, display_name: null, avatar: null })
   })
 })
