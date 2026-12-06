@@ -4,7 +4,8 @@ import { MUSCLE_GROUPS } from './muscles'
 import { planSession } from './engine'
 import { SHORTCUT_TO_SIZE } from './shortcut-to-size'
 import { advance, planSession as plan } from './engine'
-import { PROGRAM_TEMPLATES, TEMPLATE_BLOCKS, TEMPLATE_DAYS, templateById, templateSummary } from './templates'
+import { linkSupersets, pairBicepsTriceps, PROGRAM_TEMPLATES, TEMPLATE_BLOCKS, TEMPLATE_DAYS, templateById, templateSummary } from './templates'
+import { supersetGroups } from './supersets'
 import { blockOutline, sessionMinutes, templateMuscles, weeklySets } from './template-facts'
 
 // Shabllonet e ndërtuesit (V2-E1-10, bordi "Programet"): Shortcut to Size, Full body 3 ditë dhe
@@ -217,5 +218,91 @@ describe('programet sipas nivelit (V101)', () => {
       expect(minutes, id).toBeGreaterThanOrEqual(40)
       expect(minutes, id).toBeLessThanOrEqual(55)
     }
+  })
+})
+
+describe('superset-et te shabllonet (V110)', () => {
+  const CURLS = ['Dumbbell_Bicep_Curl', 'Barbell_Curl', 'Hammer_Curls', 'Preacher_Curl']
+  const PUSHES = ['Triceps_Pushdown', 'Cable_Rope_Overhead_Triceps_Extension', 'Lying_Triceps_Press']
+  const grouped = (id: string) => {
+    const { program } = templateById(id as never)
+    return program.days.flatMap((day) => {
+      const slots = program.slots.filter((slot) => slot.dayId === day.id)
+      return supersetGroups(slots, (slot) => slot.id).map((group) => ({ day, slots: group.keys.map((key) => slots.find((slot) => slot.id === key)!) }))
+    })
+  }
+
+  it('grupet dalin vetëm te çiftet curl + pushdown/extension njëri pas tjetrit', () => {
+    let total = 0
+    for (const template of PROGRAM_TEMPLATES) {
+      for (const { slots } of grouped(template.id)) {
+        total++
+        expect(slots, template.id).toHaveLength(2)
+        const ids = slots.map((slot) => slot.exerciseId)
+        expect(ids.filter((id) => CURLS.includes(id)), template.id).toHaveLength(1)
+        expect(ids.filter((id) => PUSHES.includes(id)), template.id).toHaveLength(1)
+      }
+    }
+    expect(total).toBeGreaterThan(0)
+  })
+
+  it('të dy ushtrimet e çiftit kanë të njëjtin numër setesh dhe të njëjtin pushim', () => {
+    for (const template of PROGRAM_TEMPLATES) {
+      for (const { slots } of grouped(template.id)) {
+        expect(slots[0].sets, template.id).toBe(slots[1].sets)
+        expect(slots[0].restSeconds, template.id).toBe(slots[1].restSeconds)
+      }
+    }
+  })
+
+  it('vetëm programet mesatare dhe të avancuara në palestër kanë grupe; Shortcut to Size dhe fillestarët jo', () => {
+    for (const template of PROGRAM_TEMPLATES) {
+      const has = grouped(template.id).length > 0
+      const allowed = template.source.kind === 'library' && template.level !== 'beginner' && template.place === 'gym'
+      if (!allowed) expect(has, template.id).toBe(false)
+    }
+    expect(SHORTCUT_TO_SIZE.program.slots.every((slot) => !slot.supersetGroup)).toBe(true)
+    expect(PROGRAM_TEMPLATES.filter((template) => grouped(template.id).length > 0).map((template) => template.id).length).toBeGreaterThan(0)
+  })
+
+  it('vëllimi në javë nuk ndryshon: njëjtat slote, sete dhe ushtrime pa grupet', () => {
+    for (const template of LIBRARY_TEMPLATES) {
+      const stripped = { ...template, program: { ...template.program, slots: template.program.slots.map(({ supersetGroup: _group, ...slot }) => slot) } }
+      const key = (slot: { exerciseId: string; sets: number; position: number; dayId: string }) => `${slot.dayId}:${slot.position}:${slot.exerciseId}:${slot.sets}`
+      expect(template.program.slots.map(key)).toEqual(stripped.program.slots.map(key))
+      const muscles = (id: string) => {
+        const entry = library.exercises.find((exercise) => exercise.id === id)
+        return entry ? { primary: entry.primary as string[], secondary: entry.secondary as string[] } : null
+      }
+      expect(weeklySets(template, muscles as never), template.id).toEqual(weeklySets(stripped, muscles as never))
+    }
+  })
+
+  it('numrat e grupeve janë të ndryshëm brenda ditës; linkSupersets refuzon slotet jo të njëpasnjëshme', () => {
+    const { program } = templateById('powerbuilding_5')
+    for (const day of program.days) {
+      const numbers = grouped('powerbuilding_5').filter((group) => group.day.id === day.id).map((group) => group.slots[0].supersetGroup)
+      expect(new Set(numbers).size).toBe(numbers.length)
+    }
+    const day = program.days[0]
+    const [a, , c] = program.slots.filter((slot) => slot.dayId === day.id)
+    expect(() => linkSupersets(program, [a.id, c.id])).toThrow()
+  })
+
+  it('pairBicepsTriceps lë të pandryshuar çiftin me sete të ndryshme', () => {
+    const base = templateById('upper_lower_4').program
+    const day = base.days[0].id
+    const program = {
+      ...base,
+      slots: [
+        { id: 'x1', dayId: day, position: 0, exerciseId: 'Barbell_Curl', sets: 3, restSeconds: 60 },
+        { id: 'x2', dayId: day, position: 1, exerciseId: 'Triceps_Pushdown', sets: 2, restSeconds: 60 },
+      ],
+    }
+    expect(pairBicepsTriceps(program).slots.every((slot) => !slot.supersetGroup)).toBe(true)
+  })
+
+  it('kohëzgjatja e seancës mbetet brenda 40–55 minutave edhe me grupet', () => {
+    for (const template of LIBRARY_TEMPLATES) expect(sessionMinutes(template), template.id).toBeGreaterThanOrEqual(40)
   })
 })

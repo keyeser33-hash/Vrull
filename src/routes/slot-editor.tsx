@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { editSlot, programEditor, type ProgramEditorView, removeSlot, type RuleFields, setRule, setSlotExercise } from '@/data/program-editor'
+import { daySupersetPlaces, editSlot, linkSlotToPrevious, programEditor, type ProgramEditorView, removeSlot, type RuleFields, setRule, setSlotExercise, unlinkSlot } from '@/data/program-editor'
 import { muscleName, programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -17,7 +17,7 @@ import { resolveRow, type RuleField, sameScope, type Scope } from '@/program/rul
 import type { Prescription, ProgressionRule, Technique } from '@/program/types'
 import { levelName, levelTitle, prescriptionLabel, prescriptionValue, rirText, saveLabel } from './builder-format'
 import { BackHeader } from '@/components/layout/page'
-import { ChoiceChip, ConfirmSheet, EditorFooter, MoreButton, NotFound, Segmented, SelectButton, StepButton } from './builder-parts'
+import { ChoiceChip, ConfirmSheet, EditorFooter, MoreButton, NotFound, Segmented, SelectButton, SheetAction, StepButton } from './builder-parts'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { PrescriptionSheet } from './prescription-sheet'
 import { DEFAULT_PRESCRIPTION } from './prescription-form'
@@ -115,6 +115,8 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
         </div>
       </div>
 
+      <SupersetSection day={day} slotId={slotId} />
+
       <section aria-labelledby="slot-where" className="flex flex-col gap-2">
         <h2 id="slot-where" className="type-title">
           {t('builder.slot.where')}
@@ -178,6 +180,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
         program={program}
         blockNames={blockNames}
         timed={exercise?.tracking === 'timed'}
+        grouped={daySupersetPlaces(day.slots).has(slotId)}
         onRecipe={() => open('receta')}
         recipeOpen={sheet === 'receta'}
         onCloseRecipe={close}
@@ -201,6 +204,42 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
         />
       ) : null}
     </div>
+  )
+}
+
+/**
+ * Superset-i ose qarku i ushtrimit (V110): "Lidhe me ushtrimin e mëparshëm" (jo për të parin e ditës; i çaktivizuar
+ * kur grupi i mëparshëm ka 4) dhe "Shkëpute" (vetëm kur sloti është në grup).
+ */
+function SupersetSection({ day, slotId }: { day: ProgramEditorView['days'][number]; slotId: string }) {
+  const { t } = useI18n()
+  const [failed, setFailed] = useState(false)
+  const index = day.slots.findIndex((slot) => slot.id === slotId)
+  const places = daySupersetPlaces(day.slots)
+  const place = places.get(slotId)
+  const previous = index > 0 ? places.get(day.slots[index - 1].id) : undefined
+  const full = (previous?.group.keys.length ?? 0) >= 4
+  const name = place ? t(`superset.name.${place.group.kind}`, { letter: place.group.letter }) : null
+  const run = (action: () => Promise<void>) => {
+    setFailed(false)
+    void action().catch(() => setFailed(true))
+  }
+  return (
+    <section aria-labelledby="slot-superset" className="flex flex-col gap-2">
+      <h2 id="slot-superset" className="type-title">
+        {name && place ? t('superset.place', { name, index: place.index + 1, size: place.group.keys.length }) : t('builder.superset.title')}
+      </h2>
+      <p className="type-caption text-muted-foreground">{place ? t('builder.superset.inGroup') : t('builder.superset.alone')}</p>
+      {index > 0 && !place?.group.keys.includes(day.slots[index - 1].id) ? (
+        <SheetAction label={t('builder.superset.link')} detail={full ? t('builder.superset.full') : undefined} disabled={full} onClick={() => run(() => linkSlotToPrevious(store, slotId))} />
+      ) : null}
+      {place ? <SheetAction label={t('builder.superset.unlink')} onClick={() => run(() => unlinkSlot(store, slotId))} /> : null}
+      {failed ? (
+        <p role="alert" className="type-caption text-danger">
+          {t('builder.superset.error')}
+        </p>
+      ) : null}
+    </section>
   )
 }
 
@@ -240,6 +279,7 @@ function RecipeForm({
   program,
   blockNames,
   timed,
+  grouped,
   onRecipe,
   recipeOpen,
   onCloseRecipe,
@@ -252,6 +292,7 @@ function RecipeForm({
   program: Rules
   blockNames: Record<string, string>
   timed: boolean
+  grouped: boolean
   onRecipe: () => void
   recipeOpen: boolean
   onCloseRecipe: () => void
@@ -371,13 +412,14 @@ function RecipeForm({
           </div>
         ) : null}
 
-        <Row label={t('builder.slot.rest')} source={source('restSeconds', clock(program.restSeconds.value))}>
+        <Row label={grouped ? t('builder.superset.rest') : t('builder.slot.rest')} source={source('restSeconds', clock(program.restSeconds.value))}>
           <div role="group" aria-label={t('builder.slot.restValue', { time: clock(rest) })} className="flex items-center gap-1">
             <StepButton label={t('builder.slot.restLess')} sign="−15" disabled={rest <= 0} onClick={() => setRest(Math.max(0, rest - 15))} className="w-[52px] text-lg" />
             <span className="w-16 text-center font-display text-[34px] leading-none font-extrabold tabular-nums">{clock(rest)}</span>
             <StepButton label={t('builder.slot.restMore')} sign="+15" disabled={rest >= 600} onClick={() => setRest(Math.min(600, rest + 15))} className="w-[52px] text-lg" />
           </div>
         </Row>
+        {grouped ? <p className="type-caption text-muted-foreground">{t('builder.superset.restNote')}</p> : null}
 
         <div role="group" aria-labelledby="slot-technique" className="flex flex-col gap-2 pt-2.5 pb-3">
           <div className="flex items-baseline justify-between gap-2">
