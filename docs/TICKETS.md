@@ -305,10 +305,14 @@ Dega `claude/project-thread-zeu0h3`, si PR, version 0.41.0 (SPEC §0.3l). Zgjedh
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W4-01 | Llogaria: fshirja e llogarisë dhe rikthimi nga eksporti | V113, V114 | `routes/settings-account.tsx`, `data/account.ts`, `data/restore.ts`, `i18n/areas/account.ts` | Skeleti |
-| W4-02 | Profili (fotoja, emri), Ndihmë dhe sugjerime, Privatësia, sugjerimet te Admini | V116–V118 | `routes/settings-profile.tsx`, `routes/settings-help.tsx`, `routes/settings-privacy.tsx`, `routes/admin-feedback.tsx`, `data/profile-card.ts`, `data/feedback.ts`, `components/layout/screen-header.tsx`, `i18n/areas/profile.ts` | Skeleti |
-| W4-03 | Njësia e peshës kg ose lb në gjithë app-in | V115 | `lib/weight-unit.ts`, `data/weight-unit.ts`, `i18n/format.ts`, ekranet me pesha, `i18n/areas/units.ts` | Skeleti |
-| W4-04 | Dy telefona: bashkimi në nivel fushe, id natyrore, rreshti i serverit te 23505 | V119 | `data/sync.ts`, `data/store.ts`, `data/tables.ts`, skedarët e të dhënave me çelës unik | – |
+| W4-01 | Llogaria: fshirja e llogarisë dhe rikthimi nga eksporti | V113, V114 | `routes/settings-account.tsx`, `data/account.ts`, `data/restore.ts`, `i18n/areas/account.ts` | Gati |
+| W4-02 | Profili (fotoja, emri), Ndihmë dhe sugjerime, Privatësia, sugjerimet te Admini | V116–V118 | `routes/settings-profile.tsx`, `routes/settings-help.tsx`, `routes/settings-privacy.tsx`, `routes/admin-feedback.tsx`, `data/profile-card.ts`, `data/feedback.ts`, `components/layout/screen-header.tsx`, `i18n/areas/profile.ts` | Gati |
+| W4-03 | Njësia e peshës kg ose lb në gjithë app-in | V115 | `lib/weight-unit.ts`, `data/weight-unit.ts`, `i18n/format.ts`, ekranet me pesha, `i18n/areas/units.ts` | Gati |
+| W4-04 | Dy telefona: bashkimi në nivel fushe, id natyrore, rreshti i serverit te 23505 | V119 | `data/sync.ts`, `data/store.ts`, `data/tables.ts`, skedarët e të dhënave me çelës unik | Gati |
+
+**Rishikimi në tri akse:** 1 P0, 4 P1, rreth 15 P2, të gjitha të ndrequra me provë. P0: dërgimi vetëm i fushave të ndryshuara binte te NOT NULL i Postgres-it (rreshti i propozuar i INSERT-it kontrollohet para konfliktit), ndaj pesha e setit, "Mbyll stërvitjen" dhe çdo fshirje do të refuzoheshin; tani rreshti dërgohet i tëri pas bashkimit dhe serveri i rremë i provave e refuzon si ai i vërteti. P1: rikthimi te një llogari tjetër krijonte dy rreshta cilësimesh (tani bashkohet sipas çelësit unik, dhe 23505 bashkohet te çdo tabelë me indeks unik), "kg" e shkruar te tabela pas stërvitjes, ndryshimet e përmbledhjes së javës pa njësi. P2: kontrolli para skedarëve te fshirja, kopjet e telefonit pas fshirjes, pesha e trupit në lb te objektivat, roja e kg më e gjerë, inicialet te butoni i profilit, `danger` dhe `Avatar` te DESIGN.md, provat në anglisht deri te veprimi.
+
+**Mbetet:** prova me dy telefona të vërtetë dhe fshirja e një llogarie prove në telefon (lista e Andit).
 
 ## Vala 3b · Udhëzuesit dhe videot e ushtrimeve të shablloneve
 
