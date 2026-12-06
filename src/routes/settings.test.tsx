@@ -203,6 +203,21 @@ describe('cilësimet', () => {
     }
   })
 
+  it('admini sheh "Lista e ushqimeve" te grupi Admini; miku jo (V135)', async () => {
+    data.admin = true
+    try {
+      await renderSettings()
+      expect(within(group('Admini')).getByRole('link', { name: 'Lista e ushqimeve, Drafte, pjata dhe publikimi' })).toHaveAttribute('href', '/cilesimet/admin/ushqimet')
+    } finally {
+      data.admin = false
+    }
+  })
+
+  it('miku nuk sheh grupin Admini as "Lista e ushqimeve"', async () => {
+    await renderSettings()
+    expect(screen.queryByRole('link', { name: /Lista e ushqimeve/ })).not.toBeInTheDocument()
+  })
+
   it('mbrapa kthehet aty nga erdhi përdoruesi', async () => {
     const user = userEvent.setup()
     const router = await renderSettings()
