@@ -62,6 +62,7 @@ import {
   TemplateList,
   TemplateSheet,
 } from './builder-parts'
+import { ProgramLibrary } from './program-library'
 import { DEFAULT_PRESCRIPTION } from './prescription-form'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { clock } from './training-format'
@@ -94,14 +95,10 @@ function blockSpan({ t, fmt }: ReturnType<typeof useI18n>, view: { startsOn: str
 export function ProgramsPage() {
   const { t } = useI18n()
   const programs = useLocalQuery(() => programList(store), [])
-  const { params, sheet, open, close } = useSheet()
   const navigate = useNavigate()
-  const names = useTemplateNames()
   const [busy, setBusy] = useState(false)
   const active = programs?.find((program) => program.active) ?? null
   const mine = programs?.filter((program) => !program.active) ?? []
-  const requested = params.get('shablloni')
-  const template = isTemplateId(requested) ? requested : null
   // Një draft bosh nga "Ndërto program" (përdoruesi doli pa shtuar asnjë ushtrim) nuk mbetet te "Të mitë".
   useEffect(() => {
     discardEmptyDrafts(store).catch(() => {})
@@ -157,6 +154,7 @@ export function ProgramsPage() {
                         <span className="type-caption text-muted-foreground tabular-nums">
                           {[
                             program.draft ? t('builder.programmes.draft') : null,
+                            !program.draft && program.pointer ? programWeekLabel(t, program.pointer) : null,
                             t('builder.count.blocks', { count: program.blocks }),
                             t('builder.count.days', { count: program.days }),
                             program.description,
@@ -173,26 +171,11 @@ export function ProgramsPage() {
             </section>
           ) : null}
 
-          <section aria-labelledby="programmes-templates" className="flex flex-col gap-1.5">
-            <h2 id="programmes-templates" className="type-label text-muted-foreground">
-              {t('builder.programmes.templates')}
-            </h2>
-            <TemplateList onOpen={(id) => open('shablloni', { shablloni: id })} />
-          </section>
+          <ProgramLibrary />
           {/* "Nga miqtë" (programet e ndara me lidhje, V5) vjen me Etapën 4. */}
         </>
       )}
 
-      {sheet === 'shablloni' && template ? (
-        <TemplateSheet
-          id={template}
-          onClose={close}
-          onUse={async () => {
-            const programId = await createFromTemplate(store, template, names)
-            navigate(`/programi/editori/${programId}`, { replace: true })
-          }}
-        />
-      ) : null}
     </div>
   )
 }
