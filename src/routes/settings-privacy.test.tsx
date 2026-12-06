@@ -36,8 +36,11 @@ describe('privatësia', () => {
       'Çfarë i dërgohet AI-së dhe kur',
       'Health Connect',
       'Reklama dhe ndjekje',
+      'Moti dhe qyteti',
       'Të dhënat e tua',
     ])
+    // Moti (V127): vetëm koordinatat e qytetit, jo vendndodhja e telefonit.
+    expect(screen.getByRole('heading', { level: 2, name: 'Moti dhe qyteti' }).parentElement).toHaveTextContent('Vendndodhja e telefonit nuk lexohet')
     expect(screen.getByRole('heading', { level: 2, name: 'Reklama dhe ndjekje' }).parentElement).toHaveTextContent('Asnjë reklamë dhe asnjë ndjekje')
     const links = screen.getByRole('region', { name: 'Të dhënat e tua' })
     expect(within(links).getByRole('link', { name: /Eksporto të dhënat/ })).toHaveAttribute('href', '/cilesimet/llogaria')
@@ -51,6 +54,7 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'What friends see' }).parentElement).toHaveTextContent('never shown')
     expect(screen.getByRole('heading', { level: 2, name: 'What is sent to the AI and when' }).parentElement).toHaveTextContent('Anthropic')
     expect(screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement).toHaveTextContent('stays on your phone')
+    expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('never read')
     expect(screen.getByRole('link', { name: /Delete account/ })).toHaveAttribute('href', '/cilesimet/llogaria')
   })
 })
