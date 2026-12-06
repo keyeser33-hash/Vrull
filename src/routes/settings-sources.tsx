@@ -13,6 +13,8 @@ const OTHER = [
   { id: 'anatomy', name: 'BodyParts3D' },
   { id: 'exercises', name: 'free-exercise-db' },
   { id: 'fonts', name: 'Barlow, Barlow Condensed' },
+  { id: 'openmeteo', name: 'Open-Meteo' },
+  { id: 'sawka', name: 'Sawka et al. 2005' },
 ] as const
 
 const link = 'inline-flex min-h-touch items-center text-ember-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'

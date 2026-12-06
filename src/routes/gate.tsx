@@ -15,6 +15,7 @@ import {
 } from '@/data/app-data'
 import { useI18n } from '@/i18n/use-i18n'
 import { APP_NAME } from '@/lib/app-name'
+import { useHealthRationale } from '@/lib/health-rationale'
 import { useReminderOpen } from '@/lib/reminder-open'
 import { useSessionNotification } from '@/lib/session-notification-hook'
 
@@ -33,6 +34,7 @@ export function AppGate() {
   useBackgroundSync(phase === 'ready')
   useSessionNotification(phase === 'ready')
   useReminderOpen(phase === 'ready')
+  useHealthRationale(phase === 'ready')
 
   switch (phase) {
     case 'loading':

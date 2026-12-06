@@ -6,9 +6,14 @@ import { createDatabase } from './db'
 import { decidePhase } from './phase'
 import { createSupabaseRemote } from './remote-supabase'
 import { createSyncScheduler } from './scheduler'
-import { createLocalStore, DEVICE_TABLE } from './store'
+import { createLocalStore, DEVICE_TABLE, WEATHER_TABLE } from './store'
 import { createCardRefresher, syncChangedData } from './card-refresh'
 import { cleanName } from '@/friends/card'
+import { readHealth } from '@/health/connection'
+import { refreshHealthDays } from '@/health/days'
+import { HealthConnect } from '@/health/plugin'
+import { registerHealthDays } from '@/health/store'
+import { readProfile } from './profile'
 import { settingsRow } from './settings-row'
 import { adoptSavedProfile } from './profile-card'
 import type { FeedbackRemote } from './feedback'
@@ -48,6 +53,9 @@ import type { ExportFile } from './export'
 import { type RestoreResult, restoreExport } from './restore'
 import { createReleaseRemote } from './releases'
 import { nativeUpdater } from '@/lib/app-updater-native'
+import { healthPlugin } from '@/health/native'
+import { writeTrainingToHealth } from '@/health/training-writer'
+import { onTrainingSaved } from './training-saved'
 
 // Të dhënat e app-it: sesioni, një bazë lokale, një store për shkrimet, një sinkronizim me
 // Supabase. Ekranet lexojnë dhe shkruajnë vetëm përmes `store`; asnjë ekran nuk pret rrjetin.
@@ -88,15 +96,19 @@ async function resetAccountPhoneState() {
 
 export const scheduler = createSyncScheduler({
   sync: { run: () => (adoption ? adoption.then(() => sync.run()) : sync.run()) },
-  // Vlerat vetëm të telefonit (`writeDevice`) nuk kanë çfarë të dërgojnë.
+  // Vlerat vetëm të telefonit (`writeDevice`, temperaturat) nuk kanë çfarë të dërgojnë.
   onLocalWrite: (listener) =>
     store.subscribe((table) => {
-      if (table !== DEVICE_TABLE) listener()
+      if (table !== DEVICE_TABLE && table !== WEATHER_TABLE) listener()
     }),
   events,
 })
 
 export const currentUserId = userId
+
+// Health Connect (V126): "Mbyll stërvitjen" dhe kardio shkruhen te Health Connect kur leja e shkrimit është dhënë;
+// në web asgjë. Pika e vetme e injektimit: `onTrainingSaved`; shkrimi nuk e pret dhe nuk e ndal ruajtjen.
+onTrainingSaved((event) => writeTrainingToHealth(healthPlugin(), store, event))
 
 let started = false
 
@@ -148,6 +160,37 @@ export async function startData() {
     if (syncChangedData(last)) void cardRefresh.notify()
   })
   scheduler.start()
+  startHealthReading()
+}
+
+let healthReading = false
+
+/**
+ * Leximi nga Health Connect (V126) për përdoruesin e hyrë: lejet e tij (pëlqimi i "Lidhe", `health/consent.ts`) vendosin çfarë
+ * lexohet; pa asnjë leje `_health_days` pastrohet. Pa Health Connect në telefon (ose pa hyrje) asgjë nuk preket.
+ */
+export async function readHealthNow() {
+  if (!Capacitor.isNativePlatform() || healthReading) return
+  const id = userId()
+  if (!id) return
+  healthReading = true
+  try {
+    const { state, permissions } = await readHealth(HealthConnect, id)
+    if (state !== 'off' && state !== 'partial' && state !== 'on') return
+    await refreshHealthDays(db._health_days, HealthConnect, { now: store.now(), wakeTime: (await readProfile(store)).wakeTime, permissions })
+  } catch {
+    // Health Connect i palidhur ose plugin-i i padisponueshëm: asgjë nuk lexohet.
+  } finally {
+    healthReading = false
+  }
+}
+
+/** Leximi nga Health Connect (V126): në nisje dhe kur app-i kthehet në plan të parë; vetëm native dhe vetëm kur lejet janë dhënë. */
+function startHealthReading() {
+  registerHealthDays(db._health_days)
+  if (!Capacitor.isNativePlatform()) return
+  events.addEventListener('resume', () => void readHealthNow())
+  void readHealthNow()
 }
 
 export function useAuth() {
@@ -509,6 +552,7 @@ const REMINDER_TABLES = new Set([
   'meal_templates',
   'body_measurements',
   'daily_states',
+  WEATHER_TABLE,
 ])
 
 /**

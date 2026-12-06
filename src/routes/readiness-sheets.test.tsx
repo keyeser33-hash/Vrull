@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { CheckInAnswers } from '@/data/daily-state'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n/language'
+import { createDatabase as createHealthDatabase } from '@/data/db'
+import { notifyHealthDays, registerHealthDays } from '@/health/store'
 
 // Rrathët "Si ndihesh?" dhe "Gati N%" dhe story-t e gjendjes së ditës (V50, V57, V2-E3-34b; bordet "Sot", "Story · Gjendja", "Story · Gjumi", "Story · Gati"):
 // me app-in e vërtetë mbi një bazë lokale prove. Sot është e diela 8 nëntor 2026 (ditë stërvitjeje),
@@ -198,6 +200,75 @@ describe('rrathët "Si ndihesh?" dhe "Gati" dhe story-t e tyre', () => {
     await userEvent.click(screen.getByRole('button', level('Asnjë', 1)))
     expect(await screen.findByText(/^\d+%$/)).toBeInTheDocument()
     await waitFor(async () => expect(await stored()).toMatchObject({ sleepMinutes: 390, sleepQuality: 4, soreness: 0, soreGroups: [] }))
+  })
+
+  it('gjumi nga Health Connect (V126): propozimi 7 orë 15 min me shënimin; pa të dhëna mbetet vlera e profilit', async () => {
+    const health = createHealthDatabase(`health-checkin-${crypto.randomUUID()}`)
+    registerHealthDays(health._health_days)
+    await health._health_days.put({ date: '2026-11-08', sleepMinutes: 438, readAt: '2026-11-08T08:00:00.000Z' })
+    await setup()
+    await renderCard()
+    await userEvent.click(await screen.findByRole('button', { name: 'Si ndihesh?, e re' }))
+    await userEvent.click(await screen.findByRole('button', level('Normale', 3)))
+    await userEvent.click(screen.getByRole('button', level('Normale', 3)))
+    expect(await screen.findByText('7,25 orë')).toBeInTheDocument()
+    expect(screen.getByText('Nga Health Connect: 7 orë 15 min')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tjetra' }))
+    await userEvent.click(await screen.findByRole('button', level('Asnjë', 1)))
+    // daily_states ruan gjumin në hapa 30 minutash (daily-state.ts): 435 → 450
+    await waitFor(async () => expect(await stored()).toMatchObject({ sleepMinutes: 450 }))
+    registerHealthDays(null)
+  })
+
+  it('propozimi i gjumit që mbërrin vonë: hapi i paprekur e merr; ndryshimi i përdoruesit nuk fshihet', async () => {
+    const health = createHealthDatabase(`health-checkin-late-${crypto.randomUUID()}`)
+    registerHealthDays(health._health_days)
+    await setup()
+    await renderCard()
+    await userEvent.click(await screen.findByRole('button', { name: 'Si ndihesh?, e re' }))
+    await userEvent.click(await screen.findByRole('button', level('Normale', 3)))
+    await userEvent.click(screen.getByRole('button', level('Normale', 3)))
+    expect(await screen.findByText('6 orë')).toBeInTheDocument()
+    // Pa u prekur: leximi që vjen vonë e zëvendëson vlerën e profilit.
+    await health._health_days.put({ date: '2026-11-08', sleepMinutes: 438, readAt: '2026-11-08T08:00:00.000Z' })
+    act(() => notifyHealthDays())
+    expect(await screen.findByText('7,25 orë')).toBeInTheDocument()
+    // E prekur: leximi i ri (8 orë) nuk e fshin ndryshimin e përdoruesit dhe as cilësinë e zgjedhur.
+    await userEvent.click(screen.getByRole('button', { name: 'Rrit gjumin me gjysmë ore' }))
+    expect(screen.getByText('7,75 orë')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mirë' }))
+    await health._health_days.put({ date: '2026-11-08', sleepMinutes: 480, readAt: '2026-11-08T09:00:00.000Z' })
+    act(() => notifyHealthDays())
+    await waitFor(() => expect(screen.getByText('Nga Health Connect: 8 orë')).toBeInTheDocument())
+    expect(screen.getByText('7,75 orë')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mirë', pressed: true })).toBeInTheDocument()
+    registerHealthDays(null)
+  })
+
+  it('gjumi nga Health Connect në anglisht', async () => {
+    const health = createHealthDatabase(`health-checkin-en-${crypto.randomUUID()}`)
+    registerHealthDays(health._health_days)
+    await health._health_days.put({ date: '2026-11-08', sleepMinutes: 480, readAt: '2026-11-08T08:00:00.000Z' })
+    await setup()
+    await act(() => language.set('en'))
+    await renderCard()
+    await userEvent.click(await screen.findByRole('button', { name: 'How are you?, new' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Normal, level 3 of 5' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Normal, level 3 of 5' }))
+    expect(await screen.findByText('From Health Connect: 8 h')).toBeInTheDocument()
+    registerHealthDays(null)
+  })
+
+  it('zemra në qetësi te gatishmëria (V126): shënim teksti, pa ndryshuar pikët', async () => {
+    const health = createHealthDatabase(`health-ready-${crypto.randomUUID()}`)
+    registerHealthDays(health._health_days)
+    const base = ['2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'].map((date) => ({ date, restingHeartRate: 54, readAt: `${date}T12:00:00.000Z` }))
+    await health._health_days.bulkPut([...base, { date: '2026-11-08', restingHeartRate: 58, readAt: '2026-11-08T08:00:00.000Z' }])
+    await setup()
+    await renderCard()
+    await fillAll()
+    expect(await screen.findByText('Zemra në qetësi 58 bpm, 4 më shumë se zakonisht')).toBeInTheDocument()
+    registerHealthDays(null)
   })
 
   it('"Gati N%" hap story-n e 5-të, ditë stërvitjeje me gatishmëri të ulët: sugjerimi, dhe "Seanca më e lehtë" ruan vendimin dhe mbyll', async () => {

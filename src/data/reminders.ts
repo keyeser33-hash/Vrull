@@ -12,6 +12,7 @@ import type { LocalStore } from './store'
 import { settingsRow } from './settings-row'
 import { supplementFoodIds, supplementList } from './supplements'
 import { plannedWorkoutMinutes, trainingSnapshot } from './training'
+import { weatherExtraOn } from './weather-days'
 
 // Cilësimet e rikujtuesve (SPEC §13) dhe të dhënat që u duhen për t'u planifikuar. Të gjitha
 // cilësimet rrinë te `user_settings.reminders` (jsonb): çelësat, orët e qeta, llojet e heshtura
@@ -177,7 +178,7 @@ async function smartInput(
 ): Promise<SmartInput> {
   // Nga dita e djeshme: vaktet pas mesnate i përkasin asaj.
   const dates = Array.from({ length: 8 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + index - 1)))
-  const [diary, supplementLogs, water, weightKg, trainingDay, restDay, supplementFoods] = await Promise.all([
+  const [diary, supplementLogs, water, weightKg, trainingDay, restDay, supplementFoods, weatherExtras] = await Promise.all([
     Promise.all(dates.map((date) => store.where('diary_entries', 'date', date))),
     Promise.all(dates.map((date) => store.where('supplement_logs', 'date', date))),
     Promise.all(dates.map((date) => store.where('water_logs', 'date', date))),
@@ -185,6 +186,8 @@ async function smartInput(
     planDay(store, 'training', now),
     planDay(store, 'rest', now),
     supplementFoodIds(store),
+    // Vetëm datat me temperaturë të ruajtur marrin shtesën e vapës (V127); datat e ardhshme jo.
+    Promise.all(dates.map((date) => weatherExtraOn(store, date))),
   ])
   const planOf = (day: NutritionDay) =>
     Object.fromEntries(
@@ -222,7 +225,7 @@ async function smartInput(
     closeDay: { only: evening },
     quiet: settings.quiet,
     muted: Object.fromEntries(Object.keys(settings.muted).map((kind) => [kind, true])),
-    waterTargets: weightKg === null ? {} : Object.fromEntries(dates.map((date) => [date, waterTargetMl(weightKg, typeOf(date))])),
+    waterTargets: weightKg === null ? {} : Object.fromEntries(dates.map((date, index) => [date, waterTargetMl(weightKg, typeOf(date), weatherExtras[index])])),
     plan: { training: planOf(trainingDay), rest: planOf(restDay) },
   }
 }

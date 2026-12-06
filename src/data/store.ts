@@ -1,4 +1,4 @@
-import type { LocalDatabase } from './db'
+import type { LocalDatabase, WeatherDay } from './db'
 import { nextTimestamp, trackChanges } from './field-merge'
 import { naturalRowId } from './natural-keys'
 import { tablePulledKey } from './sync'
@@ -11,8 +11,12 @@ type Values = Record<string, unknown> & { id?: string }
 
 /** Tabela e vlerave vetëm të këtij telefoni (`readDevice`, `writeDevice`), pa sinkronizim. */
 export const DEVICE_TABLE = '_meta'
-/** Çfarë ndryshoi një shkrim: një tabelë që sinkronizohet, ose vlerat e telefonit. */
-export type StoreChange = TableName | typeof DEVICE_TABLE
+/** Tabela lokale e temperaturave (`_weather_days`, V127): njoftimi i shkrimit, që leximet e ujit rillogariten. */
+export const WEATHER_TABLE = '_weather_days'
+/** Sa ditë temperature mbahen. */
+export const WEATHER_DAYS_KEPT = 30
+/** Çfarë ndryshoi një shkrim: një tabelë që sinkronizohet, vlerat e telefonit, ose temperaturat. */
+export type StoreChange = TableName | typeof DEVICE_TABLE | typeof WEATHER_TABLE
 
 // Vlerat e telefonit rrinë te `_meta` me këtë parashtesë, larg kursorëve të sinkronizimit.
 const DEVICE_PREFIX = 'device:'
@@ -48,6 +52,10 @@ export interface LocalStore {
   readDevice(key: string): Promise<unknown>
   /** Ruan një vlerë vetëm të këtij telefoni, pa sinkronizim; dëgjuesit marrin `DEVICE_TABLE`. */
   writeDevice(key: string, value: unknown): Promise<void>
+  /** Temperatura e ruajtur për një ditë ushqimi (V127), ose undefined; vetëm në telefon. */
+  weatherDay(date: string): Promise<WeatherDay | undefined>
+  /** Ruan temperaturën e një dite dhe mban vetëm 30 ditët e fundit; dëgjuesit marrin `WEATHER_TABLE`. */
+  saveWeatherDay(row: WeatherDay): Promise<void>
   /** Thirret pas çdo shkrimi; kthen funksionin që e ndal. */
   subscribe(listener: (table: StoreChange) => void): () => void
   /** Ky telefon e ka marrë tabelën nga serveri të paktën një herë për përdoruesin e hyrë (sync.ts). */
@@ -211,6 +219,17 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     async writeDevice(key, value) {
       await db._meta.put({ key: DEVICE_PREFIX + key, value })
       notify(DEVICE_TABLE)
+    },
+
+    async weatherDay(date) {
+      return db._weather_days.get(date)
+    },
+
+    async saveWeatherDay(row) {
+      await db._weather_days.put(row)
+      const dates = await db._weather_days.orderBy('date').primaryKeys()
+      if (dates.length > WEATHER_DAYS_KEPT) await db._weather_days.bulkDelete(dates.slice(0, dates.length - WEATHER_DAYS_KEPT))
+      notify(WEATHER_TABLE)
     },
 
     subscribe(listener) {

@@ -1,3 +1,4 @@
+import { HEALTH_CONSENT_KEY } from '@/health/consent'
 import { safeStorage } from '@/lib/safe-storage'
 import type { LocalDatabase } from './db'
 import { TABLES } from './tables'
@@ -103,7 +104,7 @@ export async function deleteAccount(
 
 /** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
 async function clearLocalData(db: LocalDatabase): Promise<void> {
-  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files]
+  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
   })
@@ -135,10 +136,10 @@ export async function adoptAccount(
 
 /**
  * Kopjet e llogarisë në localStorage, jashtë bazës lokale: fotoja e profilit, kartat e miqve, shporta, lista e blerjeve,
- * teksti i kutisë së AI-së dhe njësia e peshës. Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
+ * teksti i kutisë së AI-së, njësia e peshës dhe pëlqimi për Health Connect (`health/consent.ts`: i përket llogarisë që shtypi "Lidhe"). Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
  * Parapëlqimet e telefonit (tema, gjuha, sfondi) mbeten.
  */
-export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit'] as const
+export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', HEALTH_CONSENT_KEY] as const
 
 export function clearAccountPhoneKeys(storage: Pick<Storage, 'removeItem'> = safeStorage) {
   for (const key of ACCOUNT_PHONE_KEYS) storage.removeItem(key)

@@ -12,6 +12,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { GLASS_ML } from '@/nutrition/water'
 import { SHEET, useOpenSheet } from './sheet-params'
+import { useTodayWeather } from './use-today-weather'
 
 // Matësit e drejtpërdrejtë te Sot (V57, SPEC §0.3f; bordi "Sot", drejtimi A): kaloritë (çfarë mbetet), proteina (gramë)
 // dhe uji (litra), secila me unazën e vet. Kaloritë dhe proteina hapin Ushqimin. Uji: një prekje shton 250 ml
@@ -87,6 +88,7 @@ function waiting(total: number, pending: PendingWater): boolean {
 
 function WaterTile({ date }: { date: string }) {
   const { t, fmt } = useI18n()
+  const weather = useTodayWeather(date)
   const day = useLocalQuery(() => waterDay(store, date), [date])
   const open = useOpenSheet()
   const [params] = useSearchParams()
@@ -143,6 +145,8 @@ function WaterTile({ date }: { date: string }) {
   const shownMl = pending && waiting(day.totalMl, pending) ? pending.base + pending.ml : day.totalMl
   const total = litres(fmt, shownMl)
   const target = day.targetMl === null ? null : litres(fmt, day.targetMl)
+  const heatParams = weather.maxC !== null && day.weatherExtraMl > 0 ? { extra: litres(fmt, day.weatherExtraMl), temp: fmt.number(Math.round(weather.maxC)) } : null
+  const heat = heatParams ? t('weather.heat', heatParams) : null
   const sheet = params.get(SHEET)
   const close = () => navigate(-1)
   const pick = (ml: number) => {
@@ -190,6 +194,11 @@ function WaterTile({ date }: { date: string }) {
         </Ring>
         <span className={nameClass}>{t('sot.water.title')}</span>
         <span className={noteClass}>{target === null ? '' : t('sot.meters.of', { target: `${target}\u00a0L` })}</span>
+        {heat && heatParams ? (
+          <span aria-label={t('weather.heat.spoken', heatParams)} className={cn(noteClass, 'whitespace-normal')}>
+            {heat}
+          </span>
+        ) : null}
       </button>
       {added ? (
         <div role="status" className="fixed inset-x-4 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom)+84px)] z-30 mx-auto flex min-h-button max-w-[448px] items-center justify-between gap-3 rounded-md bg-foreground py-1 pr-1.5 pl-4 text-background">

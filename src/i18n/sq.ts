@@ -41,6 +41,8 @@ import * as report from './areas/report'
 import * as strength from './areas/strength'
 import * as habits from './areas/habits'
 import * as cycle from './areas/cycle'
+import * as health from './areas/health'
+import * as weather from './areas/weather'
 import type { Messages, TranslationOf } from './translate'
 
 // Katalogu shqip: burimi i çelësave. Korniza dhe ekranet e v1 janë këtu (base, me anglishten te en.ts);
@@ -232,6 +234,10 @@ export const base = {
   'sources.off.license': 'Të dhënat nën Open Database License (ODbL), (c) kontribuesit e Open Food Facts; produktet mbahen të pandryshuara.',
   'sources.off.attribution': 'Contains data from Open Food Facts, available under the Open Database License',
   'sources.fonts.use': 'Shkronjat e app-it.',
+  'sources.openmeteo.use': 'Temperatura maksimale e ditës dhe kërkimi i qytetit për shtesën e ujit nga vapa.',
+  'sources.openmeteo.license': 'Open-Meteo.com, të dhënat CC BY 4.0 (https://open-meteo.com).',
+  'sources.sawka.use': 'Rregulli i shtesës së ujit nga vapa (docs/research/uji-moti.md).',
+  'sources.sawka.license': 'Sawka MN, Cheuvront SN, Carter R. Human water needs. Nutr Rev 2005;63:S30–9; IOM, Dietary Reference Intakes for Water, 2005.',
   'sources.fonts.license': 'Jeremy Tribby, SIL Open Font License 1.1.',
 
   // Përditësimi brenda app-it (SPEC §3b; bordi "Përditësimi").
@@ -313,7 +319,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather }
 
 export const sq = {
   ...base,
@@ -360,6 +366,8 @@ export const sq = {
   ...strength.sq,
   ...habits.sq,
   ...cycle.sq,
+  ...health.sq,
+  ...weather.sq,
 } as const satisfies Messages
 
 /** Forma e çdo gjuhe tjetër: çdo çelës i shqipes, tekst ose shumës si te shqipja. */

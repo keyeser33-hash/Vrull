@@ -41,15 +41,45 @@ export interface CatalogRecord {
   rows?: unknown[][]
 }
 
+/**
+ * Temperatura maksimale e një dite ushqimi (V127): vetëm në telefon, nuk sinkronizohet. Ruhet sipas datës që ditët e kaluara
+ * të mbajnë objektivin e ujit që kishin; mbahen vetëm 30 ditët e fundit.
+ */
+export interface WeatherDay {
+  date: string
+  maxC: number
+  lat: number
+  lon: number
+  /** Kur u lexua (ISO). */
+  readAt: string
+}
+
+/**
+ * Të dhënat e Health Connect për një ditë ushqimi (V126): vetëm në telefon, nuk sinkronizohen dhe nuk hyjnë te eksporti.
+ * Fushat mungojnë kur leja ose të dhëna s'ka.
+ */
+export interface HealthDay {
+  date: string
+  steps?: number
+  sleepMinutes?: number
+  restingHeartRate?: number
+  /** Kur u lexua (ISO), që leximi të mos përsëritet pa nevojë. */
+  readAt: string
+  /** Lejet e leximit me të cilat u lexua rreshti (`steps,sleep,restingHeartRate`, ato të dhëna); kur ndryshojnë, dita rilexohet. */
+  grants?: string
+}
+
 export type LocalDatabase = Dexie & { [T in TableName]: Table<LocalRow, string> } & {
   _meta: Table<MetaEntry, string>
+  _health_days: Table<HealthDay, string>
+  _weather_days: Table<WeatherDay, string>
   _catalog: Table<CatalogRecord, string>
   _photo_files: Table<PhotoFile, string>
   _video_files: Table<VideoFile, string>
 }
 
 // Tabelat e sinkronizuara që erdhën pas versionit 1, me versionin ku hynë.
-const ADDED_LATER: Partial<Record<TableName, number>> = { week_weights: 3, form_videos: 4, ai_usage: 5, water_logs: 6, weekly_checks: 7, ai_limits: 8, achievements: 9, daily_states: 10, daily_choices: 10, mentor_notes: 11, learn_events: 12, food_products: 14, cardio_logs: 15 }
+const ADDED_LATER: Partial<Record<TableName, number>> = { week_weights: 3, form_videos: 4, ai_usage: 5, water_logs: 6, weekly_checks: 7, ai_limits: 8, achievements: 9, daily_states: 10, daily_choices: 10, mentor_notes: 11, learn_events: 12, food_products: 14, cardio_logs: 15, habits: 16, habit_logs: 16, cycle_logs: 16 }
 
 const tableSchema = (table: TableName) => ['id', '_dirty', ...INDEXES[table]].join(', ')
 
@@ -88,5 +118,9 @@ export function createDatabase(name = 'training-hub'): LocalDatabase {
   db.version(15).stores({ cardio_logs: tableSchema('cardio_logs') })
   // Versioni 16: zakonet (V122) dhe cikli (V124).
   db.version(16).stores({ habits: tableSchema('habits'), habit_logs: tableSchema('habit_logs'), cycle_logs: tableSchema('cycle_logs') })
+  // Versioni 17: ditët e Health Connect (V126), vetëm në telefon.
+  db.version(17).stores({ _health_days: 'date' })
+  // Versioni 18: temperatura e ditës për ujin sipas motit (V127), vetëm në telefon.
+  db.version(18).stores({ _weather_days: 'date' })
   return db
 }

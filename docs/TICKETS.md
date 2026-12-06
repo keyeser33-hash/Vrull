@@ -299,6 +299,20 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 6 · Health Connect dhe uji sipas motit (V125–V128)
+
+Dega `claude/project-thread-zeu0h3`, si PR, version 0.43.0 (SPEC §0.3n). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. SQL: migrimi `20261210090000_weather_place.sql` (`user_settings.weather_place` me CHECK), i ekzekutuar me lidhësin e Supabase-it më 06.12.2026 dhe i kontrolluar me SELECT (kolona, CHECK-u, 0 rreshta të mbushur).
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W6-a | Lidhja: plugin-i native, Cilësimet › Health Connect, shkrimi dhe fshirja e stërvitjeve, pëlqimi për llogari | V125, V126 | `HealthConnectPlugin.kt`, `HealthConnectAccess.kt`, manifesti dhe gradle, `health/plugin.ts`, `health/connection.ts`, `health/consent.ts`, `data/training-saved.ts`, `routes/settings-health.tsx`, `lib/health-rationale.ts` | Gati |
+| W6-b | Leximi: hapat te Sot dhe Progresi, gjumi te check-in-i, zemra te gatishmëria, tabela lokale `_health_days` | V126 | `health/days.ts`, `health/summary.ts`, `health/store.ts`, `routes/today-steps.tsx`, `routes/progress-health.tsx`, `routes/readiness-health-note.tsx`, `routes/checkin-stories.tsx` | Gati |
+| W6-c | Moti: qyteti, Open-Meteo, shtesa e ujit në çdo objektiv të ditës, tabela lokale `_weather_days` | V127 | `weather/weather.ts`, `data/weather-place.ts`, `data/weather-days.ts`, `data/water.ts`, `routes/settings-water.tsx`, `routes/use-today-weather.ts`, `routes/today-meters.tsx` | Gati |
+
+**Rishikimi në tri akse:** 0 P0, 4 P1, rreth 12 P2, të gjitha të ndrequra me provë. P1: shtesa e vapës dilte vetëm te Sot (Ushqimi, qëllimet, raporti dhe rikujtuesit kishin objektiv tjetër; tani një burim, sipas datës); dita e motit ishte dita e kalendarit, jo e ushqimit (V46); kërkesa e lejeve mbetej BUSY kur dialogu mbyllej pa përgjigje; versioni. P2: të dhënat mbeteshin pas heqjes së lejes, llogaria tjetër në të njëjtin telefon lexonte Health Connect-in e së parës, gjumi i natës mund të humbiste sipas filtrit të Health Connect, propozimi i gjumit fshinte ndryshimin e përdoruesit, kardioja e fshirë mbetej te Health Connect, `fetch` pa afat.
+
+**Mbetet:** prova në telefon me Samsung Health (lista e Andit): "Lidhe", hapat dhe gjumi nga ora, një stërvitje që del te Samsung Health; prova e emulatorit nuk e prek Health Connect. Stërvitjet e shënuara me "E bëra" ose nga AI-ja dhe seanca e harruar nuk shkruhen (pa kohë të besueshme). Kur procesi vritet menjëherë pas "Mbyll stërvitjen", shkrimi te Health Connect nuk riprovohet.
+
 ## Vala 5 · Progresi i thellë (V120–V124)
 
 Dega `claude/project-thread-zeu0h3`, si PR, version 0.42.0 (SPEC §0.3m). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. SQL: migrimi `20261209090000_progress_deep.sql` (habits, habit_logs, cycle_logs, `user_settings.cycle_tracking`), i ekzekutuar me lidhësin e Supabase-it më 06.12.2026 dhe i kontrolluar me SELECT (RLS, katër politikat, indekset).
