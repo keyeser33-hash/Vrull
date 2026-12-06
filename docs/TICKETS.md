@@ -299,6 +299,19 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 7 · App-i në Galaxy Watch (V129–V133)
+
+Dega `claude/project-thread-zeu0h3`, si PR, version 0.44.0 (SPEC §0.3o). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. Pa SQL: mostrat e zemrës mbeten në telefon. Pse jo vetëm njoftimi: Wear OS nuk e kalon në orë njoftimin e vazhdueshëm të seancës dhe pamjet e tij.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W7-a | Telefoni: ura me Data Layer, prekjet e orës te radha e seancës, zemra te seanca dhe historiku, Cilësimet › Ora, Privatësia | V130–V132 | `WatchBridge.kt`, `WatchListenerService.kt`, `WatchPlugin.kt`, `SessionNotifier.java` (`watchState`), `src/watch/*`, `routes/settings-watch.tsx`, `i18n/areas/watch.ts`, `docs/INSTALL.md` §7 | Gati |
+| W7-b | Ora: moduli `:wear` (seti, pushimi me dridhje, zemra me Health Services, aktiviteti i vazhdueshëm), CI dhe APK-ja e orës te Release-i | V129–V131, V133 | `android/wear/**`, `android/settings.gradle`, `android-smoke.yml`, `android-release.yml` | Gati |
+
+**Rishikimi në tri akse:** 1 P0, 4 P1, rreth 10 P2, të gjitha të ndrequra. P0: moduli i orës nuk kompilohej (mungonte Guava për `ListenableFuture` të Health Services). P1: −/+ i orës nuk ndiqte rregullin e telefonit (sekondat ±5, kufijtë); etiketa `rest` bllokonte njoftimin edhe kur shërbimi i orës nuk ishte nisur, ndaj fundi i pushimit mund të mos dridhej fare; seanca e harruar mbante matjen e zemrës ndezur; versioni. P2: mostrat çdo sekondë mbushnin kufirin pas 50 minutash (tani mesatare çdo 5 s), radha e prekjeve pa lock, "Ruaj setin" pa lidhje pa asnjë shenjë, `skipRest` i vjetër që anulonte pushimin e ri, mostrat e seancës së harruar që humbnin, `/vrull/hello` vetëm një herë, `texts.setOf` i injoruar, fshirja e llogarisë pa mostrat te SharedPreferences.
+
+**Mbetet:** prova me orën e vërtetë (lista e Andit): instalimi me ADB pa tel, një set i ruajtur nga dora, dridhja në fund të pushimit, ritmi i zemrës te seanca dhe mesatarja pas mbylljes. Emulatori i orës nuk provohet në CI; logjika pa Android ka prova JVM. Kurora (`AXIS_SCROLL`) dhe nisja e shërbimit nga sfondi te Wear OS 5–6 nuk janë parë në pajisje.
+
 ## Vala 6 · Health Connect dhe uji sipas motit (V125–V128)
 
 Dega `claude/project-thread-zeu0h3`, si PR, version 0.43.0 (SPEC §0.3n). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. SQL: migrimi `20261210090000_weather_place.sql` (`user_settings.weather_place` me CHECK), i ekzekutuar me lidhësin e Supabase-it më 06.12.2026 dhe i kontrolluar me SELECT (kolona, CHECK-u, 0 rreshta të mbushur).

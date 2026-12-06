@@ -1,0 +1,5 @@
+App-i i Vrullit për Galaxy Watch: seti, pushimi dhe zemra nga dora
+Ruaj setin nga ora, me − dhe + për përsëritjet
+Ora dridhet kur mbaron pushimi
+Ritmi i zemrës gjatë seancës, dhe mesatarja pas mbylljes te historiku
+Cilësimet › Ora: si instalohet në orë, një herë nga kompjuteri
