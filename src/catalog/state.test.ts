@@ -61,4 +61,18 @@ describe('gjendja e listës', () => {
     await loader.start()
     expect(listener).toHaveBeenCalledTimes(2)
   })
+
+  it('refresh() bashkon përditësimet e ruajtura pa rinisur skedarët', async () => {
+    const db = createDatabase(`state-${crypto.randomUUID()}`)
+    const rest = vi.fn(async () => built.rest as never)
+    const loader = createCatalogLoader(db, files(rest))
+    await loader.start()
+    const update = (id: string, listVersion: number, deleted: boolean, nameEn: string) => ({ id, listVersion, deleted, food: { id, nameEn, nameSq: null, nameSqChecked: false, group: '', source: 'usda_sr_legacy', license: 'CC0-1.0', kcal: 1, proteinG: 1, carbsG: 1, fatG: 1, fiberG: null, portions: [], alsoIn: [], commonRank: null, dish: null, listVersion } })
+    await db._catalog_updates.bulkPut([update('usda-fdc-2', 2, true, 'Eggplant'), update('vrull-qofte', 2, false, 'Egg meatballs'), update('usda-fdc-1', 1, true, 'Egg')])
+    await loader.refresh()
+    expect(rest).toHaveBeenCalledTimes(1)
+    // i hequri del, i riu hyn, përditësimi me version 1 (≤ skedarëve) hidhet
+    expect(searchCatalog(loader.getState().index!, 'egg').map((food) => food.id).sort()).toEqual(['usda-fdc-1', 'vrull-qofte'])
+    expect(loader.getState().complete).toBe(true)
+  })
 })

@@ -56,6 +56,10 @@ import { nativeUpdater } from '@/lib/app-updater-native'
 import { healthPlugin } from '@/health/native'
 import { writeTrainingToHealth } from '@/health/training-writer'
 import { onTrainingSaved } from './training-saved'
+import { pullCatalogUpdates, type CatalogUpdatesRemote } from './catalog-updates'
+import { catalogMeta } from '@/catalog/files'
+import { notifyCatalogUpdated } from '@/catalog/updated'
+import { CATALOG_SERVER_COLUMNS, type CatalogServerRow } from '@/catalog/server-row'
 import { watchPlugin } from '@/watch/native'
 import { notifySessionHr, registerSessionHr, saveSessionHeart } from '@/watch/store'
 
@@ -295,6 +299,72 @@ export const photoRemote: PhotoRemote = {
     if (error || !data) throw error ?? new Error('Foto nuk u shkarkua')
     return data.arrayBuffer()
   },
+}
+
+/** Rrjeti i përditësimeve të Listës (V134, V136): `food_catalog_versions`, `food_catalog` dhe kova privat `food-photos`. */
+export const catalogUpdatesRemote: CatalogUpdatesRemote = {
+  async latestVersion() {
+    const { data, error } = await supabase.from('food_catalog_versions').select('version').order('version', { ascending: false }).limit(1)
+    if (error) throw error
+    return (data?.[0] as { version: number } | undefined)?.version ?? 0
+  },
+  async rowsAfter(version) {
+    const rows: CatalogServerRow[] = []
+    // Faqe me nga 500 rreshta, sipas versionit dhe ID-së (Supabase kthen më së shumti 1000 në një kërkesë).
+    for (;;) {
+      const { data, error } = await supabase
+        .from('food_catalog')
+        .select(CATALOG_SERVER_COLUMNS)
+        .eq('status', 'publikuar')
+        .gt('list_version', version)
+        .order('list_version')
+        .order('id')
+        .range(rows.length, rows.length + 499)
+      if (error) throw error
+      rows.push(...((data ?? []) as unknown as CatalogServerRow[]))
+      if (!data || data.length < 500) return rows
+    }
+  },
+  async downloadPhoto(path) {
+    const { data, error } = await supabase.storage.from('food-photos').download(path)
+    if (error || !data) throw error ?? new Error('Fotoja e pjatës nuk u shkarkua')
+    return data
+  },
+}
+
+/** Pas çdo sinkronizimi të suksesshëm me internet: përditësimet e Listës (një kërkesë e vogël për versionin). */
+export function useCatalogUpdates(ready: boolean) {
+  const { userId } = useAuth()
+  useEffect(() => {
+    if (!ready || !userId) return
+    let running = false
+    let seen: string | undefined
+    const run = () => {
+      if (running || !navigator.onLine) return
+      running = true
+      void pullCatalogUpdates(db, catalogUpdatesRemote, catalogMeta.version)
+        .then((result) => {
+          if (result.changed > 0) notifyCatalogUpdated()
+        })
+        // Gabimi i rrjetit lë gjendjen siç është; provohet sërish në sinkronizimin tjetër.
+        .catch(() => undefined)
+        .finally(() => {
+          running = false
+        })
+    }
+    const stop = scheduler.subscribe(() => {
+      const { syncing, last } = scheduler.getStatus()
+      if (syncing || last?.status !== 'ok' || last.at === seen) return
+      seen = last.at
+      run()
+    })
+    // Sinkronizimi mund të ketë mbaruar para se të hapet kjo pikë.
+    if (scheduler.getStatus().last?.status === 'ok') {
+      seen = scheduler.getStatus().last?.at
+      run()
+    }
+    return stop
+  }, [ready, userId])
 }
 
 /** Ushqimet e përgjithshme nga USDA, përmes funksionit `usda-search` (vetëm me sesion). */
