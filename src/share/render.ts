@@ -6,7 +6,7 @@ import { CARD, type CardColor, DISPLAY, type DrawOp, font, type Measure, TEXT, t
 // data-theme="oled", pa hex këtu) dhe shenja e Vrullit nga `logo.tsx`. Karta del gjithnjë e errët, si
 // bordi, cilado qoftë tema e app-it.
 
-type Palette = Record<CardColor | 'onEmber', string>
+export type Palette = Record<CardColor | 'onEmber', string>
 
 const TOKENS: Record<keyof Palette, string> = {
   background: '--background',
@@ -17,8 +17,8 @@ const TOKENS: Record<keyof Palette, string> = {
   onEmber: '--on-ember',
 }
 
-/** Ngjyrat e temës OLED; null kur CSS-i nuk është ngarkuar (p.sh. provat). */
-function oledPalette(): Palette | null {
+/** Ngjyrat e temës OLED; null kur CSS-i nuk është ngarkuar (p.sh. provat). Edhe faqet e raportit mujor (V120). */
+export function oledPalette(): Palette | null {
   const probe = document.createElement('div')
   probe.dataset.theme = 'oled'
   probe.hidden = true
@@ -33,16 +33,16 @@ function oledPalette(): Palette | null {
 }
 
 /** Fontet e kartës, që canvas-i të mos vizatojë me fontin rezervë. */
-async function loadFonts() {
+export async function loadFonts() {
   const fonts = document.fonts
   if (!fonts) return
   const specs = [font(800, 100, DISPLAY), font(700, 100, DISPLAY), font(400, 100, TEXT)]
   await Promise.all(specs.map((spec) => fonts.load(spec, 'ËÇëç0123456789').catch(() => [])))
 }
 
-type SpacedContext = CanvasRenderingContext2D & { letterSpacing?: string }
+export type SpacedContext = CanvasRenderingContext2D & { letterSpacing?: string }
 
-function measurer(ctx: SpacedContext): Measure {
+export function measurer(ctx: SpacedContext): Measure {
   return (text, spec, spacing = 0) => {
     ctx.font = spec
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
@@ -98,7 +98,12 @@ export async function renderWeekCard(content: WeekCardContent, lang: string): Pr
   const palette = oledPalette()
   if (!ctx || !palette) return null
   await loadFonts()
-  const ops = weekCardLayout(content, measurer(ctx), lang)
+  drawOps(ctx, weekCardLayout(content, measurer(ctx), lang), palette)
+  return canvas
+}
+
+/** Vizaton një listë `DrawOp` mbi canvas (karta e javës, faqet e raportit mujor). */
+export function drawOps(ctx: SpacedContext, ops: readonly DrawOp[], palette: Palette) {
   for (const op of ops) {
     if (op.kind === 'fill') {
       ctx.fillStyle = palette[op.color]
@@ -114,7 +119,6 @@ export async function renderWeekCard(content: WeekCardContent, lang: string): Pr
       ctx.fillText(op.text, op.x, op.y)
     }
   }
-  return canvas
 }
 
 /** PNG si base64 (pa "data:image/png;base64,"), për ndarjen dhe galerinë. */
