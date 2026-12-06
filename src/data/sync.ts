@@ -1,5 +1,5 @@
 import type { LocalDatabase } from './db'
-import { allChanged, mergeServerRow, nextTimestamp, sentColumns, trackChanges } from './field-merge'
+import { allChanged, mergeServerRow, nextTimestamp, trackChanges } from './field-merge'
 import { FOREIGN_KEYS, isNaturalTable, naturalKey, type NaturalTable } from './natural-keys'
 import { CLEAN, INDEXES, type LocalRow, PENDING, REJECTED, type Row, TABLES, type TableName } from './tables'
 
@@ -83,15 +83,14 @@ const instant = (value: unknown) => Date.parse(String(value))
 const UNIQUE_VIOLATION = '23505'
 
 /**
- * Rreshti siç dërgohet: pa fushat lokale dhe pa kursorin që e vendos serveri. Me `_changed`, vetëm fushat e
- * ndryshuara dhe kolonat e sinkronizimit; pa të (rreshta të shkruar para V119), i tëri.
+ * Rreshti siç dërgohet: pa fushat lokale dhe pa kursorin që e vendos serveri, gjithmonë i tëri. Bashkimi sipas fushës
+ * (V119) bëhet te marrja para dërgimit, ndaj rreshti lokal mban tashmë fushat e serverit; një upsert vetëm me fushat e
+ * ndryshuara do të binte te NOT NULL (Postgres e kontrollon rreshtin e propozuar të INSERT-it para konfliktit).
  */
 function toRemote(row: LocalRow): Row {
-  const columns = sentColumns(row)
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(row)) {
     if (key.startsWith('_') || key === 'server_updated_at') continue
-    if (columns && !columns.has(key)) continue
     out[key] = value
   }
   return out as Row

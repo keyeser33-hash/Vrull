@@ -5,16 +5,16 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 // telefon dhe grumbullohen sa kohë rreshti pret dërgimin. Kur vjen një version i serverit për një rresht të tillë, rreshti bëhet
 // versioni i serverit dhe sipër tij fushat e veta të ndryshuara:
 // - një fushë që serveri nuk e preku (vlera e tij = `_base`) mbetet e telefonit;
-// - një fushë që e ndryshuan të dy: fiton më e reja (updated_at i rreshtit);
+// - një fushë që e ndryshuan të dy: fiton më e reja (updated_at i rreshtit, jo koha e fushës: serveri s'mban kohë për fushë);
+// - rreshti i fshirë në server dhe i ndryshuar në telefon: fiton më i riu (një ndryshim më i ri e kthen rreshtin);
 // - një fushë që u kthye te vlera e mëparshme, ose që ka të njëjtën vlerë në të dy, nuk është më ndryshim.
 // Te `reminders` dhe `meal_plan` të `user_settings` fusha është çelësi i nivelit të parë (`reminders.plan_base`).
 
 /** Kolonat jsonb ku ndryshimi shënohet sipas çelësit të nivelit të parë. */
 export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_settings: ['reminders', 'meal_plan'] }
 
-/** Dërgohen me çdo rresht, edhe kur dërgohen vetëm fushat e ndryshuara; nuk shënohen si ndryshim. */
-const ALWAYS_SENT = ['id', 'user_id', 'created_at', 'updated_at']
-const NOT_TRACKED = new Set([...ALWAYS_SENT, 'server_updated_at'])
+/** Kolonat e sinkronizimit: nuk shënohen si ndryshim. */
+const NOT_TRACKED = new Set(['id', 'user_id', 'created_at', 'updated_at', 'server_updated_at'])
 
 const tracked = (key: string) => !key.startsWith('_') && !NOT_TRACKED.has(key)
 const instant = (value: unknown) => Date.parse(String(value))
@@ -154,6 +154,13 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
     if (sameValue(theirs, base[key])) return true
     return localNewer
   })
+  // Rreshti u fshi në server ndërsa telefoni e ndryshonte: fiton më i riu. Një ndryshim më i ri e kthen rreshtin
+  // (deleted_at mbetet i telefonit); një fshirje më e re i hedh ndryshimet e telefonit.
+  const deletedThere = (server.deleted_at ?? null) !== null && (local.deleted_at ?? null) === null
+  if (deletedThere && kept.length > 0) {
+    if (localNewer) kept.push('deleted_at')
+    else kept.length = 0
+  }
   const merged = withoutLocal(server) as LocalRow
   if (kept.length === 0) return { ...merged, _dirty: CLEAN }
   for (const key of kept) write(merged, key, read(local, key))
@@ -165,10 +172,4 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
     _changed: kept,
     _base: Object.fromEntries(kept.map((key) => [key, read(server, key)])),
   }
-}
-
-/** Kolonat që dërgohen për një rresht me `_changed` (kolona e tërë për një çelës jsonb); null: rreshti i tërë. */
-export function sentColumns(row: LocalRow): Set<string> | null {
-  if (!row._changed) return null
-  return new Set([...ALWAYS_SENT, ...row._changed.map((key) => split(key)[0])])
 }

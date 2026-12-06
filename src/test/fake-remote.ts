@@ -3,6 +3,9 @@
 //   server_updated_at vendoset në çdo shkrim (në formatin e Postgres-it, +00:00);
 // - upsert-i i PostgREST: një rresht që ekziston ndryshon vetëm te kolonat e kërkesës; kolonat e kërkesës janë
 //   bashkimi i kolonave të të gjitha rreshtave, dhe një kolonë që mungon te një rresht merr vlerën e parazgjedhur (null);
+// - INSERT … ON CONFLICT: Postgres kontrollon NOT NULL te rreshti i propozuar para konfliktit, ndaj një UPDATE që
+//   dërgon vetëm disa kolona dështon me 23502 kur mungon një kolonë e detyrueshme; këtu çdo kolonë me vlerë te rreshti
+//   i serverit që mungon te kërkesa trajtohet si e detyrueshme (shumica e kolonave të tabelave janë NOT NULL);
 // - indekset unike të tabelave me çelës natyror (`natural-keys.ts`, vetëm rreshtat e gjallë): 23505;
 // - një upsert me një rresht të pavlefshëm dështon i tëri (transaksion);
 // - pull me kursor keyset (server_updated_at, id), në rend rritës.
@@ -80,6 +83,10 @@ export function createFakeRemote(): FakeRemote {
         const existing = staged.get(sent.id)
         // sync_touch: një UPDATE me updated_at më të vjetër nuk ndodh, pa gabim; rreshti nuk kthehet.
         if (existing && Date.parse(sent.updated_at) < Date.parse(existing.updated_at)) continue
+        const missing = existing
+          ? Object.keys(existing).find((column) => column !== 'server_updated_at' && !columns.includes(column) && existing[column] !== null)
+          : undefined
+        if (missing) throw new RemoteError(`null value in column "${missing}" of relation "${name}" violates not-null constraint`, '23502')
         const values = existing ? Object.fromEntries(columns.map((column) => [column, column in sent ? sent[column] : null])) : sent
         const stored = { ...existing, ...values, created_at: existing?.created_at ?? sent.created_at, server_updated_at: timestamp(remote) } as Row
         staged.set(sent.id, stored)

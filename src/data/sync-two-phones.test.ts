@@ -124,7 +124,7 @@ describe('dy telefona pa humbje të dhënash (V119)', () => {
       }
     })
 
-    it('një fshirje në njërin dhe një ndryshim në tjetrin: rreshti mbetet i fshirë, me ndryshimin', async () => {
+    it('një fshirje në njërin dhe një ndryshim në tjetrin: fiton më i riu', async () => {
       const entry = await a.store.put('diary_entries', { date: '2026-12-01', meal: 'lunch', kcal: 500 })
       await a.sync.run()
       await b.sync.run()
@@ -137,10 +137,14 @@ describe('dy telefona pa humbje të dhënash (V119)', () => {
       remote.offline = false
       await syncInTurn(a, b)
 
-      expect(remote.rows('diary_entries')[0]).toMatchObject({ kcal: 650, deleted_at: `2026-12-01T${timeA}.000Z` })
+      // Ndryshimi më i ri e kthen rreshtin; fshirja më e re i hedh ndryshimet e tjetrit.
+      const editNewer = timeB > timeA
+      const expected = editNewer ? { kcal: 650, deleted_at: null } : { kcal: 500, deleted_at: `2026-12-01T${timeA}.000Z` }
+      expect(remote.rows('diary_entries')[0]).toMatchObject(expected)
       for (const device of [a, b]) {
-        expect(await device.store.get('diary_entries', entry.id)).toBeUndefined()
-        expect(await device.db.diary_entries.get(entry.id)).toMatchObject({ kcal: 650, _dirty: CLEAN })
+        if (editNewer) expect(await device.store.get('diary_entries', entry.id)).toMatchObject({ kcal: 650 })
+        else expect(await device.store.get('diary_entries', entry.id)).toBeUndefined()
+        expect(await device.db.diary_entries.get(entry.id)).toMatchObject({ ...expected, _dirty: CLEAN })
       }
     })
   })

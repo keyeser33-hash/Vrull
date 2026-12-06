@@ -64,6 +64,14 @@ describe('bashkimi në nivel fushe', () => {
     expect(merged).toMatchObject({ weight_kg: 81, waist_cm: 84, _changed: ['weight_kg'] })
   })
 
+  it('fshirja në server dhe ndryshimi në telefon: fiton më i riu (një ndryshim më i ri e kthen rreshtin)', () => {
+    const deleted = server({ weight_kg: 80, deleted_at: '2026-12-01T08:10:00.000Z' })
+    const edit = local({ weight_kg: 81 }, ['weight_kg'], { weight_kg: 80 })
+    expect(mergeServerRow(edit, deleted, NOW)).toMatchObject({ weight_kg: 81, deleted_at: null, _dirty: PENDING, _changed: ['weight_kg', 'deleted_at'] })
+    const olderEdit = local({ weight_kg: 81 }, ['weight_kg'], { weight_kg: 80 }, '2026-12-01T08:05:00.000Z')
+    expect(mergeServerRow(olderEdit, deleted, NOW)).toEqual({ ...deleted, _dirty: CLEAN })
+  })
+
   it('vlerat e njëjta në formate të ndryshme nuk janë ndryshim', () => {
     expect(sameValue('2026-12-01T08:00:00+00:00', '2026-12-01T08:00:00.000Z')).toBe(true)
     expect(sameValue('07:00:00', '07:00')).toBe(true)
