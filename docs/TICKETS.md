@@ -305,9 +305,9 @@ Dega `claude/project-thread-zeu0h3`, si PR, version 0.45.0 (SPEC §0.3p). Zgjedh
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W8-a1 | Telefoni merr listën: përditësimet e publikuara dhe fotot në sinkronizim, bashkimi me skedarët, fotoja te sasia dhe kërkimi | V134, V136 | `src/catalog/updates.ts`, `src/data/catalog-updates.ts`, `catalog/state.ts`, `components/food/*` | Në punë |
-| W8-a2 | Faqet e Adminit: lista, redaktori, pjata me recetën, USDA, fotografimi me udhëzuesin, publikimi | V135, V136 | `src/catalog/admin.ts`, `src/data/catalog-admin.ts`, `routes/admin-foods.tsx`, `routes/admin-food.tsx`, `i18n/areas/admin-foods.ts` | Në punë |
-| W8-b | Muzika ime: plugin-i `LocalMusic` me Media3, faqja, burimi i "Trupi në ritëm", prova e Android-it `mp3` | V137, V138 | `LocalMusicPlugin.kt`, `LocalMusicService.kt`, `src/music-local/*`, `lib/music.ts`, `routes/settings-music.tsx`, `i18n/areas/music-local.ts` | Në punë |
+| W8-a1 | Telefoni merr listën: përditësimet e publikuara dhe fotot në sinkronizim, bashkimi me skedarët, fotoja te sasia dhe kërkimi | V134, V136 | `src/catalog/updates.ts`, `src/data/catalog-updates.ts`, `catalog/state.ts`, `components/food/*` | Gati |
+| W8-a2 | Faqet e Adminit: lista, redaktori, pjata me recetën, USDA, fotografimi me udhëzuesin, publikimi | V135, V136 | `src/catalog/admin.ts`, `src/data/catalog-admin.ts`, `routes/admin-foods.tsx`, `routes/admin-food.tsx`, `i18n/areas/admin-foods.ts` | Gati |
+| W8-b | Muzika ime: plugin-i `LocalMusic` me Media3, faqja, burimi i "Trupi në ritëm", prova e Android-it `mp3` | V137, V138 | `LocalMusicPlugin.kt`, `LocalMusicService.kt`, `src/music-local/*`, `lib/music.ts`, `routes/settings-music.tsx`, `i18n/areas/music-local.ts` | Gati |
 
 ## Vala 7 · App-i në Galaxy Watch (V129–V133)
 
