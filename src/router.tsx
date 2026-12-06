@@ -97,6 +97,9 @@ const appScreens: RouteObject[] = [
       { path: 'cilesimet/uji', ...screen(() => import('@/routes/settings-water'), (m) => m.WaterSettingsPage), ...tab(null) },
       { path: 'cilesimet/cikli', ...screen(() => import('@/routes/settings-cycle'), (m) => m.CyclePage), ...tab(null) },
       { path: 'cilesimet/admin/sugjerimet', ...screen(() => import('@/routes/admin-feedback'), (m) => m.AdminFeedbackPage), ...tab(null) },
+      { path: 'cilesimet/admin/ushqimet', ...screen(() => import('@/routes/admin-foods'), (m) => m.AdminFoodsPage), ...tab(null) },
+      { path: 'cilesimet/admin/ushqimet/:id', ...screen(() => import('@/routes/admin-food'), (m) => m.AdminFoodPage), ...tab(null) },
+      { path: 'cilesimet/muzika', ...screen(() => import('@/routes/settings-music'), (m) => m.MusicLibraryPage), ...tab(null) },
       // Adresë e panjohur: gjendje bosh brenda kornizës, jo faqja e gabimit të React Router.
       { path: '*', element: <NotFoundPage />, ...tab(null) },
     ],

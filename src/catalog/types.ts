@@ -8,6 +8,18 @@ export type CatalogSource = (typeof CATALOG_SOURCES)[number]
 export interface CatalogPortion {
   label: string
   grams: number
+  /** Etiketa shqip që vendosi Admini (V135); pa të, `portion-sq.ts` e përkthen. */
+  labelSq?: string | null
+}
+
+/** Fotoja e pjatës (V136): shtegu te kova `food-photos` dhe kreditimi. */
+export interface CatalogFoodPhoto {
+  path: string
+  source: string
+  author: string | null
+  url: string | null
+  /** `own` | `CC0-1.0` | `CC-BY-4.0` | `CC-BY-SA-4.0`. */
+  license: string
 }
 
 /**
@@ -52,6 +64,12 @@ export interface CatalogFood {
   commonRank: number | null
   /** Receta kur rreshti është pjatë shqiptare (burimi `vrull_recipe`); null për çdo ushqim tjetër. */
   dish: CatalogDish | null
+  /** Fotoja e pjatës nga Admini (V136); mungon te skedarët. */
+  photo?: CatalogFoodPhoto | null
+  /** Ikona që zgjodhi Admini (çelësi i `FOOD_ICONS`); mungon = rregullat e `food-icon-map.ts`. */
+  icon?: string | null
+  /** Versioni i listës ku u publikua (V134); mungon te rreshtat e skedarëve (versioni 1). */
+  listVersion?: number
 }
 
 /** Kokët e skedarit (të përbashkëta për çdo pjesë) që duhen për të dekoduar rreshtat e ruajtur te Dexie. */
