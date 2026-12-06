@@ -9,6 +9,10 @@ import { createSyncScheduler } from './scheduler'
 import { createLocalStore, DEVICE_TABLE } from './store'
 import { createCardRefresher, syncChangedData } from './card-refresh'
 import { cleanName } from '@/friends/card'
+import { refreshHealthDays } from '@/health/days'
+import { HealthConnect } from '@/health/plugin'
+import { registerHealthDays } from '@/health/store'
+import { readProfile } from './profile'
 import { settingsRow } from './settings-row'
 import { adoptSavedProfile } from './profile-card'
 import type { FeedbackRemote } from './feedback'
@@ -148,6 +152,29 @@ export async function startData() {
     if (syncChangedData(last)) void cardRefresh.notify()
   })
   scheduler.start()
+  startHealthReading()
+}
+
+/** Leximi nga Health Connect (V126): në nisje dhe kur app-i kthehet në plan të parë; vetëm native dhe vetëm kur lejet janë dhënë. */
+function startHealthReading() {
+  registerHealthDays(db._health_days)
+  if (!Capacitor.isNativePlatform()) return
+  let running = false
+  const run = async () => {
+    if (running) return
+    running = true
+    try {
+      const granted = await HealthConnect.permissions()
+      if (!granted.steps && !granted.sleep && !granted.restingHeartRate) return
+      await refreshHealthDays(db._health_days, HealthConnect, { now: new Date(), wakeTime: (await readProfile(store)).wakeTime })
+    } catch {
+      // Health Connect i palidhur ose plugin-i i padisponueshëm: asgjë nuk lexohet.
+    } finally {
+      running = false
+    }
+  }
+  events.addEventListener('resume', () => void run())
+  void run()
 }
 
 export function useAuth() {
