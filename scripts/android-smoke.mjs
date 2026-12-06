@@ -1424,7 +1424,8 @@ try {
       // Njoftimi i medias (Media3): një njoftim i paketës së Vrullit me titullin e këngës.
       const shade = await waitFor(() => {
         const text = adb('shell', 'dumpsys', 'notification', '--noredact')
-        return text.includes(`pkg=${PKG}`) && text.includes('android.title=Prova') ? text : null
+        // `android.title=String (Prova)` ose `android.title=Prova`, sipas versionit të Android-it.
+        return /android\.title=(String \()?Prova/.test(text) && text.includes(`pkg=${PKG}`) ? text : null
       }, 'njoftimi i medias me titullin "Prova"', 15_000).catch(() => null)
       check('mp3: njoftimi i medias ka titullin e këngës', Boolean(shade))
       adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
