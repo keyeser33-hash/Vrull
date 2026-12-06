@@ -26,6 +26,7 @@ import type { LabelRemote } from './supplement-label'
 import type { BoxRemote } from './ai-box'
 import type { ExplainRemote } from './exercise-explain'
 import { type AdminRemote, adminResultFrom } from './ai-admin'
+import { createCatalogAdmin, createSupabaseCatalogAdminRemote } from './catalog-admin'
 import { createSync } from './sync'
 import { PENDING, REJECTED, TABLES } from './tables'
 import { currentI18n, language } from '@/i18n'
@@ -395,6 +396,9 @@ export const exerciseExplainRemote: ExplainRemote = {
     return result
   },
 }
+
+/** Lista e ushqimeve te Admini (V135, V136): draftet, publikimi dhe fotot e pjatave; vetëm me internet dhe vetëm për Adminin. */
+export const catalogAdmin = createCatalogAdmin(createSupabaseCatalogAdminRemote(supabase), () => navigator.onLine)
 
 /** Kufiri i AI-së te Admini (V42), përmes funksionit `ai-admin`: vetëm me internet dhe vetëm për adminin. */
 async function invokeAdmin(body: Record<string, unknown>) {

@@ -13,6 +13,8 @@ export interface ExternalFood {
   fiberG: number | null
   servingG: number | null
   servingLabel: string | null
+  /** Vetëm USDA: lloji i të dhënës (V135); Foundation dhe SR Legacy hyjnë te Lista. */
+  usdaType?: 'foundation' | 'sr_legacy' | null
 }
 
 type Json = Record<string, unknown>
