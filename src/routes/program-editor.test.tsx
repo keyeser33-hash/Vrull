@@ -347,7 +347,7 @@ describe('ndërtuesi i programeve', () => {
     const list = screen.getByRole('list', { name: 'Ushtrimet e ditës me radhë' })
     expect(within(list).getByRole('link', { name: /^Superset A · 1 nga 2.*Triceps Pressdown/ })).toBeInTheDocument()
     expect(within(list).getByRole('link', { name: /^Superset A · 2 nga 2.*Hammer Curls/ })).toBeInTheDocument()
-    expect(within(list).getAllByRole('listitem').filter((row) => row.className.includes('border-l-data'))).toHaveLength(2)
+    expect(within(list).getAllByRole('listitem').filter((row) => row.className.includes('border-l-ember-text'))).toHaveLength(2)
 
     const { programEditor } = await import('@/data/program-editor')
     const slots = async () => (await programEditor(data.store, view.id))!.days[2].slots
