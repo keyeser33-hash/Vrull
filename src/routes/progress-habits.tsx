@@ -11,3 +11,8 @@ export function HabitsPage() {
     </div>
   )
 }
+
+/** Rreshti te Progresi që hap këtë faqe. */
+export function HabitsRow() {
+  return null
+}

@@ -11,3 +11,8 @@ export function MonthPage() {
     </div>
   )
 }
+
+/** Rreshti te Progresi që hap këtë faqe. */
+export function MonthReportRow() {
+  return null
+}

@@ -37,6 +37,8 @@ import { atNoon, capitalize } from './week-format'
 import { DayRhythm } from './day-rhythm'
 import { ReadinessSheets } from './readiness-sheets'
 import { TodayCardio } from './today-cardio'
+import { TodayCycle } from './today-cycle'
+import { TodayHabits } from './today-habits'
 import { TodayMeters } from './today-meters'
 import { TodayStories } from './today-stories'
 import { TodayWeek } from './today-week'
@@ -119,6 +121,8 @@ export function TodayPage() {
       )}
       {/* Kardio (V112) nuk varet nga programi: edhe pa program ose pas tij. */}
       <TodayCardio view={view} />
+      <TodayHabits view={view} />
+      <TodayCycle view={view} />
       {programme ? <TodayWeek view={view} goals={goals} /> : null}
       <ReadinessSheets view={view} />
       {/* Vendi i kutisë së AI-së mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}
