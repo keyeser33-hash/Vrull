@@ -1,6 +1,6 @@
 import type { LocalDatabase } from './db'
 import { allChanged, mergeServerRow, nextTimestamp, trackChanges } from './field-merge'
-import { FOREIGN_KEYS, isNaturalTable, naturalKey, type NaturalTable } from './natural-keys'
+import { isUniqueTable, UNIQUE_FOREIGN_KEYS, uniqueKey, type UniqueTable } from './natural-keys'
 import { CLEAN, INDEXES, type LocalRow, PENDING, REJECTED, type Row, TABLES, type TableName } from './tables'
 
 // Sinkronizimi (SPEC §3, TH-04, V119). Telefoni është burimi i parë: çdo shkrim ndodh lokalisht
@@ -160,11 +160,11 @@ export function createSync(options: SyncOptions) {
    * (si te `merge`; një rresht pa `_changed` me të gjitha fushat), rreshtat që e tregonin kalojnë te id-ja e serverit, dhe kopja
    * fshihet nga baza lokale (serveri s'e ka). Kthen rreshtin e bashkuar, ose null kur serveri s'ka rresht tjetër me atë çelës.
    */
-  async function joinServerRow(table: NaturalTable, row: LocalRow): Promise<LocalRow | null> {
-    const key = naturalKey(table, row)
+  async function joinServerRow(table: UniqueTable, row: LocalRow): Promise<LocalRow | null> {
+    const key = uniqueKey(table, row)
     const found = key ? await remote.findByKey(table, key) : null
     if (!found || found.id === row.id) return null
-    const children = FOREIGN_KEYS[table]
+    const children = UNIQUE_FOREIGN_KEYS[table]
     const at = now().toISOString()
     return db.transaction('rw', [db[table], ...children.map((child) => db[child.table])], async () => {
       const copy = await db[table].get(row.id)
@@ -209,7 +209,7 @@ export function createSync(options: SyncOptions) {
       } catch (error) {
         if (!(error instanceof RemoteError)) throw error
         // V119 (3): i njëjti çelës me një id tjetër te serveri; rreshti i bashkuar dërgohet menjëherë (me id-në e serverit).
-        const joined = error.code === UNIQUE_VIOLATION && isNaturalTable(table) ? await joinServerRow(table, row) : null
+        const joined = error.code === UNIQUE_VIOLATION && isUniqueTable(table) ? await joinServerRow(table, row) : null
         if (joined?._dirty === CLEAN) {
           pushed += 1
           continue

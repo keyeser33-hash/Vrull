@@ -6,11 +6,11 @@
 // - INSERT … ON CONFLICT: Postgres kontrollon NOT NULL te rreshti i propozuar para konfliktit, ndaj një UPDATE që
 //   dërgon vetëm disa kolona dështon me 23502 kur mungon një kolonë e detyrueshme; këtu çdo kolonë me vlerë te rreshti
 //   i serverit që mungon te kërkesa trajtohet si e detyrueshme (shumica e kolonave të tabelave janë NOT NULL);
-// - indekset unike të tabelave me çelës natyror (`natural-keys.ts`, vetëm rreshtat e gjallë): 23505;
+// - indekset unike të tabelave (`natural-keys.ts`, `UNIQUE_KEYS`, vetëm rreshtat e gjallë): 23505;
 // - një upsert me një rresht të pavlefshëm dështon i tëri (transaksion);
 // - pull me kursor keyset (server_updated_at, id), në rend rritës.
 import type { LocalDatabase } from '@/data/db'
-import { naturalKey, sameNaturalKey } from '@/data/natural-keys'
+import { sameUniqueKey, uniqueKey } from '@/data/natural-keys'
 import { createSync, NetworkError, RemoteError, type Cursor, type Remote } from '@/data/sync'
 import type { Row, TableName } from '@/data/tables'
 
@@ -58,9 +58,8 @@ export function createFakeRemote(): FakeRemote {
 
   /** Rreshti i gjallë me të njëjtin çelës unik dhe id tjetër, në tabelën e dhënë. */
   function duplicateOf(name: TableName, rows: Map<string, Row>, row: Row) {
-    if (row.deleted_at !== null && row.deleted_at !== undefined) return undefined
-    if (!naturalKey(name, row)) return undefined
-    return [...rows.values()].find((other) => other.id !== row.id && (other.deleted_at ?? null) === null && sameNaturalKey(name, other, row))
+    if (!uniqueKey(name, row)) return undefined
+    return [...rows.values()].find((other) => other.id !== row.id && sameUniqueKey(name, other, row))
   }
 
   const remote: FakeRemote = {

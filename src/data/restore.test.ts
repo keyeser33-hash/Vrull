@@ -1,6 +1,7 @@
 import { createDatabase } from './db'
 import { buildExport } from './export'
 import { naturalId } from './natural-id'
+import { naturalRowId } from './natural-keys'
 import { parseExport, restoreExport, restorePreview } from './restore'
 import { createLocalStore } from './store'
 import { PENDING } from './tables'
@@ -105,7 +106,53 @@ describe('restoreExport', () => {
     await restoreExport(db, withLibrary as never, { userId: NEW, now: () => NOW })
     const [exercise] = await db.exercises.toArray()
     expect(exercise.library_id).toBe('bench-press')
-    expect(exercise.id).toBe(await naturalId(['restore', NEW, 'ex-1']))
+    // Ushtrimi i bibliotekës është tabelë natyrore: merr id-në natyrore të llogarisë së re (si një telefon tjetër i saj).
+    expect(exercise.id).toBe(await naturalRowId('exercises', { user_id: NEW, library_id: 'bench-press' }))
+  })
+
+  it('llogari tjetër: rreshti me çelës unik që telefoni e ka bashkohet me të (një rresht cilësimesh), matja merr id-në natyrore', async () => {
+    const { file } = await sample()
+    const at = '2026-11-25T08:00:00.000Z'
+    const settings = { id: 'settings-old', user_id: OLD, created_at: at, updated_at: at, deleted_at: null, weight_unit: 'lb', display_name: 'Andi' }
+    const withSettings = { ...file, tables: { ...file.tables, user_settings: [settings] } }
+    const db = fresh()
+    const mine = await storeFor(db, NEW, new Date('2026-12-06T09:00:00.000Z')).put('user_settings', { weight_unit: 'kg' })
+
+    const result = await restoreExport(db, withSettings as never, { userId: NEW, now: () => NOW })
+    const rows = await db.user_settings.toArray()
+    expect(rows).toHaveLength(1)
+    // Cilësimet e telefonit janë më të reja: mbeten, rreshti i skedarit anashkalohet.
+    expect(rows[0]).toMatchObject({ id: mine.id, weight_unit: 'kg' })
+    expect(result.skipped).toBe(1)
+    const [measurement] = await db.body_measurements.toArray()
+    expect(measurement.id).toBe(await naturalRowId('body_measurements', { user_id: NEW, date: '2026-11-20' }))
+  })
+
+  it('llogari tjetër: id-të brenda jsonb (food:<id>) rimapohen; fotot dhe videot e formës nuk rikthehen', async () => {
+    const { file } = await sample()
+    const at = '2026-11-20T08:00:00.000Z'
+    const base = { user_id: OLD, created_at: at, updated_at: at, deleted_at: null }
+    const extra = {
+      ...file,
+      tables: {
+        ...file.tables,
+        foods: [{ ...base, id: 'food-old', name: 'Kos', source: 'own', source_id: null }],
+        meal_templates: [{ ...base, id: 'meal-old', name: 'Mëngjesi', items: [{ food: 'food:food-old', grams: 200 }, { food: 'jim:oats', grams: 80 }] }],
+        progress_photos: [{ ...base, id: 'photo-old', date: '2026-11-20', storage_path: `${OLD}/photo-old.jpg` }],
+      },
+    }
+    const db = fresh()
+    const result = await restoreExport(db, extra as never, { userId: NEW, now: () => NOW })
+    const foodId = await naturalId(['restore', NEW, 'food-old'])
+    const [meal] = await db.meal_templates.toArray()
+    expect(meal.items).toEqual([{ food: `food:${foodId}`, grams: 200 }, { food: 'jim:oats', grams: 80 }])
+    expect(await db.progress_photos.count()).toBe(0)
+    expect(result.skipped).toBe(1)
+
+    // Te e njëjta llogari fotoja rikthehet.
+    const own = fresh()
+    await restoreExport(own, extra as never, { userId: OLD, now: () => NOW })
+    expect(await own.progress_photos.count()).toBe(1)
   })
 
   it('tabelat e përjashtuara nuk rikthehen', async () => {

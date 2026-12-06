@@ -294,4 +294,27 @@ describe('dy telefona pa humbje të dhënash (V119)', () => {
     expect(byId.get(first.id)).toMatchObject({ weight_kg: 79, waist_cm: 84 })
     expect(byId.get(second.id)).toMatchObject({ weight_kg: 81, waist_cm: 86 })
   })
+
+  it('tabelat e tjera me indeks unik: e njëjta arritje dhe gjendja e mëngjesit në dy telefona bashkohen, pa rreshta të refuzuar', async () => {
+    remote.offline = true
+    a.at('08:10:00')
+    const state = { date: '2026-12-01', energy: 3, sleep_minutes: 420, sleep_quality: 3, soreness: 1 }
+    await a.store.put('achievements', { key: 'first_session', earned_on: '2026-12-01' })
+    await a.store.put('daily_states', { ...state, mood: 4 })
+    b.at('08:20:00')
+    await b.store.put('achievements', { key: 'first_session', earned_on: '2026-12-01' })
+    await b.store.put('daily_states', { ...state, mood: 2 })
+    remote.offline = false
+    await syncInTurn(a, b)
+
+    expect(remote.rows('achievements').filter((row) => row.deleted_at === null)).toHaveLength(1)
+    const states = remote.rows('daily_states').filter((row) => row.deleted_at === null)
+    expect(states).toHaveLength(1)
+    // E njëjta fushë në të dy: fiton më e reja (B).
+    expect(states[0]).toMatchObject({ mood: 2, energy: 3 })
+    for (const device of [a, b]) {
+      expect(await device.db.daily_states.toArray()).toHaveLength(1)
+      expect(await device.db.achievements.toArray()).toHaveLength(1)
+    }
+  })
 })

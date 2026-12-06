@@ -2,17 +2,24 @@ import { APP_NAME } from '@/lib/app-name'
 import type { ExportFile } from './export'
 import type { LocalDatabase } from './db'
 import { naturalId } from './natural-id'
+import { isNaturalTable, isUniqueTable, naturalRowId, sameUniqueKey } from './natural-keys'
 import { PENDING, type LocalRow, type Row, TABLES, USER_TABLES, type UserTableName } from './tables'
 
 // Rikthimi nga një eksport (V114, SPEC §0.3l): vetëm bashkon, nuk fshin. Rreshti që mungon shtohet; rreshti që ekziston
 // mbetet ai me `updated_at` më të ri. Një eksport i një llogarie tjetër merr id të reja (`naturalId`), që rreshtat të mos
-// përplasen me ato të serverit. Rreshtat e rikthyer presin dërgimin si çdo shkrim lokal.
+// përplasen me ato të serverit; një rresht me çelës unik (cilësimet, matja e datës, arritja…) që telefoni e ka tashmë merr
+// id-në e rreshtit të telefonit dhe bashkohet me të, dhe një rresht i tabelave natyrore merr id-në natyrore të llogarisë së re.
+// Id-të brenda jsonb (`food:<id>` te vaktet e Planit tim) rimapohen; fotot e progresit dhe videot e formës të një llogarie
+// tjetër nuk rikthehen, se skedarët e tyre janë te dosja e asaj llogarie. Rreshtat e rikthyer presin dërgimin si çdo shkrim lokal.
 
 /** Kufiri i skedarit (V114): mbi këtë madhësi skedari nuk lexohet fare. */
 export const RESTORE_MAX_BYTES = 50 * 1024 * 1024
 
 /** Tabelat që nuk rikthehen: i shkruan vetëm serveri ose mentori (kosto e AI-së, kufiri, shënimet), ose janë të grupit. */
 export const RESTORE_EXCLUDED = ['food_products', 'ai_usage', 'ai_limits', 'mentor_notes'] as const
+
+/** Rreshtat me skedar te Storage (dosja e llogarisë, kontrolli `*_path_owner`): rikthehen vetëm te e njëjta llogari. */
+const OWN_FILES_ONLY: readonly string[] = ['progress_photos', 'form_videos']
 
 const RESTORED_TABLES = TABLES.filter(
   (table): table is UserTableName => (USER_TABLES as readonly string[]).includes(table) && !(RESTORE_EXCLUDED as readonly string[]).includes(table),
@@ -91,17 +98,22 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
 
   // Id-të e skedarit: vetëm kolonat `*_id` që tregojnë një prej tyre rimapohen (jo `library_id`, `source_id`, `user_id`).
   const mapping = new Map<string, string>()
-  if (!sameAccount) {
-    for (const table of RESTORED_TABLES) {
-      for (const row of fileRows(table)) if (!mapping.has(row.id)) mapping.set(row.id, await naturalId(['restore', userId, row.id]))
+  const remap = (value: unknown): unknown => {
+    if (typeof value === 'string') {
+      const colon = value.lastIndexOf(':')
+      const id = mapping.get(value.slice(colon + 1))
+      return id ? value.slice(0, colon + 1) + id : value
     }
+    if (Array.isArray(value)) return value.map(remap)
+    if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, remap(inner)]))
+    return value
   }
-
   const prepare = (row: Row): Row => {
     const next: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(row)) {
       if (key.startsWith('_') || key === 'server_updated_at') continue
-      next[key] = key !== 'user_id' && key.endsWith('_id') && typeof value === 'string' ? (mapping.get(value) ?? value) : value
+      if (key !== 'user_id' && key.endsWith('_id') && typeof value === 'string') next[key] = mapping.get(value) ?? value
+      else next[key] = isRecord(value) || Array.isArray(value) ? remap(value) : value
     }
     next.id = mapping.get(row.id) ?? row.id
     next.user_id = userId
@@ -111,10 +123,36 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
     return next as Row
   }
 
+  let foreign = 0
+  const tableRows = (table: UserTableName) => {
+    const rows = fileRows(table)
+    if (sameAccount || !OWN_FILES_ONLY.includes(table)) return rows
+    foreign += rows.length
+    return []
+  }
+
+  if (!sameAccount) {
+    for (const table of RESTORED_TABLES) {
+      for (const row of fileRows(table)) if (!mapping.has(row.id)) mapping.set(row.id, await naturalId(['restore', userId, row.id]))
+    }
+    // Rreshtat me çelës unik: rreshti i gjallë i telefonit me të njëjtin çelës, ose id-ja natyrore e llogarisë së re.
+    // Tabelat ndjekin radhën e prindërve, ndaj çelësat e huaj brenda çelësit janë rimapuar tashmë.
+    for (const table of RESTORED_TABLES) {
+      if (!isUniqueTable(table)) continue
+      const live = (await db[table].toArray()).filter((row) => (row.deleted_at ?? null) === null)
+      for (const row of fileRows(table)) {
+        const candidate = { ...prepare(row), deleted_at: null }
+        const match = live.find((other) => sameUniqueKey(table, other, candidate))
+        const natural = !match && isNaturalTable(table) ? await naturalRowId(table, candidate) : null
+        if (match ?? natural) mapping.set(row.id, match?.id ?? natural!)
+      }
+    }
+  }
+
   const result: RestoreResult = { added: 0, updated: 0, skipped: 0 }
-  const prepared = RESTORED_TABLES.map((table) => ({ table, rows: fileRows(table).map(prepare) }))
+  const prepared = RESTORED_TABLES.map((table) => ({ table, rows: tableRows(table).map(prepare) }))
   const invalid = RESTORED_TABLES.reduce((sum, table) => sum + ((file.tables[table] ?? []) as unknown[]).length - fileRows(table).length, 0)
-  result.skipped += invalid
+  result.skipped += invalid + foreign
 
   await db.transaction('rw', RESTORED_TABLES.map((table) => db[table]), async () => {
     for (const { table, rows } of prepared) {

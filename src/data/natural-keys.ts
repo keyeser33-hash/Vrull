@@ -13,6 +13,8 @@ interface NaturalKey {
   columns: readonly string[]
   /** Kolonat që mund të jenë null brenda çelësit (coalesce te indeksi); çdo tjetër pa vlerë: rreshti s'ka çelës. */
   nullable?: readonly string[]
+  /** Kushti i indeksit të pjesshëm përtej `deleted_at is null` (p.sh. `kind = 'fact'`); hyn te kërkimi. */
+  when?: Readonly<Record<string, string>>
 }
 
 export const NATURAL_KEYS: Record<NaturalTable, NaturalKey> = {
@@ -71,4 +73,85 @@ export function sameNaturalKey(table: TableName, a: Record<string, unknown>, b: 
   const first = naturalKey(table, a)
   const second = naturalKey(table, b)
   return first !== null && second !== null && Object.keys(first).every((column) => String(first[column]) === String(second[column]))
+}
+
+/**
+ * Tabelat e tjera me indeks unik te serveri (rishikimi i Valës 4). Rreshtat e tyre të rinj marrin id të rastit, por një rresht
+ * që serveri e refuzon me 23505 (dy telefona pa internet: arritja e njëjtë, gjendja e mëngjesit, cilësimet; ose rikthimi nga
+ * një llogari tjetër) bashkohet me rreshtin e serverit si te tabelat natyrore, në vend që të mbetet i refuzuar përgjithmonë.
+ * `learn_events` ka dy indekse, sipas `kind`.
+ */
+export type UniqueTable =
+  | NaturalTable
+  | 'user_settings'
+  | 'nutrition_targets'
+  | 'week_weights'
+  | 'daily_states'
+  | 'daily_choices'
+  | 'achievements'
+  | 'learn_events'
+  | 'foods'
+
+export const UNIQUE_KEYS: Record<UniqueTable, readonly NaturalKey[]> = {
+  ...(Object.fromEntries(Object.entries(NATURAL_KEYS).map(([table, key]) => [table, [key]])) as Record<NaturalTable, readonly NaturalKey[]>),
+  user_settings: [{ columns: ['user_id'] }],
+  nutrition_targets: [{ columns: ['user_id', 'date'] }],
+  // block_id pa vlerë: indeksi s'ka coalesce, ndaj rreshti s'zë çelësin.
+  week_weights: [{ columns: ['slot_id', 'run', 'block_id', 'week'] }],
+  daily_states: [{ columns: ['user_id', 'date'] }],
+  daily_choices: [{ columns: ['user_id', 'date'] }],
+  achievements: [{ columns: ['user_id', 'key'] }],
+  learn_events: [
+    { columns: ['user_id', 'date', 'place'], when: { kind: 'fact' } },
+    { columns: ['user_id', 'date'], when: { kind: 'quiz' } },
+  ],
+  // Ushqimet e importuara nga një burim (pa source_id: të përdoruesit, pa çelës).
+  foods: [{ columns: ['user_id', 'source', 'source_id'] }],
+}
+
+/** Rreshtat që tregojnë një rresht të tabelave me indeks unik. */
+export const UNIQUE_FOREIGN_KEYS: Record<UniqueTable, readonly { table: TableName; column: string }[]> = {
+  ...FOREIGN_KEYS,
+  user_settings: [],
+  nutrition_targets: [],
+  week_weights: [],
+  daily_states: [],
+  daily_choices: [],
+  achievements: [],
+  learn_events: [],
+  foods: [
+    { table: 'recipe_items', column: 'food_id' },
+    { table: 'diary_entries', column: 'food_id' },
+  ],
+}
+
+export const isUniqueTable = (table: TableName): table is UniqueTable => table in UNIQUE_KEYS
+
+/**
+ * Çelësi unik i rreshtit për kërkimin te serveri (kolonat e indeksit dhe kushti i tij), ose null kur tabela ose rreshti
+ * s'ka çelës (rreshti i fshirë nuk e zë).
+ */
+export function uniqueKey(table: TableName, row: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isUniqueTable(table) || (row.deleted_at ?? null) !== null) return null
+  for (const { columns, nullable = [], when = {} } of UNIQUE_KEYS[table]) {
+    if (!Object.entries(when).every(([column, value]) => row[column] === value)) continue
+    const key: Record<string, unknown> = { ...when }
+    let complete = true
+    for (const column of columns) {
+      const value = row[column] ?? null
+      if (value === null && !nullable.includes(column)) complete = false
+      key[column] = value
+    }
+    return complete ? key : null
+  }
+  return null
+}
+
+/** I njëjti çelës unik (rreshta të gjallë; null me null, si coalesce te indeksi). */
+export function sameUniqueKey(table: TableName, a: Record<string, unknown>, b: Record<string, unknown>) {
+  const first = uniqueKey(table, a)
+  const second = uniqueKey(table, b)
+  if (first === null || second === null) return false
+  const columns = Object.keys(first)
+  return columns.length === Object.keys(second).length && columns.every((column) => column in second && String(first[column]) === String(second[column]))
 }

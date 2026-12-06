@@ -1,4 +1,4 @@
-import { FOREIGN_KEYS, NATURAL_KEYS, type NaturalTable } from './natural-keys'
+import { FOREIGN_KEYS, NATURAL_KEYS, type NaturalTable, sameUniqueKey, UNIQUE_FOREIGN_KEYS, UNIQUE_KEYS, type UniqueTable, uniqueKey } from './natural-keys'
 import { TABLES } from './tables'
 
 // Çelësat natyrorë (V119) dhe çelësat e huaj që tregojnë rreshtat e tyre duhet të jenë ata të migrimeve: një indeks unik
@@ -43,13 +43,22 @@ function topLevelParts(text: string) {
   return [...parts, current].map((part) => part.trim())
 }
 
-function uniqueIndex(table: string) {
+function uniqueIndexes(table: string) {
   const statements = [...sql.matchAll(new RegExp(`create unique index \\w+ on public\\.${table}\\b([\\s\\S]*?);`, 'g'))]
-  expect(statements, `një indeks unik për ${table}`).toHaveLength(1)
-  const { inside, rest } = balanced(statements[0][1], 0)
-  const columns = topLevelParts(inside).map((part) => part.match(/^coalesce\((\w+)/)?.[1] ?? part)
-  return { columns, where: rest.trim() }
+  return statements.map((statement) => {
+    const { inside, rest } = balanced(statement[1], 0)
+    const columns = topLevelParts(inside).map((part) => part.match(/^coalesce\((\w+)/)?.[1] ?? part)
+    return { columns, where: rest.trim() }
+  })
 }
+
+function uniqueIndex(table: string) {
+  const indexes = uniqueIndexes(table)
+  expect(indexes, `një indeks unik për ${table}`).toHaveLength(1)
+  return indexes[0]
+}
+
+const unique = Object.keys(UNIQUE_KEYS) as UniqueTable[]
 
 describe('çelësat natyrorë (V119)', () => {
   it('përputhen me indekset unike të migrimeve, dhe rreshti i fshirë nuk e zë çelësin', () => {
@@ -63,18 +72,46 @@ describe('çelësat natyrorë (V119)', () => {
     expect(NATURAL_KEYS.exercises.nullable ?? []).not.toContain('library_id')
   })
 
+  it('tabelat e tjera me indeks unik: çelësat dhe kushtet përputhen me migrimet, dhe asnjë tabelë e përdoruesit s\'mbetet jashtë', () => {
+    for (const table of unique) {
+      const indexes = uniqueIndexes(table)
+      expect(indexes.map((index) => index.columns), table).toEqual(UNIQUE_KEYS[table].map((key) => [...key.columns]))
+      UNIQUE_KEYS[table].forEach((key, position) => {
+        for (const [column, value] of Object.entries(key.when ?? {})) expect(indexes[position].where, table).toContain(`${column} = '${value}'`)
+      })
+    }
+    // Çdo indeks unik i një tabele të sinkronizuar ka hyrjen e vet (përveç tabelave që shkruan vetëm serveri ose mentori).
+    const serverOnly = ['ai_limits', 'mentor_notes', 'food_products']
+    const indexed = [...sql.matchAll(/create unique index \w+ on public\.(\w+)/g)].map(([, table]) => table)
+    for (const table of new Set(indexed)) {
+      if (!TABLES.includes(table as never) || serverOnly.includes(table)) continue
+      expect(unique, table).toContain(table)
+    }
+  })
+
+  it('learn_events: çelësi sipas llojit; rreshti i fshirë ose pa vlerë s\'ka çelës', () => {
+    const fact = { user_id: 'u', date: '2026-12-01', place: 'sot', kind: 'fact', deleted_at: null }
+    expect(uniqueKey('learn_events', fact)).toEqual({ kind: 'fact', user_id: 'u', date: '2026-12-01', place: 'sot' })
+    expect(uniqueKey('learn_events', { ...fact, kind: 'quiz' })).toEqual({ kind: 'quiz', user_id: 'u', date: '2026-12-01' })
+    expect(sameUniqueKey('learn_events', fact, { ...fact, kind: 'quiz' })).toBe(false)
+    expect(uniqueKey('learn_events', { ...fact, deleted_at: '2026-12-01T08:00:00Z' })).toBeNull()
+    expect(uniqueKey('week_weights', { slot_id: 's', run: 1, block_id: null, week: 2 })).toBeNull()
+    expect(uniqueKey('foods', { user_id: 'u', source: 'own', source_id: null })).toBeNull()
+  })
+
   it('çelësat e huaj që tregojnë këto tabela përputhen me migrimet', () => {
     const found: string[] = []
     for (const [, child, body] of sql.matchAll(/create table public\.(\w+) \(([\s\S]*?)\n\);/g)) {
       if (!TABLES.includes(child as never)) continue
       for (const [, column, parent] of body.matchAll(/^\s*(\w+) uuid[^\n]*references public\.(\w+)/gm)) {
-        if (natural.includes(parent as NaturalTable)) found.push(`${parent} ← ${child}.${column}`)
+        if (unique.includes(parent as UniqueTable)) found.push(`${parent} ← ${child}.${column}`)
       }
     }
     for (const [, child, column, parent] of sql.matchAll(/alter table public\.(\w+)\s+add column (\w+) uuid[^;]*?references public\.(\w+)/g)) {
-      if (natural.includes(parent as NaturalTable)) found.push(`${parent} ← ${child}.${column}`)
+      if (unique.includes(parent as UniqueTable)) found.push(`${parent} ← ${child}.${column}`)
     }
-    const declared = natural.flatMap((parent) => FOREIGN_KEYS[parent].map(({ table, column }) => `${parent} ← ${table}.${column}`))
+    const declared = unique.flatMap((parent) => UNIQUE_FOREIGN_KEYS[parent].map(({ table, column }) => `${parent} ← ${table}.${column}`))
     expect(declared.sort()).toEqual(found.sort())
+    for (const parent of natural) expect(UNIQUE_FOREIGN_KEYS[parent]).toEqual(FOREIGN_KEYS[parent])
   })
 })
