@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { cycles, cycleTracking, setCycleTracking, startCycle } from '@/data/cycle'
+import { cycles, cycleTracking, saveCycle, setCycleTracking, startCycle } from '@/data/cycle'
 import { language } from '@/i18n/language'
 import type { LocalStore } from '@/data/store'
 
@@ -50,9 +50,12 @@ describe('faqja e ciklit', () => {
     await user.click(await screen.findByRole('button', { name: 'Filloi sot' }))
     await waitFor(async () => expect((await cycles(data.store)).map((cycle) => cycle.start)).toEqual(['2026-12-09']))
     expect(await screen.findByRole('button', { name: /^Nga/ })).toBeInTheDocument()
+    // Cikli sapo nisi: "Filloi sot" nuk ofrohet më (një shtypje e dytë do ta prishte fazën).
+    expect(screen.queryByRole('button', { name: 'Filloi sot' })).toBeNull()
     await user.click(await screen.findByRole('button', { name: 'Mbaroi sot' }))
     await waitFor(async () => expect((await cycles(data.store))[0].end).toBe('2026-12-09'))
-    expect(screen.queryByRole('button', { name: 'Mbaroi sot' })).toBeNull()
+    // Ekrani rilexon pas shkrimit: prit zhdukjen, jo vetëm bazën.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Mbaroi sot' })).toBeNull())
     await user.click(screen.getByRole('switch', { name: /Ndiq ciklin/ }))
     await waitFor(async () => expect(await cycleTracking(data.store)).toBe(false))
     expect(await cycles(data.store)).toHaveLength(1)
@@ -76,6 +79,59 @@ describe('faqja e ciklit', () => {
     await user.click(screen.getByRole('button', { name: 'Ruaj' }))
     await waitFor(async () => expect(await cycles(data.store)).toEqual([expect.objectContaining({ start: '2026-12-01', end: '2026-12-05' })]))
     expect(await screen.findByText('5 ditë')).toBeInTheDocument()
+  })
+
+  it('"Filloi sot" nuk del kur cikli i fundit nisi më pak se 15 ditë më parë; del "Mbaroi sot"', async () => {
+    await setCycleTracking(data.store, true)
+    await startCycle(data.store, '2026-11-25')
+    await renderPage()
+    expect(await screen.findByRole('button', { name: 'Mbaroi sot' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Filloi sot' })).toBeNull()
+  })
+
+  it('"Filloi sot" del kur cikli i fundit nisi 15 ditë më parë', async () => {
+    await setCycleTracking(data.store, true)
+    await saveCycle(data.store, { start: '2026-11-24', end: '2026-11-28' })
+    await renderPage()
+    expect(await screen.findByRole('button', { name: 'Filloi sot' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mbaroi sot' })).toBeNull()
+  })
+
+  it.each([
+    { lang: 'sq' as const, row: /^.*24 nëntor/, title: 'Ndrysho ciklin', save: 'Ruaj', message: 'Një cikël tjetër fillon në këtë datë.' },
+    { lang: 'en' as const, row: /^.*24 November/, title: 'Edit the cycle', save: 'Save', message: 'Another cycle starts on this date.' },
+  ])('ndryshimi i fillimit ($lang): te data e një cikli tjetër tregon mesazhin dhe s\'shkruan; përndryshe ndryshon rreshtin në vend', async ({ lang, row, title, save, message }) => {
+    const user = userEvent.setup()
+    language.set(lang)
+    await setCycleTracking(data.store, true)
+    await saveCycle(data.store, { start: '2026-10-27', end: '2026-10-31' })
+    await saveCycle(data.store, { start: '2026-11-24', end: null })
+    const before = await cycles(data.store)
+    await renderPage()
+    await user.click(await screen.findByRole('button', { name: row }))
+    const dialog = await screen.findByRole('dialog', { name: title })
+    const start = dialog.querySelector('input[type=date]') as HTMLInputElement
+    fireEvent.change(start, { target: { value: '2026-10-27' } })
+    await user.click(screen.getByRole('button', { name: save }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(await cycles(data.store)).toEqual(before)
+    fireEvent.change(start, { target: { value: '2026-11-23' } })
+    await user.click(screen.getByRole('button', { name: save }))
+    await waitFor(async () => expect((await cycles(data.store)).map((cycle) => cycle.start)).toEqual(['2026-10-27', '2026-11-23']))
+    expect((await cycles(data.store)).map((cycle) => cycle.id)).toEqual(before.map((cycle) => cycle.id))
+  })
+
+  it('ndez → "Filloi sot" → fshi gjithë historinë: çelësi ndjek bazën dhe del i fikur', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(screen.getByRole('switch', { name: /Ndiq ciklin/ }))
+    await user.click(await screen.findByRole('button', { name: 'Filloi sot' }))
+    await user.click(await screen.findByRole('button', { name: 'Fshi gjithë historinë' }))
+    await user.click(await screen.findByRole('button', { name: 'Fshi gjithçka' }))
+    await waitFor(async () => expect(await cycleTracking(data.store)).toBe(false))
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Ndiq ciklin/ })).not.toBeChecked())
+    expect(screen.queryByRole('button', { name: 'Shto datat' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Fshi gjithë historinë' })).toBeNull()
   })
 
   it('"Fshi gjithë historinë" kërkon konfirmim, fshin ciklet dhe e fik çelësin', async () => {

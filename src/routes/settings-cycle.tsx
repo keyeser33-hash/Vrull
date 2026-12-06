@@ -6,27 +6,25 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
-import { type CycleProblem, daysBetween, validateCycle } from '@/cycle/cycle'
+import { canStartToday, type CycleProblem, daysBetween, validateCycle } from '@/cycle/cycle'
 import { store, useLocalQuery } from '@/data/app-data'
 import { clearCycleHistory, type CycleEntry, cycles, cycleTracking, endCycle, removeCycle, saveCycle, setCycleTracking, startCycle } from '@/data/cycle'
-import { readProfile } from '@/data/profile'
+import { currentFoodDate } from '@/data/nutrition'
 import { settingsRow } from '@/data/settings-row'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { foodDate } from '@/nutrition/food-day'
 
 // Cilësimet › Cikli (V124): i fikur për të gjithë, privat. Çelësi, "Filloi sot" (dita e ushqimit, V46), "Shto datat",
 // "Mbaroi sot", lista e cikleve të fundit (ndryshim, fshirje) dhe "Fshi gjithë historinë" (me konfirmim në fletë).
-// Fletat hapen me parametër në adresë (`fleta=shto|ndrysho|fshi`), që butoni mbrapa i Android-it t'i mbyllë.
+// Fletat hapen me parametër në adresë (`fleta=shto|ndrysho|fshi`), që butoni mbrapa i Android-it t'i mbyllë. Çelësi ndjek
+// bazën (pa gjendje lokale): pas "Fshi gjithë historinë", ose kur shkrimi s'u ruajt, tregon atë që ka baza.
 
 const SHEET = 'fleta'
-const START = 'fillimi'
+const CYCLE = 'cikli'
 const RECENT = 6
 
 async function readCycle() {
-  const profile = await readProfile(store)
-  const today = foodDate(store.now(), profile?.wakeTime ?? '08:00')
-  return { on: await cycleTracking(store), list: await cycles(store), today }
+  return { on: await cycleTracking(store), list: await cycles(store), today: await currentFoodDate(store, store.now()) }
 }
 
 export function CyclePage() {
@@ -35,14 +33,12 @@ export function CyclePage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [endFailed, setEndFailed] = useState(false)
-  const [chosen, setChosen] = useState<boolean | null>(null)
   if (!data) return <BackHeader title={t('cycle.title')} back={t('settings.backToSettings')} fallback="/cilesimet" />
-  const { list, today } = data
-  const on = chosen ?? data.on
-  const open = (sheet: string, start?: string) => setParams(start ? { [SHEET]: sheet, [START]: start } : { [SHEET]: sheet })
+  const { on, list, today } = data
+  const open = (sheet: string, id?: string) => setParams(id ? { [SHEET]: sheet, [CYCLE]: id } : { [SHEET]: sheet })
   const close = () => navigate(-1)
   const sheet = params.get(SHEET)
-  const editing = list.find((cycle) => cycle.start === params.get(START))
+  const editing = list.find((cycle) => cycle.id === params.get(CYCLE))
   const last = list[list.length - 1]
   const day = (date: string) => fmt.date(new Date(`${date}T12:00:00`))
   const recent = [...list].reverse().slice(0, RECENT)
@@ -56,10 +52,7 @@ export function CyclePage() {
           label={t('cycle.track')}
           detail={t('cycle.trackDetail')}
           checked={on}
-          onChange={(next) => {
-            setChosen(next)
-            void setCycleTracking(store, next)
-          }}
+          onChange={(next) => void setCycleTracking(store, next)}
         />
       </Group>
       {!on ? <p className="type-caption text-muted-foreground">{t('cycle.offNote')}</p> : null}
@@ -68,17 +61,20 @@ export function CyclePage() {
         <>
           <p className="type-body text-muted-foreground">{t('cycle.evidence')}</p>
           <div className="flex flex-col gap-2">
-            <Button
-              variant="secondary"
-              size="lg"
-              className="w-full"
-              onClick={() => {
-                setEndFailed(false)
-                void startCycle(store, today)
-              }}
-            >
-              {t('cycle.startToday')}
-            </Button>
+            {/* Nën 15 ditë nga fillimi i fundit "Filloi sot" nuk ofrohet: një shtypje e dytë do ta prishte fazën. */}
+            {canStartToday(list, today) ? (
+              <Button
+                variant="secondary"
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  setEndFailed(false)
+                  void startCycle(store, today)
+                }}
+              >
+                {t('cycle.startToday')}
+              </Button>
+            ) : null}
             {last && last.end === null ? (
               <Button
                 variant="secondary"
@@ -106,7 +102,7 @@ export function CyclePage() {
                 key={cycle.id}
                 label={cycle.end ? t('cycle.range', { start: day(cycle.start), end: day(cycle.end) }) : t('cycle.rangeOpen', { start: day(cycle.start) })}
                 value={cycle.end ? t('cycle.length', { count: daysBetween(cycle.start, cycle.end) + 1 }) : t('cycle.ongoing')}
-                onClick={() => open('ndrysho', cycle.start)}
+                onClick={() => open('ndrysho', cycle.id)}
               />
             ))}
           </Group>
@@ -126,16 +122,17 @@ export function CyclePage() {
   )
 }
 
-/** Fleta e datave: fillimi dhe, me zgjedhje, mbarimi; ndryshimi i fillimit zëvendëson rreshtin e vjetër. */
+/** Fleta e datave: fillimi dhe, me zgjedhje, mbarimi; ndryshimi ndryshon të njëjtin rresht (edhe fillimin). */
 function CycleSheet({ today, entry, onClose }: { today: string; entry?: CycleEntry; onClose: () => void }) {
   const { t } = useI18n()
   const [start, setStart] = useState(entry?.start ?? today)
   const [end, setEnd] = useState<string | null>(entry?.end ?? null)
-  const [problem, setProblem] = useState<CycleProblem | null>(null)
+  const [problem, setProblem] = useState<CycleProblem | 'duplicate' | null>(null)
   const save = async () => {
     const check = validateCycle({ start, end })
     if (!check.ok) return setProblem(check.reason)
-    await saveCycle(store, check.value, entry?.start)
+    // Një cikël tjetër me të njëjtin fillim: asgjë s'shkruhet, fleta mbetet hapur me mesazhin.
+    if ((await saveCycle(store, check.value, entry?.id)) === 'duplicate') return setProblem('duplicate')
     onClose()
   }
   return (
