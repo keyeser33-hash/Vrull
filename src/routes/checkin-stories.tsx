@@ -1,4 +1,8 @@
 import { ReadinessCycleNote } from './readiness-cycle-note'
+import { ReadinessHealthNote } from './readiness-health-note'
+import { useHealthDays } from '@/health/store'
+import { sleepProposal } from '@/health/summary'
+import { sleepText } from '@/health/format'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { BodyFigure } from '@/components/body/body-figure'
 import { Button } from '@/components/ui/button'
@@ -79,6 +83,9 @@ function Flow({ view, start, onClose, loaded }: CheckInStoriesProps & { loaded: 
   const suggestion = useSuggestion(view)
   const stored = useLocalQuery(() => readinessView(store, view.date), [view.date])
   const profile = useLocalQuery(() => readProfile(store), [])
+  const healthDays = useHealthDays()
+  // Gjumi nga Health Connect (V126): propozim që përdoruesi e ndryshon ose e konfirmon; `undefined` derisa të lexohet.
+  const proposal = healthDays ? sleepProposal(healthDays, view.date) : undefined
 
   const persist = (next: Draft) => {
     queue.current = queue.current
@@ -149,7 +156,7 @@ function Flow({ view, start, onClose, loaded }: CheckInStoriesProps & { loaded: 
       key: 'sleep',
       label: t('checkin.sleep.title'),
       open: answers.sleepMinutes === undefined || answers.sleepQuality === undefined,
-      children: <Sleep key={profile ? 'profile' : 'wait'} initial={answers} profile={profile} failed={failed} onNext={(patch) => answer(patch)} />,
+      children: <Sleep key={`${profile ? 'profile' : 'wait'}-${proposal ?? 'none'}`} initial={answers} profile={profile} proposal={proposal ?? null} failed={failed} onNext={(patch) => answer(patch)} />,
     },
     {
       key: 'soreness',
@@ -281,9 +288,10 @@ function NextButton({ onClick }: { onClick: () => void }) {
 }
 
 /** Gjumi: orët me hap 0,5 dhe cilësia; "Tjetra" i ruan të dyja. */
-function Sleep({ initial, profile, failed, onNext }: { initial: Draft; profile: { sleepTime: string; wakeTime: string } | undefined; failed: boolean; onNext: (patch: Draft) => void }) {
-  const { t, fmt } = useI18n()
-  const [minutes, setMinutes] = useState(initial.sleepMinutes ?? (profile ? profileSleepMinutes(profile.sleepTime, profile.wakeTime) : 420))
+function Sleep({ initial, profile, proposal, failed, onNext }: { initial: Draft; profile: { sleepTime: string; wakeTime: string } | undefined; proposal: number | null; failed: boolean; onNext: (patch: Draft) => void }) {
+  const i18n = useI18n()
+  const { t, fmt } = i18n
+  const [minutes, setMinutes] = useState(initial.sleepMinutes ?? proposal ?? (profile ? profileSleepMinutes(profile.sleepTime, profile.wakeTime) : 420))
   const [quality, setQuality] = useState<number>(initial.sleepQuality ?? 3)
   const hours = t('checkin.sleep.hours', { count: minutes / 60 })
   return (
@@ -312,7 +320,7 @@ function Sleep({ initial, profile, failed, onNext }: { initial: Draft; profile: 
               <Icon name="plus" size={24} />
             </button>
           </div>
-          <span className="text-center text-[13px] text-muted-foreground">{t('sot.q.hoursFrom')}</span>
+          <span className="text-center text-[13px] text-muted-foreground">{proposal !== null && initial.sleepMinutes === undefined ? t('health.sleep.fromHealth', { duration: sleepText(i18n, proposal) }) : t('sot.q.hoursFrom')}</span>
           <span className="sr-only">{fmt.number(minutes / 60)}</span>
         </section>
         <section aria-labelledby="gjumi-cilesia" className="flex flex-col gap-3">
@@ -497,6 +505,7 @@ function Ready({
           </ul>
         </section>
         <ReadinessCycleNote date={view.date} />
+        <ReadinessHealthNote date={view.date} />
         {suggestion?.kind === 'suggest' ? (
           <section aria-label={t('lighter.card')} className="mt-auto flex flex-col gap-2 pb-1.5">
             <p className="m-0 type-body">{whyText(i18n, suggestion.reasons)}</p>

@@ -42,7 +42,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.week_weights.get('w-1')).toMatchObject({ program_id: 'p' })
     expect(await db._photo_files.get('f-1')).toMatchObject({ storagePath: 'u/f-1.jpg' })
     await db.form_videos.put({ id: 'v-1', _dirty: 1, exercise_id: 'e', session_id: 's' } as never)
@@ -65,7 +65,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.form_videos.get('v-1')).toMatchObject({ exercise_id: 'e' })
     await db.ai_usage.put({ id: 'a-1', _dirty: 0, month: '2026-11-01', cost_eur: 0.27 } as never)
     expect(await db.ai_usage.where('month').equals('2026-11-01').count()).toBe(1)
@@ -85,7 +85,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.ai_usage.get('a-1')).toMatchObject({ month: '2026-11-01' })
     await db.water_logs.put({ id: 'w-1', _dirty: 1, date: '2026-12-07', ml: 250 } as never)
     expect(await db.water_logs.where('date').equals('2026-12-07').count()).toBe(1)
@@ -106,7 +106,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.water_logs.get('w-1')).toMatchObject({ ml: 250 })
     await db.weekly_checks.put({ id: 'c-1', _dirty: 1, week_start: '2026-11-09', status: 'accepted', kcal: 90 } as never)
     expect(await db.weekly_checks.where('week_start').equals('2026-11-09').count()).toBe(1)
@@ -129,7 +129,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.weekly_checks.get('c-1')).toMatchObject({ kcal: 90 })
     await db.ai_limits.put({ id: 'l-1', _dirty: 0, monthly_eur: 40 } as never)
     expect(await db.ai_limits.count()).toBe(1)
@@ -153,7 +153,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.ai_limits.get('l-1')).toMatchObject({ monthly_eur: 40 })
     await db.achievements.put({ id: 'a-1', _dirty: 1, key: 'first_session', earned_on: '2026-11-02' } as never)
     expect(await db.achievements.count()).toBe(1)
@@ -178,7 +178,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.achievements.get('a-1')).toMatchObject({ key: 'first_session' })
     await db.daily_states.put({ id: 's-1', _dirty: 1, date: '2026-11-19', mood: 3, energy: 2, sleep_minutes: 360, sleep_quality: 3, soreness: 2, sore_groups: ['chest'], choice: null } as never)
     expect(await db.daily_states.where('date').equals('2026-11-19').count()).toBe(1)
@@ -206,7 +206,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.daily_states.get('s-1')).toMatchObject({ mood: 3 })
     await db.mentor_notes.put({ id: 'm-1', _dirty: 0, kind: 'komenti_seances', session_id: 'sess-1', title: 'Squat 75 × 11' } as never)
     expect(await db.mentor_notes.where('session_id').equals('sess-1').count()).toBe(1)
@@ -234,7 +234,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.mentor_notes.get('m-1')).toMatchObject({ title: 'Plani' })
     await db.learn_events.put({ id: 'l-1', _dirty: 1, kind: 'fact', date: '2026-11-16', place: 'today', fact_id: 'bench-press-1' } as never)
     expect(await db.learn_events.where('kind').equals('fact').count()).toBe(1)
@@ -262,7 +262,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.learn_events.get('l-1')).toMatchObject({ kind: 'fact' })
     await db._catalog.put({ id: 'head', version: 1, count: 0 })
     expect((await db._catalog.get('head'))?.version).toBe(1)
@@ -291,7 +291,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db._catalog.get('head')).toMatchObject({ version: 1, count: 20355 })
     await db.food_products.put({ id: 'p-1', _dirty: 1, barcode: '3017620422003', name: 'Nutella' } as never)
     expect(await db.food_products.where('barcode').equals('3017620422003').count()).toBe(1)
@@ -320,7 +320,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.food_products.get('p-1')).toMatchObject({ barcode: '3017620422003' })
     await db.cardio_logs.put({ id: 'c-1', _dirty: 1, date: '2026-12-07', kind: 'walk', minutes: 30 } as never)
     expect(await db.cardio_logs.where('date').equals('2026-12-07').count()).toBe(1)
@@ -350,7 +350,7 @@ describe('baza lokale', () => {
 
     const db = createDatabase(name)
     await db.open()
-    expect(db.verno).toBe(16)
+    expect(db.verno).toBe(17)
     expect(await db.cardio_logs.get('c-1')).toMatchObject({ minutes: 30 })
     await db.habits.put({ id: 'h-1', _dirty: 1, name: 'Gjumë', days: [1, 2, 3, 4, 5, 6, 7], position: 0 } as never)
     await db.habit_logs.put({ id: 'l-1', _dirty: 1, habit_id: 'h-1', date: '2026-12-07', done: true } as never)

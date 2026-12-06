@@ -12,16 +12,20 @@ export interface WaterDay {
   targetMl: number | null
   /** Rreshti i fundit i ditës, për "Kthe mbrapsht". */
   lastId: string | null
+  /** Pjesa e objektivit nga vapa (V127), 0 pa shtesë. */
+  weatherExtraMl: number
 }
 
-export async function waterDay(store: LocalStore, date: string): Promise<WaterDay> {
+/** `weatherExtraMl`: shtesa e motit të sotëm; ditët e kaluara e lënë 0. */
+export async function waterDay(store: LocalStore, date: string, weatherExtraMl = 0): Promise<WaterDay> {
   const [rows, { dayType, weightKg }] = await Promise.all([store.where('water_logs', 'date', date), dayBasics(store, date)])
   const sorted = [...rows].sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
   return {
     date,
     totalMl: sorted.reduce((total, row) => total + Number(row.ml ?? 0), 0),
-    targetMl: weightKg === null ? null : waterTargetMl(weightKg, dayType),
+    targetMl: weightKg === null ? null : waterTargetMl(weightKg, dayType, weatherExtraMl),
     lastId: sorted.at(-1)?.id ?? null,
+    weatherExtraMl: weightKg === null ? 0 : Math.max(0, weatherExtraMl),
   }
 }
 

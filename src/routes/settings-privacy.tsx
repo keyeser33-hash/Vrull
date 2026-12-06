@@ -5,9 +5,10 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 
 // Cilësimet › Privatësia (V118, SPEC §0.3l): faqe teksti në dy gjuhë. Telefoni dhe Supabase (BE, Frankfurt), çfarë
-// shohin miqtë (V86), çfarë i dërgohet AI-së dhe kur, asnjë reklamë ose ndjekje, lidhjet te eksporti dhe fshirja.
+// shohin miqtë (V86), çfarë i dërgohet AI-së dhe kur, çfarë lexohet dhe shkruhet te Health Connect dhe pse (V125), asnjë
+// reklamë ose ndjekje, lidhjet te eksporti dhe fshirja. Health Connect e hap këtë faqe si arsye të lejeve.
 
-const SECTIONS = ['stored', 'friends', 'ai', 'ads'] as const
+const SECTIONS = ['stored', 'friends', 'ai', 'health', 'ads'] as const
 
 export function PrivacyPage() {
   const { t } = useI18n()
@@ -22,6 +23,12 @@ export function PrivacyPage() {
           <p className="m-0 type-body text-muted-foreground">{t(`privacy.${key}.body`)}</p>
         </section>
       ))}
+      <section aria-labelledby="privacy-weather" className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-lg p-4')}>
+        <h2 id="privacy-weather" className="type-title">
+          {t('weather.privacy.title')}
+        </h2>
+        <p className="m-0 type-body text-muted-foreground">{t('weather.privacy.body')}</p>
+      </section>
       <Group title={t('privacy.links.title')}>
         <LinkRow to="/cilesimet/llogaria" label={t('privacy.links.export')} detail={t('privacy.links.exportDetail')} />
         <LinkRow to="/cilesimet/llogaria" label={t('privacy.links.delete')} detail={t('privacy.links.deleteDetail')} />

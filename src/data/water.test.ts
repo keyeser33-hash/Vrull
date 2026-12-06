@@ -29,10 +29,10 @@ describe('uji i ditës', () => {
 
   it('gotat mblidhen, objektivi ndjek llojin e ditës', async () => {
     const store = await setup()
-    expect(await waterDay(store, '2026-12-07')).toEqual({ date: '2026-12-07', totalMl: 0, targetMl: 3500, lastId: null })
+    expect(await waterDay(store, '2026-12-07')).toEqual({ date: '2026-12-07', totalMl: 0, targetMl: 3500, lastId: null, weatherExtraMl: 0 })
     await addWater(store, '2026-12-07', at('2026-12-07', '09:00'))
     const second = await addWater(store, '2026-12-07', at('2026-12-07', '11:00'))
-    expect(await waterDay(store, '2026-12-07')).toEqual({ date: '2026-12-07', totalMl: 500, targetMl: 3500, lastId: second })
+    expect(await waterDay(store, '2026-12-07')).toEqual({ date: '2026-12-07', totalMl: 500, targetMl: 3500, lastId: second, weatherExtraMl: 0 })
     expect((await waterDay(store, '2026-12-09')).targetMl).toBe(3000)
   })
 

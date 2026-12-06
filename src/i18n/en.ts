@@ -41,6 +41,8 @@ import * as report from './areas/report'
 import * as strength from './areas/strength'
 import * as habits from './areas/habits'
 import * as cycle from './areas/cycle'
+import * as health from './areas/health'
+import * as weather from './areas/weather'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -216,6 +218,10 @@ const base: TranslationOf<typeof sqBase> = {
   'sources.off.license': 'Data under the Open Database License (ODbL), (c) Open Food Facts contributors; products are kept unchanged.',
   'sources.off.attribution': 'Contains data from Open Food Facts, available under the Open Database License',
   'sources.fonts.use': 'The app’s typefaces.',
+  'sources.openmeteo.use': 'The day’s highest temperature and the city search for the extra water in hot weather.',
+  'sources.openmeteo.license': 'Open-Meteo.com, data CC BY 4.0 (https://open-meteo.com).',
+  'sources.sawka.use': 'The rule for the extra water in hot weather (docs/research/uji-moti.md).',
+  'sources.sawka.license': 'Sawka MN, Cheuvront SN, Carter R. Human water needs. Nutr Rev 2005;63:S30–9; IOM, Dietary Reference Intakes for Water, 2005.',
   'sources.fonts.license': 'Jeremy Tribby, SIL Open Font License 1.1.',
 
   'update.title': 'Update',
@@ -339,4 +345,6 @@ export const en: Translation = {
   ...strength.en,
   ...habits.en,
   ...cycle.en,
+  ...health.en,
+  ...weather.en,
 }

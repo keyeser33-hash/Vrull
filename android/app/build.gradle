@@ -1,6 +1,8 @@
 import groovy.json.JsonSlurper
 
 apply plugin: 'com.android.application'
+// Kotlin vetëm për Health Connect (HealthConnectPlugin.kt); pjesa tjetër e kodit native mbetet Java.
+apply plugin: 'org.jetbrains.kotlin.android'
 
 // Versioni vjen nga package.json, që web-i, APK-ja dhe tag-u i Release-it të jenë një.
 // versionCode = major * 10000 + minor * 100 + patch: 0.1.0 -> 100, 1.2.3 -> 10203.
@@ -54,6 +56,19 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+    packaging {
+        resources {
+            // Të dhëna OSGi që jar-e multi-release mund t'i kenë në të njëjtin shteg; Android-it nuk i duhen, dhe dy
+            // kopje do ta ndalnin bashkimin e burimeve Java (masë paraprake për varësitë e Health Connect).
+            excludes.add('META-INF/versions/9/OSGI-INF/MANIFEST.MF')
+        }
+    }
+}
+
+// E njëjta JVM si Java te capacitor.build.gradle (21), si te plugin-et Kotlin të Capacitor-it (filesystem):
+// KGP e ndal build-in kur Kotlin dhe Java kanë objektiva të ndryshëm.
+kotlin {
+    jvmToolchain(21)
 }
 
 repositories {
@@ -69,6 +84,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Health Connect (V125, V126): Google, Apache 2.0. Coroutines për thirrjet suspend të tij (JetBrains, Apache 2.0).
+    implementation "androidx.health.connect:connect-client:$healthConnectVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

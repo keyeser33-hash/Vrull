@@ -97,7 +97,7 @@ describe('cilësimet', () => {
     // AI (V2-E1-11): përdorimi i muajit, që hap Cilësimet › AI.
     expect(await screen.findByRole('link', { name: 'Përdorimi këtë muaj, 0,00\u00a0€ nga 10\u00a0€' })).toHaveAttribute('href', '/cilesimet/ai')
     expect(await screen.findByRole('switch', { name: /^A e dije\?/ })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profili', 'Stërvitja ime', 'Pamja', 'Mëso', 'Njoftimet', 'AI', 'Sinkronizimi', 'Llogaria dhe ndihma', 'Versioni'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profili', 'Stërvitja ime', 'Lidhjet', 'Pamja', 'Mëso', 'Njoftimet', 'AI', 'Sinkronizimi', 'Llogaria dhe ndihma', 'Versioni'])
     expect(row(/^Pesha sot/)).toHaveTextContent('80,5 kg')
     expect(row(/^Ditët e stërvitjes/)).toHaveTextContent('Hën, Mar, Enj, Pre')
     expect(row(/^Oraret/)).toHaveTextContent('18:00 · zgjimi 07:00 · gjumi 23:00')
@@ -106,7 +106,7 @@ describe('cilësimet', () => {
     expect(within(appearance).getByRole('link', { name: 'Sfondi, I plotë' })).toHaveAttribute('href', '/cilesimet/pamja')
     expect(within(appearance).getByRole('link', { name: 'Gjuha, Shqip' })).toHaveAttribute('href', '/cilesimet/pamja')
     expect(within(group('Njoftimet')).getByRole('link', { name: /^Rikujtuesit/ })).toHaveTextContent('Stërvitja, vaktet, suplementet, uji, matjet')
-    for (const later of ['Admini', 'Ora dhe Health Connect']) expect(screen.queryByRole('region', { name: later })).toBeNull()
+    for (const later of ['Admini', 'Ora']) expect(screen.queryByRole('region', { name: later })).toBeNull()
   })
 
   it('gjinia te Profili: "Zgjidh" para zgjedhjes, pastaj ruhet; edhe në anglisht', async () => {
@@ -370,7 +370,7 @@ describe('cilësimet', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Use this month, €0.00 of €10' })).toBeInTheDocument()
     expect(await screen.findByRole('switch', { name: /^Did you know\?/ })).toBeChecked()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profile', 'My training', 'Appearance', 'Learn', 'Notifications', 'AI', 'Sync', 'Account and help', 'Version'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profile', 'My training', 'Connections', 'Appearance', 'Learn', 'Notifications', 'AI', 'Sync', 'Account and help', 'Version'])
     // Provat e mësipërme kanë ndryshuar peshën, ditët dhe oraret: formatet britanike kontrollohen këtu.
     expect(row(/^Weight today/)).toHaveTextContent(/^Weight today\d+\.\d\skg$/)
     expect(row(/^Training days/)).toHaveTextContent(/^Training daysMon, Tue, Thu, Fri/)
