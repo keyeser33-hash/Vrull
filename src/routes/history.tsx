@@ -43,6 +43,8 @@ import {
 } from './history-format'
 import { dayThemeName, muscleName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
+import { cardioLine } from './cardio-format'
+import type { CardioEntry } from '@/data/cardio'
 
 // Historiku (V2-E1-15; bordet "Hist-Seancat" dhe "Hist-Seanca"), brenda Progresit: seancat sipas
 // javës së programit me kalendarin e muajit, dhe seanca e kaluar me setet, rekordet dhe volumin.
@@ -75,7 +77,7 @@ export function HistoryPage() {
       </div>
     )
   }
-  if (overview.total === 0) {
+  if (overview.total === 0 && overview.cardioWeeks.length === 0) {
     return (
       <div className="flex flex-col gap-3.5">
         {header}
@@ -86,17 +88,24 @@ export function HistoryPage() {
       </div>
     )
   }
-  const since = fmt.date(dayDate(overview.first!), { weekday: false })
+  const since = overview.first ? fmt.date(dayDate(overview.first), { weekday: false }) : ''
   const subtitle = overview.programName
     ? t('history.subtitle', { programme: overview.programName, count: overview.total, date: since })
     : t('history.subtitleNoProgramme', { count: overview.total, date: since })
   return (
     <div className="flex flex-col gap-3.5">
       <ProgressHeader active="history" />
-      <span className="type-caption text-muted-foreground tabular-nums">{subtitle}</span>
-      <MonthCard overview={overview} today={today} />
+      {overview.total > 0 ? (
+        <>
+          <span className="type-caption text-muted-foreground tabular-nums">{subtitle}</span>
+          <MonthCard overview={overview} today={today} />
+        </>
+      ) : null}
       {overview.weeks.map((week) => (
         <WeekSection key={week.key} week={week} today={today} activeProgram={overview.programName} />
+      ))}
+      {overview.cardioWeeks.map((week) => (
+        <CardioWeekSection key={week.monday} monday={week.monday} entries={week.entries} />
       ))}
     </div>
   )
@@ -206,8 +215,41 @@ function WeekSection({ week, today, activeProgram }: { week: HistoryWeek; today:
             <SessionLink session={session} today={today} />
           </li>
         ))}
+        {week.cardio.length ? <CardioRows entries={week.cardio} /> : null}
       </ul>
     </section>
+  )
+}
+
+/** Kardio e një jave pa stërvitje të mbyllur (V112). */
+function CardioWeekSection({ monday, entries }: { monday: string; entries: CardioEntry[] }) {
+  const { t, fmt } = useI18n()
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="flex flex-col">
+      <h2 id={id} className="pb-0.5 type-label text-muted-foreground">
+        {t('cardio.history.week', { date: fmt.date(dayDate(monday), { weekday: false }) })}
+      </h2>
+      <ul className="flex flex-col border-t border-border">
+        <CardioRows entries={entries} />
+      </ul>
+    </section>
+  )
+}
+
+/** Rreshta të qetë, pa lidhje: "Ecje · 30 min · 2,4 km" me datën poshtë. */
+function CardioRows({ entries }: { entries: CardioEntry[] }) {
+  const i18n = useI18n()
+  const { fmt } = i18n
+  return (
+    <>
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex min-h-12 flex-col justify-center border-b border-border py-2 last:border-b-0">
+          <span className="type-body tabular-nums">{cardioLine(i18n, entry)}</span>
+          <span className="type-caption text-muted-foreground">{fmt.date(dayDate(entry.date))}</span>
+        </li>
+      ))}
+    </>
   )
 }
 

@@ -6,6 +6,12 @@ import type { TodayView } from '@/data/today'
 export const SHEET = 'fleta'
 export const DAY_PARAM = 'dita'
 
+// Kardio (V112): fleta e shënimit (`fleta=kardio`) dhe lista e ditës (`fleta=kardio-lista`), me datën dhe, për ndryshim, shënimin.
+export const CARDIO_SHEET = 'kardio'
+export const CARDIO_LIST_SHEET = 'kardio-lista'
+export const CARDIO_DATE_PARAM = 'data'
+export const CARDIO_ID_PARAM = 'shenimi'
+
 /** Hap një fletë të Sot me parametrin e adresës; `replace` kur vjen nga një fletë tjetër (Ndrysho gjendjen). */
 export function useOpenSheet() {
   const [, setParams] = useSearchParams()

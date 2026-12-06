@@ -16,11 +16,14 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { isTiredDay } from '@/lib/day-mode'
 import { localDate, shiftDate } from '@/lib/calendar'
+import { cardioDateAt } from '@/data/cardio'
 import { achievementName } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
+import { CardioSheetHost } from './cardio-sheet'
 import { PostWorkoutMeal } from './post-workout-meal'
 import { spokenDuration } from './session-format'
 import { recordPulse, useRecordBurst } from './session-motion'
+import { CARDIO_DATE_PARAM, CARDIO_SHEET, useOpenSheet } from './sheet-params'
 
 // Mbyllja e seancës (V2-E1-07; bordi "Mbyll"): stërvitja, rekordi më i madh me shkëndijat e prushit
 // (600 ms, një herë; me "lëvizje të reduktuar" vetëm zbehje), kohëzgjatja, setet e punës, volumi i
@@ -108,13 +111,30 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {week ? <CloseWeekSection week={week} summary={summary} /> : null}
           {achievements ? <CloseAchievements achievements={achievements} /> : null}
         </main>
-        <div className="shrink-0 px-4 pt-2.5 pb-5">
+        <div className="flex shrink-0 flex-col gap-2 px-4 pt-2.5 pb-5">
+          <AddCardio summary={summary} />
           <Button variant="primary" size="xl" onClick={() => navigate('/', { replace: true })}>
             {t('session.summary.done')}
           </Button>
         </div>
       </div>
     </div>
+  )
+}
+
+/** "Shto kardio" (V112): veprim dytësor; data është dita e ushqimit e mbylljes së seancës. */
+function AddCardio({ summary }: { summary: SessionSummary }) {
+  const { t } = useI18n()
+  const open = useOpenSheet()
+  const endedAt = summary.endedAt
+  const date = useLocalQuery(() => cardioDateAt(store, endedAt ? new Date(endedAt) : store.now()), [endedAt])
+  return (
+    <>
+      <Button variant="secondary" size="lg" className="w-full" disabled={!date} onClick={() => date && open(CARDIO_SHEET, { [CARDIO_DATE_PARAM]: date })}>
+        {t('cardio.add')}
+      </Button>
+      <CardioSheetHost />
+    </>
   )
 }
 

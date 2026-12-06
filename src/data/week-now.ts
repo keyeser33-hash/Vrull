@@ -1,4 +1,5 @@
 import { shiftDate } from '@/lib/calendar'
+import { CARDIO_WEEK_GOAL, cardioWeek } from './cardio'
 import { nutritionDay } from './nutrition'
 import type { LocalStore } from './store'
 import { weekGoalsView } from './weekly-goals'
@@ -20,6 +21,8 @@ export interface WeekNow {
   proteinDays: number | null
   /** Sa mungon për "Javën e plotë"; të gjitha zero kur u arrit. */
   left: { training: number; food: number; water: number }
+  /** Kardio (V112): minutat e javës kundrejt 150, ku minuta e fortë vlen dy. Nuk hyn te "Java e plotë". */
+  cardio: { minutes: number; goal: number }
   complete: boolean
 }
 
@@ -36,6 +39,7 @@ export async function weekNow(store: LocalStore): Promise<WeekNow> {
       if (day.targets && day.targets.proteinG > 0 && day.totals.proteinG >= day.targets.proteinG * PROTEIN_SHARE - 1e-9) proteinDays += 1
     }
   }
+  const cardio = await cardioWeek(store, goals.monday)
   const short = (goal: { counted: number; goal: number; met: boolean } | null) => (goal && !goal.met ? Math.max(0, goal.goal - goal.counted) : 0)
   return {
     monday: goals.monday,
@@ -44,6 +48,7 @@ export async function weekNow(store: LocalStore): Promise<WeekNow> {
     water: goals.water ? { counted: goals.water.counted, goal: goals.water.goal } : null,
     proteinDays,
     left: { training: goals.training.met ? 0 : Math.max(0, goals.training.target - goals.training.done), food: short(goals.food), water: short(goals.water) },
+    cardio: { minutes: cardio.weighted, goal: CARDIO_WEEK_GOAL },
     complete: goals.complete,
   }
 }
