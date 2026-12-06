@@ -14,7 +14,8 @@ vi.mock('@/data/app-data', async () => {
   const { createLocalStore } = await import('@/data/store')
   const db = createDatabase(`session-${crypto.randomUUID()}`)
   // Ora e store-it ecën një sekondë me çdo lexim, që setet e ruajtura shpejt të kenë radhë të qartë.
-  let clock = Date.now()
+  // Orë e fiksuar në mes të ditës (roja e orës, docs/MESIMET.md › Provat): dita e ushqimit nuk ndërrohet gjatë provës.
+  let clock = Date.parse('2026-12-07T12:00:00')
   const store = createLocalStore(db, { userId: () => '11111111-1111-4111-8111-111111111111', now: () => new Date((clock += 1000)) })
   data.store = store
   data.db = db
