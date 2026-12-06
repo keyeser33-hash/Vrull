@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { EXERCISE_VIDEOS, WITHOUT_VIDEO, chosenVideo, curatedVideos, mainVideoId } from './exercise-videos'
+import { EXERCISE_VIDEOS, LIBRARY_VIDEOS, LIBRARY_WITHOUT_VIDEO, WITHOUT_VIDEO, chosenVideo, curatedVideos, mainVideoId } from './exercise-videos'
 import { SHORTCUT_TO_SIZE } from './shortcut-to-size'
+import { PROGRAM_TEMPLATES } from './templates'
+import library from './library.json'
 import { watchUrl, youtubeId } from '@/lib/youtube'
 
 const BENCH = { libraryId: 'Barbell_Bench_Press_-_Medium_Grip', name: 'Bench Press' }
@@ -39,8 +41,25 @@ describe('videot e zgjedhura të ushtrimeve (SPEC §0.3g)', () => {
     for (const id of WITHOUT_VIDEO) expect(STS_IDS, id).toContain(id)
   })
 
+  it('çdo ushtrim i shablloneve të bibliotekës ka video, përveç atyre pa burim të pranuar (Vala 3b)', () => {
+    const ids = new Set(PROGRAM_TEMPLATES.filter((template) => template.source.kind === 'library').flatMap((template) => template.program.slots.map((slot) => slot.exerciseId)))
+    const names = new Map(library.exercises.map((exercise) => [exercise.id, exercise.name]))
+    const missing = [...ids].filter((id) => !curatedVideos({ libraryId: id, name: names.get(id) ?? id })).sort()
+    expect(missing).toEqual([...LIBRARY_WITHOUT_VIDEO].sort())
+  })
+
+  it('videot e bibliotekës: çelësi është ID e bibliotekës që nuk është ushtrim i Shortcut to Size', () => {
+    const libraryIds = new Set(library.exercises.map((exercise) => exercise.id))
+    const stsLibraryIds = new Set(SHORTCUT_TO_SIZE.exercises.flatMap((exercise) => (exercise.libraryId ? [exercise.libraryId] : [])))
+    for (const key of Object.keys(LIBRARY_VIDEOS)) {
+      expect(libraryIds.has(key), key).toBe(true)
+      expect(stsLibraryIds.has(key), key).toBe(false)
+    }
+    expect(curatedVideos({ libraryId: 'Dumbbell_Bench_Press', name: 'Dumbbell Bench Press' })?.main).toMatchObject({ id: '4_QuyfOCI5U', author: 'NASM', checked: '2026-12-06' })
+  })
+
   it('çdo video ka ID të vlefshme, autorin, kohëzgjatjen dhe datën e kontrollit', () => {
-    for (const [key, entry] of Object.entries(EXERCISE_VIDEOS)) {
+    for (const [key, entry] of [...Object.entries(EXERCISE_VIDEOS), ...Object.entries(LIBRARY_VIDEOS)]) {
       expect(entry.more.length, key).toBeLessThanOrEqual(3)
       const all = [entry.main, ...entry.more]
       expect(new Set(all.map((video) => video.id)).size, key).toBe(all.length)
