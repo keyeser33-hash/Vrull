@@ -1,3 +1,4 @@
+import { formatWeight, formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import type { PastSet } from '@/data/history'
 import type { Format, T } from '@/i18n'
 import type { Language } from '@/i18n/language'
@@ -63,19 +64,20 @@ export function listText(t: T, items: string[]): string {
 }
 
 /** "86,0": e1RM-ja me një shifër pas presjes, si te bordet. */
-export const kg1 = (fmt: Format, value: number) => fmt.number(value, { minDigits: 1, maxDigits: 1 })
+/** Vlera e peshës në njësinë e zgjedhur, me një shifër dhjetore (e1RM, rekordet). */
+export const kg1 = (fmt: Format, value: number) => formatWeightNumber(fmt, value, weightUnit.get(), { minDigits: 1, maxDigits: 1 })
 
 /** "60 × 13", "15" (pa peshë), "60 s". */
 export function setText(fmt: Format, set: Pick<PastSet, 'weightKg' | 'reps' | 'seconds'>): string {
   if (set.reps === null && set.seconds !== null) return fmt.unit(set.seconds, 's')
   if (!set.weightKg) return fmt.number(set.reps ?? 0)
-  return `${fmt.number(set.weightKg)} × ${fmt.number(set.reps ?? 0)}`
+  return `${formatWeightNumber(fmt, set.weightKg, weightUnit.get())} × ${fmt.number(set.reps ?? 0)}`
 }
 
 /** Segmentet pas setit: "+ 4" me të njëjtën peshë, "+ 40 × 6" me peshë tjetër. */
 export function segmentsText(fmt: Format, set: Pick<PastSet, 'weightKg' | 'segments'>): string {
   return set.segments
-    .map((segment) => `+ ${segment.weightKg && segment.weightKg !== set.weightKg ? `${fmt.number(segment.weightKg)} × ${fmt.number(segment.reps)}` : fmt.number(segment.reps)}`)
+    .map((segment) => `+ ${segment.weightKg && segment.weightKg !== set.weightKg ? `${formatWeightNumber(fmt, segment.weightKg, weightUnit.get())} × ${fmt.number(segment.reps)}` : fmt.number(segment.reps)}`)
     .join(' ')
 }
 
@@ -88,7 +90,7 @@ export function setsSummary(fmt: Format, sets: PastSet[]): { weight: string | nu
     const extra = segmentsText(fmt, set)
     return extra ? `${base} ${extra}` : base
   }
-  return { weight: same && weights[0] > 0 ? fmt.unit(weights[0], 'kg') : null, reps: sets.map(one).join(', ') }
+  return { weight: same && weights[0] > 0 ? formatWeight(fmt, weights[0], weightUnit.get()) : null, reps: sets.map(one).join(', ') }
 }
 
 const rangeText = (fmt: Format, range: RepRange) => (range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}`)

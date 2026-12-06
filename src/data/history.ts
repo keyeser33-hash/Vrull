@@ -1,4 +1,5 @@
 import { planSession } from '@/program/engine'
+import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
 import { e1rm, type HistorySet } from '@/program/loads'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import type { Equipment, PlannedSlot, Target, Technique, Tracking } from '@/program/types'
@@ -358,7 +359,8 @@ export async function pastSession(store: LocalStore, id: string): Promise<PastSe
     ),
     summary: planned.length ? targetSummary(planned.map((exercise) => ({ target: exercise.target!, technique: exercise.technique!, groupId: groupOf(exercise.primary) }))) : null,
     history: data.history,
-    weightSteps: (settings?.weight_steps as PastSession['weightSteps'] | undefined) ?? {},
+    // Hapat për motorin (kg): me lb, hapat e lb të kthyer saktë; weight_steps vlen vetëm në kg (V115).
+    weightSteps: stepsKgFor(weightUnit.get(), (settings?.weight_steps as PastSession['weightSteps'] | undefined) ?? {}),
   }
 }
 

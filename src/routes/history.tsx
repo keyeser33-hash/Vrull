@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
 import { BackHeader } from '@/components/layout/page'
@@ -270,9 +271,10 @@ function LighterTag() {
 
 function SessionLink({ session, today }: { session: HistorySession; today: string }) {
   const { t, fmt, lang } = useI18n()
+  const weightUnit = useWeightUnit()
   const date = sessionDateText(t, fmt, lang, session.date, today)
   const name = dayNameText(t, session.dayName)
-  const lines = session.records.map((record) => t('history.recordLine', { name: record.name, value: fmt.unit(record.e1rmKg, 'kg', { minDigits: 1, maxDigits: 1 }) }))
+  const lines = session.records.map((record) => t('history.recordLine', { name: record.name, value: formatWeight(fmt, record.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 }) }))
   const spoken = [
     date,
     session.dayNumber ? t('history.workout', { n: session.dayNumber }) : null,
@@ -485,12 +487,13 @@ function VolumeCard({ session }: { session: PastSession }) {
 
 function E1rmValue({ value, size }: { value: number | null; size: 'l' | 'm' }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   if (value === null) return <span className="shrink-0 type-caption text-muted-foreground">{t('history.noE1rm')}</span>
   return (
     <span className="flex shrink-0 flex-col items-end">
       <span className={size === 'l' ? 'type-display-s tabular-nums' : 'font-display text-[22px] leading-none font-bold tabular-nums'}>{kg1(fmt, value)}</span>
       <span className="flex items-center text-xs text-muted-foreground">
-        {t('history.e1rmKg')}
+        {t('history.e1rmKg', { unit: weightUnit })}
         {size === 'l' ? <TermHint term="e1rm" className="-my-2.5" /> : null}
       </span>
     </span>
@@ -536,6 +539,7 @@ function ExerciseRow({ exercise }: { exercise: PastExercise }) {
 /** Karta "Rekord i ri" (bordi): ushtrimi me setet, e1RM e çdo seti dhe shtesa që nga më i miri i mëparshëm. */
 function RecordCard({ exercise, editing, onPick }: { exercise: PastExercise; editing: boolean; onPick: (set: PastSet) => void }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const id = useId()
   const record = exercise.record!
   const previous = record.previous
@@ -557,7 +561,7 @@ function RecordCard({ exercise, editing, onPick }: { exercise: PastExercise; edi
       <SetList exercise={exercise} editing={editing} onPick={onPick} divider="border-insight-border" />
       {previous && record.previousBestKg > 0 ? (
         <p className="border-t border-insight-border pt-1.5 text-sm leading-[1.4] tabular-nums">
-          <span className="font-semibold text-data">{`+${fmt.unit(record.gainKg, 'kg', { minDigits: 1, maxDigits: 1 })}`}</span>{' '}
+          <span className="font-semibold text-data">{`+${formatWeight(fmt, record.gainKg, weightUnit, { minDigits: 1, maxDigits: 1 })}`}</span>{' '}
           <span className="text-muted-foreground">
             {t('history.recordFrom', {
               previous: kg1(fmt, record.previousBestKg),

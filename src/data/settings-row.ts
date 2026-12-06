@@ -21,7 +21,7 @@ export interface PhoneSetting<T> {
  *   tjetër); një rresht pa vlerë të njohur merr atë të telefonit; një zgjedhje e bërë ndërkohë
  *   nuk kthehet pas nga leximi i vjetër.
  */
-export function syncedSetting<T extends string>(column: 'language' | 'background', isValid: (value: unknown) => value is T) {
+export function syncedSetting<T extends string>(column: 'language' | 'background' | 'weight_unit', isValid: (value: unknown) => value is T) {
   return {
     async saved(store: LocalStore): Promise<T | null> {
       const value = (await settingsRow(store))?.[column]

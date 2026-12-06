@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { formatWeight, formatWeightNumber, useWeightUnit, type WeightUnit } from '@/lib/weight-unit'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { BodyFigure } from '@/components/body/body-figure'
@@ -267,6 +268,7 @@ function Muscles({ detail, onRotate }: { detail: ExerciseDetail; onRotate: () =>
 /** "Rekordet e tua" (karta insight): e1RM më e lartë, shtesa që nga java e parë, grafiku, pesha më e madhe. */
 function Records({ sets, exerciseId, tracking }: { sets: HistorySet[]; exerciseId: string | null; tracking: ExerciseDetail['tracking'] }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   if (tracking !== 'weight_reps') return null
   const records = exerciseId ? exerciseRecords(sets, exerciseId) : null
   const weeks = exerciseId ? e1rmByWeek(sets, exerciseId) : []
@@ -281,14 +283,14 @@ function Records({ sets, exerciseId, tracking }: { sets: HistorySet[]; exerciseI
         <>
           {records.bestE1rmKg !== null ? (
             <div className="flex items-end gap-2">
-              <span className="font-display text-[56px] leading-[0.85] font-extrabold tabular-nums">{fmt.number(records.bestE1rmKg, { maxDigits: 1 })}</span>
+              <span className="font-display text-[56px] leading-[0.85] font-extrabold tabular-nums">{formatWeightNumber(fmt, records.bestE1rmKg, weightUnit, { maxDigits: 1 })}</span>
               <span className="flex flex-col text-sm leading-[1.2] text-muted-foreground">
-                <span>kg</span>
+                <span>{weightUnit}</span>
                 <span>e1RM</span>
               </span>
               {records.gainKg !== null && records.since ? (
                 <span className="ml-auto pb-0.5 text-[15px] font-semibold text-data tabular-nums">
-                  {t('programme.gainSince', { gain: fmt.number(records.gainKg, { maxDigits: 1 }), week: weekShort(t, records.since) })}
+                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, records.gainKg, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: weekShort(t, records.since) })}
                 </span>
               ) : null}
             </div>
@@ -299,7 +301,7 @@ function Records({ sets, exerciseId, tracking }: { sets: HistorySet[]; exerciseI
           {records.heaviest ? (
             <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5">
               <span className="type-body">{t('programme.heaviest')}</span>
-              <span className="type-body-strong tabular-nums">{`${fmt.unit(records.heaviest.weightKg, 'kg')} × ${fmt.number(records.heaviest.reps)}`}</span>
+              <span className="type-body-strong tabular-nums">{`${formatWeight(fmt, records.heaviest.weightKg, weightUnit)} × ${fmt.number(records.heaviest.reps)}`}</span>
             </div>
           ) : null}
         </>
@@ -311,13 +313,14 @@ function Records({ sets, exerciseId, tracking }: { sets: HistorySet[]; exerciseI
 /** Vija e e1RM-së sipas javës: pikat me vlerën sipër dhe javën poshtë; e fundit me shkronja të forta. */
 function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const width = 326
   const values = weeks.map((entry) => entry.e1rmKg)
   const [min, max] = [Math.min(...values), Math.max(...values)]
   const x = (index: number) => 30 + (index * (width - 60)) / (weeks.length - 1)
   const y = (value: number) => (max === min ? 40 : 66 - ((value - min) / (max - min)) * 44)
-  const value = (entry: WeekE1rm) => fmt.number(entry.e1rmKg, { minDigits: 1, maxDigits: 1 })
-  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${weekShort(t, entry)} ${fmt.unit(Math.round(entry.e1rmKg * 10) / 10, 'kg')}`).join(', ') })
+  const value = (entry: WeekE1rm) => formatWeightNumber(fmt, entry.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 })
+  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${weekShort(t, entry)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
   return (
     <svg viewBox={`0 0 ${width} 96`} className="h-auto w-full" role="img" aria-label={label}>
       <path d={`M0 76H${width}M0 46H${width}M0 16H${width}`} className="stroke-border" strokeWidth={1} />
@@ -355,6 +358,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
 /** Historia e seteve: tri seancat e fundit, me datën, javën dhe setet e punës. */
 function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string | null }) {
   const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
   const sessions = exerciseId ? recentSessions(sets, exerciseId, 3) : []
   if (sessions.length === 0) return null
   return (
@@ -365,7 +369,7 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
       <ul className="flex flex-col">
         {sessions.map((session) => (
           <li key={session.sessionId} className="flex min-h-row flex-col justify-center border-b border-border py-2 last:border-b-0">
-            <span className="type-body-strong tabular-nums">{setsLine(session, fmt)}</span>
+            <span className="type-body-strong tabular-nums">{setsLine(session, fmt, weightUnit)}</span>
             <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at)), fmt.locale), weekShortOf(session, t)])}</span>
           </li>
         ))}
@@ -377,15 +381,15 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
 const weekShortOf = (session: SessionSets, t: I18n['t']) => weekShort(t, session)
 
 /** "62,5 kg × 12, 10, 9" kur pesha është e njëjtë; përndryshe "60 × 13, 62,5 × 10". */
-function setsLine(session: SessionSets, fmt: I18n['fmt']) {
+function setsLine(session: SessionSets, fmt: I18n['fmt'], weightUnit: WeightUnit) {
   const weights = new Set(session.sets.map((set) => set.weightKg ?? 0))
   const reps = (value: number | null) => fmt.number(value ?? 0)
   if (weights.size === 1) {
     const [weight] = weights
     const list = session.sets.map((set) => reps(set.reps)).join(', ')
-    return weight > 0 ? `${fmt.unit(weight, 'kg')} × ${list}` : `× ${list}`
+    return weight > 0 ? `${formatWeight(fmt, weight, weightUnit)} × ${list}` : `× ${list}`
   }
-  return session.sets.map((set) => `${fmt.number(set.weightKg ?? 0)} × ${reps(set.reps)}`).join(', ')
+  return session.sets.map((set) => `${formatWeightNumber(fmt, set.weightKg ?? 0, weightUnit)} × ${reps(set.reps)}`).join(', ')
 }
 
 /** Lidhja e YouTube e përdoruesit (SPEC §12): shtimi, ndryshimi, dhe luajtja te ekrani i videos. */

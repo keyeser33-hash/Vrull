@@ -36,8 +36,8 @@ export const sq = {
   'entry.language.title': 'Ti',
   'entry.sex.note': 'Për objektivat e ushqimit dhe programin që të sugjerojmë. Miqtë nuk e shohin.',
   'entry.sex.required': 'Zgjidh gjininë.',
-  'entry.weight.hint': 'kg · prek numrin për ta shkruar',
-  'entry.weight.hintEmpty': 'kg · prek për ta shkruar',
+  'entry.weight.hint': '{unit} · prek numrin për ta shkruar',
+  'entry.weight.hintEmpty': '{unit} · prek për ta shkruar',
   'entry.weight.note': 'Nga pesha dalin objektivat e ushqimit. Gjuhën dhe peshën i ndryshon kur të duash te Cilësimet.',
 
   // Hapat 2 dhe 3: ditët (shkronja e parë e çdo dite; emri i plotë për lexuesin e ekranit) dhe oraret.
@@ -90,7 +90,7 @@ export const sq = {
   'entry.food.text': 'Dy pyetje. I ndryshon kur të duash te Ushqimi.',
   'entry.food.textJim': 'Një pyetje. Vaktet mbeten ato të planit të Jimit; i ndryshon kur të duash te Ushqimi.',
   'entry.targets.activity': 'Jashtë palestrës, si e kalon ditën?',
-  'entry.targets.note': 'Me peshën {weight} kg nga hapi 1. Vlerësim, korrigjohet çdo javë.',
+  'entry.targets.note': 'Me peshën {weight} {unit} nga hapi 1. Vlerësim, korrigjohet çdo javë.',
   'entry.targets.everyDay': 'çdo ditë',
   'entry.targets.height': 'Gjatësia, cm',
 } as const satisfies Messages
@@ -122,8 +122,8 @@ export const en: TranslationOf<typeof sq> = {
   'entry.language.title': 'You',
   'entry.sex.note': 'For your food targets and the programme we suggest. Friends don’t see it.',
   'entry.sex.required': 'Choose your sex.',
-  'entry.weight.hint': 'kg · tap the number to type it',
-  'entry.weight.hintEmpty': 'kg · tap to type it',
+  'entry.weight.hint': '{unit} · tap the number to type it',
+  'entry.weight.hintEmpty': '{unit} · tap to type it',
   'entry.weight.note': 'Your food targets come from your weight. You can change the language and weight any time in Settings.',
 
   'entry.days.title': 'Days and times',
@@ -172,7 +172,7 @@ export const en: TranslationOf<typeof sq> = {
   'entry.food.text': 'Two questions. Change them any time in Food.',
   'entry.food.textJim': 'One question. The meals stay those of Jim’s plan; change them any time in Food.',
   'entry.targets.activity': 'Outside the gym, how do you spend the day?',
-  'entry.targets.note': 'Using your weight of {weight} kg from step 1. An estimate, adjusted every week.',
+  'entry.targets.note': 'Using your weight of {weight} {unit} from step 1. An estimate, adjusted every week.',
   'entry.targets.everyDay': 'every day',
   'entry.targets.height': 'Height, cm',
 }

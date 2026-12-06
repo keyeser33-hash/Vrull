@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { exerciseBar, saveExerciseBar } from '@/data/exercise-bar'
 import { store, useLocalQuery } from '@/data/app-data'
 import { BAR_KG, BAR_OPTIONS, platesPerSide } from '@/program/plates'
@@ -15,6 +16,7 @@ import { BAR_KG, BAR_OPTIONS, platesPerSide } from '@/program/plates'
 
 export type KeypadKind = 'weight' | 'reps' | 'seconds'
 
+// Pesha: vlerat vijnë dhe dalin në kg; shkruhen në njësinë e zgjedhur (V115), me një shifër dhjetore në lb.
 const LIMITS: Record<KeypadKind, { max: number; min: number; integer: number; decimals: number }> = {
   weight: { max: 500, min: 0, integer: 3, decimals: 2 },
   reps: { max: 200, min: 1, integer: 3, decimals: 0 },
@@ -43,7 +45,7 @@ export function KeypadSheet({
   /** "Bench Press · seti 3". */
   description: string
   value: number
-  /** Hapi i −/+: pesha e pajisjes, 1 përsëritje, 5 sekonda. */
+  /** Hapi i −/+: pesha e pajisjes (në njësinë e zgjedhur), 1 përsëritje, 5 sekonda. */
   step: number
   chips?: KeypadChip[]
   /** Disqet për anë (ushtrimet me shufër). */
@@ -54,12 +56,15 @@ export function KeypadSheet({
   onClose: () => void
 }) {
   const { t, fmt } = useI18n()
-  const limits = LIMITS[kind]
+  const weightUnit = useWeightUnit()
+  const limits = kind === 'weight' && weightUnit === 'lb' ? { max: 1100, min: 0, integer: 4, decimals: 1 } : LIMITS[kind]
+  // Vlerat e peshës vijnë në kg; tastiera i mban në njësinë e zgjedhur.
+  const inUnit = (kg: number) => (kind === 'weight' ? shownWeight(kg, weightUnit) : kg)
   // Teksti mbahet me pikë ("62.5") dhe shfaqet me presjen e gjuhës ("62,5" / "62.5").
   const decimal = fmt.number(1.5).charAt(1)
   const scale = 10 ** limits.decimals
   const show = (number: number) => String(Math.round(number * scale) / scale)
-  const [text, setText] = useState(() => show(value))
+  const [text, setText] = useState(() => show(inUnit(value)))
   // Shifra e parë zëvendëson vlerën, si një fushë e zgjedhur e tëra.
   const [fresh, setFresh] = useState(true)
   const [error, setError] = useState(false)
@@ -74,7 +79,7 @@ export function KeypadSheet({
     if (exerciseId) void saveExerciseBar(store, exerciseId, kg)
   }
   const parsed = parse(text)
-  const unit = kind === 'weight' ? 'kg' : kind === 'seconds' ? 's' : t('ui.stepper.repsUnit', { count: Number.isFinite(parsed) ? parsed : 0 })
+  const unit = kind === 'weight' ? weightUnit : kind === 'seconds' ? 's' : t('ui.stepper.repsUnit', { count: Number.isFinite(parsed) ? parsed : 0 })
 
   const type = (key: string) => {
     setError(false)
@@ -102,7 +107,7 @@ export function KeypadSheet({
       setError(true)
       return
     }
-    onSave(kind === 'weight' ? Math.round(parsed * 100) / 100 : Math.round(parsed))
+    onSave(kind === 'weight' ? toKg(Math.round(parsed * 100) / 100, weightUnit) : Math.round(parsed))
   }
 
   // Tastiera fizike (kompjuteri, provat): shifrat, presja ose pika, Backspace dhe Enter.
@@ -120,7 +125,9 @@ export function KeypadSheet({
   })
 
   const title = t(kind === 'weight' ? 'session.keypad.weight' : kind === 'seconds' ? 'session.keypad.seconds' : 'session.keypad.reps')
-  const split = plates && kind === 'weight' && Number.isFinite(parsed) ? platesPerSide(parsed, barKg) : null
+  // Disqet janë në kg: me lb ndarja nuk tregohet.
+  const showPlates = plates && kind === 'weight' && weightUnit === 'kg'
+  const split = showPlates && Number.isFinite(parsed) ? platesPerSide(parsed, barKg) : null
   const barName = barKg === 0 ? t('session.keypad.noBar') : t('session.keypad.bar', { weight: fmt.unit(barKg, 'kg') })
   const stepText = fmt.number(step)
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', limits.decimals > 0 ? '.' : '', '0', 'back']
@@ -141,7 +148,7 @@ export function KeypadSheet({
           variant="secondary"
           ground="card"
           size="lg"
-          aria-label={kind === 'weight' ? t('ui.stepper.lowerWeight', { step }) : kind === 'seconds' ? t('session.seconds.lower') : t('ui.stepper.lowerReps')}
+          aria-label={kind === 'weight' ? t('ui.stepper.lowerWeight', { step, unit: weightUnit }) : kind === 'seconds' ? t('session.seconds.lower') : t('ui.stepper.lowerReps')}
           disabled={!Number.isFinite(parsed) || parsed - step < limits.min}
           onClick={() => set(parsed - step)}
           className="px-0 text-lg tabular-nums"
@@ -156,7 +163,7 @@ export function KeypadSheet({
           variant="secondary"
           ground="card"
           size="lg"
-          aria-label={kind === 'weight' ? t('ui.stepper.raiseWeight', { step }) : kind === 'seconds' ? t('session.seconds.raise') : t('ui.stepper.raiseReps')}
+          aria-label={kind === 'weight' ? t('ui.stepper.raiseWeight', { step, unit: weightUnit }) : kind === 'seconds' ? t('session.seconds.raise') : t('ui.stepper.raiseReps')}
           onClick={() => set((Number.isFinite(parsed) ? parsed : 0) + step)}
           className="px-0 text-lg tabular-nums"
         >
@@ -164,7 +171,7 @@ export function KeypadSheet({
         </Button>
       </div>
 
-      {plates && kind === 'weight' ? (
+      {showPlates ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5 text-sm leading-[1.35] tabular-nums">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -222,20 +229,21 @@ export function KeypadSheet({
       {chips.length ? (
         <div className="grid grid-cols-2 gap-2">
           {chips.map((chip) => {
-            const selected = Number.isFinite(parsed) && Math.abs(parsed - chip.value) < 0.001
+            const chipValue = inUnit(chip.value)
+            const selected = Number.isFinite(parsed) && Math.abs(parsed - chipValue) < 0.001
             return (
               <button
                 key={chip.label}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => set(chip.value)}
+                onClick={() => set(chipValue)}
                 className={cn(
                   'flex min-h-touch items-center justify-between gap-2 rounded-md border px-3 text-sm leading-[1.35] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
                   selected ? 'border-ember-text' : 'border-surface-border bg-surface-2',
                 )}
               >
                 <span className="truncate text-muted-foreground">{chip.label}</span>
-                <span className="font-display text-lg font-bold tabular-nums">{fmt.number(chip.value)}</span>
+                <span className="font-display text-lg font-bold tabular-nums">{fmt.number(chipValue)}</span>
               </button>
             )
           })}

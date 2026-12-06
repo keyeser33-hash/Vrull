@@ -27,6 +27,7 @@ import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
 import { adoptSavedLanguage } from './language'
 import { adoptSavedBackground } from './background'
+import { adoptSavedWeightUnit } from './weight-unit'
 import { addPhoto, type Pose, photoData, type PhotoRef, type PhotoRemote, photoTimeline, removePhoto, uploadPendingPhotos } from './photos'
 import { addFormVideo, type FormVideoRef, formVideoData, type NewFormVideo, removeFormVideo, syncFormVideoFiles, type VideoRemote } from './form-videos'
 import { ensureSupplements } from './supplements'
@@ -531,7 +532,10 @@ export function useBackgroundSync(ready: boolean) {
   const { userId } = useAuth()
   useEffect(() => {
     if (!ready || !userId) return
-    const adopt = () => void adoptSavedBackground(store).catch(() => {})
+    const adopt = () => {
+      void adoptSavedBackground(store).catch(() => {})
+      void adoptSavedWeightUnit(store).catch(() => {})
+    }
     adopt()
     return scheduler.subscribe(() => {
       if (!scheduler.getStatus().syncing) adopt()

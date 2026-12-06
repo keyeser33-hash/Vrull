@@ -1,12 +1,13 @@
 import { type ReactNode, useState } from 'react'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { shownWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Button } from './button'
 
 // Stepper-i i Vrullit: pesha dhe përsëritjet e setit që po regjistrohet, si tabelë rezultatesh. Dy
 // numra `display-hero`, × `subtle` dhe katër butona 52 px poshtë. Numri që ndryshoi i fundit merr
 // `ember-text`. Numrat formatohen sipas gjuhës (62,5 / 62.5); hapi i peshës varet nga pajisja
-// (2,5 kg shufër, 2 kg dumbbell). Lexuesi i ekranit dëgjon "Seti 1: 62,5 kg, 9 përsëritje".
+// (2,5 kg shufër, 2 kg dumbbell; 5 lb me lb). Lexuesi i ekranit dëgjon "Seti 1: 62,5 kg, 9 përsëritje".
 
 type Part = 'weight' | 'reps'
 
@@ -14,7 +15,7 @@ export interface StepperProps {
   /** Pesha në kg. */
   weight: number
   reps: number
-  /** Hapi i peshës në kg. */
+  /** Hapi i peshës në njësinë e zgjedhur (kg ose lb, V115): 2,5 kg ose 5 lb për shufrën. */
   weightStep: number
   onWeightStep: (direction: -1 | 1) => void
   onRepsStep: (direction: -1 | 1) => void
@@ -51,9 +52,11 @@ export function Stepper({
   className,
 }: StepperProps) {
   const { t, fmt } = useI18n()
+  const unit = useWeightUnit()
+  const shown = shownWeight(weight, unit)
   const [changed, setChanged] = useState<Part | null>(null)
   const current = live !== undefined ? live : changed
-  const summary = t('ui.stepper.summary', { weight, count: reps })
+  const summary = t('ui.stepper.summary', { weight: shown, unit, count: reps })
   const step = fmt.number(weightStep)
   const press = (part: Part, direction: -1 | 1) => {
     setChanged(part)
@@ -65,12 +68,12 @@ export function Stepper({
     <div role="group" aria-label={label ? t('ui.stepper.labelled', { label, summary }) : summary} className={cn('flex flex-col gap-3.5', className)}>
       <div className={cn('flex items-end justify-center', size === 'card' ? 'gap-3' : 'gap-4')}>
         <BigNumber
-          text={fmt.number(weight)}
-          unit="kg"
+          text={fmt.number(shown)}
+          unit={unit}
           size={size}
           live={current === 'weight'}
           onEdit={onEditWeight}
-          editLabel={t('ui.stepper.editWeight', { weight })}
+          editLabel={t('ui.stepper.editWeight', { weight: shown, unit })}
         />
         <span aria-hidden className={cn('font-display leading-none font-bold text-subtle', size === 'card' ? 'pb-[30px] text-[36px]' : 'pb-[26px] text-[56px]')}>
           ×
@@ -85,10 +88,10 @@ export function Stepper({
         />
       </div>
       <div className="grid grid-cols-4 gap-2">
-        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.lowerWeight', { step: weightStep })} disabled={!canLowerWeight} onClick={() => press('weight', -1)}>
+        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.lowerWeight', { step: weightStep, unit })} disabled={!canLowerWeight} onClick={() => press('weight', -1)}>
           −{step}
         </StepKey>
-        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.raiseWeight', { step: weightStep })} onClick={() => press('weight', 1)}>
+        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.raiseWeight', { step: weightStep, unit })} onClick={() => press('weight', 1)}>
           +{step}
         </StepKey>
         <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.lowerReps')} disabled={!canLowerReps} onClick={() => press('reps', -1)}>

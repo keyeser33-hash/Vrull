@@ -179,7 +179,7 @@ export const base = {
   // Profili te Cilësimet: fletët e peshës, ditëve dhe orareve.
   'profile.weight': 'Pesha',
   'profile.weightSaved': 'Ruhet si matja e sotme. Historia e peshës shfaqet te Progresi.',
-  'profile.weightInvalid': 'Shkruaj një peshë mes 30 dhe 300 kg, p.sh. 80,5.',
+  'profile.weightInvalid': 'Shkruaj një peshë mes {min} dhe {max} {unit}, p.sh. {example}.',
   'profile.daysInvalid': 'Zgjidh të paktën një ditë stërvitjeje.',
   'profile.daysHint': 'Radha e programit nuk ndryshon: ecën kur mbyll një stërvitje.',
   'profile.trainingTime': 'Ora e stërvitjes',
@@ -266,14 +266,14 @@ export const base = {
 
   // Komponentët e sistemit Vrull (src/components/ui).
   'ui.ai': 'Shpjeguar nga AI',
-  'ui.stepper.summary': { one: '{weight} kg, {count} përsëritje', other: '{weight} kg, {count} përsëritje' },
+  'ui.stepper.summary': { one: '{weight} {unit}, {count} përsëritje', other: '{weight} {unit}, {count} përsëritje' },
   'ui.stepper.labelled': '{label}: {summary}',
   'ui.stepper.repsUnit': { one: 'përsëritje', other: 'përsëritje' },
-  'ui.stepper.lowerWeight': 'Ul peshën me {step} kg',
-  'ui.stepper.raiseWeight': 'Rrit peshën me {step} kg',
+  'ui.stepper.lowerWeight': 'Ul peshën me {step} {unit}',
+  'ui.stepper.raiseWeight': 'Rrit peshën me {step} {unit}',
   'ui.stepper.lowerReps': 'Ul përsëritjet',
   'ui.stepper.raiseReps': 'Rrit përsëritjet',
-  'ui.stepper.editWeight': 'Shkruaj peshën, {weight} kg',
+  'ui.stepper.editWeight': 'Shkruaj peshën, {weight} {unit}',
   'ui.stepper.editReps': 'Shkruaj përsëritjet, {reps}',
   'ui.rir.legend': 'Sa të kishin mbetur (RIR)',
   'ui.rir.orMore': '{value} ose më shumë',
