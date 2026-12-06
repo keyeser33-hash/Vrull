@@ -38,7 +38,7 @@ async function renderAt(path: string) {
 async function upperLower(names = { block: { base: 'Bazat', strength: 'Forca' }, day: { upperA: 'Sipër A', lowerA: 'Poshtë A', upperB: 'Sipër B', lowerB: 'Poshtë B' } }) {
   const { createFromTemplate, programEditor } = await import('@/data/program-editor')
   const programId = await createFromTemplate(data.store, 'upper_lower_4', {
-    program: { shortcut_to_size: 'Shortcut to Size', full_body_3: 'Full body 3 ditë', upper_lower_4: 'Upper/Lower 4 ditë' },
+    program: { shortcut_to_size: 'Shortcut to Size', full_body_3: 'Full body 3 ditë', upper_lower_4: 'Upper/Lower 4 ditë', home_basics_3: 'Bazat në shtëpi', full_body_glutes_3: 'Full body me theks te këmbët dhe vithet', ppl_6: 'Push/Pull/Legs', upper_lower_glutes_4: 'Upper/Lower me theks poshtë', ppl_periodized_6: 'Push/Pull/Legs me periodizim', powerbuilding_5: 'Powerbuilding', glutes_legs_5: 'Këmbët dhe vithet, 5 ditë' },
     ...names,
   })
   return (await programEditor(data.store, programId))!
@@ -92,6 +92,13 @@ describe('ndërtuesi i programeve', () => {
       'Shortcut to Size13 javë · 4 ditë · Jim Stoppani',
       'Full body 3 ditë8 javë · 3 ditë · për fillestarë',
       'Upper/Lower 4 ditë8 javë · 4 ditë · sipër dhe poshtë',
+      'Bazat në shtëpi8 javë · 3 ditë · dumbbell',
+      'Full body me theks te këmbët dhe vithet8 javë · 3 ditë · palestër',
+      'Push/Pull/Legs10 javë · 6 ditë · palestër',
+      'Upper/Lower me theks poshtë10 javë · 4 ditë · palestër',
+      'Push/Pull/Legs me periodizim12 javë · 6 ditë · palestër',
+      'Powerbuilding12 javë · 5 ditë · palestër',
+      'Këmbët dhe vithet, 5 ditë12 javë · 5 ditë · palestër',
     ])
   })
 

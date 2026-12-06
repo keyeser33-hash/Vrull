@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { fitDays, nutritionGoal, recommend, type RecommendInput } from './recommend'
+import { templateById, templateSummary } from './templates'
+
+// Rekomandimi i programit (V102, hapi 7 i hapave të parë; rregullat e kanavacës së Valës 1 pas V101):
+// niveli, vendi, ditët e hapit 2, gjinia dhe qëllimi zgjedhin një shabllon dhe dy alternativa.
+
+const base: RecommendInput = { sex: 'male', level: 'beginner', goal: 'mass', place: 'gym', days: 3 }
+const pick = (patch: Partial<RecommendInput>) => recommend({ ...base, ...patch }).id
+
+describe('rekomandimi i programit', () => {
+  it('shtëpia: Bazat në shtëpi për çdo nivel dhe gjini', () => {
+    for (const level of ['beginner', 'intermediate', 'advanced'] as const) {
+      for (const sex of ['male', 'female', null] as const) expect(pick({ place: 'home', level, sex, days: 5 })).toBe('home_basics_3')
+    }
+  })
+
+  it('fillestar në palestër: Full body 3 ditë; grua: Full body me theks te këmbët dhe vithet', () => {
+    expect(pick({})).toBe('full_body_3')
+    expect(pick({ sex: null })).toBe('full_body_3')
+    expect(pick({ sex: 'female' })).toBe('full_body_glutes_3')
+    expect(pick({ sex: 'female', days: 5 })).toBe('full_body_glutes_3')
+  })
+
+  it('mesatar me 3 ditë: Full body (Push/Pull/Legs mesatar ka vetëm 6 ditë, V101)', () => {
+    expect(pick({ level: 'intermediate', days: 3 })).toBe('full_body_3')
+    expect(pick({ level: 'intermediate', days: 2, sex: 'female' })).toBe('full_body_glutes_3')
+  })
+
+  it('mesatar me 4 ditë: burrë me qëllim masë Shortcut to Size, përndryshe Upper/Lower; grua Upper/Lower me theks poshtë', () => {
+    expect(pick({ level: 'intermediate', days: 4 })).toBe('shortcut_to_size')
+    expect(pick({ level: 'intermediate', days: 4, goal: 'strength' })).toBe('upper_lower_4')
+    expect(pick({ level: 'intermediate', days: 4, goal: 'fat_loss' })).toBe('upper_lower_4')
+    expect(pick({ level: 'intermediate', days: 4, sex: null })).toBe('upper_lower_4')
+    expect(pick({ level: 'intermediate', days: 4, sex: 'female' })).toBe('upper_lower_glutes_4')
+  })
+
+  it('mesatar me 5–7 ditë: Push/Pull/Legs', () => {
+    for (const days of [5, 6, 7]) expect(pick({ level: 'intermediate', days })).toBe('ppl_6')
+    expect(pick({ level: 'intermediate', days: 6, sex: 'female' })).toBe('ppl_6')
+  })
+
+  it('i avancuar: deri 3 ditë Upper/Lower, 4–5 ditë Powerbuilding (grua: Këmbët dhe vithet), 6–7 ditë PPL me periodizim', () => {
+    expect(pick({ level: 'advanced', days: 3 })).toBe('upper_lower_4')
+    expect(pick({ level: 'advanced', days: 3, sex: 'female' })).toBe('upper_lower_glutes_4')
+    expect(pick({ level: 'advanced', days: 4 })).toBe('powerbuilding_5')
+    expect(pick({ level: 'advanced', days: 5, sex: 'female' })).toBe('glutes_legs_5')
+    expect(pick({ level: 'advanced', days: 6 })).toBe('ppl_periodized_6')
+    expect(pick({ level: 'advanced', days: 7, sex: 'female' })).toBe('ppl_periodized_6')
+  })
+
+  it('i avancuar me qëllim forcë dhe të paktën 4 ditë: Powerbuilding edhe për gruan dhe me 6 ditë', () => {
+    expect(pick({ level: 'advanced', days: 5, sex: 'female', goal: 'strength' })).toBe('powerbuilding_5')
+    expect(pick({ level: 'advanced', days: 6, goal: 'strength' })).toBe('powerbuilding_5')
+  })
+
+  it('dy alternativa të ndryshme nga rekomandimi, sipas vendit, nivelit, ditëve dhe theksit', () => {
+    expect(recommend({ ...base, sex: 'female' })).toEqual({ id: 'full_body_glutes_3', alternatives: ['full_body_3', 'upper_lower_glutes_4'] })
+    expect(recommend({ ...base, place: 'home' })).toEqual({ id: 'home_basics_3', alternatives: ['full_body_3', 'full_body_glutes_3'] })
+    expect(recommend({ ...base, level: 'advanced', days: 6 }).alternatives).toEqual(['powerbuilding_5', 'ppl_6'])
+    for (const level of ['beginner', 'intermediate', 'advanced'] as const) {
+      for (const days of [1, 2, 3, 4, 5, 6, 7]) {
+        for (const sex of ['male', 'female', null] as const) {
+          for (const place of ['gym', 'home'] as const) {
+            const result = recommend({ ...base, level, days, sex, place })
+            expect(new Set([result.id, ...result.alternatives]).size).toBe(3)
+          }
+        }
+      }
+    }
+  })
+
+  it('pa gjini ndjek programet e balancuara', () => {
+    expect(recommend({ ...base, sex: null }).alternatives[0]).toBe('full_body_glutes_3')
+    expect(templateById(pick({ level: 'advanced', days: 5, sex: null })).focus).toBe('balanced')
+  })
+})
+
+describe('ditët e stërvitjes sipas programit (V102, V103)', () => {
+  it('mbeten kur numri përputhet', () => {
+    expect(fitDays([1, 2, 4, 5], 4)).toEqual([1, 2, 4, 5])
+  })
+
+  it('kur ka më shumë, mbahen ditët e zgjedhura sa më të shpërndara', () => {
+    expect(fitDays([1, 2, 3, 4, 5, 6], 3)).toEqual([1, 3, 5])
+    expect(fitDays([1, 2, 4, 5], 3)).toEqual([1, 2, 4])
+  })
+
+  it('kur ka më pak, shtohen ditët e modelit të programit pa hequr të zgjedhurat', () => {
+    expect(fitDays([1, 3], 3)).toEqual([1, 3, 5])
+    expect(fitDays([2, 4], 4)).toEqual([1, 2, 4, 5])
+    expect(fitDays([], 3)).toEqual([1, 3, 5])
+    expect(fitDays([7], 6)).toEqual([1, 2, 3, 4, 5, 7])
+  })
+
+  it('çdo shabllon ka 3 deri 6 ditë, sa i mbulon modeli', () => {
+    for (const id of ['full_body_3', 'upper_lower_4', 'powerbuilding_5', 'ppl_6'] as const) {
+      const { days } = templateSummary(templateById(id))
+      expect(fitDays([1], days)).toHaveLength(days)
+    }
+  })
+})
+
+describe('qëllimi i ushqimit nga qëllimi i stërvitjes (V102)', () => {
+  it('masë → shtim, humbje yndyre → humbje, forcë dhe formë → mbajtje', () => {
+    expect(nutritionGoal('mass')).toBe('gain')
+    expect(nutritionGoal('fat_loss')).toBe('lose')
+    expect(nutritionGoal('strength')).toBe('maintain')
+    expect(nutritionGoal('fitness')).toBe('maintain')
+  })
+})

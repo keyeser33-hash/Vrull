@@ -1,20 +1,33 @@
+import photos from './exercise-photos.json'
 import library from './library.json'
+import { MUSCLE_GROUPS } from './muscles'
 import { planSession } from './engine'
 import { SHORTCUT_TO_SIZE } from './shortcut-to-size'
-import { PROGRAM_TEMPLATES, templateById, templateSummary } from './templates'
+import { advance, planSession as plan } from './engine'
+import { PROGRAM_TEMPLATES, TEMPLATE_BLOCKS, TEMPLATE_DAYS, templateById, templateSummary } from './templates'
+import { blockOutline, sessionMinutes, templateMuscles, weeklySets } from './template-facts'
 
 // Shabllonet e ndërtuesit (V2-E1-10, bordi "Programet"): Shortcut to Size, Full body 3 ditë dhe
 // Upper/Lower 4 ditë si të dhëna. Ushtrimet e dy të fundit vijnë nga biblioteka (free-exercise-db).
 
 const LIBRARY_IDS = new Set(library.exercises.map((exercise) => exercise.id))
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
+const MUSCLE_KEYS = Object.fromEntries(MUSCLE_GROUPS.map((group) => [group.id, group.keys]))
+const LIBRARY_TEMPLATES = PROGRAM_TEMPLATES.filter((template) => template.source.kind === 'library')
 
 describe('shabllonet e programeve', () => {
-  it('tre shabllone me radhën e bordit, me javët dhe ditët e tyre', () => {
-    expect(PROGRAM_TEMPLATES.map((template) => [template.id, templateSummary(template)])).toEqual([
-      ['shortcut_to_size', { weeks: 13, days: 4 }],
-      ['full_body_3', { weeks: 8, days: 3 }],
-      ['upper_lower_4', { weeks: 8, days: 4 }],
+  it('dhjetë shabllone (V101), me javët, ditët, nivelin, vendin dhe theksin', () => {
+    expect(PROGRAM_TEMPLATES.map((template) => [template.id, templateSummary(template), template.level, template.place, template.focus])).toEqual([
+      ['shortcut_to_size', { weeks: 13, days: 4 }, 'intermediate', 'gym', 'balanced'],
+      ['full_body_3', { weeks: 8, days: 3 }, 'beginner', 'gym', 'balanced'],
+      ['upper_lower_4', { weeks: 8, days: 4 }, 'intermediate', 'gym', 'balanced'],
+      ['home_basics_3', { weeks: 8, days: 3 }, 'beginner', 'home', 'balanced'],
+      ['full_body_glutes_3', { weeks: 8, days: 3 }, 'beginner', 'gym', 'lower'],
+      ['ppl_6', { weeks: 10, days: 6 }, 'intermediate', 'gym', 'balanced'],
+      ['upper_lower_glutes_4', { weeks: 10, days: 4 }, 'intermediate', 'gym', 'lower'],
+      ['ppl_periodized_6', { weeks: 12, days: 6 }, 'advanced', 'gym', 'balanced'],
+      ['powerbuilding_5', { weeks: 12, days: 5 }, 'advanced', 'gym', 'balanced'],
+      ['glutes_legs_5', { weeks: 12, days: 5 }, 'advanced', 'gym', 'lower'],
     ])
   })
 
@@ -26,8 +39,8 @@ describe('shabllonet e programeve', () => {
     expect(template.progression).toBeNull()
   })
 
-  it('ushtrimet e Full body dhe Upper/Lower janë te biblioteka', () => {
-    for (const id of ['full_body_3', 'upper_lower_4'] as const) {
+  it('ushtrimet e shablloneve të bibliotekës janë te biblioteka', () => {
+    for (const { id } of LIBRARY_TEMPLATES) {
       const template = templateById(id)
       expect(template.source.kind).toBe('library')
       const used = new Set(template.program.slots.map((slot) => slot.exerciseId))
@@ -61,7 +74,7 @@ describe('shabllonet e programeve', () => {
   })
 
   it('progresi i zgjuar i programit: RIR ≥ 2, +2,5 kg; çdo slot me peshë ka interval me kufi të sipërm', () => {
-    for (const id of ['full_body_3', 'upper_lower_4'] as const) {
+    for (const { id } of LIBRARY_TEMPLATES) {
       const template = templateById(id)
       expect(template.progression).toEqual({ minRir: 2, incrementKg: 2.5 })
       for (const block of template.program.blocks) {
@@ -79,5 +92,118 @@ describe('shabllonet e programeve', () => {
   it('Full body: Plank me kohë (30 s), jo me përsëritje', () => {
     const template = templateById('full_body_3')
     expect(template.source.kind === 'library' && template.source.tracking.Plank).toBe('timed')
+  })
+})
+
+// Vala 1 (V101): provat e programeve sipas nivelit, nga lista e miratuar dhe rishikimi i pavarur.
+const NEW_TEMPLATES = ['home_basics_3', 'full_body_glutes_3', 'ppl_6', 'upper_lower_glutes_4', 'ppl_periodized_6', 'powerbuilding_5', 'glutes_legs_5'] as const
+const EQUIPMENT = new Map(library.exercises.map((exercise) => [exercise.id, exercise.equipment]))
+const MAIN_GROUPS = ['gjoksi', 'shpina', 'kuadricepsi', 'kofshet-e-pasme', 'vithet'] as const
+
+describe('programet sipas nivelit (V101)', () => {
+  it('emrat e blloqeve dhe të ditëve janë çelësa të katalogut', () => {
+    for (const { id, program } of LIBRARY_TEMPLATES) {
+      for (const block of program.blocks) expect(TEMPLATE_BLOCKS, `${id}: ${block.name}`).toContain(block.name)
+      for (const day of program.days) expect(TEMPLATE_DAYS, `${id}: ${day.name}`).toContain(day.name)
+    }
+  })
+
+  it('çdo ushtrim i shablloneve ka fotot brenda app-it (tools/exercise-library/photos.mjs)', () => {
+    const bundled = new Set(photos.ids)
+    for (const { id, program } of LIBRARY_TEMPLATES) {
+      for (const slot of program.slots) expect(bundled.has(slot.exerciseId), `${id}: ${slot.exerciseId}`).toBe(true)
+    }
+  })
+
+  it('Bazat në shtëpi: vetëm dumbbell dhe pesha e trupit', () => {
+    const { program } = templateById('home_basics_3')
+    for (const slot of program.slots) expect(['dumbbell', 'bodyweight'], slot.exerciseId).toContain(EQUIPMENT.get(slot.exerciseId))
+  })
+
+  it('setet në javë: fillestarët 6–16 për grupet kryesore, të tjerët 8–25; theksi poshtë me vithet nga 14', () => {
+    for (const id of NEW_TEMPLATES) {
+      const template = templateById(id)
+      const sets = weeklySets(template, templateMuscles(template, library.exercises))
+      const [min, max] = template.level === 'beginner' ? [6, 16] : [8, 25]
+      for (const group of MAIN_GROUPS) {
+        expect(sets[group], `${id}: ${group}`).toBeGreaterThanOrEqual(group === 'vithet' && template.focus === 'balanced' ? 5 : min)
+        expect(sets[group], `${id}: ${group}`).toBeLessThanOrEqual(max)
+      }
+      if (template.focus === 'lower') expect(sets.vithet, id).toBeGreaterThanOrEqual(14)
+    }
+  })
+
+  it('çdo grup kryesor punohet si kryesor të paktën dy ditë në javë (vithet te theksi poshtë)', () => {
+    for (const id of NEW_TEMPLATES) {
+      const template = templateById(id)
+      const muscles = templateMuscles(template, library.exercises)
+      const block = [...template.program.blocks].sort(byPosition)[0]
+      for (const group of MAIN_GROUPS.filter((name) => name !== 'vithet' || template.focus === 'lower')) {
+        const days = template.program.days.filter((day) =>
+          plan(template.program, { run: 1, blockId: block.id, week: 1, dayId: day.id, completed: false }).slots.some((slot) => {
+            const exercise = muscles(slot.exerciseId)
+            const keys = MUSCLE_KEYS[group]
+            return exercise !== null && exercise.primary.some((key) => keys.includes(key))
+          }),
+        )
+        expect(days.length, `${id}: ${group}`).toBeGreaterThanOrEqual(2)
+      }
+    }
+  })
+
+  it('i gjithë programi ecën: çdo javë, çdo ditë, me recetë për çdo slot, deri te "Përfunduar"', () => {
+    for (const id of NEW_TEMPLATES) {
+      const { program } = templateById(id)
+      const { weeks, days } = templateSummary(templateById(id))
+      const blocks = [...program.blocks].sort(byPosition)
+      let pointer = { run: 1, blockId: blocks[0].id, week: 1, dayId: [...program.days].sort(byPosition)[0].id, completed: false }
+      let sessions = 0
+      while (!pointer.completed) {
+        const session = plan(program, pointer)
+        for (const slot of session.slots) expect(['reps', 'timed'], `${id}: ${slot.exerciseId}`).toContain(slot.target.kind)
+        sessions += 1
+        pointer = advance(program, pointer)
+      }
+      expect(sessions, id).toBe(weeks * days)
+    }
+  })
+
+  it('të avancuarit: Vëllimi 8–10, Forca 5–7, Kulmi 3–5 · RIR 1 te ushtrimi kryesor me shufër; Ulja me gjysmën e seteve dhe RIR 4', () => {
+    expect(blockOutline(templateById('ppl_periodized_6'))).toEqual([
+      { name: 'volume', weeks: 4, reps: { min: 8, max: 10 }, rir: 2 },
+      { name: 'strength', weeks: 4, reps: { min: 5, max: 7 }, rir: 2 },
+      { name: 'peak', weeks: 3, reps: { min: 3, max: 5 }, rir: 1 },
+      { name: 'deload', weeks: 1, reps: { min: 8, max: 10 }, rir: 4 },
+    ])
+    const { program } = templateById('ppl_periodized_6')
+    const [volume, , , deload] = [...program.blocks].sort(byPosition)
+    const pushA = [...program.days].sort(byPosition)[0]
+    const at = (blockId: string) => plan(program, { run: 1, blockId, week: 1, dayId: pushA.id, completed: false }).slots
+    expect(at(volume.id).map((slot) => slot.sets)).toEqual([4, 3, 3, 3, 4, 3])
+    expect(at(deload.id).map((slot) => slot.sets)).toEqual([2, 2, 2, 2, 2, 2])
+    for (const slot of at(deload.id)) expect(slot.target).toMatchObject({ rir: { min: 4, max: 4 } })
+  })
+
+  it('ushtrimet që zbresin te 3–5 përsëritje janë me shufër dhe kanë të paktën 3 min pushim', () => {
+    for (const id of NEW_TEMPLATES) {
+      const { program } = templateById(id)
+      for (const block of program.blocks) {
+        for (const day of program.days) {
+          for (const slot of plan(program, { run: 1, blockId: block.id, week: 1, dayId: day.id, completed: false }).slots) {
+            if (slot.target.kind !== 'reps' || (slot.target.max ?? 99) > 5) continue
+            expect(EQUIPMENT.get(slot.exerciseId), `${id}: ${slot.exerciseId}`).toBe('barbell')
+            expect(slot.restSeconds, `${id}: ${slot.exerciseId}`).toBeGreaterThanOrEqual(180)
+          }
+        }
+      }
+    }
+  })
+
+  it('një seancë zgjat 40–55 minuta', () => {
+    for (const id of NEW_TEMPLATES) {
+      const minutes = sessionMinutes(templateById(id))
+      expect(minutes, id).toBeGreaterThanOrEqual(40)
+      expect(minutes, id).toBeLessThanOrEqual(55)
+    }
   })
 })

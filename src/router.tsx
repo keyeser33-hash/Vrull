@@ -44,6 +44,7 @@ const appScreens: RouteObject[] = [
       { path: 'programi/:blockId/:week/:dayId', ...screen(program, (m) => m.WorkoutPage), ...tab('programme') },
       { path: 'ushtrimi/:exerciseId', ...screen(exercise, (m) => m.ExercisePage), ...tab('programme') },
       { path: 'programet', ...screen(editor, (m) => m.ProgramsPage), ...tab('programme') },
+      { path: 'programet/:templateId', ...screen(() => import('@/routes/program-detail'), (m) => m.ProgramDetailPage), ...tab('programme') },
       { path: 'programet/importo', ...screen(() => import('@/routes/program-import'), (m) => m.ProgramImportPage), ...tab(null) },
       { path: 'programi/editori/:programId', ...screen(editor, (m) => m.ProgramEditorPage), ...tab(null) },
       { path: 'programi/editori/:programId/dita/:dayId', ...screen(editor, (m) => m.DayEditorPage), ...tab(null) },

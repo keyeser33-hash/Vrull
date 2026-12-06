@@ -277,6 +277,19 @@ Faktet e bordeve janë të vërteta, me burim të kontrolluar. Shënimi "Si ta k
 
 **Gjendja (15.11.2026, 22:30), lëshimi 0.26.0:** përdoruesi e bëri repo-n publike (Actions falas për repo-t publike) dhe tha "Kontrolloje tani". 0.25.0 nuk u publikua kurrë; 0.26.0 mban 0.25.0 plus V62 (programi dhe ushqimi si te PDF-ja). Para publikimit: pa çelësa në histori [V, kërkim me modele çelësash]; shembujt me 185 cm/88 kg te SPEC-u nuk thonë më "përdoruesi". Email-i i autorit mbetet te 30 commit-e të vjetra (rishkrimi i historisë vetëm me fjalën e përdoruesit). **Doli** [V]: nisja 43764491916 (prova e Android-it e gjelbër, APK-ja e nënshkruar, Release v0.26.0 me `TrainingHub-0.26.0.apk`, përditësimi brenda app-it i publikuar); CI 43764491901 e gjelbër.
 
+## Vala 1 · Programi për çdo nivel (V101–V105)
+
+Dega `claude/project-thread-zeu0h3`, si PR. Lista e programeve dhe 8 bordet u miratuan më 06.12.2026; rishikimi i pavarur i programeve kundër burimeve (ACSM 2009, Schoenfeld 2016/2017, Roberts 2020, Bell 2023, Coleman 2024) dha 15 vërejtje, të zbatuara te V101 dhe V105. Pa SQL.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W1-01 | 7 shabllonet e reja, blloqet e të avancuarve dhe Ulja, fotot e ushtrimeve në app | V101 | `program/templates.ts`, `template-facts.ts`, `tools/exercise-library/photos.mjs`, `i18n/areas/builder.ts` | Skeleti |
+| W1-02 | Rekomandimi, ditët sipas programit, profili i stërvitjes, nisja e shabllonit | V102, V103 | `program/recommend.ts`, `data/training-profile.ts`, `data/program-start.ts`, `i18n/areas/programs.ts` | Skeleti |
+| W1-03 | Hapat e parë me 7 hapa: gjinia te hapi 1, hapi 4 "Stërvitja jote", hapi 7 "Programi për ty" | V102 | `routes/onboarding.tsx`, `i18n/areas/entry.ts`, `scripts/android-smoke.mjs` | |
+| W1-04 | Programet me filtra dhe "Për ty", faqja e programit, fleta "Ndërro programin" | V103 | `routes/program-editor.tsx` (ProgramsPage), `routes/program-detail.tsx`, `routes/builder-parts.tsx`, `i18n/areas/programs.ts` | |
+| W1-05 | Sot: karta "Mirë se erdhe"; Cilësimet: "Stërvitja ime" | V104 | `routes/today.tsx` (kartë e re), `routes/settings.tsx`, `i18n/areas/mytraining.ts` | |
+| W1-06 | Pesha në ndërrimin e bllokut (e1RM me RIR, rregulli vetëm me të njëjtin interval, hapi deri 10%) | V105 | `program/loads.ts`, `routes/week-weights.tsx`, `i18n/areas/programme.ts` | |
+
 ## Vala 1 · Ushqimi (V68–V73)
 
 Vendimet e miratuara më 26.11.2026 pas bordeve 1–3, 7, 13 dhe 22 të kanavacës "Vrull - Propozimi UX". Dega `feat/vala-1-ushqimi` (mbi `feat/ikonat-ushqimit`).
