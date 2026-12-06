@@ -22,10 +22,12 @@ import type { ShowToast } from './meal-sheet'
 
 const atNoon = (date: string) => new Date(`${date}T12:00:00`)
 
-export function FoodHeader({ day, today, onGo }: { day?: NutritionDay; today?: string; onGo?: (date: string) => void }) {
+export function FoodHeader({ day, today, lateUntil, onGo }: { day?: NutritionDay; today?: string; lateUntil?: string | null; onGo?: (date: string) => void }) {
   const { t, fmt } = useI18n()
   const training = day?.dayType === 'training'
   const isToday = !!day && day.date === today
+  // Pas mesnate dita e ushqimit është ende dje (V46): kreu e thotë "Dje" dhe shënimi tregon deri kur (V108).
+  const late = isToday && !!lateUntil
   const arrow = 'flex size-touch shrink-0 items-center justify-center rounded-md text-foreground disabled:text-muted-foreground'
   return (
     <header className="flex flex-col gap-1.5">
@@ -37,7 +39,7 @@ export function FoodHeader({ day, today, onGo }: { day?: NutritionDay; today?: s
               <Icon name="poshte" size={20} className="rotate-90" />
             </button>
             {isToday ? (
-              <span className="px-0.5 text-[15px] leading-5 font-semibold whitespace-nowrap tabular-nums">{t('foodday.today', { date: fmt.date(atNoon(day.date), { weekday: false }) })}</span>
+              <span className="px-0.5 text-[15px] leading-5 font-semibold whitespace-nowrap tabular-nums">{t(late ? 'foodday.lateNight' : 'foodday.today', { date: fmt.date(atNoon(day.date), { weekday: false }) })}</span>
             ) : (
               <button type="button" aria-label={t('foodday.toToday')} onClick={() => onGo(today)} className="min-h-touch px-0.5 text-[15px] leading-5 font-semibold whitespace-nowrap tabular-nums">
                 {fmt.date(atNoon(day.date), { weekday: false })}
@@ -59,6 +61,7 @@ export function FoodHeader({ day, today, onGo }: { day?: NutritionDay; today?: s
           </button>
         </div>
       ) : null}
+      {late ? <p className="type-caption text-muted-foreground tabular-nums">{t('foodday.lateNightNote', { time: lateUntil })}</p> : null}
     </header>
   )
 }

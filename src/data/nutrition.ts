@@ -1,7 +1,7 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
 import { localDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
-import { FOOD_DAY_LEAD_MINUTES, foodDate, minutesInFoodDay } from '@/nutrition/food-day'
+import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
@@ -418,6 +418,15 @@ export const targetsWeight = weightFor
 /** Dita e ushqimit e tanishme sipas orës së zgjimit (V46). */
 export async function currentFoodDate(store: LocalStore, now: Date): Promise<string> {
   return foodDate(now, (await readProfile(store)).wakeTime)
+}
+
+/**
+ * Pas mesnate, kur dita e ushqimit është ende dita e djeshme (V46): ora kur nis dita e re ("HH:MM"), që kreu i
+ * Ushqimit të thotë "Dje" dhe pse (V108). Ndryshe `null`.
+ */
+export async function lateNightUntil(store: LocalStore, now: Date): Promise<string | null> {
+  const { wakeTime } = await readProfile(store)
+  return foodDate(now, wakeTime) === localDate(now) ? null : foodDayChange(wakeTime)
 }
 
 /**

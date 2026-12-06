@@ -9,6 +9,9 @@ export const sq = {
   'foodday.prevDay': 'Dita e kaluar',
   'foodday.nextDay': 'Dita tjetër',
   'foodday.today': 'Sot · {date}',
+  // Pas mesnate, para ndërrimit të ditës (V108): dita e ushqimit është ende dita e djeshme.
+  'foodday.lateNight': 'Dje · {date}',
+  'foodday.lateNightNote': 'Pas mesnate, deri në {time}, ushqimi shkon te kjo ditë',
   'foodday.toToday': 'Kthehu te sot',
   'foodday.dayType.training': 'Stërvitje',
   'foodday.dayType.rest': 'Pushim',
@@ -176,6 +179,8 @@ export const en: TranslationOf<typeof sq> = {
   'foodday.prevDay': 'Previous day',
   'foodday.nextDay': 'Next day',
   'foodday.today': 'Today · {date}',
+  'foodday.lateNight': 'Yesterday · {date}',
+  'foodday.lateNightNote': 'After midnight, until {time}, food goes to this day',
   'foodday.toToday': 'Back to today',
   'foodday.dayType.training': 'Training',
   'foodday.dayType.rest': 'Rest',

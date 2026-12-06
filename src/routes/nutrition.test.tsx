@@ -399,4 +399,28 @@ describe('Ushqimi', () => {
     expect(screen.queryByText('Bëje Ushqimin tëndin')).not.toBeInTheDocument()
     window.localStorage.clear()
   })
+  it('pas mesnate kreu thotë "Dje" dhe deri kur shkon ushqimi te dita e djeshme (V108)', async () => {
+    // 01:30 e 10 dhjetorit, zgjimi 07:00: dita e ushqimit mbetet 9 dhjetori deri në 04:00.
+    vi.setSystemTime(new Date('2026-12-10T01:30:00'))
+    try {
+      await renderPage()
+      expect(await screen.findByText('Dje · 9 dhjetor')).toBeInTheDocument()
+      expect(screen.getByText('Pas mesnate, deri në 04:00, ushqimi shkon te kjo ditë')).toBeInTheDocument()
+      expect(screen.queryByText(/^Sot · /)).not.toBeInTheDocument()
+      cleanup()
+      language.set('en')
+      await renderPage()
+      expect(await screen.findByText('Yesterday · 9 December')).toBeInTheDocument()
+      expect(screen.getByText('After midnight, until 04:00, food goes to this day')).toBeInTheDocument()
+      cleanup()
+      // Pas ndërrimit të ditës kreu kthehet te "Sot".
+      language.set('sq')
+      vi.setSystemTime(new Date('2026-12-10T04:00:00'))
+      await renderPage()
+      expect(await screen.findByText('Sot · 10 dhjetor')).toBeInTheDocument()
+      expect(screen.queryByText(/^Pas mesnate/)).not.toBeInTheDocument()
+    } finally {
+      vi.setSystemTime(new Date('2026-12-09T12:40:00'))
+    }
+  })
 })

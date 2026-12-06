@@ -306,9 +306,9 @@ Dega `claude/project-thread-zeu0h3`, si PR. Andi tha më 06.12.2026 "vazhdojme p
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
 | W2-01 | Plani i Vrullit, baza e planit, regjistrimi dhe emrat | V106 | `nutrition/vrull-plan.ts`, `data/plan-base.ts`, `data/my-plan.ts`, `data/nutrition.ts`, `i18n/domain.ts` | Skeleti |
-| W2-02 | Plani im: kalimi te Plani i Vrullit, "Kthe planin bazë", hapat e parë ruajnë bazën, ikonat; suplementet sipas planit | V106, V109 | `routes/my-plan.tsx`, `routes/onboarding.tsx`, `data/supplements.ts`, `nutrition/supplements.ts` | |
-| W2-03 | Lista e blerjeve | V107 | `nutrition/shopping.ts`, `data/shopping.ts`, `routes/shopping-list.tsx` | |
-| W2-04 | Dita e ushqimit pas mesnate | V108 | `components/food/day-summary.tsx`, `i18n/areas/foodday.ts` | |
+| W2-02 | Plani im: kalimi te Plani i Vrullit, "Kthe planin bazë", hapat e parë ruajnë bazën, ikonat; suplementet sipas planit | V106, V109 | `routes/my-plan.tsx`, `routes/onboarding.tsx`, `data/supplements.ts`, `nutrition/supplements.ts` | Gati |
+| W2-03 | Lista e blerjeve | V107 | `nutrition/shopping.ts`, `data/shopping.ts`, `routes/shopping-list.tsx` | Gati |
+| W2-04 | Dita e ushqimit pas mesnate | V108 | `components/food/day-summary.tsx`, `i18n/areas/foodday.ts` | Gati |
 
 ## Vala 1 · Programi për çdo nivel (V101–V105)
 
