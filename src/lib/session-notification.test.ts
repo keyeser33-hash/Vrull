@@ -24,7 +24,7 @@ const USER = '11111111-1111-4111-8111-111111111111'
 const profile = { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }
 
 /** Shortcut to Size te Faza 1 · Java 2 · Stërvitja 1 me seancën e hapur; Bench Press 60 × 13 te Java 1. */
-async function openSessionAtWeekTwo() {
+async function openSessionAtWeekTwo({ superset = false }: { superset?: boolean } = {}) {
   let clock = new Date(2026, 10, 2, 18, 0)
   const store = createLocalStore(createDatabase(`session-notification-${crypto.randomUUID()}`), {
     userId: () => USER,
@@ -33,8 +33,13 @@ async function openSessionAtWeekTwo() {
   await completeOnboarding(store, profile, () => clock)
   for (let day = 0; day < 4; day++) await skipWorkout(store) // Java 0
   const first = await startWorkout(store)
-  const [bench] = (await trainingSnapshot(store))!.plan.slots
+  const [bench, incline] = (await trainingSnapshot(store))!.plan.slots
   await saveSet(store, { sessionId: first, slot: bench, setNumber: 1, weightKg: 60, reps: 13 })
+  if (superset) {
+    // Dy slotet e para bëhen superset A (V110); Incline ka histori, që hapat të mos ndalen te pesha.
+    await saveSet(store, { sessionId: first, slot: incline, setNumber: 1, weightKg: 40, reps: 12 })
+    for (const slot of [bench, incline]) await store.put('program_slots', { id: slot.slotId, superset_group: 1 })
+  }
   await finishWorkout(store, first)
   for (let day = 0; day < 3; day++) await skipWorkout(store)
   clock = new Date(2026, 10, 8, 17, 15)
@@ -117,6 +122,24 @@ function notifier(store: LocalStore, port: SessionNotificationPort, rest = restS
 }
 
 afterEach(() => language.set('sq'))
+
+describe('njoftimi i seancës: superset-i (V110)', () => {
+  it('hapat ndjekin raundin A1, A2, A1… me pushim 0 brenda raundit dhe pushimin e slotit pas A2', async () => {
+    const { store } = await openSessionAtWeekTwo({ superset: true })
+    const snapshot = (await trainingSnapshot(store))!
+    const [a1, a2] = snapshot.plan.slots
+    expect(a1.supersetGroup).toBeTruthy()
+    const fake = fakePort()
+    await notifier(store, fake.port).sync()
+    const steps = fake.last()!.steps
+    expect(steps.slice(0, 4).map((step) => [step.slotId, step.setNumber, step.restAfter])).toEqual([
+      [a1.slotId, 1, 0],
+      [a2.slotId, 1, a2.restSeconds],
+      [a1.slotId, 2, 0],
+      [a2.slotId, 2, a2.restSeconds],
+    ])
+  })
+})
 
 describe('njoftimi i seancës: çfarë tregon', () => {
   it('seti i radhës me peshën e javës (workoutWeights) dhe përsëritjet e propozuara, si te bordi', async () => {

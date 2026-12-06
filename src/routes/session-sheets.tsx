@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import type { HistorySet } from '@/program/loads'
 import { sessionBests } from '@/progress/records'
 import type { SessionProgress, SlotProgress } from '@/program/session-progress'
+import { type SupersetGroup, supersetPlaces } from '@/program/supersets'
 import type { PlannedSlot, SessionPlan } from '@/program/types'
 import { cn } from '@/lib/cn'
 import { rangeText, setsDetail, setValue, targetText } from './session-format'
@@ -54,6 +55,56 @@ export function ExerciseListSheet({
   const remaining = progress.totalSets - progress.doneSets
   const records = new Map(sessionBests(history, sessionId).map((record) => [record.exerciseId, record]))
 
+  const places = supersetPlaces(snapshot.plan.slots, (slot) => slot.slotId)
+  const renderRow = (entry: SlotProgress, index: number) => {
+      const name = snapshot.exercises[entry.slot.exerciseId]?.name ?? ''
+      const slotSets = sets.filter((set) => set.slotId === entry.slot.slotId)
+      const libraryId = snapshot.exercises[entry.slot.exerciseId]?.libraryId ?? null
+      const select = () => {
+        onSelect(entry.slot.slotId)
+        onClose()
+      }
+      if (entry.done >= entry.slot.sets) {
+        return (
+          <DoneRow
+            key={entry.slot.slotId}
+            index={index}
+            name={name}
+            libraryId={libraryId}
+            entry={entry}
+            sets={slotSets}
+            recordKg={records.get(entry.slot.exerciseId)?.e1rmKg ?? null}
+            onSelect={select}
+          />
+        )
+      }
+      if (index === progress.current) {
+        return (
+          <CurrentRow
+            key={entry.slot.slotId}
+            index={index}
+            name={name}
+            libraryId={libraryId}
+            entry={entry}
+            last={slotSets.at(-1) ?? null}
+            onSelect={onClose}
+            onChange={onChange}
+          />
+        )
+      }
+      return (
+        <PendingRow key={entry.slot.slotId} index={index} name={name} libraryId={libraryId} entry={entry} onSelect={select} />
+      )
+  }
+  // Rreshtat e listës: slotet e njëpasnjëshme të një grupi dalin bashkë.
+  const rows: { group: SupersetGroup | null; items: { entry: SlotProgress; index: number }[] }[] = []
+  progress.slots.forEach((entry, index) => {
+    const group = places.get(entry.slot.slotId)?.group ?? null
+    const last = rows.at(-1)
+    if (group && last?.group === group) last.items.push({ entry, index })
+    else rows.push({ group, items: [{ entry, index }] })
+  })
+
   // "Mbyll stërvitjen" mbetet me kontur derisa të ruhen të gjitha setet, pastaj bëhet veprimi kryesor (§0.3a).
   const footer =
     confirm && remaining > 0 ? (
@@ -86,46 +137,17 @@ export function ExerciseListSheet({
   return (
     <Sheet title={t('session.list.title')} description={t('session.list.summary', { done: progress.doneSets, total: progress.totalSets, elapsed })} onClose={onClose} footer={footer}>
       <ol className="flex flex-col gap-1.5">
-        {progress.slots.map((entry, index) => {
-          const name = snapshot.exercises[entry.slot.exerciseId]?.name ?? ''
-          const slotSets = sets.filter((set) => set.slotId === entry.slot.slotId)
-          const libraryId = snapshot.exercises[entry.slot.exerciseId]?.libraryId ?? null
-          const select = () => {
-            onSelect(entry.slot.slotId)
-            onClose()
-          }
-          if (entry.done >= entry.slot.sets) {
-            return (
-              <DoneRow
-                key={entry.slot.slotId}
-                index={index}
-                name={name}
-                libraryId={libraryId}
-                entry={entry}
-                sets={slotSets}
-                recordKg={records.get(entry.slot.exerciseId)?.e1rmKg ?? null}
-                onSelect={select}
-              />
-            )
-          }
-          if (index === progress.current) {
-            return (
-              <CurrentRow
-                key={entry.slot.slotId}
-                index={index}
-                name={name}
-                libraryId={libraryId}
-                entry={entry}
-                last={slotSets.at(-1) ?? null}
-                onSelect={onClose}
-                onChange={onChange}
-              />
-            )
-          }
-          return (
-            <PendingRow key={entry.slot.slotId} index={index} name={name} libraryId={libraryId} entry={entry} onSelect={select} />
-          )
-        })}
+        {rows.map((row) =>
+          row.group ? (
+            // Grupi (V110): slotet e tij bashkë, me një vijë anash dhe titullin "Superset A" / "Qark B".
+            <li key={row.group.keys[0]} className="flex flex-col gap-1 border-l-2 border-ember-text pl-2">
+              <p className="px-1 type-label text-ember-text">{t(`superset.name.${row.group.kind}`, { letter: row.group.letter })}</p>
+              <ol className="flex flex-col gap-1.5">{row.items.map(({ entry, index }) => renderRow(entry, index))}</ol>
+            </li>
+          ) : (
+            renderRow(row.items[0].entry, row.items[0].index)
+          ),
+        )}
       </ol>
     </Sheet>
   )

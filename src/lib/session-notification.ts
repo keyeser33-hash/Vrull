@@ -4,8 +4,8 @@ import { workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
 import { dropWeight, weightStep } from '@/program/loads'
 import { type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from '@/program/next-set'
-import { sessionProgress } from '@/program/session-progress'
-import type { PlannedSlot, Technique, Tracking } from '@/program/types'
+import { restAfterSet, sessionProgress } from '@/program/session-progress'
+import type { PlannedSlot, SessionPlan, Technique, Tracking } from '@/program/types'
 // Intervali i recetës ("9–11") është i njëjtë me atë të ekranit të seancës.
 import { rangeText } from '@/routes/session-format'
 import { numberOrNull } from '@/lib/number'
@@ -251,7 +251,6 @@ export function notificationSteps(input: {
           : null
       const values = segmentDefaults(set, dropTo)
       const weightKg = tracking === 'weight_reps' ? values.weightKg : null
-      const progress = sessionProgress(plan, sets)
       steps.push({
         key: keyOf(slot.slotId, set.setNumber, true),
         slotId: slot.slotId,
@@ -266,7 +265,7 @@ export function notificationSteps(input: {
         reps: values.reps,
         seconds: null,
         rir: null,
-        restAfter: progress.totalSets - progress.doneSets > 0 ? slot.restSeconds : 0,
+        restAfter: restAfterSet(plan, sets, slot),
         inherit: chained.has(slot.slotId) ? { key: keyOf(slot.slotId, set.setNumber), divisor: 3 } : null,
         needsWeight: false,
       })
@@ -300,7 +299,7 @@ export function notificationSteps(input: {
       reps: timed ? null : values.reps,
       seconds: timed ? values.seconds : null,
       rir: values.rir,
-      restAfter: restAfter(slot, technique, progress.totalSets - progress.doneSets - 1),
+      restAfter: restAfter(plan, [...sets, { slotId: slot.slotId }], slot, technique),
       inherit: chained.has(slot.slotId) ? { key: chained.get(slot.slotId)!, divisor: 1 } : null,
       needsWeight: tracking === 'weight_reps' && !values.weightKg,
     }
@@ -312,11 +311,11 @@ export function notificationSteps(input: {
   return { steps, complete }
 }
 
-/** Pushimi pas setit, si te seanca: rest-pause 15 s (ose i recetës), drop set pa pushim, përndryshe pushimi i slotit kur mbeten sete. */
-function restAfter(slot: PlannedSlot, technique: Technique, remainingSets: number): number {
+/** Pushimi pas setit, si te seanca: rest-pause 15 s (ose i recetës), drop set pa pushim, përndryshe `restAfterSet` (0 brenda raundit të një grupi, V110). */
+function restAfter(plan: Pick<SessionPlan, 'slots'>, after: { slotId: string | null }[], slot: PlannedSlot, technique: Technique): number {
   if (technique.type === 'rest_pause') return technique.restSeconds ?? 15
   if (technique.type === 'drop_set') return 0
-  return remainingSets > 0 ? slot.restSeconds : 0
+  return restAfterSet(plan, after, slot)
 }
 
 type Texts = Pick<I18n, 't' | 'fmt'>
