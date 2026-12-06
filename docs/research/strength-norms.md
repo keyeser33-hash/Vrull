@@ -21,6 +21,12 @@ Kërkimi për `src/progress/strength-norms.ts` (Vala 5, pjesa 5b, 06.12.2026).
 
 Tabelat u lexuan dy herë nga e njëjta faqe, me dy forma të ndryshme (një herë vetëm vlerat, një herë me 95% CI rresht për rresht); të gjitha 270 vlerat përputhen mes dy leximeve, dhe çdo kolonë rritet nga decili 10 te 90. Leximi bëhet nga modeli i WebFetch-it mbi kopjen e ruajtur, jo nga PDF-ja: para lëshimit vlen një krahasim me sy me PDF-në (ECU ose USC) kur hapet.
 
+Verifikimi i 06.12.2026 (ndërtuesi i dytë i 5b):
+
+- Leximi i tretë i Tabelave 3 dhe 4 nga e njëjta faqe e ScienceDirect-it, i shkruar veçmas dhe i krahasuar me `NORMS` nga një provë e përkohshme: 270 nga 270 vlera të njëjta.
+- Burim i pavarur nga ai lexim: abstrakti te faqja e ECU-së jep 12 vlera të decilit 90 (burrat dhe gratë 18–35 dhe 80+, tri ushtrimet). Të 12 përputhen me tabelat, përveç bench press-it të burrave 18–35 (abstrakti 1.95, tabela 1.96; shënimi më poshtë).
+- PDF-ja e ECU-së (`cgi/viewcontent.cgi?article=5618…`) dhe PubMed nuk u hapën as këtë herë; faqet që kopjojnë normat (fitnessnorms.pages.dev, fitnessvolt.com) nuk i japin decilet e artikullit, ndaj nuk shërbejnë si kontroll.
+
 ## Tabelat
 
 Titujt e tabelave në artikull:

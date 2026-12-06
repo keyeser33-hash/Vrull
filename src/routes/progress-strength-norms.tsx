@@ -20,7 +20,9 @@ function bandText({ t }: Pick<I18n, 't'>, band: Pick<NormBand, 'from' | 'to'>) {
   return t('strength.band.between', { from: band.from, to: band.to })
 }
 
-const groupText = ({ t }: Pick<I18n, 't'>, group: NormGroup) => t(`strength.group.${group.sex}`, { age: group.age.replace('-', '–') })
+/** "18–35" me lidhës fjalësh (U+2060) rreth vizës, që grupi të mos ndahet në dy rreshta në 390 px. */
+const AGE_DASH = '⁠–⁠'
+const groupText = ({ t }: Pick<I18n, 't'>, group: NormGroup) => t(`strength.group.${group.sex}`, { age: group.age.replace('-', AGE_DASH) })
 
 /** Rreshti që thotë me kë krahasohet, dhe çfarë mungonte te profili. */
 function groupLine(i18n: Pick<I18n, 't'>, group: NormGroup) {

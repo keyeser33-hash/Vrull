@@ -30,8 +30,9 @@ export const sq = {
   'compare.slider': 'Sa duket fotoja e dytë',
   'compare.sliderValue': '{percent}% e fotos së dytë',
   'compare.photoAlt': '{pose}, {date}',
+  'compare.weekWeight': '{weight} atë javë',
   'compare.none': 'Duhen të paktën dy data me të njëjtën pozë për krahasim.',
-  'compare.backToPhotos': 'Fotot',
+  'compare.backToPhotos': 'Mbrapa te fotot',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -61,6 +62,7 @@ export const en: TranslationOf<typeof sq> = {
   'compare.slider': 'How much of the second photo shows',
   'compare.sliderValue': '{percent}% of the second photo',
   'compare.photoAlt': '{pose}, {date}',
+  'compare.weekWeight': '{weight} that week',
   'compare.none': 'You need at least two dates with the same pose to compare.',
-  'compare.backToPhotos': 'Photos',
+  'compare.backToPhotos': 'Back to photos',
 }

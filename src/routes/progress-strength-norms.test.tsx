@@ -17,6 +17,8 @@ vi.mock('@/data/app-data', async () => {
 const NOW = new Date('2026-12-06T12:00:00')
 // `fmt.unit` vendos hapësirën që nuk thyhet para njësisë.
 const nb = (text: string) => text.replace(/ (kg|lb)\b/g, '\u00a0$1')
+// Grupi i moshës ka lidhës fjalësh (U+2060) rreth vizës, që "18–35" të mos ndahet në dy rreshta.
+const age = (text: string) => text.replace(/(\d+)–(\d+)/g, '$1\u2060–\u2060$2')
 // Fshirja është e butë: çdo provë shkruan me id të reja.
 let round = 0
 
@@ -83,7 +85,7 @@ describe('Forca kundrejt garuesve', () => {
       ].map(nb),
     )
     expect(rows[1].querySelector('[data-band]')).toHaveAttribute('data-band', '5')
-    expect(within(section).getByText('e1RM më i mirë i 8 javëve ÷ pesha e trupit, krahasuar me gratë 36–59 vjeç që garojnë pa pajisje.')).toBeInTheDocument()
+    expect(within(section).getByText(age('e1RM më i mirë i 8 javëve ÷ pesha e trupit, krahasuar me gratë 36–59 vjeç që garojnë pa pajisje.'))).toBeInTheDocument()
     expect(within(section).queryByText(/^Profili nuk ka/)).toBeNull()
     expect(within(section).getByText(/^Garuesit janë më të fortë se shumica e njerëzve në palestër, ndaj krahasimi është vetëm orientim\. Burimi: van den Hoek et al\. 2024, Normative data for the squat, bench press and deadlift exercises in powerlifting/)).toBeInTheDocument()
   })
@@ -101,7 +103,7 @@ describe('Forca kundrejt garuesve', () => {
         'Barbell Deadlift10–30%e1RM 385,8 lb · 2,19 × pesha e trupit',
       ].map(nb),
     )
-    expect(within(section).getByText('Profili nuk ka gjininë dhe vitin e lindjes: krahasuar me burrat 18–35 vjeç.')).toBeInTheDocument()
+    expect(within(section).getByText(age('Profili nuk ka gjininë dhe vitin e lindjes: krahasuar me burrat 18–35 vjeç.'))).toBeInTheDocument()
   })
 
   it('në anglisht, pa asnjë tekst shqip', async () => {
@@ -110,8 +112,8 @@ describe('Forca kundrejt garuesve', () => {
     await renderSection()
     const section = await screen.findByRole('region', { name: 'Strength against lifters' })
     expect(within(section).getAllByRole('listitem')[0].textContent).toBe(nb('Barbell Full Squat10–30%e1RM 140 kg · 1.75 × body weight'))
-    expect(within(section).getByText('Best e1RM of the last 8 weeks ÷ body weight, compared with men aged 18–35 who compete without equipment.')).toBeInTheDocument()
-    expect(within(section).getByText('Your profile has no sex or year of birth: compared with men aged 18–35.')).toBeInTheDocument()
+    expect(within(section).getByText(age('Best e1RM of the last 8 weeks ÷ body weight, compared with men aged 18–35 who compete without equipment.'))).toBeInTheDocument()
+    expect(within(section).getByText(age('Your profile has no sex or year of birth: compared with men aged 18–35.'))).toBeInTheDocument()
     expect(within(section).getByText(/^Competitive lifters are stronger than most people in the gym, so this is only a rough guide\. Source: van den Hoek/)).toBeInTheDocument()
     expect(section.textContent).not.toMatch(/[ëç]/)
   })
