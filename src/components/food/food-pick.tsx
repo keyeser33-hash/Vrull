@@ -35,6 +35,8 @@ export function PickRow({
   aside,
   asideLang = 'en',
   note,
+  photo,
+  icon,
   tag,
   detail,
   size = 'md',
@@ -53,6 +55,9 @@ export function PickRow({
   asideLang?: 'sq' | 'en'
   /** Rreshti i shenjave poshtë porcionit ("vlerësim", "recetë e lexuesve"; pjatat shqiptare, V65). */
   note?: string
+  /** Shtegu i fotos së pjatës (V136) dhe ikona e Adminit; vetëm rreshtat e Listës. */
+  photo?: string | null
+  icon?: string | null
   tag?: string
   detail: string
   size?: 'md' | 'lg'
@@ -83,7 +88,7 @@ export function PickRow({
   const body = 'flex min-w-0 flex-1 items-center gap-3 text-left'
   const content = (
     <>
-      <FoodTile size={size === 'lg' ? 'lg' : 'md'} names={[aside, name]} />
+      <FoodTile size={size === 'lg' ? 'lg' : 'md'} names={[aside, name]} photo={photo} icon={icon} />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-center gap-2">
           <span className="truncate type-body-strong">{name}</span>

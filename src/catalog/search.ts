@@ -87,9 +87,10 @@ export function commonPortion(food: CatalogFood, language: 'sq' | 'en' = 'en'): 
   if (food.dish && food.portions[0]?.grams > 0) return { label: food.dish.portion[language], grams: food.portions[0].grams }
   const usable = food.portions.filter((item) => /^1 \S/.test(item.label) && item.label.length <= 20 && item.grams > 0 && item.grams <= 1000)
   if (language === 'en') return usable[0] ? { label: usable[0].label, grams: usable[0].grams } : { label: null, grams: 100 }
-  // Në shqip: porcioni i parë që përkthehet i plotë (`portionSq`); "1 oz" e të ngjashmet kapërcehen, dhe pa asnjë mbeten 100 g.
+  // Në shqip: etiketa e Adminit (`labelSq`) ka përparësi; ndryshe porcioni i parë që përkthehet i plotë (`portionSq`);
+  // "1 oz" e të ngjashmet kapërcehen, dhe pa asnjë mbeten 100 g.
   for (const item of usable) {
-    const label = portionSq(item.label)
+    const label = item.labelSq?.trim() || portionSq(item.label)
     if (label) return { label, grams: item.grams }
   }
   return { label: null, grams: 100 }

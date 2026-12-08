@@ -79,6 +79,16 @@
             </intent-filter>
             <meta-data android:name="android.service.notification.default_filter_types" android:value="" />
         </service>
+        <!-- Muzika ime (V137): luajtësi i skedarëve audio të përdoruesit (Media3). MediaSessionService jep njoftimin e medias dhe
+             kontrollet në ekranin e kyçur; `exported` që sistemi dhe kontrollorët e medias ta lidhin me sesionin. -->
+        <service
+            android:name=".LocalMusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
         <!-- Njoftimi i seancës (V2-E1-08): prekjet te njoftimi ("Ruaj setin", −/+, "Kapërce pushimin"), edhe
              me ekran të kyçur dhe kur procesi është vrarë, dhe alarmi i saktë i fundit të pushimit. -->
         <receiver android:name=".SessionActionReceiver" android:exported="false" />
@@ -142,6 +152,10 @@
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <!-- Muzika ime (V137): shërbimi i medias në plan të parë (Android 14+ kërkon llojin) dhe CPU-ja zgjuar gjatë luajtjes së skedarëve lokalë. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Muzika (V2-E1-12): emri i app-it të muzikës që luan ("Luhet te Spotify"). Android 11+ i fsheh
          paketat e tjera; app-et e muzikës me shërbimin e shfletimit të medias bëhen të dukshme vetëm
          për emrin, pa QUERY_ALL_PACKAGES. -->

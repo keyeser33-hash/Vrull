@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CatalogDish } from '@/catalog/types'
+import type { CatalogDish, CatalogFoodPhoto } from '@/catalog/types'
 import { ValueStepper } from '@/components/forms/value-stepper'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText, parseGrams } from '@/routes/nutrition-format'
 import { DishRecipe } from './dish-recipe'
+import { FoodPhoto } from './food-photo'
 import { servingCount, sourceKey, unitNoun } from './food-labels'
 
 // Sasia e një ushqimi (bordi "Ushqimi · Sasia"; SPEC §0.3h): njësitë si çipa (porcioni i ushqimit dhe gramët), ± dhe numri
@@ -43,7 +44,7 @@ function startOf(item: BasketItem): { unit: Unit; count: number } {
   return count !== null ? { unit: 'serving', count } : { unit: 'gram', count: grams }
 }
 
-export function AmountSheet({ item, mode, left, dish, onClose, onSubmit }: { item: BasketItem; mode: 'add' | 'edit'; left: LeftToday | null; /** Receta kur ushqimi është pjatë shqiptare (V65). */ dish?: CatalogDish | null; onClose: () => void; onSubmit: (item: BasketItem) => void }) {
+export function AmountSheet({ item, mode, left, dish, photo, onClose, onSubmit }: { item: BasketItem; mode: 'add' | 'edit'; left: LeftToday | null; /** Receta kur ushqimi është pjatë shqiptare (V65). */ dish?: CatalogDish | null; /** Fotoja e pjatës nga Admini (V136), sipër recetës. */ photo?: CatalogFoodPhoto | null; onClose: () => void; onSubmit: (item: BasketItem) => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const quick = item.servings !== null
@@ -160,6 +161,7 @@ export function AmountSheet({ item, mode, left, dish, onClose, onSubmit }: { ite
           </div>
         </section>
       ) : null}
+      {photo ? <FoodPhoto photo={photo} name={name} /> : null}
       {dish ? <DishRecipe dish={dish} /> : null}
       {item.source === 'off' ? <p className="shrink-0 type-caption text-muted-foreground">{t('foodsearch.attribution')}</p> : null}
     </Sheet>

@@ -2,6 +2,7 @@ import type { LocalDatabase } from '@/data/db'
 import { loadCommon, loadRest, type CatalogFiles } from './load'
 import { buildIndex, type CatalogIndex } from './search'
 import type { CatalogFood } from './types'
+import { mergeCatalog, mergeCommon } from './updates'
 
 // Gjendja e Listës së Vrullit në kujtesë (një për app-in): indeksi i kërkimit. Të zakonshmet hyjnë në kërkim sa
 // ngarkohen (pak ms); pjesa tjetër shtohet kur të lexohet nga baza ose nga skedari, pa ndaluar kërkimin.
@@ -10,7 +11,7 @@ export interface CatalogState {
   index: CatalogIndex | null
   /** true kur pjesa tjetër e listës është në indeks (jo vetëm të zakonshmet). */
   complete: boolean
-  /** true kur ngarkimi i pjesës tjetër dështoi: kërkimi vazhdon me të zakonshmet. */
+  /** true kur ngarkimi dështoi: kërkimi vazhdon me të zakonshmet, ose (index null) pa asgjë kur dështuan edhe ato. */
   failed: boolean
 }
 
@@ -19,6 +20,8 @@ export interface CatalogLoader {
   subscribe(listener: () => void): () => void
   /** Nis ngarkimin (një herë); kthen premtimin që mbaron kur lista është e plotë ose ka dështuar. */
   start(): Promise<void>
+  /** Rilexon `_catalog_updates` dhe rindërton indeksin pa rinisur skedarët (pas një sinkronizimi me përditësime). */
+  refresh(): Promise<void>
 }
 
 export function createCatalogLoader(db: LocalDatabase, files: CatalogFiles): CatalogLoader {
@@ -29,23 +32,42 @@ export function createCatalogLoader(db: LocalDatabase, files: CatalogFiles): Cat
     state = next
     listeners.forEach((listener) => listener())
   }
+  const filesVersion = files.meta.version
+  // Skedarët e ngarkuar (pa përditësime), që `refresh` t'i bashkojë sërish pa i rilexuar.
+  let baseCommon: CatalogFood[] | null = null
+  let baseRest: CatalogFood[] | null = null
+  const readUpdates = () => db._catalog_updates.toArray().catch(() => [])
+  const build = async (flags: Pick<CatalogState, 'complete' | 'failed'>) => {
+    if (!baseCommon) return
+    const updates = await readUpdates()
+    const foods = baseRest ? mergeCatalog([...baseCommon, ...baseRest], updates, filesVersion) : mergeCommon(baseCommon, updates, filesVersion)
+    set({ index: foods.length > 0 ? buildIndex(foods) : null, ...flags })
+  }
   return {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
+    async refresh() {
+      // Para se të nisë ngarkimi nuk ka çfarë të rindërtohet: `start` i lexon vetë përditësimet.
+      if (!started) return
+      await started
+      await build({ complete: state.complete, failed: state.failed })
+    },
     start() {
       started ??= (async () => {
-        let common: CatalogFood[] = []
         try {
-          common = await loadCommon(files)
-          set({ index: buildIndex(common), complete: false, failed: false })
-          const rest = await loadRest(db, files)
-          set({ index: buildIndex([...common, ...rest.foods]), complete: true, failed: false })
+          baseCommon = await loadCommon(files)
+          await build({ complete: false, failed: false })
+          baseRest = (await loadRest(db, files)).foods
+          await build({ complete: true, failed: false })
         } catch {
           // Lista e plotë nuk u ngarkua (skedar ose bazë me gabim): kërkimi mbetet me ato që ka.
-          set({ index: common.length > 0 ? buildIndex(common) : null, complete: false, failed: true })
+          baseRest = null
+          // Pa të zakonshmet nuk ka indeks: gjendja thotë "dështoi" (index null), jo "po ngarkon".
+          if (!baseCommon) set({ index: null, complete: false, failed: true })
+          else await build({ complete: false, failed: true }).catch(() => undefined)
         }
       })()
       return started

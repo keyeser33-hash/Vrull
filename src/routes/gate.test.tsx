@@ -36,6 +36,7 @@ vi.mock('@/data/app-data', () => ({
   usePhotoUploader: () => undefined,
   useFormVideoUploader: () => undefined,
   useUpdateChecker: () => undefined,
+  useCatalogUpdates: () => undefined,
   useLanguageSync: () => undefined,
   useBackgroundSync: () => undefined,
 }))

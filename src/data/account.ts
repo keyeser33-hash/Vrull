@@ -1,5 +1,7 @@
 import { HEALTH_CONSENT_KEY } from '@/health/consent'
 import { safeStorage } from '@/lib/safe-storage'
+import type { LocalMusicBridge } from '@/music-local/types'
+import { localMusicPlugin } from '@/music-local/native'
 import type { WatchPlugin } from '@/watch/plugin'
 import { watchPlugin } from '@/watch/native'
 import type { LocalDatabase } from './db'
@@ -105,8 +107,9 @@ export async function deleteAccount(
 }
 
 /** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
-async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin()): Promise<void> {
-  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days, db._session_hr]
+async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin(), music: LocalMusicBridge | null = localMusicPlugin()): Promise<void> {
+  // Muzika ime (V137): lista jeton vetëm në telefon; luajtësi ndalet dhe lejet e qëndrueshme lirohen të gjitha.
+  const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days, db._session_hr, db._music_tracks]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
   })
@@ -116,11 +119,18 @@ async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = wat
   } catch (error) {
     console.warn('Pastrimi i orës', error)
   }
+  try {
+    await music?.stop()
+    // Çdo leje e qëndrueshme, edhe ato të dosjeve, jo vetëm të skedarëve që dihen.
+    await music?.releaseAll()
+  } catch (error) {
+    console.warn('Pastrimi i muzikës', error)
+  }
 }
 
 /** Pastron të gjitha të dhënat lokale; pastaj del. */
-export async function wipeLocalData(db: LocalDatabase, signOut: () => Promise<void>, watch: WatchPlugin | null = watchPlugin()): Promise<void> {
-  await clearLocalData(db, watch)
+export async function wipeLocalData(db: LocalDatabase, signOut: () => Promise<void>, watch: WatchPlugin | null = watchPlugin(), music: LocalMusicBridge | null = localMusicPlugin()): Promise<void> {
+  await clearLocalData(db, watch, music)
   await signOut()
 }
 
@@ -134,10 +144,10 @@ export const otherOwner = (previousOwner: string | null, userId: string | null) 
  */
 export async function adoptAccount(
   db: LocalDatabase,
-  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'>; watch?: WatchPlugin | null },
+  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'>; watch?: WatchPlugin | null; music?: LocalMusicBridge | null },
 ): Promise<boolean> {
   if (!otherOwner(options.previousOwner, options.userId)) return false
-  await clearLocalData(db, options.watch)
+  await clearLocalData(db, options.watch, options.music)
   clearAccountPhoneKeys(options.storage)
   return true
 }

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { useBeatStills } from '@/components/body/beat-stills'
 import { BeatBody } from '@/components/body/body-beat'
 import { Sheet } from '@/components/layout/sheet'
@@ -11,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { type ControlResult, controlsOf, isPlaying, isYouTubeMusic, music, musicAppName, type NowPlaying, positionNow } from '@/lib/music'
 import { type CurrentTempo, onResume, usePageActive, useQueueTempos, useReducedMotion } from '@/lib/music-hooks'
 import { pickRestSong, pickSetSong, type Pulse, pulse as pulseOf, SET_TEMPO, wantsEnergy } from '@/lib/music-pulse'
+import { localPlayer, playMyMusic, VRULL_PACKAGE } from '@/music-local'
 import { emptyTaps, TAP, tap as addTap, tapTempo } from '@/lib/music-tap'
 import { octave, validTempo } from '@/lib/music-tempo'
 import { safeStorage } from '@/lib/safe-storage'
@@ -227,6 +229,7 @@ export function BodyBeatScreen({
           <div className="flex flex-col gap-1 pt-2">
             <h2 className="type-title">{t('music.idle')}</h2>
             <p className="type-body text-muted-foreground">{t('music.idleText')}</p>
+            <MyMusicOffer tracks={beat.tracks} />
           </div>
         )}
         {!resting && !offer ? (
@@ -401,11 +404,37 @@ function Position({ session, now, onSeek }: { session: NowPlaying; now: number; 
   )
 }
 
+/** Pa këngë dhe pa app muzike (V137): "Luaj muzikën time" kur lista ka këngë, përndryshe "Shto MP3" te faqja e listës. */
+export function MyMusicOffer({ tracks }: { tracks: number }) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  if (tracks === 0 && !localPlayer.available()) return null
+  return (
+    <div className="flex flex-col items-start gap-2.5 pt-2">
+      <p className="type-body text-muted-foreground">{t(tracks > 0 ? 'musicLocal.idleMine' : 'musicLocal.idleAdd')}</p>
+      {tracks > 0 ? (
+        <Button variant="secondary" onClick={() => void playMyMusic()}>
+          <Icon name="luaj" size={18} />
+          {t('musicLocal.playMine')}
+        </Button>
+      ) : (
+        <Button variant="secondary" onClick={() => navigate('/cilesimet/muzika')}>
+          <Icon name="plus" size={18} />
+          {t('musicLocal.addMp3')}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** Kontrollet që pranon app-i: "Prek ritmin", mbrapa, luaj/pauzë (prushi), para, hap app-in. */
 function Controls({ beat, session, app, onTap, compact }: { beat: SessionBeat; session: NowPlaying; app: string; onTap: () => void; compact: boolean }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const controls = controlsOf(session)
   const playing = isPlaying(session)
+  // Burimi i Vrullit (V137): "Hap app-in" bëhet "Muzika ime", faqja e listës.
+  const vrull = session.packageName === VRULL_PACKAGE
   const side = compact ? 'size-[46px]' : 'size-[60px]'
   const main = compact ? 'size-[60px]' : 'size-20'
   const spacer = <span aria-hidden className={compact ? 'size-touch' : 'size-12'} />
@@ -436,7 +465,13 @@ function Controls({ beat, session, app, onTap, compact }: { beat: SessionBeat; s
         <span aria-hidden className={side} />
       )}
       {session.canOpen ? (
-        <Button variant="ghost" size="icon" aria-label={t('music.openApp', { app })} className={cn('rounded-pill text-muted-foreground', !compact && 'size-12')} onClick={() => void music.openApp()}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={vrull ? t('musicLocal.title') : t('music.openApp', { app })}
+          className={cn('rounded-pill text-muted-foreground', !compact && 'size-12')}
+          onClick={() => (vrull ? navigate('/cilesimet/muzika') : void music.openApp())}
+        >
           <Icon name="jashte" size={22} />
         </Button>
       ) : (
@@ -511,6 +546,7 @@ function Queue({ beat, queue, tempos, onPlay }: { beat: SessionBeat; queue: { id
  */
 export function MusicConnectScreen({ beat, sessionId, onClose }: { beat: SessionBeat; sessionId: string; onClose: () => void }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const titleId = useId()
   const [asked, setAsked] = useState(false)
   const [blocked, setBlocked] = useState<'restricted' | 'not-granted' | null>(null)
@@ -615,6 +651,11 @@ export function MusicConnectScreen({ beat, sessionId, onClose }: { beat: Session
               <Button variant="outline" size="lg" className="text-lg" onClick={later}>
                 {t('music.connect.later')}
               </Button>
+              {localPlayer.available() ? (
+                <Button variant="ghost" size="lg" className="text-lg" onClick={() => navigate('/cilesimet/muzika')}>
+                  {t('musicLocal.addMp3')}
+                </Button>
+              ) : null}
             </>
           )}
         </div>

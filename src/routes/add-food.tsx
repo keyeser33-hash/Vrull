@@ -250,6 +250,8 @@ export function AddFoodPage() {
         aside={names.aside ?? undefined}
         asideLang={names.asideLang}
         note={marks || undefined}
+        photo={food.photo?.path}
+        icon={food.icon}
         tag={t(catalogSourceKey(sourceLabelOf(food.source)))}
         detail={rowDetail(portion.label ?? gramsText(i18n, portion.grams), macros.kcal, macros.proteinG)}
         size="lg"
@@ -498,8 +500,9 @@ function AmountEntry({ foodId, edit, basket, left, onClose }: { foodId: string; 
   const item = useMemo(() => (edit ? existing : food ? basketItemFromFood(food) : null), [edit, existing, food])
   // Pjata shqiptare (V65): receta del nga Lista në telefon (pjatat janë te të zakonshmet, ndaj gjenden sa hapet kërkimi).
   const catalog = useCatalog()
-  const dishId = item?.source === 'catalog' && item.sourceId?.startsWith('vrull-dish-') ? item.sourceId : null
-  const dish = useMemo(() => (dishId ? (catalog.index?.foods.find((entry) => entry.id === dishId)?.dish ?? null) : null), [catalog.index, dishId])
+  const catalogId = item?.source === 'catalog' ? (item.sourceId ?? null) : null
+  const listed = useMemo(() => (catalogId ? (catalog.index?.foods.find((entry) => entry.id === catalogId) ?? null) : null), [catalog.index, catalogId])
+  const dish = listed?.dish ?? null
   if (edit ? !existing : food === undefined) return null
   if (!item) {
     return (
@@ -514,6 +517,7 @@ function AmountEntry({ foodId, edit, basket, left, onClose }: { foodId: string; 
       mode={edit ? 'edit' : 'add'}
       left={left}
       dish={dish}
+      photo={listed?.photo ?? null}
       onClose={onClose}
       onSubmit={(result) => {
         if (edit) basket.setAmount(foodId, result.grams !== null ? { grams: result.grams } : { servings: result.servings ?? 1 })

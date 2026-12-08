@@ -10,14 +10,16 @@
   }
   function session() {
     var now = Math.floor(Date.now() / 1000)
-    var claims = { sub: USER_ID, exp: now + 30 * 24 * 3600, iat: now, role: 'authenticated', aud: 'authenticated', email: EMAIL }
+    // localStorage 'live-admin' = '1' e bën përdoruesin e provës Admin (faqet e Adminit).
+    var meta = localStorage.getItem('live-admin') === '1' ? { provider: 'email', vrull_admin: true } : { provider: 'email' }
+    var claims = { sub: USER_ID, exp: now + 30 * 24 * 3600, iat: now, role: 'authenticated', aud: 'authenticated', email: EMAIL, app_metadata: meta }
     return {
       access_token: b64url({ alg: 'HS256', typ: 'JWT' }) + '.' + b64url(claims) + '.prove',
       token_type: 'bearer',
       expires_in: 30 * 24 * 3600,
       expires_at: now + 30 * 24 * 3600,
       refresh_token: 'prove',
-      user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: { provider: 'email' }, user_metadata: {} },
+      user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: meta, user_metadata: {} },
     }
   }
   try {
