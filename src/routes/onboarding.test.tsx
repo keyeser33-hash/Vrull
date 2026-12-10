@@ -511,4 +511,43 @@ describe('hapat e parë', () => {
     expect(screen.getByRole('button', { name: 'Zgjimi, 07:00' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Ditët dhe oraret' })).toBeInTheDocument()
   })
+  // V146 (20): hapi 5 vjen me qëllimin e ushqimit nga qëllimi i stërvitjes dhe zgjedhja e vetë përdoruesit mbetet.
+  it('qëllimi i ushqimit ndjek qëllimin e stërvitjes; ndryshimi i vetë përdoruesit mbetet pas kthimit te hapi 4', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user)
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    await user.click(screen.getByRole('button', { name: 'Mesatar' }))
+    const nutritionGoal = () => screen.getByRole('radiogroup', { name: 'Qëllimi' })
+    const checked = () => within(nutritionGoal()).getAllByRole('radio').find((radio) => radio.getAttribute('aria-checked') === 'true')?.textContent
+    const forward = async () => {
+      await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+      expect(screen.getByRole('heading', { level: 1, name: 'Objektivat e tua' })).toBeInTheDocument()
+    }
+    const back = async () => {
+      await user.click(screen.getByRole('button', { name: 'Mbrapa' }))
+      expect(screen.getByRole('heading', { level: 1, name: 'Stërvitja jote' })).toBeInTheDocument()
+    }
+    await forward()
+    expect(checked()).toBe('Masë muskulore')
+    await back()
+    await user.click(screen.getByRole('button', { name: 'Forcë' }))
+    await forward()
+    expect(checked()).toBe('Mirëmbajtje')
+    await back()
+    await user.click(screen.getByRole('button', { name: 'Formë e përgjithshme' }))
+    await forward()
+    expect(checked()).toBe('Mirëmbajtje')
+    await back()
+    await user.click(screen.getByRole('button', { name: 'Humbje yndyre' }))
+    await forward()
+    expect(checked()).toBe('Humbje yndyre')
+
+    // Ndryshimi i vetë përdoruesit te hapi 5 mbetet kur kthehet te hapi 4 dhe ndryshon qëllimin e stërvitjes.
+    await user.click(within(nutritionGoal()).getByRole('radio', { name: 'Masë muskulore' }))
+    await back()
+    await user.click(screen.getByRole('button', { name: 'Forcë' }))
+    await forward()
+    expect(checked()).toBe('Masë muskulore')
+  })
 })

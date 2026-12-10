@@ -1,5 +1,6 @@
 import { createFakeRemote } from '@/test/fake-remote'
-import { clearCycleHistory, cycles, cycleTracking, endCycle, removeCycle, saveCycle, setCycleTracking, startCycle } from './cycle'
+import { clearCycleHistory, cycles, cycleTracking, endCycle, removeCycle, saveCycle, SCRUBBED as SCRUBBED_IN_CODE, setCycleTracking, startCycle } from './cycle'
+import { SCRUBBED_ON_DELETE } from './field-merge'
 import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
@@ -24,6 +25,12 @@ async function setup() {
 
 /** Data që mban një rresht i fshirë: asnjë datë e vërtetë. */
 const SCRUBBED = { start_date: '1970-01-01', end_date: null }
+
+describe('fshirja dhe kthimi (V147)', () => {
+  it('kolonat që fshirja pastron janë ato që bashkimi kthen kur një ndryshim më i ri e ringjall ciklin', () => {
+    expect(Object.keys(SCRUBBED_IN_CODE).sort()).toEqual([...(SCRUBBED_ON_DELETE.cycle_logs ?? [])].sort())
+  })
+})
 
 describe('çelësi', () => {
   it('i fikur si parazgjedhje; ndizet dhe fiket', async () => {

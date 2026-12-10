@@ -22,7 +22,7 @@ function toBase64(buffer: ArrayBuffer): string {
  * Foto e pjatës (V2-E2-16): zgjedhësi i kamerës dhe dërgimi te kutia e AI-së me vaktin dhe ditën, që fotoja
  * të mos varet nga fjalët. Kthen input-in e fshehur (që ekrani e vendos diku) dhe `open`.
  */
-export function useMealPhoto(date: string, meal: MealKey) {
+export function useMealPhoto(date: string, meal: MealKey, plan?: readonly { meal: MealKey }[]) {
   const { t, lang } = useI18n()
   const navigate = useNavigate()
   const online = useOnline()
@@ -33,7 +33,7 @@ export function useMealPhoto(date: string, meal: MealKey) {
     event.target.value = ''
     if (!file) return
     const { data } = await compressPhoto(file, PHOTO_MAX_PX, 0.85)
-    navigate('/kutia', { state: { photo: { mediaType: 'image/jpeg', data: toBase64(data) }, text: t('food.photo.message', { meal: nameInSentence(mealName(t, meal), lang) }), target: { date, meal } } })
+    navigate('/kutia', { state: { photo: { mediaType: 'image/jpeg', data: toBase64(data) }, text: t('food.photo.message', { meal: nameInSentence(mealName(t, meal, plan), lang) }), target: { date, meal } } })
   }
   return {
     disabled: !online || !!limit,

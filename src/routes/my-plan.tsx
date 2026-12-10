@@ -186,7 +186,7 @@ function MealList({ day, onOpen }: { day: NutritionDay; onOpen: (meal: MealSlot[
           >
             <span className="font-display text-[19px] font-bold tabular-nums">{meal.time}</span>
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-base font-semibold">{mealName(t, meal.meal)}</span>
+              <span className="text-base font-semibold">{mealName(t, meal.meal, day.meals)}</span>
               <span className="text-sm leading-[1.35] text-muted-foreground">{meal.template.length > 0 ? summary(meal.template) : t('food.plan.empty')}</span>
             </span>
             <span className="flex flex-col items-end gap-0.5 tabular-nums">
@@ -305,7 +305,7 @@ function MealSheet({
   const [failed, setFailed] = useState(false)
   const totals = myPlanTotals([{ meal: slot.meal, items }])
   const dayTotals = sumMacros([...day.meals.filter((meal) => meal.meal !== slot.meal).map((meal) => meal.templateTotals), totals])
-  const name = mealName(t, slot.meal)
+  const name = mealName(t, slot.meal, day.meals)
 
   if (swap !== null) {
     const index = swap === ADD ? null : Number(swap)

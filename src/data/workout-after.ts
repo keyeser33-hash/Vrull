@@ -1,16 +1,16 @@
 import { localDate } from '@/lib/calendar'
-import { reference } from '@/program/loads'
-import { setDefaults } from '@/program/next-set'
+import { type LoggedSet, setDefaults } from '@/program/next-set'
 import type { PlannedSlot } from '@/program/types'
 import { cancelPostponement } from './day-choice'
 import type { LocalStore } from './store'
-import { type ExerciseRecord, finishWorkout, saveSet, sessionForNext, trainingHistory, trainingSnapshot } from './training'
+import { type ExerciseRecord, finishWorkout, saveSet, sessionForNext, trainingSnapshot } from './training'
 import { workoutWeights } from './week-weights'
 
 // "E bëra, po e shënoj" (V74, V75): e gjithë stërvitja e radhës shënohet pas palestrës në një tabelë. Çdo set vjen i
-// mbushur: ai i ruajtur në seancën e hapur, përndryshe i njëjti set herën e kaluar (`reference`, si te seanca),
-// përndryshe pesha e javës dhe kufiri i poshtëm i intervalit. Ruajtja përdor të njëjtat rrugë si seanca (`saveSet`,
+// mbushur: ai i ruajtur në seancën e hapur, përndryshe synimi i sotëm si te seanca (`setDefaults`: pesha e javës dhe kufiri i poshtëm i intervalit). Ruajtja përdor të njëjtat rrugë si seanca (`saveSet`,
 // `finishWorkout`), ndaj rekordet, peshat e javës dhe historiku i shohin setet njësoj.
+
+const EMPTY_SET: LoggedSet = { id: '', slotId: null, setNumber: 0, weightKg: null, reps: null, seconds: null, rir: null, technique: 'none', segments: [] }
 
 export interface AfterSet {
   weightKg: number | null
@@ -22,8 +22,8 @@ export interface AfterRow {
   slot: PlannedSlot
   exercise: ExerciseRecord
   sets: AfterSet[]
-  /** Nga vijnë vlerat: seanca e hapur, hera e kaluar, ose plani (pa histori). */
-  source: 'saved' | 'last' | 'plan'
+  /** Nga vijnë vlerat: seanca e hapur ose synimi i sotëm. */
+  source: 'saved' | 'plan'
 }
 
 export interface WorkoutAfter {
@@ -38,29 +38,34 @@ export interface WorkoutAfter {
 export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | null> {
   const snapshot = await trainingSnapshot(store)
   if (!snapshot || snapshot.completed) return null
-  const [history, weights] = await Promise.all([trainingHistory(store), workoutWeights(store, snapshot.plan)])
+  const weights = await workoutWeights(store, snapshot.plan)
   const { plan, session } = snapshot
   const rows: AfterRow[] = []
   for (const slot of plan.slots) {
     const exercise = snapshot.exercises[slot.exerciseId]
     if (!exercise) continue
-    const fallback = setDefaults(slot, undefined, weights.get(slot.slotId)?.weightKg ?? null)
+    const weekKg = weights.get(slot.slotId)?.weightKg ?? null
     let source: AfterRow['source'] = 'plan'
     const sets: AfterSet[] = []
+    // Si seanca (`setDefaults`): seti i parë merr peshën e javës dhe kufirin e poshtëm të synimit, të tjerët mbajnë
+    // vlerat e setit të mëparshëm; numrat e herës së kaluar nuk hyjnë këtu (V144).
+    let previous: LoggedSet | undefined
     for (let setNumber = 1; setNumber <= slot.sets; setNumber++) {
       const saved = session?.sets.find((set) => set.slotId === slot.slotId && set.setNumber === setNumber)
       if (saved) {
         source = 'saved'
+        previous = saved
         sets.push({ weightKg: saved.weightKg, reps: saved.reps, seconds: saved.seconds })
         continue
       }
-      const last = reference(history.sets, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, week: plan.week, setNumber, sessionId: session?.id })
-      if (last && source === 'plan') source = 'last'
-      sets.push({
-        weightKg: exercise.tracking === 'weight_reps' ? (last?.weightKg ?? (fallback.weightKg > 0 ? fallback.weightKg : null)) : null,
-        reps: exercise.tracking === 'timed' ? null : (last?.reps ?? fallback.reps),
-        seconds: exercise.tracking === 'timed' ? fallback.seconds : null,
-      })
+      const values = setDefaults(slot, previous, weekKg)
+      const set: AfterSet = {
+        weightKg: exercise.tracking === 'weight_reps' ? (values.weightKg > 0 ? values.weightKg : null) : null,
+        reps: exercise.tracking === 'timed' ? null : values.reps,
+        seconds: exercise.tracking === 'timed' ? values.seconds : null,
+      }
+      sets.push(set)
+      previous = { ...EMPTY_SET, slotId: slot.slotId, setNumber, weightKg: set.weightKg, reps: set.reps, seconds: set.seconds, rir: values.rir }
     }
     rows.push({ slot, exercise, sets, source })
   }

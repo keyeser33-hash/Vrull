@@ -86,4 +86,16 @@ describe('shënimet', () => {
     expect(week.minutes).toBe(60)
     expect(week.weighted).toBe(20 + 10 + 60)
   })
+
+  it('kardio e shënuar të hënën pas mesnate numërohet te java e re, si një stërvitje e mbyllur në të njëjtën orë (V145)', async () => {
+    const store = newStore()
+    // Dita e ushqimit është ende e diela 6 dhjetor (para ndërrimit 3 orë para zgjimit), por në orën 00:30 kalendari është e hëna.
+    await addCardio(store, '2026-12-06', { kind: 'walk', minutes: 40, distanceKm: null, intensity: 'moderate' }, at('2026-12-07', '00:30'))
+    // E shënuar të dielën në mbrëmje: mbetet te java e kaluar.
+    await addCardio(store, '2026-12-06', { kind: 'walk', minutes: 20, distanceKm: null, intensity: 'moderate' }, at('2026-12-06', '22:00'))
+    expect((await cardioWeek(store, '2026-11-30')).minutes).toBe(20)
+    expect((await cardioWeek(store, '2026-12-07')).minutes).toBe(40)
+    // Shënimi mbetet te dita e ushqimit që e shfaq Sot.
+    expect(await cardioDay(store, '2026-12-06')).toHaveLength(2)
+  })
 })

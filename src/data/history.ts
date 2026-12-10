@@ -20,7 +20,8 @@ import { lighterSessions } from './lighter-day'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import type { CardioEntry } from './cardio'
-import { toCardioEntry } from './cardio'
+import { goalDate, toCardioEntry } from './cardio'
+import { readProfile } from './profile'
 import { mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
 import { programModel, trainingHistory } from './training'
@@ -168,7 +169,7 @@ const dayOfWeek = (date: string) => new Date(`${date}T12:00:00`).getDay()
  * Kardio te java e programit ku bie (V112): java nis te dita `weekStart` e seancës së parë të saj dhe vazhdon 7 ditë.
  * Ato që nuk bien te asnjë javë me stërvitje kthehen sipas javës kalendarike (hëna).
  */
-function attachCardio(weeks: HistoryWeek[], entries: CardioEntry[], weekStart: number): HistoryOverview['cardioWeeks'] {
+function attachCardio(weeks: HistoryWeek[], entries: CardioEntry[], weekStart: number, wake: string): HistoryOverview['cardioWeeks'] {
   const windows = weeks.map((week) => {
     const first = week.sessions.map((session) => session.date).sort()[0]
     const start = shiftDate(first, -((dayOfWeek(first) - weekStart + 7) % 7))
@@ -176,9 +177,11 @@ function attachCardio(weeks: HistoryWeek[], entries: CardioEntry[], weekStart: n
   })
   const orphans = new Map<string, CardioEntry[]>()
   for (const entry of [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.loggedAt.localeCompare(b.loggedAt))) {
-    const hit = windows.find((window) => entry.date >= window.start && entry.date < window.end)
+    // Data si te qëllimet e javës (V145): kardio pas mesnate të hënën bie te java e re, si një stërvitje në të njëjtën orë.
+    const date = goalDate(entry, wake)
+    const hit = windows.find((window) => date >= window.start && date < window.end)
     if (hit) hit.week.cardio.push(entry)
-    else orphans.set(mondayOf(entry.date), [...(orphans.get(mondayOf(entry.date)) ?? []), entry])
+    else orphans.set(mondayOf(date), [...(orphans.get(mondayOf(date)) ?? []), entry])
   }
   return [...orphans].map(([monday, list]) => ({ monday, entries: list })).sort((a, b) => b.monday.localeCompare(a.monday))
 }
@@ -215,7 +218,7 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
   // Java e programit nis ditën kur nisi programi (Shortcut to Size: e diela e Javës 0).
   const startedAt = (state?.started_at as string | null | undefined) ?? sessions.map((session) => session.startedAt).filter(Boolean).sort()[0] ?? null
   const weekStart = startedAt ? new Date(startedAt).getDay() : 1
-  const cardioWeeks = attachCardio(weeks, (await store.all('cardio_logs')).map(toCardioEntry), weekStart)
+  const cardioWeeks = attachCardio(weeks, (await store.all('cardio_logs')).map(toCardioEntry), weekStart, (await readProfile(store)).wakeTime)
   return {
     programName: activeId ? (programs.get(activeId) ?? null) : null,
     total: sessions.length,

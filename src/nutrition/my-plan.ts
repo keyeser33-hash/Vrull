@@ -106,6 +106,31 @@ export const withinPlanTargets = (totals: Macros, targets: Macros) =>
 /** Një ushqim "me proteinë" kur proteina jep të paktën 40% të kalorive të tij. */
 const PROTEIN_SHARE = 0.4
 export const isProteinFood = (item: Pick<PlanItem, 'per100'>) => item.per100.kcal > 0 && (item.per100.proteinG * 4) / item.per100.kcal >= PROTEIN_SHARE
+/** Kufijtë e një vakti (V145, 18): një ushqim deri në 350 g, pluhuri i proteinës deri në 2 lugë. */
+/** Edhe "Plotëso makrot" (`fill-macros.ts`) i merr nga këtu. */
+export const PLAN_ITEM_MAX_G = 350
+export const PLAN_POWDER_MAX_SCOOPS = 2
+/** Pluhuri i proteinës matet me lugë: `scoop` dhe `scoopShake`. */
+export const isPowderUnit = (unit: PortionUnit | null | undefined) => unit === 'scoop' || unit === 'scoopShake'
+
+/** Sasia më e madhe (në njësinë e artikullit, në shumëfisha të hapit) që lejohet për një artikull në një vakt. */
+export function itemMaxCount(item: Pick<PlanItem, 'unit' | 'unitGrams' | 'step'>): number {
+  const byGrams = PLAN_ITEM_MAX_G / item.unitGrams
+  const limit = isPowderUnit(item.unit) ? Math.min(byGrams, PLAN_POWDER_MAX_SCOOPS) : byGrams
+  return Math.max(item.step, Math.floor(limit / item.step + 1e-9) * item.step)
+}
+
+/** Ul artikujt që kalojnë kufirin e vaktit; pjesa që mbetet e marrin ushqimet e tjera te `refine`, ose mbetet mungesë. */
+export function capMeals(meals: PlanMeal[]): PlanMeal[] {
+  return meals.map((meal) => ({
+    meal: meal.meal,
+    items: meal.items.map((item) => {
+      const max = itemMaxCount(item)
+      return item.count <= max + 1e-9 ? item : { ...item, count: max, grams: Math.round(max * item.unitGrams * 100) / 100 }
+    }),
+  }))
+}
+
 const FACTOR = { min: 0.25, max: 3 }
 const clamp = (value: number) => Math.min(FACTOR.max, Math.max(FACTOR.min, value))
 
@@ -136,15 +161,17 @@ export function scalePlan(meals: readonly PlanMeal[], target: Macros): { meals: 
     p = clamp((target.proteinG * other.kcal - other.proteinG * target.kcal) / det)
     c = clamp((protein.proteinG * target.kcal - target.proteinG * protein.kcal) / det)
   }
-  const scaled = meals.map((meal) => ({
-    meal: meal.meal,
-    items: meal.items.map((item) => {
-      const factor = isProteinFood(item) ? p : c
-      if (Math.abs(factor - 1) < 1e-9) return { ...item }
-      return { ...item, ...roundToPortion(item.grams * factor, item) }
-    }),
-  }))
-  if (!(p === 1 && c === 1)) refine(scaled, target)
+  const scaled = capMeals(
+    meals.map((meal) => ({
+      meal: meal.meal,
+      items: meal.items.map((item) => {
+        const factor = isProteinFood(item) ? p : c
+        if (Math.abs(factor - 1) < 1e-9) return { ...item }
+        return { ...item, ...roundToPortion(item.grams * factor, item) }
+      }),
+    })),
+  )
+  if (!(p === 1 && c === 1)) refine(scaled, target, (item, count) => count <= itemMaxCount(item) + 1e-9)
   return { meals: scaled, totals: planTotals(scaled) }
 }
 

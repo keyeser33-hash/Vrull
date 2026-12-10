@@ -1,5 +1,6 @@
 import { planSession } from '@/program/engine'
 import { weightFor } from '@/program/loads'
+import { workoutMinutes } from '@/program/week-plan'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { createDatabase } from './db'
 import {
@@ -426,6 +427,35 @@ describe('editori i programeve (TH-11)', () => {
     await deleteProgram(store, copyId)
     expect(await programModel(store, copyId)).toBeNull()
     expect((await store.all('program_slots')).map((row) => row.program_id)).toEqual([programId])
+  })
+})
+
+describe('kohëzgjatja e ditës te Struktura (V144)', () => {
+  it('del nga java e tanishme e programit, si te Sot dhe Programi, jo nga Java 0', async () => {
+    const store = setup()
+    const program = await ensureShortcutToSize(store)
+    await switchProgram(store, program.id)
+    const [state] = await store.where('program_state', 'program_id', program.id)
+    const blocks = (await store.where('program_blocks', 'program_id', program.id)).sort((a, b) => Number(a.position) - Number(b.position))
+    const minutesOf = async () => {
+      const view = (await programEditor(store, program.id))!
+      const snapshot = (await trainingSnapshot(store))!
+      const day = view.days.find((candidate) => candidate.id === snapshot.plan.dayId)!
+      return { structure: view.dayMinutes(day.id), today: workoutMinutes(snapshot.plan.slots), java0: workoutMinutes(view.plan(blocks[0].id, 1, day.id).slots) }
+    }
+    // Java 0 ka më pak sete: koha e saj është një tjetër.
+    expect(await minutesOf()).toMatchObject({ structure: (await minutesOf()).today })
+    await store.put('program_state', { id: state.id, block_id: blocks[1].id, week: 2 })
+    const later = await minutesOf()
+    expect(later.structure).toBe(later.today)
+    expect(later.structure).toBeGreaterThan(later.java0)
+  })
+
+  it('programi pa tregues ose i mbaruar: blloku i parë, java 1', async () => {
+    const store = setup()
+    const programId = await startProgram(store, 'Prova')
+    const view = (await programEditor(store, programId))!
+    expect(view.current).toEqual({ blockId: view.blocks[0].id, week: 1 })
   })
 })
 

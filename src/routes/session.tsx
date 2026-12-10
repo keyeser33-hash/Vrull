@@ -403,7 +403,7 @@ function ActiveSession({
 
   const notice = undo ? <UndoToast key={undo.token} text={t(undo.segment ? 'session.undo.segment' : 'session.undo.saved', { set: undo.setNumber, value: undo.text })} setNumber={undo.setNumber} onUndo={() => undoLast(undo)} onExpire={() => setUndo((entry) => (entry?.token === undo.token ? null : entry))} /> : null
 
-  const frame = (children: ReactNode, restNext: { exercise: string | null; text: string } | null = null) => (
+  const frame = (children: ReactNode, restNext: { exercise: string | null; text: string } | null = null, bannerTop = true) => (
     <SessionFrame
       progress={progress}
       position={position}
@@ -416,7 +416,7 @@ function ActiveSession({
       top={<SessionLighter snapshot={snapshot} started={sets.length > 0} />}
     >
       {children}
-      <RecordBanner banner={banner} onDone={() => setBanner(null)} />
+      {bannerTop ? <RecordBanner banner={banner} onDone={() => setBanner(null)} /> : null}
       {params.has('lista') ? (
         <ExerciseListSheet
           snapshot={snapshot}
@@ -550,12 +550,15 @@ function ActiveSession({
         records={records}
         notice={notice}
         exercise={exercises[lastSet.exerciseId]?.name ?? null}
+        banner={banner}
+        onBannerDone={() => setBanner(null)}
         onEdit={openEdit}
         onSave={() => {
           if (slot && defaults) save({ slot, setNumber, technique, segment }, defaults)
         }}
       />,
       next,
+      false,
     )
   }
 
@@ -1305,6 +1308,8 @@ function RestView({
   records,
   notice,
   exercise,
+  banner,
+  onBannerDone,
   onEdit,
   onSave,
 }: {
@@ -1318,6 +1323,9 @@ function RestView({
   records: ReadonlyMap<string, SetRecordResult>
   /** "Zhbëj" për setin e sapo ruajtur. */
   notice: ReactNode
+  /** Rekordi i setit të sapo ruajtur: banderola del poshtë rrethit (V144). */
+  banner: BannerRecord | null
+  onBannerDone: () => void
   onEdit: (set: SetRecord) => void
   onSave: () => void
 }) {
@@ -1372,6 +1380,9 @@ function RestView({
             <span className="type-caption text-muted-foreground tabular-nums">{t('session.rest.of', { total: clock(rest.total) })}</span>
           </div>
         </div>
+
+        {/* "Rekord i ri" (V144): poshtë rrethit dhe mbi butonat, në rrjedhë, pa mbuluar asgjë nga rrethi. */}
+        <RecordBanner inline banner={banner} onDone={onBannerDone} />
 
         <div className="grid grid-cols-3 gap-2">
           <Button variant="secondary" ground="page" size="lg" aria-label={t('session.rest.less')} className="px-0 text-xl tabular-nums" onClick={() => rest.add(-15)}>

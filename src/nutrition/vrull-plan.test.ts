@@ -51,13 +51,17 @@ describe('Plani i Vrullit', () => {
           const target = { kcal, proteinG, fatG, carbsG: (kcal - proteinG * 4 - fatG * 9) / 4 }
           const base = vrullPlan(meals)
           const { meals: scaled, totals } = scaleVrullPlan(base, target)
-          expect(withinPlanTargets(totals, target), `${kcal} kcal: ${Math.round(totals.kcal)} kcal, ${Math.round(totals.proteinG)} g`).toBe(true)
+          // Me tri vakte e 3 200 kcal nuk futet nën 350 g për ushqim (V145, 18): mbetet mungesë, jo porcione më të mëdha.
+          const short = count === 3 && !training && kcal === 3200
+          if (short) expect(totals.kcal).toBeLessThan(target.kcal)
+          else expect(withinPlanTargets(totals, target), `${kcal} kcal: ${Math.round(totals.kcal)} kcal, ${Math.round(totals.proteinG)} g`).toBe(true)
           // Kaloritë e Listës kundrejt 4·P + 4·K + 9·Y: brenda 10% (karbohidratet e disa burimeve janë pa fibrat).
           const atwater = totals.proteinG * 4 + totals.carbsG * 4 + totals.fatG * 9
           expect(Math.abs(atwater - totals.kcal) / totals.kcal).toBeLessThanOrEqual(0.1)
           // Asnjë porcion bosh; perimet si në plan, mjalti dhe molla jo mbi të; mishi, vezët dhe kosi jo nën 0,4×.
           scaled.forEach((meal, mealIndex) =>
             meal.items.forEach((item, itemIndex) => {
+              expect(item.grams).toBeLessThanOrEqual(350 + 1e-9)
               const from = base[mealIndex].items[itemIndex]
               expect(item.count).toBeGreaterThan(0)
               if (vrullRole(item) === 'fixed') expect(item.count, `${kcal} ${item.food}`).toBe(from.count)

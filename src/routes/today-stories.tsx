@@ -48,7 +48,8 @@ export function TodayStories({ view }: { view: TodayView }) {
   // Faktet e Sot ndjekin stërvitjen e ditës: mënyra dhe ushtrimet e saj.
   const exercises = view.snapshot?.plan.slots.map((slot) => slot.exerciseId).join() ?? ''
   const data = useLocalQuery(() => storiesData(view, monday), [view.date, monday, view.weekCard, view.mode, exercises])
-  if (!data) return null
+  // Vendi mbahet që nga fillimi (V143): rreshti vjen pas leximit dhe nuk duhet të ulë asgjë poshtë.
+  if (!data) return <div aria-hidden className="h-[84px] shrink-0" />
   const { ring, note, fact } = data
   const seen = (story: Story) => void markStorySeen(store, view.date, story.key)
 

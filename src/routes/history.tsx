@@ -41,7 +41,7 @@ import {
   summaryText,
   weekLabel,
 } from './history-format'
-import { dayThemeName, muscleName } from '@/i18n/domain'
+import { muscleName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
 import { cardioLine } from './cardio-format'
 import type { CardioEntry } from '@/data/cardio'
@@ -354,10 +354,11 @@ function PastSessionView({ session }: { session: PastSession }) {
   const openSetId = params.get('seti')
   const exercisesId = useId()
 
-  const title = session.theme ? dayThemeName(t, session.theme) : t('history.workout', { n: session.dayNumber ?? 1 })
   const name = dayNameText(t, session.dayName)
   const label = weekLabel(t, session)
-  const planLine = session.dayNumber && name ? t('history.planLine', { label, n: session.dayNumber, name: name.toLocaleLowerCase(lang) }) : label
+  // V145 (22): emri si kudo tjetër ("Stërvitja 1: gjoks, triceps, pulpa"), jo tema e ditës.
+  const title = session.dayNumber && name ? t('history.sessionTitle', { n: session.dayNumber, name: name.toLocaleLowerCase(lang) }) : t('history.workout', { n: session.dayNumber ?? 1 })
+  const planLine = label
   const duration = session.minutes === null ? null : durationParts(t, session.minutes)
 
   // Ushtrimi me rekordin më të madh hapet si kartë "Rekord i ri" (një në ekran); të tjerët me radhë.

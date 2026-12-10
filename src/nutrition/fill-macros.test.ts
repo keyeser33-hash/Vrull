@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type FillFood, fillMacros, fillTarget } from './fill-macros'
+import { PLAN_POWDER_MAX_SCOOPS } from './my-plan'
 
 // Plotëso makrot (V2-E3-28c, SPEC §0.3h): propozime nga proteina dhe kaloritë që mbeten, pa AI dhe pa rrjet.
 
@@ -28,7 +29,29 @@ const chicken = food('chicken', 'own', 120, 22.5, null)
 const mains = (proposals: ReturnType<typeof fillMacros>['proposals']) => proposals.map((proposal) => proposal.items[0].food.foodId)
 
 describe('fillMacros', () => {
-  it('porcione të besueshme: një ushqim me porcion jo më shumë se 4 herë dhe jo mbi 500 g, jo "13 të bardha vezë"', () => {
+  it('pluhuri i proteinës deri në 2 lugë dhe asnjë ushqim mbi 350 g (V145, 18)', () => {
+    // 88 g proteinë: më parë 4 lugë (110 g pluhur).
+    const { proposals } = fillMacros({ proteinG: 88, kcal: 2000 }, [powder, chicken])
+    for (const proposal of proposals) {
+      for (const item of proposal.items) {
+        expect(item.grams).toBeLessThanOrEqual(350)
+        if (item.food.source === 'supplement') expect(item.count).toBeLessThanOrEqual(2)
+      }
+    }
+    expect(proposals.flatMap((proposal) => proposal.items).some((item) => item.food.foodId === 'powder')).toBe(true)
+  })
+
+  it('edhe pluhuri i planit (lugë, pa suplementin) deri në 2 lugë', () => {
+    const planPowder: FillFood = { ...food('plan-protein', 'plan', 400, 80, 30), unit: 'scoop' }
+    const shake: FillFood = { ...food('plan-shake', 'plan', 400, 80, 30), unit: 'scoopShake' }
+    for (const powderFood of [planPowder, shake]) {
+      const items = fillMacros({ proteinG: 88, kcal: 2000 }, [powderFood]).proposals.flatMap((proposal) => proposal.items)
+      expect(items.length).toBeGreaterThan(0)
+      for (const item of items) expect(item.count).toBeLessThanOrEqual(PLAN_POWDER_MAX_SCOOPS)
+    }
+  })
+
+  it('porcione të besueshme: një ushqim me porcion jo më shumë se 4 herë dhe jo mbi 350 g, jo "13 të bardha vezë"', () => {
     // E bardhë veze: 33 g, 52 kcal dhe 10,9 g proteinë për 100 g (3,6 g për një); gota e qumështit 244 g.
     const whites = food('whites', 'plan', 52, 10.9, 33)
     const milk = food('milk', 'plan', 42, 3.4, 244)
@@ -37,7 +60,7 @@ describe('fillMacros', () => {
     expect(counts.length).toBeGreaterThan(0)
     for (const [, count, grams] of counts) {
       expect(count).toBeLessThanOrEqual(4)
-      expect(grams).toBeLessThanOrEqual(500)
+      expect(grams).toBeLessThanOrEqual(350)
     }
   })
 

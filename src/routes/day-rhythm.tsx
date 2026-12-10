@@ -59,7 +59,8 @@ export function DayRhythm({ view }: { view: TodayView }) {
     return moved === undefined ? point : { ...point, minutes: moved, time: clockText(moved), fraction: fractionOf(moved) }
   }
   const points = rhythm.points.map(shown)
-  const nameOf = (point: RhythmPoint) => (point.kind === 'meal' ? mealName(t, point.id as MealKey) : t('sot.day.session'))
+  const dayMeals = rhythm.points.filter((point) => point.kind === 'meal').map((point) => point.id as MealKey)
+  const nameOf = (point: RhythmPoint) => (point.kind === 'meal' ? mealName(t, point.id as MealKey, dayMeals) : t('sot.day.session'))
 
   const open = (point: RhythmPoint) => {
     if (point.kind === 'meal') navigate(`/ushqimi?vakti=${point.id}`)

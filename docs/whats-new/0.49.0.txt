@@ -1,0 +1,10 @@
+Sot: "Fillo stërvitjen" duket menjëherë, mbi kutinë e AI-së, dhe asgjë nuk kërcen pas hapjes
+Java e parë: stërvitja e ditës së nisjes numërohet te java; ora e kaluar nuk thotë më "sot, 18:00"
+Qëllimet e javës: "60%" del vetëm kur dita numërohet
+Programet: "Si ecën" tregon përsëritjet e çdo faze, nga java e parë te e fundit
+"E bëra, po e shënoj" nis nga synimi i sotëm; Struktura jep të njëjtën kohë si Sot
+Pushimi: "Rekord i ri" nuk e mbulon më rrethin, dhe fakti nuk përsëritet
+Ushqimi: porcione më të arsyeshme (deri në 350 g një ushqim, 2 lugë pluhur), "Mëngjesi" pa numër
+Progresi: "Pa ndryshim" në vend të "0 cm", koha me njësi, emri i seancës njësoj kudo
+Prekje 44 px te Programet dhe Sfidat, Mbyll ditën në dy rreshta, Trupi pa thyerje
+Matjet e trupit: një mik nuk mund të mësojë më datat e matjeve të tua

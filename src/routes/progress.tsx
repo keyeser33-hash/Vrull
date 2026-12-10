@@ -64,7 +64,9 @@ const atNoon = (date: string) => new Date(`${date}T12:00:00`)
 /** "1 nëntor" / "1 November". */
 const dayText = ({ fmt }: I18n, date: string) => fmt.date(atNoon(date), { weekday: false })
 const changeText = (i18n: I18n, metric: Metric, change: { delta: number; from: { date: string } }) =>
-  i18n.t('progress.changeFrom', { delta: deltaText(i18n, metric, change.delta), date: dayText(i18n, change.from.date) })
+  round1(change.delta) === 0
+    ? i18n.t('progress.noChangeFrom', { date: dayText(i18n, change.from.date) })
+    : i18n.t('progress.changeFrom', { delta: deltaText(i18n, metric, change.delta), date: dayText(i18n, change.from.date) })
 
 type Snapshot = Awaited<ReturnType<typeof trainingSnapshot>>
 /** Java e programit për stërvitjen e radhës ("Faza 1 · Java 2"), në gjuhën e app-it. */

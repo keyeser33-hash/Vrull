@@ -116,9 +116,6 @@ export function summaryCaption(i18n: Pick<I18n, 't' | 'fmt'>, summary: Pick<Week
 export const metGoals = (summary: Pick<WeekSummary, 'goals'>) =>
   [summary.goals.training.met === true, !!summary.goals.food?.met, !!summary.goals.water?.met].filter(Boolean).length
 
-/** "4:06": koha e seancave në orë dhe minuta. */
-export const hoursText = (minutes: number) => `${Math.floor(minutes / 60)}:${String(Math.round(minutes % 60)).padStart(2, '0')}`
-
 /** "+2,5 kg" / "−1,1 lb": një ndryshim peshe nga kg në njësinë e zgjedhur (V115), me shenjë dhe njësinë. */
 export function signedWeightText({ fmt }: Pick<I18n, 'fmt'>, kg: number, unit: WeightUnit): string {
   const rounded = Math.round(fromKg(kg, unit) * 10) / 10

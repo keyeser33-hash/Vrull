@@ -23,6 +23,12 @@ describe('emrat e ushqimit', () => {
     expect(mealName(sq, 'snack_am')).toBe('Snack paradite')
     expect(mealName(en, 'snack_am')).toBe('Morning snack')
     expect(mealName(en, 'post_workout')).toBe('Post-workout')
+    // V145 (21): pa numër kur plani ka vetëm një mëngjes; me dy, numrat mbeten.
+    expect(mealName(sq, 'breakfast_1', ['breakfast_1', 'lunch', 'dinner'])).toBe('Mëngjesi')
+    expect(mealName(en, 'breakfast_1', [{ meal: 'breakfast_1' }, { meal: 'lunch' }])).toBe('Breakfast')
+    expect(mealName(sq, 'breakfast_1', ['breakfast_1', 'breakfast_2', 'lunch'])).toBe('Mëngjesi 1')
+    expect(mealName(en, 'breakfast_2', ['breakfast_1', 'breakfast_2'])).toBe('Breakfast 2')
+    expect(mealName(sq, 'breakfast_1')).toBe('Mëngjesi 1')
   })
 
   it('ushqimet e shabllonit përkthehen kur emri është ende ai i planit; të tjerët mbeten siç janë', () => {

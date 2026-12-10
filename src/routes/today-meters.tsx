@@ -171,7 +171,7 @@ function WaterTile({ date }: { date: string }) {
   const move = (event: PointerEvent) => {
     if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > MOVE_SLOP) cancel()
   }
-  if (!day) return <div aria-hidden className={cn(meterClass, 'min-h-[132px]')} />
+  if (!day) return <div aria-hidden className={cn(meterClass, 'min-h-[95px]')} />
 
   const shownMl = pending && waiting(day.totalMl, pending) ? pending.base + pending.ml : day.totalMl
   const total = litres(fmt, shownMl)

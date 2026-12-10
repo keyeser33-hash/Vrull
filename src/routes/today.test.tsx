@@ -610,6 +610,16 @@ describe('Sot · javën e parë', () => {
     expect(screen.getByRole('link', { name: 'See tomorrow’s workout' })).toBeInTheDocument()
   })
 
+  it('stërvitja e parë sot me orën e kaluar thotë "kur të mundesh", pa orë (V143); edhe në anglisht', async () => {
+    await firstDay(at(8, 11, 18, 30))
+    await renderToday()
+    await screen.findByRole('region', { name: 'Mirë se erdhe' })
+    expect(screen.getByText('Stërvitja e parë: sot, kur të mundesh')).toBeInTheDocument()
+    expect(screen.queryByText(/Stërvitja e parë: sot, 17:15/)).not.toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('First workout: today, whenever you can')).toBeInTheDocument()
+  })
+
   it('ushqimi i shënuar e kryen hapin 3; stërvitja e mbyllur hapin 2; kur kryhen të tre karta ikën', async () => {
     const store = await firstDay(at(8, 11, 9))
     await renderToday()

@@ -39,7 +39,7 @@ export function FoodSetupFields({
               </button>
             ))}
           </div>
-          <p className="text-sm leading-5 text-muted-foreground">{t('foodday.setup.mealsList', { meals: MEAL_SETS[meals].map((meal) => mealName(t, meal)).join(', ') })}</p>
+          <p className="text-sm leading-5 text-muted-foreground">{t('foodday.setup.mealsList', { meals: MEAL_SETS[meals].map((meal) => mealName(t, meal, MEAL_SETS[meals])).join(', ') })}</p>
         </fieldset>
       )}
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">

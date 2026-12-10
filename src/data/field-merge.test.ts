@@ -72,6 +72,27 @@ describe('bashkimi në nivel fushe', () => {
     expect(mergeServerRow(olderEdit, deleted, NOW)).toEqual({ ...deleted, _dirty: CLEAN })
   })
 
+  it('një ndryshim më i ri e kthen rreshtin e fshirë të plotë: fushat e pastruara te serveri marrin vlerat e telefonit (V147)', () => {
+    // Cikli i fshirë në një telefon: data e pastruar (1970-01-01) dhe mbarimi null. Telefoni tjetër, pa internet, ndryshoi vetëm mbarimin.
+    const scrubbed = server({ start_date: '1970-01-01', end_date: null, deleted_at: '2026-12-01T08:10:00.000Z' })
+    const edit = local({ start_date: '2026-11-20', end_date: '2026-11-25' }, ['end_date'], { end_date: '2026-11-24' })
+    const merged = mergeServerRow(edit, scrubbed, NOW, 'cycle_logs')
+    expect(merged).toMatchObject({ start_date: '2026-11-20', end_date: '2026-11-25', deleted_at: null, _dirty: PENDING })
+    expect(merged._changed).toEqual(['end_date', 'start_date', 'deleted_at'])
+    // Fshirja më e re fiton njësoj si më parë.
+    const olderEdit = local({ start_date: '2026-11-20', end_date: '2026-11-25' }, ['end_date'], { end_date: '2026-11-24' }, '2026-12-01T08:05:00.000Z')
+    expect(mergeServerRow(olderEdit, scrubbed, NOW, 'cycle_logs')).toEqual({ ...scrubbed, _dirty: CLEAN })
+  })
+
+  it('rreshti i kthyer nuk e mbishkruan fushën që ndryshoi vetëm telefoni tjetër para fshirjes', () => {
+    // Telefoni A: pesha 80 → 81, pastaj fshirja. Telefoni B, pa internet me bazën 80, ndryshon belin më vonë.
+    const deleted = server({ weight_kg: 81, waist_cm: 84, deleted_at: '2026-12-01T08:10:00.000Z' })
+    const edit = local({ weight_kg: 80, waist_cm: 83 }, ['waist_cm'], { waist_cm: 84 })
+    const merged = mergeServerRow(edit, deleted, NOW, 'body_measurements')
+    expect(merged).toMatchObject({ weight_kg: 81, waist_cm: 83, deleted_at: null })
+    expect(merged._changed).toEqual(['waist_cm', 'deleted_at'])
+  })
+
   it('vlerat e njëjta në formate të ndryshme nuk janë ndryshim', () => {
     expect(sameValue('2026-12-01T08:00:00+00:00', '2026-12-01T08:00:00.000Z')).toBe(true)
     expect(sameValue('07:00:00', '07:00')).toBe(true)

@@ -45,7 +45,7 @@ export function BasketSheet({
   const totals = basketTotals(items)
   const after = { kcal: day.totals.kcal + totals.kcal, proteinG: day.totals.proteinG + totals.proteinG }
   const targets = day.targets
-  const label = mealName(t, meal)
+  const label = mealName(t, meal, day.meals)
   const tracks = [
     { key: 'kcal', value: kcalText(i18n, after.kcal), target: targets ? kcalText(i18n, targets.kcal) : null, unit: 'kcal', ratio: targets ? after.kcal / targets.kcal : 0 },
     { key: 'protein', value: fmt.number(after.proteinG, { maxDigits: 1 }), target: targets ? fmt.number(targets.proteinG, { maxDigits: 0 }) : null, unit: t('foodsearch.basket.proteinUnit'), ratio: targets ? after.proteinG / targets.proteinG : 0 },

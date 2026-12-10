@@ -33,12 +33,12 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
   const [macros, setMacros] = useState(false)
   const [busy, setBusy] = useState(false)
   const [moving, setMoving] = useState(false)
-  const photo = useMealPhoto(day.date, meal.meal)
+  const photo = useMealPhoto(day.date, meal.meal, day.meals)
   const yesterday = useLocalQuery(() => yesterdayMeal(store, day.date, meal.meal), [day.date, meal.meal])
   if (moving) return <MoveMealSheet day={day} meal={meal} onClose={() => setMoving(false)} onMoved={onClose} onToast={onToast} />
-  if (macros) return <QuickMacrosSheet date={day.date} meal={meal} onClose={() => setMacros(false)} onSaved={() => setMacros(false)} />
+  if (macros) return <QuickMacrosSheet date={day.date} meal={meal} plan={day.meals} onClose={() => setMacros(false)} onSaved={() => setMacros(false)} />
 
-  const label = mealName(t, meal.meal)
+  const label = mealName(t, meal.meal, day.meals)
   const planLink = (extra = '') => `/ushqimi/plani?vakti=${meal.meal}${day.dayType === 'rest' ? '&dita=pushimi' : ''}${extra}`
   const planned = meal.status !== 'done' && meal.template.length > 0
   const run = (action: () => Promise<unknown>) => {

@@ -6,6 +6,16 @@ import { jimPlan, jimSwaps, pdfFoodItem, pdfSwaps, roundToPortion, scalePlan, wi
 const TRAINING_MEALS: MealKey[] = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'pre_workout', 'post_workout', 'bedtime']
 const REST_MEALS: MealKey[] = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime']
 
+describe('kufijtë e vaktit (V145, 18)', () => {
+  it('asnjë artikull mbi 350 g dhe pluhuri deri në 2 lugë, edhe kur objektivat janë shumë të larta', () => {
+    const { meals } = scalePlan(jimPlan(TRAINING_MEALS), { kcal: 4500, proteinG: 300, carbsG: 500, fatG: 100 })
+    for (const item of meals.flatMap((meal) => meal.items)) {
+      expect(item.grams).toBeLessThanOrEqual(350 + 1e-9)
+      if (item.unit === 'scoop' || item.unit === 'scoopShake') expect(item.count).toBeLessThanOrEqual(2)
+    }
+  })
+})
+
 describe('Plani im', () => {
   it('ditë stërvitjeje për 2 930 kcal dhe 176 g proteinë: brenda ±5% dhe ±10 g', () => {
     const plan = scalePlan(jimPlan(TRAINING_MEALS), { kcal: 2930, proteinG: 176, carbsG: 379, fatG: 79 })

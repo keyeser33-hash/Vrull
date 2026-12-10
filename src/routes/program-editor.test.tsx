@@ -107,6 +107,11 @@ describe('ndërtuesi i programeve', () => {
     ])
     expect(within(templates).getByText('9 programe')).toBeInTheDocument()
     expect(within(templates).queryByText('Për ty')).not.toBeInTheDocument()
+    // V146 (10): çipat e ditëve 44 px dhe kalojnë në rresht të dytë, jo në rrëshqitje anash.
+    const dayChips = within(screen.getByRole('group', { name: 'Ditë' })).getAllByRole('button')
+    expect(dayChips.map((chip) => chip.textContent).slice(1)).toEqual(['3', '4', '5', '6'])
+    for (const chip of dayChips) expect(chip).toHaveClass('min-h-touch', 'min-w-touch')
+    expect(dayChips[0].parentElement).toHaveClass('flex-wrap')
   })
 
   it('Programet: pas Javës 0 numëruesi është 1 nga 12, në shqip dhe anglisht (V97b)', async () => {

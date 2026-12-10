@@ -79,7 +79,12 @@ export function equipmentName(t: T, equipment: Equipment): string {
 }
 
 /** "Snack paradite" / "Morning snack". */
-export function mealName(t: T, meal: MealKey): string {
+export function mealName(t: T, meal: MealKey, plan?: readonly (MealKey | { meal: MealKey })[]): string {
+  if ((meal === 'breakfast_1' || meal === 'breakfast_2') && plan) {
+    const keys = plan.map((entry) => (typeof entry === 'string' ? entry : entry.meal))
+    // V145 (21): pa numër kur plani ka vetëm një mëngjes.
+    if (keys.filter((key) => key === 'breakfast_1' || key === 'breakfast_2').length <= 1) return t('food.meal.breakfast')
+  }
   return t(`food.meal.${meal}`)
 }
 

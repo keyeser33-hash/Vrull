@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { NetworkError, RemoteError, type Remote } from './sync'
-import type { Row } from './tables'
+import type { Row, TableName } from './tables'
 
 // Përshtatja e Supabase (PostgREST) me ndërfaqen Remote të sinkronizimit.
 // Gabimet ndahen në tri lloje, sepse sinkronizimi sillet ndryshe me secilin:
@@ -44,6 +44,10 @@ async function insertProducts(client: SupabaseClient, rows: Row[]): Promise<Row[
   return accepted
 }
 
+// V147: çelësi i matjeve është (user_id, id), që një mik të mos e mësojë datën e një matjeje nga konflikti i id-së natyrore
+// (llogaria + data). Indeksi `body_measurements_user_id_id` (migrimi 20261212090000) e lejon këtë që para se çelësi kryesor të ndryshojë.
+export const CONFLICT_TARGET: Partial<Record<TableName, string>> = { body_measurements: 'user_id,id' }
+
 export function createSupabaseRemote(client: SupabaseClient): Remote {
   return {
     async upsert(table, rows) {
@@ -51,7 +55,7 @@ export function createSupabaseRemote(client: SupabaseClient): Remote {
       // defaultToNull: false, që një kolonë që mungon në rresht të marrë vlerën e parazgjedhur të skemës.
       const { data, error, status } = await client
         .from(table)
-        .upsert(rows, { onConflict: 'id', defaultToNull: false })
+        .upsert(rows, { onConflict: CONFLICT_TARGET[table] ?? 'id', defaultToNull: false })
         .select()
       if (error) fail(error, status)
       return (data ?? []) as Row[]

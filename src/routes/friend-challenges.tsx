@@ -118,16 +118,16 @@ export function FriendChallengesPage() {
           <div className="grid grid-cols-2 gap-2">
             {CHALLENGE_KINDS.map((value) => (
               <Button key={value} variant={kind === value ? 'secondary' : 'outline'} aria-pressed={kind === value} className="h-auto min-h-touch px-2 py-2 text-[13px] leading-tight whitespace-normal normal-case" onClick={() => setKind(value)}>
-                {t(`friends.challenge.unit.${value}`)}
+                {t(`friends.pick.kind.${value}`)}
               </Button>
             ))}
           </div>
         </div>
         <div role="group" aria-label={t('friends.pick.ownTarget')} className="flex flex-col gap-2">
           <span className="type-label text-muted-foreground">{t('friends.pick.ownTarget')}</span>
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1.5">
             {[1, 2, 3, 4, 5, 6, 7].map((value) => (
-              <Button key={value} variant={target === value ? 'secondary' : 'outline'} aria-pressed={target === value} className="px-0 tabular-nums" onClick={() => setTarget(value)}>
+              <Button key={value} variant={target === value ? 'secondary' : 'outline'} aria-pressed={target === value} className="min-h-touch min-w-touch px-0 tabular-nums" onClick={() => setTarget(value)}>
                 {value}
               </Button>
             ))}

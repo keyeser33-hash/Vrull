@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/icons'
 import { store } from '@/data/app-data'
 import { workoutKey } from '@/data/lighter-day'
 import { revertToday, swapToday } from '@/data/session-swap'
-import { exerciseFromLibrary, type ExerciseRecord, replaceExerciseForBlock, type SetRecord, type TrainingSnapshot } from '@/data/training'
+import { exerciseFromLibrary, type ExerciseRecord, replaceExerciseForBlock, type SetRecord, swapExerciseToday, type TrainingSnapshot } from '@/data/training'
 import { readTrainingProfile } from '@/data/training-profile'
 import { equipmentName, programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -339,8 +339,10 @@ export function ChangeExerciseSheet({
   }
   const pick = (item: LibraryExercise) =>
     run(async () => {
+      // "Vetëm sot": ushtrimi hyn te `exercises` para setit të parë (V144).
+      if (today && scope === 'today') return swapExerciseToday(store, { ...today, library: item })
       const exerciseId = await exerciseFromLibrary(store, item)
-      if (!today || scope === 'block') await replaceExerciseForBlock(store, { plan: programPlan, slotId: slot.slotId, exerciseId })
+      await replaceExerciseForBlock(store, { plan: programPlan, slotId: slot.slotId, exerciseId })
       // Pas "Për gjithë fazën" ushtrimi i sotëm është ai i programit: ndërrimi i mëparshëm i sotëm largohet.
       if (today) await swapToday(store, { ...today, exerciseId })
     })

@@ -100,6 +100,25 @@ describe('"Vetëm sot" te seanca (V111)', () => {
     expect(screen.queryByText('Vetëm sot')).not.toBeInTheDocument()
   })
 
+  it('ushtrimi i zgjedhur "Vetëm sot" ekziston te tabela exercises para setit të parë (V144)', async () => {
+    const user = userEvent.setup()
+    await renderSession()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
+    const sheet = await openChange(user, { list: /^Ushtrimet e seancës/, listTitle: 'Ushtrimet e sotme', change: 'Ndrysho ushtrimin' })
+    await user.click(await within(within(sheet).getByRole('region', { name: 'Alternativa për të njëjtin muskul' })).findByRole('button', { name: /^Dumbbell Bench Press/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dumbbell Bench Press' })).toBeInTheDocument()
+    const rows = await data.db.exercises.toArray()
+    const chosen = rows.filter((row) => row.name === 'Dumbbell Bench Press' && !row.deleted_at)
+    expect(chosen).toHaveLength(1)
+    const { trainingSnapshot, saveSet } = await import('@/data/training')
+    const snapshot = (await trainingSnapshot(data.store))!
+    const slot = snapshot.plan.slots[0]
+    expect(slot.exerciseId).toBe(chosen[0].id)
+    await saveSet(data.store, { sessionId: snapshot.session!.id, slot, setNumber: 1, weightKg: 20, reps: 10 })
+    const [log] = await data.db.set_logs.toArray()
+    expect(rows.some((row) => row.id === log.exercise_id)).toBe(true)
+  })
+
   it('"Për gjithë fazën" ndryshon programin, pa etiketën; edhe anglisht', async () => {
     language.set('en')
     const user = userEvent.setup()

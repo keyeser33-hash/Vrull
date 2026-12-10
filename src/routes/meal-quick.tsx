@@ -17,7 +17,7 @@ const parse = (value: string) => {
 }
 
 /** Makrot e shpejta (bordi V22-Makrot): emri, kaloritë dhe makrot; kaloritë e shkruara ruhen. */
-export function QuickMacrosSheet({ date, meal, onClose, onSaved }: { date: string; meal: MealSlot; onClose: () => void; onSaved: () => void }) {
+export function QuickMacrosSheet({ date, meal, plan, onClose, onSaved }: { date: string; meal: MealSlot; plan?: readonly MealSlot[]; onClose: () => void; onSaved: () => void }) {
   const { t, fmt } = useI18n()
   const ids = { name: useId(), kcal: useId(), protein: useId(), carbs: useId(), fat: useId() }
   const [fields, setFields] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '' })
@@ -27,7 +27,7 @@ export function QuickMacrosSheet({ date, meal, onClose, onSaved }: { date: strin
   const anyMacro = [fields.protein, fields.carbs, fields.fat].some((value) => parse(value) !== null)
   const result = quickMacrosKcal(values)
   const valid = (values.kcal !== null && values.kcal > 0) || (anyMacro && result.fromMacros > 0)
-  const mealLabel = mealName(t, meal.meal)
+  const mealLabel = mealName(t, meal.meal, plan)
   const numbers = { protein: fmt.number(values.proteinG), carbs: fmt.number(values.carbsG), fat: fmt.number(values.fatG) }
   const set = (key: keyof typeof fields) => (event: ChangeEvent<HTMLInputElement>) => setFields({ ...fields, [key]: event.target.value })
   async function save(event?: FormEvent) {

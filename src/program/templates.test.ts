@@ -181,6 +181,16 @@ describe('programet sipas nivelit (V101)', () => {
     }
   })
 
+  it('"Si ecën" i Shortcut to Size: Java 0 një interval, fazat 12–15 → 3–5 (V144)', () => {
+    const outline = blockOutline(templateById('shortcut_to_size'))
+    expect(outline.map((block) => [block.name, block.reps, block.lastReps])).toEqual([
+      ['Java 0', { min: 12, max: 15 }, undefined],
+      ['Faza 1', { min: 12, max: 15 }, { min: 3, max: 5 }],
+      ['Faza 2', { min: 12, max: 15 }, { min: 3, max: 5 }],
+      ['Faza 3', { min: 12, max: 15 }, { min: 3, max: 5 }],
+    ])
+  })
+
   it('të avancuarit: Vëllimi 8–10, Forca 5–7, Kulmi 3–5 · RIR 1 te ushtrimi kryesor me shufër; Ulja me gjysmën e seteve dhe RIR 4', () => {
     expect(blockOutline(templateById('ppl_periodized_6'))).toEqual([
       { name: 'volume', weeks: 4, reps: { min: 8, max: 10 }, rir: 2 },

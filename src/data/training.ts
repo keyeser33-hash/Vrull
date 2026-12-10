@@ -678,6 +678,21 @@ export async function exerciseFromLibrary(store: LocalStore, library: LibraryExe
 }
 
 /**
+ * "Vetëm sot" (V111, V144): ushtrimi i zgjedhur zë vendin e slotit për seancën e hapur. Ushtrimi i bibliotekës shtohet te
+ * `exercises` para se të ruhet ndërrimi (si te editori, `exerciseFromLibrary`), që `set_logs.exercise_id` të tregojë gjithmonë
+ * një rresht që ekziston (çelës i huaj te serveri); një id që s'është te `exercises` refuzohet. Kthen id-në e ushtrimit.
+ */
+export async function swapExerciseToday(
+  store: LocalStore,
+  change: { sessionId: string; workout: string; slotId: string } & ({ exerciseId: string } | { library: LibraryExercise }),
+): Promise<string> {
+  const exerciseId = 'library' in change ? await exerciseFromLibrary(store, change.library) : change.exerciseId
+  if (!(await store.get('exercises', exerciseId))) throw new Error('Ushtrimi i zgjedhur nuk është te ushtrimet e përdoruesit.')
+  await swapToday(store, { sessionId: change.sessionId, workout: change.workout, slotId: change.slotId, exerciseId })
+  return exerciseId
+}
+
+/**
  * "Ndrysho ushtrimin për këtë fazë" (§6): ushtrimi i ri zë vendin e të tanishmit në çdo javë të
  * bllokut ku sloti e ka këtë ushtrim. Blloqet e tjera dhe seancat e kaluara nuk ndryshojnë.
  */

@@ -121,7 +121,7 @@ function Detail({ template }: { template: ProgramTemplate }) {
           {blockOutline(template).map((block, index) => (
             <li key={`${block.name}-${index}`} className="flex flex-col rounded-lg bg-surface-2 px-2.5 py-2">
               <span className="type-body-strong text-sm">{`${blockName(block.name)} · ${t('builder.count.weeks', { count: block.weeks })}`}</span>
-              {block.reps ? <span className="type-caption text-muted-foreground tabular-nums">{t('programs.detail.reps', { range: repsRange(fmt, block.reps) })}</span> : null}
+              {block.reps ? <span className="type-caption text-muted-foreground tabular-nums">{t('programs.detail.reps', { range: block.lastReps ? `${repsRange(fmt, block.reps)} → ${repsRange(fmt, block.lastReps)}` : repsRange(fmt, block.reps) })}</span> : null}
             </li>
           ))}
         </ul>
@@ -186,9 +186,11 @@ function Detail({ template }: { template: ProgramTemplate }) {
         <Button variant="primary" size="xl" disabled={busy || info === undefined} onClick={() => (isActive ? navigate('/programi') : void start())}>
           {isActive ? t('programs.detail.open') : t('programs.detail.start')}
         </Button>
-        <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => void adapt()}>
-          {t('programs.detail.adapt')}
-        </Button>
+        {isActive ? null : (
+          <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => void adapt()}>
+            {t('programs.detail.adapt')}
+          </Button>
+        )}
       </div>
 
       {(sheet === 'ndrysho' || sheet === 'ditet') && active ? (

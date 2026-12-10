@@ -117,6 +117,14 @@ describe('"A e dije?" gjatë pushimit', () => {
     expect((await restFact(context.store, '2026-11-03', 'Bench Press'))!.fact.id).toBe('bench-press-2')
   })
 
+  it('nuk përsërit faktin që Sot tregoi po atë ditë: zgjidhet tjetri i ushtrimit (V144)', async () => {
+    const context = await setup()
+    await markFactSeen(context.store, 'today', '2026-11-02', 'bench-press-1')
+    expect((await restFact(context.store, '2026-11-02', 'Bench Press'))!.fact.id).toBe('bench-press-2')
+    // Një ditë tjetër Sot nuk e kufizon pushimin.
+    expect((await restFact(context.store, '2026-11-03', 'Bench Press'))!.fact.id).toBe('bench-press-1')
+  })
+
   it('një rresht i fshirë për atë ditë dhe vend kthehet (revive), pa një rresht të dytë', async () => {
     const context = await setup()
     await markFactSeen(context.store, 'rest', '2026-11-02', 'bench-press-1')

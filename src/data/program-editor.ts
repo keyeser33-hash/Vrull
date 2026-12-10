@@ -1,5 +1,6 @@
 import { localDate, localDay, shiftDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
+import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
 import { type LibraryExercise, loadLibrary, muscleKeys } from '@/program/library'
 import { type Scope, slotRules, type SlotRules } from '@/program/rules'
@@ -780,6 +781,10 @@ export interface ProgramEditorView {
   startsOn: string
   /** Çfarë vlen për slotin në një nivel dhe nga vjen. */
   rules: (slotId: string, scope: RuleScope) => SlotRules
+  /** Blloku dhe java e tanishme e programit (treguesi); pa tregues ose kur ka mbaruar, blloku i parë dhe java 1 (V144). */
+  current: { blockId: string; week: number }
+  /** Kohëzgjatja e një dite në javën e tanishme, e njëjta llogari si te Sot dhe Programi (V144). */
+  dayMinutes: (dayId: string) => number
   /** Plani i një dite në një bllok dhe javë, për shikimin paraprak. */
   plan: (blockId: string, week: number, dayId: string) => SessionPlan
 }
@@ -792,6 +797,11 @@ export async function programEditor(store: LocalStore, programId: string): Promi
   const startsOn = startedAt ? mondayOf(localDay(String(startedAt))) : mondayOf(shiftDate(today, 6))
   const { engine, exercises } = model
   const order = <T extends { position: number }>(list: T[]) => [...list].sort((a, b) => a.position - b.position)
+  const blocks = order(engine.blocks)
+  const [state] = states
+  const at = state && !state.completed_at ? blocks.find((block) => block.id === state.block_id) : undefined
+  const current = at ? { blockId: at.id, week: Math.min(Math.max(Number(state.week), 1), at.weeks) } : { blockId: blocks[0].id, week: 1 }
+  const plan = (blockId: string, week: number, dayId: string) => planSession(engine, { run: 1, blockId, week, dayId, completed: false })
   return {
     id: programId,
     name: String(model.row.name),
@@ -801,7 +811,7 @@ export async function programEditor(store: LocalStore, programId: string): Promi
     progression: engine.progression ?? null,
     engine,
     exercises,
-    blocks: order(engine.blocks),
+    blocks,
     days: order(engine.days).map((day, index) => ({
       id: day.id,
       number: index + 1,
@@ -818,6 +828,8 @@ export async function programEditor(store: LocalStore, programId: string): Promi
     })),
     startsOn,
     rules: (slotId, scope) => slotRules(engine, slotId, scope),
-    plan: (blockId, week, dayId) => planSession(engine, { run: 1, blockId, week, dayId, completed: false }),
+    current,
+    dayMinutes: (dayId) => workoutMinutes(plan(current.blockId, current.week, dayId).slots),
+    plan,
   }
 }

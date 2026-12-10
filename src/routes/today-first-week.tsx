@@ -67,7 +67,7 @@ function Card({ card }: { card: FirstWeek }) {
     {
       n: 2,
       done: card.steps.workout,
-      title: card.steps.workout ? t('mytraining.first.workoutDone') : workout ? t('mytraining.first.workout', { when: when(workout.when), time: workout.time }) : t('mytraining.first.workoutPlain'),
+      title: card.steps.workout ? t('mytraining.first.workoutDone') : workout ? (workout.when.kind === 'today' && workout.when.late ? t('mytraining.first.workoutLate') : t('mytraining.first.workout', { when: when(workout.when), time: workout.time })) : t('mytraining.first.workoutPlain'),
       detail:
         workout && !card.steps.workout
           ? t('mytraining.first.workoutMeta', {

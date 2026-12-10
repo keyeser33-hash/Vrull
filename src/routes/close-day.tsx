@@ -110,7 +110,7 @@ function MealCard({ day, meal, hasYesterday }: { day: NutritionDay; meal: MealSl
   const i18n = useI18n()
   const { t } = i18n
   const [busy, setBusy] = useState(false)
-  const name = mealName(t, meal.meal)
+  const name = mealName(t, meal.meal, day.meals)
   const plan = meal.template.map((line) => foodName(t, { name: line.name, sourceId: line.sourceId })).join(', ')
   const run = (action: () => Promise<unknown>) => {
     setBusy(true)
@@ -122,7 +122,7 @@ function MealCard({ day, meal, hasYesterday }: { day: NutritionDay; meal: MealSl
       : meal.status === 'skipped'
         ? t('foodday.skipped')
         : t('foodday.close.unlogged')
-  const action = 'h-11 min-w-0 px-1 font-text text-[13px] leading-none font-semibold normal-case tracking-normal'
+  const action = 'h-11 min-w-0 px-3 font-text text-[13px] leading-none font-semibold normal-case tracking-normal'
   return (
     <li className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-lg p-3.5')}>
       <div className="flex items-baseline justify-between gap-2">
@@ -141,7 +141,7 @@ function MealCard({ day, meal, hasYesterday }: { day: NutritionDay; meal: MealSl
           {t('foodday.unskip')}
         </Button>
       ) : (
-        <div className={cn('grid gap-1.5', day.isToday ? 'grid-cols-4' : 'grid-cols-3')}>
+        <div className="grid grid-cols-2 gap-1.5">
           <Button variant="secondary" aria-label={t('foodday.asPlanFor', { meal: name })} disabled={busy || meal.template.length === 0} className={action} onClick={() => run(() => logWithUndo(store, day.date, meal.meal, () => logTemplateMeal(store, day.date, meal.meal)))}>
             {t('food.quick.plan')}
           </Button>

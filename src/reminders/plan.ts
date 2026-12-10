@@ -273,7 +273,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const withSupplements = input.toggles.supplements && !smart?.muted.supplements
     const myPlan = smart?.plan[training ? 'training' : 'rest']
     const candidates: (Omit<Reminder, 'id'> & { priority: number })[] = []
-    for (const { meal, minutes } of mealSchedule({ wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.workoutMinutes, plan })) {
+    const dayMeals = mealSchedule({ wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.workoutMinutes, plan })
+    for (const { meal, minutes } of dayMeals) {
       // Minutat e ditës: një vakt pas mesnate bie të nesërmen kalendarike, por i përket kësaj dite (V46).
       const mealAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes)
       const mealKey = `${date}|${meal}`
@@ -292,7 +293,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       if (meals && foods.length > 0 && !mealLogged) {
         const withFoods = supplements.length > 0 ? t('reminders.notify.mealWith', { foods: sentence(foods), supplements: supplements.map(lower).join(', ') }) : sentence(foods)
         const body = waterLeft ? t('reminders.notify.mealWater', { text: withFoods }) : withFoods
-        const name = mealName(t, meal)
+        const name = mealName(t, meal, dayMeals)
         candidates.push({
           at: notifyAt,
           title: lead > 0 ? t('reminders.notify.mealAt', { meal: name, time: fmt.time(mealAt) }) : name,
@@ -319,7 +320,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       } else if (supplements.length > 0) {
         candidates.push({
           at: notifyAt,
-          title: t('reminders.notify.supplements', { meal: mealName(t, meal) }),
+          title: t('reminders.notify.supplements', { meal: mealName(t, meal, dayMeals) }),
           body: supplements.join(', '),
           kind: 'supplements',
           priority,

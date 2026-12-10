@@ -10,6 +10,7 @@ import type { Messages, TranslationOf } from '../translate'
 
 export const sq = {
   // Vaktet e orarit (`MealKey`, SPEC §9).
+  'food.meal.breakfast': 'Mëngjesi',
   'food.meal.breakfast_1': 'Mëngjesi 1',
   'food.meal.breakfast_2': 'Mëngjesi 2',
   'food.meal.snack_am': 'Snack paradite',
@@ -528,6 +529,7 @@ export const sq = {
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
+  'food.meal.breakfast': 'Breakfast',
   'food.meal.breakfast_1': 'Breakfast 1',
   'food.meal.breakfast_2': 'Breakfast 2',
   'food.meal.snack_am': 'Morning snack',

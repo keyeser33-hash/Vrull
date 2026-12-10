@@ -27,7 +27,19 @@ export interface BannerRecord {
   record: SetRecordResult
 }
 
-export function RecordBanner({ banner, onDone }: { banner: BannerRecord | null; onDone: () => void }) {
+/**
+ * `inline` (pushimi, V144): banderola zë vendin e vet poshtë rrethit të pushimit, në rrjedhën e faqes, brenda një kutie
+ * me `overflow-hidden` që e pret rrëshqitjen; asnjë pjesë e rrethit nuk mbulohet. Pa të, mbetet e fiksuar lart.
+ */
+export function RecordBanner({ banner, onDone, inline = false }: { banner: BannerRecord | null; onDone: () => void; inline?: boolean }) {
+  if (inline) {
+    // Zona e gjallë mbetet gjithmonë; bosh nuk zë vend (`empty:hidden`, pa boshllëk të rreshtit).
+    return (
+      <div role="status" className="-mx-3 shrink-0 overflow-hidden empty:hidden">
+        {banner ? <BannerCard key={banner.id} banner={banner} onDone={onDone} /> : null}
+      </div>
+    )
+  }
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 top-0 z-[35] pt-[calc(var(--safe-top)+10px)]">
       {banner ? <BannerCard key={banner.id} banner={banner} onDone={onDone} /> : null}

@@ -65,9 +65,9 @@ export function NutritionPage() {
   }, [now.getTime(), asked])
   // Pas shtimit nga shporta (Shto ushqim) vjen `location.state.added`: njoftimi "U shtua te <vakti>" me "Zhbëj", që heq regjistrimet.
   useEffect(() => {
-    const added = (location.state as { added?: { meal: MealKey; kcal: number; ids: string[] } } | null)?.added
+    const added = (location.state as { added?: { meal: MealKey; plan?: MealKey[]; kcal: number; ids: string[] } } | null)?.added
     if (!added) return
-    show(t('foodday.added', { meal: mealName(t, added.meal), kcal: added.kcal }), async () => {
+    show(t('foodday.added', { meal: mealName(t, added.meal, added.plan), kcal: added.kcal }), async () => {
       for (const id of added.ids) await removeDiaryEntry(store, id)
     })
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
