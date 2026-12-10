@@ -14,7 +14,7 @@ import { atNoon, capitalize, goalCells, metGoals, signedWeightText, summaryCapti
 import { BackButton } from '@/components/layout/page'
 import { GoalSegments } from './week-parts'
 import { spokenDuration } from './session-format'
-import { durationText } from './history-format'
+import { durationParts } from './history-format'
 import { achievementName, achievementRule } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
 import { shiftDate } from '@/lib/calendar'
@@ -125,7 +125,8 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
           <Stat label={t('week.summary.sets')} value={fmt.number(training.workSets)} />
           <Stat
             label={t('week.summary.time')}
-            value={durationText(t, Math.round(training.minutes))}
+            value={durationParts(t, Math.round(training.minutes)).value}
+            unit={durationParts(t, Math.round(training.minutes)).unit}
             spoken={spokenDuration(Math.round(training.minutes) * 60, t)}
           />
           <Stat label={t('week.summary.records')} value={fmt.number(training.records.count)} />
@@ -164,12 +165,14 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
   )
 }
 
-function Stat({ label, value, spoken }: { label: string; value: string; spoken?: string }) {
+function Stat({ label, value, unit, spoken }: { label: string; value: string; unit?: string; spoken?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <dt className="text-[13px] leading-[1.35] text-muted-foreground">{label}</dt>
-      <dd className="m-0 font-display text-[34px] leading-none font-extrabold tabular-nums" aria-label={spoken}>
+      <dd className="m-0 font-display text-[34px] leading-none font-extrabold whitespace-nowrap tabular-nums" aria-label={spoken}>
         {value}
+        {/* Njësia e vogël pranë numrit, si te Historiku ("1:35 orë"), që të mos thyhet në rresht të dytë. */}
+        {unit ? <span className="ml-1 font-text text-sm font-semibold text-muted-foreground">{unit}</span> : null}
       </dd>
     </div>
   )

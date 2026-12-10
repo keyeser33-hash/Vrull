@@ -79,7 +79,7 @@ describe('Përmbledhja e javës', () => {
     const training = screen.getByRole('region', { name: 'Stërvitja' })
     // Katër seanca 66 minuta: 4:24; setet e punës: 1 + 1 + 1 + 4.
     expect(within(training).getByText('Setet').nextSibling).toHaveTextContent('7')
-    expect(within(training).getByText('Koha').nextSibling).toHaveTextContent('4:24 orë')
+    expect(within(training).getByText('Koha').nextSibling).toHaveTextContent('4:24orë')
     expect(within(training).getByRole('list', { name: 'Rekordet e javës' })).toHaveTextContent(/^Bench Presse1RM .+\skg · \+\d+,\d\skg$/)
 
     const food = screen.getByRole('region', { name: 'Ushqimi, uji, pesha' })
@@ -140,7 +140,7 @@ describe('Përmbledhja e javës', () => {
     // Java 19–25 tetor: vetëm seanca e së dielës, 66 minuta.
     await renderAt('/progresi/java/2026-10-19')
     const time = async (label: string) => within(await screen.findByRole('region', { name: label === 'Koha' ? 'Stërvitja' : 'Training' })).getByText(label).nextSibling
-    expect(await time('Koha')).toHaveTextContent('1:06 orë')
+    expect(await time('Koha')).toHaveTextContent('1:06orë')
     expect(await time('Koha')).toHaveAttribute('aria-label', '1 orë e 6 minuta')
     act(() => language.set('en'))
     expect(await time('Time')).toHaveAttribute('aria-label', '1 hour 6 minutes')
