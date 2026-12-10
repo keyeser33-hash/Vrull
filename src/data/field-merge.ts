@@ -158,8 +158,15 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
   // (deleted_at mbetet i telefonit); një fshirje më e re i hedh ndryshimet e telefonit.
   const deletedThere = (server.deleted_at ?? null) !== null && (local.deleted_at ?? null) === null
   if (deletedThere && kept.length > 0) {
-    if (localNewer) kept.push('deleted_at')
-    else kept.length = 0
+    if (localNewer) {
+      // Rreshti kthehet i plotë (V147): fushat që fshirja i pastroi te serveri (p.sh. datat e ciklit) marrin vlerat e telefonit,
+      // që rreshti i kthyer të mos bjerë te CHECK-u.
+      for (const key of Object.keys(local)) {
+        if (!tracked(key) || key === 'deleted_at' || kept.some((k) => split(k)[0] === key)) continue
+        if (!sameValue(read(local, key), read(server, key))) kept.push(key)
+      }
+      kept.push('deleted_at')
+    } else kept.length = 0
   }
   const merged = withoutLocal(server) as LocalRow
   if (kept.length === 0) return { ...merged, _dirty: CLEAN }

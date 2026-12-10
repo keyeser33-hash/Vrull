@@ -72,6 +72,18 @@ describe('bashkimi në nivel fushe', () => {
     expect(mergeServerRow(olderEdit, deleted, NOW)).toEqual({ ...deleted, _dirty: CLEAN })
   })
 
+  it('një ndryshim më i ri e kthen rreshtin e fshirë të plotë: fushat e pastruara te serveri marrin vlerat e telefonit (V147)', () => {
+    // Cikli i fshirë në një telefon: data e pastruar (1970-01-01) dhe mbarimi null. Telefoni tjetër, pa internet, ndryshoi vetëm mbarimin.
+    const scrubbed = server({ start_date: '1970-01-01', end_date: null, deleted_at: '2026-12-01T08:10:00.000Z' })
+    const edit = local({ start_date: '2026-11-20', end_date: '2026-11-25' }, ['end_date'], { end_date: '2026-11-24' })
+    const merged = mergeServerRow(edit, scrubbed, NOW)
+    expect(merged).toMatchObject({ start_date: '2026-11-20', end_date: '2026-11-25', deleted_at: null, _dirty: PENDING })
+    expect(merged._changed).toEqual(['end_date', 'start_date', 'deleted_at'])
+    // Fshirja më e re fiton njësoj si më parë.
+    const olderEdit = local({ start_date: '2026-11-20', end_date: '2026-11-25' }, ['end_date'], { end_date: '2026-11-24' }, '2026-12-01T08:05:00.000Z')
+    expect(mergeServerRow(olderEdit, scrubbed, NOW)).toEqual({ ...scrubbed, _dirty: CLEAN })
+  })
+
   it('vlerat e njëjta në formate të ndryshme nuk janë ndryshim', () => {
     expect(sameValue('2026-12-01T08:00:00+00:00', '2026-12-01T08:00:00.000Z')).toBe(true)
     expect(sameValue('07:00:00', '07:00')).toBe(true)

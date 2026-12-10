@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createSupabaseRemote } from './remote-supabase'
+import { CONFLICT_TARGET, createSupabaseRemote } from './remote-supabase'
 import { RemoteError } from './sync'
 import type { Row } from './tables'
 
@@ -98,6 +98,26 @@ describe('sinkronizimi i produkteve të grupit', () => {
     expect(calls[0].method).toBe('upsert')
     await createSupabaseRemote(client).pull('water_logs', null, 10)
     expect(calls.findLast((call) => call.method === 'select')?.args[0]).toBe('*')
+  })
+
+  it('matjet shkruhen me çelësin (user_id, id), të tjerat me id (V147)', async () => {
+    const { client, calls } = fakeClient()
+    await createSupabaseRemote(client).upsert('body_measurements', [{ id: 'm1', user_id: 'u1' } as unknown as Row])
+    await createSupabaseRemote(client).upsert('water_logs', [{ id: 'w1' } as unknown as Row])
+    const upserts = calls.filter((call) => call.method === 'upsert')
+    expect(upserts.map((call) => [call.table, (call.args[1] as { onConflict: string }).onConflict])).toEqual([
+      ['body_measurements', 'user_id,id'],
+      ['water_logs', 'id'],
+    ])
+  })
+
+  it('çdo çelës konflikti përveç id-së ka kufizimin e vet unik ose çelësin kryesor te migrimet', () => {
+    const migrations = import.meta.glob<string>('../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true })
+    const sql = Object.values(migrations).join('\n')
+    for (const [table, target] of Object.entries(CONFLICT_TARGET)) {
+      const columns = target!.split(',').join(', ')
+      expect(sql, table).toMatch(new RegExp(`alter table public\\.${table}\\s+add constraint \\w+ (unique|primary key) \\(${columns}\\)`))
+    }
   })
 })
 
