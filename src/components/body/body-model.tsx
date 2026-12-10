@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/icons'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { modelHint } from '@/lib/model-hint'
-import { addGround, addLights, type BodyMeshes, boxOf, disposeScene, loadBody, paintMuscles, setAuraView, shapeMuscles, sidePoints } from './body-scene'
+import { addGround, addLights, type BodyMeshes, boxOf, disposeScene, loadBody, paintMuscles, paintTransition, setAuraView, shapeMuscles, sidePoints } from './body-scene'
 import { ViewRail } from './view-rail'
 
 // Modeli 3D i trupit (SPEC §11, TH-05, TH-19, V2-E1-14, V53). Zvarritja anash e rrotullon, dy gishta e
@@ -166,6 +166,8 @@ export default function BodyModel({
     let focusSides: THREE.Vector3[] = []
     let hadFocus = false
     let frame = 0
+    // Kalimi i ngjyrosjes (V142): muskuli i prekur ndizet butë; ngjyrosja e parë vendoset menjëherë.
+    let painter: ReturnType<typeof paintTransition> | null = null
     // Lëvizje e reduktuar (DESIGN.md › Lëvizja): kamera shkon te vendi pa animacion.
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
@@ -231,6 +233,7 @@ export default function BodyModel({
         if (Math.abs(target[field] - view[field]) < 0.002) view[field] = target[field]
         else moving = true
       }
+      if (painter?.step(performance.now())) moving = true
       place()
       renderer.render(scene, camera)
       if (moving) frame = requestAnimationFrame(animate)
@@ -381,7 +384,8 @@ export default function BodyModel({
         place()
         api.current = {
           repaint(next, focused, ghosts, shade) {
-            paintMuscles(element, loaded, next, shade ? focused : null, ghosts)
+            painter ??= paintTransition(loaded, still)
+            painter.paint(() => paintMuscles(element, loaded, next, shade ? focused : null, ghosts), performance.now())
             schedule()
           },
           reshape(scales) {

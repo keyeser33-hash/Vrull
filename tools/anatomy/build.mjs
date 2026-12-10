@@ -7,6 +7,9 @@
 // me BodyParts3D_3.0_obj_99.zip dhe parts_list_e.txt.
 // Licenca e GLB-së: public/anatomy/LICENSE.txt (CC BY-SA 2.1 Japan, sepse përmban pjesë nga 3.0).
 // Një pjesë, fqinj ose lëkurë që mungon e ndal build-in: GLB-ja nuk shkruhet gjysmë.
+// Në fund GLB-ja ngjeshet me meshopt (V142: pozicionet Int16, 2,0 MB → 0,6 MB) me CLI-në e
+// gltf-transform të fiksuar te MESHOPT_CLI, përmes npx: paketa e funksioneve tërheq `sharp` (imazhe
+// native), që nuk i duhet app-it. App-i e zbërthen me MeshoptDecoder (body-scene.ts, `parseBody`).
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -25,6 +28,7 @@ const zip3 = join(source3, 'BodyParts3D_3.0_obj_99.zip')
 const MAX_TRIANGLES = Number(process.env.MAX_TRIANGLES ?? 5000)
 const SKIN_TRIANGLES = Number(process.env.SKIN_TRIANGLES ?? 12000)
 const SIDES = ['right', 'left']
+const MESHOPT_CLI = '@gltf-transform/cli@4.5.1'
 
 const { _: _note, _v3: fromV3, _cuts: cuts = [], ...parts } = JSON.parse(readFileSync(join(here, 'parts.json'), 'utf8'))
 // 4.0: emri → skedarët FJ (një pjesë mund të ketë disa). 3.0: emri → skedari FMA.
@@ -170,6 +174,7 @@ for (const [key, mesh] of Object.entries(meshes)) {
   scene.addChild(doc.createNode(key).setMesh(doc.createMesh(key).addPrimitive(primitive)))
 }
 await new NodeIO().write(output, doc)
+execFileSync('npx', ['--yes', MESHOPT_CLI, 'meshopt', output, output], { stdio: 'inherit', shell: process.platform === 'win32' })
 const size = readFileSync(output).length
 console.log(
   JSON.stringify({

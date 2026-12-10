@@ -1,26 +1,21 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
-import { NodeIO } from '@gltf-transform/core'
 import * as THREE from 'three'
 import { DEEP_MUSCLES } from '@/body/layers'
+import { readBody } from './read-body.mjs'
 
 // Harta e shtresave (src/body/layers.ts) kundrejt modelit: nga ana e treguar, mbulesat ndalin një
 // pjesë të madhe të rrezeve drejt kulmeve të muskulit të thellë, dhe pa to rrezet arrijnë te muskuli.
-const FILE = new URL('../../public/anatomy/body.glb', import.meta.url)
 const SAMPLES = 120
 
 async function loadMuscles() {
-  const document = await new NodeIO().readBinary(new Uint8Array(readFileSync(FILE)))
   const muscles = new Map()
-  for (const node of document.getRoot().listNodes()) {
-    const primitive = node.getMesh()?.listPrimitives()[0]
-    if (!primitive || node.getName() === 'skin') continue
+  for (const { name, positions, indices } of await readBody()) {
+    if (name === 'skin') continue
     const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.BufferAttribute(primitive.getAttribute('POSITION').getArray(), 3))
-    geometry.setIndex(new THREE.BufferAttribute(primitive.getIndices().getArray(), 1))
-    geometry.applyMatrix4(new THREE.Matrix4().fromArray(node.getWorldMatrix()))
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1))
     const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
-    mesh.name = node.getName()
+    mesh.name = name
     muscles.set(mesh.name, mesh)
   }
   return muscles

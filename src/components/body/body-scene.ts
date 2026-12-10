@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { boxCenter, limbCenters, morphPositions, SHAPE_MEASURES, type ShapeMeasure, type ShapeScales, sideBox, type Vec3 } from '@/body/body-shape'
 import { focusShade } from '@/body/model-focus'
@@ -174,10 +175,13 @@ function auraMaterial({ look, aura }: BodyMeshes) {
   })
 }
 
-/** Vendos ose heq aureolën e një muskuli; `glow` 0 e heq. Aureola ndan gjeometrinë e muskulit, pra ndjek edhe formën e matjeve. */
-function setAura(mesh: MuscleMesh, glow: number, body: BodyMeshes) {
+/**
+ * Vendos ose heq aureolën e një muskuli me fortësinë e dhënë (0 e heq), në ngjyrën e tanishme të
+ * muskulit. Aureola ndan gjeometrinë e muskulit, pra ndjek edhe formën e matjeve.
+ */
+function setAura(mesh: MuscleMesh, strength: number, body: BodyMeshes) {
   let aura = mesh.userData.aura as AuraMesh | undefined
-  if (glow <= 0) {
+  if (strength <= 0) {
     if (aura) {
       mesh.remove(aura)
       aura.material.dispose()
@@ -192,7 +196,7 @@ function setAura(mesh: MuscleMesh, glow: number, body: BodyMeshes) {
     mesh.userData.aura = aura
   }
   ;(aura.material.uniforms.uColor.value as THREE.Color).copy(mesh.material.color)
-  aura.material.uniforms.uStrength.value = glow * body.look.aura
+  aura.material.uniforms.uStrength.value = strength
 }
 
 /** Aureola sipas largësisë së kamerës: `fade` e dobëson nga afër, `scale` e mban po aq të hollë në ekran. */
@@ -201,14 +205,46 @@ export function setAuraView(body: BodyMeshes, fade: number, scale: number) {
   body.aura.scale.value = scale
 }
 
+/**
+ * Analizon GLB-në e trupit. Skedari është i ngjeshur me meshopt (V142): kulmet vijnë si Int16 të
+ * normalizuara, me zhvendosjen dhe shkallën te nyja. Këtu kthehen në Float32 në koordinatat e trupit
+ * dhe nyjet mbeten pa zhvendosje, që forma sipas matjeve, pikat e zonave dhe prekja të punojnë me
+ * kulmet e papërpunuara, si me skedarin e pangjeshur.
+ */
+export async function parseBody(buffer: ArrayBuffer) {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, '')
+  const root = gltf.scene
+  root.updateMatrixWorld(true)
+  const meshes: THREE.Mesh[] = []
+  root.traverse((object) => {
+    if (object instanceof THREE.Mesh) meshes.push(object)
+  })
+  for (const mesh of meshes) {
+    const source = mesh.geometry.getAttribute('position')
+    const floats = new Float32Array(source.count * 3)
+    for (let index = 0; index < source.count; index++) {
+      floats[index * 3] = source.getX(index)
+      floats[index * 3 + 1] = source.getY(index)
+      floats[index * 3 + 2] = source.getZ(index)
+    }
+    mesh.geometry.setAttribute('position', new THREE.BufferAttribute(floats, 3))
+    mesh.geometry.applyMatrix4(mesh.matrixWorld)
+    mesh.position.set(0, 0, 0)
+    mesh.quaternion.identity()
+    mesh.scale.set(1, 1, 1)
+    root.add(mesh)
+  }
+  root.updateMatrixWorld(true)
+  return root
+}
+
 /** Modeli i analizuar, me materialet e Vrullit dhe kulmet origjinale të çdo muskuli (për formën). */
 export async function loadBody(element: Element): Promise<BodyMeshes> {
-  const buffer = await fetchModel()
-  const gltf = await new GLTFLoader().parseAsync(buffer, '')
+  const root = await parseBody(await fetchModel())
   const look = readLook(element)
   const muscles = new Map<string, MuscleMesh>()
   let skin: THREE.Mesh | null = null
-  gltf.scene.traverse((object) => {
+  root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return
     const mesh = object as MuscleMesh
     mesh.geometry.computeVertexNormals()
@@ -223,7 +259,7 @@ export async function loadBody(element: Element): Promise<BodyMeshes> {
       muscles.set(mesh.name, mesh)
     }
   })
-  return { root: gltf.scene, muscles, skin, look, aura: { fade: { value: 1 }, scale: { value: 1 } } }
+  return { root, muscles, skin, look, aura: { fade: { value: 1 }, scale: { value: 1 } } }
 }
 
 /**
@@ -247,7 +283,7 @@ export function paintMuscles(element: Element, body: BodyMeshes, paint: (key: st
     const rim = (material.userData.rim as { value: THREE.Color }).value
     if (glow > 0) rim.copy(material.color).multiplyScalar(glow * look.fresnel)
     else rim.copy(white).multiplyScalar(look.fresnelBase)
-    setAura(mesh, glow >= AURA_FROM ? glow : 0, body)
+    setAura(mesh, glow >= AURA_FROM ? glow * look.aura : 0, body)
     mesh.userData.ghost = ghosted
     mesh.renderOrder = ghosted ? 2 : 0
     material.opacity = ghosted ? GHOST_OPACITY : 1
@@ -257,6 +293,91 @@ export function paintMuscles(element: Element, body: BodyMeshes, paint: (key: st
       material.depthWrite = !ghosted
       material.needsUpdate = true
     }
+  }
+}
+
+/** Ngjyrosja e një muskuli në një çast: ngjyra, drita nga brenda, kontura dhe fortësia e aureolës. */
+export interface MusclePaint {
+  color: THREE.Color
+  emissive: THREE.Color
+  intensity: number
+  rim: THREE.Color
+  aura: number
+}
+export type PaintSnapshot = Map<string, MusclePaint>
+
+/** Kalimi i ngjyrosjes (V142): muskuli i prekur ndizet ose shuhet butë, jo menjëherë. */
+export const PAINT_MS = 250
+/** Ease-out: kalimi nis shpejt dhe ngadalësohet në fund. */
+export const paintEase = (t: number) => 1 - (1 - t) ** 3
+
+const rimOf = (mesh: MuscleMesh) => (mesh.material.userData.rim as { value: THREE.Color }).value
+const auraStrength = (mesh: MuscleMesh) => ((mesh.userData.aura as AuraMesh | undefined)?.material.uniforms.uStrength.value as number | undefined) ?? 0
+
+/** Ngjyrosja e tanishme e çdo muskuli, për kalimin te ngjyrosja e re. */
+export function readPaint(body: BodyMeshes): PaintSnapshot {
+  const snapshot: PaintSnapshot = new Map()
+  for (const [name, mesh] of body.muscles) {
+    const { material } = mesh
+    snapshot.set(name, { color: material.color.clone(), emissive: material.emissive.clone(), intensity: material.emissiveIntensity, rim: rimOf(mesh).clone(), aura: auraStrength(mesh) })
+  }
+  return snapshot
+}
+
+/** A janë njësoj dy ngjyrosje (asgjë për të kaluar). */
+export function samePaint(a: PaintSnapshot, b: PaintSnapshot) {
+  for (const [name, from] of a) {
+    const to = b.get(name)
+    if (!to || !from.color.equals(to.color) || !from.emissive.equals(to.emissive) || from.intensity !== to.intensity || !from.rim.equals(to.rim) || from.aura !== to.aura) return false
+  }
+  return a.size === b.size
+}
+
+/**
+ * Ngjyrosja mes dy gjendjeve: `t` 0 është `from`, 1 është `to`. Aureola që shuhet mbetet deri në fund
+ * dhe hiqet vetëm kur fortësia arrin 0. Tejdukshmëria e Shtresave nuk kalon: ajo vendoset menjëherë.
+ */
+export function blendPaint(body: BodyMeshes, from: PaintSnapshot, to: PaintSnapshot, t: number) {
+  for (const [name, mesh] of body.muscles) {
+    const start = from.get(name)
+    const end = to.get(name)
+    if (!start || !end) continue
+    const { material } = mesh
+    material.color.lerpColors(start.color, end.color, t)
+    material.emissive.lerpColors(start.emissive, end.emissive, t)
+    material.emissiveIntensity = start.intensity + (end.intensity - start.intensity) * t
+    rimOf(mesh).lerpColors(start.rim, end.rim, t)
+    setAura(mesh, t >= 1 ? end.aura : start.aura + (end.aura - start.aura) * t, body)
+  }
+}
+
+/**
+ * Kalimi i ngjyrosjes së shikuesit (V142). `paint` vendos ngjyrat e reja dhe, pas ngjyrosjes së parë
+ * dhe pa lëvizje të reduktuar (`still`), nis kalimin nga ku janë ngjyrat tani, edhe nga mesi i një
+ * kalimi tjetër. `step` e çon kalimin përpara në çdo kuadër dhe thotë nëse vazhdon.
+ */
+export function paintTransition(body: BodyMeshes, still: boolean) {
+  let fade: { from: PaintSnapshot; to: PaintSnapshot; start: number } | null = null
+  let painted = false
+  return {
+    paint(apply: () => void, now: number) {
+      const from = painted && !still ? readPaint(body) : null
+      apply()
+      painted = true
+      const to = from ? readPaint(body) : null
+      if (from && to && !samePaint(from, to)) {
+        blendPaint(body, from, to, 0)
+        fade = { from, to, start: now }
+      } else fade = null
+    },
+    step(now: number) {
+      if (!fade) return false
+      const t = Math.min(1, (now - fade.start) / PAINT_MS)
+      blendPaint(body, fade.from, fade.to, paintEase(t))
+      if (t < 1) return true
+      fade = null
+      return false
+    },
   }
 }
 
