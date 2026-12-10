@@ -1,27 +1,34 @@
 // @vitest-environment node
 import { readFileSync, statSync } from 'node:fs'
-import { NodeIO } from '@gltf-transform/core'
 import { MUSCLE_GROUPS } from '@/program/muscles'
+import { BODY_FILE, readBody, readBodyDocument } from './read-body.mjs'
 
 // GLB-ja e Trupit (public/anatomy/body.glb, nga build.mjs): një nyje për çdo çelës të grupeve të
-// muskujve plus lëkura, pozicione të vlefshme, brenda objektivit të SPEC §11.
-const FILE = new URL('../../public/anatomy/body.glb', import.meta.url)
+// muskujve plus lëkura, pozicione të vlefshme, e ngjeshur me meshopt (V142) dhe brenda 1 MB.
 
 describe('modeli 3D i trupit', () => {
   it('ka saktë çelësat e muskujve dhe lëkurën, me pozicione të vlefshme dhe kufirin e trekëndëshave', async () => {
-    const document = await new NodeIO().readBinary(new Uint8Array(readFileSync(FILE)))
-    const meshes = new Map(document.getRoot().listNodes().map((node) => [node.getName(), node.getMesh()?.listPrimitives()[0]]))
+    const nodes = await readBody()
     const keys = MUSCLE_GROUPS.flatMap((group) => group.keys)
-    expect([...meshes.keys()].sort()).toEqual([...keys, 'skin'].sort())
-    for (const [name, primitive] of meshes) {
-      const positions = primitive?.getAttribute('POSITION')?.getArray()
-      expect(positions && positions.length > 0 && Array.from(positions).every(Number.isFinite), name).toBe(true)
-      if (name !== 'skin') expect(primitive.getIndices().getCount() / 3, name).toBeLessThanOrEqual(5000)
+    expect(nodes.map((node) => node.name).sort()).toEqual([...keys, 'skin'].sort())
+    for (const { name, positions, indices } of nodes) {
+      expect(positions.length > 0 && positions.every(Number.isFinite), name).toBe(true)
+      if (name !== 'skin') expect(indices.length / 3, name).toBeLessThanOrEqual(5000)
     }
   })
 
-  it('mbetet nën 5 MB dhe ka licencën pranë', () => {
-    expect(statSync(FILE).size).toBeLessThanOrEqual(5 * 1024 * 1024)
+  it('pas zbërthimit trupi ka lartësinë e njeriut, me këmbët në dysheme', async () => {
+    const skin = (await readBody()).find((node) => node.name === 'skin')
+    const heights = skin.positions.filter((_, index) => index % 3 === 1)
+    expect(Math.min(...heights)).toBeCloseTo(0, 2)
+    expect(Math.max(...heights)).toBeGreaterThan(1.6)
+    expect(Math.max(...heights)).toBeLessThan(1.9)
+  })
+
+  it('është e ngjeshur me meshopt, nën 1 MB, dhe ka licencën pranë', async () => {
+    const used = (await readBodyDocument()).getRoot().listExtensionsUsed().map((extension) => extension.extensionName)
+    expect(used).toEqual(expect.arrayContaining(['EXT_meshopt_compression', 'KHR_mesh_quantization']))
+    expect(statSync(BODY_FILE).size).toBeLessThanOrEqual(1024 * 1024)
     expect(readFileSync(new URL('../../public/anatomy/LICENSE.txt', import.meta.url), 'utf8')).toContain('CC BY-SA 2.1')
   })
 })
