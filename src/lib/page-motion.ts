@@ -75,14 +75,27 @@ const placeOf = (state: RouterState): Place => ({
 /** Kalimi që po luan; `document.activeViewTransition` mungon në WebView para Chrome 133. */
 let running: ViewTransition | null = null
 
+/**
+ * Kalimi që ndalet nuk është gabim. Chromium e refuzon `ready` me AbortError kur kalimi kapërcehet
+ * (prekja) dhe me InvalidStateError kur ndryshon madhësia e ekranit para se kalimi të nisë (tastiera,
+ * kyçja e ekranit, dialogu i sistemit), me faqen ende `visible`. React Router-i e lë vetëm AbortError-in
+ * ose refuzimin me faqen të fshehur, dhe InvalidStateError-in e hedh sërish si gabim pa trajtuar (prova
+ * e Android-it e 0.46.0 dhe 0.48.0). Këtu ndërprerja bëhet AbortError për këdo që e lexon `ready`;
+ * çdo gabim tjetër mbetet ashtu siç është.
+ */
+function quietAborts(transition: ViewTransition) {
+  const ready = transition.ready.catch((reason: unknown) => {
+    throw reason instanceof DOMException && reason.name === 'InvalidStateError' ? new DOMException(reason.message, 'AbortError') : reason
+  })
+  ready.catch(() => {})
+  Object.defineProperty(transition, 'ready', { value: ready, configurable: true })
+}
+
 function trackTransitions() {
   const start = document.startViewTransition.bind(document)
   document.startViewTransition = ((...args: Parameters<typeof start>) => {
     const transition = start(...args)
-    // Chromium e refuzon `ready` kur kalimi ndalet (prekja, AbortError) ose faqja fshihet gjatë tij
-    // (ekrani fiket, leja e sistemit, InvalidStateError), dhe askush nuk e pret: pa këtë del si gabim
-    // JavaScript (prova e Android-it e 0.46.0). Gabimi i vërtetë i përditësimit del sërish te `finished`.
-    transition.ready.catch(() => {})
+    quietAborts(transition)
     running = transition
     const done = () => {
       if (running === transition) running = null

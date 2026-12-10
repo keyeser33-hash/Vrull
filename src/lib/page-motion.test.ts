@@ -223,18 +223,26 @@ describe('prekja gjatë kalimit', () => {
     router.dispose()
   })
 
-  it('kalimi i ndërprerë (prekja, ekrani që fiket) nuk lë refuzim pa trajtuar', async () => {
-    // Chromium e refuzon `ready` kur kalimi ndalet (AbortError) ose faqja fshihet (InvalidStateError),
-    // dhe askush tjetër nuk e pret: pa trajtim del si gabim JavaScript (prova e Android-it, 0.46.0).
-    const ready = Promise.reject(new DOMException('Transition was aborted because of invalid state', 'InvalidStateError'))
-    const handled = vi.spyOn(ready, 'then')
-    const fake = () => ({ skipTransition: vi.fn(), finished: Promise.resolve(), ready, updateCallbackDone: Promise.resolve() })
+  it('kalimi i ndërprerë me faqen të dukshme (tastiera, ekrani që fiket) nuk del si gabim te React Router-i', async () => {
+    // WebView-i e ndal kalimin me InvalidStateError kur ndryshon madhësia e ekranit (tastiera, kyçja,
+    // dialogu i sistemit) ndërsa faqja thotë ende `visible`. React Router-i e hedh sërish çdo refuzim
+    // të `ready` që nuk është AbortError ose me faqen të fshehur: gabim JavaScript te prova e Android-it
+    // (0.46.0, 0.48.0). Këtu kontrolli i React Router-it (`handleSkippedViewTransition`) kopjohet si është.
+    const aborted = new DOMException('Transition was aborted because of invalid state. Viewport size changed', 'InvalidStateError')
+    const fake = () => ({ skipTransition: vi.fn(), finished: Promise.resolve(), ready: Promise.reject(aborted), updateCallbackDone: Promise.resolve() })
     document.startViewTransition = vi.fn(fake) as unknown as typeof document.startViewTransition
     const router = createMemoryRouter([{ path: '/', element: null }], { initialEntries: ['/'] })
     installPageMotion(router)
-    document.startViewTransition(() => {})
-    expect(handled).toHaveBeenCalled()
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    const transition = document.startViewTransition(() => {})
+    const routerHandler = transition.ready.catch((reason) => {
+      if (!(document.visibilityState === 'hidden' || (typeof reason === 'object' && reason !== null && 'name' in reason && reason.name === 'AbortError'))) throw reason
+    })
+    await expect(routerHandler).resolves.toBeUndefined()
+    // Një gabim tjetër (jo ndërprerja) mbetet i dukshëm.
+    const broken = new Error('update failed')
+    document.startViewTransition = vi.fn(() => ({ skipTransition: vi.fn(), finished: Promise.resolve(), ready: Promise.reject(broken), updateCallbackDone: Promise.resolve() })) as unknown as typeof document.startViewTransition
+    installPageMotion(router)
+    await expect(document.startViewTransition(() => {}).ready).rejects.toBe(broken)
     router.dispose()
   })
 
