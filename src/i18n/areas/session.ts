@@ -160,6 +160,8 @@ export const sq = {
   'session.keypad.week': 'Pesha e javës',
   'session.keypad.bar': 'Shufra {weight}',
   'session.keypad.perSide': 'Për anë: {plates}',
+  // Disqet për anë nën peshën e kartës së setit (V141), te ushtrimet me shufër.
+  'session.card.perSide': 'Për anë: {plates}',
   'session.keypad.emptyBar': 'Vetëm shufra',
   'session.keypad.noPlates': 'Pa disqe',
   'session.keypad.belowBar': 'Më e lehtë se shufra',
@@ -350,6 +352,7 @@ export const en: TranslationOf<typeof sq> = {
   'session.keypad.week': 'This week’s weight',
   'session.keypad.bar': '{weight} bar',
   'session.keypad.perSide': 'Each side: {plates}',
+  'session.card.perSide': 'Each side: {plates}',
   'session.keypad.emptyBar': 'Just the bar',
   'session.keypad.noPlates': 'No plates',
   'session.keypad.belowBar': 'Lighter than the bar',

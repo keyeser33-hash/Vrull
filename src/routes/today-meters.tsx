@@ -72,6 +72,37 @@ export function TodayMeters({ view }: { view: TodayView }) {
   )
 }
 
+const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Gota e ujit brenda unazës (V141, vala 2 e animacioneve): uji ngrihet deri te pjesa e objektivit (320 ms
+ * ease-out) dhe vala sipër tij lëviz një herë, 600 ms, kur shton ujë; jo kur zhbën. Me lëvizje të
+ * reduktuar niveli ndryshon pa lëvizje dhe vala rri. Ngjyra `data` në 25%, që numri të lexohet mbi të.
+ */
+function WaterGlass({ ratio, ml }: { ratio: number; ml: number }) {
+  const wave = useRef<HTMLSpanElement>(null)
+  const last = useRef(ml)
+  useEffect(() => {
+    const grew = ml > last.current
+    last.current = ml
+    const element = wave.current
+    if (!grew || !element || typeof element.animate !== 'function' || reducedMotion()) return
+    element.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }], { duration: 600, easing: 'ease-out' })
+  }, [ml])
+  const shown = Math.max(0, Math.min(Number.isFinite(ratio) ? ratio : 0, 1))
+  return (
+    <span data-water-level className="absolute inset-x-0 bottom-0 bg-data/25 transition-[height] duration-320 ease-out motion-reduce:transition-none" style={{ height: `${shown * 100}%` }}>
+      {shown > 0 ? (
+        <span ref={wave} data-water-wave className="absolute bottom-full left-0 flex h-1 w-[200%]">
+          <svg viewBox="0 0 88 4" preserveAspectRatio="none" className="size-full fill-data/25">
+            <path d="M0 4V2Q5.5 0 11 2T22 2T33 2T44 2T55 2T66 2T77 2T88 2V4Z" />
+          </svg>
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
 const litres = (fmt: { number: (value: number, options?: { minDigits?: number; maxDigits?: number }) => string }, ml: number) => fmt.number(ml / 1000, { minDigits: 1, maxDigits: 2 })
 
 /** Një shtim ose zhbërje që leximi i bazës nuk e ka sjellë ende: nga `base` te `base + ml`. */
@@ -182,6 +213,7 @@ function WaterTile({ date }: { date: string }) {
           size={54}
           stroke={5}
           tone="data"
+          inner={<WaterGlass ratio={day.targetMl ? shownMl / day.targetMl : 0} ml={shownMl} />}
           badge={
             <span aria-hidden className="block rounded-pill border border-subtle bg-surface px-1.5 py-px text-[11px] leading-4 font-semibold whitespace-nowrap tabular-nums">
               +{fmt.unit(GLASS_ML, 'ml')}

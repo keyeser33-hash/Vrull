@@ -1,5 +1,6 @@
+import { renderHook } from '@testing-library/react'
 import { setDayAttribute } from '@/lib/day-mode'
-import { recordPulse, savePulse } from './session-motion'
+import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
 
 // Dridhjet e seancës (SPEC §0.3c, DESIGN.md › Lëvizja): e lehtë te çdo "Ruaj setin", e rëndë te rekordi.
 // Plugin-i i Capacitor-it imitohet; në shfletues asnjë dridhje.
@@ -43,5 +44,58 @@ describe('dridhjet e seancës', () => {
     native.isNative = true
     native.impact.mockRejectedValueOnce(new Error('pa motor'))
     await expect(savePulse()).resolves.toBeUndefined()
+  })
+})
+
+describe('3 sekondat e fundit të pushimit (V141)', () => {
+  beforeEach(() => {
+    native.isNative = true
+    native.impact.mockClear()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    setDayAttribute('normal')
+  })
+
+  const clock = () => {
+    const element = document.createElement('span')
+    const animate = vi.fn()
+    element.animate = animate as unknown as typeof element.animate
+    return { element, animate }
+  }
+
+  it('rrahja vetëm te 3, 2 dhe 1, kur pushimi numëron', () => {
+    expect([10, 4, 3, 2, 1, 0].map((seconds) => countdownBeat(seconds, true))).toEqual([null, null, 3, 2, 1, null])
+    expect(countdownBeat(2, false)).toBeNull()
+  })
+
+  it('çdo sekondë numri pulson dhe telefoni dridhet lehtë, një herë për sekondë', () => {
+    const { element, animate } = clock()
+    const { result, rerender } = renderHook(({ beat }) => useRestCountdown<HTMLSpanElement>(beat), { initialProps: { beat: null as number | null } })
+    result.current.current = element
+    expect(animate).not.toHaveBeenCalled()
+    rerender({ beat: 3 })
+    expect(animate).toHaveBeenCalledTimes(1)
+    const [frames, timing] = animate.mock.calls[0]
+    expect(frames).toEqual([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.3 }, { transform: 'scale(1)' }])
+    expect(timing).toMatchObject({ duration: 300, easing: 'ease-out' })
+    expect(native.impact.mock.calls).toEqual([[{ style: 'LIGHT' }]])
+    // E njëjta sekondë (rifreskimi 250 ms) nuk pulson përsëri.
+    rerender({ beat: 3 })
+    expect(animate).toHaveBeenCalledTimes(1)
+    rerender({ beat: 2 })
+    rerender({ beat: 1 })
+    expect(animate).toHaveBeenCalledTimes(3)
+    expect(native.impact).toHaveBeenCalledTimes(3)
+  })
+
+  it('lëvizje e reduktuar: vetëm zbehje 120 ms, dridhja mbetet', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const { element, animate } = clock()
+    const { result, rerender } = renderHook(({ beat }) => useRestCountdown<HTMLSpanElement>(beat), { initialProps: { beat: null as number | null } })
+    result.current.current = element
+    rerender({ beat: 3 })
+    expect(animate.mock.calls[0]).toEqual([[{ opacity: 0.4 }, { opacity: 1 }], { duration: 120, easing: 'linear' }])
+    expect(native.impact).toHaveBeenCalledTimes(1)
   })
 })

@@ -26,12 +26,20 @@ export interface RollingNumberProps extends Omit<HTMLAttributes<HTMLSpanElement>
   value: number
   /** Teksti i numrit; parazgjedhja `fmt.number(value)` sipas gjuhës ("1 380" / "1,380"). */
   format?: (value: number) => string
+  /**
+   * Vlera e mëparshme kur numri hyn në ekran (rekordi, V141): shifrat rrotullohen që në vizatimin e parë.
+   * Vonesa e fillimit vjen nga `--roll-delay` te `style`.
+   */
+  from?: number
 }
 
-export function RollingNumber({ value, format, className, ...props }: RollingNumberProps) {
+export function RollingNumber({ value, format, from, className, ...props }: RollingNumberProps) {
   const { fmt } = useI18n()
-  const text = format ? format(value) : fmt.number(value)
-  const [roll, setRoll] = useState<Roll>({ text, value, from: null, run: 0, up: true })
+  const show = (number: number) => (format ? format(number) : fmt.number(number))
+  const text = show(value)
+  const [roll, setRoll] = useState<Roll>(() =>
+    from === undefined ? { text, value, from: null, run: 0, up: true } : { text, value, from: show(from), run: 1, up: value >= from },
+  )
   // Gjendja nga vizatimi i mëparshëm (React: "storing information from previous renders").
   if (roll.text !== text) setRoll({ text, value, from: roll.text, run: roll.run + 1, up: value >= roll.value })
 

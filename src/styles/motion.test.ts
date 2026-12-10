@@ -39,7 +39,7 @@ describe('lëvizja', () => {
   it('RollingNumber: 200 ms ease-out, 40 ms mes shifrave; me lëvizje të reduktuar vetëm zbehje 120 ms', () => {
     const components = block(css, '@layer components')
     expect(block(components, '.roll-digit {')).toContain('animation: roll-up 200ms ease-out both')
-    expect(block(components, '.roll-digit {')).toContain('animation-delay: calc(var(--roll-i, 0) * 40ms)')
+    expect(block(components, '.roll-digit {')).toContain('animation-delay: calc(var(--roll-delay, 0ms) + var(--roll-i, 0) * 40ms)')
     // Në të njëjtën shtresë me rregullin e `*`, që `!important` i klasës ta mposhtë.
     expect(block(reduced, '.roll-digit {')).toContain('animation: roll-fade 120ms ease-out both !important')
     expect(block(reduced, '.roll-digit::before {')).toContain('content: none !important')

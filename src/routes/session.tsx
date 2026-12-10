@@ -9,6 +9,7 @@ import { StatTile } from '@/components/ui/stat-tile'
 import { Stepper } from '@/components/ui/stepper'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
+import { exerciseBar } from '@/data/exercise-bar'
 import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
@@ -18,6 +19,7 @@ import { formatWeight, formatWeightNumber, stepKg, stepWeight, useWeightUnit, we
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
 import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues } from '@/program/next-set'
+import { platesPerSide } from '@/program/plates'
 import { type SetRow, setTable } from '@/program/set-table'
 import { type RecordHint, recordHint, sessionBests, sessionSetRecords, setRecord, type SetRecordResult } from '@/progress/records'
 import { groupNext, restAfterSet, type SessionProgress, sessionProgress } from '@/program/session-progress'
@@ -35,7 +37,7 @@ import { type BeatContext, BodyBeatScreen, MusicButton, MusicConnectScreen, TapS
 import { useSessionBeat } from './music-beat'
 import { editable, elapsedText, loadText, previousText, rangeText, setValue, spokenDuration, targetShort, targetText } from './session-format'
 import { type BannerRecord, RecordBanner } from './session-banner'
-import { recordPulse, savePulse } from './session-motion'
+import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
 import { SessionGuide } from './session-guide'
 import { RestFactCard } from './learn-cards'
 import { useSessionGuide } from './session-guide-hook'
@@ -840,6 +842,11 @@ function SetView({
   const edit = (field: 'pesha' | 'perseritjet' | 'sekondat') => setParams({ shkruaj: field })
   const clamp = (value: number, max = 999) => Math.min(max, Math.max(0, Math.round(value * 100) / 100))
   const guide = useSessionGuide(exercise)
+  // Disqet për anë nën peshën (V141, P4): vetëm ushtrimet me shufër dhe në kg, me shufrën e ruajtur të
+  // ushtrimit (e njëjta llogaritje si te tastiera); një peshë që disqet nuk e bëjnë nuk tregohet.
+  const barbell = !timed && exercise?.equipment === 'barbell' && weightUnit === 'kg'
+  const barKg = useLocalQuery(() => (barbell && exercise ? exerciseBar(store, exercise.id) : Promise.resolve(null)), [barbell, exercise?.id])
+  const split = barbell && barKg != null ? platesPerSide(weightKg, barKg) : null
 
   const subtitle = segment
     ? t(segment === 'drop_set' ? 'session.segment.dropSet' : 'session.segment.restPause', { set: setNumber, sets })
@@ -873,6 +880,11 @@ function SetView({
           onEditReps={() => edit('perseritjet')}
         />
       )}
+      {split?.plates.length ? (
+        <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">
+          {t('session.card.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })}
+        </p>
+      ) : null}
       {!timed && weekKg !== null && weekKg !== weightKg ? (
         <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: formatWeight(fmt, weekKg, weightUnit) })}</p>
       ) : null}
@@ -1316,6 +1328,8 @@ function RestView({
   const radius = 76
   const length = 2 * Math.PI * radius
   const fraction = rest.total > 0 ? rest.remaining / rest.total : 0
+  // Tri sekondat e fundit: numri pulson dhe telefoni dridhet lehtë (V141).
+  const countdown = useRestCountdown<HTMLSpanElement>(countdownBeat(rest.remaining, rest.running))
   const target = next ? (next.segment ? null : targetShort(next.slot.target, fmt)) : null
   const thenLabel = next
     ? next.segment
@@ -1352,7 +1366,9 @@ function RestView({
           </svg>
           <div aria-hidden className="absolute inset-0 flex flex-col items-center justify-center gap-1">
             <span className="type-label text-muted-foreground">{t('session.rest.label')}</span>
-            <span className="font-display text-[64px] leading-[0.85] font-extrabold tabular-nums">{clock(rest.remaining)}</span>
+            <span ref={countdown} className="font-display text-[64px] leading-[0.85] font-extrabold tabular-nums">
+              {clock(rest.remaining)}
+            </span>
             <span className="type-caption text-muted-foreground tabular-nums">{t('session.rest.of', { total: clock(rest.total) })}</span>
           </div>
         </div>

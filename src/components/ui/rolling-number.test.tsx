@@ -37,6 +37,16 @@ describe('RollingNumber', () => {
     expect(rolled(root)).toEqual([['5', '0', '0', 'up']])
   })
 
+  it('`from`: rrotullohet që në vizatimin e parë nga vlera e vjetër (rekordi, V141); teksti është i riu', () => {
+    const { container } = render(<RollingNumber value={87} from={86} />)
+    const root = container.firstElementChild!
+    expect(root.textContent).toBe('87')
+    expect(rolled(root)).toEqual([['7', '6', '0', 'up']])
+    // E njëjta vlerë nuk rrotullohet.
+    const same = render(<RollingNumber value={90} from={90} />).container.firstElementChild!
+    expect(same.querySelector('.roll-digit')).toBeNull()
+  })
+
   it('zbritja rrotullohet poshtë; shifrat e reja hyjnë nga bosh, krahasuar nga e djathta', () => {
     const { container, rerender } = render(<RollingNumber value={1020} />)
     rerender(<RollingNumber value={980} />)
