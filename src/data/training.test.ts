@@ -14,6 +14,7 @@ import {
   skipWorkout,
   startWorkout,
   switchProgram,
+  swapExerciseToday,
   programView,
   setExerciseVideo,
   trainingHistory,
@@ -255,6 +256,23 @@ describe('"Ndrysho ushtrimin për këtë fazë"', () => {
 
 describe('"Vetëm sot" te plani i seancës (V111)', () => {
   const DUMBBELL_PRESS = { id: 'Dumbbell_Bench_Press', name: 'Dumbbell Bench Press', equipment: 'dumbbell' as const, primary: ['chest'], secondary: ['shoulders', 'triceps'] }
+
+  it('ushtrimi i bibliotekës shtohet te exercises para ndërrimit, dhe seti i parë tregon një rresht që ekziston (V144)', async () => {
+    const { store } = await onboarded()
+    const sessionId = await startWorkout(store)
+    const before = (await trainingSnapshot(store))!
+    const bench = before.plan.slots[0]
+    expect((await store.all('exercises')).some((row) => row.library_id === DUMBBELL_PRESS.id)).toBe(false)
+    const exerciseId = await swapExerciseToday(store, { sessionId, workout: workoutKey(before.pointer), slotId: bench.slotId, library: DUMBBELL_PRESS })
+    expect((await store.get('exercises', exerciseId))).toMatchObject({ name: 'Dumbbell Bench Press', library_id: DUMBBELL_PRESS.id })
+    const today = (await trainingSnapshot(store))!
+    await saveSet(store, { sessionId, slot: today.plan.slots[0], setNumber: 1, weightKg: 30, reps: 10 })
+    const [log] = await store.where('set_logs', 'session_id', sessionId)
+    expect(await store.get('exercises', String(log.exercise_id))).toBeDefined()
+    expect(log.exercise_id).toBe(exerciseId)
+    // Një id që s'është te exercises nuk ruhet si ndërrim.
+    await expect(swapExerciseToday(store, { sessionId, workout: workoutKey(before.pointer), slotId: bench.slotId, exerciseId: crypto.randomUUID() })).rejects.toThrow()
+  })
 
   it('seanca e hapur merr ushtrimin e sotëm; programi nuk ndryshon dhe seanca tjetër ka ushtrimin e programit', async () => {
     const { store } = await onboarded()

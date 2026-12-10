@@ -54,7 +54,7 @@ export interface DayFact {
  * të gjithë faktet e atij vendi (`pickFact` me historinë e vendit para sot). Null me çelësin të fikur ose pa
  * kandidatë; një fakt i parë sot që nuk është më në paketë nuk zëvendësohet (një në ditë).
  */
-async function dayFact(store: LocalStore, place: FactPlace, date: string, candidates: readonly Fact[]): Promise<DayFact | null> {
+async function dayFact(store: LocalStore, place: FactPlace, date: string, candidates: readonly Fact[], avoidOtherPlaces: readonly FactPlace[] = []): Promise<DayFact | null> {
   if (!(await factsEnabled(store))) return null
   const { seen } = await learnRows(store)
   const today = seen.find((entry) => entry.place === place && entry.date === date)
@@ -63,7 +63,9 @@ async function dayFact(store: LocalStore, place: FactPlace, date: string, candid
     return fact ? { fact, place, date, seen: true, dismissed: today.dismissed } : null
   }
   const history = seen.filter((entry) => entry.place === place && entry.date < date)
-  const fact = pickFact(candidates, history)
+  // Faktet që po atë ditë u treguan në vendet e tjera nuk përsëriten (V144: Sot dhe pushimi).
+  const shown = new Set(seen.filter((entry) => entry.date === date && avoidOtherPlaces.includes(entry.place)).map((entry) => entry.factId))
+  const fact = pickFact(candidates.filter((candidate) => !shown.has(candidate.id)), history)
   return fact ? { fact, place, date, seen: false, dismissed: false } : null
 }
 
@@ -113,7 +115,7 @@ export async function todayFact(store: LocalStore, view: Pick<TodayView, 'mode' 
  * ditë): te ushtrimet e tjera, asgjë.
  */
 export async function restFact(store: LocalStore, date: string, exercise: string | null | undefined): Promise<DayFact | null> {
-  const found = await dayFact(store, 'rest', date, restCandidates(exercise))
+  const found = await dayFact(store, 'rest', date, restCandidates(exercise), ['today'])
   if (!found || found.fact.topic.kind !== 'exercise' || !exercise) return null
   return found.fact.topic.exercise.toLocaleLowerCase('en') === exercise.trim().toLocaleLowerCase('en') ? found : null
 }

@@ -46,10 +46,10 @@ describe('stërvitja e shënuar më pas', () => {
     expect((await sessionSummary(store, sessionId!))?.durationSeconds).toBeNull()
   })
 
-  it('herën tjetër të njëjtit ushtrim vlerat janë ato të herës së kaluar', async () => {
+  it('herën tjetër vlerat janë synimi i sotëm si te seanca (peshë jave × kufiri i poshtëm), jo numrat e herës së kaluar (V144)', async () => {
     const { store, setClock } = await setup()
     const first = (await workoutAfter(store))!
-    await saveWorkoutAfter(store, '2026-12-07', first.rows.map((row) => ({ ...row, sets: row.sets.map((set, index) => ({ ...set, weightKg: 40, reps: 12 - index })) })))
+    await saveWorkoutAfter(store, '2026-12-07', first.rows.map((row) => ({ ...row, sets: row.sets.map((set, index) => ({ ...set, weightKg: 47.5, reps: 11 - index })) })))
     // Tri stërvitjet e tjera të javës mbyllen, që Stërvitja 1 të vijë sërish.
     for (let day = 0; day < 3; day++) {
       setClock(new Date(2026, 11, 8 + day, 18, 0))
@@ -62,8 +62,19 @@ describe('stërvitja e shënuar më pas', () => {
     const again = (await workoutAfter(store))!
     expect(again.dayNumber).toBe(1)
     const bench = again.rows.find((row) => row.exercise.name === 'Bench Press')!
-    expect(bench.source).toBe('last')
-    expect(bench.sets.map((set) => `${set.weightKg}×${set.reps}`).slice(0, 3)).toEqual(['40×12', '40×11', '40×10'])
+    const { workoutWeights } = await import('./week-weights')
+    const snapshot = (await trainingSnapshot(store))!
+    const target = bench.slot.target
+    const weekKg = (await workoutWeights(store, snapshot.plan)).get(bench.slot.slotId)?.weightKg ?? null
+    expect(target.kind).toBe('reps')
+    const reps = target.kind === 'reps' ? target.min : null
+    expect(bench.source).toBe('plan')
+    for (const set of bench.sets) {
+      expect(set.reps).toBe(reps)
+      expect(set.weightKg).toBe(weekKg !== null && weekKg > 0 ? weekKg : null)
+    }
+    // Numrat e herës së kaluar (47,5 × 11) nuk dalin.
+    expect(bench.sets.some((set) => set.weightKg === 47.5 && set.reps === 11)).toBe(false)
   })
 
   it('dje: seanca merr datën e djeshme dhe setet bien në mesditë', async () => {

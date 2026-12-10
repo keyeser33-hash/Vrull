@@ -17,7 +17,7 @@ import { dotted, setsText } from './programme-format'
 
 // "E bëra, po e shënoj" (V74, V75; bordi "4 · Regjistro pas stërvitjes" te kanavaca "Vrull - Propozimi UX"): e gjithë
 // stërvitja e radhës në një tabelë, për kë i shënon setet pas palestrës. Çdo ushtrim është një rresht me peshën dhe
-// përsëritjet e herës së kaluar dhe me "Bërë" të ndezur; ndryshohet vetëm çfarë ndryshoi. Kur setet janë njësoj,
+// përsëritjet e synimit të sotëm (V144) dhe me "Bërë" të ndezur; ndryshohet vetëm çfarë ndryshoi. Kur setet janë njësoj,
 // një fushë i ndryshon të gjitha; "Setet veç e veç" i hap një nga një. Ruajtja mbyll stërvitjen sot ose dje.
 
 /** Vlerat e një seti siç shkruhen te fushat. */
@@ -122,7 +122,7 @@ function AfterForm({ view }: { view: WorkoutAfter }) {
   return (
     <div className="flex flex-1 flex-col gap-3">
       <BackHeader title={t('after.title')} subtitle={dotted([t('programme.workout', { number: view.dayNumber }), programDayName(t, view.dayName)])} fallback="/programi" back={t('after.back')} />
-      <p className="type-body text-muted-foreground">{t(view.rows.some((row) => row.source === 'last') ? 'after.intro' : 'after.introFirst')}</p>
+      <p className="type-body text-muted-foreground">{t('after.intro')}</p>
 
       <div role="group" aria-label={t('after.when')} className="grid grid-cols-2 gap-2">
         {[false, true].map((value) => (

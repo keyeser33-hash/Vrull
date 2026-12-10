@@ -47,6 +47,15 @@ describe('banderola e rekordit', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
+  it('te pushimi (inline) është në rrjedhë, jo e fiksuar lart, brenda një kutie që pret rrëshqitjen (V144)', () => {
+    const { container } = render(<RecordBanner inline banner={record} onDone={vi.fn()} />)
+    const status = screen.getByRole('status')
+    expect(status).toHaveClass('overflow-hidden')
+    expect(status).not.toHaveClass('fixed')
+    expect(container.querySelector('.fixed')).toBeNull()
+    expect(status).toHaveTextContent('Rekord i ri')
+  })
+
   it('pesha më e madhe për ato përsëritje (pulpat pa e1RM), në shqip dhe në anglisht', () => {
     const calves: BannerRecord = { id: 'set-2', exercise: 'Standing Calf Raise', record: { kind: 'weight', weightKg: 40, reps: 30 } }
     const { unmount } = render(<RecordBanner banner={calves} onDone={vi.fn()} />)

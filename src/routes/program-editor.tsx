@@ -49,7 +49,6 @@ import { progressionIncrement } from '@/program/loads'
 import { slotRules } from '@/program/rules'
 import { isTemplateId } from '@/program/templates'
 import type { Equipment, ProgressionRule } from '@/program/types'
-import { workoutMinutes } from '@/program/week-plan'
 import { prescriptionValue, rirText, slotSummary, useTemplateNames } from './builder-format'
 import {
   ConfirmSheet,
@@ -406,8 +405,7 @@ export function ProgramEditorPage() {
         </div>
         <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
           {view.days.map((day, index) => {
-            const plan = view.plan(view.blocks[0].id, 1, day.id)
-            const detail = [t('builder.count.exercises', { count: day.slots.length }), day.slots.length ? t('builder.minutes', { minutes: workoutMinutes(plan.slots) }) : null]
+            const detail = [t('builder.count.exercises', { count: day.slots.length }), day.slots.length ? t('builder.minutes', { minutes: view.dayMinutes(day.id) }) : null]
               .filter(Boolean)
               .join(' · ')
             const name = programDayName(t, day.name)
@@ -758,11 +756,10 @@ export function DayEditorPage() {
       : null
     return { id: slot.id, name: `${fmt.number(position + 1)} · ${slot.name}`, exercise: slot.name, libraryId: slot.libraryId, summary: program.text, notes, group }
   })
-  const plan = view.plan(view.blocks[0].id, 1, day.id)
   const meta = [
     t('builder.day.meta', { number: day.number, total: view.days.length }),
     t('builder.count.exercises', { count: day.slots.length }),
-    day.slots.length ? t('builder.minutes', { minutes: workoutMinutes(plan.slots) }) : null,
+    day.slots.length ? t('builder.minutes', { minutes: view.dayMinutes(day.id) }) : null,
   ]
     .filter(Boolean)
     .join(' · ')

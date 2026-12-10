@@ -106,6 +106,18 @@ describe('programet me filtra dhe faqja e programit', () => {
     expect(screen.getByRole('button', { name: 'Adapt it before starting' })).toBeInTheDocument()
   })
 
+  it('"Si ecën" tregon intervalin e javës së parë dhe të fundit të çdo faze, shqip dhe anglisht (V144)', async () => {
+    await renderAt('/programet/shortcut_to_size')
+    const how = (await screen.findByRole('heading', { name: /Si ecën/i })).closest('section')!
+    expect(within(how).getAllByText('12–15 → 3–5 përsëritje')).toHaveLength(3)
+    expect(within(how).getAllByText('12–15 përsëritje')).toHaveLength(1)
+    cleanup()
+    language.set('en')
+    await renderAt('/programet/shortcut_to_size')
+    const howEn = (await screen.findByRole('heading', { name: /How it runs/i })).closest('section')!
+    expect(within(howEn).getAllByText('12–15 → 3–5 reps')).toHaveLength(3)
+  })
+
   it('shablloni i panjohur: gjendja bosh', async () => {
     await renderAt('/programet/nuk_ekziston')
     expect(await screen.findByText('Ky program nuk gjendet.')).toBeInTheDocument()
@@ -159,5 +171,7 @@ describe('programet me filtra dhe faqja e programit', () => {
     cleanup()
     await renderAt('/programet/full_body_glutes_3')
     expect(await screen.findByRole('button', { name: 'Hap programin' })).toBeInTheDocument()
+    // V144 (14): programi aktiv nuk ofron "Përshtate para nisjes".
+    expect(screen.queryByRole('button', { name: /Përshtate/ })).not.toBeInTheDocument()
   })
 })

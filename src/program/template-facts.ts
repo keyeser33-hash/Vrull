@@ -81,17 +81,31 @@ export interface BlockOutline {
   weeks: number
   /** Intervali i ushtrimit të parë të ditës së parë te java e parë; null kur është me kohë ose pa kufi. */
   reps: { min: number; max: number } | null
+  /** Intervali i javës së fundit të bllokut (V144); mungon kur është i njëjti me të javës së parë. */
+  lastReps?: { min: number; max: number }
   rir: number | null
 }
 
-/** "Si ecën": blloqet me intervalin e ushtrimit kryesor (V103). */
+/** Intervali i ushtrimit të parë të ditës së parë në një javë të bllokut; null kur është me kohë ose pa kufi. */
+function weekReps(template: ProgramTemplate, blockIndex: number, week: number) {
+  const { program } = template
+  const block = [...program.blocks].sort(byPosition)[blockIndex]
+  const day = [...program.days].sort(byPosition)[0]
+  const [first] = planSession(program, { run: 1, blockId: block.id, week, dayId: day.id, completed: false }).slots
+  const target = first?.target
+  return {
+    reps: target?.kind === 'reps' && target.max !== null ? { min: target.min, max: target.max } : null,
+    rir: target?.kind === 'reps' && target.rir ? target.rir.min : null,
+  }
+}
+
+/** "Si ecën": blloqet me intervalin e ushtrimit kryesor, javën e parë dhe të fundit (V103, V144). */
 export function blockOutline(template: ProgramTemplate): BlockOutline[] {
   const blocks = [...template.program.blocks].sort(byPosition)
   return blocks.map((block, index) => {
-    const [first] = blockWeek(template, index)[0]?.slots ?? []
-    const target = first?.target
-    const reps = target?.kind === 'reps' && target.max !== null ? { min: target.min, max: target.max } : null
-    const rir = target?.kind === 'reps' && target.rir ? target.rir.min : null
-    return { name: block.name, weeks: block.weeks, reps, rir }
+    const { reps, rir } = weekReps(template, index, 1)
+    const last = block.weeks > 1 ? weekReps(template, index, block.weeks).reps : null
+    const changed = reps && last && (last.min !== reps.min || last.max !== reps.max)
+    return { name: block.name, weeks: block.weeks, reps, ...(changed ? { lastReps: last } : {}), rir }
   })
 }
