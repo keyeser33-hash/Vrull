@@ -11,8 +11,10 @@ installPageMotion(router)
 
 /** Një stërvitje e nisur sot: hapja vjen nga njoftimi i seancës ose kthimi te seti, pa logon (V141). */
 async function sessionOpen() {
+  const user = store.userId()
+  if (!user) return false
   const sessions = await store.where('workout_sessions', 'date', localDate(new Date()))
-  return sessions.some((row) => row.status === 'in_progress')
+  return sessions.some((row) => row.status === 'in_progress' && row.user_id === user)
 }
 
 export function App() {

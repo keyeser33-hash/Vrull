@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { MARK_PATH } from '@/components/ui/logo'
 import { onAppResume } from '@/lib/app-visibility'
 import { localDate } from '@/lib/calendar'
+import { safeStorage } from '@/lib/safe-storage'
 
 // Logoja në hapje (V141, vala 2 e animacioneve; intervista P5 dhe P7): në hapjen e parë të ditës shenja e
 // Vrullit vizatohet e plotë mbi sfond, si vazhdim i nisjes së Android-it: katrori i prushit, V-ja (360 ms)
 // dhe dy vijat e shpejtësisë, deri në 0,6 s; pastaj zbehet 150 ms. Hapjet e tjera të ditës, dhe hapja me
 // një stërvitje të nisur (njoftimi i seancës), hyjnë direkt. Me lëvizje të reduktuar nuk luan. Nuk e
-// mban prekjen: shtresa është `pointer-events-none` dhe app-i poshtë saj është gati.
+// mban prekjen: shtresa është `pointer-events-none` dhe app-i poshtë saj është gati. Deri sa të dihet
+// nëse ka stërvitje të nisur (deri në 250 ms) shtresa tregon vetëm katrorin, si nisja e Android-it;
+// leximi i vonuar ose i dështuar e heq pa logo, dhe pas 1,2 s shtresa ikën patjetër.
 
 export const INTRO_KEY = 'th:logo-day'
 
@@ -19,25 +22,14 @@ const HIDDEN = 1.05
 /** V-ja dhe dy vijat, secila me vonesën dhe kohën e vet (ms). */
 const STROKES = MARK_PATH.split(/(?=M)/).map((d, index) => ({ d, ...[{ delay: 60, duration: 360 }, { delay: 340, duration: 200 }, { delay: 400, duration: 200 }][index] }))
 
-function readDay(): string | null {
-  try {
-    return localStorage.getItem(INTRO_KEY)
-  } catch {
-    return null
-  }
-}
-
-function writeDay(day: string) {
-  try {
-    localStorage.setItem(INTRO_KEY, day)
-  } catch {
-    // Pa hapësirë: logoja mund të dalë edhe një herë sot, asgjë më shumë.
-  }
-}
+/** Sa pritet leximi i stërvitjes së nisur; më gjatë, logoja nuk luan (në dyshim app-i hyn direkt). */
+export const DECIDE_MS = 250
+/** Shtresa ikën patjetër pas kësaj kohe, edhe kur WebView-ja e ndal animacionin. */
+export const GIVE_UP_MS = 1200
 
 /** A luan logoja tani: dita e parë që hapet app-i, pa lëvizje të reduktuar. */
 function due(now: Date): boolean {
-  return readDay() !== localDate(now) && !reducedMotion()
+  return safeStorage.getItem(INTRO_KEY) !== localDate(now) && !reducedMotion()
 }
 
 export function LogoIntro({ now = () => new Date(), sessionOpen }: { now?: () => Date; sessionOpen: () => Promise<boolean> }) {
@@ -55,9 +47,11 @@ export function LogoIntro({ now = () => new Date(), sessionOpen }: { now?: () =>
   useEffect(() => {
     if (run === 0) return
     let cancelled = false
-    writeDay(localDate(latest.current.now()))
+    safeStorage.setItem(INTRO_KEY, localDate(latest.current.now()))
+    const giveUp = window.setTimeout(() => setRun(0), GIVE_UP_MS)
     const play = async () => {
-      const open = await latest.current.sessionOpen().catch(() => false)
+      const late = new Promise<boolean>((resolve) => window.setTimeout(() => resolve(true), DECIDE_MS))
+      const open = await Promise.race([latest.current.sessionOpen().catch(() => true), late])
       if (cancelled) return
       const element = overlay.current
       if (open || !element || typeof element.animate !== 'function') {
@@ -70,10 +64,12 @@ export function LogoIntro({ now = () => new Date(), sessionOpen }: { now?: () =>
       })
       const fade = element.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 600, duration: 150, easing: 'ease-out', fill: 'forwards' })
       fade.onfinish = () => setRun(0)
+      fade.oncancel = () => setRun(0)
     }
     void play()
     return () => {
       cancelled = true
+      window.clearTimeout(giveUp)
     }
   }, [run])
 

@@ -882,7 +882,7 @@ function SetView({
       )}
       {split?.plates.length ? (
         <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">
-          {t('session.card.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })}
+          {t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })}
         </p>
       ) : null}
       {!timed && weekKg !== null && weekKg !== weightKg ? (

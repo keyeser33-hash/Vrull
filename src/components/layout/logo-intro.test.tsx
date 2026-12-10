@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react'
-import { INTRO_KEY, LogoIntro } from './logo-intro'
+import { DECIDE_MS, GIVE_UP_MS, INTRO_KEY, LogoIntro } from './logo-intro'
 
 // Logoja në hapje (V141, P5 dhe P7): vizatohet e plotë (0,6 s) vetëm në hapjen e parë të ditës; hapjet e tjera
 // dhe hapja me një stërvitje të nisur (njoftimi i seancës) hyjnë direkt. Me lëvizje të reduktuar nuk luan.
@@ -21,6 +21,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   delete (Element.prototype as { animate?: unknown }).animate
 })
@@ -63,6 +64,31 @@ describe('logoja në hapje', () => {
     expect(overlay(container)).toBeNull()
     expect(calls).toHaveLength(0)
     expect(localStorage.getItem(INTRO_KEY)).toBe('2026-12-10')
+  })
+
+  it('leximi i stërvitjes që vonon mbi 250 ms ose dështon: hyn direkt, pa logo', async () => {
+    vi.useFakeTimers()
+    const slow = render(<LogoIntro now={morning} sessionOpen={() => new Promise(() => {})} />)
+    expect(overlay(slow.container)).not.toBeNull()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(DECIDE_MS)))
+    expect(overlay(slow.container)).toBeNull()
+    expect(calls).toHaveLength(0)
+    slow.unmount()
+
+    localStorage.clear()
+    const failed = render(<LogoIntro now={morning} sessionOpen={() => Promise.reject(new Error('baza'))} />)
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
+    expect(overlay(failed.container)).toBeNull()
+  })
+
+  it('shtresa ikën patjetër pas 1,2 s, edhe kur animacioni nuk mbaron kurrë', async () => {
+    vi.useFakeTimers()
+    const { container } = render(<LogoIntro now={morning} sessionOpen={async () => false} />)
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
+    expect(calls.length).toBeGreaterThan(0)
+    expect(overlay(container)).not.toBeNull()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(GIVE_UP_MS)))
+    expect(overlay(container)).toBeNull()
   })
 
   it('me lëvizje të reduktuar nuk luan', () => {
