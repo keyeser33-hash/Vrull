@@ -233,11 +233,24 @@ describe('Miqtë', () => {
     // Zgjedhja e dytë: një sfidë e krijuar vetë, që vlen nga e hëna.
     await router.navigate('/miqte/sfida')
     await user.type(await screen.findByLabelText('Emri i sfidës'), 'Uji i javës')
-    await user.click(within(screen.getByRole('group', { name: 'Çfarë numërohet' })).getByRole('button', { name: 'ditë uji' }))
+    await user.click(within(screen.getByRole('group', { name: 'Çfarë numërohet' })).getByRole('button', { name: 'Ditë uji' }))
     await user.click(within(screen.getByRole('group', { name: 'Sa herë në javë' })).getByRole('button', { name: '6' }))
     await user.click(screen.getByRole('button', { name: 'Krijo sfidë' }))
     expect(await screen.findByText('Nga e hëna: Uji i javës')).toBeInTheDocument()
     expect(data.challenges[1]).toEqual({ monday: '2026-12-14', kind: 'water', target: 6, title: 'Uji i javës' })
+  })
+
+  it('V146: zgjedhjet e sfidës nisin me shkronjë të madhe dhe numrat 1–7 kanë 44 px, në të dyja gjuhët', async () => {
+    const user = userEvent.setup()
+    await renderAt('/miqte/sfida')
+    let kinds = within(await screen.findByRole('group', { name: 'Çfarë numërohet' }))
+    expect(kinds.getAllByRole('button').map((button) => button.textContent)).toEqual(['Stërvitje të mbyllura', 'Ditë ushqimi', 'Ditë proteine', 'Ditë uji', 'Rekorde'])
+    for (const button of within(screen.getByRole('group', { name: 'Sa herë në javë' })).getAllByRole('button')) expect(button).toHaveClass('min-h-touch', 'min-w-touch')
+    language.set('en')
+    kinds = within(await screen.findByRole('group', { name: 'What counts' }))
+    expect(kinds.getAllByRole('button').map((button) => button.textContent)).toEqual(['Workouts completed', 'Food days', 'Protein days', 'Water days', 'Records'])
+    await user.click(kinds.getByRole('button', { name: 'Water days' }))
+    expect(kinds.getByRole('button', { name: 'Water days' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('foto e mikut (V116): te renditja dhe te profili del fotoja, pa foto inicialet; foto e pavlefshme nuk hyn', async () => {

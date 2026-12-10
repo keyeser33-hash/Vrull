@@ -49,11 +49,11 @@ function readFilters(params: URLSearchParams, profile: { level: Level; place: Pl
 
 function FilterRow({ label, options }: { label: string; options: { key: string; label: string; selected: boolean; onSelect: () => void }[] }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-1.5">
-      <span aria-hidden className="w-[52px] shrink-0 type-caption text-muted-foreground">
+    <div role="group" aria-label={label} className="flex items-start gap-1.5">
+      <span aria-hidden className="flex min-h-touch w-[52px] shrink-0 items-center type-caption text-muted-foreground">
         {label}
       </span>
-      <div className="flex min-w-0 gap-1.5 overflow-x-auto">
+      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
         {options.map((option) => (
           <button
             key={option.key}
@@ -61,7 +61,7 @@ function FilterRow({ label, options }: { label: string; options: { key: string; 
             aria-pressed={option.selected}
             onClick={option.onSelect}
             className={cn(
-              'min-h-touch shrink-0 rounded-pill border px-3.5 text-sm font-semibold whitespace-nowrap',
+              'min-h-touch min-w-touch shrink-0 rounded-pill border px-3.5 text-sm font-semibold whitespace-nowrap',
               focusRing,
               option.selected ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
             )}

@@ -52,7 +52,7 @@ export function ProgressTabs({ active, className }: { active: ProgressTab; class
 /**
  * Kreu i Progresit (V2-E3-30; bordet "Progresi"), i njëjtë te të katër tab-et: titulli "Progresi", poshtë
  * data dhe java e programit (kur ka program me stërvitje), pastaj tab-et. Pa shigjetë mbrapa: janë
- * faqet kryesore të tab-it. `actions` janë veprimet e tab-it, para butonit të profilit.
+ * faqet kryesore të tab-it. `actions` janë veprimet e tab-it, në rreshtin e tyre nën kre (V146: nëntitulli nuk thyhet për shkak të tre butonave).
  */
 export function ProgressHeader({ active, actions }: { active: ProgressTab; actions?: ReactNode }) {
   const { t, fmt } = useI18n()
@@ -63,7 +63,8 @@ export function ProgressHeader({ active, actions }: { active: ProgressTab; actio
   const line = date.charAt(0).toLocaleUpperCase() + date.slice(1) + (label ? ` · ${label}` : '')
   return (
     <>
-      <ScreenHeader title={t('tab.progress')} subtitle={<span className="tabular-nums">{line}</span>} actions={actions} />
+      <ScreenHeader title={t('tab.progress')} subtitle={<span className="tabular-nums">{line}</span>} />
+      {actions ? <div className="-mt-1 flex items-center justify-end gap-1">{actions}</div> : null}
       <ProgressTabs active={active} />
     </>
   )
