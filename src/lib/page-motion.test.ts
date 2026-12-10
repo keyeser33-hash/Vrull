@@ -156,6 +156,20 @@ describe('installPageMotion', () => {
     router.dispose()
   })
 
+  it('me faqen të fshehur (ekrani i fikur, njoftimi, leja e sistemit) navigimi nuk merr kalim', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/programi'] })
+    const navigate = vi.spyOn(router, 'navigate')
+    installPageMotion(router)
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    try {
+      await router.navigate('/programi/biblioteka')
+      expect(navigate).toHaveBeenLastCalledWith('/programi/biblioteka', undefined)
+    } finally {
+      delete (document as { visibilityState?: unknown }).visibilityState
+    }
+    router.dispose()
+  })
+
   it('pa View Transitions (WebView i vjetër, jsdom) nuk ndryshon asgjë', async () => {
     document.startViewTransition = undefined as unknown as typeof document.startViewTransition
     const router = createMemoryRouter(routes, { initialEntries: ['/programi'] })
@@ -206,6 +220,21 @@ describe('prekja gjatë kalimit', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(clicked).toHaveBeenCalledTimes(1)
     button.remove()
+    router.dispose()
+  })
+
+  it('kalimi i ndërprerë (prekja, ekrani që fiket) nuk lë refuzim pa trajtuar', async () => {
+    // Chromium e refuzon `ready` kur kalimi ndalet (AbortError) ose faqja fshihet (InvalidStateError),
+    // dhe askush tjetër nuk e pret: pa trajtim del si gabim JavaScript (prova e Android-it, 0.46.0).
+    const ready = Promise.reject(new DOMException('Transition was aborted because of invalid state', 'InvalidStateError'))
+    const handled = vi.spyOn(ready, 'then')
+    const fake = () => ({ skipTransition: vi.fn(), finished: Promise.resolve(), ready, updateCallbackDone: Promise.resolve() })
+    document.startViewTransition = vi.fn(fake) as unknown as typeof document.startViewTransition
+    const router = createMemoryRouter([{ path: '/', element: null }], { initialEntries: ['/'] })
+    installPageMotion(router)
+    document.startViewTransition(() => {})
+    expect(handled).toHaveBeenCalled()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     router.dispose()
   })
 

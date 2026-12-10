@@ -79,6 +79,10 @@ function trackTransitions() {
   const start = document.startViewTransition.bind(document)
   document.startViewTransition = ((...args: Parameters<typeof start>) => {
     const transition = start(...args)
+    // Chromium e refuzon `ready` kur kalimi ndalet (prekja, AbortError) ose faqja fshihet gjatë tij
+    // (ekrani fiket, leja e sistemit, InvalidStateError), dhe askush nuk e pret: pa këtë del si gabim
+    // JavaScript (prova e Android-it e 0.46.0). Gabimi i vërtetë i përditësimit del sërish te `finished`.
+    transition.ready.catch(() => {})
     running = transition
     const done = () => {
       if (running === transition) running = null
@@ -148,7 +152,8 @@ export function installPageMotion(router: Router) {
     // E njëjta faqe me kërkim ose hash tjetër (fletët `?ndrysho=`, filtrat, `replace` te Ushqimi): pa kalim.
     const path = targetPath(to)
     const samePage = path === undefined || path === router.state.location.pathname
-    if (samePage || options?.viewTransition !== undefined) return navigate(to, options)
+    // Faqja e fshehur (ekrani i fikur, njoftimi, leja e sistemit) nuk ka çfarë të tregojë: pa kalim.
+    if (samePage || options?.viewTransition !== undefined || document.visibilityState !== 'visible') return navigate(to, options)
     return navigate(to, { ...options, viewTransition: true })
   }) as Router['navigate']
 
