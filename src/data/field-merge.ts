@@ -13,6 +13,9 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 /** Kolonat jsonb ku ndryshimi shënohet sipas çelësit të nivelit të parë. */
 export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_settings: ['reminders', 'meal_plan'] }
 
+/** Kolonat që një fshirje i pastron te rreshti (`store.remove` me `scrub`); `cycle.test.ts` e krahason me `SCRUBBED` te `cycle.ts`. */
+export const SCRUBBED_ON_DELETE: Partial<Record<TableName, readonly string[]>> = { cycle_logs: ['start_date', 'end_date'] }
+
 /** Kolonat e sinkronizimit: nuk shënohen si ndryshim. */
 const NOT_TRACKED = new Set(['id', 'user_id', 'created_at', 'updated_at', 'server_updated_at'])
 
@@ -141,7 +144,7 @@ export function allChanged(row: LocalRow): LocalRow {
 }
 
 /** Versioni i serverit + fushat e ndryshuara të telefonit që mbeten; pa asnjë të tillë, rreshti i serverit i sinkronizuar. */
-export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: string): LocalRow {
+export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: string, table?: TableName): LocalRow {
   const base = local._base ?? {}
   const localNewer = instant(local.updated_at) > instant(server.updated_at)
   const kept = (local._changed ?? []).filter((key) => {
@@ -159,10 +162,10 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
   const deletedThere = (server.deleted_at ?? null) !== null && (local.deleted_at ?? null) === null
   if (deletedThere && kept.length > 0) {
     if (localNewer) {
-      // Rreshti kthehet i plotë (V147): fushat që fshirja i pastroi te serveri (p.sh. datat e ciklit) marrin vlerat e telefonit,
-      // që rreshti i kthyer të mos bjerë te CHECK-u.
-      for (const key of Object.keys(local)) {
-        if (!tracked(key) || key === 'deleted_at' || kept.some((k) => split(k)[0] === key)) continue
+      // Rreshti kthehet i plotë (V147): kolonat që fshirja i pastroi te serveri (datat e ciklit) marrin vlerat e telefonit, që
+      // rreshti i kthyer të mos bjerë te CHECK-u. Vetëm ato: një fushë tjetër e serverit mund të jetë ndryshim i telefonit tjetër.
+      for (const key of (table && SCRUBBED_ON_DELETE[table]) || []) {
+        if (kept.includes(key)) continue
         if (!sameValue(read(local, key), read(server, key))) kept.push(key)
       }
       kept.push('deleted_at')

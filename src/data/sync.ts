@@ -174,12 +174,12 @@ export function createSync(options: SyncOptions) {
       let joined: LocalRow
       if (current && current._dirty !== CLEAN) {
         // Rreshti i serverit ka edhe ndryshimet e veta në këtë telefon: fushat e kopjes shtohen mbi to.
-        const onTop = mergeServerRow(mine, current, at)
+        const onTop = mergeServerRow(mine, current, at, table)
         if (onTop._dirty === CLEAN) joined = current
         else if (current._changed) joined = { ...onTop, _changed: [...new Set([...current._changed, ...(onTop._changed ?? [])])], _base: { ...onTop._base, ...current._base } }
         else joined = { ...onTop, _changed: undefined, _base: undefined }
       } else {
-        joined = mergeServerRow(mine, found, at)
+        joined = mergeServerRow(mine, found, at, table)
       }
       for (const { table: child, column } of children) {
         const pointing = INDEXES[child].includes(column)
@@ -265,7 +265,7 @@ export function createSync(options: SyncOptions) {
         if (local && local._dirty !== CLEAN) {
           // V119 (1): versioni i serverit + fushat e ndryshuara të telefonit; pret përsëri dërgimin.
           if (local._changed) {
-            await db[table].put(mergeServerRow(local, row, at))
+            await db[table].put(mergeServerRow(local, row, at, table))
             applied += 1
             continue
           }

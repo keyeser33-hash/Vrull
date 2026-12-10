@@ -107,13 +107,16 @@ export const withinPlanTargets = (totals: Macros, targets: Macros) =>
 const PROTEIN_SHARE = 0.4
 export const isProteinFood = (item: Pick<PlanItem, 'per100'>) => item.per100.kcal > 0 && (item.per100.proteinG * 4) / item.per100.kcal >= PROTEIN_SHARE
 /** Kufijtë e një vakti (V145, 18): një ushqim deri në 350 g, pluhuri i proteinës deri në 2 lugë. */
+/** Edhe "Plotëso makrot" (`fill-macros.ts`) i merr nga këtu. */
 export const PLAN_ITEM_MAX_G = 350
 export const PLAN_POWDER_MAX_SCOOPS = 2
+/** Pluhuri i proteinës matet me lugë: `scoop` dhe `scoopShake`. */
+export const isPowderUnit = (unit: PortionUnit | null | undefined) => unit === 'scoop' || unit === 'scoopShake'
 
 /** Sasia më e madhe (në njësinë e artikullit, në shumëfisha të hapit) që lejohet për një artikull në një vakt. */
 export function itemMaxCount(item: Pick<PlanItem, 'unit' | 'unitGrams' | 'step'>): number {
   const byGrams = PLAN_ITEM_MAX_G / item.unitGrams
-  const limit = item.unit === 'scoop' || item.unit === 'scoopShake' ? Math.min(byGrams, PLAN_POWDER_MAX_SCOOPS) : byGrams
+  const limit = isPowderUnit(item.unit) ? Math.min(byGrams, PLAN_POWDER_MAX_SCOOPS) : byGrams
   return Math.max(item.step, Math.floor(limit / item.step + 1e-9) * item.step)
 }
 

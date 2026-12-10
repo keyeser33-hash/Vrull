@@ -130,6 +130,23 @@ describe('historiku i seancave', () => {
   })
 })
 
+describe('kardio te Historiku (V145)', () => {
+  it('kardio e shënuar të hënën pas mesnate bie te java e re, si te qëllimet e javës', async () => {
+    const context = setup()
+    context.set(new Date(2026, 11, 1, 9, 0))
+    await completeOnboarding(context.store, profile, context.now)
+    const { addCardio } = await import('./cardio')
+    // Dita e ushqimit është ende e diela 6 dhjetor, por kalendari në 00:30 është e hëna 7.
+    await addCardio(context.store, '2026-12-06', { kind: 'walk', minutes: 40, distanceKm: null, intensity: 'moderate' }, new Date(2026, 11, 7, 0, 30))
+    await addCardio(context.store, '2026-12-06', { kind: 'walk', minutes: 20, distanceKm: null, intensity: 'moderate' }, new Date(2026, 11, 6, 22, 0))
+    const weeks = (await historyOverview(context.store)).cardioWeeks
+    expect(weeks.map((week) => [week.monday, week.entries.map((entry) => entry.minutes)])).toEqual([
+      ['2026-12-07', [40]],
+      ['2026-11-30', [20]],
+    ])
+  })
+})
+
 describe('seanca e kaluar', () => {
   it('ushtrimet me radhë, e1RM e çdo seti, rekordi me setin e Javës 0, volumi dhe recetat', async () => {
     const { store, chest } = await trained()

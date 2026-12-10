@@ -11,7 +11,7 @@ import { chipQuantity } from './food-labels'
 // prushi "Shto te <vakti>" me "N ushqime · kcal · g proteinë"; prekja e fjalës "Shporta" hap rishikimin. Prushi është i
 // vetmi i ekranit.
 
-export function BasketBar({ items, meal, busy, onOpen, onRemove, onSubmit }: { items: BasketItem[]; meal: MealKey; busy: boolean; onOpen: () => void; onRemove: (foodId: string) => void; onSubmit: () => void }) {
+export function BasketBar({ items, meal, plan, busy, onOpen, onRemove, onSubmit }: { items: BasketItem[]; meal: MealKey; plan?: readonly { meal: MealKey }[]; busy: boolean; onOpen: () => void; onRemove: (foodId: string) => void; onSubmit: () => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const totals = basketTotals(items)
@@ -39,7 +39,7 @@ export function BasketBar({ items, meal, busy, onOpen, onRemove, onSubmit }: { i
           </ul>
         </div>
         <Button variant="primary" size="xl" disabled={busy} className="h-auto min-h-14 flex-col gap-0.5 py-2" onClick={onSubmit}>
-          <span>{t('foodsearch.basket.addTo', { meal: mealName(t, meal) })}</span>
+          <span>{t('foodsearch.basket.addTo', { meal: mealName(t, meal, plan) })}</span>
           <span className="font-text text-[13px] font-semibold tracking-normal normal-case tabular-nums">
             {t('foodsearch.basket.detail', { count: items.length, kcal: kcalText(i18n, totals.kcal), protein: fmt.number(Math.round(totals.proteinG)) })}
           </span>

@@ -32,7 +32,8 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
   const fallback = day.next && remaining(day.next).length > 0 ? day.next : slots.find((meal) => remaining(meal).length > 0)
   // V145 (19): me një orë të vetme nuk ka kuti; ora është te rreshti i vaktit të hapur.
   const single = slots.length === 1
-  const openMeal = single ? slots[0] : picked === 'closed' ? undefined : (slots.find((meal) => meal.meal === picked) ?? fallback)
+  // Si me disa orë: kur gjithçka është marrë mbetet vetëm "U morën të gjitha" (lista e plotë hapet nga "x nga y").
+  const openMeal = single ? (remaining(slots[0]).length > 0 ? slots[0] : undefined) : picked === 'closed' ? undefined : (slots.find((meal) => meal.meal === picked) ?? fallback)
   const done = taken === total
 
   const takeGroup = (meal: MealSlot) => {

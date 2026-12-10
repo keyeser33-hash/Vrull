@@ -140,7 +140,7 @@ export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Prom
         language: lang === 'en' ? 'en' : 'sq',
         meals: day.meals.map((slot) => ({
           key: slot.meal,
-          name: mealName(t, slot.meal),
+          name: mealName(t, slot.meal, day.meals),
           time: slot.time,
         })),
         foods,

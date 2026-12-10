@@ -20,7 +20,7 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
   const id = useId()
   const [text, setText] = useState('')
   const meal = askMeal(day)
-  const photo = useMealPhoto(day.date, meal)
+  const photo = useMealPhoto(day.date, meal, day.meals)
   const value = text.trim()
   const search = (event: FormEvent) => {
     event.preventDefault()

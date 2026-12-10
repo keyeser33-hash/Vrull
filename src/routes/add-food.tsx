@@ -111,7 +111,7 @@ export function AddFoodPage() {
   }, [pickedMeal])
   const meal = view?.meal ?? pickedMeal
   const slot = view?.day.meals.find((entry) => entry.meal === meal)
-  const photo = useMealPhoto(view?.date ?? '', meal)
+  const photo = useMealPhoto(view?.date ?? '', meal, view?.day.meals)
 
   const trimmed = query.trim()
   const searching = trimmed.length > 0
@@ -169,7 +169,7 @@ export function AddFoodPage() {
     try {
       const { kcal, ids } = await logWithUndo(store, view.date, meal, () => logBasket(store, view.date, meal, items))
       basket.clear()
-      navigate('/ushqimi', { replace: true, state: { added: { meal, kcal: Math.round(kcal), ids } } })
+      navigate('/ushqimi', { replace: true, state: { added: { meal, plan: view.day.meals.map((slot) => slot.meal), kcal: Math.round(kcal), ids } } })
     } finally {
       setBusy(false)
     }
@@ -422,7 +422,7 @@ export function AddFoodPage() {
       )}
 
       {basket.items.length > 0 ? (
-        <BasketBar items={basket.items} meal={meal} busy={busy} onOpen={() => open('shporta')} onRemove={basket.remove} onSubmit={() => void submit()} />
+        <BasketBar items={basket.items} meal={meal} plan={view?.day.meals} busy={busy} onOpen={() => open('shporta')} onRemove={basket.remove} onSubmit={() => void submit()} />
       ) : null}
 
       {sheet === 'sasia' && foodId ? <AmountEntry key={foodId} foodId={foodId} edit={params.get('redakto') === '1'} basket={basket} left={left} onClose={close} /> : null}
@@ -460,7 +460,7 @@ export function AddFoodPage() {
       ) : null}
       {sheet === 'i-ri' ? <CustomFoodSheet initialName={trimmed} onClose={close} onCreated={(id) => swap('sasia', { ushqimi: id })} /> : null}
       {sheet === 'barkodi' ? <BarcodeSheet onClose={close} onFound={(id) => swap('sasia', { ushqimi: id })} onMissing={() => swap('i-ri')} /> : null}
-      {sheet === 'makrot' && view && slot ? <QuickMacrosSheet date={view.date} meal={slot} onClose={close} onSaved={() => navigate('/ushqimi', { replace: true })} /> : null}
+      {sheet === 'makrot' && view && slot ? <QuickMacrosSheet date={view.date} meal={slot} plan={view.day.meals} onClose={close} onSaved={() => navigate('/ushqimi', { replace: true })} /> : null}
     </div>
   )
 }

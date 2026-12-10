@@ -162,7 +162,7 @@ function MealTimesEditor({ schedule, today, workoutMinutes }: { schedule: Schedu
             const original = defaults.find((item) => item.meal === entry.meal)?.time
             const linked = WORKOUT.includes(entry.meal)
             const moved = !linked && draft.plan.times[entry.meal] !== undefined && original !== entry.time
-            const name = mealName(t, entry.meal)
+            const name = mealName(t, entry.meal, meals)
             return (
               <li key={entry.meal} className={cn('flex min-h-14 items-center gap-2.5 py-1.5', index < meals.length - 1 && 'border-b border-border')}>
                 {linked ? (

@@ -173,4 +173,13 @@ describe('Mbyll ditën', () => {
     expect((await open(TODAY)).map((meal) => meal.meal)).toEqual(later)
     expect(JSON.parse((await run('/ushqimi/mbyll')).textContent ?? 'null')).toBeNull()
   })
+
+  // I fundit: ndryshon planin. Me katër vakte ka vetëm një mëngjes, dhe ai del pa numër si te Ushqimi (V145, 21).
+  it('me një mëngjes të vetëm karta thotë "Mëngjesi", jo "Mëngjesi 1"', async () => {
+    const { saveFoodSetup } = await import('@/data/schedule-settings')
+    await saveFoodSetup(data.store, { meals: 4, logging: 'day' }, '2026-12-08')
+    await renderPage()
+    expect(screen.getByRole('heading', { name: 'Mëngjesi' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Mëngjesi 1' })).not.toBeInTheDocument()
+  })
 })

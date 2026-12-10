@@ -110,7 +110,7 @@ function MealCard({ day, meal, hasYesterday }: { day: NutritionDay; meal: MealSl
   const i18n = useI18n()
   const { t } = i18n
   const [busy, setBusy] = useState(false)
-  const name = mealName(t, meal.meal)
+  const name = mealName(t, meal.meal, day.meals)
   const plan = meal.template.map((line) => foodName(t, { name: line.name, sourceId: line.sourceId })).join(', ')
   const run = (action: () => Promise<unknown>) => {
     setBusy(true)

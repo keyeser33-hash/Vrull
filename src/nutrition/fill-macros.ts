@@ -1,4 +1,5 @@
 import type { PortionUnit } from './jim'
+import { isPowderUnit, PLAN_ITEM_MAX_G, PLAN_POWDER_MAX_SCOOPS } from './my-plan'
 import type { Macros } from './targets'
 
 // Plotëso makrot (V2-E3-28c, SPEC §0.3h, GLOSSARY): propozime për proteinën që mbetet nga një listë ushqimesh, pa AI dhe
@@ -86,9 +87,7 @@ const MAX_SECOND = 12
 /** Një ushqim me porcion propozohet jo më shumë se 4 herë (3 si i dyti) dhe jo mbi 350 g: jo "13 të bardha vezë". */
 const MAX_SERVINGS_MAIN = 4
 const MAX_SERVINGS_SECOND = 3
-export const MAX_ITEM_G = 350
-/** Pluhuri i proteinës (suplementi): deri në 2 lugë për vakt (V145, 18). */
-export const MAX_POWDER_SERVINGS = 2
+const MAX_ITEM_G = PLAN_ITEM_MAX_G
 /** Sa mbi proteinën që mbetet lejohet një propozim (bordi: 2 kanoçe ton me 74 g nuk propozohen kur mbeten 46 g). */
 export const OVERSHOOT = 1.25
 const EPS = 1e-9
@@ -102,9 +101,12 @@ interface Option {
   serving: boolean
 }
 
-/** Sa porcione lejohen për këtë ushqim: hapat 10 g sipas `steps`, porcionet sipas `servings`, gjithmonë ≤ 350 g; pluhuri deri në 2 lugë. */
+/** Pluhuri i proteinës: suplementi, ose ushqimi i planit me lugë. */
+const isPowder = (food: FillFood) => food.source === 'supplement' || isPowderUnit(food.unit)
+
+/** Sa porcione lejohen për këtë ushqim: hapat 10 g sipas `steps`, porcionet sipas `servings`, gjithmonë ≤ 350 g; pluhuri deri në 2 lugë (V145, 18). */
 const capOf = (option: Option, steps: number, servings: number) =>
-  Math.max(1, Math.min(option.serving ? (option.food.source === 'supplement' ? Math.min(servings, MAX_POWDER_SERVINGS) : servings) : steps, Math.floor(MAX_ITEM_G / option.unitG + EPS)))
+  Math.max(1, Math.min(option.serving ? (isPowder(option.food) ? Math.min(servings, PLAN_POWDER_MAX_SCOOPS) : servings) : steps, Math.floor(MAX_ITEM_G / option.unitG + EPS)))
 
 const finite = (value: number) => Number.isFinite(value)
 const round2 = (value: number) => Math.round(value * 100) / 100

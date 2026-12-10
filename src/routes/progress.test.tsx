@@ -116,6 +116,20 @@ describe('Progresi', () => {
     expect(newest).toHaveAttribute('href', '/progresi/matja?data=2026-12-04')
   })
 
+  it('një perimetër pa ndryshim thotë "Pa ndryshim nga …", jo "0 cm" (V145, 15)', async () => {
+    const { saveMeasurement } = await import('@/data/progress')
+    await saveMeasurement(data.store, '2026-10-01', { neck_cm: 39 })
+    await saveMeasurement(data.store, '2026-10-08', { neck_cm: 39.02 })
+    await renderAt('/progresi')
+    const row = (await screen.findByText('Pa ndryshim nga 1 tetor')).closest('a')!
+    expect(row).toHaveAttribute('href', '/progresi/neck_cm')
+    expect(row).not.toHaveTextContent('0 cm nga')
+    cleanup()
+    language.set('en')
+    await renderAt('/progresi')
+    expect(await screen.findByText('No change since 1 October')).toBeInTheDocument()
+  })
+
   it('fotot (te faqja e fotove): poza bosh ruan foton e sotme; foto hapet në fletë dhe fshihet', async () => {
     const user = userEvent.setup()
     await renderAt('/progresi/fotot')
