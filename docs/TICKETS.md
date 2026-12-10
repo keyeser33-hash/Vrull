@@ -301,7 +301,7 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 ## Vala 9 · Animacionet (V139–V142)
 
-Dega `claude/project-thread-53jg4s`, si PR, një version për çdo valë (0.46.0, 0.47.0, 0.48.0). Plani dhe vendimet P1–P7 i dha përdoruesi në intervistën e 10.12.2026 (V139).
+Dega `claude/project-thread-53jg4s`, si PR, një version për çdo valë (0.46.0, 0.47.0, 0.48.0); asnjëra nuk doli nga prova e Android-it (MESIMET, Vala 9), dhe të tri dalin bashkë si 0.48.1, që nisi pa ndryshim te `package.json`. Plani dhe vendimet P1–P7 i dha përdoruesi në intervistën e 10.12.2026 (V139).
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
