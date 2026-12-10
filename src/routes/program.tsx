@@ -19,6 +19,7 @@ import { EditorFooter } from './builder-parts'
 import { programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { morphFrom } from '@/lib/page-motion'
 import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
@@ -191,6 +192,7 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
     >
       <Link
         to={dayPath(home, day.dayId)}
+        onClick={(event) => morphFrom(event.currentTarget.closest('article'))}
         aria-label={t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name), when: dotted([missed, when, t('programme.minutes', { minutes: day.minutes })]) })}
         className="flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
@@ -243,6 +245,7 @@ function DayRow({ home, day }: { home: ActiveProgramHome; day: ProgrammeDay }) {
   return (
     <Link
       to={dayPath(home, day.dayId)}
+      onClick={(event) => morphFrom(event.currentTarget)}
       aria-label={
         when
           ? t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name), when })
@@ -326,7 +329,11 @@ export function WorkoutPage() {
           const closes = place && place.index === place.group.keys.length - 1
           return (
             <li key={slot.slotId} className={cn('border-b border-border last:border-b-0', place && 'border-l-2 border-l-ember-text pl-2.5')}>
-              <Link to={`/ushtrimi/${slot.exerciseId}?${query}`} className="flex min-h-row items-center gap-3 py-2 tabular-nums">
+              <Link
+                to={`/ushtrimi/${slot.exerciseId}?${query}`}
+                onClick={(event) => morphFrom(event.currentTarget)}
+                className="flex min-h-row items-center gap-3 py-2 tabular-nums"
+              >
                 <span className="w-5 type-caption text-muted-foreground">{index + 1}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   {group ? <span className="type-caption text-ember-text">{group}</span> : null}

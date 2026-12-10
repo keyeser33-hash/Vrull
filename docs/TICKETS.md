@@ -299,6 +299,16 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 9 · Animacionet (V139–V140)
+
+Dega `claude/project-thread-53jg4s`, si PR, një version për çdo valë (0.46.0, 0.47.0, 0.48.0). Plani dhe vendimet P1–P7 i dha përdoruesi në intervistën e 10.12.2026 (V139).
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W9-1 | Kalimet mes faqeve: tab-et zbehen, detaji rrëshqet, rreshti rritet, prekjet nuk humbin | V140 | `src/lib/page-motion.ts`, `App.tsx`, `globals.css`, `tab-bar.tsx`, `routes/program.tsx`, `routes/library.tsx` | Gati |
+| W9-2 | Momentet: rekordi, java e plotë, pushimi, gota e ujit, logoja; "Për anë" te seti | V139 | | Pret |
+| W9-3 | Trupi 3D më i lehtë: meshopt dhe ndezja e butë | V139 | | Pret |
+
 ## Vala 8 · Admini i ushqimeve dhe muzika ime (V134–V138)
 
 Dega `claude/project-thread-zeu0h3`, si PR, version 0.45.0 (SPEC §0.3p). Zgjedhjet e shijes i bëri Claude më 06.12.2026 dhe ia tregon Andit pas lëshimit. SQL: `20261211090000_catalog_admin.sql`.
