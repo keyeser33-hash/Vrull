@@ -100,6 +100,8 @@ describe('Trupi', () => {
       ['Arritjet', 'false'],
     ])
     expect(screen.getByRole('link', { name: 'Shtresat' })).toHaveAttribute('href', '/progresi/trupi/shtresat')
+    // V146 (12): butonat në rreshtin e vet, jo në kreun me nëntitullin.
+    expect(screen.getByRole('link', { name: 'Shtresat' }).closest('header')).toBeNull()
     expect(screen.getByRole('link', { name: 'Trupi sipas matjeve' })).toHaveAttribute('href', '/progresi/trupi/matjet')
     expect(await screen.findByRole('radio', { name: 'Rikuperimi' })).toHaveAttribute('aria-checked', 'true')
     const list = screen.getByRole('region', { name: 'Muskujt' })

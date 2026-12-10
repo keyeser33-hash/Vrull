@@ -64,6 +64,8 @@ describe('Mbyll ditën', () => {
     expect(lunch.getByRole('button', { name: 'Si dje: Dreka' })).toBeDisabled()
     expect(lunch.getByRole('link', { name: 'Tjetër: Dreka' })).toHaveAttribute('href', '/ushqimi/shto/lunch')
     expect(lunch.getByRole('button', { name: 'E kapërceva: Dreka' })).toBeEnabled()
+    // V146 (17): katër butonat në dy rreshta me nga dy.
+    expect(lunch.getByRole('button', { name: 'E kapërceva: Dreka' }).parentElement).toHaveClass('grid-cols-2')
     expect(screen.getByRole('status')).toHaveTextContent('Mbeten edhe 7 vakte')
     expect(screen.getByText('0 nga 7')).toBeInTheDocument()
   })
