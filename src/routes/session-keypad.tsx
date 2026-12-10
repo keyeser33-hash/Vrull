@@ -180,7 +180,7 @@ export function KeypadSheet({
                 <>
                   <span className="text-muted-foreground">
                     {split.plates.length
-                      ? t('session.keypad.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })
+                      ? t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })
                       : t(barKg === 0 ? 'session.keypad.noPlates' : 'session.keypad.emptyBar')}
                   </span>
                   {split.plates.length ? (

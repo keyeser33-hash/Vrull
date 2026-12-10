@@ -110,3 +110,57 @@ export function recordPulse() {
   if (isTiredDay()) return savePulse()
   return pulse(ImpactStyle.Heavy)
 }
+
+/** Sekonda që pulson te pushimi (V141): 3, 2 dhe 1 kur numëron; përndryshe asnjë. */
+export function countdownBeat(remaining: number, running: boolean): number | null {
+  return running && remaining >= 1 && remaining <= 3 ? remaining : null
+}
+
+/**
+ * Tri sekondat e fundit të pushimit (V141, vala 2 e animacioneve): numri i orës pulson një herë në
+ * sekondë (1 → 1,08 → 1, 300 ms ease-out, pa kërcim; ditë e lodhur 360 ms) dhe telefoni dridhet lehtë.
+ * Me lëvizje të reduktuar numri vetëm zbehet 120 ms; dridhja mbetet. Fundi i pushimit e ka dridhjen e
+ * vet te njoftimi.
+ */
+export function useRestCountdown<T extends Element>(beat: number | null): RefObject<T | null> {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    if (beat === null) return
+    void savePulse()
+    const element = ref.current
+    if (!canAnimate(element)) return
+    if (reducedMotion()) {
+      element.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 120, easing: 'linear' })
+      return
+    }
+    const tired = isTiredDay()
+    element.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.3 }, { transform: 'scale(1)' }], {
+      duration: tired ? TIRED_MOTION.ms : 300,
+      easing: tired ? TIRED_MOTION.easing : 'ease-out',
+    })
+  }, [beat])
+  return ref
+}
+
+/**
+ * Vija e shpejtësisë së logos mbi kartën e rekordit (V141, vala 2 e animacioneve): dy vija prushi kalojnë
+ * një herë nga e majta në të djathtë, 600 ms ease-out, sapo banderola ka zbritur (200 ms). Është festim:
+ * me lëvizje të reduktuar dhe në ditë të lodhur nuk luan, dhe elementi mbetet i padukshëm.
+ */
+export function useSpeedSweep<T extends Element>(): RefObject<T | null> {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    const element = ref.current
+    if (!canAnimate(element) || reducedMotion() || isTiredDay()) return
+    element.animate(
+      [
+        { transform: 'translateX(-100%)', opacity: 0 },
+        { opacity: 1, offset: 0.25 },
+        { opacity: 1, offset: 0.7 },
+        { transform: 'translateX(260%)', opacity: 0 },
+      ],
+      { duration: 600, delay: 200, easing: 'ease-out', fill: 'both' },
+    )
+  }, [])
+  return ref
+}

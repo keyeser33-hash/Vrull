@@ -282,6 +282,40 @@ describe('seanca (V2-E1-07)', () => {
     expect(screen.queryByText('Rekord i ri me')).not.toBeInTheDocument()
   })
 
+  it('"Për anë" edhe te karta e setit (V141): ndjek peshën dhe shufrën e ushtrimit, vetëm me shufër; anglisht', async () => {
+    const { bench } = await atPhaseOneWeekTwo()
+    const { changeWeekWeight } = await import('@/data/week-weights')
+    const { trainingSnapshot } = await import('@/data/training')
+    const { plan } = (await trainingSnapshot(data.store))!
+    await changeWeekWeight(data.store, { blockId: plan.blockId, week: plan.week }, bench.slotId, 62.5)
+    const user = userEvent.setup()
+    await renderApp()
+
+    expect(await screen.findByText('Për anë: 20 + 1,25')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    expect(screen.getByText('Për anë: 20 + 2,5')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ul peshën me 2,5 kg' }))
+
+    // Shufra 15 kg e zgjedhur te tastiera ndryshon edhe rreshtin e kartës.
+    await user.click(screen.getByRole('button', { name: 'Shkruaj peshën, 62,5 kg' }))
+    const sheet = screen.getByRole('dialog', { name: 'Pesha' })
+    await user.click(within(sheet).getByRole('button', { name: /^Ndrysho shufrën, Shufra 20.kg$/ }))
+    await user.click(within(sheet).getByRole('radio', { name: /^15.kg$/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Gati' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Pesha' })).not.toBeInTheDocument())
+    expect(await screen.findByText('Për anë: 20 + 2,5 + 1,25')).toBeInTheDocument()
+
+    act(() => language.set('en'))
+    expect(screen.getByText('Each side: 20 + 2.5 + 1.25')).toBeInTheDocument()
+    act(() => language.set('sq'))
+
+    // Një ushtrim pa shufër (makinë) nuk e ka rreshtin.
+    await user.click(screen.getByRole('button', { name: /^Ushtrimet e seancës/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Ushtrimet e sotme' })).getByRole('button', { name: /^Standing Calf Raise/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Standing Calf Raise' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Për anë:/)).not.toBeInTheDocument()
+  })
+
   it('"Shufra" te tastiera: 15 kg ndryshon disqet për anë, ruhet për ushtrimin dhe kthehet kur hapet përsëri; pa shufër dhe anglisht', async () => {
     const { bench } = await atPhaseOneWeekTwo()
     const { changeWeekWeight } = await import('@/data/week-weights')

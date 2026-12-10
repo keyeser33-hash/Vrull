@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { type T } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -6,7 +7,12 @@ import type { DayDots, DotState } from '@/today/week-dots'
 // Java kalendarike te Sot: shtatë rrathë 34 px. Ditët e stërvitjes së bërë në prush, sot me unazë
 // 2 px `ember-text`, pushimet `mark`. Ditët e humbura (V38) kanë unazë të ndërprerë dhe sjellin legjendën poshtë javës. Çdo rreth e thotë ditën dhe gjendjen me fjalë ("E hënë 2,
 // e bërë"); prekja e një dite të bërë hap seancën e saj. Në ditë të lodhura rrathët e bërë mbeten
-// prush: historia nuk ndryshon ngjyrë.
+// prush: historia nuk ndryshon ngjyrë. Java e plotë (`celebrate`, V141): rrathët e bërë mbushen një pas
+// një nga e hëna, 320 ms me `ease-vrull` dhe 70 ms mes tyre, një herë; me lëvizje të reduktuar vetëm
+// zbehen bashkë 120 ms. Kush e thërret vendos kur (një herë në javë, jo në ditë të lodhur).
+
+const VRULL = 'cubic-bezier(0.34, 1.56, 0.64, 1)'
+const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type WeekDayState = 'done' | 'rest' | 'planned' | 'missed'
 
@@ -56,12 +62,22 @@ function Dots({ dots }: { dots: DayDots }) {
   )
 }
 
-export function WeekStrip({ days, className }: { days: WeekDay[]; className?: string }) {
+export function WeekStrip({ days, celebrate = false, className }: { days: WeekDay[]; celebrate?: boolean; className?: string }) {
   const { t } = useI18n()
+  const list = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    if (!celebrate || !list.current) return
+    const reduced = reducedMotion()
+    list.current.querySelectorAll<HTMLElement>('[data-fill]').forEach((ring, index) => {
+      if (typeof ring.animate !== 'function') return
+      if (reduced) ring.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 120, easing: 'linear' })
+      else ring.animate([{ transform: 'scale(0.4)', opacity: 0.2 }, { transform: 'scale(1)', opacity: 1 }], { duration: 320, delay: index * 70, easing: VRULL, fill: 'backwards' })
+    })
+  }, [celebrate])
   // Me pikat nën datë rreshti është 64 px (bordi "Sot"); pa to 56 px.
   const rowHeight = days.some((day) => day.dots) ? 'min-h-16' : 'min-h-row'
   const strip = (
-    <ol aria-label={t('ui.week.label')} className={cn('m-0 grid list-none grid-cols-7 gap-1 p-0', className)}>
+    <ol ref={list} aria-label={t('ui.week.label')} className={cn('m-0 grid list-none grid-cols-7 gap-1 p-0', className)}>
       {days.map((day) => {
         const label = spoken(t, day)
         const content = (
@@ -72,6 +88,7 @@ export function WeekStrip({ days, className }: { days: WeekDay[]; className?: st
             <span
               role={day.onSelect ? undefined : 'img'}
               aria-label={day.onSelect ? undefined : label}
+              data-fill={day.state === 'done' ? '' : undefined}
               className={cn(
                 'box-border flex size-[34px] items-center justify-center rounded-pill text-sm tabular-nums',
                 day.state === 'done' && 'bg-ember font-bold text-on-ember',

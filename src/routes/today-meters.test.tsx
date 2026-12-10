@@ -96,6 +96,43 @@ describe('matësit e drejtpërdrejtë te Sot', () => {
     await waitFor(() => expect(button).toHaveTextContent(/^0,0\+/))
   })
 
+  it('uji mbush gotën me valë (V141): niveli ndjek ujin, vala lëviz një herë kur shton; jo kur zhbën as me lëvizje të reduktuar', async () => {
+    const waves: KeyframeAnimationOptions[] = []
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      value(this: HTMLElement, _keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+        if (this.hasAttribute('data-water-wave')) waves.push(options)
+        return {}
+      },
+    })
+    try {
+      const user = userEvent.setup()
+      await setup()
+      await renderMeters()
+      const button = await waterButton()
+      const level = button.querySelector<HTMLElement>('[data-water-level]')!
+      expect(level.style.height).toBe('0%')
+      expect(waves).toHaveLength(0)
+      await user.click(button)
+      await waitFor(() => expect(button).toHaveTextContent(/^0,25\+/))
+      const { waterDay } = await import('@/data/water')
+      const { targetMl } = await waterDay(data.store, '2026-11-08')
+      expect(parseFloat(level.style.height)).toBeCloseTo((250 / targetMl!) * 100, 5)
+      expect(waves).toEqual([expect.objectContaining({ duration: 600, easing: 'ease-out' })])
+      await user.click(screen.getByRole('button', { name: 'Zhbëj' }))
+      await waitFor(() => expect(level.style.height).toBe('0%'))
+      expect(waves).toHaveLength(1)
+
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      await user.click(button)
+      await waitFor(() => expect(button).toHaveTextContent(/^0,25\+/))
+      expect(waves).toHaveLength(1)
+    } finally {
+      vi.unstubAllGlobals()
+      delete (HTMLElement.prototype as { animate?: unknown }).animate
+    }
+  })
+
   it('uji: prekja shfaqet menjëherë, edhe kur shkrimi në bazë vonon; një prekje e dytë mbledh mbi të', async () => {
     const user = userEvent.setup()
     const store = await setup()

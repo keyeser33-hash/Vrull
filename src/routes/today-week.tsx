@@ -7,12 +7,14 @@ import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { dayDots } from '@/today/week-dots'
 import { DaySheet } from './day-sheet'
+import { useGoalCelebration, WEEK_COMPLETE } from './goal-motion'
 import { weekShort } from './programme-format'
 import { DAY_PARAM } from './sheet-params'
 import { atNoon } from './week-format'
 
 // Java te Sot (V57, SPEC §0.3f; bordi "Sot"): "Java N" me "Qëllimet", rripi i shtatë ditëve me tri pika nën çdo datë
 // (stërvitja, ushqimi, uji; rregullat e V43) dhe rreshti që i shpjegon. Çdo datë hap fletën e saj; sot e mbyll fletën.
+// Java e plotë (të tre qëllimet, V141): rrathët mbushen një pas një, një herë në javë, me dridhjen e mesme.
 
 export function TodayWeek({ view, goals }: { view: TodayView; goals: WeekGoalsView | null }) {
   const { t, fmt } = useI18n()
@@ -21,6 +23,7 @@ export function TodayWeek({ view, goals }: { view: TodayView; goals: WeekGoalsVi
   const today = localDate(view.now)
   const opened = params.get(DAY_PARAM)
   const plan = view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null
+  const celebrated = useGoalCelebration(goals?.complete ? goals.monday : null, goals?.complete ? [WEEK_COMPLETE] : [])
 
   const open = (date: string) =>
     setParams((current) => {
@@ -50,7 +53,7 @@ export function TodayWeek({ view, goals }: { view: TodayView; goals: WeekGoalsVi
           <Icon name="hap" size={16} />
         </Link>
       </div>
-      <WeekStrip days={days} />
+      <WeekStrip days={days} celebrate={celebrated.has(WEEK_COMPLETE)} />
       <p className="m-0 type-caption text-muted-foreground">{t('sot.week.legend')}</p>
       {opened && opened !== today ? <DaySheet view={view} date={opened} onClose={() => navigate(-1)} /> : null}
     </section>

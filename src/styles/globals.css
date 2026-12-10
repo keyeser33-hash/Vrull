@@ -491,7 +491,7 @@
     display: inline-block;
     position: relative;
     animation: roll-up 200ms ease-out both;
-    animation-delay: calc(var(--roll-i, 0) * 40ms);
+    animation-delay: calc(var(--roll-delay, 0ms) + var(--roll-i, 0) * 40ms);
   }
   .roll-digit[data-dir="down"] {
     animation-name: roll-down;

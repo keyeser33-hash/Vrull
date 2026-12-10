@@ -251,6 +251,54 @@ describe('WeekStrip', () => {
     expect(screen.getByRole('img', { name: 'Wednesday 4, rest day' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Today, Sunday 8, next workout' })).toBeInTheDocument()
   })
+
+  describe('java e plotë (V141): rrathët e bërë mbushen një pas një', () => {
+    const days = [
+      { key: 'h', letter: 'H', name: 'e hënë 2', day: 2, state: 'done' as const },
+      { key: 'm', letter: 'M', name: 'e martë 3', day: 3, state: 'rest' as const },
+      { key: 'r', letter: 'M', name: 'e mërkurë 4', day: 4, state: 'done' as const },
+      { key: 'e', letter: 'E', name: 'e enjte 5', day: 5, state: 'done' as const, today: true },
+    ]
+    let calls: { day: string | null; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = []
+    beforeEach(() => {
+      calls = []
+      Object.defineProperty(HTMLElement.prototype, 'animate', {
+        configurable: true,
+        value(this: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+          calls.push({ day: this.textContent, keyframes, options })
+          return {}
+        },
+      })
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      delete (HTMLElement.prototype as { animate?: unknown }).animate
+    })
+
+    it('vetëm rrathët e bërë, nga e hëna, 70 ms njëri pas tjetrit, me ease-vrull; pa festim asgjë', () => {
+      const { rerender } = render(<WeekStrip days={days} />)
+      expect(calls).toHaveLength(0)
+      rerender(<WeekStrip days={days} celebrate />)
+      expect(calls.map((call) => [call.day, call.options.delay])).toEqual([
+        ['2', 0],
+        ['4', 70],
+        ['5', 140],
+      ])
+      expect(calls[0].keyframes).toEqual([{ transform: 'scale(0.4)', opacity: 0.2 }, { transform: 'scale(1)', opacity: 1 }])
+      expect(calls[0].options).toMatchObject({ duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'backwards' })
+      // Festimi luan një herë: një rivizatim nuk e përsërit.
+      rerender(<WeekStrip days={days} celebrate />)
+      expect(calls).toHaveLength(3)
+    })
+
+    it('me lëvizje të reduktuar rrathët vetëm zbehen, të gjithë bashkë, 120 ms', () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+      render(<WeekStrip days={days} celebrate />)
+      expect(calls.map((call) => [call.keyframes, call.options])).toEqual(
+        Array(3).fill([[{ opacity: 0.2 }, { opacity: 1 }], { duration: 120, easing: 'linear' }]),
+      )
+    })
+  })
 })
 
 describe('TabBar', () => {

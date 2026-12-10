@@ -20,6 +20,7 @@ export function Ring({
   ground = 'card',
   className,
   badge,
+  inner,
   children,
 }: {
   ratio: number
@@ -30,6 +31,8 @@ export function Ring({
   className?: string
   /** Shenjë e vogël mbi vijën poshtë unazës (p.sh. "+250 ml" te uji), pa shtuar lartësi. */
   badge?: ReactNode
+  /** Dekor brenda rrethit, pas numrit dhe i prerë sipas tij (gota e ujit, V141). */
+  inner?: ReactNode
   children?: ReactNode
 }) {
   const radius = (size - stroke) / 2
@@ -41,6 +44,11 @@ export function Ring({
         <circle cx={size / 2} cy={size / 2} r={radius} className={ground === 'page' ? 'stroke-track' : 'stroke-surface-2'} />
         {shown > 0 ? <circle cx={size / 2} cy={size / 2} r={radius} className={fill({ tone })} strokeDasharray={length} strokeDashoffset={length * (1 - shown)} /> : null}
       </svg>
+      {inner ? (
+        <span aria-hidden className="absolute overflow-hidden rounded-pill" style={{ inset: stroke }}>
+          {inner}
+        </span>
+      ) : null}
       <span className="relative flex flex-col items-center justify-center text-center">{children}</span>
       {badge ? <span className="absolute -bottom-2 left-1/2 -translate-x-1/2">{badge}</span> : null}
     </span>
