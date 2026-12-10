@@ -93,6 +93,32 @@ describe('installPageMotion', () => {
     router.dispose()
   })
 
+  it('mbrapa (POP) merr kalimin nga React Router-i, sepse përpara e pati', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/programi'] })
+    installPageMotion(router)
+    const transitions: unknown[] = []
+    const stop = router.subscribe((_state, { viewTransitionOpts }) => transitions.push(viewTransitionOpts))
+    await router.navigate('/programi/biblioteka')
+    await router.navigate(-1)
+    expect(router.state.location.pathname).toBe('/programi')
+    // React Router-i i ndërron vendet (currentLocation/nextLocation) për mbrapa; mjafton që kalimi të jetë.
+    expect(transitions.at(-1)).toBeTruthy()
+    stop()
+    router.dispose()
+  })
+
+  it('adresa e plotë e së njëjtës faqe (kërkimi me replace) nuk merr kalim', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/ushqimi'] })
+    const navigate = vi.spyOn(router, 'navigate')
+    installPageMotion(router)
+    await router.navigate('/ushqimi?vakti=1', { replace: true })
+    expect(navigate).toHaveBeenLastCalledWith('/ushqimi?vakti=1', { replace: true })
+    await router.navigate({ pathname: '/ushqimi', search: '?vakti=2' })
+    expect(navigate).toHaveBeenLastCalledWith({ pathname: '/ushqimi', search: '?vakti=2' }, undefined)
+    expect(html.dataset.nav).toBe('none')
+    router.dispose()
+  })
+
   it('kërkimi në të njëjtën faqe (?ndrysho=) nuk merr kalim', async () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/programi'] })
     const navigate = vi.spyOn(router, 'navigate')
@@ -180,6 +206,55 @@ describe('prekja gjatë kalimit', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(clicked).toHaveBeenCalledTimes(1)
     button.remove()
+    router.dispose()
+  })
+
+  it('fusha e tekstit merr fokusin, dhe elementi pa rol merr klikimin që i takon', async () => {
+    let finish = () => {}
+    const fake = () => ({ skipTransition: vi.fn(), finished: new Promise<void>((resolve) => (finish = resolve)), ready: Promise.resolve(), updateCallbackDone: Promise.resolve() })
+    document.startViewTransition = vi.fn(fake) as unknown as typeof document.startViewTransition
+    const router = createMemoryRouter([{ path: '/', element: null }], { initialEntries: ['/'] })
+    installPageMotion(router)
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => (callback(0), 0))
+    const tap = async (id: number) => {
+      document.startViewTransition(() => {})
+      document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: id, clientX: 50, clientY: 50, bubbles: true }))
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: id, clientX: 50, clientY: 50, bubbles: true }))
+      finish()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+
+    const input = document.createElement('input')
+    document.body.append(input)
+    document.elementFromPoint = vi.fn(() => input)
+    await tap(3)
+    expect(document.activeElement).toBe(input)
+
+    const card = document.createElement('div')
+    const text = document.createElement('span')
+    const clicked = vi.fn()
+    card.addEventListener('click', clicked)
+    card.append(text)
+    document.body.append(card)
+    document.elementFromPoint = vi.fn(() => text)
+    await tap(4)
+    expect(clicked).toHaveBeenCalledTimes(1)
+
+    // Ikona (SVG) brenda tab-it: klikimi shkon te elementi HTML që e mban.
+    const tab = document.createElement('button')
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    const tabClicked = vi.fn()
+    tab.addEventListener('click', tabClicked)
+    icon.append(path)
+    tab.append(icon)
+    document.body.append(tab)
+    document.elementFromPoint = vi.fn(() => path)
+    await tap(5)
+    expect(tabClicked).toHaveBeenCalledTimes(1)
+    tab.remove()
+    input.remove()
+    card.remove()
     router.dispose()
   })
 })

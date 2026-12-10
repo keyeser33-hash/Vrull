@@ -1,4 +1,4 @@
-import type { createBrowserRouter, NavigationType, RouterState } from 'react-router'
+import type { createBrowserRouter, NavigationType, RouterState, To } from 'react-router'
 import { activeTab, NAV_PLACES, type TabId } from '@/components/layout/nav-places'
 
 // Kalimet mes faqeve (vala 1 e animacioneve, 10.12.2026; DESIGN.md › Lëvizja). React Router i nis me
@@ -88,7 +88,7 @@ function trackTransitions() {
   }) as typeof document.startViewTransition
 }
 
-const INTERACTIVE = 'a[href], button, [role="button"], [role="tab"], [role="link"], [role="radio"], [role="switch"], [role="checkbox"], [role="option"], label, summary'
+const FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]'
 
 /**
  * Asnjë prekje nuk pret: gjatë kalimit shfletuesi nuk e jep prekjen te faqja (çdo goditje bie te <html>),
@@ -112,8 +112,14 @@ function keepTaps() {
         if (Math.hypot(up.clientX - down.clientX, up.clientY - down.clientY) > 10) return
         const click = () =>
           requestAnimationFrame(() => {
-            const target = document.elementFromPoint(up.clientX, up.clientY)?.closest(INTERACTIVE)
-            if (target instanceof HTMLElement) target.click()
+            // Klikimi te vetë elementi, si prekja e vërtetë: ngjitet te lidhja, butoni ose karta që e mban.
+            // Ikonat (SVG) nuk kanë `click()`: elementi HTML më i afërt që i mban.
+            let target = document.elementFromPoint(up.clientX, up.clientY)
+            while (target && !(target instanceof HTMLElement)) target = target.parentElement
+            if (!target) return
+            const field = target.closest(FIELD)
+            if (field instanceof HTMLElement) field.focus()
+            target.click()
           })
         transition.finished.then(click, click)
       }
@@ -121,6 +127,13 @@ function keepTaps() {
     },
     true,
   )
+}
+
+/** Adresa ku çon navigimi; `undefined` kur mbetet te kjo faqe (vetëm kërkimi ose hash-i). */
+function targetPath(to: To): string | undefined {
+  if (typeof to !== 'string') return to.pathname
+  if (to === '' || to.startsWith('?') || to.startsWith('#')) return undefined
+  return to.split(/[?#]/, 1)[0]
 }
 
 /** Lidh kalimet me router-in e app-it, një herë, para `RouterProvider` (dëgjuesi ynë thirret i pari). */
@@ -132,8 +145,9 @@ export function installPageMotion(router: Router) {
   router.navigate = ((to, options) => {
     if (typeof to === 'number') return navigate(to)
     if (to === null) return navigate(null, options)
-    // Vetëm kërkimi ose hash-i (fletët `?ndrysho=`, filtrat) mbeten në të njëjtën faqe: pa kalim.
-    const samePage = typeof to === 'string' ? to === '' || to.startsWith('?') || to.startsWith('#') : to.pathname === undefined
+    // E njëjta faqe me kërkim ose hash tjetër (fletët `?ndrysho=`, filtrat, `replace` te Ushqimi): pa kalim.
+    const path = targetPath(to)
+    const samePage = path === undefined || path === router.state.location.pathname
     if (samePage || options?.viewTransition !== undefined) return navigate(to, options)
     return navigate(to, { ...options, viewTransition: true })
   }) as Router['navigate']
