@@ -83,10 +83,12 @@ export const STEP_GRAMS = 10
 /** Kufijtë e hapave 10 g (ushqimi kryesor, ushqimi i dytë): 300 g dhe 120 g. */
 const MAX_MAIN = 30
 const MAX_SECOND = 12
-/** Një ushqim me porcion propozohet jo më shumë se 4 herë (3 si i dyti) dhe jo mbi 500 g: jo "13 të bardha vezë". */
+/** Një ushqim me porcion propozohet jo më shumë se 4 herë (3 si i dyti) dhe jo mbi 350 g: jo "13 të bardha vezë". */
 const MAX_SERVINGS_MAIN = 4
 const MAX_SERVINGS_SECOND = 3
-export const MAX_ITEM_G = 500
+export const MAX_ITEM_G = 350
+/** Pluhuri i proteinës (suplementi): deri në 2 lugë për vakt (V145, 18). */
+export const MAX_POWDER_SERVINGS = 2
 /** Sa mbi proteinën që mbetet lejohet një propozim (bordi: 2 kanoçe ton me 74 g nuk propozohen kur mbeten 46 g). */
 export const OVERSHOOT = 1.25
 const EPS = 1e-9
@@ -100,9 +102,9 @@ interface Option {
   serving: boolean
 }
 
-/** Sa porcione lejohen për këtë ushqim: hapat 10 g sipas `steps`, porcionet sipas `servings`, gjithmonë ≤ 500 g. */
+/** Sa porcione lejohen për këtë ushqim: hapat 10 g sipas `steps`, porcionet sipas `servings`, gjithmonë ≤ 350 g; pluhuri deri në 2 lugë. */
 const capOf = (option: Option, steps: number, servings: number) =>
-  Math.max(1, Math.min(option.serving ? servings : steps, Math.floor(MAX_ITEM_G / option.unitG + EPS)))
+  Math.max(1, Math.min(option.serving ? (option.food.source === 'supplement' ? Math.min(servings, MAX_POWDER_SERVINGS) : servings) : steps, Math.floor(MAX_ITEM_G / option.unitG + EPS)))
 
 const finite = (value: number) => Number.isFinite(value)
 const round2 = (value: number) => Math.round(value * 100) / 100

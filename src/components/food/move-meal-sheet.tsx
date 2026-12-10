@@ -13,7 +13,7 @@ import type { ShowToast } from './meal-sheet'
 
 export function MoveMealSheet({ day, meal, onClose, onMoved, onToast }: { day: NutritionDay; meal: MealSlot; onClose: () => void; onMoved: () => void; onToast: ShowToast }) {
   const { t } = useI18n()
-  const label = mealName(t, meal.meal)
+  const label = mealName(t, meal.meal, day.meals)
   const move = (to: { date: string; meal: MealSlot['meal'] }, target: string) => {
     void (async () => {
       const { undo } = await moveDiaryEntries(store, meal.entries.map((entry) => entry.id), to)
@@ -28,7 +28,7 @@ export function MoveMealSheet({ day, meal, onClose, onMoved, onToast }: { day: N
       const target = await sameMealOn(store, date, meal)
       const { undo } = await moveDiaryEntries(store, meal.entries.map((entry) => entry.id), { date, meal: target })
       onMoved()
-      onToast(t('foodday.move.toast', { meal: label, target: target === meal.meal ? t('foodday.move.yesterdayTarget') : t('foodday.move.yesterdayMeal', { meal: mealName(t, target) }) }), undo)
+      onToast(t('foodday.move.toast', { meal: label, target: target === meal.meal ? t('foodday.move.yesterdayTarget') : t('foodday.move.yesterdayMeal', { meal: mealName(t, target, day.meals) }) }), undo)
     })()
   }
   return (
@@ -37,7 +37,7 @@ export function MoveMealSheet({ day, meal, onClose, onMoved, onToast }: { day: N
         {day.meals
           .filter((entry) => entry.meal !== meal.meal)
           .map((entry) => {
-            const name = mealName(t, entry.meal)
+            const name = mealName(t, entry.meal, day.meals)
             return (
               <li key={entry.meal}>
                 <Button variant="secondary" size="lg" className="w-full justify-between normal-case" onClick={() => move({ date: day.date, meal: entry.meal }, name)}>

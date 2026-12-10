@@ -12,7 +12,7 @@ export interface MealOption {
   time: string
 }
 
-export function MealChip({ meal, time, onClick, className }: { meal: MealKey; time: string; onClick: () => void; className?: string }) {
+export function MealChip({ meal, plan, time, onClick, className }: { meal: MealKey; plan?: readonly MealKey[]; time: string; onClick: () => void; className?: string }) {
   const { t } = useI18n()
   return (
     <button
@@ -20,7 +20,7 @@ export function MealChip({ meal, time, onClick, className }: { meal: MealKey; ti
       onClick={onClick}
       className={cn('flex min-h-11 shrink-0 items-center gap-1 rounded-pill border border-subtle py-0 pr-2.5 pl-3 text-sm font-semibold whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground', className)}
     >
-      {t('foodsearch.mealChip', { meal: mealName(t, meal), time })}
+      {t('foodsearch.mealChip', { meal: mealName(t, meal, plan), time })}
       <Icon name="poshte" size={16} className="text-muted-foreground" />
     </button>
   )
@@ -39,7 +39,7 @@ export function MealPicker({ meals, selected, onPick, onClose }: { meals: MealOp
               onClick={() => onPick(option.meal)}
               className="flex min-h-14 w-full items-center justify-between gap-3 text-left type-body-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
             >
-              <span>{t('foodsearch.mealSheet.row', { meal: mealName(t, option.meal), time: option.time })}</span>
+              <span>{t('foodsearch.mealSheet.row', { meal: mealName(t, option.meal, meals.map((entry) => entry.meal)), time: option.time })}</span>
               {option.meal === selected ? <Icon name="zgjedhur" size={22} /> : null}
             </button>
           </li>

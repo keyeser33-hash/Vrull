@@ -30,7 +30,9 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
   const total = slots.reduce((count, meal) => count + meal.supplements.length, 0)
   const taken = slots.reduce((count, meal) => count + meal.supplements.length - remaining(meal).length, 0)
   const fallback = day.next && remaining(day.next).length > 0 ? day.next : slots.find((meal) => remaining(meal).length > 0)
-  const openMeal = picked === 'closed' ? undefined : (slots.find((meal) => meal.meal === picked) ?? fallback)
+  // V145 (19): me një orë të vetme nuk ka kuti; ora është te rreshti i vaktit të hapur.
+  const single = slots.length === 1
+  const openMeal = single ? slots[0] : picked === 'closed' ? undefined : (slots.find((meal) => meal.meal === picked) ?? fallback)
   const done = taken === total
 
   const takeGroup = (meal: MealSlot) => {
@@ -60,6 +62,7 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
           <Icon name="poshte" size={16} className="-rotate-90 text-muted-foreground" />
         </button>
       </div>
+      {single ? null : (
       <div role="group" aria-label={t('foodday.supp.slots')} className="-mt-1.5 grid grid-cols-[repeat(auto-fit,minmax(48px,1fr))] gap-1.5">
         {slots.map((meal) => {
           const left = remaining(meal).length
@@ -82,6 +85,7 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
           )
         })}
       </div>
+      )}
       {done ? (
         <p className="flex min-h-touch items-center gap-2 text-sm leading-5 font-semibold">
           <Icon name="zgjedhur" size={16} className="text-ember-text" />
@@ -91,11 +95,11 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
       {openMeal ? (
         <>
           <div className="flex min-h-touch items-center justify-between gap-2">
-            <span className="text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: mealName(t, openMeal.meal), time: openMeal.time })}</span>
+            <span className="text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: mealName(t, openMeal.meal, day.meals), time: openMeal.time })}</span>
             {remaining(openMeal).length > 1 ? (
               <Button
                 variant="secondary"
-                aria-label={t('food.takeGroupLabel', { count: remaining(openMeal).length, name: supplementName(t, remaining(openMeal)[0].name), meal: mealName(t, openMeal.meal) })}
+                aria-label={t('food.takeGroupLabel', { count: remaining(openMeal).length, name: supplementName(t, remaining(openMeal)[0].name), meal: mealName(t, openMeal.meal, day.meals) })}
                 className="px-3.5"
                 onClick={() => takeGroup(openMeal)}
               >
@@ -193,14 +197,14 @@ export function SupplementsSheet({ day, onClose }: { day: NutritionDay; onClose:
           {slots.map((meal) => {
             const left = remaining(meal)
             return (
-              <section key={meal.meal} aria-label={t('foodday.supp.group', { meal: mealName(t, meal.meal), time: meal.time })} className="flex flex-col">
+              <section key={meal.meal} aria-label={t('foodday.supp.group', { meal: mealName(t, meal.meal, day.meals), time: meal.time })} className="flex flex-col">
                 <div className="flex min-h-touch items-center justify-between gap-2">
-                  <h3 className="m-0 text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: mealName(t, meal.meal), time: meal.time })}</h3>
+                  <h3 className="m-0 text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: mealName(t, meal.meal, day.meals), time: meal.time })}</h3>
                   {left.length > 1 ? (
                     <Button
                       variant="secondary"
                       className="px-3.5"
-                      aria-label={t('food.takeGroupLabel', { count: left.length, name: supplementName(t, left[0].name), meal: mealName(t, meal.meal) })}
+                      aria-label={t('food.takeGroupLabel', { count: left.length, name: supplementName(t, left[0].name), meal: mealName(t, meal.meal, day.meals) })}
                       onClick={() => {
                         void (async () => {
                           for (const item of left) await take(day.date, meal.meal, item.id, true)

@@ -1,6 +1,6 @@
 import type { PortionUnit } from './jim'
 import type { MealKey } from './meals'
-import { errorOf, macrosOf, type PlanItem, type PlanMeal, planTotals, refine, roundToPortion, stepFor } from './my-plan'
+import { capMeals, errorOf, itemMaxCount, macrosOf, type PlanItem, type PlanMeal, planTotals, refine, roundToPortion, stepFor } from './my-plan'
 import type { Macros } from './targets'
 
 // Plani i Vrullit (V106): pikënisja e Planit tim për ata që zgjodhën objektivat e tyre ("Të miat"), me ushqime
@@ -182,13 +182,13 @@ export function scaleVrullPlan(meals: readonly PlanMeal[], target: Macros): { me
       }
   const { p, c, f } = best
   const factor: Record<VrullRole, number> = { protein: p, carbs: c, sweet: Math.min(c, LIMITS.sweet.max), fat: f, fixed: 1 }
-  const scaled = meals.map((meal) => ({
+  const scaled = capMeals(meals.map((meal) => ({
     meal: meal.meal,
     items: meal.items.map((item) => {
       const by = factor[vrullRole(item)]
       return Math.abs(by - 1) < 1e-9 ? { ...item } : { ...item, ...roundToPortion(item.grams * by, item) }
     }),
-  }))
+  })))
   // Hapat e vegjël mbeten brenda kufijve të artikullit kundrejt planit bazë, dhe brenda ±30% të porcionit të
   // shkallëzuar (ose një hapi), që sasitë të mbeten të shpërndara si në plan (jo një fetë bukë dhe dy banane).
   const counts = (list: readonly PlanMeal[]) => new Map(list.flatMap((meal) => meal.items.map((item): [string, number] => [`${meal.meal}|${item.food}`, item.count])))
@@ -199,7 +199,7 @@ export function scaleVrullPlan(meals: readonly PlanMeal[], target: Macros): { me
     const key = `${meal}|${item.food}`
     const from = base.get(key)
     const start = first.get(key)
-    if (role === 'fixed' || from === undefined || start === undefined) return false
+    if (role === 'fixed' || from === undefined || start === undefined || count > itemMaxCount(item) + 1e-9) return false
     const near = Math.abs(count - start) <= Math.max(item.step, start * 0.3) + 1e-9
     return near && count >= from * LIMITS[role].min - 1e-9 && count <= from * LIMITS[role].max + 1e-9
   })

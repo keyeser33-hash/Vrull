@@ -290,7 +290,7 @@ export function AddFoodPage() {
     )
   }
 
-  const mealLabel = mealName(t, meal)
+  const mealLabel = mealName(t, meal, view?.day.meals)
   const tools: { key: string; icon: IconName; text: string; disabled?: boolean; onClick: () => void }[] = [
     { key: 'barcode', icon: 'barkodi-vija', text: t('foodsearch.tool.barcode'), onClick: () => open('barkodi') },
     { key: 'photo', icon: 'kamera', text: t('foodsearch.tool.photo'), disabled: !view || photo.disabled, onClick: photo.open },
@@ -340,7 +340,7 @@ export function AddFoodPage() {
       </header>
 
       <div className="flex items-center justify-between gap-2">
-        {slot ? <MealChip meal={meal} time={slot.time} onClick={() => open('vakti')} /> : <span aria-hidden className="h-11" />}
+        {slot ? <MealChip meal={meal} plan={view?.day.meals.map((entry) => entry.meal)} time={slot.time} onClick={() => open('vakti')} /> : <span aria-hidden className="h-11" />}
         {searching ? <span className="text-[13px] text-muted-foreground">{t('foodsearch.worksOffline')}</span> : null}
       </div>
 

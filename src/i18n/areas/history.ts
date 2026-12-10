@@ -34,6 +34,7 @@ export const sq = {
   // Javët e programit dhe seancat.
   'history.weekDone': '{done} nga {total}',
   'history.workout': 'Stërvitja {n}',
+  'history.sessionTitle': 'Stërvitja {n}: {name}',
   'history.todayDate': 'Sot, {date}',
   'history.yesterdayDate': 'Dje, {date}',
   'history.hours': '{time} orë',
@@ -49,7 +50,6 @@ export const sq = {
   // Seanca e kaluar.
   'history.backToHistory': 'Mbrapa te historiku',
   'history.notFound': 'Kjo seancë nuk ekziston më.',
-  'history.planLine': '{label} · Stërvitja {n}: {name}',
   'history.duration': 'Kohëzgjatja',
   'history.durationSpoken': 'Kohëzgjatja {duration}',
   'history.noDuration': 'Pa kohëzgjatje',
@@ -122,6 +122,7 @@ export const en: TranslationOf<typeof sq> = {
 
   'history.weekDone': '{done} of {total}',
   'history.workout': 'Workout {n}',
+  'history.sessionTitle': 'Workout {n}: {name}',
   'history.todayDate': 'Today, {date}',
   'history.yesterdayDate': 'Yesterday, {date}',
   'history.hours': '{time} h',
@@ -136,7 +137,6 @@ export const en: TranslationOf<typeof sq> = {
 
   'history.backToHistory': 'Back to history',
   'history.notFound': 'This session no longer exists.',
-  'history.planLine': '{label} · Workout {n}: {name}',
   'history.duration': 'Duration',
   'history.durationSpoken': 'Duration {duration}',
   'history.noDuration': 'No duration',

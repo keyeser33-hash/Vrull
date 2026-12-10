@@ -1,4 +1,4 @@
-import { shiftDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { numberOrNull } from '@/lib/number'
 import { foodDate } from '@/nutrition/food-day'
 import { readProfile } from './profile'
@@ -122,12 +122,28 @@ export interface CardioWeek {
   weighted: number
 }
 
+/**
+ * Data që numëron për javën e qëllimeve (V145): shënimi ruan ditën e ushqimit (V46), por qëllimet e javës ndjekin
+ * datën kalendarike, si seancat. Një kardio e shënuar për ditën e ushqimit që po vazhdon (e hënë 00:30, ende e diel
+ * për ushqimin) numërohet atje ku do të numëronte një stërvitje e mbyllur në atë orë: te e hëna.
+ */
+export function goalDate(entry: Pick<CardioEntry, 'date' | 'loggedAt'>, wakeTime: string): string {
+  const logged = new Date(entry.loggedAt)
+  if (Number.isNaN(logged.getTime())) return entry.date
+  const calendar = localDate(logged)
+  return calendar !== entry.date && foodDate(logged, wakeTime) === entry.date && calendar > entry.date ? calendar : entry.date
+}
+
 /** Java kalendarike e hënë–e diel (e njëjta si te qëllimet e javës). */
 export async function cardioWeek(store: LocalStore, monday: string): Promise<CardioWeek> {
   const end = shiftDate(monday, 6)
+  const wake = (await readProfile(store)).wakeTime
   const entries = (await store.all('cardio_logs'))
     .map(toCardioEntry)
-    .filter((entry) => entry.date >= monday && entry.date <= end)
+    .filter((entry) => {
+      const date = goalDate(entry, wake)
+      return date >= monday && date <= end
+    })
     .sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b))
   return { monday, entries, minutes: entries.reduce((total, entry) => total + entry.minutes, 0), weighted: weightedMinutes(entries) }
 }

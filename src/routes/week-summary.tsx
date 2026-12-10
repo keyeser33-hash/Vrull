@@ -10,10 +10,11 @@ import type { I18n } from '@/i18n'
 import { programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { atNoon, capitalize, goalCells, hoursText, metGoals, signedWeightText, summaryCaption, summaryTitle } from './week-format'
+import { atNoon, capitalize, goalCells, metGoals, signedWeightText, summaryCaption, summaryTitle } from './week-format'
 import { BackButton } from '@/components/layout/page'
 import { GoalSegments } from './week-parts'
 import { spokenDuration } from './session-format'
+import { durationText } from './history-format'
 import { achievementName, achievementRule } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
 import { shiftDate } from '@/lib/calendar'
@@ -124,7 +125,7 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
           <Stat label={t('week.summary.sets')} value={fmt.number(training.workSets)} />
           <Stat
             label={t('week.summary.time')}
-            value={hoursText(training.minutes)}
+            value={durationText(t, Math.round(training.minutes))}
             spoken={spokenDuration(Math.round(training.minutes) * 60, t)}
           />
           <Stat label={t('week.summary.records')} value={fmt.number(training.records.count)} />

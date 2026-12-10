@@ -107,7 +107,7 @@ function planNames(t: ReturnType<typeof useI18n>['t'], lang: string, meal: MealS
 function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal: MealSlot; now: Date; onOpen: (meal: MealKey) => void; onToast: ShowToast }) {
   const i18n = useI18n()
   const { t, lang } = i18n
-  const name = mealName(t, meal.meal)
+  const name = mealName(t, meal.meal, day.meals)
   if (meal.status === 'done') {
     const kcal = kcalText(i18n, meal.totals.kcal)
     const protein = Math.round(meal.totals.proteinG)
@@ -197,7 +197,7 @@ function NextMeal({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal
   const i18n = useI18n()
   const { t, fmt, lang } = i18n
   const [busy, setBusy] = useState(false)
-  const name = mealName(t, meal.meal)
+  const name = mealName(t, meal.meal, day.meals)
   const heading = day.isToday ? t('foodday.nextIn', { span: relativeTime(i18n, meal.time, now) }) : t('food.status.next')
   const supplements = [...new Set(meal.supplements.map((item) => supplementName(t, item.name)))]
   return (
