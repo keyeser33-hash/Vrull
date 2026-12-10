@@ -299,6 +299,18 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 10 · Lëmimi pas kontrollit (V143–V147)
+
+Dega `claude/project-thread-un1rli`, si PR, version 0.49.0 (SPEC §0.3r). Gjetjet vijnë nga kontrolli faqe për faqe pas 0.48.1 (10.12.2026). Zgjedhjet e shijes i bëri Claude dhe ia tregon Andit pas lëshimit. SQL: `20261212090000_measurements_key.sql` para lëshimit, `20261212100000_measurements_pk.sql` pas tij.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W10-A | Sot dhe java e parë: butoni mbi kutinë e AI-së, pa kërcime, 60% e ushqimit, dita e hapave të parë, "sot, kur të mundesh" | V143 | `routes/today*.tsx`, `routes/training-time.tsx`, `progress/weekly-goals.ts`, `data/missed-day.ts`, `today/first-week.ts` | Në ndërtim |
+| W10-B | Programi dhe stërvitja: "Si ecën", "E bëra, po e shënoj", koha te Struktura, programi aktiv, pushimi, ushtrimi i "Vetëm sot" | V144 | `program/template-facts.ts`, `routes/program-detail.tsx`, `routes/workout-after.tsx`, `data/workout-after.ts`, `routes/session*.tsx`, `data/session-swap.ts` | Në ndërtim |
+| W10-C | Ushqimi dhe progresi: mesatarja, koha me njësi, "Pa ndryshim", kufijtë e porcioneve, suplementi, emri i vaktit, emri i seancës, kardio | V145 | `data/body.ts`, `nutrition/fill-macros.ts`, `routes/history*.tsx`, ekranet e ushqimit dhe të progresit | Në ndërtim |
+| W10-D | Lëmimi i pamjes: 44 px, sentence case, Trupi, Mbyll ditën, qëllimi te hapat e parë | V146 | `routes/programs.tsx`, sfidat, `routes/progress-body.tsx`, Mbyll ditën, hapat e parë | Në ndërtim |
+| W10-E | Privatësia e matjeve (çelësi `(user_id, id)`) dhe rreshti i fshirë që kthehet i plotë | V147 | `supabase/migrations/20261212*`, `data/remote-supabase.ts`, `data/field-merge.ts` | Në ndërtim |
+
 ## Vala 9 · Animacionet (V139–V142)
 
 Dega `claude/project-thread-53jg4s`, si PR, një version për çdo valë (0.46.0, 0.47.0, 0.48.0); asnjëra nuk doli nga prova e Android-it (MESIMET, Vala 9), dhe të tri dalin bashkë si 0.48.1, që nisi pa ndryshim te `package.json`. Plani dhe vendimet P1–P7 i dha përdoruesi në intervistën e 10.12.2026 (V139).
