@@ -464,6 +464,16 @@
     .roll-digit::before {
       content: none !important;
     }
+    /* Kalimet mes faqeve: asgjë nuk rrëshqet as rritet, faqja e vjetër dhe e reja vetëm zbehen. */
+    ::view-transition-group(*) {
+      animation: none !important;
+    }
+    :root:not([data-nav="none"])::view-transition-old(*) {
+      animation: page-fade-out 120ms ease-out both !important;
+    }
+    :root:not([data-nav="none"])::view-transition-new(*) {
+      animation: page-fade-in 120ms ease-out both !important;
+    }
   }
 }
 
@@ -512,6 +522,115 @@
 }
 @keyframes roll-fade {
   from {
+    opacity: 0;
+  }
+}
+
+/* Kalimet mes faqeve (vala 1 e animacioneve, 10.12.2026; DESIGN.md › Lëvizja; src/lib/page-motion.ts):
+   React Router i nis me View Transitions dhe `data-nav` te <html> thotë drejtimin. Tab-et zbehen 150 ms;
+   detaji hyn nga e djathta mbi faqen që shtyhet majtas, dhe kthehet nga e majta, 250 ms ease-out pa
+   kërcim; rreshti i prekur (`vrull-morph`) rritet në kartë që zë ekranin dhe zbehet te faqja e re.
+   Tab-bar-i rri në vend kur e kanë të dyja faqet. Mbishtresa e kalimit nuk kap prekjet: asnjë prekje
+   nuk pret. Me lëvizje të reduktuar vetëm zbehje 120 ms (blloku më sipër). */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 250ms;
+  animation-timing-function: ease-out;
+}
+:root[data-nav="tab"]::view-transition-group(*),
+:root[data-nav="tab"]::view-transition-old(*),
+:root[data-nav="tab"]::view-transition-new(*) {
+  animation-duration: 150ms;
+}
+:root[data-nav="none"]::view-transition-group(*),
+:root[data-nav="none"]::view-transition-old(*),
+:root[data-nav="none"]::view-transition-new(*) {
+  animation: none;
+}
+:root[data-nav="forward"]::view-transition-old(root) {
+  animation: page-push-out 250ms ease-out both;
+}
+:root[data-nav="forward"]::view-transition-new(root) {
+  animation: page-push-in 250ms ease-out both;
+}
+:root[data-nav="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation: page-pop-out 250ms ease-out both;
+}
+:root[data-nav="back"]::view-transition-new(root) {
+  animation: page-pop-in 250ms ease-out both;
+}
+:root:not([data-nav-bar]) [data-tab-bar] {
+  view-transition-name: vrull-tabbar;
+}
+:root[data-nav="morph"]::view-transition-old(root) {
+  /* Faqja e vjetër ikën kur karta e ka mbuluar. */
+  animation: page-fade-out 50ms linear 150ms both;
+}
+:root[data-nav="morph"]::view-transition-new(root) {
+  animation: page-fade-in 100ms ease-out 150ms both;
+}
+:root[data-nav="morph"]::view-transition-group(vrull-morph) {
+  overflow: clip;
+  border-radius: var(--radius-lg);
+  /* `surface` mbi sfond, si karta te faqja: e patejdukshme, që faqja poshtë të mos duket përmes. */
+  background-color: var(--color-background);
+  background-image: linear-gradient(var(--color-surface), var(--color-surface));
+  animation: morph-grow 250ms ease-out both;
+}
+:root[data-nav="morph"]::view-transition-old(vrull-morph) {
+  width: auto;
+  height: auto;
+  animation: page-fade-out 100ms ease-out both;
+}
+
+@keyframes page-push-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes page-push-out {
+  to {
+    transform: translateX(-25%);
+  }
+}
+@keyframes page-pop-in {
+  from {
+    transform: translateX(-25%);
+  }
+}
+@keyframes page-pop-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes morph-grow {
+  70% {
+    transform: none;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
     opacity: 0;
   }
 }

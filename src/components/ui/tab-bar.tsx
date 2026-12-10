@@ -19,7 +19,7 @@ export interface TabBarItem {
 export function TabBar({ items, active, className }: { items: TabBarItem[]; active: string | null; className?: string }) {
   const { t } = useI18n()
   return (
-    <nav aria-label={t('shell.mainNav')} className={cn('border-t border-border bg-nav pb-[var(--safe-bottom)]', className)}>
+    <nav data-tab-bar aria-label={t('shell.mainNav')} className={cn('border-t border-border bg-nav pb-[var(--safe-bottom)]', className)}>
       <ul className="mx-auto grid h-tab-bar max-w-[480px] auto-cols-fr grid-flow-col">
         {items.map((item) => {
           const current = item.id === active

@@ -68,4 +68,28 @@ describe('lëvizja', () => {
     walk(root)
     expect(found).toEqual([])
   })
+
+  it('kalimet mes faqeve: tab-et 150 ms, detaji 250 ms ease-out pa kërcim, mbishtresa nuk kap prekjet', () => {
+    expect(block(css, '::view-transition {')).toContain('pointer-events: none')
+    expect(block(css, '::view-transition-group(*),')).toMatch(/animation-duration: 250ms;\s*animation-timing-function: ease-out/)
+    expect(block(css, ':root[data-nav="tab"]::view-transition-group(*),')).toContain('animation-duration: 150ms')
+    expect(block(css, ':root[data-nav="none"]::view-transition-group(*),')).toContain('animation: none')
+    expect(block(css, ':root[data-nav="forward"]::view-transition-new(root)')).toContain('page-push-in 250ms ease-out')
+    expect(block(css, ':root[data-nav="back"]::view-transition-old(root)')).toContain('page-pop-out 250ms ease-out')
+    expect(block(css, ':root[data-nav="morph"]::view-transition-group(vrull-morph)')).toContain('morph-grow 250ms ease-out')
+    // Asnjë kërcim te kalimet.
+    for (const name of ['page-push-in', 'page-push-out', 'page-pop-in', 'page-pop-out', 'morph-grow']) expect(block(css, `@keyframes ${name}`)).not.toContain('cubic-bezier')
+    // Tab-bar-i rri në vend kur e kanë të dyja faqet (`data-nav-bar` te page-motion.ts).
+    expect(block(css, ':root:not([data-nav-bar]) [data-tab-bar]')).toContain('view-transition-name: vrull-tabbar')
+  })
+
+  it('kalimet me lëvizje të reduktuar: asgjë nuk rrëshqet as rritet, vetëm zbehje 120 ms', () => {
+    expect(block(reduced, '::view-transition-group(*) {')).toContain('animation: none !important')
+    expect(block(reduced, ':root:not([data-nav="none"])::view-transition-old(*)')).toContain('page-fade-out 120ms ease-out both !important')
+    expect(block(reduced, ':root:not([data-nav="none"])::view-transition-new(*)')).toContain('page-fade-in 120ms ease-out both !important')
+    for (const name of ['page-fade-in', 'page-fade-out']) {
+      expect(block(css, `@keyframes ${name}`)).toContain('opacity')
+      expect(block(css, `@keyframes ${name}`)).not.toContain('transform')
+    }
+  })
 })

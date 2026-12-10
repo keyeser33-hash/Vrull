@@ -246,8 +246,9 @@ describe('ekrani "Trupi në ritëm"', () => {
     })
     await renderSession('/seanca?ritmi=1')
     const dialog = await screen.findByRole('dialog', { name: 'Trupi në ritëm' })
-    expect(within(dialog).getByText('Luhet te YouTube Music')).toBeInTheDocument()
-    const queue = within(dialog).getByRole('region', { name: 'Pastaj' })
+    // Gjendja e lojtarit vjen pas dialogut: `findBy`, jo `getBy` (MESIMET, Vala 6).
+    expect(await within(dialog).findByText('Luhet te YouTube Music')).toBeInTheDocument()
+    const queue = await within(dialog).findByRole('region', { name: 'Pastaj' })
     await within(queue).findByRole('button', { name: 'Luaj tani: Peshë e rëndë, Arben D., 126 BPM' })
     expect(within(queue).getAllByText('Setet')).toHaveLength(2)
     expect(within(queue).getByText('Pushimi')).toBeInTheDocument()

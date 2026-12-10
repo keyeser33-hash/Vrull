@@ -9,6 +9,7 @@ import { exerciseCatalog } from '@/data/exercises'
 import { equipmentName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { morphFrom } from '@/lib/page-motion'
 import {
   type CatalogItem,
   EQUIPMENT_FILTERS,
@@ -180,6 +181,7 @@ function LibraryRow({ item }: { item: CatalogItem }) {
     <li className="border-b border-border last:border-b-0">
       <Link
         to={`/ushtrimi/${encodeURIComponent(item.key)}`}
+        onClick={(event) => morphFrom(event.currentTarget)}
         className="flex min-h-16 items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         <ExercisePhoto libraryId={item.libraryId} />

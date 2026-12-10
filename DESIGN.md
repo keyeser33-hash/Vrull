@@ -153,10 +153,11 @@ E qetë dhe me qëllim (SPEC §0.3c, E2-23; bordi "Lëvizja e 0.23"): pak moment
 | 320 ms | Shiritat mbushen nga e majta (`animate-fill`) dhe ndjekin vlerën e re (`ProgressTrack`) | ease-out |
 | 600 ms | Festimi: rekordi te mbyllja, qëllimi i arritur, java e plotë; një herë | `ease-vrull` |
 
+- **Kalimet mes faqeve** (V140; `src/lib/page-motion.ts`, `globals.css`): React Router i nis me View Transitions, dhe `data-nav` te `<html>` thotë drejtimin. Tab-et (dhe zëvendësimet, si tab-et e Progresit) zbehen 150 ms; detaji hyn nga e djathta mbi faqen që shtyhet 25% majtas, dhe mbrapa kthehet nga e majta, 250 ms ease-out. Rreshti i ushtrimit, rreshti i ditës dhe karta e stërvitjes që preken (`morphFrom` te `onClick`) rriten në një kartë `surface` që zë ekranin dhe zbehet te faqja e re, 250 ms. Tab-bar-i rri në vend kur e kanë të dyja faqet. E njëjta adresë (fletët `?ndrysho=`) nuk lëviz. Gjatë kalimit shfletuesi nuk e jep prekjen te faqja, ndaj prekja e ndal kalimin dhe klikon elementin poshtë gishtit (fusha e tekstit merr fokusin): asnjë prekje nuk humbet. WebView pa View Transitions i ndërron faqet menjëherë.
 - **`ease-vrull`** (`cubic-bezier(.34,1.56,.64,1)`, me kërcim) vetëm për hyrjet e kartave dhe festimet; çdo gjë tjetër ease-out, pa kërcim.
 - **Dridhjet:** e lehtë te "Ruaj setin", e mesme te qëllimi, e rëndë te rekordi.
 - **Ditë e lodhur:** 360 ms pa kërcim, pa festime.
-- **Lëvizje e reduktuar:** asgjë nuk lëviz, vetëm zbehje 120 ms; dridhjet mbeten. `globals.css` e zbaton për çdo element (animacionet mbarojnë menjëherë dhe pa vonesë, tranzicionet vetëm `opacity`), `RollingNumber` vetëm zbeh shifrat e reja, shtypja nuk shkallëzohet (`motion-safe:`). `src/styles/motion.test.ts` e kontrollon, edhe që asnjë `active:scale-` të mos jetë pa `motion-safe:`.
+- **Lëvizje e reduktuar:** asgjë nuk lëviz, vetëm zbehje 120 ms (edhe kalimet mes faqeve); dridhjet mbeten. `globals.css` e zbaton për çdo element (animacionet mbarojnë menjëherë dhe pa vonesë, tranzicionet vetëm `opacity`), `RollingNumber` vetëm zbeh shifrat e reja, shtypja nuk shkallëzohet (`motion-safe:`). `src/styles/motion.test.ts` e kontrollon, edhe që asnjë `active:scale-` të mos jetë pa `motion-safe:`.
 
 ## Gjendja e ditës
 
