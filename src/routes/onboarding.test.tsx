@@ -426,7 +426,8 @@ describe('hapat e parë', () => {
     const chips = screen.getByRole('group', { name: 'Njësia e peshës: kg ose lb' })
     expect(within(chips).getByRole('button', { name: 'kg', pressed: true })).toBeInTheDocument()
     await user.click(within(chips).getByRole('button', { name: 'lb' }))
-    expect(within(chips).getByRole('button', { name: 'lb', pressed: true })).toBeInTheDocument()
+    // Njësia ruhet para se çipi të ndizet: `findBy`, jo `getBy` (ra në CI nën ngarkesë, MESIMET).
+    expect(await within(chips).findByRole('button', { name: 'lb', pressed: true })).toBeInTheDocument()
     expect(screen.getByText('lb · prek për ta shkruar')).toBeInTheDocument()
     const weight = screen.getByLabelText('Pesha sot')
     await user.type(weight, '176,4')
