@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { BODY_FILE, readBody } from '../../../tools/anatomy/read-body.mjs'
 import { lookOf } from '@/body/model-look'
-import { blendPaint, type BodyMeshes, type MuscleMesh, PAINT_MS, paintEase, parseBody, readPaint, samePaint } from './body-scene'
+import { blendPaint, type BodyMeshes, type MuscleMesh, PAINT_MS, paintEase, paintTransition, parseBody, readPaint, samePaint } from './body-scene'
 
 // GLB-ja e ngjeshur (V142): app-i i kthen kulmet Int16 në Float32 në koordinatat e trupit dhe i heq
 // zhvendosjen nga nyjet, që forma sipas matjeve, pikat e zonave dhe prekja të punojnë si më parë.
@@ -113,5 +113,60 @@ describe('ngjyrosja e butë', () => {
     expect(paintEase(0)).toBe(0)
     expect(paintEase(1)).toBe(1)
     expect(paintEase(0.5)).toBeGreaterThan(0.5)
+  })
+})
+
+describe('paintTransition', () => {
+  const setup = (still = false) => {
+    const body = fakeBody(['biceps_brachii'])
+    const mesh = body.muscles.get('biceps_brachii')!
+    return { mesh, painter: paintTransition(body, still) }
+  }
+  // Ease-out kubik në gjysmë të kohës: 1 − 0,5³.
+  const HALF = 0.875
+
+  it('ngjyrosja e parë vendoset menjëherë', () => {
+    const { mesh, painter } = setup()
+    painter.paint(() => paint(mesh, 0xffffff, 1), 0)
+    expect(mesh.material.color.r).toBe(1)
+    expect(painter.step(10)).toBe(false)
+  })
+
+  it('pastaj kalon nga ngjyra e vjetër te e reja në 250 ms', () => {
+    const { mesh, painter } = setup()
+    painter.paint(() => paint(mesh, 0x000000, 0), 0)
+    painter.paint(() => paint(mesh, 0xffffff, 1), 1000)
+    expect(mesh.material.color.r).toBe(0)
+    expect(painter.step(1000 + PAINT_MS / 2)).toBe(true)
+    expect(mesh.material.color.r).toBeCloseTo(HALF)
+    expect(painter.step(1000 + PAINT_MS)).toBe(false)
+    expect(mesh.material.color.r).toBe(1)
+    expect(painter.step(2000)).toBe(false)
+  })
+
+  it('një ngjyrosje e re në mes nis nga ku ishte, jo nga fillimi', () => {
+    const { mesh, painter } = setup()
+    painter.paint(() => paint(mesh, 0x000000, 0), 0)
+    painter.paint(() => paint(mesh, 0xffffff, 1), 1000)
+    painter.step(1000 + PAINT_MS / 2)
+    painter.paint(() => paint(mesh, 0x000000, 0), 1000 + PAINT_MS / 2)
+    expect(mesh.material.color.r).toBeCloseTo(HALF)
+    painter.step(1000 + PAINT_MS)
+    expect(mesh.material.color.r).toBeCloseTo(HALF * (1 - HALF))
+    painter.step(1000 + PAINT_MS * 2)
+    expect(mesh.material.color.r).toBe(0)
+  })
+
+  it('pa ndryshim ose me lëvizje të reduktuar nuk ka kalim', () => {
+    const same = setup()
+    same.painter.paint(() => paint(same.mesh, 0x336699, 0.4), 0)
+    same.painter.paint(() => paint(same.mesh, 0x336699, 0.4), 1000)
+    expect(same.painter.step(1100)).toBe(false)
+
+    const still = setup(true)
+    still.painter.paint(() => paint(still.mesh, 0x000000, 0), 0)
+    still.painter.paint(() => paint(still.mesh, 0xffffff, 1), 1000)
+    expect(still.mesh.material.color.r).toBe(1)
+    expect(still.painter.step(1100)).toBe(false)
   })
 })

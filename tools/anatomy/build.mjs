@@ -174,7 +174,7 @@ for (const [key, mesh] of Object.entries(meshes)) {
   scene.addChild(doc.createNode(key).setMesh(doc.createMesh(key).addPrimitive(primitive)))
 }
 await new NodeIO().write(output, doc)
-execFileSync('npx', ['--yes', MESHOPT_CLI, 'meshopt', output, output], { stdio: 'inherit' })
+execFileSync('npx', ['--yes', MESHOPT_CLI, 'meshopt', output, output], { stdio: 'inherit', shell: process.platform === 'win32' })
 const size = readFileSync(output).length
 console.log(
   JSON.stringify({

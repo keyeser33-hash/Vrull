@@ -351,6 +351,36 @@ export function blendPaint(body: BodyMeshes, from: PaintSnapshot, to: PaintSnaps
   }
 }
 
+/**
+ * Kalimi i ngjyrosjes së shikuesit (V142). `paint` vendos ngjyrat e reja dhe, pas ngjyrosjes së parë
+ * dhe pa lëvizje të reduktuar (`still`), nis kalimin nga ku janë ngjyrat tani, edhe nga mesi i një
+ * kalimi tjetër. `step` e çon kalimin përpara në çdo kuadër dhe thotë nëse vazhdon.
+ */
+export function paintTransition(body: BodyMeshes, still: boolean) {
+  let fade: { from: PaintSnapshot; to: PaintSnapshot; start: number } | null = null
+  let painted = false
+  return {
+    paint(apply: () => void, now: number) {
+      const from = painted && !still ? readPaint(body) : null
+      apply()
+      painted = true
+      const to = from ? readPaint(body) : null
+      if (from && to && !samePaint(from, to)) {
+        blendPaint(body, from, to, 0)
+        fade = { from, to, start: now }
+      } else fade = null
+    },
+    step(now: number) {
+      if (!fade) return false
+      const t = Math.min(1, (now - fade.start) / PAINT_MS)
+      blendPaint(body, fade.from, fade.to, paintEase(t))
+      if (t < 1) return true
+      fade = null
+      return false
+    },
+  }
+}
+
 /** Maska e dyshemesë: e plotë në mes, e zbehur drejt skajit. Vetëm alfa, ngjyrën e jep materiali. */
 function groundMask() {
   const size = 128
