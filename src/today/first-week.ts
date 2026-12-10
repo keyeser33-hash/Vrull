@@ -30,7 +30,8 @@ export interface FirstWeekInput {
   nowMinutes: number
 }
 
-export type FirstWeekWhen = { kind: 'today' } | { kind: 'tomorrow' } | { kind: 'weekday'; weekday: number }
+/** `late`: stërvitja është sot dhe ora e saj ka kaluar; karta thotë "kur të mundesh", pa orë (V143). */
+export type FirstWeekWhen = { kind: 'today'; late?: true } | { kind: 'tomorrow' } | { kind: 'weekday'; weekday: number }
 
 export interface FirstWeek {
   /** Gjendja e tri hapave: programi gati, stërvitja e parë e mbyllur, ushqimi i parë i shënuar. */
@@ -45,9 +46,9 @@ export interface FirstWeek {
 
 const dayNumber = (date: string) => Math.round(new Date(`${date}T12:00:00`).getTime() / 86_400_000)
 
-function whenOf(date: string, today: string): FirstWeekWhen {
+function whenOf(date: string, today: string, late: boolean): FirstWeekWhen {
   const gap = dayNumber(date) - dayNumber(today)
-  if (gap <= 0) return { kind: 'today' }
+  if (gap <= 0) return late ? { kind: 'today', late: true } : { kind: 'today' }
   if (gap === 1) return { kind: 'tomorrow' }
   return { kind: 'weekday', weekday: new Date(`${date}T12:00:00`).getDay() || 7 }
 }
@@ -70,7 +71,9 @@ export function firstWeek(input: FirstWeekInput): FirstWeek | null {
   const today = localDate(input.now)
   if (input.hasClosedWorkout && input.hasFood) return null
 
-  const workout = input.workout ? { ...input.workout, when: whenOf(input.workout.date, today) } : null
+  const [hours, minutes] = input.workout?.time.split(':').map(Number) ?? [0, 0]
+  const late = hours * 60 + minutes <= input.now.getHours() * 60 + input.now.getMinutes()
+  const workout = input.workout ? { ...input.workout, when: whenOf(input.workout.date, today, late) } : null
   const link = input.hasClosedWorkout || !workout ? 'programme' : workout.when.kind === 'today' ? 'today' : workout.when.kind === 'tomorrow' ? 'tomorrow' : 'next'
   return {
     steps: { programme: true, workout: input.hasClosedWorkout, food: input.hasFood },

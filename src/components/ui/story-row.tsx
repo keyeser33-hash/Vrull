@@ -25,14 +25,14 @@ export function StoryRow({ items, label, className }: { items: readonly StoryIte
             type="button"
             aria-label={item.spoken}
             onClick={item.onSelect}
-            className="flex min-h-touch w-[72px] flex-col items-center gap-1.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            className="flex min-h-touch min-w-[72px] flex-col items-center gap-1.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             <span aria-hidden className={cn('box-border flex size-16 items-center justify-center rounded-pill border-[2.5px] p-[3px]', item.seen ? 'border-subtle' : 'border-ember-text')}>
               <span className="flex size-full items-center justify-center rounded-pill bg-surface text-foreground">
                 <Icon name={item.icon} size={24} />
               </span>
             </span>
-            <span aria-hidden className={cn('line-clamp-2 w-full text-center text-xs leading-[1.2]', item.seen ? 'text-muted-foreground' : 'text-foreground')}>
+            <span aria-hidden className={cn('w-full text-center text-xs whitespace-nowrap leading-[1.2]', item.seen ? 'text-muted-foreground' : 'text-foreground')}>
               {item.label}
             </span>
           </button>

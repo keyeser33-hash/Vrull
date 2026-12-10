@@ -67,7 +67,7 @@ describe('Qëllimet e javës', () => {
 
     const spare = screen.getByRole('complementary', { name: 'Dita rezervë · e lirë' })
     expect(spare).toHaveTextContent(/^Dita rezervë · e lirëPo të mbyllej java sot, ajo do ta plotësonte qëllimin e stërvitjes\./)
-    expect(screen.getByRole('complementary', { name: 'Vargu: 1 javë' })).toHaveTextContent('Javë rresht me qëllimin e stërvitjes.')
+    expect(screen.getByRole('complementary', { name: 'Vargu: 2 javë' })).toHaveTextContent('Javë rresht me qëllimin e stërvitjes.')
 
     act(() => language.set('en'))
     expect(screen.getByRole('heading', { level: 1, name: 'Weekly goals' })).toBeInTheDocument()
@@ -79,7 +79,7 @@ describe('Qëllimet e javës', () => {
     expect(within(region('Food')).queryByText(/3\.25 L/)).toBeNull()
     expect(screen.getByText(/3\.25 L on training days, 2\.75 L on rest days/)).toBeInTheDocument()
     expect(screen.getByRole('complementary', { name: 'Spare day · free' })).toHaveTextContent('If the week ended today, it would complete your training goal.')
-    expect(screen.getByRole('complementary', { name: 'Streak: 1 week' })).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Streak: 2 weeks' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/[ëç]/)
   })
 

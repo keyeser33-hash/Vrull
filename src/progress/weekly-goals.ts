@@ -97,8 +97,10 @@ const chronological = (a: GoalSession, b: GoalSession) => a.date.localeCompare(b
 function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: string) {
   const sunday = shiftDate(monday, 6)
   const { days } = input
-  const trainingDates = weekDates(monday).filter((date) => (days.startedOn === null || date >= days.startedOn) && isTrainingDay(days, date))
   const inWeek = ordered.filter((entry) => entry.date >= monday && entry.date <= sunday)
+  // Dita e hapave të parë hyn te java kur atë ditë mbyllet një stërvitje (V143): `done` e numëron, ndaj edhe objektivi.
+  const closedOn = new Set(inWeek.filter((entry) => entry.status === 'completed').map((entry) => entry.date))
+  const trainingDates = weekDates(monday).filter((date) => (days.startedOn === null || date >= days.startedOn || closedOn.has(date)) && isTrainingDay(days, date))
   const block = inWeek.length > 0 ? inWeek[inWeek.length - 1].block : (ordered.find((entry) => entry.date > sunday)?.block ?? input.pointerBlock)
   return {
     monday,
@@ -216,7 +218,7 @@ export interface IntakeDay {
 export type IntakeDayState = 'counted' | 'missed' | 'partial' | 'upcoming' | 'none'
 
 export interface IntakeDayView extends IntakeDay {
-  /** Sa për qind e objektivit ("Sot: 54%"); null pa objektiv. */
+  /** Sa për qind e objektivit ("Sot: 54%"), e rrumbullakuar poshtë: "60%" del vetëm kur dita numërohet (V143); null pa objektiv. */
   percent: number | null
   state: IntakeDayState
 }
@@ -239,7 +241,7 @@ export function intakeGoal(days: readonly IntakeDay[], share: number, today: str
     const target = day.target !== null && day.target > 0 ? day.target : null
     const state: IntakeDayState =
       target !== null && day.amount >= target * share - 1e-9 ? 'counted' : target === null ? 'none' : day.date < today ? 'missed' : day.date === today ? 'partial' : 'upcoming'
-    return { ...day, percent: target === null ? null : Math.round((day.amount / target) * 100), state }
+    return { ...day, percent: target === null ? null : Math.floor((day.amount / target) * 100 + 1e-9), state }
   })
   const counted = views.filter((day) => day.state === 'counted').length
   return { goal: GOAL_DAYS, counted, met: counted >= GOAL_DAYS, days: views }

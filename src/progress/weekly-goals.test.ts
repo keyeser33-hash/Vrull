@@ -173,6 +173,30 @@ describe('qëllimi i stërvitjes dhe dita rezervë', () => {
   })
 })
 
+describe('dita e hapave të parë (V143)', () => {
+  // Hapat e para të hënën 9 nëntor: startedOn = e marta 10 nëntor. Java ka 4 ditë stërvitjeje (e hënë, e martë, e enjte, e premte).
+  const started = { startedOn: '2026-11-10' }
+
+  it('kur atë ditë mbyllet një stërvitje, hyn te java: objektivi dhe të bërat e numërojnë të dyja', () => {
+    const sessions = [session('2026-11-09'), session('2026-11-10'), session('2026-11-12'), session('2026-11-13')]
+    const week = trainingLedger(input(sessions, started), '2026-11-14').weeks.at(-1)!
+    expect(week).toMatchObject({ target: 4, done: 4 })
+    expect(week.trainingDates).toContain('2026-11-09')
+  })
+
+  it('pa stërvitje atë ditë mbetet jashtë si më parë', () => {
+    const sessions = [session('2026-11-10'), session('2026-11-12')]
+    const week = trainingLedger(input(sessions, started), '2026-11-14').weeks.at(-1)!
+    expect(week).toMatchObject({ target: 3, done: 2 })
+    expect(week.trainingDates).not.toContain('2026-11-09')
+  })
+
+  it('një seancë e kapërcyer atë ditë nuk e fut te java', () => {
+    const week = trainingLedger(input([session('2026-11-09', 'P1', 'skipped')], started), '2026-11-14').weeks.at(-1)!
+    expect(week).toMatchObject({ target: 3, done: 0 })
+  })
+})
+
 describe('ditët e stërvitjes së javës', () => {
   it('java e mbyllur me ditën rezervë: e bërë, pushim, rezervë', () => {
     const data = input(week(W1, [0, 1, 3]))
@@ -210,14 +234,24 @@ describe('ushqimi dhe uji: 5 ditë nga 7', () => {
     expect(goal).toMatchObject({ goal: 5, counted: 2, met: false })
     expect(goal.days.map((day) => [day.state, day.percent])).toEqual([
       ['counted', 60],
-      ['missed', 60],
-      ['counted', 107],
+      ['missed', 59],
+      ['counted', 106],
       ['missed', 0],
       ['partial', 54],
       ['upcoming', 0],
       ['upcoming', 0],
     ])
     expect(foodGoal(days([2000, 2000, 2000, 2000, 2000, 0, 0]), '2026-11-15')).toMatchObject({ counted: 5, met: true })
+  })
+
+  it('përqindja e ditës rrumbullakoset poshtë: 60% del vetëm kur dita numërohet (V143)', () => {
+    const goal = foodGoal(days([1799.7, 1800, 1799.99, 2999.9, 0, 0, 0]), '2026-11-16')!
+    expect(goal.days.map((day) => [day.state, day.percent]).slice(0, 4)).toEqual([
+      ['missed', 59],
+      ['counted', 60],
+      ['missed', 59],
+      ['counted', 99],
+    ])
   })
 
   it('objektivi i çdo dite vlen për të: dita pa objektiv nuk numërohet', () => {

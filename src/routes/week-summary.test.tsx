@@ -79,7 +79,7 @@ describe('Përmbledhja e javës', () => {
     const training = screen.getByRole('region', { name: 'Stërvitja' })
     // Katër seanca 66 minuta: 4:24; setet e punës: 1 + 1 + 1 + 4.
     expect(within(training).getByText('Setet').nextSibling).toHaveTextContent('7')
-    expect(within(training).getByText('Koha').nextSibling).toHaveTextContent('4:24')
+    expect(within(training).getByText('Koha').nextSibling).toHaveTextContent('4:24 orë')
     expect(within(training).getByRole('list', { name: 'Rekordet e javës' })).toHaveTextContent(/^Bench Presse1RM .+\skg · \+\d+,\d\skg$/)
 
     const food = screen.getByRole('region', { name: 'Ushqimi, uji, pesha' })
@@ -113,7 +113,7 @@ describe('Përmbledhja e javës', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/progresi/java/2026-10-26/karta'))
     expect(await screen.findByRole('heading', { level: 1, name: 'Ndaj javën' })).toBeInTheDocument()
     expect(screen.getByText('Foto 1080 × 1350')).toBeInTheDocument()
-    const name = /^Parapamja e kartës: Faza 1 · Java 1, Java 1 u mbyll, 4\/4 stërvitje, 7 sete, 1 rekord, 1 javë rresht, Shortcut to Size · Bench Press e1RM /
+    const name = /^Parapamja e kartës: Faza 1 · Java 1, Java 1 u mbyll, 4\/4 stërvitje, 7 sete, 1 rekord, 2 javë rresht, Shortcut to Size · Bench Press e1RM /
     await waitFor(() => expect(screen.getByRole('img', { name })).toHaveAttribute('src', 'data:image/png;base64,UE5H'))
     const preview = screen.getByRole('img', { name })
     // Pesha (80 kg), ushqimi dhe uji nuk janë te karta.
@@ -127,7 +127,7 @@ describe('Përmbledhja e javës', () => {
     await waitFor(() => expect(native.shared).toEqual(['vrull-java-2026-10-26.png']))
 
     act(() => language.set('en'))
-    await waitFor(() => expect(screen.getByRole('img', { name: /^Card preview: Phase 1 · Week 1, Week 1 is done, 4\/4 workouts, 7 sets, 1 record, 1 week in a row/ })).toHaveAttribute('src', 'data:image/png;base64,UE5H'))
+    await waitFor(() => expect(screen.getByRole('img', { name: /^Card preview: Phase 1 · Week 1, Week 1 is done, 4\/4 workouts, 7 sets, 1 record, 2 weeks in a row/ })).toHaveAttribute('src', 'data:image/png;base64,UE5H'))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save to gallery' })).toBeEnabled())
     expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
 
@@ -140,7 +140,7 @@ describe('Përmbledhja e javës', () => {
     // Java 19–25 tetor: vetëm seanca e së dielës, 66 minuta.
     await renderAt('/progresi/java/2026-10-19')
     const time = async (label: string) => within(await screen.findByRole('region', { name: label === 'Koha' ? 'Stërvitja' : 'Training' })).getByText(label).nextSibling
-    expect(await time('Koha')).toHaveTextContent('1:06')
+    expect(await time('Koha')).toHaveTextContent('1:06 orë')
     expect(await time('Koha')).toHaveAttribute('aria-label', '1 orë e 6 minuta')
     act(() => language.set('en'))
     expect(await time('Time')).toHaveAttribute('aria-label', '1 hour 6 minutes')

@@ -30,6 +30,18 @@ describe('firstWeek', () => {
     expect(card.link).toBe('today')
   })
 
+  it('stërvitja e sotme me orën e kaluar thotë "kur të mundesh", pa orë (V143)', () => {
+    const today = { ...base.workout!, date: '2026-12-06', time: '18:00' }
+    const late = firstWeek({ ...base, now: at(6, 19, 30), nowMinutes: 19 * 60 + 30, workout: today })!
+    expect(late.workout?.when).toEqual({ kind: 'today', late: true })
+    expect(late.link).toBe('today')
+    // Në orën e saktë ose para saj mbetet ora.
+    expect(firstWeek({ ...base, now: at(6, 17, 59), workout: today })!.workout?.when).toEqual({ kind: 'today' })
+    expect(firstWeek({ ...base, now: at(6, 18, 0), workout: today })!.workout?.when).toEqual({ kind: 'today', late: true })
+    // Nesër nuk është kurrë "e vonuar", edhe pse ora e nesërme është e vogël.
+    expect(firstWeek({ ...base, now: at(6, 20) })!.workout?.when).toEqual({ kind: 'tomorrow' })
+  })
+
   it('një ditë më larg se nesër jep ditën e javës (ISO, 4 = e enjte)', () => {
     const card = firstWeek({ ...base, workout: { ...base.workout!, date: '2026-12-10' } })!
     expect(card.workout?.when).toEqual({ kind: 'weekday', weekday: 4 })

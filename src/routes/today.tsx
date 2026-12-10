@@ -64,6 +64,24 @@ async function todayScreen() {
   return { view, goals: open ? await weekGoalsView(store) : null }
 }
 
+const FONTS = ['400 1em Barlow', '500 1em Barlow', '600 1em Barlow', '700 1em Barlow', '600 1em "Barlow Condensed"', '700 1em "Barlow Condensed"', '800 1em "Barlow Condensed"']
+let fontsLoaded: Promise<unknown> | null = null
+
+/** Fontet e app-it janë ngarkuar (ose kaluan 1,5 s): pa to titujt e kartave ndërrojnë rreshta kur arrijnë. */
+function useFontsLoaded(): boolean {
+  const [ready, setReady] = useState(() => typeof document === 'undefined' || !document.fonts)
+  useEffect(() => {
+    if (ready) return
+    fontsLoaded ??= Promise.race([Promise.all(FONTS.map((font) => document.fonts.load(font))), new Promise((resolve) => setTimeout(resolve, 1500))]).catch(() => undefined)
+    let alive = true
+    void fontsLoaded.then(() => alive && setReady(true))
+    return () => {
+      alive = false
+    }
+  }, [ready])
+  return ready
+}
+
 /** "Tani" e ritmit të ditës ndjek orën: një rilexim në minutë. */
 function useMinuteTick() {
   const [tick, setTick] = useState(0)
@@ -77,10 +95,12 @@ function useMinuteTick() {
 export function TodayPage() {
   const tick = useMinuteTick()
   const screen = useLocalQuery(todayScreen, [tick])
+  const fonts = useFontsLoaded()
   const { t } = useI18n()
-  if (!screen) {
+  // Fontet vijnë para vizatimit të parë (V143): titulli i kartës nuk ndërron rreshta kur arrin fonti.
+  if (!screen || !fonts) {
     return (
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-2.5">
         <h1 className="sr-only">{t('tab.today')}</h1>
         <div aria-hidden className="h-[132px] rounded-lg bg-surface" />
         <div aria-hidden className="h-[280px] rounded-xl bg-surface" />
@@ -92,7 +112,7 @@ export function TodayPage() {
   const back = programme ? view.welcomeBack : null
   const upcoming = view.mode === 'rest' || view.mode === 'done' || view.postponed
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-2.5">
       <TodayHeader view={view} />
       <FirstWeekCard view={view} />
       <TodayStories view={view} />
@@ -196,7 +216,7 @@ function WorkoutCard({ view }: { view: TodayView }) {
       <section
         id="sot-workout"
         aria-label={t(upcoming ? 'today.nextLabel' : 'today.workoutLabel')}
-        className={cn(surfaceClass, 'relative flex min-h-[280px] shrink-0 scroll-mt-4 flex-col gap-2 overflow-hidden rounded-xl p-4')}
+        className={cn(surfaceClass, 'relative flex min-h-[280px] shrink-0 scroll-mt-4 flex-col gap-1.5 overflow-hidden rounded-xl p-4')}
       >
         {model ? (
           <>
@@ -232,11 +252,13 @@ function WorkoutCard({ view }: { view: TodayView }) {
           </p>
         ) : null}
         {strength && !upcoming ? <p className="relative type-caption text-muted-foreground tabular-nums">{strengthLine(i18n, strength.percent, strength.strengths)}</p> : null}
-        {/* Ora e sotme ndryshohet nga karta (V76), vetëm para se të nisë stërvitja. */}
-        {mode === 'train' ? <TrainingTimeButton className="relative" /> : null}
-        <Button variant={upcoming || quiet ? 'secondary' : 'primary'} size="lg" className="relative mt-auto w-full" disabled={workout.exercises === 0} {...starter.buttonProps}>
-          {starter.label(action)}
-        </Button>
+        {/* Ora e sotme ndryshohet nga karta (V76), vetëm para se të nisë stërvitja; në rresht me butonin (V143). */}
+        <div className="relative mt-auto flex items-center gap-2">
+          <Button variant={upcoming || quiet ? 'secondary' : 'primary'} size="lg" className="min-w-0 flex-1" disabled={workout.exercises === 0} {...starter.buttonProps}>
+            {starter.label(action)}
+          </Button>
+          {mode === 'train' ? <TrainingTimeButton time={view.trainingTime} className="shrink-0 px-1" /> : null}
+        </div>
       </section>
       {starter.sheet}
     </>

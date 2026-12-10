@@ -20,7 +20,11 @@ import { cn } from '@/lib/cn'
 
 const SHEET_PARAM = 'ora'
 
-export function TrainingTimeButton({ className }: { className?: string }) {
+/**
+ * `time` (ora që Sot e di tashmë) e vë butonin në vend që nga vizatimi i parë: leximi i vet vjen më vonë dhe
+ * nuk duhet të lëvizë asgjë (V143). Pa të, vendi mbahet me një kuti të padukshme me të njëjtën lartësi.
+ */
+export function TrainingTimeButton({ className, time }: { className?: string; time?: string }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -31,21 +35,22 @@ export function TrainingTimeButton({ className }: { className?: string }) {
     const weekday = ((new Date(`${date}T12:00:00`).getDay() + 6) % 7) + 1
     return { date, time: trainingTimeOn(schedule, date), weekly: schedule.trainingDays.includes(weekday), started: (snapshot?.session?.sets.length ?? 0) > 0 }
   }, [])
-  if (!view) return null
+  const shown = view?.time ?? time
+  if (shown === undefined) return <span aria-hidden className={cn('min-h-touch', className)} />
   return (
     <>
       <button
         type="button"
-        aria-label={t('trainTime.changeLabel', { time: view.time })}
+        aria-label={t('trainTime.changeLabel', { time: shown })}
         onClick={() => setParams((current) => ({ ...Object.fromEntries(current), [SHEET_PARAM]: '1' }))}
         className={cn(
-          'min-h-touch self-start rounded-md text-sm font-medium text-muted-foreground tabular-nums underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+          'min-h-touch self-start rounded-md text-sm font-medium text-foreground tabular-nums underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
           className,
         )}
       >
-        {t('trainTime.change', { time: view.time })}
+        {t('trainTime.change', { time: shown })}
       </button>
-      {open ? <TrainingTimeSheet {...view} onClose={() => navigate(-1)} /> : null}
+      {open && view ? <TrainingTimeSheet {...view} onClose={() => navigate(-1)} /> : null}
     </>
   )
 }
