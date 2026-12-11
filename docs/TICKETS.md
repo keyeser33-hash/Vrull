@@ -317,6 +317,8 @@ Dega `claude/project-thread-un1rli`, si PR, version 0.49.0 (SPEC §0.3r). Gjetje
 
 **Prova live (11.12.2026, 390 × 844):** butoni "Fillo stërvitjen" 625,8–677,8 px, kutia e AI-së nga 699 px, në OLED, Natë dhe Ditë, shqip dhe anglisht. 62 faqe në Natë/shqip dhe Ditë/anglisht: pa scroll anësor, pa gabime në konsolë, pa tekst shqip në anglisht, prekjet nën 44 px vetëm te butonat `sr-only` të ritmit dhe te fushat e skedarëve. Çipat e Programeve 44 × 44, Sfidat 1–7 dhe zgjedhjet me shkronjë të madhe, Mbyll ditën 2 × 2, "Mëngjesi" pa numër, "Rekord i ri" poshtë rrethit të pushimit. Provat: 3 279 të gjelbra.
 
+**Lëshimi 0.49.0 (11.12.2026, 07:34 UTC):** nisja 48676613407 nga `main` 0dc825a (PR #24). Prova e Android-it ra dy herë pa faj të app-it: në 23:57 te pjesa e v1 (v1 0.16.0 nuk ka "Vakti i radhës" nga 23:31 deri në mesnatë; skripti u ndreq te PR #25, MESIMET) dhe në 00:35 te "navigimi", kur emulatori i GitHub-it u fik ("no devices/emulators found"). Rinisja e tretë u bë me "Po, rinise" të Andit te karta e vendimit dhe kaloi e gjitha; Release-i ka APK-në e telefonit dhe të orës.
+
 **Mbetet:** hapi 2 i SQL-së (`20261212100000_measurements_pk.sql`) pasi telefoni të ketë 0.49.0; `exercises` mbetet me id natyrore (tregon vetëm cilat ushtrime ke); raporti mujor e numëron kardion sipas ditës së ushqimit; Reverse Flyes pa video dhe 10 ushtrime pa udhëzues (valë përmbajtjeje).
 
 ## Vala 9 · Animacionet (V139–V142)
