@@ -1004,11 +1004,24 @@ try {
   await clickButton(page, 'Minimizo stërvitjen')
   await waitForHeading(page, 'Stërvitja 1')
 
-  // Ushqimi: vakti i radhës nga shablloni.
+  // Ushqimi: vakti i radhës nga shablloni. Te v1 "Vakti i radhës" mbaron 1 orë pas vaktit të fundit
+  // (para gjumit, 22:30 me gjumin 23:00): nga 23:31 deri në mesnatë faqja tregon ditën e mbyllur, dhe
+  // darka regjistrohet nga vija e kohës me "Regjistro sipas planit" (nisja 48676613407 ra në 23:57).
   await click(page, 'a[href="/ushqimi"]')
   await waitForHeading(page, 'Ushqimi')
-  await clickButtonStarting(page, 'Regjistro ')
-  await waitForText(page, 'Regjistruar')
+  const v1NextMeal = `[...document.querySelectorAll('button')].some((b) => ${NORMALIZE}(b.textContent).startsWith('Regjistro '))`
+  await waitFor(() => page.evaluate(`${v1NextMeal} || !!document.getElementById('day-done')`), 'vakti i radhës ose dita e mbyllur te v1')
+  if (await page.evaluate(v1NextMeal)) {
+    await clickButtonStarting(page, 'Regjistro ')
+    await waitForText(page, 'Regjistruar')
+  } else {
+    info('v1: Ushqimi', 'pas vaktit të fundit të ditës: darka regjistrohet nga vija e kohës')
+    await clickButtonStarting(page, 'Darka, ')
+    await clickButton(page, 'Regjistro sipas planit')
+    await waitForText(page, 'Regjistruar')
+    await page.evaluate('history.back()')
+    await waitFor(() => page.evaluate(`!location.search.includes('vakti')`), 'fleta e vaktit e mbyllur')
+  }
   // Matja: beli 85 cm.
   await click(page, 'a[href="/progresi"]')
   await waitForHeading(page, 'Progresi')
