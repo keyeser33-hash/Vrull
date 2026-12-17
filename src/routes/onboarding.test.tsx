@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { language } from '@/i18n/language'
@@ -436,9 +436,12 @@ describe('hapat e parë', () => {
     await user.click(screen.getByRole('button', { name: 'Ul peshën me 1 lb' }))
     expect(weight).toHaveValue('176,4')
     // Baza mban kg (176,4 lb = 80,01 kg): kthimi te kg e tregon 80,0.
+    // Edhe kthimi te kg pret ruajtjen e njësisë (ra në CI: '176,4' në vend të '80,0').
     await user.click(within(chips).getByRole('button', { name: 'kg' }))
-    expect(weight).toHaveValue('80,0')
+    expect(await within(chips).findByRole('button', { name: 'kg', pressed: true })).toBeInTheDocument()
+    await waitFor(() => expect(weight).toHaveValue('80,0'))
     await user.click(within(chips).getByRole('button', { name: 'lb' }))
+    expect(await within(chips).findByRole('button', { name: 'lb', pressed: true })).toBeInTheDocument()
     await user.clear(weight)
     await toDays(user, '176,4')
     await toTargets(user)
