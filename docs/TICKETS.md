@@ -317,6 +317,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.50.0 (SPEC §0.3s), pa SQL
 
 **Prova live (17.12.2026, 390 × 844):** hapat e parë me "Të miat" → Sot 3 120 kcal / 176 g që në hapjen e parë (para: 3 988 / 361 g); Ushqimi "Si në plan" 629–681 px, fusha nga 697 px; Shto te Dreka "Mbeten 3 120 kcal · 176 g proteinë" → "Mbeten 2 233 …" pas "+ Të gjitha"; rripi te Ushqimi, Sot dhe Progresi, me "Pushimi 1:21" nga timer-i, në OLED, Natë dhe Ditë; mbyllja "Stërvitja jote e parë", "Volumi, kg 2 200", "Hera e parë me këtë ditë"; pa scroll anësor, pa gabime në konsolë. Provat: 3 322 + 3 të reja, të gjelbra.
 
+**Lëshimi 0.50.0 (17.12.2026, 12:44 UTC):** nisja 50052148164 nga `main` 5004c4a (PR #27). CI ra një herë te një provë e `onboarding.test.tsx` (kthimi lb → kg pa pritje, MESIMET), u ndreq para bashkimit. Prova e plotë e Android-it e gjelbër, Release-i `v0.50.0` me APK-në e telefonit dhe të orës. Hapi "Publiko përditësimin brenda app-it" ra me "fetch failed": projekti i Supabase ishte në pauzë (plani falas, pa trafik prej ~10.12) dhe rindezja nga Claude u refuzua nga kufiri i 2 projekteve falas aktive të llogarisë. Mbetet: Andi liron një vend dhe rindez projektin, pastaj rinisen punët e dështuara të asaj nisjeje (hapi i Release-it e pranon tag-un ekzistues).
+
 ## Vala 10 · Lëmimi pas kontrollit (V143–V147)
 
 Dega `claude/project-thread-un1rli`, si PR, version 0.49.0 (SPEC §0.3r). Gjetjet vijnë nga kontrolli faqe për faqe pas 0.48.1 (10.12.2026). Zgjedhjet e shijes i bëri Claude dhe ia tregon Andit pas lëshimit. SQL: `20261212090000_measurements_key.sql` para lëshimit (i nisur më 10.12.2026 me lidhësin e Supabase dhe i kontrolluar me SELECT: `UNIQUE (user_id, id)` pranë `PRIMARY KEY (id)`), `20261212100000_measurements_pk.sql` pas tij.
