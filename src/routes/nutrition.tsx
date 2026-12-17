@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AskDock } from '@/components/food/ask-dock'
 import { DayTimeline } from '@/components/food/day-timeline'
+import { NextMealCard } from '@/components/food/next-meal-card'
+import { hoistedNext } from '@/components/food/plan-names'
 import { DayHero, FoodHeader } from '@/components/food/day-summary'
 import { useFoodToast } from '@/components/food/use-food-toast'
 import { MealSheet } from '@/components/food/meal-sheet'
@@ -106,6 +108,7 @@ export function NutritionPage() {
   // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye; të tjerët poshtë ditës.
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
   const closeLink = day.isToday || (day.date === shiftDate(today, -1) && day.meals.some((meal) => meal.status !== 'done' && meal.status !== 'skipped')) ? <CloseDayLink day={day} /> : null
+  const nextMeal = hoistedNext(day)
   const meal = day.meals.find((entry) => entry.meal === opened)
   const factMeal = fact ? day.meals.filter((entry) => entry.entries.some((line) => line.sourceId === `jim:${fact.food}`)).at(-1)?.meal : undefined
 
@@ -113,10 +116,12 @@ export function NutritionPage() {
     <div className="flex flex-col gap-5">
       <FoodHeader day={day} today={today} lateUntil={lateUntil} onGo={(date) => go(date, today)} />
       <DayHero day={day} onToast={show} />
+      {/* Mbyll ditën para kartës për kë shënon në mbrëmje (V69); pastaj karta e vaktit të radhës (V149). */}
+      {logging === 'evening' ? closeLink : null}
+      {nextMeal ? <NextMealCard day={day} meal={nextMeal} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} /> : null}
       {logging === null && day.isToday ? <SetupCard /> : null}
       {/* "Plani yt është ende ai i Jimit" nuk vlen kur Plani im nis nga Plani i Vrullit (V106). */}
       {logging !== null && day.isToday && !day.planCustom && !jimChosen && !(vrullBase && day.targetsSource === 'personal' && day.targets) ? <PlanCard /> : null}
-      {logging === 'evening' ? closeLink : null}
       <SupplementStrip day={day} onOpenList={() => open({ suplementet: '1' })} onToast={show} />
       <DayTimeline day={day} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} after={fact && factMeal ? { meal: factMeal, node: <FoodFactCard entry={fact} /> } : null} />
       {logging === 'evening' ? null : closeLink}

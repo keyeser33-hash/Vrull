@@ -127,13 +127,23 @@ describe('Ushqimi', () => {
     expect(within(line).getByRole('button', { name: 'Mëngjesi 1, 07:00, pa regjistruar' })).toHaveTextContent('Pa regjistruar · Pluhur proteine')
     expect(within(line).getByRole('button', { name: 'Snack paradite, 10:30, pa regjistruar' })).toBeInTheDocument()
     expect(within(line).getByRole('button', { name: 'Si në plan: Snack paradite' })).toBeInTheDocument()
-    const next = within(line).getByRole('region', { name: 'Dreka' })
+    // Vakti i radhës nuk përsëritet te Dita: rresht i thjeshtë me shenjën; karta e madhe është në krye (V149).
+    expect(within(line).queryByRole('region', { name: 'Dreka' })).toBeNull()
+    expect(within(line).getByRole('button', { name: 'Dreka, 13:00, i radhës' })).toHaveTextContent('DrekaI radhës · Ton albacore në ujë, bukë integrale, majonezë light, mollë')
+    const next = screen.getByRole('region', { name: 'Dreka' })
     expect(within(next).getByText('I radhës · pas 20 min')).toBeInTheDocument()
     expect(within(next).getByText(/^495 kcal · 42 g proteinë$/)).toBeInTheDocument()
-    expect(within(next).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Ton albacore në ujë1 kanoçe', 'Bukë integrale2 feta', 'Majonezë light1 lugë gjelle', 'Mollë1 e madhe'])
-    expect(within(next).getByText('Me multivitaminë')).toBeInTheDocument()
+    expect(within(next).getByRole('heading', { name: 'Dreka' }).nextElementSibling).toHaveTextContent('13:00')
+    expect(within(next).getByText('Ton albacore në ujë, bukë integrale, majonezë light, mollë')).toHaveClass('line-clamp-2')
+    expect(within(next).queryAllByRole('listitem')).toHaveLength(0)
     expect(within(next).getByRole('button', { name: 'Si në plan' })).toBeInTheDocument()
     expect(within(next).getByRole('button', { name: 'Ndrysho' })).toBeInTheDocument()
+    // Karta vjen menjëherë pas kartës së makrove, para suplementeve dhe para "Dita".
+    const hero0 = screen.getByRole('region', { name: /^Sot: / })
+    const supplements = screen.getByRole('region', { name: /^Suplementet/ })
+    expect(hero0.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(next.compareDocumentPosition(supplements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(next.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const later = within(line).getByRole('button', { name: 'Snack pasdite, 15:30, në pritje' })
     expect(later).toHaveTextContent('Snack pasditePluhur proteine, gjalpë kikiriku, reçel, bukë')
     // Një prush për ekran: veprimi kryesor i kartës së radhës.
@@ -153,10 +163,14 @@ describe('Ushqimi', () => {
     const row = await within(await timeline()).findByRole('button', { name: 'Dreka, 13:00, 495 kcal, 42 g proteinë' })
     expect(row).toHaveTextContent('Dreka495 kcal42 g proteinë')
     expect(row.querySelectorAll('span.size-6')).toHaveLength(4)
-    expect(await screen.findByRole('region', { name: 'Snack pasdite' })).toHaveTextContent('I radhës')
+    // Karta kalon te vakti tjetër; te Dita nuk ka kurrë dy karta për të njëjtin vakt.
+    const after = await screen.findByRole('region', { name: 'Snack pasdite' })
+    expect(after).toHaveTextContent('I radhës')
+    expect(screen.getAllByRole('region', { name: 'Snack pasdite' })).toHaveLength(1)
+    expect(within(await timeline()).queryByRole('region', { name: 'Snack pasdite' })).toBeNull()
     await user.click(within(toast).getByRole('button', { name: 'Zhbëj' }))
     await waitFor(async () => expect(await dayRows()).toHaveLength(0))
-    expect(await within(await timeline()).findByRole('region', { name: 'Dreka' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Dreka' })).toBeInTheDocument()
     expect(await hero(/^Sot: 0 nga 3\s037 kcal, mbeten 3\s037$/)).toBeInTheDocument()
   })
 
@@ -345,10 +359,10 @@ describe('Ushqimi', () => {
     expect(within(section).getByRole('button', { name: 'Took it: Multivitamin' })).toBeInTheDocument()
     const line = screen.getByRole('region', { name: 'Day' })
     expect(within(line).getByRole('button', { name: 'Breakfast 1, 07:00, not logged' })).toBeInTheDocument()
-    const next = within(line).getByRole('region', { name: 'Lunch' })
+    expect(within(line).getByRole('button', { name: 'Lunch, 13:00, next' })).toHaveTextContent('LunchNext · Albacore tuna in water, wholemeal bread, light mayonnaise, apple')
+    const next = screen.getByRole('region', { name: 'Lunch' })
     expect(within(next).getByText('Next · in 20 min')).toBeInTheDocument()
-    expect(within(next).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Albacore tuna in water1 can', 'Wholemeal bread2 slices', 'Light mayonnaise1 tbsp', 'Apple1 large'])
-    expect(within(next).getByText('With multivitamin')).toBeInTheDocument()
+    expect(within(next).getByText('Albacore tuna in water, wholemeal bread, light mayonnaise, apple')).toBeInTheDocument()
     expect(within(next).getByRole('button', { name: 'As planned' })).toBeInTheDocument()
     expect(within(next).getByRole('button', { name: 'Edit' })).toBeInTheDocument()
     expect(within(line).getByRole('button', { name: 'Afternoon snack, 15:30, coming up' })).toBeInTheDocument()
@@ -372,6 +386,17 @@ describe('Ushqimi', () => {
     expect(await screen.findByText('Llogarit objektivat e tua')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Llogarit' })).toHaveAttribute('href', '/ushqimi/objektivat')
     expect(screen.getByRole('link', { name: 'Objektivat' })).toHaveAttribute('href', '/ushqimi/objektivat')
+  })
+
+  it('V149: dje nuk ka kartë në krye, as vakt të radhës', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    expect(await screen.findByRole('region', { name: 'Dreka' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Dita e kaluar' }))
+    expect(await screen.findByRole('button', { name: 'Kthehu te sot' })).toHaveTextContent('8 dhjetor')
+    await timeline()
+    expect(screen.queryByRole('region', { name: 'Dreka' })).toBeNull()
+    expect(screen.queryByText(/^I radhës/)).toBeNull()
   })
 
   it('karta e Planit tim (V94): del pas përgjigjes te "Si ha ti" sa kohë plani është i Jimit; "Jo tani" e heq; jo me "Plani i Jimit"', async () => {
@@ -411,6 +436,23 @@ describe('Ushqimi', () => {
     expect(screen.queryByText('Plani yt është ende ai i Jimit')).not.toBeInTheDocument()
     expect(screen.queryByText('Bëje Ushqimin tëndin')).not.toBeInTheDocument()
     window.localStorage.clear()
+  })
+
+  it('V149: kush shënon në mbrëmje e ka "Mbyll ditën" para kartës, pastaj suplementet', async () => {
+    const { saveFoodLogging } = await import('@/data/schedule-settings')
+    await saveFoodLogging(data.store, 'evening')
+    try {
+      await renderPage()
+      const card = await screen.findByRole('region', { name: 'Dreka' })
+      const close = screen.getByRole('link', { name: /^Mbyll ditën/ })
+      const supplements = screen.getByRole('region', { name: /^Suplementet/ })
+      expect(close.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(card.compareDocumentPosition(supplements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(screen.getAllByRole('link', { name: /^Mbyll ditën/ })).toHaveLength(1)
+    } finally {
+      cleanup()
+      await saveFoodLogging(data.store, 'day')
+    }
   })
   it('pas mesnate kreu thotë "Dje" dhe deri kur shkon ushqimi te dita e djeshme (V108)', async () => {
     // 01:30 e 10 dhjetorit, zgjimi 07:00: dita e ushqimit mbetet 9 dhjetori deri në 04:00.
