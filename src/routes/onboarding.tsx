@@ -129,34 +129,38 @@ export function OnboardingPage() {
   // vaktet vlejnë që nga dita e parë, ndaj ruhen si të ndryshuara dje (çdo ndryshim orari vlen nga dita tjetër).
   // Me "Plani i Jimit" vaktet mbeten ato të planit dhe ruhet vetëm mënyra e regjistrimit.
   async function finish(programId?: string) {
+    // Objektivat, vaktet dhe zgjedhjet ruhen para se profili të shënohet i plotësuar (V152): porta e hap Sot sapo
+    // `onboarded_at` shkruhet, dhe Sot nuk duhet të lexojë objektivat e Jimit të shkallëzuara.
+    const setup = async () => {
+      if (level) await saveTrainingProfile(store, { level, goal: trainingGoal, place })
+      if (sex) await saveSex(store, sex)
+      // Dita e ushqimit, jo e kalendarit: pas mesnate hapat e parë i përkasin ditës që po mbaron (V46, V108), dhe
+      // objektivat personale vlejnë që nga ajo ditë.
+      const today = await currentFoodDate(store, store.now())
+      if (source === 'jim') {
+        await setTargetsChoice(store, 'jim', today)
+        await saveFoodLogging(store, logging)
+        await ensureSupplements(store)
+        return
+      }
+      // "Të miat" (V106): Plani im nis nga Plani i Vrullit; "Plani i Jimit" nuk ruan asnjë bazë.
+      if (isComplete(targets)) {
+        await saveTargetsProfile(store, targets, today)
+        await savePlanBase(store, 'vrull')
+      }
+      await saveFoodSetup(store, { meals, logging }, shiftDate(await currentFoodDate(store, store.now()), -1))
+      await ensureSupplements(store)
+    }
     if (programId) {
       // "Ndërto timin": programi i ndërtuar mbetet siç e ndërtoi përdoruesi, me ditët e zgjedhura.
-      await completeOnboarding(store, profile(), undefined, programId)
+      await completeOnboarding(store, profile(), undefined, programId, setup)
     } else if (selected === 'shortcut_to_size') {
       // Shortcut to Size ka burimin e vet (`completeOnboarding` pa `programId`).
-      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) })
+      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, undefined, setup)
     } else {
       const created = await createFromTemplate(store, selected, names)
-      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, created)
+      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, created, setup)
     }
-    if (level) await saveTrainingProfile(store, { level, goal: trainingGoal, place })
-    if (sex) await saveSex(store, sex)
-    // Dita e ushqimit, jo e kalendarit: pas mesnate hapat e parë i përkasin ditës që po mbaron (V46, V108), dhe
-    // objektivat personale vlejnë që nga ajo ditë.
-    const today = await currentFoodDate(store, store.now())
-    if (source === 'jim') {
-      await setTargetsChoice(store, 'jim', today)
-      await saveFoodLogging(store, logging)
-      await ensureSupplements(store)
-      return
-    }
-    // "Të miat" (V106): Plani im nis nga Plani i Vrullit; "Plani i Jimit" nuk ruan asnjë bazë.
-    if (isComplete(targets)) {
-      await saveTargetsProfile(store, targets, today)
-      await savePlanBase(store, 'vrull')
-    }
-    await saveFoodSetup(store, { meals, logging }, shiftDate(await currentFoodDate(store, store.now()), -1))
-    await ensureSupplements(store)
   }
   // Pa peshë të vlefshme (p.sh. kur app-i rihapet në mes) hapat nisin nga e para.
   const requested = params.get('hapi')

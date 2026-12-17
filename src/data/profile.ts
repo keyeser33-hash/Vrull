@@ -51,6 +51,8 @@ export async function completeOnboarding(
   now: () => Date = () => new Date(),
   /** Programi i ndërtuar te "Ndërto timin" (V2-E1-10); pa të, Shortcut to Size. */
   programId?: string,
+  /** Ruajtjet e tjera të hapave të parë (objektivat, vaktet…): ekzekutohen para se profili të shënohet i plotësuar (V152). */
+  setup?: () => Promise<void>,
 ) {
   const program = programId ? { id: programId } : await ensureShortcutToSize(store)
   if (programId) {
@@ -59,15 +61,18 @@ export async function completeOnboarding(
   }
   await saveTodayWeight(store, profile.weightKg, now)
   const existing = await settingsRow(store)
-  await store.put('user_settings', {
+  const saved = await store.put('user_settings', {
     id: existing?.id,
     training_days: profile.trainingDays,
     training_times: timesFor(profile.trainingDays, profile.trainingTime),
     wake_time: profile.wakeTime,
     sleep_time: profile.sleepTime,
     active_program_id: program.id,
-    onboarded_at: existing?.onboarded_at ?? now().toISOString(),
+    ...(existing?.onboarded_at ? { onboarded_at: existing.onboarded_at } : {}),
   })
+  // Porta (gate.tsx) e hap Sot sapo `onboarded_at` shkruhet; ajo shkruhet e fundit, që Sot të lexojë gjithçka të ruajtur.
+  if (setup) await setup()
+  if (!existing?.onboarded_at) await store.put('user_settings', { id: saved.id, onboarded_at: now().toISOString() })
 }
 
 export async function readProfile(store: LocalStore): Promise<Profile> {
