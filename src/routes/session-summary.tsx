@@ -53,6 +53,13 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const [top, ...others] = summary.records
   const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
+  // Rreshti poshtë pllakave: ndryshimi i volumit kundrejt herës së kaluar, ose "Hera e parë me këtë ditë".
+  const volumeLine = () => {
+    const delta = summary.load?.deltaKg
+    if (delta === null || delta === undefined) return t('session.summary.volumeFirst')
+    if (delta === 0) return t('session.summary.volumeSame')
+    return t(delta > 0 ? 'session.summary.volumeMore' : 'session.summary.volumeLess', { amount: formatWeight(fmt, Math.abs(delta), weightUnit, { maxDigits: 0 }) })
+  }
   const duration =
     seconds === null
       ? null
@@ -66,7 +73,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
       <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col">
         <main className="flex flex-1 flex-col gap-4 px-4 pt-6">
           <div className="flex flex-col gap-0.5">
-            <span className="type-label text-muted-foreground">{t('session.summary.closed')}</span>
+            <span className="type-label text-muted-foreground">{t('session.summary.ordinal', { count: summary.ordinal })}</span>
             <span className="type-caption text-muted-foreground">{label}</span>
           </div>
 
@@ -79,12 +86,20 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className={cn('grid gap-2', summary.load ? 'grid-cols-3' : 'grid-cols-2')}>
             {duration && seconds !== null ? (
               <StatTile label={t('session.summary.duration')} value={duration} ariaLabel={t('session.summary.durationSpoken', { duration: spokenDuration(seconds, t) })} />
             ) : null}
             <StatTile label={t('session.summary.workSets')} value={fmt.number(summary.workSets)} ariaLabel={t('session.summary.workSetsSpoken', { count: summary.workSets })} />
+            {summary.load ? (
+              <StatTile
+                label={t('session.summary.volume', { unit: weightUnit })}
+                value={formatWeightNumber(fmt, summary.load.volumeKg, weightUnit, { maxDigits: 0 })}
+                ariaLabel={t('session.summary.volumeSpoken', { volume: formatWeight(fmt, summary.load.volumeKg, weightUnit, { maxDigits: 0 }) })}
+              />
+            ) : null}
           </div>
+          {summary.load ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
 
           <HeartSummaryLine sessionId={summary.id} />
 
