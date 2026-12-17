@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+import { compareVolume, type CloseSession, type CloseSet, volumeKg, workoutOrdinal } from './close-stats'
+
+const session = (id: string, endedAt: string | null, extra: Partial<CloseSession> = {}): CloseSession => ({
+  id,
+  status: 'completed',
+  endedAt,
+  programId: 'p1',
+  dayId: 'd1',
+  setCount: 3,
+  ...extra,
+})
+
+const set = (weightKg: number | null, reps: number | null, extra: Partial<CloseSet> = {}): CloseSet => ({ weightKg, reps, seconds: null, isWarmup: false, ...extra })
+
+describe('workoutOrdinal', () => {
+  it('numëron seancat e mbyllura deri te kjo, sipas kohës së mbylljes', () => {
+    const all = [session('c', '2026-12-03T10:00:00Z'), session('a', '2026-12-01T10:00:00Z'), session('b', '2026-12-02T10:00:00Z'), session('d', '2026-12-04T10:00:00Z')]
+    expect(workoutOrdinal(all, 'a')).toBe(1)
+    expect(workoutOrdinal(all, 'c')).toBe(3)
+    expect(workoutOrdinal(all, 'd')).toBe(4)
+  })
+
+  it('nuk numëron të kapërcyerat, të hapurat, pa sete ose pa kohë mbylljeje', () => {
+    const all = [
+      session('a', '2026-12-01T10:00:00Z', { status: 'skipped' }),
+      session('b', '2026-12-02T10:00:00Z', { status: 'in_progress' }),
+      session('c', '2026-12-03T10:00:00Z', { setCount: 0 }),
+      session('e', null),
+      session('f', '2026-12-05T10:00:00Z'),
+    ]
+    expect(workoutOrdinal(all, 'f')).toBe(1)
+  })
+
+  it('seanca e mbyllur tani numërohet edhe kur kohët përputhen: dalloi id-ja', () => {
+    const all = [session('b', '2026-12-01T10:00:00Z'), session('a', '2026-12-01T10:00:00Z')]
+    expect(workoutOrdinal(all, 'a')).toBe(1)
+    expect(workoutOrdinal(all, 'b')).toBe(2)
+  })
+
+  it('seancat e mëvonshme nuk e ngrenë numrin', () => {
+    const all = [session('a', '2026-12-01T10:00:00Z'), session('z', '2026-12-09T10:00:00Z')]
+    expect(workoutOrdinal(all, 'a')).toBe(1)
+  })
+})
+
+describe('volumeKg', () => {
+  it('mbledh pesha × përsëritje të seteve të punës me peshë', () => {
+    expect(volumeKg([set(60, 10), set(62.5, 8)])).toBe(1100)
+  })
+
+  it('lë jashtë ngrohjet, setet me kohë, pa peshë dhe pa përsëritje', () => {
+    expect(volumeKg([set(60, 10, { isWarmup: true }), set(null, 12), set(0, 12), set(40, 0), set(20, null, { seconds: 45 }), set(80, 5)])).toBe(400)
+  })
+
+  it('rrumbullakos në numër të plotë', () => {
+    expect(volumeKg([set(22.5, 5)])).toBe(113)
+  })
+
+  it('pa sete me peshë kthen 0', () => {
+    expect(volumeKg([set(null, 15), set(null, null, { seconds: 30 })])).toBe(0)
+  })
+})
+
+describe('compareVolume', () => {
+  const sets = (bySession: Record<string, CloseSet[]>) => bySession
+  const sessions = [
+    session('old', '2026-11-20T10:00:00Z'),
+    session('mid', '2026-11-27T10:00:00Z'),
+    session('now', '2026-12-04T10:00:00Z'),
+    session('other-day', '2026-12-01T10:00:00Z', { dayId: 'd2' }),
+    session('other-program', '2026-12-02T10:00:00Z', { programId: 'p2' }),
+    session('skipped', '2026-12-03T10:00:00Z', { status: 'skipped' }),
+    session('later', '2026-12-10T10:00:00Z'),
+  ]
+
+  it('krahason me seancën e fundit të mbyllur të së njëjtës ditë dhe të të njëjtit program', () => {
+    const volumes = sets({ old: [set(50, 10)], mid: [set(60, 10)], now: [set(70, 10)], 'other-day': [set(200, 10)], 'other-program': [set(200, 10)], skipped: [set(200, 10)], later: [set(200, 10)] })
+    expect(compareVolume(sessions, volumes, 'now')).toEqual({ volumeKg: 700, previousKg: 600, deltaKg: 100 })
+  })
+
+  it('thotë se është hera e parë kur nuk ka seancë të mëparshme', () => {
+    expect(compareVolume(sessions, sets({ old: [set(50, 10)] }), 'old')).toEqual({ volumeKg: 500, previousKg: null, deltaKg: null })
+  })
+
+  it('delta negative kur volumi ra', () => {
+    expect(compareVolume(sessions, sets({ mid: [set(60, 10)], now: [set(50, 10)] }), 'now')).toMatchObject({ deltaKg: -100 })
+  })
+
+  it('seanca e mëparshme pa volum me peshë nuk jep krahasim', () => {
+    expect(compareVolume(sessions, sets({ mid: [set(null, 10)], now: [set(50, 10)] }), 'now')).toEqual({ volumeKg: 500, previousKg: null, deltaKg: null })
+  })
+
+  it('pa sete me peshë kthen null', () => {
+    expect(compareVolume(sessions, sets({ mid: [set(50, 10)], now: [set(null, 15)] }), 'now')).toBeNull()
+  })
+})

@@ -543,7 +543,7 @@ describe('seanca (V2-E1-07)', () => {
     await user.click(screen.getByRole('button', { name: 'Ruaj segmentin' }))
     await logEverySet(user)
     await user.click(screen.getByRole('button', { name: 'Mbyll stërvitjen' }))
-    expect(await screen.findByText('Seanca u mbyll')).toBeInTheDocument()
+    expect(await screen.findByText(/Stërvitja jote e/)).toBeInTheDocument()
 
     const sets = await data.store.where('set_logs', 'session_id', sessionId)
     const benchSets = sets.filter((set) => set.exercise_id === bench.exerciseId).sort((a, b) => Number(a.set_number) - Number(b.set_number))
