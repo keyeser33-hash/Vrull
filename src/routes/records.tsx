@@ -24,7 +24,12 @@ export function RecordsPage() {
         back={t('body.backToProgress')}
         fallback="/progresi"
       />
-      {rows && rows.length === 0 ? <p className="type-body text-muted-foreground">{t('records.empty')}</p> : null}
+      {rows && rows.length === 0 ? (
+        <div className="flex flex-col gap-3">
+          <h2 className="type-display-l">{t('records.emptyTitle')}</h2>
+          <p className="type-body text-muted-foreground">{t('records.empty')}</p>
+        </div>
+      ) : null}
       {rows && rows.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {rows.map((row) => (

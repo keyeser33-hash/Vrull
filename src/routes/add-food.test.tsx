@@ -486,6 +486,14 @@ describe('Shto ushqim', () => {
     online.mockRestore()
   })
 
+  it('kërkimi pa gjetje: "Krijo … si ushqim të ri" hap fletën me emrin e shkruar', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.type(await screen.findByLabelText('Kërko ushqimin'), 'Byrek me spinaq')
+    await user.click(await screen.findByRole('button', { name: /Krijo “Byrek me spinaq” si ushqim të ri/ }))
+    expect(await screen.findByLabelText('Emri')).toHaveValue('Byrek me spinaq')
+  })
+
   it('?q= mbush kërkimin me fokus; ?barkod=1 hap fletën e barkodit, produkti hapet te sasia dhe mbyllja kthen te faqja', async () => {
     const user = userEvent.setup()
     await seed()
