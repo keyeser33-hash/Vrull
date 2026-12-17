@@ -924,3 +924,13 @@ export async function sessionSummary(store: LocalStore, sessionId: string): Prom
     volume: weekVolume(history.sets, sessionId, exercises, new Date(endedAt ?? store.now().toISOString())),
   }
 }
+
+/** Seanca e hapur për rripin mbi tab-bar-in (V148): më e fundit e nisur, me emrin e ditës; null kur nuk ka asnjë. */
+export async function openSessionStrip(store: LocalStore): Promise<{ id: string; startedAt: string | null; dayName: string | null } | null> {
+  const open = (await store.all('workout_sessions'))
+    .filter((row) => row.status === 'in_progress')
+    .sort((a, b) => String(b.started_at ?? b.created_at).localeCompare(String(a.started_at ?? a.created_at)))[0]
+  if (!open) return null
+  const day = open.day_id ? await store.get('program_days', String(open.day_id)) : undefined
+  return { id: open.id, startedAt: open.started_at ? String(open.started_at) : null, dayName: day?.name ? String(day.name) : null }
+}

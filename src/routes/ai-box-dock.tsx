@@ -14,7 +14,7 @@ export function AiBoxDock() {
   const month = useLocalQuery(() => aiMonth(store), [])
   const hint = month?.reached ? t('box.dock.reached', { date: fmt.date(month.resetsOn, { weekday: false }) }) : saved ? t('box.dock.saved') : t('box.dock.hint')
   return (
-    <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom))] z-20 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
+    <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-20 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
       <Link
         to="/kutia"
         aria-label={saved ? `${t('box.dock.label')}: ${t('box.dock.saved')}` : t('box.dock.label')}
