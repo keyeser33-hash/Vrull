@@ -376,6 +376,18 @@ export function AddFoodPage() {
           ) : (
             <PackagedRow query={trimmed} state={packaged.remote.state} onSearch={packaged.search} />
           )}
+          {/* Kur kërkimi s'e gjen, ushqimi krijohet me emrin e shkruar (Vala 13, V154). */}
+          <button
+            type="button"
+            onClick={() => open('i-ri')}
+            className="flex min-h-14 items-center gap-3 rounded-md border border-dashed border-subtle px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            <Icon name="shto" size={20} className="shrink-0 text-muted-foreground" />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="type-body-strong">{t('foodsearch.createNamed', { query: trimmed })}</span>
+              <span className="text-[13px] text-muted-foreground">{t('foodsearch.createNamedDetail')}</span>
+            </span>
+          </button>
         </div>
       ) : view === undefined ? (
         <div aria-hidden className="h-72 rounded-lg bg-surface" />

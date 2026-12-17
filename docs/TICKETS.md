@@ -299,6 +299,14 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 13 · Lëmimi i gjendjeve bosh (V154)
+
+Dega `claude/project-thread-4inqzg`, si PR, version 0.52.0 (SPEC §0.3u), pa SQL. Kontrolli live me llogari të re: Sot, Ushqimi, Shto ushqimin (edhe pa gjetje), Progresi, Historiku, Rekordet, Arritjet, Trupi, Programi, Miqtë; 0 scroll anësor.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W13-A | "Vazhdo stërvitjen" te Progresi bosh, "Krijo … si ushqim të ri" te kërkimi, titulli i rekordeve bosh | V154 | `routes/progress.tsx`, `routes/add-food.tsx`, `routes/records.tsx`, zonat `foodsearch` dhe `progress`, provat | Gati |
+
 ## Vala 12 · Rekordet personale (V153)
 
 Dega `claude/project-thread-4inqzg`, si PR, version 0.51.0 (SPEC §0.3t), pa SQL. Karta e së hënës te Sot u la jashtë: V57 e zëvendësoi me rrethin "Java jote", që ekziston.
@@ -306,6 +314,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.51.0 (SPEC §0.3t), pa SQL
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
 | W12-A | Faqja e rekordeve personale dhe lidhja te Forca | V153 | `progress/record-board.ts` (+ prova), `data/progress.ts` (`personalRecordBoard`), `routes/records.tsx` (+ prova), `routes/progress.tsx`, `router.tsx`, zona `progress` (`records.*`) | Gati |
+
+**Lëshimi 0.51.0 (17.12.2026, 13:38 UTC):** nisja 50061246909 nga `main` d51c0da (PR #28). Prova e Android-it e gjelbër, Release-i `v0.51.0` me APK-në e telefonit dhe të orës. "Publiko përditësimin brenda app-it" ra sërish sepse Supabase është në pauzë (shih 0.50.0); pas rindezjes rinisen punët e dështuara të kësaj nisjeje, që publikon 0.51.0.
 
 ## Vala 11 · Rrjedhat e përditshme si app-et më të mira (V148–V152)
 

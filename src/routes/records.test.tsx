@@ -63,6 +63,7 @@ describe('RecordsPage', () => {
   it('pa sete me peshë: teksti i gjendjes bosh', async () => {
     data.rows = []
     await renderRecords()
+    expect(screen.getByRole('heading', { level: 2, name: 'Ende pa rekorde' })).toBeInTheDocument()
     expect(screen.getByText(/Rekordet dalin këtu pas seteve të para me peshë/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Squat/ })).not.toBeInTheDocument()
   })

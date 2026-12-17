@@ -295,7 +295,7 @@ function ProgressEmpty({ weightKg, snapshot, label }: { weightKg: number | null;
           plan ? (
             <>
               <Button variant="primary" size="xl" {...starter.buttonProps}>
-                {starter.label(t('progress.startFirst'))}
+                {starter.label(snapshot?.session ? t('today.resume') : t('progress.startFirst'))}
               </Button>
               {starter.sheet}
             </>

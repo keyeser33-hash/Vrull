@@ -503,6 +503,12 @@ Vala e dytë e planit "si app-et më të mira" (17.12.2026). Përmbledhja e jav�
 
 - **V153 Rekordet personale.** Faqja `/progresi/rekordet` (tab-i Progresi), e hapur nga "Të gjitha rekordet" në fund të seksionit "Forca · e1RM": për çdo ushtrim me sete pune me peshë (pa ngrohjet) tri rekordet si te faqja e ushtrimit e Hevy: e1RM më e lartë (§7, Epley 1–15; "Pa e1RM (mbi 15 përsëritje)" kur s'ka), pesha më e rëndë (me të njëjtën peshë, seti me më shumë përsëritje) dhe seti me volumin më të madh (pesha × përsëritjet), secili me ditën kur u arrit për herë të parë (barazimi nuk e ndryshon datën). Radha: rekordi më i ri sipër, pastaj emri. Prekja hap faqen e ushtrimit. Peshat në njësinë e telefonit (V115). Logjika pa UI: `src/progress/record-board.ts`.
 
+### 0.3u Lëmimi i gjendjeve bosh (Vala 13; V154)
+
+Vala e fundit e planit "si app-et më të mira" (17.12.2026), nga kontrolli live i gjendjeve bosh të pesë rrjedhave në 390 px me një llogari të re.
+
+- **V154 Gjendjet bosh.** (1) Progresi bosh me seancë të hapur pa set: butoni thotë "Vazhdo stërvitjen" (si Sot), jo "Fillo stërvitjen e parë"; prekja e vazhdon seancën. (2) Kërkimi i ushqimit, sa herë ka tekst: në fund rreshti me vijë të ndërprerë "Krijo “…” si ushqim të ri" (si "Create food" te MacroFactor), që hap fletën "Ushqim i ri" me emrin e shkruar. (3) Rekordet personale bosh: titulli "Ende pa rekorde" dhe teksti, si Historiku. Lëvizjet e vogla nuk ndryshojnë: Vala 9 (0.48.1) i mbuloi.
+
 ### 0.4 Etapat
 
 | Etapa | Versioni | Përmbajtja |

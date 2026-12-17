@@ -67,4 +67,10 @@ describe('Progresi bosh', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/seanca'))
     expect(await data.store.all('workout_sessions')).toEqual([expect.objectContaining({ status: 'in_progress', week: 1 })])
   })
+
+  it('me seancën e hapur pa set (testi i mësipërm e la të hapur): "Vazhdo stërvitjen", jo "Fillo"', async () => {
+    await renderProgress()
+    expect(await screen.findByRole('button', { name: 'Vazhdo stërvitjen' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fillo stërvitjen e parë' })).toBeNull()
+  })
 })

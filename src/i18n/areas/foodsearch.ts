@@ -76,6 +76,8 @@ export const sq = {
   'foodsearch.unit.quick': '{count} porcion',
   // Me shkrim.
   'foodsearch.noMine': 'Asnjë ushqim i yti për “{query}”.',
+  'foodsearch.createNamed': 'Krijo “{query}” si ushqim të ri',
+  'foodsearch.createNamedDetail': 'Me makrot nga etiketa ose nga receta',
   'foodsearch.catalog': 'Lista e Vrullit',
   'foodsearch.catalogLoading': 'Po ngarkoj pjesën tjetër të listës',
   'foodsearch.catalogFailed': 'Lista e plotë nuk u ngarkua; po kërkoj vetëm te më të zakonshmet.',
@@ -201,6 +203,8 @@ export const en: TranslationOf<typeof sq> = {
   'foodsearch.unit.serving': 'serving',
   'foodsearch.unit.quick': '{count} serving',
   'foodsearch.noMine': 'None of your foods match “{query}”.',
+  'foodsearch.createNamed': 'Create “{query}” as a new food',
+  'foodsearch.createNamedDetail': 'With the macros from the label or recipe',
   'foodsearch.catalog': 'Vrull food list',
   'foodsearch.catalogLoading': 'Loading the rest of the list',
   'foodsearch.catalogFailed': 'The full list did not load; searching only the most common foods.',
