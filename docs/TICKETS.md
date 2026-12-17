@@ -299,6 +299,18 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 11 · Rrjedhat e përditshme si app-et më të mira (V148–V152)
+
+Dega `claude/project-thread-4inqzg`, si PR, version 0.50.0 (SPEC §0.3s), pa SQL. Gjetjet vijnë nga krahasimi në Mobbin me Hevy, Fitbod, MacroFactor dhe Whoop (17.12.2026). Zgjedhjet e shijes i bëri Claude dhe ia tregon Andit pas lëshimit.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W11-A | Rripi i seancës së hapur mbi tab-bar-in, me pushimin | V148 | `components/layout/app-shell.tsx`, `components/layout/session-strip.tsx` (i ri), `routes/ai-box-dock.tsx`, `components/food/ask-dock.tsx`, `src/i18n/sq.ts`/`en.ts` (`shell.strip.*`) | Në punë |
+| W11-B | Vakti i radhës në krye të Ushqimit | V149 | `routes/nutrition.tsx`, `components/food/` (karta e vaktit të radhës, `DayTimeline`), zona `foodday` | Në punë |
+| W11-C | Sa mbetet gjatë shtimit të ushqimit | V150 | `routes/add-food.tsx`, logjika e mbetjes pa UI me prova, zona `foodsearch` | Në punë |
+| W11-D | Mbyllja e seancës si festë: numri, rekordet, volumi | V151 | `routes/session-summary.tsx`, logjika pa UI (numri, volumi, krahasimi) me prova, zona `session` | Në punë |
+| W11-E | Hapat e parë: objektivat te Sot, teksti i ditëve | V152 | `routes/onboarding.tsx`, `src/data/onboarding*` ose leximi i Sot, zona `entry` | Në punë |
+
 ## Vala 10 · Lëmimi pas kontrollit (V143–V147)
 
 Dega `claude/project-thread-un1rli`, si PR, version 0.49.0 (SPEC §0.3r). Gjetjet vijnë nga kontrolli faqe për faqe pas 0.48.1 (10.12.2026). Zgjedhjet e shijes i bëri Claude dhe ia tregon Andit pas lëshimit. SQL: `20261212090000_measurements_key.sql` para lëshimit (i nisur më 10.12.2026 me lidhësin e Supabase dhe i kontrolluar me SELECT: `UNIQUE (user_id, id)` pranë `PRIMARY KEY (id)`), `20261212100000_measurements_pk.sql` pas tij.
