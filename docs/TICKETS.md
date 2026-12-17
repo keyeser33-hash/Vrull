@@ -305,11 +305,17 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.50.0 (SPEC §0.3s), pa SQL
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W11-A | Rripi i seancës së hapur mbi tab-bar-in, me pushimin | V148 | `components/layout/app-shell.tsx`, `components/layout/session-strip.tsx` (i ri), `routes/ai-box-dock.tsx`, `components/food/ask-dock.tsx`, `src/i18n/sq.ts`/`en.ts` (`shell.strip.*`) | Në punë |
-| W11-B | Vakti i radhës në krye të Ushqimit | V149 | `routes/nutrition.tsx`, `components/food/` (karta e vaktit të radhës, `DayTimeline`), zona `foodday` | Në punë |
-| W11-C | Sa mbetet gjatë shtimit të ushqimit | V150 | `routes/add-food.tsx`, logjika e mbetjes pa UI me prova, zona `foodsearch` | Në punë |
-| W11-D | Mbyllja e seancës si festë: numri i stërvitjes dhe volumi me krahasimin | V151 | `routes/session-summary.tsx`, `data/training.ts` (`sessionSummary`) ose logjikë pa UI me prova, zona `session` | Në punë |
-| W11-E | Hapat e parë: objektivat te Sot, teksti i ditëve | V152 | `routes/onboarding.tsx`, `src/data/onboarding*` ose leximi i Sot, zona `entry` | Në punë |
+| W11-A | Rripi i seancës së hapur mbi tab-bar-in, me pushimin | V148 | `components/layout/app-shell.tsx`, `components/layout/session-strip.tsx`, `lib/session-strip.ts`, `routes/ai-box-dock.tsx`, `components/food/ask-dock.tsx`, `data/training.ts` (`openSessionStrip`), `sq.ts`/`en.ts` (`shell.strip.*`) | Gati |
+| W11-B | Vakti i radhës në krye të Ushqimit | V149 | `routes/nutrition.tsx`, `components/food/` (karta e vaktit të radhës, `DayTimeline`), zona `foodday` | Gati |
+| W11-C | Sa mbetet gjatë shtimit të ushqimit | V150 | `routes/add-food.tsx`, logjika e mbetjes pa UI me prova, zona `foodsearch` | Gati |
+| W11-D | Mbyllja e seancës si festë: numri i stërvitjes dhe volumi me krahasimin | V151 | `routes/session-summary.tsx`, `data/training.ts` (`sessionSummary`) ose logjikë pa UI me prova, zona `session` | Gati |
+| W11-E | Hapat e parë: objektivat te Sot, teksti i ditëve | V152 | `routes/onboarding.tsx`, `src/data/onboarding*` ose leximi i Sot, zona `entry` | Gati |
+
+**Ndërtimi:** katër `vrull-builder` paralelë në worktree-t e krijuara nga orkestruesi (/home/user/w11a–d), C dhe E bashkë; të katër punuan te worktree-ja e vet. Bashkimet pa konflikt.
+
+**Rishikimi (Standards + Spec, një lexues):** 0 P0, 0 P1, 2 P2, 4 P3. Të ndrequra: "Vazhdo" me `ember-text` mbi `surface-2` jepte 4,43:1 në Ditë (rripi tani mbi `surface`); prova e dytë e "Fillo programin" pas një gabimi krijonte program dyfish nga shablloni (tani ripërdoret); krahasimi i volumit kapërcen seancën e mëparshme pa sete me peshë dhe nuk krahason seanca pa ditë programi (me prova). Të pranuara: `sessionSummary` lexon të gjitha seancat dhe setet (një herë në mbyllje); me dy seanca të hapura rripi merr më të fundit.
+
+**Prova live (17.12.2026, 390 × 844):** hapat e parë me "Të miat" → Sot 3 120 kcal / 176 g që në hapjen e parë (para: 3 988 / 361 g); Ushqimi "Si në plan" 629–681 px, fusha nga 697 px; Shto te Dreka "Mbeten 3 120 kcal · 176 g proteinë" → "Mbeten 2 233 …" pas "+ Të gjitha"; rripi te Ushqimi, Sot dhe Progresi, me "Pushimi 1:21" nga timer-i, në OLED, Natë dhe Ditë; mbyllja "Stërvitja jote e parë", "Volumi, kg 2 200", "Hera e parë me këtë ditë"; pa scroll anësor, pa gabime në konsolë. Provat: 3 322 + 3 të reja, të gjelbra.
 
 ## Vala 10 · Lëmimi pas kontrollit (V143–V147)
 
