@@ -137,6 +137,51 @@ describe('Shto ushqim', () => {
     expect(within(plan).getByRole('button', { name: 'Shto Ton albacore në ujë në shportë' })).toBeInTheDocument()
   })
 
+  it('sa mbetet (V150): objektivat − të shënuarat − shporta, ndryshon pas "+", mbi objektiv dhe proteina e mbyllur', async () => {
+    const user = userEvent.setup()
+    await seed()
+    await renderPage()
+    expect((await screen.findByText(/^Mbeten /)).textContent).toBe('Mbeten 3\u00a0037\u00a0kcal · 260\u00a0g proteinë')
+    expect(screen.getByText(/^Mbeten /)).toHaveClass('tabular-nums')
+    const plan = screen.getByRole('region', { name: 'Plani im · Dreka' })
+    await user.click(within(plan).getByRole('button', { name: 'Shto Ton albacore në ujë në shportë' }))
+    await waitFor(() => expect(screen.getByText(/^Mbeten /).textContent).toBe('Mbeten 2\u00a0855\u00a0kcal · 226\u00a0g proteinë'))
+  })
+
+  it('sa mbetet: mbi objektiv dhe proteina e mbyllur', async () => {
+    const { createCustomFood } = await import('@/data/foods')
+    const { logFood } = await import('@/data/nutrition')
+    const big = await createCustomFood(data.store, { name: 'Ushqim i madh', kcal: 1000, proteinG: 100, carbsG: 0, fatG: 0 })
+    await logFood(data.store, { date: TODAY, meal: 'breakfast_1', foodId: big, grams: 400 })
+    const { nutritionDay } = await import('@/data/nutrition')
+    const day = await nutritionDay(data.store, TODAY, new Date('2026-11-18T12:30:00'))
+    const over = Math.round(day.totals.kcal - day.targets!.kcal)
+    await renderPage()
+    const line = await screen.findByText(/^Mbi objektiv me /)
+    expect(line.textContent).toBe(`Mbi objektiv me ${new Intl.NumberFormat('en').format(over).replace(',', '\u00a0')}\u00a0kcal · proteina u mbyll`)
+  })
+
+  it('sa mbetet: pa objektiva (pa peshë) rreshti nuk del', async () => {
+    const { nutritionDay } = await import('@/data/nutrition')
+    const { completeOnboarding } = await import('@/data/profile')
+    await Promise.all([data.db.body_measurements.clear(), data.db.nutrition_targets.clear()])
+    try {
+      await renderPage()
+      await screen.findByRole('group', { name: 'Mjetet' })
+      expect((await nutritionDay(data.store, TODAY, new Date('2026-11-18T12:30:00'))).targets).toBeNull()
+      expect(screen.queryByText(/^Mbeten /)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Mbi objektiv/)).not.toBeInTheDocument()
+    } finally {
+      await completeOnboarding(data.store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' })
+    }
+  })
+
+  it('sa mbetet: anglisht', async () => {
+    language.set('en')
+    await renderPage()
+    expect((await screen.findByText(/ protein left$/)).textContent).toBe('3,037\u00a0kcal · 260\u00a0g protein left')
+  })
+
   it('kërkimi pa shkrim nuk thërret asnjë burim të jashtëm (as Open Food Facts)', async () => {
     await renderPage()
     expect(await screen.findByRole('group', { name: 'Mjetet' })).toBeInTheDocument()
