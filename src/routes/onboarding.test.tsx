@@ -92,7 +92,7 @@ describe('hapat e parë', () => {
     expect(within(days).getAllByRole('button').map((day) => day.textContent)).toEqual(['H', 'M', 'M', 'E', 'P', 'Sh', 'D'])
     expect(screen.getByRole('button', { name: 'E hënë' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'E mërkurë' })).toHaveAttribute('aria-pressed', 'false')
-    expect(days).toHaveAccessibleDescription('4 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(days).toHaveAccessibleDescription('4 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
     expect(screen.getByRole('button', { name: 'Fillimi, 18:00' })).toHaveAccessibleDescription(
       'E njëjta për të 4 ditët. E ndryshon kur të duash te Cilësimet.',
     )
@@ -266,7 +266,7 @@ describe('hapat e parë', () => {
     const user = userEvent.setup()
     await toDays(user, '64', 'Grua')
     await user.click(screen.getByRole('button', { name: 'E premte' }))
-    expect(screen.getByRole('group', { name: 'Ditët e stërvitjes' })).toHaveAccessibleDescription('3 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(screen.getByRole('group', { name: 'Ditët e stërvitjes' })).toHaveAccessibleDescription('3 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
     // Niveli në formën e gjinisë (programs.levelFemale.*).
     await toTargets(user, 'Fillestare')
     const { readPlanBase } = await import('@/data/plan-base')
@@ -479,11 +479,11 @@ describe('hapat e parë', () => {
     await toDays(user)
     const days = screen.getByRole('group', { name: 'Ditët e stërvitjes' })
     await user.click(screen.getByRole('button', { name: 'E premte' }))
-    expect(days).toHaveAccessibleDescription('3 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(days).toHaveAccessibleDescription('3 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
     expect(screen.getByRole('button', { name: 'Fillimi, 18:00' })).toHaveAccessibleDescription(/^E njëjta për të 3 ditët\./)
     await user.click(screen.getByRole('button', { name: 'E premte' }))
     await user.click(screen.getByRole('button', { name: 'E shtunë' }))
-    expect(days).toHaveAccessibleDescription('5 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(days).toHaveAccessibleDescription('5 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
   })
 
   it('ora ndryshohet te fleta: 24 orë, me 15 minuta ose e shkruar, dhe ruhet me "Ruaj"', async () => {
