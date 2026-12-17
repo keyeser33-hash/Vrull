@@ -59,11 +59,13 @@ export function compareVolume(sessions: CloseSession[], setsBySession: Record<st
   if (!current) return null
   const volume = volumeKg(setsBySession[currentId] ?? [])
   if (volume <= 0) return null
-  const previous = sessions
-    .filter((session) => session.id !== currentId && counts(session) && session.programId === current.programId && session.dayId === current.dayId && before(session, current) < 0)
+  // Seanca e fundit e së njëjtës ditë që ka volum: një seancë pa sete me peshë nuk e fshin krahasimin.
+  const previousKg = sessions
+    .filter((session) => session.id !== currentId && counts(session) && session.dayId !== null && session.programId === current.programId && session.dayId === current.dayId && before(session, current) < 0)
     .sort(before)
+    .map((session) => volumeKg(setsBySession[session.id] ?? []))
+    .filter((kg) => kg > 0)
     .at(-1)
-  const previousKg = previous ? volumeKg(setsBySession[previous.id] ?? []) : 0
-  if (!previous || previousKg <= 0) return { volumeKg: volume, previousKg: null, deltaKg: null }
+  if (previousKg === undefined) return { volumeKg: volume, previousKg: null, deltaKg: null }
   return { volumeKg: volume, previousKg, deltaKg: volume - previousKg }
 }

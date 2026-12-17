@@ -26,7 +26,7 @@ export function SessionStrip({ session }: { session: { id: string; startedAt: st
       aria-label={label}
       data-session-strip
       style={{ height: SESSION_STRIP_HEIGHT }}
-      className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom))] z-20 border-t border-border bg-surface-2"
+      className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom))] z-20 border-t border-border bg-surface"
     >
       <span className="mx-auto flex h-full min-h-touch w-full max-w-[480px] items-center gap-3 px-4">
         {state.kind === 'rest' ? (

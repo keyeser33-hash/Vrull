@@ -87,8 +87,17 @@ describe('compareVolume', () => {
     expect(compareVolume(sessions, sets({ mid: [set(60, 10)], now: [set(50, 10)] }), 'now')).toMatchObject({ deltaKg: -100 })
   })
 
-  it('seanca e mëparshme pa volum me peshë nuk jep krahasim', () => {
+  it('seanca e mëparshme pa volum me peshë kapërcehet: krahasohet me të fundit që ka volum', () => {
+    expect(compareVolume(sessions, sets({ old: [set(40, 10)], mid: [set(null, 10)], now: [set(50, 10)] }), 'now')).toEqual({ volumeKg: 500, previousKg: 400, deltaKg: 100 })
+  })
+
+  it('asnjë seancë e mëparshme me volum nuk jep krahasim', () => {
     expect(compareVolume(sessions, sets({ mid: [set(null, 10)], now: [set(50, 10)] }), 'now')).toEqual({ volumeKg: 500, previousKg: null, deltaKg: null })
+  })
+
+  it('seancat pa ditë programi nuk krahasohen me njëra-tjetrën', () => {
+    const loose = [session('x', '2026-11-20T10:00:00Z', { dayId: null }), session('y', '2026-12-04T10:00:00Z', { dayId: null })]
+    expect(compareVolume(loose, sets({ x: [set(50, 10)], y: [set(60, 10)] }), 'y')).toEqual({ volumeKg: 600, previousKg: null, deltaKg: null })
   })
 
   it('pa sete me peshë kthen null', () => {

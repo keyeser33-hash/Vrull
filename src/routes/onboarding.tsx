@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { useNavigate, useOutlet, useSearchParams } from 'react-router'
 import { DayPicker } from '@/components/forms/day-picker'
 import { Sheet } from '@/components/layout/sheet'
@@ -104,6 +104,8 @@ export function OnboardingPage() {
   const [logging, setLogging] = useState<FoodLogging>(DEFAULT_LOGGING)
   const [problem, setProblem] = useState<MessageKey | null>(null)
   const [busy, setBusy] = useState(false)
+  // Programi i krijuar nga shablloni te "Fillo programin", që një provë e dytë pas gabimit të mos krijojë kopje.
+  const createdProgram = useRef<{ template: string; id: string } | null>(null)
 
   const weightValid = weight !== null && parseWeight(String(weight)) !== null
   const names = useTemplateNames()
@@ -158,7 +160,9 @@ export function OnboardingPage() {
       // Shortcut to Size ka burimin e vet (`completeOnboarding` pa `programId`).
       await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, undefined, setup)
     } else {
-      const created = await createFromTemplate(store, selected, names)
+      // Një provë e dytë pas një dështimi ripërdor programin e krijuar, pa kopje të dyta.
+      const created = createdProgram.current?.template === selected ? createdProgram.current.id : await createFromTemplate(store, selected, names)
+      createdProgram.current = { template: selected, id: created }
       await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, created, setup)
     }
   }
