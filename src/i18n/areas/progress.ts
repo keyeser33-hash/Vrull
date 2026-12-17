@@ -85,6 +85,16 @@ export const sq = {
   'progress.foodDay': '{date}: {kcal} kcal',
   'progress.foodDayTarget': '{date}: {kcal} kcal, {percent}% e objektivit',
   'progress.foodTarget': 'Vija me ndërprerje është objektivi i kcal të ditës.',
+  // Rekordet personale (Vala 12, V153): faqja /progresi/rekordet dhe lidhja te forca.
+  'records.title': 'Rekordet personale',
+  'records.count': { one: '{count} ushtrim', other: '{count} ushtrime' },
+  'records.link': 'Të gjitha rekordet',
+  'records.empty': 'Rekordet dalin këtu pas seteve të para me peshë: e1RM, pesha më e rëndë dhe seti më i madh i çdo ushtrimi.',
+  'records.e1rm': 'e1RM',
+  'records.noE1rm': 'Pa e1RM (mbi 15 përsëritje)',
+  'records.heaviest': 'Më e rënda: {set} · {date}',
+  'records.bestSet': 'Seti më i madh: {set} = {volume} · {date}',
+  'records.e1rmDate': 'e1RM më e lartë · {date}',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -160,4 +170,13 @@ export const en: TranslationOf<typeof sq> = {
   'progress.foodDay': '{date}: {kcal} kcal',
   'progress.foodDayTarget': '{date}: {kcal} kcal, {percent}% of target',
   'progress.foodTarget': 'The dashed line is the day’s kcal target.',
+  'records.title': 'Personal records',
+  'records.count': { one: '{count} exercise', other: '{count} exercises' },
+  'records.link': 'All records',
+  'records.empty': 'Your records show up here after your first weighted sets: e1RM, heaviest weight and best set for every exercise.',
+  'records.e1rm': 'e1RM',
+  'records.noE1rm': 'No e1RM (over 15 reps)',
+  'records.heaviest': 'Heaviest: {set} · {date}',
+  'records.bestSet': 'Best set: {set} = {volume} · {date}',
+  'records.e1rmDate': 'Best e1RM · {date}',
 }

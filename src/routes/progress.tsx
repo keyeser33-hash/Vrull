@@ -406,6 +406,13 @@ function Strength({ rows }: { rows: StrengthRow[] }) {
         </span>
       </div>
       {rest.length > 0 ? <StrengthList rows={rest} /> : null}
+      <Link
+        to="/progresi/rekordet"
+        className="-mx-2 flex min-h-12 items-center justify-between gap-2 rounded-md px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+      >
+        {t('records.link')}
+        <Icon name="hap" size={16} className="text-muted-foreground" />
+      </Link>
     </section>
   )
 }

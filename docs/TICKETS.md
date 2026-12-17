@@ -299,6 +299,14 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 12 · Rekordet personale (V153)
+
+Dega `claude/project-thread-4inqzg`, si PR, version 0.51.0 (SPEC §0.3t), pa SQL. Karta e së hënës te Sot u la jashtë: V57 e zëvendësoi me rrethin "Java jote", që ekziston.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W12-A | Faqja e rekordeve personale dhe lidhja te Forca | V153 | `progress/record-board.ts` (+ prova), `data/progress.ts` (`personalRecordBoard`), `routes/records.tsx` (+ prova), `routes/progress.tsx`, `router.tsx`, zona `progress` (`records.*`) | Gati |
+
 ## Vala 11 · Rrjedhat e përditshme si app-et më të mira (V148–V152)
 
 Dega `claude/project-thread-4inqzg`, si PR, version 0.50.0 (SPEC §0.3s), pa SQL. Gjetjet vijnë nga krahasimi në Mobbin me Hevy, Fitbod, MacroFactor dhe Whoop (17.12.2026). Zgjedhjet e shijes i bëri Claude dhe ia tregon Andit pas lëshimit.
@@ -316,6 +324,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.50.0 (SPEC §0.3s), pa SQL
 **Rishikimi (Standards + Spec, një lexues):** 0 P0, 0 P1, 2 P2, 4 P3. Të ndrequra: "Vazhdo" me `ember-text` mbi `surface-2` jepte 4,43:1 në Ditë (rripi tani mbi `surface`); prova e dytë e "Fillo programin" pas një gabimi krijonte program dyfish nga shablloni (tani ripërdoret); krahasimi i volumit kapërcen seancën e mëparshme pa sete me peshë dhe nuk krahason seanca pa ditë programi (me prova). Të pranuara: `sessionSummary` lexon të gjitha seancat dhe setet (një herë në mbyllje); me dy seanca të hapura rripi merr më të fundit.
 
 **Prova live (17.12.2026, 390 × 844):** hapat e parë me "Të miat" → Sot 3 120 kcal / 176 g që në hapjen e parë (para: 3 988 / 361 g); Ushqimi "Si në plan" 629–681 px, fusha nga 697 px; Shto te Dreka "Mbeten 3 120 kcal · 176 g proteinë" → "Mbeten 2 233 …" pas "+ Të gjitha"; rripi te Ushqimi, Sot dhe Progresi, me "Pushimi 1:21" nga timer-i, në OLED, Natë dhe Ditë; mbyllja "Stërvitja jote e parë", "Volumi, kg 2 200", "Hera e parë me këtë ditë"; pa scroll anësor, pa gabime në konsolë. Provat: 3 322 + 3 të reja, të gjelbra.
+
+**Lëshimi 0.50.0 (17.12.2026, 12:44 UTC):** nisja 50052148164 nga `main` 5004c4a (PR #27). CI ra një herë te një provë e `onboarding.test.tsx` (kthimi lb → kg pa pritje, MESIMET), u ndreq para bashkimit. Prova e plotë e Android-it e gjelbër, Release-i `v0.50.0` me APK-në e telefonit dhe të orës. Hapi "Publiko përditësimin brenda app-it" ra me "fetch failed": projekti i Supabase ishte në pauzë (plani falas, pa trafik prej ~10.12) dhe rindezja nga Claude u refuzua nga kufiri i 2 projekteve falas aktive të llogarisë. Mbetet: Andi liron një vend dhe rindez projektin, pastaj rinisen punët e dështuara të asaj nisjeje (hapi i Release-it e pranon tag-un ekzistues).
 
 ## Vala 10 · Lëmimi pas kontrollit (V143–V147)
 
