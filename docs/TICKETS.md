@@ -308,7 +308,7 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.50.0 (SPEC §0.3s), pa SQL
 | W11-A | Rripi i seancës së hapur mbi tab-bar-in, me pushimin | V148 | `components/layout/app-shell.tsx`, `components/layout/session-strip.tsx` (i ri), `routes/ai-box-dock.tsx`, `components/food/ask-dock.tsx`, `src/i18n/sq.ts`/`en.ts` (`shell.strip.*`) | Në punë |
 | W11-B | Vakti i radhës në krye të Ushqimit | V149 | `routes/nutrition.tsx`, `components/food/` (karta e vaktit të radhës, `DayTimeline`), zona `foodday` | Në punë |
 | W11-C | Sa mbetet gjatë shtimit të ushqimit | V150 | `routes/add-food.tsx`, logjika e mbetjes pa UI me prova, zona `foodsearch` | Në punë |
-| W11-D | Mbyllja e seancës si festë: numri, rekordet, volumi | V151 | `routes/session-summary.tsx`, logjika pa UI (numri, volumi, krahasimi) me prova, zona `session` | Në punë |
+| W11-D | Mbyllja e seancës si festë: numri i stërvitjes dhe volumi me krahasimin | V151 | `routes/session-summary.tsx`, `data/training.ts` (`sessionSummary`) ose logjikë pa UI me prova, zona `session` | Në punë |
 | W11-E | Hapat e parë: objektivat te Sot, teksti i ditëve | V152 | `routes/onboarding.tsx`, `src/data/onboarding*` ose leximi i Sot, zona `entry` | Në punë |
 
 ## Vala 10 · Lëmimi pas kontrollit (V143–V147)
