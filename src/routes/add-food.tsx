@@ -20,7 +20,7 @@ import { commonPortion, searchCatalog } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { useCatalog } from '@/catalog/use-catalog'
 import { store, useLocalQuery } from '@/data/app-data'
-import { type BasketItem, basketItemFromFood, basketItemFromPortion, itemMacros, logBasket } from '@/data/basket'
+import { type BasketItem, basketItemFromFood, basketItemFromPortion, basketTotals, itemMacros, logBasket } from '@/data/basket'
 import { type GroupProduct, saveProductFood, searchProducts } from '@/data/products'
 import { type Food, foodById, foodsById, saveCatalogFood, saveExternalFood, searchFoods } from '@/data/foods'
 import { currentFoodDate, nutritionDay, planFoodId, type TemplateLine } from '@/data/nutrition'
@@ -31,6 +31,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
+import { dayRemaining } from '@/nutrition/remaining'
 import { type ExternalFood, offSearch } from '@/nutrition/off'
 import { QuickMacrosSheet } from './meal-quick'
 import { gramsText, kcalText } from './nutrition-format'
@@ -139,6 +140,10 @@ export function AddFoodPage() {
   const left: LeftToday | null = view?.day.targets
     ? { kcal: view.day.targets.kcal - view.day.totals.kcal, proteinG: view.day.targets.proteinG - view.day.totals.proteinG }
     : null
+
+  // Sa mbetet (V150): objektivat − të shënuarat − shporta; ndryshon sa herë ndryshon shporta.
+  const remaining = view ? dayRemaining(view.day.targets, view.day.totals, basketTotals(basket.items)) : null
+  const remainingKey = remaining ? (remaining.overKcal !== null ? (remaining.proteinClosed ? 'foodsearch.remaining.overProteinClosed' : 'foodsearch.remaining.over') : remaining.proteinClosed ? 'foodsearch.remaining.proteinClosed' : 'foodsearch.remaining.left') : null
 
   // Plani im si "Si në plan" (logTemplateMeal): pluhuri i proteinës i shënuar te suplementet nuk numërohet dy herë.
   const plan = slot && slot.status !== 'done' ? slot.template.filter((line) => !(view?.powderTaken && line.food === 'protein')) : []
@@ -343,6 +348,12 @@ export function AddFoodPage() {
         {slot ? <MealChip meal={meal} plan={view?.day.meals.map((entry) => entry.meal)} time={slot.time} onClick={() => open('vakti')} /> : <span aria-hidden className="h-11" />}
         {searching ? <span className="text-[13px] text-muted-foreground">{t('foodsearch.worksOffline')}</span> : null}
       </div>
+
+      {remaining && remainingKey ? (
+        <p className="-mt-1.5 text-[13px] text-muted-foreground tabular-nums">
+          {t(remainingKey, { kcal: fmt.unit(Math.round(remaining.overKcal ?? remaining.kcal), 'kcal'), protein: fmt.unit(remaining.proteinG, 'g') })}
+        </p>
+      ) : null}
 
       {searching ? (
         <div className="flex flex-col gap-3.5">

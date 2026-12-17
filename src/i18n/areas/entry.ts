@@ -50,8 +50,8 @@ export const sq = {
   'entry.days.letter.6': 'Sh',
   'entry.days.letter.7': 'D',
   'entry.days.hint': {
-    one: '{count} stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.',
-    other: '{count} stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.',
+    one: '{count} stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.',
+    other: '{count} stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.',
   },
   'entry.times.start': 'Fillimi',
   'entry.times.startDetail': {
@@ -135,8 +135,8 @@ export const en: TranslationOf<typeof sq> = {
   'entry.days.letter.6': 'S',
   'entry.days.letter.7': 'S',
   'entry.days.hint': {
-    one: '{count} workout a week; the programme we suggest follows this number.',
-    other: '{count} workouts a week; the programme we suggest follows this number.',
+    one: '{count} workout a week. The programme we suggest follows this number when it suits your level.',
+    other: '{count} workouts a week. The programme we suggest follows this number when it suits your level.',
   },
   'entry.times.start': 'Start',
   'entry.times.startDetail': {

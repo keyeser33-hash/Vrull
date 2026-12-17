@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { language } from '@/i18n/language'
@@ -92,7 +92,7 @@ describe('hapat e parë', () => {
     expect(within(days).getAllByRole('button').map((day) => day.textContent)).toEqual(['H', 'M', 'M', 'E', 'P', 'Sh', 'D'])
     expect(screen.getByRole('button', { name: 'E hënë' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'E mërkurë' })).toHaveAttribute('aria-pressed', 'false')
-    expect(days).toHaveAccessibleDescription('4 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(days).toHaveAccessibleDescription('4 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
     expect(screen.getByRole('button', { name: 'Fillimi, 18:00' })).toHaveAccessibleDescription(
       'E njëjta për të 4 ditët. E ndryshon kur të duash te Cilësimet.',
     )
@@ -266,7 +266,7 @@ describe('hapat e parë', () => {
     const user = userEvent.setup()
     await toDays(user, '64', 'Grua')
     await user.click(screen.getByRole('button', { name: 'E premte' }))
-    expect(screen.getByRole('group', { name: 'Ditët e stërvitjes' })).toHaveAccessibleDescription('3 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(screen.getByRole('group', { name: 'Ditët e stërvitjes' })).toHaveAccessibleDescription('3 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
     // Niveli në formën e gjinisë (programs.levelFemale.*).
     await toTargets(user, 'Fillestare')
     const { readPlanBase } = await import('@/data/plan-base')
@@ -436,9 +436,12 @@ describe('hapat e parë', () => {
     await user.click(screen.getByRole('button', { name: 'Ul peshën me 1 lb' }))
     expect(weight).toHaveValue('176,4')
     // Baza mban kg (176,4 lb = 80,01 kg): kthimi te kg e tregon 80,0.
+    // Edhe kthimi te kg pret ruajtjen e njësisë (ra në CI: '176,4' në vend të '80,0').
     await user.click(within(chips).getByRole('button', { name: 'kg' }))
-    expect(weight).toHaveValue('80,0')
+    expect(await within(chips).findByRole('button', { name: 'kg', pressed: true })).toBeInTheDocument()
+    await waitFor(() => expect(weight).toHaveValue('80,0'))
     await user.click(within(chips).getByRole('button', { name: 'lb' }))
+    expect(await within(chips).findByRole('button', { name: 'lb', pressed: true })).toBeInTheDocument()
     await user.clear(weight)
     await toDays(user, '176,4')
     await toTargets(user)
@@ -479,11 +482,11 @@ describe('hapat e parë', () => {
     await toDays(user)
     const days = screen.getByRole('group', { name: 'Ditët e stërvitjes' })
     await user.click(screen.getByRole('button', { name: 'E premte' }))
-    expect(days).toHaveAccessibleDescription('3 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(days).toHaveAccessibleDescription('3 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
     expect(screen.getByRole('button', { name: 'Fillimi, 18:00' })).toHaveAccessibleDescription(/^E njëjta për të 3 ditët\./)
     await user.click(screen.getByRole('button', { name: 'E premte' }))
     await user.click(screen.getByRole('button', { name: 'E shtunë' }))
-    expect(days).toHaveAccessibleDescription('5 stërvitje në javë; programi që të sugjerojmë ndjek këtë numër.')
+    expect(days).toHaveAccessibleDescription('5 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd.')
   })
 
   it('ora ndryshohet te fleta: 24 orë, me 15 minuta ose e shkruar, dhe ruhet me "Ruaj"', async () => {

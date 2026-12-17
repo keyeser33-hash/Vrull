@@ -27,6 +27,7 @@ import { localDate } from '@/lib/calendar'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { numberOrNull } from '@/lib/number'
+import { type CloseSession, type CloseSet, compareVolume, type VolumeComparison, workoutOrdinal } from '@/progress/close-stats'
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lighterDay, workoutKey } from './lighter-day'
 import { sessionSwaps, swapToday } from './session-swap'
@@ -861,6 +862,10 @@ export interface SessionSummary {
    * kalendarike deri te mbyllja e seancës dhe pjesa e vetë seancës. Null pa sete pune.
    */
   volume: { groupId: string; week: number; today: number } | null
+  /** Numri i stërvitjes në llogari, nga 1 (V151). */
+  ordinal: number
+  /** Volumi i seteve të punës me peshë (kg) dhe krahasimi me herën e kaluar; null pa sete me peshë (V151). */
+  load: VolumeComparison | null
 }
 
 /** Grupi kryesor i seancës (`sessionVolume` i historikut), me volumin e javës deri te mbyllja e saj. */
@@ -893,6 +898,20 @@ export async function sessionSummary(store: LocalStore, sessionId: string): Prom
   const byId = new Map(history.sets.map((set) => [set.id, set]))
   const startedAt = (session.started_at as string | null | undefined) ?? null
   const endedAt = (session.ended_at as string | null | undefined) ?? null
+  const [allSessions, allSets] = await Promise.all([store.all('workout_sessions'), store.all('set_logs')])
+  const setsBySession: Record<string, CloseSet[]> = {}
+  for (const row of allSets) {
+    const key = String(row.session_id)
+    ;(setsBySession[key] ??= []).push({ weightKg: numberOrNull(row.weight_kg), reps: numberOrNull(row.reps), seconds: numberOrNull(row.seconds), isWarmup: Boolean(row.is_warmup) })
+  }
+  const closeSessions: CloseSession[] = allSessions.map((row) => ({
+    id: row.id,
+    status: String(row.status),
+    endedAt: (row.ended_at as string | null | undefined) ?? null,
+    programId: (row.program_id as string | null | undefined) ?? null,
+    dayId: (row.day_id as string | null | undefined) ?? null,
+    setCount: setsBySession[row.id]?.length ?? 0,
+  }))
   return {
     id: session.id,
     status: String(session.status),
@@ -922,5 +941,17 @@ export async function sessionSummary(store: LocalStore, sessionId: string): Prom
       }
     }),
     volume: weekVolume(history.sets, sessionId, exercises, new Date(endedAt ?? store.now().toISOString())),
+    ordinal: workoutOrdinal(closeSessions, sessionId),
+    load: compareVolume(closeSessions, setsBySession, sessionId),
   }
+}
+
+/** Seanca e hapur për rripin mbi tab-bar-in (V148): më e fundit e nisur, me emrin e ditës; null kur nuk ka asnjë. */
+export async function openSessionStrip(store: LocalStore): Promise<{ id: string; startedAt: string | null; dayName: string | null } | null> {
+  const open = (await store.all('workout_sessions'))
+    .filter((row) => row.status === 'in_progress')
+    .sort((a, b) => String(b.started_at ?? b.created_at).localeCompare(String(a.started_at ?? a.created_at)))[0]
+  if (!open) return null
+  const day = open.day_id ? await store.get('program_days', String(open.day_id)) : undefined
+  return { id: open.id, startedAt: open.started_at ? String(open.started_at) : null, dayName: day?.name ? String(day.name) : null }
 }

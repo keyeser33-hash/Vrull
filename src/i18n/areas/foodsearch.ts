@@ -14,6 +14,11 @@ export const sq = {
   'foodsearch.mealSheet.title': 'Zgjidh vaktin',
   'foodsearch.mealSheet.row': '{meal} · {time}',
   'foodsearch.worksOffline': 'Punon pa internet',
+  // Sa mbetet gjatë shtimit (V150).
+  'foodsearch.remaining.left': 'Mbeten {kcal} · {protein} proteinë',
+  'foodsearch.remaining.proteinClosed': 'Mbeten {kcal} · proteina u mbyll',
+  'foodsearch.remaining.over': 'Mbi objektiv me {kcal} · mbeten {protein} proteinë',
+  'foodsearch.remaining.overProteinClosed': 'Mbi objektiv me {kcal} · proteina u mbyll',
   // Mjetet.
   'foodsearch.tools': 'Mjetet',
   'foodsearch.tool.barcode': 'Barkodi',
@@ -138,6 +143,11 @@ export const en: TranslationOf<typeof sq> = {
   'foodsearch.mealSheet.title': 'Choose the meal',
   'foodsearch.mealSheet.row': '{meal} · {time}',
   'foodsearch.worksOffline': 'Works offline',
+  // Left while adding (V150).
+  'foodsearch.remaining.left': '{kcal} · {protein} protein left',
+  'foodsearch.remaining.proteinClosed': '{kcal} left · protein done',
+  'foodsearch.remaining.over': 'Over target by {kcal} · {protein} protein left',
+  'foodsearch.remaining.overProteinClosed': 'Over target by {kcal} · protein done',
   'foodsearch.tools': 'Tools',
   'foodsearch.tool.barcode': 'Barcode',
   'foodsearch.tool.photo': 'Photo',

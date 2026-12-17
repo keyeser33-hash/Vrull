@@ -28,7 +28,7 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
   }
   const icon = 'flex size-touch shrink-0 items-center justify-center rounded-md text-muted-foreground disabled:opacity-50'
   return (
-    <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom))] z-20 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
+    <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-20 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
       <FoodToastBar toast={toast} onClear={onClearToast} />
       <form aria-label={t('box.dock.label')} onSubmit={search} className="mx-auto flex w-full max-w-[448px] items-center gap-2">
         <span className="relative flex min-h-[52px] min-w-0 flex-1 items-center rounded-lg border border-subtle bg-surface py-1 pr-0.5 pl-10.5">

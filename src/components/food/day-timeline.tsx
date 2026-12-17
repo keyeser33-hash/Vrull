@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn'
 import { kcalText, relativeTime } from '@/routes/nutrition-format'
 import type { MealKey } from '@/nutrition/meals'
 import { logWithUndo } from './meal-actions'
+import { planNames } from './plan-names'
 import type { ShowToast } from './meal-sheet'
 
 // Vija e kohës "Dita" (SPEC §0.3h, bordet "Ushqimi · Dita", "Mbrëmje", "Regjistruar"): çdo vakt në një rresht me orën dhe
@@ -99,11 +100,6 @@ export function DayTimeline({
   )
 }
 
-/** Artikujt e planit në një rresht ("gjizë, ananas, Clif Bar"). */
-function planNames(t: ReturnType<typeof useI18n>['t'], lang: string, meal: MealSlot) {
-  return meal.template.map((line, index) => (index === 0 ? foodName(t, { name: line.name, sourceId: line.sourceId }) : nameInSentence(foodName(t, { name: line.name, sourceId: line.sourceId }), lang))).join(', ')
-}
-
 function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal: MealSlot; now: Date; onOpen: (meal: MealKey) => void; onToast: ShowToast }) {
   const i18n = useI18n()
   const { t, lang } = i18n
@@ -131,6 +127,18 @@ function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal:
             <span className="text-[15px] leading-5 font-semibold">{kcal} kcal</span>
             <span className="text-[13px] leading-[1.35] text-muted-foreground">{t('foodday.protein', { protein })}</span>
           </span>
+        </button>
+      </Row>
+    )
+  }
+  // Dita e sotme: vakti i radhës është karta në krye të faqes (V149); këtu mbetet rresht i thjeshtë me shenjën.
+  if (meal.status === 'next' && day.isToday) {
+    const names = meal.template.length > 0 ? planNames(t, lang, meal) : ''
+    return (
+      <Row time={meal.time} strong marker={dot.next}>
+        <button type="button" aria-label={t('foodday.row.next', { meal: name, time: meal.time })} onClick={() => onOpen(meal.meal)} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5 text-left">
+          <span className="text-[15px] leading-5 font-semibold">{name}</span>
+          <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{names ? `${t('food.status.next')} · ${names}` : t('food.status.next')}</span>
         </button>
       </Row>
     )
