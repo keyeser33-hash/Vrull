@@ -497,6 +497,12 @@ Krahasimi me Hevy, Fitbod, MacroFactor dhe Whoop në Mobbin (17.12.2026; dokumen
 - **V151 Mbyllja si festë.** Ekrani pas "Mbyll stërvitjen" mban rekordet (`RecordHero`, "Rekordet e tjera") dhe shton dy gjëra që app-et më të mira i kanë: (1) rreshti i sipërm "Seanca u mbyll" bëhet "Stërvitja jote e 12-të": numri i seancave të mbyllura deri në këtë, me këtë, me rendorin e gjuhës ("e parë", "e 4-t", "e 12-të"; "Your 12th workout"); (2) pllaka e tretë "Volumi" pranë kohës dhe seteve: shuma pesha × përsëritje e seteve të punës me peshë, në kg ose lb, dhe poshtë pllakave një rresht që e krahason me seancën e fundit të mbyllur të së njëjtës ditë të programit ("+120 kg nga herën e kaluar", "−80 kg nga herën e kaluar", ose "Hera e parë me këtë ditë"). Pa sete me peshë (vetëm kohë ose përsëritje), pllaka dhe rreshti nuk dalin. Karta e muskujve, java, arritja dhe butonat mbeten si sot. Asnjë tekst me pikëçuditje.
 - **V152 Hapat e parë.** (1) Pas "Fillo programin", Sot tregon që në hapjen e parë objektivat që u zgjodhën te hapi 5 ("Të miat" ose "Plani i Jimit"), njësoj si Ushqimi; rregulli: objektivat ruhen para se porta të kalojë te app-i, ose Sot i lexon sërish kur ndryshojnë. (2) Hapi 2: "4 stërvitje në javë. Programi që të sugjerojmë ndjek këtë numër kur i përshtatet nivelit tënd." (anglisht njësoj).
 
+### 0.3t Rekordet personale (Vala 12; V153)
+
+Vala e dytë e planit "si app-et më të mira" (17.12.2026). Përmbledhja e javës te Sot mbetet rrethi "Java jote" (V57): karta e veçantë e së hënës nuk kthehet, sepse V57 e hoqi me zgjedhjen e përdoruesit.
+
+- **V153 Rekordet personale.** Faqja `/progresi/rekordet` (tab-i Progresi), e hapur nga "Të gjitha rekordet" në fund të seksionit "Forca · e1RM": për çdo ushtrim me sete pune me peshë (pa ngrohjet) tri rekordet si te faqja e ushtrimit e Hevy: e1RM më e lartë (§7, Epley 1–15; "Pa e1RM (mbi 15 përsëritje)" kur s'ka), pesha më e rëndë (me të njëjtën peshë, seti me më shumë përsëritje) dhe seti me volumin më të madh (pesha × përsëritjet), secili me ditën kur u arrit për herë të parë (barazimi nuk e ndryshon datën). Radha: rekordi më i ri sipër, pastaj emri. Prekja hap faqen e ushtrimit. Peshat në njësinë e telefonit (V115). Logjika pa UI: `src/progress/record-board.ts`.
+
 ### 0.4 Etapat
 
 | Etapa | Versioni | Përmbajtja |

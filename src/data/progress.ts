@@ -1,6 +1,7 @@
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { change, METRICS, type Metric, type MetricKey, movingAverage, type Point } from '@/progress/metrics'
 import { type StrengthRow, strengthSummary, type VolumeRow, weeklyVolume } from '@/progress/strength'
+import { type RecordRow, recordBoard } from '@/progress/record-board'
 import { localDate } from '@/lib/calendar'
 import type { LocalStore } from './store'
 import { trainingHistory } from './training'
@@ -102,4 +103,11 @@ export async function trainingProgress(store: LocalStore, now: Date): Promise<Tr
       }
     }),
   }
+}
+
+/** Rekordet personale të çdo ushtrimi me peshë (V153), për faqen /progresi/rekordet. */
+export async function personalRecordBoard(store: LocalStore): Promise<RecordRow[]> {
+  const [history, exercises] = await Promise.all([trainingHistory(store), store.all('exercises')])
+  const names = Object.fromEntries(exercises.map((row) => [row.id, String(row.name)]))
+  return recordBoard(history.sets, names)
 }

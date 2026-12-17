@@ -299,6 +299,14 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 12 · Rekordet personale (V153)
+
+Dega `claude/project-thread-4inqzg`, si PR, version 0.51.0 (SPEC §0.3t), pa SQL. Karta e së hënës te Sot u la jashtë: V57 e zëvendësoi me rrethin "Java jote", që ekziston.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W12-A | Faqja e rekordeve personale dhe lidhja te Forca | V153 | `progress/record-board.ts` (+ prova), `data/progress.ts` (`personalRecordBoard`), `routes/records.tsx` (+ prova), `routes/progress.tsx`, `router.tsx`, zona `progress` (`records.*`) | Gati |
+
 ## Vala 11 · Rrjedhat e përditshme si app-et më të mira (V148–V152)
 
 Dega `claude/project-thread-4inqzg`, si PR, version 0.50.0 (SPEC §0.3s), pa SQL. Gjetjet vijnë nga krahasimi në Mobbin me Hevy, Fitbod, MacroFactor dhe Whoop (17.12.2026). Zgjedhjet e shijes i bëri Claude dhe ia tregon Andit pas lëshimit.
