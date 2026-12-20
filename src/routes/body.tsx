@@ -135,7 +135,7 @@ export function BodyPage() {
             aria-checked={mode === value}
             onClick={() => setMode(value)}
             className={cn(
-              'h-11 rounded-sm font-display text-lg font-bold uppercase outline-none focus-visible:outline-2 focus-visible:outline-foreground',
+              'h-11 rounded-sm font-display text-lg font-bold outline-none focus-visible:outline-2 focus-visible:outline-foreground',
               mode === value ? 'bg-foreground text-background' : 'text-muted-foreground',
             )}
           >

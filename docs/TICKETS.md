@@ -299,7 +299,7 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
-## Vala 14 · Shtesat e konceptit (V155–V160)
+## Vala 14 · Shtesat e konceptit (V155–V161)
 
 Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL. Skeleti: zonat `widget`, `warmup`, `year`, `coach` te `src/i18n/areas/` dhe rruga `progresi/viti/:year` me faqen bosh.
 
@@ -310,6 +310,7 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL
 | W14-C | Viti yt në Vrull | V157 | `src/progress/year-review.ts` (+ prova), `data/year-review.ts`, `routes/year-review.tsx` (+ prova), `today/stories.ts`, `routes/today-stories.tsx`, rreshti te `routes/progress.tsx`, zona `year`; `share/year-card.ts` (+ prova), `routes/year-review-row.tsx`, `trainingWeeks` te `data/weekly-goals.ts` | Bërë (story, karta, rrethi, rreshti) |
 | W14-D | Shënimi i trajnerit dhe medaljet | V158, V159 | `src/progress/coach-note.ts` (+ prova), `data/coach-note.ts` (+ prova; `sessionSummary` mbeti pa ndryshim), `progress/achievements.ts`, `routes/achievement-parts.tsx`, `routes/session-summary.tsx` (+ `session-summary-coach.test.tsx`), zonat `coach` dhe `achievements` | Bërë (PR #32); pamja në 390 px në OLED, Natë dhe Ditë, shqip dhe anglisht |
 | W14-E | Rregullimet e dizajnit | V160 | `routes/today.tsx` dhe karta e javës së parë, `routes/nutrition.tsx`, karta e ditës te Programi, zonat `today`, `foodday`, `programme` | Bërë (sot, ushqimi, programi) |
+| W14-F | Titujt në sentence case | V161 | `styles/globals.css`, `button-variants.ts`, klasat `uppercase` te ekranet, DESIGN.md, CLAUDE.md | Bërë |
 
 ## Vala 13 · Lëmimi i gjendjeve bosh (V154)
 
@@ -318,6 +319,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.52.0 (SPEC §0.3u), pa SQL
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
 | W13-A | "Vazhdo stërvitjen" te Progresi bosh, "Krijo … si ushqim të ri" te kërkimi, titulli i rekordeve bosh | V154 | `routes/progress.tsx`, `routes/add-food.tsx`, `routes/records.tsx`, zonat `foodsearch` dhe `progress`, provat | Gati |
+
+**Lëshimi 0.52.0 (17.12.2026, 14:25 UTC):** nisja 50070635230 nga `main` (PR #29). Prova e Android-it e gjelbër, Release-i `v0.52.0` me APK-në e telefonit dhe të orës. "Publiko përditësimin brenda app-it" ra sepse Supabase është në pauzë (shih 0.50.0); pas rindezjes rinisen punët e dështuara të kësaj nisjeje.
 
 ## Vala 12 · Rekordet personale (V153)
 

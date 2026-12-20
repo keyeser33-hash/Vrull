@@ -372,7 +372,7 @@ function QuestionCard({ question, answer, onAnswer, onOther }: { question: Exerc
   const other = answerKey !== null && !options.some((option) => choiceKey(option.choice) === answerKey)
   const chip = (checked: boolean) =>
     cn(
-      'h-touch min-w-14 rounded-md border px-3.5 font-display text-[17px] leading-none font-bold tracking-[0.02em] uppercase',
+      'h-touch min-w-14 rounded-md border px-3.5 font-display text-[17px] leading-none font-bold tracking-[0.02em]',
       checked ? 'border-foreground bg-foreground text-background' : 'border-insight-border bg-background text-foreground',
       focusRing,
     )

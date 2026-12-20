@@ -499,7 +499,7 @@ export default function BodyModel({
         <button
           type="button"
           onClick={() => api.current?.full()}
-          className="absolute bottom-2.5 left-2.5 flex h-11 items-center gap-1.5 rounded-pill border border-subtle bg-background px-3.5 font-display text-[17px] font-bold text-foreground uppercase outline-none focus-visible:outline-2 focus-visible:outline-foreground"
+          className="absolute bottom-2.5 left-2.5 flex h-11 items-center gap-1.5 rounded-pill border border-subtle bg-background px-3.5 font-display text-[17px] font-bold text-foreground outline-none focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <Icon name="rrotullo" size={18} />
           {t('bodyModel.fullView')}

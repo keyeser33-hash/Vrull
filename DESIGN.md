@@ -9,7 +9,7 @@ App-i i palestrës për përdoruesin dhe disa miq: stërvitja, ushqimi, trupi n�
 ## Zëri dhe teksti
 
 - Shqip dhe anglisht (V22), nga katalogu `src/i18n` (shih CLAUDE.md, "Tekstet në dy gjuhë"). Emrat e ushtrimeve mbeten në anglisht.
-- **Sentence case në burim.** Shkronjat e mëdha vijnë vetëm nga stilet `type-display-*`, `type-title`, `type-label` dhe nga butonat (`text-transform: uppercase`): shkruaj "Fillo stërvitjen", jo "FILLO STËRVITJEN".
+- **Sentence case në burim dhe në ekran (V161).** Shkronjat e mëdha vijnë vetëm nga titulli i ekranit (`type-display-m`) dhe numri kryesor (`type-display-hero`, `type-display-xl`), si edhe titujt e story-ve në gjithë ekranin; `type-display-l`, `type-display-s`, `type-title`, `type-label` dhe butonat janë Barlow Condensed në sentence case. Shkruaj "Fillo stërvitjen", jo "FILLO STËRVITJEN".
 - Pa emoji dhe pa pikëçuditje. Energjia vjen nga tipografia dhe lëvizja.
 - Numrat me `fmt` sipas gjuhës: 62,5 kg, 2 900 kcal, 17:00, 62,5 × 10; `tabular-nums` kudo ku ndryshojnë.
 - Fjali të shkurtra me veprim: "12 përsëritje të japin rekord të ri: e1RM 87,5 kg." Ditë e lodhur: e njëjta gjë, më butë: "Sot më lehtë: −1 set dhe RIR 3."

@@ -156,7 +156,7 @@ export function BodyBeatScreen({
           <Icon name="poshte" size={24} />
         </Button>
         <div className="flex min-w-0 flex-col gap-px">
-          <h1 id={titleId} className="font-display text-xl leading-none font-extrabold tracking-[0.04em] uppercase">
+          <h1 id={titleId} className="font-display text-xl leading-none font-extrabold tracking-[0.04em]">
             {t('term.bodyBeat')}
           </h1>
           <span className="truncate text-[13px] text-muted-foreground tabular-nums">{subtitle}</span>
@@ -176,7 +176,7 @@ export function BodyBeatScreen({
           <div className="absolute inset-x-0 bottom-0 h-[180px] bg-linear-to-b from-background/0 via-background/80 via-50% to-background" />
         </div>
         <div className="absolute top-3 left-4 flex flex-col gap-1">
-          <span className="font-display text-sm font-bold tracking-[0.06em] text-muted-foreground uppercase">{t('music.todayMuscles')}</span>
+          <span className="font-display text-sm font-bold text-muted-foreground">{t('music.todayMuscles')}</span>
           <span className="text-sm font-semibold">{beat.muscles}</span>
         </div>
         {beat.stills ? (
@@ -198,7 +198,7 @@ export function BodyBeatScreen({
         {session ? (
           <>
             <div className={cn('flex flex-col gap-1', resting && 'gap-0.5')}>
-              <h2 className={cn('font-display leading-[0.95] font-extrabold uppercase', resting ? 'truncate text-2xl' : 'text-[34px]')}>
+              <h2 className={cn('font-display leading-[0.95] font-extrabold', resting ? 'truncate text-2xl' : 'text-[34px]')}>
                 {session.title ?? t('music.untitled')}
               </h2>
               <p className="flex min-h-touch flex-wrap items-center gap-x-1 text-[15px] text-muted-foreground">

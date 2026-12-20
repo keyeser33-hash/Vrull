@@ -313,7 +313,9 @@
 }
 
 /* Tipografia: një klasë mban familjen, madhësinë, rreshtin, peshën dhe uppercase-in. Teksti shkruhet
-   në sentence case; shkronjat e mëdha vijnë vetëm nga këto stile. */
+   në sentence case; shkronjat e mëdha vijnë vetëm nga këto stile: titulli i ekranit (`type-display-m`) dhe
+   numri kryesor (`type-display-hero`, `type-display-xl`). Titujt e tjerë, etiketat dhe butonat mbeten në
+   sentence case (V161). */
 @utility type-display-hero {
   font-family: var(--font-display);
   font-size: 112px;
@@ -337,7 +339,6 @@
   font-size: 48px;
   line-height: 0.92;
   font-weight: 800;
-  text-transform: uppercase;
 }
 @utility type-display-m {
   font-family: var(--font-display);
@@ -351,22 +352,19 @@
   font-size: 34px;
   line-height: 0.95;
   font-weight: 800;
-  text-transform: uppercase;
 }
 @utility type-title {
   font-family: var(--font-display);
   font-size: 22px;
   line-height: 1.1;
   font-weight: 700;
-  text-transform: uppercase;
 }
 @utility type-label {
   font-family: var(--font-display);
   font-size: 16px;
   line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 @utility type-body-l {
   font-family: var(--font-text);

@@ -171,7 +171,7 @@ function Question({ fact, chosen, onAnswer, onNext, busy, failed }: { fact: Fact
     <>
       <div className="flex flex-1 flex-col gap-3.5 px-4 pt-2">
         <TopicChip fact={fact} label={quizTopic(i18n, fact)} />
-        <h1 className="m-0 font-display text-[36px] leading-[0.95] font-extrabold uppercase [overflow-wrap:anywhere]">{question}</h1>
+        <h1 className="m-0 font-display text-[36px] leading-[0.95] font-extrabold [overflow-wrap:anywhere]">{question}</h1>
         {answered ? <p className="sr-only">{t('learn.quiz.swipeHint')}</p> : null}
         <div role="group" aria-label={t('learn.quiz.answers')} className="mt-auto flex flex-col gap-2.5 pb-3.5">
           {options.map((option, position) => {

@@ -202,7 +202,7 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
         <span className="flex min-w-0 flex-col">
           {missed ? <span className="type-caption text-muted-foreground">{missed}</span> : null}
           <span className="type-caption text-muted-foreground tabular-nums">{dotted([when, t('programme.minutes', { minutes: day.minutes })])}</span>
-          <span className="font-display text-[26px] leading-none font-extrabold uppercase">{programDayName(t, day.name)}</span>
+          <span className="font-display text-[26px] leading-none font-extrabold">{programDayName(t, day.name)}</span>
         </span>
       </Link>
       {/* Çdo ushtrim me setet × përsëritjet dhe peshën e javës (V160); i pari më i theksuar. */}

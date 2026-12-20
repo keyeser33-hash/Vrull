@@ -28,7 +28,8 @@ describe('Button', () => {
       </>,
     )
     const save = screen.getByRole('button', { name: 'Ruaj setin' })
-    expect(save).toHaveClass('bg-ember', 'text-on-ember', 'h-button-l', 'uppercase')
+    expect(save).toHaveClass('bg-ember', 'text-on-ember', 'h-button-l')
+    expect(save).not.toHaveClass('uppercase')
     const tired = screen.getByRole('button', { name: 'Fillo stërvitjen' })
     expect(tired).toHaveClass('bg-sand', 'text-on-ember', 'h-button')
     expect(tired).not.toHaveClass('bg-ember')

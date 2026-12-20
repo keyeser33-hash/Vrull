@@ -49,7 +49,7 @@ export function AppearancePage() {
                 saveTheme(option)
               }}
               label={t(`settings.theme.${option}`)}
-              labelClassName="font-display text-lg leading-[1.2] font-bold uppercase"
+              labelClassName="font-display text-lg leading-[1.2] font-bold"
               preview={<ThemePreview theme={option} />}
             />
           ))}
@@ -109,7 +109,7 @@ export function AppearancePage() {
                 <span
                   aria-hidden
                   className={cn(
-                    'flex h-button items-center justify-center gap-2 rounded-md border font-display text-xl font-bold uppercase peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground',
+                    'flex h-button items-center justify-center gap-2 rounded-md border font-display text-xl font-bold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground',
                     checked ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
                   )}
                 >
@@ -138,7 +138,7 @@ export function AppearancePage() {
                 aria-pressed={pressed}
                 onClick={() => void chooseLanguage(store, option)}
                 className={cn(
-                  'flex h-button items-center justify-center gap-2 rounded-md border font-display text-xl font-bold uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                  'flex h-button items-center justify-center gap-2 rounded-md border font-display text-xl font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
                   pressed ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
                 )}
               >

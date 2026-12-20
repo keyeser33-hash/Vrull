@@ -78,7 +78,7 @@ export function LearnPage() {
       {data.openQuiz ? (
         <section aria-labelledby="learn-quiz" className={cn(surfaceClass, 'flex flex-col gap-2 rounded-[20px] p-4')}>
           <span className="type-label text-muted-foreground">{t('learn.quiz.title')}</span>
-          <h2 id="learn-quiz" className="m-0 font-display text-[28px] leading-[1] font-extrabold uppercase">
+          <h2 id="learn-quiz" className="m-0 font-display text-[28px] leading-[1] font-extrabold">
             {t('learn.quizCard.title')}
           </h2>
           <p className="m-0 text-sm text-muted-foreground tabular-nums">

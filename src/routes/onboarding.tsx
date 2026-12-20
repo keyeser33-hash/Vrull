@@ -403,7 +403,7 @@ function LanguageAndWeight({
                 aria-pressed={pressed}
                 onClick={() => void chooseLanguage(store, option)}
                 className={cn(
-                  'flex h-14 items-center justify-center gap-2 rounded-md border font-display text-[22px] font-bold uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                  'flex h-14 items-center justify-center gap-2 rounded-md border font-display text-[22px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
                   pressed ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
                 )}
               >
@@ -449,7 +449,7 @@ function LanguageAndWeight({
                 aria-pressed={unit === option}
                 onClick={() => void chooseWeightUnit(store, option)}
                 className={cn(
-                  'h-touch min-w-touch rounded-md border px-3 font-display text-base font-bold uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                  'h-touch min-w-touch rounded-md border px-3 font-display text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
                   unit === option ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
                 )}
               >

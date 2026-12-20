@@ -1,0 +1,5 @@
+Widget-i "Vrull sot" në ekranin kryesor: stërvitja, proteina, uji dhe "Fillo"
+Ngrohja para setit të parë të rëndë: 40, 60 dhe 80 % me disqet për anë
+"Viti yt në Vrull": viti yt në gjashtë faqe, me kartë për ndarje
+Pas stërvitjes: shënimi i trajnerit dhe medaljet e 50, 100 dhe 250 seancave
+Titujt më të qetë: shkronjat e mëdha vetëm te kreu i ekranit dhe numri kryesor
