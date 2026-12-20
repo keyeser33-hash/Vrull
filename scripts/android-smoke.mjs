@@ -41,8 +41,34 @@ const errorDetails = []
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Çdo thirrje e adb-së ka afat: një adb i bllokuar e ndal provën me gabim, jo deri te afati i punës.
 const ADB_OPTIONS = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120_000 }
-const adb = (...args) => execFileSync('adb', args, ADB_OPTIONS).trim()
-const shell = (command) => execFileSync('adb', ['shell', command], ADB_OPTIONS).trim()
+// Në nisjet e gjata (0.53.1, dy herë te "instalimi", pas ~14 min prove) adb e humbi emulatorin për një çast ("no devices/
+// emulators found") ndërsa qemu jetonte; e njëjta pjesë kaloi e vetme dhe pas widget-it. Një herë: `adb reconnect`, pritja
+// e pajisjes (60 s) dhe e njëjta komandë sërish; shënohet te raporti, që të mos fshihet.
+const lostDevice = (error) => /no devices\/emulators found|device offline|device '[^']*' not found/.test(String(error?.stderr ?? error?.message ?? error))
+let reconnects = 0
+function regainDevice(error) {
+  if (!lostDevice(error) || reconnects >= 3) return false
+  reconnects++
+  try { execFileSync('adb', ['reconnect'], { encoding: 'utf8', timeout: 30_000 }) } catch { /* pritja më poshtë vendos */ }
+  try {
+    execFileSync('adb', ['wait-for-device'], { encoding: 'utf8', timeout: 60_000 })
+  } catch {
+    return false
+  }
+  report.info.push({ name: 'adb', detail: `pajisja u rilidh pas "${String(error?.stderr ?? error?.message ?? error).trim().split('\n')[0]}" (${reconnects})` })
+  console.log(`INFO adb: pajisja u rilidh (${reconnects})`)
+  return true
+}
+const withDevice = (run) => {
+  try {
+    return run()
+  } catch (error) {
+    if (!regainDevice(error)) throw error
+    return run()
+  }
+}
+const adb = (...args) => withDevice(() => execFileSync('adb', args, ADB_OPTIONS).trim())
+const shell = (command) => withDevice(() => execFileSync('adb', ['shell', command], ADB_OPTIONS).trim())
 
 /** Një WAV mono 8 kHz, 16 bit, `seconds` sekonda me një ton sinus; pa varësi. */
 function sineWav(seconds, hz) {
@@ -167,7 +193,7 @@ function screenshot(name) {
 
 /** Pamja e papërpunuar e ekranit: gjerësia, lartësia dhe pikselat RGBA pas kokës. */
 function rawScreen() {
-  const raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 64 * 1024 * 1024 })
+  const raw = withDevice(() => execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }))
   // Një emulator që ra (adb offline) kthen pak ose aspak bajte: gabim i qartë, jo "offset out of range".
   if (raw.length < 16) throw new Error(`screencap ktheu ${raw.length} bajte: emulatori ose adb nuk përgjigjet (infrastrukturë)`)
   const width = raw.readUInt32LE(0)
