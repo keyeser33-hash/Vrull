@@ -301,7 +301,7 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 ## Vala 14 · Shtesat e konceptit (V155–V161)
 
-Dega `claude/project-thread-4inqzg`, si PR, version 0.53.1 (SPEC §0.3v; 0.53.0 nuk doli, shih më poshtë), pa SQL. Skeleti: zonat `widget`, `warmup`, `year`, `coach` te `src/i18n/areas/` dhe rruga `progresi/viti/:year` me faqen bosh.
+Dega `claude/project-thread-4inqzg`, si PR, version 0.53.2 (SPEC §0.3v; 0.53.0 dhe 0.53.1 nuk dolën, shih më poshtë), pa SQL. Skeleti: zonat `widget`, `warmup`, `year`, `coach` te `src/i18n/areas/` dhe rruga `progresi/viti/:year` me faqen bosh.
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
@@ -313,6 +313,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.53.1 (SPEC §0.3v; 0.53.0 
 | W14-F | Titujt në sentence case | V161 | `styles/globals.css`, `button-variants.ts`, klasat `uppercase` te ekranet, DESIGN.md, CLAUDE.md | Bërë |
 
 **0.53.0 nuk doli (20.12.2026):** nisja 50615016153 nga `main` c1127b3: prova e Android-it e gjelbër, por `npm test` te hapi i APK-së ra te `session-strip.test.tsx` ("/seanca: nuk del pa tab-bar"). Shkaku: pa program aktiv `/seanca` kthen te Sot, ku rripi del me të drejtë; nën ngarkesë kthimi ndodhte para kontrollit. Prova tani kontrollon që seanca është jashtë kornizës te rrugët. Del si 0.53.1, pa ndryshim në app.
+
+**0.53.1 nuk doli (20.12.2026):** nisja 50619351756 ra dy herë te prova e Android-it, te "instalimi", menjëherë pas "instalim i ri: hyrja në gjuhën e telefonit": adb tha "no devices/emulators found" ndërsa qemu jetonte. Dy nisje diagnostike nga `main` kaluan: "instalimi" vetëm (50626933906) dhe widget-i + "instalimi" (50629574506). Shkaku: adb humb emulatorin për një çast në nisjen e plotë, jo app-i. `scripts/android-smoke.mjs` tani bën një herë `adb reconnect` + `wait-for-device` dhe e përsërit komandën, me shënim te raporti. Del si 0.53.2.
 
 ## Vala 13 · Lëmimi i gjendjeve bosh (V154)
 
