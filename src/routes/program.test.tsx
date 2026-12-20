@@ -69,8 +69,12 @@ describe('Programi', () => {
     expect(week).toHaveTextContent('0 nga 4 të bëra')
     const next = within(week).getByRole('article', { name: 'Stërvitja 1, Gjoks, triceps, pulpa' })
     expect(next).toHaveTextContent('Sot · e diel, 8 nëntor · ~65 min')
-    expect(next).toHaveTextContent('Bench Press · 4 × 9–11 · 62,5 kg')
-    expect(next).toHaveTextContent('Incline Bench Press · Incline Dumbbell Flye')
+    // V160: çdo ushtrim me setet × përsëritjet dhe peshën e javës, kur ka.
+    const lines = within(within(next).getByRole('list', { name: 'Ushtrimet e stërvitjes' })).getAllByRole('listitem')
+    expect(lines).toHaveLength(9)
+    expect(lines[0]).toHaveTextContent('Bench Press4 × 9–11 · 62,5 kg')
+    expect(lines[1]).toHaveTextContent('Incline Bench Press3 × 9–11')
+    expect(lines[8]).toHaveTextContent('Seated Calf Raise4 × 15–20')
     expect(within(next).getByRole('button', { name: 'Fillo stërvitjen' })).toBeEnabled()
 
     const rows = within(week).getAllByRole('link', { name: /^Stërvitja [234]/ })
@@ -99,7 +103,7 @@ describe('Programi', () => {
     expect(week).toHaveTextContent('Today · Sunday, 8 November · ~65 min')
     // Emrat e ditëve të Shortcut to Size përkthehen si te bordi "EN · Sot".
     expect(within(week).getByRole('article', { name: 'Workout 1, Chest, triceps, calves' })).toBeInTheDocument()
-    expect(week).toHaveTextContent('Bench Press · 4 × 9–11 · 62.5 kg')
+    expect(within(week).getByRole('list', { name: 'Workout exercises' }).firstElementChild).toHaveTextContent('Bench Press4 × 9–11 · 62.5 kg')
     expect(within(week).getByRole('link', { name: 'Workout 2, Back, biceps, abs, Monday 9' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start workout' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Week weights/ })).toHaveTextContent('Phase 1 · Week 2 · waiting for you')

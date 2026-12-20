@@ -39,6 +39,14 @@ export interface ProgrammeDay {
   lead: string[]
 }
 
+export interface NextExercise {
+  exerciseId: string
+  name: string
+  sets: number
+  target: Target
+  weightKg: number | null
+}
+
 export interface ActiveProgramHome {
   programId: string
   programName: string
@@ -56,7 +64,9 @@ export interface ActiveProgramHome {
     inProgress: boolean
     /** Dita e humbur kur kjo stërvitje duhej bërë (V38); null kur nuk ka. */
     missedOn: string | null
-    first: { exerciseId: string; name: string; sets: number; target: Target; weightKg: number | null } | null
+    first: NextExercise | null
+    /** Çdo ushtrim i stërvitjes me setet, përsëritjet dhe peshën e javës (V160); i pari është `first`. */
+    exercises: NextExercise[]
   } | null
   /** Peshat e javës që shqyrtohet (§7): presin vendimin, të pranuara ose për më vonë. */
   review: {
@@ -124,21 +134,20 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
 
   let next: ActiveProgramHome['next'] = null
   if (snapshot && snapshot.programId === programId && !snapshot.completed) {
-    const [slot] = snapshot.plan.slots
-    const weights = slot ? await workoutWeights(store, snapshot.plan) : null
+    const weights = snapshot.plan.slots.length > 0 ? await workoutWeights(store, snapshot.plan) : null
+    const lines = snapshot.plan.slots.map((slot) => ({
+      exerciseId: slot.exerciseId,
+      name: snapshot.exercises[slot.exerciseId]?.name ?? '',
+      sets: slot.sets,
+      target: slot.target,
+      weightKg: weights?.get(slot.slotId)?.weightKg ?? null,
+    }))
     next = {
       dayId: pointer.dayId,
       inProgress: snapshot.session !== null,
       missedOn: snapshot.session ? null : firstMissedSinceLastSession(missed, today),
-      first: slot
-        ? {
-            exerciseId: slot.exerciseId,
-            name: snapshot.exercises[slot.exerciseId]?.name ?? '',
-            sets: slot.sets,
-            target: slot.target,
-            weightKg: weights?.get(slot.slotId)?.weightKg ?? null,
-          }
-        : null,
+      first: lines[0] ?? null,
+      exercises: lines,
     }
   }
 

@@ -625,7 +625,10 @@ describe('Sot · javën e parë', () => {
     await renderToday()
     await screen.findByRole('region', { name: 'Mirë se erdhe' })
     expect(screen.getByText('Stërvitja e parë: sot, 17:15')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Shiko stërvitjen e sotme' })).toBeInTheDocument()
+    // V160: dita e stërvitjes nis nga karta, me butonin e vetëm në prush.
+    const welcome = screen.getByRole('region', { name: 'Mirë se erdhe' })
+    expect(within(welcome).getByRole('button', { name: 'Fillo stërvitjen e parë' })).toHaveClass('bg-ember')
+    expect(document.querySelectorAll('.bg-ember')).toHaveLength(1)
     cleanup()
 
     await store.put('diary_entries', { date: '2026-11-08', meal: 'breakfast_1', food_id: null, grams: 100, kcal: 400, protein_g: 38, carbs_g: 30, fat_g: 10, logged_at: at(8, 11, 8).toISOString() })

@@ -205,22 +205,16 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
           <span className="font-display text-[26px] leading-none font-extrabold uppercase">{programDayName(t, day.name)}</span>
         </span>
       </Link>
+      {/* Çdo ushtrim me setet × përsëritjet dhe peshën e javës (V160); i pari më i theksuar. */}
       {first ? (
-        <div className="flex flex-col gap-1">
-          <span className="type-body-strong tabular-nums">
-            {dotted([first.name, setsText(fmt, first.sets, first.target), first.weightKg !== null ? formatWeight(fmt, first.weightKg, weightUnit) : null])}
-          </span>
-          {day.exercises.length > 1 ? (
-            <span className="text-sm leading-[1.4] text-muted-foreground">
-              {day.exercises.slice(1).map((name, index) => (
-                <span key={`${name}-${index}`}>
-                  {index > 0 ? ' · ' : null}
-                  <span className="whitespace-nowrap">{name}</span>
-                </span>
-              ))}
-            </span>
-          ) : null}
-        </div>
+        <ol aria-label={t('programme.exercisesList')} className="flex flex-col gap-1">
+          {next.exercises.map((line, index) => (
+            <li key={`${line.exerciseId}-${index}`} className={cn('flex items-baseline justify-between gap-3 tabular-nums', index === 0 ? 'type-body-strong' : 'text-sm leading-5 text-muted-foreground')}>
+              <span className="min-w-0">{line.name}</span>
+              <span className="shrink-0 text-right whitespace-nowrap">{dotted([setsText(fmt, line.sets, line.target), line.weightKg !== null ? formatWeight(fmt, line.weightKg, weightUnit) : null])}</span>
+            </li>
+          ))}
+        </ol>
       ) : null}
       {/* Ora e sotme ndryshohet nga këtu (V76); një ditë tjetër e ka orën te Oraret. */}
       {day.date && sameDay(day.date, now) ? <TrainingTimeButton /> : null}
