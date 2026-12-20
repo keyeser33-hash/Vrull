@@ -307,7 +307,7 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL
 |---|---|---|---|---|
 | W14-A | Widget-i "Vrull sot" | V155 | `src/widget/` (+ prova), `lib/home-widget.ts`, `HomeWidgetProvider.java`, `HomeWidgetPlugin.java`, `res/layout|xml` e widget-it, `AndroidManifest.xml`, `MainActivity.java`, `components/layout/app-shell.tsx` (vetëm thirrja), zona `widget` | Në punë |
 | W14-B | Ngrohja | V156 | `src/program/warmup.ts` (+ prova), komponenti i seancës për rreshtin dhe fletën, zona `warmup` | Në punë |
-| W14-C | Viti yt në Vrull | V157 | `src/progress/year-review.ts` (+ prova), `data/year-review.ts`, `routes/year-review.tsx` (+ prova), `today/stories.ts`, `routes/today-stories.tsx`, rreshti te `routes/progress.tsx`, zona `year` | Në punë |
+| W14-C | Viti yt në Vrull | V157 | `src/progress/year-review.ts` (+ prova), `data/year-review.ts`, `routes/year-review.tsx` (+ prova), `today/stories.ts`, `routes/today-stories.tsx`, rreshti te `routes/progress.tsx`, zona `year`; `share/year-card.ts` (+ prova), `routes/year-review-row.tsx`, `trainingWeeks` te `data/weekly-goals.ts` | Bërë (story, karta, rrethi, rreshti) |
 | W14-D | Shënimi i trajnerit dhe medaljet | V158, V159 | `src/progress/coach-note.ts` (+ prova), `progress/achievements.ts`, `routes/session-summary.tsx`, `data/training.ts` (`sessionSummary`), zonat `coach` dhe `achievements` | Në punë |
 | W14-E | Rregullimet e dizajnit | V160 | `routes/today.tsx` dhe karta e javës së parë, `routes/nutrition.tsx`, karta e ditës te Programi, zonat `today`, `foodday`, `programme` | Bërë (sot, ushqimi, programi) |
 
