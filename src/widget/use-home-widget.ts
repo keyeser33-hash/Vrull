@@ -9,8 +9,9 @@ import { todayView } from '@/data/today'
 import { startWorkout, trainingSnapshot } from '@/data/training'
 import { currentI18n, language } from '@/i18n'
 import { nativeHomeWidget } from '@/lib/home-widget'
-import { prepareRestNotifications, REST_CHOICE_KEY, restNotificationsPrompt } from '@/lib/rest-alarm'
+import { prepareRestNotifications, restNotificationsPrompt } from '@/lib/rest-alarm'
 import { safeStorage } from '@/lib/safe-storage'
+import { REST_CHOICE_KEY } from '@/routes/start-workout'
 import { createWidgetSync, openRoute } from './widget-sync'
 
 // Widget-i "Vrull sot" (V155) në app: pamja rifreskohet pas çdo ndryshimi të bazës (me vonesë 1,5 s, që disa shkrime

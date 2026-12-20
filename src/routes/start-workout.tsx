@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/icons'
 import { store } from '@/data/app-data'
 import { startWorkout } from '@/data/training'
 import { useI18n } from '@/i18n/use-i18n'
-import { prepareRestNotifications, REST_CHOICE_KEY as CHOICE_KEY, restNotificationsPrompt } from '@/lib/rest-alarm'
+import { prepareRestNotifications, restNotificationsPrompt } from '@/lib/rest-alarm'
 
 // Fillimi i stërvitjes (V2-E3-30; bordi "Sot · Fillimi i stërvitjes", SPEC §3a), i përbashkët për Sot,
 // Programin dhe Progresin bosh. Butoni nuk zbehet gjatë fillimit: tregon një rreth që rrotullohet dhe
@@ -14,6 +14,8 @@ import { prepareRestNotifications, REST_CHOICE_KEY as CHOICE_KEY, restNotificati
 // njoftimeve del fleta "Njoftimi i pushimit" (adresa `?njoftimi=1`, që butoni mbrapa e mbyll); zgjedhja
 // ruhet në telefon dhe fleta nuk del më. Pa leje (ose pa u pyetur) stërvitja nis pa njoftime.
 
+/** Zgjedhja e fletës ('allowed' | 'declined'), në telefon; e lexon edhe "Fillo" i widget-it (V155). */
+export const REST_CHOICE_KEY = 'rest-notify-choice'
 const SHEET_PARAM = 'njoftimi'
 /** Pas kësaj kohe fillimi thotë se po përgatit seancën. */
 export const SLOW_START_MS = 3000
@@ -48,7 +50,7 @@ export function useStartWorkout() {
     if (busy) return
     setBusy(true)
     try {
-      const choice = await store.readDevice(CHOICE_KEY)
+      const choice = await store.readDevice(REST_CHOICE_KEY)
       if (choice === undefined && (await restNotificationsPrompt())) {
         setParams({ [SHEET_PARAM]: '1' })
         return
@@ -63,7 +65,7 @@ export function useStartWorkout() {
     if (busy) return
     setBusy(true)
     try {
-      await store.writeDevice(CHOICE_KEY, allow ? 'allowed' : 'declined')
+      await store.writeDevice(REST_CHOICE_KEY, allow ? 'allowed' : 'declined')
       await run(allow, true)
     } finally {
       setBusy(false)
