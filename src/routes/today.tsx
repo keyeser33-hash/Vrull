@@ -13,7 +13,7 @@ import { isTrainingMode, type TodayView, todayView } from '@/data/today'
 import { weekGoalsView } from '@/data/weekly-goals'
 import { mondayOf } from '@/progress/weekly-goals'
 import { setLighterFirstSession } from '@/data/welcome-back'
-import { FirstWeekCard } from './today-first-week'
+import { FirstWeekCard, useWelcomeStarts } from './today-first-week'
 import { DayLine } from './day-line'
 import { MissedDayCard } from './missed-day-card'
 import { ReadinessSuggestion } from './readiness-suggestion'
@@ -198,6 +198,8 @@ function WorkoutCard({ view }: { view: TodayView }) {
   const { t } = i18n
   const starter = useStartWorkout()
   const quiet = useSuggestionPending(view)
+  // Java e parë (V160): kur "Mirë se erdhe" ka "Fillo stërvitjen" në prush, ky buton del pa prush.
+  const welcome = useWelcomeStarts(view, quiet)
   const strength = useStrengths(view.date)
   const { mode, workout } = view
   const plan = view.snapshot!.plan
@@ -254,7 +256,7 @@ function WorkoutCard({ view }: { view: TodayView }) {
         {strength && !upcoming ? <p className="relative type-caption text-muted-foreground tabular-nums">{strengthLine(i18n, strength.percent, strength.strengths)}</p> : null}
         {/* Ora e sotme ndryshohet nga karta (V76), vetëm para se të nisë stërvitja; në rresht me butonin (V143). */}
         <div className="relative mt-auto flex items-center gap-2">
-          <Button variant={upcoming || quiet ? 'secondary' : 'primary'} size="lg" className="min-w-0 flex-1" disabled={workout.exercises === 0} {...starter.buttonProps}>
+          <Button variant={upcoming || quiet || welcome ? 'secondary' : 'primary'} size="lg" className="min-w-0 flex-1" disabled={workout.exercises === 0} {...starter.buttonProps}>
             {starter.label(action)}
           </Button>
           {mode === 'train' ? <TrainingTimeButton time={view.trainingTime} className="shrink-0 px-1" /> : null}
