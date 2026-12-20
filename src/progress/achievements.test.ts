@@ -10,6 +10,7 @@ import {
   isNewAchievement,
   nearestAchievement,
   orderAchievements,
+  sessionMedal,
 } from './achievements'
 import type { IntakeDay } from './weekly-goals'
 
@@ -90,10 +91,10 @@ const state = (states: AchievementState[], key: AchievementKey) => states.find((
 const intake = (monday: string, amounts: number[]): IntakeDay[] => amounts.map((amount, index) => ({ date: shiftDate(monday, index), amount, target: 100 }))
 
 describe('arritjet pa histori', () => {
-  it('njëmbëdhjetë arritjet, asnjë e fituar, me objektivat e progresit', () => {
+  it('katërmbëdhjetë arritjet, asnjë e fituar, me objektivat e progresit', () => {
     const states = achievementStates(input([]))
     expect(states.map((entry) => entry.key)).toEqual([...ACHIEVEMENT_KEYS])
-    expect(ACHIEVEMENT_KEYS).toHaveLength(11)
+    expect(ACHIEVEMENT_KEYS).toHaveLength(14)
     for (const key of ACHIEVEMENT_KEYS) expect(key).toMatch(/^[a-z0-9_]{1,40}$/)
     expect(states.every((entry) => entry.met === null)).toBe(true)
     expect(Object.fromEntries(states.map((entry) => [entry.key, [entry.progress.current, entry.progress.target]]))).toEqual({
@@ -104,6 +105,9 @@ describe('arritjet pa histori', () => {
       records_10: [0, 10],
       phase_1: [0, 16],
       sessions_25: [0, 25],
+      sessions_50: [0, 50],
+      sessions_100: [0, 100],
+      sessions_250: [0, 250],
       food_7: [0, 7],
       water_7: [0, 7],
       programme: [0, 13],
@@ -148,6 +152,30 @@ describe('seancat', () => {
     const before = state(achievementStates(input(sessions.slice(0, 26))), 'sessions_25')
     expect(before.met).toBeNull()
     expect(before.progress).toEqual({ current: 24, target: 25 })
+  })
+
+  it('medaljet 50, 100 dhe 250 (V159): data e seancës së N-të të mbyllur; progresi pa medaljen', () => {
+    const programme: AchievementProgramme = { id: 'long', blocks: [{ id: 'b', position: 0, weeks: 70 }], dayIds: DAYS }
+    const dates = trainingDates(W1, 252)
+    const sessions = follow(dates, { programme, statuses: { 0: 'skipped', 40: 'skipped' } })
+    const states = achievementStates(input(sessions, { programmes: [programme], activeProgrammeId: 'long', today: '2028-01-01' }))
+    // Pa dy të kapërcyerat: e 50-ta e mbyllur është seanca e 52-të, e 100-ta e 102-ta, e 250-ta e 252-ta.
+    expect(state(states, 'sessions_50').met).toEqual({ date: dates[51], sessionId: sessions[51].id })
+    expect(state(states, 'sessions_100').met).toEqual({ date: dates[101], sessionId: sessions[101].id })
+    expect(state(states, 'sessions_250').met).toEqual({ date: dates[251], sessionId: sessions[251].id })
+    const early = achievementStates(input(sessions.slice(0, 60), { programmes: [programme], activeProgrammeId: 'long', today: '2028-01-01' }))
+    expect(state(early, 'sessions_50').met).not.toBeNull()
+    expect(state(early, 'sessions_100')).toMatchObject({ met: null, progress: { current: 58, target: 100 } })
+    expect(state(early, 'sessions_250')).toMatchObject({ met: null, progress: { current: 58, target: 250 } })
+  })
+
+  it('numri i medaljes: vetëm për arritjet e seancave', () => {
+    expect(ACHIEVEMENT_KEYS.flatMap((key) => (sessionMedal(key) === null ? [] : [[key, sessionMedal(key)]]))).toEqual([
+      ['sessions_25', 25],
+      ['sessions_50', 50],
+      ['sessions_100', 100],
+      ['sessions_250', 250],
+    ])
   })
 })
 
@@ -333,6 +361,9 @@ describe('radha, "E re" dhe më e afërta', () => {
       'records_10',
       'phase_1',
       'sessions_25',
+      'sessions_50',
+      'sessions_100',
+      'sessions_250',
       'food_7',
       'water_7',
       'programme',

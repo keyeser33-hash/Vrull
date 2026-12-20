@@ -36,7 +36,7 @@ export const sq = {
   'achievements.sheet.nearest': 'Më afër tani',
   'achievements.sheet.close': 'Mbyll',
 
-  // Njëmbëdhjetë arritjet: emri, rregulli i shkurtër te pllaka, rregulli i plotë te fleta, shenja.
+  // Katërmbëdhjetë arritjet: emri, rregulli i shkurtër te pllaka, rregulli i plotë te fleta, shenja.
   'achievements.first_session.name': 'Seanca e parë',
   'achievements.first_session.rule': 'Seanca e parë e mbyllur',
   'achievements.first_session.how': 'Mbyll seancën e parë të programit. Një seancë e kapërcyer nuk numërohet.',
@@ -59,6 +59,16 @@ export const sq = {
   'achievements.sessions_25.name': '25 seanca',
   'achievements.sessions_25.rule': 'Seanca të mbyllura',
   'achievements.sessions_25.how': 'Mbyll 25 seanca. Seancat e kapërcyera nuk numërohen.',
+  // Medaljet e seancave (V159): shenja mban numrin.
+  'achievements.sessions_50.name': '50 seanca',
+  'achievements.sessions_50.rule': 'Seanca të mbyllura',
+  'achievements.sessions_50.how': 'Mbyll 50 seanca. Seancat e kapërcyera nuk numërohen.',
+  'achievements.sessions_100.name': '100 seanca',
+  'achievements.sessions_100.rule': 'Seanca të mbyllura',
+  'achievements.sessions_100.how': 'Mbyll 100 seanca. Seancat e kapërcyera nuk numërohen.',
+  'achievements.sessions_250.name': '250 seanca',
+  'achievements.sessions_250.rule': 'Seanca të mbyllura',
+  'achievements.sessions_250.how': 'Mbyll 250 seanca. Seancat e kapërcyera nuk numërohen.',
   'achievements.food_7.name': 'Ushqimi 7 nga 7',
   'achievements.food_7.rule': 'Çdo ditë e javës e regjistruar',
   'achievements.food_7.how': 'Regjistro ushqimin çdo ditë të një jave, nga e hëna te e diela, me të paktën 60% të kalorive të ditës.',
@@ -87,6 +97,8 @@ export const sq = {
   'achievements.close.ofDays': 'nga {goal} ditë',
   'achievements.close.new': 'Arritje e re',
   'achievements.close.nearest': '{name} · edhe {count}',
+  // Medalja në krye të mbylljes (V159), kur kjo seancë fitoi 25, 50, 100 ose 250.
+  'achievements.close.medal': 'Medalja e {count} seancave',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -139,6 +151,15 @@ export const en: TranslationOf<typeof sq> = {
   'achievements.sessions_25.name': '25 sessions',
   'achievements.sessions_25.rule': 'Sessions finished',
   'achievements.sessions_25.how': 'Finish 25 sessions. Skipped sessions don’t count.',
+  'achievements.sessions_50.name': '50 sessions',
+  'achievements.sessions_50.rule': 'Sessions finished',
+  'achievements.sessions_50.how': 'Finish 50 sessions. Skipped sessions don’t count.',
+  'achievements.sessions_100.name': '100 sessions',
+  'achievements.sessions_100.rule': 'Sessions finished',
+  'achievements.sessions_100.how': 'Finish 100 sessions. Skipped sessions don’t count.',
+  'achievements.sessions_250.name': '250 sessions',
+  'achievements.sessions_250.rule': 'Sessions finished',
+  'achievements.sessions_250.how': 'Finish 250 sessions. Skipped sessions don’t count.',
   'achievements.food_7.name': 'Food 7 of 7',
   'achievements.food_7.rule': 'Every day of the week logged',
   'achievements.food_7.how': 'Log your food every day of one week, Monday to Sunday, with at least 60% of the day’s calories.',
@@ -166,4 +187,5 @@ export const en: TranslationOf<typeof sq> = {
   'achievements.close.ofDays': 'of {goal} days',
   'achievements.close.new': 'New achievement',
   'achievements.close.nearest': '{name} · {count} to go',
+  'achievements.close.medal': '{count}-session medal',
 }

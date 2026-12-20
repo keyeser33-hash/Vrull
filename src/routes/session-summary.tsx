@@ -8,8 +8,9 @@ import { ProgressTrack } from '@/components/ui/progress-bar'
 import { StatTile } from '@/components/ui/stat-tile'
 import { surfaceClass } from '@/components/ui/surface'
 import { loadLevel, WEEKLY_TARGET } from '@/body/body-map'
-import { sessionAchievements, type SessionAchievements } from '@/data/achievements'
+import { type AchievementKey, sessionAchievements, type SessionAchievements } from '@/data/achievements'
 import { store, useLocalQuery } from '@/data/app-data'
+import { type CoachNote, sessionCoachNote } from '@/data/coach-note'
 import { type CloseWeek, sessionCloseWeek } from '@/data/session-close'
 import { sessionSummary, type SessionSummary } from '@/data/training'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
@@ -19,11 +20,12 @@ import { isTiredDay } from '@/lib/day-mode'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cardioDateAt } from '@/data/cardio'
 import { HeartSummaryLine } from '@/watch/heart-line'
+import { SESSION_MEDALS, sessionMedal } from '@/progress/achievements'
 import { achievementName } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
 import { CardioSheetHost } from './cardio-sheet'
 import { PostWorkoutMeal } from './post-workout-meal'
-import { spokenDuration } from './session-format'
+import { rangeText, spokenDuration } from './session-format'
 import { recordPulse, useRecordBurst } from './session-motion'
 import { CARDIO_DATE_PARAM, CARDIO_SHEET, useOpenSheet } from './sheet-params'
 
@@ -32,6 +34,7 @@ import { CARDIO_DATE_PARAM, CARDIO_SHEET, useOpenSheet } from './sheet-params'
 // javës për grupin kryesor dhe rekordet e tjera. "Ndaj kartën" vjen me miqtë (Etapa 4). Pas tyre (V43,
 // bordi "Mbyllja · java dhe rekordet"): java me stërvitjet kundrejt qëllimit, stërvitja e radhës, ushqimi
 // dhe uji, dhe "Arritje e re" ose arritja më e afërt; hapja e mbylljes jep arritjet (`sessionAchievements`).
+// Vala 14: medalja e seancave në krye kur kjo seancë e fitoi (V159) dhe shënimi i trajnerit pas pllakave (V158).
 
 export function SessionSummaryPage() {
   const { sessionId = '' } = useParams()
@@ -50,6 +53,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const navigate = useNavigate()
   const week = useLocalQuery(() => sessionCloseWeek(store, summary.id), [summary.id])
   const achievements = useLocalQuery(() => sessionAchievements(store, summary.id), [summary.id])
+  const coach = useLocalQuery(() => sessionCoachNote(store, summary.id), [summary.id])
+  const medal = closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
@@ -60,11 +65,15 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
     if (delta === 0) return t('session.summary.volumeSame')
     return t(delta > 0 ? 'session.summary.volumeMore' : 'session.summary.volumeLess', { amount: formatWeight(fmt, Math.abs(delta), weightUnit, { maxDigits: 0 }) })
   }
+  const hours = seconds === null ? null : `${Math.floor(seconds / 3600)}:${pad(Math.floor((seconds % 3600) / 60))}`
+  // Me tri pllaka "1:04 orë" nuk hyn në një të tretën e 390 px: ora mbetet "1:04", fjala e plotë është te `aria-label`.
   const duration =
-    seconds === null
+    seconds === null || hours === null
       ? null
       : seconds >= 3600
-        ? t('session.summary.hours', { time: `${Math.floor(seconds / 3600)}:${pad(Math.floor((seconds % 3600) / 60))}` })
+        ? summary.load
+          ? hours
+          : t('session.summary.hours', { time: hours })
         : t('session.summary.minutes', { minutes: Math.max(1, Math.round(seconds / 60)) })
 
   return (
@@ -77,9 +86,11 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             <span className="type-caption text-muted-foreground">{label}</span>
           </div>
 
+          {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName)} heading={top ? 'h2' : 'h1'} /> : null}
+
           {top ? (
             <RecordHero record={top} />
-          ) : (
+          ) : medal ? null : (
             <div className="flex flex-col gap-1">
               <h1 className="type-display-l">{t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
               <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName)}</p>
@@ -100,6 +111,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             ) : null}
           </div>
           {summary.load ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
+
+          {coach ? <CoachNoteCard note={coach} /> : null}
 
           <HeartSummaryLine sessionId={summary.id} />
 
@@ -139,6 +152,84 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
         </div>
       </div>
     </div>
+  )
+}
+
+const MEDAL_KEYS = Object.keys(SESSION_MEDALS) as (keyof typeof SESSION_MEDALS)[]
+
+/**
+ * Medalja e seancave që fitoi kjo seancë (V159): nga arritjet kur janë lexuar (e fundit nga 25, 50, 100,
+ * 250); deri atëherë nga numri rendor i stërvitjes, që koka të mos lëvizë kur arritjet vijnë pas pak.
+ */
+function closeMedal(ordinal: number, achievements: SessionAchievements | undefined): { key: AchievementKey; count: number } | null {
+  if (!achievements) {
+    const key = MEDAL_KEYS.find((candidate) => SESSION_MEDALS[candidate] === ordinal)
+    return key ? { key, count: ordinal } : null
+  }
+  const earned = achievements.earned.flatMap((entry) => {
+    const count = sessionMedal(entry.key)
+    return count === null ? [] : [{ key: entry.key, count }]
+  })
+  return earned.sort((a, b) => b.count - a.count)[0] ?? null
+}
+
+/** Medalja në krye (V159, si "Milestone" e Atoms dhe Nike Training Club): shenja e arritjeve me numrin, e mbushur me prush. */
+function MedalHero({ medal, earnedOn, dayName, heading: Heading }: { medal: { key: AchievementKey; count: number }; earnedOn: string; dayName: string; heading: 'h1' | 'h2' }) {
+  const { t } = useI18n()
+  // E njëjta hyrje si numri i rekordit: 320 ms me kërcim; ditë e lodhur dhe lëvizje e reduktuar vetëm zbehje.
+  const { number } = useRecordBurst<SVGSVGElement, HTMLSpanElement>()
+  const badge = { key: medal.key, earnedOn, isNew: true, progress: { current: medal.count, target: medal.count } }
+  return (
+    <section aria-labelledby="close-medal" className="flex flex-col items-center gap-2 pt-1 text-center">
+      <span ref={number} className="flex p-2">
+        <AchievementBadge achievement={badge} size="hero" filled />
+      </span>
+      <Heading id="close-medal" className="type-display-s">
+        {t('achievements.close.medal', { count: medal.count })}
+      </Heading>
+      <p className="type-body text-muted-foreground">{dayName}</p>
+    </section>
+  )
+}
+
+/**
+ * Shënimi i trajnerit (V158; si "Athlete Intelligence" e Strava dhe shënimi i Fitbit, por nga rregullat e
+ * programit): përparimi më i madh kundrejt herës së kaluar dhe pesha e herës tjetër të kësaj dite.
+ */
+function CoachNoteCard({ note }: { note: CoachNote }) {
+  const { t, fmt } = useI18n()
+  const weightUnit = useWeightUnit()
+  const weight = (kg: number) => formatWeight(fmt, kg, weightUnit, { maxDigits: 2 })
+  const progress = (() => {
+    const entry = note.progress
+    if (!entry) return null
+    switch (entry.kind) {
+      case 'weight':
+        return t('coach.weight', { exercise: entry.exerciseName ?? '', amount: weight(entry.deltaKg) })
+      case 'reps':
+        return t('coach.reps', { exercise: entry.exerciseName ?? '', count: entry.deltaReps, weight: weight(entry.weightKg) })
+      case 'e1rm':
+        return t('coach.e1rm', { exercise: entry.exerciseName ?? '', amount: formatWeight(fmt, entry.deltaKg, weightUnit, { maxDigits: 1 }) })
+      case 'held':
+        return t('coach.held')
+      case 'lighter':
+        return t('coach.lighter')
+    }
+  })()
+  const next = note.next
+  const range = next && !(next.target.kind === 'reps' && next.target.min === 0 && next.target.max === null) ? rangeText(next.target, fmt) : null
+  return (
+    <section aria-labelledby="coach-note" className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-lg p-3.5')}>
+      <h2 id="coach-note" className="type-title">
+        {t('coach.title')}
+      </h2>
+      {progress ? <p className="type-body-strong tabular-nums">{progress}</p> : null}
+      {next ? (
+        <p className="type-body text-muted-foreground tabular-nums">
+          {t('coach.next', { exercise: next.exerciseName, load: range ? `${weight(next.weightKg)} × ${range}` : weight(next.weightKg) })}
+        </p>
+      ) : null}
+    </section>
   )
 }
 
