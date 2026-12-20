@@ -46,6 +46,10 @@ import * as weather from './areas/weather'
 import * as watch from './areas/watch'
 import * as adminFoods from './areas/admin-foods'
 import * as musicLocal from './areas/music-local'
+import * as warmup from './areas/warmup'
+import * as year from './areas/year'
+import * as coach from './areas/coach'
+import * as widget from './areas/widget'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -359,4 +363,8 @@ export const en: Translation = {
   ...watch.en,
   ...adminFoods.en,
   ...musicLocal.en,
+  ...warmup.en,
+  ...year.en,
+  ...coach.en,
+  ...widget.en,
 }

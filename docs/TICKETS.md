@@ -299,6 +299,18 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 14 · Shtesat e konceptit (V155–V160)
+
+Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL. Skeleti: zonat `widget`, `warmup`, `year`, `coach` te `src/i18n/areas/` dhe rruga `progresi/viti/:year` me faqen bosh.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W14-A | Widget-i "Vrull sot" | V155 | `src/widget/` (+ prova), `lib/home-widget.ts`, `HomeWidgetProvider.java`, `HomeWidgetPlugin.java`, `res/layout|xml` e widget-it, `AndroidManifest.xml`, `MainActivity.java`, `components/layout/app-shell.tsx` (vetëm thirrja), zona `widget` | Në punë |
+| W14-B | Ngrohja | V156 | `src/program/warmup.ts` (+ prova), komponenti i seancës për rreshtin dhe fletën, zona `warmup` | Në punë |
+| W14-C | Viti yt në Vrull | V157 | `src/progress/year-review.ts` (+ prova), `data/year-review.ts`, `routes/year-review.tsx` (+ prova), `today/stories.ts`, `routes/today-stories.tsx`, rreshti te `routes/progress.tsx`, zona `year` | Në punë |
+| W14-D | Shënimi i trajnerit dhe medaljet | V158, V159 | `src/progress/coach-note.ts` (+ prova), `progress/achievements.ts`, `routes/session-summary.tsx`, `data/training.ts` (`sessionSummary`), zonat `coach` dhe `achievements` | Në punë |
+| W14-E | Rregullimet e dizajnit | V160 | `routes/today.tsx` dhe karta e javës së parë, `routes/nutrition.tsx`, karta e ditës te Programi, zonat `today`, `foodday`, `programme` | Në punë |
+
 ## Vala 13 · Lëmimi i gjendjeve bosh (V154)
 
 Dega `claude/project-thread-4inqzg`, si PR, version 0.52.0 (SPEC §0.3u), pa SQL. Kontrolli live me llogari të re: Sot, Ushqimi, Shto ushqimin (edhe pa gjetje), Progresi, Historiku, Rekordet, Arritjet, Trupi, Programi, Miqtë; 0 scroll anësor.
