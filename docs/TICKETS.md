@@ -319,6 +319,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.52.0 (SPEC §0.3u), pa SQL
 |---|---|---|---|---|
 | W13-A | "Vazhdo stërvitjen" te Progresi bosh, "Krijo … si ushqim të ri" te kërkimi, titulli i rekordeve bosh | V154 | `routes/progress.tsx`, `routes/add-food.tsx`, `routes/records.tsx`, zonat `foodsearch` dhe `progress`, provat | Gati |
 
+**Lëshimi 0.52.0 (17.12.2026, 14:25 UTC):** nisja 50070635230 nga `main` (PR #29). Prova e Android-it e gjelbër, Release-i `v0.52.0` me APK-në e telefonit dhe të orës. "Publiko përditësimin brenda app-it" ra sepse Supabase është në pauzë (shih 0.50.0); pas rindezjes rinisen punët e dështuara të kësaj nisjeje.
+
 ## Vala 12 · Rekordet personale (V153)
 
 Dega `claude/project-thread-4inqzg`, si PR, version 0.51.0 (SPEC §0.3t), pa SQL. Karta e së hënës te Sot u la jashtë: V57 e zëvendësoi me rrethin "Java jote", që ekziston.
