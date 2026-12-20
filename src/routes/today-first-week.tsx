@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
@@ -9,10 +10,13 @@ import { programDayName, weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { useSuggestionPending } from './readiness-suggestion-state'
+import { useStartWorkout } from './start-workout'
 import { firstWeek, type FirstWeek, type FirstWeekInput, type FirstWeekWhen, inFirstWeek } from '@/today/first-week'
 
 // "Mirë se erdhe" (V104, bordi "Sot, dita e parë"): tri hapa për javën e parë, në krye të Sot. Ikën kur
-// mbarojnë ose pas 7 ditësh. Nuk ka veprim në prush: veprimi kryesor i Sot mbetet stërvitja e sotme.
+// mbarojnë ose pas 7 ditësh. Në ditën e stërvitjes, para seancës, butoni i saj është "Fillo stërvitjen" në
+// prush (V160), sepse karta e stërvitjes nuk duket pa lëvizur faqen; karta e stërvitjes e mban pa prush.
 
 /** Çfarë i duhet kartës nga baza lokale, përveç pamjes së Sot (ora vjen nga pamja). */
 async function readFirstWeek(view: TodayView): Promise<FirstWeek | null> {
@@ -38,10 +42,22 @@ async function readFirstWeek(view: TodayView): Promise<FirstWeek | null> {
   return firstWeek(input)
 }
 
+const useFirstWeek = (view: TodayView) => useLocalQuery(() => readFirstWeek(view), [view.now.getTime(), view.mode, view.nowMinutes, view.snapshot?.programId])
+
+/** A e nis karta "Mirë se erdhe" stërvitjen e sotme (V160): dita e stërvitjes, para seancës, pa sugjerim gatishmërie. */
+const startsToday = (card: FirstWeek | null | undefined, view: TodayView, quiet: boolean) =>
+  Boolean(card && !quiet && view.mode === 'train' && !view.postponed && !card.steps.workout && card.workout?.when.kind === 'today' && (view.workout?.exercises ?? 0) > 0)
+
+/** Për kartën e stërvitjes: kur karta e javës së parë e ka prushin, butoni i saj del pa prush. */
+export function useWelcomeStarts(view: TodayView, quiet: boolean): boolean {
+  return startsToday(useFirstWeek(view), view, quiet)
+}
+
 export function FirstWeekCard({ view }: { view: TodayView }) {
-  const card = useLocalQuery(() => readFirstWeek(view), [view.now.getTime(), view.mode, view.nowMinutes, view.snapshot?.programId])
+  const card = useFirstWeek(view)
+  const quiet = useSuggestionPending(view)
   if (!card) return null
-  return <Card card={card} />
+  return <Card card={card} starts={startsToday(card, view, quiet)} firstEver={view.firstEver} />
 }
 
 function Mark({ done, n }: { done: boolean; n: number }) {
@@ -58,8 +74,9 @@ function Mark({ done, n }: { done: boolean; n: number }) {
   )
 }
 
-function Card({ card }: { card: FirstWeek }) {
+function Card({ card, starts, firstEver }: { card: FirstWeek; starts: boolean; firstEver: boolean }) {
   const { t, fmt, lang } = useI18n()
+  const starter = useStartWorkout()
   const when = (value: FirstWeekWhen) => (value.kind === 'weekday' ? weekdayInSentence(t, lang, value.weekday) : t(`mytraining.first.when.${value.kind}`))
   const { workout } = card
   const rows = [
@@ -101,9 +118,18 @@ function Card({ card }: { card: FirstWeek }) {
           </li>
         ))}
       </ol>
-      <Link to="/programi" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}>
-        {t(`mytraining.first.link.${card.link}`)}
-      </Link>
+      {starts ? (
+        <>
+          <Button variant="primary" size="lg" className="w-full" {...starter.buttonProps}>
+            {starter.label(firstEver ? t('today.startFirst') : t('today.start'))}
+          </Button>
+          {starter.sheet}
+        </>
+      ) : (
+        <Link to="/programi" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}>
+          {t(`mytraining.first.link.${card.link}`)}
+        </Link>
+      )}
     </section>
   )
 }

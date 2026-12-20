@@ -105,9 +105,12 @@ export function NutritionPage() {
     )
   }
   const { day, today, lateUntil, logging, jimChosen, vrullBase } = view
-  // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye; të tjerët poshtë ditës.
+  // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye nga ora 19:00; të tjerët poshtë ditës.
+  // Sot para orës 19:00 "Mbyll ditën" është rresht i ngjeshur pas vakteve (V160).
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
-  const closeLink = day.isToday || (day.date === shiftDate(today, -1) && day.meals.some((meal) => meal.status !== 'done' && meal.status !== 'skipped')) ? <CloseDayLink day={day} /> : null
+  const early = day.isToday && now.getHours() < CLOSE_DAY_HOUR
+  const closeLink = day.isToday || (day.date === shiftDate(today, -1) && day.meals.some((meal) => meal.status !== 'done' && meal.status !== 'skipped')) ? <CloseDayLink day={day} compact={early} /> : null
+  const closeOnTop = logging === 'evening' && !early
   const nextMeal = hoistedNext(day)
   const meal = day.meals.find((entry) => entry.meal === opened)
   const factMeal = fact ? day.meals.filter((entry) => entry.entries.some((line) => line.sourceId === `jim:${fact.food}`)).at(-1)?.meal : undefined
@@ -117,14 +120,14 @@ export function NutritionPage() {
       <FoodHeader day={day} today={today} lateUntil={lateUntil} onGo={(date) => go(date, today)} />
       <DayHero day={day} onToast={show} />
       {/* Mbyll ditën para kartës për kë shënon në mbrëmje (V69); pastaj karta e vaktit të radhës (V149). */}
-      {logging === 'evening' ? closeLink : null}
+      {closeOnTop ? closeLink : null}
       {nextMeal ? <NextMealCard day={day} meal={nextMeal} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} /> : null}
       {logging === null && day.isToday ? <SetupCard /> : null}
       {/* "Plani yt është ende ai i Jimit" nuk vlen kur Plani im nis nga Plani i Vrullit (V106). */}
       {logging !== null && day.isToday && !day.planCustom && !jimChosen && !(vrullBase && day.targetsSource === 'personal' && day.targets) ? <PlanCard /> : null}
       <SupplementStrip day={day} onOpenList={() => open({ suplementet: '1' })} onToast={show} />
       <DayTimeline day={day} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} after={fact && factMeal ? { meal: factMeal, node: <FoodFactCard entry={fact} /> } : null} />
-      {logging === 'evening' ? null : closeLink}
+      {closeOnTop ? null : closeLink}
       <PlanLinks day={day} />
       {/* Vendi i fushës "Çfarë hëngre?" mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}
       <div aria-hidden className="h-[76px] shrink-0" />
@@ -189,14 +192,29 @@ function PlanCard() {
   )
 }
 
-/** "Mbyll ditën" (V70): hap ekranin me të gjitha vaktet; poshtë thotë sa vakte mbeten pa shënuar. */
-function CloseDayLink({ day }: { day: NutritionDay }) {
+/** Nga kjo orë "Mbyll ditën" del i madh, dhe për kë shënon në mbrëmje në krye (V160). */
+const CLOSE_DAY_HOUR = 19
+
+/** "Mbyll ditën" (V70): hap ekranin me të gjitha vaktet; poshtë thotë sa vakte mbeten pa shënuar. I ngjeshur para orës 19:00 (V160). */
+function CloseDayLink({ day, compact = false }: { day: NutritionDay; compact?: boolean }) {
   const { t } = useI18n()
   const left = day.meals.filter((meal) => meal.status !== 'done' && meal.status !== 'skipped').length
+  const status = left === 0 ? t('foodday.close.linkDone') : t('foodday.close.linkLeft', { count: left })
+  if (compact) {
+    return (
+      <Link
+        to="/ushqimi/mbyll"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border px-4 py-2 text-sm leading-5 transition-transform duration-100 ease-out hover:bg-surface motion-safe:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+      >
+        <span className="font-semibold">{t('foodday.close.link')}</span>
+        <span className="text-[13px] text-muted-foreground tabular-nums">{status}</span>
+      </Link>
+    )
+  }
   return (
     <Link to={day.isToday ? '/ushqimi/mbyll' : `/ushqimi/mbyll?data=${day.date}`} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-auto min-h-button w-full flex-col gap-0.5 py-2.5')}>
       <span>{t('foodday.close.link')}</span>
-      <span className="font-text text-[13px] leading-4 font-medium tracking-normal text-muted-foreground normal-case tabular-nums">{left === 0 ? t('foodday.close.linkDone') : t('foodday.close.linkLeft', { count: left })}</span>
+      <span className="font-text text-[13px] leading-4 font-medium tracking-normal text-muted-foreground normal-case tabular-nums">{status}</span>
     </Link>
   )
 }
