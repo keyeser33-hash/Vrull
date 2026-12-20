@@ -157,12 +157,12 @@ describe('dhënia e arritjeve', () => {
 })
 
 describe('listat për ekranet', () => {
-  it('Progresi › Arritjet: 3 nga 11, të fituarat e para, progresi i të tjerave', async () => {
+  it('Progresi › Arritjet: 3 nga 14, të fituarat e para, progresi i të tjerave', async () => {
     const context = await weekZero()
     await train(context, '2026-11-09', [{ weightKg: 60, reps: 13 }])
     context.setClock(at('2026-11-12', '09:00'))
     const view = await achievementsView(context.store)
-    expect(view).toMatchObject({ today: '2026-11-12', earned: 3, total: 11, programmeName: 'Shortcut to Size' })
+    expect(view).toMatchObject({ today: '2026-11-12', earned: 3, total: 14, programmeName: 'Shortcut to Size' })
     expect(view.achievements.map((entry) => [entry.key, entry.earnedOn, entry.isNew])).toEqual([
       ['first_record', '2026-11-09', true],
       ['full_week', '2026-11-07', true],
@@ -171,6 +171,9 @@ describe('listat për ekranet', () => {
       ['records_10', null, false],
       ['phase_1', null, false],
       ['sessions_25', null, false],
+      ['sessions_50', null, false],
+      ['sessions_100', null, false],
+      ['sessions_250', null, false],
       ['food_7', null, false],
       ['water_7', null, false],
       ['programme', null, false],
@@ -182,6 +185,8 @@ describe('listat për ekranet', () => {
       records_10: { current: 1, target: 10 },
       phase_1: { current: 1, target: 16 },
       sessions_25: { current: 5, target: 25 },
+      sessions_50: { current: 5, target: 50 },
+      sessions_250: { current: 5, target: 250 },
       food_7: { current: 5, target: 7 },
       water_7: { current: 5, target: 7 },
       programme: { current: 1, target: 13 },

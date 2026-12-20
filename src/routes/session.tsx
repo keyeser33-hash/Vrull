@@ -15,11 +15,12 @@ import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { dropWeight, type HistorySet, type Reference, reference, type WeightBasis } from '@/program/loads'
-import { formatWeight, formatWeightNumber, stepKg, stepWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, roundToStep, stepKg, stepWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
 import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues } from '@/program/next-set'
 import { platesPerSide } from '@/program/plates'
+import { warmupDue, warmupSets } from '@/program/warmup'
 import { type SetRow, setTable } from '@/program/set-table'
 import { type RecordHint, recordHint, sessionBests, sessionSetRecords, setRecord, type SetRecordResult } from '@/progress/records'
 import { groupNext, restAfterSet, type SessionProgress, sessionProgress } from '@/program/session-progress'
@@ -47,6 +48,8 @@ import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './ses
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
+import { WarmupRow, WarmupSheet } from './session-warmup'
+import { useWarmupMarks } from './session-warmup-marks'
 import { EditSetSheet } from './set-edit-sheet'
 import { clock } from './training-format'
 
@@ -565,6 +568,8 @@ function ActiveSession({
   if (!current || !slot || !defaults) return frame(<main className="flex-1" />)
 
   const previous = segment ? null : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, week: plan.week, setNumber, sessionId: session.id })
+  // Setet e ruajtura të seancës me mënyrën e ushtrimit: ngrohja (V156) del vetëm para setit të parë të rëndë.
+  const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps' }))
   const rows = rowsFor(slot, active ? setNumber : null)
   const folded = foldedSlots[slot.slotId] ?? (current.done > 0 || segment !== null)
   const nextIndex = progress.current
@@ -589,6 +594,9 @@ function ActiveSession({
     <SetView
       key={`${slot.slotId}:${setNumber}:${active ? '' : 'view:'}${segment ? 'segment' : 'set'}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}${lastSaved ? '' : `:${week?.weightKg ?? ''}:${slot.sets}`}${restored?.key === stepKey ? ':zhbere' : ''}`}
       mode={active ? 'set' : 'view'}
+      sessionId={session.id}
+      slotId={slot.slotId}
+      saved={saved}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
       todayOnly={slot.slotId in snapshot.swaps}
@@ -738,6 +746,9 @@ function SessionFooter({ children }: { children: ReactNode }) {
 
 function SetView({
   mode,
+  sessionId,
+  slotId,
+  saved,
   exercise,
   exerciseName,
   todayOnly,
@@ -777,6 +788,10 @@ function SetView({
 }: {
   /** `set`: seti aktiv me stepper-in; `view`: një ushtrim i bërë, me setet që ndryshohen. */
   mode: 'set' | 'view'
+  sessionId: string
+  slotId: string
+  /** Setet e ruajtura të seancës, me mënyrën e ushtrimit (ngrohja, V156). */
+  saved: readonly { weightKg: number | null; tracking: Tracking }[]
   exercise: ExerciseRecord | undefined
   exerciseName: string
   /** Ushtrimi i ndërruar "Vetëm sot" (V111): etiketa e qetë pranë emrit. */
@@ -847,9 +862,17 @@ function SetView({
   const guide = useSessionGuide(exercise)
   // Disqet për anë nën peshën (V141, P4): vetëm ushtrimet me shufër dhe në kg, me shufrën e ruajtur të
   // ushtrimit (e njëjta llogaritje si te tastiera); një peshë që disqet nuk e bëjnë nuk tregohet.
-  const barbell = !timed && exercise?.equipment === 'barbell' && weightUnit === 'kg'
-  const barKg = useLocalQuery(() => (barbell && exercise ? exerciseBar(store, exercise.id) : Promise.resolve(null)), [barbell, exercise?.id])
+  // Shufra lexohet edhe në lb, për shufrën bosh të ngrohjes.
+  const onBar = !timed && exercise?.equipment === 'barbell'
+  const barbell = onBar && weightUnit === 'kg'
+  const barKg = useLocalQuery(() => (onBar && exercise ? exerciseBar(store, exercise.id) : Promise.resolve(null)), [onBar, exercise?.id])
   const split = barbell && barKg != null ? platesPerSide(weightKg, barKg) : null
+  // Ngrohja (V156): para setit të parë të punës së ushtrimit të parë të rëndë, nga pesha në stepper,
+  // poshtë te hapi i pajisjes; te shufra pret leximin e shufrës, që peshat të mos ndryshojnë pas tij.
+  const warmupShown =
+    mode === 'set' && !segment && (!onBar || barKg != null) && warmupDue({ tracking, workKg: weightKg, doneInSlot: done, saved })
+  const warmup = warmupShown ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null }) : []
+  const warmupMarks = useWarmupMarks(sessionId, slotId)
 
   const subtitle = segment
     ? t(segment === 'drop_set' ? 'session.segment.dropSet' : 'session.segment.restPause', { set: setNumber, sets })
@@ -933,6 +956,7 @@ function SetView({
           </p>
         </div>
 
+        {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
         {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
 
@@ -988,6 +1012,9 @@ function SetView({
       </SessionFooter>
       )}
 
+      {params.has('ngrohja') && warmup.length ? (
+        <WarmupSheet sets={warmup} marks={warmupMarks} workKg={weightKg} barKg={onBar && barKg ? barKg : null} unit={weightUnit} onClose={() => navigate(-1)} />
+      ) : null}
       {editing === 'pesha' || editing === 'perseritjet' || editing === 'sekondat' ? (
         <KeypadSheet
           kind={editing === 'pesha' ? 'weight' : editing === 'sekondat' ? 'seconds' : 'reps'}

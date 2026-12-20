@@ -1,4 +1,4 @@
-import { markStorySeen, readSeenStories, storyRing } from './stories'
+import { markStorySeen, markYearSeen, readSeenStories, readSeenYears, storyRing } from './stories'
 
 // Rrathët e story-ve te Sot (V57, SPEC §0.3f): "Si ndihesh?" i pari deri sa gjendja e ditës të plotësohet, pastaj të
 // pashikuarat, pastaj të shikuarat, dhe "Gati N%" i fundit pas plotësimit. Mentori vetëm kur ka shënim (V55).
@@ -11,6 +11,7 @@ const base = {
   weekMonday: null as string | null,
   fact: null as { date: string; seen: boolean } | null,
   quiz: null as { monday: string; done: boolean } | null,
+  year: null as { year: number; seen: boolean } | null,
   seen: new Set<string>(),
 }
 const ids = (input: Partial<typeof base>) => storyRing({ ...base, ...input }).map((story) => `${story.kind}${story.seen ? ':seen' : ''}`)
@@ -69,6 +70,18 @@ describe('Mëso te rrathët (§0.3e, §0.3f)', () => {
   })
 })
 
+describe('"Viti yt" te rrathët (V157)', () => {
+  it('del i pari i të pashikuarave, pas "Si ndihesh?"; i pari shkon pas të pashikuarave', () => {
+    expect(ids({ year: { year: 2026, seen: false }, weekMonday: '2026-12-14', mentor: { id: 'n1' } })).toEqual(['checkin', 'year', 'week', 'mentor'])
+    expect(ids({ checkedIn: true, percent: 80, year: { year: 2026, seen: true }, mentor: { id: 'n1' } })).toEqual(['mentor', 'year:seen', 'ready'])
+  })
+
+  it('çelësi dhe viti i rrethit', () => {
+    const [story] = storyRing({ ...base, checkedIn: true, year: { year: 2026, seen: false } })
+    expect(story).toMatchObject({ kind: 'year', key: 'year:2026', year: 2026, seen: false })
+  })
+})
+
 describe('story-t e shikuara në telefon', () => {
   const USER = '11111111-1111-4111-8111-111111111111'
   const freshStore = async () => {
@@ -105,5 +118,16 @@ describe('story-t e shikuara në telefon', () => {
     expect([...(await readSeenStories(store, '2026-11-09'))]).toEqual([])
     await store.writeDevice('stories-seen', { date: '2026-11-09', ids: ['ready', 7, null] })
     expect([...(await readSeenStories(store, '2026-11-09'))]).toEqual(['ready'])
+  })
+
+  it('"Viti yt" mbetet i parë për vitin, edhe në një ditë tjetër', async () => {
+    const store = await freshStore()
+    expect([...(await readSeenYears(store))]).toEqual([])
+    await markYearSeen(store, 2026)
+    await markYearSeen(store, 2026)
+    await markStorySeen(store, '2026-12-21', 'ready')
+    expect([...(await readSeenYears(store))]).toEqual([2026])
+    await store.writeDevice('year-review-seen', 'x')
+    expect([...(await readSeenYears(store))]).toEqual([])
   })
 })
