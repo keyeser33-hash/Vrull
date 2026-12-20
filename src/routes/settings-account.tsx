@@ -186,7 +186,7 @@ function DeleteSheet({ admin, onExport, onClose }: { admin: boolean; onExport: (
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<'failed' | 'offline' | 'admin' | null>(null)
   const word = t('account.delete.word')
-  // Fjala krahasohet pa dallim shkronjash; uppercase-i i etiketës vjen nga stili.
+  // Fjala krahasohet pa dallim shkronjash; etiketa e tregon fjalën ashtu si në katalog.
   const ready = typed.trim().toLocaleLowerCase() === word.toLocaleLowerCase() && online && !admin && !busy
 
   async function remove() {
