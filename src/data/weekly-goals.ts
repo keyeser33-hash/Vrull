@@ -337,3 +337,9 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
     next: start === current ? await nextWorkout(store, context, shiftDate(sunday, 1), today) : shiftDate(start, 7) === current ? await nextWorkout(store, context, today, today) : null,
   }
 }
+
+/** Javët e stërvitjes nga e para te ajo e sotme (kalendari), me ditën rezervë: vargu më i gjatë i vitit (V157). */
+export async function trainingWeeks(store: LocalStore): Promise<TrainingWeek[]> {
+  const context = await readTraining(store)
+  return trainingLedger(context.input, localDate(store.now())).weeks
+}
