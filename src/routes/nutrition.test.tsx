@@ -438,19 +438,34 @@ describe('Ushqimi', () => {
     window.localStorage.clear()
   })
 
-  it('V149: kush shënon në mbrëmje e ka "Mbyll ditën" para kartës, pastaj suplementet', async () => {
+  it('V149, V160: kush shënon në mbrëmje e ka "Mbyll ditën" para kartës nga ora 19:00; më herët rresht i ngjeshur pas vakteve', async () => {
     const { saveFoodLogging } = await import('@/data/schedule-settings')
     await saveFoodLogging(data.store, 'evening')
     try {
+      // 12:40: vakti i radhës në krye, "Mbyll ditën" poshtë ditës si rresht i vogël.
       await renderPage()
       const card = await screen.findByRole('region', { name: 'Dreka' })
-      const close = screen.getByRole('link', { name: /^Mbyll ditën/ })
       const supplements = screen.getByRole('region', { name: /^Suplementet/ })
-      expect(close.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      expect(card.compareDocumentPosition(supplements) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const early = screen.getByRole('link', { name: /^Mbyll ditën/ })
+      expect(card.compareDocumentPosition(early) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(supplements.compareDocumentPosition(early) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(early).toHaveClass('min-h-11')
+      expect(early).toHaveTextContent(/vakte pa shënuar/)
+      cleanup()
+
+      // 20:15: "Mbyll ditën" i madh, para kartës së vaktit, pastaj suplementet.
+      vi.setSystemTime(new Date('2026-12-09T20:15:00'))
+      await renderPage()
+      const close = await screen.findByRole('link', { name: /^Mbyll ditën/ })
+      const evening = screen.getByRole('region', { name: /^Suplementet/ })
+      expect(close).toHaveClass('min-h-button')
+      expect(close.compareDocumentPosition(evening) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const next = screen.queryByRole('region', { name: 'Darka' })
+      if (next) expect(close.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(screen.getAllByRole('link', { name: /^Mbyll ditën/ })).toHaveLength(1)
     } finally {
       cleanup()
+      vi.setSystemTime(new Date('2026-12-09T12:40:00'))
       await saveFoodLogging(data.store, 'day')
     }
   })
