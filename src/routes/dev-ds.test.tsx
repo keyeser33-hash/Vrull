@@ -49,7 +49,7 @@ describe('faqja e brendshme e sistemit Vrull', () => {
 
   it('teksti është në sentence case: shkronjat e mëdha vijnë nga stilet', () => {
     renderPage()
-    expect(within(theme('OLED')).getByRole('button', { name: 'Fillo stërvitjen' })).toHaveClass('uppercase')
+    expect(within(theme('OLED')).getByRole('button', { name: 'Fillo stërvitjen' })).not.toHaveClass('uppercase')
     expect(screen.queryByText(/^[A-ZËÇ ]{6,}$/)).toBeNull()
   })
 })

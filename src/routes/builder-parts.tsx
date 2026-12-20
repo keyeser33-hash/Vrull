@@ -124,7 +124,7 @@ export function ChoiceChip({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'flex h-touch min-w-touch shrink-0 items-center justify-center rounded-md border px-3.5 font-display text-lg leading-none font-bold whitespace-nowrap uppercase tabular-nums',
+        'flex h-touch min-w-touch shrink-0 items-center justify-center rounded-md border px-3.5 font-display text-lg leading-none font-bold whitespace-nowrap tabular-nums',
         selected ? 'border-foreground bg-foreground text-background' : 'border-border bg-surface-2 text-foreground',
         focusRing,
         className,

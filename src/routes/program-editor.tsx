@@ -190,7 +190,7 @@ function ActiveCard({ program }: { program: ProgramSummary }) {
     <Link to={`/programi/editori/${program.id}`} className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-xl p-3.5', focusRing)}>
       <span className="flex items-start justify-between gap-2.5">
         <span className="flex min-w-0 flex-col">
-          <span className="font-display text-[28px] leading-none font-extrabold break-words uppercase">{program.name}</span>
+          <span className="font-display text-[28px] leading-none font-extrabold break-words">{program.name}</span>
           {week ? <span className="mt-1 type-caption text-muted-foreground tabular-nums">{t('builder.programmes.activeMeta', { week, count: program.days })}</span> : null}
         </span>
         <span className="flex h-[26px] shrink-0 items-center rounded-pill border border-subtle px-2.5 text-[13px] font-semibold">{t('builder.programmes.activeBadge')}</span>
@@ -384,7 +384,7 @@ export function ProgramEditorPage() {
         <button
           type="button"
           onClick={() => void newBlock(view)}
-          className={cn('flex h-12 items-center justify-center gap-2 rounded-md border border-dashed border-subtle font-display text-lg font-bold tracking-[0.02em] uppercase', focusRing)}
+          className={cn('flex h-12 items-center justify-center gap-2 rounded-md border border-dashed border-subtle font-display text-lg font-bold tracking-[0.02em]', focusRing)}
         >
           <Icon name="plus" size={20} />
           {t('builder.structure.addBlock')}
@@ -531,7 +531,7 @@ function ProgramName({ view, hint }: { view: ProgramEditorView; hint: string | n
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
-        className={cn('h-14 w-full min-w-0 rounded-md border border-border bg-surface px-3.5 font-display text-[28px] font-extrabold text-foreground uppercase', focusRing)}
+        className={cn('h-14 w-full min-w-0 rounded-md border border-border bg-surface px-3.5 font-display text-[28px] font-extrabold text-foreground', focusRing)}
       />
       {hint ? (
         <span id={hintId} className="type-caption text-muted-foreground">

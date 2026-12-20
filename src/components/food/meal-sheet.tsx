@@ -70,7 +70,7 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
       footer={
         planned ? (
           <Button variant="primary" className="h-auto min-h-16 w-full justify-between gap-3 rounded-md px-4 py-2.5 text-left normal-case" disabled={busy} onClick={() => run(() => logTemplateMeal(store, day.date, meal.meal))}>
-            <span className="text-2xl leading-none uppercase">{t('food.quick.plan')}</span>
+            <span className="text-2xl leading-none">{t('food.quick.plan')}</span>
             <span className="shrink-0 font-text text-sm font-medium tracking-normal tabular-nums">{t('foodday.sheet.planDetail', { count: meal.template.length, kcal: Math.round(meal.templateTotals.kcal) })}</span>
           </Button>
         ) : undefined

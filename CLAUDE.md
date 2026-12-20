@@ -29,7 +29,7 @@ App personal Android për palestrën (Shortcut to Size, ushqimi, matjet, modeli 
 - Ngjyrat vijnë vetëm nga tokenat e Vrullit te `src/styles/globals.css` (vlerat e `tokens.json`; `src/styles/tokens.test.ts` i krahason dhe mat kontrastin ≥ 4,5:1 në çdo temë). Asnjë hex, `rgb()`, paletë Tailwind ose variant `dark:` në komponentë; `npm run lint` dhe testet i kapin.
 - `ember` (prushi) është sfondi i veprimit kryesor të ekranit ("Fillo stërvitjen", "Ruaj setin", "Mbyll stërvitjen"), një për ekran, me tekst `on-ember`; në ditë të lodhura `sand`. Prushi si tekst, ikonë ose vijë e hollë është `ember-text`.
 - Aliaset e v1 (`card`, `panel`, `brand`…) mbeten vetëm te skedarët e `LEGACY_FILES` te `scripts/check-design.mjs`: kur një ekran kalon te Vrull, hiqet nga lista; kod i ri përdor vetëm tokenat dhe komponentët e Vrullit.
-- Uppercase vjen vetëm nga stilet (`type-display-*`, `type-title`, `type-label`, butonat); teksti shkruhet në sentence case. Numrat me `tabular-nums`.
+- Teksti shkruhet në sentence case. Uppercase vjen vetëm nga stilet e titullit të ekranit dhe të numrit kryesor (`type-display-m`, `type-display-hero`, `type-display-xl`); titujt e kartave, etiketat dhe butonat mbeten në sentence case (V161). Numrat me `tabular-nums`.
 - Çdo gjë që preket ka 44 px; ekranet kontrollohen në 390 px pa scroll anësor dhe në tri temat OLED, Natë, Ditë (OLED është parazgjedhja).
 - Lokale-së-pari: asnjë ekran nuk pret rrjetin.
 - Logjika pa UI (motori i programit, e1RM, ushqimi) ndërtohet me teste përpara kodit.

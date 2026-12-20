@@ -20,7 +20,7 @@ export function ViewRail({ selected, onSelect }: { selected: ViewAngle | null; o
           aria-label={id === 'threeQuarter' ? t('bodyModel.angle.threeQuarter.name') : undefined}
           onClick={() => onSelect(id)}
           className={cn(
-            'h-11 min-w-11 rounded-md px-1 font-display text-sm font-bold uppercase outline-none focus-visible:outline-2 focus-visible:outline-foreground',
+            'h-11 min-w-11 rounded-md px-1 font-display text-sm font-bold outline-none focus-visible:outline-2 focus-visible:outline-foreground',
             selected === id ? 'bg-foreground text-background' : 'text-muted-foreground',
           )}
         >

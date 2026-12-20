@@ -89,9 +89,9 @@ export function BodyShapePage() {
 
       <section aria-label={t('bodyModel.shape.compare', { from: label })} className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-xl p-3')}>
         <div aria-hidden className="grid grid-cols-[minmax(0,118px)_minmax(0,1fr)_minmax(0,118px)] items-center text-center">
-          <span className="font-display text-xl font-bold text-muted-foreground uppercase">{label}</span>
+          <span className="font-display text-xl font-bold text-muted-foreground">{label}</span>
           <span className="text-xs text-muted-foreground">{t('bodyModel.shape.change')}</span>
-          <span className="font-display text-xl font-extrabold uppercase">{t('bodyModel.shape.today')}</span>
+          <span className="font-display text-xl font-extrabold">{t('bodyModel.shape.today')}</span>
         </div>
         {three ? <ShapeStage comparison={comparison} scales={view.scales} fromAlt={t('bodyModel.shape.fromAlt', { label, date: from })} /> : null}
         <p className="text-center type-caption text-muted-foreground">{t('bodyModel.shape.note', { label, from, to })}</p>

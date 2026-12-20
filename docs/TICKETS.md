@@ -310,6 +310,7 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL
 | W14-C | Viti yt në Vrull | V157 | `src/progress/year-review.ts` (+ prova), `data/year-review.ts`, `routes/year-review.tsx` (+ prova), `today/stories.ts`, `routes/today-stories.tsx`, rreshti te `routes/progress.tsx`, zona `year`; `share/year-card.ts` (+ prova), `routes/year-review-row.tsx`, `trainingWeeks` te `data/weekly-goals.ts` | Bërë (story, karta, rrethi, rreshti) |
 | W14-D | Shënimi i trajnerit dhe medaljet | V158, V159 | `src/progress/coach-note.ts` (+ prova), `data/coach-note.ts` (+ prova; `sessionSummary` mbeti pa ndryshim), `progress/achievements.ts`, `routes/achievement-parts.tsx`, `routes/session-summary.tsx` (+ `session-summary-coach.test.tsx`), zonat `coach` dhe `achievements` | Bërë (PR #32); pamja në 390 px në OLED, Natë dhe Ditë, shqip dhe anglisht |
 | W14-E | Rregullimet e dizajnit | V160 | `routes/today.tsx` dhe karta e javës së parë, `routes/nutrition.tsx`, karta e ditës te Programi, zonat `today`, `foodday`, `programme` | Bërë (sot, ushqimi, programi) |
+| W14-F | Titujt në sentence case | V161 | `styles/globals.css`, `button-variants.ts`, klasat `uppercase` te ekranet, DESIGN.md, CLAUDE.md | Bërë |
 
 ## Vala 13 · Lëmimi i gjendjeve bosh (V154)
 
