@@ -14,7 +14,8 @@ import { prepareRestNotifications, restNotificationsPrompt } from '@/lib/rest-al
 // njoftimeve del fleta "Njoftimi i pushimit" (adresa `?njoftimi=1`, që butoni mbrapa e mbyll); zgjedhja
 // ruhet në telefon dhe fleta nuk del më. Pa leje (ose pa u pyetur) stërvitja nis pa njoftime.
 
-const CHOICE_KEY = 'rest-notify-choice'
+/** Zgjedhja e fletës ('allowed' | 'declined'), në telefon; e lexon edhe "Fillo" i widget-it (V155). */
+export const REST_CHOICE_KEY = 'rest-notify-choice'
 const SHEET_PARAM = 'njoftimi'
 /** Pas kësaj kohe fillimi thotë se po përgatit seancën. */
 export const SLOW_START_MS = 3000
@@ -49,7 +50,7 @@ export function useStartWorkout() {
     if (busy) return
     setBusy(true)
     try {
-      const choice = await store.readDevice(CHOICE_KEY)
+      const choice = await store.readDevice(REST_CHOICE_KEY)
       if (choice === undefined && (await restNotificationsPrompt())) {
         setParams({ [SHEET_PARAM]: '1' })
         return
@@ -64,7 +65,7 @@ export function useStartWorkout() {
     if (busy) return
     setBusy(true)
     try {
-      await store.writeDevice(CHOICE_KEY, allow ? 'allowed' : 'declined')
+      await store.writeDevice(REST_CHOICE_KEY, allow ? 'allowed' : 'declined')
       await run(allow, true)
     } finally {
       setBusy(false)

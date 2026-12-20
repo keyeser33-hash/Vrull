@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget-i "Vrull sot" (V155): shkronjat e Vrullit me fontet e sistemit (RemoteViews nuk ngarkon Barlow).
+         Titulli si `type-display-s` (i ngjeshur, i trashë, shkronja të mëdha nga stili), rreshtat si `type-caption`,
+         etiketa si `type-label`, butonat 44 dp. Numrat me shifra të njëtrajtshme (tnum). -->
+    <style name="VrullWidget" />
+
+    <style name="VrullWidget.Label">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="VrullWidget.Title">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/widget_foreground</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:lineSpacingMultiplier">0.92</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="VrullWidget.Line">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="VrullWidget.Button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:minWidth">96dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="VrullWidget.Button.Ember">
+        <item name="android:background">@drawable/widget_button_ember</item>
+        <item name="android:textColor">@color/widget_on_ember</item>
+    </style>
+
+    <style name="VrullWidget.Button.Key">
+        <item name="android:background">@drawable/widget_button_key</item>
+        <item name="android:textColor">@color/widget_foreground</item>
+    </style>
+</resources>

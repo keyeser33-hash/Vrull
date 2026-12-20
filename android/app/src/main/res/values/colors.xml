@@ -12,4 +12,14 @@
     <color name="notification_key">#14000000</color>
     <color name="notification_key_icon">#DE0B0B0C</color>
     <color name="notification_ripple">#1F000000</color>
+    <!-- Widget-i "Vrull sot" (V155): gjithnjë tema OLED (src/styles/globals.css, .oled), si karta për ndarje.
+         src/widget/widget-colors.test.ts i krahason me tokenat. -->
+    <color name="widget_background">#000000</color>
+    <color name="widget_border">#27272A</color>
+    <color name="widget_foreground">#FAFAFA</color>
+    <color name="widget_muted">#A1A1AA</color>
+    <color name="widget_key">#1C1C1F</color>
+    <color name="widget_ember">#FF5B2E</color>
+    <color name="widget_on_ember">#0B0B0C</color>
+    <color name="widget_ripple">#33FAFAFA</color>
 </resources>

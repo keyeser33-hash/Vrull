@@ -1,0 +1,125 @@
+package al.traininghub.app;
+
+import androidx.annotation.Nullable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Çfarë tregon widget-i "Vrull sot" (V155) në një çast, pa Android: JS-i jep pamjen me tekstet gati
+ * (src/widget/widget-state.ts), këtu zgjidhet pjesa e çastit dhe uji merr gotat e radhës që JS-i nuk i ka zbatuar
+ * ende. Pjesët janë njëra pas tjetrës: vlen e para që nuk ka mbaruar (`frameAt` te widget-state.ts); pas të fundit,
+ * pamja `stale` ("Hape Vrullin për ditën e re"). Përdor vetëm API-n e org.json që ka Android-i.
+ */
+final class HomeWidgetState {
+
+    static final String ACTION_START = "start";
+    static final String ACTION_RESUME = "resume";
+    static final String ACTION_OPEN = "open";
+
+    /** Tekstet e widget-it para pamjes së parë nga app-i (nga strings.xml). */
+    static final class Defaults {
+        final String label;
+        final String title;
+        final String actionLabel;
+        final String waterLabel;
+        final String waterShort;
+        final String waterSpoken;
+
+        Defaults(String label, String title, String actionLabel, String waterLabel, String waterShort, String waterSpoken) {
+            this.label = label;
+            this.title = title;
+            this.actionLabel = actionLabel;
+            this.waterLabel = waterLabel;
+            this.waterShort = waterShort;
+            this.waterSpoken = waterSpoken;
+        }
+    }
+
+    /** Një pamje e gatshme për vizatim. */
+    static final class View {
+        String label;
+        String title;
+        /** Null: rreshti fshihet. */
+        @Nullable String protein;
+        /** Null: rreshti dhe butoni i ujit fshihen. */
+        @Nullable String water;
+        String action = ACTION_OPEN;
+        String actionLabel;
+        String waterLabel;
+        String waterShort;
+        String waterSpoken;
+        /** Sa shton butoni i ujit. */
+        int waterMl = 250;
+        /** Kur ndryshon pamja vetë (fundi i pjesës), ose Long.MAX_VALUE. */
+        long until = Long.MAX_VALUE;
+    }
+
+    private HomeWidgetState() {}
+
+    static View view(@Nullable JSONObject snapshot, @Nullable JSONArray taps, long now, Defaults defaults) {
+        View view = new View();
+        view.label = defaults.label;
+        view.title = defaults.title;
+        view.actionLabel = defaults.actionLabel;
+        view.waterLabel = defaults.waterLabel;
+        view.waterShort = defaults.waterShort;
+        view.waterSpoken = defaults.waterSpoken;
+        if (snapshot == null || snapshot.optInt("version") != 1) return view;
+        view.label = snapshot.optString("label", defaults.label);
+        view.waterLabel = snapshot.optString("waterLabel", defaults.waterLabel);
+        view.waterShort = snapshot.optString("waterShort", defaults.waterShort);
+        view.waterSpoken = snapshot.optString("waterSpoken", defaults.waterSpoken);
+        view.waterMl = snapshot.optInt("waterMl", 250);
+        JSONObject frame = frameAt(snapshot.optJSONArray("frames"), now);
+        if (frame == null) {
+            JSONObject stale = snapshot.optJSONObject("stale");
+            if (stale != null) {
+                view.title = stale.optString("title", defaults.title);
+                view.actionLabel = stale.optString("actionLabel", defaults.actionLabel);
+            }
+            return view;
+        }
+        view.title = frame.optString("title");
+        view.protein = frame.isNull("protein") ? null : frame.optString("protein", null);
+        String action = frame.optString("action", ACTION_OPEN);
+        view.action = ACTION_START.equals(action) || ACTION_RESUME.equals(action) ? action : ACTION_OPEN;
+        view.actionLabel = frame.optString("actionLabel", defaults.actionLabel);
+        view.until = frame.optLong("until", Long.MAX_VALUE);
+        JSONObject water = frame.optJSONObject("water");
+        if (water != null) view.water = waterText(water, taps, snapshot.optString("decimal", "."));
+        return view;
+    }
+
+    @Nullable
+    static JSONObject frameAt(@Nullable JSONArray frames, long now) {
+        for (int i = 0; frames != null && i < frames.length(); i++) {
+            JSONObject frame = frames.optJSONObject(i);
+            if (frame != null && now < frame.optLong("until", Long.MAX_VALUE)) return frame;
+        }
+        return null;
+    }
+
+    /** "Uji 1,75 nga 3,5 L": shuma e pamjes dhe gotat e radhës brenda ditës së ushqimit të saj. */
+    static String waterText(JSONObject water, @Nullable JSONArray taps, String decimal) {
+        long from = water.optLong("from");
+        long until = water.optLong("until", Long.MAX_VALUE);
+        int added = 0;
+        for (int i = 0; taps != null && i < taps.length(); i++) {
+            JSONObject tap = taps.optJSONObject(i);
+            if (tap == null) continue;
+            long at = tap.optLong("at");
+            if (at >= from && at < until) added += tap.optInt("ml");
+        }
+        if (added == 0) return water.optString("text");
+        return water.optString("template").replace("{total}", litres(water.optInt("totalMl") + added, decimal));
+    }
+
+    /** Litrat si te matësi i Sot (`litres` te widget-state.ts): 1–2 shifra pas presjes, "0,25", "1,5", "3,0". */
+    static String litres(int ml, String decimal) {
+        BigDecimal value = BigDecimal.valueOf(ml).movePointLeft(3).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
+        if (value.scale() < 1) value = value.setScale(1, RoundingMode.UNNECESSARY);
+        return value.toPlainString().replace(".", decimal);
+    }
+}
