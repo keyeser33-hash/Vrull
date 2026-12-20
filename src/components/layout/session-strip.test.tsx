@@ -73,12 +73,22 @@ describe('rripi i seancës së hapur', () => {
     expect(within(link).getByText('30 min')).toBeInTheDocument()
   })
 
-  it.each(['/cilesimet', '/seanca', '/programi/editori/p1'])('%s: nuk del pa tab-bar', async (path) => {
+  // /seanca nuk është këtu: pa program aktiv faqja e seancës kthen te Sot (ku rripi del me të drejtë), dhe nën ngarkesë
+  // kjo ndodhte para kontrollit (CI e 0.53.0). Seanca është jashtë kornizës: prova më poshtë e kontrollon te rrugët.
+  it.each(['/cilesimet', '/programi/editori/p1'])('%s: nuk del pa tab-bar', async (path) => {
     await openSession('s-hidden')
     renderAt(path)
     await screen.findByRole('main').catch(() => null)
     await act(async () => {})
     expect(strip()).toBeNull()
+  })
+
+  it('/seanca dhe mbyllja janë jashtë kornizës, ndaj rripi nuk del atje', () => {
+    const screens = routes[0].children ?? []
+    const shell = screens.find((route) => route.path === '/')
+    const inShell = (shell?.children ?? []).map((route) => route.path)
+    expect(inShell.some((path) => path?.startsWith('seanca'))).toBe(false)
+    expect(screens.map((route) => route.path)).toEqual(expect.arrayContaining(['/seanca', '/seanca/mbyllja/:sessionId']))
   })
 
   it('zhduket kur seanca mbyllet', async () => {

@@ -301,7 +301,7 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 ## Vala 14 · Shtesat e konceptit (V155–V161)
 
-Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL. Skeleti: zonat `widget`, `warmup`, `year`, `coach` te `src/i18n/areas/` dhe rruga `progresi/viti/:year` me faqen bosh.
+Dega `claude/project-thread-4inqzg`, si PR, version 0.53.1 (SPEC §0.3v; 0.53.0 nuk doli, shih më poshtë), pa SQL. Skeleti: zonat `widget`, `warmup`, `year`, `coach` te `src/i18n/areas/` dhe rruga `progresi/viti/:year` me faqen bosh.
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
@@ -311,6 +311,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL
 | W14-D | Shënimi i trajnerit dhe medaljet | V158, V159 | `src/progress/coach-note.ts` (+ prova), `data/coach-note.ts` (+ prova; `sessionSummary` mbeti pa ndryshim), `progress/achievements.ts`, `routes/achievement-parts.tsx`, `routes/session-summary.tsx` (+ `session-summary-coach.test.tsx`), zonat `coach` dhe `achievements` | Bërë (PR #32); pamja në 390 px në OLED, Natë dhe Ditë, shqip dhe anglisht |
 | W14-E | Rregullimet e dizajnit | V160 | `routes/today.tsx` dhe karta e javës së parë, `routes/nutrition.tsx`, karta e ditës te Programi, zonat `today`, `foodday`, `programme` | Bërë (sot, ushqimi, programi) |
 | W14-F | Titujt në sentence case | V161 | `styles/globals.css`, `button-variants.ts`, klasat `uppercase` te ekranet, DESIGN.md, CLAUDE.md | Bërë |
+
+**0.53.0 nuk doli (20.12.2026):** nisja 50615016153 nga `main` c1127b3: prova e Android-it e gjelbër, por `npm test` te hapi i APK-së ra te `session-strip.test.tsx` ("/seanca: nuk del pa tab-bar"). Shkaku: pa program aktiv `/seanca` kthen te Sot, ku rripi del me të drejtë; nën ngarkesë kthimi ndodhte para kontrollit. Prova tani kontrollon që seanca është jashtë kornizës te rrugët. Del si 0.53.1, pa ndryshim në app.
 
 ## Vala 13 · Lëmimi i gjendjeve bosh (V154)
 
