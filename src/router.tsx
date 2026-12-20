@@ -72,6 +72,7 @@ const appScreens: RouteObject[] = [
       { path: 'progresi/trupi/matjet', ...screen(() => import('@/routes/body-shape'), (m) => m.BodyShapePage), ...tab('progress') },
       { path: 'progresi/historiku', ...screen(history, (m) => m.HistoryPage), ...tab('progress') },
       { path: 'progresi/historiku/:sessionId', ...screen(history, (m) => m.PastSessionPage), ...tab('progress') },
+      { path: 'progresi/viti/:year', ...screen(() => import('@/routes/year-review'), (m) => m.YearReviewPage), ...tab(null) },
       { path: 'progresi/rekordet', ...screen(() => import('@/routes/records'), (m) => m.RecordsPage), ...tab('progress') },
       { path: 'progresi/arritjet', ...screen(() => import('@/routes/achievements'), (m) => m.AchievementsPage), ...tab('progress') },
       { path: 'progresi/meso', ...screen(() => import('@/routes/learn'), (m) => m.LearnPage), ...tab('progress') },

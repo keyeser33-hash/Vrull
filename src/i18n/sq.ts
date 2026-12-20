@@ -46,6 +46,10 @@ import * as weather from './areas/weather'
 import * as watch from './areas/watch'
 import * as adminFoods from './areas/admin-foods'
 import * as musicLocal from './areas/music-local'
+import * as warmup from './areas/warmup'
+import * as year from './areas/year'
+import * as coach from './areas/coach'
+import * as widget from './areas/widget'
 import type { Messages, TranslationOf } from './translate'
 
 // Katalogu shqip: burimi i çelësave. Korniza dhe ekranet e v1 janë këtu (base, me anglishten te en.ts);
@@ -328,7 +332,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget }
 
 export const sq = {
   ...base,
@@ -380,6 +384,10 @@ export const sq = {
   ...watch.sq,
   ...adminFoods.sq,
   ...musicLocal.sq,
+  ...warmup.sq,
+  ...year.sq,
+  ...coach.sq,
+  ...widget.sq,
 } as const satisfies Messages
 
 /** Forma e çdo gjuhe tjetër: çdo çelës i shqipes, tekst ose shumës si te shqipja. */
