@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget-i "Vrull sot" (V155), i gjerë (nga 200 dp, deri 4 × 2): tekstet majtas, butonat djathtas. Tekstet vijnë nga
+     app-i (HomeWidgetProvider); këto janë vetëm për çastin para vizatimit të parë. -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:id="@+id/widget_buttons"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="12dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_action"
+            style="@style/VrullWidget.Button.Ember"
+            android:text="@string/widget_open" />
+
+        <TextView
+            android:id="@+id/widget_water_add"
+            style="@style/VrullWidget.Button.Key"
+            android:layout_marginTop="6dp"
+            android:text="@string/widget_water_add"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentStart="true"
+        android:layout_centerVertical="true"
+        android:layout_toStartOf="@id/widget_buttons"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_label"
+            style="@style/VrullWidget.Label"
+            android:text="@string/widget_home_label" />
+
+        <TextView
+            android:id="@+id/widget_title"
+            style="@style/VrullWidget.Title"
+            android:layout_marginTop="2dp"
+            android:text="@string/widget_open_app" />
+
+        <TextView
+            android:id="@+id/widget_protein"
+            style="@style/VrullWidget.Line"
+            android:layout_marginTop="4dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/widget_water"
+            style="@style/VrullWidget.Line"
+            android:layout_marginTop="1dp"
+            android:visibility="gone" />
+    </LinearLayout>
+</RelativeLayout>

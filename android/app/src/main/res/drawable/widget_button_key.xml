@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "+250 ml" te widget-i (V155): butoni dytësor, sipërfaqja e dytë e OLED. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/widget_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="22dp" />
+            <solid android:color="@color/widget_key" />
+        </shape>
+    </item>
+</ripple>

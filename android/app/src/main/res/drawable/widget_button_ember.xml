@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Butoni kryesor i widget-it (V155): prushi, i vetmi veprim në prush ("Fillo", "Vazhdo", "Hap"). -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/widget_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="22dp" />
+            <solid android:color="@color/widget_ember" />
+        </shape>
+    </item>
+</ripple>
