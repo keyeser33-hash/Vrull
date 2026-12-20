@@ -18,7 +18,7 @@ import {
   weekDates,
 } from './weekly-goals'
 
-// Arritjet (V43, SPEC §0.3c, V2-E2-21), pa UI dhe pa bazë: njëmbëdhjetë shenja me rregull të qartë, secila
+// Arritjet (V43, SPEC §0.3c, V2-E2-21; medaljet e seancave V159), pa UI dhe pa bazë: katërmbëdhjetë shenja me rregull të qartë, secila
 // jepet një herë. Për çdo arritje: kur u plotësua rregulli për herë të parë sipas historisë (data e
 // ngjarjes, jo "sot", që rillogaritja të japë gjithmonë të njëjtën datë) dhe sa mungon. Qëllimet e javës,
 // dita rezervë dhe vargu vijnë nga `weekly-goals.ts`; rekordet nga `sessionRecords` (vetëm me një e1RM të
@@ -26,14 +26,37 @@ import {
 // ndryshuar datën) është te `data/achievements.ts`.
 
 /** Çelësat e arritjeve, me radhën e SPEC-ut (forma e kolonës `key`: ^[a-z0-9_]{1,40}$). */
-export const ACHIEVEMENT_KEYS = ['first_session', 'first_record', 'full_week', 'streak_4', 'records_10', 'phase_1', 'sessions_25', 'food_7', 'water_7', 'programme', 'quiz_4'] as const
+export const ACHIEVEMENT_KEYS = [
+  'first_session',
+  'first_record',
+  'full_week',
+  'streak_4',
+  'records_10',
+  'phase_1',
+  'sessions_25',
+  'sessions_50',
+  'sessions_100',
+  'sessions_250',
+  'food_7',
+  'water_7',
+  'programme',
+  'quiz_4',
+] as const
 
 export type AchievementKey = (typeof ACHIEVEMENT_KEYS)[number]
 
 /** Javë rresht me qëllimin e stërvitjes. */
 export const STREAK_WEEKS = 4
 export const RECORDS_TARGET = 10
-export const SESSIONS_TARGET = 25
+/** Medaljet e seancave (V159): seancat e mbyllura që fiton secila. */
+export const SESSION_MEDALS = { sessions_25: 25, sessions_50: 50, sessions_100: 100, sessions_250: 250 } as const satisfies Partial<Record<AchievementKey, number>>
+
+export type SessionMedalKey = keyof typeof SESSION_MEDALS
+
+/** Numri i medaljes së seancave; null për arritjet e tjera. */
+export function sessionMedal(key: AchievementKey): number | null {
+  return key in SESSION_MEDALS ? SESSION_MEDALS[key as SessionMedalKey] : null
+}
 /** Ushqimi dhe uji: çdo ditë e javës. */
 export const ALL_WEEK = 7
 /** "E re": e fituar në kaq ditët e fundit, sot përfshirë. */
@@ -250,7 +273,7 @@ function acrossProgrammes(results: { id: string; result: ProgrammeResult['phase'
 
 // --- Të gjitha ---
 
-/** Gjendja e njëmbëdhjetë arritjeve sipas historisë, me radhën e `ACHIEVEMENT_KEYS`. */
+/** Gjendja e katërmbëdhjetë arritjeve sipas historisë, me radhën e `ACHIEVEMENT_KEYS`. */
 export function achievementStates(input: AchievementInput): AchievementState[] {
   const { today } = input
   const completed = input.sessions.filter((entry) => entry.status === 'completed').sort((a, b) => completedOrder(a).localeCompare(completedOrder(b)))
@@ -318,7 +341,10 @@ export function achievementStates(input: AchievementInput): AchievementState[] {
     streak_4: streakState,
     records_10: byCount('records_10', records, RECORDS_TARGET),
     phase_1: { key: 'phase_1', ...phase },
-    sessions_25: byCount('sessions_25', completed, SESSIONS_TARGET),
+    sessions_25: byCount('sessions_25', completed, SESSION_MEDALS.sessions_25),
+    sessions_50: byCount('sessions_50', completed, SESSION_MEDALS.sessions_50),
+    sessions_100: byCount('sessions_100', completed, SESSION_MEDALS.sessions_100),
+    sessions_250: byCount('sessions_250', completed, SESSION_MEDALS.sessions_250),
     food_7: { key: 'food_7', ...foodWeek },
     water_7: { key: 'water_7', ...waterWeek },
     programme: { key: 'programme', ...programme },
