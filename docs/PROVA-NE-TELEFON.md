@@ -84,3 +84,14 @@ Para instalimit: `vrull-0.28-lista.sql` te Supabase › SQL Editor (pa të, ushq
 - [ ] Prekja e "Tavë kosi": receta me përbërësit, "vlerësim" dhe burimi me lidhje; çipi "4" i fikur.
 - [ ] "+" te "Byrek me spinaq": te dita del "1 copë", 264 kcal.
 
+## 10. Widget-i "Vrull sot" (0.53.0, 3 min)
+
+Emulatori provon pamjen që app-i i jep telefonit, "+250 ml" në radhë dhe hapjen nga widget-i; vetë widget-in në ekranin kryesor e sheh vetëm telefoni.
+
+- [ ] Mbaj gishtin mbi ekranin kryesor › Widget-et › Vrull: "Vrull sot" del me shembullin (stërvitja, proteina, uji, "Fillo", "+250 ml"). Shtoje: zë 4 × 2.
+- [ ] Në ditë stërvitjeje: emri i ditës me orën, "Proteina: mbeten … g", "Uji … nga … L", butoni "Fillo" në prush. Në ditë pushimi "Ditë pushimi" dhe "Hap".
+- [ ] Mbyll app-in (hiqe nga lista e app-eve të fundit), prek "+250 ml" dy herë: uji rritet menjëherë me 0,5 L. Hap app-in: te Sot uji ka dy gota me orën e prekjeve, jo katër.
+- [ ] "Fillo" me app-in të mbyllur: hapet seanca e stërvitjes së sotme. Pas mbylljes së saj widget-i thotë "U krye për sot" (brenda pak sekondave pasi del nga app-i).
+- [ ] Ngushtoje në 2 × 2: tekstet dhe dy butonat ("Fillo", "+250") mbeten të lexueshëm, pa u prerë butonat.
+- [ ] Ndërro gjuhën te Cilësimet › Pamja në anglisht: widget-i thotë "Vrull today" dhe "Start" pasi del nga app-i.
+- [ ] Të nesërmen në mëngjes, pa e hapur app-in: widget-i tregon ditën e re (stërvitja ose pushimi, proteina e plotë, uji 0,0).

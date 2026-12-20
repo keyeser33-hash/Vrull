@@ -108,6 +108,19 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/vrull" />
             </intent-filter>
         </service>
+        <!-- Widget-i "Vrull sot" (V155): AppWidgetProvider-i vizaton nga pamja e ruajtur dhe merr "+250 ml" (broadcast i qartë,
+             edhe me procesin e vrarë); butoni kryesor hap MainActivity me "al.traininghub.app.widget.OPEN" (HomeWidgetPlugin). -->
+        <receiver
+            android:name=".HomeWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_home_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_home_info" />
+        </receiver>
         <!-- Skaneri i barkodit i Google Play Services (scan(), pa leje kamere); moduli shkarkohet me instalimin. -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
     </application>

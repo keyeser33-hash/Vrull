@@ -29,6 +29,12 @@ export const nativeRestAlarm: RestAlarm = {
   },
 }
 
+/**
+ * Zgjedhja te fleta "Njoftimi i pushimit" ('allowed' | 'declined'), vetëm në telefon: Sot dhe widget-i (V155) e lexojnë
+ * para se të nisin stërvitjen; pa të, fleta del te Sot para kërkesës së lejes.
+ */
+export const REST_CHOICE_KEY = 'rest-notify-choice'
+
 /** Lejet e timer-it, të kërkuara në stërvitjen e parë (SPEC §3a): njoftimet, pastaj alarmet e sakta. */
 export async function prepareRestNotifications() {
   if (!Capacitor.isNativePlatform()) return

@@ -19,6 +19,7 @@ import { APP_NAME } from '@/lib/app-name'
 import { useHealthRationale } from '@/lib/health-rationale'
 import { useReminderOpen } from '@/lib/reminder-open'
 import { useSessionNotification } from '@/lib/session-notification-hook'
+import { useHomeWidget } from '@/widget/use-home-widget'
 
 const onboardingPath = (pathname: string) => pathname === '/fillimi' || pathname.startsWith('/fillimi/')
 
@@ -37,6 +38,8 @@ export function AppGate() {
   useSessionNotification(phase === 'ready')
   useReminderOpen(phase === 'ready')
   useHealthRationale(phase === 'ready')
+  // Widget-i "Vrull sot" (V155): këtu, jo te korniza, që të rifreskohet edhe te seanca dhe para hapave të parë.
+  useHomeWidget(phase)
 
   switch (phase) {
     case 'loading':

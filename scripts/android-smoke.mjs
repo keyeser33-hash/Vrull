@@ -429,6 +429,27 @@ function sessionPrefs() {
   return { queue: value('queue') ?? [], rest: value('rest') }
 }
 
+/** SharedPreferences "vrull_widget" e widget-it "Vrull sot" (HomeWidgetProvider.java, V155). */
+function widgetPrefs() {
+  let xml = ''
+  try {
+    xml = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/vrull_widget.xml')
+  } catch {
+    return { queue: [], snapshot: null }
+  }
+  const value = (name) => {
+    const raw = xml.match(new RegExp(`<string name="${name}">([\\s\\S]*?)</string>`))?.[1]
+    if (!raw) return null
+    const text = raw.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    try {
+      return JSON.parse(text)
+    } catch {
+      return null
+    }
+  }
+  return { queue: value('queue') ?? [], snapshot: value('snapshot') }
+}
+
 /** SharedPreferences "vrull_reminders" e rikujtuesve të zgjuar (ReminderNotifier.java). */
 function reminderPrefs() {
   let xml = ''
@@ -1699,6 +1720,48 @@ try {
   } catch {
     // Pa PIN.
   }
+
+  // E2. Widget-i "Vrull sot" (V155): pamja që app-i i jep telefonit, një "+250 ml" i radhës (si e ruan widget-i me
+  // procesin e vrarë) që zbatohet një herë kur app-i hapet, dhe butoni i widget-it që hap app-in. Vizatimi i vetë
+  // widget-it në ekranin kryesor kontrollohet në telefon (docs/PROVA-NE-TELEFON.md): emulatori nuk e shton dot vetë.
+  await section('widget', 'Widget-i: pamja, gota në radhë dhe hapja', async () => {
+    page?.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    const tapAt = Date.now() - 60_000
+    const queue = JSON.stringify([{ id: 'prova-widget', ml: 250, at: tapAt }]).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    const local = join(outDir, 'vrull_widget.xml')
+    writeFileSync(local, `<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <string name="queue">${queue}</string>\n</map>\n`)
+    adb('push', local, '/data/local/tmp/vrull_widget.xml')
+    adb('shell', 'run-as', PKG, 'mkdir', '-p', 'shared_prefs')
+    adb('shell', 'run-as', PKG, 'cp', '/data/local/tmp/vrull_widget.xml', 'shared_prefs/vrull_widget.xml')
+    page = await open()
+    await waitForPath(page, '/')
+    const prefs = await waitFor(() => {
+      const value = widgetPrefs()
+      return value.queue.length === 0 && value.snapshot?.version === 1 ? value : null
+    }, 'pamja e widget-it pa gotën e radhës', 30_000)
+    const frame = prefs.snapshot.frames[0]
+    check('widget-i: pamja shqip nga app-i', prefs.snapshot.label === 'Vrull sot' && typeof frame?.title === 'string' && frame.title.length > 0, frame?.title)
+    const { water_logs: water } = await readDb(page, ['water_logs'])
+    const glasses = water.filter((row) => !row.deleted_at && row.logged_at === new Date(tapAt).toISOString())
+    check('widget-i: "+250 ml" i radhës zbatohet një herë, me orën e prekjes', glasses.length === 1 && Number(glasses[0].ml) === 250, JSON.stringify(glasses.map((row) => row.ml)))
+    check('widget-i: uji i pamjes e ka gotën', (frame?.water?.totalMl ?? 0) >= 250, JSON.stringify(frame?.water ?? null))
+    // Rihapja nuk e zbaton gotën sërish (regjistri i zbatimeve në telefon).
+    page.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    page = await open()
+    await waitForPath(page, '/')
+    await sleep(4000)
+    const again = (await readDb(page, ['water_logs'])).water_logs.filter((row) => !row.deleted_at && row.logged_at === new Date(tapAt).toISOString())
+    check('widget-i: rihapja nuk e shton gotën dy herë', again.length === 1, String(again.length))
+    // Butoni "Hap" i widget-it: intent-i i widget-it te MainActivity çon te Sot nga çdo faqe.
+    await click(page, 'a[href="/progresi"]')
+    await waitForPath(page, '/progresi')
+    adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`, '-a', 'al.traininghub.app.widget.OPEN', '--es', 'vrull.widget.action', 'open')
+    await waitForPath(page, '/', 20_000)
+    check('widget-i: "Hap" çon te Sot', true)
+    screenshot('widget-sot')
+  })
 
   // ==== F. Instalim i ri (një mik): hyrja në gjuhën e telefonit, hapat e parë me gjuhën ====
   // D10. Kutia e AI-së dhe vakti i shpejtë (V2-E2-13, V2-E2-16): tastiera te kutia, drafti dhe regjistrimi,

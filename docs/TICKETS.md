@@ -305,7 +305,7 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.53.0 (SPEC §0.3v), pa SQL
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W14-A | Widget-i "Vrull sot" | V155 | `src/widget/` (+ prova), `lib/home-widget.ts`, `HomeWidgetProvider.java`, `HomeWidgetPlugin.java`, `res/layout|xml` e widget-it, `AndroidManifest.xml`, `MainActivity.java`, `components/layout/app-shell.tsx` (vetëm thirrja), zona `widget` | Në punë |
+| W14-A | Widget-i "Vrull sot" | V155 | `src/widget/` (+ prova), `lib/home-widget.ts`, `HomeWidgetProvider.java`, `HomeWidgetPlugin.java`, `HomeWidgetState.java`, `res/layout|xml|drawable` e widget-it, `AndroidManifest.xml`, `MainActivity.java`, `routes/gate.tsx` (vetëm thirrja), `REST_CHOICE_KEY` te `lib/rest-alarm.ts`, pjesa `widget` e provës së Android-it, zona `widget` | Dega `claude/project-thread-7uat5v`, si PR |
 | W14-B | Ngrohja | V156 | `src/program/warmup.ts` (+ prova), komponenti i seancës për rreshtin dhe fletën, zona `warmup` | Në punë |
 | W14-C | Viti yt në Vrull | V157 | `src/progress/year-review.ts` (+ prova), `data/year-review.ts`, `routes/year-review.tsx` (+ prova), `today/stories.ts`, `routes/today-stories.tsx`, rreshti te `routes/progress.tsx`, zona `year` | Në punë |
 | W14-D | Shënimi i trajnerit dhe medaljet | V158, V159 | `src/progress/coach-note.ts` (+ prova), `progress/achievements.ts`, `routes/session-summary.tsx`, `data/training.ts` (`sessionSummary`), zonat `coach` dhe `achievements` | Në punë |
