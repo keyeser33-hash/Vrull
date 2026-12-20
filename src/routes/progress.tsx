@@ -28,6 +28,7 @@ import { summaryTitle, weekRangeText } from './week-format'
 import { HealthSection } from './progress-health'
 import { HabitsRow } from './progress-habits'
 import { MonthReportRow } from './progress-month'
+import { YearReviewRow } from './year-review-row'
 import { StrengthNormsSection } from './progress-strength-norms'
 
 // Progresi (V2-E1-05; pamja e 0.23, SPEC §0.3c, bordi "Progresi"): tab-et Trupi · Përmbledhja ·
@@ -93,6 +94,7 @@ export function ProgressPage() {
       <ProgressHeader active="summary" />
       <ThisWeek />
       <WeekLink />
+      <YearReviewRow />
       <TrainingSections />
       <WeightSection view={view} />
       <TrainingExtras />
