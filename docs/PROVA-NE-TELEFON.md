@@ -109,3 +109,14 @@ Emulatori provon nisjen me sesion të skaduar dhe server të ndalur; këtu shihe
 ## 12. Shkurtoret te ikona (0.60.0, 1 min)
 
 - [ ] Mbaj shtypur ikonën e Vrullit: dalin Fillo stërvitjen, Shto ushqim, Shëno peshën dhe Foto progresi, me ikonat e tyre. Me një stërvitje të hapur, dil me Home dhe prek "Shëno peshën": hapet matja, dhe butoni mbrapa kthen te seanca, te i njëjti set.
+
+## 13. Kamera e fotove me hijen (0.60.0, 3 min)
+
+Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi trupin, pasqyra dhe dridhja shihen vetëm në telefon.
+
+- [ ] Progresi › Fotot, prek foton "Para" të një dite më të hershme › "Bëj foto të re sot": kamera hapet brenda app-it, hija e asaj fotoje del mbi pamjen me datën e saj dhe një prekje te "Hija" e fik.
+- [ ] Mbështete telefonin, zgjidh 10 s dhe shko te vendi: numri lexohet nga dy metra, ekrani nuk fiket, dhe telefoni dridhet kur fotoja merret.
+- [ ] "Ruaje": fotoja te faqja e fotove ka pikërisht atë që tregonte korniza, dhe kamera kalon te "Anash". Pas të tria pozave kamera mbyllet.
+- [ ] "Ndërro kamerën": e përparmja tregon si në pasqyrë, por fotoja e ruajtur nuk është e kthyer (një shkrim në mur lexohet drejt).
+- [ ] Shtyp Home gjatë numërimit dhe kthehu: numërimi është anuluar, kamera hapet sërish, dhe drita e saj ishte e fikur sa kohë app-i ishte në sfond.
+- [ ] Hiqe lejen e kamerës te cilësimet e telefonit dhe hape përsëri: ekrani e thotë, "Zgjidh nga galeria" është butoni kryesor, dhe dritarja e lejes nuk hapet pa pushim. Jepe lejen dhe kthehu: kamera hapet vetë.

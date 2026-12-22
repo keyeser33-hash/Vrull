@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
@@ -6,40 +6,21 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { photos, useLocalQuery } from '@/data/app-data'
-import { localDate } from '@/lib/calendar'
 import { type Pose, POSES, type PhotoDay, type PhotoRef } from '@/data/photos'
 import type { Format } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
-import { compressPhoto } from '@/lib/image'
 import { cn } from '@/lib/cn'
 import { comparablePoses } from '@/progress/photo-compare'
+import { PhotoCameraScreen } from './photo-camera'
+import { usePhotoUrl } from './use-photo-url'
 
 // Fotot e progresit (SPEC §8, TH-12; në Vrull me V2-E1-16b): para, anash, mbrapa. Pozat bosh hapin
-// kamerën; një foto e bërë hapet në fletë (?foto=id) me "Bëj foto të re sot" dhe "Fshi foton".
-// Kompresimi bëhet në telefon. Tekstet: 'photos.*'. Mbi foto, emri i pozës është në `on-ink` mbi
-// `scrim`, që të lexohet mbi çdo foto dhe në çdo temë.
+// kamerën me hijen (?kamera=<poza>, V192: `photo-camera.tsx`); një foto e bërë hapet në fletë (?foto=id) me
+// "Bëj foto të re sot", që hap të njëjtën kamerë, dhe "Fshi foton". Tekstet: 'photos.*'. Mbi foto, emri i
+// pozës është në `on-ink` mbi `scrim`, që të lexohet mbi çdo foto dhe në çdo temë.
 
 /** "8 nëntor" / "8 November"; me ditën e javës te titujt e ditëve. */
 const dayText = (fmt: Format, date: string, weekday = false) => fmt.date(new Date(`${date}T12:00:00`), { weekday })
-
-function usePhotoUrl(photo: PhotoRef | undefined) {
-  const [state, setState] = useState<{ id: string; url: string | null } | null>(null)
-  useEffect(() => {
-    if (!photo) return
-    let cancelled = false
-    let created: string | null = null
-    void photos.data(photo).then((data) => {
-      if (cancelled) return
-      created = data ? URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })) : null
-      setState({ id: photo.id, url: created })
-    })
-    return () => {
-      cancelled = true
-      if (created) URL.revokeObjectURL(created)
-    }
-  }, [photo])
-  return photo && state?.id === photo.id ? state.url : undefined
-}
 
 function Thumb({ photo, className }: { photo: PhotoRef; className?: string }) {
   const { t } = useI18n()
@@ -47,43 +28,6 @@ function Thumb({ photo, className }: { photo: PhotoRef; className?: string }) {
   if (url === undefined) return <span aria-hidden className={cn('block bg-surface-2', className)} />
   if (url === null) return <span className={cn('flex items-center justify-center p-2 text-center type-caption text-muted-foreground', className)}>{t('photos.waiting')}</span>
   return <img src={url} alt="" className={cn('object-cover', className)} />
-}
-
-/** Butoni që hap kamerën (ose galerinë) dhe ruan foton e kompresuar për sot. */
-function CaptureButton({ pose, className, children, onSaved }: { pose: Pose; className?: string; children: React.ReactNode; onSaved?: () => void }) {
-  const { t } = useI18n()
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  return (
-    <>
-      <label className={cn('cursor-pointer', busy && 'pointer-events-none opacity-60', className)}>
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="sr-only"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (!file) return
-            setBusy(true)
-            setFailed(false)
-            void compressPhoto(file)
-              .then((compressed) => photos.add({ date: localDate(new Date()), pose, ...compressed }))
-              .then(() => onSaved?.())
-              .catch(() => setFailed(true))
-              .finally(() => setBusy(false))
-          }}
-        />
-        {busy ? <span className="type-caption">{t('photos.saving')}</span> : children}
-      </label>
-      {failed ? (
-        <p role="alert" className="type-caption text-danger">
-          {t('photos.saveFailed')}
-        </p>
-      ) : null}
-    </>
-  )
 }
 
 /**
@@ -114,14 +58,16 @@ function PhotoSection() {
               <span className="absolute inset-x-0 bottom-0 bg-scrim px-2 py-1 text-left text-xs leading-4 font-semibold text-on-ink">{label}</span>
             </button>
           ) : (
-            <CaptureButton
+            <button
               key={pose}
-              pose={pose}
-              className="flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-subtle type-caption text-muted-foreground hover:bg-surface"
+              type="button"
+              aria-label={t('photoCamera.open', { pose: label })}
+              onClick={() => setParams({ kamera: pose })}
+              className="flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-subtle type-caption text-muted-foreground hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
             >
               <Icon name="shto" size={22} />
               <span>{label}</span>
-            </CaptureButton>
+            </button>
           )
         })}
       </div>
@@ -139,6 +85,7 @@ export function PhotosPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   if (!timeline) return <h1 className="sr-only">{t('photos.title')}</h1>
+  const cameraPose = POSES.find((pose) => pose === params.get('kamera'))
   const opened = timeline.flatMap((day) => Object.values(day.photos)).find((photo) => photo?.id === params.get('foto'))
   return (
     <div className="flex flex-col gap-5">
@@ -176,12 +123,20 @@ export function PhotosPage() {
           </div>
         </section>
       ))}
-      {opened ? <PhotoViewer photo={opened} onClose={() => navigate(-1)} /> : null}
+      {opened ? (
+        <PhotoViewer
+          photo={opened}
+          // Kamera zë vendin e fletës te historia: butoni mbrapa kthen te fotot, jo te një foto që mund të jetë zëvendësuar.
+          onRetake={() => setParams({ kamera: opened.pose }, { replace: true })}
+          onClose={() => navigate(-1)}
+        />
+      ) : null}
+      {cameraPose ? <PhotoCameraScreen pose={cameraPose} timeline={timeline} /> : null}
     </div>
   )
 }
 
-function PhotoViewer({ photo, onClose }: { photo: PhotoRef; onClose: () => void }) {
+function PhotoViewer({ photo, onRetake, onClose }: { photo: PhotoRef; onRetake: () => void; onClose: () => void }) {
   const { t, fmt } = useI18n()
   const [confirm, setConfirm] = useState(false)
   return (
@@ -189,9 +144,9 @@ function PhotoViewer({ photo, onClose }: { photo: PhotoRef; onClose: () => void 
       <div className="flex justify-center overflow-hidden rounded-lg bg-surface-2">
         <Thumb photo={photo} className="max-h-[56dvh] w-full object-contain" />
       </div>
-      <CaptureButton pose={photo.pose} onSaved={onClose} className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+      <Button variant="outline" size="lg" onClick={onRetake}>
         {t('photos.retake')}
-      </CaptureButton>
+      </Button>
       {confirm ? (
         <div role="alert" className="flex flex-col gap-2 rounded-md border border-danger p-3">
           <p className="type-body">{t('photos.deleteText')}</p>

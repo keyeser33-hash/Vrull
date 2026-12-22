@@ -130,16 +130,22 @@ describe('Progresi', () => {
     expect(await screen.findByText('No change since 1 October')).toBeInTheDocument()
   })
 
-  it('fotot (te faqja e fotove): poza bosh ruan foton e sotme; foto hapet në fletë dhe fshihet', async () => {
+  it('fotot (te faqja e fotove): poza bosh hap kamerën, galeria ruan foton e sotme; foto hapet në fletë dhe fshihet', async () => {
     const user = userEvent.setup()
-    await renderAt('/progresi/fotot')
+    const router = await renderAt('/progresi/fotot')
     const section = await screen.findByRole('region', { name: 'Fotot e progresit' })
     // F8: titulli del një herë, te kreu; seksioni nuk e përsërit si titull.
     expect(screen.getAllByText('Fotot e progresit')).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1, name: 'Fotot e progresit' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: 'Fotot e progresit' })).not.toBeInTheDocument()
-    const input = within(section).getByText('Para').closest('label')!.querySelector('input')!
-    await user.upload(input, new File(['x'], 'foto.jpg', { type: 'image/jpeg' }))
+    // jsdom s'ka kamerë: mbetet galeria (provat e kamerës: photo-camera.test.tsx).
+    await user.click(within(section).getByRole('button', { name: 'Para: bëj foto' }))
+    const camera = await screen.findByRole('dialog', { name: 'Kamera e fotove' })
+    await user.upload(await within(camera).findByLabelText('Zgjidh nga galeria'), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }))
+    await user.click(await within(camera).findByRole('button', { name: 'Ruaje' }))
+    // Kamera kaloi te poza tjetër pa foto sot; butoni mbrapa kthen te fotot.
+    await waitFor(() => expect(router.state.location.search).toBe('?kamera=side'))
+    await act(() => router.navigate(-1))
     const photo = await within(section).findByRole('button', { name: /^Para, / })
     // Imazhi është dekorativ (alt bosh): emri vjen nga butoni.
     await waitFor(() => expect(photo.querySelector('img')).toHaveAttribute('src', 'blob:foto'))
@@ -148,9 +154,8 @@ describe('Progresi', () => {
     const viewer = screen.getByRole('dialog', { name: /^Para · / })
     await user.click(within(viewer).getByRole('button', { name: 'Fshi foton' }))
     await user.click(within(viewer).getByRole('button', { name: 'Po, fshije' }))
-    // "Para" del edhe si etiketë mbi foto: pritet që butoni i fotos të ikë, pastaj del poza bosh.
-    await waitFor(() => expect(within(section).queryByRole('button', { name: /^Para, / })).not.toBeInTheDocument())
-    expect(within(section).getByText('Para').closest('label')).not.toBeNull()
+    expect(await within(section).findByRole('button', { name: 'Para: bëj foto' })).toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: /^Para, / })).not.toBeInTheDocument()
     expect(await data.store.all('progress_photos')).toEqual([])
   })
 
@@ -173,7 +178,12 @@ describe('Progresi', () => {
 
     const section = await screen.findByRole('region', { name: 'Progress photos' })
     expect(section).toHaveTextContent('Same place and light every time, so the change shows.')
-    await user.upload(within(section).getByText('Front').closest('label')!.querySelector('input')!, new File(['x'], 'foto.jpg', { type: 'image/jpeg' }))
+    await user.click(within(section).getByRole('button', { name: 'Front: take a photo' }))
+    const camera = await screen.findByRole('dialog', { name: 'Photo camera' })
+    await user.upload(await within(camera).findByLabelText('Choose from gallery'), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }))
+    await user.click(await within(camera).findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?kamera=side'))
+    await act(() => router.navigate(-1))
     const photo = await within(section).findByRole('button', { name: /^Front, \d+ [A-Z][a-z]+$/ })
     expect(section).toHaveTextContent(/Latest: \d+ [A-Z][a-z]+\./)
     await user.click(photo)

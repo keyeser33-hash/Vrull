@@ -1417,8 +1417,9 @@ try {
     screenshot('seanca-seti-nga-njoftimi')
   })
 
-  // D5. Videot e formës (V2-E1-13): leja CAMERA te prekja e parë, kamera virtuale, regjistrimi pa internet.
-  await section('kamera', 'Videot e formës', async () => {
+  // D5. Videot e formës (V2-E1-13): leja CAMERA te prekja e parë, kamera virtuale, regjistrimi pa internet; pastaj
+  // kamera e fotove të progresit (V192) me të njëjtën leje.
+  await section('kamera', 'Videot e formës dhe fotot e progresit', async () => {
     await openSession(page)
     report.mp4 = await page.evaluate(`({ avc1: MediaRecorder.isTypeSupported('video/mp4;codecs=avc1'), mp4: MediaRecorder.isTypeSupported('video/mp4'), webm: MediaRecorder.isTypeSupported('video/webm') })`)
     info("MediaRecorder.isTypeSupported('video/mp4;codecs=avc1') në WebView-in e emulatorit", report.mp4)
@@ -1468,6 +1469,43 @@ try {
     screenshot('kamera-pas-home')
     await clickButton(page, 'Mbyll kamerën')
     await waitFor(() => page.evaluate(`!document.querySelector('[role=dialog] video')`), 'kamera e mbyllur')
+
+    // Kamera e fotove (V192): emulatori ka vetëm kamerën e pasme. Kohëmatësi nis te 0 s; fotoja "Para" e v1 është e
+    // sotme, ndaj e reja e zëvendëson. Data vjen nga telefoni, jo nga makina e provës.
+    const today = await page.evaluate(`(() => { const now = new Date(); return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-') })()`)
+    const frontToday = async () => {
+      const data = await readDb(page, ['progress_photos', '_photo_files'])
+      const row = data.progress_photos.find((photo) => photo.date === today && photo.pose === 'front' && !photo.deleted_at)
+      return row ? { ...row, file: data._photo_files.find((file) => file.id === row.id)?.data?.bytes ?? 0 } : null
+    }
+    const photoBefore = await frontToday()
+    await page.evaluate(`location.assign('/progresi/fotot?kamera=front')`)
+    await waitForText(page, 'Kamera e fotove')
+    await waitFor(cameraLive, 'pamja e kamerës së fotove', 30_000)
+    screenshot('kamera-fotot')
+    await waitFor(() => page.evaluate(`${buttonExpression('Bëj foton')}?.disabled === false`), 'butoni "Bëj foton" gati', 20_000)
+    await clickButton(page, 'Bëj foton')
+    await waitFor(() => hasButton(page, 'Ruaje'), 'fotoja e marrë')
+    screenshot('kamera-fotot-shikimi')
+    await clickButton(page, 'Ruaje')
+    const photoToday = await waitFor(async () => {
+      const row = await frontToday()
+      return row && row.id !== photoBefore?.id && row.file > 0 ? row : null
+    }, 'fotoja e sotme në telefon', 30_000)
+    check('fotot: kamera e progresit e ruan foton 3:4 për sot', Math.abs(photoToday.width / photoToday.height - 3 / 4) < 0.01, `${photoToday.width} × ${photoToday.height}, ${photoToday.file} B`)
+    await waitFor(() => page.evaluate(`new URLSearchParams(location.search).get('kamera') !== 'front'`), 'poza tjetër pas ruajtjes')
+    // Ngarkimi i drejtpërdrejtë: faqja e fotove lexon nga baza, pa gjendjen e kamerës.
+    await page.evaluate(`location.assign('/progresi/fotot')`)
+    const [, month, day] = today.split('-').map(Number)
+    const todayText = `${day} ${['janar', 'shkurt', 'mars', 'prill', 'maj', 'qershor', 'korrik', 'gusht', 'shtator', 'tetor', 'nëntor', 'dhjetor'][month - 1]}`
+    await waitFor(
+      () => page.evaluate(`(() => { const image = document.querySelector('button[aria-label="Para, ${todayText}"] img'); return location.search === '' && !document.querySelector('[role=dialog]') && !!image && image.complete && image.naturalWidth > 0 && image.naturalWidth < image.naturalHeight })()`),
+      `fotoja "Para, ${todayText}" te faqja e fotove`,
+      20_000,
+    )
+    check('fotot: faqja e fotove e tregon foton e sotme', true)
+    screenshot('fotot-pas-kameras')
+    await goHome(page)
   })
 
   // D6. Muzika (V2-E1-12): leja "Qasja te njoftimet" dhe, me app-in e provës, mini-player-i dhe rreshti i
