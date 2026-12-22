@@ -42,7 +42,11 @@ export interface OrderChange {
 }
 
 async function change(store: LocalStore, { sessionId, workout, slotId }: OrderChange, next: (order: SessionOrder, slotId: string) => SessionOrder) {
-  const order = next(await sessionOrder(store, sessionId, workout), slotId)
+  await writeOrder(store, { sessionId, workout }, next(await sessionOrder(store, sessionId, workout), slotId))
+}
+
+/** E gjithë radha e seancës njëherësh (V181). */
+export async function writeOrder(store: LocalStore, { sessionId, workout }: { sessionId: string; workout: string }, order: SessionOrder) {
   const value: StoredOrder = { sessionId, workout, ...order }
   await store.writeDevice(SESSION_ORDER_KEY, value)
 }

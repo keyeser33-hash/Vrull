@@ -18,6 +18,7 @@ import { naturalId } from './natural-id'
 import { lightenWeights } from '@/readiness/lighter-session'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
 import { lighterFirstSession } from './welcome-back'
+import { lightFor, sessionAdapt } from './session-adapt'
 import { sessionSwaps } from './session-swap'
 
 // Peshat e javës (V23) mbi bazën lokale: propozimi i §7 për javën që shqyrtohet dhe vendimi i
@@ -110,15 +111,19 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
   }))
   const swaps = await sessionSwaps(store, { sessionId: open.id, workout: workoutKey(loaded.pointer), planned: planned.slots, sets })
   if (Object.keys(swaps).length === 0) return rows
+  // "Përshtate për sot" (V181): pesha propozohet për intervalin e sotëm, jo për 3–5 përsëritjet e programit.
+  const adapt = await sessionAdapt(store, { sessionId: open.id, workout: workoutKey(loaded.pointer) })
   const history = read.proposalHistory
   return planned.slots.flatMap((slot): WeekWeightRow[] => {
     const exerciseId = swaps[slot.slotId]
     const exercise = exerciseId ? loaded.exercises[exerciseId] : undefined
     if (!exercise) return rows.filter((row) => row.slotId === slot.slotId)
     if (exercise.tracking !== 'weight_reps') return []
+    const light = lightFor(adapt, slot.slotId, exerciseId)
+    const target = light ? lightTarget(light) : slot.target
     const proposal = weightFor({
       exerciseId,
-      target: slot.target,
+      target,
       exercise,
       history,
       now: store.now(),
@@ -132,7 +137,7 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
         dayNumber: planned.dayNumber,
         exerciseId,
         sets: slot.sets,
-        target: slot.target,
+        target,
         previousKg: lastWeight(history, exerciseId),
         sameRange: true,
         proposal,

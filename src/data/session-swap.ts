@@ -25,7 +25,7 @@ function parse(raw: unknown): StoredSwaps | null {
 }
 
 /** Ndërrimet e ruajtura për këtë seancë dhe stërvitje, ose bosh. */
-async function storedFor(store: LocalStore, sessionId: string, workout: string): Promise<Record<string, string>> {
+export async function storedSwaps(store: LocalStore, sessionId: string, workout: string): Promise<Record<string, string>> {
   const stored = parse(await store.readDevice(SESSION_SWAPS_KEY))
   return stored && stored.sessionId === sessionId && stored.workout === workout ? stored.slots : {}
 }
@@ -45,7 +45,11 @@ export interface SwapsInput {
  * vendos për slotin e saj ("Kthe" e mban ushtrimin e programit); slotet e tjera njihen nga seti i fundit.
  */
 export async function sessionSwaps(store: LocalStore, input: SwapsInput): Promise<Record<string, string>> {
-  const stored = await storedFor(store, input.sessionId, input.workout)
+  return swapsFrom(await storedSwaps(store, input.sessionId, input.workout), input)
+}
+
+/** Si `sessionSwaps`, me vlerën e telefonit të dhënë (përshtatja e sotme e lexon pa ndërrimet e veta, V181). */
+export function swapsFrom(stored: Record<string, string>, input: Pick<SwapsInput, 'planned' | 'sets'>): Record<string, string> {
   const last = new Map<string, { exerciseId: string; loggedAt: string }>()
   for (const set of input.sets) {
     if (set.slotId === null) continue
@@ -62,8 +66,13 @@ export async function sessionSwaps(store: LocalStore, input: SwapsInput): Promis
 
 /** "Vetëm sot": ushtrimi i slotit për seancën e hapur. Ndërrimet e një seance tjetër largohen. */
 export async function swapToday(store: LocalStore, change: { sessionId: string; workout: string; slotId: string; exerciseId: string }) {
-  const slots = await storedFor(store, change.sessionId, change.workout)
-  const value: StoredSwaps = { sessionId: change.sessionId, workout: change.workout, slots: { ...slots, [change.slotId]: change.exerciseId } }
+  const slots = await storedSwaps(store, change.sessionId, change.workout)
+  await writeSwaps(store, change, { ...slots, [change.slotId]: change.exerciseId })
+}
+
+/** Të gjitha ndërrimet e seancës njëherësh (V181). */
+export async function writeSwaps(store: LocalStore, { sessionId, workout }: { sessionId: string; workout: string }, slots: Record<string, string>) {
+  const value: StoredSwaps = { sessionId, workout, slots }
   await store.writeDevice(SESSION_SWAPS_KEY, value)
 }
 

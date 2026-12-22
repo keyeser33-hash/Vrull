@@ -31,7 +31,8 @@ import { numberOrNull } from '@/lib/number'
 import { type CloseSession, type CloseSet, compareVolume, type VolumeComparison, workoutOrdinal } from '@/progress/close-stats'
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
-import { applyOrder, sessionOrder } from './session-order'
+import { applyAdapt, sessionAdapt, type SessionAdapt } from './session-adapt'
+import { applyOrder, sessionOrder, type SessionOrder } from './session-order'
 import { sessionSwaps, swapToday } from './session-swap'
 import { trainingSaved } from './training-saved'
 
@@ -413,6 +414,36 @@ export async function plannedWorkoutMinutes(store: LocalStore): Promise<number |
   return minutes > 0 ? minutes : null
 }
 
+const NO_ORDER: SessionOrder = { later: [], dropped: [] }
+
+/** Setet e bëra të çdo sloti. */
+export function setsBySlot(sets: readonly { slotId: string | null }[]): Map<string, number> {
+  const done = new Map<string, number>()
+  for (const set of sets) if (set.slotId !== null) done.set(set.slotId, (done.get(set.slotId) ?? 0) + 1)
+  return done
+}
+
+export interface TodayLayers {
+  swaps: Record<string, string>
+  lighter: boolean
+  adapt: SessionAdapt | null
+  order: SessionOrder
+  done: ReadonlyMap<string, number>
+}
+
+/**
+ * Stërvitja e sotme mbi planin e programit, në vendin e vetëm ku vendoset, që Sot, njoftimi i seancës dhe seanca të
+ * thonë të njëjtën gjë: "Vetëm sot" (V111), "Seanca më e lehtë" (V50), "Përshtate për sot" (V181), pastaj "Më vonë" dhe
+ * "Jo sot" (V171), që setet e mbyllura të numërohen mbi planin e shkurtuar. Pesha: `workoutWeights`. Programi nuk ndryshon.
+ */
+export function todayPlan(planned: PlannedSlot[], exercises: Record<string, ExerciseRecord>, { swaps: today, lighter, adapt, order, done }: TodayLayers) {
+  const swapped = planned.filter((slot) => today[slot.slotId] && exercises[today[slot.slotId]])
+  const swaps = Object.fromEntries(swapped.map((slot) => [slot.slotId, slot.exerciseId]))
+  const slots = planned.map((slot) => (swaps[slot.slotId] ? { ...slot, exerciseId: today[slot.slotId] } : slot))
+  const ordered = applyOrder(applyAdapt(lighter ? lightenPlan(slots) : slots, adapt, done), order, done)
+  return { slots: ordered.slots, swaps, dropped: ordered.dropped }
+}
+
 /** Gjithçka që i duhet ekranit Sot dhe seancës: plani i stërvitjes së radhës dhe seanca e nisur. */
 export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnapshot | null> {
   const loaded = await activeProgram(store)
@@ -422,20 +453,16 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
   const session = await openSession(store, row.id, pointer)
   const sets = session ? (await store.where('set_logs', 'session_id', session.id)).map(toSet) : []
   sets.sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))
-  // "Vetëm sot" (V111) dhe "Seanca më e lehtë" (V50): ushtrimi, setet dhe RIR-i i stërvitjes së ditës ndryshojnë
-  // këtu, në vendin e vetëm ku vendosen, që Sot, njoftimi i seancës dhe seanca të thonë të njëjtën gjë; pesha:
-  // `workoutWeights`. Programi nuk ndryshon.
-  const today = session ? await sessionSwaps(store, { sessionId: session.id, workout: workoutKey(pointer), planned: planned.slots, sets }) : {}
-  const swapped = planned.slots.filter((slot) => today[slot.slotId] && exercises[today[slot.slotId]])
-  const swaps = Object.fromEntries(swapped.map((slot) => [slot.slotId, slot.exerciseId]))
-  const todaySlots = planned.slots.map((slot) => (swaps[slot.slotId] ? { ...slot, exerciseId: today[slot.slotId] } : slot))
-  const lighter = await lighterDay(store, workoutKey(pointer), session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
-  // "Më vonë" dhe "Jo sot" (V171) pas seancës më të lehtë, që setet e mbyllura të numërohen mbi planin e saj.
-  const order = session ? await sessionOrder(store, session.id, workoutKey(pointer)) : { later: [], dropped: [] }
-  const done = new Map<string, number>()
-  for (const set of sets) if (set.slotId !== null) done.set(set.slotId, (done.get(set.slotId) ?? 0) + 1)
-  const ordered = applyOrder(lighter ? lightenPlan(todaySlots) : todaySlots, order, done)
-  const plan = { ...planned, slots: ordered.slots }
+  const workout = workoutKey(pointer)
+  const key = session ? { sessionId: session.id, workout } : null
+  const today = todayPlan(planned.slots, exercises, {
+    swaps: key ? await sessionSwaps(store, { ...key, planned: planned.slots, sets }) : {},
+    lighter: await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null),
+    adapt: key ? await sessionAdapt(store, key) : null,
+    order: key ? await sessionOrder(store, key.sessionId, workout) : NO_ORDER,
+    done: setsBySlot(sets),
+  })
+  const plan = { ...planned, slots: today.slots }
   return {
     programId: row.id,
     programName: String(row.name),
@@ -447,8 +474,8 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     plan,
     exercises,
     session: session ? { id: session.id, startedAt: String(session.started_at), sets } : null,
-    swaps,
-    dropped: ordered.dropped,
+    swaps: today.swaps,
+    dropped: today.dropped,
   }
 }
 
