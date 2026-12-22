@@ -202,6 +202,44 @@ describe('fushat e ndryshuara (_changed)', () => {
     expect(next._base).toEqual({ 'reminders.plan_base': 'jim', 'reminders.old': 1, 'meal_plan.skipped': [], training_times: { '1': '18:00' } })
   })
 
+  it('patchKeys: ndryshon vetëm çelësat e dhënë, heq ata `undefined` dhe shënon vetëm ata për dërgim', async () => {
+    const { db, store, tick } = setup()
+    const row = await store.put('user_settings', { reminders: { meals: true, plan_base: 'jim', 'goal:a': { kg: 100 } } })
+    await db.user_settings.put({ ...row, _dirty: CLEAN, _changed: undefined, _base: undefined })
+    tick()
+    await store.patchKeys('user_settings', row.id, 'reminders', { 'goal:a': undefined, 'goal:b': { kg: 60 } })
+    const next = await db.user_settings.get(row.id)
+    expect(next?.reminders).toEqual({ meals: true, plan_base: 'jim', 'goal:b': { kg: 60 } })
+    expect([...(next?._changed ?? [])].sort()).toEqual(['reminders.goal:a', 'reminders.goal:b'])
+    expect(next?._base).toEqual({ 'reminders.goal:a': { kg: 100 } })
+    expect(Date.parse(String(next?.updated_at))).toBeGreaterThan(Date.parse(String(row.updated_at)))
+  })
+
+  it('patchKeys: dy shkrime njëkohësisht mbeten të dyja, edhe kur vlera del nga ajo e çastit', async () => {
+    const { store } = setup()
+    const row = await store.put('user_settings', { reminders: { meals: true } })
+    await Promise.all([
+      store.patchKeys('user_settings', row.id, 'reminders', { plan_base: 'vrull' }),
+      store.patchKeys('user_settings', row.id, 'reminders', { 'goal:a': { kg: 100 } }),
+      store.patchKeys('user_settings', row.id, 'reminders', (current) => ({ muted: { ...(current.muted as object), meal: '2026-12-01' } })),
+      store.patchKeys('user_settings', row.id, 'reminders', (current) => ({ muted: { ...(current.muted as object), water: '2026-12-02' } })),
+    ])
+    expect((await store.get('user_settings', row.id))?.reminders).toEqual({ meals: true, plan_base: 'vrull', 'goal:a': { kg: 100 }, muted: { meal: '2026-12-01', water: '2026-12-02' } })
+  })
+
+  it('patchKeys: pa ndryshim, ose pa rreshtin, nuk shkruan dhe nuk njofton', async () => {
+    const { db, store, tick } = setup()
+    const row = await store.put('user_settings', { reminders: { meals: true } })
+    const heard: string[] = []
+    store.subscribe((table) => heard.push(table))
+    tick()
+    await store.patchKeys('user_settings', row.id, 'reminders', { meals: true, gone: undefined })
+    await store.patchKeys('user_settings', '99999999-9999-4999-8999-999999999999', 'reminders', { meals: false })
+    expect(heard).toEqual([])
+    expect((await db.user_settings.get(row.id))?.updated_at).toBe(row.updated_at)
+    expect(await db.user_settings.count()).toBe(1)
+  })
+
   it('fshirja shënon deleted_at', async () => {
     const { db, store, tick } = setup()
     const row = await store.put('diary_entries', { date: '2026-11-30', meal: 'lunch', kcal: 500 })

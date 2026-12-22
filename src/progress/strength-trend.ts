@@ -1,4 +1,5 @@
 import { e1rm, type HistorySet } from '@/program/loads'
+import { WELCOME_BACK_DAYS } from './weekly-goals'
 
 // Ritmi i forcës (V187) dhe ngecja (V188), SPEC §0.3ab, pa UI dhe pa bazë. Intervali i përsëritjeve e lëviz vetë 1RM-në e
 // vlerësuar deri në 13% (12–15 kundrejt 3–5) pa asnjë ndryshim force, ndaj krahasohen vetëm herët me të njëjtin interval.
@@ -46,6 +47,17 @@ export function exposures({ sets, exerciseId, rangeOf, sessions, light = () => f
     found.set(key, entry)
   }
   return [...found.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * Seancat që numërohen te ritmi dhe te ngecja (V187b): jo më të lehtat dhe jo e para pas 7 ditësh pushim, që del me 90% të
+ * peshës. Kush stërvitet një herë në javë ka gjithnjë 7 ditë mes seancave: atëherë pushimi është ritmi i tij dhe nuk hiqet asnjë.
+ */
+export function countedSessions(sessions: readonly { id: string; date: string }[], lighter: ReadonlySet<string>): Map<string, string> {
+  const ordered = [...sessions].sort((a, b) => a.date.localeCompare(b.date))
+  const afterBreak = new Set(ordered.filter((session, index) => index > 0 && daysBetween(ordered[index - 1].date, session.date) >= WELCOME_BACK_DAYS).map((session) => session.id))
+  const usual = afterBreak.size * 2 > ordered.length
+  return new Map(ordered.filter(({ id }) => !lighter.has(id) && (usual || !afterBreak.has(id))).map(({ id, date }) => [id, date]))
 }
 
 const DAY_MS = 86_400_000

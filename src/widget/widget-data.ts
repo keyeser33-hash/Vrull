@@ -27,7 +27,7 @@ export interface WidgetTap {
  */
 function readOnlyAt(store: LocalStore, at: Date): LocalStore {
   const refuse = () => Promise.reject(new Error('Pamja e widget-it vetëm lexon'))
-  return { ...store, now: () => at, put: refuse, insertMany: refuse, remove: refuse, writeDevice: refuse, saveWeatherDay: refuse }
+  return { ...store, now: () => at, put: refuse, insertMany: refuse, patchKeys: refuse, remove: refuse, writeDevice: refuse, saveWeatherDay: refuse }
 }
 
 async function frameInput(store: LocalStore, from: number, until: number, wakeTime: string): Promise<FrameInput> {

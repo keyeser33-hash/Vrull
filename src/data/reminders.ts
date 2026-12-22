@@ -49,12 +49,6 @@ const dates = (value: unknown): Partial<Record<MutableKind, string>> => {
   return Object.fromEntries(KINDS.filter((kind) => typeof source[kind] === 'string').map((kind) => [kind, String(source[kind]).slice(0, 10)]))
 }
 
-async function rawReminders(store: LocalStore): Promise<{ id: string | undefined; raw: Record<string, unknown> }> {
-  const row = await settingsRow(store)
-  const raw = row?.reminders && typeof row.reminders === 'object' ? (row.reminders as Record<string, unknown>) : {}
-  return { id: row?.id, raw }
-}
-
 export async function reminderSettings(store: LocalStore): Promise<ReminderSettings> {
   const row = await settingsRow(store)
   const raw = row?.reminders && typeof row.reminders === 'object' ? (row.reminders as Record<string, unknown>) : {}
@@ -72,40 +66,42 @@ export async function reminderSettings(store: LocalStore): Promise<ReminderSetti
   }
 }
 
-async function patchReminders(store: LocalStore, patch: Record<string, unknown>) {
-  const { id, raw } = await rawReminders(store)
-  await store.put('user_settings', { id, reminders: { ...DEFAULT_TOGGLES, ...raw, ...patch } })
+// `patch` merr vlerat e çastit të shkrimit; pa rresht cilësimesh ende, rreshti krijohet me të paracaktuarat.
+async function patchReminders(store: LocalStore, patch: (current: Record<string, unknown>) => Record<string, unknown>) {
+  const row = await settingsRow(store)
+  if (row) await store.patchKeys('user_settings', row.id, 'reminders', (current) => ({ ...DEFAULT_TOGGLES, ...current, ...patch(current) }))
+  else await store.put('user_settings', { reminders: { ...DEFAULT_TOGGLES, ...patch({}) } })
 }
 
 export async function setReminderToggle(store: LocalStore, key: keyof ReminderSettings['toggles'], on: boolean) {
-  await patchReminders(store, { [key]: on })
+  await patchReminders(store, () => ({ [key]: on }))
 }
 
 export async function setReminderLead(store: LocalStore, lead: ReminderLead) {
-  await patchReminders(store, { lead })
+  await patchReminders(store, () => ({ lead }))
 }
 
 export async function setWaterMode(store: LocalStore, waterMode: WaterMode) {
-  await patchReminders(store, { waterMode })
+  await patchReminders(store, () => ({ waterMode }))
 }
 
 export async function setQuietHours(store: LocalStore, quiet: { from: string; to: string } | null) {
-  await patchReminders(store, { quiet })
+  await patchReminders(store, () => ({ quiet }))
 }
 
 /** Hesht llojet e injoruara 3 ditë rresht (V37). */
 export async function muteReminders(store: LocalStore, kinds: readonly MutableKind[], today: string) {
   if (kinds.length === 0) return
-  const { muted } = await reminderSettings(store)
-  await patchReminders(store, { muted: { ...muted, ...Object.fromEntries(kinds.map((kind) => [kind, today])) } })
+  await patchReminders(store, ({ muted }) => ({ muted: { ...dates(muted), ...Object.fromEntries(kinds.map((kind) => [kind, today])) } }))
 }
 
 /** "Ndize përsëri": lloji vjen sërish dhe ditët e injoruara numërohen nga sot. */
 export async function unmuteReminders(store: LocalStore, kind: MutableKind, today: string) {
-  const { muted, resumed } = await reminderSettings(store)
-  const next = { ...muted }
-  delete next[kind]
-  await patchReminders(store, { muted: next, resumed: { ...resumed, [kind]: today } })
+  await patchReminders(store, (current) => {
+    const muted = { ...dates(current.muted) }
+    delete muted[kind]
+    return { muted, resumed: { ...dates(current.resumed), [kind]: today } }
+  })
 }
 
 export async function setMeasurementDay(store: LocalStore, day: number) {

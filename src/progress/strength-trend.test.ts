@@ -1,5 +1,5 @@
 import type { HistorySet } from '@/program/loads'
-import { exposures, goalOutlook, type SetRange, stall, strengthRate } from './strength-trend'
+import { countedSessions, exposures, goalOutlook, type SetRange, stall, strengthRate } from './strength-trend'
 
 // Ritmi i forcës me të njëjtin interval (V187) dhe ngecja (V188).
 
@@ -154,5 +154,19 @@ describe('goalOutlook', () => {
     expect(goalOutlook({ goalE1rmKg: 95, by: '2027-03-01', rate: rate(-0.4), today })).toEqual({ kind: 'flat' })
     expect(goalOutlook({ goalE1rmKg: 140, by: '2027-03-01', rate: rate(0.5), today })).toEqual({ kind: 'far' })
     expect(goalOutlook({ goalE1rmKg: 95, by: '2027-03-01', rate: null, today })).toEqual({ kind: 'unknown' })
+  })
+})
+
+describe('countedSessions', () => {
+  const dates = (list: string[]) => list.map((date, index) => ({ id: `s-${index}`, date }))
+
+  it('seanca e parë pas 7 ditësh pushim dhe ato më të lehta nuk numërohen', () => {
+    const counted = countedSessions(dates(['2026-11-02', '2026-11-05', '2026-11-09', '2026-11-20', '2026-11-23']), new Set(['s-2']))
+    expect([...counted.keys()]).toEqual(['s-0', 's-1', 's-4'])
+    expect(counted.get('s-4')).toBe('2026-11-23')
+  })
+
+  it('kush stërvitet një herë në javë nuk ka pushime: numërohen të gjitha', () => {
+    expect(countedSessions(dates(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23']), new Set()).size).toBe(4)
   })
 })
