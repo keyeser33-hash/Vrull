@@ -149,6 +149,23 @@ describe('vakti, dita, uji dhe suplementet', () => {
   })
 })
 
+describe('vaktet e mia', () => {
+  const ownMeals = [{ ref: 'm1', name: 'Sanduiçi im' }, { ref: 'm2', name: 'Dreka e punës' }, { ref: 'm3', name: 'Kos me mjaltë dhe arra' }]
+  it('njihen me emrin e tyre, me vaktin dhe sasinë e thënë', () => {
+    const log = read('në mëngjes sanduiçin tim dhe një mollë, dreka e punës, në darkë 2 kos me mjaltë dhe arra', { ownMeals })
+    expect(log.ownMeals).toEqual([
+      { ref: 'm1', count: 1, meal: 'breakfast_1', day: 0 },
+      { ref: 'm2', count: 1, meal: 'breakfast_1', day: 0 },
+    ])
+    expect(short('një mollë')).toHaveLength(1)
+  })
+  it('një fjalë e emrit nuk mjafton dhe gramët nuk vlejnë për një vakt', () => {
+    expect(read('200 g kos', { ownMeals }).ownMeals).toEqual([])
+    expect(read('kos', { ownMeals }).ownMeals).toEqual([])
+    expect(read('dje 1/2 sanduiçi im', { ownMeals }).ownMeals).toEqual([{ ref: 'm1', count: 0.5, meal: null, day: -1 }])
+  })
+})
+
 describe('përgjigjja te pyetja për sasinë', () => {
   const slices = [{ label: '1 fetë', grams: 80 }, { label: '2 feta', grams: 160 }]
   it.each([

@@ -3,7 +3,8 @@ import { type BoxExercise, logSets, resolveSets, type TrainingRefs, workoutConte
 import { coachFacts } from './ai-coach'
 import { createCustomFood, recentFoods, saveCatalogFood } from './foods'
 import type { MonthSpend } from './pdf-import'
-import { currentFoodDate, logFood, nutritionDay, planFoodId } from './nutrition'
+import { currentFoodDate, logFood, logServing, nutritionDay, planFoodId } from './nutrition'
+import { ownMeals, portionGrams } from './own-meals'
 import { isQuickFood, recentPortions } from './quick-food'
 import type { LocalStore } from './store'
 import { supplementList, setSupplementTaken } from './supplements'
@@ -313,18 +314,30 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
  */
 export async function localDraft(store: LocalStore, text: string, box: BoxContext, catalog: readonly CatalogFood[], now: Date, language: CatalogLanguage): Promise<BoxDraft> {
   const last = new Map<string, number>()
-  for (const portion of await recentPortions(store, RECENT_FOODS)) if (portion.grams !== null) last.set(portion.foodId, portion.grams)
+  const [recent, own] = await Promise.all([recentPortions(store, RECENT_FOODS), ownMeals(store)])
+  for (const portion of recent) if (portion.grams !== null) last.set(portion.foodId, portion.grams)
   const log = readFreeText(text, {
     language,
     known: [...box.refs.foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: food.target.kind === 'food' ? (last.get(food.target.id) ?? null) : null })),
     catalog,
     supplements: [...box.refs.supplements].map(([ref, supplement]) => ({ ref, name: supplement.name })),
+    ownMeals: own.map((meal) => ({ ref: meal.id, name: meal.name })),
     meals: box.request.context.meals.map((meal) => ({ key: meal.key, name: meal.name })),
+  })
+  // Një vakt i ruajtur bëhet rreshtat e ushqimeve të tij (V178), që secili të ndryshohet para regjistrimit.
+  const foods = new Map(box.refs.foods)
+  const ownRows = log.ownMeals.flatMap(({ ref, count, meal, day }) => {
+    const saved = own.find((item) => item.id === ref)!
+    return saved.items.map((item, index): Draft['foods'][number] => {
+      const key = `${ref}:${index}`
+      foods.set(key, { target: { kind: 'food', id: item.foodId }, name: item.name, per100: item.per100, portion: null })
+      return { said: saved.name, ref: key, name: item.name, grams: Math.round(portionGrams(item) * count), portion: '', estimated: false, per100: null, options: [], meal, time: null, day }
+    })
   })
   const draft = await resolveDraft(
     store,
     {
-      foods: log.foods.map((row) => ({
+      foods: [...log.foods.map((row) => ({
         said: row.said,
         ref: row.food.kind === 'known' ? row.food.ref : null,
         name: row.name,
@@ -336,22 +349,22 @@ export async function localDraft(store: LocalStore, text: string, box: BoxContex
         meal: row.meal,
         time: null,
         day: row.day,
-      })),
+      })), ...ownRows],
       water: log.water.map((row) => ({ ml: row.ml, time: null, day: row.day })),
       supplements: log.supplements.map((row) => ({ ref: row.ref, amount: row.amount, meal: row.meal, time: null, day: row.day })),
       sets: [],
       answer: null,
       notUnderstood: log.notUnderstood,
     },
-    box,
+    { ...box, refs: { ...box.refs, foods } },
     now,
   )
   // Ushqimi i Listës ruhet si ushqim i Listës, me burimin e vet; nuk është "i ri" me vlera të vlerësuara nga AI-ja.
   return {
     ...draft,
     foods: draft.foods.map((row, index): BoxFood => {
-      const { food } = log.foods[index]
-      return food.kind === 'catalog' ? { ...row, target: { kind: 'catalog', food: food.food, language }, isNew: false } : row
+      const food = log.foods[index]?.food
+      return food?.kind === 'catalog' ? { ...row, target: { kind: 'catalog', food: food.food, language }, isNew: false } : row
     }),
   }
 }
@@ -537,12 +550,9 @@ export async function logBoxDraft(
   for (const row of draft.foods) {
     if (row.grams === null) continue
     const foodId = await targetFoodId(store, row)
-    await logFood(store, {
-      date: row.date,
-      meal: row.meal,
-      foodId,
-      grams: row.grams,
-    })
+    // Makrot e shpejta janë një porcion pa gramë, edhe kur vijnë nga një vakt i ruajtur.
+    if (isQuickFood((await store.get('foods', foodId))?.source_id)) await logServing(store, { date: row.date, meal: row.meal, foodId, servings: row.grams / 100, macros: row.per100 })
+    else await logFood(store, { date: row.date, meal: row.meal, foodId, grams: row.grams })
     foods += 1
   }
   for (const row of draft.supplements) await setSupplementTaken(store, { date: row.date, supplementId: row.supplementId, meal: row.meal, amount: row.amount }, true)

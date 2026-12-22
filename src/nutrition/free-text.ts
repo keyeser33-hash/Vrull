@@ -24,6 +24,8 @@ export interface FreeTextContext {
   /** Ushqimet e zakonshme të Listës së Vrullit. */
   catalog: readonly CatalogFood[]
   supplements: readonly { ref: string; name: string }[]
+  /** "Vaktet e mia" (V178): vaktet e ruajtura me emër. */
+  ownMeals?: readonly { ref: string; name: string }[]
   /** Vaktet e ditës me emrin që sheh përdoruesi. */
   meals: readonly { key: MealKey; name: string }[]
 }
@@ -49,6 +51,7 @@ export interface TextLog {
   foods: TextFood[]
   water: { ml: number; day: 0 | -1 }[]
   supplements: { ref: string; amount: number; meal: MealKey | null; day: 0 | -1 }[]
+  ownMeals: { ref: string; count: number; meal: MealKey | null; day: 0 | -1 }[]
   /** Pjesët që nuk u njohën, me fjalët e përdoruesit. */
   notUnderstood: string[]
 }
@@ -96,6 +99,8 @@ const FILLER = new Set(['e', 'i', 'te', 'se', 'rreth', 'nja', 'afro', 'pak', 'ca
 const VERBS = new Set(['hengra', 'hengrem', 'ate', 'piva', 'drank', 'mora', 'pata', 'had', 'kam', 'ngrene', 'pire', 'have', 'eaten', 'une', 'we', 'pastaj', 'then', 'edhe', 'also'])
 const SUFFIXES = new Set(['', 'a', 'e', 'i', 'u', 't', 'n', 's', 'et', 'at', 'it', 'ut', 'en', 'in', 'un', 'es', 'ave', 'eve', 've', 'ra', 'rat', 'te', 'ish', 'esh', 'je', 'eje'])
 const NEW_MEAL = /^(ne|per|at|for|in)$/
+/** "Sanduiçin tim" është "Sanduiçi im". */
+const MINE = new Set(['im', 'ime', 'tim', 'time', 'mi', 'mia', 'my'])
 
 /** Fjala e tekstit është e njëjta me atë të emrit, me mbaresat e shqipes ("vezët", "bukën", "mollës"). */
 export function sameWord(said: string, name: string): boolean {
@@ -383,16 +388,26 @@ function splitAtWith(part: string): string[] {
 const isWater = (words: readonly string[]) => words.length > 0 && words.every((word) => ['uje', 'uji', 'ujin', 'water'].includes(word))
 
 export function readFreeText(text: string, context: FreeTextContext): TextLog {
-  const log: TextLog = { foods: [], water: [], supplements: [], notUnderstood: [] }
+  const log: TextLog = { foods: [], water: [], supplements: [], ownMeals: [], notUnderstood: [] }
   // Një pyetje i takon AI-së ("sa proteina më kanë mbetur?").
   if (text.includes('?')) return { ...log, notUnderstood: [text.trim()] }
   const list = candidates(context)
   let meal: MealKey | null = null
   let day: 0 | -1 = 0
+  const ownNames = (context.ownMeals ?? []).map((own) => ({ ref: own.ref, words: words(own.name).filter((word) => !MINE.has(word)) })).filter((own) => own.words.length > 0)
+  /** Vakti i ruajtur me emrin e tij të plotë; një fjalë e vetme e emrit ("kos") është ushqimi. */
+  const addOwn = ({ rest, count, measure }: Quantity): boolean => {
+    const said = rest.filter((word) => !MINE.has(word))
+    const own = measure ? undefined : ownNames.find((item) => item.words.length === said.length && item.words.every((word) => said.some((other) => sameWord(other, word))))
+    if (!own) return false
+    log.ownMeals.push({ ref: own.ref, count: count ?? 1, meal, day })
+    return true
+  }
   const add = (part: string): boolean => {
     const amountSaid = quantity(part)
     const { rest } = amountSaid
     if (rest.length === 0) return false
+    if (addOwn(amountSaid)) return true
     if (isWater(rest)) {
       const ml = amountSaid.measure ? (amountSaid.count ?? 1) * amountSaid.measure.factor : (amountSaid.count ?? 1) * (amountSaid.unit?.grams ?? LIQUID_GLASS_ML)
       log.water.push({ ml: Math.round(ml), day })
@@ -414,6 +429,8 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
       if (past) day = -1
       return !past
     })
+    // "Dreka e punës" është emri i një vakti të ruajtur, jo dreka.
+    if (addOwn(quantity(words.join(' ')))) continue
     const found = mealIn(words.join(' '), context)
     if (found.meal) meal = found.meal
     // "Bench 60 kg × 10" dhe "3x8" janë sete: mbeten të tëra për AI-në, pa u ndarë te sasitë.

@@ -1,6 +1,7 @@
 import { normalize } from '@/catalog/search'
 import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
+import type { Macros } from '@/nutrition/targets'
 import { isQuickFood, type Portion } from './quick-food'
 import type { LocalStore } from './store'
 import { isSupplementSource } from './supplements'
@@ -10,20 +11,26 @@ import type { LocalRow } from './tables'
 // me një prekje. Rri te `recipes` dhe `recipe_items`; te ditari shkojnë ushqimet një nga një, si te "Si dje", që çdo
 // rresht të ndryshohet dhe makrot të mos varen nga vakti i ruajtur.
 
+/** Një ushqim i vaktit të ruajtur: porcioni dhe vlerat për 100 g, që sasia të ndryshojë pa lexuar bazën. */
+export interface OwnMealItem extends Portion {
+  per100: Macros
+}
+
 export interface OwnMeal {
   id: string
   name: string
-  items: Portion[]
+  items: OwnMealItem[]
   kcal: number
   proteinG: number
 }
 
 const sameName = (a: string, b: string) => normalize(a).trim() === normalize(b).trim()
 
-function portion(food: LocalRow, grams: number): Portion {
+function portion(food: LocalRow, grams: number): OwnMealItem {
   // Makrot e shpejta janë një porcion me vlerat "për 100 g" (`logQuickMacros`): te recipe_items një porcion është 100 g.
   const quick = isQuickFood(food.source_id)
-  const macros = macrosFor({ kcal: Number(food.kcal), proteinG: Number(food.protein_g), carbsG: Number(food.carbs_g), fatG: Number(food.fat_g) }, grams)
+  const per100 = { kcal: Number(food.kcal), proteinG: Number(food.protein_g), carbsG: Number(food.carbs_g), fatG: Number(food.fat_g) }
+  const macros = macrosFor(per100, grams)
   return {
     foodId: food.id,
     name: String(food.name),
@@ -32,13 +39,15 @@ function portion(food: LocalRow, grams: number): Portion {
     servings: quick ? grams / 100 : null,
     kcal: Math.round(macros.kcal),
     proteinG: Math.round(macros.proteinG * 10) / 10,
+    per100,
   }
 }
 
-const gramsOf = (item: Portion) => item.grams ?? (item.servings ?? 1) * 100
+/** Gramët e një porcioni; një porcion i makrove të shpejta numërohet 100 g. */
+export const portionGrams = (item: Portion) => item.grams ?? (item.servings ?? 1) * 100
 
 /** Ushqimet e një vakti të regjistruar si porcione, për t'u ruajtur me emër; pa suplementet, i njëjti ushqim një herë. */
-export async function mealPortions(store: LocalStore, date: string, meal: MealKey): Promise<Portion[]> {
+export async function mealPortions(store: LocalStore, date: string, meal: MealKey): Promise<OwnMealItem[]> {
   const entries = (await store.where('diary_entries', 'date', date)).filter((row) => row.meal === meal && row.food_id).sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
   const grams = new Map<string, number>()
   for (const entry of entries) {
@@ -46,7 +55,7 @@ export async function mealPortions(store: LocalStore, date: string, meal: MealKe
     const amount = entry.grams === null || entry.grams === undefined ? Number(entry.servings ?? 1) * 100 : Number(entry.grams)
     grams.set(id, (grams.get(id) ?? 0) + amount)
   }
-  const items: Portion[] = []
+  const items: OwnMealItem[] = []
   for (const [id, amount] of grams) {
     const food = await store.get('foods', id)
     if (food && amount > 0 && !isSupplementSource(food.source_id as string | null)) items.push(portion(food, amount))
@@ -86,7 +95,7 @@ export async function saveOwnMeal(store: LocalStore, name: string, items: readon
   const existing = (await store.all('recipes')).find((recipe) => sameName(String(recipe.name), clean))
   if (existing) for (const row of await itemsOf(store, existing.id)) await store.remove('recipe_items', row.id)
   const { id } = await store.put('recipes', existing ? { id: existing.id, name: clean } : { name: clean })
-  await putItems(store, id, items.map((item) => ({ foodId: item.foodId, grams: gramsOf(item) })))
+  await putItems(store, id, items.map((item) => ({ foodId: item.foodId, grams: portionGrams(item) })))
   return id
 }
 
