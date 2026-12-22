@@ -1,5 +1,5 @@
 import type { PhotoDay, PhotoRef, Pose } from '@/data/photos'
-import { centerCrop, comparablePoses, comparePair, ghostPhoto, nextPose, photoWeekWeight, poseDates } from './photo-compare'
+import { centerCrop, comparablePoses, comparePair, firstMissingPose, ghostPhoto, nextPose, photoWeekWeight, poseDates } from './photo-compare'
 
 // Fotot krah për krah (V123): pozat me të paktën dy data, parazgjedhjet (e para dhe e fundit), zgjedhjet që
 // mbajnë radhën Para < Pas, dhe pesha e javës së fotos.
@@ -95,6 +95,12 @@ describe('poza tjetër pa foto sot (V192)', () => {
     expect(nextPose([day(today, 'side', 'back')], today, 'front')).toBeNull()
     expect(nextPose([day(today, 'front', 'side', 'back')], today, 'side')).toBeNull()
   })
+})
+
+it('fotot e sotme nisin te poza e parë që mungon; të gjitha të bëra, null (V192)', () => {
+  expect(firstMissingPose(TIMELINE, '2026-12-22')).toBe('front')
+  expect(firstMissingPose([day('2026-12-22', 'front'), ...TIMELINE], '2026-12-22')).toBe('side')
+  expect(firstMissingPose([day('2026-12-22', 'front', 'side', 'back')], '2026-12-22')).toBeNull()
 })
 
 describe('prerja qendrore 3:4 (V192)', () => {

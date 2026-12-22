@@ -116,8 +116,8 @@ export function StretchTimer({ steps, startedAt, open, onReopen, onClose, onEnd,
   const time = heldTime(fmt, clock.heldMs)
   const kept = fullStretches(steps, clock.full) > 0
   const label = (item: StretchStep) => [item.side ? t(`stretch.side.${item.side}`) : null, steps.some((other) => other.round > 1) ? t('stretch.round', { count: item.round }) : null].filter(Boolean).join(' · ')
-  // Një tekst për hap: lexuesi i ekranit e thotë ndërrimin një herë, jo çdo sekondë.
-  const spoken = step ? [step.stretch.name, label(step)].filter(Boolean).join(', ') : [t('stretch.done.title'), kept ? t('stretch.done.held', { time }) : t('stretch.done.none')].join('. ')
+  // Një tekst për hap dhe për pjesën e tij (vendosja, mbajtja): lexuesi i ekranit e thotë ndërrimin një herë, jo çdo sekondë.
+  const spoken = step ? [step.stretch.name, label(step), t(`stretch.${secondsLeft(clock).phase}`)].filter(Boolean).join(', ') : [t('stretch.done.title'), kept ? t('stretch.done.held', { time }) : t('stretch.done.none')].join('. ')
 
   return (
     <div
@@ -192,6 +192,8 @@ function Counting({
   const { t, fmt } = useI18n()
   const { phase, seconds } = secondsLeft(clock)
   const next = steps[clock.index + 1]
+  // Numërohen shtrirjet e listës; ana dhe hera thuhen poshtë emrit.
+  const order = [...new Set(steps.map(({ stretch }) => stretch.id))]
   const nextText = next ? (next.stretch.id === step.stretch.id ? label(next) : next.stretch.name) : null
   return (
     <>
@@ -199,7 +201,7 @@ function Counting({
         <Button variant="ghost" size="icon" aria-label={t('stretch.close')} className="rounded-pill" onClick={onClose}>
           <Icon name="mbyll-vrull" size={22} />
         </Button>
-        <p className="text-center type-caption text-muted-foreground tabular-nums">{t('stretch.progress', { current: clock.index + 1, total: steps.length })}</p>
+        <p className="text-center type-caption text-muted-foreground tabular-nums">{t('stretch.progress', { current: order.indexOf(step.stretch.id) + 1, total: order.length })}</p>
       </header>
       <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-2">
         {/* Te një ekran i ulët zvogëlohet fotoja, që unaza dhe "Pastaj" të mbeten në pamje. */}

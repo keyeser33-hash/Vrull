@@ -125,6 +125,7 @@ describe('Shtrirja', () => {
     expect(await list()).toHaveLength(total)
     for (const button of screen.getAllByRole('button', { name: /^Hiqe/ })) await user.click(button)
     expect(screen.getByText('Nuk ka mbetur asnjë shtrirje në listë.')).toBeInTheDocument()
+    expect(screen.queryByText(/rreth 0 min/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Nis' })).toBeDisabled()
   })
 
@@ -139,8 +140,11 @@ describe('Shtrirja', () => {
     expect(status).toHaveTextContent(`${first}, Ana e majtë`)
     expect(within(dialog).getByText('Vendosu')).toBeInTheDocument()
     expect(within(dialog).getByRole('timer')).toHaveTextContent('5')
+    expect(status).toHaveTextContent('Vendosu')
+    expect(within(dialog).getByText('1 nga 2')).toBeInTheDocument()
     pass(5)
     expect(within(dialog).getByText('Mbaje')).toBeInTheDocument()
+    expect(status).toHaveTextContent('Mbaje')
     expect(within(dialog).getByRole('timer')).toHaveTextContent('30')
     // Brenda një hapi lexuesi i ekranit nuk dëgjon gjë të re.
     const spoken = status.textContent
@@ -157,6 +161,8 @@ describe('Shtrirja', () => {
     observer.disconnect()
     expect(changes).toHaveBeenCalledTimes(1)
     expect(status).toHaveTextContent(`${first}, Ana e djathtë`)
+    // Ana e dytë është e njëjta shtrirje e listës.
+    expect(within(dialog).getByText('1 nga 2')).toBeInTheDocument()
     expect(stretchPulse).toHaveBeenCalledTimes(1)
     expect(within(dialog).getByText(`Pastaj: ${second}`)).toBeInTheDocument()
     toTheEnd(dialog)

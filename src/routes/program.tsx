@@ -30,6 +30,17 @@ import { capitalize, dayShort, dotted, setsText, techniqueName, weekLabel, weekS
 
 const AUTHORS = { shortcut_to_size: 'Jim Stoppani' } as const
 
+/** Shtrirja për gjithë trupin (V191), për ditët e pushimit: nuk kërkon program. */
+function StretchLink() {
+  const { t } = useI18n()
+  return (
+    <Link to="/shtrirja" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
+      {t('stretch.programme')}
+      <Icon name="hap" size={20} />
+    </Link>
+  )
+}
+
 export function ProgramPage() {
   const { t } = useI18n()
   const [now] = useState(() => new Date())
@@ -45,6 +56,7 @@ export function ProgramPage() {
           {t('programme.programmes')}
           <Icon name="hap" size={20} />
         </Link>
+        <StretchLink />
       </div>
     )
   }
@@ -86,10 +98,7 @@ export function ProgramPage() {
         {t('programme.allProgrammes')}
         <Icon name="hap" size={20} />
       </Link>
-      <Link to="/shtrirja" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
-        {t('stretch.programme')}
-        <Icon name="hap" size={20} />
-      </Link>
+      <StretchLink />
     </div>
   )
 }

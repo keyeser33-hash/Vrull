@@ -37,6 +37,12 @@ async function renderAt(path: string) {
   return router
 }
 
+// Para mostrës: baza është ende bosh.
+it('pa program: lidhja te programet dhe shtrirja për gjithë trupin, që nuk kërkon program (V191)', async () => {
+  await renderAt('/programi')
+  expect(await screen.findByRole('link', { name: 'Shtrirje për gjithë trupin' })).toHaveAttribute('href', '/shtrirja')
+})
+
 describe('Programi', () => {
   beforeAll(async () => {
     await import('@/data/app-data')

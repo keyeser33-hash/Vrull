@@ -78,6 +78,12 @@ export function nextPose(timeline: readonly PhotoDay[], today: string, after: Po
   return [...POSES.slice(start), ...POSES.slice(0, start)].find((pose) => pose !== after && !done[pose]) ?? null
 }
 
+/** Poza e parë pa foto sot, me radhën e ekranit; null kur u bënë të gjitha. */
+export function firstMissingPose(timeline: readonly PhotoDay[], today: string): Pose | null {
+  const done = timeline.find((day) => day.date === today)?.photos ?? {}
+  return POSES.find((pose) => !done[pose]) ?? null
+}
+
 /** Drejtkëndëshi qendror i një pamjeje me raportin e dhënë: pikërisht ajo që tregon `object-cover` në kornizë. */
 export function centerCrop(videoWidth: number, videoHeight: number, aspect: number) {
   const width = Math.max(1, Math.min(videoWidth, Math.round(videoHeight * aspect)))

@@ -10,7 +10,8 @@ import { type Pose, POSES, type PhotoDay, type PhotoRef } from '@/data/photos'
 import type { Format } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { comparablePoses } from '@/progress/photo-compare'
+import { useToday } from '@/lib/use-today'
+import { comparablePoses, firstMissingPose } from '@/progress/photo-compare'
 import { PhotoCameraScreen } from './photo-camera'
 import { usePhotoUrl } from './use-photo-url'
 
@@ -84,13 +85,21 @@ export function PhotosPage() {
   const timeline = useLocalQuery(() => photos.timeline(), [])
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  const today = useToday()
   if (!timeline) return <h1 className="sr-only">{t('photos.title')}</h1>
   const cameraPose = POSES.find((pose) => pose === params.get('kamera'))
+  const missing = firstMissingPose(timeline, today)
   const opened = timeline.flatMap((day) => Object.values(day.photos)).find((photo) => photo?.id === params.get('foto'))
   return (
     <div className="flex flex-col gap-5">
       <BackHeader title={t('photos.title')} back={t('body.backToProgress')} fallback="/progresi" />
       <PhotoSection />
+      {/* Veprimi i ditës së matjes: kamera te poza e parë pa foto sot, edhe kur pllakat tregojnë foto të mëparshme. */}
+      {missing ? (
+        <Button variant="primary" size="xl" onClick={() => setParams({ kamera: missing })}>
+          {t('photoCamera.start')}
+        </Button>
+      ) : null}
       {/* Krahaso (V123): kur një pozë ka të paktën dy data; jo prush, s'është veprimi kryesor i faqes. */}
       {comparablePoses(timeline).length > 0 ? (
         <Link to="/progresi/fotot/krahaso" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}>

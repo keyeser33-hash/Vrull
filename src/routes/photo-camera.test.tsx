@@ -280,7 +280,13 @@ describe('Kamera e fotove me hijen (V192)', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Bëj foton' }))
       expect(within(dialog).getByRole('timer', { name: /^Fotoja pas 5\ss$/ })).toHaveTextContent('5')
       expect(within(dialog).getByRole('button', { name: 'Ndërro kamerën' })).toBeDisabled()
-      await seconds(4)
+      // Lexuesi i ekranit: në nisje, te 3, dhe kur fotoja u mor; jo çdo sekondë.
+      const spoken = dialog.querySelector('[aria-live=polite]')!
+      expect(spoken).toHaveTextContent(/^Fotoja pas 5\ss$/)
+      await seconds(1)
+      expect(spoken).toHaveTextContent(/^Fotoja pas 5\ss$/)
+      await seconds(3)
+      expect(spoken).toHaveTextContent(/^Fotoja pas 3\ss$/)
       expect(within(dialog).getByRole('timer')).toHaveTextContent('1')
       expect(context.drawImage).not.toHaveBeenCalled()
       expect(native.vibrate).not.toHaveBeenCalled()
@@ -288,6 +294,7 @@ describe('Kamera e fotove me hijen (V192)', () => {
       expect(within(dialog).queryByRole('timer')).toBeNull()
       expect(context.drawImage).toHaveBeenCalledTimes(1)
       expect(native.vibrate).toHaveBeenCalledTimes(1)
+      expect(spoken).toHaveTextContent('Fotoja e re')
 
       // Një prekje e dytë e ndal numërimin.
       fireEvent.click(within(dialog).getByRole('button', { name: 'Bëje përsëri' }))
@@ -433,6 +440,54 @@ describe('Kamera e fotove me hijen (V192)', () => {
     expect(await within(screen.getByRole('region', { name: 'Fotot e progresit' })).findByRole('button', { name: 'Anash, 22 dhjetor' })).toBeInTheDocument()
     expect(router.state.location.search).toBe('')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('mbrapa mbi një foto të paruajtur kthen te kamera; mbrapa sërish del te fotot, dhe "Mbyll kamerën" del menjëherë', async () => {
+    const user = userEvent.setup()
+    const router = await renderAt('/progresi/fotot')
+    await user.click(await screen.findByRole('button', { name: 'Para: bëj foto' }))
+    const dialog = await live()
+    await user.click(within(dialog).getByRole('button', { name: 'Bëj foton' }))
+    // Fokusi shkon te "Ruaje", sepse shkrepësi iku.
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Ruaje' })).toHaveFocus())
+    await act(() => router.navigate(-1))
+    expect(router.state.location.search).toBe('?kamera=front')
+    expect(within(await live()).queryByRole('img', { name: 'Fotoja e re' })).toBeNull()
+    await act(() => router.navigate(-1))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(router.state.location.search).toBe('')
+
+    await user.click(await screen.findByRole('button', { name: 'Para: bëj foto' }))
+    await user.click(within(await live()).getByRole('button', { name: 'Bëj foton' }))
+    await screen.findByRole('button', { name: 'Ruaje' })
+    await user.click(screen.getByRole('button', { name: 'Mbyll kamerën' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await rows()).toEqual([])
+  })
+
+  it('"Bëj fotot e sotme" nis te poza e parë pa foto sot, dhe ikën kur u bënë të tria', async () => {
+    await addPhotos([['2026-12-08', 'front', 4], ['2026-12-08', 'side', 4], ['2026-12-08', 'back', 4], [TODAY, 'front', 4]])
+    const user = userEvent.setup()
+    const router = await renderAt('/progresi/fotot')
+    await user.click(await screen.findByRole('button', { name: 'Bëj fotot e sotme' }))
+    expect(router.state.location.search).toBe('?kamera=side')
+    cleanup()
+    await addPhotos([[TODAY, 'side', 4], [TODAY, 'back', 4]])
+    await renderAt('/progresi/fotot')
+    expect(await screen.findByRole('link', { name: 'Krahaso' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bëj fotot e sotme' })).toBeNull()
+  })
+
+  it('foto nga galeria shihet dhe ruhet e tërë, pa hije mbi të', async () => {
+    await addPhotos([['2026-12-08', 'front', 4]])
+    const user = userEvent.setup()
+    await renderAt('/progresi/fotot?kamera=front')
+    const dialog = await live()
+    expect(await within(dialog).findByRole('button', { name: /^Hija/ })).toBeInTheDocument()
+    await user.upload(within(dialog).getByLabelText('Zgjidh nga galeria'), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }))
+    expect(await within(dialog).findByRole('img', { name: 'Fotoja e re' })).toHaveClass('object-contain')
+    expect(within(dialog).queryByRole('button', { name: /^Hija/ })).toBeNull()
+    expect(within(dialog).queryByTestId('photo-ghost')).toBeNull()
   })
 
   it('"Mbyll kamerën": te faqja e mëparshme; e hapur drejt nga adresa, te fotot', async () => {

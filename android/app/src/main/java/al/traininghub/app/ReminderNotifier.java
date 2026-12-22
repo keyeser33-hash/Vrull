@@ -327,12 +327,14 @@ final class ReminderNotifier {
             SharedPreferences prefs = prefs(context);
             JSONArray opened = array(prefs.getString(KEY_OPENED, null));
             JSONArray next = new JSONArray();
+            boolean seen = false;
             for (int i = 0; i < opened.length(); i++) {
-                if (opened.optLong(i) == stamp) return false;
-                if (i >= opened.length() - MAX_OPENED + 1) next.put(opened.optLong(i));
+                if (opened.optLong(i) == stamp) seen = true;
+                else if (i >= opened.length() - MAX_OPENED + 1) next.put(opened.optLong(i));
             }
+            // Edhe një vulë e njohur kalon në fund: sa kohë detyra e saj rri te app-et e fundit, nuk del nga lista.
             prefs.edit().putString(KEY_OPENED, next.put(stamp).toString()).commit();
-            return true;
+            return !seen;
         }
     }
 

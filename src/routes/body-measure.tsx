@@ -12,9 +12,9 @@ import { type MeasureContext, measureContext } from '@/data/body'
 import { saveMeasurement, type MeasurementValues } from '@/data/progress'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
+import { useToday } from '@/lib/use-today'
 import { isDayBefore, stepValue } from '@/progress/measure-form'
 import { metricByKey, type MetricKey, type MetricParse, parseMetric } from '@/progress/metrics'
 import { oneDecimal, signedDecimal } from './body-format'
@@ -55,7 +55,7 @@ const day = (date: string) => new Date(`${date}T12:00:00`)
 export function MeasurePage() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
-  const [today] = useState(() => localDate(new Date()))
+  const today = useToday()
   const date = params.get('data') ?? today
   const context = useLocalQuery(() => measureContext(store, date), [date])
   // Pas ndryshimit të datës, konteksti i vjetër mbetet derisa të vijë i riu: forma pret atë të datës.

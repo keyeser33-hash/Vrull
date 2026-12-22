@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -91,6 +91,26 @@ describe('Shto matjen', () => {
     const [saved] = await data.store.where('body_measurements', 'date', '2026-11-08')
     expect(saved).toMatchObject({ weight_kg: 80.1, arm_right_cm: 34.4, chest_cm: 98.6, waist_cm: 83.7, thigh_right_cm: 56.3 })
     expect(saved.neck_cm).toBeUndefined()
+  })
+
+  it('faqja e mbetur hapur gjatë natës: kur app-i kthehet, matja është e ditës së re (V193)', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const show = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state)
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    }
+    try {
+      await renderAt()
+      expect(await screen.findByLabelText('Data')).toHaveValue('2026-11-08')
+      show('hidden')
+      vi.setSystemTime(new Date('2026-11-09T07:30:00'))
+      show('visible')
+      await waitFor(() => expect(screen.getByLabelText('Data')).toHaveValue('2026-11-09'))
+      expect(screen.getByText('Sot, e hënë 9 nëntor 2026')).toBeInTheDocument()
+    } finally {
+      visibility.mockRestore()
+      vi.setSystemTime(new Date('2026-11-08T08:00:00'))
+    }
   })
 
   it('"Më shumë matje": gabimi te fusha, % e yndyrës ruhet; data që ka matje mban vlerat e saj', async () => {

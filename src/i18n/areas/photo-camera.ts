@@ -7,6 +7,7 @@ export const sq = {
   'photoCamera.title': 'Kamera e fotove',
   // Pllaka bosh e një poze te faqja e fotove, për lexuesin e ekranit.
   'photoCamera.open': '{pose}: bëj foto',
+  'photoCamera.start': 'Bëj fotot e sotme',
   'photoCamera.poses': 'Poza',
   'photoCamera.poseDone': '{pose}, e bërë sot',
   'photoCamera.opening': 'Po hapet kamera',
@@ -32,6 +33,7 @@ export const sq = {
 export const en: TranslationOf<typeof sq> = {
   'photoCamera.title': 'Photo camera',
   'photoCamera.open': '{pose}: take a photo',
+  'photoCamera.start': 'Take today’s photos',
   'photoCamera.poses': 'Pose',
   'photoCamera.poseDone': '{pose}, done today',
   'photoCamera.opening': 'Opening the camera',

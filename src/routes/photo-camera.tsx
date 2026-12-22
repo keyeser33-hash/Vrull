@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { Haptics } from '@capacitor/haptics'
 import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn'
 import { compressPhoto, cropToJpeg } from '@/lib/image'
 import { useKeepAwake } from '@/lib/keep-awake'
 import { PHOTO_TIMERS, type PhotoTimer, photoTimer } from '@/lib/photo-timer'
+import { useToday } from '@/lib/use-today'
 import { centerCrop, ghostPhoto, nextPose } from '@/progress/photo-compare'
 import { goalDate } from './goal-format'
 import { usePhotoCamera } from './use-photo-camera'
@@ -118,10 +119,14 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
   const [, setParams] = useSearchParams()
   // E hapur drejt nga adresa: s'ka faqe para saj, ndaj mbyllja shkon te fotot dhe jo jashtë app-it.
   const [direct] = useState(location.key === 'default')
-  const close = () => (direct ? navigate('/progresi/fotot', { replace: true }) : navigate(-1))
+  const leaving = useRef(false)
+  const close = () => {
+    leaving.current = true
+    return direct ? navigate('/progresi/fotot', { replace: true }) : navigate(-1)
+  }
   const goTo = (next: Pose) => setParams({ kamera: next }, { replace: true })
 
-  const [today] = useState(() => localDate(new Date()))
+  const today = useToday()
   const ghost = ghostPhoto(timeline, pose, today)
   const ghostUrl = usePhotoUrl(ghost)
 
@@ -136,7 +141,17 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<'photoCamera.failed' | 'photos.saveFailed' | null>(null)
 
+  // Butoni mbrapa mbi një foto të paruajtur kthen te kamera, si "Bëje përsëri": pas një kohëmatësi rihapja do të donte
+  // edhe një herë pozën. "Mbyll kamerën" dhe mbrapa gjatë ruajtjes dalin vërtet.
+  const blocker = useBlocker(({ historyAction }) => historyAction === 'POP' && shot !== null && !saving && !leaving.current)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    setShot(null)
+    blocker.reset()
+  }, [blocker])
+
   const panel = useRef<HTMLDivElement>(null)
+  const saveButton = useRef<HTMLButtonElement>(null)
   const preview = useRef<HTMLVideoElement>(null)
   const capturing = useRef(false)
   const mounted = useRef(false)
@@ -154,6 +169,12 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
   useEffect(() => {
     if (preview.current) preview.current.srcObject = camera?.stream ?? null
   }, [camera])
+
+  // Shkrepësi zëvendësohet nga "Ruaje": fokusi shkon atje, që lexuesi i ekranit dhe tastiera të mos mbeten pa vend.
+  const shotUrl = shot?.url
+  useEffect(() => {
+    if (shotUrl) saveButton.current?.focus()
+  }, [shotUrl])
 
   // Adresa e fotos së mëparshme lirohet kur vjen një e re ose kur mbyllet kamera.
   useEffect(() => (shot ? () => URL.revokeObjectURL(shot.url) : undefined), [shot])
@@ -230,7 +251,11 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
   }
 
   const counting = left !== null
-  const ghostShown = shot ? compareOn : ghostOn
+  // Fotoja nga galeria ka përmasat e veta dhe ruhet e tërë, ndaj shihet e tërë dhe pa hije.
+  const fromGallery = shot?.source === 'gallery'
+  const ghostShown = shot ? compareOn && !fromGallery : ghostOn
+  // Lexuesi i ekranit e dëgjon numërimin në nisje dhe te 3, jo çdo sekondë, dhe pastaj foton.
+  const spoken = left !== null ? t('photoCamera.countdown', { time: fmt.unit(left > 3 ? timer : 3, 's') }) : shot ? t('photoCamera.taken') : ''
   const pickerInput = <input type="file" accept="image/*" className="sr-only" onClick={() => onGallery(true)} onChange={pick} />
   const pickerClass = 'cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground'
 
@@ -243,6 +268,9 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
       tabIndex={-1}
       className="fixed inset-0 z-50 flex flex-col bg-background pt-[var(--safe-top)] pb-[var(--safe-bottom)] text-foreground outline-none"
     >
+      <p aria-live="polite" className="sr-only">
+        {spoken}
+      </p>
       <div className="mx-auto flex min-h-0 w-full max-w-[480px] flex-1 flex-col">
         <header className="grid h-14 shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center px-2">
           <Button variant="ghost" size="icon" aria-label={t('videos.close')} className="rounded-pill" onClick={close}>
@@ -262,7 +290,7 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
               {/* Videoja dhe hija pasqyrohen bashkë, që të mbeten njëra mbi tjetrën; fotoja e marrë tregohet siç ruhet. */}
               <div data-testid="photo-frame" className={cn('absolute inset-0', camera?.facing === 'user' && !shot && '-scale-x-100')}>
                 <video ref={preview} muted autoPlay playsInline aria-label={t('videos.camera')} onLoadedData={onFrame} className={cn('size-full object-cover', !camera && 'hidden')} />
-                {shot ? <img src={shot.url} alt={t('photoCamera.taken')} className="absolute inset-0 size-full object-cover" /> : null}
+                {shot ? <img src={shot.url} alt={t('photoCamera.taken')} className={cn('absolute inset-0 size-full', fromGallery ? 'object-contain' : 'object-cover')} /> : null}
                 {ghostUrl && ghostShown && (camera || shot) ? <img data-testid="photo-ghost" src={ghostUrl} alt="" className="absolute inset-0 size-full object-cover opacity-35" /> : null}
               </div>
               {camera || shot ? null : (
@@ -317,11 +345,11 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
             ) : (
               <>
                 <div className="flex items-center justify-between gap-3">
-                  {ghost && ghostUrl ? (
+                  {ghost && ghostUrl && !fromGallery ? (
                     <GhostToggle date={goalDate(i18n, ghost.date, today)} on={ghostShown} onToggle={() => (shot ? setCompareOn : setGhostOn)((on) => !on)} />
                   ) : (
                     <p className="min-w-0 flex-1 type-caption text-muted-foreground">
-                      {ghostUrl === null ? t('photoCamera.ghostWaiting') : ghost || shot ? null : t('photoCamera.first')}
+                      {shot ? null : ghostUrl === null ? t('photoCamera.ghostWaiting') : ghost ? null : t('photoCamera.first')}
                     </p>
                   )}
                   {shot ? null : (
@@ -340,7 +368,7 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
                     <Button variant="outline" size="xl" disabled={saving} onClick={() => setShot(null)}>
                       {t(shot.source === 'camera' ? 'photoCamera.retake' : 'common.cancel')}
                     </Button>
-                    <Button variant="primary" size="xl" disabled={saving} onClick={() => void save()}>
+                    <Button ref={saveButton} variant="primary" size="xl" disabled={saving} onClick={() => void save()}>
                       {t(saving ? 'photos.saving' : 'photoCamera.save')}
                     </Button>
                   </div>

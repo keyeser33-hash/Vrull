@@ -26,11 +26,11 @@ const native = vi.hoisted(() => ({
 }))
 
 // Store-i i provës: mbi bazën e app-it, me përdorues dhe orë të fiksuar (e diel 20 dhjetor 2026, 10:00).
-const hoisted = vi.hoisted(() => ({ store: null as unknown as import('@/data/store').LocalStore }))
+const hoisted = vi.hoisted(() => ({ store: null as unknown as import('@/data/store').LocalStore, now: 0 }))
 vi.mock('@/data/app-data', async () => {
   const actual = await vi.importActual<typeof import('@/data/app-data')>('@/data/app-data')
   const { createLocalStore } = await import('@/data/store')
-  hoisted.store = createLocalStore(actual.db, { userId: () => 'u1', now: () => new Date(2026, 11, 20, 10) })
+  hoisted.store = createLocalStore(actual.db, { userId: () => 'u1', now: () => new Date(hoisted.now) })
   return { ...actual, store: hoisted.store }
 })
 
@@ -98,8 +98,12 @@ const back = (router: ReturnType<typeof renderAt>['router']) => act(() => router
 const profile = { weightKg: 80, trainingDays: [1, 2, 3, 4, 5, 6, 7], trainingTime: '17:15', wakeTime: '07:00', sleepTime: '23:00' }
 const onboard = () => completeOnboarding(hoisted.store, profile, () => new Date(2026, 11, 20, 9))
 const sessions = () => hoisted.store.all('workout_sessions')
+/** Një set te seanca, në orën e tanishme të provës; biblioteka e ushtrimeve nuk ngarkohet këtu, ndaj rreshti shkruhet drejt. */
+const addSet = (session: string) =>
+  hoisted.store.put('set_logs', { session_id: session, exercise_id: crypto.randomUUID(), set_number: 1, weight_kg: 60, reps: 10, is_warmup: false, logged_at: hoisted.store.now().toISOString() })
 
 beforeEach(async () => {
+  hoisted.now = new Date(2026, 11, 20, 10).getTime()
   native.isNative = true
   native.updates = []
   native.taps = []
@@ -200,6 +204,32 @@ describe('shkurtoret e ikonës (V193)', () => {
     const { router } = renderAt('ready')
     await waitFor(() => expect(url(router)).toBe('/seanca'))
     expect(await sessions()).toHaveLength(1)
+  })
+
+  it('"Fillo stërvitjen" të nesërmen: seanca e harruar mbyllet si te Sot (V97a) dhe niset ajo e sotmja', async () => {
+    await onboard()
+    await hoisted.store.writeDevice('rest-notify-choice', 'declined')
+    const old = await startWorkout(hoisted.store)
+    await addSet(old)
+    hoisted.now += 23 * 3_600_000
+    const { router } = renderAt('ready', '/progresi')
+    await tap('start')
+    await waitFor(() => expect(url(router)).toBe('/seanca'))
+    const rows = await sessions()
+    expect(rows.map((row) => [row.id === old, row.status, row.date]).sort()).toEqual([
+      [false, 'in_progress', '2026-12-21'],
+      [true, 'completed', '2026-12-20'],
+    ])
+  })
+
+  it('"Fillo stërvitjen" mbi një seancë të djeshme pa sete e rinis orën e saj', async () => {
+    await onboard()
+    const old = await startWorkout(hoisted.store)
+    hoisted.now += 23 * 3_600_000
+    const { router } = renderAt('ready', '/progresi')
+    await tap('start')
+    await waitFor(() => expect(url(router)).toBe('/seanca'))
+    expect(await sessions()).toMatchObject([{ id: old, status: 'in_progress', date: '2026-12-21', started_at: new Date(hoisted.now).toISOString() }])
   })
 
   it.each(['signed_out', 'onboarding', 'fetching', 'fetch_failed'] as const)('te faza %s prekja hidhet dhe nuk nis asgjë pas hyrjes', async (phase) => {

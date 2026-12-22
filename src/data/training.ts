@@ -341,17 +341,28 @@ export interface AutoClosed {
   date: string
 }
 
-/** Seancat e harruara të programit aktiv (V97a); Sot e thërret një herë kur hapet. */
-export async function closeForgottenSessions(store: LocalStore) {
-  const programId = (await settings(store))?.active_program_id as string | undefined
-  if (programId) await closeForgotten(store, programId)
+const closing = new WeakMap<LocalStore, Promise<void>>()
+
+/**
+ * Seancat e harruara të programit aktiv (V97a); e thërrasin Sot kur hapet dhe "Fillo stërvitjen" nga widget-i ose
+ * shkurtorja (V193). Dy thirrje njëherësh ndajnë të njëjtën punë, që mbyllja të njoftohet një herë.
+ */
+export function closeForgottenSessions(store: LocalStore): Promise<void> {
+  const running = closing.get(store)
+  if (running) return running
+  const work = (async () => {
+    const programId = (await settings(store))?.active_program_id as string | undefined
+    if (programId) await closeForgotten(store, programId)
+  })().finally(() => closing.delete(store))
+  closing.set(store, work)
+  return work
 }
 
 /**
  * Seanca e harruar (V97a): e hapur ku seti i fundit është më i vjetër se 12 orë mbyllet vetë, "completed" me
  * `ended_at` = seti i fundit (jo tani, që kohëzgjatja të mos numërojë orët e harruara), dhe treguesi kalon përpara si
  * te `finishWorkout` kur seanca është ajo e treguesit. Një seancë pa sete nuk mbyllet: kapërcimi bëhet vetëm me dorë
- * (§4), dhe "Vazhdo stërvitjen" e rinis orën e saj (`startWorkout`). Niset vetëm nga Sot (`closeForgottenSessions`),
+ * (§4), dhe "Vazhdo stërvitjen" e rinis orën e saj (`startWorkout`). Niset nga Sot dhe nga widget-i (`closeForgottenSessions`),
  * jo nga leximet e programit, që "E bëra, po e shënoj" dhe sinkronizimi të mos e nisin në mes të punës së tyre.
  */
 async function closeForgotten(store: LocalStore, programId: string) {

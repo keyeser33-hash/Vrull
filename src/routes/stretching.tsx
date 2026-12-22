@@ -68,7 +68,7 @@ export function StretchingPage() {
       <div className="flex flex-col gap-4" inert={run !== null}>
         <BackHeader
           title={t('stretch.title')}
-          subtitle={plan ? t(plan.session ? 'stretch.subtitle.session' : 'stretch.subtitle.body', { minutes }) : undefined}
+          subtitle={plan && list.length ? t(plan.session ? 'stretch.subtitle.session' : 'stretch.subtitle.body', { minutes }) : undefined}
           back={t('common.back')}
           fallback="/programi"
         />
