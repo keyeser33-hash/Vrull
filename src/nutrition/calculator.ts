@@ -234,9 +234,6 @@ export function correctionRoom(result: TargetsResult): number {
   return Math.floor(Math.min(dayRoom(result, result.rest), dayRoom(result, result.training)) / 10) * 10
 }
 
-/** Ulja më e madhe që lëviz ende të paktën një ditë (V190): çdo gjë përtej saj nuk është zbatuar askund. */
-export const appliedRoom = (result: TargetsResult) => Math.max(dayRoom(result, result.rest), dayRoom(result, result.training))
-
 export interface NavyInput {
   sex: Sex
   heightCm: number

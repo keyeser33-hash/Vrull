@@ -870,9 +870,10 @@ async function connect() {
   let seen = reconnects
   const live = async () => {
     if (seen !== reconnects) {
-      seen = reconnects
+      const now = reconnects
       inner.close()
       inner = await connectFresh()
+      seen = now
       info('lidhja me WebView', 'u hap përsëri pas rilidhjes së adb-së')
     }
     return inner

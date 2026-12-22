@@ -146,6 +146,28 @@ describe('stall', () => {
     expect(goalOutlook({ goalE1rmKg: 130, by: day(START, 200), rate, today })).toEqual({ kind: 'unknown' })
     // Pa u rritur pas kthimit mbetet ngecje.
     expect(stall(build([...before, ...back.map((entry) => ({ ...entry, kg: 80 }))]), today)).not.toBeNull()
+    // Hapat e vegjël mjaftojnë: një përsëritje më shumë, ose 2,5 kg.
+    const small: Session[] = [[56, 85, 8], [63, 90, 8], [70, 90, 9], [76, 90, 9]].map(([offset, kg, reps]) => ({ date: day(START, offset), kg, reps, range }))
+    expect(stall(build([...before.map((entry) => ({ ...entry, kg: 100, reps: 10 })), ...small]), today)).toBeNull()
+  })
+
+  it('kthimi te shkalla e Shortcut to Size, ku i njëjti interval vjen një herë në katër javë', () => {
+    const phase: [number, number][] = [[70, 13], [75, 10], [80, 7], [87.5, 4]]
+    const back: [number, number][] = [[60, 13], [65, 10], [75, 7], [82.5, 4]]
+    const sessions = [...ladder([phase, phase]), ...back.map(([kg, reps], week): Session => ({ date: day(START, (12 + week) * 7), kg, reps, range: LADDER[week] }))]
+    for (const weeks of [3, 4]) {
+      const today = day(START, (11 + weeks) * 7)
+      const list = build(sessions.slice(0, 8 + weeks))
+      expect(stall(list, today)).toBeNull()
+      expect(goalOutlook({ goalE1rmKg: 130, by: day(START, 200), rate: strengthRate(list, today), today })).toEqual({ kind: 'unknown' })
+    }
+  })
+
+  it('luhatja e zakonshme nuk është kthim: 8, 9, 10 përsëritje me të njëjtën peshë', () => {
+    const range: SetRange = { key: '8-10', min: 8 }
+    const reps = [10, 9, 10, 8, 10, 9, 10, 9, 10, 8, 9, 10]
+    const list = build(reps.map((count, week): Session => ({ date: day(START, week * 7), kg: 100, reps: count, range })))
+    expect(stall(list, day(START, 77))).not.toBeNull()
   })
 
   it('setet pa interval të njohur nuk krahasohen', () => {
@@ -156,7 +178,7 @@ describe('stall', () => {
 
 describe('goalOutlook', () => {
   const today = '2026-12-22'
-  const rate = (kgPerWeek: number, levelKg = 90) => ({ kgPerWeek, levelKg, climbing: false })
+  const rate = (kgPerWeek: number, levelKg = 90) => ({ kgPerWeek, levelKg, comingBack: false })
 
   it('data nga ritmi, dhe a është brenda asaj që zgjodhi përdoruesi', () => {
     expect(goalOutlook({ goalE1rmKg: 95, by: '2027-03-01', rate: rate(1), today })).toEqual({ kind: 'date', date: '2027-01-26', late: false })
@@ -194,5 +216,8 @@ describe('countedSessions', () => {
     // Dhe anasjelltas: një pushim tre javësh te kush stërvitet një herë në javë është pushim.
     const paused = [...weekly, day(weekly.at(-1)!, 21)]
     expect([...countedSessions(dates(paused), new Set()).values()]).not.toContain(paused.at(-1))
+    // Pushimi i parë i historisë, dhe dy stërvitje në të njëjtën ditë çdo javë.
+    expect([...countedSessions(dates(['2026-11-02', '2026-11-23', '2026-11-25', '2026-11-27']), new Set()).keys()]).toEqual(['s-0', 's-2', 's-3'])
+    expect(countedSessions(dates(['2026-11-02', '2026-11-02', '2026-11-09', '2026-11-09', '2026-11-16', '2026-11-16']), new Set()).size).toBe(6)
   })
 })

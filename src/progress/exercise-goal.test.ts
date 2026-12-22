@@ -41,7 +41,7 @@ describe('goalReached', () => {
 })
 
 describe('goalStatus', () => {
-  const rate = { kgPerWeek: 1, levelKg: 88, climbing: false }
+  const rate = { kgPerWeek: 1, levelKg: 88, comingBack: false }
   it('e arritur para gjithçkaje; pastaj data e kaluar; pastaj ritmi', () => {
     expect(goalStatus({ goal, sets: [set('a', 80, 5)], sessions, rate, today: '2027-01-20' })).toEqual({ kind: 'reached', on: '2026-12-29', sessionId: 'a' })
     expect(goalStatus({ goal, sets: [], sessions, rate, today: '2027-03-02' })).toEqual({ kind: 'expired' })

@@ -52,6 +52,8 @@ export function exposures({ sets, exerciseId, rangeOf, sessions, light = () => f
 /** Pushimi krahasohet me ritmin e fundit: mediana e kaq pushimeve para tij, dhe sa më i gjatë duhet të jetë. */
 const USUAL_GAPS = 4
 const BREAK_FACTOR = 1.5
+/** Pa asnjë pushim të mëparshëm për të krahasuar. */
+const FIRST_BREAK_DAYS = 14
 
 /**
  * Seancat që numërohen te ritmi dhe te ngecja (V187b): jo më të lehtat dhe jo e para pas 7 ditësh pushim, që del me 90% të
@@ -62,8 +64,9 @@ export function countedSessions(sessions: readonly { id: string; date: string }[
   const ordered = [...sessions].sort((a, b) => a.date.localeCompare(b.date))
   const gaps = ordered.map((session, index) => (index === 0 ? 0 : daysBetween(ordered[index - 1].date, session.date)))
   const isBreak = (index: number) => {
-    const before = gaps.slice(Math.max(1, index - USUAL_GAPS), index)
-    return gaps[index] >= WELCOME_BACK_DAYS && before.length > 0 && gaps[index] > median(before) * BREAK_FACTOR
+    // Dy stërvitje në një ditë nuk janë një pushim prej zero ditësh.
+    const before = gaps.slice(1, index).filter((days) => days > 0).slice(-USUAL_GAPS)
+    return gaps[index] >= WELCOME_BACK_DAYS && gaps[index] > (before.length > 0 ? median(before) * BREAK_FACTOR : FIRST_BREAK_DAYS)
   }
   return new Map(ordered.filter(({ id }, index) => !lighter.has(id) && !isBreak(index)).map(({ id, date }) => [id, date]))
 }
@@ -90,8 +93,8 @@ export interface StrengthRate {
   kgPerWeek: number
   /** 1RM-ja e tanishme e vlerësuar, nga ku nis parashikimi. */
   levelKg: number
-  /** Në tri javët e fundit po rritet, edhe kur ritmi i gjatë është zero ose negativ: kthimi pas një pushimi. */
-  climbing: boolean
+  /** Pas një pushimi po rritet, edhe kur ritmi i gjatë është zero ose negativ. */
+  comingBack: boolean
 }
 
 /** Mediana e ndryshimit javor mes çdo dy herëve me të njëjtin interval; null kur nuk ka mjaft për të thënë diçka. */
@@ -111,7 +114,7 @@ export function strengthRate(list: readonly Exposure[], today: string): Strength
     }
   })
   if (slopes.length < MIN_PAIRS || daysBetween(first, last) < MIN_SPAN_DAYS) return null
-  return { kgPerWeek: level * (Math.exp(median(slopes)) - 1), levelKg: level, climbing: climbing(lastWeeks(recent)) }
+  return { kgPerWeek: level * (Math.exp(median(slopes)) - 1), levelKg: level, comingBack: comingBack(recent) }
 }
 
 export type GoalOutlook =
@@ -130,7 +133,7 @@ export function goalOutlook({ goalE1rmKg, by, rate, today }: { goalE1rmKg: numbe
   if (rate === null) return { kind: 'unknown' }
   if (rate.levelKg >= goalE1rmKg) return { kind: 'ready' }
   // Pas një pushimi krahasimet e gjata tregojnë rënie, ndërsa forca po kthehet: "nuk është rritur" do të ishte e pavërtetë.
-  if (rate.kgPerWeek <= 0) return { kind: rate.climbing ? 'unknown' : 'flat' }
+  if (rate.kgPerWeek <= 0) return { kind: rate.comingBack ? 'unknown' : 'flat' }
   const weeks = (goalE1rmKg - rate.levelKg) / rate.kgPerWeek
   if (weeks > FAR_WEEKS) return { kind: 'far' }
   const date = addDays(today, Math.ceil(weeks * 7))
@@ -144,18 +147,31 @@ const STALL_SPAN_DAYS = 14
 const IDLE_DAYS = 14
 /** Nën 1% është brenda gabimit të vlerësimit (si te pasqyra e fazës, V184c). */
 const PROGRESS = 1.01
-/** Sa duhet të rritet e njëjta gjë brenda tri javëve që të quhet kthim: një përsëritje më shumë (3%) mjafton. */
-const CLIMB = 1.03
+/**
+ * Kthimi pas një pushimi: dritarja nis qartë nën më të mirën e mëparshme (një ose dy përsëritje më pak, 5%, janë luhatje) dhe
+ * ngrihet të paktën 2%: një përsëritje më shumë ose hapi i shufrës.
+ */
+const COMEBACK = { below: 0.94, rise: 1.02 }
 
 /** Herët e tri javëve deri te e fundit. */
 const lastWeeks = (list: readonly Exposure[]) => list.filter((entry) => daysBetween(entry.date, list[list.length - 1].date) < STALL_DAYS)
 
-/** Brenda dritares hera e fundit e një intervali është qartë më e mirë se e para: forca po rritet, edhe kur ende nën më të mirën. */
-const climbing = (window: readonly Exposure[]) =>
-  [...new Set(window.map((entry) => entry.rangeKey))].some((key) => {
-    const same = window.filter((entry) => entry.rangeKey === key)
-    return key !== '' && same[same.length - 1].e1rmKg >= same[0].e1rmKg * CLIMB
+/** Herët para dritares me të njëjtin interval, deri 16 javë larg. */
+const sameBefore = (list: readonly Exposure[], window: readonly Exposure[], entry: Exposure) =>
+  entry.rangeKey ? list.filter((other) => other.date < window[0].date && other.rangeKey === entry.rangeKey && daysBetween(other.date, entry.date) <= PAIR_DAYS.max) : []
+
+/**
+ * Forca po kthehet, ende nën më të mirën. Çdo herë matet kundrejt më të mirës së intervalit të vet para dritares: te shkalla e
+ * Shortcut to Size i njëjti interval nuk vjen dy herë brenda tri javëve.
+ */
+function comingBack(list: readonly Exposure[]): boolean {
+  const window = lastWeeks(list)
+  const shares = window.flatMap((entry) => {
+    const before = sameBefore(list, window, entry)
+    return before.length > 0 ? [entry.e1rmKg / Math.max(...before.map((other) => other.e1rmKg))] : []
   })
+  return shares.length > 1 && shares[0] < COMEBACK.below && shares[shares.length - 1] >= shares[0] * COMEBACK.rise
+}
 
 export interface Stall {
   /** Hera e parë e dritares pa përparim. */
@@ -168,9 +184,9 @@ export function stall(list: readonly Exposure[], today: string): Stall | null {
   const latest = list.at(-1)
   if (!latest || daysBetween(latest.date, today) > IDLE_DAYS) return null
   const recent = lastWeeks(list)
-  if (recent.length < STALL_TIMES || daysBetween(recent[0].date, latest.date) < STALL_SPAN_DAYS || climbing(recent)) return null
+  if (recent.length < STALL_TIMES || daysBetween(recent[0].date, latest.date) < STALL_SPAN_DAYS || comingBack(list)) return null
   for (const entry of recent) {
-    const before = entry.rangeKey ? list.filter((other) => other.date < recent[0].date && other.rangeKey === entry.rangeKey && daysBetween(other.date, entry.date) <= PAIR_DAYS.max) : []
+    const before = sameBefore(list, recent, entry)
     // Pa asnjë herë të krahasueshme nuk dihet nëse kjo ishte përparim.
     if (before.length === 0) return null
     if (entry.e1rmKg >= Math.max(...before.map((other) => other.e1rmKg)) * PROGRESS) return null

@@ -53,6 +53,8 @@ export function EditSetSheet({
   const [reps, setReps] = useState(set.reps ?? 1)
   const [rir, setRir] = useState<number | null>(set.rir)
   const [typing, setTyping] = useState<'weight' | 'reps' | null>(null)
+  // Hapi i një vlere mbyll fushën e saj: "Vendos" do ta kthente numrin e shkruar para tij. Fusha e tjetrës mbetet, me "Ruaj" të mbyllur.
+  const closeTyping = (kind: 'weight' | 'reps') => setTyping((open) => (open === kind ? null : open))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   // Pa peshë mbetet pa peshë, derisa përdoruesi të vendosë një.
@@ -97,13 +99,12 @@ export function EditSetSheet({
         weightStep={step}
         canLowerWeight={weight > 0}
         canLowerReps={reps > 1}
-        // Një hap e mbyll fushën e hapur: përndryshe "Vendos" do ta kthente vlerën e shkruar para tij.
         onWeightStep={(direction) => {
-          setTyping(null)
+          closeTyping('weight')
           setWeight((current) => Math.min(MAX_WEIGHT, stepWeight(current, direction, step, unit)))
         }}
         onRepsStep={(direction) => {
-          setTyping(null)
+          closeTyping('reps')
           setReps((current) => Math.min(MAX_REPS, Math.max(1, current + direction)))
         }}
         onEditWeight={() => setTyping('weight')}
