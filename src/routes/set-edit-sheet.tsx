@@ -85,7 +85,7 @@ export function EditSetSheet({
       description={description}
       onClose={onClose}
       footer={
-        <Button variant="primary" size="xl" disabled={!changed || busy} onClick={() => void save()}>
+        <Button variant="primary" size="xl" disabled={!changed || busy || typing !== null} onClick={() => void save()}>
           {t('history.edit.save')}
         </Button>
       }

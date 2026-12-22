@@ -102,7 +102,7 @@ describe('faqja e ushtrimit', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const row = await within(await card()).findByRole('button', { name: /^Synimi/ })
     expect(row).toHaveTextContent('90 kg × 5')
-    expect(row).toHaveTextContent('deri më 1 mars 2027')
+    expect(row).toHaveTextContent('deri më 1 mars')
     expect(row).toHaveTextContent('Me ritmin e tanishëm arrin rreth')
     expect((await outlook(exerciseId)).goal).toMatchObject({ kg: 90, reps: 5, by: '2027-03-01', createdOn: '2026-11-01' })
 
@@ -136,7 +136,10 @@ describe('faqja e ushtrimit', () => {
     await user.click(await within(await card()).findByRole('button', { name: /^Vendos një synim/ }))
     await user.click(within(sheet()).getByRole('button', { name: /^Shkruaj peshën/ }))
     await user.clear(within(sheet()).getByRole('textbox'))
-    await user.type(within(sheet()).getByRole('textbox'), '77,5{Enter}')
+    await user.type(within(sheet()).getByRole('textbox'), '77,5')
+    // Numri i shkruar ende pa u vendosur: ruajtja pret, që të mos ruhet ai i vjetri.
+    expect(within(sheet()).getByRole('button', { name: 'Ruaj' })).toBeDisabled()
+    await user.click(within(sheet()).getByRole('button', { name: 'Vendos' }))
     expect(sheet()).toHaveTextContent('E ke bërë më 25 tetor. Zgjidh më shumë peshë ose përsëritje.')
     expect(within(sheet()).getByRole('button', { name: 'Ruaj' })).toBeDisabled()
     await user.click(within(sheet()).getByRole('button', { name: /^Shkruaj përsëritjet/ }))
@@ -167,7 +170,7 @@ describe('faqja e ushtrimit', () => {
     })
     const records = await screen.findByRole('region', { name: 'Your records' })
     expect(within(records).getByText(/^Your strength here has been the same since 11 October\./)).toBeInTheDocument()
-    expect(await within(records).findByRole('button', { name: /^Target/ })).toHaveTextContent('220.5 lb × 5by 1 March 2027')
+    expect(await within(records).findByRole('button', { name: /^Target/ })).toHaveTextContent('220.5 lb × 5by 1 March')
   })
 })
 

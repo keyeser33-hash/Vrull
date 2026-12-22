@@ -115,10 +115,11 @@ export function ExerciseGoalSheet({
               {t('goal.remove')}
             </Button>
           ) : null}
+          {/* Një numër i shkruar por i pavendosur nuk ruhet pa u parë: "Vendos" vjen i pari. */}
           <Button
             variant="primary"
             size="lg"
-            disabled={busy || !changed || done !== null || kg <= 0}
+            disabled={busy || typing !== null || !changed || done !== null || kg <= 0}
             onClick={() => void write(async () => saveExerciseGoal(store, { exerciseId: await exerciseId(), kg, reps, by }))}
           >
             {t('common.save')}

@@ -1,5 +1,6 @@
 import type { I18n } from '@/i18n'
 import type { LiftOutlook } from '@/data/exercise-goals'
+import { shiftDate } from '@/lib/calendar'
 import { formatWeight, type WeightUnit } from '@/lib/weight-unit'
 import type { ExerciseGoal, GoalStatus } from '@/progress/exercise-goal'
 
@@ -7,9 +8,13 @@ import type { ExerciseGoal, GoalStatus } from '@/progress/exercise-goal'
 
 const atNoon = (date: string) => new Date(`${date}T12:00:00`)
 
-/** "1 mars", me vitin kur s'është ky vit. */
+/** Më larg se kaq ditë, "1 mars" mund të lexohet si ai i vitit tjetër. */
+const YEAR_DAYS = 300
+
+/** "1 mars"; me vitin vetëm kur është larg. */
 export function goalDate({ fmt }: I18n, date: string, today: string): string {
-  return fmt.date(atNoon(date), { weekday: false, year: date.slice(0, 4) !== today.slice(0, 4) })
+  const far = date > shiftDate(today, YEAR_DAYS) || date < shiftDate(today, -YEAR_DAYS)
+  return fmt.date(atNoon(date), { weekday: false, year: far })
 }
 
 /** "80 kg × 5". */
