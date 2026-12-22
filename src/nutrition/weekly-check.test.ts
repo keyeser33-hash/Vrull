@@ -1,4 +1,4 @@
-import { weeklyCheck, type WeeklyCheckInput, trendWeight } from './weekly-check'
+import { isFullDay, weeklyCheck, type WeeklyCheckInput, trendWeight } from './weekly-check'
 
 // Kontrolli javor (V33, V2-E2-04): java e rishikuar 9–15 nëntor 2026, pesha 88 kg, shtim 0,25% në
 // javë (synimi +0,22 kg, teprica e planit 176 kcal), objektivat mesatare 2 801 kcal (2 930 × 4 + 2 630 × 3).
@@ -46,9 +46,9 @@ describe('kontrolli javor', () => {
   })
 
   it('shtim i shpejtë: −kcal, të shumtën 150', () => {
-    const result = weeklyCheck(input({ kcal: [2900, 2900, 2900, 2900, 2900, 2900, 2900], weights: [{ date: '2026-11-08', kg: 88 }, { date: '2026-11-15', kg: 89 }] }))
-    // Mirëmbajtja 2 900 − 1 × 800 = 2 100; e planit 2 625; gjysma e diferencës −262 → −150.
-    expect(result).toMatchObject({ kind: 'proposal', maintenanceKcal: 2100, kcal: -150 })
+    const result = weeklyCheck(input({ kcal: [2900, 2900, 2900, 2900, 2900, 2900, 2900], weights: [{ date: '2026-11-08', kg: 88 }, { date: '2026-11-15', kg: 88.9 }] }))
+    // Mirëmbajtja 2 900 − 0,9 × 800 = 2 180; e planit 2 625; gjysma e diferencës −222 → −150.
+    expect(result).toMatchObject({ kind: 'proposal', maintenanceKcal: 2180, kcal: -150 })
   })
 
   it('në ritëm: pa korrigjim', () => {
@@ -57,13 +57,38 @@ describe('kontrolli javor', () => {
     expect(result).toMatchObject({ kind: 'proposal', kcal: 0 })
   })
 
-  it('ditët me më pak se gjysmën e objektivit nuk numërohen', () => {
-    const result = weeklyCheck(input({ kcal: [2800, 2800, 2800, 900, 600, 0, 0] }))
-    expect(result).toEqual({ kind: 'insufficient', loggedDays: 3, weighIns: 1 })
+  it('ditët nën 85% të objektivit nuk numërohen (V173)', () => {
+    const result = weeklyCheck(input({ kcal: [2800, 2800, 2800, 2400, 2200, 900, 0] }))
+    expect(result).toEqual({ kind: 'insufficient', reason: 'days', loggedDays: 3, weighIns: 1 })
+  })
+
+  it('katër ditë në 55% nuk heqin kalori, edhe kur pesha u rrit; katër ditë në 90% propozojnë', () => {
+    const weights = [{ date: '2026-11-08', kg: 88 }, { date: '2026-11-15', kg: 88.6 }]
+    const half = [1612, 1612, 1446, 1612, 0, 0, 0]
+    expect(weeklyCheck(input({ kcal: half, weights }))).toMatchObject({ kind: 'insufficient', reason: 'days', loggedDays: 0 })
+    const most = [2637, 2637, 2367, 2637, 0, 0, 0]
+    expect(weeklyCheck(input({ kcal: most }))).toMatchObject({ kind: 'proposal', loggedDays: 4 })
+  })
+
+  it('dita e plotë: 85% e objektivit, ose plani i mbyllur me të paktën 50%', () => {
+    expect(isFullDay({ kcal: 2550, targetKcal: 3000 })).toBe(true)
+    expect(isFullDay({ kcal: 2549, targetKcal: 3000 })).toBe(false)
+    expect(isFullDay({ kcal: 1500, targetKcal: 3000, planClosed: true })).toBe(true)
+    expect(isFullDay({ kcal: 1499, targetKcal: 3000, planClosed: true })).toBe(false)
+    expect(isFullDay({ kcal: 2000, targetKcal: 3000, planClosed: false })).toBe(false)
+    expect(isFullDay({ kcal: 3000, targetKcal: null })).toBe(false)
+  })
+
+  it('mirëmbajtja mbi 20% larg asaj të supozuar: regjistrimet nuk përputhen me peshën, pa propozim', () => {
+    // E supozuar 2 625 (2 801 − 176); 20% janë 525. Pa lëvizje të peshës mirëmbajtja është vetë mesatarja.
+    const flat = (kcal: number) => weeklyCheck({ ...input({ kcal: Array(7).fill(kcal) }), days: WEEK.map((date) => ({ date, kcal, targetKcal: 2400 })) })
+    expect(flat(3150)).toMatchObject({ kind: 'proposal' })
+    expect(flat(3151)).toEqual({ kind: 'insufficient', reason: 'mismatch', loggedDays: 7, weighIns: 1 })
+    expect(flat(2100)).toMatchObject({ kind: 'insufficient', reason: 'mismatch' })
   })
 
   it('pa peshim këtë javë: pa propozim', () => {
-    expect(weeklyCheck(input({ weights: [{ date: '2026-11-08', kg: 88 }] }))).toEqual({ kind: 'insufficient', loggedDays: 6, weighIns: 0 })
+    expect(weeklyCheck(input({ weights: [{ date: '2026-11-08', kg: 88 }] }))).toEqual({ kind: 'insufficient', reason: 'weighIns', loggedDays: 6, weighIns: 0 })
   })
 
   it('pa peshë para javës: pesha e parë e javës është pika e nisjes', () => {
@@ -73,7 +98,8 @@ describe('kontrolli javor', () => {
 
   it('humbja përdor 7 700 kcal për kg', () => {
     const result = weeklyCheck({
-      ...input({ kcal: Array(7).fill(2200), weights: [{ date: '2026-11-08', kg: 88 }, { date: '2026-11-15', kg: 87.9 }] }),
+      ...input({ weights: [{ date: '2026-11-08', kg: 88 }, { date: '2026-11-15', kg: 87.9 }] }),
+      days: WEEK.map((date) => ({ date, kcal: 2200, targetKcal: 2200 })),
       goal: 'lose',
       averageTargetKcal: 2200,
       plannedAdjustmentKcal: -484,
