@@ -36,6 +36,7 @@ import { useRestTimer } from '@/lib/use-rest-timer'
 import { HeartRateLine } from '@/watch/heart-line'
 import { CueList } from './exercise-guide'
 import { ExerciseMusclesSheet } from './exercise-muscles'
+import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
 import { type BeatContext, BodyBeatScreen, MusicButton, MusicConnectScreen, TapSheet } from './music'
 import { useSessionBeat } from './music-beat'
@@ -970,7 +971,12 @@ function SetView({
         <div className="flex flex-col">
           {group ? <p className="mb-1 type-label text-ember-text tabular-nums">{group}</p> : null}
           <div className="flex items-start justify-between gap-2">
-            <h1 className="min-w-0 type-display-l">{exerciseName}</h1>
+            <h1 className="min-w-0 flex-1 type-display-l">{exerciseName}</h1>
+            {exercise && !exercise.note ? (
+              <Button variant="ghost" size="icon" aria-haspopup="dialog" aria-label={t('note.add')} onClick={() => setParams({ shenimi: '1' })} className="shrink-0 text-muted-foreground">
+                <Icon name="shenimi" size={20} />
+              </Button>
+            ) : null}
             {guide.hasMotion ? (
               <Button
                 variant="secondary"
@@ -998,6 +1004,7 @@ function SetView({
           </p>
         </div>
 
+        {exercise?.note ? <NoteLine note={exercise.note} onOpen={() => setParams({ shenimi: '1' })} className="-my-2" /> : null}
         {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
         {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
@@ -1056,6 +1063,7 @@ function SetView({
       </SessionFooter>
       )}
 
+      {params.has('shenimi') && exercise ? <ExerciseNoteSheet name={exercise.name} note={exercise.note} exerciseId={() => exercise.id} onClose={() => navigate(-1)} /> : null}
       {params.has('ngrohja') && warmup.length ? (
         <WarmupSheet sets={warmup} marks={warmupMarks} workKg={weightKg} barKg={onBar && barKg ? barKg : null} unit={weightUnit} onClose={() => navigate(-1)} />
       ) : null}

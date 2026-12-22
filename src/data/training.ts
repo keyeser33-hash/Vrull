@@ -49,6 +49,8 @@ export interface ExerciseRecord {
   libraryId: string | null
   /** Link-u i YouTube që shtoi përdoruesi (SPEC §12). */
   videoUrl: string | null
+  /** Shënimi i përdoruesit për këtë ushtrim (V182): pajisja, kapja, çfarë të mbajë mend. */
+  note: string | null
 }
 
 export interface Segment {
@@ -103,6 +105,7 @@ function toExercise(row: LocalRow): ExerciseRecord {
     secondary: (row.secondary_muscles as string[] | undefined) ?? [],
     libraryId: (row.library_id as string | null | undefined) ?? null,
     videoUrl: (row.video_url as string | null | undefined) ?? null,
+    note: (row.notes as string | null | undefined) || null,
   }
 }
 
@@ -413,6 +416,9 @@ export async function plannedWorkoutMinutes(store: LocalStore): Promise<number |
   const minutes = workoutMinutes(planSession(loaded.engine, loaded.pointer).slots)
   return minutes > 0 ? minutes : null
 }
+
+/** Aq sa lexohet me një shikim mes dy seteve. */
+export const EXERCISE_NOTE_MAX = 200
 
 const NO_ORDER: SessionOrder = { later: [], dropped: [] }
 
@@ -861,6 +867,11 @@ export async function programView(store: LocalStore): Promise<ProgramView | null
 /** Link-u i videos së ushtrimit; null e heq. */
 export async function setExerciseVideo(store: LocalStore, exerciseId: string, url: string | null) {
   await store.put('exercises', { id: exerciseId, video_url: url })
+}
+
+/** Shënimi i ushtrimit (V182), një për ushtrim, i njëjti në çdo program; bosh e heq. */
+export async function setExerciseNote(store: LocalStore, exerciseId: string, text: string) {
+  await store.put('exercises', { id: exerciseId, notes: text.trim().slice(0, EXERCISE_NOTE_MAX) || null })
 }
 
 export interface SummaryRecord {
