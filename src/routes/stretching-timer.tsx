@@ -202,15 +202,16 @@ function Counting({
         <p className="text-center type-caption text-muted-foreground tabular-nums">{t('stretch.progress', { current: clock.index + 1, total: steps.length })}</p>
       </header>
       <main className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-2">
-        <ExercisePhoto libraryId={step.stretch.id} frame={step.stretch.hold} className="aspect-[3/2] h-[min(240px,28dvh)] w-auto self-center rounded-lg" />
-        <div className="flex flex-col gap-1.5">
+        {/* Te një ekran i ulët zvogëlohet fotoja, që unaza dhe "Pastaj" të mbeten në pamje. */}
+        <ExercisePhoto libraryId={step.stretch.id} frame={step.stretch.hold} className="aspect-[3/2] h-60 min-h-28 w-auto max-w-full shrink self-center rounded-lg" />
+        <div className="flex shrink-0 flex-col gap-1.5">
           <h1 id={titleId} className="type-display-s">
             {step.stretch.name}
           </h1>
           {label(step) ? <p className="type-title">{label(step)}</p> : null}
           <p className="type-body-l text-muted-foreground">{t(`stretch.how.${step.stretch.id}`)}</p>
         </div>
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
+        <div className="flex flex-[1_0_auto] flex-col items-center justify-center gap-3">
           <Ring ratio={phase === 'hold' ? 1 - clock.holdMs / (STRETCH_SECONDS.hold * 1000) : 0} size={152} stroke={9} ground="page">
             <span role="timer" aria-label={t('stretch.left', { count: seconds })} className="font-display text-[64px] leading-none font-extrabold tabular-nums">
               {fmt.number(seconds)}
