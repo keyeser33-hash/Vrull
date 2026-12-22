@@ -84,7 +84,7 @@ Krahaso rreshtat e `docs/agents/KOSTOT.md` me etapën e kaluar. Kur një kosto r
 
 ## Lëshimi
 
-Një version i ri del vetëm në fund të etapës, me miratimin e përdoruesit. Para tij migrimet duhet të jenë në Supabase (SQL Editor) dhe të verifikuara me SELECT. Hapat: `docs/INSTALL.md`, pika 6. Push-i i një tag-u nga sesioni refuzohet (403). Lëshimi niset me versionin te `package.json` në `main`, pasi `node scripts/actions-usage.mjs --month --check 30 --release` del me kodin 0 (lëshimi përdor rezervën prej 60 minutash që kontrollet e tjera nuk e prekin). Release-i kontrollohet me `gh api repos/keyeser33-hash/Vrull/releases/tags/vX.Y.Z`, sepse `gh release view` përdor GraphQL, që sesioni e refuzon.
+Një version i ri del vetëm në fund të etapës, me miratimin e përdoruesit. Para tij migrimet duhet të jenë në Supabase (SQL Editor) dhe të verifikuara me SELECT. Hapat: `docs/INSTALL.md`, pika 6. Push-i i një tag-u nga sesioni refuzohet (403). Lëshimi niset me versionin te `package.json` në `main`, pasi `node scripts/actions-usage.mjs --month --check 30 --release` del me kodin 0 (lëshimi përdor rezervën prej 60 minutash që kontrollet e tjera nuk e prekin). Release-i kontrollohet me `gh api repos/keyeser33-hash/Vrull/releases/tags/vX.Y.Z`, sepse `gh release view` përdor GraphQL, që sesioni e refuzon. Versioni i radhës bashkohet te `main` vetëm pasi Release-i i mëparshëm ekziston: kur ndërkohë ndryshon një skedar te `.github/workflows`, GitHub refuzon të krijojë Release-in e commit-it të vjetër (403, si te 0.59.0).
 
 ## Kostot
 
