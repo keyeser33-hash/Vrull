@@ -30,6 +30,7 @@ import { numberOrNull } from '@/lib/number'
 import { type CloseSession, type CloseSet, compareVolume, type VolumeComparison, workoutOrdinal } from '@/progress/close-stats'
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lighterDay, workoutKey } from './lighter-day'
+import { applyOrder, sessionOrder } from './session-order'
 import { sessionSwaps, swapToday } from './session-swap'
 import { trainingSaved } from './training-saved'
 
@@ -84,6 +85,8 @@ export interface TrainingSnapshot {
   session: { id: string; startedAt: string; sets: SetRecord[] } | null
   /** Slotet e ndërruara "Vetëm sot" (V111): slotId → ushtrimi i programit; ushtrimi i sotëm është te `plan`. */
   swaps: Record<string, string>
+  /** Slotet "Jo sot" (V171) me setet e planit; `plan` i ka hequr ose mbyllur. */
+  dropped: PlannedSlot[]
 }
 
 const byPosition = (a: LocalRow, b: LocalRow) => Number(a.position) - Number(b.position)
@@ -426,7 +429,12 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
   const swaps = Object.fromEntries(swapped.map((slot) => [slot.slotId, slot.exerciseId]))
   const todaySlots = planned.slots.map((slot) => (swaps[slot.slotId] ? { ...slot, exerciseId: today[slot.slotId] } : slot))
   const lighter = await lighterDay(store, workoutKey(pointer), session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
-  const plan = { ...planned, slots: lighter ? lightenPlan(todaySlots) : todaySlots }
+  // "Më vonë" dhe "Jo sot" (V171) pas seancës më të lehtë, që setet e mbyllura të numërohen mbi planin e saj.
+  const order = session ? await sessionOrder(store, session.id, workoutKey(pointer)) : { later: [], dropped: [] }
+  const done = new Map<string, number>()
+  for (const set of sets) if (set.slotId !== null) done.set(set.slotId, (done.get(set.slotId) ?? 0) + 1)
+  const ordered = applyOrder(lighter ? lightenPlan(todaySlots) : todaySlots, order, done)
+  const plan = { ...planned, slots: ordered.slots }
   return {
     programId: row.id,
     programName: String(row.name),
@@ -439,6 +447,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     exercises,
     session: session ? { id: session.id, startedAt: String(session.started_at), sets } : null,
     swaps,
+    dropped: ordered.dropped,
   }
 }
 
