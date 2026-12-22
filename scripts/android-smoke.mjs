@@ -522,7 +522,7 @@ function notificationButton(label) {
  * Prekja e një butoni të njoftimit. Ekrani i kyçur dhe paneli e tregojnë njoftimin të mbledhur, pa
  * butona: shigjeta "Zgjero" pranë titullit e hap, si përdoruesi.
  */
-async function tapNotificationButton(label, title) {
+async function expandToButton(label, title) {
   for (let attempt = 0; attempt < 3 && !notificationButton(label); attempt++) {
     const nodes = uiNodes() ?? []
     const heading = nodes.find((node) => node.text === title)
@@ -533,8 +533,26 @@ async function tapNotificationButton(label, title) {
     shell(`input tap ${expand.x} ${expand.y}`)
     await sleep(1500)
   }
-  const button = await waitFor(() => notificationButton(label), `butoni "${label}" te njoftimi`, 15_000)
+  return waitFor(() => notificationButton(label), `butoni "${label}" te njoftimi`, 15_000)
+}
+
+async function tapNotificationButton(label, title) {
+  const button = await expandToButton(label, title)
   shell(`input tap ${button.x} ${button.y}`)
+}
+
+/**
+ * Prekja e vetë njoftimit (jo e një butoni). Me katër njoftime Android-i i mbledh në një grup, dhe prekja e grupit të mbyllur
+ * hap app-in te Sot: grupi hapet derisa të duket butoni `label`, pastaj preket titulli mbi të.
+ */
+async function tapNotification(label, title) {
+  const button = await expandToButton(label, title)
+  const heading = await waitFor(
+    () => (uiNodes() ?? []).filter((node) => node.text === title && node.y < button.y).sort((a, b) => b.y - a.y)[0],
+    `titulli "${title}" te paneli`,
+    15_000,
+  )
+  shell(`input tap ${heading.x} ${heading.y}`)
 }
 
 /** Prekja e "Ruaj setin" te njoftimi i dukshëm (ekrani i kyçur ose paneli). `times` 2 = prekja e dyfishtë. */
@@ -856,7 +874,14 @@ const waitForHeading = (page, text, timeout) => waitFor(async () => (await headi
 const PAGE_TEXT = `(document.body.innerText + '\\n' + document.body.textContent).replace(/[\\u00A0\\u202F]/g, ' ')`
 const hasText = (page, text) => page.evaluate(`${PAGE_TEXT}.includes(${JSON.stringify(text)})`)
 const waitForText = (page, text, timeout) => waitFor(() => hasText(page, text), `teksti "${text}"`, timeout)
-const waitForPath = (page, path, timeout) => waitFor(async () => (await page.evaluate('location.pathname')) === path, `adresa ${path}`, timeout)
+const waitForPath = async (page, path, timeout) => {
+  let now = ''
+  try {
+    return await waitFor(async () => (now = await page.evaluate('location.pathname')) === path, `adresa ${path}`, timeout)
+  } catch (error) {
+    throw new Error(`${error.message}; ishte ${now}`)
+  }
+}
 // Pret elementin (ekrani mund të jetë ende duke lexuar të dhënat), pastaj e prek.
 const click = async (page, selector) => {
   const query = `document.querySelector(${JSON.stringify(selector)})`
@@ -1740,8 +1765,7 @@ try {
     collapseShade()
     await unlock()
     await expandShade()
-    const title = await waitFor(() => (uiNodes() ?? []).find((node) => node.text === 'Mbyll ditën'), 'njoftimi "Mbyll ditën" te paneli', 15_000)
-    shell(`input tap ${title.x} ${title.y}`)
+    await tapNotification('Krejt si në plan', 'Mbyll ditën')
     page = await connect()
     await waitForPath(page, '/ushqimi/mbyll')
     check('prekja e "Mbyll ditën" hap ekranin e ditës', true)
