@@ -153,7 +153,8 @@ function catalogCopy(food: CatalogFood, language: CatalogLanguage) {
     carbs_g: food.carbsG,
     fat_g: food.fatG,
     fiber_g: food.fiberG,
-    serving_g: portion.label ? portion.grams : null,
+    // Pa etiketë gramët ruhen vetëm kur nuk janë 100 g (ushqimet e dendura, V174), që "+" të mos regjistrojë 100 g.
+    serving_g: portion.label || portion.grams !== 100 ? portion.grams : null,
     serving_label: portion.label,
   }
 }
