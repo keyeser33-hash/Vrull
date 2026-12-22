@@ -3,7 +3,8 @@ import type { CatalogFood, CatalogPortion } from './types'
 
 // Porcioni i gatshëm i Listës së Vrullit (V174): ai që ha një njeri me një prekje, jo i pari i burimit. Logjikë pa UI.
 // Radha: pjata shqiptare; etiketa që vendosi Admini; lista e shkurtër me dorë; copa para filxhanit; pastaj lugët dhe
-// filxhani. Ushqimet e dendura nuk marrin kurrë filxhan dhe asnjë porcion mbi 600 kcal nuk propozohet vetë.
+// filxhani. Ushqimet e dendura nuk marrin kurrë filxhan dhe asnjë porcion mbi 600 kcal nuk propozohet vetë, përveç pjatës
+// shqiptare: porcioni i saj është i recetës (tavë kosi 554 g) dhe 100 g do të ishin më larg së vërtetës.
 
 export const MAX_PORTION_KCAL = 600
 /** Mbi këtë kalori për 100 g filxhani nuk propozohet (mjalti, vaji, gjalpi, arrat). */
@@ -49,13 +50,45 @@ const BY_HAND: Readonly<Record<string, Hand>> = {
   'usda-fdc-174852': [370, '1 kanaçe', '1 can'],
   'usda-fdc-171314': [12.8, ...TBSP],
   'ciqual-16550': [12.8, ...TBSP],
+  // Frutat dhe perimet që burimi i jep vetëm me filxhan ose pa asnjë porcion.
+  'usda-fdc-171705': [100, 'gjysmë avokadoje', 'half an avocado'],
+  'usda-fdc-2346406': [150, 'gjysmë kastraveci', 'half a cucumber'],
+  'usda-fdc-327046': [69, '1 kivi', '1 kiwi'],
+  'usda-fdc-169134': [141, 'gjysmë shege', 'half a pomegranate'],
+  'usda-fdc-171719': [82, '10 qershi', '10 cherries'],
+  'usda-fdc-1104647': [3, '1 thelpi', '1 clove'],
+  // Një ulli është thërrime (2,7–4,4 g); pesë janë ato që vihen në pjatë.
+  'usda-fdc-169096': [13.5, '5 ullinj', '5 olives'],
+  'usda-fdc-169094': [22, '5 ullinj', '5 olives'],
+  'usda-fdc-332791': [16, '5 ullinj', '5 olives'],
+  // Djathërat dhe të lyershmet: feta ose luga në vend të 1 oz pa emër.
+  'usda-fdc-170845': [28, '1 fetë', '1 slice'],
+  'usda-fdc-171241': [28, '1 fetë', '1 slice'],
+  'usda-fdc-173419': [28, '1 fetë', '1 slice'],
+  'usda-fdc-170848': [28, '1 porcion', '1 serving'],
+  'usda-fdc-2346385': [14.5, ...TBSP],
+  'usda-fdc-2346387': [12, ...TBSP],
+  'usda-fdc-2685580': [16, ...TBSP],
+  'usda-fdc-321358': [17, ...TBSP],
+  'usda-fdc-171275': [19, ...TBSP],
+  // Pjesa tjetër: espresoja shqiptare (dopio e vogël, 2 fl oz), pita, ëmbëlsirat e kripësirat, mishi i pjekur (3 oz).
+  'usda-fdc-171891': [59, '1 filxhan', '1 cup'],
+  'usda-fdc-174915': [60, '1 bukë pita', '1 pita'],
+  'usda-fdc-174916': [64, '1 bukë pita', '1 pita'],
+  'usda-fdc-170273': [28, '1 porcion', '1 serving'],
+  'usda-fdc-169677': [28, '1 porcion', '1 serving'],
+  'usda-fdc-175304': [85, '1 porcion', '1 serving'],
+  'ciqual-25547': [135, '1 tost', '1 toastie'],
 }
 
 // Njësitë amerikane nuk janë porcion për ne; paketa, koka dhe tufa janë blerje, jo vakt.
 const NOT_A_PORTION = /(^|[^a-z])(oz|lb|lbs|pound|fl|quart|pint|gallon|inch|package|head|bunch|melon)([^a-z]|$)/
+/** "1 piece, cooked (yield from 1 lb raw meat)": sa del nga gjysmë kile mish i papjekur, jo një copë në pjatë (340 g). */
+const YIELD = /yield from [^)]*\b(lb|lbs|pound)\b/i
 
 /** "1 medium (7\" to 7-7/8\" long)" → "1 medium": kllapat dhe fjalët e tepërta të burimit hiqen; null kur s'është një njësi. */
 function bare(label: string): string | null {
+  if (YIELD.test(label)) return null
   const text = label
     .toLowerCase()
     .replace(/\s*\([^)]*\)/g, '')
@@ -91,7 +124,7 @@ export function commonPortion(food: CatalogFood, language: Language = 'en'): Por
   const dense = food.kcal > DENSE_KCAL
   const fits = (grams: number) => grams > 0 && grams <= 1000 && (food.kcal * grams) / 100 <= MAX_PORTION_KCAL
   // Pjata shqiptare (V65): porcioni është i recetës, me etiketën në gjuhën e kërkuar ("1 copë" / "1 piece").
-  if (food.dish && food.portions[0] && fits(food.portions[0].grams)) return { label: food.dish.portion[language], grams: food.portions[0].grams }
+  if (food.dish && food.portions[0]) return { label: food.dish.portion[language], grams: food.portions[0].grams }
   // Etiketa shqipe e Adminit është zgjedhje e përdoruesit: fiton mbi listën me dorë dhe mbi radhën tonë.
   if (language === 'sq') {
     const chosen = food.portions.find((item) => item.labelSq?.trim() && fits(item.grams) && !(dense && (isCup(item.labelSq) || isCup(item.label.toLowerCase()))))
