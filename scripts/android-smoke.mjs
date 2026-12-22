@@ -9,11 +9,11 @@
 // Rrjedha: v1 me të dhënat e veta (seanca me një set, ushqimi, matja, fotoja) → përditësimi nga app-i te v2
 // ("Vrull u përditësua" shqip, pa gjuhë të dërguar) → v2 i gjen të dhënat → seanca: "Ruaj setin", pushimi me
 // ekran të kyçur, seti nga njoftimi (prekja e dyfishtë, ekrani i kyçur, procesi i vrarë), videot e formës,
-// muzika, mp3 (muzika ime), anglishtja, mbyllja → butoni mbrapa, tema → instalim i ri: hyrja dhe hapat e parë me gjuhën →
+// muzika, mp3 (muzika ime), anglishtja, mbyllja → butoni mbrapa, tema → serveri i ndalur → instalim i ri: hyrja dhe hapat e parë me gjuhën →
 // përditësimi v2 → v3 në anglisht → hapja pa internet.
 //
 // Pjesët: A–C (v1, përditësimi, v2 me të dhënat) janë baza; kur dështojnë, prova ndalet. Pjesët e tjera
-// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, instalimi) e shënojnë gabimin, e kthejnë app-in te
+// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, serveri, instalimi) e shënojnë gabimin, e kthejnë app-in te
 // Sot dhe vazhdojnë, që një nisje të tregojë të gjitha gabimet. SMOKE_SKIP=kamera,muzika i kapërcen
 // (docs/MESIMET.md: pas një dështimi përsërit vetëm pjesën që dështoi).
 import { execFileSync } from 'node:child_process'
@@ -578,6 +578,8 @@ function onlySessionNotification() {
 
 const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 let serverClock = Date.parse('2026-12-01T10:00:00.000Z')
+/** Projekti i ndalur te Supabase (V162): çdo kërkesë merr 540, si më 11–17 dhjetor 2026. */
+let serverPaused = false
 
 function fakeSession() {
   const now = Math.floor(Date.now() / 1000)
@@ -604,6 +606,10 @@ const parseBody = (request) => {
 function fakeResponse(request) {
   const url = new URL(request.url)
   const body = parseBody(request)
+  if (serverPaused && url.hostname === SUPABASE) return [540, { message: 'Project paused' }]
+  if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+    return body?.refresh_token === 'prove' ? [200, fakeSession()] : [400, { code: 'refresh_token_not_found', error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }]
+  }
   if (url.pathname === '/auth/v1/token') {
     if (body?.email !== EMAIL || body?.password !== PASSWORD) {
       return [400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }]
@@ -993,7 +999,9 @@ const ignoredError = (text) =>
   /^\{.*code: (NO_ACCESS|HASH_MISMATCH)\b/.test(text) ||
   // CapacitorHttp në build-in debug shkruan çdo refuzim si console.error, edhe kur app-i e kap: kërkimi i
   // tempos (MusicBrainz/AcousticBrainz) mbaron me "offline" kur rrjeti i emulatorit vonon.
-  /^\{message: timeout, code: SocketTimeoutException\}/.test(text)
+  /^\{message: timeout, code: SocketTimeoutException\}/.test(text) ||
+  // Pjesa "serveri": statusi 540 i projektit të ndalur, i kthyer me qëllim.
+  /status of 540/.test(text)
 
 try {
   // Nis nga një pajisje pa app-in; çinstalimi dështon kur s'ka çfarë të heqë.
@@ -1848,6 +1856,53 @@ try {
     await waitFor(async () => (await readDb(page, ['diary_entries'])).diary_entries.some((row) => Number(row.grams) === 350 && row.meal === 'dinner' && !row.deleted_at), 'foto te Darka')
     check('foto e pjatës: regjistrohet te Darka', true)
     screenshot('foto-pjata')
+    await goHome(page)
+  })
+
+  // E3. Supabase i ndalur (V162, V163): sesioni i skaduar dhe një server që kthen 540. Deri te 0.53.2 kjo nisje çonte te
+  // hyrja, pa asnjë mënyrë për të hyrë. App-i duhet të hapet te Sot, ta thotë te Cilësimet dhe të sinkronizojë vetë kur serveri kthehet.
+  await section('serveri', 'Serveri i ndalur me sesion të skaduar', async () => {
+    const SESSION = 'sb-smoke-auth-token'
+    page?.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    page = await open()
+    await waitForPath(page, '/')
+    serverPaused = true
+    try {
+      const expired = await page.evaluate(`(() => {
+        const session = JSON.parse(localStorage.getItem('${SESSION}'))
+        if (!session?.refresh_token) return false
+        localStorage.setItem('${SESSION}', JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 3600 }))
+        return true
+      })()`)
+      check('serveri: sesioni i ruajtur u bë i skaduar', expired === true)
+      // WebView-ja e shkruan localStorage në disk brenda pak sekondash; force-stop para kësaj e humb ndryshimin.
+      await sleep(8000)
+      page.close()
+      adb('shell', 'am', 'force-stop', PKG)
+      const start = Date.now()
+      page = await open()
+      await waitForPath(page, '/')
+      await waitForText(page, 'Java 0', 20_000)
+      check('serveri: me sesion të skaduar dhe server të ndalur, app-i hapet te Sot', true, `${Math.round((Date.now() - start) / 1000)} s me lidhjen e provës`)
+      const stillExpired = await page.evaluate(`(JSON.parse(localStorage.getItem('${SESSION}') ?? 'null')?.expires_at ?? 0) < Date.now() / 1000`)
+      check('serveri: sesioni është vërtet i skaduar', stillExpired === true)
+      screenshot('sot-server-i-ndalur')
+      await click(page, 'a[aria-label="Profili dhe cilësimet"]')
+      await waitForHeading(page, 'Cilësimet')
+      await waitForText(page, 'Serveri nuk përgjigjet', 90_000)
+      check('serveri: Cilësimet thonë që serveri nuk përgjigjet', true)
+      check('serveri: tokeni i rifreskimit nuk u fshi', await page.evaluate(`JSON.parse(localStorage.getItem('${SESSION}') ?? 'null')?.refresh_token === 'prove'`))
+      screenshot('cilesimet-server-i-ndalur')
+    } finally {
+      serverPaused = false
+    }
+    // Serveri u kthye: sinkronizimi vazhdon me të njëjtin sesion, pa hyrje të re.
+    await clickButton(page, 'Sinkronizo tani')
+    await waitFor(() => page.evaluate(`(JSON.parse(localStorage.getItem('${SESSION}') ?? 'null')?.expires_at ?? 0) > Date.now() / 1000`), 'sesioni i rifreskuar', 90_000)
+    await waitFor(async () => !(await hasText(page, 'Serveri nuk përgjigjet')), 'gjendja e sinkronizimit pas kthimit', 60_000)
+    await waitForText(page, 'I sinkronizuar')
+    check('serveri: pas kthimit sinkronizimi vazhdon pa hyrje të re', (await page.evaluate('location.pathname')) === '/cilesimet')
     await goHome(page)
   })
 
