@@ -47,7 +47,14 @@ export function MusicLibraryPage() {
   useEffect(() => {
     if (!toast) releasePending()
   }, [toast])
-  useEffect(() => releasePending, [])
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+      releasePending()
+    }
+  }, [])
 
   // Mesazhet pa "Zhbëj" (shtimi, gabimi) dalin në të njëjtin vend dhe zhduken pas 6 sekondash.
   const [info, setInfo] = useState<string | null>(null)
@@ -78,6 +85,8 @@ export function MusicLibraryPage() {
     // Kënga që po luan hiqet edhe nga luajtësi: radha ndalet.
     if (state?.uri === track.uri) await localPlayer.stop()
     if (removed.length === 0) return
+    // Faqja u mbyll ndërsa kënga po hiqej: "Zhbëj" nuk del më, ndaj leja lirohet menjëherë.
+    if (closed.current) return void localLibrary.release(removed.map((row) => row.uri))
     setInfo(null)
     pending.current = removed.map((row) => row.uri)
     show(t('musicLocal.removed', { song: titleOf(track) }), () => {
