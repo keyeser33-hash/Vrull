@@ -3,6 +3,7 @@ import { type CardPayload, chooseChallenge, type FriendsRemote, loadFriends, myC
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
+import { weekGoalsView } from './weekly-goals'
 import { saveWorkoutAfter, workoutAfter } from './workout-after'
 
 // Miqtë, vala 4a (V85–V88). E hënë 07.12.2026, 21:00.
@@ -55,6 +56,21 @@ describe('karta ime', () => {
     const payload = await myCardPayload(store)
     expect(payload).toEqual({ program: 'Shortcut to Size · Java 0', streakWeeks: 0, recordsTotal: 0, sessions: [], records: [], week: { monday: '2026-12-07', foodDays: 0, proteinDays: 0, waterDays: 0, records: 0 } })
     expect(JSON.stringify(payload)).not.toMatch(/weight_kg|kcal|proteinG|carbs|grams/i)
+  })
+
+  it('vargu i kartës është ai i Progresit (V175e): të hënën java e re nuk e zeron', async () => {
+    const { store, setClock } = await setup()
+    for (const day of [1, 3, 4]) {
+      setClock(new Date(2026, 11, day, 18, 0))
+      const sessionId = await startWorkout(store)
+      const [first] = (await trainingSnapshot(store))!.plan.slots
+      await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+      await finishWorkout(store, sessionId)
+    }
+    setClock(new Date(2026, 11, 7, 21, 0))
+    const { streak } = await weekGoalsView(store)
+    expect(streak).toBe(1)
+    expect((await myCardPayload(store)).streakWeeks).toBe(streak)
   })
 
   it('stërvitja e matur ka minuta; e shënuara më pas jo; seti i parë i një ushtrimi nuk është rekord', async () => {

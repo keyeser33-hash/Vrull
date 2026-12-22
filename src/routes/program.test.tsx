@@ -119,6 +119,8 @@ describe('Programi', () => {
     expect(await screen.findByText('E radhës në program: sot, 17:15.')).toBeInTheDocument()
     expect(screen.queryByText(/^Vjen pas/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Fillo stërvitjen' })).toBeEnabled()
+    // Faqja ka tab-bar: fundi i fiksuar rri mbi të dhe mbi rripin e seancës (V175d).
+    expect(screen.getByRole('button', { name: 'Fillo stërvitjen' }).parentElement).toHaveClass('sticky', 'bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))]')
   })
 
   it('dita e programit që nuk është e radhës: rreshti "Vjen pas Stërvitjes 1", pa buton; e bërë: asgjë', async () => {

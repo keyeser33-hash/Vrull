@@ -2,6 +2,7 @@ import { appliedLog, applyReminderActions } from './reminder-actions'
 import { createDatabase } from './db'
 import { nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
+import { setMealSkipped } from './schedule-settings'
 import { createLocalStore } from './store'
 import { ensureSupplements, saveSupplement, supplementList } from './supplements'
 import { setTargetsChoice } from './targets-profile'
@@ -94,6 +95,39 @@ describe('veprimet nga njoftimi', () => {
     await store.put('diary_entries', { date: DATE, meal: 'lunch', kcal: 500, protein_g: 30, carbs_g: 50, fat_g: 10, logged_at: `${DATE}T12:00:00.000Z` })
     await applyReminderActions(store, [{ id: 'a2', action: 'ate', key: `meal|${DATE}|lunch`, data: { date: DATE, meal: 'lunch' } }], appliedLog())
     expect((await store.where('diary_entries', 'date', DATE)).filter((row) => row.meal === 'lunch')).toHaveLength(1)
+  })
+
+  it('"Krejt si në plan" (V172c): vaktet e hapura, pa suplementet; i shënuari dhe i kapërcyeri mbeten; "Kthe mbrapsht" i heq', async () => {
+    const store = await setup()
+    await store.put('diary_entries', { date: DATE, meal: 'lunch', kcal: 500, protein_g: 30, carbs_g: 50, fat_g: 10, logged_at: `${DATE}T12:00:00.000Z` })
+    await setMealSkipped(store, DATE, 'snack_am', true)
+    const applied = appliedLog()
+    const plan = { id: 'p1', action: 'plan' as const, key: `close|${DATE}|`, data: { date: DATE, meals: ['breakfast_1' as const, 'snack_am' as const, 'lunch' as const] } }
+    expect(await applyReminderActions(store, [plan], applied)).toEqual(['p1'])
+    const meals = (await nutritionDay(store, DATE, store.now())).meals
+    const of = (key: string) => meals.find((meal) => meal.meal === key)!
+    expect(of('breakfast_1').entries).toHaveLength(of('breakfast_1').template.length)
+    expect(of('breakfast_1').supplements.some((item) => item.taken)).toBe(false)
+    expect(of('snack_am').entries).toEqual([])
+    expect(of('lunch').entries).toHaveLength(1)
+
+    await applyReminderActions(store, [{ id: 'u2', action: 'undo', key: plan.key, data: null, target: 'p1' }], applied)
+    expect((await store.where('diary_entries', 'date', DATE)).map((row) => row.meal)).toEqual(['lunch'])
+  })
+
+  it('gota merr orën e prekjes (V176d), por jo një orë në të ardhmen', async () => {
+    const store = await setup()
+    const tapped = new Date(`${DATE}T09:15:00`).getTime()
+    const water = (id: string, at: number) => ({ id, action: 'drank' as const, key: `water|${DATE}|`, data: { date: DATE, ml: 250 }, at })
+    await applyReminderActions(store, [water('w1', tapped), water('w2', new Date(`${DATE}T23:00:00`).getTime())], appliedLog())
+    expect((await store.where('water_logs', 'date', DATE)).map((row) => Date.parse(String(row.logged_at))).sort()).toEqual([tapped, store.now().getTime()])
+  })
+
+  it('një veprim i panjohur hiqet nga radha pa bërë asgjë', async () => {
+    const store = await setup()
+    const unknown = { id: 'x1', action: 'dicka' as never, key: `close|${DATE}|`, data: { date: DATE } }
+    expect(await applyReminderActions(store, [unknown], appliedLog())).toEqual(['x1'])
+    expect(await store.where('diary_entries', 'date', DATE)).toEqual([])
   })
 
   it('regjistri i veprimeve mbetet pas rinisjes (ruajtja e telefonit)', () => {
