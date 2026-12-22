@@ -1,6 +1,7 @@
 import { formatWeight, formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import type { SetRecord } from '@/data/training'
 import type { Format, I18n, T } from '@/i18n'
+import { programWeekLabel } from '@/i18n/domain'
 import type { Reference } from '@/program/loads'
 import type { Target, Tracking } from '@/program/types'
 
@@ -48,7 +49,7 @@ export function loadText(weightKg: number | null, target: Target, texts: Texts):
 const segmentsText = (set: Pick<SetRecord, 'segments'>, fmt: Format) => set.segments.map((segment) => ` + ${fmt.number(segment.reps)}`).join('')
 
 /** Vlera e një seti të ruajtur: "62,5 × 9 + 3" (me `unit`: "62,5 kg × 9 + 3"), "60 s", "15 përsëritje". */
-export function setValue(set: SetRecord, { t, fmt }: Texts, { unit = false }: { unit?: boolean } = {}): string {
+export function setValue(set: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds' | 'segments'>, { t, fmt }: Texts, { unit = false }: { unit?: boolean } = {}): string {
   if (set.seconds !== null && set.reps === null) return fmt.unit(set.seconds, 's')
   const reps = set.reps ?? 0
   if (!set.weightKg) {
@@ -94,6 +95,14 @@ export function spokenDuration(totalSeconds: number, t: T): string {
       : [minutes > 0 ? t('session.spoken.minutes', { count: minutes }) : null, seconds % 60 > 0 || minutes === 0 ? t('session.spoken.seconds', { count: seconds % 60 }) : null]
   const [first, second] = parts.filter((part): part is string => part !== null)
   return second ? t('session.spoken.join', { first, second }) : first
+}
+
+/**
+ * Emri i referencës (V169a): java e fazës së kaluar ("Faza 1 · Java 2"), që numri të mos lexohet si hera e
+ * fundit; përndryshe "Herën e kaluar".
+ */
+export function referenceLabel(previous: Reference | null, t: T): string {
+  return previous?.kind === 'previous_block' ? programWeekLabel(t, { ...previous, run: 1 }) : t('session.table.previous')
 }
 
 /** "62,5 × 9", "9" pa peshë, "60 s"; null pa referencë. */
