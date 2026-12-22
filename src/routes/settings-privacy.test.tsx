@@ -32,6 +32,7 @@ describe('privatësia', () => {
       expect(health).toHaveTextContent(what)
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Çfarë ruhet dhe ku',
+      'Kopja te telefoni',
       'Çfarë shohin miqtë',
       'Çfarë i dërgohet AI-së dhe kur',
       'Health Connect',
@@ -58,6 +59,7 @@ describe('privatësia', () => {
     language.set('en')
     await renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'The copy on your phone' }).parentElement).toHaveTextContent('Documents/Vrull')
     expect(screen.getByRole('heading', { level: 2, name: 'What friends see' }).parentElement).toHaveTextContent('never shown')
     expect(screen.getByRole('heading', { level: 2, name: 'What is sent to the AI and when' }).parentElement).toHaveTextContent('Anthropic')
     expect(screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement).toHaveTextContent('stays on your phone')

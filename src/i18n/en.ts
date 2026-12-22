@@ -173,7 +173,7 @@ const base: TranslationOf<typeof sqBase> = {
   'settings.syncNow': 'Sync now',
   'settings.export': 'Export your data',
   'settings.exporting': 'Preparing',
-  'settings.exportHint': 'The JSON copy holds every table, without photos. Keep it somewhere off the phone.',
+  'settings.exportHint': 'The JSON copy holds every table, without photos and videos. Keep it somewhere off the phone.',
   'settings.exportFailed': 'The export did not finish. Try again.',
   'settings.version': 'Version',
   'settings.appVersion': 'Vrull {version}',
