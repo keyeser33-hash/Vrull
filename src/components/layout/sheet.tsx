@@ -30,8 +30,12 @@ export function Sheet({
   const titleId = useId()
   const descriptionId = useId()
   const panel = useRef<HTMLDivElement>(null)
+  // Fokusi merret vetëm kur hapet: `onClose` vjen i ri me çdo vizatim të prindit, dhe po ta merrte përsëri, do ta nxirrte
+  // njeriun nga fusha ku po shkruan.
   useEffect(() => {
     panel.current?.focus()
+  }, [])
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }

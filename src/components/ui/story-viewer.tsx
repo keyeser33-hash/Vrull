@@ -50,8 +50,11 @@ export function StoryViewer({
   const at = pages.indexOf(page)
   const free = !page.open
 
+  // Fokusi merret vetëm kur hapet, si te fleta: `onClose` vjen i ri me çdo vizatim të prindit.
   useEffect(() => {
     root.current?.focus()
+  }, [])
+  useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }

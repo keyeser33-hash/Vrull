@@ -33,7 +33,17 @@ const EXPECTED: [string, number, string | null, string | null][] = [
   ['170000', 110, '1 copë mesatare', '1 medium'],
   ['169655', 4.2, '1 lugë çaji', '1 tsp'],
   ['173420', 38, '1 thelë', '1 wedge'],
-  ['2346406', 100, null, null],
+  ['2346406', 150, 'gjysmë kastraveci', 'half a cucumber'],
+  ['171705', 100, 'gjysmë avokadoje', 'half an avocado'],
+  ['169096', 13.5, '5 ullinj', '5 olives'],
+  ['171719', 82, '10 qershi', '10 cherries'],
+  ['171241', 28, '1 fetë', '1 slice'],
+  ['171891', 59, '1 filxhan', '1 cup'],
+  ['174915', 60, '1 bukë pita', '1 pita'],
+  ['175304', 85, '1 porcion', '1 serving'],
+  // "1 piece (yield from 1 lb raw meat)" nuk është copë: 313 g lepur dhe 351 g viç bien te 100 g.
+  ['172522', 100, null, null],
+  ['173822', 100, null, null],
 ]
 
 describe('porcioni i gatshëm (V174)', () => {
@@ -47,13 +57,22 @@ describe('porcioni i gatshëm (V174)', () => {
     }
   })
 
+  it('pjata shqiptare merr porcionin e recetës edhe kur kalon 600 kcal', () => {
+    const dishes = foods.filter((food) => food.dish && food.portions[0])
+    expect(dishes.length).toBeGreaterThan(20)
+    for (const food of dishes) {
+      expect(commonPortion(food, 'sq'), food.nameEn).toEqual({ label: food.dish!.portion.sq, grams: food.portions[0].grams })
+      expect(commonPortion(food, 'en'), food.nameEn).toEqual({ label: food.dish!.portion.en, grams: food.portions[0].grams })
+    }
+  })
+
   it('asnjë porcion mbi 600 kcal dhe asnjë ushqim i dendur me filxhan', () => {
     expect(foods).toHaveLength(943)
     for (const language of ['sq', 'en'] as const) {
       for (const food of foods) {
         const portion = commonPortion(food, language)
         expect(portion.grams, food.nameEn).toBeGreaterThan(0)
-        expect((food.kcal * portion.grams) / 100, `${food.nameEn} ${language}`).toBeLessThanOrEqual(MAX_PORTION_KCAL)
+        if (!food.dish) expect((food.kcal * portion.grams) / 100, `${food.nameEn} ${language}`).toBeLessThanOrEqual(MAX_PORTION_KCAL)
         if (food.kcal > DENSE_KCAL) expect(portion.label ?? '', `${food.nameEn} ${language}`).not.toMatch(/(^|\s)(cup|filxhan|bowl|tas|glass|gotë)(\s|,|$)/)
       }
     }
