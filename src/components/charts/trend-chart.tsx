@@ -7,11 +7,20 @@ import { cn } from '@/lib/cn'
 // në `muted-foreground`, rrjeti 1 px `border`. `ground` thotë ku rri grafiku: brenda kartës (`surface`)
 // ose mbi sfondin e faqes, që unaza e pikave të marrë ngjyrën e asaj që ka poshtë. Numrat dhe datat
 // sipas gjuhës (`fmt`), me `tabular-nums`. Prekja ose lëvizja e gishtit tregon datën dhe vlerën; lista
-// poshtë grafikut është tabela.
+// poshtë grafikut është tabela. Me `goal` (V189): vija horizontale e ndërprerë te një vlerë e synuar, si
+// te kontrolli javor; hyn te shkalla vetëm kur është afër të dhënave, që trendi të mos rrafshohet.
 
 export interface TrendPoint {
   date: string
   value: number
+}
+
+export interface TrendGoal {
+  value: number
+  /** "Pesha e synuar 82 kg": legjenda, dhe fundi i etiketës së grafikut kur vija duket. */
+  label: string
+  /** Sa larg të dhënave vizatohet ende, kur ato vetë zënë më pak. */
+  reach: number
 }
 
 const DAY_MS = 86_400_000
@@ -57,6 +66,7 @@ export function TrendChart({
   lineLabel,
   pointsLabel,
   height = 168,
+  goal,
 }: {
   line: TrendPoint[]
   points?: TrendPoint[]
@@ -66,6 +76,7 @@ export function TrendChart({
   lineLabel?: string
   pointsLabel?: string
   height?: number
+  goal?: TrendGoal
 }) {
   const { fmt } = useI18n()
   const { ref, width } = useWidth()
@@ -80,7 +91,9 @@ export function TrendChart({
   const firstDay = Math.min(...days)
   const lastDay = Math.max(...days)
   const values = all.map((point) => point.value)
-  const grid = ticks(Math.min(...values), Math.max(...values))
+  const [least, most] = [Math.min(...values), Math.max(...values)]
+  const shownGoal = goal && Math.max(least - goal.value, goal.value - most) <= Math.max(most - least, goal.reach) ? goal : null
+  const grid = shownGoal ? ticks(Math.min(least, shownGoal.value), Math.max(most, shownGoal.value)) : ticks(least, most)
   const low = grid[0]
   const high = grid.at(-1)!
   const x = (date: string) => (lastDay === firstDay ? (left + width - right) / 2 : left + ((dayOf(date) - firstDay) / (lastDay - firstDay)) * (width - left - right))
@@ -107,7 +120,7 @@ export function TrendChart({
   return (
     <figure className="flex flex-col gap-1.5">
       <div ref={ref} className="relative">
-        <svg width={width} height={height} role="img" aria-label={label} className="block touch-pan-y">
+        <svg width={width} height={height} role="img" aria-label={shownGoal ? `${label}. ${shownGoal.label}` : label} className="block touch-pan-y">
           {grid.map((value) => (
             <g key={value}>
               <line x1={left} x2={width - right} y1={y(value)} y2={y(value)} strokeWidth={1} className="stroke-border" />
@@ -122,6 +135,18 @@ export function TrendChart({
           <text x={width - right} y={height - 6} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
             {dateText(last.date)}
           </text>
+          {shownGoal ? (
+            <line
+              x1={left}
+              x2={width - right}
+              y1={y(shownGoal.value)}
+              y2={y(shownGoal.value)}
+              strokeWidth={2}
+              strokeDasharray="5 5"
+              strokeLinecap="round"
+              className="stroke-muted-foreground"
+            />
+          ) : null}
           {points.map((point) => (
             <circle key={point.date} cx={x(point.date)} cy={y(point.value)} r={3} strokeWidth={2} className={cn('fill-muted-foreground', tones.ring)} />
           ))}
@@ -147,16 +172,26 @@ export function TrendChart({
           {shown ? `${dateText(shown.date)} · ${format(shown.value)}` : ''}
         </div>
       </div>
-      {lineLabel && pointsLabel && points.length > 0 ? (
-        <figcaption className="flex gap-4 text-xs leading-4 text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-0.5 w-4 rounded-full bg-data" />
-            {lineLabel}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-2 rounded-full bg-muted-foreground" />
-            {pointsLabel}
-          </span>
+      {(lineLabel && pointsLabel && points.length > 0) || shownGoal ? (
+        <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs leading-4 text-muted-foreground tabular-nums">
+          {lineLabel && pointsLabel && points.length > 0 ? (
+            <>
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden className="h-0.5 w-4 rounded-full bg-data" />
+                {lineLabel}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-full bg-muted-foreground" />
+                {pointsLabel}
+              </span>
+            </>
+          ) : null}
+          {shownGoal ? (
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="w-4 border-t-2 border-dashed border-muted-foreground" />
+              {shownGoal.label}
+            </span>
+          ) : null}
         </figcaption>
       ) : null}
     </figure>

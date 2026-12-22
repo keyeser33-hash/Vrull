@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatWeight, formatWeightNumber, fromKg, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
-import { TrendChart } from '@/components/charts/trend-chart'
+import { TrendChart, type TrendGoal } from '@/components/charts/trend-chart'
 import { EmptyState } from '@/components/layout/empty-state'
 import { Group, LinkRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { photos, store, useLocalQuery } from '@/data/app-data'
 import { localDate, shiftDate } from '@/lib/calendar'
+import { weightGoalView } from '@/data/goal-weight'
 import { type ComplianceDay, metricHistory, progressStart, progressView, trainingProgress } from '@/data/progress'
 import { type LiftOutlook, liftOutlooks } from '@/data/exercise-goals'
 import { trainingSnapshot } from '@/data/training'
@@ -19,6 +20,7 @@ import { muscleName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { useStartWorkout } from './start-workout'
 import { type StrengthRow, strengthShown, type VolumeRow } from '@/progress/strength'
+import type { GoalWeightView } from '@/nutrition/goal-weight'
 import { METRICS, type Metric, metricByKey, movingAverage } from '@/progress/metrics'
 import { cn } from '@/lib/cn'
 import { weekNow } from '@/data/week-now'
@@ -26,6 +28,7 @@ import { weekGoalsView, weekSummary } from '@/data/weekly-goals'
 import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { outlookDetail } from './goal-format'
+import { goalWeightLeft, goalWeightText } from './goal-weight-format'
 import { summaryTitle, weekRangeText } from './week-format'
 import { HealthSection } from './progress-health'
 import { HabitsRow } from './progress-habits'
@@ -70,6 +73,37 @@ const changeText = (i18n: I18n, metric: Metric, change: { delta: number; from: {
   round1(change.delta) === 0
     ? i18n.t('progress.noChangeFrom', { date: dayText(i18n, change.from.date) })
     : i18n.t('progress.changeFrom', { delta: deltaText(i18n, metric, change.delta), date: dayText(i18n, change.from.date) })
+
+/** Pesha e synuar (V189d) kur vlen: pa një, ose kur bie ndesh me qëllimin, Progresi nuk e përmend. */
+function useGoalWeight(enabled = true) {
+  const [today] = useState(() => localDate(new Date()))
+  const view = useLocalQuery(() => (enabled ? weightGoalView(store, today) : Promise.resolve(null)), [enabled, today])
+  return view && view.state !== 'inactive' ? view : null
+}
+/** Vija e peshës së synuar te grafiku, deri 3 kg larg të dhënave (ose sa zënë ato vetë). */
+const GOAL_REACH_KG = 3
+const chartGoal = (i18n: I18n, view: GoalWeightView | null): TrendGoal | undefined =>
+  view
+    ? { value: fromKg(view.kg, phoneUnit.get()), reach: fromKg(GOAL_REACH_KG, phoneUnit.get()), label: i18n.t('goalWeight.chart', { weight: goalWeightText(i18n, view.kg, phoneUnit.get()) }) }
+    : undefined
+
+/** Rreshti "Pesha e synuar 82 kg · edhe 4,3 kg, rreth 31 mars", që çon te Objektivat. */
+function GoalWeightLink({ view, className }: { view: GoalWeightView; className?: string }) {
+  const i18n = useI18n()
+  const weightUnit = useWeightUnit()
+  return (
+    <Link
+      to="/ushqimi/objektivat"
+      className={cn('flex min-h-[56px] items-center gap-3 py-2 pr-3.5 pl-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground', className)}
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="type-body-strong">{i18n.t('goalWeight.title')}</span>
+        <span className="type-caption text-muted-foreground tabular-nums">{goalWeightLeft(i18n, view, weightUnit)}</span>
+      </span>
+      <span className="font-display text-xl font-bold whitespace-nowrap tabular-nums">{goalWeightText(i18n, view.kg, weightUnit)}</span>
+    </Link>
+  )
+}
 
 type Snapshot = Awaited<ReturnType<typeof trainingSnapshot>>
 /** Java e programit për stërvitjen e radhës ("Faza 1 · Java 2"), në gjuhën e app-it. */
@@ -205,6 +239,7 @@ function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>
   const { t } = i18n
   const timeline = useLocalQuery(() => photos.timeline(), [])
   const { weight } = view
+  const goalWeight = useGoalWeight()
   const measured = view.metrics.filter((entry) => entry.latest)
   const photoCount = timeline?.reduce((total, day) => total + Object.values(day.photos).filter(Boolean).length, 0) ?? 0
   return (
@@ -237,9 +272,11 @@ function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>
           pointsLabel={t('progress.dailyWeight')}
           label={t('progress.weightChart', { value: valueText(i18n, WEIGHT, weight.latest!.value) })}
           format={(value) => shownText(i18n, value)}
+          goal={chartGoal(i18n, goalWeight)}
         />
       ) : null}
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
+        {goalWeight ? <GoalWeightLink view={goalWeight} className="border-b border-border" /> : null}
         {measured.map(({ metric, latest, change }) => (
           <Link
             key={metric.key}
@@ -319,6 +356,7 @@ export function MetricPage() {
   const { metric: key = '' } = useParams()
   const metric = metricByKey(key)
   const history = useLocalQuery(() => (metric ? metricHistory(store, metric.key) : Promise.resolve([])), [key])
+  const goalWeight = useGoalWeight(metric?.key === 'weight_kg')
   if (!metric) return <p className="type-body text-muted-foreground">{t('progress.noMetric')}</p>
   const name = metricName(i18n, metric)
   if (!history) return <h1 className="sr-only">{name}</h1>
@@ -342,7 +380,13 @@ export function MetricPage() {
           pointsLabel={isWeight ? t('progress.dailyWeight') : undefined}
           label={t('progress.metricChart', { name, count: history.length })}
           format={(value) => (isWeight ? shownText(i18n, value) : valueText(i18n, metric, value))}
+          goal={chartGoal(i18n, goalWeight)}
         />
+      ) : null}
+      {goalWeight ? (
+        <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
+          <GoalWeightLink view={goalWeight} />
+        </div>
       ) : null}
       {history.length > 0 ? (
         <Group title={t('progress.history')}>
