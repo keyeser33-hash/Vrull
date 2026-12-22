@@ -301,7 +301,7 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
           ) : null}
 
           {/* E njëjta lartësi në çdo gjendje, që korniza të mos lëvizë kur merret fotoja. */}
-          <div className="flex min-h-[128px] shrink-0 flex-col justify-end gap-3">
+          <div className="flex min-h-[130px] shrink-0 flex-col justify-end gap-3">
             {problem && !shot ? (
               <>
                 <label className={cn(buttonVariants({ variant: 'primary', size: 'xl' }), pickerClass)}>
