@@ -24,13 +24,23 @@ const body = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
-function setup(status = 200, json: unknown = body()) {
+function setup(status = 200, json: unknown = body(), currentVersion = '0.54.1') {
   const fetch = vi.fn(async (_url: string, _init: { headers: Record<string, string> }) => ({
     ok: status >= 200 && status < 300,
     status,
     json: async () => json,
   }))
-  return { fetch, github: createGithubReleases({ fetch }) }
+  return { fetch, github: createGithubReleases({ fetch, currentVersion }) }
+}
+
+const entry = (version: string, notes: string | null, extra: Record<string, unknown> = {}) => ({ tag_name: `v${version}`, draft: false, prerelease: false, body: notes, assets: [], ...extra })
+
+/** Telefoni te 0.52.0, Release-i i fundit 0.54.1; `list` është përgjigja e dytë, me versionet e mëparshme. */
+function skipped(list: () => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>) {
+  const fetch = vi.fn(async (url: string, _init: { headers: Record<string, string> }) =>
+    url.endsWith('/latest') ? { ok: true, status: 200, json: async (): Promise<unknown> => body() } : list(),
+  )
+  return { fetch, github: createGithubReleases({ fetch, currentVersion: '0.52.0' }) }
 }
 
 describe('versioni nga Release-i i GitHub-it', () => {
@@ -66,6 +76,52 @@ describe('versioni nga Release-i i GitHub-it', () => {
     expect(await setup(200, body({ assets: [asset('TrainingHub-0.54.1.apk', { state: 'starter' })] })).github.latest()).toBeNull()
     expect(await setup(200, body({ assets: [asset('TrainingHub-0.54.1.apk', { digest: null })] })).github.latest()).toBeNull()
     expect(await setup(200, body({ tag_name: 'prove' })).github.latest()).toBeNull()
+  })
+
+  it('kush kapërceu versione i merr shënimet e tyre, nga më i riu; versioni i telefonit, i fundit, draftet dhe trupat bosh jo', async () => {
+    const { github, fetch } = skipped(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => [
+        entry('0.54.1', '- App-i hapet pa server'),
+        entry('0.53.0', '- Kardio'),
+        entry('0.53.10', '- Dhjetë vjen pas nëntës'),
+        entry('0.53.9', 'Pa rreshta me vizë'),
+        entry('0.54.0', '- Draft', { draft: true }),
+        entry('0.53.8', '- Provë', { prerelease: true }),
+        entry('0.52.0', '- E kam'),
+        entry('0.51.0', '- E vjetër'),
+        { tag_name: 'prove', body: '- Pa version' },
+        null,
+      ],
+    }))
+    const latest = await github.latest()
+    expect(latest).toMatchObject({
+      version: '0.54.1',
+      notes: ['App-i hapet pa server', 'Kopja automatike'],
+      earlier: [
+        { version: '0.53.10', notes: ['Dhjetë vjen pas nëntës'] },
+        { version: '0.53.0', notes: ['Kardio'] },
+      ],
+    })
+    expect(parseRelease(latest)).toEqual(latest)
+    expect(fetch.mock.calls[1]).toEqual(['https://api.github.com/repos/keyeser33-hash/Vrull/releases?per_page=20', { headers: { Accept: 'application/vnd.github+json' } }])
+  })
+
+  it('pa listën e versioneve përditësimi vjen njësoj: gabim, kufi i GitHub-it, përgjigje e prishur ose e varur', async () => {
+    const plain = await setup().github.latest()
+    expect(plain).not.toHaveProperty('earlier')
+    expect(await skipped(() => Promise.reject(new Error('rrjeti'))).github.latest()).toEqual(plain)
+    expect(await skipped(async () => ({ ok: false, status: 403, json: async () => ({}) })).github.latest()).toEqual(plain)
+    expect(await skipped(async () => ({ ok: true, status: 200, json: async () => ({ message: 'x' }) })).github.latest()).toEqual(plain)
+    vi.useFakeTimers()
+    try {
+      const waiting = skipped(() => new Promise(() => {})).github.latest()
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(await waiting).toEqual(plain)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('çdo status tjetër është gabim', async () => {

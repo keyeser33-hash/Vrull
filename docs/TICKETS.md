@@ -299,7 +299,7 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
-## Vala 21 · Shtrirja, fotoja me hijen dhe shkurtoret (V191–V193)
+## Vala 21 · Shtrirja, fotoja me hijen dhe shkurtoret (V191–V194)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQL dhe pa varësi të reja. Zonat `stretch` dhe `photoCamera` te `src/i18n/areas/`; ekrani i ndezur: `lib/keep-awake.ts` dhe `KeepAwakePlugin.java`.
 
@@ -308,6 +308,7 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQ
 | W21-A | Shkurtoret te ikona | V193 | `res/xml/shortcuts.xml`, `ShortcutActivity.java`, `HomeWidgetPlugin.java`, `widget/widget-sync.ts`, `widget/use-home-widget.ts`, `scripts/android-smoke.mjs` (pjesa `shkurtoret`) (+ provat) | Ndërtuar |
 | W21-B | Kamera e fotove me hijen | V192 | `lib/form-camera.ts`, `progress/photo-compare.ts`, `routes/photo-camera.tsx`, `routes/photos.tsx`, zona `photoCamera`, `scripts/android-smoke.mjs` (pjesa `kamera`) (+ provat) | Ndërtuar |
 | W21-C | Shtrirja: lista, fotot, numërimi, shënimi | V191 | `program/stretches.ts`, `data/stretching.ts`, `routes/stretching.tsx`, `routes/session-summary.tsx`, `routes/program.tsx`, `tools/exercise-library/photos.mjs`, zona `stretch` (+ provat) | Ndërtuar |
+| W21-D | Risitë e versioneve të kapërcyera | V194 | `update/github-releases.ts`, `update/updater.ts`, `routes/app-update.tsx` (+ provat) | Ndërtuar |
 
 ## Vala 20 · Synimet me datë dhe ngecja (V186–V190)
 

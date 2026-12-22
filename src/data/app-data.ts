@@ -772,7 +772,7 @@ export function useDataUpgrades(ready: boolean) {
 // latest.json te bucket-i privat app-releases. Vetëm në telefon; në shfletues mbetet "idle".
 const UPDATE_CACHE = 'th-update'
 const releases = createReleaseSources({
-  github: createGithubReleases({ fetch: (url, init) => fetch(url, init) }),
+  github: createGithubReleases({ fetch: (url, init) => fetch(url, init), currentVersion: __APP_VERSION__ }),
   supabase: createReleaseRemote(supabase.storage.from('app-releases')),
   supabaseReady: () => auth.getState().live,
   currentVersion: __APP_VERSION__,

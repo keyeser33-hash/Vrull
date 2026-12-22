@@ -283,6 +283,8 @@ export const base = {
   'update.youHave': 'Ke {version}.',
   'update.current': 'Ke versionin e fundit, {version}.',
   'update.whatsNew': 'Çfarë ka të re',
+  // Versionet që telefoni i kapërceu, poshtë të fundit.
+  'update.earlier': 'Nga versioni {version}',
   'update.howItWorks': 'Si shkon',
   'update.stepDownload': 'Shkarkimi',
   'update.stepDownloadIdle': 'Nis kur prek Përditëso',

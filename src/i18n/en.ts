@@ -266,6 +266,7 @@ const base: TranslationOf<typeof sqBase> = {
   'update.youHave': 'You have {version}.',
   'update.current': 'You have the latest version, {version}.',
   'update.whatsNew': 'What’s new',
+  'update.earlier': 'From version {version}',
   'update.howItWorks': 'How it works',
   'update.stepDownload': 'Download',
   'update.stepDownloadIdle': 'Starts when you tap Update',
