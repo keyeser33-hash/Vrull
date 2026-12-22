@@ -1,5 +1,5 @@
-// Fotot e ushtrimeve të Shortcut to Size dhe të shablloneve (fillimi 0.jpg dhe fundi 1.jpg), të paketuara në app që të shfaqen pa internet (SPEC §0.3a,
-// "Fotot e ushtrimeve"; V10). Burimi: free-exercise-db (github.com/yuhonas/free-exercise-db,
+// Fotot e ushtrimeve të Shortcut to Size dhe të shablloneve, dhe të shtrirjeve (V191; program/stretches.ts), fillimi 0.jpg dhe
+// fundi 1.jpg, të paketuara në app që të shfaqen pa internet (SPEC §0.3a, "Fotot e ushtrimeve"; V10). Burimi: free-exercise-db (github.com/yuhonas/free-exercise-db,
 // Unlicense, domain publik), në të njëjtin commit si library.json. Për çdo ushtrim të programit me ID
 // në bibliotekë merret foto e parë (0.jpg, 850 × 567), bëhet bardh e zi dhe 640 px e gjerë (JPEG 72,
 // pa metadata, me ImageMagick), dhe shkruhet te public/exercise-photos/<id>.jpg. Fotot e ushtrimeve
@@ -24,7 +24,9 @@ const { SHORTCUT_TO_SIZE } = await import(join(root, 'src/program/shortcut-to-si
 // templates.test.ts kontrollon që lista e app-it i ka të gjitha.
 const templates = readFileSync(join(root, 'src/program/templates.ts'), 'utf8')
 const templateIds = [...templates.matchAll(/\['([A-Za-z0-9_()-]+)', \d+, \d+,/g)].map((match) => match[1])
-const ids = [...new Set([...SHORTCUT_TO_SIZE.exercises.map((exercise) => exercise.libraryId).filter(Boolean), ...templateIds])].sort()
+const { STRETCHES } = await import(join(root, 'src/program/stretches.ts'))
+const stretchIds = STRETCHES.map((stretch) => stretch.id)
+const ids = [...new Set([...SHORTCUT_TO_SIZE.exercises.map((exercise) => exercise.libraryId).filter(Boolean), ...templateIds, ...stretchIds])].sort()
 
 const out = join(root, 'public/exercise-photos')
 rmSync(out, { recursive: true, force: true })
@@ -51,7 +53,7 @@ rmSync(work, { recursive: true, force: true })
 
 writeFileSync(
   join(out, 'SOURCE.txt'),
-  `Fotot e ushtrimeve: free-exercise-db (https://github.com/yuhonas/free-exercise-db), commit ${commit}.\n` +
+  `Fotot e ushtrimeve dhe të shtrirjeve: free-exercise-db (https://github.com/yuhonas/free-exercise-db), commit ${commit}.\n` +
     'Unlicense: domain publik. Fillimi (0.jpg) dhe fundi i lëvizjes (1.jpg, <id>-end.jpg), bardh e zi dhe 640 px nga tools/exercise-library/photos.mjs.\n',
 )
 const bytes = ids.reduce((total, id) => total + statSync(join(out, `${id}.jpg`)).size + statSync(join(out, `${id}-end.jpg`)).size, 0)
