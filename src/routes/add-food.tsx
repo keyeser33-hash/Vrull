@@ -85,10 +85,15 @@ const amountOf = (item: BasketItem) => item.grams ?? item.servings ?? 0
 const sameFood = (foodId: string) => (item: BasketItem) => item.foodId === foodId
 const none = () => false
 
+/** Një vakt tjetër te adresa është hapje e re (shkurtorja "Shto ushqim" mbi një faqe që mbeti e hapur, V193); shporta ruhet në telefon. */
 export function AddFoodPage() {
+  const { meal = 'lunch' } = useParams() as { meal?: MealKey }
+  return <AddFood key={meal} routeMeal={meal} />
+}
+
+function AddFood({ routeMeal }: { routeMeal: MealKey }) {
   const i18n = useI18n()
   const { t, fmt, lang } = i18n
-  const { meal: routeMeal = 'lunch' } = useParams() as { meal: MealKey }
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [pickedMeal, setPickedMeal] = useState<MealKey>(routeMeal)
