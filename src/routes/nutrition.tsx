@@ -21,6 +21,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { planCard } from '@/lib/plan-card'
+import { askedFoodDate } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
 import { jimRange } from '@/nutrition/targets'
 import { useWeightUnit } from '@/lib/weight-unit'
@@ -54,8 +55,7 @@ export function NutritionPage() {
   // Dita e ushqimit (V46): pas mesnate, deri 3 orë para zgjimit, mbetet dita e djeshme. Jo përtej sot + 1.
   const view = useLocalQuery(async () => {
     const today = await currentFoodDate(store, now)
-    const last = shiftDate(today, 1)
-    const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? (asked > last ? last : asked) : today
+    const date = askedFoodDate(asked, today)
     return {
       today,
       lateUntil: await lateNightUntil(store, now),

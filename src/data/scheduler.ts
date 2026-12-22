@@ -39,9 +39,15 @@ export function createSyncScheduler(options: SchedulerOptions) {
     listeners.forEach((listener) => listener())
   }
 
+  /** Koha e fundit e suksesshme, që të mbetet edhe pas disa dështimeve rresht (V163). */
+  const lastOk = (): Pick<SyncResult, 'okAt'> => {
+    const okAt = status.last?.status === 'ok' ? status.last.at : status.last?.okAt
+    return okAt ? { okAt } : {}
+  }
+
   async function syncNow(): Promise<SyncResult> {
     if (!isOnline()) {
-      const last: SyncResult = { status: 'offline', at: now().toISOString(), pushed: 0, pulled: 0, rejected: 0 }
+      const last: SyncResult = { status: 'offline', at: now().toISOString(), pushed: 0, pulled: 0, rejected: 0, ...lastOk() }
       setStatus({ syncing: false, last })
       return last
     }
@@ -58,6 +64,7 @@ export function createSyncScheduler(options: SchedulerOptions) {
         pulled: 0,
         rejected: 0,
         error: error instanceof Error ? error.message : String(error),
+        ...lastOk(),
       }
       setStatus({ syncing: false, last })
       return last

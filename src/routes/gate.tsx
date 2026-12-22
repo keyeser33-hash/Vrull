@@ -14,6 +14,7 @@ import {
   useReminderPlanner,
   useUpdateChecker,
 } from '@/data/app-data'
+import { useAutoCopy } from '@/data/auto-copy-hook'
 import { useI18n } from '@/i18n/use-i18n'
 import { APP_NAME } from '@/lib/app-name'
 import { useHealthRationale } from '@/lib/health-rationale'
@@ -31,13 +32,15 @@ export function AppGate() {
   useReminderPlanner(phase === 'ready')
   usePhotoUploader(phase === 'ready')
   useFormVideoUploader(phase === 'ready')
-  useUpdateChecker(phase === 'ready')
+  // Edhe te hyrja (V164): një version i ri duhet të arrijë edhe kur nuk hyhet dot.
+  useUpdateChecker(phase !== 'loading')
   useCatalogUpdates(phase === 'ready')
   useLanguageSync(phase === 'ready')
   useBackgroundSync(phase === 'ready')
   useSessionNotification(phase === 'ready')
   useReminderOpen(phase === 'ready')
   useHealthRationale(phase === 'ready')
+  useAutoCopy(phase === 'ready')
   // Widget-i "Vrull sot" (V155): këtu, jo te korniza, që të rifreskohet edhe te seanca dhe para hapave të parë.
   useHomeWidget(phase)
 

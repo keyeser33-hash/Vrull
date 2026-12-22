@@ -4,11 +4,11 @@ import { surfaceClass } from '@/components/ui/surface'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 
-// Cilësimet › Privatësia (V118, SPEC §0.3l): faqe teksti në dy gjuhë. Telefoni dhe Supabase (BE, Frankfurt), çfarë
+// Cilësimet › Privatësia (V118, SPEC §0.3l): faqe teksti në dy gjuhë. Telefoni dhe Supabase (BE, Frankfurt), kopja te Documents/Vrull (V165), çfarë
 // shohin miqtë (V86), çfarë i dërgohet AI-së dhe kur, çfarë lexohet dhe shkruhet te Health Connect dhe pse (V125), asnjë
 // reklamë ose ndjekje, lidhjet te eksporti dhe fshirja. Health Connect e hap këtë faqe si arsye të lejeve.
 
-const SECTIONS = ['stored', 'friends', 'ai', 'health', 'ads'] as const
+const SECTIONS = ['stored', 'copy', 'friends', 'ai', 'health', 'ads'] as const
 
 export function PrivacyPage() {
   const { t } = useI18n()

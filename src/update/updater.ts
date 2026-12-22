@@ -139,10 +139,10 @@ export function createUpdater(ports: UpdatePorts) {
           set({ status: 'permission', release })
           return
         }
-        // latest.json përsëri: versioni në kujtesë mund të jetë hequr nga bucket-i pas dy versioneve
-        // të reja, ose të jetë tërhequr.
-        if (ports.online()) {
-          const fresh = fromRelease(await fetchRelease())
+        // Versioni lexohet përsëri: ai në kujtesë mund të jetë hequr pas dy versioneve të reja, ose të jetë tërhequr. Kur
+        // burimi refuzon (p.sh. kufiri i GitHub-it për IP-në), vlen versioni i gjetur: SHA-256 dhe nënshkrimi kontrollohen gjithsesi.
+        const fresh = ports.online() ? await fetchRelease().then(fromRelease, () => null) : null
+        if (fresh) {
           if (fresh.status !== 'available') {
             set(fresh)
             return

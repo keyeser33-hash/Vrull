@@ -13,6 +13,7 @@ import { setSupplementTaken } from '@/data/supplements'
 import { foodName, mealName, portionText } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { addFoodPath } from '@/nutrition/food-route'
 import { gramsText, kcalText, macrosLine } from '@/routes/nutrition-format'
 import { QuickMacrosSheet } from '@/routes/meal-quick'
 import { FoodTile } from './food-tile'
@@ -60,7 +61,7 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
     { key: 'yesterday', icon: 'rrotullo', text: t('foodday.sheet.yesterday'), disabled: busy || !yesterday, onClick: () => run(() => copyYesterdayMeal(store, day.date, meal.meal)) },
     { key: 'photo', icon: 'kamera', text: t('food.quick.photo'), disabled: photo.disabled, onClick: photo.open },
     { key: 'macros', icon: 'laps', text: t('food.quick.macros'), onClick: () => setMacros(true) },
-    { key: 'barcode', icon: 'barkodi-vija', text: t('foodday.sheet.barcode'), to: `/ushqimi/shto/${meal.meal}?barkod=1` },
+    { key: 'barcode', icon: 'barkodi-vija', text: t('foodday.sheet.barcode'), to: addFoodPath(meal.meal, day, { barkod: '1' }) },
   ]
   return (
     <Sheet
@@ -121,7 +122,7 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
           })}
         </ul>
       ) : null}
-      <Link to={`/ushqimi/shto/${meal.meal}`} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full shrink-0 gap-2')}>
+      <Link to={addFoodPath(meal.meal, day)} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full shrink-0 gap-2')}>
         <Icon name="plus" size={20} />
         {t('foodday.sheet.add')}
       </Link>

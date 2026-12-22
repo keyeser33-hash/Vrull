@@ -19,6 +19,7 @@ import {
   draftTotals,
   logBoxDraft,
   mergeAnswer,
+  moveToday,
   notLogged,
   pendingExtra,
   placeFoods,
@@ -80,6 +81,8 @@ export function AiBoxPage() {
     return state?.text && !state.photo ? state.text : boxText.get()
   })
   const [phase, setPhase] = useState<Phase>({ kind: 'compose', error: null })
+  // Dita e Ushqimit nga e cila u shkrua teksti, kur nuk është sot (V167a); `state` fshihet më poshtë, ndaj lexohet një herë.
+  const [askedDate] = useState(() => (location.state as { date?: string } | null)?.date)
   const close = () => (location.key === 'default' ? navigate('/', { replace: true }) : navigate(-1))
 
   // Foto e pjatës nga fleta e vaktit (V2-E2-16): dërgohet menjëherë, një herë, pa prekur tekstin e ruajtur.
@@ -121,7 +124,7 @@ export function AiBoxPage() {
       return
     }
     const parsed = await resolveDraft(store, result.draft, box, now)
-    const resolved = target ? placeFoods(parsed, target) : parsed
+    const resolved = target ? placeFoods(parsed, target) : askedDate ? moveToday(parsed, box.request.date, askedDate) : parsed
     const draft = previous ? mergeAnswer(previous.draft, resolved) : resolved
     const pending = firstPending(draft)
     const turns: ParseTurn[] = [...history, { role: 'user', text: message }]
@@ -147,6 +150,7 @@ export function AiBoxPage() {
       {phase.kind === 'review' ? (
         <ReviewView
           review={phase.review}
+          askedDate={askedDate}
           online={online}
           onChange={(draft) => setPhase({ kind: 'review', review: { ...phase.review, draft } })}
           onAnswer={(answer) => void send(answer, phase.review)}
@@ -314,11 +318,13 @@ function ComposeView({
 function ReviewView({
   review,
   online,
+  askedDate,
   onChange,
   onAnswer,
   onLog,
 }: {
   review: Review
+  askedDate?: string
   online: boolean
   onChange: (draft: BoxDraft) => void
   onAnswer: (answer: string) => void
@@ -329,7 +335,7 @@ function ReviewView({
   if (pending) return <QuestionView draft={review.draft} pending={pending} said={said} online={online} onChange={onChange} onAnswer={onAnswer} />
   // Vetëm një pyetje për trajnerin, pa asgjë për të regjistruar: përgjigja dhe kutia për mesazhin e radhës.
   if (review.draft.answer && draftRows(review.draft) === 0 && !pendingExtra(review.draft)) return <CoachView answer={review.draft.answer} said={said} online={online} onAnswer={onAnswer} />
-  return <SummaryView review={review} said={said} onChange={onChange} onLog={onLog} />
+  return <SummaryView review={review} askedDate={askedDate} said={said} onChange={onChange} onLog={onLog} />
 }
 
 function Said({ texts }: { texts: string[] }) {
@@ -441,13 +447,16 @@ function Understood({ draft }: { draft: BoxDraft }) {
   )
 }
 
-function SummaryView({ review, said, onChange, onLog }: { review: Review; said: string[]; onChange: (draft: BoxDraft) => void; onLog: (draft: BoxDraft) => void }) {
+function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Review; askedDate?: string; said: string[]; onChange: (draft: BoxDraft) => void; onLog: (draft: BoxDraft) => void }) {
   const { t, fmt } = useI18n()
   const { draft } = review
   const [editing, setEditing] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const date = review.foodDate
   const today = useLocalQuery(() => nutritionDay(store, date, new Date()), [date])
+  // Kur asnjë ushqim s'shkon te sot (kutia nga një ditë tjetër, V167a), totali poshtë është i ditës së tyre.
+  const totalsDate = askedDate && !draft.foods.some((row) => row.date === date) ? askedDate : date
+  const totals = useLocalQuery(() => nutritionDay(store, totalsDate, new Date()), [totalsDate])
   const slotTime = useMemo(() => new Map((today?.meals ?? []).map((slot) => [slot.meal, slot.time])), [today])
   const groups = useMemo(() => {
     const order = new Map((today?.meals ?? []).map((slot, index) => [slot.meal, index]))
@@ -466,7 +475,7 @@ function SummaryView({ review, said, onChange, onLog }: { review: Review; said: 
   const extra = pendingExtra(draft)
   const empty = rows === 0 && !extra && !draft.answer
   const skipped = notLogged(draft)
-  const added = draftTotals({ ...draft, foods: draft.foods.filter((row) => row.date === today?.date) })
+  const added = draftTotals({ ...draft, foods: draft.foods.filter((row) => row.date === totals?.date) })
   const edited = draft.foods.find((row) => row.key === editing) ?? null
   const editedSupplement = draft.supplements.find((row) => row.key === editing) ?? null
   const mealKeys = (today?.meals ?? []).map((slot) => slot.meal)
@@ -545,7 +554,7 @@ function SummaryView({ review, said, onChange, onLog }: { review: Review; said: 
             <ul className="m-0 list-none p-0">
               {draft.water.map((row) => (
                 <li key={row.key} className="flex min-h-row items-center gap-3 border-t border-border">
-                  <span className="min-w-0 flex-1 type-body-strong tabular-nums">{row.time ? `${fmt.unit(row.ml, 'ml')} · ${row.time}` : fmt.unit(row.ml, 'ml')}</span>
+                  <span className="min-w-0 flex-1 type-body-strong tabular-nums">{[fmt.unit(row.ml, 'ml'), row.date === date ? null : fmt.date(new Date(`${row.date}T12:00:00`), { weekday: false }), row.time].filter(Boolean).join(' · ')}</span>
                   <Button variant="ghost" size="icon" aria-label={t('box.edit.remove')} onClick={() => onChange(removeRow(draft, row.key))} className="text-muted-foreground">
                     <Icon name="mbyll-vrull" size={18} />
                   </Button>
@@ -558,13 +567,13 @@ function SummaryView({ review, said, onChange, onLog }: { review: Review; said: 
         {skipped.parts.length ? <p className="m-0 type-caption text-muted-foreground">{t('box.summary.notUnderstood', { text: skipped.parts.join('; ') })}</p> : null}
       </div>
       <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
-        {today?.targets && draft.foods.length ? (
+        {totals?.targets && draft.foods.length ? (
           <p className="m-0 flex items-baseline justify-between gap-3 border-t border-border pt-2.5 tabular-nums">
-            <span className="type-caption text-muted-foreground">{t('box.summary.after')}</span>
+            <span className="type-caption text-muted-foreground">{t(totalsDate === date ? 'box.summary.after' : 'box.summary.afterDay')}</span>
             <span className="flex flex-col items-end">
-              <span className="type-body-strong">{t('box.summary.kcal', { eaten: Math.round(today.totals.kcal + added.kcal), target: Math.round(today.targets.kcal) })}</span>
+              <span className="type-body-strong">{t('box.summary.kcal', { eaten: Math.round(totals.totals.kcal + added.kcal), target: Math.round(totals.targets.kcal) })}</span>
               <span className="type-caption text-muted-foreground">
-                {t('box.summary.protein', { eaten: Math.round(today.totals.proteinG + added.proteinG), target: Math.round(today.targets.proteinG) })}
+                {t('box.summary.protein', { eaten: Math.round(totals.totals.proteinG + added.proteinG), target: Math.round(totals.targets.proteinG) })}
               </span>
             </span>
           </p>

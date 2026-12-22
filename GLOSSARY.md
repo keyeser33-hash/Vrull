@@ -494,6 +494,23 @@ Fleta që hapet nga një datë e rripit të javës: çfarë u bë atë ditë, os
 **Faqja Mëso**:
 Faqja te Progresi me **Faktet** që përdoruesi ka parë dhe **Kuizet javore** të kaluara.
 
+## Telefoni dhe serveri
+
+**Pronari në telefon**:
+Llogaria që app-i hap në këtë telefon, e ruajtur aty; mbetet edhe pa server dhe pa sesion, derisa shtypet "Dil" ose fshihet llogaria.
+_Avoid_: përdoruesi i hyrë (kur sesioni me serverin mund të mungojë)
+
+**Sesioni**:
+Lidhja e pranuar nga serveri për pronarin; pa të app-i punon, por asgjë nuk sinkronizohet.
+_Avoid_: hyrja (hyrja e krijon sesionin)
+
+**Kopja**:
+Skedari JSON me të dhënat e një llogarie, i shkruar vetë nga app-i te `Documents/Vrull` (**kopja automatike**) ose me dorë me "Eksporto të dhënat" (**eksporti**); e njëjta formë, pa fotot dhe videot.
+_Avoid_: backup, arkivë
+
+**Rikthimi**:
+Bashkimi i një **Kopjeje** me të dhënat e telefonit; te hyrja e hap app-in me llogarinë e kopjes, pa server.
+
 ## Miqtë
 
 **Admini**:

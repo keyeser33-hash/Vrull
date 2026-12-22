@@ -15,6 +15,9 @@ const data = vi.hoisted(() => ({
   store: null as unknown as LocalStore,
   deleteMyAccount: vi.fn<() => Promise<DeleteAccountResult>>(async () => ({ ok: true })),
   shareExport: vi.fn(async () => true),
+  supported: false,
+  written: [] as string[],
+  writeError: null as Error | null,
 }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
@@ -24,6 +27,8 @@ vi.mock('@/data/app-data', async () => {
   data.store = createLocalStore(data.db, { userId: () => USER, now: () => new Date('2026-12-06T10:00:00.000Z') })
   return {
     store: data.store,
+    db: data.db,
+    currentUserId: () => USER,
     useAuth: () => ({ status: 'signed_in', userId: USER, email: 'jim@example.com', admin: data.admin }),
     deleteMyAccount: data.deleteMyAccount,
     restoreFromExport: (file: never) => restoreExport(data.db, file, { userId: USER, now: () => new Date('2026-12-06T10:00:00.000Z') }),
@@ -31,6 +36,17 @@ vi.mock('@/data/app-data', async () => {
   }
 })
 vi.mock('@/data/share-export', () => ({ shareExport: data.shareExport }))
+vi.mock('@/lib/copy-files', () => ({
+  copyFiles: {
+    supported: async () => data.supported,
+    list: async () => [],
+    write: async (name: string) => {
+      if (data.writeError) throw data.writeError
+      data.written.push(name)
+    },
+    remove: async () => {},
+  },
+}))
 
 async function renderAccount() {
   const { AccountPage } = await import('./settings-account')
@@ -61,6 +77,9 @@ const jsonFile = (text: string, name = 'vrull.json') => new File([text], name, {
 describe('Llogaria', () => {
   beforeEach(() => {
     data.admin = false
+    data.supported = false
+    data.written = []
+    data.writeError = null
     data.deleteMyAccount.mockClear()
     data.shareExport.mockClear()
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
@@ -135,6 +154,16 @@ describe('Llogaria', () => {
     expect(data.deleteMyAccount).toHaveBeenCalledOnce()
   })
 
+  it('fleta e fshirjes thotë që kopjet te Documents mbeten, vetëm kur ka pasur një kopje (V165)', async () => {
+    const user = userEvent.setup()
+    await renderAccount()
+    await user.click(screen.getByRole('button', { name: /^Fshi llogarinë/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Fshi llogarinë' })
+    expect(within(sheet).queryByText(/Documents\/Vrull/)).not.toBeInTheDocument()
+    await data.store.writeDevice('auto-copy', { at: '2026-12-06T08:00:00.000Z', name: 'vrull-kopja-2026-12-06.json', rows: 10, userId: USER })
+    expect(await within(sheet).findByText(/Kopjet te Documents\/Vrull mbeten në telefon/)).toBeInTheDocument()
+  })
+
   it('fshirja pa internet dhe për adminin: e thotë qartë dhe nuk lejohet', async () => {
     const user = userEvent.setup()
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
@@ -166,6 +195,59 @@ describe('Llogaria', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Fshi llogarinë' }))
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Llogaria nuk u fshi. Provo përsëri. Nëse fotot ose videot e formës u fshinë para gabimit, ato nuk kthehen.')
     expect(within(sheet).getByRole('button', { name: 'Fshi llogarinë' })).toBeEnabled()
+  })
+
+  describe('kopja automatike (V165)', () => {
+    beforeEach(async () => {
+      data.supported = true
+      await data.db._meta.clear()
+      if (!(await data.store.all('user_settings')).length) await data.store.put('user_settings', { onboarded_at: '2026-12-01T08:00:00.000Z' })
+    })
+
+    it('pa mbështetje rreshtat nuk dalin', async () => {
+      data.supported = false
+      await renderAccount()
+      expect(screen.queryByRole('switch', { name: /Kopja automatike/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ruaj një kopje tani' })).not.toBeInTheDocument()
+    })
+
+    it('çelësi i ndezur, "Ende pa kopje", "Ruaj një kopje tani" dhe kopja e fundit', async () => {
+      const user = userEvent.setup()
+      await renderAccount()
+      const toggle = await screen.findByRole('switch', { name: /Kopja automatike/ })
+      expect(toggle).toBeChecked()
+      expect(screen.getByText('Ende pa kopje')).toBeInTheDocument()
+      expect(screen.getByText(/Pa fotot dhe videot/)).toBeInTheDocument()
+      await user.click(toggle)
+      await waitFor(() => expect(toggle).not.toBeChecked())
+      expect(await data.store.readDevice('auto-copy-off')).toBe(true)
+      await user.click(screen.getByRole('button', { name: 'Ruaj një kopje tani' }))
+      expect(await screen.findByRole('button', { name: 'U ruajt' })).toBeInTheDocument()
+      expect(await screen.findByText(/^Kopja e fundit: sot, \d\d:\d\d · Documents\/Vrull$/)).toBeInTheDocument()
+      expect(data.written).toHaveLength(1)
+    })
+
+    it('dështimi thuhet me arsyen', async () => {
+      const user = userEvent.setup()
+      data.writeError = new Error('ENOSPC')
+      await renderAccount()
+      await user.click(await screen.findByRole('button', { name: 'Ruaj një kopje tani' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Kopja e fundit dështoi: nuk ka vend në telefon')
+    })
+
+    it('anglisht', async () => {
+      const user = userEvent.setup()
+      act(() => language.set('en'))
+      await renderAccount()
+      expect(await screen.findByRole('switch', { name: /Automatic copy/ })).toBeChecked()
+      expect(screen.getByText('No copy yet')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Save a copy now' }))
+      expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument()
+      expect(await screen.findByText(/^Last copy: today, \d\d:\d\d · Documents\/Vrull$/)).toBeInTheDocument()
+      data.writeError = new Error('EACCES')
+      await user.click(screen.getByRole('button', { name: 'Saved' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('The last copy failed: the phone did not allow writing')
+    })
   })
 
   it('anglisht: faqja, rikthimi deri te rezultati, dhe fshirja me "delete" deri te thirrja, pa internet dhe me gabim', async () => {

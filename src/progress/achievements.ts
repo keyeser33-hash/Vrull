@@ -1,6 +1,7 @@
 import { quizAchievement, type QuizWeek } from '@/learn/quiz'
 import { shiftDate } from '@/lib/calendar'
 import type { MissedInput } from '@/program/missed-day'
+import { restartBlock } from '@/program/engine'
 import {
   blockKey,
   completeWeek,
@@ -227,7 +228,7 @@ function programmeProgress(programme: AchievementProgramme, sessions: readonly A
   const blocks = [...programme.blocks].sort((a, b) => a.position - b.position)
   const dayIds = new Set(programme.dayIds)
   if (blocks.length === 0 || dayIds.size === 0) return null
-  const phase = blocks[blocks.length > 1 && blocks[0].weeks === 1 ? 1 : 0]
+  const phase = restartBlock(blocks)
   const phaseTotal = phase.weeks * dayIds.size
   const weeksTotal = blocks.reduce((total, block) => total + block.weeks, 0)
   const byId = new Map(blocks.map((block) => [block.id, block]))

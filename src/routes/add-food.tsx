@@ -33,6 +33,7 @@ import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
 import { dayRemaining } from '@/nutrition/remaining'
 import { type ExternalFood, offSearch } from '@/nutrition/off'
+import { askedFoodDate, foodDayPath } from '@/nutrition/food-route'
 import { QuickMacrosSheet } from './meal-quick'
 import { gramsText, kcalText } from './nutrition-format'
 
@@ -42,6 +43,8 @@ import { gramsText, kcalText } from './nutrition-format'
 // Facts vetëm me prekjen "Kërko te produktet e paketuara" (kufi 10 kërkime në minutë, jo gjatë shkrimit). Fletat hapen me `?ndrysho=` (sasia
 // `&ushqimi=`, `&redakto=1` nga rishikimi), që butoni mbrapa i Android-it t'i mbyllë; `?barkod=1` hap barkodin, `?q=` mbush kërkimin.
 // Shporta ruhet në telefon; shtimi regjistron çdo artikull dhe kthen te Ushqimi me njoftimin "U shtua te <vakti>" (`location.state`).
+// `?data=` është dita e Ushqimit nga e cila u hap (V167a): vaktet, "Sa mbetet", regjistrimi dhe kthimi i përkasin asaj dite.
+// Shporta është një: artikujt mbeten dhe regjistrohen te dita që tregon faqja.
 
 type Remote = { state: 'idle' } | { state: 'loading' } | { state: 'done'; foods: ExternalFood[] } | { state: 'offline' } | { state: 'error' }
 
@@ -94,11 +97,14 @@ export function AddFoodPage() {
   const fromTool = params.get('barkod') === '1'
   const sheet = params.get('ndrysho') ?? (fromTool ? 'barkodi' : null)
   const foodId = params.get('ushqimi')
+  const asked = params.get('data')
+  // Dita mbetet te lidhja sa herë ndërrohen parametrat e fletëve.
+  const keep: Record<string, string> = asked ? { data: asked } : {}
 
   // Dita, vaktet dhe ajo që lexohet nga telefoni; rilexohet pas çdo shkrimi (shtimi te favoritët, regjistrimet).
   const view = useLocalQuery(async () => {
     const now = store.now()
-    const date = await currentFoodDate(store, now)
+    const date = askedFoodDate(asked, await currentFoodDate(store, now))
     const day = await nutritionDay(store, date, now)
     const meal = (day.meals.find((entry) => entry.meal === pickedMeal) ?? day.next ?? day.meals[0]).meal
     const [yesterday, favorites, recent, foods, powder] = await Promise.all([
@@ -109,7 +115,7 @@ export function AddFoodPage() {
       mealPowder(store, date, meal),
     ])
     return { date, day, meal, yesterday, favorites, recent, foods, powderTaken: powder.supplement }
-  }, [pickedMeal])
+  }, [pickedMeal, asked])
   const meal = view?.meal ?? pickedMeal
   const slot = view?.day.meals.find((entry) => entry.meal === meal)
   const photo = useMealPhoto(view?.date ?? '', meal, view?.day.meals)
@@ -132,13 +138,16 @@ export function AddFoodPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const open = (name: string, extra: Record<string, string> = {}) => setParams({ ndrysho: name, ...extra })
+  const open = (name: string, extra: Record<string, string> = {}) => setParams({ ...keep, ndrysho: name, ...extra })
   // Kalim nga një fletë te tjetra pa shtuar hyrje në histori; `barkod=1` mbetet, që mbyllja të kthejë te faqja pa hyrë mbrapa.
-  const swap = (name: string, extra: Record<string, string> = {}) => setParams({ ...(fromTool ? { barkod: '1' } : {}), ndrysho: name, ...extra }, { replace: true })
-  const close = () => (fromTool ? setParams({}, { replace: true }) : navigate(-1))
+  const swap = (name: string, extra: Record<string, string> = {}) => setParams({ ...keep, ...(fromTool ? { barkod: '1' } : {}), ndrysho: name, ...extra }, { replace: true })
+  const close = () => (fromTool ? setParams(keep, { replace: true }) : navigate(-1))
 
+  // Pas ruajtjes dhe pa histori: Ushqimi te e njëjta ditë.
+  const back = view ? foodDayPath(view.day) : '/ushqimi'
+  const otherDay = view !== undefined && !view.day.isToday
   const left: LeftToday | null = view?.day.targets
-    ? { kcal: view.day.targets.kcal - view.day.totals.kcal, proteinG: view.day.targets.proteinG - view.day.totals.proteinG }
+    ? { otherDay, kcal: view.day.targets.kcal - view.day.totals.kcal, proteinG: view.day.targets.proteinG - view.day.totals.proteinG }
     : null
 
   // Sa mbetet (V150): objektivat − të shënuarat − shporta; ndryshon sa herë ndryshon shporta.
@@ -174,7 +183,7 @@ export function AddFoodPage() {
     try {
       const { kcal, ids } = await logWithUndo(store, view.date, meal, () => logBasket(store, view.date, meal, items))
       basket.clear()
-      navigate('/ushqimi', { replace: true, state: { added: { meal, plan: view.day.meals.map((slot) => slot.meal), kcal: Math.round(kcal), ids } } })
+      navigate(back, { replace: true, state: { added: { meal, plan: view.day.meals.map((slot) => slot.meal), kcal: Math.round(kcal), ids } } })
     } finally {
       setBusy(false)
     }
@@ -307,7 +316,7 @@ export function AddFoodPage() {
     <div className={cn('flex flex-col gap-3.5', basket.items.length > 0 && 'pb-36')}>
       <h1 className="sr-only">{t('foodsearch.title', { meal: mealLabel })}</h1>
       <header className="flex items-center gap-1">
-        <BackButton label={t('foodsearch.back')} fallback="/ushqimi" />
+        <BackButton label={t('foodsearch.back')} fallback={back} />
         <span className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-md border border-foreground bg-surface pr-1 pl-3">
           <Icon name="kerko" size={18} className="shrink-0 text-muted-foreground" />
           <label htmlFor={searchId} className="sr-only">
@@ -348,6 +357,9 @@ export function AddFoodPage() {
         {slot ? <MealChip meal={meal} plan={view?.day.meals.map((entry) => entry.meal)} time={slot.time} onClick={() => open('vakti')} /> : <span aria-hidden className="h-11" />}
         {searching ? <span className="text-[13px] text-muted-foreground">{t('foodsearch.worksOffline')}</span> : null}
       </div>
+
+      {/* Data me fjalë kur ushqimi nuk shkon te sot (V167a). */}
+      {otherDay ? <p className="-mt-1.5 text-[13px] text-muted-foreground">{t('foodsearch.otherDay', { date: fmt.date(new Date(`${view.date}T12:00:00`)) })}</p> : null}
 
       {remaining && remainingKey ? (
         <p className="-mt-1.5 text-[13px] text-muted-foreground tabular-nums">
@@ -483,7 +495,7 @@ export function AddFoodPage() {
       ) : null}
       {sheet === 'i-ri' ? <CustomFoodSheet initialName={trimmed} onClose={close} onCreated={(id) => swap('sasia', { ushqimi: id })} /> : null}
       {sheet === 'barkodi' ? <BarcodeSheet onClose={close} onFound={(id) => swap('sasia', { ushqimi: id })} onMissing={() => swap('i-ri')} /> : null}
-      {sheet === 'makrot' && view && slot ? <QuickMacrosSheet date={view.date} meal={slot} plan={view.day.meals} onClose={close} onSaved={() => navigate('/ushqimi', { replace: true })} /> : null}
+      {sheet === 'makrot' && view && slot ? <QuickMacrosSheet date={view.date} meal={slot} plan={view.day.meals} onClose={close} onSaved={() => navigate(back, { replace: true })} /> : null}
     </div>
   )
 }

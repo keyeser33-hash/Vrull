@@ -51,8 +51,14 @@ describe('teksti i gjendjes së sinkronizimit', () => {
     })
     expect(syncSummary({ syncing: false, last: result({ status: 'signed_out' }) }, NOW)).toEqual({
       tone: 'muted',
-      title: 'Pa llogari',
-      detail: 'Hyr në llogari që të dhënat të ruhen edhe në Supabase.',
+      title: 'Hyr përsëri',
+      detail: 'Të dhënat janë në telefon. Hyr që të ruhen edhe te serveri.',
+    })
+    // Me rrjet dhe server të ndalur nuk është "Pa internet" (V163); thuhet edhe sa e vjetër është kopja te serveri.
+    expect(syncSummary({ syncing: false, last: result({ status: 'unreachable', okAt: at(180) }) }, NOW)).toEqual({
+      tone: 'muted',
+      title: 'Serveri nuk përgjigjet',
+      detail: 'Vrull punon me të dhënat e telefonit; ndryshimet dërgohen kur serveri të kthehet. I sinkronizuar për herë të fundit para 3 orësh.',
     })
     expect(syncSummary({ syncing: false, last: result({ status: 'error', rejected: 2 }) }, NOW)).toEqual({
       tone: 'danger',
@@ -66,5 +72,8 @@ describe('teksti i gjendjes së sinkronizimit', () => {
       title: 'Not synced',
       detail: 'Sync did not finish. It will try again by itself.',
     })
+    expect(syncSummary({ syncing: false, last: result({ status: 'unreachable', okAt: at(180) }) }, NOW, en).detail).toBe(
+      'Vrull works with the data on the phone; changes are sent when the server is back. Last synced 3 hours ago.',
+    )
   })
 })

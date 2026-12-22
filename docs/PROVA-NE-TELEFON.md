@@ -95,3 +95,13 @@ Emulatori provon pamjen që app-i i jep telefonit, "+250 ml" në radhë dhe hapj
 - [ ] Ngushtoje në 2 × 2: tekstet dhe dy butonat ("Fillo", "+250") mbeten të lexueshëm, pa u prerë butonat.
 - [ ] Ndërro gjuhën te Cilësimet › Pamja në anglisht: widget-i thotë "Vrull today" dhe "Start" pasi del nga app-i.
 - [ ] Të nesërmen në mëngjes, pa e hapur app-in: widget-i tregon ditën e re (stërvitja ose pushimi, proteina e plotë, uji 0,0).
+
+## 11. Vrull pa Supabase (0.54.0, 3 min)
+
+Emulatori provon nisjen me sesion të skaduar dhe server të ndalur; këtu shihet telefoni i vërtetë me të dhënat e tua.
+
+- [ ] Instalo `TrainingHub-0.54.0.apk` mbi app-in ekzistues ("Përditëso", jo çinstalim): Vrull hapet te Sot me stërvitjet dhe ushqimin e tua, edhe nëse më parë kishte mbetur te hyrja.
+- [ ] Cilësimet › Sinkronizimi thotë "Serveri nuk përgjigjet" ose "Hyr përsëri" sa kohë Supabase-i është i ndalur; Sot, Ushqimi dhe seanca punojnë njësoj.
+- [ ] Pas "Mbyll stërvitjen" ose "Mbyll ditën": te app-i i skedarëve, Documents › Vrull ka `vrull-kopja-<data>-<ora>.json`; Cilësimet › Llogaria tregon "Kopja e fundit".
+- [ ] Ushqimi › dje › një vakt › "Shto": faqja thotë ditën, dhe ushqimi del te dje, jo te sot.
+- [ ] Cilësimet › Versioni › "Kontrollo tani" thotë "i fundit" pa pasur nevojë për Supabase.

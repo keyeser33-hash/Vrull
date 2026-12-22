@@ -208,6 +208,15 @@ describe('përditësimi brenda app-it', () => {
     expect(calls).toEqual([])
   })
 
+  it('"Përditëso" kur rileximi refuzohet (p.sh. kufiri i GitHub-it për IP-në): vazhdon me versionin e gjetur', async () => {
+    const latest = vi.fn(async () => release('0.16.0'))
+    const { updater, calls } = setup({ latest })
+    await updater.check()
+    latest.mockRejectedValueOnce(new Error('403'))
+    await updater.update()
+    expect(calls).toEqual(['download https://storage/signed/TrainingHub-0.16.0.apk aaaa', 'install /cache/update.apk aaaa'])
+  })
+
   it('një instalim që nuk nis thuhet si dështim i instalimit, jo i shkarkimit', async () => {
     const { updater } = setup({ install: async () => Promise.reject(new Error('INSTALL')) })
     await updater.check()

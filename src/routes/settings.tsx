@@ -44,6 +44,7 @@ import { ProfileCard } from './settings-profile'
 import { SourcesSheet } from './settings-sources'
 import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
 import { isTrainingEditor, type TrainingEditor } from './settings-training-logic'
+import { SignInFields, useSignIn } from './sign-in-fields'
 import { versionRowDetail } from './update-format'
 
 // Cilësimet (bordi "Cilësimet", V2-E1-05): Profili, Pamja, Mëso (§0.3e), Njoftimet, AI (V2-E1-11), Sinkronizimi,
@@ -52,7 +53,7 @@ import { versionRowDetail } from './update-format'
 // ekran (Pamja, Rikujtuesit).
 
 type ProfileEditor = 'pesha' | 'dite' | 'oraret'
-type Editor = ProfileEditor | TrainingEditor | 'dil' | 'burimet' | 'perditesimi'
+type Editor = ProfileEditor | TrainingEditor | 'dil' | 'hyr' | 'burimet' | 'perditesimi'
 const isProfileEditor = (value: Editor | null): value is ProfileEditor => value === 'pesha' || value === 'dite' || value === 'oraret'
 
 // Radha e bordit: "Stërvitja, vaktet, suplementet, matjet".
@@ -141,7 +142,7 @@ export function SettingsPage() {
         </Group>
       ) : null}
 
-      <SyncGroup />
+      <SyncGroup onSignIn={() => open('hyr')} />
 
       <Group title={t('settings.accountGroup')}>
         <LinkRow to="/cilesimet/llogaria" label={t('account.title')} />
@@ -160,6 +161,7 @@ export function SettingsPage() {
 
       {isTrainingEditor(editor) ? <TrainingSheet editor={editor} onClose={close} /> : null}
       {editor === 'dil' ? <SignOutSheet onClose={close} /> : null}
+      {editor === 'hyr' ? <SignInSheet email={session.email} onClose={close} /> : null}
       {editor === 'burimet' ? <SourcesSheet onClose={close} /> : null}
       {editor === 'perditesimi' ? <UpdateSheet onClose={close} /> : null}
       {profile && isProfileEditor(editor) ? <ProfileSheet editor={editor} profile={profile} onClose={close} /> : null}
@@ -219,7 +221,7 @@ function TimerRow() {
 const DOT = { success: 'bg-success', muted: 'bg-muted-foreground', danger: 'bg-danger' } as const
 const TONE = { success: 'text-success', muted: 'text-foreground', danger: 'text-danger' } as const
 
-function SyncGroup() {
+function SyncGroup({ onSignIn }: { onSignIn: () => void }) {
   const i18n = useI18n()
   const { t } = i18n
   const status = useSyncStatus()
@@ -257,9 +259,16 @@ function SyncGroup() {
           {summary.detail ? <span className="type-caption text-muted-foreground">{summary.detail}</span> : null}
           {pending > 0 ? <span className="type-caption text-muted-foreground tabular-nums">{t('sync.pending', { count: pending })}</span> : null}
         </div>
-        <Button variant="outline" className="shrink-0" disabled={status.syncing} onClick={() => void scheduler.syncNow()}>
-          {t('settings.syncNow')}
-        </Button>
+        {/* Sesioni ka mbaruar (V163): sinkronizimi nuk ndihmon, duhet hyrë përsëri. */}
+        {!status.syncing && status.last?.status === 'signed_out' ? (
+          <Button variant="outline" className="shrink-0" onClick={onSignIn}>
+            {t('sync.signIn')}
+          </Button>
+        ) : (
+          <Button variant="outline" className="shrink-0" disabled={status.syncing} onClick={() => void scheduler.syncNow()}>
+            {t('settings.syncNow')}
+          </Button>
+        )}
       </div>
       <Row
         label={exporting ? t('settings.exporting') : t('settings.export')}
@@ -308,15 +317,48 @@ function VersionGroup({ onOpenUpdate, onOpenSources }: { onOpenUpdate: () => voi
   )
 }
 
+/** "Hyr përsëri" (V163): e njëjta llogari si në telefon; të dhënat lokale nuk preken dhe sinkronizimi niset vetë. */
+function SignInSheet({ email, onClose }: { email: string | null; onClose: () => void }) {
+  const { t } = useI18n()
+  const formId = useId()
+  const form = useSignIn(email ?? '', onClose)
+  return (
+    <Sheet
+      title={t('sync.signedOutTitle')}
+      description={t('sync.signInText')}
+      onClose={onClose}
+      footer={
+        <Button type="submit" form={formId} variant="primary" size="xl" disabled={!form.ready}>
+          {t(form.busy ? 'entry.login.busy' : 'entry.login.submit')}
+        </Button>
+      }
+    >
+      <form id={formId} noValidate onSubmit={(event) => void form.submit(event)}>
+        <SignInFields form={form} />
+      </form>
+    </Sheet>
+  )
+}
+
 function SignOutSheet({ onClose }: { onClose: () => void }) {
   const { t } = useI18n()
   const pending = usePendingChanges()
+  const { live } = useAuth()
+  const status = useSyncStatus()
+  // Pa server hyrja nuk kthehet dot (V163): thuhet para daljes. Pa sesion nuk dihet nëse serveri punon, ndaj thuhet edhe atëherë.
+  const noServer = !live || status.last?.status === 'unreachable' || status.last?.status === 'offline'
   return (
     <Sheet title={t('common.signOut')} onClose={onClose}>
       <p className="type-body text-muted-foreground">
         {t('settings.signOutText')}
         {pending > 0 ? ` ${t('settings.signOutPending')}` : ''}
       </p>
+      {noServer ? (
+        <p role="note" className="flex items-start gap-2 type-body-strong">
+          <Icon name="paralajmerim" size={20} className="mt-0.5 shrink-0" />
+          {t('settings.signOutNoServer')}
+        </p>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="lg" onClick={onClose}>
           {t('common.cancel')}

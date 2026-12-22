@@ -9,11 +9,11 @@
 // Rrjedha: v1 me të dhënat e veta (seanca me një set, ushqimi, matja, fotoja) → përditësimi nga app-i te v2
 // ("Vrull u përditësua" shqip, pa gjuhë të dërguar) → v2 i gjen të dhënat → seanca: "Ruaj setin", pushimi me
 // ekran të kyçur, seti nga njoftimi (prekja e dyfishtë, ekrani i kyçur, procesi i vrarë), videot e formës,
-// muzika, mp3 (muzika ime), anglishtja, mbyllja → butoni mbrapa, tema → instalim i ri: hyrja dhe hapat e parë me gjuhën →
+// muzika, mp3 (muzika ime), anglishtja, mbyllja → butoni mbrapa, tema → serveri i ndalur → kopja dhe rikthimi pa server → instalim i ri: hyrja dhe hapat e parë me gjuhën →
 // përditësimi v2 → v3 në anglisht → hapja pa internet.
 //
 // Pjesët: A–C (v1, përditësimi, v2 me të dhënat) janë baza; kur dështojnë, prova ndalet. Pjesët e tjera
-// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, instalimi) e shënojnë gabimin, e kthejnë app-in te
+// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, serveri, kopja, instalimi) e shënojnë gabimin, e kthejnë app-in te
 // Sot dhe vazhdojnë, që një nisje të tregojë të gjitha gabimet. SMOKE_SKIP=kamera,muzika i kapërcen
 // (docs/MESIMET.md: pas një dështimi përsërit vetëm pjesën që dështoi).
 import { execFileSync } from 'node:child_process'
@@ -578,6 +578,8 @@ function onlySessionNotification() {
 
 const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 let serverClock = Date.parse('2026-12-01T10:00:00.000Z')
+/** Projekti i ndalur te Supabase (V162): çdo kërkesë merr 540, si më 11–17 dhjetor 2026. */
+let serverPaused = false
 
 function fakeSession() {
   const now = Math.floor(Date.now() / 1000)
@@ -600,15 +602,26 @@ const parseBody = (request) => {
   }
 }
 
+const STATUS_PHRASES = { 200: 'OK', 201: 'Created', 400: 'Bad Request', 404: 'Not Found', 409: 'Conflict', 540: 'Project Paused' }
+
 /** Përgjigja e imituar për një kërkesë drejt Supabase: [status, trupi]. */
 function fakeResponse(request) {
   const url = new URL(request.url)
   const body = parseBody(request)
+  if (serverPaused && url.hostname === SUPABASE) return [540, { message: 'Project paused' }]
+  if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+    return body?.refresh_token === 'prove' ? [200, fakeSession()] : [400, { code: 'refresh_token_not_found', error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }]
+  }
   if (url.pathname === '/auth/v1/token') {
     if (body?.email !== EMAIL || body?.password !== PASSWORD) {
       return [400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'Invalid login credentials' }]
     }
     return [200, fakeSession()]
+  }
+  // I njëjti version i vjetër edhe nga Release-i i GitHub-it (V164), që prova të mos varet nga GitHub-i.
+  if (url.hostname === 'api.github.com') {
+    const apk = { name: 'TrainingHub-0.0.1.apk', state: 'uploaded', size: 1, digest: `sha256:${'0'.repeat(64)}` }
+    return [200, { tag_name: 'v0.0.1', published_at: '2026-01-01T00:00:00Z', body: '', assets: [apk] }]
   }
   // Përditësimi brenda app-it: një version më i vjetër se ai i instaluar, pra "i fundit".
   if (url.pathname.endsWith('/app-releases/latest.json')) {
@@ -738,9 +751,14 @@ async function connectOnce() {
       send('Fetch.fulfillRequest', {
         requestId,
         responseCode: status,
+        // Pa fjalët Chrome e refuzon një status jo standard si 540, dhe kërkesa do të varej pa përgjigje.
+        responsePhrase: STATUS_PHRASES[status] ?? 'OK',
         responseHeaders: [...cors(request), { name: 'Content-Type', value: 'application/json' }],
         body: Buffer.from(JSON.stringify(body)).toString('base64'),
-      }).catch(() => {})
+      })
+        // Një përgjigje e imituar që Chrome e refuzon është gabim i provës; app-i i mbyllur ndërkohë (catch) nuk është.
+        .then(({ error }) => /Invalid http status/.test(error?.message ?? '') && report.errors.push(`Prova: përgjigjja ${status} u refuzua: ${error.message}`))
+        .catch(() => {})
       return
     }
     // Çdo gabim mban kontrollin e fundit që kaloi, që të dihet ku ndodhi.
@@ -779,7 +797,12 @@ async function connectOnce() {
     return response.result?.result?.value
   }
   try {
-    await send('Fetch.enable', { patterns: [{ urlPattern: `*${SUPABASE}*`, requestStage: 'Request' }] })
+    await send('Fetch.enable', {
+      patterns: [
+        { urlPattern: `*${SUPABASE}*`, requestStage: 'Request' },
+        { urlPattern: 'https://api.github.com/repos/*/releases/latest', requestStage: 'Request' },
+      ],
+    })
     await send('Runtime.enable')
     await send('Log.enable')
   } catch (error) {
@@ -986,14 +1009,20 @@ async function goHome(page) {
 // Jo gabime të app-it:
 // - një kërkesë drejt Supabase-s së imituar para se CDP të lidhet (procesi sapo nisi; smoke.invalid nuk
 //   ekziston jashtë provës), ose pa rrjet;
+//   e njëjta për GitHub-in (V164), edhe me 403 (kufiri i kërkesave te IP-të e përbashkëta);
 // - refuzimet e plugin-eve që app-i i pret dhe i trajton, që Capacitor i shkruan si console.error në build-in
 //   debug: muzika pa "Qasjen te njoftimet" (NO_ACCESS) dhe shkarkimi me SHA-256 të gabuar (HASH_MISMATCH).
 const ignoredError = (text) =>
+  /(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|status of 403).*api\.github\.com/.test(text) ||
   /(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED).*smoke\.invalid|smoke\.invalid.*(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED)/.test(text) ||
   /^\{.*code: (NO_ACCESS|HASH_MISMATCH)\b/.test(text) ||
   // CapacitorHttp në build-in debug shkruan çdo refuzim si console.error, edhe kur app-i e kap: kërkimi i
   // tempos (MusicBrainz/AcousticBrainz) mbaron me "offline" kur rrjeti i emulatorit vonon.
-  /^\{message: timeout, code: SocketTimeoutException\}/.test(text)
+  /^\{message: timeout, code: SocketTimeoutException\}/.test(text) ||
+  // Pjesa "serveri": statusi 540 i projektit të ndalur, i kthyer me qëllim.
+  /status of 540/.test(text) ||
+  // Kopja e parë (V165): dosja Vrull ende nuk ekziston, app-i e kap dhe e krijon.
+  /code: OS-PLUG-FILE-0008\b/.test(text)
 
 try {
   // Nis nga një pajisje pa app-in; çinstalimi dështon kur s'ka çfarë të heqë.
@@ -1849,6 +1878,112 @@ try {
     check('foto e pjatës: regjistrohet te Darka', true)
     screenshot('foto-pjata')
     await goHome(page)
+  })
+
+  // E3. Supabase i ndalur (V162, V163): sesioni i skaduar dhe një server që kthen 540. Deri te 0.53.2 kjo nisje çonte te
+  // hyrja, pa asnjë mënyrë për të hyrë. App-i duhet të hapet te Sot, ta thotë te Cilësimet dhe të sinkronizojë vetë kur serveri kthehet.
+  await section('serveri', 'Serveri i ndalur me sesion të skaduar', async () => {
+    const SESSION = 'sb-smoke-auth-token'
+    page?.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    page = await open()
+    await waitForPath(page, '/')
+    serverPaused = true
+    try {
+      const expired = await page.evaluate(`(() => {
+        const session = JSON.parse(localStorage.getItem('${SESSION}'))
+        if (!session?.refresh_token) return false
+        localStorage.setItem('${SESSION}', JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 3600 }))
+        return true
+      })()`)
+      check('serveri: sesioni i ruajtur u bë i skaduar', expired === true)
+      // WebView-ja e shkruan localStorage në disk brenda pak sekondash; force-stop para kësaj e humb ndryshimin.
+      await sleep(8000)
+      page.close()
+      adb('shell', 'am', 'force-stop', PKG)
+      const start = Date.now()
+      page = await open()
+      await waitForPath(page, '/')
+      await waitForText(page, 'Java 0', 20_000)
+      check('serveri: me sesion të skaduar dhe server të ndalur, app-i hapet te Sot', true, `${Math.round((Date.now() - start) / 1000)} s me lidhjen e provës`)
+      const stillExpired = await page.evaluate(`(JSON.parse(localStorage.getItem('${SESSION}') ?? 'null')?.expires_at ?? 0) < Date.now() / 1000`)
+      check('serveri: sesioni është vërtet i skaduar', stillExpired === true)
+      screenshot('sot-server-i-ndalur')
+      await click(page, 'a[aria-label="Profili dhe cilësimet"]')
+      await waitForHeading(page, 'Cilësimet')
+      await waitForText(page, 'Serveri nuk përgjigjet', 90_000)
+      check('serveri: Cilësimet thonë që serveri nuk përgjigjet', true)
+      check('serveri: tokeni i rifreskimit nuk u fshi', await page.evaluate(`JSON.parse(localStorage.getItem('${SESSION}') ?? 'null')?.refresh_token === 'prove'`))
+      screenshot('cilesimet-server-i-ndalur')
+    } finally {
+      serverPaused = false
+    }
+    // Serveri u kthye: sinkronizimi vazhdon me të njëjtin sesion, pa hyrje të re.
+    await clickButton(page, 'Sinkronizo tani')
+    await waitFor(() => page.evaluate(`(JSON.parse(localStorage.getItem('${SESSION}') ?? 'null')?.expires_at ?? 0) > Date.now() / 1000`), 'sesioni i rifreskuar', 90_000)
+    await waitFor(async () => !(await hasText(page, 'Serveri nuk përgjigjet')), 'gjendja e sinkronizimit pas kthimit', 60_000)
+    await waitForText(page, 'I sinkronizuar')
+    check('serveri: pas kthimit sinkronizimi vazhdon pa hyrje të re', (await page.evaluate('location.pathname')) === '/cilesimet')
+    await goHome(page)
+  })
+
+  // E4. Kopja automatike (V165) dhe rikthimi nga hyrja (V166): skedari te Documents/Vrull shkruhet pa leje, mbetet pas çinstalimit
+  // dhe e hap një instalim të ri me serverin e ndalur. Zgjedhësi i skedarëve i Android-it nuk preket nga CDP: skedari i jepet fushës.
+  await section('kopja', 'Kopja te Documents dhe rikthimi nga hyrja pa server', async () => {
+    const FOLDER = '/sdcard/Documents/Vrull'
+    page?.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    page = await open()
+    await waitForPath(page, '/')
+    await page.evaluate(`location.assign('/cilesimet/llogaria')`)
+    await waitForHeading(page, 'Llogaria')
+    await clickButton(page, 'Ruaj një kopje tani')
+    await waitForText(page, 'U ruajt', 30_000)
+    screenshot('kopja-llogaria')
+    const copies = () => adb('shell', 'ls', FOLDER).split(/\s+/).filter((name) => /^vrull-kopja-\d{4}-\d{2}-\d{2}-\d{4,6}\.json$/.test(name)).sort()
+    const written = copies()
+    check('kopja: skedari i ditës është te Documents/Vrull', written.length > 0, written.join(', '))
+    const text = adb('shell', 'cat', `${FOLDER}/${written.at(-1)}`)
+    const copy = JSON.parse(text)
+    const sessions = copy.tables.workout_sessions.filter((row) => !row.deleted_at).length
+    check('kopja: ka llogarinë dhe stërvitjet', copy.user_id === USER_ID && sessions > 0, `${sessions} stërvitje, ${Math.round(text.length / 1024)} kB`)
+    page.close()
+
+    adb('uninstall', PKG)
+    check('kopja: mbetet pas çinstalimit', copies().length === written.length)
+    adb('install', apkV2)
+    adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
+    serverPaused = true
+    try {
+      page = await open()
+      await page.send('Page.reload')
+      const english = String(await page.evaluate('(navigator.languages[0] ?? navigator.language).toLowerCase()')).startsWith('en')
+      await waitForHeading(page, english ? 'Welcome' : 'Mirë se erdhe')
+      await waitFor(() => hasButton(page, english ? 'Restore from a copy' : 'Rikthe nga një kopje'), 'rikthimi te hyrja', 20_000)
+      await page.evaluate(`(() => {
+        const input = document.querySelector('[data-testid="restore-input"]')
+        const files = new DataTransfer()
+        files.items.add(new File([${JSON.stringify(text)}], 'kopja.json', { type: 'application/json' }))
+        input.files = files.files
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })()`)
+      await waitForText(page, english ? 'Restore data' : 'Rikthe të dhënat', 20_000)
+      screenshot('kopja-hyrja')
+      await clickButton(page, english ? 'Restore' : 'Rikthe')
+      await waitForPath(page, '/', 60_000)
+      await waitForText(page, 'Java 0')
+      const restored = (await readDb(page, ['workout_sessions'])).workout_sessions.filter((row) => !row.deleted_at).length
+      check('kopja: instalimi i ri hapet te Sot me stërvitjet e kopjes, pa server', restored === sessions, `${restored} nga ${sessions}`)
+      page.close()
+      adb('shell', 'am', 'force-stop', PKG)
+      page = await open()
+      await waitForPath(page, '/')
+      await waitForText(page, 'Java 0')
+      check('kopja: edhe rihapja pa server mbetet te Sot', true)
+      screenshot('kopja-sot')
+    } finally {
+      serverPaused = false
+    }
   })
 
   await section('instalimi', 'Instalim i ri, hapat e parë dhe përditësimi v2 → v3', async () => {

@@ -50,6 +50,7 @@ import * as warmup from './areas/warmup'
 import * as year from './areas/year'
 import * as coach from './areas/coach'
 import * as widget from './areas/widget'
+import * as copy from './areas/copy'
 import type { Messages, TranslationOf } from './translate'
 
 // Katalogu shqip: burimi i çelësave. Korniza dhe ekranet e v1 janë këtu (base, me anglishten te en.ts);
@@ -132,6 +133,7 @@ export const base = {
   'auth.offline': 'Hyrja kërkon internet. Lidhu dhe provo përsëri.',
   'auth.serverDown': 'Serveri nuk po përgjigjet. Provo përsëri pas pak.',
   'auth.failed': 'Hyrja nuk u krye. Provo përsëri.',
+  'auth.otherAccount': 'Kjo është një llogari tjetër. Telefoni ka të dhënat e llogarisë së tanishme: ruaj një kopje dhe dil prej saj para se të hysh me këtë.',
 
   // Gjendja e sinkronizimit (Cilësimet).
   'sync.syncing': 'Po sinkronizohet',
@@ -140,7 +142,7 @@ export const base = {
   'sync.minutesAgo': 'para {minutes} min',
   'sync.hoursAgo': { one: 'para {count} ore', other: 'para {count} orësh' },
   'sync.on': 'më {date}, {time}',
-  'sync.signedOut': 'Hyr në llogari që të dhënat të ruhen edhe në Supabase.',
+  'sync.signedOut': 'Të dhënat janë në telefon. Hyr që të ruhen edhe te serveri.',
   'sync.rejected': {
     one: '{count} ndryshim nuk u pranua nga serveri. Mbetet në telefon.',
     other: '{count} ndryshime nuk u pranuan nga serveri. Mbeten në telefon.',
@@ -152,7 +154,12 @@ export const base = {
   'sync.okTitle': 'I sinkronizuar',
   'sync.offlineDetail': 'Ndryshimet ruhen në telefon dhe dërgohen kur të kthehet rrjeti.',
   'sync.errorTitle': 'Nuk u sinkronizua',
-  'sync.signedOutTitle': 'Pa llogari',
+  'sync.signedOutTitle': 'Hyr përsëri',
+  'sync.unreachableTitle': 'Serveri nuk përgjigjet',
+  'sync.unreachableDetail': 'Vrull punon me të dhënat e telefonit; ndryshimet dërgohen kur serveri të kthehet.',
+  'sync.lastOk': 'I sinkronizuar për herë të fundit {when}.',
+  'sync.signIn': 'Hyr',
+  'sync.signInText': 'Me të njëjtën llogari si në këtë telefon. Të dhënat e telefonit mbeten.',
 
   // Cilësimet (bordi "Cilësimet"; seksionet e etapave të tjera mungojnë deri atëherë).
   'settings.title': 'Cilësimet',
@@ -183,7 +190,7 @@ export const base = {
   'settings.syncNow': 'Sinkronizo tani',
   'settings.export': 'Eksporto të dhënat',
   'settings.exporting': 'Po përgatitet',
-  'settings.exportHint': 'Kopja JSON përmban çdo tabelë, pa fotot. Ruaje diku jashtë telefonit.',
+  'settings.exportHint': 'Kopja JSON përmban çdo tabelë, pa fotot dhe videot. Ruaje diku jashtë telefonit.',
   'settings.exportFailed': 'Eksporti nuk u krye. Provo përsëri.',
   'settings.version': 'Versioni',
   'settings.appVersion': 'Vrull {version}',
@@ -193,6 +200,7 @@ export const base = {
   'settings.signOutNote': 'Dalja nuk fshin të dhënat në telefon.',
   'settings.signOutText': 'Të dhënat mbeten në telefon. Për të hyrë përsëri duhet internet.',
   'settings.signOutPending': 'Ndryshimet që presin dërgohen pasi të hysh.',
+  'settings.signOutNoServer': 'Telefoni nuk ka lidhje me serverin tani. Po dole, hyn përsëri vetëm kur serveri të përgjigjet, ose me një kopje të ruajtur.',
   'settings.backToSettings': 'Mbrapa te Cilësimet',
 
   // Profili te Cilësimet: fletët e peshës, ditëve dhe orareve.
@@ -332,7 +340,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget, copy }
 
 export const sq = {
   ...base,
@@ -388,6 +396,7 @@ export const sq = {
   ...year.sq,
   ...coach.sq,
   ...widget.sq,
+  ...copy.sq,
 } as const satisfies Messages
 
 /** Forma e çdo gjuhe tjetër: çdo çelës i shqipes, tekst ose shumës si te shqipja. */

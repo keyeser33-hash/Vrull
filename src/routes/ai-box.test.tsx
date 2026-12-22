@@ -5,6 +5,7 @@ import { type Draft, NO_FOOD_IN_PHOTO, type ParseRequest } from '../../supabase/
 import type { BoxResult } from '@/data/ai-box'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
+import { shiftDate } from '@/lib/calendar'
 import { boxText } from '@/lib/box-text'
 
 // Kutia e AI-së (V40, V2-E2-13; bordet V22-Kutia-*): dërgimi, pyetja, përmbledhja, regjistrimi dhe pa internet.
@@ -146,7 +147,7 @@ describe('Kutia e AI-së', () => {
     vi.restoreAllMocks()
   })
 
-  async function renderPage(state?: { photo?: NonNullable<ParseRequest['image']>; text: string; target?: { date: string; meal: string } }) {
+  async function renderPage(state?: { photo?: NonNullable<ParseRequest['image']>; text: string; date?: string; target?: { date: string; meal: string } }) {
     const { AiBoxPage } = await import('./ai-box')
     const router = createMemoryRouter(
       [
@@ -156,7 +157,7 @@ describe('Kutia e AI-së', () => {
       { initialEntries: ['/', state ? { pathname: '/kutia', state } : '/kutia'], initialIndex: 1 },
     )
     render(<RouterProvider router={router} />)
-    await screen.findByRole('heading', { name: 'Kutia e AI-së' })
+    await screen.findByRole('heading', { level: 1 })
     return router
   }
 
@@ -374,6 +375,30 @@ describe('Kutia e AI-së', () => {
     expect((await screen.findByText('Sot pas regjistrimit')).parentElement).toHaveTextContent(new RegExp(`${Math.round(today.totals.kcal + 200)}\\s/`))
   })
 
+  it('nga një ditë tjetër e Ushqimit: ushqimet dhe uji pa ditë të thënë shkojnë atje, "dje" mbetet dje (V167a)', async () => {
+    const user = userEvent.setup()
+    const PAST = '2026-12-01'
+    data.reply = (request) => {
+      const toast = { ref: ref(request, 'Bukë integrale'), name: 'Bukë integrale', said: 'dy tost', grams: 64, portion: '2 feta', estimated: false, per100: null, options: [], time: null }
+      return { ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [{ ...toast, meal: 'dinner' as const, day: 0 as const }, { ...toast, grams: 32, meal: 'lunch' as const, day: -1 as const }], water: [{ ml: 300, time: null, day: 0 as const }] } }
+    }
+    await renderPage({ text: 'dy tost, dhe dje një', date: PAST })
+    await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+    expect(await screen.findByRole('region', { name: /^1 dhjetor · Darka$/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Uji' })).getByText('300 ml · 1 dhjetor')).toBeInTheDocument()
+    // Totali poshtë është i asaj dite, jo i sotëm.
+    expect(await screen.findByText('Ajo ditë pas regjistrimit')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Regjistro të gjitha' }))
+    expect(await screen.findByText('Sot')).toBeInTheDocument()
+    const today = data.requests[0].date
+    const rows = (await data.store.all('diary_entries')).map((row) => [Number(row.grams), row.date, row.meal])
+    expect(rows.sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual([
+      [32, shiftDate(today, -1), 'lunch'],
+      [64, PAST, 'dinner'],
+    ])
+    expect((await data.store.all('water_logs')).map((row) => [Number(row.ml), row.date])).toEqual([[300, PAST]])
+  })
+
   it('kutia bosh (V2-E3-30): titulli, çfarë kupton, katër shembuj që e mbushin fushën dhe kostoja me shumën e muajit', async () => {
     const user = userEvent.setup()
     await renderPage()
@@ -397,7 +422,7 @@ describe('Kutia e AI-së', () => {
 
   it('kutia bosh në anglisht', async () => {
     language.set('en')
-    await renderPage().catch(() => null)
+    await renderPage()
     expect(await screen.findByRole('heading', { level: 2, name: 'Write it like you would tell a friend' })).toBeInTheDocument()
     const examples = screen.getByRole('list', { name: 'Examples, tap to fill the field' })
     expect(within(examples).getAllByRole('button').map((button) => button.textContent)).toEqual([
@@ -441,7 +466,7 @@ describe('Kutia e AI-së', () => {
       month: MONTH,
       draft: { ...empty, foods: [panetone(null)] },
     })
-    await renderPage().catch(() => null)
+    await renderPage()
     await user.type(await screen.findByLabelText('Type or say what you did'), 'panettone')
     await user.click(screen.getByRole('button', { name: 'Send' }))
     expect(

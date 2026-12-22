@@ -65,7 +65,7 @@ describe('videot e formës', () => {
       width: 720,
       height: 1280,
     })
-    expect(await sync.run()).toMatchObject({ status: 'offline' })
+    expect(await sync.run()).toMatchObject({ status: 'unreachable' })
     expect(await syncFormVideoFiles(db, storage)).toEqual({ uploaded: 0, removed: 0 })
     expect(storage.objects()).toEqual([])
     // Pa internet videoja luhet nga telefoni.

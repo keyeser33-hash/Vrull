@@ -18,7 +18,7 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 | `src/test/hardcoded-text.test.ts` | Tekst i UI-së jashtë katalogut `i18n` |
 | `src/i18n/catalog.test.ts` | Çelës, parametër ose formë shumësi që mungon në njërën gjuhë |
 | `src/test/smoke-texts.test.ts` | Prova e Android-it pret një tekst që app-i nuk e ka më |
-| `src/test/clock-guard.test.ts` | Një provë e re me orën e vërtetë (`new Date()`, `Date.now()`), që bie mes mesnatës dhe zgjimit (dita e ushqimit) |
+| `src/test/clock-guard.test.ts` | Një provë e re me orën e vërtetë (`new Date()`, `Date.now()`), që bie mes mesnatës dhe zgjimit (dita e ushqimit); një `render…().catch()` që fsheh një pritje 60 s |
 | `scripts/check-design.mjs`, `src/test/design-guard.test.ts`, `src/styles/tokens.test.ts` | Ngjyra jashtë tokenave, alias i v1, kontrast nën 4,5:1 |
 | `tsc -p supabase/functions/tsconfig.json` (te `npm run lint`) | Gabim tipesh te Edge Functions |
 | `src/data/v1-upgrade.test.ts` | Të dhënat e v1 që nuk hapen në v2 |
@@ -73,6 +73,8 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 
 - Mbyllja vetvetiu e seancës së harruar u vu brenda `activeProgram`, një lexim që e thërrasin edhe "E bëra, po e shënoj" dhe ekranet me query live; rishikimi gjeti treguesin që kalonte dy herë → një shkrim me rregull kohe niset nga një vend i vetëm dhe i dukshëm (Sot), jo nga leximet e përbashkëta.
 - `isolation: worktree` i Agent-it u refuzua nga lejet e sesionit → orkestruesi krijon vetë `git worktree add` me `node_modules` si lidhje dhe i jep agjentit shtegun absolut.
+- Vala 15: e kundërta. Brief-i kërkonte `git worktree add /home/user/w15-x`, por `vrull-builder` e ka tashmë worktree-n e vet (`.claude/worktrees/agent-…`) dhe git jashtë saj i refuzohet; të tre builder-at e humbën fillimin → brief-i jep vetëm emrin e degës (`git switch -c w15-x <skeleti>`), jo një shteg.
+- Vala 15: "kutia bosh në anglisht" kalonte pas 60 s te çdo nisje: `renderPage().catch(() => null)` priste kreun shqip ndërsa gjuha ishte anglisht → ndihmësi i provës pret kreun pa gjuhë (`{ level: 1 }`); roja te `clock-guard.test.ts`.
 - Prova e plotë (`npm test`) zgjat 3–8 min, më shumë se kufiri 120 s i një komande → niset në sfond ose me afat 600 s.
 
 ## Bashkimet (merge) e degëve paralele
@@ -127,6 +129,7 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 
 - Krijimi i një detyre të planifikuar të përsëritur që shkruan te baza e prodhimit (mentori, 11.11.2026) u ndal nga kontrolli i sigurisë i Claude, ndërsa prova një-herëshe kaloi → detyrat e përsëritura që shkruajnë krijohen vetëm pas miratimit të qartë të përdoruesit për atë detyrë, jo vetëm për planin.
 - Njoftimi i detyrës së planifikuar (`notifications: push`) nuk arriti në telefon në provën 3 → detyrat e mentorit e thërrasin vetë `PushNotification` kur shkruajnë një shënim; njoftimi provohet me nisjen e parë të vërtetë, dhe përdoruesi konfirmon nëse arriti.
+- Projekti i ndalur (540) nxori një defekt që asnjë provë nuk e kishte parë: auth-js e fshin tokenin me 540 dhe `getSession()` kthen `null` pa server, ndaj 0.53.2 hapej te hyrja, që kërkon serverin. Prova e Android-it kishte gjithnjë një sesion 24-orësh → gjendja e hyrjes mbahet në telefon (V162), dhe prova ka tani pjesët "serveri" (sesion i skaduar, 540) dhe "kopja". Një varësi nga jashtë provohet edhe e ndalur, jo vetëm pa rrjet.
 
 ## Rishikimi i kodit
 
@@ -233,3 +236,7 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 - Vala 11: i njëjti `onboarding.test.tsx` ra sërish në CI, te kthimi lb → kg (`toHaveValue('80,0')` menjëherë pas klikimit mori '176,4') → rregulli i Valës 9 vlen për çdo klikim që ndryshon njësinë, jo vetëm të parin: pas çdo ndërrimi `findBy` për çipin e ndezur dhe `waitFor` për vlerën e konvertuar. Edhe builder-at: hapësira që nuk thyhet (`fmt.unit`): `getByText` e do `\u00a0`, kurse `toHaveTextContent` e kthen në hapësirë të zakonshme (aty shkruhet ' '); numërorët ("e N-të") në prova llogariten nga baza e përbashkët e skedarit, jo me numër fiks.
 - Vala 14: `session-strip.test.tsx` ("/seanca: nuk del pa tab-bar") ra në kontejner dhe pastaj te APK-ja e 0.53.0 (që s'doli). Nuk ishte rastësi: pa program aktiv `/seanca` bën `Navigate` te `/`, ku rripi del, dhe nën ngarkesë kjo ndodhte para `expect`. Rregulli: një provë "nuk del" për një rrugë që mund të ridrejtojë duhet të presë rrugën e saj (ose ta provojë te pema e rrugëve), jo `findByRole(...).catch(() => null)`.
 - 0.53.1: prova e plotë e Android-it ra dy herë te "instalimi" me "no devices/emulators found" ndërsa qemu ishte gjallë; e njëjta pjesë kaloi në dy nisje diagnostike me `skip` (vetëm ajo, dhe bashkë me widget-in) → nuk ishte app-i. Rregulli: para se ta quash infrastrukturë, nis pjesën që ra me `workflow_dispatch` dhe `skip`; kur kalon, `adb` dhe `screencap` te prova rilidhen një herë (`withDevice`), dhe raporti e shënon rilidhjen.
+- Vala 15: pjesa "serveri" e provës së Android-it priti "Serveri nuk përgjigjet" 90 s kot. `Fetch.fulfillRequest` i Chrome-it nuk pranon një status jo standard (540) pa `responsePhrase`, gabimi humbi te `.catch(() => {})`, dhe kërkesa mbeti pa përgjigje. Imitimi i prishur tregoi një gabim të vërtetë të app-it: pa kufi kohe, një server që hesht e mban sinkronizimin pa fund. Rregulli: një përgjigje e imituar që refuzohet shkruhet te gabimet e provës; dhe para se të ndreqet vetëm prova, pyet çfarë do të bënte app-i me atë që ndodhi vërtet.
+- Vala 15: një status i ri i sinkronizimit (`unreachable`) ndryshoi një pohim te `session.test.tsx`, që provat e zgjedhura me dorë nuk e nisën → kur ndryshon një vlerë e përbashkët (status, tip bashkimi), kërkoje me `grep` te të gjitha provat para suitës së plotë.
+- Vala 15: kushti i një paralajmërimi u lidh me një gjendje (`unreachable`), ndërsa rasti kryesor (telefoni pa token) jepte një tjetër (`signed_out`) → shkruaj provën nga gjendja e telefonit të vërtetë që vuan problemin, jo nga gjendja që e quan kodi.
+- Skedarët te Documents: `Filesystem.writeFile` e pret skedarin para se të shkruajë, ndaj një kopje nuk mbishkruhet. Zgjidhja e parë (`.tmp`, pastaj `rename`) ra në emulator (API 35): shkrimi i dytë me të njëjtin `.tmp` u refuzua me `OS-PLUG-FILE-0013`, me gjasë sepse MediaStore e regjistron skedarin në sfond ndërsa ai riemërtohet → emër i ri për çdo shkrim, pastaj fshihet i vjetri. Një ndryshim te skedarët kalon te prova e Android-it para PR-së, edhe kur provat me disk të simuluar janë të gjelbra.

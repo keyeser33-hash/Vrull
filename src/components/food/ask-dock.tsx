@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router'
 import { Icon } from '@/components/ui/icons'
 import type { NutritionDay } from '@/data/nutrition'
 import { useI18n } from '@/i18n/use-i18n'
+import { addFoodPath } from '@/nutrition/food-route'
 import { FoodToastBar } from './food-toast'
 import type { FoodToast } from './use-food-toast'
 import { useMealPhoto } from './use-meal-photo'
 
 // Fusha "Çfarë hëngre?" poshtë, mbi tab-bar-in (SPEC §0.3h, Q2; bordi "Ushqimi · Dita"): Enter te tastiera çon te kërkimi i
 // vaktit të radhës (`?q=`); "Dërgo" hap Kutinë e AI-së me tekstin; barkodi dhe fotoja punojnë për vaktin e radhës.
+// Të gjitha e mbajnë ditën që tregon Ushqimi (V167a).
 // Njoftimi me "Zhbëj" del mbi të.
 
 /** Vakti ku shkon fusha: i radhësi, ndryshe vakti i fundit i ditës (dita e kaluar ose e mbaruar). */
@@ -24,7 +26,7 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
   const value = text.trim()
   const search = (event: FormEvent) => {
     event.preventDefault()
-    if (value) navigate(`/ushqimi/shto/${meal}?q=${encodeURIComponent(value)}`)
+    if (value) navigate(addFoodPath(meal, day, { q: value }))
   }
   const icon = 'flex size-touch shrink-0 items-center justify-center rounded-md text-muted-foreground disabled:opacity-50'
   return (
@@ -46,7 +48,7 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
             onChange={(event) => setText(event.target.value)}
             className="h-11 min-w-0 flex-1 border-0 bg-transparent type-body-l text-foreground placeholder:text-muted-foreground"
           />
-          <button type="button" aria-label={t('foodday.ask.barcode')} className={icon} onClick={() => navigate(`/ushqimi/shto/${meal}?barkod=1`)}>
+          <button type="button" aria-label={t('foodday.ask.barcode')} className={icon} onClick={() => navigate(addFoodPath(meal, day, { barkod: '1' }))}>
             <Icon name="barkodi-vija" size={20} />
           </button>
           <button type="button" aria-label={t('foodday.ask.photo')} className={icon} disabled={photo.disabled} onClick={photo.open}>
@@ -57,7 +59,7 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
           type="button"
           aria-label={t('foodday.ask.send')}
           disabled={!value}
-          onClick={() => navigate('/kutia', { state: { text: value } })}
+          onClick={() => navigate('/kutia', { state: { text: value, ...(day.isToday ? {} : { date: day.date }) } })}
           className="flex size-[52px] shrink-0 items-center justify-center rounded-lg border border-surface-border bg-surface text-muted-foreground disabled:opacity-50"
         >
           <Icon name="dergo" size={22} />

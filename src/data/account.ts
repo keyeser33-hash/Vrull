@@ -5,6 +5,7 @@ import { localMusicPlugin } from '@/music-local/native'
 import type { WatchPlugin } from '@/watch/plugin'
 import { watchPlugin } from '@/watch/native'
 import type { LocalDatabase } from './db'
+import { NetworkError } from './sync'
 import { TABLES } from './tables'
 
 // Fshirja e llogarisë (V113, SPEC §0.3l). Rendi: kontrolli i funksionit SQL (`check_only`), skedarët e Storage-it, pastaj
@@ -29,7 +30,7 @@ export interface AccountRemote {
   checkDeleteMyAccount(): Promise<void>
 }
 
-export type DeleteAccountResult = { ok: true } | { ok: false; error: 'offline' | 'admin' | 'failed' }
+export type DeleteAccountResult = { ok: true } | { ok: false; error: 'offline' | 'unreachable' | 'signed_out' | 'admin' | 'failed' }
 
 const PAGE = 100
 
@@ -41,7 +42,7 @@ export interface SupabaseLike {
       remove(paths: string[]): Promise<{ error: { message: string } | null }>
     }
   }
-  rpc(name: 'delete_my_account', args: { check_only: boolean }): PromiseLike<{ error: { message: string } | null }>
+  rpc(name: 'delete_my_account', args: { check_only: boolean }): PromiseLike<{ error: { message: string } | null; status?: number }>
 }
 
 export function createAccountRemote(client: SupabaseLike): AccountRemote {
@@ -65,8 +66,9 @@ export function createAccountRemote(client: SupabaseLike): AccountRemote {
       if (error) throw new Error(error.message)
     },
     async checkDeleteMyAccount() {
-      const { error } = await client.rpc('delete_my_account', { check_only: true })
-      if (error) throw new Error(error.message)
+      const { error, status } = await client.rpc('delete_my_account', { check_only: true })
+      if (!error) return
+      throw status === 0 || (status ?? 0) >= 500 ? new NetworkError(error.message) : new Error(error.message)
     },
   }
 }
@@ -88,16 +90,20 @@ export async function deleteAccount(
   // Admini nuk fshihet nga app-i: thuhet para çdo hapi, që asgjë të mos preket.
   if (options.isAdmin) return { ok: false, error: 'admin' }
   if (!(options.online ?? navigator.onLine)) return { ok: false, error: 'offline' }
+  let checked = false
   try {
     // Kontrolli para skedarëve: një sesion admini pa shenjën, ose funksioni që mungon te serveri, ndalin këtu,
     // pa i fshirë fotot e një llogarie që mbetet.
     await remote.checkDeleteMyAccount()
+    checked = true
     for (const bucket of ACCOUNT_BUCKETS) {
       const paths = await filesUnder(remote, bucket, options.userId)
       if (paths.length) await remote.remove(bucket, paths)
     }
     await remote.deleteMyAccount()
   } catch (error) {
+    // Vetëm para skedarëve: pas tyre diçka mund të jetë fshirë, dhe këtë e thotë "failed".
+    if (!checked && error instanceof NetworkError) return { ok: false, error: 'unreachable' }
     // Funksioni refuzon adminin edhe kur sesioni nuk e tregonte (sesion i vjetër).
     return { ok: false, error: error instanceof Error && /admin_account/.test(error.message) ? 'admin' : 'failed' }
   }
@@ -106,12 +112,16 @@ export async function deleteAccount(
   return { ok: true }
 }
 
-/** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
-async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin(), music: LocalMusicBridge | null = localMusicPlugin()): Promise<void> {
+/**
+ * Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. `replace` shkruan
+ * të dhënat që i zëvendësojnë brenda të njëjtit transaksion: kur ai dështon, asgjë nuk është fshirë.
+ */
+async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin(), music: LocalMusicBridge | null = localMusicPlugin(), replace?: () => Promise<void>): Promise<void> {
   // Muzika ime (V137): lista jeton vetëm në telefon; luajtësi ndalet dhe lejet e qëndrueshme lirohen të gjitha.
   const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days, db._session_hr, db._music_tracks]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
+    await replace?.()
   })
   // Mostrat e zemrës dhe versioni i orës jetojnë te SharedPreferences të telefonit (`vrull_hr`, `vrull_watch`); në web nuk ka plugin.
   try {
@@ -144,10 +154,10 @@ export const otherOwner = (previousOwner: string | null, userId: string | null) 
  */
 export async function adoptAccount(
   db: LocalDatabase,
-  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'>; watch?: WatchPlugin | null; music?: LocalMusicBridge | null },
+  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'>; watch?: WatchPlugin | null; music?: LocalMusicBridge | null; replace?: () => Promise<void> },
 ): Promise<boolean> {
   if (!otherOwner(options.previousOwner, options.userId)) return false
-  await clearLocalData(db, options.watch, options.music)
+  await clearLocalData(db, options.watch, options.music, options.replace)
   clearAccountPhoneKeys(options.storage)
   return true
 }
