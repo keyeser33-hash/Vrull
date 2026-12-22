@@ -22,7 +22,7 @@ const fails = (message: string) => async () => {
 const hangs = () => new Promise<unknown>(() => {})
 
 function sources(github: ReleaseSource, supabase: ReleaseSource, ready = true, timeoutMs?: number) {
-  return createReleaseSources({ github, supabase, supabaseReady: () => ready, timeoutMs })
+  return createReleaseSources({ github, supabase, supabaseReady: () => ready, currentVersion: '0.8.0', timeoutMs })
 }
 
 describe('burimet e versionit: GitHub dhe Supabase', () => {
@@ -52,7 +52,12 @@ describe('burimet e versionit: GitHub dhe Supabase', () => {
   it('një burim që dështon ose jep diçka të pavlefshme nuk pengon tjetrin', async () => {
     expect(await sources(source('github', fails('403')), source('supabase', gives(release('0.54.1')))).latest()).toMatchObject({ version: '0.54.1' })
     expect(await sources(source('github', gives(release('0.54.1'))), source('supabase', gives({ version: '9.0.0' }))).latest()).toMatchObject({ version: '0.54.1' })
-    expect(await sources(source('github', fails('403')), source('supabase', gives(null))).latest()).toBeNull()
+  })
+
+  it('kur GitHub-i dështon dhe Supabase-i nuk ka më të re, hidhet gabimi, jo "i fundit"', async () => {
+    await expect(sources(source('github', fails('403')), source('supabase', gives(release('0.8.0')))).latest()).rejects.toThrow('403')
+    await expect(sources(source('github', fails('403')), source('supabase', gives(null))).latest()).rejects.toThrow('403')
+    expect(await sources(source('github', gives(null)), source('supabase', gives(release('0.8.0')))).latest()).toEqual(release('0.8.0'))
   })
 
   it('kur dështojnë të gjithë hidhet gabimi; kur të gjithë thonë "asgjë", null', async () => {

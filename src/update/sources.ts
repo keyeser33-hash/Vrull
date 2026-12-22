@@ -22,11 +22,13 @@ export function createReleaseSources({
   github,
   supabase,
   supabaseReady,
+  currentVersion,
   timeoutMs = TIMEOUT_MS,
 }: {
   github: ReleaseSource
   supabase: ReleaseSource
   supabaseReady: () => boolean
+  currentVersion: string
   timeoutMs?: number
 }) {
   /** Burimi që dha versionin e leximit të fundit. */
@@ -43,7 +45,9 @@ export function createReleaseSources({
         if (release && (!best || compareVersions(release.version, best.release.version) > 0)) best = { release, source: asked[index] }
       })
       const winner = best as { release: Release; source: ReleaseSource } | null
-      if (!winner && results.every((result) => result.status === 'rejected')) throw (results[0] as PromiseRejectedResult).reason
+      // Pa përgjigjen e GitHub-it "je me versionin e fundit" do të ishte e paprovuar: bucket-i i Supabase-it mund të ketë
+      // mbetur prapa (0.50–0.53 nuk arritën atje). Një version më i ri prej tij vlen njësoj.
+      if (results[0].status === 'rejected' && (!winner || compareVersions(winner.release.version, currentVersion) <= 0)) throw results[0].reason
       picked = winner && { apk: winner.release.apk, source: winner.source }
       return winner?.release ?? null
     },

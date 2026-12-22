@@ -783,7 +783,8 @@ const UPDATE_CACHE = 'th-update'
 const releases = createReleaseSources({
   github: createGithubReleases({ fetch: (url, init) => fetch(url, init) }),
   supabase: createReleaseRemote(supabase.storage.from('app-releases')),
-  supabaseReady: () => auth.getState().status === 'signed_in',
+  supabaseReady: () => auth.getState().live,
+  currentVersion: __APP_VERSION__,
 })
 
 export const updater = createUpdater({
