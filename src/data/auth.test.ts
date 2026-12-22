@@ -252,6 +252,27 @@ describe('pronari në telefon', () => {
     }
   })
 
+  it('"Dil" me sesion të skaduar nuk nis një dalje te serveri: ajo do të mbaronte pas hyrjes së re dhe do ta mbyllte', async () => {
+    const storage = withSession({ ...ME, expires_at: NOW / 1000 - 60 }, OWNER)
+    const client = fakeClient(storage)
+    const auth = authOf(storage, client)
+    await auth.start()
+    await auth.signOut()
+    expect(client.signOut).not.toHaveBeenCalled()
+    expect(auth.getState().status).toBe('signed_out')
+    expect(storage.getItem(KEY)).toBeNull()
+  })
+
+  it('hyrja e suksesshme e hap app-in menjëherë, edhe kur lajmi i bibliotekës vonon', async () => {
+    const storage = phoneStorage()
+    const client = fakeClient(storage)
+    client.signInWithPassword.mockImplementation(async () => ({ data: { user: ME.user }, error: null }) as never)
+    const auth = authOf(storage, client)
+    await auth.start()
+    expect(await auth.signIn('une@example.com', 'x')).toEqual({ ok: true })
+    expect(auth.getState()).toMatchObject({ status: 'signed_in', userId: 'user-1', live: true })
+  })
+
   it('hyrja përsëri me një llogari tjetër refuzohet dhe të dhënat e telefonit mbeten të pronarit', async () => {
     const storage = phoneStorage(OWNER)
     const auth = authOf(storage)
@@ -292,7 +313,8 @@ describe('mesazhet e gabimeve të hyrjes', () => {
     [{ message: 'Invalid login credentials', status: 400 }, 'Emaili ose fjalëkalimi nuk është i saktë.'],
     [{ code: 'email_not_confirmed', status: 400 }, 'Llogaria nuk është konfirmuar ende.'],
     [{ code: 'over_request_rate_limit', status: 429 }, 'Shumë përpjekje radhazi. Prit pak minuta dhe provo përsëri.'],
-    [{ name: 'AuthRetryableFetchError', status: 0 }, 'Hyrja kërkon internet. Lidhu dhe provo përsëri.'],
+    // Telefoni ka rrjet (navigator.onLine), por kërkesa nuk mori përgjigje: faji nuk është te rrjeti i përdoruesit.
+    [{ name: 'AuthRetryableFetchError', status: 0 }, 'Serveri nuk po përgjigjet. Provo përsëri pas pak.'],
     [{ status: 503 }, 'Serveri nuk po përgjigjet. Provo përsëri pas pak.'],
     [{ name: 'AuthRetryableFetchError', status: 503 }, 'Serveri nuk po përgjigjet. Provo përsëri pas pak.'],
     [{ status: 418 }, 'Hyrja nuk u krye. Provo përsëri.'],
@@ -302,7 +324,10 @@ describe('mesazhet e gabimeve të hyrjes', () => {
 
   it('në anglisht', () => {
     expect(signInErrorMessage({ code: 'invalid_credentials', status: 400 }, i18nFor('en'))).toBe('The email or password is not correct.')
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    expect(signInErrorMessage({ status: 0 })).toBe('Hyrja kërkon internet. Lidhu dhe provo përsëri.')
     expect(signInErrorMessage({ status: 0 }, i18nFor('en'))).toBe('Signing in needs the internet. Connect and try again.')
+    online.mockRestore()
   })
 
   it('admini vjen nga app_metadata e sesionit (V42)', async () => {

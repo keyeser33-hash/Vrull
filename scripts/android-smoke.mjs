@@ -757,7 +757,7 @@ async function connectOnce() {
         body: Buffer.from(JSON.stringify(body)).toString('base64'),
       })
         // Një përgjigje e imituar që Chrome e refuzon është gabim i provës; app-i i mbyllur ndërkohë (catch) nuk është.
-        .then(({ error }) => /Invalid/.test(error?.message ?? '') && report.errors.push(`Prova: përgjigjja ${status} u refuzua: ${error.message}`))
+        .then(({ error }) => /Invalid http status/.test(error?.message ?? '') && report.errors.push(`Prova: përgjigjja ${status} u refuzua: ${error.message}`))
         .catch(() => {})
       return
     }

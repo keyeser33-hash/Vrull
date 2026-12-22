@@ -90,6 +90,30 @@ describe('shkrimi', () => {
     expect([...next.disk.keys()]).toEqual([day('2026-12-22', '2100')])
   })
 
+  it('gjysma e një dite tjetër fshihet njësoj, dhe nuk e zë vendin e një kopjeje të mirë', async () => {
+    const { autoCopy, files, disk, state } = setup()
+    state.now = new Date(2026, 10, 29, 9, 0)
+    await autoCopy.copy()
+    vi.mocked(files.write).mockImplementationOnce((name) => {
+      disk.set(name, '{"app":"Vru')
+      return new Promise(() => {})
+    })
+    state.now = new Date(2026, 10, 30, 21, 0)
+    void autoCopy.copy()
+    await vi.waitFor(() => expect(disk.size).toBe(2))
+    const next = setup()
+    for (const [name, text] of disk) next.disk.set(name, text)
+    next.state.last = state.last
+    for (let index = 1; index <= 9; index++) {
+      next.state.now = new Date(2026, 11, index, 9, 0)
+      await next.autoCopy.copy()
+      expect(next.disk.has(day('2026-11-30', '2100'))).toBe(false)
+    }
+    // Kopja e fundit e mirë e nëntorit mbetet kopja e atij muaji.
+    expect(next.disk.has(day('2026-11-29', '0900'))).toBe(true)
+    expect(next.state.last).not.toHaveProperty('pending')
+  })
+
   it('një emër që nuk shkruhet dot: provohet një herë me sekondat', async () => {
     const { autoCopy, files, disk, locked, state } = setup()
     locked.add(day('2026-12-22'))

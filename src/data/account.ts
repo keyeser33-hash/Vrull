@@ -5,6 +5,7 @@ import { localMusicPlugin } from '@/music-local/native'
 import type { WatchPlugin } from '@/watch/plugin'
 import { watchPlugin } from '@/watch/native'
 import type { LocalDatabase } from './db'
+import { NetworkError } from './sync'
 import { TABLES } from './tables'
 
 // Fshirja e llogarisë (V113, SPEC §0.3l). Rendi: kontrolli i funksionit SQL (`check_only`), skedarët e Storage-it, pastaj
@@ -41,7 +42,7 @@ export interface SupabaseLike {
       remove(paths: string[]): Promise<{ error: { message: string } | null }>
     }
   }
-  rpc(name: 'delete_my_account', args: { check_only: boolean }): PromiseLike<{ error: { message: string } | null }>
+  rpc(name: 'delete_my_account', args: { check_only: boolean }): PromiseLike<{ error: { message: string } | null; status?: number }>
 }
 
 export function createAccountRemote(client: SupabaseLike): AccountRemote {
@@ -65,8 +66,9 @@ export function createAccountRemote(client: SupabaseLike): AccountRemote {
       if (error) throw new Error(error.message)
     },
     async checkDeleteMyAccount() {
-      const { error } = await client.rpc('delete_my_account', { check_only: true })
-      if (error) throw new Error(error.message)
+      const { error, status } = await client.rpc('delete_my_account', { check_only: true })
+      if (!error) return
+      throw status === 0 || (status ?? 0) >= 500 ? new NetworkError(error.message) : new Error(error.message)
     },
   }
 }
@@ -88,16 +90,20 @@ export async function deleteAccount(
   // Admini nuk fshihet nga app-i: thuhet para çdo hapi, që asgjë të mos preket.
   if (options.isAdmin) return { ok: false, error: 'admin' }
   if (!(options.online ?? navigator.onLine)) return { ok: false, error: 'offline' }
+  let checked = false
   try {
     // Kontrolli para skedarëve: një sesion admini pa shenjën, ose funksioni që mungon te serveri, ndalin këtu,
     // pa i fshirë fotot e një llogarie që mbetet.
     await remote.checkDeleteMyAccount()
+    checked = true
     for (const bucket of ACCOUNT_BUCKETS) {
       const paths = await filesUnder(remote, bucket, options.userId)
       if (paths.length) await remote.remove(bucket, paths)
     }
     await remote.deleteMyAccount()
   } catch (error) {
+    // Vetëm para skedarëve: pas tyre diçka mund të jetë fshirë, dhe këtë e thotë "failed".
+    if (!checked && error instanceof NetworkError) return { ok: false, error: 'unreachable' }
     // Funksioni refuzon adminin edhe kur sesioni nuk e tregonte (sesion i vjetër).
     return { ok: false, error: error instanceof Error && /admin_account/.test(error.message) ? 'admin' : 'failed' }
   }

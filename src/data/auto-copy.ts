@@ -32,6 +32,8 @@ export interface CopyState {
   rows?: number
   /** Kopjet që shkroi kjo llogari në këtë instalim: vetëm këto fshihen kur vjetrohen, kurrë ato të një llogarie tjetër. */
   names?: string[]
+  /** Skedari që po shkruhej: mbetet këtu vetëm kur app-i u vra në mes, dhe fshihet pas kopjes së radhës. */
+  pending?: string
   userId: string
   failedAt?: string
   reason?: CopyReason
@@ -125,20 +127,23 @@ export function createAutoCopy({ files, build, now, userId, setting, remember }:
       const mine = (last?.names ?? []).filter((written) => !listed || listed.includes(written))
       let name = copyName(at)
       if (mine.includes(name) || listed?.includes(name)) name = copyName(at, true)
-      const names = () => [...new Set([...mine, name])]
-      // Emri shënohet para shkrimit: po u vra app-i në mes, skedari i përgjysmuar dihet dhe fshihet pas kopjes së radhës.
-      await remember({ ...last, userId: user, names: names() })
-      try {
+      const write = async () => {
+        await remember({ ...last, userId: user!, pending: name })
         await files.write(name, data)
+      }
+      try {
+        await write()
       } catch (error) {
         // P.sh. një skedar i një instalimi të mëparshëm me të njëjtin emër, që Android 11+ as nuk e liston, as nuk na lë ta prekim.
         const fallback = copyName(at, true)
         if (fallback === name) throw error
         name = fallback
-        await files.write(name, data)
+        await write()
       }
-      await remember({ at: at.toISOString(), name, rows, names: names(), userId: user, ...(guard ? { guard } : {}) })
-      await prune(at, names(), [name, guard?.name])
+      const names = [...new Set([...mine, name])]
+      await remember({ at: at.toISOString(), name, rows, names, userId: user, ...(guard ? { guard } : {}) })
+      if (last?.pending && !names.includes(last.pending)) await files.remove(last.pending).catch(() => {})
+      await prune(at, names, [name, guard?.name])
       return 'saved'
     } catch (error) {
       if (user) await remember({ ...last, userId: user, failedAt: now().toISOString(), reason: reasonOf(error) }).catch(() => {})

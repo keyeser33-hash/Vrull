@@ -5,7 +5,7 @@ import { type AccountBucket, type AccountRemote, ACCOUNT_PHONE_KEYS, adoptAccoun
 import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
-import { createSync } from './sync'
+import { createSync, NetworkError } from './sync'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 
@@ -74,6 +74,16 @@ describe('deleteAccount', () => {
     const storage = fakeRemote({ remove: async () => { throw new Error('storage down') } })
     expect(await deleteAccount(storage.remote, { userId: USER, isAdmin: false, online: true, wipeLocal })).toEqual({ ok: false, error: 'failed' })
     expect(storage.calls).not.toContain('rpc')
+    expect(wipeLocal).not.toHaveBeenCalled()
+  })
+
+  it('serveri që nuk përgjigjet te kontrolli: "unreachable", sepse asgjë nuk është fshirë ende; më vonë mbetet "failed"', async () => {
+    const wipeLocal = vi.fn(async () => {})
+    const remoteWith = (status: number) => createAccountRemote({ storage: { from: () => { throw new Error('nuk arrihet') } }, rpc: async () => ({ error: { message: 'x' }, status }) })
+    for (const status of [0, 503]) expect(await deleteAccount(remoteWith(status), { userId: USER, isAdmin: false, online: true, wipeLocal })).toEqual({ ok: false, error: 'unreachable' })
+    expect(await deleteAccount(remoteWith(404), { userId: USER, isAdmin: false, online: true, wipeLocal })).toEqual({ ok: false, error: 'failed' })
+    const later = fakeRemote({ deleteMyAccount: async () => { throw new NetworkError('x') } })
+    expect(await deleteAccount(later.remote, { userId: USER, isAdmin: false, online: true, wipeLocal })).toEqual({ ok: false, error: 'failed' })
     expect(wipeLocal).not.toHaveBeenCalled()
   })
 

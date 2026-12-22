@@ -34,7 +34,7 @@ interface AuthErrorLike {
 export interface AuthClient {
   getSession(): Promise<{ data: { session: SessionLike | null }; error?: AuthErrorLike | null }>
   onAuthStateChange(callback: (event: string, session: SessionLike | null) => void): unknown
-  signInWithPassword(credentials: { email: string; password: string }): Promise<{ data?: { user?: { id: string } | null }; error: AuthErrorLike | null }>
+  signInWithPassword(credentials: { email: string; password: string }): Promise<{ data?: { user?: SessionLike['user'] | null }; error: AuthErrorLike | null }>
   signOut(options: { scope: 'local' }): Promise<{ error: AuthErrorLike | null }>
 }
 
@@ -61,7 +61,8 @@ export function signInErrorMessage(error: AuthErrorLike, { t }: I18n = currentI1
   if (error.code === 'email_not_confirmed') return t('auth.notConfirmed')
   if (error.status === 429 || error.code === 'over_request_rate_limit') return t('auth.tooManyAttempts')
   if ((error.status ?? 0) >= 500) return t('auth.serverDown')
-  if (error.name === 'AuthRetryableFetchError' || error.status === 0) return t('auth.offline')
+  // Me rrjet, një kërkesë pa përgjigje është server që hesht (kufiri i `fetchWithPause`), jo mungesë interneti.
+  if (error.name === 'AuthRetryableFetchError' || error.status === 0) return t(navigator.onLine ? 'auth.serverDown' : 'auth.offline')
   return t('auth.failed')
 }
 
@@ -207,6 +208,8 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
           forgetSession()
           return { ok: false, message: currentI18n().t('auth.otherAccount') }
         }
+        // Lajmi i bibliotekës pret rifreskimin e nisjes, që pa server zgjat deri në 40 s; hyrja nuk e pret.
+        if (data?.user) apply({ user: data.user })
         return { ok: true }
       } catch (error) {
         out = wasOut
@@ -219,10 +222,13 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
       out = true
       storage.setItem(OWNER_KEY, OUT)
       const expires = storedSession()?.expires_at
-      if (!navigator.onLine || (expires !== undefined && expires * 1000 < now() + EXPIRY_MARGIN_MS)) forgetSession()
-      const left = client.signOut({ scope: 'local' })
-      leaving = left
-      await within(left, SIGN_OUT_WAIT_MS)
+      // Pa rrjet ose me token të skaduar serveri s'ka çfarë të mbyllë, dhe një dalje që e pret nisjen e bibliotekës do të
+      // mbaronte pas hyrjes së re dhe do ta mbyllte atë.
+      if (navigator.onLine && (expires === undefined || expires * 1000 >= now() + EXPIRY_MARGIN_MS)) {
+        const left = client.signOut({ scope: 'local' })
+        leaving = left
+        await within(left, SIGN_OUT_WAIT_MS)
+      }
       forgetSession()
       setState(SIGNED_OUT)
     },
