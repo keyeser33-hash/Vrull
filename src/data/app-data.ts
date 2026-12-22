@@ -49,6 +49,8 @@ import type { ExternalFood } from '@/nutrition/off'
 import { upgradeShortcutToSize } from './training'
 import { type CachedCheck, createUpdater, type UpdateState } from '@/update/updater'
 import { watchUpdates } from '@/update/watch'
+import { createGithubReleases } from '@/update/github-releases'
+import { createReleaseSources } from '@/update/sources'
 import { safeStorage } from '@/lib/safe-storage'
 import { adoptAccount, clearAccountPhoneKeys, createAccountRemote, type DeleteAccountResult, deleteAccount, markAccountDeleted, otherOwner, type SupabaseLike, wipeLocalData } from './account'
 import type { ExportFile } from './export'
@@ -749,10 +751,14 @@ export function useDataUpgrades(ready: boolean) {
   }, [ready, userId])
 }
 
-// Përditësimi brenda app-it (SPEC §3b, TH-23): latest.json dhe APK-ja te bucket-i privat
-// app-releases, që i ngarkon GitHub Actions. Vetëm në telefon; në shfletues mbetet "idle".
+// Përditësimi brenda app-it (SPEC §3b, TH-23, V164): Release-i publik i GitHub-it dhe, me sesion,
+// latest.json te bucket-i privat app-releases. Vetëm në telefon; në shfletues mbetet "idle".
 const UPDATE_CACHE = 'th-update'
-const releases = createReleaseRemote(supabase.storage.from('app-releases'))
+const releases = createReleaseSources({
+  github: createGithubReleases({ fetch: (url, init) => fetch(url, init) }),
+  supabase: createReleaseRemote(supabase.storage.from('app-releases')),
+  supabaseReady: () => auth.getState().status === 'signed_in',
+})
 
 export const updater = createUpdater({
   currentVersion: __APP_VERSION__,

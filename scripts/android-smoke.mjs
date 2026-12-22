@@ -610,6 +610,11 @@ function fakeResponse(request) {
     }
     return [200, fakeSession()]
   }
+  // I njëjti version i vjetër edhe nga Release-i i GitHub-it (V164), që prova të mos varet nga GitHub-i.
+  if (url.hostname === 'api.github.com') {
+    const apk = { name: 'TrainingHub-0.0.1.apk', state: 'uploaded', size: 1, digest: `sha256:${'0'.repeat(64)}` }
+    return [200, { tag_name: 'v0.0.1', published_at: '2026-01-01T00:00:00Z', body: '', assets: [apk] }]
+  }
   // Përditësimi brenda app-it: një version më i vjetër se ai i instaluar, pra "i fundit".
   if (url.pathname.endsWith('/app-releases/latest.json')) {
     return [200, { version: '0.0.1', apk: 'TrainingHub-0.0.1.apk', sha256: '0'.repeat(64), bytes: 1, notes: [], publishedAt: '2026-01-01T00:00:00Z' }]
@@ -779,7 +784,12 @@ async function connectOnce() {
     return response.result?.result?.value
   }
   try {
-    await send('Fetch.enable', { patterns: [{ urlPattern: `*${SUPABASE}*`, requestStage: 'Request' }] })
+    await send('Fetch.enable', {
+      patterns: [
+        { urlPattern: `*${SUPABASE}*`, requestStage: 'Request' },
+        { urlPattern: 'https://api.github.com/repos/*/releases/latest', requestStage: 'Request' },
+      ],
+    })
     await send('Runtime.enable')
     await send('Log.enable')
   } catch (error) {
@@ -986,9 +996,11 @@ async function goHome(page) {
 // Jo gabime të app-it:
 // - një kërkesë drejt Supabase-s së imituar para se CDP të lidhet (procesi sapo nisi; smoke.invalid nuk
 //   ekziston jashtë provës), ose pa rrjet;
+//   e njëjta për GitHub-in (V164), edhe me 403 (kufiri i kërkesave te IP-të e përbashkëta);
 // - refuzimet e plugin-eve që app-i i pret dhe i trajton, që Capacitor i shkruan si console.error në build-in
 //   debug: muzika pa "Qasjen te njoftimet" (NO_ACCESS) dhe shkarkimi me SHA-256 të gabuar (HASH_MISMATCH).
 const ignoredError = (text) =>
+  /(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|status of 403).*api\.github\.com/.test(text) ||
   /(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED).*smoke\.invalid|smoke\.invalid.*(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED)/.test(text) ||
   /^\{.*code: (NO_ACCESS|HASH_MISMATCH)\b/.test(text) ||
   // CapacitorHttp në build-in debug shkruan çdo refuzim si console.error, edhe kur app-i e kap: kërkimi i

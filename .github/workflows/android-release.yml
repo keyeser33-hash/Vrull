@@ -176,6 +176,11 @@ jobs:
         run: |
           tag="v$VERSION"
           notes="Shkarko TrainingHub-$VERSION.apk në telefon dhe hape. TrainingHub-wear-$VERSION.apk është për orën (Wear OS). Instalimi i parë dhe përditësimet: docs/INSTALL.md."
+          # "Çfarë ka të re" për përditësuesin, që lexon rreshtat "- " të trupit (V164).
+          if [ -f "docs/whats-new/$VERSION.txt" ]; then
+            changes=$(sed -e 's/\r$//' -e '/^[[:space:]]*$/d' -e 's/^- //' -e 's/^/- /' "docs/whats-new/$VERSION.txt")
+            notes="$changes"$'\n\n'"$notes"
+          fi
           if gh release view "$tag" > /dev/null 2>&1; then
             # Release-i u krijua nga faqja e GitHub-it (ajo krijon edhe tag-un): shtohet APK-ja,
             # dhe shënimet vendosen vetëm kur janë bosh.
