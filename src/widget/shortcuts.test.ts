@@ -1,6 +1,8 @@
 /// <reference types="node" />
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { matchRoutes } from 'react-router'
+import { routes } from '@/router'
 import { type OpenDeps, openRoute, SHORTCUT_ACTIONS } from './widget-sync'
 
 // Roja e shkurtoreve të ikonës (V193): `shortcuts.xml` është një skedar i Android-it që as TypeScript-i, as Gradle-i nuk
@@ -51,10 +53,14 @@ describe('shkurtoret e ikonës te Android-i', () => {
     }
   })
 
-  it('openRoute e njeh çdo veprim', async () => {
+  it('openRoute e njeh çdo veprim, dhe rruga e tij ekziston', async () => {
     const deps: OpenDeps = { openSession: async () => null, canStart: async () => true, needsRestChoice: async () => false, start: async () => undefined, addFood: async () => '/ushqimi/shto/lunch' }
-    const routes: Record<string, string> = { start: '/seanca', food: '/ushqimi/shto/lunch', weigh: '/progresi/matja', photo: '/progresi/fotot?kamera=front' }
-    for (const action of SHORTCUT_ACTIONS) expect(await openRoute(action, deps)).toBe(routes[action])
+    const expected: Record<string, string> = { start: '/seanca', food: '/ushqimi/shto/lunch', weigh: '/progresi/matja', photo: '/progresi/fotot?kamera=front' }
+    for (const action of SHORTCUT_ACTIONS) {
+      const route = await openRoute(action, deps)
+      expect(route).toBe(expected[action])
+      expect(matchRoutes(routes, route)?.at(-1)?.route.path ?? '*', route).not.toBe('*')
+    }
   })
 
   it('manifesti: shkurtoret te aktiviteti i launcher-it, dhe hapi pa pamje në detyrën e vet', () => {
