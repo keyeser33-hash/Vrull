@@ -112,6 +112,15 @@ export function restart(program: Program, pointer: Pointer, blockId: string): Po
   return { run: pointer.run + 1, blockId, week: 1, dayId: firstDay.id, completed: false }
 }
 
+/**
+ * Blloku i parë i vërtetë (V167b): ai pas bllokut hyrës prej një jave në krye (Java 0), kur pas tij vjen një tjetër; përndryshe
+ * blloku me pozicionin më të vogël. E përdorin "Rinis programin" dhe arritja "Faza 1".
+ */
+export function restartBlock<T extends { position: number; weeks: number }>(blocks: readonly T[]): T {
+  const sorted = [...blocks].sort(byPosition)
+  return sorted[sorted.length > 1 && sorted[0].weeks === 1 ? 1 : 0]
+}
+
 /** "Java 0" për një bllok me një javë; "Faza 1 · Java 2" për të tjerët. */
 export function blockWeekLabel(plan: Pick<SessionPlan, 'blockName' | 'blockWeeks' | 'week'>): string {
   return plan.blockWeeks === 1 ? plan.blockName : `${plan.blockName} · Java ${plan.week}`

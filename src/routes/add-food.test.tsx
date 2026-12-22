@@ -707,4 +707,92 @@ describe('Shto ushqim', () => {
     await user.click(within(basket).getByRole('button', { name: 'Hiq Kos' }))
     expect(screen.queryByRole('region', { name: 'Shporta' })).not.toBeInTheDocument()
   })
+
+  describe('nga një ditë tjetër (V167a)', () => {
+    const PAST = '2026-11-16'
+    const datesOf = async () => (await data.store.all('diary_entries')).filter((row) => !row.deleted_at && row.meal === 'lunch').map((row) => String(row.date))
+
+    it('e thotë ditën, regjistrimi i përkasin asaj dite, fletët nuk e humbin, dhe kthehet atje', async () => {
+      const user = userEvent.setup()
+      const { createCustomFood } = await import('@/data/foods')
+      await createCustomFood(data.store, { name: 'Oriz kaf', kcal: 123, proteinG: 2.7, carbsG: 25.6, fatG: 1 })
+      const { router } = await renderPage(`/ushqimi/shto/lunch?data=${PAST}&q=oriz`)
+      expect(await screen.findByText('Po shënon për ditën: e hënë, 16 nëntor')).toBeInTheDocument()
+      const mine = await screen.findByRole('region', { name: 'Të tuat' })
+      await user.click(within(mine).getByRole('button', { name: /^Shto Oriz kaf/ }))
+      await basketRegion()
+      await user.click(screen.getByRole('button', { name: 'Skano barkodin' }))
+      await screen.findByRole('dialog', { name: 'Barkodi' })
+      expect(new URLSearchParams(router.state.location.search).get('data')).toBe(PAST)
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mbyll' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(new URLSearchParams(router.state.location.search).get('data')).toBe(PAST)
+      await user.click(screen.getByRole('button', { name: /^Shto te Dreka/ }))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/ushqimi'))
+      expect(router.state.location.search).toBe(`?data=${PAST}`)
+      expect(await screen.findByTestId('state')).toHaveTextContent('"added"')
+      expect(await datesOf()).toEqual([PAST])
+    })
+
+    it('barkodi i mbyllur dhe fleta e zëvendësuar nuk e humbin ditën', async () => {
+      const user = userEvent.setup()
+      const { router } = await renderPage(`/ushqimi/shto/lunch?data=${PAST}&barkod=1`)
+      const sheet = await screen.findByRole('dialog', { name: 'Barkodi' })
+      await user.click(within(sheet).getByRole('button', { name: 'Mbyll' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(router.state.location.search).toBe(`?data=${PAST}`)
+    })
+
+    it('"Si dje" shikon ditën para asaj që tregon faqja; sot nuk thuhet data', async () => {
+      await seed()
+      const { AddFoodPage } = await import('./add-food')
+      const router = createMemoryRouter(
+        [
+          { path: '/ushqimi/shto/:meal', element: <AddFoodPage /> },
+          { path: '/ushqimi', element: <Landing /> },
+        ],
+        { initialEntries: [`/ushqimi/shto/lunch?data=${TODAY}`] },
+      )
+      render(<RouterProvider router={router} />)
+      expect(await screen.findByRole('region', { name: 'Si dje · Dreka' })).toBeInTheDocument()
+      // Data e sotme te lidhja nuk thuhet.
+      expect(screen.queryByText(/^Po shënon për ditën/)).not.toBeInTheDocument()
+      await act(() => router.navigate(`/ushqimi/shto/lunch?data=${PAST}`, { replace: true }))
+      await screen.findByText(/^Po shënon për ditën/)
+      expect(screen.queryByRole('region', { name: 'Si dje · Dreka' })).not.toBeInTheDocument()
+    })
+
+    it('butoni mbrapa pa histori kthen te e njëjta ditë', async () => {
+      const user = userEvent.setup()
+      const { AddFoodPage } = await import('./add-food')
+      const router = createMemoryRouter(
+        [
+          { path: '/ushqimi/shto/:meal', element: <AddFoodPage /> },
+          { path: '/ushqimi', element: <Landing /> },
+        ],
+        { initialEntries: [`/ushqimi/shto/lunch?data=${PAST}`] },
+      )
+      render(<RouterProvider router={router} />)
+      await screen.findByText(/^Po shënon për ditën/)
+      await user.click(screen.getByRole('button', { name: 'Kthehu te Ushqimi' }))
+      expect(router.state.location.search).toBe(`?data=${PAST}`)
+    })
+
+    it('data e pavlefshme bie te sot, ajo larg në të ardhmen te nesër me "Sa mbetet" të asaj dite', async () => {
+      const first = await renderPage('/ushqimi/shto/lunch?data=abc')
+      // E mërkura 18 është pushim, e enjtja 19 ditë stërvitjeje.
+      const restLeft = (await screen.findByText(/^Mbeten /)).textContent
+      expect(screen.queryByText(/^Po shënon për ditën/)).not.toBeInTheDocument()
+      first.unmount()
+      await renderPage('/ushqimi/shto/lunch?data=2027-03-01')
+      expect(await screen.findByText('Po shënon për ditën: e enjte, 19 nëntor')).toBeInTheDocument()
+      expect(screen.getByText(/^Mbeten /).textContent).not.toBe(restLeft)
+    })
+
+    it('në anglisht', async () => {
+      language.set('en')
+      await renderPage(`/ushqimi/shto/lunch?data=${PAST}`)
+      expect(await screen.findByText('Logging for Monday, 16 November')).toBeInTheDocument()
+    })
+  })
 })

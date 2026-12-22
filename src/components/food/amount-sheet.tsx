@@ -33,6 +33,8 @@ type Unit = 'serving' | 'gram'
 const round1 = (value: number) => Math.round(value * 10) / 10
 
 export interface LeftToday {
+  /** Faqja tregon një ditë tjetër (V167a): titulli nuk thotë "sot". */
+  otherDay?: boolean
   kcal: number
   proteinG: number
 }
@@ -153,7 +155,7 @@ export function AmountSheet({ item, mode, left, dish, photo, onClose, onSubmit }
       {left ? (
         <section aria-labelledby="amount-left" className="flex shrink-0 flex-col gap-2.5">
           <h3 id="amount-left" className="type-label text-muted-foreground">
-            {t('foodsearch.left.title')}
+            {t(left.otherDay ? 'foodsearch.left.titleDay' : 'foodsearch.left.title')}
           </h3>
           <div className="grid grid-cols-2 gap-3">
             <LeftBar value={macros.kcal} left={left.kcal} text={(value, rest) => t('foodsearch.left.kcal', { value, left: rest })} full={t('foodsearch.left.kcalFull')} />

@@ -557,6 +557,22 @@ describe('Sot', () => {
     expect(banner()).toHaveTextContent('Faza 1 · Java 1')
   })
 
+  it('rinisja e një programi pa Javë 0 nis nga blloku i parë, jo nga i dyti (V167b)', async () => {
+    const user = userEvent.setup()
+    const store = await onboarded()
+    const { startTemplate } = await import('@/data/program-start')
+    const blocks = { volume: 'Vëllimi', strength: 'Forca', peak: 'Kulmi', deload: 'Ulja' }
+    const programId = await startTemplate(store, 'ppl_periodized_6', { program: { ppl_periodized_6: 'PPL' } as never, block: blocks, day: {} })
+    const stateOf = async () => (await store.where('program_state', 'program_id', programId))[0]
+    const state = await stateOf()
+    await store.put('program_state', { id: state.id, completed_at: at(8, 11).toISOString() })
+    await renderToday()
+    await user.click(await screen.findByRole('button', { name: 'Rinis nga Vëllimi' }))
+    await waitFor(async () => expect((await stateOf()).completed_at).toBeNull())
+    const restarted = await stateOf()
+    expect((await store.get('program_blocks', String(restarted.block_id)))?.position).toBe(0)
+  })
+
   it('pa program aktiv: hap programet', async () => {
     await freshStore()
     await renderToday()
