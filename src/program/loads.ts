@@ -7,6 +7,8 @@ export interface HistorySet {
   exerciseId: string
   sessionId: string
   run: number
+  /** Blloku i programit: dy programe kanë blloqe me të njëjtin pozicion (V168a). */
+  blockId?: string
   blockPosition: number
   blockName: string
   blockWeeks: number
@@ -237,6 +239,7 @@ export type WeightBasis =
   /**
    * Nga faza në fazë (V168): pesha e punës e së njëjtës javë të bllokut të mëparshëm. `held`: pesha mbetet;
    * `repsFirst`: shtesa më e vogël është mbi 10% të peshës, ndaj fitohet vetëm me `repsTarget` në çdo set.
+   * `light`: çdo set arriti kufirin e sipërm dhe e1RM-ja jep më shumë se shtesa më e madhe.
    * `incrementKg` është shtesa e propozuar, ose ajo që pret kur pesha mbetet.
    */
   | {
@@ -250,6 +253,7 @@ export type WeightBasis =
       held: boolean
       repsTarget?: number
       repsFirst?: true
+      light?: true
     }
 
 export interface WeightProposal {
@@ -349,33 +353,43 @@ export interface PhaseInput {
   rir?: number
 }
 
+/** Nën kaq të e1RM-së së javës së krahasimit, forca ka rënë dhe ajo javë nuk vlen më (V168h). */
+const STRENGTH_KEPT = 0.9
+
 /**
- * Pesha nga faza në fazë (V168b–e): niset nga pesha e punës e javës së krahasimit (seti në mes kur renditen
+ * Pesha nga faza në fazë (V168b–e, h): niset nga pesha e punës e javës së krahasimit (seti në mes kur renditen
  * nga më i rëndi), rritet brenda `blockIncreaseKg` kur intervali u mbajt, ndryshe mbetet. Null pa sete
- * me peshë dhe përsëritje.
+ * me peshë dhe përsëritje, ose kur 1RM-ja e tanishme ka rënë mbi 10% (dëmtim, pushim): atëherë vlen §7.
  */
 export function phaseWeight(input: PhaseInput): WeightProposal | null {
   const working = input.sets.filter((set) => !set.isWarmup && (set.weightKg ?? 0) > 0 && set.reps !== null).sort((a, b) => b.weightKg! - a.weightKg!)
   if (working.length === 0) return null
   const { min, max, stepKg, increaseKg, oneRmKg } = input
   const { blockName, blockWeeks, week } = working[0]
+  const thenKg = Math.max(0, ...working.map((set) => setE1rm(set) ?? 0))
+  if (oneRmKg && oneRmKg < thenKg * STRENGTH_KEPT) return null
   const lastKg = working[Math.ceil(working.length / 2) - 1].weightKg!
   const least = progressionIncrement(increaseKg.min, stepKg)
   const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false }
   const plus = (kg: number) => Math.round((lastKg + kg) * 100) / 100
   const atWeight = working.filter((set) => set.weightKg! >= lastKg)
   if (atWeight.reduce((total, set) => total + set.reps!, 0) / atWeight.length < min) return { weightKg: lastKg, basis: { ...basis, held: true } }
-  // Shtesa më e vogël mbi 10% të peshës (dumbbell 8 + 2): vetëm kur çdo set arriti kufirin e sipërm.
+  const top = max ?? min
+  const topped = working.every((set) => set.reps! >= top)
+  const estimate = oneRmKg ? roundDown(exactWeight(oneRmKg, top, input.rir ?? 0), stepKg) : 0
+  // Shtesa më e vogël mbi 10% të peshës (dumbbell 8 + 2): si te V105, çdo set duhet të arrijë kufirin + 2;
+  // kufiri mjafton vetëm kur edhe 1RM-ja e mban peshën e re.
   if (least > lastKg * MAX_INCREASE + 1e-9) {
-    const repsTarget = max ?? min
-    return working.every((set) => set.reps! >= repsTarget)
+    const repsTarget = top + EXTRA_REPS
+    return working.every((set) => set.reps! >= repsTarget) || (topped && estimate >= plus(least))
       ? { weightKg: plus(least), basis }
       : { weightKg: lastKg, basis: { ...basis, held: true, repsTarget, repsFirst: true } }
   }
   const most = Math.max(least, roundDown(Math.min(increaseKg.max, lastKg * MAX_INCREASE), stepKg))
-  const estimate = oneRmKg ? roundDown(exactWeight(oneRmKg, max ?? min, input.rir ?? 0), stepKg) : 0
-  const weightKg = Math.min(Math.max(estimate, plus(least)), plus(most))
-  return { weightKg, basis: { ...basis, incrementKg: Math.round((weightKg - lastKg) * 100) / 100 } }
+  // Çdo set në kufirin e sipërm: pesha ishte e lehtë, ndaj shtesa nuk ndalet te kufiri i fazës (V168d).
+  const light = topped && estimate > plus(most)
+  const weightKg = light ? estimate : Math.min(Math.max(estimate, plus(least)), plus(most))
+  return { weightKg, basis: { ...basis, incrementKg: Math.round((weightKg - lastKg) * 100) / 100, ...(light ? { light: true as const } : {}) } }
 }
 
 /** Pesha e propozuar për slotin, me llogarinë që e jep (§7). */

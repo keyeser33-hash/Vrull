@@ -46,6 +46,7 @@ import { RestFactCard } from './learn-cards'
 import { useSessionGuide } from './session-guide-hook'
 import { type KeypadChip, KeypadSheet } from './session-keypad'
 import { SessionLighter } from './session-lighter'
+import { setDrafts } from '@/lib/set-draft'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
@@ -610,6 +611,7 @@ function ActiveSession({
       mode={active ? 'set' : 'view'}
       sessionId={session.id}
       slotId={slot.slotId}
+      draftKey={`${session.id}:${stepKey}${fromNotification ? `:${location.key}` : ''}`}
       saved={saved}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
@@ -762,6 +764,7 @@ function SetView({
   mode,
   sessionId,
   slotId,
+  draftKey,
   saved,
   exercise,
   exerciseName,
@@ -804,6 +807,8 @@ function SetView({
   mode: 'set' | 'view'
   sessionId: string
   slotId: string
+  /** Seti i ekranit te kujtesa e vlerave të paruajtura (`setDrafts`). */
+  draftKey: string
   /** Setet e ruajtura të seancës, me mënyrën e ushtrimit (ngrohja, V156). */
   saved: readonly { weightKg: number | null; tracking: Tracking }[]
   exercise: ExerciseRecord | undefined
@@ -862,10 +867,18 @@ function SetView({
   const { t, fmt } = texts
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [weightKg, setWeight] = useState(defaults.weightKg)
-  const [reps, setReps] = useState(defaults.reps ?? 0)
-  const [seconds, setSeconds] = useState(defaults.seconds ?? 0)
-  const [rir, setRir] = useState(defaults.rir)
+  // Vlerat që përdoruesi ndryshoi pa i ruajtur mbeten kur del nga seanca (njoftimi i ujit, një tab) dhe kthehet (V176a).
+  const [start] = useState(() => (mode === 'set' ? setDrafts.read(draftKey) : undefined))
+  const [weightKg, setWeight] = useState(start?.weightKg ?? defaults.weightKg)
+  const [reps, setReps] = useState(start?.reps ?? defaults.reps ?? 0)
+  const [seconds, setSeconds] = useState(start?.seconds ?? defaults.seconds ?? 0)
+  const [rir, setRir] = useState(start ? start.rir : defaults.rir)
+  const { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir } = defaults
+  useEffect(() => {
+    if (mode !== 'set') return
+    if (weightKg === fromKg && reps === (fromReps ?? 0) && seconds === (fromSeconds ?? 0) && rir === fromRir) setDrafts.clear(draftKey)
+    else setDrafts.write(draftKey, { weightKg, reps, seconds, rir })
+  }, [mode, draftKey, weightKg, reps, seconds, rir, fromKg, fromReps, fromSeconds, fromRir])
   const timed = tracking === 'timed'
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
   const needsWeight = tracking === 'weight_reps' && weightKg <= 0
@@ -1008,7 +1021,9 @@ function SetView({
           disabled={busy || (!timed && reps < 1) || (timed && seconds < 1) || needsWeight}
           aria-describedby={needsWeight ? weightNeededId : undefined}
           onClick={() => {
-            if (ready()) onSave({ weightKg, reps: timed ? null : reps, seconds: timed ? seconds : null, rir })
+            if (!ready()) return
+            setDrafts.clear(draftKey)
+            onSave({ weightKg, reps: timed ? null : reps, seconds: timed ? seconds : null, rir })
           }}
         >
           {t(segment ? 'session.saveSegment' : 'session.save')}

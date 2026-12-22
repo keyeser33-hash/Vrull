@@ -770,6 +770,7 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
       exerciseId: String(set.exercise_id),
       sessionId: session.id,
       run: Number(session.run ?? 1),
+      blockId: session.block_id ? String(session.block_id) : undefined,
       blockPosition: Number(block?.position ?? 0),
       blockName: String(block?.name ?? ''),
       blockWeeks: Number(block?.weeks ?? 1),
@@ -899,7 +900,7 @@ function planSignature(program: Program, session: LocalRow): string | null {
   if (!program.blocks.some((block) => block.id === session.block_id) || !program.days.some((day) => day.id === session.day_id)) return null
   const plan = planSession(program, { run: 1, blockId: String(session.block_id), week: Number(session.week ?? 1), dayId: String(session.day_id), completed: false })
   return plan.slots
-    .map(({ slotId, sets, target }) => `${slotId}:${sets}:${target.kind}:${target.kind === 'reps' ? `${target.min}-${target.max}` : ''}`)
+    .map(({ slotId, sets, target }) => `${slotId}:${sets}:${target.kind}:${target.kind === 'reps' ? `${target.min}-${target.max}` : target.kind === 'timed' ? '' : target.reps}`)
     .join('|')
 }
 
@@ -930,8 +931,11 @@ async function closeLoad(store: LocalStore, sessions: LocalRow[], closeSessions:
   }
 }
 
-/** Mbyllja e seancës (bordi "Mbyll"): stërvitja, kohëzgjatja, setet e punës, rekordet dhe volumi i javës. */
-export async function sessionSummary(store: LocalStore, sessionId: string): Promise<SessionSummary | null> {
+/**
+ * Mbyllja e seancës (bordi "Mbyll"): stërvitja, kohëzgjatja, setet e punës, rekordet dhe volumi i javës.
+ * Karta e mikut lexon shumë seanca njëherësh: jep historinë që ka dhe lë jashtë krahasimin e volumit.
+ */
+export async function sessionSummary(store: LocalStore, sessionId: string, options: { history?: TrainingHistory; withLoad?: boolean } = {}): Promise<SessionSummary | null> {
   const session = await store.get('workout_sessions', sessionId)
   if (!session) return null
   const [block, days, sets, exercises, history] = await Promise.all([
@@ -939,7 +943,7 @@ export async function sessionSummary(store: LocalStore, sessionId: string): Prom
     store.where('program_days', 'program_id', String(session.program_id)),
     store.where('set_logs', 'session_id', sessionId),
     store.all('exercises'),
-    trainingHistory(store),
+    options.history ?? trainingHistory(store),
   ])
   const ordered = days.sort(byPosition)
   const dayIndex = ordered.findIndex((day) => day.id === session.day_id)
@@ -991,7 +995,7 @@ export async function sessionSummary(store: LocalStore, sessionId: string): Prom
     }),
     volume: weekVolume(history.sets, sessionId, exercises, new Date(endedAt ?? store.now().toISOString())),
     ordinal: workoutOrdinal(closeSessions, sessionId),
-    load: await closeLoad(store, allSessions, closeSessions, setsBySession, session),
+    load: options.withLoad === false ? null : await closeLoad(store, allSessions, closeSessions, setsBySession, session),
   }
 }
 

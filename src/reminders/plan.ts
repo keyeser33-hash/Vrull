@@ -501,9 +501,9 @@ export function reminderRoute(key: string | null, today: string | null = null): 
 
 /**
  * Njoftimet që duhen hequr nga paneli: ato të një vakti, suplementi ose uji të regjistruar ndërkohë,
- * që plani i ri nuk i ka më (V37).
+ * që plani i ri nuk i ka më (V37), dhe kujtesa e kthimit që e solli app-in në ekran (V176b).
  */
-export function staleKeys(smart: SmartInput, reminders: readonly Reminder[]): string[] {
+export function staleKeys(smart: SmartInput, reminders: readonly Reminder[], now: Date): string[] {
   const planned = new Set(reminders.map((item) => item.key).filter(Boolean))
   const keys = new Set<string>()
   for (const meal of smart.logged.meals) keys.add(`meal|${meal}`)
@@ -511,5 +511,7 @@ export function staleKeys(smart: SmartInput, reminders: readonly Reminder[]): st
   for (const [date, logs] of Object.entries(smart.logged.water)) if (logs.some((entry) => entry.ml > 0)) keys.add(`water|${date}|`)
   // "Mbyll ditën": hiqet sapo dita s'ka më vakte të hapura (plani i ri nuk e ka).
   for (const meal of smart.logged.meals) keys.add(`close|${meal.split('|')[0]}|`)
+  // App-i u hap: kujtesa e kthimit që ka dalë nuk ka më punë te paneli. Të planifikuarat janë gjithmonë pas sot.
+  for (let back = 0; back <= COMEBACK_DAYS.at(-1)!; back++) keys.add(`comeback|${isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back))}|`)
   return [...keys].filter((key) => !planned.has(key))
 }

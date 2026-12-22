@@ -303,6 +303,21 @@ function pidOf(pkg = PKG) {
   }
 }
 
+/** App-i kalon në sfond dhe procesi i tij vritet, si kur sistemit i duhet kujtesa; detyra dhe njoftimet mbeten. */
+async function killInBackground() {
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  await sleep(1500)
+  await waitFor(() => {
+    adb('shell', 'am', 'kill', PKG)
+    return pidOf() === ''
+  }, 'procesi i vrarë me am kill', 10_000).catch(() => {
+    // `am kill` vret vetëm procesin "në cache"; përndryshe si sistemi kur i duhet kujtesa.
+    info('procesi', 'am kill nuk e vrau; vritet me kill nga vetë përdoruesi i app-it')
+    adb('shell', 'run-as', PKG, 'kill', '-9', pidOf())
+  })
+  await waitFor(() => pidOf() === '', 'procesi i vrarë', 10_000)
+}
+
 function launch() {
   adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
 }
@@ -1300,17 +1315,7 @@ try {
     // D4. Procesi i vrarë: "Ruaj setin" e nis procesin, njoftimi kalon te seti tjetër, radha mbetet derisa hapet app-i.
     await waitForNotificationTitle(4200, 'Incline Bench Press · Seti 2 nga 2')
     page.close()
-    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-    await sleep(1500)
-    await waitFor(() => {
-      adb('shell', 'am', 'kill', PKG)
-      return pidOf() === ''
-    }, 'procesi i vrarë me am kill', 10_000).catch(() => {
-      // `am kill` vret vetëm procesin "në cache"; përndryshe si sistemi kur i duhet kujtesa.
-      info('procesi', 'am kill nuk e vrau; vritet me kill nga vetë përdoruesi i app-it')
-      adb('shell', 'run-as', PKG, 'kill', '-9', pidOf())
-    })
-    await waitFor(() => pidOf() === '', 'procesi i vrarë', 10_000)
+    await killInBackground()
     check('procesi i app-it është vrarë, njoftimi mbetet', notification(4200)?.title === 'Incline Bench Press · Seti 2 nga 2')
     await expandShade()
     const killedTap = await tapSave('procesi-i-vrare', 'Incline Dumbbell Flye · Seti 1 nga 2')
@@ -1740,6 +1745,13 @@ try {
     page = await connect()
     await waitForPath(page, '/ushqimi/mbyll')
     check('prekja e "Mbyll ditën" hap ekranin e ditës', true)
+    // Procesi i vrarë në sfond: aktiviteti rikthehet me intent-in e njoftimit që e nisi. Prekja vlen një herë (V176a).
+    page.close()
+    await killInBackground()
+    page = await open()
+    await sleep(4000)
+    const reopened = await page.evaluate('location.pathname')
+    check('kthimi pas një procesi të vrarë nuk e hap njoftimin e vjetër', reopened === '/', reopened)
   })
 
   // ==== E. Trupi 3D, butoni mbrapa dhe tema ====

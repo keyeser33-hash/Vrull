@@ -1055,6 +1055,29 @@ describe('seti nga pushimi me përsëritjet e vërteta (V170)', () => {
   })
 })
 
+describe('vlerat e paruajtura (V176a)', () => {
+  beforeEach(reset)
+
+  it('dalja nga seanca (njoftimi i ujit, një tab) dhe kthimi i mban; pas ruajtjes seti tjetër niset nga propozimi', async () => {
+    const user = userEvent.setup()
+    await atPhaseOneWeekTwo()
+    const router = await renderApp()
+    const save = await screen.findByRole('button', { name: 'Ruaj setin' })
+    const weight = () => screen.getByRole('button', { name: /^Shkruaj peshën|^Pesha/ }).textContent
+    const before = weight()
+    await user.click(screen.getByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    const changed = weight()
+    expect(changed).not.toBe(before)
+    await act(() => router.navigate('/ushqimi'))
+    await waitFor(() => expect(save.isConnected).toBe(false))
+    await act(() => router.navigate('/seanca'))
+    await screen.findByRole('button', { name: 'Ruaj setin' })
+    expect(weight()).toBe(changed)
+    await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
+    await waitFor(async () => expect((await data.store.all('set_logs')).filter((row) => Number(row.weight_kg) > 60 && Number(row.weight_kg) < 70)).toHaveLength(1))
+  })
+})
+
 describe('referenca me emrin e saj (V169a)', () => {
   beforeEach(reset)
   afterEach(() => language.set('sq'))

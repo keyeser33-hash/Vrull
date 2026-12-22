@@ -74,3 +74,13 @@ export function createCatalogLoader(db: LocalDatabase, files: CatalogFiles): Cat
     },
   }
 }
+
+/** Ushqimet e Listës sipas id-ve, me përditësimet e serverit që janë në telefon; pjesa e madhe lexohet vetëm kur duhet. */
+export async function catalogFoods(db: LocalDatabase, files: CatalogFiles, ids: ReadonlySet<string>): Promise<CatalogFood[]> {
+  const updates = await db._catalog_updates.toArray()
+  const common = await loadCommon(files)
+  const wanted = (foods: CatalogFood[]) => foods.filter((food) => ids.has(food.id))
+  const found = wanted(mergeCommon(common, updates, files.meta.version))
+  if (found.length === ids.size) return found
+  return wanted(mergeCatalog([...common, ...(await loadRest(db, files)).foods], updates, files.meta.version))
+}

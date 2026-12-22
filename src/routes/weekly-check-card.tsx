@@ -159,8 +159,8 @@ export function WeeklyCheckSummary({ date, from }: { date: string; from: string 
       ? t(view.decided.status === 'accepted' ? 'food.targets.weeklyCheck.accepted' : 'food.targets.weeklyCheck.dismissed', { week: view.week, date: next })
       : view.result.kind === 'insufficient'
         ? view.result.reason === 'days'
-          ? t('closeday.check.days', { count: view.result.loggedDays, needed: MIN_FULL_DAYS })
-          : t(view.result.reason === 'weighIns' ? 'closeday.check.weighIns' : 'closeday.check.mismatch')
+          ? t('closeday.check.days', { count: view.result.loggedDays, needed: MIN_FULL_DAYS, week: view.week, date: next })
+          : t(view.result.reason === 'weighIns' ? 'closeday.check.weighIns' : 'closeday.check.mismatch', { week: view.week, date: next })
         : null
   if (!status && history.length === 0) return null
   return (

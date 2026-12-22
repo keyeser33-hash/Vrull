@@ -13,6 +13,10 @@ export const DENSE_KCAL = 300
 const SMALL_G = 25
 /** Nën këtë peshë një copë (1 ulli, 1 kraker) nuk propozohet fare. */
 const CRUMB_G = 5
+/** Kur copa e një ushqimi të dendur është thërrime (peperoni 2 g, krakeri 3 g), "+" merr kaq gramë, jo 100. */
+const SNACK_G = 30
+/** Mbi këtë peshë një porcion i burimit është paketë, tavë ose madhësi amerikane (smoothie 864 g), jo një vakt. */
+const MAX_PORTION_G = 400
 /** Deri këtu filxhani i një ushqimi të dendur e të lehtë (drithërat, kokoshkat) është një porcion, pa e quajtur filxhan. */
 const LIGHT_CUP_G = 60
 /** Arrat dhe farat pa lugë merren me grusht. */
@@ -22,12 +26,16 @@ type Language = 'sq' | 'en'
 type Portion = { label: string | null; grams: number }
 type Hand = readonly [grams: number, sq: string, en: string]
 
+/** Ndryshon sa herë që ndryshojnë rregullat ose lista me dorë: kopjet e përdoruesit rilexohen një herë (V174). */
+export const PORTION_RULES = 1
+
 const TBSP: [string, string] = ['1 lugë gjelle', '1 tbsp']
 const HANDFUL: Hand = [28, '1 grusht', '1 handful']
 
 /**
  * Ushqimet më të përdorura ku burimi s'ka porcion të mirë ose e jep me etiketë që nuk përkthehet. Gramët vijnë nga
- * `portions` e katalogut ose nga e njëjta tabelë USDA (grushti 1 oz = 28 g), jo nga hamendja.
+ * `portions` e katalogut ose nga e njëjta tabelë USDA (grushti 1 oz = 28 g), jo nga hamendja. Etiketa nis me 1 ose
+ * pa numër, sepse sasia numëron porcione ("2 vezë"): "10 qershi" do të bëhej "1 qershi" me 82 g.
  */
 const BY_HAND: Readonly<Record<string, Hand>> = {
   'usda-fdc-171287': [50, '1 vezë', '1 egg'],
@@ -43,7 +51,7 @@ const BY_HAND: Readonly<Record<string, Hand>> = {
   'usda-fdc-169737': [124, '1 filxhan', '1 cup'],
   'usda-fdc-2259793': [245, '1 filxhan', '1 cup'],
   'usda-fdc-2259794': [170, '1 kuti', '1 container'],
-  'usda-fdc-171477': [86, 'gjysmë gjoksi', 'half a breast'],
+  'usda-fdc-171477': [86, 'gjysmë gjoksi', 'half breast'],
   'usda-fdc-746771': [140, '1 copë', '1 orange'],
   'usda-fdc-327198': [102, '1 thelë', '1 wedge'],
   'usda-fdc-167762': [144, '1 filxhan', '1 cup'],
@@ -51,16 +59,16 @@ const BY_HAND: Readonly<Record<string, Hand>> = {
   'usda-fdc-171314': [12.8, ...TBSP],
   'ciqual-16550': [12.8, ...TBSP],
   // Frutat dhe perimet që burimi i jep vetëm me filxhan ose pa asnjë porcion.
-  'usda-fdc-171705': [100, 'gjysmë avokadoje', 'half an avocado'],
-  'usda-fdc-2346406': [150, 'gjysmë kastraveci', 'half a cucumber'],
+  'usda-fdc-171705': [100, 'gjysmë avokadoje', 'half avocado'],
+  'usda-fdc-2346406': [150, 'gjysmë kastraveci', 'half cucumber'],
   'usda-fdc-327046': [69, '1 kivi', '1 kiwi'],
-  'usda-fdc-169134': [141, 'gjysmë shege', 'half a pomegranate'],
-  'usda-fdc-171719': [82, '10 qershi', '10 cherries'],
+  'usda-fdc-169134': [141, 'gjysmë shege', 'half pomegranate'],
+  'usda-fdc-171719': [82, '1 porcion (10 qershi)', '1 serving (10 cherries)'],
   'usda-fdc-1104647': [3, '1 thelpi', '1 clove'],
   // Një ulli është thërrime (2,7–4,4 g); pesë janë ato që vihen në pjatë.
-  'usda-fdc-169096': [13.5, '5 ullinj', '5 olives'],
-  'usda-fdc-169094': [22, '5 ullinj', '5 olives'],
-  'usda-fdc-332791': [16, '5 ullinj', '5 olives'],
+  'usda-fdc-169096': [13.5, '1 porcion (5 ullinj)', '1 serving (5 olives)'],
+  'usda-fdc-169094': [22, '1 porcion (5 ullinj)', '1 serving (5 olives)'],
+  'usda-fdc-332791': [16, '1 porcion (5 ullinj)', '1 serving (5 olives)'],
   // Djathërat dhe të lyershmet: feta ose luga në vend të 1 oz pa emër.
   'usda-fdc-170845': [28, '1 fetë', '1 slice'],
   'usda-fdc-171241': [28, '1 fetë', '1 slice'],
@@ -77,12 +85,17 @@ const BY_HAND: Readonly<Record<string, Hand>> = {
   'usda-fdc-174916': [64, '1 bukë pita', '1 pita'],
   'usda-fdc-170273': [28, '1 porcion', '1 serving'],
   'usda-fdc-169677': [28, '1 porcion', '1 serving'],
+  'usda-fdc-167571': [28, '1 porcion', '1 serving'],
   'usda-fdc-175304': [85, '1 porcion', '1 serving'],
   'ciqual-25547': [135, '1 tost', '1 toastie'],
 }
 
-// Njësitë amerikane nuk janë porcion për ne; paketa, koka dhe tufa janë blerje, jo vakt.
-const NOT_A_PORTION = /(^|[^a-z])(oz|lb|lbs|pound|fl|quart|pint|gallon|inch|package|head|bunch|melon)([^a-z]|$)/
+// Njësitë amerikane nuk janë porcion për ne; paketa, koka dhe tufa janë blerje; pjekja dhe tava e tërë janë për
+// familjen, jo vakt.
+const NOT_A_PORTION = /(^|[^a-z])(oz|lb|lbs|pound|fl|quart|pint|gallon|inch|package|head|bunch|melon|roast|recipe|king)([^a-z]|$)/
+/** Pijet: burimi i jep edhe me "fl oz". Madhësitë e tyre (e vogël 540 g, e mesme 864 g) janë të lokaleve amerikane. */
+const FLUID = /\bfl oz\b/i
+const SIZE = /^(small|medium|large|extra|child)\b/
 /** "1 piece, cooked (yield from 1 lb raw meat)": sa del nga gjysmë kile mish i papjekur, jo një copë në pjatë (340 g). */
 const YIELD = /yield from [^)]*\b(lb|lbs|pound)\b/i
 
@@ -102,14 +115,18 @@ function bare(label: string): string | null {
   return /^1 [^\d"]+$/.test(text) && text.length <= 24 && !NOT_A_PORTION.test(text) ? text : null
 }
 
+const isSpoon = (text: string | null) => text !== null && /^1 (tbsp|tablespoon|tsp|teaspoon)/.test(text)
 const isCup = (text: string) => /(^|\s)(cup|bowl|glass|filxhan|gotë|tas)(\s|,|$)/.test(text)
 
+type Kind = { dense: boolean; fluid: boolean }
+
 /** Sa më i vogël, aq më i mirë; null = ky porcion nuk propozohet për këtë ushqim. Barazimi: radha e burimit. */
-function rank(text: string, grams: number, dense: boolean): number | null {
+function rank(text: string, grams: number, { dense, fluid }: Kind): number | null {
   const unit = text.slice(2)
+  if (fluid && SIZE.test(unit)) return null
   if (isCup(unit)) return dense ? null : 6
   // Lugët rrinë me filxhanin: burimi e vë të parën atë që përdoret (salcat me lugë gjelle, erëzat me lugë çaji).
-  if (/^(tbsp|tablespoon|tsp|teaspoon)/.test(unit)) return dense ? 4 : 6
+  if (isSpoon(text)) return dense ? 4 : 6
   if (/^slice/.test(unit)) return grams < 10 && !dense ? 7 : 2
   if (grams < CRUMB_G) return null
   if (grams < SMALL_G) return 7
@@ -117,12 +134,15 @@ function rank(text: string, grams: number, dense: boolean): number | null {
   if (/^large/.test(unit)) return 1
   if (/^(small|extra)/.test(unit)) return 3
   if (/^(serving|container)/.test(unit)) return 5
-  return 2
+  if (/^(envelope|packet|scoop)/.test(unit)) return 2
+  // Copa pa emër të njohur: te ushqimet e dendura luga vjen para saj (gjalpi: 1 lugë, jo 1 shkop 76 g).
+  return dense ? 4.5 : 2
 }
 
 export function commonPortion(food: CatalogFood, language: Language = 'en'): Portion {
   const dense = food.kcal > DENSE_KCAL
-  const fits = (grams: number) => grams > 0 && grams <= 1000 && (food.kcal * grams) / 100 <= MAX_PORTION_KCAL
+  const kind = { dense, fluid: food.portions.some((item) => FLUID.test(item.label)) }
+  const fits = (grams: number) => grams > 0 && grams <= MAX_PORTION_G && (food.kcal * grams) / 100 <= MAX_PORTION_KCAL
   // Pjata shqiptare (V65): porcioni është i recetës, me etiketën në gjuhën e kërkuar ("1 copë" / "1 piece").
   if (food.dish && food.portions[0]) return { label: food.dish.portion[language], grams: food.portions[0].grams }
   // Etiketa shqipe e Adminit është zgjedhje e përdoruesit: fiton mbi listën me dorë dhe mbi radhën tonë.
@@ -134,21 +154,22 @@ export function commonPortion(food: CatalogFood, language: Language = 'en'): Por
   if (hand && fits(hand[0])) return { label: language === 'sq' ? hand[1] : hand[2], grams: hand[0] }
   let best: (Portion & { rank: number }) | null = null
   for (const item of food.portions) {
-    const candidate = scored(item, language, dense)
+    const candidate = scored(item, language, kind)
     if (candidate && fits(candidate.grams) && (!best || candidate.rank < best.rank)) best = candidate
   }
   if (NUTS.test(food.nameEn) && dense && !(best && best.rank === 4) && fits(HANDFUL[0])) return { label: language === 'sq' ? HANDFUL[1] : HANDFUL[2], grams: HANDFUL[0] }
   if (best) return { label: best.label, grams: best.grams }
   const cup = dense ? food.portions.find((item) => /^1 cup/i.test(item.label) && item.grams <= LIGHT_CUP_G && fits(item.grams)) : undefined
   if (cup) return { label: language === 'sq' ? '1 porcion' : '1 serving', grams: cup.grams }
+  if (dense && food.portions.some((item) => item.grams < CRUMB_G && !isSpoon(bare(item.label)))) return { label: null, grams: SNACK_G }
   // Pa porcion: 100 g, dhe më pak kur edhe 100 g kalojnë kufirin (vaji, dhjami).
   return { label: null, grams: fits(100) ? 100 : Math.floor((MAX_PORTION_KCAL * 100) / food.kcal / 5) * 5 }
 }
 
-function scored(item: CatalogPortion, language: Language, dense: boolean): (Portion & { rank: number }) | null {
+function scored(item: CatalogPortion, language: Language, kind: Kind): (Portion & { rank: number }) | null {
   const text = bare(item.label)
   if (!text) return null
-  const score = rank(text, item.grams, dense)
+  const score = rank(text, item.grams, kind)
   const label = language === 'en' ? text : portionSq(text)
   return score === null || !label ? null : { label, grams: item.grams, rank: score }
 }

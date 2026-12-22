@@ -119,8 +119,9 @@ public class RemindersPlugin extends Plugin {
         if (!ReminderNotifier.ACTION_OPEN.equals(intent.getAction())) return;
         String key = intent.getStringExtra(ReminderNotifier.EXTRA_KEY);
         ReminderNotifier.markActed(getContext(), key);
-        // Një rikrijim i aktivitetit (p.sh. rrotullimi) nuk e hap faqen përsëri.
+        // Një rikrijim i aktivitetit (rrotullimi, ose kthimi pasi sistemi vrau procesin) nuk e hap faqen përsëri.
         intent.setAction(Intent.ACTION_MAIN);
+        if (!ReminderNotifier.takeOpen(getContext(), intent.getLongExtra(ReminderNotifier.EXTRA_STAMP, 0))) return;
         // Cilën faqe hap çdo çelës e vendos JS-i (reminderRoute, V176a).
         if (key != null && !key.trim().isEmpty()) {
             synchronized (this) {

@@ -11,9 +11,9 @@ export const sq = {
   'closeday.later': { one: '{count} vakt vjen më vonë', other: '{count} vakte vijnë më vonë' },
   'closeday.logged': { one: '{count} vakt u regjistrua', other: '{count} vakte u regjistruan' },
   'closeday.finishSkipping': { one: 'Mbyll me {count} vakt të kapërcyer', other: 'Mbyll me {count} vakte të kapërcyera' },
-  'closeday.check.days': { one: '{count} ditë e plotë nga {needed} që duhen për kontrollin.', other: '{count} ditë të plota nga {needed} që duhen për kontrollin.' },
-  'closeday.check.weighIns': 'Asnjë peshim këtë javë: kontrolli do të paktën një.',
-  'closeday.check.mismatch': 'Ushqimi i shënuar nuk përputhet me peshën, ndaj objektivat mbeten.',
+  'closeday.check.days': { one: 'Java {week}: {count} ditë e plotë nga {needed} që duhen. Kontrolli tjetër del {date}.', other: 'Java {week}: {count} ditë të plota nga {needed} që duhen. Kontrolli tjetër del {date}.' },
+  'closeday.check.weighIns': 'Java {week}: asnjë peshim, dhe kontrolli do të paktën një. Kontrolli tjetër del {date}.',
+  'closeday.check.mismatch': 'Java {week}: ushqimi i shënuar nuk përputhet me peshën, ndaj objektivat mbeten. Kontrolli tjetër del {date}.',
   'closeday.check.logged': '{days} ditë të plota nga 7, mesatarisht {kcal} kcal.',
 } as const satisfies Messages
 
@@ -25,8 +25,8 @@ export const en: TranslationOf<typeof sq> = {
   'closeday.later': { one: '{count} meal comes later', other: '{count} meals come later' },
   'closeday.logged': { one: '{count} meal logged', other: '{count} meals logged' },
   'closeday.finishSkipping': { one: 'Close with {count} meal skipped', other: 'Close with {count} meals skipped' },
-  'closeday.check.days': { one: '{count} full day out of the {needed} the check needs.', other: '{count} full days out of the {needed} the check needs.' },
-  'closeday.check.weighIns': 'No weigh-in this week: the check needs at least one.',
-  'closeday.check.mismatch': 'The food you logged doesn’t match your weight, so the targets stay.',
+  'closeday.check.days': { one: 'Week {week}: {count} full day out of the {needed} needed. The next review comes on {date}.', other: 'Week {week}: {count} full days out of the {needed} needed. The next review comes on {date}.' },
+  'closeday.check.weighIns': 'Week {week}: no weigh-in, and the review needs at least one. The next review comes on {date}.',
+  'closeday.check.mismatch': 'Week {week}: the food you logged doesn’t match your weight, so the targets stay. The next review comes on {date}.',
   'closeday.check.logged': '{days} full days out of 7, {kcal} kcal on average.',
 }

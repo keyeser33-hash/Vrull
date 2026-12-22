@@ -141,13 +141,13 @@ describe('Peshat e javës', () => {
     await renderWeights()
     const bench = screen.getByRole('listitem', { name: 'Bench Press: nga 60 në 62,5 kg' })
     expect(bench).toHaveTextContent('60→62,5kg+2,5 kg')
-    expect(bench).toHaveTextContent('Faza 1 · Java 1: 60 kg brenda intervalit, faza e re +2,5 kg')
+    expect(bench).toHaveTextContent('Faza 1 · Java 1: 60 kg brenda intervalit, tani +2,5 kg')
     expect(screen.getByRole('region', { name: /^Stërvitja 1/ })).toHaveTextContent('1 rritet')
     cleanup()
     act(() => language.set('en'))
     await renderWeights()
     expect(screen.getByRole('listitem', { name: 'Bench Press: from 60 to 62.5 kg' })).toHaveTextContent(
-      'Phase 1 · Week 1: 60 kg within the range, the new phase adds 2.5 kg',
+      'Phase 1 · Week 1: 60 kg within the range, now +2.5 kg',
     )
   })
 })

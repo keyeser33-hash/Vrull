@@ -72,12 +72,12 @@ describe('kontrolli javor', () => {
   it('pa ditë të plota: te Sot s\'ka kartë, te Objektivat del arsyeja, në të dy gjuhët (V173)', async () => {
     for (const row of await data.store.all('diary_entries')) await data.store.put('diary_entries', { id: row.id, kcal: 1600 })
     const view = await renderCard()
-    expect(await screen.findByText('0 ditë të plota nga 4 që duhen për kontrollin.')).toBeInTheDocument()
+    expect(await screen.findByText(/^Java 2: 0 ditë të plota nga 4 që duhen\. Kontrolli tjetër del e hënë, \d+ \S+\.$/)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Pesha nuk lëvizi' })).not.toBeInTheDocument()
     view.unmount()
     language.set('en')
     await renderCard()
-    expect(await screen.findByText('0 full days out of the 4 the check needs.')).toBeInTheDocument()
+    expect(await screen.findByText(/^Week 2: 0 full days out of the 4 needed\. The next review comes on Monday, .+\.$/)).toBeInTheDocument()
   })
 
   it('në anglisht', async () => {

@@ -46,6 +46,8 @@ final class ReminderNotifier {
     static final String EXTRA_ACTION = "action";
     static final String EXTRA_TARGET = "target";
     static final String EXTRA_KEY = "vrull.key";
+    /** Kur u ndërtua njoftimi: dallon një prekje të re nga intent-i i vjetër që sistemi e jep sërish. */
+    static final String EXTRA_STAMP = "vrull.stamp";
     /** Njoftimi "u regjistrua": nuk e heq plani i ri, që "Kthe mbrapsht" të mbetet deri në skadim. */
     static final String EXTRA_DONE = "vrull.done";
 
@@ -68,6 +70,7 @@ final class ReminderNotifier {
     private static final String KEY_QUEUE = "queue";
     private static final String KEY_LOG = "log";
     private static final String KEY_CHANNEL = "channel";
+    private static final String KEY_OPENED = "opened";
     /**
      * Rikujtuesi që tregon çdo njoftim i dukshëm, sipas id-së së njoftimit. Butonat lexojnë këtë, jo
      * listën: plani i ri u jep id-të rikujtuesve të tjerë, dhe një shtyrje që ra hiqet nga lista e saj.
@@ -311,6 +314,20 @@ final class ReminderNotifier {
         }
     }
 
+    /**
+     * E merr prekjen një herë. Kur Android-i e vret procesin në sfond, aktiviteti rikthehet me intent-in e nisjes
+     * së tij: pa këtë, dreka e djeshme do të hapej sërish (V176a). Pa vulë (njoftim i një versioni më të vjetër) kalon.
+     */
+    static boolean takeOpen(Context context, long stamp) {
+        if (stamp <= 0) return true;
+        synchronized (LOCK) {
+            SharedPreferences prefs = prefs(context);
+            if (prefs.getLong(KEY_OPENED, 0) == stamp) return false;
+            prefs.edit().putLong(KEY_OPENED, stamp).commit();
+            return true;
+        }
+    }
+
     /** Hapja e app-it nga njoftimi: lloji nuk është injoruar. */
     static void markActed(Context context, String key) {
         if (key == null || key.isEmpty()) return;
@@ -451,6 +468,7 @@ final class ReminderNotifier {
         Intent intent = new Intent(context, MainActivity.class)
             .setAction(ACTION_OPEN)
             .putExtra(EXTRA_KEY, item.optString("key"))
+            .putExtra(EXTRA_STAMP, System.currentTimeMillis())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.setData(new Uri.Builder().scheme("vrull-reminder").authority("open").appendPath(String.valueOf(item.optInt("id"))).build());
         return PendingIntent.getActivity(context, item.optInt("id"), intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

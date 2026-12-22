@@ -40,7 +40,7 @@ describe('phaseWeight (V168)', () => {
     })
     // e1RM e lartë e shtyn lart, por jo mbi 10% të peshës (60 + 5); e ulëta nuk e ul nën 62,5.
     expect(kg(at({ sets: sets(60, [12, 12, 13]), oneRmKg: 200 }))).toBe(65)
-    expect(kg(at({ sets: sets(60, [12, 12, 13]), oneRmKg: 40 }))).toBe(62.5)
+    expect(kg(at({ sets: sets(60, [12, 12, 13]), oneRmKg: 80 }))).toBe(62.5)
     expect(kg(at({ sets: sets(60, [12, 12, 13]), oneRmKg: 96 }))).toBe(62.5)
   })
 
@@ -48,14 +48,36 @@ describe('phaseWeight (V168)', () => {
     expect(phaseWeight(at({ sets: sets(60, [11, 11, 11]), oneRmKg: 200 }))).toMatchObject({ weightKg: 60, basis: { held: true, lastKg: 60 } })
   })
 
-  it('dumbbell 8 kg: shtesa mbi 10% fitohet vetëm kur çdo set arrin kufirin e sipërm', () => {
+  it('forca ra mbi 10% që nga ajo javë (dëmtim, pushim): faza e kaluar nuk vlen dhe mbetet §7', () => {
+    const heavy = { sets: sets(87.5, [4, 4, 3, 3]), min: 3, max: 5 }
+    // 87,5 × 4 jep 1RM 99,2. Me 66,5 (dëmtim) ose 79,2 (pesë javë pushim), 90 kg do të ishte mbi forcën e tanishme.
+    expect(phaseWeight(at({ ...heavy, oneRmKg: 66.5 }))).toBeNull()
+    expect(phaseWeight(at({ ...heavy, oneRmKg: 79.2 }))).toBeNull()
+    // Vlen edhe kur pesha do të mbetej.
+    expect(phaseWeight(at({ sets: sets(87.5, [2, 2, 2]), min: 3, max: 5, oneRmKg: 60 }))).toBeNull()
+    // Një ndryshim i vogël vjen nga vetë formula (12–15 kundër 3–5), jo nga forca.
+    expect(kg(at({ ...heavy, oneRmKg: 93 }))).toBe(90)
+  })
+
+  it('çdo set në kufirin e sipërm: pesha ishte e lehtë dhe 1RM-ja vendos mbi kufirin e fazës', () => {
+    expect(phaseWeight(at({ sets: sets(40, [15, 15, 15]), oneRmKg: 84.6 }))).toMatchObject({ weightKg: 55, basis: { lastKg: 40, incrementKg: 15, light: true } })
+    // Në mes të intervalit pesha ishte e duhur: kufiri mbetet.
+    expect(phaseWeight(at({ sets: sets(40, [15, 14, 13]), oneRmKg: 84.6 }))).toMatchObject({ weightKg: 42.5 })
+    expect(phaseWeight(at({ sets: sets(40, [15, 14, 13]), oneRmKg: 84.6 }))?.basis).not.toHaveProperty('light')
+  })
+
+  it('dumbbell 8 kg: shtesa mbi 10% fitohet me kufirin + 2 në çdo set, ose me kufirin kur e mban 1RM-ja', () => {
     expect(phaseWeight(at({ sets: sets(8, [15, 15, 14]), stepKg: 2 }))).toMatchObject({
       weightKg: 8,
-      basis: { held: true, repsFirst: true, repsTarget: 15, incrementKg: 2 },
+      basis: { held: true, repsFirst: true, repsTarget: 17, incrementKg: 2 },
     })
-    expect(phaseWeight(at({ sets: sets(8, [15, 15, 15]), stepKg: 2 }))).toMatchObject({ weightKg: 10, basis: { held: false, incrementKg: 2 } })
-    // Pa kufi të sipërm vlen i poshtmi.
-    expect(kg(at({ sets: sets(8, [12, 12, 12]), stepKg: 2, max: null }))).toBe(10)
+    expect(kg(at({ sets: sets(8, [15, 15, 15]), stepKg: 2, oneRmKg: 12 }))).toBe(8)
+    expect(phaseWeight(at({ sets: sets(8, [17, 17, 18]), stepKg: 2 }))).toMatchObject({ weightKg: 10, basis: { held: false, incrementKg: 2 } })
+    expect(kg(at({ sets: sets(8, [15, 15, 15]), stepKg: 2, oneRmKg: 16 }))).toBe(10)
+    expect(kg(at({ sets: sets(8, [15, 14, 14]), stepKg: 2, oneRmKg: 16 }))).toBe(8)
+    // Pa kufi të sipërm vlen i poshtmi, plus 2.
+    expect(kg(at({ sets: sets(8, [12, 12, 12]), stepKg: 2, max: null }))).toBe(8)
+    expect(kg(at({ sets: sets(8, [14, 14, 14]), stepKg: 2, max: null }))).toBe(10)
   })
 
   it('pulpat 25–30 pa e1RM: pesha plus shtesa më e vogël', () => {
@@ -64,7 +86,10 @@ describe('phaseWeight (V168)', () => {
 
   it('kabëll me hap 5: shtesa e plotë vetëm me përsëritjet e plota', () => {
     expect(kg(at({ sets: sets(30, [13, 13, 13]), stepKg: 5 }))).toBe(30)
-    expect(kg(at({ sets: sets(30, [15, 15, 15]), stepKg: 5 }))).toBe(35)
+    // 25 × 15 jep 1RM 37,5: 30 kg do të mbaheshin rreth 7 përsëritje, jo 12.
+    expect(kg(at({ sets: sets(25, [15, 15, 15]), stepKg: 5, oneRmKg: 37.5 }))).toBe(25)
+    expect(kg(at({ sets: sets(20, [5, 5, 5]), stepKg: 5, min: 3, max: 5, oneRmKg: 23.3 }))).toBe(20)
+    expect(kg(at({ sets: sets(30, [17, 17, 17]), stepKg: 5 }))).toBe(35)
     expect(kg(at({ sets: sets(60, [13, 13, 13]), stepKg: 5, oneRmKg: 300 }))).toBe(65)
   })
 
