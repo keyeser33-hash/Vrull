@@ -914,6 +914,15 @@ export async function restoreFromExport(file: ExportFile): Promise<RestoreResult
 }
 
 /**
+ * Rikthimi nga hyrja (V166): hap app-in me llogarinë e skedarit si pronar në telefon, pa server, dhe rikthen skedarin.
+ * Të dhënat e një llogarie tjetër në telefon pastrohen më parë (ekrani e thotë para konfirmimit).
+ */
+export async function openFromCopy(file: ExportFile): Promise<RestoreResult> {
+  void file
+  throw new Error('W15-A')
+}
+
+/**
  * Sugjerimet (V117): `insert` direkt kur ka internet (RLS: secili shton vetëm për veten, `user_id` vihet nga serveri);
  * lista dhe "lexuar" vetëm për adminin.
  */

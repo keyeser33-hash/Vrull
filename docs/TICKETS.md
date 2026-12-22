@@ -299,6 +299,17 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 15 · App që nuk varet nga serveri (V162–V167)
+
+Dega `claude/project-thread-id7ng2`, si PR, version 0.54.0 (SPEC §0.3w), pa SQL. Skeleti: zona `copy` te `src/i18n/areas/` dhe `openFromCopy` te `app-data.ts`.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W15-A | Pronari në telefon, sesioni `live`, hyrja përsëri te Cilësimet, rikthimi nga hyrja | V162, V163, V166 | `data/auth.ts`, `data/supabase.ts`, `data/sync.ts`, `data/phase.ts`, `data/app-data.ts`, `data/sync-status-text.ts`, `routes/gate.tsx`, `routes/login.tsx`, `routes/settings.tsx` (+ provat), pjesa e sesionit të skaduar te prova e Android-it | Në punë |
+| W15-B | Përditësimet nga GitHub | V164 | `update/github-releases.ts`, `update/sources.ts` (+ prova), lidhja te `app-data.ts` (vetëm `updater`), `android-release.yml` (trupi i Release-it), `routes/privacy`, imitimi te prova e Android-it | Në punë |
+| W15-C | Kopja automatike | V165 | `data/auto-copy.ts` (+ prova), `lib/copy-files.ts`, `routes/settings-account.tsx`, `routes/restore-sheet.tsx`, zona `copy` | Në punë |
+| W15-D | Dita e duhur te Shto ushqim, rinisja nga blloku i duhur | V167 | `routes/add-food.tsx`, `routes/close-day.tsx`, `routes/ai-box.tsx`, `components/food/ask-dock.tsx`, `components/food/meal-sheet.tsx`, `routes/today.tsx` (`ProgrammeCompleted`), `program/` (+ provat) | Në punë |
+
 ## Vala 14 · Shtesat e konceptit (V155–V161)
 
 Dega `claude/project-thread-4inqzg`, si PR, version 0.53.2 (SPEC §0.3v; 0.53.0 dhe 0.53.1 nuk dolën, shih më poshtë), pa SQL. Skeleti: zonat `widget`, `warmup`, `year`, `coach` te `src/i18n/areas/` dhe rruga `progresi/viti/:year` me faqen bosh.
@@ -315,6 +326,8 @@ Dega `claude/project-thread-4inqzg`, si PR, version 0.53.2 (SPEC §0.3v; 0.53.0 
 **0.53.0 nuk doli (20.12.2026):** nisja 50615016153 nga `main` c1127b3: prova e Android-it e gjelbër, por `npm test` te hapi i APK-së ra te `session-strip.test.tsx` ("/seanca: nuk del pa tab-bar"). Shkaku: pa program aktiv `/seanca` kthen te Sot, ku rripi del me të drejtë; nën ngarkesë kthimi ndodhte para kontrollit. Prova tani kontrollon që seanca është jashtë kornizës te rrugët. Del si 0.53.1, pa ndryshim në app.
 
 **0.53.1 nuk doli (20.12.2026):** nisja 50619351756 ra dy herë te prova e Android-it, te "instalimi", menjëherë pas "instalim i ri: hyrja në gjuhën e telefonit": adb tha "no devices/emulators found" ndërsa qemu jetonte. Dy nisje diagnostike nga `main` kaluan: "instalimi" vetëm (50626933906) dhe widget-i + "instalimi" (50629574506). Shkaku: adb humb emulatorin për një çast në nisjen e plotë, jo app-i. `scripts/android-smoke.mjs` tani bën një herë `adb reconnect` + `wait-for-device` dhe e përsërit komandën, me shënim te raporti. Del si 0.53.2.
+
+**Lëshimi 0.53.2 (20.12.2026, 15:01):** nisja 50632639687 nga `main` 46c21ec: prova e plotë e Android-it, `npm test`, APK-të e telefonit dhe të orës dhe Release-i në GitHub të gjelbra. "Publiko përditësimin brenda app-it" ra, sepse projekti i Supabase-it është i ndalur; kjo e bëri të nevojshme Valën 15.
 
 ## Vala 13 · Lëmimi i gjendjeve bosh (V154)
 

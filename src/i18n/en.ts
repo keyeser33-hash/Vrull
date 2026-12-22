@@ -50,6 +50,7 @@ import * as warmup from './areas/warmup'
 import * as year from './areas/year'
 import * as coach from './areas/coach'
 import * as widget from './areas/widget'
+import * as copy from './areas/copy'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -367,4 +368,5 @@ export const en: Translation = {
   ...year.en,
   ...coach.en,
   ...widget.en,
+  ...copy.en,
 }
