@@ -1,12 +1,12 @@
 import type { CatalogLanguage } from '@/catalog/names'
 import { PORTION_RULES } from '@/catalog/portion'
 import type { CatalogFood } from '@/catalog/types'
-import { refreshCatalogCopies } from './foods'
+import { refreshCatalogPortions } from './foods'
 import type { LocalStore } from './store'
 
 // Kopjet e ushqimeve të Listës që përdoruesi i ka përdorur më parë (`foods` me `source = 'catalog'`) mbajnë porcionin e versionit
 // që i ruajti, dhe kërkimi i tregon ato në vend të rreshtit të Listës. Kur ndryshojnë rregullat e porcionit (V174), kopjet
-// rilexohen një herë nga Lista e telefonit; pa rrjet dhe pa pritur Adminin.
+// marrin një herë porcionin nga Lista e telefonit; emri dhe makrot nuk preken. Pa rrjet dhe pa pritur Adminin.
 
 const RULES_KEY = 'catalog-portion-rules'
 
@@ -18,7 +18,9 @@ export async function upgradeCatalogPortions(
 ): Promise<number> {
   if ((await store.readDevice(RULES_KEY)) === PORTION_RULES) return 0
   const ids = new Set((await store.all('foods')).filter((row) => row.source === 'catalog' && row.source_id).map((row) => String(row.source_id)))
-  const updated = ids.size > 0 ? await refreshCatalogCopies(store, await foods(ids), language) : 0
+  // Pa kopje ende (telefon i ri, para sinkronizimit të parë): provohet herën tjetër.
+  if (ids.size === 0) return 0
+  const updated = await refreshCatalogPortions(store, await foods(ids), language)
   await store.writeDevice(RULES_KEY, PORTION_RULES)
   return updated
 }

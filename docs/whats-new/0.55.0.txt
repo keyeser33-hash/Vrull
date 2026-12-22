@@ -1,0 +1,8 @@
+Faza e re niset nga pesha që bëre në të njëjtën javë të fazës së kaluar, dhe ulet kur forca ka rënë
+Mbyllja e krahason stërvitjen me të njëjtën javë të fazës së kaluar, jo me përsëritje të tjera
+Nga pushimi ruan setin me përsëritjet e vërteta, me një prekje
+"Më vonë" dhe "Jo sot" për një ushtrim, pa ndryshuar programin
+"Krejt si në plan" mbyll ushqimin e ditës me një prekje, edhe nga njoftimi i mbrëmjes
+"+" te kërkimi merr porcionin që ha një njeri: 1 lugë mjaltë, jo 1 filxhan
+Kontrolli javor i kalorive llogarit vetëm ditët e plota
+Prekja e një njoftimi hap vendin e tij: vaktin, ujin, matjen ose mbylljen e ditës

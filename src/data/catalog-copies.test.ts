@@ -23,6 +23,17 @@ describe('porcionet e reja te ushqimet e përdorura (V174)', () => {
     expect(foods).toHaveBeenCalledTimes(1)
   })
 
+  it('ndryshon vetëm porcioni, në gjuhën e emrit të kopjes: telefoni i ri nuk e ka ende gjuhën e llogarisë', async () => {
+    const store = createLocalStore(createDatabase(`copies-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-12-22T10:00:00Z') })
+    // Pa kopje ende (para sinkronizimit të parë) nuk shënohet si e bërë.
+    expect(await upgradeCatalogPortions(store, async () => [honey], 'en')).toBe(0)
+    const id = await saveCatalogFood(store, honey, 'sq')
+    await store.put('foods', { id, serving_g: 339, serving_label: '1 filxhan', kcal: 310 })
+    expect(await upgradeCatalogPortions(store, async () => [honey], 'en')).toBe(1)
+    expect(await foodById(store, id)).toMatchObject({ name: 'Mjaltë', servingG: 21, servingLabel: '1 lugë gjelle' })
+    expect((await store.get('foods', id))?.kcal).toBe(310)
+  })
+
   it('pa asnjë kopje Lista nuk ngarkohet; kur leximi dështon, provohet herën tjetër', async () => {
     const store = createLocalStore(createDatabase(`copies-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-12-22T10:00:00Z') })
     const foods = vi.fn(async () => [honey])

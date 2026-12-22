@@ -24,6 +24,7 @@ export const sq = {
   'session.target.percent': '{reps} përsëritje me {percent}%',
   'session.lastTime': 'Herën e kaluar',
   'session.choose': 'Zgjidh peshën ku mbyll {range} përsëritje',
+  'session.repsFirst': 'Me {reps} përsëritje në çdo set vjen +{increment}',
   'session.needsOneRm': 'Vendos 1RM-në e ushtrimit për peshën e javës',
   'session.extraWeight': "Pesha shtesë, 0 kur s'ka",
   // Rreshtat poshtë stepper-it (0.23, bordi "Seanca"): herën e kaluar dhe pragu i rekordit.
@@ -231,6 +232,7 @@ export const en: TranslationOf<typeof sq> = {
   'session.target.percent': '{reps} reps at {percent}%',
   'session.lastTime': 'Last time',
   'session.choose': 'Pick a weight you can do for {range} reps',
+  'session.repsFirst': '{reps} reps in every set brings +{increment}',
   'session.needsOneRm': 'Set the exercise 1RM to get this week’s weight',
   'session.extraWeight': 'Added weight, 0 if none',
   'session.rows': 'Last time and personal best',

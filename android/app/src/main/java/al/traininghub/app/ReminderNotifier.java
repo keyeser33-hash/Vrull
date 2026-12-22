@@ -70,7 +70,8 @@ final class ReminderNotifier {
     private static final String KEY_QUEUE = "queue";
     private static final String KEY_LOG = "log";
     private static final String KEY_CHANNEL = "channel";
-    private static final String KEY_OPENED = "opened";
+    private static final String KEY_OPENED = "opened_stamps";
+    private static final int MAX_OPENED = 50;
     /**
      * Rikujtuesi që tregon çdo njoftim i dukshëm, sipas id-së së njoftimit. Butonat lexojnë këtë, jo
      * listën: plani i ri u jep id-të rikujtuesve të tjerë, dhe një shtyrje që ra hiqet nga lista e saj.
@@ -316,14 +317,20 @@ final class ReminderNotifier {
 
     /**
      * E merr prekjen një herë. Kur Android-i e vret procesin në sfond, aktiviteti rikthehet me intent-in e nisjes
-     * së tij: pa këtë, dreka e djeshme do të hapej sërish (V176a). Pa vulë (njoftim i një versioni më të vjetër) kalon.
+     * së tij: pa këtë, dreka e djeshme do të hapej sërish (V176a). Mbahen vulat e fundit, jo vetëm një: nisja mund të jetë
+     * nga njoftimi i drekës edhe kur më pas u prek uji. Pa vulë (njoftim i një versioni më të vjetër) kalon.
      */
     static boolean takeOpen(Context context, long stamp) {
         if (stamp <= 0) return true;
         synchronized (LOCK) {
             SharedPreferences prefs = prefs(context);
-            if (prefs.getLong(KEY_OPENED, 0) == stamp) return false;
-            prefs.edit().putLong(KEY_OPENED, stamp).commit();
+            JSONArray opened = array(prefs.getString(KEY_OPENED, null));
+            JSONArray next = new JSONArray();
+            for (int i = 0; i < opened.length(); i++) {
+                if (opened.optLong(i) == stamp) return false;
+                if (i >= opened.length() - MAX_OPENED + 1) next.put(opened.optLong(i));
+            }
+            prefs.edit().putString(KEY_OPENED, next.put(stamp).toString()).commit();
             return true;
         }
     }
@@ -468,7 +475,8 @@ final class ReminderNotifier {
         Intent intent = new Intent(context, MainActivity.class)
             .setAction(ACTION_OPEN)
             .putExtra(EXTRA_KEY, item.optString("key"))
-            .putExtra(EXTRA_STAMP, System.currentTimeMillis())
+            // Id-ja e bën vulën të veçantë edhe kur dy njoftime dalin në të njëjtën milisekondë.
+            .putExtra(EXTRA_STAMP, System.currentTimeMillis() * 1000 + Math.abs(item.optInt("id") % 1000))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.setData(new Uri.Builder().scheme("vrull-reminder").authority("open").appendPath(String.valueOf(item.optInt("id"))).build());
         return PendingIntent.getActivity(context, item.optInt("id"), intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

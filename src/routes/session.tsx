@@ -611,7 +611,7 @@ function ActiveSession({
       mode={active ? 'set' : 'view'}
       sessionId={session.id}
       slotId={slot.slotId}
-      draftKey={`${session.id}:${stepKey}${fromNotification ? `:${location.key}` : ''}`}
+      draftKey={`${session.id}:${stepKey}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}`}
       saved={saved}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
@@ -868,16 +868,19 @@ function SetView({
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   // Vlerat që përdoruesi ndryshoi pa i ruajtur mbeten kur del nga seanca (njoftimi i ujit, një tab) dhe kthehet (V176a).
-  const [start] = useState(() => (mode === 'set' ? setDrafts.read(draftKey) : undefined))
-  const [weightKg, setWeight] = useState(start?.weightKg ?? defaults.weightKg)
-  const [reps, setReps] = useState(start?.reps ?? defaults.reps ?? 0)
-  const [seconds, setSeconds] = useState(start?.seconds ?? defaults.seconds ?? 0)
-  const [rir, setRir] = useState(start ? start.rir : defaults.rir)
-  const { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir } = defaults
+  const { weightKg: fromKg, rir: fromRir } = defaults
+  const fromReps = defaults.reps ?? 0
+  const fromSeconds = defaults.seconds ?? 0
+  const [start] = useState(() => {
+    const from = { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }
+    return (mode === 'set' ? setDrafts.read(draftKey, from) : undefined) ?? from
+  })
+  const [weightKg, setWeight] = useState(start.weightKg)
+  const [reps, setReps] = useState(start.reps)
+  const [seconds, setSeconds] = useState(start.seconds)
+  const [rir, setRir] = useState(start.rir)
   useEffect(() => {
-    if (mode !== 'set') return
-    if (weightKg === fromKg && reps === (fromReps ?? 0) && seconds === (fromSeconds ?? 0) && rir === fromRir) setDrafts.clear(draftKey)
-    else setDrafts.write(draftKey, { weightKg, reps, seconds, rir })
+    if (mode === 'set') setDrafts.write(draftKey, { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }, { weightKg, reps, seconds, rir })
   }, [mode, draftKey, weightKg, reps, seconds, rir, fromKg, fromReps, fromSeconds, fromRir])
   const timed = tracking === 'timed'
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
@@ -944,7 +947,7 @@ function SetView({
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
       <ActiveNote row={rows.find((row) => row.state === 'active')} dropTo={dropTo} restPauseSeconds={restPauseSeconds} />
-      {segment ? null : <SetHints previous={previous} basis={basis} range={range} hint={hint} />}
+      {segment ? null : <SetHints previous={previous} basis={basis} range={range} hint={hint} weightKg={weightKg} />}
     </div>
   )
 
@@ -1160,18 +1163,23 @@ function ActiveHeader({
 }
 
 /**
- * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; pastaj pragu i rekordit
- * (`recordHint`) me kupën (0.23, §0.3c).
+ * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; kur hapi i pajisjes është i madh, përsëritjet që sjellin
+ * shtesën (V168g); pastaj pragu i rekordit (`recordHint`) me kupën (0.23, §0.3c).
  */
-function SetHints({ previous, basis, range, hint }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null }) {
+function SetHints({ previous, basis, range, hint, weightKg }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const choose = !previous ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
-  if (!choose && !hint) return null
+  const goal =
+    (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
+      ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
+      : null
+  if (!choose && !goal && !hint) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
+      {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
       {hint ? (
         <p className="flex items-center justify-between gap-3">
           <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">

@@ -1058,6 +1058,26 @@ describe('seti nga pushimi me përsëritjet e vërteta (V170)', () => {
 describe('vlerat e paruajtura (V176a)', () => {
   beforeEach(reset)
 
+  it('"Vetëm sot": ushtrimi i ri nuk e merr peshën e lënë te ushtrimi i mëparshëm', async () => {
+    const user = userEvent.setup()
+    const { bench, sessionId } = await atPhaseOneWeekTwo()
+    const { swapToday } = await import('@/data/session-swap')
+    const { trainingSnapshot } = await import('@/data/training')
+    const { workoutKey } = await import('@/data/lighter-day')
+    const snapshot = (await trainingSnapshot(data.store))!
+    const other = snapshot.exercises[snapshot.plan.slots[1].exerciseId]
+    const router = await renderApp()
+    const save = await screen.findByRole('button', { name: 'Ruaj setin' })
+    for (let press = 0; press < 10; press++) await user.click(screen.getByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    const typed = screen.getByRole('button', { name: /^Shkruaj peshën|^Pesha/ }).textContent
+    await act(() => router.navigate('/ushqimi'))
+    await waitFor(() => expect(save.isConnected).toBe(false))
+    await swapToday(data.store, { sessionId, workout: workoutKey(snapshot.pointer), slotId: bench.slotId, exerciseId: other.id })
+    await act(() => router.navigate('/seanca'))
+    expect(await screen.findByRole('heading', { level: 1, name: other.name })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Shkruaj peshën|^Pesha/ }).textContent).not.toBe(typed)
+  })
+
   it('dalja nga seanca (njoftimi i ujit, një tab) dhe kthimi i mban; pas ruajtjes seti tjetër niset nga propozimi', async () => {
     const user = userEvent.setup()
     await atPhaseOneWeekTwo()
@@ -1083,16 +1103,27 @@ describe('referenca me emrin e saj (V169a)', () => {
   afterEach(() => language.set('sq'))
 
   /** Faza 2 · Java 1: seti i Fazës 1 · Java 1 është referenca e fazës së kaluar. */
-  async function atPhaseTwo() {
+  async function atPhaseTwo(weightKg = 60) {
     const { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } = await import('@/data/training')
     for (let day = 0; day < 4; day++) await skipWorkout(data.store)
     const first = await startWorkout(data.store)
     const [bench] = (await trainingSnapshot(data.store))!.plan.slots
-    await saveSet(data.store, { sessionId: first, slot: bench, setNumber: 1, weightKg: 60, reps: 13 })
+    await saveSet(data.store, { sessionId: first, slot: bench, setNumber: 1, weightKg, reps: 13 })
     await finishWorkout(data.store, first)
     for (let day = 0; day < 60 && (await trainingSnapshot(data.store))!.label !== 'Faza 2 · Java 1'; day++) await skipWorkout(data.store)
     await startWorkout(data.store)
   }
+
+  it('hapi mbi 10% të peshës: seanca thotë me sa përsëritje vjen shtesa (V168e), vetëm me peshën e propozuar', async () => {
+    await atPhaseTwo(20)
+    await renderApp()
+    expect(await screen.findByText(/^Me 17 përsëritje në çdo set vjen \+2,5\skg$/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(await screen.findByText(/^17 reps in every set brings \+2\.5\skg$/)).toBeInTheDocument()
+    act(() => language.set('sq'))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    expect(screen.queryByText(/^Me 17 përsëritje/)).not.toBeInTheDocument()
+  })
 
   it('rreshti, kolona e tabelës dhe emri për lexuesin e ekranit thonë javën; anglisht po ashtu', async () => {
     await atPhaseTwo()

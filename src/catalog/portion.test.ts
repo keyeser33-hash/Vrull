@@ -56,6 +56,19 @@ const EXPECTED: [string, number, string | null, string | null][] = [
 ]
 
 describe('porcioni i gatshëm (V174)', () => {
+  it('"1 surface inch" nuk është thërrime: waffle merr copën mesatare në të dyja gjuhët', () => {
+    const waffle = {
+      ...foods[0],
+      id: 'usda-fdc-2708325',
+      nameEn: 'Waffle, plain',
+      kcal: 373,
+      dish: null,
+      portions: [['1 thick / Belgian waffle', 135], ['1 small waffle', 40], ['1 surface inch, Belgian waffle', 3.7], ['1 surface inch', 2.5], ['1 medium waffle', 75]].map(([label, grams]) => ({ label: String(label), labelSq: null, grams: Number(grams) })),
+    }
+    expect(commonPortion(waffle, 'en')).toEqual({ label: '1 medium waffle', grams: 75 })
+    expect(commonPortion(waffle, 'sq')).toEqual({ label: null, grams: 75 })
+  })
+
   it('ushqimet e përditshme marrin atë që ha një njeri', () => {
     for (const [source, grams, sq, en] of EXPECTED) {
       const food = byId.get(`usda-fdc-${source}`)!

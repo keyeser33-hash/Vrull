@@ -116,6 +116,8 @@ function bare(label: string): string | null {
 }
 
 const isSpoon = (text: string | null) => text !== null && /^1 (tbsp|tablespoon|tsp|teaspoon)/.test(text)
+/** Një copë e njohur, jo lugë dhe jo matje e pakuptimtë ("1 surface inch"). */
+const isPiece = (text: string | null) => text !== null && !isSpoon(text)
 const isCup = (text: string) => /(^|\s)(cup|bowl|glass|filxhan|gotë|tas)(\s|,|$)/.test(text)
 
 type Kind = { dense: boolean; fluid: boolean }
@@ -161,7 +163,9 @@ export function commonPortion(food: CatalogFood, language: Language = 'en'): Por
   if (best) return { label: best.label, grams: best.grams }
   const cup = dense ? food.portions.find((item) => /^1 cup/i.test(item.label) && item.grams <= LIGHT_CUP_G && fits(item.grams)) : undefined
   if (cup) return { label: language === 'sq' ? '1 porcion' : '1 serving', grams: cup.grams }
-  if (dense && food.portions.some((item) => item.grams < CRUMB_G && !isSpoon(bare(item.label)))) return { label: null, grams: SNACK_G }
+  // Copa pa emër shqip ("1 medium waffle"): gramët e saj pa etiketë, të njëjtat si anglisht.
+  if (dense && language === 'sq') return { label: null, grams: commonPortion(food, 'en').grams }
+  if (dense && food.portions.some((item) => item.grams < CRUMB_G && isPiece(bare(item.label)))) return { label: null, grams: SNACK_G }
   // Pa porcion: 100 g, dhe më pak kur edhe 100 g kalojnë kufirin (vaji, dhjami).
   return { label: null, grams: fits(100) ? 100 : Math.floor((MAX_PORTION_KCAL * 100) / food.kcal / 5) * 5 }
 }

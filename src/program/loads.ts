@@ -57,6 +57,13 @@ export function currentOneRm(
   return recent.length > 0 ? Math.max(...recent) : known[0].value
 }
 
+/** Forca e tanishme e dëshmuar: vlera me dorë ose setet e 28 ditëve të fundit; null pa to (pushimi nuk e provon rënien). */
+function recentOneRm(input: Pick<WeightInput, 'history' | 'exerciseId' | 'now' | 'override'>): number | null {
+  const since = new Date(input.now.getTime() - WINDOW_DAYS * DAY_MS).toISOString()
+  const recent = input.history.filter((set) => set.loggedAt >= since)
+  return currentOneRm(input.override ? input.history : recent, input.exerciseId, input.now, input.override)
+}
+
 /** Rrumbullakim poshtë sipas hapit, pa gabimet e numrave dhjetorë (7,5 / 2,5 mbetet 3). */
 export function roundDown(weightKg: number, step: number): number {
   const steps = Math.floor(weightKg / step + 1e-9)
@@ -349,6 +356,8 @@ export interface PhaseInput {
   increaseKg: { min: number; max: number }
   stepKg: number
   oneRmKg: number | null
+  /** 1RM-ja nga 28 ditët e fundit (ose me dorë); null pa sete në to: rënia e forcës nuk gjykohet. */
+  recentOneRmKg: number | null
   /** RIR i synuar i targetit (0 kur s'ka). */
   rir?: number
 }
@@ -359,15 +368,15 @@ const STRENGTH_KEPT = 0.9
 /**
  * Pesha nga faza në fazë (V168b–e, h): niset nga pesha e punës e javës së krahasimit (seti në mes kur renditen
  * nga më i rëndi), rritet brenda `blockIncreaseKg` kur intervali u mbajt, ndryshe mbetet. Null pa sete
- * me peshë dhe përsëritje, ose kur 1RM-ja e tanishme ka rënë mbi 10% (dëmtim, pushim): atëherë vlen §7.
+ * me peshë dhe përsëritje, ose kur setet e 28 ditëve të fundit e japin 1RM-në mbi 10% më të ulët (dëmtim): atëherë vlen §7.
  */
 export function phaseWeight(input: PhaseInput): WeightProposal | null {
   const working = input.sets.filter((set) => !set.isWarmup && (set.weightKg ?? 0) > 0 && set.reps !== null).sort((a, b) => b.weightKg! - a.weightKg!)
   if (working.length === 0) return null
-  const { min, max, stepKg, increaseKg, oneRmKg } = input
+  const { min, max, stepKg, increaseKg, oneRmKg, recentOneRmKg } = input
   const { blockName, blockWeeks, week } = working[0]
   const thenKg = Math.max(0, ...working.map((set) => setE1rm(set) ?? 0))
-  if (oneRmKg && oneRmKg < thenKg * STRENGTH_KEPT) return null
+  if (recentOneRmKg && recentOneRmKg < thenKg * STRENGTH_KEPT) return null
   const lastKg = working[Math.ceil(working.length / 2) - 1].weightKg!
   const least = progressionIncrement(increaseKg.min, stepKg)
   const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false }
@@ -413,7 +422,7 @@ export function weightFor(input: WeightInput): WeightProposal {
   const oneRmKg = currentOneRm(input.history, input.exerciseId, input.now, input.override)
   // Rregulli i progresit (V9) ka përparësi; pastaj faza e kaluar (V168); pa javë krahasimi, §7.
   if (input.phase && target.kind === 'reps') {
-    const phased = phaseWeight({ ...input.phase, min: target.min, max: target.max, stepKg, oneRmKg, rir: target.rir?.min })
+    const phased = phaseWeight({ ...input.phase, min: target.min, max: target.max, stepKg, oneRmKg, recentOneRmKg: recentOneRm(input), rir: target.rir?.min })
     if (phased) return phased
   }
   if (target.kind === 'percent_1rm') {
@@ -430,5 +439,7 @@ export function weightFor(input: WeightInput): WeightProposal {
   const reps = target.max ?? target.min
   const rir = target.rir?.min ?? 0
   const exactKg = exactWeight(oneRmKg, reps, rir)
-  return { weightKg: roundDown(exactKg, stepKg), basis: { kind: 'one_rm', oneRmKg, reps, rir, exactKg, stepKg } }
+  // Kurrë 0 kg (kabllo 5 kg te 9–11): hapi i pajisjes, ose pesha e fundit kur ishte edhe më e vogël.
+  const weightKg = roundDown(exactKg, stepKg) || Math.min(stepKg, lastWeight(input.history, input.exerciseId) ?? stepKg)
+  return { weightKg, basis: { kind: 'one_rm', oneRmKg, reps, rir, exactKg, stepKg } }
 }

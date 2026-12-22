@@ -9,10 +9,24 @@ export interface SetDraft {
   rir: number | null
 }
 
-const drafts = new Map<string, SetDraft>()
+/** Drafti me propozimin nga i cili u nis: kur propozimi ndryshon (ushtrim tjetër, "Zhbëj", seancë më e lehtë), drafti s'vlen. */
+interface Entry {
+  from: SetDraft
+  values: SetDraft
+}
+
+const same = (a: SetDraft, b: SetDraft) => a.weightKg === b.weightKg && a.reps === b.reps && a.seconds === b.seconds && a.rir === b.rir
+const drafts = new Map<string, Entry>()
 
 export const setDrafts = {
-  read: (key: string): SetDraft | undefined => drafts.get(key),
-  write: (key: string, values: SetDraft) => void drafts.set(key, values),
+  read(key: string, from: SetDraft): SetDraft | undefined {
+    const entry = drafts.get(key)
+    return entry && same(entry.from, from) ? entry.values : undefined
+  },
+  /** Vlerat e barabarta me propozimin nuk janë draft: çelësi pastrohet. */
+  write(key: string, from: SetDraft, values: SetDraft) {
+    if (same(from, values)) drafts.delete(key)
+    else drafts.set(key, { from, values })
+  },
   clear: (key: string) => void drafts.delete(key),
 }
