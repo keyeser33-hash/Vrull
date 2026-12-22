@@ -22,7 +22,7 @@ export function NoteLine({ note, onOpen, className }: { note: string; onOpen: ()
       className={cn('flex min-h-touch w-full items-center gap-2.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground', className)}
     >
       <Icon name="shenimi" size={18} className="shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 type-body whitespace-pre-line text-foreground">
+      <span className="min-w-0 flex-1 type-body wrap-anywhere whitespace-pre-line text-foreground">
         <span className="sr-only">{t('note.yours')}:</span> {note}
       </span>
     </button>

@@ -70,6 +70,36 @@ describe('Shënimi për një ushtrim (V182)', () => {
     await waitFor(async () => expect((await data.store.get('exercises', bench.id))?.notes).toBeNull())
   })
 
+  it('një set i ruajtur nga njoftimi ndërkohë nuk e humb tekstin që po shkruhet', async () => {
+    const user = userEvent.setup()
+    await open('/seanca')
+    await user.click(await screen.findByRole('button', { name: 'Shto shënim' }))
+    await user.type(within(await screen.findByRole('dialog', { name: 'Shënimi yt' })).getByRole('textbox'), 'Karrigia')
+    const { saveSet, trainingSnapshot } = await import('@/data/training')
+    const { plan, session } = (await trainingSnapshot(data.store))!
+    await saveSet(data.store, { sessionId: session!.id, slot: plan.slots[0], setNumber: 1, weightKg: 60, reps: 10 })
+    expect(await screen.findByRole('button', { name: /^Seti 1: 60\skg × 10/, hidden: true })).toBeInTheDocument()
+    const sheet = screen.getByRole('dialog', { name: 'Shënimi yt' })
+    expect(within(sheet).getByRole('textbox')).toHaveValue('Karrigia')
+    await user.type(within(sheet).getByRole('textbox'), ' në 4')
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+    await waitFor(async () => expect((await data.store.get('exercises', plan.slots[0].exerciseId))?.notes).toBe('Karrigia në 4'))
+  })
+
+  it('te pushimi para një ushtrimi të ri del shënimi i tij, që karrigia të bëhet gati', async () => {
+    const user = userEvent.setup()
+    const { saveSet, setExerciseNote, trainingSnapshot } = await import('@/data/training')
+    const { plan, session, exercises } = (await trainingSnapshot(data.store))!
+    const [first, second] = plan.slots
+    await setExerciseNote(data.store, second.exerciseId, 'Karrigia në 4')
+    for (let setNumber = 1; setNumber < first.sets; setNumber++) await saveSet(data.store, { sessionId: session!.id, slot: first, setNumber, weightKg: 60, reps: 10 })
+    await open('/seanca')
+    await user.click(await screen.findByRole('button', { name: 'Ruaj setin' }))
+    const card = await screen.findByRole('region', { name: exercises[second.exerciseId].name })
+    await user.click(within(card).getByRole('button', { name: 'Shënimi yt: Karrigia në 4' }))
+    expect(await screen.findByRole('dialog', { name: 'Shënimi yt' })).toHaveTextContent(exercises[second.exerciseId].name)
+  })
+
   it('një ushtrim i bibliotekës që s’është ende në telefon merr shënimin e vet', async () => {
     const user = userEvent.setup()
     await open('/ushtrimi/Hammer_Curls')

@@ -123,6 +123,23 @@ describe('"Përshtate për sot" (V181)', () => {
     expect((await plan()).map((slot) => [slot.exerciseId, slot.sets])).toEqual(before)
   })
 
+  it('te seanca me sete të bëra: kur nuk mbetet asgjë, fleta thotë ta mbyllësh me ato që bëre', async () => {
+    const user = userEvent.setup()
+    const { saveSet, startWorkout } = await import('@/data/training')
+    const sessionId = await startWorkout(data.store)
+    const slots = await plan()
+    // Mbetet vetëm shtypja me një set të bërë: supi që dhemb e mbyll me të.
+    await saveSet(data.store, { sessionId, slot: slots[0], setNumber: 1, weightKg: 60, reps: 10 })
+    for (const slot of slots.slice(1)) for (let setNumber = 1; setNumber <= slot.sets; setNumber++) await saveSet(data.store, { sessionId, slot, setNumber, weightKg: 20, reps: 12 })
+    await open('/seanca')
+    await user.click(await screen.findByRole('button', { name: /^Ushtrimet e seancës/ }))
+    await user.click(await within(screen.getByRole('dialog', { name: 'Ushtrimet e sotme' })).findByRole('button', { name: /^Përshtate për sot/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Përshtate për sot' })
+    await user.click(await within(sheet).findByRole('button', { name: 'Supi' }))
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Me këto zgjedhje nuk mbetet asnjë ushtrim tjetër. Hiq një nga ato që të dhembin, ose mbyll stërvitjen me setet e bëra.')
+    expect(within(sheet).getByRole('button', { name: 'Përshtate' })).toBeDisabled()
+  })
+
   it('anglisht, dhe një dhimbje që stërvitja e sotme nuk e ngarkon', async () => {
     language.set('en')
     const user = userEvent.setup()

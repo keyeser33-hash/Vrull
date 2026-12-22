@@ -12,7 +12,8 @@ import { applyAdaptation, clearAdaptation } from '@/data/adapt'
 import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseBar } from '@/data/exercise-bar'
 import { workoutKey } from '@/data/lighter-day'
-import { dropToday, moveLater, restoreToday } from '@/data/session-order'
+import { restoreSlot } from '@/data/session-adapt'
+import { dropToday, moveLater } from '@/data/session-order'
 import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
@@ -292,6 +293,8 @@ function ActiveSession({
   const [foldedSlots, setFoldedSlots] = useState<Record<string, boolean>>({})
   const demo = exercise ? chosenVideo(exercise, exercise.videoUrl) : null
   const closeSheet = () => navigate(-1)
+  const openNote = (exerciseId: string) => setParams({ shenimi: exerciseId })
+  const noted = exercises[params.get('shenimi') ?? '']
   const finish = () => {
     setBusy(true)
     rest.skip()
@@ -447,7 +450,7 @@ function ActiveSession({
           onChange={() => setParams({ ndrysho: '1' }, { replace: true })}
           onLater={(slotId) => reorder(() => moveLater(store, orderChange(slotId)))}
           onDrop={(slotId) => reorder(() => dropToday(store, orderChange(slotId)))}
-          onRestore={(slotId) => void enqueue(() => restoreToday(store, orderChange(slotId)))}
+          onRestore={(slotId) => void enqueue(() => restoreSlot(store, orderChange(slotId)))}
           onAdapt={() => setParams({ pershtate: '1' }, { replace: true })}
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
         />
@@ -461,6 +464,8 @@ function ActiveSession({
           onClose={closeSheet}
         />
       ) : null}
+      {/* Te korniza dhe me ushtrimin te adresa: një set nga njoftimi e ndërron ekranin poshtë, jo tekstin që po shkruhet. */}
+      {noted ? <ExerciseNoteSheet key={noted.id} name={noted.name} note={noted.note} exerciseId={() => noted.id} onClose={closeSheet} /> : null}
       {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
       {params.has('muskujt') && exercise ? <ExerciseMusclesSheet exercise={exercise} onClose={closeSheet} /> : null}
       {params.has('video') && videoTarget ? <FormVideoScreen target={videoTarget} onClose={closeSheet} /> : null}
@@ -584,6 +589,7 @@ function ActiveSession({
         banner={banner}
         onBannerDone={() => setBanner(null)}
         onEdit={openEdit}
+        onNote={openNote}
         onSave={(reps) => {
           if (slot && defaults) save({ slot, setNumber, technique, segment }, reps === undefined ? defaults : { ...defaults, reps })
         }}
@@ -654,6 +660,7 @@ function ActiveSession({
       folded={active ? folded : (foldedSlots[slot.slotId] ?? true)}
       onFold={(value) => setFoldedSlots((state) => ({ ...state, [slot.slotId]: value }))}
       onVideo={() => openSheet('videoja')}
+      onNote={() => openNote(slot.exerciseId)}
       onEdit={openEdit}
       notice={notice}
       continueTo={continueTo}
@@ -807,6 +814,7 @@ function SetView({
   folded,
   onFold,
   onVideo,
+  onNote,
   onEdit,
   notice,
   continueTo,
@@ -863,6 +871,8 @@ function SetView({
   folded: boolean
   onFold: (folded: boolean) => void
   onVideo: () => void
+  /** Fleta e shënimit (V182), te korniza. */
+  onNote: () => void
   onEdit: (set: SetRecord) => void
   /** "Zhbëj" mbi veprimin kryesor. */
   notice: ReactNode
@@ -999,14 +1009,14 @@ function SetView({
               </Button>
             ) : null}
             {exercise && !exercise.note ? (
-              <Button variant="ghost" size="icon" aria-haspopup="dialog" aria-label={t('note.add')} onClick={() => setParams({ shenimi: '1' })} className="text-muted-foreground">
+              <Button variant="ghost" size="icon" aria-haspopup="dialog" aria-label={t('note.add')} onClick={onNote} className="text-muted-foreground">
                 <Icon name="shenimi" size={20} />
               </Button>
             ) : null}
           </div>
         </div>
 
-        {exercise?.note ? <NoteLine note={exercise.note} onOpen={() => setParams({ shenimi: '1' })} className="-my-2" /> : null}
+        {exercise?.note ? <NoteLine note={exercise.note} onOpen={onNote} className="-my-2" /> : null}
         {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
         {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
@@ -1065,7 +1075,6 @@ function SetView({
       </SessionFooter>
       )}
 
-      {params.has('shenimi') && exercise ? <ExerciseNoteSheet name={exercise.name} note={exercise.note} exerciseId={() => exercise.id} onClose={() => navigate(-1)} /> : null}
       {params.has('ngrohja') && warmup.length ? (
         <WarmupSheet sets={warmup} marks={warmupMarks} workKg={weightKg} barKg={onBar && barKg ? barKg : null} unit={weightUnit} onClose={() => navigate(-1)} />
       ) : null}
@@ -1400,6 +1409,7 @@ function RestView({
   banner,
   onBannerDone,
   onEdit,
+  onNote,
   onSave,
 }: {
   rest: ReturnType<typeof useRestTimer>
@@ -1416,6 +1426,7 @@ function RestView({
   banner: BannerRecord | null
   onBannerDone: () => void
   onEdit: (set: SetRecord) => void
+  onNote: (exerciseId: string) => void
   /** Pa numër: vlerat e propozuara; me numër: ato përsëritje (V170). */
   onSave: (reps?: number) => void
 }) {
@@ -1487,7 +1498,7 @@ function RestView({
         </div>
 
         {next && next.newExercise ? (
-          <NewExerciseCard next={next} target={target} />
+          <NewExerciseCard next={next} target={target} onNote={onNote} />
         ) : next ? (
           <>
             <p className="flex items-baseline justify-between gap-3">
@@ -1590,7 +1601,7 @@ function RestSave({ next, onSave }: { next: RestNext; onSave: (reps?: number) =>
 }
 
 /** Ushtrimi i ri pas pushimit (bordi "Pushimi · ushtrimi i ri"): "Pastaj", emri, seti, lëvizja me tempon dhe 3 sinjalet. */
-function NewExerciseCard({ next, target }: { next: RestNext; target: string | null }) {
+function NewExerciseCard({ next, target, onNote }: { next: RestNext; target: string | null; onNote: (exerciseId: string) => void }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const exercise = next.exercise
@@ -1607,6 +1618,8 @@ function NewExerciseCard({ next, target }: { next: RestNext; target: string | nu
           {t('session.setOf', { set: next.setNumber, sets: next.slot.sets, target: load ?? '' })}
         </span>
       </div>
+      {/* Shënimi i tij (V182) duhet tani, kur karrigia vendoset para setit të parë. */}
+      {exercise?.note ? <NoteLine note={exercise.note} onOpen={() => onNote(exercise.id)} className="-my-1.5" /> : null}
       {exercise && hasMotion ? (
         <div className="-mx-3">
           <ExerciseMotion

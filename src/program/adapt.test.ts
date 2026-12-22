@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adaptWorkout, type AdaptExercise, type AdaptOptions, type AdaptSlot, needsPlace, timeChoices } from './adapt'
+import { adaptWorkout, type AdaptExercise, type AdaptOptions, type AdaptSlot, lighten, needsPlace, timeChoices } from './adapt'
 import { planSession } from './engine'
 import { jointLoad, JOINTS, loadsAny } from './joint-load'
 import bundledLibrary from './library.json'
@@ -47,14 +47,37 @@ describe('jointLoad', () => {
     expect(load('Leg Press Calf Raise')).toEqual([])
     expect(load('High Cable Rear Delt Fly')).toEqual([])
     expect(load('Plank')).toEqual([])
-    const entry = (id: string) => {
-      const item = library.find((candidate) => candidate.id === id)!
-      return [...jointLoad({ name: item.name, groups: item.primary })]
-    }
     expect(entry('Dumbbell_Floor_Press')).toEqual([])
     expect(entry('Hammer_Curls')).toEqual([])
     expect(entry('Dead_Bug')).toEqual([])
     expect(entry('Dumbbell_Squat_To_A_Bench')).not.toContain('knee')
+  })
+
+  const entry = (id: string) => {
+    const item = library.find((candidate) => candidate.id === id)!
+    return [...jointLoad({ name: item.name, groups: item.primary })]
+  }
+
+  it('shtypjet mbi kokë dhe tërheqjet pranë qafës me emrat e bibliotekës ngarkojnë supin', () => {
+    const names = ['Arnold Dumbbell Press', 'Standing Palms-In Dumbbell Press', 'Kettlebell Seated Press', 'Neck Press', 'Upright Barbell Row', 'Butterfly', 'Incline Dumbbell Bench With Palms Facing In']
+    for (const name of names) {
+      const item = library.find((candidate) => candidate.name === name)!
+      expect(jointLoad({ name: item.name, groups: item.primary }).has('shoulder'), name).toBe(true)
+    }
+    // Rrotullimi dhe pjesa e pasme mbeten.
+    for (const id of ['Face_Pull', 'Reverse_Flyes', 'Cable_Rear_Delt_Fly', 'External_Rotation_with_Cable']) expect(entry(id)).not.toContain('shoulder')
+  })
+
+  it('mesi, ija dhe gjuri: ngritja nga raft-i, rrotullimi me peshë, ura me shufër, biçikleta e barkut dhe leg press', () => {
+    expect(entry('Rack_Pulls')).toContain('back')
+    expect(load('Band Roundhouse Elbow')).toContain('back')
+    expect(entry('Barbell_Glute_Bridge')).toContain('hip')
+    expect(entry('Air_Bike')).toContain('hip')
+    expect(entry('Butt_Lift_Bridge')).not.toContain('hip')
+    expect(load('Leg Press')).toContain('knee')
+    expect(load('One-Leg Leg Press')).toContain('knee')
+    expect(load('Leg Press Calf Raise')).toEqual([])
+    expect(entry('JM_Press')).toContain('elbow')
   })
 
   it('pa vend që dhemb asgjë nuk shmanget', () => {
@@ -164,10 +187,86 @@ describe('adaptWorkout', () => {
     }
   })
 
-  it('dhimbja te gjuri: squat-i merr leg press, shtrirja hiqet ose ndërrohet, biceps femoris mbetet', () => {
+  it('dhimbja te gjuri: squat-i bëhet deri te stoli, leg press dhe shtrirja hiqen edhe në javën e rëndë, biceps femoris mbetet', () => {
+    const heavy = adapt(day(4, { week: 4 }), { avoid: ['knee'] })
+    expect(kept(heavy).map(nameOf).filter((name) => /leg press(?! calf)|leg extension/i.test(name))).toEqual([])
     const result = adapt(day(4), { avoid: ['knee'] })
-    expect(result.slots[0].swap?.id).toBe('Leg_Press')
+    expect(result.slots[0].swap?.id).toBe('Dumbbell_Squat_To_A_Bench')
     expect(result.slots.find((slot) => slot.exerciseId === 'Lying Leg Curl')).toMatchObject({ swap: null, sets: 3, reason: null })
+  })
+
+  it('një ushtrim i ndërruar për dhimbje nuk shkon në dështim, as kur intervali i planit është i lehtë', () => {
+    const slots = day(1)
+    const plan = planSession(program, { run: 1, blockId: 'faza-1', week: 1, dayId: 'dita-1', completed: false }).slots
+    const result = adapt(slots, { avoid: ['shoulder'] })
+    const swapped = result.slots.flatMap((slot, index) => (slot.swap ? [{ slot, plan: plan[index] }] : []))
+    expect(swapped.length).toBeGreaterThan(0)
+    expect(swapped.some(({ plan: before }) => before.technique.type === 'rest_pause')).toBe(true)
+    for (const { slot, plan: before } of swapped) {
+      const today = lighten(before, slot.light!)
+      expect(today.technique).toEqual({ type: 'none' })
+      expect(today.target).toMatchObject({ kind: 'reps', min: 12, max: 15 })
+    }
+    // Barku i javës 1 (20–30, sa të mundesh) mban intervalin e tij, pa "sa të mundesh".
+    expect(lighten({ target: { kind: 'reps', min: 20, max: 30, beyond: true }, technique: { type: 'rest_pause' } }, 'joint')).toEqual({ target: { kind: 'reps', min: 20, max: 30, beyond: false }, technique: { type: 'none' } })
+    // Vetëm vendi i ri, me një interval të lehtë në plan: teknika mbetet.
+    expect(adapt(slots, { place: 'home' }).slots[0].light).toBeNull()
+  })
+
+  it('shpina: asnjë zëvendësim që kërkon stol dhe një njeri që mban këmbët', () => {
+    for (const place of ['home', 'none'] as const) {
+      for (const block of ['faza-1', 'faza-2', 'faza-3']) {
+        for (const number of [1, 2, 3, 4]) expect(kept(adapt(day(number, { block }), { place })).map(nameOf)).not.toContain('Hyperextensions With No Hyperextension Bench')
+      }
+    }
+  })
+
+  /** Një stërvitje me ushtrime të bibliotekës, si një program i ndërtuar. */
+  const custom = (items: { id: string; sets?: number; group?: number }[]) => {
+    const found = items.map(({ id }) => library.find((item) => item.id === id)!)
+    const slots = items.map(({ id, sets = 3, group }, index): AdaptSlot => ({ ...day(1)[0], slotId: `s${index}`, position: index, exerciseId: id, sets, restSeconds: 90, supersetGroup: group, done: 0 }))
+    const records = Object.fromEntries(found.map((item): [string, AdaptExercise] => [item.id, { name: item.name, libraryId: item.id, equipment: item.equipment, tracking: 'weight_reps', primary: [] }]))
+    return (options: Partial<AdaptOptions>, extra: { homeProfile?: boolean; refused?: string[] } = {}) => adaptWorkout({ slots, exercises: records, library, options: { ...none, ...options }, ...extra })
+  }
+  const swaps = (result: ReturnType<typeof adaptWorkout>) => result.slots.map((slot) => slot.swap?.id ?? null)
+
+  it('shpatullat sipas pjesës: tërheqja te fytyra bëhet fluturim i pasmë, anësorja mbetet anësore, e para e para', () => {
+    expect(swaps(custom([{ id: 'Face_Pull' }])({ place: 'home' }))).toEqual(['Reverse_Flyes'])
+    expect(swaps(custom([{ id: 'Seated_Dumbbell_Press' }, { id: 'Cable_Seated_Lateral_Raise' }])({ place: 'home' }))).toEqual([null, 'Side_Lateral_Raise'])
+    expect(swaps(custom([{ id: 'Barbell_Shoulder_Press' }])({ place: 'home' }))).toEqual(['Dumbbell_Shoulder_Press'])
+    const third = kept(adapt(day(3), { place: 'home' })).map(nameOf)
+    expect(third).toContain('Front Two-Dumbbell Raise')
+    expect(third).toContain('Reverse Flyes')
+  })
+
+  it('koha: kur i pari i një superset-i hiqet, i dyti shkurtohet si të tjerët', () => {
+    // Dita e sipërme e shabllonit "Upper/Lower" në shtëpi, me bërrylin që dhemb.
+    const session = custom([{ id: 'Barbell_Shoulder_Press', sets: 4 }, { id: 'Bent_Over_Barbell_Row', sets: 4 }, { id: 'Dumbbell_Bench_Press' }, { id: 'One-Arm_Dumbbell_Row' }, { id: 'Triceps_Pushdown', group: 1 }, { id: 'Hammer_Curls', group: 1 }])
+    const result = session({ place: 'home', avoid: ['elbow'], minutes: 20 })
+    const sets = new Map(result.slots.map((slot) => [slot.exerciseId, slot.sets]))
+    expect(sets.get('Triceps_Pushdown')).toBe(0)
+    expect(sets.get('Bent_Over_Barbell_Row')).toBeGreaterThan(0)
+    expect(sets.get('Hammer_Curls')).toBeLessThan(3)
+    expect(result.minutesAfter).toBeLessThanOrEqual(20)
+  })
+
+  it('në shtëpi do të thotë dumbbell dhe stol: brezi nuk mbetet', () => {
+    const result = adapt(day(2, { week: 4 }), { place: 'home' })
+    for (const slot of kept(result)) expect(['dumbbell', 'bodyweight']).toContain(slot.swap?.equipment ?? exercises[slot.exerciseId].equipment)
+  })
+
+  it('një ushtrim i refuzuar sot nuk kthehet si zëvendësim', () => {
+    const session = custom([{ id: 'Bent_Over_Barbell_Row' }])
+    expect(swaps(session({ place: 'home' }))).toEqual(['One-Arm_Dumbbell_Row'])
+    expect(swaps(session({ place: 'home' }, { refused: ['One-Arm Dumbbell Row'] }))).toEqual(['Dumbbell_Incline_Row'])
+  })
+
+  it('kush stërvitet në shtëpi nuk merr kurrë një makinë; një ushtrim me kohë hiqet, nuk ndërrohet', () => {
+    const session = custom([{ id: 'Barbell_Full_Squat' }])
+    expect(session({ avoid: ['back'] }).slots[0].swap?.equipment).toBe('machine')
+    expect(session({ avoid: ['back'] }, { homeProfile: true }).slots[0].swap?.equipment).toBe('dumbbell')
+    const plank = { ...day(1)[0], exerciseId: 'Side Plank', target: { kind: 'timed' as const, seconds: 60 } }
+    expect(adapt([plank], { avoid: ['shoulder'] }).slots[0]).toMatchObject({ swap: null, sets: 0, reason: 'joint' })
   })
 
   it('ushtrimi i nisur nuk ndërrohet: mbyllet me setet e bëra', () => {

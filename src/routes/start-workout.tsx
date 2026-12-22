@@ -33,9 +33,21 @@ export function useStartWorkout() {
   // Sot ka dy nisës (karta e javës së parë dhe karta e stërvitjes): fletën e tregon vetëm ai që u prek, që pas
   // përgjigjes të bëhet puna e tij dhe të mos dalin dy fletë njëra mbi tjetrën.
   const [mine, setMine] = useState(false)
-  const asking = mine && params.get(SHEET_PARAM) === '1'
+  const shown = params.get(SHEET_PARAM) === '1'
+  const asking = mine && shown
   /** Puna pas nisjes ("Fillo kështu", V181), që mbetet edhe kur del më parë fleta e njoftimeve. */
   const prepare = useRef<Prepare | null>(null)
+  // Një fletë e mbyllur me butonin mbrapa e lë nisësin si në fillim, që i dyti i ekranit të mos e nxjerrë edhe atë.
+  useEffect(() => {
+    if (shown) return
+    setMine(false)
+    prepare.current = null
+  }, [shown])
+  /** A ka ende një fletë te adresa: mbyllja gjatë fillimit e ndryshon atë që duhet zëvendësuar. */
+  const sheetOpen = useRef(false)
+  useEffect(() => {
+    sheetOpen.current = params.size > 0
+  }, [params])
 
   useEffect(() => {
     if (!busy) return
@@ -51,9 +63,10 @@ export function useStartWorkout() {
     // kontrolli i lejeve vazhdon në sfond: seanca nuk pret plugin-in native.
     if (allow && asked) await prepareRestNotifications()
     else if (allow) void prepareRestNotifications()
+    const then = prepare.current
     await startWorkout(store)
-    await prepare.current?.()
-    navigate('/seanca', { replace: asking || prepare.current !== null })
+    await then?.()
+    navigate('/seanca', { replace: (asking || then !== null) && sheetOpen.current })
   }
 
   /**
