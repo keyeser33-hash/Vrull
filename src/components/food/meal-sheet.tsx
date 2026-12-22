@@ -80,7 +80,7 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
         : t('food.quick.empty')
   // Tre veprimet e vaktit të ngrënë në një rresht; në 390 px hyjnë në të dyja gjuhët, dhe kalojnë poshtë me shkrim të madh.
   const doneAction = 'px-2 font-text text-sm font-semibold normal-case tracking-normal'
-  const action = 'h-16 min-w-0 flex-col gap-1 px-1 font-text text-[13px] leading-none font-semibold normal-case tracking-normal'
+  const action = 'h-16 min-w-0 flex-col gap-1 px-1 text-center font-text text-[13px] leading-[1.1] font-semibold whitespace-normal normal-case tracking-normal'
   const logLast = () => run(() => logPortions(store, day.date, meal.meal, last!.items))
   const lastDate = earlier ? new Date(`${last.date}T12:00:00`) : null
   const grid: { key: string; icon: IconName; text: string; disabled?: boolean; onClick?: () => void; to?: string }[] = [
