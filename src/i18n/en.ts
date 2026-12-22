@@ -125,6 +125,7 @@ const base: TranslationOf<typeof sqBase> = {
   'auth.offline': 'Signing in needs the internet. Connect and try again.',
   'auth.serverDown': 'The server is not responding. Try again shortly.',
   'auth.failed': 'Signing in did not work. Try again.',
+  'auth.otherAccount': 'This is a different account. The phone holds the data of the current one: save a copy and sign out of it before signing in with this one.',
 
   'sync.syncing': 'Syncing',
   'sync.never': 'Not synced yet',
@@ -132,7 +133,7 @@ const base: TranslationOf<typeof sqBase> = {
   'sync.minutesAgo': '{minutes} min ago',
   'sync.hoursAgo': { one: '{count} hour ago', other: '{count} hours ago' },
   'sync.on': 'on {date} at {time}',
-  'sync.signedOut': 'Sign in so that your data is also saved in Supabase.',
+  'sync.signedOut': 'Your data is on the phone. Sign in so that it is also saved on the server.',
   'sync.rejected': {
     one: '{count} change was not accepted by the server. It stays on the phone.',
     other: '{count} changes were not accepted by the server. They stay on the phone.',
@@ -143,7 +144,12 @@ const base: TranslationOf<typeof sqBase> = {
   'sync.okTitle': 'Synced',
   'sync.offlineDetail': 'Changes are saved on the phone and sent when the connection is back.',
   'sync.errorTitle': 'Not synced',
-  'sync.signedOutTitle': 'No account',
+  'sync.signedOutTitle': 'Sign in again',
+  'sync.unreachableTitle': 'The server is not responding',
+  'sync.unreachableDetail': 'Vrull works with the data on the phone; changes are sent when the server is back.',
+  'sync.lastOk': 'Last synced {when}.',
+  'sync.signIn': 'Sign in',
+  'sync.signInText': 'With the same account as on this phone. The data on the phone stays.',
 
   'settings.title': 'Settings',
   'settings.profile': 'Profile',
@@ -183,6 +189,7 @@ const base: TranslationOf<typeof sqBase> = {
   'settings.signOutNote': 'Signing out does not delete the data on the phone.',
   'settings.signOutText': 'Your data stays on the phone. Signing in again needs the internet.',
   'settings.signOutPending': 'Changes waiting to be sent go out after you sign in.',
+  'settings.signOutNoServer': 'The server is not responding right now. If you sign out, you can get back in only when it returns, or with a saved copy.',
   'settings.backToSettings': 'Back to Settings',
 
   'profile.weight': 'Weight',

@@ -10,7 +10,8 @@ const auth = vi.hoisted(() => ({
 const friendsRemote = vi.hoisted(() => ({
   redeem: vi.fn(async (_request: { code: string; email: string; password: string; name: string }) => ({ ok: true }) as { ok: true } | { ok: false; problem: string }),
 }))
-vi.mock('@/data/app-data', () => ({ auth, friendsRemote }))
+const update = vi.hoisted(() => ({ state: { status: 'idle' } as unknown }))
+vi.mock('@/data/app-data', () => ({ auth, friendsRemote, useAppUpdate: () => update.state, updater: { check: vi.fn(), update: vi.fn(), allowInstall: vi.fn() } }))
 
 function renderLogin(entry = '/hyrja') {
   render(
@@ -26,6 +27,7 @@ describe('hyrja', () => {
   beforeEach(() => {
     auth.signIn.mockClear()
     window.localStorage.clear()
+    update.state = { status: 'idle' }
     phone = ['sq-AL']
     vi.spyOn(navigator, 'languages', 'get').mockImplementation(() => phone)
   })
@@ -50,6 +52,15 @@ describe('hyrja', () => {
     renderLogin()
     expect(screen.queryByRole('button', { name: /kod ftese/i })).not.toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/supabase|training hub/i)
+  })
+
+  it('një version i ri i app-it del edhe këtu, që një hyrje e bllokuar të ndreqet (V164)', async () => {
+    renderLogin()
+    expect(screen.queryByText('Versioni 0.54.1 është gati')).not.toBeInTheDocument()
+    update.state = { status: 'available', release: { version: '0.54.1', apk: 'TrainingHub-0.54.1.apk', sha256: 'a'.repeat(64), bytes: 37_748_736, notes: ['Hyrja u ndreq'], publishedAt: '2026-12-23T10:00:00Z' } }
+    renderLogin()
+    await userEvent.click(screen.getByRole('button', { name: /Versioni 0\.54\.1/ }))
+    expect(screen.getByRole('dialog', { name: /0\.54\.1/ })).toHaveTextContent('Hyrja u ndreq')
   })
 
   it('"Hyr" aktivizohet kur të dyja fushat kanë tekst', async () => {

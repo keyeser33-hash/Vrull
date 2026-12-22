@@ -26,13 +26,17 @@ export function syncSummary(status: SyncStatus, now: Date = new Date(), i18n: I1
   if (status.syncing) return { tone: 'muted', title: t('sync.syncing'), detail: null }
   const last = status.last
   if (!last) return { tone: 'muted', title: t('sync.never'), detail: null }
+  /** "I sinkronizuar për herë të fundit para 3 orësh.", kur dihet: thotë sa e vjetër është kopja te serveri. */
+  const withLastOk = (text: string) => (last.okAt ? `${text} ${t('sync.lastOk', { when: relative(new Date(last.okAt), now, i18n) })}` : text)
   switch (last.status) {
     case 'ok':
       return { tone: 'success', title: t('sync.okTitle'), detail: relative(new Date(last.at), now, i18n) }
     case 'offline':
-      return { tone: 'muted', title: t('shell.offline'), detail: t('sync.offlineDetail') }
+      return { tone: 'muted', title: t('shell.offline'), detail: withLastOk(t('sync.offlineDetail')) }
+    case 'unreachable':
+      return { tone: 'muted', title: t('sync.unreachableTitle'), detail: withLastOk(t('sync.unreachableDetail')) }
     case 'signed_out':
-      return { tone: 'muted', title: t('sync.signedOutTitle'), detail: t('sync.signedOut') }
+      return { tone: 'muted', title: t('sync.signedOutTitle'), detail: withLastOk(t('sync.signedOut')) }
     case 'error':
       return { tone: 'danger', title: t('sync.errorTitle'), detail: last.rejected > 0 ? t('sync.rejected', { count: last.rejected }) : t('sync.failed') }
   }

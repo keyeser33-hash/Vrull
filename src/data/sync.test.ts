@@ -1,4 +1,5 @@
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
+import type { SessionState } from './auth'
 import { createDatabase, type LocalDatabase } from './db'
 import { createLocalStore, type LocalStore } from './store'
 import { createSync } from './sync'
@@ -14,7 +15,7 @@ interface Device {
 }
 
 // Një "telefon": baza e vet lokale, ora e vet, i njëjti server.
-function device(remote: FakeRemote, options: { userId?: string | null; pageSize?: number } = {}): Device {
+function device(remote: FakeRemote, options: { userId?: string | null; pageSize?: number; session?: () => Promise<SessionState> } = {}): Device {
   const db = createDatabase(`sync-${crypto.randomUUID()}`)
   let clock = Date.parse('2026-11-30T08:00:00.000Z')
   const now = () => new Date(clock)
@@ -22,7 +23,7 @@ function device(remote: FakeRemote, options: { userId?: string | null; pageSize?
   return {
     db,
     store: createLocalStore(db, { userId, now }),
-    sync: createSync({ db, remote, userId, now, pageSize: options.pageSize ?? 200 }),
+    sync: createSync({ db, remote, userId, now, pageSize: options.pageSize ?? 200, session: options.session }),
     tick: (ms = 1000) => {
       clock += ms
     },
@@ -57,6 +58,32 @@ describe('sinkronizimi', () => {
     expect(local?.server_updated_at).toBe(remote.rows('body_measurements')[0].server_updated_at)
   })
 
+  it('pa sesion me serverin asnjë kërkesë nuk niset dhe asnjë rresht nuk refuzohet (V163)', async () => {
+    let session: SessionState = 'live'
+    const phone = device(remote, { session: async () => session })
+    await phone.store.put('body_measurements', { date: '2026-11-30', weight_kg: 80 })
+    await phone.sync.run()
+    const okAt = '2026-11-30T08:00:00.000Z'
+    const pull = vi.spyOn(remote, 'pull')
+    const upsert = vi.spyOn(remote, 'upsert')
+    const row = await phone.store.put('body_measurements', { date: '2026-12-01', weight_kg: 81 })
+    phone.tick(60_000)
+
+    session = 'none'
+    expect(await phone.sync.run()).toMatchObject({ status: 'signed_out', okAt })
+    session = 'unreachable'
+    expect(await phone.sync.run()).toMatchObject({ status: 'unreachable', okAt })
+    expect(await phone.sync.lastResult()).toMatchObject({ status: 'unreachable', okAt })
+    expect(pull).not.toHaveBeenCalled()
+    expect(upsert).not.toHaveBeenCalled()
+    expect((await phone.db.body_measurements.get(row.id))?._dirty).toBe(PENDING)
+    expect(await phone.sync.pulledFor()).toBe(USER)
+
+    session = 'live'
+    expect(await phone.sync.run()).toMatchObject({ status: 'ok', pushed: 1 })
+    expect(await phone.sync.lastResult()).not.toHaveProperty('okAt')
+  })
+
   it('nuk dërgon kurrë fushat lokale', async () => {
     const phone = device(remote)
     await phone.store.put('foods', { source: 'custom', name: 'Vezë', kcal: 143, protein_g: 12.6, carbs_g: 0.7, fat_g: 9.5 })
@@ -77,7 +104,7 @@ describe('sinkronizimi', () => {
     })
     remote.offline = true
 
-    expect(await phone.sync.run()).toMatchObject({ status: 'offline', pushed: 0 })
+    expect(await phone.sync.run()).toMatchObject({ status: 'unreachable', pushed: 0 })
     expect((await phone.db.set_logs.get(set.id))?._dirty).toBe(PENDING)
 
     remote.offline = false

@@ -1,5 +1,6 @@
 import type { LocalDatabase } from './db'
 import { allChanged, mergeServerRow, nextTimestamp, trackChanges } from './field-merge'
+import type { SessionState } from './auth'
 import { isUniqueTable, UNIQUE_FOREIGN_KEYS, uniqueKey, type UniqueTable } from './natural-keys'
 import { CLEAN, INDEXES, type LocalRow, PENDING, REJECTED, type Row, TABLES, type TableName } from './tables'
 
@@ -46,7 +47,11 @@ export class RemoteError extends Error {
   }
 }
 
-export type SyncStatus = 'ok' | 'offline' | 'signed_out' | 'error'
+/**
+ * `offline`: telefoni pa rrjet (e thotë planifikuesi); `unreachable`: ka rrjet, por serveri nuk përgjigjet (p.sh. projekti i
+ * ndalur); `signed_out`: sesioni ka mbaruar dhe duhet hyrë përsëri (V163).
+ */
+export type SyncStatus = 'ok' | 'offline' | 'unreachable' | 'signed_out' | 'error'
 
 export interface SyncResult {
   status: SyncStatus
@@ -55,12 +60,16 @@ export interface SyncResult {
   pulled: number
   rejected: number
   error?: string
+  /** Sinkronizimi i fundit i suksesshëm në këtë telefon, kur ky nuk ishte i tillë. */
+  okAt?: string
 }
 
 export interface SyncOptions {
   db: LocalDatabase
   remote: Remote
   userId: () => string | null
+  /** Sesioni me serverin para çdo sinkronizimi (V163); pa të asnjë kërkesë nuk niset. Mungon te provat pa hyrje. */
+  session?: () => Promise<SessionState>
   now?: () => Date
   pageSize?: number
   pullLagMs?: number
@@ -302,8 +311,21 @@ export function createSync(options: SyncOptions) {
     return pulled
   }
 
+  /** Ruan rezultatin e fundit bashkë me kohën e fundit të suksesshme (V163). */
+  async function save(result: SyncResult): Promise<SyncResult> {
+    const before = (await db._meta.get(LAST_RESULT_KEY))?.value as SyncResult | undefined
+    const okAt = before?.status === 'ok' ? before.at : before?.okAt
+    const value = result.status !== 'ok' && okAt ? { ...result, okAt } : result
+    await db._meta.put({ key: LAST_RESULT_KEY, value })
+    return value
+  }
+
   async function runOnce(): Promise<SyncResult> {
     const result: SyncResult = { status: 'ok', at: now().toISOString(), pushed: 0, pulled: 0, rejected: 0 }
+    if (!options.userId()) return { ...result, status: 'signed_out' }
+    const session = options.session ? await options.session() : 'live'
+    if (session !== 'live') return save({ ...result, status: session === 'unreachable' ? 'unreachable' : 'signed_out' })
+    // Dalja gjatë kontrollit: rreshtat nuk i përkasin më askujt të hyrë.
     if (!options.userId()) return { ...result, status: 'signed_out' }
     try {
       // Marrja nuk ka varësi mes tabelave: kërkesat shkojnë paralelisht, 5 njëkohësisht.
@@ -320,11 +342,10 @@ export function createSync(options: SyncOptions) {
         result.error = `${result.rejected} ndryshime u refuzuan nga serveri`
       }
     } catch (error) {
-      result.status = error instanceof NetworkError ? 'offline' : 'error'
+      result.status = error instanceof NetworkError ? 'unreachable' : 'error'
       result.error = error instanceof Error ? error.message : String(error)
     }
-    await db._meta.put({ key: LAST_RESULT_KEY, value: result })
-    return result
+    return save(result)
   }
 
   return {
@@ -338,6 +359,10 @@ export function createSync(options: SyncOptions) {
     /** Për kë janë marrë të dhënat të paktën një herë (null kur kurrë). */
     async pulledFor(): Promise<string | null> {
       return ((await db._meta.get(PULLED_KEY))?.value as string | undefined) ?? null
+    },
+    /** Të dhënat e telefonit janë të plota për këtë përdorues pa server (rikthimi nga një kopje, V166). */
+    async markPulled(userId: string): Promise<void> {
+      await db._meta.bulkPut([{ key: PULLED_KEY, value: userId }, ...tables.map((table) => ({ key: tablePulledKey(table), value: userId }))])
     },
     async lastResult(): Promise<SyncResult | undefined> {
       return (await db._meta.get(LAST_RESULT_KEY))?.value as SyncResult | undefined

@@ -29,7 +29,7 @@ export interface AccountRemote {
   checkDeleteMyAccount(): Promise<void>
 }
 
-export type DeleteAccountResult = { ok: true } | { ok: false; error: 'offline' | 'admin' | 'failed' }
+export type DeleteAccountResult = { ok: true } | { ok: false; error: 'offline' | 'signed_out' | 'admin' | 'failed' }
 
 const PAGE = 100
 

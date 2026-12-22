@@ -1,6 +1,6 @@
 import { decidePhase, type PhaseInput } from './phase'
 
-const base: PhaseInput = { auth: 'signed_in', onboarded: false, pulled: false, syncing: false, lastStatus: undefined }
+const base: PhaseInput = { auth: 'signed_in', live: true, onboarded: false, pulled: false, syncing: false, lastStatus: undefined }
 
 describe('faza e app-it', () => {
   it('pret sesionin dhe leximin lokal para se të vendosë', () => {
@@ -24,6 +24,14 @@ describe('faza e app-it', () => {
     expect(decidePhase({ ...base, lastStatus: 'offline' })).toBe('fetch_failed')
     expect(decidePhase({ ...base, lastStatus: 'error' })).toBe('fetch_failed')
     expect(decidePhase({ ...base, lastStatus: 'offline', syncing: true })).toBe('fetching')
+    expect(decidePhase({ ...base, lastStatus: 'unreachable' })).toBe('fetch_failed')
+  })
+
+  it('pa sesion me serverin (V162): me profil në telefon hapet; pa të dhëna, marrja e thotë që dështoi', () => {
+    expect(decidePhase({ ...base, live: false, onboarded: true, lastStatus: 'signed_out' })).toBe('ready')
+    expect(decidePhase({ ...base, live: false, onboarded: true, lastStatus: undefined })).toBe('ready')
+    expect(decidePhase({ ...base, live: false, lastStatus: 'signed_out' })).toBe('fetch_failed')
+    expect(decidePhase({ ...base, live: false, lastStatus: undefined })).toBe('fetching')
   })
 
   it('pasi të dhënat janë marrë dhe profili mungon: hapat', () => {

@@ -7,8 +7,22 @@ import { createClient } from '@supabase/supabase-js'
 export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || 'https://hxwkyhfqcadtipkpopnq.supabase.co'
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ifgYyLvgDITa1NZo_lCVZw_SVLHlwv1'
 
+/** Çelësi i sesionit te localStorage: ai që supabase-js përdor vetë, i shkruar këtu që `auth.ts` ta lexojë pa rrjet (V162). */
+export const SUPABASE_SESSION_KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`
+
+/**
+ * Statusi 540 (projekti i ndalur) i jepet bibliotekës si 503 (V162): 540 nuk është te gabimet kalimtare të auth-js, ndaj ajo
+ * do ta fshinte tokenin e rifreskimit dhe hyrja do të duhej përsëri kur projekti të kthehet.
+ */
+export async function fetchWithPause(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const response = await globalThis.fetch(input, init)
+  return response.status === 540 ? new Response(await response.text(), { status: 503, headers: { 'content-type': response.headers.get('content-type') ?? 'text/plain' } }) : response
+}
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  global: { fetch: fetchWithPause },
   auth: {
+    storageKey: SUPABASE_SESSION_KEY,
     // Sesioni ruhet në telefon: pas hyrjes së parë app-i punon edhe pa internet.
     persistSession: true,
     autoRefreshToken: true,

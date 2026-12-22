@@ -184,7 +184,7 @@ function DeleteSheet({ admin, onExport, onClose }: { admin: boolean; onExport: (
   const fieldId = useId()
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<'failed' | 'offline' | 'admin' | null>(null)
+  const [error, setError] = useState<'failed' | 'offline' | 'signed_out' | 'admin' | null>(null)
   const word = t('account.delete.word')
   // Fjala krahasohet pa dallim shkronjash; etiketa e tregon fjalën ashtu si në katalog.
   const ready = typed.trim().toLocaleLowerCase() === word.toLocaleLowerCase() && online && !admin && !busy
@@ -200,7 +200,7 @@ function DeleteSheet({ admin, onExport, onClose }: { admin: boolean; onExport: (
     }
   }
 
-  const note = admin ? t('account.delete.admin') : !online ? t('account.delete.offline') : error === 'failed' ? t('account.delete.failed') : null
+  const note = admin ? t('account.delete.admin') : !online ? t('account.delete.offline') : error === 'signed_out' ? t('account.delete.signInFirst') : error ? t('account.delete.failed') : null
   return (
     <Sheet
       title={t('account.delete.title')}

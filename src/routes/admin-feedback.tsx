@@ -74,7 +74,7 @@ export function AdminFeedbackPage() {
   )
 }
 
-const SYNC_STATUS = ['ok', 'error', 'offline', 'signed_out'] as const
+const SYNC_STATUS = ['ok', 'error', 'offline', 'unreachable', 'signed_out'] as const
 
 function FeedbackCard({ item, onRead }: { item: FeedbackItem; onRead: () => void }) {
   const { t, fmt } = useI18n()

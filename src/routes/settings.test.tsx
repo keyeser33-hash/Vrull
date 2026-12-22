@@ -13,6 +13,7 @@ const data = vi.hoisted(() => ({
   admin: false,
   store: null as unknown as LocalStore,
   signOut: vi.fn(async () => undefined),
+  signIn: vi.fn(async (_email: string, _password: string) => ({ ok: true }) as { ok: true } | { ok: false; message: string }),
   syncNow: vi.fn(async () => undefined),
   check: vi.fn(async () => undefined),
   update: { status: 'idle' } as UpdateState,
@@ -29,8 +30,8 @@ vi.mock('@/data/app-data', async () => {
   return {
     db,
     store,
-    auth: { signOut: data.signOut },
-    useAuth: () => ({ status: 'signed_in', userId: '11111111-1111-4111-8111-111111111111', email: null, admin: data.admin }),
+    auth: { signOut: data.signOut, signIn: data.signIn },
+    useAuth: () => ({ status: 'signed_in', userId: '11111111-1111-4111-8111-111111111111', email: 'une@example.com', admin: data.admin, live: true }),
     scheduler: { syncNow: data.syncNow },
     useSyncStatus: () => data.sync,
     usePendingChanges: () => 0,
@@ -237,6 +238,43 @@ describe('cilësimet', () => {
     expect(data.signOut).not.toHaveBeenCalled()
     await user.click(within(sheet).getByRole('button', { name: 'Dil nga llogaria' }))
     expect(data.signOut).toHaveBeenCalledOnce()
+  })
+
+  it('me server që nuk përgjigjet, "Dil" thotë që nuk hyhet dot përsëri (V163)', async () => {
+    data.sync = { syncing: false, last: { status: 'unreachable', at: '2026-12-22T10:00:00.000Z', pushed: 0, pulled: 0, rejected: 0 } }
+    const user = userEvent.setup()
+    await renderSettings()
+    expect(group('Sinkronizimi')).toHaveTextContent('Serveri nuk përgjigjet')
+    expect(within(group('Sinkronizimi')).getByRole('button', { name: 'Sinkronizo tani' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Dil' }))
+    expect(screen.getByRole('dialog', { name: 'Dil nga llogaria' })).toHaveTextContent('Po dole, hyn përsëri vetëm kur ai të kthehet, ose me një kopje të ruajtur.')
+  })
+
+  it('sesioni i mbaruar: "Hyr" hap fletën me emailin e llogarisë dhe hyn pa dalë nga app-i (V163)', async () => {
+    data.sync = { syncing: false, last: { status: 'signed_out', at: '2026-12-22T10:00:00.000Z', pushed: 0, pulled: 0, rejected: 0 } }
+    const user = userEvent.setup()
+    await renderSettings()
+    const sync = group('Sinkronizimi')
+    expect(sync).toHaveTextContent('Hyr përsëri')
+    expect(within(sync).queryByRole('button', { name: 'Sinkronizo tani' })).not.toBeInTheDocument()
+    await user.click(within(sync).getByRole('button', { name: 'Hyr' }))
+    const sheet = screen.getByRole('dialog', { name: 'Hyr përsëri' })
+    expect(within(sheet).getByLabelText('Emaili')).toHaveValue('une@example.com')
+    data.signIn.mockResolvedValueOnce({ ok: false, message: 'Kjo është një llogari tjetër.' })
+    await user.type(within(sheet).getByLabelText('Fjalëkalimi'), 'sekret')
+    await user.click(within(sheet).getByRole('button', { name: 'Hyr' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Kjo është një llogari tjetër.')
+    await user.click(within(sheet).getByRole('button', { name: 'Hyr' }))
+    expect(data.signIn).toHaveBeenLastCalledWith('une@example.com', 'sekret')
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('në anglisht: serveri që nuk përgjigjet dhe hyrja përsëri', async () => {
+    data.sync = { syncing: false, last: { status: 'signed_out', at: '2026-12-22T10:00:00.000Z', pushed: 0, pulled: 0, rejected: 0 } }
+    await renderSettings()
+    act(() => language.set('en'))
+    expect(group('Sync')).toHaveTextContent('Sign in again')
+    expect(within(group('Sync')).getByRole('button', { name: 'Sign in' })).toBeEnabled()
   })
 
   it('oraret ndryshohen në një fletë me − dhe + dhe ruhen me "Ruaj"', async () => {

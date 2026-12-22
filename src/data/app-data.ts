@@ -18,7 +18,7 @@ import { settingsRow } from './settings-row'
 import { adoptSavedProfile } from './profile-card'
 import type { FeedbackRemote } from './feedback'
 import { cachedMyName, type FriendsRemote, myCardPayload, type RedeemProblem } from './friends'
-import { supabase } from './supabase'
+import { supabase, SUPABASE_SESSION_KEY } from './supabase'
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 // Pjesët e AI-së ngarkohen kur përdoren (F6): analizuesit e përgjigjeve nuk i duhen nisjes së app-it.
 import type { ImportRemote } from './pdf-import'
@@ -71,12 +71,37 @@ import { notifySessionHr, registerSessionHr, saveSessionHeart } from '@/watch/st
 
 const events = new EventTarget()
 
-export const auth = createAuth(supabase.auth)
+export const db = createDatabase()
+
+// Pronari në telefon hap app-in pa server (V162); sinkronizimi niset vetëm me sesion (V163).
+export const auth = createAuth(supabase.auth, { sessionKey: SUPABASE_SESSION_KEY, localOwner })
 const userId = () => auth.getState().userId
 
-export const db = createDatabase()
 export const store = createLocalStore(db, { userId })
-export const sync = createSync({ db, remote: createSupabaseRemote(supabase), userId })
+export const sync = createSync({ db, remote: createSupabaseRemote(supabase), userId, session: () => auth.session() })
+
+/** Pronari i të dhënave lokale me hapat e parë të mbaruar: një telefon që vjen nga 0.53 dhe e ka humbur sesionin (V162). */
+async function localOwner(): Promise<string | null> {
+  const owner = await sync.pulledFor()
+  return owner && (await db.user_settings.toArray()).some((row) => row.user_id === owner && row.deleted_at === null && Boolean(row.onboarded_at)) ? owner : null
+}
+
+/**
+ * Leximet dhe shkrimet drejt te Supabase, jashtë sinkronizimit, vetëm me sesion (V163): pa të kërkesa do të shkonte me
+ * çelësin publik, dhe një listë bosh nga serveri do të mbishkruante kopjen e telefonit.
+ */
+function withSession<Remote extends object>(remote: Remote, open: readonly (keyof Remote)[] = []): Remote {
+  const guarded = Object.entries(remote).map(([name, call]) => [
+    name,
+    open.includes(name as keyof Remote)
+      ? call
+      : async (...args: unknown[]) => {
+          if ((await auth.session()) !== 'live') throw new Error('signed_out')
+          return (call as (...args: unknown[]) => unknown)(...args)
+        },
+  ])
+  return Object.fromEntries(guarded) as Remote
+}
 
 // Telefon i përbashkët: dalja nuk fshin të dhënat, ndaj kur hyn një llogari tjetër nga pronari i tyre (`sync.pulledFor()`),
 // baza dhe kopjet e llogarisë në telefon pastrohen para sinkronizimit të parë (`adoptAccount`), pa dalë nga llogaria e re.
@@ -127,21 +152,21 @@ onTrainingSaved(async (event) => {
 
 let started = false
 
-/** Thirret një herë në nisje (main.tsx). Sesioni lexohet nga telefoni, pa rrjet. */
+/** Thirret një herë në nisje (main.tsx). Pronari lexohet nga telefoni, pa rrjet; sesioni rifreskohet në sfond. */
 export async function startData() {
   if (started) return
   started = true
   await auth.start()
   // Sesioni i ruajtur i një llogarie tjetër nga pronari i të dhënave (p.sh. app-i u mbyll pas hyrjes): pastrohen edhe pa internet.
   await adoptCurrentAccount().catch(() => {})
-  let previous = userId()
+  let previous = auth.getState()
   auth.subscribe(() => {
-    const next = userId()
+    const next = auth.getState()
+    const newUser = next.userId !== null && next.userId !== previous.userId
     // Pas hyrjes: të dhënat e një llogarie tjetër pastrohen, pastaj të dhënat ekzistuese merren menjëherë (faza "fetching").
-    if (next && next !== previous) {
-      void adoptCurrentAccount().catch(() => {})
-      void scheduler.syncNow()
-    }
+    // Sesioni që kthehet (hyrja përsëri, serveri që u kthye) e nis sinkronizimin njësoj.
+    if (newUser) void adoptCurrentAccount().catch(() => {})
+    if (newUser || (next.live && !previous.live)) void scheduler.syncNow()
     previous = next
   })
   window.addEventListener('online', () => events.dispatchEvent(new Event('online')))
@@ -269,6 +294,7 @@ export function useAppPhase() {
   const pulled = useLocalQuery(async () => (await sync.pulledFor()) === session.userId, [session.userId])
   return decidePhase({
     auth: session.status,
+    live: session.live,
     onboarded: session.userId ? onboarded : undefined,
     pulled: session.userId ? pulled : undefined,
     syncing: status.syncing,
@@ -504,9 +530,9 @@ export const photos = {
 
 /** Ngarkon fotot që presin: kur hapet app-i, kur kthehet interneti dhe kur shtohet një foto. */
 export function usePhotoUploader(ready: boolean) {
-  const { userId } = useAuth()
+  const { userId, live } = useAuth()
   useEffect(() => {
-    if (!ready || !userId) return
+    if (!ready || !userId || !live) return
     let running = false
     const upload = () => {
       if (running || !navigator.onLine) return
@@ -528,7 +554,7 @@ export function usePhotoUploader(ready: boolean) {
       window.removeEventListener('online', upload)
       void resume.then((handle) => handle.remove())
     }
-  }, [ready, userId])
+  }, [ready, userId, live])
 }
 
 /** Bucket-i privat i videove të formës (V2-E1-13, V27): çdo përdorues vetëm te dosja e tij. */
@@ -560,9 +586,9 @@ export const formVideos = {
  * dhe kur ndryshon një video (edhe pas sinkronizimit, kur një fshirje vjen nga telefoni tjetër).
  */
 export function useFormVideoUploader(ready: boolean) {
-  const { userId } = useAuth()
+  const { userId, live } = useAuth()
   useEffect(() => {
-    if (!ready || !userId) return
+    if (!ready || !userId || !live) return
     let running = false
     let again = false
     const run = () => {
@@ -597,7 +623,7 @@ export function useFormVideoUploader(ready: boolean) {
       window.removeEventListener('online', run)
       void resume.then((handle) => handle.remove())
     }
-  }, [ready, userId])
+  }, [ready, userId, live])
 }
 
 /** Çfarë krijoi çdo prekje te rikujtuesit, për "Kthe mbrapsht" dhe që asnjë të mos zbatohet dy herë. */
@@ -784,11 +810,13 @@ export function useAppUpdate(): UpdateState {
   return useSyncExternalStore(updater.subscribe, updater.getState)
 }
 
-/** Kontrollon për version të ri kur hapet app-i, kur kthehet në plan të parë dhe kur kthehet interneti. */
-export function useUpdateChecker(ready: boolean) {
-  const { userId } = useAuth()
+/**
+ * Kontrollon për version të ri kur hapet app-i, kur kthehet në plan të parë dhe kur kthehet interneti; edhe te hyrja (V164),
+ * që një version që nuk të lë të hysh të mos e mbyllë rrugën e ndreqjes.
+ */
+export function useUpdateChecker(opened: boolean) {
   useEffect(() => {
-    if (!ready || !userId || !Capacitor.isNativePlatform()) return
+    if (!opened || !Capacitor.isNativePlatform()) return
     const later = (handle: Promise<{ remove(): Promise<void> }>) => () => void handle.then((value) => value.remove())
     return watchUpdates(updater, {
       onResume: (listener) => later(App.addListener('resume', listener)),
@@ -798,7 +826,7 @@ export function useUpdateChecker(ready: boolean) {
       },
       onInstallStatus: (listener) => later(nativeUpdater.onInstallStatus(listener)),
     })
-  }, [ready, userId])
+  }, [opened])
 }
 
 /**
@@ -806,7 +834,7 @@ export function useUpdateChecker(ready: boolean) {
  * lejon leximin e kartave të grupit dhe shkrimin vetëm të kartës sime. Hyrja me kod kalon nga funksioni
  * `invite-redeem` (pa sesion).
  */
-export const friendsRemote: FriendsRemote = {
+export const friendsRemote: FriendsRemote = withSession<FriendsRemote>({
   async cards() {
     const { data, error } = await supabase.from('friend_cards').select('user_id, name, payload, updated_at')
     if (error) throw new Error(error.code ?? 'friend_cards')
@@ -881,13 +909,15 @@ export const friendsRemote: FriendsRemote = {
     const { error } = await supabase.from('friend_removed').delete().eq('user_id', userId)
     if (error) throw new Error(error.code ?? 'friend_removed')
   },
-}
+}, ['redeem'])
 
 // Llogaria (V113, V114): fshirja dhe rikthimi nga eksporti. Remote-i i fshirjes përdor Storage dhe `rpc` të Supabase.
 const accountRemote = createAccountRemote(supabase as unknown as SupabaseLike)
 
 /** Fshin llogarinë (Storage → `delete_my_account` → baza lokale → dalja); ekrani thotë gabimet me fjalë. */
-export function deleteMyAccount(): Promise<DeleteAccountResult> {
+export async function deleteMyAccount(): Promise<DeleteAccountResult> {
+  // Fshirja është te serveri: pa sesion nuk nis fare (V163).
+  if ((await auth.session()) !== 'live') return { ok: false, error: navigator.onLine ? 'signed_out' : 'offline' }
   const state = auth.getState()
   return deleteAccount(accountRemote, {
     userId: state.userId ?? '',
@@ -918,15 +948,24 @@ export async function restoreFromExport(file: ExportFile): Promise<RestoreResult
  * Të dhënat e një llogarie tjetër në telefon pastrohen më parë (ekrani e thotë para konfirmimit).
  */
 export async function openFromCopy(file: ExportFile): Promise<RestoreResult> {
-  void file
-  throw new Error('W15-A')
+  const owner = file.user_id
+  if (!owner) throw new Error('Kopja nuk e thotë llogarinë e vet')
+  if (userId()) throw new Error('App-i është i hapur: rikthimi bëhet te Cilësimet')
+  if (await adoptAccount(db, { previousOwner: await sync.pulledFor(), userId: owner })) await resetAccountPhoneState()
+  const result = await restoreExport(db, file, { userId: owner, now: () => store.now() })
+  await sync.markPulled(owner)
+  auth.openLocal(owner)
+  return result
 }
+
+/** Kopja hap një llogari tjetër nga ajo që ka të dhëna në këtë telefon (V166): ekrani e thotë para konfirmimit. */
+export const copyReplacesPhone = async (file: ExportFile) => otherOwner(await sync.pulledFor(), file.user_id)
 
 /**
  * Sugjerimet (V117): `insert` direkt kur ka internet (RLS: secili shton vetëm për veten, `user_id` vihet nga serveri);
  * lista dhe "lexuar" vetëm për adminin.
  */
-export const feedbackRemote: FeedbackRemote = {
+export const feedbackRemote: FeedbackRemote = withSession<FeedbackRemote>({
   async send(entry) {
     const { error } = await supabase.from('feedback').insert(entry)
     if (error) throw new Error(error.code ?? 'feedback')
@@ -940,4 +979,4 @@ export const feedbackRemote: FeedbackRemote = {
     const { error } = await supabase.from('feedback').update({ read_at: at }).eq('id', id)
     if (error) throw new Error(error.code ?? 'feedback')
   },
-}
+})

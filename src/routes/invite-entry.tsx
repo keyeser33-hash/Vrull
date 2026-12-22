@@ -9,7 +9,7 @@ import { cleanName, NAME_MAX, normalizeInviteCode } from '@/friends/card'
 import { useI18n } from '@/i18n/use-i18n'
 import { APP_NAME } from '@/lib/app-name'
 import { cn } from '@/lib/cn'
-import { LabelledField } from './login'
+import { LabelledField } from './sign-in-fields'
 
 // Hyrja me kod ftese (V84; bordi "Hyrja · Ftesa"): kodi, emri te miqtë, emaili dhe fjalëkalimi. Llogarinë e krijon
 // funksioni `invite-redeem`; pas tij app-i hyn me emailin dhe fjalëkalimin si zakonisht, dhe porta vazhdon te

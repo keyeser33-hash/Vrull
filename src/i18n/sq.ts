@@ -133,6 +133,7 @@ export const base = {
   'auth.offline': 'Hyrja kërkon internet. Lidhu dhe provo përsëri.',
   'auth.serverDown': 'Serveri nuk po përgjigjet. Provo përsëri pas pak.',
   'auth.failed': 'Hyrja nuk u krye. Provo përsëri.',
+  'auth.otherAccount': 'Kjo është një llogari tjetër. Telefoni ka të dhënat e llogarisë së tanishme: ruaj një kopje dhe dil prej saj para se të hysh me këtë.',
 
   // Gjendja e sinkronizimit (Cilësimet).
   'sync.syncing': 'Po sinkronizohet',
@@ -141,7 +142,7 @@ export const base = {
   'sync.minutesAgo': 'para {minutes} min',
   'sync.hoursAgo': { one: 'para {count} ore', other: 'para {count} orësh' },
   'sync.on': 'më {date}, {time}',
-  'sync.signedOut': 'Hyr në llogari që të dhënat të ruhen edhe në Supabase.',
+  'sync.signedOut': 'Të dhënat janë në telefon. Hyr që të ruhen edhe te serveri.',
   'sync.rejected': {
     one: '{count} ndryshim nuk u pranua nga serveri. Mbetet në telefon.',
     other: '{count} ndryshime nuk u pranuan nga serveri. Mbeten në telefon.',
@@ -153,7 +154,12 @@ export const base = {
   'sync.okTitle': 'I sinkronizuar',
   'sync.offlineDetail': 'Ndryshimet ruhen në telefon dhe dërgohen kur të kthehet rrjeti.',
   'sync.errorTitle': 'Nuk u sinkronizua',
-  'sync.signedOutTitle': 'Pa llogari',
+  'sync.signedOutTitle': 'Hyr përsëri',
+  'sync.unreachableTitle': 'Serveri nuk përgjigjet',
+  'sync.unreachableDetail': 'Vrull punon me të dhënat e telefonit; ndryshimet dërgohen kur serveri të kthehet.',
+  'sync.lastOk': 'I sinkronizuar për herë të fundit {when}.',
+  'sync.signIn': 'Hyr',
+  'sync.signInText': 'Me të njëjtën llogari si në këtë telefon. Të dhënat e telefonit mbeten.',
 
   // Cilësimet (bordi "Cilësimet"; seksionet e etapave të tjera mungojnë deri atëherë).
   'settings.title': 'Cilësimet',
@@ -194,6 +200,7 @@ export const base = {
   'settings.signOutNote': 'Dalja nuk fshin të dhënat në telefon.',
   'settings.signOutText': 'Të dhënat mbeten në telefon. Për të hyrë përsëri duhet internet.',
   'settings.signOutPending': 'Ndryshimet që presin dërgohen pasi të hysh.',
+  'settings.signOutNoServer': 'Serveri nuk përgjigjet tani. Po dole, hyn përsëri vetëm kur ai të kthehet, ose me një kopje të ruajtur.',
   'settings.backToSettings': 'Mbrapa te Cilësimet',
 
   // Profili te Cilësimet: fletët e peshës, ditëve dhe orareve.

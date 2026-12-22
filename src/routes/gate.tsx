@@ -31,7 +31,8 @@ export function AppGate() {
   useReminderPlanner(phase === 'ready')
   usePhotoUploader(phase === 'ready')
   useFormVideoUploader(phase === 'ready')
-  useUpdateChecker(phase === 'ready')
+  // Edhe te hyrja (V164): një version i ri duhet të arrijë edhe kur nuk hyhet dot.
+  useUpdateChecker(phase !== 'loading')
   useCatalogUpdates(phase === 'ready')
   useLanguageSync(phase === 'ready')
   useBackgroundSync(phase === 'ready')
