@@ -70,6 +70,13 @@ describe('stageReview', () => {
     expect(review.done).toBe(3)
   })
 
+  it('ndarja shkon me përqindjen që shfaqet: +1% nuk del te ato që mbetën në vend', () => {
+    // 100 → 100,7 kg: 0,7% shfaqet si +1%.
+    const review = stageReview({ sessions: [session('a', '2026-12-01'), session('b', '2026-12-08')], planned: 2, sets: [set('a', 'bench', 75, 10), set('b', 'bench', 75.525, 10)], names })!
+    expect(liftPercent(review.stronger[0])).toBe(1)
+    expect(review.same).toEqual([])
+  })
+
   it('pa asnjë seancë të mbyllur nuk ka pasqyrë', () => {
     expect(stageReview({ sessions: [session('a', '2026-12-01', { status: 'skipped' })], planned: 4, sets: [], names })).toBeNull()
   })
@@ -81,6 +88,11 @@ describe('bodyChange', () => {
   it('merr matjen më të afërt me nisjen dhe të fundit deri në mbyllje', () => {
     const points = [at('2026-10-01', 90), at('2026-11-02', 88), at('2026-11-05', 88.4), at('2026-11-20', 88.9), at('2026-12-01', 89.3), at('2026-12-20', 91)]
     expect(bodyChange(points, '2026-11-03', '2026-12-01')).toEqual({ from: at('2026-11-02', 88), to: at('2026-12-01', 89.3) })
+  })
+
+  it('kush pushoi së maturi në mes nuk merr një ndryshim për gjithë periudhën', () => {
+    expect(bodyChange([at('2026-09-06', 80), at('2026-09-22', 81)], '2026-09-06', '2026-11-28')).toBeNull()
+    expect(bodyChange([at('2026-09-06', 80), at('2026-11-21', 83)], '2026-09-06', '2026-11-28')).toEqual({ from: at('2026-09-06', 80), to: at('2026-11-21', 83) })
   })
 
   it('pa matje në nisje, ose me dy matje shumë afër, nuk thotë asgjë', () => {

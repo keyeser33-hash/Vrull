@@ -24,7 +24,7 @@ const weekKey = (phase: MapPhase, week: MapWeek) => `${phase.blockId}.${week.wee
 const OPEN = 'java'
 
 export function ProgrammeMapPage() {
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
   const [now] = useState(() => store.now())
   const map = useLocalQuery(() => programmeMap(store, now), [now])
   const [params, setParams] = useSearchParams()
@@ -62,8 +62,20 @@ export function ProgrammeMapPage() {
       ))}
       {map.pastRuns.length ? (
         <Group title={t('stage.map.runs')}>
-          {map.pastRuns.map((run) => (
-            <LinkRow key={run} to={`/programi/rezultati?xhiro=${run}`} label={t('stage.run', { run })} />
+          {map.pastRuns.map((past) => (
+            <LinkRow key={past.run} to={`/programi/rezultati?xhiro=${past.run}`} label={t('stage.run', { run: past.run })} detail={periodText(fmt, past.from, past.to, now) ?? undefined} />
+          ))}
+        </Group>
+      ) : null}
+      {map.pastProgrammes.length ? (
+        <Group title={t('stage.map.programmes')}>
+          {map.pastProgrammes.map((past) => (
+            <LinkRow
+              key={`${past.programId}.${past.run}`}
+              to={`/programi/rezultati?programi=${past.programId}&xhiro=${past.run}`}
+              label={past.programName}
+              detail={dotted([past.run > 1 ? t('stage.map.round', { run: past.run }) : null, periodText(fmt, past.from, past.to, now)])}
+            />
           ))}
         </Group>
       ) : null}

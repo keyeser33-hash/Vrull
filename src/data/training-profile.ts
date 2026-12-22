@@ -1,6 +1,5 @@
 import type { Sex } from '@/nutrition/calculator'
-import { LEVELS, PLACES, type Recommendation, recommend, TRAINING_GOALS, type TrainingProfile } from '@/program/recommend'
-import type { Level } from '@/program/templates'
+import { LEVELS, PLACES, type Recommendation, recommend, type RecommendInput, TRAINING_GOALS, type TrainingProfile } from '@/program/recommend'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 
@@ -40,16 +39,18 @@ export async function saveSex(store: LocalStore, sex: Sex) {
   await store.put('user_settings', { id: row.id, sex })
 }
 
-/**
- * Rekomandimi për përdoruesin (Programet "Për ty", Cilësimet): null pa profil stërvitjeje. `atLeast` e ngre nivelin e
- * profilit, që pas një programi mesatar të mos propozohet një për fillestarë (V185).
- */
-export async function recommendationFor(store: LocalStore, atLeast?: Level): Promise<Recommendation | null> {
+/** Ajo që duhet për të rekomanduar një program; null pa profil stërvitjeje. */
+export async function recommendInput(store: LocalStore): Promise<RecommendInput | null> {
   const row = await settingsRow(store)
   const profile = parse(row?.reminders)
   if (!row || !profile) return null
   const days = Array.isArray(row.training_days) ? row.training_days.length : 4
   const sex = row.sex === 'male' || row.sex === 'female' ? row.sex : null
-  const level = LEVELS[Math.max(LEVELS.indexOf(profile.level), atLeast ? LEVELS.indexOf(atLeast) : 0)]
-  return recommend({ ...profile, level, sex, days })
+  return { ...profile, sex, days }
+}
+
+/** Rekomandimi për përdoruesin (Programet "Për ty", Cilësimet): null pa profil stërvitjeje. */
+export async function recommendationFor(store: LocalStore): Promise<Recommendation | null> {
+  const input = await recommendInput(store)
+  return input ? recommend(input) : null
 }

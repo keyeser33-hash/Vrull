@@ -77,7 +77,9 @@ describe('Harta e programit (V183)', () => {
   it('hapet nga karta e blloqeve; java e tanishme është e hapur, një tjetër hapet me prekje dhe mbetet pas kthimit', async () => {
     const user = userEvent.setup()
     const router = await open('/programi')
-    await user.click(await screen.findByRole('link', { name: 'Harta e programit: fazat, javët dhe datat' }))
+    // "Java 2 nga 12" mbetet në emrin e lidhjes: aria-label nuk e zëvendëson.
+    expect(await screen.findByRole('link', { name: 'Harta e programit, java 2 nga 12' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('link', { name: /^Harta e programit, java/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Harta e programit' })).toBeInTheDocument()
     expect(await screen.findByText('Java 2 nga 12')).toBeInTheDocument()
     expect(screen.getByText(/mbaron rreth datës 21 janar 2027/)).toBeInTheDocument()
@@ -120,7 +122,7 @@ describe('Pasqyra e fazës (V184)', () => {
     await user.click(await screen.findByRole('link', { name: /Faza 1 u mbyll/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Faza 1' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: '3 nga 16 stërvitje të bëra' })).toBeInTheDocument()
-    expect(screen.getByText(/^Forca u rrit te 1 nga \d+ ushtrime$/)).toBeInTheDocument()
+    expect(screen.getByText('Forca u rrit te i vetmi ushtrim që krahasohet')).toBeInTheDocument()
     const strength = screen.getByRole('region', { name: 'Forca' })
     expect(within(strength).getByRole('button', { name: 'Bench Press' })).toBeInTheDocument()
     expect(within(strength).getByText(/^nga [\d,]+ në [\d,]+\skg$/)).toBeInTheDocument()
@@ -155,12 +157,27 @@ describe('Rezultati i programit (V185)', () => {
       'Beli84,0 → 84,0 cmnga 84,0 në 84,0 cm0,0',
     ])
     await user.click(await screen.findByRole('button', { name: 'Rinis nga Faza 1' }))
-    await user.click(await screen.findByRole('link', { name: 'Harta e programit: fazat, javët dhe datat' }))
-    await user.click(await screen.findByRole('link', { name: 'Rezultati i xhiros 1' }))
+    await user.click(await screen.findByRole('link', { name: /^Harta e programit, java/ }))
+    await user.click(await screen.findByRole('link', { name: /^Rezultati i xhiros 1/ }))
     expect(await screen.findByRole('group', { name: '13 nga 52 stërvitje të bëra' })).toBeInTheDocument()
     // Një xhiro e vjetër është histori: nuk ka "Pas kësaj".
     expect(screen.queryByRole('button', { name: /Rinis/ })).not.toBeInTheDocument()
   }, 120_000)
+
+  it('me një program tjetër të nisur, harta e hap rezultatin e atij të mbaruar', async () => {
+    const { startTemplate } = await import('@/data/program-start')
+    const [state] = await data.store.all('program_state')
+    await data.store.put('program_state', { id: state.id, completed_at: TODAY.toISOString() })
+    await startTemplate(data.store, 'upper_lower_4', { program: { upper_lower_4: 'Upper/Lower' }, block: {}, day: {} } as never)
+    const user = userEvent.setup()
+    await open('/programi/harta')
+    const past = await screen.findByRole('region', { name: 'Programe të mbaruara' })
+    await user.click(within(past).getByRole('link', { name: /Shortcut to Size.*25 tetor – 1 nëntor/ }))
+    expect(await screen.findByRole('group', { name: '2 nga 52 stërvitje të bëra' })).toBeInTheDocument()
+    expect(screen.getByText(/^Shortcut to Size · 25 tetor – 1 nëntor$/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Rinis/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Forca u rrit te i vetmi ushtrim që krahasohet')).toBeInTheDocument()
+  })
 
   it('programi i kapërcyer deri në fund: pa rezultat, por me "Pas kësaj" dhe dy programe që shkojnë', async () => {
     const { saveTrainingProfile } = await import('@/data/training-profile')

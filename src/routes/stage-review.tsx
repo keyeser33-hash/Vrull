@@ -36,7 +36,7 @@ export function PhaseReviewPage() {
   const period = periodText(fmt, review.first, review.last, now)
   return (
     <div className="flex flex-col gap-5">
-      <BackHeader title={programBlockName(t, review.name)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('stage.back')} fallback="/programi/harta" />
+      <BackHeader title={programBlockName(t, review.name)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('common.back')} fallback="/programi/harta" />
       <Body review={review} body={review.body} />
       {review.next ? <Next review={review} next={review.next} /> : null}
     </div>
@@ -49,20 +49,23 @@ export function ProgrammeResultPage() {
   const [now] = useState(() => store.now())
   const asked = Number(params.get('xhiro'))
   const run = Number.isInteger(asked) && asked > 0 ? asked : undefined
+  // Një program i mbaruar që nuk është më ai aktiv (harta, "Programe të mbaruara").
+  const programId = params.get('programi') ?? undefined
   const data = useLocalQuery(async () => {
-    const [result, view] = await Promise.all([programmeResult(store, run), programView(store)])
-    // Vetëm xhiroja e fundit e mbyllur ka "Pas kësaj"; një e vjetër është histori.
-    return { result, ending: view?.pointer.completed === true && (run ?? view.pointer.run) === view.pointer.run }
-  }, [run])
+    const [result, view] = await Promise.all([programmeResult(store, { programId, run }), programView(store)])
+    // Vetëm xhiroja e fundit e programit aktiv ka "Pas kësaj"; të tjerat janë histori.
+    const own = view !== null && (programId ?? view.programId) === view.programId
+    return { result, ending: own && view.pointer.completed && (run ?? view.pointer.run) === view.pointer.run }
+  }, [run, programId])
   if (!data?.result) return <Empty title={t('stage.result')} loading={data === undefined} after={data?.ending} />
   const { result, ending } = data
   const period = periodText(fmt, result.first, result.last, now)
   return (
     <div className="flex flex-col gap-5">
       <BackHeader
-        title={run ? t('stage.run', { run }) : t('stage.result')}
+        title={run && !programId ? t('stage.run', { run }) : t('stage.result')}
         subtitle={dotted([result.programName, period, result.completed ? null : t('stage.soFar')])}
-        back={t('stage.back')}
+        back={t('common.back')}
         fallback="/programi/harta"
       />
       <Body review={result} body={result.body} />
@@ -76,7 +79,7 @@ function Empty({ title, loading, after = false }: { title: string; loading: bool
   const { t } = useI18n()
   return (
     <div className="flex flex-col gap-3">
-      <BackHeader title={title} back={t('stage.back')} fallback="/programi/harta" />
+      <BackHeader title={title} back={t('common.back')} fallback="/programi/harta" />
       {loading ? null : <p className="type-body text-muted-foreground">{t('stage.none')}</p>}
       {after ? <After /> : null}
     </div>
@@ -114,7 +117,9 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
           <p className="type-body text-muted-foreground">{t('stage.noLifts')}</p>
         ) : (
           <>
-            <p className="type-title font-extrabold">{t('stage.stronger', { count: review.stronger.length, total: lifts })}</p>
+            <p className="type-title font-extrabold">
+              {lifts === 1 ? t(review.stronger.length ? 'stage.strongerOnly' : 'stage.sameOnly') : t('stage.stronger', { count: review.stronger.length, total: lifts })}
+            </p>
             <p className="type-caption text-muted-foreground">{t('stage.strongerText')}</p>
             <Lifts lifts={review.stronger} />
           </>

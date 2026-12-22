@@ -54,8 +54,6 @@ export interface StageInput {
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100
-/** Nën kaq ndryshimi është brenda gabimit të vlerësimit të 1RM-së, jo rritje. */
-const STRONGER = 0.01
 
 const bySession = (a: StageSession, b: StageSession) => a.date.localeCompare(b.date) || String(a.endedAt ?? '').localeCompare(String(b.endedAt ?? ''))
 
@@ -88,6 +86,8 @@ export function stageReview({ sessions, planned, sets, names }: StageInput): Sta
   const history = [...sets]
   const records = recordsAtTheTime(history)
   const gain = (lift: StageLift) => lift.toKg / lift.fromKg - 1
+  // Sipas përqindjes që shfaqet: një "+1%" nuk rri nën "Mbetën në vend", dhe nën 1% është brenda gabimit të vlerësimit.
+  const grew = (lift: StageLift) => liftPercent(lift) >= 1
   const lifts = liftsOf(closed, history, names).sort((a, b) => gain(b) - gain(a) || a.name.localeCompare(b.name))
   return {
     first: closed[0].date,
@@ -97,8 +97,8 @@ export function stageReview({ sessions, planned, sets, names }: StageInput): Sta
     minutes: closed.reduce((total, session) => total + (durationMinutes(session.startedAt, session.endedAt) ?? 0), 0),
     workSets: history.filter((set) => ids.has(set.sessionId) && !set.isWarmup).length,
     records: closed.reduce((total, session) => total + sessionRecords(history, session.id, records).length, 0),
-    stronger: lifts.filter((lift) => gain(lift) >= STRONGER),
-    same: lifts.filter((lift) => gain(lift) < STRONGER),
+    stronger: lifts.filter(grew),
+    same: lifts.filter((lift) => !grew(lift)),
   }
 }
 
@@ -111,7 +111,7 @@ export interface BodyPoint {
   value: number
 }
 
-/** Matja përpara nisjes vlen edhe pak ditë pas saj; ajo e fundit edhe pak ditë pas mbylljes. */
+/** Sa ditë larg nisjes ose fundit vlen ende një matje. */
 const AROUND_DAYS = 7
 /** Dy matje më afër se kaq nuk tregojnë një ndryshim. */
 const APART_DAYS = 14
@@ -120,11 +120,12 @@ const days = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:0
 
 /**
  * Matja në nisje dhe në fund të kësaj pjese: në nisje, ajo më e afërt me ditën e parë (deri 7 ditë para ose pas);
- * në fund, e fundit deri 7 ditë pas ditës së fundit. Null kur mungon njëra, ose kur janë shumë afër.
+ * në fund, më e fundit brenda 7 ditëve para ose pas ditës së fundit. Null kur mungon njëra (kush pushoi së maturi në
+ * mes nuk ka një ndryshim për gjithë periudhën), ose kur janë shumë afër.
  */
 export function bodyChange(points: readonly BodyPoint[], first: string, last: string): { from: BodyPoint; to: BodyPoint } | null {
   const near = points.filter((point) => Math.abs(days(first, point.date)) <= AROUND_DAYS)
   const from = near.sort((a, b) => Math.abs(days(first, a.date)) - Math.abs(days(first, b.date)) || a.date.localeCompare(b.date))[0]
-  const to = points.filter((point) => days(point.date, last) >= -AROUND_DAYS).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const to = points.filter((point) => Math.abs(days(point.date, last)) <= AROUND_DAYS).sort((a, b) => b.date.localeCompare(a.date))[0]
   return from && to && days(from.date, to.date) >= APART_DAYS ? { from, to } : null
 }

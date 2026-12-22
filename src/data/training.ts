@@ -847,9 +847,9 @@ export interface ProgramView {
   plan: (blockId: string, week: number, dayId: string) => SessionPlan
 }
 
-/** Programi aktiv javë pas jave, për ekranin Programi. */
-export async function programView(store: LocalStore): Promise<ProgramView | null> {
-  const loaded = await activeProgram(store)
+/** Programi javë pas jave (ai aktiv, ose `programId`): ekrani Programi, harta dhe rezultatet. */
+export async function programView(store: LocalStore, programId?: string): Promise<ProgramView | null> {
+  const loaded = await (programId ? loadProgram(store, programId) : activeProgram(store))
   if (!loaded) return null
   const sessions = await store.where('workout_sessions', 'program_id', loaded.row.id)
   const marks: SessionMark[] = sessions.map((session) => ({

@@ -1,7 +1,9 @@
 import { sampleWeek, TODAY, type TestClock } from '@/routes/programme-test-setup'
-import { templateById } from '@/program/templates'
+import { templateById, type TemplateId } from '@/program/templates'
 import { createDatabase } from './db'
 import { closedStage, nextProgrammes, phaseReview, programmeMap, programmeResult } from './programme-map'
+import type { TemplateNames } from './program-editor'
+import { startTemplate } from './program-start'
 import { createLocalStore, type LocalStore } from './store'
 import { saveSex, saveTrainingProfile } from './training-profile'
 import { activeProgram, finishWorkout, restartProgram, saveSet, skipWorkout, startWorkout, trainingSnapshot } from './training'
@@ -23,6 +25,14 @@ async function train(weightKg: number, reps: number) {
   await finishWorkout(store, sessionId)
   return sessionId
 }
+
+/** Një program i ri nga shablloni, i bërë aktiv. */
+const NAMES = {
+  program: { powerbuilding_5: 'Powerbuilding', upper_lower_4: 'Upper/Lower' },
+  block: { base: 'Bazat', strength: 'Forca', volume: 'Vëllimi', peak: 'Kulmi', deload: 'Ulja' },
+  day: { squat: 'Squat' },
+} as unknown as TemplateNames
+const start = (id: TemplateId) => startTemplate(store, id, NAMES)
 
 describe('programmeMap', () => {
   it('fazat me javët, datat e vërteta të shkuara dhe të parashikuara sipas ditëve të stërvitjes', async () => {
@@ -110,6 +120,20 @@ describe('closedStage', () => {
   })
 })
 
+describe('closedStage në fund të programit', () => {
+  it('blloku i fundit me një javë të vetme (deload): mbyllja e programit thuhet gjithsesi', async () => {
+    const programId = await start('powerbuilding_5')
+    const map = (await programmeMap(store, clock.date))!
+    expect(map.phases.at(-1)!.weeks).toHaveLength(1)
+    const total = map.phases.flatMap((phase) => phase.weeks.flatMap((week) => week.days)).length
+    for (let index = 0; index < total - 1; index++) await skipWorkout(store)
+    const last = await train(60, 5)
+    expect((await activeProgram(store))!.pointer.completed).toBe(true)
+    expect(await closedStage(store, last)).toEqual({ kind: 'programme', blockId: map.phases.at(-1)!.blockId, name: 'Powerbuilding' })
+    expect(programId).toBe(map.programId)
+  }, 60_000)
+})
+
 describe('nextProgrammes', () => {
   it('rekomandimi dhe alternativa e parë, pa programin që sapo mbaroi; pa profil asnjë', async () => {
     expect(await nextProgrammes(store)).toEqual([])
@@ -126,9 +150,39 @@ describe('nextProgrammes', () => {
     const ids = await nextProgrammes(store)
     expect(ids.map((id) => templateById(id).level)).toEqual(['intermediate', 'intermediate'])
   })
+
+  it('me tri ditë në javë rekomandimi do të ishte për fillestarë: pas një programi mesatar nuk propozohet', async () => {
+    await saveTrainingProfile(store, { level: 'intermediate', goal: 'mass', place: 'gym' })
+    await saveSex(store, 'male')
+    const [settings] = await store.all('user_settings')
+    await store.put('user_settings', { id: settings.id, training_days: [1, 3, 5] })
+    const ids = await nextProgrammes(store)
+    expect(ids).toHaveLength(2)
+    expect(ids.map((id) => templateById(id).level)).not.toContain('beginner')
+  })
 })
 
 describe('programmeResult', () => {
+  it('kur nis një program tjetër, rezultati i atij të mbaruar mbetet te harta e re', async () => {
+    const first = (await programmeMap(store, TODAY))!
+    const [state] = await store.all('program_state')
+    await store.put('program_state', { id: state.id, completed_at: TODAY.toISOString() })
+    clock.date = new Date(2026, 10, 9, 9, 0)
+    await start('upper_lower_4')
+    const map = (await programmeMap(store, clock.date))!
+    expect(map.programId).not.toBe(first.programId)
+    expect(map.pastRuns).toEqual([])
+    expect(map.pastProgrammes).toEqual([{ programId: first.programId, programName: 'Shortcut to Size', run: 1, from: '2026-10-25', to: '2026-11-01' }])
+    expect(await programmeResult(store)).toBeNull()
+    expect(await programmeResult(store, { programId: first.programId, run: 1 })).toMatchObject({ programId: first.programId, programName: 'Shortcut to Size', completed: true, done: 2 })
+    expect(await programmeResult(store, { programId: 'mungon', run: 1 })).toBeNull()
+  })
+
+  it('një program i lënë në mes nuk quhet i mbaruar', async () => {
+    await start('upper_lower_4')
+    expect((await programmeMap(store, clock.date))!.pastProgrammes).toEqual([])
+  })
+
   it('në fund: e gjithë xhiroja, me matjet në nisje dhe në fund; pas rinisjes mbetet te xhiroja e parë', async () => {
     await store.put('body_measurements', { date: '2026-10-26', weight_kg: 80, arm_left_cm: 36, arm_right_cm: 37 })
     let week = 0
@@ -154,8 +208,8 @@ describe('programmeResult', () => {
     ])
     await restartProgram(store, map.phases[1].blockId)
     expect(await programmeResult(store)).toBeNull()
-    expect((await programmeMap(store, clock.date))!.pastRuns).toEqual([1])
-    expect((await programmeResult(store, 1))!.done).toBe(13)
+    expect((await programmeMap(store, clock.date))!.pastRuns).toEqual([{ programId: map.programId, programName: 'Shortcut to Size', run: 1, from: '2026-10-25', to: '2027-01-17' }])
+    expect((await programmeResult(store, { run: 1 }))!.done).toBe(13)
     // Xhiroja e dytë nis nga Faza 1: java e teknikës nuk numërohet te plani.
     await train(70, 10)
     expect(await programmeResult(store)).toMatchObject({ run: 2, completed: false, done: 1, planned: 48 })
