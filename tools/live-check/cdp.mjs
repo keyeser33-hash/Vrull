@@ -3,8 +3,9 @@ import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 export const BASE = `http://127.0.0.1:${process.env.LIVE_PORT ?? 4173}`
 // `now` ("2026-12-22T12:10", ora e Tiranës): ora që sheh faqja nis nga aty në çdo ngarkim dhe ecën vetë; pa të, ora e vërtetë.
-export async function open({ width = 390, height = 844, now } = {}) {
-  const chrome = spawn('google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${process.env.LIVE_PROFILE ?? '/tmp/live/profile'}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+// `fakeCamera`: kamera e rreme e Chrome-it (një model që lëviz), me lejen të dhënë pa pyetur.
+export async function open({ width = 390, height = 844, now, fakeCamera = false } = {}) {
+  const chrome = spawn('google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${process.env.LIVE_PROFILE ?? '/tmp/live/profile'}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--no-sandbox', ...(fakeCamera ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const wsUrl = await new Promise((resolve, reject) => {
     let out = ''
     const t = setTimeout(() => reject(new Error('chrome')), 20000)
