@@ -1,4 +1,5 @@
 import { sampleWeek, TODAY, type TestClock } from '@/routes/programme-test-setup'
+import { templateById } from '@/program/templates'
 import { createDatabase } from './db'
 import { closedStage, nextProgrammes, phaseReview, programmeMap, programmeResult } from './programme-map'
 import { createLocalStore, type LocalStore } from './store'
@@ -117,6 +118,13 @@ describe('nextProgrammes', () => {
     const ids = await nextProgrammes(store)
     expect(ids).toHaveLength(2)
     expect(ids).not.toContain('shortcut_to_size')
+  })
+
+  it('kush u regjistrua si fillestar dhe mbaroi një program mesatar nuk kthehet te një për fillestarë', async () => {
+    await saveTrainingProfile(store, { level: 'beginner', goal: 'mass', place: 'gym' })
+    await saveSex(store, 'male')
+    const ids = await nextProgrammes(store)
+    expect(ids.map((id) => templateById(id).level)).toEqual(['intermediate', 'intermediate'])
   })
 })
 

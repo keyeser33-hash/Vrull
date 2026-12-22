@@ -2,9 +2,9 @@
 // Rreshtat i shkruan vetë kodi i app-it: faqja importon funksionet e vërteta të `src/data` (një paketë e vogël e Vite-s) dhe i thërret me
 // një orë që ecën ditë pas dite, ndaj treguesi, peshat e propozuara, objektivat dhe rekordet dalin nga vetë app-i.
 //
-//   LIVE_ROOT=… LIVE_PORT=… LIVE_PROFILE=… node tools/live-check/seed.mjs [--data 2026-12-22] [--rinis]
+//   LIVE_ROOT=… LIVE_PORT=… LIVE_PROFILE=… node tools/live-check/seed.mjs [--data 2026-12-22] [--javet 6] [--rinis]
 //
-// `--data`: dita që quhet "sot" (parazgjedhja: sot); `--rinis`: fshin të dhënat e provës që ka profili dhe nis nga e para.
+// `--data`: dita që quhet "sot" (parazgjedhja: sot); `--javet`: sa javë para saj nisi programi (13 e mbyllin të gjithin); `--rinis`: fshin të dhënat e provës që ka profili dhe nis nga e para.
 import { copyFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +17,8 @@ const PORT = (process.env.LIVE_PORT ??= '4173')
 const PROFILE = (process.env.LIVE_PROFILE ??= '/tmp/live/profile')
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined)
 const day = arg('--data') ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Tirane' }).format(new Date())
+const weeks = Number(arg('--javet') ?? 6)
+if (!Number.isInteger(weeks) || weeks < 1) throw new Error('--javet duhet një numër i plotë, si 13')
 if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(`--data duhet si 2026-12-22, jo "${day}"`)
 
 process.env.VITE_SUPABASE_URL = 'https://smoke.invalid'
@@ -33,7 +35,7 @@ export { saveSex, saveTrainingProfile } from '@/data/training-profile'
 export { savePlanBase } from '@/data/plan-base'
 export { saveFoodSetup } from '@/data/schedule-settings'
 export { ensureSupplements, setSupplementTaken, supplementList } from '@/data/supplements'
-export { finishWorkout, saveSet, sessionForNext, skipWorkout, trainingHistory, trainingSnapshot } from '@/data/training'
+export { finishWorkout, programView, saveSet, sessionForNext, skipWorkout, trainingHistory, trainingSnapshot } from '@/data/training'
 export { workoutWeights } from '@/data/week-weights'
 export { logFood, logTemplateMeal, nutritionDay } from '@/data/nutrition'
 export { saveCatalogFood } from '@/data/foods'
@@ -44,7 +46,7 @@ export { catalogFiles } from '@/catalog/files'
 `
 
 /** Ekzekutohet në faqe: `v` janë funksionet e `ENTRY`. Gjithçka shkruhet deri në orën 12:00 të ditës `day`. */
-async function fill(v, { day, restart }) {
+async function fill(v, { day, weeks, restart }) {
   if ((await indexedDB.databases()).some((info) => info.name === 'training-hub')) {
     if (!restart) throw new Error('Profili ka të dhëna; shto --rinis ose jep një LIVE_PROFILE të ri.')
     await new Promise((resolve, reject) => Object.assign(indexedDB.deleteDatabase('training-hub'), { onsuccess: resolve, onerror: reject, onblocked: reject }))
@@ -70,9 +72,9 @@ async function fill(v, { day, restart }) {
     clock.setMinutes(minutes)
   }
 
-  // E hëna gjashtë javë para javës së sotme, që javët e programit të bien me ato të kalendarit.
+  // E hëna `weeks` javë para javës së sotme, që javët e programit të bien me ato të kalendarit.
   const today = new Date(`${day}T12:00:00`)
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7) - 42)
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7) - 7 * weeks)
   const last = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - start) / 86_400_000)
 
   // Hapat e parë, si `routes/onboarding.tsx` me "Të miat" dhe Shortcut to Size.
@@ -205,7 +207,7 @@ async function fill(v, { day, restart }) {
       setClock(offset, 13 * 60 + 5)
       await v.setSupplementTaken(store, { date, supplementId: creatine.id, meal: creatine.timing[0] }, true)
     }
-    if (!TRAINING_DAYS.includes(dateOf(offset).getDay() || 7)) continue
+    if (!TRAINING_DAYS.includes(dateOf(offset).getDay() || 7) || (await v.programView(store)).pointer.completed) continue
     if (offset === SKIPPED) {
       setClock(offset, 21 * 60)
       await v.skipWorkout(store)
@@ -230,7 +232,7 @@ async function fill(v, { day, restart }) {
   const summary = {
     start: iso(start),
     today: day,
-    next: `${plan.blockName} · Java ${plan.week} · ${plan.dayName}`,
+    next: (await v.programView(store)).pointer.completed ? 'programi u përfundua' : `${plan.blockName} · Java ${plan.week} · ${plan.dayName}`,
     sessions: sessions.filter((row) => row.status === 'completed').length,
     skipped: sessions.filter((row) => row.status === 'skipped').length,
     sets: sets.length,
@@ -271,7 +273,7 @@ try {
   let summary
   try {
     await b.go('/seed/index.html')
-    summary = await b.evaluate(`(async () => (${fill})(await import('/seed/seed.js'), ${JSON.stringify({ day, restart: process.argv.includes('--rinis') })}))()`)
+    summary = await b.evaluate(`(async () => (${fill})(await import('/seed/seed.js'), ${JSON.stringify({ day, weeks, restart: process.argv.includes('--rinis') })}))()`)
   } finally {
     await b.close()
     await b.sleep(1500)

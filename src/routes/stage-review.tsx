@@ -100,6 +100,8 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
   const hours = review.minutes >= 60
   const time = hours ? Math.round(review.minutes / 60) : review.minutes
   const lifts = review.stronger.length + review.same.length
+  const has = (...keys: BodyLine['key'][]) => body.some((line) => keys.includes(line.key))
+  const notes = [has('weight') && t('stage.bodyWeight'), has('arm', 'thigh') && t('stage.bodySides')].filter(Boolean)
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
@@ -132,7 +134,7 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
                 <BodyRow key={line.key} line={line} />
               ))}
             </ul>
-            {body.some((line) => line.key !== 'chest' && line.key !== 'waist') ? <p className="type-caption text-muted-foreground">{t('stage.bodyText')}</p> : null}
+            {notes.length ? <p className="type-caption text-muted-foreground">{notes.join(' ')}</p> : null}
           </>
         ) : (
           <>
@@ -153,7 +155,9 @@ function Lifts({ lifts }: { lifts: StageLift[] }) {
   const navigate = useNavigate()
   const [all, setAll] = useState(false)
   if (!lifts.length) return null
-  const shown = all ? lifts : lifts.slice(0, LIFTS)
+  // Një buton për një rresht të vetëm zë po aq vend sa rreshti.
+  const folds = lifts.length > LIFTS + 1
+  const shown = all || !folds ? lifts : lifts.slice(0, LIFTS)
   return (
     <div className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
       <ul>
@@ -171,8 +175,8 @@ function Lifts({ lifts }: { lifts: StageLift[] }) {
           )
         })}
       </ul>
-      {lifts.length > LIFTS ? (
-        <Button variant="ghost" className="min-h-touch w-full border-t border-border" aria-expanded={all} onClick={() => setAll(!all)}>
+      {folds ? (
+        <Button variant="ghost" className="-mx-3.5 min-h-touch rounded-none border-t border-border" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? t('stage.fewer') : t('stage.all', { count: lifts.length })}
         </Button>
       ) : null}

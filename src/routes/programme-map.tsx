@@ -11,6 +11,7 @@ import { programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
+import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { summaryText } from './history-format'
 import { dayShort, dotted, periodText, weekShort } from './programme-format'
 
@@ -109,7 +110,7 @@ function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; ope
       </div>
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
         {phase.weeks.map((week) => (
-          <Week key={week.week} phase={phase} week={week} now={now} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
+          <Week key={week.week} phase={phase} week={week} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
         ))}
         {phase.hasReview ? <LinkRow to={`/programi/faza/${phase.blockId}`} label={t(phase.state === 'done' ? 'stage.review' : 'stage.reviewSoFar')} detail={t('stage.reviewText')} /> : null}
       </div>
@@ -117,12 +118,13 @@ function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; ope
   )
 }
 
-function Week({ phase, week, now, open, onToggle }: { phase: MapPhase; week: MapWeek; now: Date; open: boolean; onToggle: () => void }) {
+function Week({ phase, week, open, onToggle }: { phase: MapPhase; week: MapWeek; open: boolean; onToggle: () => void }) {
   const { t, fmt, lang } = useI18n()
-  const name = weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week })
+  const name = isTechniqueBlock(phase.name) ? t('stage.map.techniqueWeek') : weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week })
   const range = week.target.main
   const reps = range ? t('stage.map.reps', { range: range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}` }) : null
-  const detail = dotted([reps, periodText(fmt, week.from, week.to, now)])
+  // Viti është te titulli i fazës; te çdo javë do të ishte vetëm zhurmë.
+  const detail = dotted([reps, periodText(fmt, week.from, week.to, null)])
   const done = week.days.filter((day) => day.status === 'done').length
   const spoken = [name, detail, t('stage.map.weekSpoken', { done, total: week.days.length })].filter(Boolean).join(', ')
   const id = `week-${phase.blockId}-${week.week}`
@@ -166,7 +168,7 @@ function DayDot({ day }: { day: MapDay }) {
           day.status === 'done' && 'size-3 rounded-pill bg-ember',
           day.status === 'next' && 'size-3 rounded-pill border-2 border-ember-text',
           day.status === 'skipped' && 'h-0.5 w-2.5 rounded-pill bg-muted-foreground',
-          day.status === 'upcoming' && 'size-3 rounded-pill bg-surface-2',
+          day.status === 'upcoming' && 'size-3 rounded-pill border-2 border-track',
         )}
       />
     </span>

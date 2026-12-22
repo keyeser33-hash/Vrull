@@ -2,7 +2,7 @@ import { localDate } from '@/lib/calendar'
 import { groupsOf } from '@/program/exercise-catalog'
 import type { DayStatus } from '@/program/overview'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
-import { isTemplateId, type TemplateId } from '@/program/templates'
+import { isTemplateId, templateById, type TemplateId } from '@/program/templates'
 import type { SessionPlan } from '@/program/types'
 import { targetSummary, type TargetSummary } from '@/progress/history'
 import { type MetricKey, movingAverage, type Point } from '@/progress/metrics'
@@ -292,11 +292,12 @@ export async function programmeResult(store: LocalStore, run?: number): Promise<
   }
 }
 
-/** Dy programet që i shkojnë përdoruesit pas këtij (V102), pa atë që sapo mbaroi; bosh pa profil stërvitjeje. */
+/** Dy programet që i shkojnë përdoruesit pas këtij (V102), pa atë që sapo mbaroi dhe jo nën nivelin e tij; bosh pa profil. */
 export async function nextProgrammes(store: LocalStore): Promise<TemplateId[]> {
-  const [recommendation, [settings]] = await Promise.all([recommendationFor(store), store.all('user_settings')])
-  if (!recommendation) return []
+  const [settings] = await store.all('user_settings')
   const program = settings?.active_program_id ? await store.get('programs', String(settings.active_program_id)) : undefined
   const current = isTemplateId(program?.template) ? program.template : program?.source === 'shortcut_to_size' ? 'shortcut_to_size' : null
+  const recommendation = await recommendationFor(store, current ? templateById(current).level : undefined)
+  if (!recommendation) return []
   return [recommendation.id, ...recommendation.alternatives].filter((id) => id !== current).slice(0, 2)
 }

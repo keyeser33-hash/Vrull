@@ -19,7 +19,7 @@ Një përdorues në mes të Shortcut to Size, me datat sipas ditës së sotme. S
 
 ```bash
 export LIVE_ROOT=/tmp/live-x/root LIVE_PROFILE=/tmp/live-x/profile LIVE_PORT=4187
-node tools/live-check/seed.mjs                       # sot = data e sotme; --data 2026-12-22 për një ditë tjetër
+node tools/live-check/seed.mjs                       # sot = data e sotme; --data 2026-12-22 për një ditë tjetër; --javet 13 = programi i mbyllur
 node tools/live-check/serve.mjs                      # serveri i profilit, në një proces më vete; ndale me pid-in e tij
 ```
 

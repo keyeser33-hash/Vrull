@@ -95,7 +95,7 @@ describe('Harta e programit (V183)', () => {
     await user.click(within(first).getByRole('link', { name: /^Stërvitja 1, .*Bërë/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Stërvitja 1' })).toBeInTheDocument()
     await act(() => router.navigate(-1))
-    expect(await screen.findByRole('button', { name: /^Java 1, 12–15 përsëritje/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(await screen.findByRole('region', { name: 'Faza 1' })).getByRole('button', { name: /^Java 1, 12–15 përsëritje/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('anglisht: fazat, javët dhe shënimi i parashikimit; një fazë e pabërë nuk ka pasqyrë', async () => {
@@ -154,7 +154,7 @@ describe('Rezultati i programit (V185)', () => {
       'Pesha80,0 → 82,4 kgnga 80,0 në 82,4 kg+2,4',
       'Beli84,0 → 84,0 cmnga 84,0 në 84,0 cm0,0',
     ])
-    await user.click(screen.getByRole('button', { name: 'Rinis nga Faza 1' }))
+    await user.click(await screen.findByRole('button', { name: 'Rinis nga Faza 1' }))
     await user.click(await screen.findByRole('link', { name: 'Harta e programit: fazat, javët dhe datat' }))
     await user.click(await screen.findByRole('link', { name: 'Rezultati i xhiros 1' }))
     expect(await screen.findByRole('group', { name: '13 nga 52 stërvitje të bëra' })).toBeInTheDocument()
