@@ -37,6 +37,12 @@ async function renderAt(path: string) {
   return router
 }
 
+// Para mostrës: baza është ende bosh.
+it('pa program: lidhja te programet dhe shtrirja për gjithë trupin, që nuk kërkon program (V191)', async () => {
+  await renderAt('/programi')
+  expect(await screen.findByRole('link', { name: 'Shtrirje për gjithë trupin' })).toHaveAttribute('href', '/shtrirja')
+})
+
 describe('Programi', () => {
   beforeAll(async () => {
     await import('@/data/app-data')
@@ -56,6 +62,9 @@ describe('Programi', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Shortcut to Size' })).toBeInTheDocument()
     expect(screen.getByText('Programi aktiv · Jim Stoppani')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Biblioteka e ushtrimeve' })).toHaveAttribute('href', '/programi/biblioteka')
+    // Shtrirja për gjithë trupin (V191): rreshti i fundit i faqes.
+    expect(screen.getAllByRole('link').at(-1)).toBe(screen.getByRole('link', { name: 'Shtrirje për gjithë trupin' }))
+    expect(screen.getByRole('link', { name: 'Shtrirje për gjithë trupin' })).toHaveAttribute('href', '/shtrirja')
     expect(screen.getByRole('link', { name: 'Ndrysho programin' })).toHaveAttribute('href', expect.stringMatching(/^\/programi\/editori\//))
 
     const blocks = screen.getByRole('region', { name: 'Blloqet e programit' })
@@ -95,6 +104,7 @@ describe('Programi', () => {
     act(() => language.set('en'))
     await renderAt('/programi')
     expect(await screen.findByText('Active programme · Jim Stoppani')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Whole-body stretching' })).toHaveAttribute('href', '/shtrirja')
     const blocks = screen.getByRole('region', { name: 'Programme blocks' })
     expect(blocks).toHaveTextContent('Phase 1 · Week 2')
     expect(blocks).toHaveTextContent('week 2 of 12')

@@ -3,6 +3,7 @@ import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-un
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ListRow } from '@/components/ui/list-row'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { StatTile } from '@/components/ui/stat-tile'
@@ -13,6 +14,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { type CoachNote, sessionCoachNote } from '@/data/coach-note'
 import { type ClosedStage, closedStage } from '@/data/programme-map'
 import { type CloseWeek, sessionCloseWeek } from '@/data/session-close'
+import { sessionStretch } from '@/data/stretching'
 import { sessionSummary, type SessionSummary } from '@/data/training'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -160,7 +162,11 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {achievements ? <CloseAchievements achievements={achievements} /> : null}
         </main>
         <div className="flex shrink-0 flex-col gap-2 px-4 pt-2.5 pb-5">
-          <AddCardio summary={summary} />
+          {/* Dy veprimet dytësore krah për krah, që butoni kryesor të mos dalë nga ekrani. */}
+          <div className="flex flex-wrap gap-2">
+            <AddCardio summary={summary} />
+            <StretchLink sessionId={summary.id} />
+          </div>
           <Button variant="primary" size="xl" onClick={() => navigate('/', { replace: true })}>
             {t('session.summary.done')}
           </Button>
@@ -278,11 +284,23 @@ function AddCardio({ summary }: { summary: SessionSummary }) {
   const date = useLocalQuery(() => cardioDateAt(store, endedAt ? new Date(endedAt) : store.now()), [endedAt])
   return (
     <>
-      <Button variant="secondary" size="lg" className="w-full" disabled={!date} onClick={() => date && open(CARDIO_SHEET, { [CARDIO_DATE_PARAM]: date })}>
+      <Button variant="secondary" size="lg" className="flex-auto px-3 text-lg" disabled={!date} onClick={() => date && open(CARDIO_SHEET, { [CARDIO_DATE_PARAM]: date })}>
         {t('cardio.add')}
       </Button>
       <CardioSheetHost />
     </>
+  )
+}
+
+/** Shtrirja për muskujt e seancës (V191), vetëm ditën që u mbyll; pasi u bë, butoni thotë sa dhe e hap prapë. */
+function StretchLink({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n()
+  const stretch = useLocalQuery(() => sessionStretch(store, sessionId), [sessionId])
+  if (!stretch) return null
+  return (
+    <Link to={`/shtrirja?seanca=${sessionId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'flex-auto px-3 text-lg')}>
+      {stretch.heldMinutes ? t('stretch.summary.done', { minutes: stretch.heldMinutes }) : t('stretch.summary.open', { minutes: stretch.minutes })}
+    </Link>
   )
 }
 

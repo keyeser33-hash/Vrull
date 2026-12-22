@@ -147,6 +147,10 @@ _Avoid_: koment
 Ecje, vrapim, biçikletë dhe të tjera, të shënuara më vete me minutat, distancën dhe intensitetin (V112); nuk janë sete dhe nuk hyjnë te vëllimi.
 _Avoid_: aerobik
 
+**Shtrirja**:
+Disa shtrirje statike pas seancës ose në ditë pushimi, me numërim (V191); shënohet më vete dhe nuk është **Kardio**, set ose seancë.
+_Avoid_: stretching, ngrohje (**Setet e ngrohjes** janë me peshë, para setit), rikuperim
+
 **Seti**:
 Një seri përsëritjesh (ose sekondash) me një peshë në një slot të seancës.
 
@@ -166,6 +170,10 @@ Koha mes seteve të një sloti, që mat timer-i; te rest-pause është 15 s.
 **Njoftimi i seancës**:
 Njoftimi i Android-it gjatë një **Seance** të hapur: seti i radhës me peshën dhe përsëritjet e propozuara, "Ruaj setin", −/+, "Ndrysho" dhe **Pushimi**; punon edhe me ekran të kyçur. "Seti nga njoftimi" është seti i ruajtur prej tij. "Rreshti i muzikës" nën "Ruaj setin" tregon këngën që luan me kontrollet e app-it të muzikës (si "Trupi në ritëm", pa tempon, që mbetet te seanca).
 _Avoid_: widget, njoftimi i pushimit (është "Pushimi mbaroi")
+
+**Shkurtorja**:
+Një nga katër veprimet që dalin kur mbahet shtypur ikona e app-it: Fillo stërvitjen, Shto ushqim, Shëno peshën, Foto progresi (V193).
+_Avoid_: shkurtesa, menyja e ikonës
 
 **RIR**:
 Përsëritjet që mbeten në rezervë në fund të setit (Reps In Reserve).
@@ -438,6 +446,10 @@ Dita e javës kur kujtohet matja javore: pesha para mëngjesit, perimetrat dhe f
 
 **Foto e progresit**:
 Një foto e një poze (para, anash, mbrapa) në një datë; një foto e re e së njëjtës ditë dhe pozë zëvendëson të mëparshmen.
+
+**Hija**:
+Fotoja e fundit e së njëjtës pozë, e tejdukshme mbi pamjen e kamerës, që qëndrimi dhe largësia të dalin njësoj (V192); në anglisht "Overlay".
+_Avoid_: fantazma, maska
 
 ## Gjurmimet
 

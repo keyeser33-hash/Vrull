@@ -1,4 +1,4 @@
-import { addFoodPath, askedFoodDate, foodDayPath } from './food-route'
+import { addFoodNowPath, addFoodPath, askedFoodDate, foodDayPath, mealNow } from './food-route'
 
 const TODAY = '2026-12-22'
 
@@ -24,5 +24,22 @@ describe('dita te lidhjet e Ushqimit (V167a)', () => {
     expect(new URLSearchParams(addFoodPath('lunch', past, { q: 'dy vezë & kos' }).split('?')[1]).get('q')).toBe('dy vezë & kos')
     expect(foodDayPath(today)).toBe('/ushqimi')
     expect(foodDayPath(past)).toBe('/ushqimi?data=2026-12-20')
+  })
+})
+
+describe('vakti pa zgjedhje (fusha "Çfarë hëngre?" dhe shkurtorja "Shto ushqim", V193)', () => {
+  const meals = [{ meal: 'breakfast_1' as const }, { meal: 'lunch' as const }, { meal: 'dinner' as const }]
+
+  it('i radhësi; pas vaktit të fundit, i fundit i ditës; pa vakte asnjë', () => {
+    expect(mealNow({ next: { meal: 'lunch' }, meals })).toBe('lunch')
+    expect(mealNow({ next: null, meals })).toBe('dinner')
+    expect(mealNow({ next: null, meals: [] })).toBeNull()
+  })
+
+  it('hap vendin ku shkruhet ushqimi, ose Ushqimin kur dita nuk ka vakte', () => {
+    const today = { date: TODAY, isToday: true }
+    expect(addFoodNowPath({ ...today, next: { meal: 'lunch' }, meals })).toBe('/ushqimi/shto/lunch')
+    expect(addFoodNowPath({ ...today, next: null, meals })).toBe('/ushqimi/shto/dinner')
+    expect(addFoodNowPath({ ...today, next: null, meals: [] })).toBe('/ushqimi')
   })
 })

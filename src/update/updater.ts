@@ -9,6 +9,13 @@ export interface Release {
   bytes: number
   notes: string[]
   publishedAt: string
+  /** Versionet mes atij të telefonit dhe këtij, nga më i riu, me shënimet e tyre (V194). */
+  earlier?: VersionNotes[]
+}
+
+export interface VersionNotes {
+  version: string
+  notes: string[]
 }
 
 export type UpdateState =
@@ -65,6 +72,14 @@ export function compareVersions(a: string, b: string) {
   return 0
 }
 
+const parseNotes = (value: unknown) => (Array.isArray(value) ? value.filter((note): note is string => typeof note === 'string') : [])
+
+function parseEarlier(value: unknown): VersionNotes | null {
+  const { version, notes } = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+  const lines = parseNotes(notes)
+  return typeof version === 'string' && VERSION.test(version) && lines.length > 0 ? { version, notes: lines } : null
+}
+
 /** latest.json nga rrjeti: pranohet vetëm kur çdo fushë ka formën e pritur dhe APK-ja i përket versionit. */
 export function parseRelease(value: unknown): Release | null {
   if (!value || typeof value !== 'object') return null
@@ -75,8 +90,8 @@ export function parseRelease(value: unknown): Release | null {
   if (typeof sha256 !== 'string' || !SHA256.test(sha256)) return null
   if (typeof bytes !== 'number' || !(bytes > 0)) return null
   if (typeof publishedAt !== 'string') return null
-  const notes = Array.isArray(raw.notes) ? raw.notes.filter((note): note is string => typeof note === 'string') : []
-  return { version, apk, sha256, bytes, notes, publishedAt }
+  const earlier = Array.isArray(raw.earlier) ? raw.earlier.map(parseEarlier).filter((item) => item !== null) : []
+  return { version, apk, sha256, bytes, notes: parseNotes(raw.notes), publishedAt, ...(earlier.length > 0 ? { earlier } : {}) }
 }
 
 export function createUpdater(ports: UpdatePorts) {
@@ -86,8 +101,14 @@ export function createUpdater(ports: UpdatePorts) {
     state = next
     for (const listener of listeners) listener(state)
   }
-  const fromRelease = (release: Release | null): UpdateState =>
-    release && compareVersions(release.version, ports.currentVersion) > 0 ? { status: 'available', release } : { status: 'current' }
+  const newer = (version: string) => compareVersions(version, ports.currentVersion) > 0
+  const fromRelease = (release: Release | null): UpdateState => {
+    if (!release || !newer(release.version)) return { status: 'current' }
+    // Release-i mund të jetë ruajtur nga një version më i vjetër i app-it: ç'ka telefoni tashmë nuk është e kapërcyer.
+    const { earlier, ...rest } = release
+    const skipped = (earlier ?? []).filter(({ version }) => newer(version))
+    return { status: 'available', release: skipped.length > 0 ? { ...rest, earlier: skipped } : rest }
+  }
   const busy = () => state.status === 'checking' || state.status === 'downloading' || state.status === 'installing'
   const pending = () => ('release' in state ? state.release : undefined)
   const fetchRelease = async () => {

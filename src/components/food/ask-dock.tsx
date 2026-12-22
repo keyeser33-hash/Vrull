@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { Icon } from '@/components/ui/icons'
 import type { NutritionDay } from '@/data/nutrition'
 import { useI18n } from '@/i18n/use-i18n'
-import { addFoodPath } from '@/nutrition/food-route'
+import { addFoodPath, mealNow } from '@/nutrition/food-route'
 import { FoodToastBar } from './food-toast'
 import type { FoodToast } from './use-food-toast'
 import { useMealPhoto } from './use-meal-photo'
@@ -13,15 +13,12 @@ import { useMealPhoto } from './use-meal-photo'
 // Të gjitha e mbajnë ditën që tregon Ushqimi (V167a).
 // Njoftimi me "Zhbëj" del mbi të.
 
-/** Vakti ku shkon fusha: i radhësi, ndryshe vakti i fundit i ditës (dita e kaluar ose e mbaruar). */
-const askMeal = (day: NutritionDay) => day.next?.meal ?? day.meals.at(-1)!.meal
-
 export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast: FoodToast | null; onClearToast: () => void }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const id = useId()
   const [text, setText] = useState('')
-  const meal = askMeal(day)
+  const meal = mealNow(day) ?? 'lunch'
   const photo = useMealPhoto(day.date, meal, day.meals)
   const value = text.trim()
   const search = (event: FormEvent) => {

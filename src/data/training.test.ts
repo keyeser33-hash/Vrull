@@ -3,6 +3,7 @@ import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import {
+  AUTO_CLOSED_KEY,
   closeForgottenSessions,
   ensureShortcutToSize,
   exerciseFromLibrary,
@@ -529,6 +530,19 @@ describe('seanca e harruar (V97a)', () => {
     off()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(events).toEqual([expect.objectContaining({ kind: 'session', sessionId: id, endedAt: lastSet })])
+  })
+
+  it('Sot dhe një shkurtore që e kërkojnë njëherësh e mbyllin një herë (V193)', async () => {
+    const { store, advanceMinutes } = await withSet(5)
+    advanceMinutes(13 * 60)
+    const events: TrainingSaved[] = []
+    const off = onTrainingSaved((event) => void events.push(event))
+    await Promise.all([closeForgottenSessions(store), closeForgottenSessions(store)])
+    off()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(events).toHaveLength(1)
+    expect(await store.readDevice(AUTO_CLOSED_KEY)).toHaveLength(1)
+    expect(await trainingSnapshot(store)).toMatchObject({ session: null, plan: { dayNumber: 2 } })
   })
 
   it('Sot e shënon mbylljen një herë te telefoni', async () => {

@@ -7,6 +7,7 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 // - një fushë që serveri nuk e preku (vlera e tij = `_base`) mbetet e telefonit;
 // - një fushë që e ndryshuan të dy: fiton më e reja (updated_at i rreshtit, jo koha e fushës: serveri s'mban kohë për fushë);
 // - rreshti i fshirë në server dhe i ndryshuar në telefon: fiton më i riu (një ndryshim më i ri e kthen rreshtin);
+// - data dhe ora e nisjes së një seance janë të telefonit që e mbylli, jo të atij që vetëm ia rinisi orën;
 // - një fushë që u kthye te vlera e mëparshme, ose që ka të njëjtën vlerë në të dy, nuk është më ndryshim.
 // Te `reminders` dhe `meal_plan` të `user_settings` fusha është çelësi i nivelit të parë (`reminders.plan_base`).
 
@@ -15,6 +16,9 @@ export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_
 
 /** Kolonat që një fshirje i pastron te rreshti (`store.remove` me `scrub`); `cycle.test.ts` e krahason me `SCRUBBED` te `cycle.ts`. */
 export const SCRUBBED_ON_DELETE: Partial<Record<TableName, readonly string[]>> = { cycle_logs: ['start_date', 'end_date'] }
+
+/** Dita dhe ora e nisjes së një seance: rinisen vetëm sa kohë seanca është e hapur kudo. */
+const SESSION_CLOCK = new Set(['date', 'started_at'])
 
 /** Kolonat e sinkronizimit: nuk shënohen si ndryshim. */
 const NOT_TRACKED = new Set(['id', 'user_id', 'created_at', 'updated_at', 'server_updated_at'])
@@ -147,7 +151,13 @@ export function allChanged(row: LocalRow): LocalRow {
 export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: string, table?: TableName): LocalRow {
   const base = local._base ?? {}
   const localNewer = instant(local.updated_at) > instant(server.updated_at)
+  // Seanca u mbyll në njërin telefon ndërsa tjetri, me seancën ende të hapur, ia rinisi orën (`startWorkout`, V97a): vlejnë dita
+  // dhe ora e mbylljes. Përndryshe stërvitja e djeshme do të kalonte te sot, ose serveri do ta refuzonte (`ended_at >= started_at`).
+  const session = table === 'workout_sessions'
+  const closedThere = session && local.status === 'in_progress' && server.status !== 'in_progress'
+  const closedHere = session && local.status !== 'in_progress' && server.status === 'in_progress'
   const kept = (local._changed ?? []).filter((key) => {
+    if (closedThere && SESSION_CLOCK.has(key)) return false
     const mine = read(local, key)
     // U kthye te vlera e mëparshme (ose null te një rresht i ri): s'ka ndryshim për të mbajtur.
     if (sameValue(mine, base[key])) return false
@@ -157,6 +167,9 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
     if (sameValue(theirs, base[key])) return true
     return localNewer
   })
+  if (closedHere && kept.includes('status')) {
+    for (const key of SESSION_CLOCK) if (!kept.includes(key) && !sameValue(read(local, key), read(server, key))) kept.push(key)
+  }
   // Rreshti u fshi në server ndërsa telefoni e ndryshonte: fiton më i riu. Një ndryshim më i ri e kthen rreshtin
   // (deleted_at mbetet i telefonit); një fshirje më e re i hedh ndryshimet e telefonit.
   const deletedThere = (server.deleted_at ?? null) !== null && (local.deleted_at ?? null) === null

@@ -231,6 +231,18 @@ describe('përditësimi brenda app-it', () => {
     expect(updater.getState()).toMatchObject({ status: 'failed', reason: 'download', release: { version: '0.16.0' } })
   })
 
+  it('versioni i ruajtur nuk tregon si të kapërcyer një version që telefoni e ka tashmë', async () => {
+    const earlier = [{ version: '0.15.0', notes: ['Kardio'] }, { version: '0.14.0', notes: ['Fotot'] }]
+    const at = Date.parse('2026-11-08T11:00:00Z')
+    const saved = (list: typeof earlier) => setup({ cache: { get: () => ({ at, release: release('0.16.0', { earlier: list }) }), set: () => {} } })
+    const { updater } = saved(earlier)
+    await updater.check()
+    expect(updater.getState()).toEqual({ status: 'available', release: release('0.16.0') })
+    const between = saved([{ version: '0.15.5', notes: ['Kardio'] }, ...earlier])
+    await between.updater.check()
+    expect(between.updater.getState()).toEqual({ status: 'available', release: release('0.16.0', { earlier: [{ version: '0.15.5', notes: ['Kardio'] }] }) })
+  })
+
   it('nuk nis dy shkarkime njëherësh', async () => {
     let finish: (path: string) => void = () => {}
     const { updater, ports } = setup({ download: vi.fn(() => new Promise<string>((resolve) => (finish = resolve))) })

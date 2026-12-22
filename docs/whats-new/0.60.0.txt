@@ -1,0 +1,5 @@
+Shtrirje pas stërvitjes: 4–6 shtrirje për muskujt që punuan, me foto dhe numërim, rreth 5 minuta
+Fotoja e progresit bëhet brenda app-it, me hijen e fotos së kaluar mbi pamje dhe kohëmatës
+Mbaje shtypur ikonën e Vrullit: Fillo stërvitjen, Shto ushqim, Shëno peshën, Foto progresi
+Kur kapërcen versione, përditësimi tregon edhe risitë e tyre, deri në pesë versione mbrapa
+Nga versionet e fundit, nëse i kapërceve: "Përshtate për sot", shënimi për çdo ushtrim, harta e programit, synimet me datë dhe pesha e synuar

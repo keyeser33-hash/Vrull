@@ -87,6 +87,7 @@ describe('burimet e versionit: GitHub dhe Supabase', () => {
   it('Supabase i ndalur: përditësuesi arrin te shkarkimi me lidhjen e GitHub-it', async () => {
     const url = 'https://github.com/keyeser33-hash/Vrull/releases/download/v0.54.1/TrainingHub-0.54.1.apk'
     const github = createGithubReleases({
+      currentVersion: '0.54.0',
       fetch: async () => ({
         ok: true,
         status: 200,

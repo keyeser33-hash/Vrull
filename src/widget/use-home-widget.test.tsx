@@ -1,10 +1,13 @@
 import { act, render, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { db } from '@/data/app-data'
 import type { AppPhase } from '@/data/phase'
 import { completeOnboarding } from '@/data/profile'
+import { startWorkout } from '@/data/training'
 import type { WidgetTap } from './widget-data'
-import type { WidgetAction, WidgetSnapshot } from './widget-state'
+import type { WidgetSnapshot } from './widget-state'
+import type { OpenAction } from './widget-sync'
 import { useHomeWidget } from './use-home-widget'
 
 // Widget-i "Vrull sot" (V155) në app: pamja i jepet telefonit kur app-i është gati (ose "Hape Vrullin për të nisur"
@@ -15,18 +18,19 @@ const native = vi.hoisted(() => ({
   isNative: true,
   updates: [] as { snapshot: WidgetSnapshot; ack: string[] }[],
   taps: [] as WidgetTap[],
-  opens: [] as (WidgetAction | null)[],
+  opens: [] as OpenAction[],
   tap: null as (() => void) | null,
   open: null as (() => void) | null,
   pause: null as (() => void) | null,
+  resume: null as (() => void) | null,
 }))
 
 // Store-i i provës: mbi bazën e app-it, me përdorues dhe orë të fiksuar (e diel 20 dhjetor 2026, 10:00).
-const hoisted = vi.hoisted(() => ({ store: null as unknown as import('@/data/store').LocalStore }))
+const hoisted = vi.hoisted(() => ({ store: null as unknown as import('@/data/store').LocalStore, now: 0 }))
 vi.mock('@/data/app-data', async () => {
   const actual = await vi.importActual<typeof import('@/data/app-data')>('@/data/app-data')
   const { createLocalStore } = await import('@/data/store')
-  hoisted.store = createLocalStore(actual.db, { userId: () => 'u1', now: () => new Date(2026, 11, 20, 10) })
+  hoisted.store = createLocalStore(actual.db, { userId: () => 'u1', now: () => new Date(hoisted.now) })
   return { ...actual, store: hoisted.store }
 })
 
@@ -39,6 +43,7 @@ vi.mock('@capacitor/app', () => ({
   App: {
     addListener: (event: string, listener: () => void) => {
       if (event === 'pause') native.pause = listener
+      if (event === 'resume') native.resume = listener
       return Promise.resolve({ remove: () => {} })
     },
   },
@@ -63,30 +68,42 @@ vi.mock('@/lib/home-widget', () => ({
   },
 }))
 
-function Gate({ phase }: { phase: AppPhase }) {
+// Faza ndryshon gjatë provës si te porta e app-it (hyrja, pastaj gati).
+let setPhase: (phase: AppPhase) => void = () => {}
+function Gate({ first }: { first: AppPhase }) {
+  const [phase, change] = useState(first)
+  setPhase = change
   useHomeWidget(phase)
   return <Outlet />
 }
 
 function renderAt(phase: AppPhase, path = '/') {
-  const router = createMemoryRouter(
-    [
-      {
-        element: <Gate phase={phase} />,
-        children: [
-          { path: '/', element: <p>Sot</p> },
-          { path: '/progresi', element: <p>Progresi</p> },
-          { path: '/seanca', element: <p>Seanca</p> },
-        ],
-      },
-    ],
-    { initialEntries: [path] },
-  )
+  const router = createMemoryRouter([{ element: <Gate first={phase} />, children: [{ path: '*', element: <p>Ekrani</p> }] }], { initialEntries: [path] })
   const view = render(<RouterProvider router={router} />)
   return { router, view }
 }
 
+/** Adresa e hapur, me parametrat. */
+const url = (router: ReturnType<typeof renderAt>['router']) => router.state.location.pathname + router.state.location.search
+/** Prekja e një shkurtoreje me app-in të hapur: plugin-i e mban veprimin dhe i thotë JS-it. */
+const tap = async (action: OpenAction) => {
+  native.opens = [action]
+  act(() => native.open?.())
+  await waitFor(() => expect(native.opens).toEqual([]))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+}
+/** Butoni mbrapa i Android-it: një hap në histori. */
+const back = (router: ReturnType<typeof renderAt>['router']) => act(() => router.navigate(-1))
+
+const profile = { weightKg: 80, trainingDays: [1, 2, 3, 4, 5, 6, 7], trainingTime: '17:15', wakeTime: '07:00', sleepTime: '23:00' }
+const onboard = () => completeOnboarding(hoisted.store, profile, () => new Date(2026, 11, 20, 9))
+const sessions = () => hoisted.store.all('workout_sessions')
+/** Një set te seanca, në orën e tanishme të provës; biblioteka e ushtrimeve nuk ngarkohet këtu, ndaj rreshti shkruhet drejt. */
+const addSet = (session: string) =>
+  hoisted.store.put('set_logs', { session_id: session, exercise_id: crypto.randomUUID(), set_number: 1, weight_kg: 60, reps: 10, is_warmup: false, logged_at: hoisted.store.now().toISOString() })
+
 beforeEach(async () => {
+  hoisted.now = new Date(2026, 11, 20, 10).getTime()
   native.isNative = true
   native.updates = []
   native.taps = []
@@ -94,6 +111,7 @@ beforeEach(async () => {
   native.tap = null
   native.open = null
   native.pause = null
+  native.resume = null
   await Promise.all(db.tables.map((table) => table.clear()))
 })
 
@@ -108,7 +126,7 @@ describe('widget-i në app', () => {
 
   it('app-i gati: pamja nga baza; "+250 ml" me app-in të hapur zbatohet dhe hiqet nga radha', async () => {
     const store = hoisted.store
-    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 3, 4, 5, 6, 7], trainingTime: '17:15', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date(2026, 11, 20, 9))
+    await onboard()
     const view = renderAt('ready')
     await waitFor(() => expect(native.updates.length).toBeGreaterThan(0))
     expect(native.updates[0].snapshot.label).toBe('Vrull sot')
@@ -137,5 +155,107 @@ describe('widget-i në app', () => {
     renderAt('ready')
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(native.updates).toEqual([])
+  })
+})
+
+describe('shkurtoret e ikonës (V193)', () => {
+  it('me app-in të mbyllur "Shto ushqim" hap vaktin e çastit, dhe mbrapa kthen te Sot', async () => {
+    await onboard()
+    native.opens = ['food']
+    const { router } = renderAt('ready')
+    // Ora 10:00, zgjimi 07:00: vakti i radhës i planit.
+    await waitFor(() => expect(url(router)).toMatch(/^\/ushqimi\/shto\/\w+$/))
+    const { nutritionDay } = await import('@/data/nutrition')
+    const day = await nutritionDay(hoisted.store, '2026-12-20', hoisted.store.now())
+    expect(url(router)).toBe(`/ushqimi/shto/${day.next?.meal}`)
+    await back(router)
+    expect(url(router)).toBe('/')
+  })
+
+  it('"Shëno peshën" mbi seancën e hapur e lë seancën siç ishte, dhe mbrapa kthen tek ajo', async () => {
+    await onboard()
+    const session = await startWorkout(hoisted.store)
+    const before = await sessions()
+    const { router } = renderAt('ready', '/seanca?lista=1')
+    await tap('weigh')
+    expect(url(router)).toBe('/progresi/matja')
+    await back(router)
+    expect(url(router)).toBe('/seanca?lista=1')
+    // "Fillo stërvitjen" me seancën përpara: asgjë nuk lëviz dhe nuk niset një e dytë.
+    await tap('start')
+    expect(url(router)).toBe('/seanca?lista=1')
+    expect((await sessions()).map((row) => row.id)).toEqual([session])
+    expect(await sessions()).toEqual(before)
+  })
+
+  it('e njëjta shkurtore dy herë nuk shton një hyrje të dytë në histori', async () => {
+    const { router } = renderAt('ready', '/progresi')
+    await tap('photo')
+    await tap('photo')
+    expect(url(router)).toBe('/progresi/fotot?kamera=front')
+    await back(router)
+    expect(url(router)).toBe('/progresi')
+  })
+
+  it('"Fillo stërvitjen" e nis stërvitjen e sotme dhe hap seancën', async () => {
+    await onboard()
+    await hoisted.store.writeDevice('rest-notify-choice', 'declined')
+    native.opens = ['start']
+    const { router } = renderAt('ready')
+    await waitFor(() => expect(url(router)).toBe('/seanca'))
+    expect(await sessions()).toHaveLength(1)
+  })
+
+  it('"Fillo stërvitjen" të nesërmen: seanca e harruar mbyllet si te Sot (V97a) dhe niset ajo e sotmja', async () => {
+    await onboard()
+    await hoisted.store.writeDevice('rest-notify-choice', 'declined')
+    const old = await startWorkout(hoisted.store)
+    await addSet(old)
+    hoisted.now += 23 * 3_600_000
+    const { router } = renderAt('ready', '/progresi')
+    await tap('start')
+    await waitFor(() => expect(url(router)).toBe('/seanca'))
+    const rows = await sessions()
+    expect(rows.map((row) => [row.id === old, row.status, row.date]).sort()).toEqual([
+      [false, 'in_progress', '2026-12-21'],
+      [true, 'completed', '2026-12-20'],
+    ])
+  })
+
+  it('"Fillo stërvitjen" mbi një seancë të djeshme pa sete e rinis orën e saj', async () => {
+    await onboard()
+    const old = await startWorkout(hoisted.store)
+    hoisted.now += 23 * 3_600_000
+    const { router } = renderAt('ready', '/progresi')
+    await tap('start')
+    await waitFor(() => expect(url(router)).toBe('/seanca'))
+    expect(await sessions()).toMatchObject([{ id: old, status: 'in_progress', date: '2026-12-21', started_at: new Date(hoisted.now).toISOString() }])
+  })
+
+  it.each(['signed_out', 'onboarding', 'fetching', 'fetch_failed'] as const)('te faza %s prekja hidhet dhe nuk nis asgjë pas hyrjes', async (phase) => {
+    await onboard()
+    await hoisted.store.writeDevice('rest-notify-choice', 'declined')
+    native.opens = ['start']
+    const { router } = renderAt(phase)
+    await waitFor(() => expect(native.opens).toEqual([]))
+    // Edhe prekjet e tjera sa kohë hyrja është e hapur, qoftë kur ngjarja e plugin-it humbet dhe mbetet kthimi në app.
+    await tap('start')
+    native.opens = ['start']
+    act(() => native.resume?.())
+    await waitFor(() => expect(native.opens).toEqual([]))
+    act(() => setPhase('ready'))
+    await waitFor(() => expect(native.updates.at(-1)?.snapshot.frames[0].action).toBe('start'))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(url(router)).toBe('/')
+    expect(await sessions()).toEqual([])
+  })
+
+  it('gjatë leximit të parë prekja pret app-in gati', async () => {
+    native.opens = ['weigh']
+    const { router } = renderAt('loading')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(native.opens).toEqual(['weigh'])
+    act(() => setPhase('ready'))
+    await waitFor(() => expect(url(router)).toBe('/progresi/matja'))
   })
 })

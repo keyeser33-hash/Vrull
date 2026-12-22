@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -91,6 +91,66 @@ describe('Shto matjen', () => {
     const [saved] = await data.store.where('body_measurements', 'date', '2026-11-08')
     expect(saved).toMatchObject({ weight_kg: 80.1, arm_right_cm: 34.4, chest_cm: 98.6, waist_cm: 83.7, thigh_right_cm: 56.3 })
     expect(saved.neck_cm).toBeUndefined()
+  })
+
+  it('faqja e mbetur hapur gjatë natës: kur app-i kthehet, matja është e ditës së re (V193)', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const show = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state)
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    }
+    try {
+      await renderAt()
+      expect(await screen.findByLabelText('Data')).toHaveValue('2026-11-08')
+      show('hidden')
+      vi.setSystemTime(new Date('2026-11-09T07:30:00'))
+      show('visible')
+      await waitFor(() => expect(screen.getByLabelText('Data')).toHaveValue('2026-11-09'))
+      expect(screen.getByText('Sot, e hënë 9 nëntor 2026')).toBeInTheDocument()
+    } finally {
+      visibility.mockRestore()
+      vi.setSystemTime(new Date('2026-11-08T08:00:00'))
+    }
+  })
+
+  it('faqja e mbetur hapur gjatë natës me vlera të paruajtura: kalojnë te dita e re, dhe një datë tjetër nis e pastër (V193)', async () => {
+    const user = userEvent.setup()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const show = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state)
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    }
+    const retype = async (label: string, value: string) => {
+      await user.clear(await screen.findByLabelText(label))
+      await user.type(screen.getByLabelText(label), value)
+    }
+    try {
+      vi.setSystemTime(new Date('2026-11-09T23:55:00'))
+      const router = await renderAt()
+      await retype('Pesha e trupit', '81,3')
+      await user.click(screen.getByRole('button', { name: /^Më shumë matje/ }))
+      await retype('Qafa', '38')
+      show('hidden')
+      vi.setSystemTime(new Date('2026-11-10T00:05:00'))
+      show('visible')
+      expect(await screen.findByText('Sot, e martë 10 nëntor 2026')).toBeInTheDocument()
+      expect(screen.getByLabelText('Pesha e trupit')).toHaveValue('81,3')
+      expect(screen.getByLabelText('Qafa')).toHaveValue('38')
+      expect(screen.getByLabelText('Beli')).toHaveValue('83,7')
+
+      // Një ditë tjetër nga zgjedhësi nis me vlerat e saj; çfarë shkruhet atje nuk kalon te sot, edhe kur shkurtorja e hap prapë faqen.
+      fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-11-07' } })
+      expect(await screen.findByText('e shtunë 7 nëntor 2026')).toBeInTheDocument()
+      expect(screen.getByLabelText('Pesha e trupit')).toHaveValue('80,0')
+      await retype('Pesha e trupit', '70')
+      await act(() => router.navigate('/progresi/matja'))
+      expect(await screen.findByText('Sot, e martë 10 nëntor 2026')).toBeInTheDocument()
+      expect(screen.getByLabelText('Pesha e trupit')).not.toHaveValue('70')
+      expect(screen.getByLabelText('Pesha e trupit')).not.toHaveValue('81,3')
+    } finally {
+      visibility.mockRestore()
+      vi.setSystemTime(new Date('2026-11-08T08:00:00'))
+    }
   })
 
   it('"Më shumë matje": gabimi te fusha, % e yndyrës ruhet; data që ka matje mban vlerat e saj', async () => {

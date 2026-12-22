@@ -57,6 +57,8 @@ import * as adapt from './areas/adapt'
 import * as stage from './areas/stage'
 import * as goal from './areas/goal'
 import * as goalWeight from './areas/goal-weight'
+import * as photoCamera from './areas/photo-camera'
+import * as stretch from './areas/stretch'
 import * as note from './areas/note'
 import * as ownmeals from './areas/ownmeals'
 import * as server from './areas/server'
@@ -264,6 +266,7 @@ const base: TranslationOf<typeof sqBase> = {
   'update.youHave': 'You have {version}.',
   'update.current': 'You have the latest version, {version}.',
   'update.whatsNew': 'What’s new',
+  'update.earlier': 'From version {version}',
   'update.howItWorks': 'How it works',
   'update.stepDownload': 'Download',
   'update.stepDownloadIdle': 'Starts when you tap Update',
@@ -393,6 +396,8 @@ export const en: Translation = {
   ...stage.en,
   ...goal.en,
   ...goalWeight.en,
+  ...photoCamera.en,
+  ...stretch.en,
   ...note.en,
   ...ownmeals.en,
   ...server.en,

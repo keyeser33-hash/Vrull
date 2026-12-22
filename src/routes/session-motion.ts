@@ -111,6 +111,16 @@ export function recordPulse() {
   return pulse(ImpactStyle.Heavy)
 }
 
+/** Shtrirja (V191): ana ose shtrirja ndërroi. E gjatë, sepse telefoni rri në dysheme dhe ekrani shpesh nuk shihet. */
+export async function stretchPulse() {
+  if (!Capacitor.isNativePlatform()) return
+  try {
+    await Haptics.vibrate({ duration: 300 })
+  } catch {
+    // Pa dridhje: ekrani e tregon ndërrimin gjithsesi.
+  }
+}
+
 /** Sekonda që pulson te pushimi (V141): 3, 2 dhe 1 kur numëron; përndryshe asnjë. */
 export function countdownBeat(remaining: number, running: boolean): number | null {
   return running && remaining >= 1 && remaining <= 3 ? remaining : null

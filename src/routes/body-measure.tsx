@@ -12,9 +12,9 @@ import { type MeasureContext, measureContext } from '@/data/body'
 import { saveMeasurement, type MeasurementValues } from '@/data/progress'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
+import { useToday } from '@/lib/use-today'
 import { isDayBefore, stepValue } from '@/progress/measure-form'
 import { metricByKey, type MetricKey, type MetricParse, parseMetric } from '@/progress/metrics'
 import { oneDecimal, signedDecimal } from './body-format'
@@ -48,6 +48,7 @@ const MORE: { key: MetricKey; label: FieldKey }[] = [
   { key: 'body_fat_pct', label: 'measure.field.bodyFat' },
 ]
 const STEP = 0.1
+type Texts = Partial<Record<MetricKey, string>>
 const THUMB: Tone = { token: '--muted-foreground', alpha: 0.45 }
 
 const day = (date: string) => new Date(`${date}T12:00:00`)
@@ -55,8 +56,12 @@ const day = (date: string) => new Date(`${date}T12:00:00`)
 export function MeasurePage() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
-  const [today] = useState(() => localDate(new Date()))
-  const date = params.get('data') ?? today
+  const today = useToday()
+  const chosen = params.get('data')
+  const date = chosen ?? today
+  // Çfarë u shkrua te "sot" pa u ruajtur: forma rinis kur ndërrohet dita, dhe pas mesnatës ato vlera kalojnë te dita e re.
+  // Një datë e zgjedhur mban vetëm të sajat.
+  const [typed, setTyped] = useState<Texts>({})
   const context = useLocalQuery(() => measureContext(store, date), [date])
   // Pas ndryshimit të datës, konteksti i vjetër mbetet derisa të vijë i riu: forma pret atë të datës.
   if (!context || context.date !== date) return <h1 className="sr-only">{t('measure.title')}</h1>
@@ -66,12 +71,29 @@ export function MeasurePage() {
       date={date}
       today={today}
       context={context}
-      onDate={(next) => setParams((current) => (current.set('data', next), current), { replace: true })}
+      typed={chosen ? undefined : typed}
+      onType={(key, value) => {
+        if (!chosen) setTyped((current) => ({ ...current, [key]: value }))
+      }}
+      onDate={(next) => {
+        setTyped({})
+        setParams((current) => (current.set('data', next), current), { replace: true })
+      }}
     />
   )
 }
 
-function MeasureForm({ date, today, context, onDate }: { date: string; today: string; context: MeasureContext; onDate: (date: string) => void }) {
+interface MeasureFormProps {
+  date: string
+  today: string
+  context: MeasureContext
+  /** Fushat e shkruara para se forma të rinisej, mbi vlerat e datës. */
+  typed: Texts | undefined
+  onType: (key: MetricKey, value: string) => void
+  onDate: (date: string) => void
+}
+
+function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFormProps) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
@@ -94,12 +116,13 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
     return { ok: true, value: kg }
   }
   // Matja e re merr vlerat e fundit; data që ka matje mban vetëm të sajat.
-  const [texts, setTexts] = useState<Partial<Record<MetricKey, string>>>(() =>
-    Object.fromEntries(
+  const [texts, setTexts] = useState<Texts>(() => ({
+    ...Object.fromEntries(
       (['weight_kg', ...MAIN.map((field) => field.key), ...MORE.map((field) => field.key)] as MetricKey[]).map((key) => [key, text(key, saved ? saved[key] : previous[key]?.value)]),
     ),
-  )
-  const [more, setMore] = useState(() => Boolean(saved && MORE.some((field) => typeof saved[field.key] === 'number')))
+    ...typed,
+  }))
+  const [more, setMore] = useState(() => MORE.some((field) => typeof saved?.[field.key] === 'number' || typed?.[field.key] !== undefined))
   const [live, setLive] = useState<MetricKey | null>(null)
   const [errors, setErrors] = useState<Partial<Record<MetricKey | 'form', string>>>({})
   const [busy, setBusy] = useState(false)
@@ -110,6 +133,7 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
     return parsed.ok ? parsed.value : null
   }
   const change = (key: MetricKey, next: string) => {
+    onType(key, next)
     setTexts((current) => ({ ...current, [key]: next }))
     setLive(key)
     setErrors((current) => {

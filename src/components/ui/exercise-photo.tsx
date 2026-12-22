@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { useExercisePhoto, useInView } from '@/lib/exercise-photo'
+import { type PhotoFrame, useExercisePhoto, useInView } from '@/lib/exercise-photo'
 import { Icon } from './icons'
 
 // Foto e ushtrimit sipas ID-së së free-exercise-db (`exercises.library_id`, ExerciseRecord.libraryId):
@@ -14,17 +14,20 @@ export function ExercisePhoto({
   libraryId,
   size = 'row',
   ground = 'page',
+  frame = 'start',
   className,
 }: {
   libraryId: string | null
   size?: 'row' | 'square'
   /** Vend-mbajtësi: `surface` mbi faqe, `surface-2` brenda kartës. */
   ground?: 'page' | 'card'
+  /** Shtrirjet (V191) tregojnë foton e mbajtjes, që shpesh është e dyta. */
+  frame?: PhotoFrame
   className?: string
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLSpanElement>(null)
-  const photo = useExercisePhoto(libraryId, useInView(ref))
+  const photo = useExercisePhoto(libraryId, useInView(ref), frame)
   const box = size === 'row' ? 'h-12 w-[72px]' : 'size-11'
   return (
     <span ref={ref} aria-hidden className={cn('flex shrink-0 overflow-hidden rounded-[8px]', box, className)}>

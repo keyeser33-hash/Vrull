@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shkurtorja "Fillo stërvitjen" (V193) me ngjyrat e ikonës së app-it; launcher-i e pret në formën e vet. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_shortcut_start_foreground" />
+</adaptive-icon>

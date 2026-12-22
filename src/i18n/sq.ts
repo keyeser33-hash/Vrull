@@ -57,6 +57,8 @@ import * as adapt from './areas/adapt'
 import * as stage from './areas/stage'
 import * as goal from './areas/goal'
 import * as goalWeight from './areas/goal-weight'
+import * as photoCamera from './areas/photo-camera'
+import * as stretch from './areas/stretch'
 import * as note from './areas/note'
 import * as ownmeals from './areas/ownmeals'
 import * as server from './areas/server'
@@ -281,6 +283,8 @@ export const base = {
   'update.youHave': 'Ke {version}.',
   'update.current': 'Ke versionin e fundit, {version}.',
   'update.whatsNew': 'Çfarë ka të re',
+  // Versionet që telefoni i kapërceu, poshtë të fundit.
+  'update.earlier': 'Nga versioni {version}',
   'update.howItWorks': 'Si shkon',
   'update.stepDownload': 'Shkarkimi',
   'update.stepDownloadIdle': 'Nis kur prek Përditëso',
@@ -351,7 +355,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget, copy, phase, later, adapt, stage, goal, goalWeight, note, closeday, comeback, ownmeals, server }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget, copy, phase, later, adapt, stage, goal, goalWeight, photoCamera, stretch, note, closeday, comeback, ownmeals, server }
 
 export const sq = {
   ...base,
@@ -414,6 +418,8 @@ export const sq = {
   ...stage.sq,
   ...goal.sq,
   ...goalWeight.sq,
+  ...photoCamera.sq,
+  ...stretch.sq,
   ...note.sq,
   ...ownmeals.sq,
   ...server.sq,

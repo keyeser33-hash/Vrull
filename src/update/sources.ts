@@ -8,7 +8,8 @@ export interface ReleaseSource {
   downloadUrl(apk: string): Promise<string>
 }
 
-const TIMEOUT_MS = 10_000
+/** Sa pritet një burim. Brenda tij një burim duhet të kthejë edhe shtesat e veta (github-releases.ts). */
+export const SOURCE_TIMEOUT_MS = 10_000
 
 /** Një kërkesë e varur nuk e mban kontrollin: pas kufirit vlen si dështim. */
 function withTimeout<T>(promise: Promise<T>, ms: number) {
@@ -23,7 +24,7 @@ export function createReleaseSources({
   supabase,
   supabaseReady,
   currentVersion,
-  timeoutMs = TIMEOUT_MS,
+  timeoutMs = SOURCE_TIMEOUT_MS,
 }: {
   github: ReleaseSource
   supabase: ReleaseSource

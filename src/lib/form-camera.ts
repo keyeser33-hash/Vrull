@@ -1,10 +1,11 @@
 import { FORM_VIDEO_LIMITS, type VideoType } from '@/data/form-videos'
 
-// Kamera e videos së formës (V2-E1-13, SPEC §12): pamja e drejtpërdrejtë dhe regjistrimi brenda
-// app-it, me getUserMedia dhe MediaRecorder të WebView-it, pa varësi të re. Capacitor e kalon kërkesën
-// e kamerës te leja CAMERA e Android-it (BridgeWebChromeClient.onPermissionRequest). Kështu app-i
-// vendos gjatësinë, rezolucionin dhe shpejtësinë e bitëve: kamera e sistemit (<input capture>) nuk merr
-// kufij dhe një video 1080p prej 30 s kalon 50 MB, kufirin e një ngarkimi në planin falas.
+// Kamera brenda app-it: rryma (`openStream`), kuadri i fotos së progresit (V192) dhe videoja e formës
+// (V2-E1-13, SPEC §12), me getUserMedia dhe MediaRecorder të WebView-it, pa varësi të re. Capacitor e
+// kalon kërkesën e kamerës te leja CAMERA e Android-it (BridgeWebChromeClient.onPermissionRequest). Kështu
+// app-i vendos gjatësinë, rezolucionin dhe shpejtësinë e bitëve: kamera e sistemit (<input capture>) nuk
+// merr kufij, një video 1080p prej 30 s kalon 50 MB (kufirin e një ngarkimi në planin falas), dhe nuk
+// tregon dot hijen e një fotoje mbi pamjen.
 
 export type Facing = 'environment' | 'user'
 
@@ -32,6 +33,11 @@ export function cameraConstraints(facing: Facing): MediaStreamConstraints {
       frameRate: { ideal: FORM_VIDEO_LIMITS.frameRate, max: FORM_VIDEO_LIMITS.frameRate },
     },
   }
+}
+
+/** Fotoja e progresit (V192): vetëm videoja, 4:3 si sensori, që prerja 3:4 e një telefoni në këmbë të mos humbë asgjë. */
+export function photoConstraints(facing: Facing): MediaStreamConstraints {
+  return { audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } } }
 }
 
 export type CameraErrorReason = 'denied' | 'unavailable' | 'unsupported'
@@ -76,21 +82,53 @@ export interface Camera {
   close(): void
 }
 
-export async function openCamera(facing: Facing): Promise<Camera> {
-  const format = typeof MediaRecorder === 'undefined' ? null : pickVideoType((mimeType) => MediaRecorder.isTypeSupported(mimeType))
-  if (!navigator.mediaDevices?.getUserMedia || !format) throw new CameraError('unsupported')
-  let stream: MediaStream
+/** Rryma e kamerës, pa regjistrim; çdo refuzim del si `CameraError` me arsyen. */
+export async function openStream(constraints: MediaStreamConstraints): Promise<MediaStream> {
+  if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('unsupported')
   try {
-    stream = await navigator.mediaDevices.getUserMedia(cameraConstraints(facing))
+    return await navigator.mediaDevices.getUserMedia(constraints)
   } catch (error) {
     throw new CameraError(cameraErrorReason(error))
   }
+}
+
+export function stopStream(stream: MediaStream) {
+  stream.getTracks().forEach((track) => track.stop())
+}
+
+export interface PhotoCamera {
+  stream: MediaStream
+  /** Kamera që u hap vërtet, jo ajo që u kërkua. */
+  facing: Facing
+}
+
+/**
+ * Kamera e fotos së progresit: pa MediaRecorder. Kur e përparmja mungon, disa telefona e refuzojnë kërkesën dhe disa
+ * japin heshturazi të pasmen; në të dyja rastet hapet e pasmja dhe `facing` e thotë, që pamja të mos pasqyrohet kot.
+ */
+export async function openPhotoCamera(facing: Facing): Promise<PhotoCamera> {
+  let asked = facing
+  let stream: MediaStream
+  try {
+    stream = await openStream(photoConstraints(facing))
+  } catch (error) {
+    if (facing !== 'user' || cameraErrorReason(error) !== 'unavailable') throw error
+    asked = 'environment'
+    stream = await openStream(photoConstraints(asked))
+  }
+  const actual = stream.getVideoTracks()[0]?.getSettings().facingMode
+  return { stream, facing: actual === 'user' || actual === 'environment' ? actual : asked }
+}
+
+export async function openCamera(facing: Facing): Promise<Camera> {
+  const format = typeof MediaRecorder === 'undefined' ? null : pickVideoType((mimeType) => MediaRecorder.isTypeSupported(mimeType))
+  if (!format) throw new CameraError('unsupported')
+  const stream = await openStream(cameraConstraints(facing))
   let recorder: MediaRecorder | null = null
   // Skedari i regjistrimit të hapur, kur MediaRecorder-i ndalet.
   let finished: Promise<Blob> | null = null
   let limit: ReturnType<typeof setTimeout> | undefined
   let startedAt = 0
-  const tracks = () => stream.getTracks().forEach((track) => track.stop())
   return {
     stream,
     facing,
@@ -123,7 +161,7 @@ export async function openCamera(facing: Facing): Promise<Camera> {
       if (recorder && recorder.state !== 'inactive') recorder.stop()
       recorder = null
       finished = null
-      tracks()
+      stopStream(stream)
     },
   }
 }
