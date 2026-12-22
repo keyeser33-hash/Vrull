@@ -51,4 +51,10 @@ describe('ora e vërtetë në prova', () => {
     }
     expect(over).toEqual([])
   })
+
+  // Një provë e kaluar që priti 60 s: `renderPage().catch(() => null)` te kutia në anglisht priste kreun shqip deri te afati.
+  it('asnjë provë nuk e gëlltit pritjen e ekranit', () => {
+    const swallowed = [...testFiles(join(root, 'src'))].filter((file) => /\brender\w*\([^)\n]*\)\.catch\(/.test(readFileSync(file, 'utf8'))).map((file) => relative(root, file))
+    expect(swallowed.filter((path) => path !== 'src/test/clock-guard.test.ts')).toEqual([])
+  })
 })

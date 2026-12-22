@@ -18,7 +18,7 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 | `src/test/hardcoded-text.test.ts` | Tekst i UI-së jashtë katalogut `i18n` |
 | `src/i18n/catalog.test.ts` | Çelës, parametër ose formë shumësi që mungon në njërën gjuhë |
 | `src/test/smoke-texts.test.ts` | Prova e Android-it pret një tekst që app-i nuk e ka më |
-| `src/test/clock-guard.test.ts` | Një provë e re me orën e vërtetë (`new Date()`, `Date.now()`), që bie mes mesnatës dhe zgjimit (dita e ushqimit) |
+| `src/test/clock-guard.test.ts` | Një provë e re me orën e vërtetë (`new Date()`, `Date.now()`), që bie mes mesnatës dhe zgjimit (dita e ushqimit); një `render…().catch()` që fsheh një pritje 60 s |
 | `scripts/check-design.mjs`, `src/test/design-guard.test.ts`, `src/styles/tokens.test.ts` | Ngjyra jashtë tokenave, alias i v1, kontrast nën 4,5:1 |
 | `tsc -p supabase/functions/tsconfig.json` (te `npm run lint`) | Gabim tipesh te Edge Functions |
 | `src/data/v1-upgrade.test.ts` | Të dhënat e v1 që nuk hapen në v2 |
@@ -73,6 +73,8 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 
 - Mbyllja vetvetiu e seancës së harruar u vu brenda `activeProgram`, një lexim që e thërrasin edhe "E bëra, po e shënoj" dhe ekranet me query live; rishikimi gjeti treguesin që kalonte dy herë → një shkrim me rregull kohe niset nga një vend i vetëm dhe i dukshëm (Sot), jo nga leximet e përbashkëta.
 - `isolation: worktree` i Agent-it u refuzua nga lejet e sesionit → orkestruesi krijon vetë `git worktree add` me `node_modules` si lidhje dhe i jep agjentit shtegun absolut.
+- Vala 15: e kundërta. Brief-i kërkonte `git worktree add /home/user/w15-x`, por `vrull-builder` e ka tashmë worktree-n e vet (`.claude/worktrees/agent-…`) dhe git jashtë saj i refuzohet; të tre builder-at e humbën fillimin → brief-i jep vetëm emrin e degës (`git switch -c w15-x <skeleti>`), jo një shteg.
+- Vala 15: "kutia bosh në anglisht" kalonte pas 60 s te çdo nisje: `renderPage().catch(() => null)` priste kreun shqip ndërsa gjuha ishte anglisht → ndihmësi i provës pret kreun pa gjuhë (`{ level: 1 }`); roja te `clock-guard.test.ts`.
 - Prova e plotë (`npm test`) zgjat 3–8 min, më shumë se kufiri 120 s i një komande → niset në sfond ose me afat 600 s.
 
 ## Bashkimet (merge) e degëve paralele
@@ -127,6 +129,7 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 
 - Krijimi i një detyre të planifikuar të përsëritur që shkruan te baza e prodhimit (mentori, 11.11.2026) u ndal nga kontrolli i sigurisë i Claude, ndërsa prova një-herëshe kaloi → detyrat e përsëritura që shkruajnë krijohen vetëm pas miratimit të qartë të përdoruesit për atë detyrë, jo vetëm për planin.
 - Njoftimi i detyrës së planifikuar (`notifications: push`) nuk arriti në telefon në provën 3 → detyrat e mentorit e thërrasin vetë `PushNotification` kur shkruajnë një shënim; njoftimi provohet me nisjen e parë të vërtetë, dhe përdoruesi konfirmon nëse arriti.
+- Projekti i ndalur (540) nxori një defekt që asnjë provë nuk e kishte parë: auth-js e fshin tokenin me 540 dhe `getSession()` kthen `null` pa server, ndaj 0.53.2 hapej te hyrja, që kërkon serverin. Prova e Android-it kishte gjithnjë një sesion 24-orësh → gjendja e hyrjes mbahet në telefon (V162), dhe prova ka tani pjesët "serveri" (sesion i skaduar, 540) dhe "kopja". Një varësi nga jashtë provohet edhe e ndalur, jo vetëm pa rrjet.
 
 ## Rishikimi i kodit
 

@@ -61,9 +61,9 @@ Vendimet e ngrira: <Vxx: një rresht secili>
 Ekzistojnë tashmë: <ndihmësit dhe komponentët, me shtegun>
 Skedarët e orkestruesit: <hyrjet e regjistruara te i18n, router, tables>
 Provat: <skedarët>; prova e Android-it prek: <pjesët ose "asgjë">
-Para fillimit: `git log --oneline -3` duhet të tregojë <commit-in e skeletit>; përndryshe `git merge --ff-only origin/main`
+Para fillimit: `git switch -c <dega>` te worktree-ja jote; `git log --oneline -3` duhet të tregojë <commit-in e skeletit>, përndryshe `git merge --ff-only <dega e skeletit>`
 Shkrimi: Write/Edit dhe komanda të thjeshta (worktree-ja refuzon heredoc-et e përbëra)
-Commit-et mbarojnë me: <rreshtat e atribuimit të sesionit>
+Commit-et mbarojnë me: <rreshti i sesionit>; rreshti Co-Authored-By mban modelin e vetë agjentit
 Raporti: deri në 300 fjalë, me "Mësimet": çfarë kushtoi kohë dhe pse, deri në 3 rreshta
 ```
 
