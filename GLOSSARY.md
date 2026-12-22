@@ -75,6 +75,18 @@ _Avoid_: kalendari (kalendari është muaji)
 **Rezultati i programit**:
 E njëjta pasqyrë për një **Xhiro** të tërë, me programin e radhës (V185).
 
+**Synimi**:
+Një peshë me përsëritje që përdoruesi do ta arrijë te një ushtrim deri në një datë, p.sh. "Bench Press 80 kg × 5 deri më 1 mars" (V186).
+_Avoid_: qëllim (**Qëllimet e javës**), objektiv (**Objektivat** e ushqimit)
+
+**Pesha e synuar**:
+Pesha e trupit ku çon ritmi i **Objektivave**, me datën që del nga ai ritëm (V189).
+_Avoid_: qëllimi i peshës, objektivi i peshës
+
+**Ngecja**:
+Tri javë pa asnjë herë më të mirë se më e mira me të njëjtin interval përsëritjesh (V188). Një interval tjetër ose një fazë pa atë ushtrim nuk është ngecje.
+_Avoid_: rënia, stagnimi
+
 **Treguesi**:
 Stërvitja e radhës (blloku, java, dita); lëviz përpara vetëm kur mbyllet një seancë ose kur stërvitja kapërcehet me dorë.
 _Avoid_: progresi, pozicioni
