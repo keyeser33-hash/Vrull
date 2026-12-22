@@ -3,7 +3,7 @@ import { shiftDate } from '@/lib/calendar'
 import type { Weight } from '@/nutrition/weekly-check'
 import { mondayOf, weekWeight } from './weekly-goals'
 
-// Fotot krah për krah (V123, SPEC §0.3m), pa UI: pozat me të paktën dy data, çifti Para · Pas (parazgjedhja
+// Fotot krah për krah (V123, SPEC §0.3m) dhe kamera me hijen (V192), pa UI: pozat me të paktën dy data, çifti Para · Pas (parazgjedhja
 // data e parë dhe e fundit e pozës) dhe pesha e javës së secilës foto. Fotot nuk dalin nga telefoni.
 
 /** Datat e një poze, nga e vjetra te e reja. */
@@ -60,6 +60,29 @@ export function comparePair(timeline: readonly PhotoDay[], requested: { pose?: P
     beforeOptions: dates.filter((date) => date < after),
     afterOptions: dates.filter((date) => date > before),
   }
+}
+
+/**
+ * Hija e kamerës (V192): fotoja më e re e asaj poze nga një ditë para sotit. Fotoja e sotme nuk vlen, sepse një foto e
+ * re e së njëjtës ditë dhe poze e zëvendëson.
+ */
+export function ghostPhoto(timeline: readonly PhotoDay[], pose: Pose, today: string): PhotoRef | null {
+  const date = poseDates(timeline, pose).filter((candidate) => candidate < today).at(-1)
+  return timeline.find((day) => day.date === date)?.photos[pose] ?? null
+}
+
+/** Poza tjetër pa foto sot, me radhën e ekranit dhe nga fillimi pas së fundit; null kur s'ka më. */
+export function nextPose(timeline: readonly PhotoDay[], today: string, after: Pose): Pose | null {
+  const done = timeline.find((day) => day.date === today)?.photos ?? {}
+  const start = POSES.indexOf(after) + 1
+  return [...POSES.slice(start), ...POSES.slice(0, start)].find((pose) => pose !== after && !done[pose]) ?? null
+}
+
+/** Drejtkëndëshi qendror i një pamjeje me raportin e dhënë: pikërisht ajo që tregon `object-cover` në kornizë. */
+export function centerCrop(videoWidth: number, videoHeight: number, aspect: number) {
+  const width = Math.max(1, Math.min(videoWidth, Math.round(videoHeight * aspect)))
+  const height = Math.max(1, Math.min(videoHeight, Math.round(videoWidth / aspect)))
+  return { x: Math.floor((videoWidth - width) / 2), y: Math.floor((videoHeight - height) / 2), width, height }
 }
 
 /** Pesha e javës kalendarike të fotos (mesatarja e peshimeve e hënë–e diel, `weekWeight`); null pa peshim. */

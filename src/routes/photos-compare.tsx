@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { BackHeader } from '@/components/layout/page'
 import { Icon } from '@/components/ui/icons'
 import { inputClass } from '@/components/ui/field-styles'
@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { type ComparedPhoto, comparePair, photoWeekWeight, poseDates } from '@/progress/photo-compare'
+import { usePhotoUrl } from './use-photo-url'
 
 // Progresi › Fotot › Krahaso (V123, SPEC §0.3m): zgjedhja e pozës (vetëm pozat me ≥ 2 data), dy data (parazgjedhja
 // e para dhe e fundit), dy fotot krah për krah me datën dhe peshën e asaj jave poshtë secilës, dhe "Para · Pas":
@@ -20,25 +21,6 @@ import { type ComparedPhoto, comparePair, photoWeekWeight, poseDates } from '@/p
 type Choice = { pose?: Pose; before?: string; after?: string }
 
 const atNoon = (date: string) => new Date(`${date}T12:00:00`)
-
-/** URL-ja e skedarit të fotos nga telefoni (si te Fotot); null kur skedari s'ka ardhur ende. */
-function usePhotoUrl(photo: PhotoRef) {
-  const [state, setState] = useState<{ id: string; url: string | null } | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    let created: string | null = null
-    void photos.data(photo).then((data) => {
-      if (cancelled) return
-      created = data ? URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })) : null
-      setState({ id: photo.id, url: created })
-    })
-    return () => {
-      cancelled = true
-      if (created) URL.revokeObjectURL(created)
-    }
-  }, [photo])
-  return state?.id === photo.id ? state.url : undefined
-}
 
 function Photo({ photo, alt, className }: { photo: PhotoRef; alt: string; className?: string }) {
   const { t } = useI18n()
