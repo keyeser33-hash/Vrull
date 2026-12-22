@@ -52,31 +52,33 @@ public class MusicPlugin extends Plugin {
     private MediaSessionManager manager;
     private ComponentName listener;
     private MediaController current;
+    private final List<MediaController> watched = new ArrayList<>();
     private boolean listening;
 
+    /** Dëgjon çdo sesion aktiv (`watch`): kush luan zgjidhet nga fillimi me çdo ndryshim. */
     private final MediaController.Callback callback = new MediaController.Callback() {
         @Override
         public void onMetadataChanged(MediaMetadata metadata) {
-            emit();
+            follow();
         }
 
         @Override
         public void onPlaybackStateChanged(PlaybackState state) {
-            emit();
+            follow();
         }
 
         @Override
         public void onQueueChanged(List<MediaSession.QueueItem> queue) {
-            emit();
+            follow();
         }
 
         @Override
         public void onSessionDestroyed() {
-            follow(activeControllers());
+            follow();
         }
     };
 
-    private final MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged = this::follow;
+    private final MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged = controllers -> follow();
 
     @Override
     public void load() {
@@ -250,7 +252,7 @@ public class MusicPlugin extends Plugin {
                 return;
             }
         }
-        follow(activeControllers());
+        follow();
         // Leja mund të ketë ardhur tani: njoftimi i seancës merr rreshtin e muzikës.
         SessionNotifier.refresh(getContext());
         call.resolve();
@@ -267,19 +269,21 @@ public class MusicPlugin extends Plugin {
         stop();
     }
 
-    private void stop() {
+    private synchronized void stop() {
         if (listening) {
             manager.removeOnActiveSessionsChangedListener(sessionsChanged);
             listening = false;
         }
-        if (current != null) {
-            current.unregisterCallback(callback);
-            current = null;
-        }
+        watch(watched, Collections.emptyList(), callback, main);
+        current = null;
     }
 
-    private void follow(List<MediaController> controllers) {
-        current = switchTo(current, pick(controllers == null ? Collections.emptyList() : controllers), callback, main);
+    /** `startListening` vjen nga thread-i i Capacitor-it, ndryshimet nga ai kryesor: lista e dëgjuar është e përbashkët. */
+    private synchronized void follow() {
+        if (!listening) return;
+        List<MediaController> active = activeControllers();
+        watch(watched, active, callback, main);
+        current = pick(active);
         emit();
     }
 
@@ -318,13 +322,24 @@ public class MusicPlugin extends Plugin {
         return others;
     }
 
-    /** Sesioni që luan, sipas radhës së sistemit (më i rëndësishmi i pari); përndryshe i pari. */
+    /**
+     * Sesioni që luan, sipas radhës së sistemit (më i rëndësishmi i pari); përndryshe i pari. Mes dy të njëjtëve fiton ai me
+     * titull: app-et e Google-it hapin sesione bosh, që nuk janë këngë.
+     */
     static MediaController pick(List<MediaController> controllers) {
+        MediaController best = null;
+        int bestRank = -1;
         for (MediaController controller : controllers) {
             PlaybackState state = controller.getPlaybackState();
-            if (state != null && state.getState() == PlaybackState.STATE_PLAYING) return controller;
+            MediaMetadata metadata = controller.getMetadata();
+            int rank = state != null && state.getState() == PlaybackState.STATE_PLAYING ? 2 : 0;
+            if (metadata != null && text(metadata, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE) != null) rank++;
+            if (rank > bestRank) {
+                best = controller;
+                bestRank = rank;
+            }
         }
-        return controllers.isEmpty() ? null : controllers.get(0);
+        return best;
     }
 
     static JSArray describeAll(Context context) {
@@ -446,14 +461,28 @@ public class MusicPlugin extends Plugin {
     }
 
     /**
-     * Kalon te sesioni që luan tani (`pick`): heq dëgjuesin nga i vjetri dhe e vë te i riu; i njëjti
-     * sesion mbetet si është. Kthen sesionin që ndiqet (MusicPlugin dhe njoftimi i seancës, SessionMusic).
+     * Dëgjon të gjitha sesionet aktive, jo vetëm atë që tregohet. Android-i lajmëron kur një sesion hapet ose mbyllet, por jo
+     * kur nis të luajë: një app që e hap sesionin para se të luajë do të mbetej prapa një sesioni tjetër. Një listë bosh i lë
+     * të gjitha. MusicPlugin dhe njoftimi i seancës (SessionMusic).
      */
-    static MediaController switchTo(MediaController current, MediaController next, MediaController.Callback callback, Handler handler) {
-        if (current != null && next != null && current.getSessionToken().equals(next.getSessionToken())) return current;
-        if (current != null) current.unregisterCallback(callback);
-        if (next != null) next.registerCallback(callback, handler);
-        return next;
+    static void watch(List<MediaController> watched, List<MediaController> active, MediaController.Callback callback, Handler handler) {
+        for (MediaController old : new ArrayList<>(watched)) {
+            if (contains(active, old)) continue;
+            old.unregisterCallback(callback);
+            watched.remove(old);
+        }
+        for (MediaController controller : active) {
+            if (contains(watched, controller)) continue;
+            controller.registerCallback(callback, handler);
+            watched.add(controller);
+        }
+    }
+
+    private static boolean contains(List<MediaController> list, MediaController controller) {
+        for (MediaController entry : list) {
+            if (entry.getSessionToken().equals(controller.getSessionToken())) return true;
+        }
+        return false;
     }
 
     private static long actionsOf(MediaController controller) {

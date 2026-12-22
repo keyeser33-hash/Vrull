@@ -3,12 +3,14 @@ import { surfaceClass } from './surface'
 
 // Karta e vogël me një numër: etiketë 13 px `muted-foreground` sipër, vlera Barlow Condensed 36 px
 // poshtë, me njësi të shkurtër ("96 g"). `ariaLabel` e thotë me fjalë të plota ("Proteina 96 gramë").
-// `tone="data"` për një të dhënë dytësore që duhet dalluar. Prekja hap ekranin përkatës.
+// `tone="data"` për një të dhënë dytësore që duhet dalluar. Prekja hap ekranin përkatës. `dense`: tri pllaka në rresht;
+// "21 334" me 36 px dilte jashtë pllakës në 390 px, ndaj nga gjashtë shenja numri zvogëlohet.
 export function StatTile({
   label,
   value,
   ariaLabel,
   tone = 'default',
+  dense = false,
   onSelect,
   className,
 }: {
@@ -16,6 +18,7 @@ export function StatTile({
   value: string
   ariaLabel: string
   tone?: 'default' | 'data'
+  dense?: boolean
   onSelect?: () => void
   className?: string
 }) {
@@ -26,7 +29,11 @@ export function StatTile({
       </span>
       <span
         aria-hidden
-        className={cn('font-display text-4xl leading-none font-extrabold whitespace-nowrap tabular-nums', tone === 'data' ? 'text-data' : 'text-foreground')}
+        className={cn(
+          'font-display leading-none font-extrabold whitespace-nowrap tabular-nums',
+          dense && value.length > 6 ? 'text-2xl leading-9' : dense && value.length > 5 ? 'text-3xl leading-9' : 'text-4xl',
+          tone === 'data' ? 'text-data' : 'text-foreground',
+        )}
       >
         {value}
       </span>
