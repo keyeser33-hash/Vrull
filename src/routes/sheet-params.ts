@@ -5,6 +5,8 @@ import type { TodayView } from '@/data/today'
 
 export const SHEET = 'fleta'
 export const DAY_PARAM = 'dita'
+/** "Përshtate për sot" (V181). */
+export const ADAPT_SHEET = 'pershtate'
 
 // Kardio (V112): fleta e shënimit (`fleta=kardio`) dhe lista e ditës (`fleta=kardio-lista`), me datën dhe, për ndryshim, shënimin.
 export const CARDIO_SHEET = 'kardio'

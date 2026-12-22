@@ -8,10 +8,12 @@ import { RirPicker } from '@/components/ui/rir-picker'
 import { StatTile } from '@/components/ui/stat-tile'
 import { Stepper } from '@/components/ui/stepper'
 import { surfaceClass } from '@/components/ui/surface'
+import { applyAdaptation, clearAdaptation } from '@/data/adapt'
 import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseBar } from '@/data/exercise-bar'
 import { workoutKey } from '@/data/lighter-day'
-import { dropToday, moveLater, restoreToday } from '@/data/session-order'
+import { restoreSlot } from '@/data/session-adapt'
+import { dropToday, moveLater } from '@/data/session-order'
 import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
@@ -35,6 +37,7 @@ import { useRestTimer } from '@/lib/use-rest-timer'
 import { HeartRateLine } from '@/watch/heart-line'
 import { CueList } from './exercise-guide'
 import { ExerciseMusclesSheet } from './exercise-muscles'
+import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
 import { type BeatContext, BodyBeatScreen, MusicButton, MusicConnectScreen, TapSheet } from './music'
 import { useSessionBeat } from './music-beat'
@@ -48,6 +51,7 @@ import { type KeypadChip, KeypadSheet } from './session-keypad'
 import { SessionLighter } from './session-lighter'
 import { setDrafts } from '@/lib/set-draft'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
+import { AdaptSheet } from './adapt-sheet'
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
@@ -289,6 +293,8 @@ function ActiveSession({
   const [foldedSlots, setFoldedSlots] = useState<Record<string, boolean>>({})
   const demo = exercise ? chosenVideo(exercise, exercise.videoUrl) : null
   const closeSheet = () => navigate(-1)
+  const openNote = (exerciseId: string) => setParams({ shenimi: exerciseId })
+  const noted = exercises[params.get('shenimi') ?? '']
   const finish = () => {
     setBusy(true)
     rest.skip()
@@ -444,10 +450,22 @@ function ActiveSession({
           onChange={() => setParams({ ndrysho: '1' }, { replace: true })}
           onLater={(slotId) => reorder(() => moveLater(store, orderChange(slotId)))}
           onDrop={(slotId) => reorder(() => dropToday(store, orderChange(slotId)))}
-          onRestore={(slotId) => void enqueue(() => restoreToday(store, orderChange(slotId)))}
+          onRestore={(slotId) => void enqueue(() => restoreSlot(store, orderChange(slotId)))}
+          onAdapt={() => setParams({ pershtate: '1' }, { replace: true })}
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
         />
       ) : null}
+      {params.has('pershtate') ? (
+        <AdaptSheet
+          busy={busy}
+          action={() => t('adapt.apply')}
+          onApply={({ options, library }) => reorder(() => applyAdaptation(store, library, options))}
+          onRestore={() => reorder(() => clearAdaptation(store))}
+          onClose={closeSheet}
+        />
+      ) : null}
+      {/* Te korniza dhe me ushtrimin te adresa: një set nga njoftimi e ndërron ekranin poshtë, jo tekstin që po shkruhet. */}
+      {noted ? <ExerciseNoteSheet key={noted.id} name={noted.name} note={noted.note} exerciseId={() => noted.id} onClose={closeSheet} /> : null}
       {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
       {params.has('muskujt') && exercise ? <ExerciseMusclesSheet exercise={exercise} onClose={closeSheet} /> : null}
       {params.has('video') && videoTarget ? <FormVideoScreen target={videoTarget} onClose={closeSheet} /> : null}
@@ -571,6 +589,7 @@ function ActiveSession({
         banner={banner}
         onBannerDone={() => setBanner(null)}
         onEdit={openEdit}
+        onNote={openNote}
         onSave={(reps) => {
           if (slot && defaults) save({ slot, setNumber, technique, segment }, reps === undefined ? defaults : { ...defaults, reps })
         }}
@@ -641,6 +660,7 @@ function ActiveSession({
       folded={active ? folded : (foldedSlots[slot.slotId] ?? true)}
       onFold={(value) => setFoldedSlots((state) => ({ ...state, [slot.slotId]: value }))}
       onVideo={() => openSheet('videoja')}
+      onNote={() => openNote(slot.exerciseId)}
       onEdit={openEdit}
       notice={notice}
       continueTo={continueTo}
@@ -794,6 +814,7 @@ function SetView({
   folded,
   onFold,
   onVideo,
+  onNote,
   onEdit,
   notice,
   continueTo,
@@ -850,6 +871,8 @@ function SetView({
   folded: boolean
   onFold: (folded: boolean) => void
   onVideo: () => void
+  /** Fleta e shënimit (V182), te korniza. */
+  onNote: () => void
   onEdit: (set: SetRecord) => void
   /** "Zhbëj" mbi veprimin kryesor. */
   notice: ReactNode
@@ -955,10 +978,24 @@ function SetView({
     <>
       <main className="flex flex-1 touch-pan-y flex-col gap-3 px-4 pt-1" {...swipe}>
         <Dots {...dots} />
-        <div className="flex flex-col">
-          {group ? <p className="mb-1 type-label text-ember-text tabular-nums">{group}</p> : null}
-          <div className="flex items-start justify-between gap-2">
-            <h1 className="min-w-0 type-display-l">{exerciseName}</h1>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            {group ? <p className="mb-1 type-label text-ember-text tabular-nums">{group}</p> : null}
+            <h1 className="type-display-l">{exerciseName}</h1>
+            {todayOnly ? <SwapBadge /> : null}
+            <p className="mt-1 type-body text-muted-foreground tabular-nums">
+              {viewing ? (
+                <span>{t('session.doneSubtitle', { done, sets, target: targetText(target, texts) })}</span>
+              ) : (
+                <>
+                  <span>{subtitle}</span>
+                  {!segment && restSeconds > 0 ? <span> · {t('session.restSeconds', { seconds: restSeconds })}</span> : null}
+                </>
+              )}
+            </p>
+          </div>
+          {/* Njëri nën tjetrin: një emër i gjatë mban gjerësinë që kishte. */}
+          <div className="flex shrink-0 flex-col">
             {guide.hasMotion ? (
               <Button
                 variant="secondary"
@@ -967,25 +1004,19 @@ function SetView({
                 aria-expanded={!folded}
                 aria-label={t(folded ? 'session.guide.show' : 'session.guide.hide')}
                 onClick={() => onFold(!folded)}
-                className="shrink-0"
               >
                 <Icon name={folded ? 'chevron-poshte' : 'chevron-lart'} size={20} />
               </Button>
             ) : null}
+            {exercise && !exercise.note ? (
+              <Button variant="ghost" size="icon" aria-haspopup="dialog" aria-label={t('note.add')} onClick={onNote} className="text-muted-foreground">
+                <Icon name="shenimi" size={20} />
+              </Button>
+            ) : null}
           </div>
-          {todayOnly ? <SwapBadge /> : null}
-          <p className="mt-1 type-body text-muted-foreground tabular-nums">
-            {viewing ? (
-              <span>{t('session.doneSubtitle', { done, sets, target: targetText(target, texts) })}</span>
-            ) : (
-              <>
-                <span>{subtitle}</span>
-                {!segment && restSeconds > 0 ? <span> · {t('session.restSeconds', { seconds: restSeconds })}</span> : null}
-              </>
-            )}
-          </p>
         </div>
 
+        {exercise?.note ? <NoteLine note={exercise.note} onOpen={onNote} className="-my-2" /> : null}
         {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
         {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
@@ -1378,6 +1409,7 @@ function RestView({
   banner,
   onBannerDone,
   onEdit,
+  onNote,
   onSave,
 }: {
   rest: ReturnType<typeof useRestTimer>
@@ -1394,6 +1426,7 @@ function RestView({
   banner: BannerRecord | null
   onBannerDone: () => void
   onEdit: (set: SetRecord) => void
+  onNote: (exerciseId: string) => void
   /** Pa numër: vlerat e propozuara; me numër: ato përsëritje (V170). */
   onSave: (reps?: number) => void
 }) {
@@ -1465,7 +1498,7 @@ function RestView({
         </div>
 
         {next && next.newExercise ? (
-          <NewExerciseCard next={next} target={target} />
+          <NewExerciseCard next={next} target={target} onNote={onNote} />
         ) : next ? (
           <>
             <p className="flex items-baseline justify-between gap-3">
@@ -1568,7 +1601,7 @@ function RestSave({ next, onSave }: { next: RestNext; onSave: (reps?: number) =>
 }
 
 /** Ushtrimi i ri pas pushimit (bordi "Pushimi · ushtrimi i ri"): "Pastaj", emri, seti, lëvizja me tempon dhe 3 sinjalet. */
-function NewExerciseCard({ next, target }: { next: RestNext; target: string | null }) {
+function NewExerciseCard({ next, target, onNote }: { next: RestNext; target: string | null; onNote: (exerciseId: string) => void }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const exercise = next.exercise
@@ -1585,6 +1618,8 @@ function NewExerciseCard({ next, target }: { next: RestNext; target: string | nu
           {t('session.setOf', { set: next.setNumber, sets: next.slot.sets, target: load ?? '' })}
         </span>
       </div>
+      {/* Shënimi i tij (V182) duhet tani, kur karrigia vendoset para setit të parë. */}
+      {exercise?.note ? <NoteLine note={exercise.note} onOpen={() => onNote(exercise.id)} className="-my-1.5" /> : null}
       {exercise && hasMotion ? (
         <div className="-mx-3">
           <ExerciseMotion

@@ -53,6 +53,8 @@ import * as widget from './areas/widget'
 import * as copy from './areas/copy'
 import * as phase from './areas/phase'
 import * as later from './areas/later'
+import * as adapt from './areas/adapt'
+import * as note from './areas/note'
 import * as ownmeals from './areas/ownmeals'
 import * as server from './areas/server'
 import * as closeday from './areas/closeday'
@@ -384,6 +386,8 @@ export const en: Translation = {
   ...copy.en,
   ...phase.en,
   ...later.en,
+  ...adapt.en,
+  ...note.en,
   ...ownmeals.en,
   ...server.en,
   ...closeday.en,

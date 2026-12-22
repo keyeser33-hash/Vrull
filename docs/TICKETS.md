@@ -299,6 +299,19 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 18 · Përshtate për sot dhe shënimi i ushtrimit (V181, V182)
+
+Dega `claude/project-thread-id7ng2`, si PR, version 0.57.0 (SPEC §0.3z), pa SQL dhe pa varësi të reja. Zonat `adapt` dhe `note` te `src/i18n/areas/`.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W18-A | Logjika: çfarë ngarkon një ushtrim, zëvendësimet, koha | V181c–f | `program/joint-load.ts`, `program/adapt.ts` (+ provat) | Bërë |
+| W18-B | Ruajtja te seanca, me "Vetëm sot", "Jo sot", peshat dhe njoftimin | V181g–j | `data/adapt.ts`, `data/session-adapt.ts`, `data/session-swap.ts`, `data/session-order.ts`, `todayPlan` te `data/training.ts`, `data/week-weights.ts` (+ provat) | Bërë |
+| W18-C | Fleta te Sot dhe te seanca | V181a–b | `routes/adapt-sheet.tsx`, `routes/adapt-format.ts`, `routes/start-workout.tsx`, `routes/today.tsx`, `routes/session.tsx`, `routes/session-sheets.tsx`, zona `adapt` (+ provat) | Bërë |
+| W18-D | Shënimi i ushtrimit | V182 | `routes/exercise-note.tsx`, `routes/session.tsx`, `routes/exercise.tsx`, `setExerciseNote` te `data/training.ts`, zona `note` (+ provat) | Bërë |
+
+**Rishikimi (22.12.2026):** katër lexues me nga një validues: 28 gjetje, pa P0 dhe P1 pas validimit; të gjitha P2-të dhe pothuajse të gjitha P3-të të ndrequra me provë. Më të rëndësishmet: një ushtrim i ndërruar për një vend që dhemb mund të mbante dështimin e planit; "pa pajisje" i jepte shpinës një ushtrim që kërkon stol; setet e një dite të përshtatur ndikonin peshën e javës tjetër dhe krahasimin e vëllimit; prekja e dytë mbi "Përshtate" ruante një set; shënimi që po shkruhej humbte kur një set ruhej nga njoftimi. Mbetet: minutat janë të përafërta (rrumbullakosen në 5), sepse vijnë nga pushimi dhe numri i seteve.
+
 ## Vala 17 · Ushqimi me fjalë, pa AI (V177–V180)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.56.0 (SPEC §0.3y), pa SQL dhe pa varësi të reja. Zonat `ownmeals` dhe `server` te `src/i18n/areas/`.

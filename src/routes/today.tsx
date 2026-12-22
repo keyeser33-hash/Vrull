@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
+import { applyAdaptation } from '@/data/adapt'
 import { store, useLocalQuery } from '@/data/app-data'
 import { isTrainingMode, type TodayView, todayView } from '@/data/today'
 import { weekGoalsView } from '@/data/weekly-goals'
@@ -31,7 +32,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
 import { UpdateNotice } from './app-update'
-import { useStartWorkout } from './start-workout'
+import { useStartWorkout, type WorkoutStarter } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { repsText, targetLine } from './today-format'
 import { atNoon, capitalize } from './week-format'
@@ -44,7 +45,8 @@ import { TodaySteps } from './today-steps'
 import { TodayMeters } from './today-meters'
 import { TodayStories } from './today-stories'
 import { TodayWeek } from './today-week'
-import { DAY_PARAM } from './sheet-params'
+import { AdaptSheet } from './adapt-sheet'
+import { ADAPT_SHEET, DAY_PARAM, SHEET, useOpenSheet } from './sheet-params'
 import { untilText } from './until-text'
 
 // Sot (V57, V63, SPEC §0.3f; bordet "Sot", "Sot · Pushim", "Sot · Diela"): titulli "Sot" me datën dhe javën e programit;
@@ -133,11 +135,8 @@ export function TodayPage() {
       ) : upcoming && view.mode !== 'session' && !view.postponed ? (
         <NextWorkoutRow view={view} />
       ) : (
-        <>
-          {/* Stërvitja e shtyrë për nesër (V50): vetëm karta "Ditë pushimi sot" te sugjerimi, si te bordi. */}
-          {view.postponed ? null : <WorkoutCard view={view} />}
-          {view.mode === 'session' || view.postponed ? null : <SkipWorkout />}
-        </>
+        // Stërvitja e shtyrë për nesër (V50): vetëm karta "Ditë pushimi sot" te sugjerimi, si te bordi.
+        view.postponed ? null : <TodayWorkout view={view} />
       )}
       {/* Njoftimet dhe kontrolli javor pas stërvitjes (V175a), që "Fillo stërvitjen" të mbetet pa lëvizur faqen (V143). */}
       <WeeklyCheckCard date={view.date} />
@@ -196,10 +195,52 @@ function AutoClosedNotice() {
   )
 }
 
-function WorkoutCard({ view }: { view: TodayView }) {
+/** Karta e stërvitjes dhe dy lidhjet e qeta poshtë saj; një nisës i vetëm, që "Fillo kështu" (V181) të nisë njësoj si karta. */
+function TodayWorkout({ view }: { view: TodayView }) {
+  const starter = useStartWorkout()
+  return (
+    <>
+      <WorkoutCard view={view} starter={starter} />
+      {view.mode === 'session' ? null : (
+        <div className="-my-2 -ml-2 flex flex-wrap items-center gap-x-3">
+          <AdaptWorkout starter={starter} />
+          <SkipWorkout />
+        </div>
+      )}
+      {starter.sheet}
+    </>
+  )
+}
+
+const QUIET_LINK =
+  'min-h-touch rounded-md px-2 text-sm font-semibold text-muted-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground'
+
+/** "Përshtate për sot" (V181): koha, vendi ose një dhimbje, para nisjes. "Fillo kështu" hap seancën dhe e përshtat. */
+function AdaptWorkout({ starter }: { starter: WorkoutStarter }) {
+  const { t } = useI18n()
+  const [params] = useSearchParams()
+  const openSheet = useOpenSheet()
+  const navigate = useNavigate()
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => openSheet(ADAPT_SHEET)} className={QUIET_LINK}>
+        {t('adapt.title')}
+      </button>
+      {params.get(SHEET) === ADAPT_SHEET ? (
+        <AdaptSheet
+          busy={starter.busy}
+          action={(changed) => starter.label(t(changed ? 'adapt.start' : 'today.start'))}
+          onApply={({ options, library }) => void starter.start(() => applyAdaptation(store, library, options))}
+          onClose={() => navigate(-1)}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function WorkoutCard({ view, starter }: { view: TodayView; starter: WorkoutStarter }) {
   const i18n = useI18n()
   const { t } = i18n
-  const starter = useStartWorkout()
   const quiet = useSuggestionPending(view)
   // Java e parë (V160): kur "Mirë se erdhe" ka "Fillo stërvitjen" në prush, ky buton del pa prush.
   const welcome = useWelcomeStarts(view, quiet)
@@ -217,56 +258,53 @@ function WorkoutCard({ view }: { view: TodayView }) {
   const action = mode === 'session' ? t('today.resume') : view.firstEver ? t('today.startFirst') : t('today.start')
 
   return (
-    <>
-      <section
-        id="sot-workout"
-        aria-label={t(upcoming ? 'today.nextLabel' : 'today.workoutLabel')}
-        className={cn(surfaceClass, 'relative flex min-h-[280px] shrink-0 scroll-mt-4 flex-col gap-1.5 overflow-hidden rounded-xl p-4')}
-      >
-        {model ? (
-          <>
-            <WorkoutModel primary={workout.primary} focus={workout.focus!.keys} />
-            {/* Teksti mbi model: karta zbehet drejt së tejdukshmes me ngjyrën e vet (DESIGN.md › Rregullat e temave). */}
-            <div aria-hidden className="absolute inset-0 bg-linear-to-r from-surface from-42% to-surface/0 to-72%" />
-            <Link
-              to="/progresi/trupi"
-              aria-label={t('today.openBody')}
-              className="absolute top-0 right-0 h-[190px] w-32 rounded-tr-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
-            />
-          </>
-        ) : null}
-        {upcoming ? <p className="relative type-label text-muted-foreground">{t(mode === 'rest' ? 'today.restTitle' : 'today.doneTitle')}</p> : null}
-        <span className="relative flex flex-wrap items-center gap-x-2 gap-y-1 type-caption text-muted-foreground tabular-nums">
-          {meta}
-          {until ? <span className="rounded-pill border border-subtle bg-surface px-2 py-0.5 text-foreground">{t('sot.workout.in', { until })}</span> : null}
+    <section
+      id="sot-workout"
+      aria-label={t(upcoming ? 'today.nextLabel' : 'today.workoutLabel')}
+      className={cn(surfaceClass, 'relative flex min-h-[280px] shrink-0 scroll-mt-4 flex-col gap-1.5 overflow-hidden rounded-xl p-4')}
+    >
+      {model ? (
+        <>
+          <WorkoutModel primary={workout.primary} focus={workout.focus!.keys} />
+          {/* Teksti mbi model: karta zbehet drejt së tejdukshmes me ngjyrën e vet (DESIGN.md › Rregullat e temave). */}
+          <div aria-hidden className="absolute inset-0 bg-linear-to-r from-surface from-42% to-surface/0 to-72%" />
+          <Link
+            to="/progresi/trupi"
+            aria-label={t('today.openBody')}
+            className="absolute top-0 right-0 h-[190px] w-32 rounded-tr-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+          />
+        </>
+      ) : null}
+      {upcoming ? <p className="relative type-label text-muted-foreground">{t(mode === 'rest' ? 'today.restTitle' : 'today.doneTitle')}</p> : null}
+      <span className="relative flex flex-wrap items-center gap-x-2 gap-y-1 type-caption text-muted-foreground tabular-nums">
+        {meta}
+        {until ? <span className="rounded-pill border border-subtle bg-surface px-2 py-0.5 text-foreground">{t('sot.workout.in', { until })}</span> : null}
+      </span>
+      <h2 className="relative max-w-[216px] type-display-s">{programDayName(t, plan.dayName)}</h2>
+      {mode === 'session' ? null : (
+        <span className="relative type-caption text-muted-foreground tabular-nums">
+          {t('today.exercises', { count: workout.exercises })} · {t('today.minutes', { minutes: workout.minutes })}
         </span>
-        <h2 className="relative max-w-[216px] type-display-s">{programDayName(t, plan.dayName)}</h2>
-        {mode === 'session' ? null : (
-          <span className="relative type-caption text-muted-foreground tabular-nums">
-            {t('today.exercises', { count: workout.exercises })} · {t('today.minutes', { minutes: workout.minutes })}
-          </span>
-        )}
-        {workout.first ? <p className="relative max-w-[210px] type-body text-foreground tabular-nums">{targetLine(i18n, workout.first)}</p> : null}
-        {workout.focus && workout.recovery ? (
-          <p className="relative flex items-center gap-1.5 type-caption text-muted-foreground">
-            <span aria-hidden className={cn('size-2 shrink-0 rounded-pill', workout.recovery === 'gati' ? 'bg-success' : 'bg-sand')} />
-            {t('today.recovery', {
-              group: muscleName(t, workout.focus.group.id),
-              status: t(`today.recovery.${workout.recovery}`),
-            })}
-          </p>
-        ) : null}
-        {strength && !upcoming ? <p className="relative type-caption text-muted-foreground tabular-nums">{strengthLine(i18n, strength.percent, strength.strengths)}</p> : null}
-        {/* Ora e sotme ndryshohet nga karta (V76), vetëm para se të nisë stërvitja; në rresht me butonin (V143). */}
-        <div className="relative mt-auto flex items-center gap-2">
-          <Button variant={upcoming || quiet || welcome ? 'secondary' : 'primary'} size="lg" className="min-w-0 flex-1" disabled={workout.exercises === 0} {...starter.buttonProps}>
-            {starter.label(action)}
-          </Button>
-          {mode === 'train' ? <TrainingTimeButton time={view.trainingTime} className="shrink-0 px-1" /> : null}
-        </div>
-      </section>
-      {starter.sheet}
-    </>
+      )}
+      {workout.first ? <p className="relative max-w-[210px] type-body text-foreground tabular-nums">{targetLine(i18n, workout.first)}</p> : null}
+      {workout.focus && workout.recovery ? (
+        <p className="relative flex items-center gap-1.5 type-caption text-muted-foreground">
+          <span aria-hidden className={cn('size-2 shrink-0 rounded-pill', workout.recovery === 'gati' ? 'bg-success' : 'bg-sand')} />
+          {t('today.recovery', {
+            group: muscleName(t, workout.focus.group.id),
+            status: t(`today.recovery.${workout.recovery}`),
+          })}
+        </p>
+      ) : null}
+      {strength && !upcoming ? <p className="relative type-caption text-muted-foreground tabular-nums">{strengthLine(i18n, strength.percent, strength.strengths)}</p> : null}
+      {/* Ora e sotme ndryshohet nga karta (V76), vetëm para se të nisë stërvitja; në rresht me butonin (V143). */}
+      <div className="relative mt-auto flex items-center gap-2">
+        <Button variant={upcoming || quiet || welcome ? 'secondary' : 'primary'} size="lg" className="min-w-0 flex-1" disabled={workout.exercises === 0} {...starter.buttonProps}>
+          {starter.label(action)}
+        </Button>
+        {mode === 'train' ? <TrainingTimeButton time={view.trainingTime} className="shrink-0 px-1" /> : null}
+      </div>
+    </section>
   )
 }
 
@@ -483,7 +521,7 @@ function SkipWorkout() {
           type="button"
           aria-haspopup="dialog"
           onClick={() => setParams({ veprim: 'kaperce' })}
-          className="-my-2 -ml-2 min-h-touch self-start rounded-md px-2 text-sm font-semibold text-muted-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground"
+          className={QUIET_LINK}
         >
           {t('today.skip')}
         </button>

@@ -65,6 +65,8 @@ export async function exerciseChoices(store: LocalStore): Promise<LibraryExercis
 export interface ExerciseDetail extends CatalogItem {
   tracking: Tracking
   videoUrl: string | null
+  /** Shënimi i përdoruesit (V182). */
+  note: string | null
   /** Setet e ushtrimit te programi aktiv ("4 sete te Shortcut to Size"), kur është aty. */
   programSets: { programName: string; sets: number } | null
 }
@@ -85,7 +87,7 @@ export async function exerciseDetail(store: LocalStore, key: string): Promise<Ex
     const sets = program?.engine.slots.filter((slot) => slot.exerciseId === item.exerciseId).map((slot) => slot.sets) ?? []
     if (program && sets.length) programSets = { programName: String(program.row.name), sets: Math.max(...sets) }
   }
-  return { ...item, tracking, videoUrl: (row?.video_url as string | null | undefined) ?? null, programSets }
+  return { ...item, tracking, videoUrl: (row?.video_url as string | null | undefined) ?? null, note: (row?.notes as string | null | undefined) || null, programSets }
 }
 
 /** Rreshti në telefon i ushtrimit (p.sh. për t'i shtuar videon); ushtrimi i bibliotekës e merr një herë. */

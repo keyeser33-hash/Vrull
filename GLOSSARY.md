@@ -113,6 +113,14 @@ Një ushtrim i seancës së hapur që shkon në fund të radhës (një **Superse
 **Jo sot**:
 Një ushtrim i hequr nga plani i seancës së hapur, me "Kthe" te lista; setet e bëra mbeten dhe programi nuk ndryshon.
 
+**Përshtate për sot**:
+Stërvitja e sotme sipas kohës, vendit dhe një vendi që dhemb (V181), me një fletë para ose gjatë seancës; programi nuk ndryshon dhe "Kthe planin e plotë" e heq. Ndryshimet e saj ruhen si **Vetëm sot** dhe **Jo sot**.
+_Avoid_: stërvitje e personalizuar, gjenero stërvitje
+
+**Shënimi i ushtrimit**:
+Fjalët e përdoruesit për një ushtrim (V182): karrigia, kapja. Një për ushtrim, i njëjti në çdo program; del te seanca si "Shënimi yt". Të ndara nga udhëzimet e programit te sloti.
+_Avoid_: koment
+
 **Kardio**:
 Ecje, vrapim, biçikletë dhe të tjera, të shënuara më vete me minutat, distancën dhe intensitetin (V112); nuk janë sete dhe nuk hyjnë te vëllimi.
 _Avoid_: aerobik

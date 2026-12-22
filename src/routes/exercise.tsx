@@ -29,6 +29,7 @@ import type { HistorySet } from '@/program/loads'
 import { e1rmByWeek, exerciseRecords, recentSessions, type SessionSets, type WeekE1rm } from '@/progress/exercise-records'
 import { ExplainMore } from './exercise-explain'
 import { ExerciseMusclesSheet } from './exercise-muscles'
+import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { CueList, GuideHistory, GuideSections, SESSION_CUES } from './exercise-guide'
 import { FormVideosSection } from './form-video'
 import { capitalize, dotted, groupList, weekShort } from './programme-format'
@@ -92,6 +93,14 @@ export function ExercisePage() {
         <span className="type-caption text-muted-foreground">{eyebrow(detail, i18n)}</span>
         <h1 className="type-display-l">{detail.name}</h1>
       </div>
+      {detail.note ? (
+        <NoteLine note={detail.note} onOpen={() => open('shenimi')} className="-mt-2" />
+      ) : (
+        <Button variant="outline" className="-mt-1 self-start" onClick={() => open('shenimi')}>
+          <Icon name="shenimi" size={18} />
+          {t('note.add')}
+        </Button>
+      )}
       <Muscles detail={detail} onRotate={() => open('muskujt')} />
       <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} />
       <History sets={sets} exerciseId={detail.exerciseId} />
@@ -115,6 +124,7 @@ export function ExercisePage() {
         </ExerciseMotionSheet>
       ) : null}
       {sheet === 'videoja' && chosen ? <ExerciseVideoSheet chosen={chosen} name={detail.name} onClose={() => navigate(-1)} /> : null}
+      {sheet === 'shenimi' ? <ExerciseNoteSheet name={detail.name} note={detail.note} exerciseId={() => exerciseRowFor(store, detail)} onClose={() => navigate(-1)} /> : null}
       {sheet === 'video' ? <VideoSheet detail={detail} onClose={() => navigate(-1)} /> : null}
       {sheet === 'ushtrimi' && view && plan && slot ? (
         <ChangeExerciseSheet

@@ -31,7 +31,8 @@ import { numberOrNull } from '@/lib/number'
 import { type CloseSession, type CloseSet, compareVolume, type VolumeComparison, workoutOrdinal } from '@/progress/close-stats'
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
-import { applyOrder, sessionOrder } from './session-order'
+import { adaptedSessions, applyAdapt, forgetAdapt, sessionAdapt, type SessionAdapt } from './session-adapt'
+import { applyOrder, sessionOrder, type SessionOrder } from './session-order'
 import { sessionSwaps, swapToday } from './session-swap'
 import { trainingSaved } from './training-saved'
 
@@ -48,6 +49,8 @@ export interface ExerciseRecord {
   libraryId: string | null
   /** Link-u i YouTube që shtoi përdoruesi (SPEC §12). */
   videoUrl: string | null
+  /** Shënimi i përdoruesit për këtë ushtrim (V182): pajisja, kapja, çfarë të mbajë mend. */
+  note: string | null
 }
 
 export interface Segment {
@@ -102,10 +105,11 @@ function toExercise(row: LocalRow): ExerciseRecord {
     secondary: (row.secondary_muscles as string[] | undefined) ?? [],
     libraryId: (row.library_id as string | null | undefined) ?? null,
     videoUrl: (row.video_url as string | null | undefined) ?? null,
+    note: (row.notes as string | null | undefined) || null,
   }
 }
 
-function toSet(row: LocalRow): SetRecord {
+export function toSet(row: LocalRow): SetRecord {
   return {
     id: row.id,
     slotId: (row.slot_id as string | null | undefined) ?? null,
@@ -404,13 +408,50 @@ export async function openSession(store: LocalStore, programId: string, pointer:
 
 /**
  * Kohëzgjatja e vlerësuar e stërvitjes së radhës (si "~45 min" te editori), për orën e vaktit pas
- * stërvitjes (V62); null pa program aktiv, pa stërvitje të mbetur ose pa ushtrime.
+ * stërvitjes (V62); null pa program aktiv, pa stërvitje të mbetur ose pa ushtrime. Një stërvitje e përshtatur
+ * (V181) zgjat aq sa u përshtat.
  */
 export async function plannedWorkoutMinutes(store: LocalStore): Promise<number | null> {
   const loaded = await activeProgram(store)
   if (!loaded || loaded.pointer.completed) return null
-  const minutes = workoutMinutes(planSession(loaded.engine, loaded.pointer).slots)
+  const session = await openSession(store, loaded.row.id, loaded.pointer)
+  const adapted = session ? await sessionAdapt(store, { sessionId: session.id, workout: workoutKey(loaded.pointer) }) : null
+  const slots = (adapted ? (await trainingSnapshot(store))?.plan.slots : null) ?? planSession(loaded.engine, loaded.pointer).slots
+  const minutes = workoutMinutes(slots)
   return minutes > 0 ? minutes : null
+}
+
+/** Aq sa lexohet me një shikim mes dy seteve. */
+export const EXERCISE_NOTE_MAX = 200
+
+const NO_ORDER: SessionOrder = { later: [], dropped: [] }
+
+/** Setet e bëra të çdo sloti. */
+export function setsBySlot(sets: readonly { slotId: string | null }[]): Map<string, number> {
+  const done = new Map<string, number>()
+  for (const set of sets) if (set.slotId !== null) done.set(set.slotId, (done.get(set.slotId) ?? 0) + 1)
+  return done
+}
+
+export interface TodayLayers {
+  swaps: Record<string, string>
+  lighter: boolean
+  adapt: SessionAdapt | null
+  order: SessionOrder
+  done: ReadonlyMap<string, number>
+}
+
+/**
+ * Stërvitja e sotme mbi planin e programit, në vendin e vetëm ku vendoset, që Sot, njoftimi i seancës dhe seanca të
+ * thonë të njëjtën gjë: "Vetëm sot" (V111), "Seanca më e lehtë" (V50), "Përshtate për sot" (V181), pastaj "Më vonë" dhe
+ * "Jo sot" (V171), që setet e mbyllura të numërohen mbi planin e shkurtuar. Pesha: `workoutWeights`. Programi nuk ndryshon.
+ */
+export function todayPlan(planned: PlannedSlot[], exercises: Record<string, ExerciseRecord>, { swaps: today, lighter, adapt, order, done }: TodayLayers) {
+  const swapped = planned.filter((slot) => today[slot.slotId] && exercises[today[slot.slotId]])
+  const swaps = Object.fromEntries(swapped.map((slot) => [slot.slotId, slot.exerciseId]))
+  const slots = planned.map((slot) => (swaps[slot.slotId] ? { ...slot, exerciseId: today[slot.slotId] } : slot))
+  const ordered = applyOrder(applyAdapt(lighter ? lightenPlan(slots) : slots, adapt, done, new Map(planned.map((slot) => [slot.slotId, slot.exerciseId]))), order, done)
+  return { slots: ordered.slots, swaps, dropped: ordered.dropped }
 }
 
 /** Gjithçka që i duhet ekranit Sot dhe seancës: plani i stërvitjes së radhës dhe seanca e nisur. */
@@ -422,20 +463,16 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
   const session = await openSession(store, row.id, pointer)
   const sets = session ? (await store.where('set_logs', 'session_id', session.id)).map(toSet) : []
   sets.sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))
-  // "Vetëm sot" (V111) dhe "Seanca më e lehtë" (V50): ushtrimi, setet dhe RIR-i i stërvitjes së ditës ndryshojnë
-  // këtu, në vendin e vetëm ku vendosen, që Sot, njoftimi i seancës dhe seanca të thonë të njëjtën gjë; pesha:
-  // `workoutWeights`. Programi nuk ndryshon.
-  const today = session ? await sessionSwaps(store, { sessionId: session.id, workout: workoutKey(pointer), planned: planned.slots, sets }) : {}
-  const swapped = planned.slots.filter((slot) => today[slot.slotId] && exercises[today[slot.slotId]])
-  const swaps = Object.fromEntries(swapped.map((slot) => [slot.slotId, slot.exerciseId]))
-  const todaySlots = planned.slots.map((slot) => (swaps[slot.slotId] ? { ...slot, exerciseId: today[slot.slotId] } : slot))
-  const lighter = await lighterDay(store, workoutKey(pointer), session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
-  // "Më vonë" dhe "Jo sot" (V171) pas seancës më të lehtë, që setet e mbyllura të numërohen mbi planin e saj.
-  const order = session ? await sessionOrder(store, session.id, workoutKey(pointer)) : { later: [], dropped: [] }
-  const done = new Map<string, number>()
-  for (const set of sets) if (set.slotId !== null) done.set(set.slotId, (done.get(set.slotId) ?? 0) + 1)
-  const ordered = applyOrder(lighter ? lightenPlan(todaySlots) : todaySlots, order, done)
-  const plan = { ...planned, slots: ordered.slots }
+  const workout = workoutKey(pointer)
+  const key = session ? { sessionId: session.id, workout } : null
+  const today = todayPlan(planned.slots, exercises, {
+    swaps: key ? await sessionSwaps(store, { ...key, planned: planned.slots, sets }) : {},
+    lighter: await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null),
+    adapt: key ? await sessionAdapt(store, key) : null,
+    order: key ? await sessionOrder(store, key.sessionId, workout) : NO_ORDER,
+    done: setsBySlot(sets),
+  })
+  const plan = { ...planned, slots: today.slots }
   return {
     programId: row.id,
     programName: String(row.name),
@@ -447,8 +484,8 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     plan,
     exercises,
     session: session ? { id: session.id, startedAt: String(session.started_at), sets } : null,
-    swaps,
-    dropped: ordered.dropped,
+    swaps: today.swaps,
+    dropped: today.dropped,
   }
 }
 
@@ -464,6 +501,8 @@ export async function startWorkout(store: LocalStore): Promise<string> {
     const started = open.started_at ? Date.parse(String(open.started_at)) : NaN
     if (now.getTime() - started > FORGOTTEN_AFTER_HOURS * 3_600_000 && (await store.where('set_logs', 'session_id', open.id)).length === 0) {
       await store.put('workout_sessions', { id: open.id, date: localDate(now), started_at: now.toISOString() })
+      // Përshtatja ishte për atë ditë (V181).
+      await forgetAdapt(store, { sessionId: open.id, workout: workoutKey(pointer) })
     }
     return open.id
   }
@@ -836,6 +875,11 @@ export async function setExerciseVideo(store: LocalStore, exerciseId: string, ur
   await store.put('exercises', { id: exerciseId, video_url: url })
 }
 
+/** Shënimi i ushtrimit (V182), një për ushtrim, i njëjti në çdo program; bosh e heq. */
+export async function setExerciseNote(store: LocalStore, exerciseId: string, text: string) {
+  await store.put('exercises', { id: exerciseId, notes: text.trim().slice(0, EXERCISE_NOTE_MAX) || null })
+}
+
 export interface SummaryRecord {
   exerciseId: string
   exerciseName: string
@@ -879,7 +923,7 @@ export interface SessionSummary {
    * Volumi i seteve të punës me peshë (kg) dhe krahasimi me të njëjtin plan (V151, V169b); null pa sete me
    * peshë. `week` është java e referencës kur ajo s'është hera e fundit, që ekrani ta quajë me emër.
    */
-  load: (VolumeComparison & { week: ProgramWeek | null }) | null
+  load: (VolumeComparison & { week: ProgramWeek | null; /** U përshtat (V181): volumi nuk krahasohet. */ adapted: boolean }) | null
 }
 
 /** Grupi kryesor i seancës (`sessionVolume` i historikut), me volumin e javës deri te mbyllja e saj. */
@@ -906,7 +950,8 @@ function planSignature(program: Program, session: LocalRow): string | null {
 
 /** Krahasimi i volumit me firmën e çdo seance të së njëjtës ditë dhe emrin e javës së referencës (V169b). */
 async function closeLoad(store: LocalStore, sessions: LocalRow[], closeSessions: CloseSession[], setsBySession: Record<string, CloseSet[]>, session: LocalRow): Promise<SessionSummary['load']> {
-  const [model, lighter] = await Promise.all([session.program_id ? programModel(store, String(session.program_id)) : null, lighterSessions(store)])
+  const [model, lighter, adaptedIds] = await Promise.all([session.program_id ? programModel(store, String(session.program_id)) : null, lighterSessions(store), adaptedSessions(store)])
+  const adapted = adaptedIds.has(session.id)
   // Plani lexohet një herë për çdo (bllok, javë), jo për çdo seancë të historisë.
   const signatures = new Map<string, string | null>()
   const signatureOf = (row: LocalRow) => {
@@ -917,15 +962,18 @@ async function closeLoad(store: LocalStore, sessions: LocalRow[], closeSessions:
   }
   const rows = new Map(sessions.map((row) => [row.id, row]))
   const load = compareVolume(
-    closeSessions.map((entry) => ({ ...entry, signature: signatureOf(rows.get(entry.id)!), lighter: lighter.has(entry.id) })),
+    closeSessions.map((entry) => ({ ...entry, signature: signatureOf(rows.get(entry.id)!), lighter: lighter.has(entry.id) || adaptedIds.has(entry.id) })),
     setsBySession,
     session.id,
   )
   if (!load) return null
+  // Një stërvitje e shkurtuar ose me ushtrime të tjera (V181) tregon volumin e saj, pa e krahasuar me një të plotë.
+  if (adapted) return { ...load, previousKg: null, deltaKg: null, reference: null, lastTime: false, adapted, week: null }
   const reference = load.reference && !load.lastTime ? rows.get(load.reference) : undefined
   const block = reference ? model?.engine.blocks.find((candidate) => candidate.id === reference.block_id) : undefined
   return {
     ...load,
+    adapted,
     // Xhiroja thuhet vetëm kur referenca është e një xhiroje tjetër.
     week: block && reference ? { blockName: block.name, blockWeeks: block.weeks, week: Number(reference.week ?? 1), run: Number(reference.run ?? 1) === Number(session.run ?? 1) ? 1 : Number(reference.run ?? 1) } : null,
   }

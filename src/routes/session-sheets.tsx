@@ -20,6 +20,7 @@ import type { SessionProgress, SlotProgress } from '@/program/session-progress'
 import { type SupersetGroup, supersetPlaces } from '@/program/supersets'
 import type { PlannedSlot, SessionPlan } from '@/program/types'
 import { cn } from '@/lib/cn'
+import { AdaptRow } from './adapt-sheet'
 import { rangeText, setsDetail, setValue, targetText } from './session-format'
 
 // Fletët e seancës (bordet "Ushtrimet" dhe, nga 0.41, "Seanca · lista" me miniaturat). Hapen me një
@@ -43,6 +44,7 @@ export function ExerciseListSheet({
   onLater,
   onDrop,
   onRestore,
+  onAdapt,
   onFinish,
 }: {
   snapshot: TrainingSnapshot
@@ -60,6 +62,7 @@ export function ExerciseListSheet({
   onLater: (slotId: string) => void
   onDrop: (slotId: string) => void
   onRestore: (slotId: string) => void
+  onAdapt: () => void
   onFinish: () => void
 }) {
   const { t } = useI18n()
@@ -150,6 +153,7 @@ export function ExerciseListSheet({
 
   return (
     <Sheet title={t('session.list.title')} description={t('session.list.summary', { done: progress.doneSets, total: progress.totalSets, elapsed })} onClose={onClose} footer={footer}>
+      <AdaptRow onOpen={onAdapt} />
       <ol className="flex flex-col gap-1.5">
         {rows.map((row) =>
           row.group ? (

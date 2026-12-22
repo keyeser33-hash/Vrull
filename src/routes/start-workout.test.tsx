@@ -168,4 +168,61 @@ describe('Fillimi i stërvitjes', () => {
     expect(router.state.location.pathname).toBe('/')
     expect(await data.store.readDevice('rest-notify-choice')).toBeUndefined()
   })
+
+  it('dy nisës në një ekran: fleta e mbyllur e të parit nuk del përsëri kur preket i dyti', async () => {
+    data.prompt = true
+    const user = userEvent.setup()
+    const { useStartWorkout } = await import('./start-workout')
+    function Start({ name }: { name: string }) {
+      const starter = useStartWorkout()
+      return (
+        <>
+          <Button variant="primary" {...starter.buttonProps}>{name}</Button>
+          {starter.sheet}
+        </>
+      )
+    }
+    const router = createMemoryRouter([{ path: '/', element: <><Start name="I pari" /><Start name="I dyti" /></> }], { initialEntries: ['/'] })
+    render(<RouterProvider router={router} />)
+    await user.click(screen.getByRole('button', { name: 'I pari' }))
+    await screen.findByRole('dialog')
+    await router.navigate(-1)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'I dyti' }))
+    await screen.findByRole('dialog')
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  })
+
+  it('fleta e mbyllur me butonin mbrapa gjatë fillimit: seanca hapet mbi Sot, jo në vend të ekranit para tij', async () => {
+    const user = userEvent.setup()
+    const { useStartWorkout } = await import('./start-workout')
+    let finish = () => {}
+    function Start() {
+      const starter = useStartWorkout()
+      return (
+        <>
+          <span data-testid="search">{useLocation().search}</span>
+          <Button variant="primary" onClick={() => void starter.start(() => new Promise<void>((resolve) => (finish = resolve)))}>
+            Fillo kështu
+          </Button>
+        </>
+      )
+    }
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <Start /> },
+        { path: '/seanca', element: <h1>Seanca</h1> },
+      ],
+      { initialEntries: ['/', '/?pershtate=1'], initialIndex: 1 },
+    )
+    render(<RouterProvider router={router} />)
+    await user.click(screen.getByRole('button', { name: 'Fillo kështu' }))
+    await waitFor(async () => expect((await data.store.all('workout_sessions')).length).toBe(1))
+    await router.navigate(-1)
+    await waitFor(() => expect(screen.getByTestId('search')).toBeEmptyDOMElement())
+    finish()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/seanca'))
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
 })
