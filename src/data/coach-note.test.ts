@@ -37,18 +37,18 @@ async function benchWeek(store: Store, week: number) {
 }
 
 describe('shënimi i trajnerit pas mbylljes', () => {
-  it('Faza 1 · Java 2: Bench Press +2,5 kg nga herën e kaluar, dhe pesha e Javës 3 nga motori', async () => {
+  it('Faza 1 · Java 2 (9–11 pas 12–15): vetëm e1RM-ja (V169c), dhe pesha e Javës 3 nga motori', async () => {
     const { store, days } = await setup()
     for (let day = 0; day < 4; day++) await skipWorkout(store) // Java 0
     await benchWorkout(store, [[60, 13]])
     for (let day = 0; day < 3; day++) await skipWorkout(store)
     days(7)
     const sessionId = await benchWorkout(store, [
+      [62.5, 12],
       [62.5, 11],
-      [62.5, 10],
     ])
     const note = await sessionCoachNote(store, sessionId)
-    expect(note?.progress).toEqual({ kind: 'weight', exerciseId: expect.any(String), deltaKg: 2.5, exerciseName: 'Bench Press' })
+    expect(note?.progress).toEqual({ kind: 'e1rm', exerciseId: expect.any(String), deltaKg: 1.5, exerciseName: 'Bench Press' })
     // E njëjta peshë që do të thonë Sot dhe seanca për Stërvitjen 1 të Javës 3.
     const week3 = await benchWeek(store, 3)
     expect(week3.weightKg).not.toBeNull()

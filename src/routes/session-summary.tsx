@@ -208,17 +208,21 @@ function CoachNoteCard({ note }: { note: CoachNote }) {
   const progress = (() => {
     const entry = note.progress
     if (!entry) return null
+    // Java e referencës kur s'është hera e fundit (V169a).
+    const week = entry.reference ? programWeekLabel(t, entry.reference) : null
     switch (entry.kind) {
       case 'weight':
+        if (week) return t('phase.coach.weight', { exercise: entry.exerciseName ?? '', kg: weight(entry.deltaKg), week })
         return t('coach.weight', { exercise: entry.exerciseName ?? '', amount: weight(entry.deltaKg) })
       case 'reps':
         return t('coach.reps', { exercise: entry.exerciseName ?? '', count: entry.deltaReps, weight: weight(entry.weightKg) })
       case 'e1rm':
+        if (week) return t('phase.coach.e1rm', { exercise: entry.exerciseName ?? '', kg: formatWeight(fmt, entry.deltaKg, weightUnit, { maxDigits: 1 }), week })
         return t('coach.e1rm', { exercise: entry.exerciseName ?? '', amount: formatWeight(fmt, entry.deltaKg, weightUnit, { maxDigits: 1 }) })
       case 'held':
-        return t('coach.held')
+        return week ? t('phase.coach.held', { week }) : t('coach.held')
       case 'lighter':
-        return t('coach.lighter')
+        return week ? t('phase.coach.lighter', { week }) : t('coach.lighter')
     }
   })()
   const next = note.next
