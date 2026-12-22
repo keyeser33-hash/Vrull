@@ -358,13 +358,13 @@ export const placeFoods = (draft: BoxDraft, target: { date: string; meal: MealKe
 })
 
 /**
- * Kutia e hapur nga një ditë tjetër e Ushqimit (V167a): ushqimet e draftit që do të shkonin te sot (`today`) shkojnë te ajo
- * ditë; "dje" e thënë mbetet. Vakti mbetet ai i draftit. AI-ja nuk e dallon "sot" e thënë nga dita e pathënë.
+ * Kutia e hapur nga një ditë tjetër e Ushqimit (V167a): ushqimet, uji dhe suplementet që do të shkonin te sot (`today`) shkojnë
+ * te ajo ditë; "dje" e thënë mbetet, setet nuk preken. Vakti mbetet ai i draftit. AI-ja nuk e dallon "sot" e thënë nga dita e pathënë.
  */
-export const moveTodayFoods = (draft: BoxDraft, today: string, date: string): BoxDraft => ({
-  ...draft,
-  foods: draft.foods.map((row) => (row.date === today ? { ...row, date } : row)),
-})
+export const moveToday = (draft: BoxDraft, today: string, date: string): BoxDraft => {
+  const move = <T extends { date: string }>(row: T): T => (row.date === today ? { ...row, date } : row)
+  return { ...draft, foods: draft.foods.map(move), water: draft.water.map(move), supplements: draft.supplements.map(move) }
+}
 
 /** Pjesët e paregjistruara pa shenjën e fotos pa ushqim (V2-E2-16), që ekrani e thotë me fjalë. */
 export function notLogged(draft: Pick<BoxDraft, 'notUnderstood'>): { parts: string[]; photoWithoutFood: boolean } {

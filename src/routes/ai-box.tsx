@@ -19,7 +19,7 @@ import {
   draftTotals,
   logBoxDraft,
   mergeAnswer,
-  moveTodayFoods,
+  moveToday,
   notLogged,
   pendingExtra,
   placeFoods,
@@ -124,7 +124,7 @@ export function AiBoxPage() {
       return
     }
     const parsed = await resolveDraft(store, result.draft, box, now)
-    const resolved = target ? placeFoods(parsed, target) : askedDate ? moveTodayFoods(parsed, box.request.date, askedDate) : parsed
+    const resolved = target ? placeFoods(parsed, target) : askedDate ? moveToday(parsed, box.request.date, askedDate) : parsed
     const draft = previous ? mergeAnswer(previous.draft, resolved) : resolved
     const pending = firstPending(draft)
     const turns: ParseTurn[] = [...history, { role: 'user', text: message }]
@@ -554,7 +554,7 @@ function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Rev
             <ul className="m-0 list-none p-0">
               {draft.water.map((row) => (
                 <li key={row.key} className="flex min-h-row items-center gap-3 border-t border-border">
-                  <span className="min-w-0 flex-1 type-body-strong tabular-nums">{row.time ? `${fmt.unit(row.ml, 'ml')} · ${row.time}` : fmt.unit(row.ml, 'ml')}</span>
+                  <span className="min-w-0 flex-1 type-body-strong tabular-nums">{[fmt.unit(row.ml, 'ml'), row.date === date ? null : fmt.date(new Date(`${row.date}T12:00:00`), { weekday: false }), row.time].filter(Boolean).join(' · ')}</span>
                   <Button variant="ghost" size="icon" aria-label={t('box.edit.remove')} onClick={() => onChange(removeRow(draft, row.key))} className="text-muted-foreground">
                     <Icon name="mbyll-vrull" size={18} />
                   </Button>
