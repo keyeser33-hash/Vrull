@@ -98,7 +98,7 @@ const UNITS: Unit[] = [
 const LIQUID_GLASS_ML = 250
 const FILLER = new Set(['e', 'i', 'te', 'se', 'rreth', 'nja', 'afro', 'pak', 'ca', 'disa', 'me', 'of', 'the', 'some', 'about', 'my', 'with', 'at', 'in', 'on', 'for'])
 const VERBS = new Set(['hengra', 'hengrem', 'ate', 'piva', 'drank', 'mora', 'pata', 'had', 'kam', 'ngrene', 'pire', 'have', 'eaten', 'une', 'we', 'pastaj', 'then', 'edhe', 'also'])
-const SUFFIXES = new Set(['', 'a', 'e', 'i', 'u', 't', 'n', 's', 'et', 'at', 'it', 'ut', 'en', 'in', 'un', 'es', 'ave', 'eve', 've', 'ra', 'rat', 'te', 'ish', 'esh'])
+const SUFFIXES = new Set(['', 'a', 'e', 'i', 'u', 't', 'n', 's', 'et', 'at', 'it', 'ut', 'en', 'in', 'un', 'es', 'ave', 'eve', 've', 'ra', 'rat', 'te', 'ish', 'esh', 'je', 'eje'])
 const NEW_MEAL = /^(ne|per|at|for|in)$/
 
 /** Fjala e tekstit është e njëjta me atë të emrit, me mbaresat e shqipes ("vezët", "bukën", "mollës"). */
@@ -113,6 +113,26 @@ export function sameWord(said: string, name: string): boolean {
   return own.length >= 3 && name.startsWith(own) && SUFFIXES.has(name.slice(own.length))
 }
 
+/**
+ * Si i thonë njerëzit ushqimet e përditshme kur Lista i ka me një emër tjetër ose me disa: fjalët → ID e Listës.
+ * null: fjala është tepër e përgjithshme ("peshk"), ndaj nuk zgjidhet një ushqim me hamendje. Prova kontrollon që
+ * çdo ID gjendet te të zakonshmet. Numri: porcioni kur Lista s'e ka (një filxhan kafe turke, 60 g).
+ */
+export const EVERYDAY: [phrases: string[], id: string | null, portionG?: number][] = [
+  [['pule', 'mish pule', 'gjoks pule', 'pule e pjekur', 'chicken', 'chicken breast'], 'usda-fdc-171477'],
+  [['mish i bluar', 'mish i grire', 'mish vici i bluar', 'mish vici i grire', 'mish gjedhi i bluar', 'ground beef', 'minced beef', 'mince'], 'usda-fdc-171793'],
+  [['ton', 'ton i konservuar', 'tuna'], 'usda-fdc-334194'],
+  [['makarona', 'makaronat', 'spageti', 'pasta', 'spaghetti'], 'usda-fdc-169737'],
+  [['fasule', 'fasulet'], 'vrull-dish-fasule'],
+  [['tost', 'toast', 'buke e thekur'], 'usda-fdc-174925'],
+  [['kos i kulluar', 'greek yoghurt', 'greek yogurt'], 'usda-fdc-2259794'],
+  [['kafe', 'kafe turke', 'kafe ekspres', 'ekspres', 'espresso', 'coffee'], 'usda-fdc-171891', 60],
+  [['koka kola', 'coca cola', 'cola', 'coke'], 'usda-fdc-174852'],
+  [['koka kola zero', 'coca cola zero', 'coke zero', 'diet coke'], 'usda-fdc-175099'],
+  [['proshute', 'ham'], 'usda-fdc-173864'],
+  [['peshk', 'fish', 'mish', 'meat', 'salce', 'sauce', 'lenge', 'supe', 'soup'], null],
+]
+
 interface Candidate {
   food: TextFood['food']
   name: string
@@ -123,7 +143,15 @@ interface Candidate {
   rank: number
   known: KnownText | null
   portions: { label: string; grams: number }[]
+  /** Porcioni i `EVERYDAY`, kur Lista s'ka asnjë. */
+  usualG?: number
 }
+
+const words = (phrase: string) => normalize(phrase).split(' ').filter((word) => word && !FILLER.has(word))
+const EVERYDAY_WORDS = EVERYDAY.flatMap(([phrases, id, portionG]) => phrases.map((phrase) => ({ words: words(phrase), id, portionG })))
+
+/** Emri i përditshëm që ka po këto fjalë, në çfarëdo radhe; undefined kur nuk është te lista. */
+const everyday = (said: readonly string[]) => EVERYDAY_WORDS.find((entry) => entry.words.length === said.length && said.every((word) => entry.words.some((own) => sameWord(word, own))))
 
 const headOf = (name: string) =>
   normalize(name.split(/[,(]/)[0])
@@ -165,6 +193,13 @@ function candidates(context: FreeTextContext): Candidate[] {
  */
 function bestFood(words: readonly string[], list: readonly Candidate[]): Candidate | null {
   if (words.length === 0) return null
+  // Emri i përditshëm para kërkimit, por pas ushqimit të përdoruesit me po këto fjalë.
+  const usual = everyday(words)
+  if (usual) {
+    const own = list.find((item) => item.known && item.head.length <= words.length + 1 && words.every((word) => item.head.some((other) => sameWord(word, other))))
+    const found = own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === usual.id) ?? null
+    return found && usual.portionG && found.portions.length === 0 ? { ...found, usualG: usual.portionG } : found
+  }
   let best: { item: Candidate; outside: number; missing: number } | null = null
   for (const item of list) {
     if (!words.every((word) => item.words.some((own) => sameWord(word, own)))) continue
@@ -218,7 +253,7 @@ function quantity(part: string): Quantity {
   const rest: string[] = []
   for (let index = 0; index < words.length; index++) {
     const word = words[index]
-    const value = count === null || (said.length > 0 && word in FRACTIONS) || (count !== null && normalize(word) === 'gjysme' && normalize(words[index - 1] ?? '') === 'e') ? number(word) : null
+    const value: number | null = count === null || (said.length > 0 && word in FRACTIONS) || (count !== null && normalize(word) === 'gjysme' && normalize(words[index - 1] ?? '') === 'e') ? number(word) : null
     if (value !== null && measure === null && unit === null) {
       count = (count ?? 0) + value
       said.push(word)
@@ -259,21 +294,28 @@ function unitGrams(unit: Unit, item: Candidate): { grams: number; estimated: boo
   return unit.grams === null ? null : { grams: unit.grams, estimated: true }
 }
 
+/** Porcioni është një pjatë, tas, gotë ose filxhan i tërë, jo një copë që numërohet. */
+const isWhole = (label: string) => /^1 (pjatë|tas|porcion|gotë|filxhan|plate|bowl|serving|glass|cup)(?=[\s,]|$)/i.test(label)
+
 const round = (grams: number) => Math.max(1, Math.round(grams))
 
 function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en'): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
   const usual = item.food.kind === 'catalog' ? commonPortion(item.food.food, language) : (item.known?.portion ?? { label: null, grams: 100 })
   const count = quantity.count ?? 1
+  if (item.usualG && !quantity.measure) return { grams: round(count * item.usualG), portion: quantity.phrase, estimated: true, options: [] }
   if (quantity.measure) return { grams: round(count * quantity.measure.factor), portion: '', estimated: false, options: [] }
   if (quantity.unit) {
     const found = unitGrams(quantity.unit, item)
     if (found) return { grams: round(count * found.grams), portion: quantity.phrase, estimated: found.estimated, options: [] }
+    // "3 copë petulla": copa është vetë porcioni i ushqimit, kur ai nuk është një pjatë e tërë.
+    if (quantity.unit.words.includes('cope') && usual.label && !isWhole(usual.label)) return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: false, options: [] }
   } else if (quantity.count === null) {
     // Pa sasi: si herën e fundit, ose porcioni i zakonshëm.
     if (item.known?.lastGrams) return { grams: round(item.known.lastGrams), portion: '', estimated: true, options: [] }
     if (usual.label) return { grams: round(usual.grams), portion: usual.label, estimated: true, options: [] }
-  } else if (usual.label) {
-    return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: false, options: [] }
+  } else if (usual.label && (count <= 1 || !isWhole(usual.label))) {
+    // "2 qofte" nuk janë dy pjata: me porcion pjate vlen vetëm një.
+    return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: isWhole(usual.label), options: [] }
   }
   // Sasia nuk kthehet në gramë: pyetet, pa hamendje.
   const choices = [...(usual.label ? [{ label: usual.label, grams: round(usual.grams) }] : []), ...[100, 150, 200].map((grams) => ({ label: '', grams }))]
@@ -316,6 +358,27 @@ const partsOf = (text: string) =>
     .map((part) => part.trim())
     .filter(Boolean)
 
+/** Sa sasi me shifra ka teksti dhe ku; "3x8" dhe "2%" nuk janë sasi. */
+const quantityAt = (list: readonly string[]) => list.flatMap((word, index) => (/^\d+([.,/]\d+)?\p{L}{0,3}$/u.test(word) && !/\dx/i.test(word) ? [index] : []))
+
+/**
+ * "3 vezë 2 feta bukë" dhe "vezë 3 bukë 2 feta": disa sasi pa ndarës janë disa ushqime. Kur teksti nis me sasi, çdo
+ * sasi nis një pjesë; përndryshe pjesa mbaron pas sasisë dhe njësisë së saj.
+ */
+function splitAtQuantities(part: string): string[] {
+  const list = part.split(/\s+/)
+  const at = quantityAt(list)
+  if (at.length < 2) return [part]
+  const cuts = at[0] === 0 ? at.slice(1) : at.slice(0, -1).map((index) => index + 1 + (MEASURES[normalize(list[index + 1] ?? '')] ? 1 : (unitOf(list, index + 1)?.length ?? 0)))
+  return [0, ...cuts].map((from, index, all) => list.slice(from, all[index + 1]).join(' ')).filter(Boolean)
+}
+
+/** "me" ndan pjesën menjëherë kur sasia nuk është në krye ose kur ka disa: "gjoks pule 200 g me oriz 150 g". */
+function splitAtWith(part: string): string[] {
+  const at = quantityAt(part.split(/\s+/))
+  return at.length > 1 || (at.length === 1 && at[0] > 0) ? part.split(/\s(?:me|with)\s/i) : [part]
+}
+
 const isWater = (words: readonly string[]) => words.length > 0 && words.every((word) => ['uje', 'uji', 'ujin', 'water'].includes(word))
 
 export function readFreeText(text: string, context: FreeTextContext): TextLog {
@@ -352,16 +415,15 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     })
     const found = mealIn(words.join(' '), context)
     if (found.meal) meal = found.meal
-    const part = found.text.replace(/^[\s:,-]+|[\s:,-]+$/g, '')
-    if (part === '' || quantity(part).rest.length + (quantity(part).count === null ? 0 : 1) === 0) continue
-    if (add(part)) continue
-    // "2 feta bukë me gjalpë": pa një ushqim me të gjitha fjalët, secila anë e "me" lexohet vetëm.
-    const sides = part.split(/\s(?:me|with)\s/i).map((side) => side.trim()).filter(Boolean)
-    if (sides.length > 1) {
-      for (const side of sides) if (!add(side)) log.notUnderstood.push(side)
-      continue
+    for (const part of splitAtWith(found.text.replace(/^[\s:,-]+|[\s:,-]+$/g, '')).flatMap(splitAtQuantities)) {
+      const said = quantity(part)
+      if (said.rest.length === 0 && said.count === null) continue
+      if (add(part)) continue
+      // "2 feta bukë me gjalpë": pa një ushqim me të gjitha fjalët, secila anë e "me" lexohet vetëm.
+      const sides = part.split(/\s(?:me|with)\s/i).map((side) => side.trim()).filter(Boolean)
+      if (sides.length < 2) log.notUnderstood.push(part)
+      else for (const side of sides) if (!add(side)) log.notUnderstood.push(side)
     }
-    log.notUnderstood.push(raw)
   }
   return log
 }
