@@ -352,8 +352,11 @@ Shuma mujore që AI mund të harxhojë për një përdorues (pronari 40 €, çd
 Sa kushtoi një thirrje te AI-ja, nga tokenat që kthen ofruesi, në euro; ruhet në server për përdoruesin dhe muajin dhe numërohet te **Kufiri i AI-së**, edhe kur leximi dështon.
 
 **Kutia e AI-së**:
-Fusha te Sot dhe te Ushqimi ("Çfarë hëngre?") ku përdoruesi shkruan ose thotë çfarë hëngri, piu, mori ose bëri, ose pyet për ditën e vet; AI-ja e kthen në rreshta që kontrollohen te **Përmbledhja e kutisë** para se të regjistrohen.
+Fusha te Sot dhe te Ushqimi ("Çfarë hëngre?") ku përdoruesi shkruan ose thotë çfarë hëngri, piu, mori ose bëri, ose pyet për ditën e vet; **Leximi në telefon** ose AI-ja e kthen në rreshta që kontrollohen te **Përmbledhja e kutisë** para se të regjistrohen.
 _Avoid_: chat, asistenti
+
+**Leximi në telefon**:
+Kthimi i tekstit të **Kutisë së AI-së** në ushqime, ujë dhe suplemente pa AI, pa rrjet dhe pa kosto; çfarë nuk njeh ia lë AI-së.
 
 **Përmbledhja e kutisë**:
 Rreshtat që lexoi kutia (ushqime, ujë, suplemente, sete), secili me ditën, vaktin dhe sasinë, që përdoruesi i ndryshon ose i heq para "Regjistro të gjitha".
@@ -364,6 +367,13 @@ Përgjigja e kutisë kur mesazhi është pyetje, vetëm nga të dhënat e përdo
 
 **Si dje**:
 I njëjti vakt i djeshëm, i regjistruar sot me një prekje me porcionet e tij.
+
+**Si më parë**:
+Hera e fundit e të njëjtit vakt kur dje ishte bosh, me datën e saj, e regjistruar sot me një prekje.
+
+**Vaktet e mia**:
+Vaktet që përdoruesi i ruan me emër ("Sanduiçi im") dhe i regjistron sërish të tëra me një prekje; te ditari shkojnë ushqimet një nga një.
+_Avoid_: receta (është e **Slotit**: setet dhe përsëritjet), vakti i planit
 
 **Të preferuarat**:
 Ushqimet e shënuara me yll, secili me porcionin e vet, që regjistrohen me një prekje te çdo vakt.

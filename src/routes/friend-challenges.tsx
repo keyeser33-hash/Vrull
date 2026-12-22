@@ -70,6 +70,12 @@ export function FriendChallengesPage() {
   return (
     <div className="flex flex-col gap-[18px]">
       {header}
+      {/* Pse "Zgjidh" pret: thuhet para butonave, jo në fund të faqes (V180). */}
+      {live ? null : (
+        <p role="status" className="type-body text-muted-foreground">
+          {t(!read ? 'server.friends.reading' : navigator.onLine ? 'server.noAnswer' : 'friends.offlineText')}
+        </p>
+      )}
       <section aria-labelledby="challenge-ready" className="flex flex-col gap-2">
         <h2 id="challenge-ready" className="type-label text-muted-foreground">
           {t('friends.pick.ready')}
@@ -132,7 +138,7 @@ export function FriendChallengesPage() {
       </form>
 
       <p aria-live="polite" className="type-caption text-muted-foreground">
-        {note ?? (live ? t('friends.pick.rule') : !read ? t('server.friends.reading') : t(navigator.onLine ? 'server.noAnswer' : 'friends.offlineText'))}
+        {note ?? t('friends.pick.rule')}
       </p>
     </div>
   )

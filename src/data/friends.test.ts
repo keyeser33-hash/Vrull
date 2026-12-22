@@ -1,5 +1,5 @@
 import { createDatabase } from './db'
-import { type CardPayload, chooseChallenge, type FriendsRemote, loadFriends, myCardPayload } from './friends'
+import { type CardPayload, cachedFriends, chooseChallenge, type FriendsRemote, loadFriends, myCardPayload } from './friends'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
@@ -123,6 +123,16 @@ describe('hapja e Miqve', () => {
     const offline = await loadFriends(memoryRemote([], true).remote, store, ME)
     expect(offline).toMatchObject({ source: 'cached', myName: 'Andi' })
     expect(offline.cards).toHaveLength(2)
+  })
+
+  it('kopja mban edhe sfidën e javës (V180), por jo javën tjetër', async () => {
+    const { store } = await setup()
+    localStorage.clear()
+    const { remote } = memoryRemote([arbri])
+    const view = await loadFriends(remote, store, ME)
+    const monday = await chooseChallenge(remote, view, { kind: 'water', target: 6, title: 'Uji' })
+    expect(cachedFriends(store, ME)).toMatchObject({ source: 'cached', monday, challenge: { kind: 'water', target: 6, title: 'Uji' }, chosen: true })
+    expect(cachedFriends({ now: () => new Date(store.now().getTime() + 7 * 86_400_000) }, ME)).toMatchObject({ challenge: { kind: 'training', target: 4 }, chosen: false })
   })
 
   it('sfida (V89): pa zgjedhje vlen "4 stërvitje"; e para zgjedhje merr këtë javë, e dyta javën tjetër, e treta asnjë', async () => {

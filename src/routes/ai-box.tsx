@@ -243,7 +243,7 @@ const EXAMPLES = ['box.example.1', 'box.example.2', 'box.example.3', 'box.exampl
  * Kutia bosh (V2-E3-30; bordi "Kutia e AI-së · bosh"): "Shkruaj si i thua një shoku", një rresht se çfarë
  * kupton, katër shembuj që preken dhe e mbushin fushën, dhe kostoja e mesazhit me shumën e muajit.
  */
-function EmptyIntro({ showExamples, onPick }: { showExamples: boolean; onPick: (example: string) => void }) {
+function EmptyIntro({ showExamples, failed, onPick }: { showExamples: boolean; failed: boolean; onPick: (example: string) => void }) {
   const { t, fmt } = useI18n()
   const down = useServerDown()
   const month = useLocalQuery(() => aiMonth(store), [])
@@ -268,8 +268,9 @@ function EmptyIntro({ showExamples, onPick }: { showExamples: boolean; onPick: (
           ))}
         </ul>
       ) : null}
+      {/* Gabimi i dërgimit e thotë vetë që serveri nuk përgjigjet: dy herë do të ishte tepër. */}
       {down ? (
-        <ServerNote>{t('server.box')}</ServerNote>
+        failed ? null : <ServerNote>{t('server.box')}</ServerNote>
       ) : month ? (
         <p className="m-0 type-caption text-muted-foreground tabular-nums">
           {t('box.empty.cost', { cost: euro(fmt, MESSAGE_COST_EUR, 3), spent: euro(fmt, month.spentEur), limit: euroLimit(fmt, month.limitEur) })}
@@ -325,7 +326,7 @@ function ComposeView({
             </p>
           </>
         ) : (
-          <EmptyIntro showExamples={text.trim() === ''} onPick={pick} />
+          <EmptyIntro showExamples={text.trim() === ''} failed={error !== null} onPick={pick} />
         )}
         {error && !reading ? (
           <p role="alert" className={cn(surfaceClass, 'm-0 rounded-lg p-3.5 type-body')}>
@@ -392,10 +393,11 @@ function ReviewView({
   onReadWithAi: () => void
   onLog: (draft: BoxDraft) => void
 }) {
+  const down = useServerDown()
   const pending = firstPending(review.draft)
   const said = review.history.filter((turn) => turn.role === 'user').map((turn) => turn.text)
-  // Leximi i telefonit mund t'i jepet edhe AI-së, përveç kur ajo sapo nuk u përgjigj.
-  const readWithAi = review.source === 'phone' && online && review.note !== 'box.note.phone' && review.note !== 'box.note.limit' ? onReadWithAi : null
+  // Leximi i telefonit mund t'i jepet edhe AI-së, përveç kur ajo sapo nuk u përgjigj ose serveri është i ndalur.
+  const readWithAi = review.source === 'phone' && online && !down && review.note !== 'box.note.phone' && review.note !== 'box.note.limit' ? onReadWithAi : null
   if (pending) return <QuestionView draft={review.draft} pending={pending} said={said} note={review.note} readWithAi={readWithAi} onChange={onChange} onAnswer={onAnswer} />
   // Vetëm një pyetje për trajnerin, pa asgjë për të regjistruar: përgjigja dhe kutia për mesazhin e radhës.
   if (review.draft.answer && draftRows(review.draft) === 0 && !pendingExtra(review.draft)) return <CoachView answer={review.draft.answer} said={said} note={review.note} onAnswer={onAnswer} />

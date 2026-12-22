@@ -78,6 +78,8 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
       : planned
         ? t('foodday.sheet.plan', { kcal: kcalText(i18n, meal.templateTotals.kcal), macros: macrosLine(i18n, meal.templateTotals) })
         : t('food.quick.empty')
+  // Tre veprimet e vaktit të ngrënë në një rresht; në 390 px hyjnë në të dyja gjuhët, dhe kalojnë poshtë me shkrim të madh.
+  const doneAction = 'px-2 font-text text-sm font-semibold normal-case tracking-normal'
   const action = 'h-16 min-w-0 flex-col gap-1 px-1 font-text text-[13px] leading-none font-semibold normal-case tracking-normal'
   const grid: { key: string; icon: IconName; text: string; label?: string; disabled?: boolean; onClick?: () => void; to?: string }[] = [
     {
@@ -174,6 +176,7 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
           )
         })}
       </div>
+      {photo.note ? <p className="shrink-0 text-sm text-muted-foreground">{photo.note}</p> : null}
       {/* Vaktet e ruajtura me emër (V178): një prekje i regjistron të tërë te ky vakt. */}
       {meal.status !== 'done' && own && own.length > 0 ? (
         <section aria-label={t('ownmeal.title')} className="flex shrink-0 flex-col gap-2">
@@ -219,16 +222,17 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
       ) : null}
       {/* Vakti i ngrënë (V73): shkon te një vakt ose ditë tjetër, ose bëhet plani i këtij vakti. */}
       {meal.status === 'done' ? (
-        <div className="grid shrink-0 grid-cols-2 gap-2">
-          <Button variant="ghost" disabled={busy} onClick={() => setMoving(true)}>
+        <div className="-mx-2 flex shrink-0 flex-wrap justify-between">
+          <Button variant="ghost" className={doneAction} disabled={busy} onClick={() => setMoving(true)}>
             {t('foodday.move.action')}
           </Button>
           {/* Pa pluhurat e suplementeve, që kanë çipat e tyre: një vakt vetëm me to nuk ka çfarë të ruajë. */}
-          <Button variant="ghost" disabled={busy} onClick={() => void mealPortions(store, day.date, meal.meal).then((items) => (items.length > 0 ? setNaming(items) : undefined))}>
+          <Button variant="ghost" className={doneAction} disabled={busy} onClick={() => void mealPortions(store, day.date, meal.meal).then((items) => (items.length > 0 ? setNaming(items) : undefined))}>
             {t('ownmeal.save')}
           </Button>
           <Button
             variant="ghost"
+            className={doneAction}
             disabled={busy}
             onClick={() => {
               setBusy(true)
@@ -243,7 +247,6 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
           </Button>
         </div>
       ) : null}
-      {photo.note ? <p className="shrink-0 text-sm text-muted-foreground">{photo.note}</p> : null}
       {photo.input}
       {meal.supplements.length > 0 ? (
         <div className="flex shrink-0 flex-col gap-2">

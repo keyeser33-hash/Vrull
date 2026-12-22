@@ -299,6 +299,16 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 17 · Ushqimi me fjalë, pa AI (V177–V180)
+
+Dega `claude/project-thread-id7ng2`, si PR, version 0.56.0 (SPEC §0.3y), pa SQL dhe pa varësi të reja. Zonat `ownmeals` dhe `server` te `src/i18n/areas/`.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W17-A | Kutia lexon në telefon | V177 | `nutrition/free-text.ts`, `data/ai-box.ts`, `routes/ai-box.tsx`, zona `box` (+ provat) | Bërë |
+| W17-B | "Vaktet e mia" dhe "Si më parë" | V178, V179 | `data/own-meals.ts`, `data/quick-food.ts`, `components/food/own-meal-sheets.tsx`, `components/food/meal-sheet.tsx`, `routes/add-food.tsx`, zona `ownmeals` (+ provat) | Bërë |
+| W17-C | Gjendja kur serveri nuk përgjigjet | V180 | `data/server-state.ts`, `components/layout/server-note.tsx`, `routes/use-friends.ts`, ekranet e Miqve, `data/friends.ts`, `app-data.ts`, zona `server` (+ provat) | Bërë |
+
 ## Vala 16 · Këshilla e drejtë, dita me një prekje (V168–V176)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.55.0 (SPEC §0.3x), pa SQL dhe pa varësi të reja. Skeleti: zonat `phase`, `later`, `closeday`, `comeback` te `src/i18n/areas/`, profili me gjashtë javë të dhënash (`tools/live-check/seed.mjs`).

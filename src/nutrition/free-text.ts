@@ -310,21 +310,25 @@ const round = (grams: number) => Math.max(1, Math.round(grams))
 function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en'): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
   const usual = item.food.kind === 'catalog' ? commonPortion(item.food.food, language) : (item.known?.portion ?? { label: null, grams: 100 })
   const count = quantity.count ?? 1
-  // Porcioni mund të jetë disa copa ose një pjesë ("10 qershi", "gjysmë avokadoje"): një numër i thënë ka të bëjë me copën.
-  const one = usual.grams / (usual.label ? (readQuantity(usual.label).count ?? 1) : 1)
+  // Porcioni mund të jetë disa copa ose një pjesë ("1 porcion (10 qershi)", "gjysmë avokadoje"): një numër i thënë ka të
+  // bëjë me copën, dhe fjala "porcion" me të gjithë.
+  const pieces = Number(/\((\d+) /.exec(usual.label ?? '')?.[1] ?? 0)
+  const one = usual.grams / (pieces || (usual.label ? (readQuantity(usual.label).count ?? 1) : 1))
+  const whole = usual.label !== null && !pieces && isWhole(usual.label)
   if (quantity.measure) return { grams: round(count * quantity.measure.factor), portion: '', estimated: false, options: [] }
   if (quantity.unit) {
     const found = unitGrams(quantity.unit, item)
     if (found) return { grams: round(count * found.grams), portion: quantity.phrase, estimated: found.estimated, options: [] }
+    if (quantity.unit.words.includes('porcion') && usual.label) return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: false, options: [] }
     // "3 copë petulla": copa është vetë porcioni i ushqimit, kur ai nuk është një pjatë e tërë.
-    if (quantity.unit.words.includes('cope') && usual.label && !isWhole(usual.label)) return { grams: round(count * one), portion: quantity.phrase, estimated: false, options: [] }
+    if (quantity.unit.words.includes('cope') && usual.label && !whole) return { grams: round(count * one), portion: quantity.phrase, estimated: false, options: [] }
   } else if (quantity.count === null) {
     // Pa sasi: si herën e fundit, ose porcioni i zakonshëm.
     if (item.known?.lastGrams) return { grams: round(item.known.lastGrams), portion: '', estimated: true, options: [] }
     if (usual.label) return { grams: round(usual.grams), portion: usual.label, estimated: true, options: [] }
-  } else if (usual.label && (count <= 1 || item.drink || !isWhole(usual.label))) {
+  } else if (usual.label && (count <= 1 || item.drink || !whole)) {
     // "2 qofte" nuk janë dy pjata: me porcion pjate vlen vetëm një.
-    return { grams: round(count * one), portion: quantity.phrase, estimated: isWhole(usual.label), options: [] }
+    return { grams: round(count * one), portion: quantity.phrase, estimated: whole, options: [] }
   }
   // Sasia nuk kthehet në gramë: pyetet, pa hamendje.
   const choices = [...(usual.label ? [{ label: usual.label, grams: round(usual.grams) }] : []), ...[100, 150, 200].map((grams) => ({ label: '', grams }))]

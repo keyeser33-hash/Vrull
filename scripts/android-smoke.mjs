@@ -1906,7 +1906,8 @@ try {
       field.dispatchEvent(new Event('input', { bubbles: true }))
     })()`)
     await clickButton(page, 'Dërgo')
-    await waitForText(page, 'Pulë e pjekur')
+    // Teksti lexohet në telefon (V177): log-parse nuk thirret, dhe burimi thuhet poshtë butonit.
+    await waitForText(page, 'Lexuar në telefon, pa AI')
     screenshot('kutia-permbledhja')
     await clickButton(page, 'Regjistro të gjitha')
     await waitForPath(page, '/')

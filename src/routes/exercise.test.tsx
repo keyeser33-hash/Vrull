@@ -275,7 +275,7 @@ describe('Ushtrimi', () => {
       expect(calls).toHaveBeenCalledTimes(1)
     })
 
-    it('lidhja bie pas shtypjes: butoni thotë "Pa internet" dhe mbetet për një provë tjetër', async () => {
+    it('serveri nuk përgjigjet pas shtypjes (V180): butoni e thotë dhe mbetet për një provë tjetër; pa rrjet thotë "Pa internet"', async () => {
       data.explain = vi.fn(async () => ({ ok: false as const, error: 'offline' as const }))
       const user = userEvent.setup()
       online(true)
@@ -283,8 +283,11 @@ describe('Ushtrimi', () => {
       const button = await screen.findByRole('button', { name: 'Shpjegoje më shumë' })
       await waitFor(() => expect(button).toBeEnabled())
       await user.click(button)
-      expect(await screen.findByText(/^Pa internet: shpjegimi me AI kërkon lidhjen/)).toBeInTheDocument()
+      expect(await screen.findByText(/^Serveri nuk përgjigjet tani: shpjegimi me AI pret/)).toBeInTheDocument()
       expect(button).toBeEnabled()
+      online(false)
+      act(() => void window.dispatchEvent(new Event('offline')))
+      expect(await screen.findByText(/^Pa internet: shpjegimi me AI kërkon lidhjen/)).toBeInTheDocument()
     })
 
     it('anglisht: një gabim i funksionit del si alarm dhe butoni mbetet; hyrja e skaduar e thotë', async () => {

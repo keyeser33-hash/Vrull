@@ -71,6 +71,8 @@ describe('sasitë', () => {
     expect(short('një avokado')).toEqual([expect.stringMatching(/ · 200$/)])
     expect(short('gjysmë avokado')).toEqual([expect.stringMatching(/ · 100$/)])
     expect(short('10 qershi')).toEqual([expect.stringMatching(/ · 82$/)])
+    expect(short('2 porcione qershi')).toEqual([expect.stringMatching(/ · 164$/)])
+    expect(short('qershi')).toEqual([expect.stringMatching(/ · 82$/)])
     expect(short('4 ullinj')).toEqual([expect.stringMatching(/ · 1[01]$/)])
   })
 

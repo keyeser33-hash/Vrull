@@ -126,6 +126,8 @@ export interface FriendsView {
 
 const CACHE_KEY = 'vrull.friends.cards'
 const READ_AT_KEY = 'vrull.friends.readAt'
+/** Sfida e javës së lexuar, që kopja të mos tregojë sfidën e gatshme në vend të asaj që zgjodhi grupi. */
+const CHALLENGE_KEY = 'vrull.friends.challenge'
 
 function readCache(): FriendCard[] {
   try {
@@ -175,10 +177,11 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
     writeCache(rows, store.now())
     // Sfidat dhe "Bravo" (4b) janë shtesë: një dështim i tyre nuk e prish javën, mbetet sfida e gatshme.
     const nextMonday = shiftDate(monday, 7)
-    const [challengeRows, cheerRows] = await Promise.all([remote.challenges([monday, nextMonday]).catch(() => []), remote.cheers(shiftDate(monday, -21)).catch(() => [])])
-    const challenges = challengeRows.flatMap((row) => parseChallenge(row) ?? [])
+    const [challengeRows, cheerRows] = await Promise.all([remote.challenges([monday, nextMonday]).catch(() => null), remote.cheers(shiftDate(monday, -21)).catch(() => [])])
+    const challenges = (challengeRows ?? []).flatMap((row) => parseChallenge(row) ?? [])
     const current = challenges.find((challenge) => challenge.monday === monday)
     const next = challenges.find((challenge) => challenge.monday === nextMonday)
+    if (challengeRows) writeChallenge(current)
     return {
       source: 'live',
       cards: rows.flatMap((row) => parseCard(row) ?? []),
@@ -196,11 +199,44 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
   }
 }
 
+function writeChallenge(current: (Challenge & { monday: string }) | undefined) {
+  try {
+    if (current) localStorage.setItem(CHALLENGE_KEY, JSON.stringify(current))
+    else localStorage.removeItem(CHALLENGE_KEY)
+  } catch {
+    // Pa vend ose pa leje: kopja tregon sfidën e gatshme.
+  }
+}
+
+function cachedChallenge(monday: string): Challenge | null {
+  try {
+    const { monday: week, ...rest } = JSON.parse(safeRead(CHALLENGE_KEY) ?? 'null') ?? {}
+    const row = week === monday ? parseChallenge({ monday, ...rest }) : null
+    return row ? { kind: row.kind, target: row.target, title: row.title } : null
+  } catch {
+    return null
+  }
+}
+
 /** Java siç ishte herën e fundit, nga telefoni (V180): del menjëherë kur hapet Miqtë, dhe mbetet kur serveri nuk përgjigjet. */
 export function cachedFriends(store: Pick<LocalStore, 'now'>, userId: string): FriendsView {
   const cards = readCache()
   const readAt = safeRead(READ_AT_KEY)
-  return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday: mondayOf(localDate(store.now())), challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: false, removedCards: [], ...(readAt ? { readAt } : {}) }
+  const monday = mondayOf(localDate(store.now()))
+  const challenge = cachedChallenge(monday)
+  return {
+    source: cards.length > 0 ? 'cached' : 'empty',
+    cards,
+    myName: cards.find((card) => card.userId === userId)?.name ?? null,
+    monday,
+    challenge: challenge ?? DEFAULT_CHALLENGE,
+    chosen: challenge !== null,
+    next: null,
+    cheers: [],
+    removedSelf: false,
+    removedCards: [],
+    ...(readAt ? { readAt } : {}),
+  }
 }
 
 function safeRead(key: string): string | null {
@@ -219,6 +255,11 @@ export function cachedMyName(userId: string): string | null {
 /** Vendos sfidën (V89, V91): për këtë javë kur s'ka ende, përndryshe për javën tjetër. Kthen javën ku u vendos, ose null kur të dyja janë zënë. */
 export async function chooseChallenge(remote: FriendsRemote, view: Pick<FriendsView, 'monday' | 'chosen'>, challenge: Challenge): Promise<string | null> {
   const mondays = view.chosen ? [shiftDate(view.monday, 7)] : [view.monday, shiftDate(view.monday, 7)]
-  for (const monday of mondays) if (await remote.setChallenge(monday, challenge)) return monday
+  for (const monday of mondays) {
+    if (!(await remote.setChallenge(monday, challenge))) continue
+    // Miqtë hapen me kopjen: sfida e sapozgjedhur duhet të jetë aty.
+    if (monday === view.monday) writeChallenge({ monday, ...challenge })
+    return monday
+  }
   return null
 }
