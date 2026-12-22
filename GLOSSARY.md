@@ -147,6 +147,10 @@ _Avoid_: koment
 Ecje, vrapim, biçikletë dhe të tjera, të shënuara më vete me minutat, distancën dhe intensitetin (V112); nuk janë sete dhe nuk hyjnë te vëllimi.
 _Avoid_: aerobik
 
+**Shtrirja**:
+Disa shtrirje statike pas seancës ose në ditë pushimi, me numërim (V191); shënohet më vete dhe nuk është **Kardio**, set ose seancë.
+_Avoid_: stretching, ngrohje (**Setet e ngrohjes** janë me peshë, para setit), rikuperim
+
 **Seti**:
 Një seri përsëritjesh (ose sekondash) me një peshë në një slot të seancës.
 

@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WatchPlugin.class);
         registerPlugin(LocalMusicPlugin.class);
         registerPlugin(HomeWidgetPlugin.class);
+        registerPlugin(KeepAwakePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
