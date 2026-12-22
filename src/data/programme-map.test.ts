@@ -65,6 +65,8 @@ describe('programmeMap', () => {
     const map = (await programmeMap(store, TODAY))!
     expect(map.phases[1].weeks[1].days.every((day) => day.date === null)).toBe(true)
     expect(map.phases[2]).toMatchObject({ from: null, to: null, hasReview: false })
+    // Data e një stërvitjeje të shkuar nuk thuhet si fundi i programit.
+    expect(map.endsOn).toBeNull()
   })
 })
 
@@ -95,6 +97,38 @@ describe('phaseReview', () => {
     expect([...review.stronger, ...review.same]).toEqual([])
   })
 
+  it('një ditë e hequr nga programi pasi u bë mbetet te plani: kurrë "2 nga 1"', async () => {
+    const block = (await programmeMap(store, TODAY))!.phases[1]
+    await train(66, 11)
+    const [first] = await store.where('program_days', 'program_id', (await programmeMap(store, TODAY))!.programId)
+    const before = (await phaseReview(store, block.blockId))!
+    // Faza shkurtohet në një javë: 4 stërvitje të planit, por stërvitja e javës 2 u bë.
+    await store.put('program_blocks', { id: block.blockId, weeks: 1 })
+    const after = (await phaseReview(store, block.blockId))!
+    expect(first).toBeDefined()
+    expect([before.planned, after.planned, after.done]).toEqual([16, 5, 2])
+  })
+
+  it('një ushtrim që kjo fazë e pati në një javë tjetër nuk del si i ri', async () => {
+    const map = (await programmeMap(store, TODAY))!
+    const block = map.phases[1]
+    const incline = (await store.all('exercises')).find((row) => row.name === 'Incline Dumbbell Press')!
+    const slots = await store.where('program_slots', 'program_id', map.programId)
+    const bench = slots.find((slot) => slot.position === 1 || slot.position === 0)!
+    await store.put('slot_prescriptions', { program_id: map.programId, slot_id: bench.id, block_id: block.blockId, week: 3, exercise_id: incline.id })
+    await train(66, 11)
+    expect((await phaseReview(store, block.blockId))!.next!.newExercises).not.toContain('Incline Dumbbell Press')
+  })
+
+  it('krahu krahasohet vetëm në anën e matur të dyja herët', async () => {
+    const block = (await programmeMap(store, TODAY))!.phases[1]
+    clock.date = new Date(2026, 10, 22, 18, 0)
+    await train(66, 11)
+    await store.put('body_measurements', { date: '2026-11-01', arm_left_cm: 36 })
+    await store.put('body_measurements', { date: '2026-11-22', arm_left_cm: 36, arm_right_cm: 38 })
+    expect((await phaseReview(store, block.blockId))!.body).toEqual([{ key: 'arm', from: 36, to: 36, sides: 1 }])
+  })
+
   it('një fazë e pabërë ose që nuk është në program nuk ka pasqyrë', async () => {
     const map = (await programmeMap(store, TODAY))!
     expect(await phaseReview(store, map.phases[2].blockId)).toBeNull()
@@ -117,6 +151,20 @@ describe('closedStage', () => {
     // Java e parë e fazës tjetër nis: peshat e saj janë zgjedhur.
     await train(66, 12)
     expect((await phaseReview(store, phase.blockId))!.weightsReady).toBe(false)
+  })
+})
+
+describe('closedStage kur dy stërvitjet e fundit u shënuan pas faktit', () => {
+  it('ajo e fundit në program e mbyll fazën, jo ajo me orën më të madhe', async () => {
+    const phase = (await programmeMap(store, TODAY))!.phases[1]
+    for (let index = 0; index < 10; index++) await skipWorkout(store)
+    const earlier = await train(66, 11)
+    const last = await train(66, 11)
+    // "E bëra" i shënon të dyja dje në mesditë, plus një sekondë për set: e parafundit ka më shumë sete.
+    await store.put('workout_sessions', { id: earlier, date: '2026-11-27', ended_at: '2026-11-27T11:00:20.000Z' })
+    await store.put('workout_sessions', { id: last, date: '2026-11-27', ended_at: '2026-11-27T11:00:16.000Z' })
+    expect(await closedStage(store, last)).toMatchObject({ kind: 'phase', blockId: phase.blockId })
+    expect(await closedStage(store, earlier)).toBeNull()
   })
 })
 
@@ -203,8 +251,8 @@ describe('programmeResult', () => {
     const result = (await programmeResult(store))!
     expect(result).toMatchObject({ run: 1, completed: true, weeks: 12, done: 13, planned: 52 })
     expect(result.body).toEqual([
-      { key: 'weight', from: 80, to: 82.4 },
-      { key: 'arm', from: 36.5, to: 37.5 },
+      { key: 'weight', from: 80, to: 82.4, sides: 1 },
+      { key: 'arm', from: 36.5, to: 37.5, sides: 2 },
     ])
     await restartProgram(store, map.phases[1].blockId)
     expect(await programmeResult(store)).toBeNull()

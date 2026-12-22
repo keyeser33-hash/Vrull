@@ -1,5 +1,6 @@
 import { localDate } from '@/lib/calendar'
 import { groupsOf } from '@/program/exercise-catalog'
+import { restartBlock } from '@/program/engine'
 import type { DayStatus } from '@/program/overview'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { nextAfter } from '@/program/recommend'
@@ -170,7 +171,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
     weekNumber: counted.indexOf(overview.weeks[overview.currentWeek]) + 1,
     totalWeeks: counted.length,
     phases,
-    endsOn: phases.flatMap((phase) => phase.to ?? []).sort().at(-1) ?? null,
+    endsOn: pointer.completed ? (phases.flatMap((phase) => phase.to ?? []).sort().at(-1) ?? null) : (forecast.at(-1) ?? null),
     pastRuns: finished.filter((entry) => entry.programId === view.programId && entry.run < pointer.run),
     pastProgrammes: finished.filter((entry) => entry.programId !== view.programId),
   }
@@ -189,6 +190,8 @@ export interface BodyLine {
   key: (typeof BODY)[number]['key']
   from: number
   to: number
+  /** 2 kur vlera është mesatarja e të dyja anëve; një anë e matur vetëm një herë nuk krahasohet. */
+  sides: number
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10
@@ -196,16 +199,16 @@ const round1 = (value: number) => Math.round(value * 10) / 10
 async function bodyLines(store: LocalStore, first: string, last: string): Promise<BodyLine[]> {
   const rows = await store.all('body_measurements')
   return BODY.flatMap(({ key, metrics }) => {
-    const byDate = new Map<string, number[]>()
-    for (const row of rows) for (const metric of metrics) {
-      const value = row[metric]
-      if (value !== null && value !== undefined) byDate.set(dateOf(row), [...(byDate.get(dateOf(row)) ?? []), Number(value)])
-    }
-    let points: BodyPoint[] = [...byDate].map(([date, values]) => ({ date, value: values.reduce((sum, value) => sum + value, 0) / values.length })).sort((a, b) => a.date.localeCompare(b.date))
-    // Pesha lëkundet nga dita në ditë: krahasohet mesatarja 7-ditore, si te Progresi.
-    if (key === 'weight') points = movingAverage(points as Point[])
-    const change = bodyChange(points, first, last)
-    return change ? [{ key, from: round1(change.from.value), to: round1(change.to.value) }] : []
+    const changes = metrics.flatMap((metric) => {
+      const points: BodyPoint[] = rows
+        .flatMap((row) => (row[metric] === null || row[metric] === undefined ? [] : [{ date: dateOf(row), value: Number(row[metric]) }]))
+        .sort((a, b) => a.date.localeCompare(b.date))
+      // Pesha lëkundet nga dita në ditë: krahasohet mesatarja 7-ditore, si te Progresi.
+      return bodyChange(key === 'weight' ? movingAverage(points as Point[]) : points, first, last) ?? []
+    })
+    if (changes.length === 0) return []
+    const mean = (values: number[]) => round1(values.reduce((sum, value) => sum + value, 0) / values.length)
+    return [{ key, from: mean(changes.map((change) => change.from.value)), to: mean(changes.map((change) => change.to.value)), sides: changes.length }]
   })
 }
 
@@ -241,20 +244,30 @@ async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Pr
   return review ? { ...review, body: await bodyLines(store, review.first, review.last) } : null
 }
 
+/**
+ * Sa stërvitje kishte plani: ato të tanishmet dhe çdo e bërë ose e kapërcyer që programi nuk e ka më. Një ditë e hequr
+ * pasi u bë nuk e bën "10 nga 8", dhe as nuk e ndryshon një xhiro të vjetër.
+ */
+function plannedCount(weeks: ProgramView['overview']['weeks'], rows: LocalRow[]): number {
+  const keys = weeks.flatMap((week) => week.days.map((day) => keyOf(week.blockId, week.week, day.dayId)))
+  const closed = rows.filter((row) => row.status === 'completed' || row.status === 'skipped').map((row) => keyOf(String(row.block_id), Number(row.week), String(row.day_id)))
+  return new Set([...keys, ...closed]).size
+}
+
 /** Pasqyra e një faze të xhiros së tanishme; null kur faza mungon ose nuk ka asnjë stërvitje të bërë. */
 export async function phaseReview(store: LocalStore, blockId: string): Promise<PhaseReview | null> {
   const view = await programView(store)
   const weeks = view?.overview.weeks.filter((week) => week.blockId === blockId) ?? []
   if (!view || weeks.length === 0) return null
   const rows = (await store.where('workout_sessions', 'program_id', view.programId)).filter((row) => Number(row.run ?? 1) === view.pointer.run && String(row.block_id) === blockId)
-  const stage = await stageOf(store, rows, weeks.reduce((total, week) => total + week.days.length, 0))
+  const stage = await stageOf(store, rows, plannedCount(weeks, rows))
   if (!stage) return null
   const all = view.overview.weeks
   const after = all[all.indexOf(weeks[weeks.length - 1]) + 1]
   const nextWeeks = after ? all.filter((week) => week.blockId === after.blockId) : []
   const plansOf = (week: (typeof all)[number]) => week.days.map((day) => view.plan(week.blockId, week.week, day.dayId))
   const exercisesOf = (week: (typeof all)[number]) => new Set(plansOf(week).flatMap((plan) => plan.slots.map((slot) => slot.exerciseId)))
-  const mine = exercisesOf(weeks[0])
+  const mine = new Set(weeks.flatMap((week) => [...exercisesOf(week)]))
   const finished = weeks.every((week) => week.days.every((day) => isFinished(day.status)))
   return {
     ...stage,
@@ -292,11 +305,16 @@ export async function closedStage(store: LocalStore, sessionId: string): Promise
   const programme = view.pointer.completed && blockId === view.overview.weeks.at(-1)?.blockId
   // Një bllok njëjavor nuk ka pasqyrë, por kur është i fundit (deload) mbyll programin.
   if (!programme && weeks.length < 2) return null
-  const later = (await store.where('workout_sessions', 'program_id', view.programId)).some(
-    (row) => row.status === 'completed' && Number(row.run ?? 1) === view.pointer.run && String(row.block_id) === blockId && String(row.ended_at ?? '') > String(session.ended_at ?? ''),
-  )
-  if (later) return null
+  // E fundit sipas programit, jo sipas orës: "E bëra" i shënon stërvitjet e një dite të shkuar me të njëjtën orë.
+  const closing = weeks[weeks.length - 1]
+  if (Number(session.week) !== closing.week || String(session.day_id) !== closing.days.at(-1)?.dayId) return null
   return programme ? { kind: 'programme', blockId, name: view.programName } : { kind: 'phase', blockId, name: weeks[0].blockName }
+}
+
+/** Blloku hyrës njëjavor që "Rinis programin" e kapërcen (V167b); null kur programi nuk ka një të tillë. */
+function introBlock(view: ProgramView): string | null {
+  const blocks = [...new Set(view.overview.weeks.map((week) => week.blockId))].map((id, position) => ({ id, position, weeks: view.overview.weeks.filter((week) => week.blockId === id).length }))
+  return blocks.length > 0 && restartBlock(blocks) !== blocks[0] ? blocks[0].id : null
 }
 
 export interface ProgrammeResult extends StageReview {
@@ -315,10 +333,11 @@ export async function programmeResult(store: LocalStore, asked: { programId?: st
   if (!view) return null
   const run = asked.run ?? view.pointer.run
   const rows = (await store.where('workout_sessions', 'program_id', view.programId)).filter((row) => Number(row.run ?? 1) === run)
-  // Java e teknikës numërohet vetëm kur u bë: xhiroja e dytë nis nga Faza 1.
+  // Blloku hyrës (Java 0, ose një i tillë te një program i vet) numërohet vetëm kur u bë: xhiroja e dytë nis pas tij.
   const used = new Set(rows.map((row) => String(row.block_id)))
-  const weeks = view.overview.weeks.filter((week) => !isTechniqueBlock(week.blockName) || used.has(week.blockId))
-  const stage = await stageOf(store, rows, weeks.reduce((total, week) => total + week.days.length, 0))
+  const intro = introBlock(view)
+  const weeks = view.overview.weeks.filter((week) => week.blockId !== intro || used.has(week.blockId))
+  const stage = await stageOf(store, rows, plannedCount(weeks, rows))
   if (!stage) return null
   return {
     ...stage,

@@ -93,6 +93,16 @@ describe('Programi', () => {
     expect(home.days[1].date?.toDateString()).toBe(new Date(2026, 10, 9).toDateString())
   })
 
+  it('stërvitja e nisur dje dhe e mbyllur pas mesnate nuk e zë ditën e sotme', async () => {
+    const { store, now, setClock } = await atPhaseOneWeekTwo()
+    setClock(new Date(2026, 10, 8, 23, 0))
+    const sessionId = await startWorkout(store)
+    setClock(new Date(2026, 10, 9, 0, 20))
+    await finishWorkout(store, sessionId)
+    // E hëna është ditë stërvitjeje: e radha bie sot, jo të martën.
+    expect((await activeProgramHome(store, now()))!.days[1].date?.toDateString()).toBe(new Date(2026, 10, 9).toDateString())
+  })
+
   it('peshat e javës që shqyrtohet: presin vendimin, pastaj pranuar', async () => {
     const { store, now } = await atPhaseOneWeekTwo()
     const review = (await activeProgramHome(store, now()))!.review!

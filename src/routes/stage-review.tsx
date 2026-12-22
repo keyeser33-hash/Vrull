@@ -104,7 +104,7 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
   const time = hours ? Math.round(review.minutes / 60) : review.minutes
   const lifts = review.stronger.length + review.same.length
   const has = (...keys: BodyLine['key'][]) => body.some((line) => keys.includes(line.key))
-  const notes = [has('weight') && t('stage.bodyWeight'), has('arm', 'thigh') && t('stage.bodySides')].filter(Boolean)
+  const notes = [has('weight') && t('stage.bodyWeight'), body.some((line) => line.sides === 2) && t('stage.bodySides')].filter(Boolean)
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
