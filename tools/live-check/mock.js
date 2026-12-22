@@ -22,9 +22,11 @@
       user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: meta, user_metadata: {} },
     }
   }
+  // localStorage 'live-paused' = '1': projekti i ndalur (V162). Çdo kërkesë merr 540 dhe sesioni nuk mbillet as nuk rinovohet.
+  var paused = localStorage.getItem('live-paused') === '1'
   try {
     var stored = JSON.parse(localStorage.getItem(KEY) || 'null')
-    if (!stored || !stored.expires_at || stored.expires_at * 1000 < Date.now() + 3600 * 1000) localStorage.setItem(KEY, JSON.stringify(session()))
+    if (!paused && (!stored || !stored.expires_at || stored.expires_at * 1000 < Date.now() + 3600 * 1000)) localStorage.setItem(KEY, JSON.stringify(session()))
   } catch (e) {}
   if (/index\.html$/.test(location.pathname)) history.replaceState(null, '', location.pathname.replace(/index\.html$/, ''))
 
@@ -43,6 +45,7 @@
   function reply(url, method, body) {
     var path = url.pathname
     var data = parse(body)
+    if (paused) return json(540, { message: 'Project paused' })
     if (path.indexOf('/auth/v1/token') === 0) return json(200, session())
     if (path.indexOf('/auth/v1/user') === 0) return json(200, session().user)
     if (path.indexOf('/auth/v1/logout') === 0) return json(204, null)
