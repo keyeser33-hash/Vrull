@@ -225,6 +225,33 @@ describe('pronari në telefon', () => {
     }
   })
 
+  it('hyrja menjëherë pas një daljeje të ngadaltë e pret atë, që dalja e vonuar të mos fshijë sesionin e ri', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const storage = withSession({ ...ME, expires_at: NOW / 1000 + 3600 }, OWNER)
+      const client = fakeClient(storage)
+      // Si te auth-js: sesioni hiqet nga telefoni vetëm pas përgjigjes së serverit.
+      client.signOut.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 6_000))
+        storage.removeItem(KEY)
+        client.emit('SIGNED_OUT', null)
+        return { error: null }
+      })
+      const auth = authOf(storage, client)
+      await auth.start()
+      const left = auth.signOut()
+      await vi.advanceTimersByTimeAsync(4_000)
+      await left
+      const entered = auth.signIn('une@example.com', 'x')
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await entered).toEqual({ ok: true })
+      expect(auth.getState()).toMatchObject({ status: 'signed_in', live: true })
+      expect(storage.getItem(KEY)).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('hyrja përsëri me një llogari tjetër refuzohet dhe të dhënat e telefonit mbeten të pronarit', async () => {
     const storage = phoneStorage(OWNER)
     const auth = authOf(storage)

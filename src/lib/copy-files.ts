@@ -29,7 +29,15 @@ export const copyFiles: CopyFiles = {
     return files.filter((file) => file.type === 'file').map((file) => file.name)
   },
   async write(name, data) {
-    await Filesystem.writeFile({ path: pathOf(name), data, directory, encoding: Encoding.UTF8, recursive: true })
+    // Shkrimi i drejtpërdrejtë e pret skedarin e mirë të ditës para se të shkruajë të riun; kështu ai mbetet derisa i riu të jetë i plotë.
+    const temp = pathOf(`${name}.tmp`)
+    try {
+      await Filesystem.writeFile({ path: temp, data, directory, encoding: Encoding.UTF8, recursive: true })
+      await Filesystem.rename({ from: temp, to: pathOf(name), directory, toDirectory: directory })
+    } catch (error) {
+      await Filesystem.deleteFile({ path: temp, directory }).catch(() => {})
+      throw error
+    }
   },
   async remove(name) {
     await Filesystem.deleteFile({ path: pathOf(name), directory })

@@ -19,9 +19,11 @@ const LIMITS_MS: readonly (readonly [path: string, ms: number])[] = [
   ['/rest/v1/', 60_000],
 ]
 
+const urlOf = (input: RequestInfo | URL) => new URL(input instanceof Request ? input.url : input, SUPABASE_URL)
+
 /** Sinjali me kufi, me AbortError të zakonshëm: një TimeoutError biblioteka e të dhënave do ta provonte përsëri tri herë. */
 function limitFor(input: RequestInfo | URL): AbortSignal | undefined {
-  const { pathname } = new URL(input instanceof Request ? input.url : input, SUPABASE_URL)
+  const { pathname } = urlOf(input)
   const ms = LIMITS_MS.find(([path]) => pathname.startsWith(path))?.[1]
   if (!ms) return undefined
   const controller = new AbortController()
@@ -30,12 +32,21 @@ function limitFor(input: RequestInfo | URL): AbortSignal | undefined {
 }
 
 /**
- * Statusi 540 (projekti i ndalur) i jepet bibliotekës si 503 (V162): 540 nuk është te gabimet kalimtare të auth-js, ndaj ajo
- * do ta fshinte tokenin e rifreskimit dhe hyrja do të duhej përsëri kur projekti të kthehet.
+ * Pengesat që kalojnë vetë (V162). auth-js njeh si kalimtare vetëm pak statuse dhe për çdo tjetër e fshin tokenin e rifreskimit,
+ * ndaj hyrja do të duhej përsëri kur serveri të kthehet: 540 (projekti i ndalur), 402 (kufizimi i shërbimit), 429, 544, ose një
+ * faqe rrjeti në vend të serverit. Sesionin e mbyll vetëm një refuzim i vetë serverit të hyrjes (400, 401, 403 me JSON).
  */
+function passing(input: RequestInfo | URL, response: Response): boolean {
+  if (response.status === 540) return true
+  const { pathname, searchParams } = urlOf(input)
+  if (response.ok || pathname !== '/auth/v1/token' || searchParams.get('grant_type') !== 'refresh_token') return false
+  return ![400, 401, 403].includes(response.status) || !response.headers.get('content-type')?.includes('json')
+}
+
+/** `fetch` i bibliotekës: pengesat që kalojnë vetë i jepen si 503, që ajo t'i provojë përsëri pa e humbur sesionin. */
 export async function fetchWithPause(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const response = await globalThis.fetch(input, { ...init, signal: init?.signal ?? limitFor(input) })
-  return response.status === 540 ? new Response(await response.text(), { status: 503, headers: { 'content-type': response.headers.get('content-type') ?? 'text/plain' } }) : response
+  return passing(input, response) ? new Response(await response.text(), { status: 503, headers: { 'content-type': response.headers.get('content-type') ?? 'text/plain' } }) : response
 }
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {

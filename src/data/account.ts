@@ -29,7 +29,7 @@ export interface AccountRemote {
   checkDeleteMyAccount(): Promise<void>
 }
 
-export type DeleteAccountResult = { ok: true } | { ok: false; error: 'offline' | 'signed_out' | 'admin' | 'failed' }
+export type DeleteAccountResult = { ok: true } | { ok: false; error: 'offline' | 'unreachable' | 'signed_out' | 'admin' | 'failed' }
 
 const PAGE = 100
 
@@ -106,12 +106,16 @@ export async function deleteAccount(
   return { ok: true }
 }
 
-/** Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. */
-async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin(), music: LocalMusicBridge | null = localMusicPlugin()): Promise<void> {
+/**
+ * Pastron të gjitha të dhënat lokale të llogarisë: tabelat e sinkronizuara, `_meta`, skedarët e fotove dhe videove. `replace` shkruan
+ * të dhënat që i zëvendësojnë brenda të njëjtit transaksion: kur ai dështon, asgjë nuk është fshirë.
+ */
+async function clearLocalData(db: LocalDatabase, watch: WatchPlugin | null = watchPlugin(), music: LocalMusicBridge | null = localMusicPlugin(), replace?: () => Promise<void>): Promise<void> {
   // Muzika ime (V137): lista jeton vetëm në telefon; luajtësi ndalet dhe lejet e qëndrueshme lirohen të gjitha.
   const tables = [...TABLES.map((table) => db[table]), db._meta, db._photo_files, db._video_files, db._health_days, db._weather_days, db._session_hr, db._music_tracks]
   await db.transaction('rw', tables, async () => {
     for (const table of tables) await table.clear()
+    await replace?.()
   })
   // Mostrat e zemrës dhe versioni i orës jetojnë te SharedPreferences të telefonit (`vrull_hr`, `vrull_watch`); në web nuk ka plugin.
   try {
@@ -144,10 +148,10 @@ export const otherOwner = (previousOwner: string | null, userId: string | null) 
  */
 export async function adoptAccount(
   db: LocalDatabase,
-  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'>; watch?: WatchPlugin | null; music?: LocalMusicBridge | null },
+  options: { previousOwner: string | null; userId: string | null; storage?: Pick<Storage, 'removeItem'>; watch?: WatchPlugin | null; music?: LocalMusicBridge | null; replace?: () => Promise<void> },
 ): Promise<boolean> {
   if (!otherOwner(options.previousOwner, options.userId)) return false
-  await clearLocalData(db, options.watch, options.music)
+  await clearLocalData(db, options.watch, options.music, options.replace)
   clearAccountPhoneKeys(options.storage)
   return true
 }

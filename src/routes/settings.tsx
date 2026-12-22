@@ -343,9 +343,10 @@ function SignInSheet({ email, onClose }: { email: string | null; onClose: () => 
 function SignOutSheet({ onClose }: { onClose: () => void }) {
   const { t } = useI18n()
   const pending = usePendingChanges()
+  const { live } = useAuth()
   const status = useSyncStatus()
-  // Pa server hyrja nuk kthehet dot (V163): thuhet para daljes.
-  const noServer = status.last?.status === 'unreachable'
+  // Pa server hyrja nuk kthehet dot (V163): thuhet para daljes. Pa sesion nuk dihet nëse serveri punon, ndaj thuhet edhe atëherë.
+  const noServer = !live || status.last?.status === 'unreachable' || status.last?.status === 'offline'
   return (
     <Sheet title={t('common.signOut')} onClose={onClose}>
       <p className="type-body text-muted-foreground">

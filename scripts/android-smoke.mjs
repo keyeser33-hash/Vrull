@@ -1943,6 +1943,7 @@ try {
     const copies = () => adb('shell', 'ls', FOLDER).split(/\s+/).filter((name) => /^vrull-kopja-\d{4}-\d{2}-\d{2}(-\d{4})?\.json$/.test(name)).sort()
     const written = copies()
     check('kopja: skedari i ditës është te Documents/Vrull', written.length > 0, written.join(', '))
+    check('kopja: shkrimi nuk lë skedarë të përkohshëm', !adb('shell', 'ls', FOLDER).includes('.tmp'))
     const text = adb('shell', 'cat', `${FOLDER}/${written.at(-1)}`)
     const copy = JSON.parse(text)
     const sessions = copy.tables.workout_sessions.filter((row) => !row.deleted_at).length

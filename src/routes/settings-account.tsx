@@ -4,6 +4,7 @@ import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
+import type { DeleteAccountResult } from '@/data/account'
 import { deleteMyAccount, restoreFromExport, store, useAuth, useLocalQuery } from '@/data/app-data'
 import { AUTO_COPY_KEY, type CopyState } from '@/data/auto-copy'
 import { shareExport } from '@/data/share-export'
@@ -99,7 +100,7 @@ function DeleteSheet({ admin, onExport, onClose }: { admin: boolean; onExport: (
   const fieldId = useId()
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<'failed' | 'offline' | 'signed_out' | 'admin' | null>(null)
+  const [error, setError] = useState<Extract<DeleteAccountResult, { ok: false }>['error'] | null>(null)
   // Kopjet te Documents/Vrull (V165) mbeten pas fshirjes: thuhet vetëm kur ka pasur një të tillë.
   const copies = useLocalQuery(async () => Boolean(((await store.readDevice(AUTO_COPY_KEY)) as CopyState | undefined)?.at), [])
   const word = t('account.delete.word')
@@ -117,7 +118,7 @@ function DeleteSheet({ admin, onExport, onClose }: { admin: boolean; onExport: (
     }
   }
 
-  const note = admin ? t('account.delete.admin') : !online ? t('account.delete.offline') : error === 'signed_out' ? t('account.delete.signInFirst') : error ? t('account.delete.failed') : null
+  const note = admin ? t('account.delete.admin') : !online ? t('account.delete.offline') : error === 'signed_out' ? t('account.delete.signInFirst') : error === 'unreachable' ? t('account.delete.unreachable') : error ? t('account.delete.failed') : null
   return (
     <Sheet
       title={t('account.delete.title')}

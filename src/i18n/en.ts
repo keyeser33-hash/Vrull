@@ -189,7 +189,7 @@ const base: TranslationOf<typeof sqBase> = {
   'settings.signOutNote': 'Signing out does not delete the data on the phone.',
   'settings.signOutText': 'Your data stays on the phone. Signing in again needs the internet.',
   'settings.signOutPending': 'Changes waiting to be sent go out after you sign in.',
-  'settings.signOutNoServer': 'The server is not responding right now. If you sign out, you can get back in only when it returns, or with a saved copy.',
+  'settings.signOutNoServer': 'The phone has no connection to the server right now. If you sign out, you can get back in only when the server responds, or with a saved copy.',
   'settings.backToSettings': 'Back to Settings',
 
   'profile.weight': 'Weight',

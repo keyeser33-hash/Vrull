@@ -29,6 +29,8 @@ export interface CopyState {
   at?: string
   name?: string
   rows?: number
+  /** Kopjet që shkroi kjo llogari në këtë instalim: vetëm këto fshihen kur vjetrohen, kurrë ato të një llogarie tjetër. */
+  names?: string[]
   userId: string
   failedAt?: string
   reason?: CopyReason
@@ -116,7 +118,9 @@ export function createAutoCopy({ files, build, now, userId, setting, remember }:
       const halved = (before: number) => before > SHRINK_MIN_ROWS && rows * 2 < before
       const guard = last?.guard && halved(last.guard.rows) ? last.guard : last?.name && halved(last.rows ?? 0) ? { name: last.name, rows: last.rows ?? 0 } : undefined
       const data = JSON.stringify(file)
-      let name = await nameFor(at, last, guard?.name)
+      const listed = await files.list().catch(() => null)
+      const mine = (last?.names ?? []).filter((written) => !listed || listed.includes(written))
+      let name = nameFor(at, last, guard?.name, listed)
       try {
         await files.write(name, data)
       } catch (error) {
@@ -126,8 +130,9 @@ export function createAutoCopy({ files, build, now, userId, setting, remember }:
         name = fallback
         await files.write(name, data)
       }
-      await remember({ at: at.toISOString(), name, rows, userId: user, ...(guard ? { guard } : {}) })
-      await prune(at, [name, guard?.name])
+      const names = [...new Set([...mine, name])]
+      await remember({ at: at.toISOString(), name, rows, names, userId: user, ...(guard ? { guard } : {}) })
+      await prune(at, names, [name, guard?.name])
       return 'saved'
     } catch (error) {
       if (user) await remember({ ...last, userId: user, failedAt: now().toISOString(), reason: reasonOf(error) }).catch(() => {})
@@ -139,24 +144,16 @@ export function createAutoCopy({ files, build, now, userId, setting, remember }:
    * Skedari i ditës që shkroi kjo llogari vazhdohet. Kur dita ka një skedar që gjendja nuk e njeh (një instalim ose llogari
    * tjetër, të dhënat e telefonit të pastruara) ose ai është kopja e mbajtur, emri merr orën: asgjë nuk mbishkruhet pa e ditur.
    */
-  async function nameFor(at: Date, last: CopyState | null, guarded: string | undefined) {
+  function nameFor(at: Date, last: CopyState | null, guarded: string | undefined, listed: string[] | null) {
     const known = last?.name && OURS.exec(last.name)?.[1] === localDate(at) ? last.name : null
     if (known) return known === guarded ? copyName(at, true) : known
-    const taken = await files.list().then(
-      (names) => names.includes(copyName(at)),
-      () => false,
-    )
-    return copyName(at, taken)
+    return copyName(at, listed?.includes(copyName(at)))
   }
 
   /** Fshirja e kopjeve të vjetra: gabimi i saj nuk e bën kopjen të dështuar. */
-  async function prune(at: Date, kept: (string | undefined)[]) {
-    try {
-      for (const name of staleCopies(await files.list(), localDate(at))) {
-        if (!kept.includes(name)) await files.remove(name).catch(() => {})
-      }
-    } catch {
-      // Dosja nuk u lexua: provohet pas kopjes së radhës.
+  async function prune(at: Date, names: string[], kept: (string | undefined)[]) {
+    for (const name of staleCopies(names, localDate(at))) {
+      if (!kept.includes(name)) await files.remove(name).catch(() => {})
     }
   }
 

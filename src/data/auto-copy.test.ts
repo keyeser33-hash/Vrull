@@ -61,7 +61,7 @@ describe('shkrimi', () => {
     await expect(autoCopy.copy()).resolves.toBe('saved')
     expect([...disk.keys()]).toEqual([day('2026-12-22')])
     expect(disk.get(day('2026-12-22'))).not.toContain('\n')
-    expect(state.last).toEqual({ at: NOW.toISOString(), name: day('2026-12-22'), rows: 10, userId: USER })
+    expect(state.last).toEqual({ at: NOW.toISOString(), name: day('2026-12-22'), names: [day('2026-12-22')], rows: 10, userId: USER })
     state.rows = 12
     await autoCopy.copy()
     expect(disk.size).toBe(1)
@@ -83,7 +83,7 @@ describe('shkrimi', () => {
     state.writeError = new Error('write failed: ENOSPC (No space left on device)')
     state.now = new Date(2026, 11, 23, 9, 0)
     await expect(autoCopy.copy()).resolves.toBe('failed')
-    expect(state.last).toEqual({ at: NOW.toISOString(), name: day('2026-12-22'), rows: 10, userId: USER, failedAt: state.now.toISOString(), reason: 'space' })
+    expect(state.last).toEqual({ at: NOW.toISOString(), name: day('2026-12-22'), names: [day('2026-12-22')], rows: 10, userId: USER, failedAt: state.now.toISOString(), reason: 'space' })
     state.writeError = null
     await autoCopy.copy()
     expect(state.last).not.toHaveProperty('failedAt')
@@ -180,6 +180,7 @@ describe('mbajtja', () => {
   it('fshihet vetëm pas një shkrimi të suksesshëm; gabimi i fshirjes nuk e dështon kopjen', async () => {
     const { autoCopy, files, disk, state } = setup()
     for (const name of old) disk.set(name, '{}')
+    state.last = { userId: USER, names: old }
     state.writeError = new Error('EACCES')
     await autoCopy.copy()
     expect(files.remove).not.toHaveBeenCalled()
@@ -190,6 +191,19 @@ describe('mbajtja', () => {
     state.removeError = false
     await autoCopy.copy()
     expect(disk.size).toBe(7)
+  })
+
+  it('fshihen vetëm kopjet që shkroi kjo llogari në këtë instalim: ato të një llogarie tjetër mbeten', async () => {
+    const { autoCopy, disk, state } = setup()
+    for (const name of old) disk.set(name, 'e llogarisë tjetër')
+    for (let index = 0; index < 10; index++) {
+      state.now = new Date(2026, 11, 22 + index, 9, 0)
+      await autoCopy.copy()
+    }
+    expect(old.every((name) => disk.get(name) === 'e llogarisë tjetër')).toBe(true)
+    expect(disk.size).toBe(old.length + 7)
+    // Emrat e fshirë nuk mbeten te gjendja (vetëm ata të shkrimit të fundit), që ajo të mos rritet pa fund.
+    expect(state.last?.names?.length).toBeLessThanOrEqual(8)
   })
 })
 
@@ -248,11 +262,12 @@ describe('sigurimi kundër boshatisjes', () => {
 
   it('nuk vlen për 50 rreshta ose më pak, as për një përdorues tjetër', async () => {
     for (const last of [{ rows: 50, userId: USER }, { rows: 500, userId: OTHER }]) {
-      const { autoCopy, files, disk, state } = setup({ rows: 10 })
+      const { autoCopy, disk, state } = setup({ rows: 10 })
       for (const name of old) disk.set(name, '{}')
-      state.last = { at: '2026-12-17T10:00:00.000Z', name: old[7], ...last }
-      await autoCopy.copy()
-      expect(files.remove).toHaveBeenCalled()
+      state.last = { at: '2026-12-17T10:00:00.000Z', name: old[7], names: old, ...last }
+      await expect(autoCopy.copy()).resolves.toBe('saved')
+      expect(state.last).not.toHaveProperty('guard')
+      expect(state.last?.userId).toBe(USER)
     }
   })
 })

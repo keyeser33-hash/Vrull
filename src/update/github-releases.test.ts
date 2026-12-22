@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import pkg from '../../package.json'
 import { createGithubReleases } from './github-releases'
 import { parseRelease } from './updater'
 
@@ -86,4 +89,13 @@ describe('versioni nga Release-i i GitHub-it', () => {
       await expect(github.downloadUrl(name)).rejects.toThrow()
     }
   })
+})
+
+// Trupi i Release-it merr "Çfarë ka të re" vetëm nga ky skedar (android-release.yml); pa të fleta e përditësimit del bosh.
+it('versioni i package.json ka docs/whats-new/<versioni>.txt, me 1–12 rreshta', () => {
+  const file = resolve(`docs/whats-new/${pkg.version}.txt`)
+  expect(existsSync(file)).toBe(true)
+  const lines = readFileSync(file, 'utf8').split('\n').filter((line) => line.trim())
+  expect(lines.length).toBeGreaterThan(0)
+  expect(lines.length).toBeLessThanOrEqual(12)
 })

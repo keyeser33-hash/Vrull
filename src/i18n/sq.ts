@@ -200,7 +200,7 @@ export const base = {
   'settings.signOutNote': 'Dalja nuk fshin të dhënat në telefon.',
   'settings.signOutText': 'Të dhënat mbeten në telefon. Për të hyrë përsëri duhet internet.',
   'settings.signOutPending': 'Ndryshimet që presin dërgohen pasi të hysh.',
-  'settings.signOutNoServer': 'Serveri nuk përgjigjet tani. Po dole, hyn përsëri vetëm kur ai të kthehet, ose me një kopje të ruajtur.',
+  'settings.signOutNoServer': 'Telefoni nuk ka lidhje me serverin tani. Po dole, hyn përsëri vetëm kur serveri të përgjigjet, ose me një kopje të ruajtur.',
   'settings.backToSettings': 'Mbrapa te Cilësimet',
 
   // Profili te Cilësimet: fletët e peshës, ditëve dhe orareve.

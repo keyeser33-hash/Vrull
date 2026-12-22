@@ -90,4 +90,27 @@ describe('nisja pa server', () => {
     const { result } = renderHook(() => app.useAppPhase())
     await waitFor(() => expect(result.current).toBe('ready'))
   })
+
+  it('kopja që nuk hapet dot (p.sh. pa vend) nuk i fshin të dhënat e llogarisë tjetër', async () => {
+    await phoneWithData(OTHER)
+    window.localStorage.setItem('vrull.owner', 'out')
+    const app = await launch()
+    await app.startData()
+    const file = { app: 'Vrull', version: '0.53.2', exported_at: '2026-12-22T10:00:00.000Z', user_id: ME, tables: { user_settings: [settings(ME)] } } as unknown as ExportFile
+    vi.spyOn(app.db.user_settings, 'bulkPut').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    await expect(app.openFromCopy(file)).rejects.toThrow('QuotaExceededError')
+    expect((await app.db.user_settings.toArray()).map((row) => row.user_id)).toEqual([OTHER])
+    expect(await app.sync.pulledFor()).toBe(OTHER)
+    expect(app.auth.getState().status).toBe('signed_out')
+  })
+
+  it('fshirja e llogarisë me server të ndalur thotë që serveri nuk përgjigjet, jo "Hyr përsëri"', async () => {
+    await phoneWithData(ME)
+    const app = await launch()
+    await app.startData()
+    const session = vi.spyOn(app.auth, 'session').mockResolvedValue('unreachable')
+    expect(await app.deleteMyAccount()).toEqual({ ok: false, error: 'unreachable' })
+    session.mockResolvedValue('none')
+    expect(await app.deleteMyAccount()).toEqual({ ok: false, error: 'signed_out' })
+  })
 })

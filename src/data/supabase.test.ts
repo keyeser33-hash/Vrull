@@ -17,6 +17,22 @@ describe('klienti i Supabase', () => {
     expect(await fetchWithPause('https://x.invalid/rest/v1/')).toBe(fine)
   })
 
+  it('te rifreskimi vetëm refuzimi i vetë serverit të hyrjes mbyll sesionin; çdo pengesë tjetër bëhet 503', async () => {
+    const REFRESH = 'https://x.invalid/auth/v1/token?grant_type=refresh_token'
+    const json = { 'content-type': 'application/json' }
+    const statusOf = async (url: string, status: number, headers: Record<string, string> = json) => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status, headers }))
+      return (await fetchWithPause(url)).status
+    }
+    // Kufizimi i shërbimit, tepër kërkesa, serveri që s'arrin bazën, dhe një faqe rrjeti (HTML) në vend të serverit.
+    for (const status of [402, 429, 544]) expect(await statusOf(REFRESH, status)).toBe(503)
+    expect(await statusOf(REFRESH, 403, { 'content-type': 'text/html' })).toBe(503)
+    for (const status of [200, 400, 401, 403]) expect(await statusOf(REFRESH, status)).toBe(status)
+    // Hyrja me fjalëkalim dhe të dhënat i lexojnë statuset siç janë.
+    expect(await statusOf('https://x.invalid/auth/v1/token?grant_type=password', 429)).toBe(429)
+    expect(await statusOf('https://x.invalid/rest/v1/foods', 409)).toBe(409)
+  })
+
   it('një server që e pranon lidhjen dhe hesht nuk e mban app-in: hyrja lëshohet pas 15 s, të dhënat pas 60 s', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {

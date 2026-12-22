@@ -80,6 +80,8 @@ const EXPIRY_MARGIN_MS = 120_000
 const SIGN_OUT_WAIT_MS = 4_000
 /** Sa pritet rifreskimi i sesionit para se të thuhet "Serveri nuk përgjigjet"; përgjigjja e vonuar vjen prapë si lajm nga biblioteka. */
 const SESSION_WAIT_MS = 12_000
+/** Sa e pret hyrja një dalje që ende flet me serverin: ajo e fshin sesionin në fund, edhe atë të hyrjes së re. */
+const LEAVING_WAIT_MS = 20_000
 
 const LOADING: AuthState = { status: 'loading', userId: null, email: null, admin: false, live: false }
 const SIGNED_OUT: AuthState = { ...LOADING, status: 'signed_out' }
@@ -111,6 +113,7 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
   let state = LOADING
   // Pas "Dil" asnjë sesion nuk pranohet derisa dikush të hyjë me dorë.
   let out = false
+  let leaving: Promise<unknown> | null = null
   const listeners = new Set<() => void>()
 
   function setState(next: AuthState) {
@@ -189,6 +192,7 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
       const trimmed = email.trim()
       if (!trimmed) return { ok: false, message: currentI18n().t('auth.emailMissing') }
       if (!password) return { ok: false, message: currentI18n().t('auth.passwordMissing') }
+      if (leaving) await within(leaving, LEAVING_WAIT_MS)
       const wasOut = out
       const owner = state.userId
       out = false
@@ -216,7 +220,9 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
       storage.setItem(OWNER_KEY, OUT)
       const expires = storedSession()?.expires_at
       if (!navigator.onLine || (expires !== undefined && expires * 1000 < now() + EXPIRY_MARGIN_MS)) forgetSession()
-      await within(client.signOut({ scope: 'local' }), SIGN_OUT_WAIT_MS)
+      const left = client.signOut({ scope: 'local' })
+      leaving = left
+      await within(left, SIGN_OUT_WAIT_MS)
       forgetSession()
       setState(SIGNED_OUT)
     },

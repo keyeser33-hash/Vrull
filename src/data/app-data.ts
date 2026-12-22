@@ -924,7 +924,8 @@ const accountRemote = createAccountRemote(supabase as unknown as SupabaseLike)
 /** Fshin llogarinë (Storage → `delete_my_account` → baza lokale → dalja); ekrani thotë gabimet me fjalë. */
 export async function deleteMyAccount(): Promise<DeleteAccountResult> {
   // Fshirja është te serveri: pa sesion nuk nis fare (V163).
-  if ((await auth.session()) !== 'live') return { ok: false, error: navigator.onLine ? 'signed_out' : 'offline' }
+  const session = await auth.session()
+  if (session !== 'live') return { ok: false, error: !navigator.onLine ? 'offline' : session === 'unreachable' ? 'unreachable' : 'signed_out' }
   const state = auth.getState()
   return deleteAccount(accountRemote, {
     userId: state.userId ?? '',
@@ -958,9 +959,14 @@ export async function openFromCopy(file: ExportFile): Promise<RestoreResult> {
   const owner = file.user_id
   if (!owner) throw new Error('Kopja nuk e thotë llogarinë e vet')
   if (userId()) throw new Error('App-i është i hapur: rikthimi bëhet te Cilësimet')
-  if (await adoptAccount(db, { previousOwner: await sync.pulledFor(), userId: owner })) await resetAccountPhoneState()
-  const result = await restoreExport(db, file, { userId: owner, now: () => store.now() })
-  await sync.markPulled(owner)
+  let result: RestoreResult = { added: 0, updated: 0, skipped: 0 }
+  const restore = async () => {
+    result = await restoreExport(db, file, { userId: owner, now: () => store.now() })
+    await sync.markPulled(owner)
+  }
+  // Pastrimi dhe rikthimi janë një transaksion: një kopje që nuk hapet dot nuk i merr me vete të dhënat e telefonit.
+  if (await adoptAccount(db, { previousOwner: await sync.pulledFor(), userId: owner, replace: restore })) await resetAccountPhoneState()
+  else await restore()
   auth.openLocal(owner)
   return result
 }

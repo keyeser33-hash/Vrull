@@ -305,10 +305,12 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.54.0 (SPEC §0.3w), pa SQL
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W15-A | Pronari në telefon, sesioni `live`, hyrja përsëri te Cilësimet, rikthimi nga hyrja | V162, V163, V166 | `data/auth.ts`, `data/supabase.ts`, `data/sync.ts`, `data/phase.ts`, `data/app-data.ts`, `data/sync-status-text.ts`, `routes/gate.tsx`, `routes/login.tsx`, `routes/settings.tsx` (+ provat), pjesa e sesionit të skaduar te prova e Android-it | Në punë |
-| W15-B | Përditësimet nga GitHub | V164 | `update/github-releases.ts`, `update/sources.ts` (+ prova), lidhja te `app-data.ts` (vetëm `updater`), `android-release.yml` (trupi i Release-it), `routes/privacy`, imitimi te prova e Android-it | Në punë |
-| W15-C | Kopja automatike | V165 | `data/auto-copy.ts` (+ prova), `lib/copy-files.ts`, `routes/settings-account.tsx`, `routes/restore-sheet.tsx`, zona `copy` | Në punë |
-| W15-D | Dita e duhur te Shto ushqim, rinisja nga blloku i duhur | V167 | `routes/add-food.tsx`, `routes/close-day.tsx`, `routes/ai-box.tsx`, `components/food/ask-dock.tsx`, `components/food/meal-sheet.tsx`, `routes/today.tsx` (`ProgrammeCompleted`), `program/` (+ provat) | Në punë |
+| W15-A | Pronari në telefon, sesioni `live`, hyrja përsëri te Cilësimet, rikthimi nga hyrja | V162, V163, V166 | `data/auth.ts`, `data/supabase.ts`, `data/sync.ts`, `data/phase.ts`, `data/app-data.ts`, `data/sync-status-text.ts`, `routes/gate.tsx`, `routes/login.tsx`, `routes/settings.tsx` (+ provat), pjesa e sesionit të skaduar te prova e Android-it | Bërë |
+| W15-B | Përditësimet nga GitHub | V164 | `update/github-releases.ts`, `update/sources.ts` (+ prova), lidhja te `app-data.ts` (vetëm `updater`), `android-release.yml` (trupi i Release-it), `routes/settings-privacy.tsx`, imitimi te prova e Android-it | Bërë |
+| W15-C | Kopja automatike | V165 | `data/auto-copy.ts` (+ prova), `lib/copy-files.ts`, `routes/settings-account.tsx`, `routes/restore-sheet.tsx`, zona `copy` | Bërë |
+| W15-D | Dita e duhur te Shto ushqim, rinisja nga blloku i duhur | V167 | `routes/add-food.tsx`, `routes/close-day.tsx`, `routes/ai-box.tsx`, `components/food/ask-dock.tsx`, `components/food/meal-sheet.tsx`, `routes/today.tsx` (`ProgrammeCompleted`), `program/` (+ provat) | Bërë |
+
+**Rishikimi (22.12.2026):** katër lexues dhe validimi i gjetjeve: 2 P1, 2 P2, 9 P3, të gjitha të ndrequra me provë. P1: fleta "Dil" nuk paralajmëronte kur sesioni mungonte (telefoni që 0.53 e kishte lënë pa token), dhe kopja e parë e bënte të kuqe kontrollin e gabimeve te prova e Android-it. Prova në emulator nxori edhe një rast që kodi nuk e mbulonte: një server që e pranon lidhjen dhe hesht (kufijtë te V162).
 
 ## Vala 14 · Shtesat e konceptit (V155–V161)
 
