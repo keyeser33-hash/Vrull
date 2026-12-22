@@ -52,6 +52,8 @@ async function renderRhythm() {
     [
       { path: '/', element: <Host /> },
       { path: '/ushqimi', element: <h1>Ushqimi</h1> },
+      { path: '/programi/:blockId/:week/:dayId', element: <h1>Faqja e stërvitjes</h1> },
+      { path: '/seanca/mbyllja/:sessionId', element: <h1>Mbyllja</h1> },
     ],
     { initialEntries: ['/'] },
   )
@@ -158,6 +160,33 @@ describe('ritmi i ditës te Sot', () => {
     expect(screen.queryByText('Lësho për ta ruajtur vetëm për sot')).not.toBeInTheDocument()
     const { todayView } = await import('@/data/today')
     expect((await todayView(store)).meals.map((meal) => meal.time)).toEqual(rhythm.points.filter((point) => point.kind === 'meal').map((point) => point.time))
+  })
+
+  it('prekja e stërvitjes (V175c): karta në faqe → rrëshqet te ajo; pa kartë → faqja e saj te Programi', async () => {
+    const user = userEvent.setup()
+    await setup()
+    const { region, router } = await renderRhythm()
+    const card = Object.assign(document.createElement('div'), { id: 'sot-workout', scrollIntoView: vi.fn() })
+    document.body.append(card)
+    await user.click(within(region).getByRole('button', { name: 'Stërvitja, 17:15' }))
+    expect(card.scrollIntoView).toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/')
+    card.remove()
+    await user.click(within(region).getByRole('button', { name: 'Stërvitja, 17:15' }))
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/programi\/[^/]+\/1\/[^/]+$/))
+  })
+
+  it('stërvitja e bërë pa kartë hap mbylljen e saj (V175c)', async () => {
+    const user = userEvent.setup()
+    const store = await setup()
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    await finishWorkout(store, sessionId)
+    const { region, router } = await renderRhythm()
+    await user.click(within(region).getByRole('button', { name: /^Stërvitja/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/seanca/mbyllja/${sessionId}`))
   })
 
   it('anglisht: emrat e vakteve dhe teksti i radhës', async () => {

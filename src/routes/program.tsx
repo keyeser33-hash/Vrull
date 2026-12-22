@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
@@ -15,7 +15,6 @@ import { supersetPlaces } from '@/program/supersets'
 import { clock } from './training-format'
 import type { DayStatus } from '@/program/overview'
 import { localDate, shiftDate } from '@/lib/calendar'
-import { EditorFooter } from './builder-parts'
 import { programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -348,6 +347,18 @@ export function WorkoutPage() {
 }
 
 /**
+ * Fundi i fiksuar i faqes së stërvitjes (V175d): faqja ka tab-bar, ndaj rri mbi të (dhe mbi rripin e seancës së hapur),
+ * jo poshtë tij si `EditorFooter` i faqeve pa tab-bar.
+ */
+function WorkoutFooter({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-10 -mx-4 -mb-6 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-3">
+      {children}
+    </div>
+  )
+}
+
+/**
  * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1"):
  * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë një rresht "Vjen pas Stërvitjes N",
  * pa buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
@@ -363,13 +374,13 @@ function WorkoutTurn({ dayStatus, home, schedule, starter }: { dayStatus: DaySta
     const iso = date ? localDate(date) : null
     const when = !date || !iso ? null : iso === today ? t('programme.next.today') : iso === shiftDate(today, 1) ? t('programme.next.tomorrow') : fmt.date(date)
     return (
-      <EditorFooter>
+      <WorkoutFooter>
         {when && iso ? <p className="type-caption text-muted-foreground tabular-nums">{t('programme.next.when', { when: `${when}, ${trainingTimeOn(schedule, iso)}` })}</p> : null}
         <Button variant="primary" size="xl" className="w-full" {...starter.buttonProps}>
           {starter.label(next.inProgress ? t('programme.resume') : t('programme.start'))}
         </Button>
         {starter.sheet}
-      </EditorFooter>
+      </WorkoutFooter>
     )
   }
   if (dayStatus !== 'upcoming') return null

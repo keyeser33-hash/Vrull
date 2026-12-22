@@ -62,9 +62,18 @@ export function DayRhythm({ view }: { view: TodayView }) {
   const dayMeals = rhythm.points.filter((point) => point.kind === 'meal').map((point) => point.id as MealKey)
   const nameOf = (point: RhythmPoint) => (point.kind === 'meal' ? mealName(t, point.id as MealKey, dayMeals) : t('sot.day.session'))
 
+  // Stërvitja (V175c): karta në faqe → rrëshqet te ajo; e bërë dhe pa kartë → mbyllja e saj; përndryshe faqja e saj te Programi.
+  const openWorkout = (done: boolean) => {
+    const card = document.getElementById('sot-workout')
+    if (card) return card.scrollIntoView({ block: 'center' })
+    const sessionId = view.week.find((day) => day.today)?.sessionId
+    if (done && sessionId) return navigate(`/seanca/mbyllja/${sessionId}`)
+    const plan = view.snapshot?.plan
+    navigate(plan ? `/programi/${plan.blockId}/${plan.week}/${plan.dayId}` : '/programi')
+  }
   const open = (point: RhythmPoint) => {
     if (point.kind === 'meal') navigate(`/ushqimi?vakti=${point.id}`)
-    else document.getElementById('sot-workout')?.scrollIntoView({ block: 'center' })
+    else openWorkout(point.done)
   }
   const spoken = (point: RhythmPoint) =>
     point.kind === 'workout'

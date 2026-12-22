@@ -17,8 +17,9 @@ export function useReminderOpen(ready: boolean) {
     if (!ready || !Capacitor.isNativePlatform()) return
     const open = async () => {
       const key = await reminderOpen.consume()
-      // Dita e ushqimit (V46): njoftimi i një dite tjetër hap ditën e vet.
-      const route = key ? reminderRoute(key, await currentFoodDate(store, store.now())) : null
+      // Dita e ushqimit (V46) lexohet vetëm kur rruga varet prej saj: njoftimi i një dite tjetër hap ditën e vet.
+      const today = key && /^(meal|supplements|water)\|/.test(key) ? await currentFoodDate(store, store.now()) : null
+      const route = reminderRoute(key, today)
       if (route) navigate(route)
     }
     const stop = reminderOpen.listen(() => void open().catch(() => undefined))

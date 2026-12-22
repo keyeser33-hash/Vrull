@@ -6,9 +6,11 @@ import { language } from '@/i18n/language'
 
 // Sot i ri (V57, V63, SPEC §0.3f; bordet "Sot", "Sot · Pushim", "Sot · Diela", "Kthimi"): ekrani me app-in e vërtetë mbi një bazë
 // lokale prove. Ora e telefonit është e diela 8 nëntor 2026 (data e bordeve), ose dita që zgjedh prova.
-const data = vi.hoisted(() => ({ store: null as unknown as LocalStore, clock: new Date(2026, 10, 8, 10, 0) }))
+const data = vi.hoisted(() => ({ store: null as unknown as LocalStore, clock: new Date(2026, 10, 8, 10, 0), weeklyCheck: false }))
 
 vi.mock('@/lib/webgl', () => ({ webglAvailable: () => false }))
+// Vendi i kontrollit javor në radhë (V175a), pa rregullat e tij (ato i provon weekly-check-card.test).
+vi.mock('./weekly-check-card', () => ({ WeeklyCheckCard: () => (data.weeklyCheck ? <section aria-label="Kontrolli javor" /> : null) }))
 vi.mock('@/data/app-data', async () => {
   // Çdo provë ka bazën e vet; ekrani e lexon përmes `store`, si te app-i.
   const store = new Proxy({} as LocalStore, {
@@ -77,6 +79,7 @@ async function renderToday() {
     [
       { path: '/', element: <TodayPage /> },
       { path: '/seanca', element: <h1>Seanca</h1> },
+      { path: '/seanca/mbyllja/:sessionId', element: <h1>Mbyllja</h1> },
       { path: '/programet', element: <h1>Programet</h1> },
       { path: '/programi/peshat', element: <h1>Peshat e javës</h1> },
       { path: '/ushqimi', element: <h1>Ushqimi</h1> },
@@ -104,7 +107,46 @@ const emberButtons = () => screen.queryAllByRole('button').filter((button) => bu
 describe('Sot', () => {
   afterEach(async () => {
     cleanup()
+    data.weeklyCheck = false
     await act(() => language.set('sq'))
+  })
+
+  it('të hënën karta e stërvitjes del para kontrollit javor dhe njoftimit të seancës së mbyllur vetë (V175a)', async () => {
+    const { store } = await boardWeek()
+    const { saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    data.clock = at(6, 11, 17, 15)
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    data.clock = at(9, 11, 9)
+    data.weeklyCheck = true
+    await renderToday()
+    const closed = await screen.findByText(/u mbyll vetë$/)
+    const card = screen.getByRole('region', { name: 'Stërvitja e sotme' })
+    for (const later of [screen.getByRole('region', { name: 'Kontrolli javor' }), closed]) {
+      expect(card.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('pas stërvitjes: "E bërë sot" para stërvitjes së radhës hap mbylljen; me dy seanca e fundit; edhe në anglisht (V175b)', async () => {
+    const user = userEvent.setup()
+    const { store, train } = await boardWeek()
+    await train(at(8, 11, 8), [{ weightKg: 60, reps: 10 }])
+    await train(at(8, 11, 9, 30), [{ weightKg: 40, reps: 10 }, { weightKg: 40, reps: 9 }])
+    data.clock = at(8, 11, 11)
+    const router = await renderToday()
+    const done = await screen.findByRole('link', { name: /^E bërë sot/ })
+    expect(done).toHaveTextContent('66 min · 2 sete')
+    const next = screen.getByRole('button', { name: /^Nesër · / })
+    expect(done.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(emberButtons()).toEqual([])
+    act(() => language.set('en'))
+    expect(done).toHaveAccessibleName(/^Done today/)
+    expect(done).toHaveTextContent('66 min · 2 sets')
+
+    const last = (await store.all('workout_sessions')).filter((row) => row.date === '2026-11-08').sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at))).at(-1)!
+    await user.click(done)
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/seanca/mbyllja/${last.id}`))
   })
 
   it('seanca e harruar mbyllet vetë dhe Sot e thotë një herë, në dy gjuhë (V97a)', async () => {

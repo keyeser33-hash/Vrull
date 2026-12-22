@@ -30,6 +30,9 @@ vi.mock('@capacitor/app', () => ({
   },
 }))
 
+vi.mock('@/data/app-data', () => ({ store: { now: () => new Date(2026, 10, 3, 13, 0) } }))
+vi.mock('@/data/nutrition', () => ({ currentFoodDate: async () => '2026-11-03' }))
+
 vi.mock('./reminders-native', () => ({
   reminderOpen: {
     consume: async () => {
@@ -57,6 +60,7 @@ function renderAt(ready = true) {
         children: [
           { path: '/', element: <p>Sot</p> },
           { path: '/progresi/java/:monday', element: <p>Java</p> },
+          { path: '/ushqimi', element: <p>Ushqimi</p> },
         ],
       },
     ],
@@ -99,6 +103,17 @@ describe('prekja e njoftimit të javës', () => {
     act(() => native.resume?.())
     await flush()
     expect(router.state.location.pathname).toBe('/progresi/java/2026-11-16')
+  })
+
+  it('vakti i sotëm hap fletën e tij te Ushqimi; ai i djeshëm ditën e vet (V176a)', async () => {
+    native.keys = ['meal|2026-11-03|lunch']
+    const { router } = renderAt()
+    await flush()
+    expect(router.state.location.pathname + router.state.location.search).toBe('/ushqimi?vakti=lunch')
+    native.keys = ['meal|2026-11-02|dinner']
+    act(() => native.open?.())
+    await flush()
+    expect(router.state.location.search).toBe('?data=2026-11-02&vakti=dinner')
   })
 
   it('pa çelës ose me një çelës tjetër nuk lëviz; dëgjuesit hiqen kur ekrani ikën', async () => {
