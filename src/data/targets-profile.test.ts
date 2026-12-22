@@ -3,6 +3,7 @@ import { logTemplateMeal, nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { EMPTY_TARGETS_PROFILE, readTargetsProfile, saveTargetsProfile, setTargetsChoice, type TargetsInput } from './targets-profile'
+import { savePlanBase } from './plan-base'
 import { setReminderToggle } from './reminders'
 import { readWeeklyCheck } from './weekly-check'
 
@@ -173,5 +174,52 @@ describe('zgjedhja e objektivave', () => {
     const rest = await day(store, '2026-12-09')
     expect(rest).toMatchObject({ targetsSource: 'jim', jimChosen: false })
     expect(rest.targets?.kcal).toBe(Math.round(3100 * (88 / 81.65)))
+  })
+})
+
+// Pesha e synuar (V189c): te `reminders.goal_weight`, e shkruar në të njëjtin put me qëllimin dhe ritmin.
+describe('pesha e synuar te profili', () => {
+  const goalWeight = { kg: 82, startKg: 88, setOn: '2026-12-07' }
+  const losing: TargetsInput = { ...owner, goal: 'lose', ratePct: 0.5, goalWeight }
+  const reminders = async (store: Awaited<ReturnType<typeof setup>>) => (await store.all('user_settings'))[0].reminders as Record<string, unknown>
+
+  it('ruhet bashkë me qëllimin dhe ritmin, lexohet, dhe hiqet kur s\'ka më', async () => {
+    const store = await setup()
+    await setReminderToggle(store, 'water', false)
+    await saveTargetsProfile(store, losing, '2026-12-07')
+    expect(await reminders(store)).toMatchObject({ water: false, goal_weight: goalWeight })
+    expect(await readTargetsProfile(store)).toMatchObject({ goal: 'lose', ratePct: 0.5, goalWeight })
+    await saveTargetsProfile(store, { ...losing, goalWeight: null }, '2026-12-08')
+    expect(await reminders(store)).not.toHaveProperty('goal_weight')
+    expect(await reminders(store)).toMatchObject({ water: false })
+    expect((await readTargetsProfile(store)).goalWeight).toBeNull()
+  })
+
+  it('nuk ruhet me mirëmbajtje ose kur tregon nga ana tjetër', async () => {
+    const store = await setup()
+    await saveTargetsProfile(store, { ...losing, goal: 'maintain', ratePct: null }, '2026-12-07')
+    expect(await reminders(store)).not.toHaveProperty('goal_weight')
+    await saveTargetsProfile(store, { ...losing, goal: 'gain', ratePct: null }, '2026-12-07')
+    expect(await reminders(store)).not.toHaveProperty('goal_weight')
+  })
+
+  it('shkrimet e tjera nuk e humbin: rikujtuesit, "Plani i Jimit" dhe baza e Planit tim', async () => {
+    const store = await setup()
+    await saveTargetsProfile(store, losing, '2026-12-07')
+    await setReminderToggle(store, 'meals', false)
+    await savePlanBase(store, 'vrull')
+    await setTargetsChoice(store, 'jim', '2026-12-08')
+    expect(await readTargetsProfile(store)).toMatchObject({ choice: 'jim', goalWeight })
+    await setTargetsChoice(store, 'personal', '2026-12-08')
+    expect(await readTargetsProfile(store)).toMatchObject({ choice: null, goalWeight })
+  })
+
+  it('një vlerë e palexueshme është pa peshë të synuar', async () => {
+    const store = await setup()
+    const [row] = await store.all('user_settings')
+    for (const raw of ['82', { kg: 'x' }, { kg: 82 }, null]) {
+      await store.put('user_settings', { id: row.id, reminders: { goal_weight: raw } })
+      expect((await readTargetsProfile(store)).goalWeight).toBeNull()
+    }
   })
 })

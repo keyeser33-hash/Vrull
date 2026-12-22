@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { inputClass } from '@/components/ui/field-styles'
 import { store, useLocalQuery } from '@/data/app-data'
+import { weightNow } from '@/data/goal-weight'
 import { targetsPageData } from '@/data/nutrition'
 import { adoptVrullBase, pinPlanBase } from '@/data/my-plan'
 import { ensureSupplements } from '@/data/supplements'
@@ -28,7 +29,9 @@ import {
   TRAINING_KCAL_PER_KG,
   type TargetsResult,
 } from '@/nutrition/calculator'
+import { goalWeightBlock, goalWeightFits, goalWeightView, type WeightNow } from '@/nutrition/goal-weight'
 import { EditorFooter, Segmented, StepButton } from './builder-parts'
+import { GoalWeightRow, GoalWeightSheet } from './goal-weight-parts'
 import { DEFAULT_GOAL, GOAL_ORDER, goalSummary, rateText } from './targets-format'
 import { WeeklyCheckCard, WeeklyCheckSummary } from './weekly-check-card'
 import { ActivityPicker, TargetsCard } from './targets-parts'
@@ -37,7 +40,7 @@ import { ActivityPicker, TargetsCard } from './targets-parts'
 // si u llogaritën, të dhënat e kalkulatorit dhe "Më saktë" (yndyra, mirëmbajtja) në fletë. Numrat
 // ndryshojnë me çdo zgjedhje; "Ruaj objektivat" i vendos nga sot (`saveTargetsProfile`).
 
-type SheetName = 'yndyra' | 'mirembajtja'
+type SheetName = 'yndyra' | 'mirembajtja' | 'pesha'
 const HEIGHT_DEFAULT = 175
 const RATE_STEP = 0.05
 const MACRO_STEP = 0.1
@@ -50,7 +53,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export function TargetsPage() {
   // Data e hapjes: objektivat ruhen nga kjo ditë edhe kur faqja mbetet hapur pas mesnate.
   const [date] = useState(() => localDate(new Date()))
-  const data = useLocalQuery(() => targetsPageData(store, date), [date])
+  const data = useLocalQuery(async () => ({ ...(await targetsPageData(store, date)), now: await weightNow(store) }), [date])
   if (!data) return <TargetsSkeleton />
   return (
     <TargetsEditor
@@ -61,6 +64,7 @@ export function TargetsPage() {
       choice={data.targets.choice}
       adjustment={adjustmentOn(data.targets.adjustments, date)}
       weightKg={data.weightKg}
+      now={data.now}
       sessionsPerWeek={data.sessionsPerWeek}
     />
   )
@@ -83,6 +87,7 @@ function TargetsEditor({
   choice,
   adjustment,
   weightKg,
+  now,
   sessionsPerWeek,
 }: {
   date: string
@@ -92,7 +97,10 @@ function TargetsEditor({
   choice: TargetsChoice | null
   /** Shuma e korrigjimeve javore që vlejnë sot. */
   adjustment: number
+  /** Pesha e objektivave (V32). */
   weightKg: number | null
+  /** Mesatarja 7-ditore, si te Progresi: pesha e tanishme e peshës së synuar (V189d). */
+  now: WeightNow | null
   sessionsPerWeek: number
 }) {
   const i18n = useI18n()
@@ -105,10 +113,20 @@ function TargetsEditor({
   const [failed, setFailed] = useState(false)
   const [source, setSource] = useState<'jim' | 'personal'>(choice === 'jim' ? 'jim' : 'personal')
   const set = (patch: Partial<TargetsInput>) => setDraft((current) => ({ ...current, ...patch }))
-  const calculated = weightKg === null ? null : personalTargets(draft, { weightKg, sessionsPerWeek, date })
-  const result = calculated && adjustedTargets(calculated, adjustment)
+  const resultWith = (patch: Partial<TargetsInput>) => {
+    const calculated = weightKg === null ? null : personalTargets({ ...draft, ...patch }, { weightKg, sessionsPerWeek, date })
+    return calculated && adjustedTargets(calculated, adjustment)
+  }
+  const result = resultWith({})
   const sheet = params.get('flete') as SheetName | null
   const goal = draft.goal ?? DEFAULT_GOAL
+  // Pesha e synuar (V189) vetëm me shtim ose humbje; një që nuk vlen më (ana tjetër, kufiri i gjatësisë) lexohet si pa të.
+  const { birthYear, heightCm, goalWeight } = draft
+  const weightGoal =
+    goal !== 'maintain' && result && now && heightCm !== null
+      ? { goal, now, heightCm, block: goalWeightBlock({ goal, birthYear, heightCm, currentKg: now.kg, today: date }), view: goalWeightView({ goalWeight, goal, jim: false, birthYear, heightCm, now, effectiveRatePct: result.effectiveRatePct, today: date }) }
+      : null
+  const activeGoalWeight = weightGoal?.view && weightGoal.view.state !== 'inactive' ? weightGoal.view : null
 
   async function save() {
     setBusy(true)
@@ -262,7 +280,10 @@ function TargetsEditor({
         <Segmented
           label={t('food.targets.goal')}
           value={goal}
-          onChange={(next) => set({ goal: next, ratePct: null, proteinGPerKg: draft.proteinGPerKg })}
+          onChange={(next) =>
+            // Një peshë e synuar që tregon nga ana tjetër hiqet; me mirëmbajtje pret te drafti derisa të ruhet.
+            set({ goal: next, ratePct: null, proteinGPerKg: draft.proteinGPerKg, goalWeight: next === 'maintain' || goalWeightFits(next, draft.goalWeight) ? draft.goalWeight : null })
+          }
           options={GOAL_ORDER.map((value) => ({ value, label: t(`food.targets.goal.${value}`) }))}
         />
         {goal !== 'maintain' && result ? (
@@ -289,6 +310,14 @@ function TargetsEditor({
                 ? t('food.targets.rateNoteGain', { low: RATE_LIMITS.gain.default, high: RATE_LIMITS.gain.max })
                 : t('food.targets.rateNoteLose', { max: RATE_LIMITS.lose.max })}
             </p>
+            {weightGoal ? (
+              <GoalWeightRow
+                view={activeGoalWeight}
+                block={weightGoal.block}
+                onOpen={() => setParams({ flete: 'pesha' })}
+                onMaintain={() => set({ goal: 'maintain', ratePct: null })}
+              />
+            ) : null}
           </>
         ) : null}
       </section>
@@ -362,6 +391,22 @@ function TargetsEditor({
           date={date}
           onUse={(bodyFatPct) => {
             set({ bodyFatPct })
+            navigate(-1)
+          }}
+          onClose={() => navigate(-1)}
+        />
+      ) : null}
+      {sheet === 'pesha' && weightGoal && result && (activeGoalWeight || !weightGoal.block) ? (
+        <GoalWeightSheet
+          goal={weightGoal.goal}
+          initial={activeGoalWeight ? goalWeight : null}
+          now={weightGoal.now}
+          heightCm={weightGoal.heightCm}
+          ratePct={result.ratePctPerWeek}
+          resultFor={(ratePct) => resultWith({ ratePct })}
+          today={date}
+          onUse={(next, ratePct) => {
+            set({ goalWeight: next, ...(ratePct === null ? {} : { ratePct }) })
             navigate(-1)
           }}
           onClose={() => navigate(-1)}
