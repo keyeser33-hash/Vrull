@@ -299,6 +299,17 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 19 · Harta e programit, pasqyra e fazës dhe rezultati (V183–V185)
+
+Dega `claude/project-thread-id7ng2`, si PR, version 0.58.0 (SPEC §0.3aa), pa SQL dhe pa varësi të reja. Zona `stage` te `src/i18n/areas/`.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W19-A | Logjika: krahasimi i forcës dhe i trupit | V184b–d | `progress/stage-review.ts` (+ provat) | Bërë |
+| W19-B | Harta, pasqyra dhe rezultati mbi bazën | V183–V185 | `data/programme-map.ts`, `forecastDates` te `data/programme.ts` (+ provat) | Bërë |
+| W19-C | Ekrani i hartës | V183 | `routes/programme-map.tsx`, `routes/programme-format.ts`, `routes/program.tsx`, `router.tsx` (+ provat) | Bërë |
+| W19-D | Pasqyra e fazës dhe rezultati, me hyrjet nga mbyllja, Sot dhe Programi | V184, V185 | `routes/stage-review.tsx`, `routes/session-summary.tsx`, `routes/today.tsx`, `routes/program.tsx` (+ provat) | Bërë |
+
 ## Vala 18 · Përshtate për sot dhe shënimi i ushtrimit (V181, V182)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.57.0 (SPEC §0.3z), pa SQL dhe pa varësi të reja. Zonat `adapt` dhe `note` te `src/i18n/areas/`.

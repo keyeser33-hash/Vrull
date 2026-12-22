@@ -72,6 +72,18 @@ describe('phaseReview', () => {
     expect(review.weightsReady).toBe(false)
   })
 
+  it('setet e lehta të një dite të përshtatur (V181) nuk e masin forcën', async () => {
+    const block = (await programmeMap(store, TODAY))!.phases[1]
+    const sessionId = await startWorkout(store)
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    await store.writeDevice('adapted-sessions', [{ sessionId, light: [slot.exerciseId] }])
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 30, reps: 15, rir: null })
+    await finishWorkout(store, sessionId)
+    const review = (await phaseReview(store, block.blockId))!
+    expect(review.done).toBe(2)
+    expect([...review.stronger, ...review.same]).toEqual([])
+  })
+
   it('një fazë e pabërë ose që nuk është në program nuk ka pasqyrë', async () => {
     const map = (await programmeMap(store, TODAY))!
     expect(await phaseReview(store, map.phases[2].blockId)).toBeNull()

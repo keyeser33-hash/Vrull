@@ -14,6 +14,8 @@ export interface StageSession {
   endedAt: string | null
   /** Seanca më e lehtë (V50): nuk mat forcën. */
   lighter?: boolean
+  /** Ushtrimet e bëra me intervalin e lehtë të një përshtatjeje (V181): as ato nuk matin forcën. */
+  light?: ReadonlySet<string>
 }
 
 export interface StageLift {
@@ -59,11 +61,12 @@ const bySession = (a: StageSession, b: StageSession) => a.date.localeCompare(b.d
 
 function liftsOf(sessions: readonly StageSession[], sets: readonly HistorySet[], names: ReadonlyMap<string, string>): StageLift[] {
   const order = new Map(sessions.filter((session) => !session.lighter).map((session, index) => [session.id, index]))
+  const light = new Map(sessions.map((session) => [session.id, session.light]))
   const best = new Map<string, Map<number, number>>()
   for (const set of sets) {
     const index = order.get(set.sessionId)
     const value = set.isWarmup ? null : e1rm(set.weightKg, set.reps, set.rir)
-    if (index === undefined || value === null) continue
+    if (index === undefined || value === null || light.get(set.sessionId)?.has(set.exerciseId)) continue
     const entry = best.get(set.exerciseId) ?? new Map<number, number>()
     entry.set(index, Math.max(entry.get(index) ?? 0, value))
     best.set(set.exerciseId, entry)

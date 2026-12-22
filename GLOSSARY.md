@@ -65,6 +65,16 @@ _Avoid_: autoregulim (në UI)
 **Xhiro**:
 Një kalim i plotë i programit; rinisja pas përfundimit nis xhiron e radhës ("Xhiro 2").
 
+**Harta e programit**:
+I gjithë programi në një faqe, fazë pas faze dhe javë pas jave, me datat e bëra dhe ato të parashikuara (V183).
+_Avoid_: kalendari (kalendari është muaji)
+
+**Pasqyra e fazës**:
+Çfarë solli një bllok me më shumë se një javë: stërvitjet, forca, trupi dhe çfarë vjen më pas (V184).
+
+**Rezultati i programit**:
+E njëjta pasqyrë për një **Xhiro** të tërë, me programin e radhës (V185).
+
 **Treguesi**:
 Stërvitja e radhës (blloku, java, dita); lëviz përpara vetëm kur mbyllet një seancë ose kur stërvitja kapërcehet me dorë.
 _Avoid_: progresi, pozicioni

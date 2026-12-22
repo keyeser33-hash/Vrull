@@ -10,6 +10,7 @@ import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSe
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
 import { forecastDates, isFinished, trainedOn } from './programme'
+import { adaptedSessions } from './session-adapt'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programView, type ProgramView, trainingHistory } from './training'
@@ -188,7 +189,7 @@ export interface PhaseReview extends StageReview {
 }
 
 async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Promise<(StageReview & { body: BodyLine[] }) | null> {
-  const [history, lighter, exercises] = await Promise.all([trainingHistory(store), lighterSessions(store), store.all('exercises')])
+  const [history, lighter, adapted, exercises] = await Promise.all([trainingHistory(store), lighterSessions(store), adaptedSessions(store), store.all('exercises')])
   const sessions = rows
     .filter((row) => row.status === 'completed' || row.status === 'skipped')
     .map(
@@ -199,6 +200,7 @@ async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Pr
         startedAt: (row.started_at as string | null) ?? null,
         endedAt: (row.ended_at as string | null) ?? null,
         lighter: lighter.has(row.id),
+        light: adapted.get(row.id),
       }),
     )
   const review = stageReview({ sessions, planned, sets: history.sets, names: new Map(exercises.map((row) => [row.id, String(row.name ?? '')])) })
