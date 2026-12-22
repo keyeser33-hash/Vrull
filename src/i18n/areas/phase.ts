@@ -4,9 +4,9 @@ import type { Messages, TranslationOf } from '../translate'
 // Një skedar për zonë, që detyrat paralele të mos prekin të njëjtin skedar; sq.ts dhe en.ts i bashkojnë.
 
 export const sq = {
-  'phase.weights.up': '{week}: {last} {unit} brenda intervalit, faza e re +{increment} {unit}',
-  'phase.weights.hold': '{week}: {last} {unit}, mesatarisht nën {min} përsëritje. Pesha mbetet.',
-  'phase.weights.repsFirst': '{week}: {last} {unit}. Shto përsëritjet: me {reps} në çdo set vjen +{increment} {unit}.',
+  'phase.weights.up': '{week}: {last}\u00a0{unit} brenda intervalit, faza e re +{increment}\u00a0{unit}',
+  'phase.weights.hold': '{week}: {last}\u00a0{unit}, mesatarisht nën {min} përsëritje. Pesha mbetet.',
+  'phase.weights.repsFirst': '{week}: {last}\u00a0{unit}. Shto përsëritjet: me {reps} në çdo set vjen +{increment}\u00a0{unit}.',
   'phase.weights.laterNew': 'Më vonë: intervali ndryshon, ndaj seancat nisin me peshat e propozuara.',
   'phase.weights.laterMixed': 'Më vonë: me të njëjtin interval mbeten peshat e {week}, ndryshe vlejnë të propozuarat.',
   'phase.volume.more': '+{amount} nga {week}',
@@ -20,9 +20,9 @@ export const sq = {
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
-  'phase.weights.up': '{week}: {last} {unit} within the range, the new phase adds {increment} {unit}',
-  'phase.weights.hold': '{week}: {last} {unit}, under {min} reps on average. The weight stays.',
-  'phase.weights.repsFirst': '{week}: {last} {unit}. Add reps first: {reps} in every set brings +{increment} {unit}.',
+  'phase.weights.up': '{week}: {last}\u00a0{unit} within the range, the new phase adds {increment}\u00a0{unit}',
+  'phase.weights.hold': '{week}: {last}\u00a0{unit}, under {min} reps on average. The weight stays.',
+  'phase.weights.repsFirst': '{week}: {last}\u00a0{unit}. Add reps first: {reps} in every set brings +{increment}\u00a0{unit}.',
   'phase.weights.laterNew': 'Later: the rep range changes, so sessions start with the proposed weights.',
   'phase.weights.laterMixed': 'Later: where the range is the same the {week} weights stay, elsewhere the proposed ones apply.',
   'phase.volume.more': '+{amount} on {week}',

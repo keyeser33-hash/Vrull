@@ -347,7 +347,8 @@ function WorkoutRowBody({ caption, title, detail, done }: { caption: string; tit
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="type-caption text-muted-foreground tabular-nums">{caption}</span>
-        <span className="type-display-s">{title}</span>
+        {/* E bëra rri më e qetë se e radhës: titulli i saj nuk konkurron me stërvitjen që vjen. */}
+        <span className={done ? 'type-body-strong' : 'type-display-s'}>{title}</span>
         <span className="type-caption text-muted-foreground tabular-nums">{detail}</span>
       </span>
       {done ? <Icon name="zgjedhur" size={20} className="shrink-0 text-muted-foreground" /> : null}

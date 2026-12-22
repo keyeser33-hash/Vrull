@@ -19,7 +19,7 @@ export const sq = {
 
 export const en: TranslationOf<typeof sq> = {
   'closeday.all': 'All as planned',
-  'closeday.allYesterday': 'All as yesterday',
+  'closeday.allYesterday': 'All like yesterday',
   'closeday.allText': '{meals} · {kcal} kcal',
   'closeday.yesterdayOnly': 'Yesterday only covers: {meals}.',
   'closeday.later': { one: '{count} meal comes later', other: '{count} meals come later' },

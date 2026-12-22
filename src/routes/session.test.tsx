@@ -1076,8 +1076,10 @@ describe('referenca me emrin e saj (V169a)', () => {
     await renderApp()
     expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
     expect(within(table()[0]).getByText(/^Faza 1 · Java 1 · /)).toHaveTextContent('Faza 1 · Java 1 · 60 × 13')
-    const column = within(screen.getByRole('region', { name: 'Setet e ushtrimit' })).getByText('Faza 1 · Java 1')
-    expect(column).toHaveClass('truncate')
+    // Kolona e ngushtë e kalon javën poshtë emrit të fazës, që "Phase 1 · Week 1" të mos pritet te numri.
+    const week = within(screen.getByRole('region', { name: 'Setet e ushtrimit' })).getByText('Java 1')
+    expect(week).not.toHaveClass('truncate')
+    expect(week.parentElement).toHaveTextContent('Faza 1 ·Java 1')
     expect(screen.queryByText('Herën e kaluar')).not.toBeInTheDocument()
     // Rreshti i rekordit del kur pesha e lejon pragun brenda intervalit.
     const user = userEvent.setup()

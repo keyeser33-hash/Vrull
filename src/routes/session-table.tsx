@@ -61,7 +61,14 @@ export function SetTable({
     <section aria-label={t('session.table.title')} className={cn('flex flex-col', className)}>
       <div aria-hidden className={cn('grid items-center gap-x-2 px-2 pb-1.5 text-xs leading-tight font-semibold text-muted-foreground', columns)}>
         <span>{t('session.table.set')}</span>
-        <span className="truncate">{referenceLabel(reference, t)}</span>
+        {/* "Phase 1 · Week 2" nuk zë në një rresht: java kalon poshtë, sepse ajo e thotë krahasimin. */}
+        <span className="flex min-w-0 flex-wrap gap-x-1">
+          {referenceLabel(reference, t).split(' · ').map((part, index, parts) => (
+            <span key={index} className={index === 0 ? 'max-w-full truncate' : 'whitespace-nowrap'}>
+              {index < parts.length - 1 ? `${part} ·` : part}
+            </span>
+          ))}
+        </span>
         {timed ? null : <span>{t('session.table.kg', { unit: weightUnit })}</span>}
         <span className="truncate">{timed ? t('session.table.seconds') : t('session.table.reps')}</span>
         <span className="flex justify-center">
