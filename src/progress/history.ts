@@ -138,11 +138,14 @@ export function dayTheme(primary: string[]): DayTheme | null {
   return null
 }
 
-/** Minutat e seancës, të rrumbullakosura; null pa fillim ose pa mbyllje. */
+/** Mbi kaq orari nuk është kohë stërvitjeje: "dje bëra…" te kutia nis dje në mesditë dhe mbyllet sot (V97a: 12 orë). */
+const LONGEST_MINUTES = 12 * 60
+
+/** Minutat e seancës, të rrumbullakosura; null pa fillim, pa mbyllje ose mbi 12 orë. */
 export function durationMinutes(startedAt: string | null, endedAt: string | null): number | null {
   if (!startedAt || !endedAt) return null
   const minutes = Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 60_000)
-  return Number.isFinite(minutes) && minutes >= 0 ? minutes : null
+  return Number.isFinite(minutes) && minutes >= 0 && minutes < LONGEST_MINUTES ? minutes : null
 }
 
 export interface WeekGroup<S> {

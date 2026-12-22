@@ -208,6 +208,8 @@ describe('kohëzgjatja', () => {
     expect(durationMinutes(null, '2026-11-01T17:19:00.000Z')).toBeNull()
     expect(durationMinutes('2026-11-01T17:19:00.000Z', null)).toBeNull()
     expect(durationMinutes('2026-11-01T17:19:00.000Z', '2026-11-01T16:00:00.000Z')).toBeNull()
+    // "Dje bëra…" te kutia: nisja dje në mesditë, mbyllja sot. 32 orë nuk janë kohë stërvitjeje.
+    expect(durationMinutes('2026-11-01T11:00:00.000Z', '2026-11-02T19:00:00.000Z')).toBeNull()
   })
 })
 

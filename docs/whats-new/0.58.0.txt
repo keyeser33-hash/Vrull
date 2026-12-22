@@ -1,0 +1,5 @@
+Harta e programit: të gjitha fazat dhe javët në një faqe, me datat dhe kur mbaron programi
+Prek një javë dhe shiko stërvitjet e saj, të bëra dhe ato që vijnë
+Kur mbyll një fazë, pasqyra e saj tregon ku u rrit forca dhe ku mbeti në vend, si ndryshoi trupi dhe çfarë vjen më pas
+Rezultati i programit në fund, me programin e radhës që të shkon
+Rezultatet e programeve të mbaruara mbeten te harta, edhe kur nis një program tjetër

@@ -1,5 +1,5 @@
 import type { Goal, Sex } from '@/nutrition/calculator'
-import { type Focus, type Level, type Place, PROGRAM_TEMPLATES, type ProgramTemplate, type TemplateId, templateSummary } from './templates'
+import { type Focus, type Level, type Place, PROGRAM_TEMPLATES, type ProgramTemplate, templateById, type TemplateId, templateSummary } from './templates'
 
 // Rekomandimi i programit (V102: hapi 7 i hapave të parë, "Për ty" te Programet, Cilësimet › Stërvitja
 // ime), logjikë pa UI. Rregullat janë ato të kanavacës së Valës 1, me Push/Pull/Legs mesatar vetëm me 6
@@ -56,13 +56,32 @@ function distance(template: ProgramTemplate, input: RecommendInput): number {
   )
 }
 
-export function recommend(input: RecommendInput): Recommendation {
-  const id = pick(input)
-  // Renditja e qëndrueshme (Array.sort) mban radhën e PROGRAM_TEMPLATES kur largësia është e njëjtë.
-  const [first, second] = PROGRAM_TEMPLATES.filter((template) => template.id !== id)
+/** Shabllonet e tjera, nga më i afërti. Renditja e qëndrueshme mban radhën e PROGRAM_TEMPLATES kur largësia është e njëjtë. */
+const byDistance = (input: RecommendInput, except: TemplateId) =>
+  PROGRAM_TEMPLATES.filter((template) => template.id !== except)
     .map((template) => ({ id: template.id, distance: distance(template, input) }))
     .sort((a, b) => a.distance - b.distance)
+
+export function recommend(input: RecommendInput): Recommendation {
+  const id = pick(input)
+  const [first, second] = byDistance(input, id)
   return { id, alternatives: [first.id, second.id] }
+}
+
+/**
+ * Deri në dy programe pas atij që mbaroi (V185): kurrë vetë ai dhe kurrë nën nivelin e tij. Kush u regjistrua si
+ * fillestar dhe mbaroi një program mesatar vlen si mesatar. Një program me theks poshtë propozohet vetëm për gratë.
+ */
+export function nextAfter(input: RecommendInput, finished: TemplateId | null): TemplateId[] {
+  const done = finished ? LEVELS.indexOf(templateById(finished).level) : 0
+  const raised = { ...input, level: LEVELS[Math.max(LEVELS.indexOf(input.level), done)] }
+  const first = pick(raised)
+  return [first, ...byDistance(raised, first).map((entry) => entry.id)]
+    .filter((id) => {
+      const template = templateById(id)
+      return id !== finished && LEVELS.indexOf(template.level) >= done && (template.focus !== 'lower' || input.sex === 'female')
+    })
+    .slice(0, 2)
 }
 
 /** Ditët e javës (ISO, 1 = e hënë) për çdo numër stërvitjesh. */

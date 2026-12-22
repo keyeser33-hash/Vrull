@@ -1,4 +1,4 @@
-import { localDate, localDay } from '@/lib/calendar'
+import { localDate } from '@/lib/calendar'
 import { groupsOf } from '@/program/exercise-catalog'
 import type { DayStatus } from '@/program/overview'
 import type { HistorySet } from '@/program/loads'
@@ -8,6 +8,7 @@ import { upcomingDates, workoutMinutes } from '@/program/week-plan'
 import type { WeekRef, WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
 import type { LocalStore } from './store'
+import type { LocalRow } from './tables'
 import { programView, type TrainingHistory, trainingHistory, trainingSnapshot } from './training'
 import { weekWeightsView, workoutWeights } from './week-weights'
 
@@ -79,7 +80,21 @@ export interface ActiveProgramHome {
   } | null
 }
 
-const isFinished = (status: DayStatus) => status === 'done' || status === 'skipped'
+export const isFinished = (status: DayStatus) => status === 'done' || status === 'skipped'
+
+/**
+ * Datat e parashikuara të `count` stërvitjeve që vijnë (Q3). Një ditë pushimi e bërë stërvitje me dorë ("Po" te dita
+ * e humbur, V38) është data e parë.
+ */
+export function forecastDates({ count, now, trainingDays, dayTypes, trainedToday }: { count: number; now: Date; trainingDays: number[]; dayTypes: Record<string, string | undefined>; trainedToday: boolean }): Date[] {
+  const upcoming = upcomingDates({ count, trainingDays, today: now, trainedToday })
+  const movedToday = dayTypes[localDate(now)] === 'training' && !trainingDays.includes(now.getDay() || 7) && !trainedToday
+  return movedToday ? [new Date(now.getFullYear(), now.getMonth(), now.getDate()), ...upcoming].slice(0, count) : upcoming
+}
+
+/** Një stërvitje e datës së sotme e mbyllur: e radhës pritet ditën tjetër. Ajo e nisur dje dhe e mbyllur pas mesnate është e djeshme. */
+export const trainedOn = (sessions: readonly LocalRow[], today: string) =>
+  sessions.some((session) => session.status === 'completed' && String(session.date ?? '').slice(0, 10) === today)
 
 export async function activeProgramHome(store: LocalStore, now: Date): Promise<ActiveProgramHome | null> {
   const view = await programView(store)
@@ -95,7 +110,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const current = overview.weeks[overview.currentWeek]
   const counted = overview.weeks.filter((entry) => !isTechniqueBlock(entry.blockName))
   const today = localDate(now)
-  const trainedToday = sessions.some((session) => session.status === 'completed' && session.ended_at && localDay(String(session.ended_at)) === today)
+  const trainedToday = trainedOn(sessions, today)
   const trainingDays = (settings?.training_days as number[] | undefined) ?? []
 
   const blocks = [...new Map(overview.weeks.map((entry) => [entry.blockId, entry])).values()].map((first) => {
@@ -112,10 +127,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const ahead = current.days.filter((day) => !isFinished(day.status))
   // Ditët që mbeten dhe java pas saj, për peshat e javës.
   const count = ahead.length + current.days.length
-  // Një ditë pushimi e bërë stërvitje me dorë ("Po" te dita e humbur, V38) është data e parë.
-  const movedToday = missed.dayTypes[today] === 'training' && !trainingDays.includes(now.getDay() || 7) && !trainedToday
-  const upcoming = pointer.completed ? [] : upcomingDates({ count, trainingDays, today: now, trainedToday })
-  const dates = movedToday ? [new Date(now.getFullYear(), now.getMonth(), now.getDate()), ...upcoming].slice(0, count) : upcoming
+  const dates = pointer.completed ? [] : forecastDates({ count, now, trainingDays, dayTypes: missed.dayTypes, trainedToday })
   const days: ProgrammeDay[] = current.days.map((day) => {
     const plan = view.plan(current.blockId, current.week, day.dayId)
     const names = plan.slots.map((slot) => exercises[slot.exerciseId]?.name ?? '')

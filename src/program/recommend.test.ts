@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fitDays, nutritionGoal, recommend, type RecommendInput } from './recommend'
-import { templateById, templateSummary } from './templates'
+import { fitDays, LEVELS, nextAfter, nutritionGoal, recommend, type RecommendInput } from './recommend'
+import { PROGRAM_TEMPLATES, templateById, templateSummary } from './templates'
 
 // Rekomandimi i programit (V102, hapi 7 i hapave të parë; rregullat e kanavacës së Valës 1 pas V101):
 // niveli, vendi, ditët e hapit 2, gjinia dhe qëllimi zgjedhin një shabllon dhe dy alternativa.
@@ -107,5 +107,28 @@ describe('qëllimi i ushqimit nga qëllimi i stërvitjes (V102)', () => {
     expect(nutritionGoal('fat_loss')).toBe('lose')
     expect(nutritionGoal('strength')).toBe('maintain')
     expect(nutritionGoal('fitness')).toBe('maintain')
+  })
+})
+
+describe('programet pas atij që mbaroi (V185)', () => {
+  const after = (id: Parameters<typeof nextAfter>[1], patch: Partial<RecommendInput>) => nextAfter({ ...base, ...patch }, id)
+
+  it('kurrë nën nivelin e programit të mbaruar dhe kurrë vetë ai', () => {
+    for (const template of PROGRAM_TEMPLATES) {
+      for (const sex of ['male', 'female', null] as const) {
+        for (const days of [3, 4, 5, 6]) {
+          for (const level of ['beginner', 'intermediate', 'advanced'] as const) {
+            const ids = after(template.id, { sex, days, level })
+            expect(ids).not.toContain(template.id)
+            for (const id of ids) expect(LEVELS.indexOf(templateById(id).level)).toBeGreaterThanOrEqual(LEVELS.indexOf(template.level))
+          }
+        }
+      }
+    }
+  })
+
+  it('i avancuar me 6 ditë: Powerbuilding, jo Push/Pull/Legs mesatar; theksi poshtë vetëm për gratë', () => {
+    expect(after('ppl_periodized_6', { level: 'advanced', days: 6 })).toEqual(['powerbuilding_5'])
+    expect(after('ppl_periodized_6', { level: 'advanced', days: 6, sex: 'female' })).toEqual(['glutes_legs_5', 'powerbuilding_5'])
   })
 })

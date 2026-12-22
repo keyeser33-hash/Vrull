@@ -55,3 +55,16 @@ export const dayShort = (fmt: Fmt, date: Date) => capitalize(`${fmt.weekday(date
 
 /** Lista me " · ", pa vlerat bosh. */
 export const dotted = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ')
+
+const noonOf = (date: string) => new Date(`${date}T12:00:00`)
+
+/** "8–12 nëntor", "29 nëntor – 3 dhjetor"; me vitin kur nuk është ai i `now`; "8 nëntor" për një ditë. Pa `now` viti nuk thuhet. */
+export function periodText(fmt: Fmt, from: string | null, to: string | null, now: Date | null): string | null {
+  if (!from || !to) return null
+  const [start, end] = [noonOf(from), noonOf(to)]
+  const year = now !== null && (end.getFullYear() !== now.getFullYear() || start.getFullYear() !== now.getFullYear())
+  const last = fmt.date(end, { weekday: false, year })
+  if (from === to) return last
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${start.getDate()}–${last}`
+  return `${fmt.date(start, { weekday: false, year: year && start.getFullYear() !== end.getFullYear() })} – ${last}`
+}

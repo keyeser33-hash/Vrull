@@ -299,6 +299,19 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 19 · Harta e programit, pasqyra e fazës dhe rezultati (V183–V185)
+
+Dega `claude/project-thread-id7ng2`, si PR, version 0.58.0 (SPEC §0.3aa), pa SQL dhe pa varësi të reja. Zona `stage` te `src/i18n/areas/`.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W19-A | Logjika: krahasimi i forcës dhe i trupit | V184b–d | `progress/stage-review.ts` (+ provat) | Bërë |
+| W19-B | Harta, pasqyra dhe rezultati mbi bazën | V183–V185 | `data/programme-map.ts`, `forecastDates` te `data/programme.ts` (+ provat) | Bërë |
+| W19-C | Ekrani i hartës | V183 | `routes/programme-map.tsx`, `routes/programme-format.ts`, `routes/program.tsx`, `router.tsx` (+ provat) | Bërë |
+| W19-D | Pasqyra e fazës dhe rezultati, me hyrjet nga mbyllja, Sot dhe Programi | V184, V185 | `routes/stage-review.tsx`, `routes/session-summary.tsx`, `routes/today.tsx`, `routes/program.tsx` (+ provat) | Bërë |
+
+**Rishikimi (22.12.2026):** tre lexues me nga një validues: 8 P2 dhe 10 P3 (pa P0 dhe P1 pas validimit), të gjitha të ndrequra me provë përveç njërës, që është kufi i shkruar te SPEC (përshtatja mbetet në telefonin ku u bë). Më të rëndësishmet: rezultati i një programi të mbaruar humbte sapo nisje tjetrin; "Programe që të shkojnë" mund të propozonte një nën nivelin tënd; një matje e mesit të programit dilte si ndryshimi i gjithë periudhës; mbyllja e një programi që mbaron me deload nuk thuhej; një stërvitje e shënuar "dje" me kutinë i shtonte 32 orë kohës, edhe te Historiku dhe raporti i muajit.
+
 ## Vala 18 · Përshtate për sot dhe shënimi i ushtrimit (V181, V182)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.57.0 (SPEC §0.3z), pa SQL dhe pa varësi të reja. Zonat `adapt` dhe `note` te `src/i18n/areas/`.
@@ -323,6 +336,8 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.56.0 (SPEC §0.3y), pa SQL
 | W17-C | Gjendja kur serveri nuk përgjigjet | V180 | `data/server-state.ts`, `components/layout/server-note.tsx`, `routes/use-friends.ts`, ekranet e Miqve, `data/friends.ts`, `app-data.ts`, zona `server` (+ provat) | Bërë |
 
 **Rishikimi (22.12.2026):** katër lexues me nga një validues: 2 P1, 11 P2 dhe rreth 20 P3, të gjitha të ndrequra me provë. P1: vakti dhe dita u ngjiteshin vetëm fjalëve pas tyre, ndaj "2 vezë dhe një fetë bukë në mëngjes" shkruhej në dy vakte dhe "… dje" te dita e sotme; dhe një numër pa njësi bëhej copa ("200 pulë" si 200 porcione). Tri nga P2-të: AI-ja e zëvendësonte vaktin e ruajtur me vlerësimin e vet, dy telefona pa rrjet bashkonin përmbajtjen e të njëjtit vakt, dhe kopja e Miqve e një jave të kaluar dilte si java e tanishme. Mbetet: një pyetje në të njëjtin mesazh me një vakt të ruajtur e çon të gjithë mesazhin te AI-ja; dhe te `field-merge.ts` një fshirje e vjetër lokale fiton ndaj një ruajtjeje më të re të serverit (vaktet e mia e shmangin me rresht të ri; tabelat e tjera duhen parë).
+
+**Lëshimi 0.56.0 (22.12.2026, 21:44):** PR #42 te `main` si 7a751fb, nisja 51159371620: prova e plotë e Android-it, `npm test`, APK-të e telefonit dhe të orës dhe Release-i në GitHub të gjelbra. "Publiko përditësimin brenda app-it" ra sërish, sepse Supabase është i ndalur; telefoni e merr nga GitHub (V164).
 
 ## Vala 16 · Këshilla e drejtë, dita me një prekje (V168–V176)
 
