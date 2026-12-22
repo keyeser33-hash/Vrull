@@ -1,4 +1,5 @@
 import { localDate } from '@/lib/calendar'
+import { lightTarget } from '@/program/adapt'
 import { planSession } from '@/program/engine'
 import { lastWeight, weightFor, weightStep } from '@/program/loads'
 import type { ProgramWeek } from '@/program/types'

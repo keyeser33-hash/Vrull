@@ -106,7 +106,7 @@ function toExercise(row: LocalRow): ExerciseRecord {
   }
 }
 
-function toSet(row: LocalRow): SetRecord {
+export function toSet(row: LocalRow): SetRecord {
   return {
     id: row.id,
     slotId: (row.slot_id as string | null | undefined) ?? null,

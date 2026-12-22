@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -20,13 +20,22 @@ const SHEET_PARAM = 'njoftimi'
 /** Pas kësaj kohe fillimi thotë se po përgatit seancën. */
 export const SLOW_START_MS = 3000
 
+type Prepare = () => Promise<unknown>
+
+export type WorkoutStarter = ReturnType<typeof useStartWorkout>
+
 export function useStartWorkout() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [busy, setBusy] = useState(false)
   const [slow, setSlow] = useState(false)
-  const asking = params.get(SHEET_PARAM) === '1'
+  // Sot ka dy nisës (karta e javës së parë dhe karta e stërvitjes): fletën e tregon vetëm ai që u prek, që pas
+  // përgjigjes të bëhet puna e tij dhe të mos dalin dy fletë njëra mbi tjetrën.
+  const [mine, setMine] = useState(false)
+  const asking = mine && params.get(SHEET_PARAM) === '1'
+  /** Puna pas nisjes ("Fillo kështu", V181), që mbetet edhe kur del më parë fleta e njoftimeve. */
+  const prepare = useRef<Prepare | null>(null)
 
   useEffect(() => {
     if (!busy) return
@@ -43,16 +52,23 @@ export function useStartWorkout() {
     if (allow && asked) await prepareRestNotifications()
     else if (allow) void prepareRestNotifications()
     await startWorkout(store)
-    navigate('/seanca', { replace: asking })
+    await prepare.current?.()
+    navigate('/seanca', { replace: asking || prepare.current !== null })
   }
 
-  async function start() {
+  /**
+   * Nis stërvitjen. `then` bëhet pasi seanca hapet dhe para se të dalë ekrani i saj; vjen nga një fletë me parametër në
+   * adresë, prandaj ekrani tjetër zë vendin e fletës dhe butoni mbrapa kthen te Sot, jo te fleta.
+   */
+  async function start(then?: Prepare) {
     if (busy) return
+    prepare.current = then ?? null
     setBusy(true)
     try {
       const choice = await store.readDevice(REST_CHOICE_KEY)
       if (choice === undefined && (await restNotificationsPrompt())) {
-        setParams({ [SHEET_PARAM]: '1' })
+        setMine(true)
+        setParams({ [SHEET_PARAM]: '1' }, { replace: prepare.current !== null })
         return
       }
       await run(choice !== 'declined', choice === undefined)

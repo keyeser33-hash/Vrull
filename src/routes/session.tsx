@@ -8,6 +8,7 @@ import { RirPicker } from '@/components/ui/rir-picker'
 import { StatTile } from '@/components/ui/stat-tile'
 import { Stepper } from '@/components/ui/stepper'
 import { surfaceClass } from '@/components/ui/surface'
+import { applyAdaptation, clearAdaptation } from '@/data/adapt'
 import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseBar } from '@/data/exercise-bar'
 import { workoutKey } from '@/data/lighter-day'
@@ -48,6 +49,7 @@ import { type KeypadChip, KeypadSheet } from './session-keypad'
 import { SessionLighter } from './session-lighter'
 import { setDrafts } from '@/lib/set-draft'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
+import { AdaptSheet } from './adapt-sheet'
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
@@ -445,7 +447,17 @@ function ActiveSession({
           onLater={(slotId) => reorder(() => moveLater(store, orderChange(slotId)))}
           onDrop={(slotId) => reorder(() => dropToday(store, orderChange(slotId)))}
           onRestore={(slotId) => void enqueue(() => restoreToday(store, orderChange(slotId)))}
+          onAdapt={() => setParams({ pershtate: '1' }, { replace: true })}
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
+        />
+      ) : null}
+      {params.has('pershtate') ? (
+        <AdaptSheet
+          busy={busy}
+          action={() => t('adapt.apply')}
+          onApply={({ options, library }) => reorder(() => applyAdaptation(store, library, options))}
+          onRestore={() => reorder(() => clearAdaptation(store))}
+          onClose={closeSheet}
         />
       ) : null}
       {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
