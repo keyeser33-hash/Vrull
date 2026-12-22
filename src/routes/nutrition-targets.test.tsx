@@ -331,6 +331,19 @@ describe('Objektivat › Pesha e synuar', () => {
     expect((await saved()).goalWeight).toEqual(goalWeight)
   })
 
+  it('shtim: një peshë mbi 300 kg thotë kufirin, dhe një datë larg mban vitin', async () => {
+    const user = await setup({ goal: 'gain', ratePct: 0.1 })
+    await user.click(await screen.findByRole('button', { name: /^Pesha e synuar.*Vendose$/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Pesha e synuar' })
+    const field = within(sheet).getByLabelText('Pesha, kg')
+    await user.clear(field)
+    await user.type(field, '301')
+    expect(within(sheet).getByText('Shkruaj një peshë deri në 300 kg.')).toBeInTheDocument()
+    await user.clear(field)
+    await user.type(field, '92,3')
+    expect(within(sheet).getByText(/^\+0,1% në javë, rreth \d+ [a-zë]+ 2027\.$/)).toBeInTheDocument()
+  })
+
   it('ndryshimi i qëllimit heq një peshë që tregon nga ana tjetër; mirëmbajtja nuk ka peshë të synuar', async () => {
     const user = await setup({ goalWeight })
     await screen.findByRole('button', { name: /^Pesha e synuar.*82\skg$/ })

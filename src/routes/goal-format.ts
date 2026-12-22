@@ -12,7 +12,7 @@ const atNoon = (date: string) => new Date(`${date}T12:00:00`)
 const YEAR_DAYS = 300
 
 /** "1 mars"; me vitin vetëm kur është larg. */
-export function goalDate({ fmt }: I18n, date: string, today: string): string {
+export function goalDate({ fmt }: Pick<I18n, 'fmt'>, date: string, today: string): string {
   const far = date > shiftDate(today, YEAR_DAYS) || date < shiftDate(today, -YEAR_DAYS)
   return fmt.date(atNoon(date), { weekday: false, year: far })
 }
@@ -33,7 +33,8 @@ export function outlookDetail(i18n: I18n, outlook: LiftOutlook | undefined, unit
   if (outlook?.goal) {
     const goal = goalText(i18n, outlook.goal, unit)
     if (outlook.status?.kind === 'date') return t('goal.list.date', { goal, date: goalDate(i18n, outlook.status.date, today) })
-    return t(outlook.status?.kind === 'reached' ? 'goal.list.reached' : 'goal.list.plain', { goal })
+    if (outlook.status?.kind === 'reached') return t('goal.list.reached', { goal })
+    return t(outlook.stall ? 'goal.list.stalled' : 'goal.list.plain', { goal })
   }
   return outlook?.stall ? t('goal.list.stall', { date: goalDate(i18n, outlook.stall.since, today) }) : null
 }

@@ -49,15 +49,29 @@ export function exposures({ sets, exerciseId, rangeOf, sessions, light = () => f
   return [...found.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
+/** Pushimi krahasohet me ritmin e fundit: mediana e kaq pushimeve para tij, dhe sa më i gjatë duhet të jetë. */
+const USUAL_GAPS = 4
+const BREAK_FACTOR = 1.5
+
 /**
  * Seancat që numërohen te ritmi dhe te ngecja (V187b): jo më të lehtat dhe jo e para pas 7 ditësh pushim, që del me 90% të
- * peshës. Kush stërvitet një herë në javë ka gjithnjë 7 ditë mes seancave: atëherë pushimi është ritmi i tij dhe nuk hiqet asnjë.
+ * peshës. Kush stërvitet një herë në javë ka gjithnjë 7 ditë mes seancave: ai është ritmi i tij, jo pushim. Ritmi lexohet nga
+ * pushimet e fundit, jo nga e gjithë historia, që kush kalon nga tri herë te një herë në javë të mos mbetet pa të dhëna.
  */
 export function countedSessions(sessions: readonly { id: string; date: string }[], lighter: ReadonlySet<string>): Map<string, string> {
   const ordered = [...sessions].sort((a, b) => a.date.localeCompare(b.date))
-  const afterBreak = new Set(ordered.filter((session, index) => index > 0 && daysBetween(ordered[index - 1].date, session.date) >= WELCOME_BACK_DAYS).map((session) => session.id))
-  const usual = afterBreak.size * 2 > ordered.length
-  return new Map(ordered.filter(({ id }) => !lighter.has(id) && (usual || !afterBreak.has(id))).map(({ id, date }) => [id, date]))
+  const gaps = ordered.map((session, index) => (index === 0 ? 0 : daysBetween(ordered[index - 1].date, session.date)))
+  const isBreak = (index: number) => {
+    const before = gaps.slice(Math.max(1, index - USUAL_GAPS), index)
+    return gaps[index] >= WELCOME_BACK_DAYS && before.length > 0 && gaps[index] > median(before) * BREAK_FACTOR
+  }
+  return new Map(ordered.filter(({ id }, index) => !lighter.has(id) && !isBreak(index)).map(({ id, date }) => [id, date]))
+}
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
 const DAY_MS = 86_400_000
@@ -76,6 +90,8 @@ export interface StrengthRate {
   kgPerWeek: number
   /** 1RM-ja e tanishme e vlerësuar, nga ku nis parashikimi. */
   levelKg: number
+  /** Në tri javët e fundit po rritet, edhe kur ritmi i gjatë është zero ose negativ: kthimi pas një pushimi. */
+  climbing: boolean
 }
 
 /** Mediana e ndryshimit javor mes çdo dy herëve me të njëjtin interval; null kur nuk ka mjaft për të thënë diçka. */
@@ -95,10 +111,7 @@ export function strengthRate(list: readonly Exposure[], today: string): Strength
     }
   })
   if (slopes.length < MIN_PAIRS || daysBetween(first, last) < MIN_SPAN_DAYS) return null
-  slopes.sort((a, b) => a - b)
-  const middle = Math.floor(slopes.length / 2)
-  const median = slopes.length % 2 ? slopes[middle] : (slopes[middle - 1] + slopes[middle]) / 2
-  return { kgPerWeek: level * (Math.exp(median) - 1), levelKg: level }
+  return { kgPerWeek: level * (Math.exp(median(slopes)) - 1), levelKg: level, climbing: climbing(lastWeeks(recent)) }
 }
 
 export type GoalOutlook =
@@ -116,7 +129,8 @@ const FAR_WEEKS = 52
 export function goalOutlook({ goalE1rmKg, by, rate, today }: { goalE1rmKg: number; by: string; rate: StrengthRate | null; today: string }): GoalOutlook {
   if (rate === null) return { kind: 'unknown' }
   if (rate.levelKg >= goalE1rmKg) return { kind: 'ready' }
-  if (rate.kgPerWeek <= 0) return { kind: 'flat' }
+  // Pas një pushimi krahasimet e gjata tregojnë rënie, ndërsa forca po kthehet: "nuk është rritur" do të ishte e pavërtetë.
+  if (rate.kgPerWeek <= 0) return { kind: rate.climbing ? 'unknown' : 'flat' }
   const weeks = (goalE1rmKg - rate.levelKg) / rate.kgPerWeek
   if (weeks > FAR_WEEKS) return { kind: 'far' }
   const date = addDays(today, Math.ceil(weeks * 7))
@@ -130,6 +144,18 @@ const STALL_SPAN_DAYS = 14
 const IDLE_DAYS = 14
 /** Nën 1% është brenda gabimit të vlerësimit (si te pasqyra e fazës, V184c). */
 const PROGRESS = 1.01
+/** Sa duhet të rritet e njëjta gjë brenda tri javëve që të quhet kthim: një përsëritje më shumë (3%) mjafton. */
+const CLIMB = 1.03
+
+/** Herët e tri javëve deri te e fundit. */
+const lastWeeks = (list: readonly Exposure[]) => list.filter((entry) => daysBetween(entry.date, list[list.length - 1].date) < STALL_DAYS)
+
+/** Brenda dritares hera e fundit e një intervali është qartë më e mirë se e para: forca po rritet, edhe kur ende nën më të mirën. */
+const climbing = (window: readonly Exposure[]) =>
+  [...new Set(window.map((entry) => entry.rangeKey))].some((key) => {
+    const same = window.filter((entry) => entry.rangeKey === key)
+    return key !== '' && same[same.length - 1].e1rmKg >= same[0].e1rmKg * CLIMB
+  })
 
 export interface Stall {
   /** Hera e parë e dritares pa përparim. */
@@ -141,8 +167,8 @@ export interface Stall {
 export function stall(list: readonly Exposure[], today: string): Stall | null {
   const latest = list.at(-1)
   if (!latest || daysBetween(latest.date, today) > IDLE_DAYS) return null
-  const recent = list.filter((entry) => daysBetween(entry.date, latest.date) < STALL_DAYS)
-  if (recent.length < STALL_TIMES || daysBetween(recent[0].date, latest.date) < STALL_SPAN_DAYS) return null
+  const recent = lastWeeks(list)
+  if (recent.length < STALL_TIMES || daysBetween(recent[0].date, latest.date) < STALL_SPAN_DAYS || climbing(recent)) return null
   for (const entry of recent) {
     const before = entry.rangeKey ? list.filter((other) => other.date < recent[0].date && other.rangeKey === entry.rangeKey && daysBetween(other.date, entry.date) <= PAIR_DAYS.max) : []
     // Pa asnjë herë të krahasueshme nuk dihet nëse kjo ishte përparim.

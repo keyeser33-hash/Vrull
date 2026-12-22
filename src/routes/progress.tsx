@@ -90,6 +90,7 @@ const chartGoal = (i18n: I18n, view: GoalWeightView | null): TrendGoal | undefin
 /** Rreshti "Pesha e synuar 82 kg · edhe 4,3 kg, rreth 31 mars", që çon te Objektivat. */
 function GoalWeightLink({ view, className }: { view: GoalWeightView; className?: string }) {
   const i18n = useI18n()
+  const [today] = useState(() => localDate(new Date()))
   const weightUnit = useWeightUnit()
   return (
     <Link
@@ -98,7 +99,7 @@ function GoalWeightLink({ view, className }: { view: GoalWeightView; className?:
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="type-body-strong">{i18n.t('goalWeight.title')}</span>
-        <span className="type-caption text-muted-foreground tabular-nums">{goalWeightLeft(i18n, view, weightUnit)}</span>
+        <span className="type-caption text-muted-foreground tabular-nums">{goalWeightLeft(i18n, view, weightUnit, today)}</span>
       </span>
       <span className="font-display text-xl font-bold whitespace-nowrap tabular-nums">{goalWeightText(i18n, view.kg, weightUnit)}</span>
     </Link>

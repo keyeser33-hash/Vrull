@@ -54,6 +54,27 @@ describe('synimi i ruajtur', () => {
     expect((await liftOutlook(store, exerciseId)).goal).toBeNull()
   })
 
+  it('një synim i arritur që ruhet sërish nis nga e para; pas mesnate dita e nisjes është ajo e seancës së hapur', async () => {
+    const { exerciseId } = await benchWeek(50, 14, { rir: 2 })
+    await saveExerciseGoal(store, { exerciseId, kg: 60, reps: 5, by: '2027-03-01' })
+    await benchWeek(60, 14)
+    expect((await liftOutlook(store, exerciseId)).status).toMatchObject({ kind: 'reached' })
+    await saveExerciseGoal(store, { exerciseId, kg: 60, reps: 5, by: '2027-04-01' })
+    expect((await liftOutlook(store, exerciseId)).goal?.createdOn).toBe('2026-09-20')
+    expect((await liftOutlook(store, exerciseId)).status?.kind).not.toBe('reached')
+
+    // Seanca e nisur më 20 shtator në mbrëmje mban datën e saj; synimi i vendosur në 00:20 numëron edhe setet e saj.
+    clock.date = new Date(2026, 8, 20, 23, 30)
+    const sessionId = await startWorkout(store)
+    clock.date = new Date(2026, 8, 21, 0, 20)
+    await saveExerciseGoal(store, { exerciseId, kg: 70, reps: 5, by: '2027-04-01' })
+    expect((await liftOutlook(store, exerciseId)).goal?.createdOn).toBe('2026-09-20')
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 70, reps: 10, rir: null })
+    await finishWorkout(store, sessionId)
+    expect((await liftOutlook(store, exerciseId)).status).toMatchObject({ kind: 'reached', on: '2026-09-20' })
+  })
+
   it('dy synime të të njëjtit ushtrim nga dy telefona lexohen si më i riu, dhe ruajtja i bën një', async () => {
     const { exerciseId } = await benchWeek(50, 14, { rir: 2 })
     const [row] = await store.all('user_settings')

@@ -97,8 +97,15 @@ export function EditSetSheet({
         weightStep={step}
         canLowerWeight={weight > 0}
         canLowerReps={reps > 1}
-        onWeightStep={(direction) => setWeight((current) => Math.min(MAX_WEIGHT, stepWeight(current, direction, step, unit)))}
-        onRepsStep={(direction) => setReps((current) => Math.min(MAX_REPS, Math.max(1, current + direction)))}
+        // Një hap e mbyll fushën e hapur: përndryshe "Vendos" do ta kthente vlerën e shkruar para tij.
+        onWeightStep={(direction) => {
+          setTyping(null)
+          setWeight((current) => Math.min(MAX_WEIGHT, stepWeight(current, direction, step, unit)))
+        }}
+        onRepsStep={(direction) => {
+          setTyping(null)
+          setReps((current) => Math.min(MAX_REPS, Math.max(1, current + direction)))
+        }}
         onEditWeight={() => setTyping('weight')}
         onEditReps={() => setTyping('reps')}
       />

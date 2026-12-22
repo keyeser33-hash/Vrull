@@ -28,6 +28,7 @@ export const sq = {
   'goal.list.stall': 'Pa rritje që më {date}',
   'goal.list.date': 'Synimi {goal}, rreth {date}',
   'goal.list.reached': 'Synimi {goal} u arrit',
+  'goal.list.stalled': 'Synimi {goal}, pa rritje',
   'goal.list.plain': 'Synimi {goal}',
   'goal.close.new': 'Synimi u arrit',
 } as const satisfies Messages
@@ -58,6 +59,7 @@ export const en: TranslationOf<typeof sq> = {
   'goal.list.stall': 'No gain since {date}',
   'goal.list.date': 'Target {goal}, around {date}',
   'goal.list.reached': 'Target {goal} reached',
+  'goal.list.stalled': 'Target {goal}, no gain',
   'goal.list.plain': 'Target {goal}',
   'goal.close.new': 'Target reached',
 }

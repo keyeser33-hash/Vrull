@@ -115,6 +115,25 @@ describe('kontrolli javor', () => {
     expect(weeklyCheck({ ...fast, roomKcal: 70 })).toMatchObject({ kcal: -70, atFloor: false })
     const floored = weeklyCheck({ ...fast, roomKcal: 0 })
     expect(floored).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: true })
+    // Te dyshemeja mungesa e vërtetë (−260) është më e vogël se e kërkuara (−495): kush humb deri te ritmi që zgjodhi është në ritëm,
+    // dhe vetëm ajo që e kalon atë kthehet si kalori.
+    const slow = (kg: number) =>
+      weeklyCheck({
+        ...input({ weights: [{ date: '2026-11-08', kg: 45 }, { date: '2026-11-15', kg: 45 + kg }] }),
+        days: WEEK.map((date) => ({ date, kcal: 1200, targetKcal: 1200 })),
+        goal: 'lose',
+        averageTargetKcal: 1200,
+        plannedAdjustmentKcal: -286,
+        plannedChangeKg: -0.26,
+        requestedAdjustmentKcal: -495,
+        requestedChangeKg: -0.45,
+        roomKcal: 0,
+      })
+    expect(slow(-0.26)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.26 })
+    expect(slow(-0.35)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.35 })
+    expect(slow(-0.45)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.45 })
+    expect(slow(-0.52)).toMatchObject({ kcal: 40, plannedChangeKg: -0.45 })
+    expect(slow(0)).toMatchObject({ kcal: 0, atFloor: true, plannedChangeKg: -0.26 })
     // Shtimi nuk varet nga dyshemeja.
     expect(weeklyCheck({ ...input(), roomKcal: 0 })).toMatchObject({ kcal: 90, atFloor: false })
   })
