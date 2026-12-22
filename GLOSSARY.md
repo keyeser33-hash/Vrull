@@ -107,6 +107,12 @@ _Avoid_: xhiro (xhiro është përsëritja e gjithë programit)
 Ndërrimi i ushtrimit të një sloti vetëm për seancën e hapur (V111); programi nuk ndryshon. Kundër tij: "Për gjithë fazën".
 _Avoid_: zëvendësim i përkohshëm
 
+**Më vonë**:
+Një ushtrim i seancës së hapur që shkon në fund të radhës (një **Superset** ose qark i tërë), me setet e bëra; programi nuk ndryshon. Te "Peshat e javës" i njëjti buton e lë vendimin e peshave për më vonë.
+
+**Jo sot**:
+Një ushtrim i hequr nga plani i seancës së hapur, me "Kthe" te lista; setet e bëra mbeten dhe programi nuk ndryshon.
+
 **Kardio**:
 Ecje, vrapim, biçikletë dhe të tjera, të shënuara më vete me minutat, distancën dhe intensitetin (V112); nuk janë sete dhe nuk hyjnë te vëllimi.
 _Avoid_: aerobik
@@ -322,6 +328,9 @@ _Avoid_: karroca, lista
 **Gatimi**:
 Ushqim i përbërë nga përdoruesi: përbërës me gramë, pesha totale dhe porcionet.
 _Avoid_: receta (është e slotit)
+
+**Dita e plotë**:
+Një ditë ushqimi që hyn te kontrolli javor: të paktën 85% e kalorive të objektivit, ose çdo vakt i planit i mbyllur me të paktën 50%. Ndryshe nga dita "e regjistruar" e qëllimeve.
 
 **Regjistrimi**:
 Një ushqim me gramët e tij në një vakt të një date.

@@ -51,6 +51,10 @@ import * as year from './areas/year'
 import * as coach from './areas/coach'
 import * as widget from './areas/widget'
 import * as copy from './areas/copy'
+import * as phase from './areas/phase'
+import * as later from './areas/later'
+import * as closeday from './areas/closeday'
+import * as comeback from './areas/comeback'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -376,4 +380,8 @@ export const en: Translation = {
   ...coach.en,
   ...widget.en,
   ...copy.en,
+  ...phase.en,
+  ...later.en,
+  ...closeday.en,
+  ...comeback.en,
 }
