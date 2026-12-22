@@ -16,7 +16,8 @@ import org.json.JSONObject;
 /**
  * Ura e widget-it "Vrull sot" (V155) me JS-in (src/lib/home-widget.ts). Pamja, radha e gotave dhe vizatimi jetojnë te
  * HomeWidgetProvider, që punon edhe pa këtë plugin; plugin-i i përcjell, i thotë JS-it kur vjen një "+250 ml" ("action")
- * dhe mban butonin e prekur të widget-it ("start", "resume", "open") deri sa JS-i ta marrë një herë (`consumeOpen`).
+ * dhe mban butonin e prekur të widget-it ("start", "resume", "open") ose shkurtoren e ikonës ("start", "food", "weigh",
+ * "photo", V193, nga ShortcutActivity) deri sa JS-i ta marrë një herë (`consumeOpen`).
  */
 @CapacitorPlugin(name = "HomeWidget")
 public class HomeWidgetPlugin extends Plugin {
@@ -24,14 +25,14 @@ public class HomeWidgetPlugin extends Plugin {
     @Nullable
     private static volatile HomeWidgetPlugin instance;
 
-    /** Butoni i widget-it që hapi app-in, deri sa JS-i ta marrë. */
+    /** Butoni i widget-it ose shkurtorja që hapi app-in, deri sa JS-i ta marrë. */
     @Nullable
     private String openAction;
 
     @Override
     public void load() {
         instance = this;
-        // Nisja nga widget-i me app-in të mbyllur: intent-i i aktivitetit.
+        // Nisja nga widget-i ose nga një shkurtore me app-in të mbyllur: intent-i i aktivitetit.
         if (getActivity() != null) take(getActivity().getIntent(), false);
     }
 
@@ -85,7 +86,7 @@ public class HomeWidgetPlugin extends Plugin {
         call.resolve(result);
     }
 
-    /** Prekja e widget-it me app-in të hapur ose në sfond (aktiviteti singleTask merr intent-in e ri). */
+    /** Prekja me app-in të hapur ose në sfond (aktiviteti singleTask merr intent-in e ri). */
     @Override
     protected void handleOnNewIntent(Intent intent) {
         take(intent, true);
@@ -96,6 +97,10 @@ public class HomeWidgetPlugin extends Plugin {
         String action = intent.getStringExtra(HomeWidgetProvider.EXTRA_ACTION);
         // Një rikrijim i aktivitetit (p.sh. rrotullimi) nuk e hap sërish.
         intent.setAction(Intent.ACTION_MAIN);
+        // As kthimi nga app-et e fundit pasi sistemi vrau procesin, kur aktiviteti merr përsëri intent-in e nisjes: pa këtë,
+        // "Fillo stërvitjen" e djeshme do të niste një stërvitje sot. Vulën e ka shkurtorja, që ndërton një intent për çdo prekje;
+        // widget-i nuk e ka, sepse PendingIntent-i i tij është i njëjti për çdo prekje dhe e dyta do të hidhej.
+        if (!ReminderNotifier.takeOpen(getContext(), intent.getLongExtra(ReminderNotifier.EXTRA_STAMP, 0))) return;
         synchronized (this) {
             openAction = action == null ? HomeWidgetState.ACTION_OPEN : action;
         }

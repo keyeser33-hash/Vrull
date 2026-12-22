@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shkurtoret e ikonës (V193, SPEC §0.3ac): mbajtja shtypur e ikonës së Vrullit. Të katërta kalojnë nga ShortcutActivity, jo drejt
+     te MainActivity, që faqja e hapur të mos mbyllet. Rruga e çdo veprimi: openRoute (src/widget/widget-sync.ts).
+     src/widget/shortcuts.test.ts i krahason me manifestin, tekstet, ikonat dhe JS-in. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="start"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_start"
+        android:shortcutShortLabel="@string/shortcut_start_short"
+        android:shortcutLongLabel="@string/shortcut_start_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="al.traininghub.app"
+            android:targetClass="al.traininghub.app.ShortcutActivity">
+            <extra android:name="vrull.shortcut" android:value="start" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="food"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_food"
+        android:shortcutShortLabel="@string/shortcut_food_short"
+        android:shortcutLongLabel="@string/shortcut_food_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="al.traininghub.app"
+            android:targetClass="al.traininghub.app.ShortcutActivity">
+            <extra android:name="vrull.shortcut" android:value="food" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="weigh"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_weigh"
+        android:shortcutShortLabel="@string/shortcut_weigh_short"
+        android:shortcutLongLabel="@string/shortcut_weigh_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="al.traininghub.app"
+            android:targetClass="al.traininghub.app.ShortcutActivity">
+            <extra android:name="vrull.shortcut" android:value="weigh" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="photo"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_photo"
+        android:shortcutShortLabel="@string/shortcut_photo_short"
+        android:shortcutLongLabel="@string/shortcut_photo_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="al.traininghub.app"
+            android:targetClass="al.traininghub.app.ShortcutActivity">
+            <extra android:name="vrull.shortcut" android:value="photo" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -34,7 +34,7 @@ public class HomeWidgetProvider extends AppWidgetProvider {
 
     static final String ACTION_WATER = "al.traininghub.app.widget.WATER";
     static final String ACTION_REFRESH = "al.traininghub.app.widget.REFRESH";
-    /** Prekja e widget-it që hap app-in; `EXTRA_ACTION`: "start", "resume" ose "open". */
+    /** Prekja që hap app-in; `EXTRA_ACTION`: "start", "resume" ose "open" nga widget-i, ose shkurtorja (ShortcutActivity, V193). */
     static final String ACTION_OPEN = "al.traininghub.app.widget.OPEN";
     static final String EXTRA_ACTION = "vrull.widget.action";
 
