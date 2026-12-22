@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import commonFile from '@/catalog/data/foods-common.json'
 import { decodeFile } from '@/catalog/decode'
 import type { CatalogFile, CatalogFood } from '@/catalog/types'
-import { type FreeTextContext, isComplete, readFreeText, sameWord } from './free-text'
+import { answerGrams, type FreeTextContext, readFreeText, sameWord } from './free-text'
 
 const MACROS = { kcal: 100, proteinG: 10, carbsG: 10, fatG: 2 }
 let catalog: CatalogFood[]
@@ -60,11 +60,15 @@ describe('sasitë', () => {
     expect(row).toMatchObject({ food: { kind: 'known', ref: 'f1' }, grams: 180, estimated: true })
   })
 
+  it('kafja merr filxhanin e përditshëm kur Lista s\'ka porcion për një njeri', () => {
+    expect(short('një kafe')).toEqual([expect.stringMatching(/ · 60$/)])
+  })
+
   it('një sasi që nuk kthehet në gramë pyetet', () => {
     const [row] = read('2 feta kos grek').foods
     expect(row.grams).toBeNull()
     expect(row.options.length).toBeGreaterThan(1)
-    expect(isComplete(read('2 feta kos grek'))).toBe(false)
+    expect(read('2 feta kos grek').notUnderstood).toEqual([])
   })
 })
 
@@ -99,7 +103,7 @@ describe('ushqimet', () => {
     const log = read('3 vezë, 2 zgjurla')
     expect(log.foods).toHaveLength(1)
     expect(log.notUnderstood).toEqual(['2 zgjurla'])
-    expect(isComplete(log)).toBe(false)
+    expect(log.notUnderstood).not.toHaveLength(0)
   })
 })
 
@@ -107,7 +111,7 @@ describe('vakti, dita, uji dhe suplementet', () => {
   it('vakti vlen derisa thuhet një tjetër', () => {
     const log = read('Në mëngjes 3 vezë dhe 200 g kos grek, në drekë 150 g gjoks pule')
     expect(log.foods.map((row) => row.meal)).toEqual(['breakfast_1', 'breakfast_1', 'lunch'])
-    expect(isComplete(log)).toBe(true)
+    expect(log.notUnderstood).toEqual([])
   })
 
   it('dje', () => {
@@ -133,9 +137,22 @@ describe('vakti, dita, uji dhe suplementet', () => {
     expect(log.notUnderstood).toEqual(['sa proteina më kanë mbetur?'])
   })
 
+  it('setet mbeten të tëra për AI-në', () => {
+    expect(read('200 g domate, bench 60 kg x 10').notUnderstood).toEqual(['bench 60 kg x 10'])
+    expect(read('Squat 3 × 8 me 100 kg').notUnderstood).toEqual(['Squat 3 × 8 me 100 kg'])
+  })
+
   it('setet e palestrës nuk bëhen ushqim', () => {
     const log = read('bench press 3x8 60 kg')
     expect(log.foods).toHaveLength(0)
     expect(log.notUnderstood).toHaveLength(1)
   })
+})
+
+describe('përgjigjja te pyetja për sasinë', () => {
+  const slices = [{ label: '1 fetë', grams: 80 }, { label: '2 feta', grams: 160 }]
+  it.each([
+    ['150 g', 150, ''], ['rreth 150 gram', 150, ''], ['150', 150, ''], ['0,2 kg', 200, ''], ['3 feta', 240, '3 feta'], ['një fetë e gjysmë', 120, 'një fetë e gjysmë'],
+  ])('%s', (answer, grams, portion) => expect(answerGrams(answer, slices)).toEqual({ grams, portion }))
+  it.each(['nuk e di', 'edhe një mollë', '3', '2 gota', ''])('"%s" nuk është vetëm një sasi', (answer) => expect(answerGrams(answer, slices)).toBeNull())
 })

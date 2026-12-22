@@ -53,10 +53,6 @@ export interface TextLog {
   notUnderstood: string[]
 }
 
-/** Gjithçka u njoh dhe çdo ushqim ka gramë: teksti s'ka nevojë për AI. */
-export const isComplete = (log: TextLog) =>
-  log.notUnderstood.length === 0 && log.foods.length + log.water.length + log.supplements.length > 0 && log.foods.every((row) => row.grams !== null)
-
 const NUMBERS: Record<string, number> = {
   nje: 1, dy: 2, tri: 3, tre: 3, kater: 4, pese: 5, gjashte: 6, shtate: 7, tete: 8, nente: 9, dhjete: 10,
   one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -143,7 +139,7 @@ interface Candidate {
   rank: number
   known: KnownText | null
   portions: { label: string; grams: number }[]
-  /** Porcioni i `EVERYDAY`, kur Lista s'ka asnjë. */
+  /** Porcioni i `EVERYDAY`, kur asnjë porcion i Listës nuk vlen për një njeri (V174). */
   usualG?: number
 }
 
@@ -198,7 +194,7 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
   if (usual) {
     const own = list.find((item) => item.known && item.head.length <= words.length + 1 && words.every((word) => item.head.some((other) => sameWord(word, other))))
     const found = own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === usual.id) ?? null
-    return found && usual.portionG && found.portions.length === 0 ? { ...found, usualG: usual.portionG } : found
+    return found && usual.portionG ? { ...found, usualG: usual.portionG } : found
   }
   let best: { item: Candidate; outside: number; missing: number } | null = null
   for (const item of list) {
@@ -253,14 +249,19 @@ function quantity(part: string): Quantity {
   const rest: string[] = []
   for (let index = 0; index < words.length; index++) {
     const word = words[index]
-    const value: number | null = count === null || (said.length > 0 && word in FRACTIONS) || (count !== null && normalize(word) === 'gjysme' && normalize(words[index - 1] ?? '') === 'e') ? number(word) : null
+    // "një e gjysmë" dhe "një fetë e gjysmë": gjysma shtohet te sasia.
+    if (normalize(word) === 'e' && count !== null && measure === null && normalize(words[index + 1] ?? '') === 'gjysme') {
+      count += 0.5
+      said.push(word, words[index + 1])
+      index += 1
+      continue
+    }
+    const value: number | null = count === null || (said.length > 0 && word in FRACTIONS) ? number(word) : null
     if (value !== null && measure === null && unit === null) {
       count = (count ?? 0) + value
       said.push(word)
       continue
     }
-    // "një e gjysmë": lidhëza mbetet te sasia.
-    if (normalize(word) === 'e' && count !== null && normalize(words[index + 1] ?? '') === 'gjysme') continue
     if (count !== null && measure === null && unit === null && MEASURES[normalize(word)]) {
       measure = MEASURES[normalize(word)]
       said.push(word)
@@ -302,7 +303,7 @@ const round = (grams: number) => Math.max(1, Math.round(grams))
 function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en'): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
   const usual = item.food.kind === 'catalog' ? commonPortion(item.food.food, language) : (item.known?.portion ?? { label: null, grams: 100 })
   const count = quantity.count ?? 1
-  if (item.usualG && !quantity.measure) return { grams: round(count * item.usualG), portion: quantity.phrase, estimated: true, options: [] }
+  if (item.usualG && !usual.label && !quantity.measure) return { grams: round(count * item.usualG), portion: quantity.phrase, estimated: true, options: [] }
   if (quantity.measure) return { grams: round(count * quantity.measure.factor), portion: '', estimated: false, options: [] }
   if (quantity.unit) {
     const found = unitGrams(quantity.unit, item)
@@ -415,6 +416,11 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     })
     const found = mealIn(words.join(' '), context)
     if (found.meal) meal = found.meal
+    // "Bench 60 kg × 10" dhe "3x8" janë sete: mbeten të tëra për AI-në, pa u ndarë te sasitë.
+    if (/\d\s*(kg|lb)?\s*[x×]\s*\d/i.test(found.text)) {
+      log.notUnderstood.push(raw)
+      continue
+    }
     for (const part of splitAtWith(found.text.replace(/^[\s:,-]+|[\s:,-]+$/g, '')).flatMap(splitAtQuantities)) {
       const said = quantity(part)
       if (said.rest.length === 0 && said.count === null) continue
@@ -426,4 +432,21 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     }
   }
   return log
+}
+
+/**
+ * Përgjigjja te "Sa {ushqim} hëngre?" kur është vetëm një sasi: "150 g", "150" ose "2 feta" sipas porcioneve që u
+ * ofruan. null: përgjigjja thotë diçka tjetër dhe lexohet si një mesazh i ri.
+ */
+export function answerGrams(answer: string, options: readonly { label: string; grams: number }[]): { grams: number; portion: string } | null {
+  const said = quantity(answer)
+  if (said.rest.length > 0 || said.count === null || said.count <= 0) return null
+  if (said.measure) return { grams: round(said.count * said.measure.factor), portion: '' }
+  const own = options.flatMap((option) => {
+    const parsed = quantity(option.label)
+    return parsed.count && parsed.unit === said.unit && parsed.rest.length === 0 && option.label ? [option.grams / parsed.count] : []
+  })
+  if (own.length > 0) return { grams: round(said.count * own[0]), portion: said.phrase }
+  // Një numër i thatë është gramë, jo copë: "150". Nën 10 nuk është as njëra, as tjetra.
+  return said.unit === null && said.count >= 10 ? { grams: round(said.count), portion: '' } : null
 }

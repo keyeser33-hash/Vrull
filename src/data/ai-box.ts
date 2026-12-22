@@ -1,16 +1,19 @@
 import { type CoachAnswer, type ContextFood, type ContextSupplement, type Draft, NO_FOOD_IN_PHOTO, PARSE_ERRORS, type ParseErrorCode, type ParseMealKey, type ParseRequest } from '../../supabase/functions/log-parse/shared'
 import { type BoxExercise, logSets, resolveSets, type TrainingRefs, workoutContext } from './ai-box-training'
 import { coachFacts } from './ai-coach'
-import { createCustomFood, recentFoods } from './foods'
+import { createCustomFood, recentFoods, saveCatalogFood } from './foods'
 import type { MonthSpend } from './pdf-import'
 import { currentFoodDate, logFood, nutritionDay, planFoodId } from './nutrition'
-import { isQuickFood } from './quick-food'
+import { isQuickFood, recentPortions } from './quick-food'
 import type { LocalStore } from './store'
 import { supplementList, setSupplementTaken } from './supplements'
 import { addWater } from './water'
+import type { CatalogLanguage } from '@/catalog/names'
+import type { CatalogFood } from '@/catalog/types'
 import { foodName, mealName, portionText, supplementDose, supplementName } from '@/i18n/domain'
 import { localDate, shiftDate } from '@/lib/calendar'
 import type { I18n } from '@/i18n'
+import { readFreeText } from '@/nutrition/free-text'
 import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
 import type { Macros } from '@/nutrition/targets'
@@ -25,12 +28,14 @@ const SAME_MEAL_KEYS: Same<MealKey, ParseMealKey> = true
 void SAME_MEAL_KEYS
 
 /** Ku shkon një referencë e kontekstit ("f3"): ushqimi i planit, ose një rresht te foods. */
-export type FoodTarget = { kind: 'plan'; food: string } | { kind: 'food'; id: string } | { kind: 'new' }
+export type FoodTarget = { kind: 'plan'; food: string } | { kind: 'food'; id: string } | { kind: 'catalog'; food: CatalogFood; language: CatalogLanguage } | { kind: 'new' }
 
 interface KnownFood {
-  target: Exclude<FoodTarget, { kind: 'new' }>
+  target: Extract<FoodTarget, { kind: 'plan' | 'food' }>
   name: string
   per100: Macros
+  /** Porcioni si njësi ("1 fetë" · 32 g), për leximin pa AI (V177); null pa porcion. */
+  portion: { label: string; grams: number } | null
 }
 
 export interface BoxRefs {
@@ -85,6 +90,7 @@ export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Prom
           target,
           name: foodName(t, { name: line.name, sourceId: line.sourceId }),
           per100: item.per100,
+          portion: item.unit === 'gram' ? null : { label: portionText(t, fmt, { unit: item.unit, count: 1 }), grams: item.unitGrams },
         },
         portion,
       )
@@ -105,6 +111,7 @@ export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Prom
           carbsG: food.carbsG,
           fatG: food.fatG,
         },
+        portion: label && food.servingG ? { label, grams: food.servingG } : null,
       },
       portion,
     )
@@ -300,6 +307,60 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
   }
 }
 
+/**
+ * Teksti i lexuar në telefon (V177, `nutrition/free-text.ts`) si draft i kutisë, me të njëjtat rregulla të vaktit dhe të
+ * ditës si përgjigjja e AI-së. Setet dhe pyetjet mbeten te `notUnderstood`: ato i lexon vetëm AI-ja.
+ */
+export async function localDraft(store: LocalStore, text: string, box: BoxContext, catalog: readonly CatalogFood[], now: Date, language: CatalogLanguage): Promise<BoxDraft> {
+  const last = new Map<string, number>()
+  for (const portion of await recentPortions(store, RECENT_FOODS)) if (portion.grams !== null) last.set(portion.foodId, portion.grams)
+  const log = readFreeText(text, {
+    language,
+    known: [...box.refs.foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: food.target.kind === 'food' ? (last.get(food.target.id) ?? null) : null })),
+    catalog,
+    supplements: [...box.refs.supplements].map(([ref, supplement]) => ({ ref, name: supplement.name })),
+    meals: box.request.context.meals.map((meal) => ({ key: meal.key, name: meal.name })),
+  })
+  const draft = await resolveDraft(
+    store,
+    {
+      foods: log.foods.map((row) => ({
+        said: row.said,
+        ref: row.food.kind === 'known' ? row.food.ref : null,
+        name: row.name,
+        grams: row.grams,
+        portion: row.portion,
+        estimated: row.estimated,
+        per100: row.food.kind === 'known' ? null : row.per100,
+        options: row.options,
+        meal: row.meal,
+        time: null,
+        day: row.day,
+      })),
+      water: log.water.map((row) => ({ ml: row.ml, time: null, day: row.day })),
+      supplements: log.supplements.map((row) => ({ ref: row.ref, amount: row.amount, meal: row.meal, time: null, day: row.day })),
+      sets: [],
+      answer: null,
+      notUnderstood: log.notUnderstood,
+    },
+    box,
+    now,
+  )
+  // Ushqimi i Listës ruhet si ushqim i Listës, me burimin e vet; nuk është "i ri" me vlera të vlerësuara nga AI-ja.
+  return {
+    ...draft,
+    foods: draft.foods.map((row, index): BoxFood => {
+      const { food } = log.foods[index]
+      return food.kind === 'catalog' ? { ...row, target: { kind: 'catalog', food: food.food, language }, isNew: false } : row
+    }),
+  }
+}
+
+/** Drafti ka diçka për të regjistruar ose për të pyetur. */
+export const hasRows = (draft: BoxDraft) => draft.foods.length + draft.water.length + draft.supplements.length > 0
+/** Çdo pjesë u njoh: nuk ka pse të shkojë te AI-ja. Një sasi që mungon pyetet te ekrani, pa kosto. */
+export const isUnderstood = (draft: BoxDraft) => hasRows(draft) && draft.notUnderstood.length === 0
+
 const updateFood = (draft: BoxDraft, key: string, change: (row: BoxFood) => Omit<BoxFood, 'macros'>): BoxDraft => ({
   ...draft,
   foods: draft.foods.map((row) => (row.key === key ? withMacros(change(row)) : row)),
@@ -436,6 +497,20 @@ async function newFoodId(store: LocalStore, row: BoxFood): Promise<string> {
   return id
 }
 
+/** Rreshti te `foods` për një rresht të draftit: i planit, i përdoruesit, i Listës (ruhet një herë) ose i ri. */
+function targetFoodId(store: LocalStore, row: BoxFood): Promise<string> | string {
+  switch (row.target.kind) {
+    case 'plan':
+      return planFoodId(store, row.target.food)
+    case 'food':
+      return row.target.id
+    case 'catalog':
+      return saveCatalogFood(store, row.target.food, row.target.language)
+    case 'new':
+      return newFoodId(store, row)
+  }
+}
+
 /** water_logs.ml në server: numër i plotë 50–2 000; një sasi më e madhe ndahet në pjesë të barabarta. */
 export function waterPortions(ml: number): number[] {
   const total = Math.round(ml)
@@ -461,7 +536,7 @@ export async function logBoxDraft(
   let foods = 0
   for (const row of draft.foods) {
     if (row.grams === null) continue
-    const foodId = row.target.kind === 'plan' ? await planFoodId(store, row.target.food) : row.target.kind === 'food' ? row.target.id : await newFoodId(store, row)
+    const foodId = await targetFoodId(store, row)
     await logFood(store, {
       date: row.date,
       meal: row.meal,
