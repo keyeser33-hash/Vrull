@@ -46,34 +46,56 @@ function setup({ rows = 10, onboarded = true, userId = USER as string | null, su
   return { autoCopy, files, build, disk, locked, state }
 }
 
-const day = (date: string, time?: string) => `vrull-kopja-${date}${time ? `-${time}` : ''}.json`
+/** Emri i një kopjeje; ora e parazgjedhur është ajo e `NOW`. */
+const day = (date: string, time = '1842') => `vrull-kopja-${date}-${time}.json`
 
 describe('emri i kopjes', () => {
   it('data dhe ora janë lokale', () => {
-    expect(copyName(new Date(2026, 0, 5, 0, 7))).toBe('vrull-kopja-2026-01-05.json')
-    expect(copyName(new Date(2026, 0, 5, 0, 7), true)).toBe('vrull-kopja-2026-01-05-0007.json')
+    expect(copyName(new Date(2026, 0, 5, 0, 7))).toBe('vrull-kopja-2026-01-05-0007.json')
+    expect(copyName(new Date(2026, 0, 5, 0, 7, 9), true)).toBe('vrull-kopja-2026-01-05-000709.json')
   })
 })
 
 describe('shkrimi', () => {
-  it('shkruan skedarin e ditës pa indentim dhe e mbishkruan; gjendja ruhet', async () => {
+  it('shkruan skedarin e ditës pa indentim; kopja e radhës e zëvendëson; gjendja ruhet', async () => {
     const { autoCopy, disk, state } = setup()
     await expect(autoCopy.copy()).resolves.toBe('saved')
     expect([...disk.keys()]).toEqual([day('2026-12-22')])
     expect(disk.get(day('2026-12-22'))).not.toContain('\n')
     expect(state.last).toEqual({ at: NOW.toISOString(), name: day('2026-12-22'), names: [day('2026-12-22')], rows: 10, userId: USER })
     state.rows = 12
+    state.now = new Date(2026, 11, 22, 20, 5)
     await autoCopy.copy()
-    expect(disk.size).toBe(1)
+    expect([...disk.keys()]).toEqual([day('2026-12-22', '2005')])
     expect(state.last?.rows).toBe(12)
   })
 
-  it('skedari që nuk mbishkruhet: provohet një herë me orën në fund', async () => {
+  it('një shkrim i ndërprerë (app-i u vra) nuk e prek kopjen e mirë; gjysma fshihet pas kopjes së radhës', async () => {
+    const { autoCopy, files, disk, state } = setup()
+    await autoCopy.copy()
+    const good = disk.get(day('2026-12-22'))
+    vi.mocked(files.write).mockImplementationOnce((name) => {
+      disk.set(name, '{"app":"Vru')
+      return new Promise(() => {})
+    })
+    state.now = new Date(2026, 11, 22, 20, 5)
+    void autoCopy.copy()
+    await vi.waitFor(() => expect(disk.size).toBe(2))
+    expect(disk.get(day('2026-12-22'))).toBe(good)
+    // Nisja tjetër e app-it, me të njëjtin disk dhe gjendje.
+    const next = setup()
+    for (const [name, text] of disk) next.disk.set(name, text)
+    Object.assign(next.state, { last: state.last, now: new Date(2026, 11, 22, 21, 0) })
+    await expect(next.autoCopy.copy()).resolves.toBe('saved')
+    expect([...next.disk.keys()]).toEqual([day('2026-12-22', '2100')])
+  })
+
+  it('një emër që nuk shkruhet dot: provohet një herë me sekondat', async () => {
     const { autoCopy, files, disk, locked, state } = setup()
     locked.add(day('2026-12-22'))
     await expect(autoCopy.copy()).resolves.toBe('saved')
-    expect([...disk.keys()]).toEqual([day('2026-12-22', '1842')])
-    expect(state.last?.name).toBe(day('2026-12-22', '1842'))
+    expect([...disk.keys()]).toEqual([day('2026-12-22', '184200')])
+    expect(state.last?.name).toBe(day('2026-12-22', '184200'))
     expect(files.write).toHaveBeenCalledTimes(2)
   })
 
@@ -95,6 +117,7 @@ describe('shkrimi', () => {
     state.writeError = new Error('EACCES')
     await autoCopy.copy()
     expect(state.last).toEqual({ userId: USER, failedAt: NOW.toISOString(), reason: 'access' })
+    expect(state.last).not.toHaveProperty('at')
     build.mockRejectedValueOnce(new Error('DatabaseClosedError'))
     await expect(autoCopy.copy()).resolves.toBe('failed')
     expect(state.last?.reason).toBe('unknown')
@@ -170,7 +193,7 @@ describe('mbajtja', () => {
   })
 
   it('emrat që nuk janë tanët nuk preken; skedarët e së njëjtës ditë mbahen bashkë', () => {
-    const foreign = ['pushime.json', 'vrull-2026-01-01.json', 'vrull-kopja-2026-01-01.json.bak', 'vrull-kopja-2026-1-1.json']
+    const foreign = ['pushime.json', 'vrull-2026-01-01.json', 'vrull-kopja-2026-01-01.json', 'vrull-kopja-2026-01-01-0900.json.bak', 'vrull-kopja-2026-1-1-0900.json']
     const same = [day('2026-11-30'), day('2026-11-30', '2210')]
     expect(staleCopies([...foreign, ...same, day('2026-11-02'), ...december.slice(0, 7)], '2026-12-07')).toEqual([day('2026-11-02')])
   })
@@ -230,7 +253,7 @@ describe('sigurimi kundër boshatisjes', () => {
     expect(disk.has(day('2026-12-22'))).toBe(false)
   })
 
-  it('kopja e madhe e së njëjtës ditë nuk mbishkruhet, as nga shkrimet e mëvonshme të ditës', async () => {
+  it('kopja e madhe e së njëjtës ditë nuk fshihet nga shkrimet e mëvonshme të ditës', async () => {
     const { autoCopy, disk, state } = setup({ rows: 100 })
     await autoCopy.copy()
     const good = disk.get(day('2026-12-22'))
@@ -241,10 +264,10 @@ describe('sigurimi kundër boshatisjes', () => {
     state.now = new Date(2026, 11, 22, 20, 5)
     await autoCopy.copy()
     expect(disk.get(day('2026-12-22'))).toBe(good)
-    expect([...disk.keys()].sort()).toEqual([day('2026-12-22', '1900'), day('2026-12-22')])
+    expect([...disk.keys()].sort()).toEqual([day('2026-12-22'), day('2026-12-22', '2005')])
     state.now = new Date(2026, 11, 23, 9, 0)
     await autoCopy.copy()
-    expect(disk.has(day('2026-12-23'))).toBe(true)
+    expect(disk.has(day('2026-12-23', '0900'))).toBe(true)
   })
 
   it('një skedar i ditës që gjendja nuk e njeh (instalim ose llogari tjetër, telefon i pastruar) nuk mbishkruhet', async () => {
@@ -256,7 +279,7 @@ describe('sigurimi kundër boshatisjes', () => {
       state.now = new Date(2026, 11, 22, 20, 5)
       await autoCopy.copy()
       expect(disk.get(day('2026-12-22'))).toBe('e vjetra')
-      expect([...disk.keys()].sort()).toEqual([day('2026-12-22', '1842'), day('2026-12-22')])
+      expect([...disk.keys()].sort()).toEqual([day('2026-12-22'), day('2026-12-22', '2005')])
     }
   })
 

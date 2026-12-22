@@ -102,6 +102,6 @@ Emulatori provon nisjen me sesion të skaduar dhe server të ndalur; këtu shihe
 
 - [ ] Instalo `TrainingHub-0.54.0.apk` mbi app-in ekzistues ("Përditëso", jo çinstalim): Vrull hapet te Sot me stërvitjet dhe ushqimin e tua, edhe nëse më parë kishte mbetur te hyrja.
 - [ ] Cilësimet › Sinkronizimi thotë "Serveri nuk përgjigjet" ose "Hyr përsëri" sa kohë Supabase-i është i ndalur; Sot, Ushqimi dhe seanca punojnë njësoj.
-- [ ] Pas "Mbyll stërvitjen" ose "Mbyll ditën": te app-i i skedarëve, Documents › Vrull ka `vrull-kopja-<data>.json`; Cilësimet › Llogaria tregon "Kopja e fundit".
+- [ ] Pas "Mbyll stërvitjen" ose "Mbyll ditën": te app-i i skedarëve, Documents › Vrull ka `vrull-kopja-<data>-<ora>.json`; Cilësimet › Llogaria tregon "Kopja e fundit".
 - [ ] Ushqimi › dje › një vakt › "Shto": faqja thotë ditën, dhe ushqimi del te dje, jo te sot.
 - [ ] Cilësimet › Versioni › "Kontrollo tani" thotë "i fundit" pa pasur nevojë për Supabase.

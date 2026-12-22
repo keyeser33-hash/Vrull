@@ -29,13 +29,13 @@ export const copyFiles: CopyFiles = {
     return files.filter((file) => file.type === 'file').map((file) => file.name)
   },
   async write(name, data) {
-    // Shkrimi i drejtpërdrejtë e pret skedarin e mirë të ditës para se të shkruajë të riun; kështu ai mbetet derisa i riu të jetë i plotë.
-    const temp = pathOf(`${name}.tmp`)
+    // Pa riemërtim: Android-i e regjistron një skedar të sapombyllur te Documents në sfond, dhe një riemërtim i menjëhershëm lë pas
+    // emrin e vjetër te regjistri; shkrimi i radhës me atë emër refuzohet (prova në emulator, API 35).
     try {
-      await Filesystem.writeFile({ path: temp, data, directory, encoding: Encoding.UTF8, recursive: true })
-      await Filesystem.rename({ from: temp, to: pathOf(name), directory, toDirectory: directory })
+      await Filesystem.writeFile({ path: pathOf(name), data, directory, encoding: Encoding.UTF8, recursive: true })
     } catch (error) {
-      await Filesystem.deleteFile({ path: temp, directory }).catch(() => {})
+      // Një gjysmë skedari (p.sh. pa vend) nuk duhet të duket si kopje.
+      await Filesystem.deleteFile({ path: pathOf(name), directory }).catch(() => {})
       throw error
     }
   },

@@ -1,7 +1,8 @@
 import { localDate } from '@/lib/calendar'
 import type { ExportFile } from './export'
 
-// Kopja automatike (V165, SPEC §0.3w): eksporti i §8 te Documents/Vrull, një skedar në ditë. Logjikë pa Capacitor:
+// Kopja automatike (V165, SPEC §0.3w): eksporti i §8 te Documents/Vrull, një skedar në ditë. Kopja e re merr gjithmonë emër të ri
+// (data dhe ora) dhe ajo e mëparshmja e ditës fshihet vetëm pas saj: një shkrim i ndërprerë nuk e prek kopjen e mirë. Logjikë pa Capacitor:
 // skedarët, eksporti, ora, përdoruesi dhe vlerat e telefonit jepen nga jashtë (auto-copy-hook.ts, lib/copy-files.ts).
 // Një dështim vetëm ruhet te gjendja: kopja nuk hedh kurrë gabim dhe nuk ndal veprimin që e nisi.
 
@@ -56,12 +57,14 @@ export interface AutoCopyDeps {
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
-export function copyName(date: Date, withTime = false) {
-  const time = withTime ? `-${pad(date.getHours())}${pad(date.getMinutes())}` : ''
-  return `vrull-kopja-${localDate(date)}${time}.json`
+/** `vrull-kopja-2026-12-22-1842.json`; me sekonda kur minuta e ka tashmë një kopje. */
+export function copyName(date: Date, withSeconds = false) {
+  const time = [date.getHours(), date.getMinutes(), ...(withSeconds ? [date.getSeconds()] : [])].map(pad).join('')
+  return `vrull-kopja-${localDate(date)}-${time}.json`
 }
 
-const OURS = /^vrull-kopja-(\d{4}-\d{2}-\d{2})(-\d{4})?\.json$/
+const OURS = /^vrull-kopja-(\d{4}-\d{2}-\d{2})-\d{4,6}\.json$/
+const dateOf = (name: string) => OURS.exec(name)?.[1]
 
 /**
  * Kopjet që fshihen: mbeten 7 ditët e fundit me kopje dhe dita e fundit e çdo muaji të mëparshëm (deri në 12). Skedarët
@@ -69,7 +72,7 @@ const OURS = /^vrull-kopja-(\d{4}-\d{2}-\d{2})(-\d{4})?\.json$/
  */
 export function staleCopies(names: string[], today: string): string[] {
   const ours = names.flatMap((name) => {
-    const date = OURS.exec(name)?.[1]
+    const date = dateOf(name)
     return date ? [{ name, date }] : []
   })
   const dates = [...new Set(ours.map((copy) => copy.date))].sort().reverse()
@@ -120,19 +123,22 @@ export function createAutoCopy({ files, build, now, userId, setting, remember }:
       const data = JSON.stringify(file)
       const listed = await files.list().catch(() => null)
       const mine = (last?.names ?? []).filter((written) => !listed || listed.includes(written))
-      let name = nameFor(at, last, guard?.name, listed)
+      let name = copyName(at)
+      if (mine.includes(name) || listed?.includes(name)) name = copyName(at, true)
+      const names = () => [...new Set([...mine, name])]
+      // Emri shënohet para shkrimit: po u vra app-i në mes, skedari i përgjysmuar dihet dhe fshihet pas kopjes së radhës.
+      await remember({ ...last, userId: user, names: names() })
       try {
         await files.write(name, data)
       } catch (error) {
-        // P.sh. skedari i një instalimi të mëparshëm, që Android 11+ nuk na lë ta prekim: një provë me orën në fund.
+        // P.sh. një skedar i një instalimi të mëparshëm me të njëjtin emër, që Android 11+ as nuk e liston, as nuk na lë ta prekim.
         const fallback = copyName(at, true)
         if (fallback === name) throw error
         name = fallback
         await files.write(name, data)
       }
-      const names = [...new Set([...mine, name])]
-      await remember({ at: at.toISOString(), name, rows, names, userId: user, ...(guard ? { guard } : {}) })
-      await prune(at, names, [name, guard?.name])
+      await remember({ at: at.toISOString(), name, rows, names: names(), userId: user, ...(guard ? { guard } : {}) })
+      await prune(at, names(), [name, guard?.name])
       return 'saved'
     } catch (error) {
       if (user) await remember({ ...last, userId: user, failedAt: now().toISOString(), reason: reasonOf(error) }).catch(() => {})
@@ -140,19 +146,11 @@ export function createAutoCopy({ files, build, now, userId, setting, remember }:
     }
   }
 
-  /**
-   * Skedari i ditës që shkroi kjo llogari vazhdohet. Kur dita ka një skedar që gjendja nuk e njeh (një instalim ose llogari
-   * tjetër, të dhënat e telefonit të pastruara) ose ai është kopja e mbajtur, emri merr orën: asgjë nuk mbishkruhet pa e ditur.
-   */
-  function nameFor(at: Date, last: CopyState | null, guarded: string | undefined, listed: string[] | null) {
-    const known = last?.name && OURS.exec(last.name)?.[1] === localDate(at) ? last.name : null
-    if (known) return known === guarded ? copyName(at, true) : known
-    return copyName(at, listed?.includes(copyName(at)))
-  }
-
-  /** Fshirja e kopjeve të vjetra: gabimi i saj nuk e bën kopjen të dështuar. */
+  /** Fshin kopjet e vjetra dhe ato të mëparshmet e së njëjtës ditë; gabimi i fshirjes nuk e bën kopjen të dështuar. */
   async function prune(at: Date, names: string[], kept: (string | undefined)[]) {
-    for (const name of staleCopies(names, localDate(at))) {
+    const today = localDate(at)
+    const old = new Set([...staleCopies(names, today), ...names.filter((name) => dateOf(name) === today)])
+    for (const name of old) {
       if (!kept.includes(name)) await files.remove(name).catch(() => {})
     }
   }
