@@ -41,26 +41,53 @@ function portionOf(entry: LocalRow, food: LocalRow): Portion {
   }
 }
 
-/** Vakti i djeshëm me të njëjtin emër: artikujt dhe kaloritë; null kur dje ky vakt ishte bosh. */
-export async function yesterdayMeal(store: LocalStore, date: string, meal: MealKey): Promise<{ items: Portion[]; kcal: number } | null> {
-  const [entries, foods] = await Promise.all([store.where('diary_entries', 'date', previousDate(date)), store.all('foods')])
-  const byId = new Map(foods.map((food) => [food.id, food]))
-  const items = entries
+/** Porcionet e një vakti në një nga ditët e dhëna, sipas radhës së regjistrimit; pa suplementet. */
+const itemsOf = (entries: readonly LocalRow[], foods: ReadonlyMap<string, LocalRow>, meal: MealKey): Portion[] =>
+  entries
     .filter((entry) => entry.meal === meal && entry.food_id)
     .sort(byLogged)
     .flatMap((entry) => {
-      const food = byId.get(String(entry.food_id))
+      const food = foods.get(String(entry.food_id))
       return isFoodRow(food) ? [portionOf(entry, food)] : []
     })
-  if (items.length === 0) return null
-  return { items, kcal: items.reduce((sum, item) => sum + item.kcal, 0) }
+const kcalOf = (items: readonly Portion[]) => items.reduce((sum, item) => sum + item.kcal, 0)
+
+/** Vakti i djeshëm me të njëjtin emër: artikujt dhe kaloritë; null kur dje ky vakt ishte bosh. */
+export async function yesterdayMeal(store: LocalStore, date: string, meal: MealKey): Promise<{ items: Portion[]; kcal: number } | null> {
+  const [entries, foods] = await Promise.all([store.where('diary_entries', 'date', previousDate(date)), store.all('foods')])
+  const items = itemsOf(entries, new Map(foods.map((food) => [food.id, food])), meal)
+  return items.length === 0 ? null : { items, kcal: kcalOf(items) }
+}
+
+/** Sa ditë prapa kërkohet "Si më parë". */
+const LAST_MEAL_DAYS = 28
+
+/**
+ * Hera e fundit që u shënua ky vakt para kësaj dite (V179): dje kur ka, përndryshe dita më e afërt e 4 javëve të
+ * fundit. Një fundjavë pa mëngjes nuk e fsheh mëngjesin e së premtes.
+ */
+export async function lastMeal(store: LocalStore, date: string, meal: MealKey): Promise<{ date: string; items: Portion[]; kcal: number } | null> {
+  const [entries, foods] = await Promise.all([store.all('diary_entries'), store.all('foods')])
+  const byId = new Map(foods.map((food) => [food.id, food]))
+  const from = shiftDate(date, -LAST_MEAL_DAYS)
+  const days = [...new Set(entries.filter((entry) => entry.meal === meal && String(entry.date) < date && String(entry.date) >= from).map((entry) => String(entry.date)))].sort().reverse()
+  for (const day of days) {
+    const items = itemsOf(entries.filter((entry) => entry.date === day), byId, meal)
+    if (items.length > 0) return { date: day, items, kcal: kcalOf(items) }
+  }
+  return null
+}
+
+/** Porcionet e gatshme te vakti: "Si më parë" dhe "Vaktet e mia". */
+export async function logPortions(store: LocalStore, date: string, meal: MealKey, items: readonly Portion[]) {
+  for (const portion of items) await logPortion(store, { date, meal, portion })
 }
 
 /** "Si dje": i njëjti vakt i djeshëm sot, me porcionet e tij. Kthen sa artikuj u regjistruan. */
 export async function copyYesterdayMeal(store: LocalStore, date: string, meal: MealKey): Promise<number> {
   const yesterday = await yesterdayMeal(store, date, meal)
   if (!yesterday) return 0
-  for (const item of yesterday.items) await logPortion(store, { date, meal, portion: item })
+  await logPortions(store, date, meal, yesterday.items)
   return yesterday.items.length
 }
 

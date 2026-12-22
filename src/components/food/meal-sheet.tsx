@@ -7,11 +7,13 @@ import { Icon, type IconName } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
 import { saveMealAsUsual } from '@/data/meal-move'
 import { type MealSlot, type NutritionDay, removeDiaryEntry, logTemplateMeal } from '@/data/nutrition'
-import { copyYesterdayMeal, yesterdayMeal } from '@/data/quick-food'
+import { mealPortions, type OwnMealItem, ownMeals } from '@/data/own-meals'
+import { lastMeal, logPortions } from '@/data/quick-food'
 import { setMealSkipped } from '@/data/schedule-settings'
 import { setSupplementTaken } from '@/data/supplements'
 import { foodName, mealName, portionText } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
+import { shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { addFoodPath } from '@/nutrition/food-route'
 import { gramsText, kcalText, macrosLine } from '@/routes/nutrition-format'
@@ -20,11 +22,16 @@ import { FoodTile } from './food-tile'
 import { logWithUndo } from './meal-actions'
 import { MoveMealSheet } from './move-meal-sheet'
 import { SupplementChip } from './supplement-chip'
+import { SaveMealSheet } from './own-meal-sheets'
 import { useMealPhoto } from './use-meal-photo'
 
 // Fleta e vaktit (bordi "Ushqimi · Fleta e vaktit"; SPEC §0.3h): regjistrimet me heqjen, artikujt e planit me sasinë
-// që hap Planin tim dhe "Ndërro", "Shto ushqim", Si dje · Foto · Makrot · Barkodi, suplementet e vaktit si çipa,
-// dhe "Si në plan" (prushi, i vetmi i fletës). Pas "Si në plan" ose "Si dje" fleta mbyllet dhe njoftimi jep "Zhbëj".
+// që hap Planin tim dhe "Ndërro", "Shto ushqim", Si dje ose Si më parë (V179) · Foto · Makrot · Barkodi, "Vaktet e mia"
+// (V178), suplementet e vaktit si çipa, dhe "Si në plan" (prushi, i vetmi i fletës). Pas "Si në plan", "Si dje" ose një
+// vakti të ruajtur fleta mbyllet dhe njoftimi jep "Zhbëj".
+
+/** Sa vakte të ruajtura dalin te fleta; të tjerat janë te kërkimi. */
+const OWN_MEALS_SHOWN = 4
 
 export type ShowToast = (text: string, undo: () => Promise<unknown> | void) => void
 
@@ -35,8 +42,23 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
   const [busy, setBusy] = useState(false)
   const [moving, setMoving] = useState(false)
   const photo = useMealPhoto(day.date, meal.meal, day.meals)
-  const yesterday = useLocalQuery(() => yesterdayMeal(store, day.date, meal.meal), [day.date, meal.meal])
+  const [naming, setNaming] = useState<OwnMealItem[] | null>(null)
+  const last = useLocalQuery(() => lastMeal(store, day.date, meal.meal), [day.date, meal.meal])
+  const own = useLocalQuery(() => ownMeals(store), [])
+  // Dje ky vakt ishte bosh: "Si më parë" merr herën e fundit dhe emri i butonit thotë datën.
+  const earlier = !!last && last.date !== shiftDate(day.date, -1)
   if (moving) return <MoveMealSheet day={day} meal={meal} onClose={() => setMoving(false)} onMoved={onClose} onToast={onToast} />
+  if (naming)
+    return (
+      <SaveMealSheet
+        items={naming}
+        onClose={() => setNaming(null)}
+        onSaved={(name, undo) => {
+          onClose()
+          onToast(t('ownmeal.saved', { name }), undo)
+        }}
+      />
+    )
   if (macros) return <QuickMacrosSheet date={day.date} meal={meal} plan={day.meals} onClose={() => setMacros(false)} onSaved={() => setMacros(false)} />
 
   const label = mealName(t, meal.meal, day.meals)
@@ -57,8 +79,15 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
         ? t('foodday.sheet.plan', { kcal: kcalText(i18n, meal.templateTotals.kcal), macros: macrosLine(i18n, meal.templateTotals) })
         : t('food.quick.empty')
   const action = 'h-16 min-w-0 flex-col gap-1 px-1 font-text text-[13px] leading-none font-semibold normal-case tracking-normal'
-  const grid: { key: string; icon: IconName; text: string; disabled?: boolean; onClick?: () => void; to?: string }[] = [
-    { key: 'yesterday', icon: 'rrotullo', text: t('foodday.sheet.yesterday'), disabled: busy || !yesterday, onClick: () => run(() => copyYesterdayMeal(store, day.date, meal.meal)) },
+  const grid: { key: string; icon: IconName; text: string; label?: string; disabled?: boolean; onClick?: () => void; to?: string }[] = [
+    {
+      key: 'last',
+      icon: 'rrotullo',
+      text: t(earlier ? 'ownmeal.last' : 'foodday.sheet.yesterday'),
+      label: earlier && last ? t('ownmeal.lastLabel', { date: fmt.date(new Date(`${last.date}T12:00:00`)), kcal: kcalText(i18n, last.kcal) }) : undefined,
+      disabled: busy || !last,
+      onClick: () => run(() => logPortions(store, day.date, meal.meal, last!.items)),
+    },
     { key: 'photo', icon: 'kamera', text: t('food.quick.photo'), disabled: photo.disabled, onClick: photo.open },
     { key: 'macros', icon: 'laps', text: t('food.quick.macros'), onClick: () => setMacros(true) },
     { key: 'barcode', icon: 'barkodi-vija', text: t('foodday.sheet.barcode'), to: addFoodPath(meal.meal, day, { barkod: '1' }) },
@@ -139,12 +168,39 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
               {content}
             </Link>
           ) : (
-            <Button key={entry.key} variant="secondary" disabled={entry.disabled} onClick={entry.onClick} className={action}>
+            <Button key={entry.key} variant="secondary" aria-label={entry.label} disabled={entry.disabled} onClick={entry.onClick} className={action}>
               {content}
             </Button>
           )
         })}
       </div>
+      {/* Vaktet e ruajtura me emër (V178): një prekje i regjistron të tërë te ky vakt. */}
+      {meal.status !== 'done' && own && own.length > 0 ? (
+        <section aria-label={t('ownmeal.title')} className="flex shrink-0 flex-col gap-2">
+          <span className="flex min-h-touch items-center justify-between gap-3">
+            <span className="type-label text-muted-foreground">{t('ownmeal.title')}</span>
+            {own.length > OWN_MEALS_SHOWN ? (
+              <Link to={addFoodPath(meal.meal, day)} className="flex min-h-touch items-center px-0.5 type-body-strong text-ember-text">
+                {t('ownmeal.all')}
+              </Link>
+            ) : null}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {own.slice(0, OWN_MEALS_SHOWN).map((saved) => (
+              <Button
+                key={saved.id}
+                variant="secondary"
+                className="max-w-full rounded-pill px-4 font-text text-sm font-semibold tracking-normal normal-case tabular-nums"
+                aria-label={t('ownmeal.log', { name: saved.name, kcal: kcalText(i18n, saved.kcal) })}
+                disabled={busy}
+                onClick={() => run(() => logPortions(store, day.date, meal.meal, saved.items))}
+              >
+                <span className="truncate">{t('ownmeal.chip', { name: saved.name, kcal: kcalText(i18n, saved.kcal) })}</span>
+              </Button>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {/* "E kapërceva" (V71): vakti mbyllet pa ushqim; njoftimi e hap sërish me "Zhbëj". */}
       {meal.status !== 'done' ? (
         <Button
@@ -166,6 +222,10 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
         <div className="grid shrink-0 grid-cols-2 gap-2">
           <Button variant="ghost" disabled={busy} onClick={() => setMoving(true)}>
             {t('foodday.move.action')}
+          </Button>
+          {/* Pa pluhurat e suplementeve, që kanë çipat e tyre: një vakt vetëm me to nuk ka çfarë të ruajë. */}
+          <Button variant="ghost" disabled={busy} onClick={() => void mealPortions(store, day.date, meal.meal).then((items) => (items.length > 0 ? setNaming(items) : undefined))}>
+            {t('ownmeal.save')}
           </Button>
           <Button
             variant="ghost"

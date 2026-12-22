@@ -88,15 +88,29 @@ async function putItems(store: LocalStore, id: string, items: readonly { foodId:
   await store.insertMany('recipe_items', items.map((item, position) => ({ recipe_id: id, food_id: item.foodId, grams: Math.round(item.grams * 10) / 10, position })))
 }
 
-/** Ruan vaktin me emrin e dhënë; i njëjti emër zëvendëson përmbajtjen e atij që ka. null: pa emër ose pa ushqime. */
-export async function saveOwnMeal(store: LocalStore, name: string, items: readonly Portion[]): Promise<string | null> {
+/**
+ * Ruan vaktin me emrin e dhënë; i njëjti emër zëvendëson përmbajtjen e atij që ka. `undo` e heq, ose kthen atë që u
+ * zëvendësua. null: pa emër ose pa ushqime.
+ */
+export async function saveOwnMeal(store: LocalStore, name: string, items: readonly Portion[]): Promise<{ id: string; undo: () => Promise<void> } | null> {
   const clean = name.trim().slice(0, 200)
   if (!clean || items.length === 0) return null
   const existing = (await store.all('recipes')).find((recipe) => sameName(String(recipe.name), clean))
-  if (existing) for (const row of await itemsOf(store, existing.id)) await store.remove('recipe_items', row.id)
+  const before = existing ? await itemsOf(store, existing.id) : []
+  const replace = async (id: string, rows: readonly { foodId: string; grams: number }[]) => {
+    for (const row of await itemsOf(store, id)) await store.remove('recipe_items', row.id)
+    await putItems(store, id, rows)
+  }
   const { id } = await store.put('recipes', existing ? { id: existing.id, name: clean } : { name: clean })
-  await putItems(store, id, items.map((item) => ({ foodId: item.foodId, grams: portionGrams(item) })))
-  return id
+  await replace(id, items.map((item) => ({ foodId: item.foodId, grams: portionGrams(item) })))
+  return {
+    id,
+    undo: async () => {
+      if (!existing) return void (await removeOwnMeal(store, id))
+      await store.put('recipes', { id, name: existing.name })
+      await replace(id, before.map((row) => ({ foodId: String(row.food_id), grams: Number(row.grams) })))
+    },
+  }
 }
 
 export async function renameOwnMeal(store: LocalStore, id: string, name: string) {

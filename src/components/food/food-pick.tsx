@@ -47,6 +47,7 @@ export function PickRow({
   onOpen,
   onAdd,
   addLabel,
+  onTap,
 }: {
   name: string
   /** Emri anglisht krahas emrit shqip të pakontrolluar (Lista e Vrullit, SPEC §0.3h). */
@@ -74,6 +75,8 @@ export function PickRow({
   onAdd?: () => void
   /** Emri i butonit "+" kur `onAdd` jepet. */
   addLabel?: string
+  /** Prekja e një rreshti me `onAdd` (një vakt i ruajtur hap fletën e vet); pa të, vetëm "+" preket. */
+  onTap?: () => void
 }) {
   const { t, fmt } = useI18n()
   const current = basket.items.find(match)
@@ -102,12 +105,13 @@ export function PickRow({
   )
   return (
     <li className={cn('flex items-center gap-3 border-t border-border', height)}>
-      {onAdd ? (
+      {onAdd && !onTap ? (
         <div className={cn(body, height)}>{content}</div>
       ) : (
         <button
           type="button"
           onClick={async () => {
+            if (onTap) return onTap()
             const item = await resolve()
             if (item) onOpen(item.foodId)
           }}

@@ -63,17 +63,20 @@ describe('vaktet e mia', () => {
     await logFood(store, { date: TODAY, meal: 'lunch', foodId: bread, grams: 40 })
     await saveOwnMeal(store, 'Dreka e punës', await mealPortions(store, TODAY, 'lunch'))
     await logFood(store, { date: TODAY, meal: 'dinner', foodId: cheese, grams: 100 })
-    await saveOwnMeal(store, 'dreka e punes', await mealPortions(store, TODAY, 'dinner'))
+    const saved = await saveOwnMeal(store, 'dreka e punes', await mealPortions(store, TODAY, 'dinner'))
     const meals = await ownMeals(store)
     expect(meals).toHaveLength(1)
     expect(meals[0].items.map((item) => item.name)).toEqual(['Djathë'])
     expect(await store.all('recipe_items')).toHaveLength(1)
+    // "Zhbëj" kthen vaktin që u zëvendësua.
+    await saved!.undo()
+    expect(await ownMeals(store)).toMatchObject([{ name: 'Dreka e punës', items: [{ name: 'Bukë', grams: 40 }] }])
   })
 
   it('ndryshimi i emrit, heqja dhe "Zhbëj"', async () => {
     const { store, bread } = await setup()
     await logFood(store, { date: TODAY, meal: 'lunch', foodId: bread, grams: 40 })
-    const id = (await saveOwnMeal(store, 'Dreka', await mealPortions(store, TODAY, 'lunch')))!
+    const { id } = (await saveOwnMeal(store, 'Dreka', await mealPortions(store, TODAY, 'lunch')))!
     await renameOwnMeal(store, id, 'Dreka e shpejtë')
     expect((await ownMeals(store))[0].name).toBe('Dreka e shpejtë')
     const undo = await removeOwnMeal(store, id)
