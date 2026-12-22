@@ -4,7 +4,8 @@ import { completeOnboarding } from './profile'
 import { activeProgramHome } from './programme'
 import { createLocalStore } from './store'
 import { todayView } from './today'
-import { exerciseFromLibrary, finishWorkout, saveSet, skipWorkout, startWorkout, switchProgram, trainingSnapshot } from './training'
+import { activeProgram, exerciseFromLibrary, finishWorkout, saveSet, skipWorkout, startWorkout, switchProgram, trainingSnapshot } from './training'
+import { setReadinessChoice } from './daily-state'
 import { workoutKey } from './lighter-day'
 import { swapToday } from './session-swap'
 import { acceptWeekWeights, changeWeekWeight, postponeWeekWeights, weekWeightId, weekWeightsView, workoutWeights } from './week-weights'
@@ -81,12 +82,12 @@ describe('peshat e javës në telefon (V23)', () => {
     expect(await weekWeightId({ ...key, run: 2 })).not.toBe(id)
   })
 
-  it('"Më vonë" mban peshën e javës së kaluar; vendimi vlen vetëm për atë javë', async () => {
+  it('"Më vonë" me interval tjetër mban propozimin (V168g); vendimi vlen vetëm për atë javë', async () => {
     const { store, bench } = await atPhaseOneWeekTwo()
     const { week } = (await weekWeightsView(store))!
     await postponeWeekWeights(store, week)
     const benchOf = async (at: typeof week) => (await weekWeightsView(store, at))?.rows.find((candidate) => candidate.slotId === bench.slotId)
-    expect(await benchOf(week)).toMatchObject({ weightKg: 60, proposal: { weightKg: 62.5 }, decision: { status: 'postponed' } })
+    expect(await benchOf(week)).toMatchObject({ weightKg: 62.5, previousKg: 60, decision: { status: 'postponed' } })
     expect(await benchOf({ ...week, week: 3 })).toMatchObject({ decision: null })
   })
 
@@ -279,5 +280,34 @@ describe('rregulli i progresit te pesha e javës (V2-E1-18)', () => {
     const next = (await weekWeightsView(store))!
     expect(next.block).toMatchObject({ blockName: 'Blloku 1', week: 3 })
     expect(next.rows.map((row) => row.weightKg)).toEqual([24, 24])
+  })
+})
+
+describe('pesha nga faza në fazë në telefon (V168)', () => {
+  /** Faza 1 · Java 1 me Bench Press 60 × 12, 12, 13, pastaj gjithçka kapërcehet deri te Faza 2 · Java 1. */
+  async function atPhaseTwo(lighter: boolean) {
+    let clock = new Date(2026, 10, 9, 18, 0)
+    const store = createLocalStore(createDatabase(`week-weights-${crypto.randomUUID()}`), { userId: () => USER, now: () => clock })
+    await completeOnboarding(store, profile, () => clock)
+    for (let day = 0; day < 4; day++) await skipWorkout(store) // Java 0
+    const sessionId = await startWorkout(store)
+    const [bench] = (await trainingSnapshot(store))!.plan.slots
+    for (const [index, reps] of [12, 12, 13].entries()) await saveSet(store, { sessionId, slot: bench, setNumber: index + 1, weightKg: 60, reps })
+    if (lighter) await setReadinessChoice(store, '2026-11-09', 'lighter', { workout: workoutKey((await activeProgram(store))!.pointer) })
+    await finishWorkout(store, sessionId)
+    for (let day = 0; day < 15; day++) await skipWorkout(store)
+    clock = new Date(2026, 11, 7, 18, 0)
+    const view = (await weekWeightsView(store))!
+    return view.rows.find((row) => row.slotId === bench.slotId)!
+  }
+
+  it('pamja e javës merr peshën e fazës së kaluar', async () => {
+    const row = await atPhaseTwo(false)
+    expect(row).toMatchObject({ proposal: { basis: { kind: 'phase', blockName: 'Faza 1', lastKg: 60 } } })
+    expect(row.weightKg).toBeGreaterThanOrEqual(62.5)
+  })
+
+  it('një seancë më e lehtë (V50) nuk është javë krahasimi', async () => {
+    expect((await atPhaseTwo(true)).proposal.basis?.kind).not.toBe('phase')
   })
 })

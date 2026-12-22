@@ -234,6 +234,23 @@ export type WeightBasis =
    * `repsFirst`: kufiri u arrit, por jo `repsTarget`, ndaj pesha mbetet dhe shtohen përsëritjet.
    */
   | { kind: 'progression'; lastKg: number; incrementKg: number; minRir: number; topReps: number; earned: boolean; repsTarget?: number; repsFirst?: true }
+  /**
+   * Nga faza në fazë (V168): pesha e punës e së njëjtës javë të bllokut të mëparshëm. `held`: pesha mbetet;
+   * `repsFirst`: shtesa më e vogël është mbi 10% të peshës, ndaj fitohet vetëm me `repsTarget` në çdo set.
+   * `incrementKg` është shtesa e propozuar, ose ajo që pret kur pesha mbetet.
+   */
+  | {
+      kind: 'phase'
+      blockName: string
+      blockWeeks: number
+      week: number
+      lastKg: number
+      incrementKg: number
+      min: number
+      held: boolean
+      repsTarget?: number
+      repsFirst?: true
+    }
 
 export interface WeightProposal {
   weightKg: number | null
@@ -253,6 +270,8 @@ export interface WeightInput {
    * lexon rregulli: ato para javës që shqyrtohet (V2-E1-18); pa to, gjithë `history`.
    */
   progression?: { rule: ProgressionRule; topReps: number | null; history?: HistorySet[] } | null
+  /** Setet e javës së krahasimit (V168) dhe `blockIncreaseKg` e slotit; vetëm për slotet me shtesë nga blloku në bllok. */
+  phase?: { sets: HistorySet[]; increaseKg: { min: number; max: number } } | null
 }
 
 /** Setet e punës me peshë të seancës më të fundit të ushtrimit, i fundit i pari. */
@@ -317,6 +336,48 @@ function progressionWeight(input: WeightInput): WeightProposal | null {
   }
 }
 
+export interface PhaseInput {
+  /** Setet e ushtrimit në seancën e fundit të javës së krahasimit. */
+  sets: HistorySet[]
+  /** Intervali i javës, i njëjtë në të dy blloqet. */
+  min: number
+  max: number | null
+  increaseKg: { min: number; max: number }
+  stepKg: number
+  oneRmKg: number | null
+  /** RIR i synuar i targetit (0 kur s'ka). */
+  rir?: number
+}
+
+/**
+ * Pesha nga faza në fazë (V168b–e): niset nga pesha e punës e javës së krahasimit (seti në mes kur renditen
+ * nga më i rëndi), rritet brenda `blockIncreaseKg` kur intervali u mbajt, ndryshe mbetet. Null pa sete
+ * me peshë dhe përsëritje.
+ */
+export function phaseWeight(input: PhaseInput): WeightProposal | null {
+  const working = input.sets.filter((set) => !set.isWarmup && (set.weightKg ?? 0) > 0 && set.reps !== null).sort((a, b) => b.weightKg! - a.weightKg!)
+  if (working.length === 0) return null
+  const { min, max, stepKg, increaseKg, oneRmKg } = input
+  const { blockName, blockWeeks, week } = working[0]
+  const lastKg = working[Math.ceil(working.length / 2) - 1].weightKg!
+  const least = progressionIncrement(increaseKg.min, stepKg)
+  const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false }
+  const plus = (kg: number) => Math.round((lastKg + kg) * 100) / 100
+  const atWeight = working.filter((set) => set.weightKg! >= lastKg)
+  if (atWeight.reduce((total, set) => total + set.reps!, 0) / atWeight.length < min) return { weightKg: lastKg, basis: { ...basis, held: true } }
+  // Shtesa më e vogël mbi 10% të peshës (dumbbell 8 + 2): vetëm kur çdo set arriti kufirin e sipërm.
+  if (least > lastKg * MAX_INCREASE + 1e-9) {
+    const repsTarget = max ?? min
+    return working.every((set) => set.reps! >= repsTarget)
+      ? { weightKg: plus(least), basis }
+      : { weightKg: lastKg, basis: { ...basis, held: true, repsTarget, repsFirst: true } }
+  }
+  const most = Math.max(least, roundDown(Math.min(increaseKg.max, lastKg * MAX_INCREASE), stepKg))
+  const estimate = oneRmKg ? roundDown(exactWeight(oneRmKg, max ?? min, input.rir ?? 0), stepKg) : 0
+  const weightKg = Math.min(Math.max(estimate, plus(least)), plus(most))
+  return { weightKg, basis: { ...basis, incrementKg: Math.round((weightKg - lastKg) * 100) / 100 } }
+}
+
 /** Pesha e propozuar për slotin, me llogarinë që e jep (§7). */
 export function weightFor(input: WeightInput): WeightProposal {
   const { target } = input
@@ -336,6 +397,11 @@ export function weightFor(input: WeightInput): WeightProposal {
     return { weightKg: linearWeight(target, previous, stepKg), basis: { kind: 'linear' } }
   }
   const oneRmKg = currentOneRm(input.history, input.exerciseId, input.now, input.override)
+  // Rregulli i progresit (V9) ka përparësi; pastaj faza e kaluar (V168); pa javë krahasimi, §7.
+  if (input.phase && target.kind === 'reps') {
+    const phased = phaseWeight({ ...input.phase, min: target.min, max: target.max, stepKg, oneRmKg, rir: target.rir?.min })
+    if (phased) return phased
+  }
   if (target.kind === 'percent_1rm') {
     if (!oneRmKg) return { weightKg: null, basis: { kind: 'needs_one_rm' } }
     const exactKg = (oneRmKg * target.percent) / 100

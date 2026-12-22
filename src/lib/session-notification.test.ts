@@ -2,6 +2,8 @@ import { createDatabase } from '@/data/db'
 import { completeOnboarding } from '@/data/profile'
 import { createLocalStore, type LocalStore } from '@/data/store'
 import { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } from '@/data/training'
+import { workoutKey } from '@/data/lighter-day'
+import { dropToday, moveLater, restoreToday } from '@/data/session-order'
 import { changeWeekWeight, weekWeightsView, workoutWeights } from '@/data/week-weights'
 import { currentI18n, language } from '@/i18n'
 import { weightUnit } from '@/lib/weight-unit'
@@ -478,5 +480,48 @@ describe('"Ndrysho" dhe ekrani i seancës', () => {
     stop()
     expect(listener).toHaveBeenCalledTimes(2)
     expect(sessionView.get()).toBeNull()
+  })
+})
+
+describe('njoftimi i seancës: "Më vonë" dhe "Jo sot" (V171)', () => {
+  const stepsOf = async (store: LocalStore) => {
+    const snapshot = (await trainingSnapshot(store))!
+    const fake = fakePort()
+    await notifier(store, fake.port).sync()
+    return { snapshot, steps: fake.last()!.steps }
+  }
+  const orderAt = async (store: LocalStore, sessionId: string, slotId: string) => ({ sessionId, slotId, workout: workoutKey((await trainingSnapshot(store))!.pointer) })
+
+  it('pas "Më vonë" njoftimi tregon ushtrimin tjetër, dhe seanca tjetër nuk e merr', async () => {
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
+    const before = await stepsOf(store)
+    await moveLater(store, await orderAt(store, sessionId, bench.slotId))
+    const { snapshot, steps } = await stepsOf(store)
+    expect(snapshot.plan.slots.at(-1)!.slotId).toBe(bench.slotId)
+    expect(steps[0].slotId).toBe(before.snapshot.plan.slots[1].slotId)
+    expect(snapshot.plan.slots).toHaveLength(before.snapshot.plan.slots.length)
+  })
+
+  it('pas "Jo sot" numri i seteve bie; me një set të bërë sloti mbyllet me aq; "Kthe" e kthen', async () => {
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
+    const total = (slots: { sets: number }[]) => slots.reduce((sum, slot) => sum + slot.sets, 0)
+    const planned = total((await trainingSnapshot(store))!.plan.slots)
+    const change = await orderAt(store, sessionId, bench.slotId)
+    await dropToday(store, change)
+    const dropped = await stepsOf(store)
+    expect(total(dropped.snapshot.plan.slots)).toBe(planned - bench.sets)
+    expect(dropped.snapshot.dropped.map((slot) => slot.slotId)).toEqual([bench.slotId])
+    expect(dropped.steps.every((step) => step.slotId !== bench.slotId)).toBe(true)
+
+    await restoreToday(store, change)
+    await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 9 })
+    await dropToday(store, change)
+    const partial = await stepsOf(store)
+    expect(total(partial.snapshot.plan.slots)).toBe(planned - bench.sets + 1)
+    expect(partial.snapshot.dropped[0].sets).toBe(bench.sets)
+    expect(partial.steps.every((step) => step.slotId !== bench.slotId)).toBe(true)
+
+    await restoreToday(store, change)
+    expect((await stepsOf(store)).steps[0]).toMatchObject({ slotId: bench.slotId, setNumber: 2 })
   })
 })

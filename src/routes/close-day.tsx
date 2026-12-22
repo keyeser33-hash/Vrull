@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { FoodToastBar } from '@/components/food/food-toast'
 import { logWithUndo } from '@/components/food/meal-actions'
+import { useFoodToast } from '@/components/food/use-food-toast'
 import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -17,6 +19,7 @@ import { cn } from '@/lib/cn'
 import { minutesInFoodDay } from '@/nutrition/food-day'
 import { addFoodPath, askedFoodDate, foodDayPath } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
+import { dueMeals, isClosedMeal, plannedDueMeals } from '@/nutrition/open-meals'
 import { kcalText } from './nutrition-format'
 
 // "Mbyll ditën" (V70, V71; bordi "3 · Mbyll ditën" te kanavaca "Vrull - Propozimi UX"): të gjitha vaktet e ditës së
@@ -24,9 +27,7 @@ import { kcalText } from './nutrition-format'
 // prekje: Si në plan, Si dje, Tjetër (hap Shto ushqim) dhe E kapërceva. Vakti i mbyllur tregon çfarë u shënua dhe
 // hapet sërish. Poshtë: proteina e ditës kundrejt objektivit dhe sa vakte janë mbyllur. Vlen për ditën e ushqimit të
 // sotme (V46) dhe, me `?data=`, për të djeshmen (edhe aty "Si dje" kopjon ditën para saj, dhe "Tjetër" shton te ajo ditë, V167a).
-
-/** Vakti është i mbyllur: i ngrënë ose i kapërcyer. */
-const closed = (meal: MealSlot) => meal.status === 'done' || meal.status === 'skipped'
+// Mbi listën, "Krejt si në plan" (V172a) regjistron me një prekje vaktet e hapura që u ka ardhur ora dhe kanë plan.
 
 export function CloseDayPage() {
   const { t } = useI18n()
@@ -42,8 +43,14 @@ export function CloseDayPage() {
     const day = await nutritionDay(store, date, now)
     const yesterday: Partial<Record<MealKey, boolean>> = {}
     for (const meal of day.meals) yesterday[meal.meal] = (await yesterdayMeal(store, date, meal.meal)) !== null
-    return { day, yesterday }
+    // Një orë e vetme për kartën, butonin poshtë dhe veprimet e tyre: ajo që thotë butoni është ajo që bën.
+    const nowMinutes = day.isToday ? minutesInFoodDay(now, date) : Infinity
+    return { day, yesterday, nowMinutes }
   }, [asked])
+  const { toast, show, clear } = useFoodToast()
+  // Një prekje e dyfishtë vjen para rivizatimit: kyçi është ref, jo gjendje.
+  const logging = useRef(false)
+  const [busy, setBusy] = useState(false)
   const back = view ? foodDayPath(view.day) : '/ushqimi'
 
   if (!view) {
@@ -55,9 +62,12 @@ export function CloseDayPage() {
       </div>
     )
   }
-  const { day, yesterday } = view
-  const done = day.meals.filter(closed).length
+  const { day, yesterday, nowMinutes } = view
+  const done = day.meals.filter(isClosedMeal).length
   const left = day.meals.length - done
+  const due = dueMeals(day.meals, nowMinutes).map((meal) => meal.meal)
+  const planned = plannedDueMeals(day.meals, nowMinutes)
+  const asYesterday = planned.filter((meal) => yesterday[meal.meal] === true)
   const protein = Math.round(day.totals.proteinG)
   const target = day.targets ? Math.round(day.targets.proteinG) : null
 
@@ -66,19 +76,47 @@ export function CloseDayPage() {
   const finish = () => {
     if (finishing) return
     dayClosed()
-    const nowMinutes = day.isToday ? minutesInFoodDay(store.now(), day.date) : Infinity
-    const open = day.meals.filter((meal) => !closed(meal) && meal.minutes <= nowMinutes).map((meal) => meal.meal)
-    if (open.length === 0) return void navigate(back)
+    if (due.length === 0) return void navigate(back)
     setFinishing(true)
     void (async () => {
-      for (const meal of open) await setMealSkipped(store, day.date, meal, true)
-      void navigate(back, { state: { skippedAll: { date: day.date, meals: open } } })
+      for (const meal of due) await setMealSkipped(store, day.date, meal, true)
+      void navigate(back, { state: { skippedAll: { date: day.date, meals: due } } })
+    })()
+  }
+
+  // Vaktet me radhë; secili lexohet sërish para se të shënohet, që ai i shënuar ndërkohë të mos dyfishohet.
+  // "Zhbëj" heq vetëm rreshtat e krijuar nga kjo prekje; suplementet nuk preken.
+  const logAll = (meals: readonly MealSlot[], source: typeof logTemplateMeal | typeof copyYesterdayMeal) => {
+    if (logging.current) return
+    logging.current = true
+    setBusy(true)
+    clear()
+    void (async () => {
+      const undos: (() => Promise<void>)[] = []
+      try {
+        for (const { meal } of meals) {
+          const current = (await nutritionDay(store, day.date, store.now())).meals.find((entry) => entry.meal === meal)
+          if (!current || isClosedMeal(current)) continue
+          const result = await logWithUndo(store, day.date, meal, () => source(store, day.date, meal))
+          if (result.ids.length > 0) undos.push(result.undo)
+        }
+      } finally {
+        // Edhe kur një vakt dështon, ato që u shënuan kanë "Zhbëj".
+        if (undos.length > 0) {
+          show(t('closeday.logged', { count: undos.length }), async () => {
+            for (const undo of undos) await undo()
+          })
+        }
+        logging.current = false
+        setBusy(false)
+      }
     })()
   }
 
   return (
     <div className="flex min-h-full flex-col gap-4">
       <BackHeader title={day.isToday ? t('foodday.close.title') : t('foodday.close.titleYesterday')} subtitle={t('foodday.close.intro')} fallback={back} back={t('foodday.close.back')} />
+      {planned.length > 0 ? <AllCard day={day} meals={planned} asYesterday={asYesterday} busy={busy} onPlan={() => logAll(planned, logTemplateMeal)} onYesterday={() => logAll(asYesterday, copyYesterdayMeal)} /> : null}
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {day.meals.map((meal) => (
           <MealCard key={meal.meal} day={day} meal={meal} hasYesterday={yesterday[meal.meal] === true} />
@@ -98,14 +136,42 @@ export function CloseDayPage() {
             <span className="type-display-s tabular-nums">{t('foodday.close.mealsOf', { done, total: day.meals.length })}</span>
           </div>
         </div>
-        <p role="status" className="text-center type-caption text-muted-foreground">
-          {left === 0 ? t('foodday.close.done') : t('foodday.close.left', { count: left })}
-        </p>
-        <Button variant={left === 0 ? 'primary' : 'outline'} size="xl" className="w-full" onClick={() => finish()}>
-          {t('foodday.close.finish')}
+        {/* Numrin e vakteve që do të kapërcehen e thotë butoni; këtu vetëm ato që vijnë më vonë. */}
+        {left === 0 || left > due.length ? (
+          <p className="text-center type-caption text-muted-foreground">{left === 0 ? t('foodday.close.done') : t('closeday.later', { count: left - due.length })}</p>
+        ) : null}
+        <Button variant={left === 0 ? 'primary' : 'outline'} size="xl" className="w-full" disabled={busy} onClick={() => finish()}>
+          {due.length === 0 ? t('foodday.close.finish') : t('closeday.finishSkipping', { count: due.length })}
         </Button>
       </div>
+      {/* Njoftimi mbetet në pamje edhe kur përdoruesi është në krye, te butoni që sapo preku. */}
+      <div className="sticky bottom-2 z-10">
+        <FoodToastBar toast={toast} onClear={clear} />
+      </div>
     </div>
+  )
+}
+
+function AllCard({ day, meals, asYesterday, busy, onPlan, onYesterday }: { day: NutritionDay; meals: MealSlot[]; asYesterday: MealSlot[]; busy: boolean; onPlan: () => void; onYesterday: () => void }) {
+  const i18n = useI18n()
+  const { t } = i18n
+  const names = (list: MealSlot[]) => list.map((meal) => mealName(t, meal.meal, day.meals)).join(', ')
+  const kcal = meals.reduce((sum, meal) => sum + meal.templateTotals.kcal, 0)
+  return (
+    <section aria-label={t('closeday.all')} className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-3.5')}>
+      <p className="text-[15px] leading-[1.45] tabular-nums">{t('closeday.allText', { meals: names(meals), kcal: kcalText(i18n, kcal) })}</p>
+      <div className={cn('grid gap-2', asYesterday.length > 0 && 'grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]')}>
+        <Button variant="primary" size="lg" className="px-3" disabled={busy} onClick={onPlan}>
+          {t('closeday.all')}
+        </Button>
+        {asYesterday.length > 0 ? (
+          <Button variant="secondary" ground="card" size="lg" className="px-3 text-lg" disabled={busy} onClick={onYesterday}>
+            {t('closeday.allYesterday')}
+          </Button>
+        ) : null}
+      </div>
+      {asYesterday.length > 0 && asYesterday.length < meals.length ? <p className="type-caption text-muted-foreground">{t('closeday.yesterdayOnly', { meals: names(asYesterday) })}</p> : null}
+    </section>
   )
 }
 
@@ -130,7 +196,7 @@ function MealCard({ day, meal, hasYesterday }: { day: NutritionDay; meal: MealSl
     <li className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-lg p-3.5')}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="type-title">{name}</h2>
-        <span className={cn('shrink-0 text-sm leading-5 font-semibold tabular-nums', closed(meal) ? 'text-foreground' : 'text-muted-foreground')}>{state}</span>
+        <span className={cn('shrink-0 text-sm leading-5 font-semibold tabular-nums', isClosedMeal(meal) ? 'text-foreground' : 'text-muted-foreground')}>{state}</span>
       </div>
       <p className="truncate text-sm leading-5 text-muted-foreground">
         {meal.status === 'done' ? meal.entries.map((entry) => foodName(t, entry)).join(', ') : plan || t('foodday.close.noPlan')}

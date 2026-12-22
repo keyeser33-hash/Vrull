@@ -21,7 +21,7 @@ import { useStrengths, useSuggestionPending } from './readiness-suggestion-state
 import { strengthLine } from './readiness-suggestion-text'
 import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
-import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, skipWorkout, type TrainingSnapshot } from '@/data/training'
+import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { restartBlock } from '@/program/engine'
@@ -122,10 +122,8 @@ export function TodayPage() {
       {/* Vala e gatishmërisë (V50): secili vend ka skedarin e vet. */}
       <DayLine view={view} />
       <ReadinessSuggestion view={view} />
-      <UpdateNotice />
-      <AutoClosedNotice />
       {back ? null : <MissedDayCard view={view} />}
-      <WeeklyCheckCard date={view.date} />
+      {view.mode === 'done' || view.mode === 'completed' ? <DoneTodayRow view={view} /> : null}
       {view.mode === 'none' ? (
         <NoProgramme />
       ) : view.mode === 'completed' ? (
@@ -141,6 +139,10 @@ export function TodayPage() {
           {view.mode === 'session' || view.postponed ? null : <SkipWorkout />}
         </>
       )}
+      {/* Njoftimet dhe kontrolli javor pas stërvitjes (V175a), që "Fillo stërvitjen" të mbetet pa lëvizur faqen (V143). */}
+      <WeeklyCheckCard date={view.date} />
+      <AutoClosedNotice />
+      <UpdateNotice />
       {/* Kardio (V112) nuk varet nga programi: edhe pa program ose pas tij. */}
       <TodayCardio view={view} />
       <TodaySteps view={view} />
@@ -290,7 +292,7 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
 
   return (
     <>
-      <section aria-labelledby="today-back" className={cn(surfaceClass, 'relative flex shrink-0 flex-col gap-3 overflow-hidden rounded-xl p-4')}>
+      <section id="sot-workout" aria-labelledby="today-back" className={cn(surfaceClass, 'relative flex shrink-0 flex-col gap-3 overflow-hidden rounded-xl p-4')}>
         <h2 id="today-back" className="type-display-m">
           {t('today.back.title')}
         </h2>
@@ -337,6 +339,43 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
   )
 }
 
+// Drejtimi A (05.12.2026): stërvitja si kartë, jo si rresht pa sfond, që të duket si gjëja kryesore e ditës.
+const ROW_CLASS = cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')
+
+function WorkoutRowBody({ caption, title, detail, done }: { caption: string; title: string; detail: string; done?: boolean }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="type-caption text-muted-foreground tabular-nums">{caption}</span>
+        <span className="type-display-s">{title}</span>
+        <span className="type-caption text-muted-foreground tabular-nums">{detail}</span>
+      </span>
+      {done ? <Icon name="zgjedhur" size={20} className="shrink-0 text-muted-foreground" /> : null}
+      <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
+    </>
+  )
+}
+
+/** "E bërë sot" (V175b): seanca e fundit e mbyllur e sotme, me dy seanca e fundit; hap mbylljen e saj. */
+function DoneTodayRow({ view }: { view: TodayView }) {
+  const { t } = useI18n()
+  const id = view.week.find((day) => day.today)?.sessionId ?? null
+  const summary = useLocalQuery(async () => (id ? sessionSummary(store, id) : null), [id])
+  if (!summary) return null
+  // Pa kohëzgjatje të matur (V74) vetëm setet.
+  const minutes = summary.durationSeconds === null ? null : t('comeback.doneMinutes', { minutes: Math.max(1, Math.round(summary.durationSeconds / 60)) })
+  return (
+    <Link to={`/seanca/mbyllja/${summary.id}`} className={ROW_CLASS}>
+      <WorkoutRowBody
+        done
+        caption={t('comeback.done')}
+        title={programDayName(t, summary.dayName) || t('term.workout')}
+        detail={[minutes, t('comeback.doneSets', { count: summary.workSets })].filter(Boolean).join(' · ')}
+      />
+    </Link>
+  )
+}
+
 /**
  * Ditë pushimi ose stërvitja e sotme u bë (bordet "Sot · Pushim", "Sot · Diela"): stërvitja e radhës si rresht me datën,
  * emrin dhe ushtrimet; prekja hap fletën e ditës së saj (vetëm për t'u parë).
@@ -361,21 +400,17 @@ function NextWorkoutRow({ view }: { view: TodayView }) {
     .filter(Boolean)
     .join(' · ')
   const body = (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="type-caption text-muted-foreground tabular-nums">{capitalize(line)}</span>
-        <span className="type-display-s">{programDayName(t, plan.dayName)}</span>
-        <span className="type-caption text-muted-foreground tabular-nums">
-          {pending > 0
-            ? [workout.first ? t('today.repsRange', { reps: repsText(workout.first.target) }) : null, t('today.weightsWaiting', { count: pending })].filter(Boolean).join(' · ')
-            : `${t('today.exercises', { count: workout.exercises })} · ${t('today.minutes', { minutes: workout.minutes })}`}
-        </span>
-      </span>
-      <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
-    </>
+    <WorkoutRowBody
+      caption={capitalize(line)}
+      title={programDayName(t, plan.dayName)}
+      detail={
+        pending > 0
+          ? [workout.first ? t('today.repsRange', { reps: repsText(workout.first.target) }) : null, t('today.weightsWaiting', { count: pending })].filter(Boolean).join(' · ')
+          : `${t('today.exercises', { count: workout.exercises })} · ${t('today.minutes', { minutes: workout.minutes })}`
+      }
+    />
   )
-  // Drejtimi A (05.12.2026): stërvitja e radhës si kartë, jo si rresht pa sfond, që të duket si gjëja kryesore e ditës.
-  const className = cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')
+  const className = ROW_CLASS
   // Peshat e reja pret vendimin (bordi "Sot · e diel"): i gjithë rreshti hap peshat e javës.
   if (pending > 0) {
     return (

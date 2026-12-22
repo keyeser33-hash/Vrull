@@ -98,7 +98,7 @@ const tableText = (name?: string) =>
 
 /** Ruan çdo set dhe segment me vlerat e propozuara, dhe kapërcen pushimet, deri te "Kontrollo setet". */
 async function logEverySet(user: ReturnType<typeof userEvent.setup>) {
-  const saveName = /^(Ruaj setin|Ruaj segmentin|Log set|Log segment)$/
+  const saveName = /^(Ruaj setin|Ruaj segmentin|Log set|Log segment)( \d+)?( · .*)?$/
   let saved = 0
   for (let guard = 0; guard < 150; guard++) {
     // Ekrani i radhës: mbyllja, pushimi (Kapërce) ose një set që pret ruajtjen. Butoni kërkohet
@@ -187,7 +187,7 @@ describe('seanca (V2-E1-07)', () => {
     expect(table()[0]).toHaveTextContent('rekord')
     expect(table()[1]).toHaveTextContent('tani')
     expect(screen.queryByRole('button', { name: 'Ruaj setin' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ruaj setin 2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Ruaj setin 2 · / })).toBeInTheDocument()
     // "Mbyll" e heq banderolën; pushimi vazhdon.
     await user.click(screen.getByRole('button', { name: 'Mbyll njoftimin e rekordit' }))
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
@@ -394,11 +394,11 @@ describe('seanca (V2-E1-07)', () => {
     // Seti 4 me rest-pause: 15 s pushim, pastaj segmenti në të njëjtin set.
     expect(await screen.findByText('nga 0:15')).toBeInTheDocument()
     expect(await screen.findByText('Seti 4 · rest-pause')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ruaj segmentin' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Ruaj segmentin( · |$)/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Kapërce' }))
     expect(await screen.findByText('Seti 4 nga 4 · rest-pause, deri në dështim')).toBeInTheDocument()
     expect(await setGroup('Seti 4: 62,5 kg, 4 përsëritje')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ruaj segmentin' }))
+    await user.click(screen.getByRole('button', { name: /^Ruaj segmentin( · |$)/ }))
     expect(await screen.findByText('Segmenti i setit 4 u ruajt · 62,5 × 12 + 4')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Kapërce' }))
 
@@ -540,7 +540,7 @@ describe('seanca (V2-E1-07)', () => {
     }
     expect(await screen.findByText('Seti 4 nga 4 · drop set, ul peshën dhe vazhdo')).toBeInTheDocument()
     expect(await setGroup('Seti 4: 50 kg, 2 përsëritje')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ruaj segmentin' }))
+    await user.click(screen.getByRole('button', { name: /^Ruaj segmentin( · |$)/ }))
     await logEverySet(user)
     await user.click(screen.getByRole('button', { name: 'Mbyll stërvitjen' }))
     expect(await screen.findByText(/Stërvitja jote e/)).toBeInTheDocument()
@@ -588,7 +588,7 @@ describe('seanca (V2-E1-07)', () => {
     expect(screen.getByRole('button', { name: 'Set 1: 62.5\u00A0kg × 12, personal best. Tap to edit' })).toBeInTheDocument()
     expect(screen.getByText('Next · set 2 of 4')).toBeInTheDocument()
     expect(screen.getByText('Tap a set to edit it')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Log set 2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Log set 2 · / })).toBeInTheDocument()
     expect(screen.getByRole('timer')).toHaveAccessibleName(/^Rest: 1 minute (30|29|28) seconds left of 1 minute 30 seconds$/)
     expect(screen.getByRole('button', { name: 'Take 15 seconds off the rest' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Skip' }))
@@ -862,10 +862,10 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     await new Promise((resolve) => setTimeout(resolve, 500))
     await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
     // Prekja e dytë bie te "Ruaj setin 2" në të njëjtin vend: nuk ruan.
-    await user.click(screen.getByRole('button', { name: 'Ruaj setin 2' }))
+    await user.click(screen.getByRole('button', { name: /^Ruaj setin 2 · / }))
     expect(screen.getByText('Seti 1 u ruajt · 62,5 × 12')).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 500))
-    await user.click(screen.getByRole('button', { name: 'Ruaj setin 2' }))
+    await user.click(screen.getByRole('button', { name: /^Ruaj setin 2 · / }))
     expect(screen.getByText('Seti 2 u ruajt · 62,5 × 12')).toBeInTheDocument()
     expect(screen.getByText('Pastaj · seti 3 nga 4')).toBeInTheDocument()
     expect(screen.getByRole('timer')).toHaveAccessibleName(/nga 1 minutë e 30 sekonda$/)
@@ -878,7 +878,7 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     )
   })
 
-  it('"A e dije?" te pushimi (§0.3e): fakti i ushtrimit aktual poshtë kohëmatësit dhe mbi "Ruaj setin 2"; "×" e mbyll për sot', async () => {
+  it('"A e dije?" te pushimi (§0.3e, V170): fakti i ushtrimit aktual i fundit, pas tabelës së setit që vjen; "×" e mbyll për sot', async () => {
     await atPhaseOneWeekTwo()
     const user = userEvent.setup()
     await renderApp()
@@ -887,9 +887,10 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     const card = await screen.findByRole('region', { name: 'A e dije?' })
     expect(within(card).getByText('Bench Press')).toBeInTheDocument()
     expect(within(card).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Mbyll për sot', 'Më shumë'])
-    // Radha në faqe: kohëmatësi, karta, pastaj "Ruaj setin 2" në fund (jashtë kartës, pa e mbuluar).
+    // Radha në faqe: kohëmatësi, tabela e setit që vjen, karta, pastaj "Ruaj setin 2" në fund (jashtë kartës).
+    expect(screen.getByRole('region', { name: 'Setet e ushtrimit' }).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const timer = screen.getByRole('timer')
-    const save = screen.getByRole('button', { name: 'Ruaj setin 2' })
+    const save = screen.getByRole('button', { name: /^Ruaj setin 2 · / })
     expect(timer.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(card.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(card.contains(save)).toBe(false)
@@ -909,7 +910,7 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
     // Rest-pause: 15 s, pastaj segmenti nga pushimi me "Ruaj segmentin".
     expect(screen.getByText('Seti 4 · rest-pause')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ruaj segmentin' }))
+    await user.click(screen.getByRole('button', { name: /^Ruaj segmentin( · |$)/ }))
     expect(screen.getByText('Segmenti i setit 4 u ruajt · 62,5 × 10 + 3')).toBeInTheDocument()
 
     // Pushimi para Incline Bench Press (pa histori): karta e ushtrimit të ri, pa tabelë.
@@ -920,7 +921,7 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     expect(within(card).getByText('Poshtë 2 s · lart 1 s')).toBeInTheDocument()
     expect(within(card).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Shpina fort te jastëku', '2Tërhiq shpatullat pas', '3Ule shufrën drejt gjoksit të sipërm'])
     expect(screen.queryByRole('region', { name: 'Setet e ushtrimit' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ruaj setin 1' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ruaj setin 1/ })).not.toBeInTheDocument()
     const [set4] = (await data.store.where('set_logs', 'session_id', sessionId)).filter((row) => row.set_number === 4)
     await waitFor(async () => expect((await data.store.get('set_logs', set4.id))?.segments).toEqual([{ weight_kg: 62.5, reps: 3 }]))
   })
@@ -961,10 +962,200 @@ describe('seanca e re në ditë të lodhur (V50, V58)', () => {
     for (let rep = 0; rep < 3; rep++) await user.click(screen.getByRole('button', { name: 'Rrit përsëritjet' }))
     await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
     // Pushimi: "Ruaj setin 2" i vetmi; "Zhbëj" është tekst prushi (rërë), jo buton i mbushur.
-    expect(filled()).toEqual(['Ruaj setin 2'])
+    expect(filled()).toEqual(['Ruaj setin 2 · 62,5\u00A0kg × 12'])
     expect(screen.getByRole('button', { name: 'Zhbëj setin 1' })).toHaveClass('text-ember-text')
     // Rekordi në ditë të lodhur: dridhja e lehtë (`recordPulse` e kthen te `savePulse`), banderola mbetet.
     expect(pulses.record).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('status')).toHaveTextContent('Rekord i ri')
+  })
+})
+
+describe('seti nga pushimi me përsëritjet e vërteta (V170)', () => {
+  beforeEach(reset)
+  afterEach(() => language.set('sq'))
+
+  const numbers = (name = 'Ose ruaj me') => within(screen.getByRole('group', { name })).getAllByRole('button')
+  const benchSets = async (sessionId: string, slotId: string) =>
+    (await data.store.where('set_logs', 'session_id', sessionId)).filter((row) => row.slot_id === slotId).sort((a, b) => Number(a.set_number) - Number(b.set_number))
+
+  /** Seti 1 me 12 përsëritje dhe pushimi i tij. */
+  async function atRest() {
+    const at = await atPhaseOneWeekTwo()
+    const user = userEvent.setup()
+    await renderApp()
+    for (let rep = 0; rep < 3; rep++) await user.click(await screen.findByRole('button', { name: 'Rrit përsëritjet' }))
+    await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
+    await screen.findByRole('timer')
+    return { ...at, user }
+  }
+
+  it('butoni thotë peshën dhe përsëritjet, katër numrat ruajnë atë numër me "Zhbëj"', async () => {
+    const { user, bench, sessionId } = await atRest()
+    expect(screen.getByRole('button', { name: /^Ruaj setin 2 · / })).toHaveAccessibleName('Ruaj setin 2 · 62,5\u00A0kg × 12')
+    expect(numbers().map((button) => button.textContent)).toEqual(['10', '11', '13', '14'])
+    expect(numbers()[0]).toHaveAccessibleName('Ruaj setin 2 me 62,5\u00A0kg × 10')
+
+    await user.click(numbers()[0])
+    await waitFor(async () => expect((await benchSets(sessionId, bench.slotId)).map((row) => [row.set_number, row.weight_kg, row.reps])).toEqual([[1, 62.5, 12], [2, 62.5, 10]]))
+    expect(screen.getByText('Seti 2 u ruajt · 62,5 × 10')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zhbëj setin 2' })).toBeInTheDocument()
+    // Seti tjetër propozon atë që u bë.
+    expect(screen.getByRole('button', { name: /^Ruaj setin 3 · / })).toHaveAccessibleName('Ruaj setin 3 · 62,5\u00A0kg × 10')
+  })
+
+  it('prekja e dytë menjëherë te numrat nuk ruan setin tjetër', async () => {
+    const { user, bench, sessionId } = await atRest()
+    SESSION_TIMING.tapGuardMs = 10_000
+    await user.click(numbers()[0])
+    expect((await benchSets(sessionId, bench.slotId)).length).toBe(1)
+    SESSION_TIMING.tapGuardMs = 0
+  })
+
+  it('segmenti ka butonin dhe numrat e vet', async () => {
+    const { bench, sessionId } = await atPhaseOneWeekTwo()
+    const { saveSet } = await import('@/data/training')
+    for (const setNumber of [1, 2, 3]) await saveSet(data.store, { sessionId, slot: bench, setNumber, weightKg: 60, reps: 9 })
+    const user = userEvent.setup()
+    await renderApp()
+    await user.click(await screen.findByRole('button', { name: 'Ruaj setin' }))
+    expect(await screen.findByRole('button', { name: /^Ruaj segmentin · / })).toHaveAccessibleName(/^Ruaj segmentin · 60\u00A0kg × 3$/)
+    expect(numbers()[0]).toHaveAccessibleName('Ruaj segmentin me 60\u00A0kg × 1')
+    await user.click(numbers()[0])
+    await waitFor(async () => expect((await benchSets(sessionId, bench.slotId))[3].segments).toEqual([{ weight_kg: 60, reps: 1 }]))
+  })
+
+  it('ushtrimi me kohë s\'ka numra, dhe butoni mbetet pa vlerë', async () => {
+    const { skipWorkout, startWorkout, trainingSnapshot } = await import('@/data/training')
+    let found = false
+    for (let day = 0; day < 8 && !found; day++) {
+      const snapshot = (await trainingSnapshot(data.store))!
+      found = snapshot.plan.slots.some((slot) => snapshot.exercises[slot.exerciseId].name === 'Plank')
+      if (!found) await skipWorkout(data.store)
+    }
+    await startWorkout(data.store)
+    const user = userEvent.setup()
+    await renderApp()
+    await user.click(await screen.findByRole('button', { name: /^Ushtrimet e seancës/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Plank/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Plank' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
+    expect(await screen.findByRole('button', { name: 'Ruaj setin 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Ose ruaj me' })).not.toBeInTheDocument()
+  })
+
+  it('anglisht: butoni dhe numrat', async () => {
+    language.set('en')
+    await atPhaseOneWeekTwo()
+    const user = userEvent.setup()
+    await renderApp()
+    await user.click(await screen.findByRole('button', { name: 'Log set' }))
+    expect(await screen.findByRole('button', { name: /^Log set 2 · / })).toHaveAccessibleName('Log set 2 · 62.5\u00A0kg × 9')
+    expect(numbers('Or log with').map((button) => button.textContent)).toEqual(['7', '8', '10', '11'])
+    expect(numbers('Or log with')[1]).toHaveAccessibleName('Log set 2 with 62.5\u00A0kg × 8')
+  })
+})
+
+describe('referenca me emrin e saj (V169a)', () => {
+  beforeEach(reset)
+  afterEach(() => language.set('sq'))
+
+  /** Faza 2 · Java 1: seti i Fazës 1 · Java 1 është referenca e fazës së kaluar. */
+  async function atPhaseTwo() {
+    const { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } = await import('@/data/training')
+    for (let day = 0; day < 4; day++) await skipWorkout(data.store)
+    const first = await startWorkout(data.store)
+    const [bench] = (await trainingSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId: first, slot: bench, setNumber: 1, weightKg: 60, reps: 13 })
+    await finishWorkout(data.store, first)
+    for (let day = 0; day < 60 && (await trainingSnapshot(data.store))!.label !== 'Faza 2 · Java 1'; day++) await skipWorkout(data.store)
+    await startWorkout(data.store)
+  }
+
+  it('rreshti, kolona e tabelës dhe emri për lexuesin e ekranit thonë javën; anglisht po ashtu', async () => {
+    await atPhaseTwo()
+    await renderApp()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
+    expect(within(table()[0]).getByText(/^Faza 1 · Java 1 · /)).toHaveTextContent('Faza 1 · Java 1 · 60 × 13')
+    const column = within(screen.getByRole('region', { name: 'Setet e ushtrimit' })).getByText('Faza 1 · Java 1')
+    expect(column).toHaveClass('truncate')
+    expect(screen.queryByText('Herën e kaluar')).not.toBeInTheDocument()
+    // Rreshti i rekordit del kur pesha e lejon pragun brenda intervalit.
+    const user = userEvent.setup()
+    for (let step = 0; step < 4; step++) await user.click(screen.getByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    expect(rows('Faza 1 · Java 1 dhe pragu i rekordit')).toBeInTheDocument()
+
+    act(() => language.set('en'))
+    expect(await screen.findByRole('region', { name: 'Phase 1 · Week 1 and personal best' })).toBeInTheDocument()
+  })
+})
+
+describe('"Më vonë" dhe "Jo sot" (V171)', () => {
+  beforeEach(reset)
+  afterEach(() => language.set('sq'))
+
+  const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+  const openList = async (user: ReturnType<typeof userEvent.setup>, button: RegExp) => {
+    await user.click(await screen.findByRole('button', { name: button }))
+    return screen.findByRole('dialog')
+  }
+
+  it('"Më vonë" e çon në fund; "Jo sot" e heq dhe "Kthe" e sjell përsëri me setet', async () => {
+    const { bench } = await atPhaseOneWeekTwo()
+    const { trainingSnapshot } = await import('@/data/training')
+    const names = async () => {
+      const snapshot = (await trainingSnapshot(data.store))!
+      return snapshot.plan.slots.map((slot) => snapshot.exercises[slot.exerciseId].name)
+    }
+    const [first, second, third] = await names()
+    expect(first).toBe('Bench Press')
+    const user = userEvent.setup()
+    await renderApp()
+
+    let list = await openList(user, /^Ushtrimet e seancës/)
+    await user.click(within(list).getByRole('button', { name: 'Më vonë: Bench Press shkon në fund' }))
+    expect(await heading(second)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect((await names()).at(-1)).toBe('Bench Press')
+
+    list = await openList(user, /^Ushtrimet e seancës/)
+    await user.click(within(list).getByRole('button', { name: `Jo sot: hiq ${second} nga seanca` }))
+    expect(await heading(third)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Progresi i seancës' })).toHaveAttribute('aria-valuetext', expect.stringMatching(/^0 nga (2\d) sete$/))
+
+    list = await openList(user, /^Ushtrimet e seancës/)
+    const dropped = within(list).getByRole('region', { name: 'Jo sot' })
+    await user.click(within(dropped).getByRole('button', { name: `Kthe ${second} te seanca` }))
+    await waitFor(() => expect(within(list).queryByRole('region', { name: 'Jo sot' })).not.toBeInTheDocument())
+    expect((await names())[0]).toBe(second)
+    expect(await names()).toHaveLength(9)
+    expect(bench.sets).toBe(4)
+  })
+
+  it('kur "Jo sot" i heq të gjitha, vjen "Kontrollo setet", dhe "Kthehu te seanca" hap listën me "Kthe"', async () => {
+    const { sessionId } = await atPhaseOneWeekTwo()
+    const { trainingSnapshot } = await import('@/data/training')
+    const { dropToday } = await import('@/data/session-order')
+    const { workoutKey } = await import('@/data/lighter-day')
+    const snapshot = (await trainingSnapshot(data.store))!
+    for (const slot of snapshot.plan.slots) await dropToday(data.store, { sessionId, workout: workoutKey(snapshot.pointer), slotId: slot.slotId })
+    const user = userEvent.setup()
+    await renderApp()
+    expect(await heading('Kontrollo setet')).toBeInTheDocument()
+    expect(screen.queryByText(/mbeten/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Kthehu te seanca' }))
+    expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Kthe Bench Press te seanca' })).toBeInTheDocument()
+  })
+
+  it('anglisht: "Later" dhe "Not today"', async () => {
+    language.set('en')
+    await atPhaseOneWeekTwo()
+    const user = userEvent.setup()
+    await renderApp()
+    const list = await openList(user, /^Session exercises/)
+    expect(within(list).getByRole('button', { name: 'Later: Bench Press goes to the end' })).toHaveTextContent('Later')
+    expect(within(list).getByRole('button', { name: 'Change exercise' })).toHaveTextContent('Change')
+    await user.click(within(list).getByRole('button', { name: 'Not today: remove Bench Press from the session' }))
+    const again = await openList(user, /^Session exercises/)
+    expect(await within(again).findByRole('button', { name: 'Bring Bench Press back to the session' })).toHaveTextContent('Bring back')
   })
 })

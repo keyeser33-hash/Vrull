@@ -66,6 +66,7 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
   const rows = weekWeights({
     program: loaded.engine,
     week: target,
+    run,
     history: proposalHistory,
     weekStartedAt: weekStarts[0] ?? null,
     now: store.now(),
@@ -133,6 +134,7 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
         sets: slot.sets,
         target: slot.target,
         previousKg: lastWeight(history, exerciseId),
+        sameRange: true,
         proposal,
         decision: null,
         weightKg: proposal.weightKg,

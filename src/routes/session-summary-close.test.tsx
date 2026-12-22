@@ -150,4 +150,24 @@ describe('mbyllja e stërvitjes · numri dhe volumi', () => {
     expect(await screen.findByText('+200 kg since last time')).toBeInTheDocument()
     expect(counter).toBeGreaterThan(0)
   })
+
+  it('volumi krahasohet me të njëjtin plan dhe e quan javën (V169b), në të dyja gjuhët', async () => {
+    const blocks = (await data.store.where('program_blocks', 'program_id', String(base!.program_id))).sort((a, b) => Number(a.position) - Number(b.position))
+    const at = (phase: number, week: number) => ({ block_id: blocks[phase].id, week })
+    await closed(23, [{ weight: 50, reps: 10 }], at(1, 1))
+
+    // Intervali i javës 2 s'është bërë kurrë: pa minus, por dita ka histori.
+    await renderSummary(await closed(24, [{ weight: 30, reps: 10 }], at(1, 2)))
+    expect(await screen.findByText('Hera e parë me këto përsëritje')).toBeInTheDocument()
+    cleanup()
+
+    const third = await closed(25, [{ weight: 60, reps: 10 }], at(2, 1))
+    await renderSummary(third)
+    expect(await screen.findByText('+100 kg nga Faza 1 · Java 1')).toBeInTheDocument()
+    cleanup()
+
+    await act(() => language.set('en'))
+    await renderSummary(third)
+    expect(await screen.findByText('+100 kg on Phase 1 · Week 1')).toBeInTheDocument()
+  })
 })

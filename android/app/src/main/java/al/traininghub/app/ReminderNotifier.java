@@ -264,7 +264,7 @@ final class ReminderNotifier {
         extras.putBoolean(EXTRA_DONE, true);
         builder.addExtras(extras);
         // Vetëm regjistrimet kthehen mbrapsht; "Po"/"Jo" ndryshohen te app-i.
-        if ("ate".equals(action) || "took".equals(action) || "drank".equals(action)) {
+        if ("ate".equals(action) || "took".equals(action) || "drank".equals(action) || "plan".equals(action)) {
             builder.addAction(0, item.optString("undo"), undoIntent(context, id, uid));
         }
         return builder.build();

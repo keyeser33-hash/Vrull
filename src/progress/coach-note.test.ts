@@ -107,6 +107,26 @@ describe('përparimi i seancës kundrejt herës së kaluar', () => {
   })
 })
 
+describe('krahasimi vetëm me të njëjtin interval (V169c)', () => {
+  // Intervali sipas seancës: "a" dhe "c" janë 12–15, "b" 9–11.
+  const rangeOf = (set: HistorySet) => (set.sessionId === 'b' ? '9-11' : '12-15')
+
+  it('12–15 → 9–11 pa rritje të e1RM-së: pa rresht, jo "Sot më lehtë"', () => {
+    const history = [...session('a', '2026-12-07', [['squat', 60, 13]]), ...session('b', '2026-12-14', [['squat', 55, 11]])]
+    expect(sessionProgress(history, 'b', rangeOf)).toBeNull()
+  })
+
+  it('12–15 → 9–11 me e1RM më të lartë: vetëm e1RM-ja, jo pesha', () => {
+    const history = [...session('a', '2026-12-07', [['squat', 60, 10]]), ...session('b', '2026-12-14', [['squat', 65, 10]])]
+    expect(sessionProgress(history, 'b', rangeOf)).toMatchObject({ kind: 'e1rm', exerciseId: 'squat' })
+  })
+
+  it('pesha krahasohet me seancën me të njëjtin interval, me emrin e javës së saj', () => {
+    const history = [...session('a', '2026-12-01', [['squat', 60, 13]]), ...session('b', '2026-12-07', [['squat', 70, 10]]), ...session('c', '2026-12-14', [['squat', 62.5, 13]])]
+    expect(sessionProgress(history, 'c', rangeOf)).toEqual({ kind: 'weight', exerciseId: 'squat', deltaKg: 2.5, reference: { blockName: 'Faza 1', blockWeeks: 4, week: 1, run: 1 } })
+  })
+})
+
 const PROGRAM: Program = {
   id: 'p',
   blocks: [

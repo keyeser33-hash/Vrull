@@ -21,7 +21,7 @@ import type { StrengthRow, VolumeRow } from '@/progress/strength'
 import { METRICS, type Metric, metricByKey, movingAverage } from '@/progress/metrics'
 import { cn } from '@/lib/cn'
 import { weekNow } from '@/data/week-now'
-import { weekSummary } from '@/data/weekly-goals'
+import { weekGoalsView, weekSummary } from '@/data/weekly-goals'
 import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { summaryTitle, weekRangeText } from './week-format'
@@ -167,7 +167,9 @@ function WeekLink() {
   const [now] = useState(() => new Date())
   const monday = weekCardMonday(now) ?? shiftDate(mondayOf(localDate(now)), -7)
   const summary = useLocalQuery(() => weekSummary(store, monday), [monday])
-  if (!summary) return null
+  // Vargu nga i njëjti burim si karta e mikut (V175e), jo nga java që përmbledh karta.
+  const current = useLocalQuery(() => weekGoalsView(store), [])
+  if (!summary || !current) return null
   const { goals } = summary
   const short = (goal: typeof goals.food) => (goal ? `${goal.counted}/${goal.met ? 7 : goal.goal}` : '–')
   const training = summary.spare ? `${goals.training.done}+1` : `${goals.training.done}/${goals.training.target}`
@@ -186,7 +188,7 @@ function WeekLink() {
           <span>{t('progress.week.water', { value: short(goals.water) })}</span>
         </span>
         <span className="text-sm tabular-nums">
-          {t('progress.week.streak', { count: summary.streak })} · {t('week.summary.records.count', { count: summary.training.records.count })}
+          {t('progress.week.streak', { count: current.streak })} · {t('week.summary.records.count', { count: summary.training.records.count })}
         </span>
       </span>
       <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
