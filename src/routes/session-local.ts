@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useLocation } from 'react-router'
 import type { SetRecord } from '@/data/training'
 
 // Setet e seancës para bazës (SPEC §0.3g, V58; docs/MESIMET.md: një prekje që duhet të duket menjëherë
@@ -48,12 +49,14 @@ export function settled(read: readonly SetRecord[], changes: readonly LocalChang
 
 /**
  * Një prekje e dytë që bie mbi butonin e ri në të njëjtin vend (pas "Ruaj setin" vjen "Ruaj setin 2" te
- * pushimi, ose "Ruaj segmentin") nuk ruan setin tjetër: butoni pranon prekje 450 ms pasi del.
+ * pushimi, ose "Ruaj segmentin") nuk ruan setin tjetër: butoni pranon prekje 450 ms pasi del. Njësoj kur një fletë
+ * mbyllet mbi të ("Përshtate", "Ruaj" i shënimit): fletët rrinë te adresa, prandaj roja nis përsëri kur ajo ndryshon.
  */
 export function useTapGuard() {
+  const { search } = useLocation()
   const shown = useRef(0)
   useEffect(() => {
     shown.current = performance.now()
-  }, [])
+  }, [search])
   return () => performance.now() - shown.current >= SESSION_TIMING.tapGuardMs
 }

@@ -853,6 +853,25 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('prekja e dytë mbi butonin e një flete që u mbyll nuk ruan setin poshtë saj', async () => {
+    const { sessionId } = await atPhaseOneWeekTwo()
+    SESSION_TIMING.tapGuardMs = 450
+    const user = userEvent.setup()
+    await renderApp()
+    const save = await screen.findByRole('button', { name: 'Ruaj setin' })
+    await user.click(screen.getByRole('button', { name: 'Shto shënim' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Shënimi yt' })
+    await user.type(within(sheet).getByRole('textbox'), 'Kapja e ngushtë')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(save)
+    expect((await data.store.where('set_logs', 'session_id', sessionId)).length).toBe(0)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
+    await waitFor(async () => expect((await data.store.where('set_logs', 'session_id', sessionId)).length).toBe(1))
+  })
+
   it('"Ruaj setin 2" te pushimi ruan setin me vlerat e propozuara dhe nis pushimin e ri; prekja e dytë menjëherë nuk ruan', async () => {
     const { sessionId } = await atPhaseOneWeekTwo()
     SESSION_TIMING.tapGuardMs = 450

@@ -117,7 +117,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
               />
             ) : null}
           </div>
-          {summary.load ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
+          {summary.load && !summary.load.adapted ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
 
           {/* Stërvitja që mbylli fazën ose programin (V184): pasqyra e saj, një herë, këtu. */}
           {stage ? <StageClosed stage={stage} /> : null}

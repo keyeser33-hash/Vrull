@@ -3,7 +3,7 @@ import type { LibraryExercise } from '@/program/library'
 import { planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import { lighterDay, workoutKey } from './lighter-day'
-import { type AdaptChange, lightFor, rememberAvoid, rememberedAvoid, type SessionAdapt, sessionAdapt, writeAdapt } from './session-adapt'
+import { type AdaptChange, lightFor, rememberAvoid, rememberedAvoid, type SessionAdapt, sessionAdapt, withoutAdapt, writeAdapt } from './session-adapt'
 import { type SessionOrder, sessionOrder, writeOrder } from './session-order'
 import { storedSwaps, swapsFrom, writeSwaps } from './session-swap'
 import type { LocalStore } from './store'
@@ -23,6 +23,8 @@ export interface AdaptSource {
   slots: AdaptSlot[]
   exercises: Record<string, AdaptExercise & { id: string }>
   homeProfile: boolean
+  /** Ushtrimet e hequra me dorë ("Jo sot"). */
+  refused: string[]
   /** Përshtatja që vlen tani, ose null. */
   current: AdaptOptions | null
   /** Zgjedhja me të cilën hapet fleta: ajo që vlen, me kohën që ka mbetur, ose vendi që dhembte së fundi. */
@@ -51,22 +53,20 @@ async function readBase(store: LocalStore): Promise<Base | null> {
   const sets: SetRecord[] = session ? (await store.where('set_logs', 'session_id', session.id)).map(toSet) : []
   const done = setsBySlot(sets)
   const adapt = key ? await sessionAdapt(store, key) : null
-  const swaps = key ? await storedSwaps(store, key.sessionId, workout) : {}
-  const order = key ? await sessionOrder(store, key.sessionId, workout) : { later: [], dropped: [] }
+  const written = {
+    swaps: key ? await storedSwaps(store, key.sessionId, workout) : {},
+    order: key ? await sessionOrder(store, key.sessionId, workout) : { later: [], dropped: [] },
+  }
   const lighter = await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
   const current = adapt && chosen(adapt.options) ? adapt.options : null
   // Fleta pyet sa kohë ka MBETUR: 30 minutat e zgjedhura në fillim, pas 10 minutash punë, janë 20.
   let minutes = current?.minutes ?? null
   if (minutes !== null && done.size) {
-    const now = todayPlan(planned, exercises, { swaps: swapsFrom(swaps, { planned, sets }), lighter, adapt, order, done })
+    const now = todayPlan(planned, exercises, { swaps: swapsFrom(written.swaps, { planned, sets }), lighter, adapt, order: written.order, done })
     const left = workoutMinutes(now.slots.map((slot) => ({ ...slot, sets: Math.max(0, slot.sets - (done.get(slot.slotId) ?? 0)) })))
     minutes = left > 0 ? Math.min(minutes, left) : null
   }
-  for (const [slotId, change] of Object.entries(adapt?.slots ?? {})) {
-    // Vetëm ajo që shkroi përshtatja: një ndërrim i bërë me dorë pas saj ka një ushtrim tjetër dhe mbetet.
-    if (change.exerciseId !== null && swaps[slotId] === change.exerciseId) delete swaps[slotId]
-    if (change.dropped) order.dropped = order.dropped.filter((id) => id !== slotId)
-  }
+  const { swaps, order } = withoutAdapt(adapt, written.swaps, written.order)
   const today = todayPlan(planned, exercises, {
     // Një slot i nisur me ushtrimin e përshtatur e mban atë: njihet nga setet e tij.
     swaps: swapsFrom(swaps, { planned, sets }),
@@ -86,6 +86,7 @@ async function readBase(store: LocalStore): Promise<Base | null> {
       slots: today.slots.map((slot) => ({ ...slot, done: Math.min(slot.sets, done.get(slot.slotId) ?? 0) })),
       exercises,
       homeProfile: profile?.place === 'home',
+      refused: today.dropped.flatMap((slot) => exercises[slot.exerciseId]?.name ?? []),
       current,
       initial: current ? { ...current, minutes } : { ...NO_ADAPT, avoid },
     },
@@ -98,12 +99,12 @@ export async function adaptSource(store: LocalStore): Promise<AdaptSource | null
 }
 
 export const adaptFrom = (source: AdaptSource, library: LibraryExercise[], options: AdaptOptions): AdaptResult =>
-  adaptWorkout({ slots: source.slots, exercises: source.exercises, library, options, homeProfile: source.homeProfile })
+  adaptWorkout({ slots: source.slots, exercises: source.exercises, library, options, homeProfile: source.homeProfile, refused: source.refused })
 
 /** Një slot i nisur me ushtrimin e përshtatur e mban atë, me intervalin e lehtë me të cilin nisi. */
-function carried(base: Base, slot: AdaptSlot): Pick<AdaptChange, 'exerciseId' | 'light'> | null {
+function carried(base: Base, slot: AdaptSlot): Pick<AdaptChange, 'exerciseId' | 'light' | 'before'> | null {
   if (slot.done === 0 || base.adapt?.slots[slot.slotId]?.exerciseId !== slot.exerciseId) return null
-  return { exerciseId: slot.exerciseId, light: lightFor(base.adapt, slot.slotId, slot.exerciseId) }
+  return { exerciseId: slot.exerciseId, light: lightFor(base.adapt, slot), before: base.swaps[slot.slotId] ?? null }
 }
 
 async function write(store: LocalStore, base: Base, result: AdaptResult | null, options: AdaptOptions) {
@@ -118,11 +119,11 @@ async function write(store: LocalStore, base: Base, result: AdaptResult | null, 
     const kept = carried(base, slot)
     if (kept?.exerciseId) swaps[slot.slotId] = kept.exerciseId
     const next = today.get(slot.slotId)
-    const none: AdaptChange = { sets: null, exerciseId: null, light: null, dropped: false, ...kept }
+    const none: AdaptChange = { sets: null, exerciseId: null, before: null, light: null, dropped: false, ...kept }
     if (next?.swap) {
       const exerciseId = await exerciseFromLibrary(store, next.swap)
       swaps[slot.slotId] = exerciseId
-      changes[slot.slotId] = { sets: next.sets < slot.sets ? next.sets : null, exerciseId, light: next.light, dropped: false }
+      changes[slot.slotId] = { sets: next.sets < slot.sets ? next.sets : null, exerciseId, before: base.swaps[slot.slotId] ?? null, light: next.light, dropped: false }
     } else if (next && next.sets <= slot.done && next.sets < slot.sets) {
       dropped.push(slot.slotId)
       changes[slot.slotId] = { ...none, dropped: true }

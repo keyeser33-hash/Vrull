@@ -10,6 +10,7 @@ import { cn } from '@/lib/cn'
 import { type AdaptedSlot, type AdaptOptions, type AdaptPlace, type AdaptResult, lightTarget, needsPlace, NO_ADAPT, timeChoices } from '@/program/adapt'
 import { type Joint, JOINTS } from '@/program/joint-load'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
+import type { Target } from '@/program/types'
 import { adaptState } from './adapt-format'
 import { targetText } from './session-format'
 
@@ -116,7 +117,7 @@ export function AdaptSheet({ busy, action, onApply, onRestore, onClose }: SheetP
         </p>
       ) : (
         <p role="status" className="type-body">
-          {t('adapt.nothing')}
+          {t(source.slots.some((slot) => slot.done > 0) ? 'adapt.nothingLeft' : 'adapt.nothing')}
         </p>
       )}
       <Button
@@ -210,7 +211,7 @@ function Preview({ source, result, touched }: { source: AdaptSource; result: Ada
           <ul className="flex flex-col">
             {changed.map((slot) => (
               <li key={slot.slotId} className="border-t border-border py-2 first:border-t-0">
-                <ChangedRow slot={slot} from={name(slot)} libraryId={slot.swap?.id ?? source.exercises[slot.exerciseId]?.libraryId ?? null} />
+                <ChangedRow slot={slot} plan={source.slots.find((entry) => entry.slotId === slot.slotId)!.target} from={name(slot)} libraryId={slot.swap?.id ?? source.exercises[slot.exerciseId]?.libraryId ?? null} />
               </li>
             ))}
             {stopped.map((slot) => (
@@ -235,10 +236,11 @@ function Preview({ source, result, touched }: { source: AdaptSource; result: Ada
   )
 }
 
-function ChangedRow({ slot, from, libraryId }: { slot: AdaptedSlot; from: string; libraryId: string | null }) {
+function ChangedRow({ slot, plan, from, libraryId }: { slot: AdaptedSlot; plan: Target; from: string; libraryId: string | null }) {
   const texts = useI18n()
   const { t } = texts
-  const detail = [slot.swap ? t('adapt.swap', { exercise: from }) : null, slot.light ? targetText(lightTarget(slot.light), texts) : null].filter(Boolean).join(' · ')
+  const light = slot.light ? lightTarget(slot.light, plan) : null
+  const detail = [slot.swap ? t('adapt.swap', { exercise: from }) : null, light ? targetText(light, texts) : null].filter(Boolean).join(' · ')
   return (
     <div className="flex min-h-touch items-center gap-3">
       <ExercisePhoto libraryId={libraryId} size="square" ground="card" />

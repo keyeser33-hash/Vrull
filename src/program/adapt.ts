@@ -1,5 +1,5 @@
 import bundledPhotos from './exercise-photos.json'
-import { alternatives, HOME_EQUIPMENT, libraryTracking, primaryGroups } from './alternatives'
+import { alternatives, libraryTracking, primaryGroups } from './alternatives'
 import { normalName } from './exercise-catalog'
 import { type Joint, loadsAny } from './joint-load'
 import type { LibraryExercise } from './library'
@@ -72,7 +72,8 @@ const BENCH_DIPS = /bench dips/i
 function fits(exercise: { name: string; equipment: Equipment }, place: AdaptPlace): boolean {
   if (place === 'plan') return true
   if (NEEDS_BAR.test(exercise.name) && !BENCH_DIPS.test(exercise.name)) return false
-  return place === 'home' ? HOME_EQUIPMENT.includes(exercise.equipment) : exercise.equipment === 'bodyweight'
+  // Fleta thotë "dumbbell dhe një stol": brezat dhe kettlebell-i, që i ka vetëm dikush, nuk merren si të dhëna.
+  return exercise.equipment === 'bodyweight' || (place === 'home' && exercise.equipment === 'dumbbell')
 }
 
 // --- Zëvendësimet ---
@@ -82,13 +83,18 @@ function fits(exercise: { name: string; equipment: Equipment }, place: AdaptPlac
  * izolimet; aty hyjnë edhe ato që mbajnë punën kur një kyç dhemb (floor press, kapja neutrale). Lista e plotë e
  * bibliotekës ka 739 ushtrime dhe një renditje automatike jep variante të rralla.
  */
-const PICKS: Record<string, readonly string[]> = {
+const PICKS: Partial<Record<string, readonly string[]>> = {
   chest: ['Dumbbell_Bench_Press', 'Incline_Dumbbell_Press', 'Dumbbell_Flyes', 'Pushups', 'Incline_Dumbbell_Flyes', 'Push-Ups_With_Feet_Elevated', 'Push-Up_Wide', 'Incline_Push-Up', 'Dumbbell_Floor_Press'],
-  shoulders: ['Dumbbell_Shoulder_Press', 'Side_Lateral_Raise', 'Reverse_Flyes', 'Front_Two-Dumbbell_Raise', 'Face_Pull', 'Cable_Rear_Delt_Fly', 'External_Rotation_with_Cable', 'Push-Ups_With_Feet_Elevated', 'Pushups'],
+  // Supi ka tri pjesë me punë të ndryshme (`shoulderPart`): shtypja, anash, përpara dhe prapa.
+  shoulders: ['Dumbbell_Shoulder_Press', 'Side_Lateral_Raise', 'Reverse_Flyes', 'Face_Pull', 'Cable_Rear_Delt_Fly', 'External_Rotation_with_Cable', 'Push-Ups_With_Feet_Elevated', 'Pushups'],
+  'shoulders/side': ['Side_Lateral_Raise', 'Reverse_Flyes', 'Cable_Rear_Delt_Fly', 'External_Rotation_with_Cable'],
+  'shoulders/front': ['Front_Two-Dumbbell_Raise', 'Reverse_Flyes', 'Cable_Rear_Delt_Fly', 'External_Rotation_with_Cable'],
+  'shoulders/rear': ['Reverse_Flyes', 'Face_Pull', 'Cable_Rear_Delt_Fly', 'External_Rotation_with_Cable'],
   traps: ['Dumbbell_Shrug', 'Barbell_Shrug'],
-  lats: ['One-Arm_Dumbbell_Row', 'Seated_Cable_Rows', 'Close-Grip_Front_Lat_Pulldown', 'Straight-Arm_Pulldown', 'Dumbbell_Incline_Row', 'Bent_Over_Two-Dumbbell_Row', 'Bent-Arm_Dumbbell_Pullover', 'Straight-Arm_Dumbbell_Pullover', 'Hyperextensions_With_No_Hyperextension_Bench'],
-  'middle back': ['One-Arm_Dumbbell_Row', 'Seated_Cable_Rows', 'Dumbbell_Incline_Row', 'Bent_Over_Two-Dumbbell_Row', 'Leverage_High_Row', 'Hyperextensions_With_No_Hyperextension_Bench'],
-  'lower back': ['Hyperextensions_With_No_Hyperextension_Bench'],
+  lats: ['One-Arm_Dumbbell_Row', 'Seated_Cable_Rows', 'Close-Grip_Front_Lat_Pulldown', 'Straight-Arm_Pulldown', 'Dumbbell_Incline_Row', 'Bent_Over_Two-Dumbbell_Row', 'Bent-Arm_Dumbbell_Pullover', 'Straight-Arm_Dumbbell_Pullover'],
+  'middle back': ['One-Arm_Dumbbell_Row', 'Seated_Cable_Rows', 'Dumbbell_Incline_Row', 'Bent_Over_Two-Dumbbell_Row', 'Leverage_High_Row'],
+  // Zgjatja e mesit pa stol të posaçëm do një njeri që mban këmbët, ndaj nuk është këtu.
+  'lower back': ['Stiff-Legged_Dumbbell_Deadlift'],
   biceps: ['Dumbbell_Bicep_Curl', 'Hammer_Curls', 'Incline_Dumbbell_Curl', 'Concentration_Curls', 'Cable_Hammer_Curls_-_Rope_Attachment'],
   triceps: ['Standing_Dumbbell_Triceps_Extension', 'Lying_Dumbbell_Tricep_Extension', 'Tricep_Dumbbell_Kickback', 'Triceps_Pushdown', 'Bench_Dips', 'Push-Ups_-_Close_Triceps_Position', 'Triceps_Pushdown_-_Rope_Attachment'],
   forearms: ['Seated_Dumbbell_Palms-Up_Wrist_Curl', 'Seated_Dumbbell_Palms-Down_Wrist_Curl'],
@@ -97,6 +103,18 @@ const PICKS: Record<string, readonly string[]> = {
   glutes: ['Barbell_Hip_Thrust', 'Single_Leg_Glute_Bridge', 'Butt_Lift_Bridge', 'Glute_Kickback', 'One-Legged_Cable_Kickback'],
   calves: ['Standing_Calf_Raises', 'Seated_Calf_Raise', 'Standing_Dumbbell_Calf_Raise', 'Dumbbell_Seated_One-Leg_Calf_Raise'],
   abdominals: ['Crunches', 'Reverse_Crunch', 'Oblique_Crunches', 'Air_Bike', 'Alternate_Heel_Touchers', 'Dead_Bug', 'Pallof_Press'],
+}
+
+/** Pjesa e supit që punon ushtrimi, sipas emrit; shtypjet dhe çdo tjetër te lista e përgjithshme. */
+function shoulderPart(name: string): 'side' | 'front' | 'rear' | null {
+  if (/rear|reverse fl|face pull|pull apart|back flye|bent.?over.*(raise|lateral)/i.test(name)) return 'rear'
+  if (/front.*raise/i.test(name)) return 'front'
+  return /lateral|side.*raise|upright|deltoid raise|scaption/i.test(name) ? 'side' : null
+}
+
+function picksFor(exercise: AdaptExercise, group: string): readonly string[] | undefined {
+  const part = group === 'shoulders' ? shoulderPart(exercise.name) : null
+  return PICKS[part ? `shoulders/${part}` : group]
 }
 
 const PHOTOS = new Set<string>(bundledPhotos.ids)
@@ -116,9 +134,10 @@ function replacement(exercise: AdaptExercise, used: readonly Named[], input: { l
   const ids = new Set(used.map((item) => item.libraryId).filter((id): id is string => id !== null))
   const names = new Set(used.map((item) => normalName(item.name)))
   const suits = (item: LibraryExercise) => fits(item, place) && !loadsAny({ name: item.name, groups: item.primary }, avoid) && !ids.has(item.id) && !names.has(normalName(item.name))
-  const picked = (PICKS[group] ?? []).map((id) => library.find((item) => item.id === id)).find((item): item is LibraryExercise => item !== undefined && suits(item))
+  const picks = picksFor(exercise, group)
+  const picked = (picks ?? []).map((id) => library.find((item) => item.id === id)).find((item): item is LibraryExercise => item !== undefined && suits(item))
   if (picked) return picked
-  if (PICKS[group]) return null
+  if (picks) return null
   // Një grup pa listë (p.sh. abductors): vetëm ushtrime me foto në app, sipas renditjes së "Ndrysho ushtrimin".
   const others = alternatives({ library, current: exercise, exclude: [...used], place: place === 'plan' ? 'gym' : 'home', limit: library.length })
   return others.find((item) => PHOTOS.has(item.id) && suits(item)) ?? null
@@ -133,21 +152,26 @@ const LIGHT_BELOW = 12
 
 /**
  * Një ushtrim i ndërruar me pajisje më të lehtë, ose me një vend që dhemb, nuk bëhet me 3–5 përsëritje të rënda:
- * merr 10–20 (në shtëpi edhe më shumë, deri sa mundesh) ose 12–15 pa dështim. Recetat me % të 1RM-së nuk vlejnë
- * për një ushtrim tjetër. Null: intervali i planit mbetet.
+ * merr 10–20 (në shtëpi edhe më shumë, deri sa mundesh) ose 12–15. Recetat me % të 1RM-së nuk vlejnë për një
+ * ushtrim tjetër. Me një vend që dhemb vlen gjithmonë, edhe kur intervali i planit është i lehtë: ai mbetet, por pa
+ * dështim (`lighten`). Null: receta e planit mbetet.
  */
 function lightReason(target: Target, reason: LightReason): LightReason | null {
   if (target.kind === 'timed') return null
-  if (target.kind !== 'reps') return reason
+  if (reason === 'joint' || target.kind !== 'reps') return reason
   return target.max !== null && target.max < LIGHT_BELOW ? reason : null
 }
 
-export const lightTarget = (reason: LightReason): Target =>
-  reason === 'place' ? { kind: 'reps', min: 10, max: 20, beyond: true } : { kind: 'reps', min: 12, max: 15, beyond: false }
+/** Intervali i sotëm mbi atë të planit; një interval i lehtë i planit mbetet, pa "sa të mundesh" kur diçka dhemb. */
+export function lightTarget(reason: LightReason, plan: Target): Target {
+  if (reason === 'place') return { kind: 'reps', min: 10, max: 20, beyond: true }
+  if (plan.kind === 'reps' && plan.max !== null && plan.max >= LIGHT_BELOW) return { ...plan, beyond: false }
+  return { kind: 'reps', min: 12, max: 15, beyond: false }
+}
 
-/** Sloti me intervalin e lehtë: pa drop set ose rest-pause, që duan peshën e planit. */
+/** Sloti me intervalin e lehtë: pa drop set ose rest-pause, që duan peshën e planit dhe shkojnë në dështim. */
 export function lighten<S extends { target: Target; technique: Technique }>(slot: S, reason: LightReason): S {
-  return { ...slot, target: lightTarget(reason), technique: { type: 'none' } }
+  return { ...slot, target: lightTarget(reason, slot.target), technique: { type: 'none' } }
 }
 
 // --- Koha ---
@@ -177,8 +201,9 @@ function fitTime(slots: { sets: number; done: number; restSeconds: number; posit
   slots.forEach((slot, index) => {
     if (sets[index] === 0) return
     const place = places.get(slot.key)
-    const mates = place ? place.group.keys.map((key) => slots.findIndex((candidate) => candidate.key === key)) : [index]
-    if (mates[0] !== index && place) return
+    // Një anëtar i hequr (dhimbja, vendi) nuk e mban grupin: ata që mbeten shkurtohen si të tjerët.
+    const mates = place ? place.group.keys.map((key) => slots.findIndex((candidate) => candidate.key === key)).filter((mate) => sets[mate] > 0) : [index]
+    if (mates[0] !== index) return
     units.push({ indexes: mates, groups: [...new Set(mates.flatMap((mate) => slots[mate].groups.slice(0, 1)))] })
   })
   const alive = (unit: Unit) => unit.indexes.some((index) => sets[index] > 0)
@@ -232,9 +257,11 @@ export interface AdaptInput {
   options: AdaptOptions
   /** Përdoruesi stërvitet në shtëpi (`training_profile.place`). */
   homeProfile?: boolean
+  /** Emrat e ushtrimeve që përdoruesi i hoqi sot me dorë ("Jo sot"): nuk kthehen si zëvendësim. */
+  refused?: readonly string[]
 }
 
-export function adaptWorkout({ slots, exercises, library, options, homeProfile = false }: AdaptInput): AdaptResult {
+export function adaptWorkout({ slots, exercises, library, options, homeProfile = false, refused = [] }: AdaptInput): AdaptResult {
   const { place, avoid } = options
   const named = (exercise: AdaptExercise): Named => ({ name: exercise.name, libraryId: exercise.libraryId })
   const loads = (exercise: AdaptExercise) => loadsAny({ name: exercise.name, groups: primaryGroups(exercise, library) }, avoid)
@@ -244,10 +271,13 @@ export function adaptWorkout({ slots, exercises, library, options, homeProfile =
     return loads(exercise) ? 'joint' : fits(exercise, place) ? null : 'place'
   })
   // Ushtrimet e tjera të planit nuk dalin si zëvendësim; ai që del nga plani mund të dalë te një slot tjetër vetëm kur mbetet.
-  const used: Named[] = slots.flatMap((slot) => {
-    const exercise = exercises[slot.exerciseId]
-    return exercise ? [named(exercise)] : []
-  })
+  const used: Named[] = [
+    ...refused.map((name) => ({ name, libraryId: null })),
+    ...slots.flatMap((slot) => {
+      const exercise = exercises[slot.exerciseId]
+      return exercise ? [named(exercise)] : []
+    }),
+  ]
   const adapted: AdaptedSlot[] = slots.map((slot, index) => {
     const base = { slotId: slot.slotId, exerciseId: slot.exerciseId, planSets: slot.sets, swap: null, light: null }
     const reason = reasons[index]

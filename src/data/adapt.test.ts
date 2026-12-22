@@ -2,16 +2,22 @@ import type { AdaptOptions } from '@/program/adapt'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { adaptFrom, adaptSource, applyAdaptation, clearAdaptation } from './adapt'
 import { createDatabase } from './db'
-import { dropToday, restoreToday } from './session-order'
+import { startTemplate } from './program-start'
+import { restoreSlot } from './session-adapt'
+import { dropToday } from './session-order'
 import { createLocalStore, type LocalStore } from './store'
-import { ensureShortcutToSize, saveSet, startWorkout, swapExerciseToday, switchProgram, trainingSnapshot, type TrainingSnapshot } from './training'
-import { workoutWeights } from './week-weights'
+import { ensureShortcutToSize, finishWorkout, plannedWorkoutMinutes, replaceExerciseForBlock, saveSet, sessionSummary, skipWorkout, startWorkout, swapExerciseToday, switchProgram, trainingSnapshot, type TrainingSnapshot } from './training'
+import { weekWeightsView, workoutWeights } from './week-weights'
 import { workoutKey } from './lighter-day'
 import { workoutMinutes } from '@/program/week-plan'
 
 // "Përshtate për sot" (V181) mbi bazën: Shortcut to Size, java e parë, dita e parë (gjoks, triceps, bark, pulpa).
 
 const NOW = new Date(2026, 11, 22, 18, 0)
+let now = NOW
+beforeEach(() => {
+  now = NOW
+})
 const plan: AdaptOptions = { minutes: null, place: 'plan', avoid: [] }
 let library: LibraryExercise[]
 beforeAll(async () => {
@@ -19,7 +25,7 @@ beforeAll(async () => {
 })
 
 async function setup(start = true): Promise<LocalStore> {
-  const store = createLocalStore(createDatabase(`adapt-${crypto.randomUUID()}`), { userId: () => 'u', now: () => NOW })
+  const store = createLocalStore(createDatabase(`adapt-${crypto.randomUUID()}`), { userId: () => 'u', now: () => now })
   await switchProgram(store, (await ensureShortcutToSize(store)).id)
   if (start) await startWorkout(store)
   return store
@@ -152,8 +158,126 @@ describe('"Përshtate për sot" mbi bazën (V181)', () => {
     const full = (await trainingSnapshot(store))!
     await applyAdaptation(store, library, { ...plan, minutes: 20 })
     const [gone] = (await trainingSnapshot(store))!.dropped
-    await restoreToday(store, { sessionId: full.session!.id, workout: workoutKey(full.pointer), slotId: gone.slotId })
+    const at = { sessionId: full.session!.id, workout: workoutKey(full.pointer), slotId: gone.slotId }
+    await restoreSlot(store, at)
     expect((await trainingSnapshot(store))!.plan.slots.find((slot) => slot.slotId === gone.slotId)!.sets).toBe(full.plan.slots.find((slot) => slot.slotId === gone.slotId)!.sets)
+    // "Jo sot" me dorë pas kësaj është vendim i përdoruesit: kthimi i planit nuk e prek.
+    await dropToday(store, at)
+    await clearAdaptation(store)
+    expect((await trainingSnapshot(store))!.dropped.map((slot) => slot.slotId)).toEqual([gone.slotId])
+  })
+
+  it('një ndërrim me dorë që përshtatja e zëvendësoi kthehet bashkë me planin e plotë', async () => {
+    const store = await setup()
+    const snapshot = (await trainingSnapshot(store))!
+    const at = { sessionId: snapshot.session!.id, workout: workoutKey(snapshot.pointer) }
+    const [first] = snapshot.plan.slots
+    const chosen = await swapExerciseToday(store, { ...at, slotId: first.slotId, library: library.find((item) => item.id === 'Cable_Crossover')! })
+    const today = async () => (await trainingSnapshot(store))!.plan.slots[0].exerciseId
+    await applyAdaptation(store, library, { ...plan, place: 'home' })
+    expect(await today()).not.toBe(chosen)
+    // Një përshtatje tjetër nis nga ndërrimi me dorë, jo nga ushtrimi i programit.
+    await applyAdaptation(store, library, { ...plan, minutes: 45 })
+    expect(await today()).toBe(chosen)
+    await applyAdaptation(store, library, { ...plan, place: 'home' })
+    await clearAdaptation(store)
+    expect(await today()).toBe(chosen)
+  })
+
+  it('një seancë pa sete që rinis pas ditësh nuk e mban përshtatjen e asaj dite; ndërrimi me dorë mbetet', async () => {
+    const store = await setup()
+    const full = (await trainingSnapshot(store))!
+    const at = { sessionId: full.session!.id, workout: workoutKey(full.pointer) }
+    const chosen = await swapExerciseToday(store, { ...at, slotId: full.plan.slots[1].slotId, library: library.find((item) => item.id === 'Cable_Crossover')! })
+    await applyAdaptation(store, library, { ...plan, minutes: 20, place: 'none' })
+    // Brenda së njëjtës ditë "Vazhdo" e mban.
+    await startWorkout(store)
+    expect((await adaptSource(store))!.current).toMatchObject({ minutes: 20 })
+    now = new Date(2026, 11, 25, 18, 0)
+    expect(await startWorkout(store)).toBe(at.sessionId)
+    const after = (await trainingSnapshot(store))!
+    expect((await adaptSource(store))!.current).toBeNull()
+    expect(after.dropped).toEqual([])
+    expect(after.swaps).toEqual({ [full.plan.slots[1].slotId]: full.plan.slots[1].exerciseId })
+    expect(after.plan.slots[1].exerciseId).toBe(chosen)
+  })
+
+  it('ushtrimi i përshtatur që zgjidhet për gjithë fazën merr intervalin e planit', async () => {
+    const store = await setup()
+    await skipWorkout(store) // Java 0
+    for (let day = 0; day < 3; day++) await skipWorkout(store)
+    for (let day = 0; day < 12; day++) await skipWorkout(store) // Faza 1, java 4: 3–5
+    await startWorkout(store)
+    const full = (await trainingSnapshot(store))!
+    await applyAdaptation(store, library, { ...plan, place: 'home' })
+    const adapted = (await trainingSnapshot(store))!
+    expect(adapted.plan.slots[0].target).toMatchObject({ min: 10, max: 20 })
+    await replaceExerciseForBlock(store, { plan: full.plan, slotId: full.plan.slots[0].slotId, exerciseId: adapted.plan.slots[0].exerciseId })
+    expect((await trainingSnapshot(store))!.plan.slots[0]).toMatchObject({ exerciseId: adapted.plan.slots[0].exerciseId, target: { min: 3, max: 5 } })
+  })
+
+  it('koha e stërvitjes për vaktin pas saj është ajo e sotmja', async () => {
+    const store = await setup()
+    const before = (await plannedWorkoutMinutes(store))!
+    await applyAdaptation(store, library, { ...plan, minutes: 20 })
+    expect(await plannedWorkoutMinutes(store)).toBeLessThanOrEqual(20)
+    await clearAdaptation(store)
+    expect(await plannedWorkoutMinutes(store)).toBe(before)
+  })
+
+  it('mbyllja: një stërvitje e përshtatur nuk krahasohet dhe nuk bëhet referenca e radhës', async () => {
+    const store = await setup()
+    // Një program me të njëjtin plan çdo javë.
+    await startTemplate(store, 'upper_lower_4', { program: { upper_lower_4: 'Sipër dhe poshtë' } as never, block: {}, day: {} })
+    const week = async (adapted: boolean) => {
+      now = new Date(now.getTime() + 7 * 86_400_000)
+      const id = await startWorkout(store)
+      if (adapted) await applyAdaptation(store, library, { ...plan, minutes: 20 })
+      const { plan: today } = (await trainingSnapshot(store))!
+      for (const [index, slot] of today.slots.entries()) for (let set = 1; set <= slot.sets; set++) await log(store, index, set)
+      await finishWorkout(store, id)
+      for (let day = 0; day < 3; day++) await skipWorkout(store)
+      return (await sessionSummary(store, id))!.load!
+    }
+    const full = await week(false)
+    expect(full.volumeKg).toBeGreaterThan(0)
+    const cut = await week(true)
+    expect(cut).toMatchObject({ adapted: true, deltaKg: null })
+    expect(cut.volumeKg).toBeLessThan(full.volumeKg)
+    const next = await week(false)
+    expect(next).toMatchObject({ adapted: false, deltaKg: 0, lastTime: false })
+  })
+
+  it('setet e lehta të përshtatjes nuk e ulin peshën e propozuar të së njëjtit ushtrim në plan, por vlejnë për përshtatjen e radhës', async () => {
+    const proposed = async (adapted: boolean) => {
+      now = NOW
+      const store = await setup(false)
+      await startTemplate(store, 'upper_lower_4', { program: { upper_lower_4: 'Sipër dhe poshtë' } as never, block: {}, day: {} })
+      const rows = async () => (await trainingSnapshot(store))!
+      const heavy = async () => {
+        const id = await startWorkout(store)
+        const today = await rows()
+        for (const slot of today.plan.slots) for (let set = 1; set <= slot.sets; set++) await saveSet(store, { sessionId: id, slot, setNumber: set, weightKg: 60, reps: slot.target.kind === 'reps' ? (slot.target.max ?? 10) : 10, rir: 2 })
+        await finishWorkout(store, id)
+      }
+      await heavy()
+      await skipWorkout(store)
+      // Dita e tretë: vozitja me shufër bëhet e lehtë, me një ushtrim që plani e ka ditën e parë.
+      const id = await startWorkout(store)
+      if (adapted) {
+        await applyAdaptation(store, library, { ...plan, avoid: ['back'] })
+        const today = await rows()
+        const light = today.plan.slots.filter((slot) => today.swaps[slot.slotId])
+        for (const slot of light) for (let set = 1; set <= slot.sets; set++) await saveSet(store, { sessionId: id, slot, setNumber: set, weightKg: 30, reps: 12, rir: null })
+        expect(light.length).toBeGreaterThan(0)
+      }
+      await finishWorkout(store, id)
+      await skipWorkout(store)
+      const view = (await weekWeightsView(store))!
+      return new Map(view.rows.map((row) => [row.slotId, row.weightKg]))
+    }
+    const [without, withLight] = [await proposed(false), await proposed(true)]
+    expect([...withLight.values()]).toEqual([...without.values()])
   })
 
   it('një zgjedhje që nuk ndryshon asgjë nuk ruan përshtatje', async () => {
