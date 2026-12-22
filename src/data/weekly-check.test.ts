@@ -4,7 +4,7 @@ import { nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
 import { setMealSkipped } from './schedule-settings'
 import { createLocalStore } from './store'
-import { EMPTY_TARGETS_PROFILE, saveTargetsProfile } from './targets-profile'
+import { EMPTY_TARGETS_PROFILE, readTargetsProfile, refreshSavedTargets, saveTargetsProfile } from './targets-profile'
 
 // Kontrolli javor (V33, V2-E2-04) në bazë: objektivat personale nga e hëna 2 nëntor (java 1), java
 // e rishikuar 9–15 nëntor (java 2), 6 ditë me 2 800 kcal dhe pesha 88 kg pa lëvizur.
@@ -100,5 +100,57 @@ describe('kontrolli javor', () => {
   it('java e parë dhe objektivat e Jimit: pa kontroll', async () => {
     expect(await readWeeklyCheck(await setup(), '2026-11-09')).toBeNull()
     expect(await readWeeklyCheck(await setup({ personal: false }), '2026-11-16')).toBeNull()
+  })
+})
+
+// Dyshemeja vlen kudo (V190): kontrolli krahason me mungesën që objektivat kanë vërtet, dhe korrigjimet
+// nuk e ulin asnjë ditë nën 1 200 kcal (gra) ose BMR-në.
+describe('dyshemeja te kontrolli javor (V190)', () => {
+  async function woman({ heightCm, weightKg, endKg, ratePct, kcal }: { heightCm: number; weightKg: number; endKg: number; ratePct: number | null; kcal: number }) {
+    const store = createLocalStore(createDatabase(`weekly-floor-${crypto.randomUUID()}`), { userId: () => USER, now: () => at('2026-11-16') })
+    await completeOnboarding(store, { weightKg, trainingDays: [1, 2, 4, 5], trainingTime: '21:00', wakeTime: '08:20', sleepTime: '01:00' }, () => at('2026-11-02', '08:00'))
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'female', heightCm, activity: 'sedentary', goal: 'lose', ratePct }, '2026-11-02')
+    for (const date of [...REVIEWED, '2026-11-15']) await store.put('diary_entries', { date, meal: 'lunch', kcal, protein_g: 90, carbs_g: 100, fat_g: 40, logged_at: at(date, '13:00').toISOString() })
+    await store.put('body_measurements', { date: '2026-11-08', weight_kg: weightKg })
+    await store.put('body_measurements', { date: '2026-11-15', weight_kg: endKg })
+    return store
+  }
+
+  it('150 cm, 45 kg, humbje 1%, të dyja ditët te 1 200, pesha ecën si plani: pa ulje', async () => {
+    // Mungesa e vërtetë është 287 kcal në ditë: 0,26 kg në javë, jo 0,45 kg që kërkon ritmi.
+    const store = await woman({ heightCm: 150, weightKg: 45, endKg: 44.74, ratePct: 1, kcal: 1200 })
+    const view = (await readWeeklyCheck(store, '2026-11-16'))!
+    expect(view).toMatchObject({ training: 1200, rest: 1200 })
+    expect(view.result).toMatchObject({ kind: 'proposal', kcal: 0, changeKg: -0.26, plannedChangeKg: -0.26, atFloor: false })
+  })
+
+  it('te dyshemeja, edhe kur pesha nuk lëviz: pa ulje, dhe kontrolli thotë pse', async () => {
+    const store = await woman({ heightCm: 150, weightKg: 45, endKg: 45, ratePct: 1, kcal: 1300 })
+    expect((await readWeeklyCheck(store, '2026-11-16'))!.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: true })
+  })
+
+  it('pak mbi dyshemenë: ulja pritet te 70 kcal dhe pranimi ndalet te BMR-ja, edhe te ditët e ruajtura', async () => {
+    const store = await woman({ heightCm: 165, weightKg: 60, endKg: 60, ratePct: null, kcal: 1550 })
+    await store.put('nutrition_targets', { date: '2026-11-18', day_type: 'rest', kcal: 1390, protein_g: 132, carbs_g: 94, fat_g: 54, bodyweight_kg: 60, is_manual: false })
+    const view = (await readWeeklyCheck(store, '2026-11-16'))!
+    expect(view.result).toMatchObject({ kind: 'proposal', kcal: -70, atFloor: false })
+    expect(view.rest).toBe(1320)
+    await decideWeeklyCheck(store, view, 'accepted', '2026-11-16')
+    expect((await nutritionDay(store, '2026-11-18', at('2026-11-16'))).targets?.kcal).toBe(1320)
+    // Dy korrigjime të vjetra (para V190) që mblidhen nën BMR-në nuk e ulin më ditën.
+    await store.put('weekly_checks', { week_start: '2026-11-02', status: 'accepted', kcal: -150, applies_from: '2026-11-09' })
+    await refreshSavedTargets(store, await readTargetsProfile(store), '2026-11-16')
+    expect((await nutritionDay(store, '2026-11-18', at('2026-11-16'))).targets?.kcal).toBe(1320)
+    expect((await nutritionDay(store, '2026-11-25', at('2026-11-16'))).targets?.kcal).toBe(1320)
+  })
+
+  it('një shtim që dyshemeja e ha nuk propozohet: numrat nuk do të lëviznin', async () => {
+    const store = await woman({ heightCm: 165, weightKg: 60, endKg: 59.95, ratePct: null, kcal: 1320 })
+    await store.put('weekly_checks', { week_start: '2026-11-02', status: 'accepted', kcal: -150, applies_from: '2026-11-09' })
+    await store.put('weekly_checks', { week_start: '2026-10-26', status: 'accepted', kcal: -150, applies_from: '2026-11-02' })
+    await store.put('weekly_checks', { week_start: '2026-10-19', status: 'accepted', kcal: -100, applies_from: '2026-11-02' })
+    const view = (await readWeeklyCheck(store, '2026-11-16'))!
+    expect(view).toMatchObject({ training: 1320, rest: 1320 })
+    expect(view.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: true })
   })
 })

@@ -168,7 +168,7 @@ export function targetsFor(
   // "Plani i Jimit" (V62): totalet e PDF-së (faqja 13), pa peshë dhe pa shkallëzim.
   if (profile.choice === 'jim') return { macros: { ...JIM_TOTALS[input.dayType] }, source: 'jim' }
   const personal = profile.from !== null && input.date >= profile.from ? personalTargets(profile, input) : null
-  if (personal) return { macros: withAdjustment(personal[input.dayType], adjustmentOn(profile.adjustments, input.date)), source: 'personal' }
+  if (personal) return { macros: withAdjustment(personal[input.dayType], adjustmentOn(profile.adjustments, input.date), personal.floorKcal), source: 'personal' }
   return { macros: nutritionTargets(input.weightKg, input.dayType), source: 'jim' }
 }
 

@@ -108,4 +108,14 @@ describe('kontrolli javor', () => {
     // Mirëmbajtja 2 200 + 0,1 × 1 100 = 2 310; e planit 2 684; gjysma e diferencës −187 → −150.
     expect(result).toMatchObject({ kind: 'proposal', maintenanceKcal: 2310, kcal: -150 })
   })
+
+  it('ulja pritet te aq sa lejon dyshemeja, dhe te dyshemeja nuk ka ulje (V190)', () => {
+    const fast = input({ kcal: Array(7).fill(2900), weights: [{ date: '2026-11-08', kg: 88 }, { date: '2026-11-15', kg: 88.9 }] })
+    expect(weeklyCheck({ ...fast, roomKcal: 150 })).toMatchObject({ kcal: -150, atFloor: false })
+    expect(weeklyCheck({ ...fast, roomKcal: 70 })).toMatchObject({ kcal: -70, atFloor: false })
+    const floored = weeklyCheck({ ...fast, roomKcal: 0 })
+    expect(floored).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: true })
+    // Shtimi nuk varet nga dyshemeja.
+    expect(weeklyCheck({ ...input(), roomKcal: 0 })).toMatchObject({ kcal: 90, atFloor: false })
+  })
 })

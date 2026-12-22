@@ -203,7 +203,7 @@ function TargetsEditor({
 
       {from !== null ? <WeeklyCheckCard date={date} /> : null}
 
-      {result ? <Breakdown result={result} draft={draft} adjustment={adjustment} /> : null}
+      {result ? <Breakdown result={result} draft={draft} /> : null}
       {from !== null ? <WeeklyCheckSummary date={date} from={from} /> : null}
 
       <section aria-labelledby="targets-you" className="flex flex-col">
@@ -381,10 +381,13 @@ function TargetsEditor({
   )
 }
 
-function Breakdown({ result, draft, adjustment }: { result: TargetsResult; draft: TargetsInput; adjustment: number }) {
+function Breakdown({ result, draft }: { result: TargetsResult; draft: TargetsInput }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const goal = draft.goal ?? DEFAULT_GOAL
+  // Korrigjimet sa u zbatuan vërtet: dyshemeja mund të ndalë një pjesë (V190), dhe rreshtat duhet të mblidhen.
+  const { rest, maintenanceRest, adjustment } = result.breakdown
+  const correction = rest - maintenanceRest - adjustment
   const plus = (value: number) => `${value >= 0 ? '+' : '−'}${fmt.number(Math.abs(value))}`
   const rows: { label: string; value: string; tone?: 'data' | 'total' }[] = [
     ...(result.formula === 'known' ? [] : [{ label: t('food.targets.bmr'), value: fmt.number(result.breakdown.bmr) }]),
@@ -393,19 +396,19 @@ function Breakdown({ result, draft, adjustment }: { result: TargetsResult; draft
         result.formula === 'known'
           ? t('food.targets.maintenanceKnown')
           : t('food.targets.maintenance', { activity: t(`food.targets.activity.${draft.activity!}`), factor: ACTIVITY_FACTORS[draft.activity!] }),
-      value: fmt.number(result.breakdown.maintenanceRest),
+      value: fmt.number(maintenanceRest),
     },
     ...(goal === 'maintain'
       ? []
       : [
           {
             label: t(goal === 'gain' ? 'food.targets.surplus' : 'food.targets.deficit', { rate: rateText(i18n, goal, result.ratePctPerWeek) }),
-            value: plus(result.breakdown.adjustment),
+            value: plus(adjustment),
             tone: 'data' as const,
           },
         ]),
-    ...(adjustment === 0 ? [] : [{ label: t('food.targets.adjustments'), value: plus(adjustment), tone: 'data' as const }]),
-    { label: t('food.targets.rest'), value: fmt.number(result.breakdown.rest), tone: 'total' },
+    ...(correction === 0 ? [] : [{ label: t('food.targets.adjustments'), value: plus(correction), tone: 'data' as const }]),
+    { label: t('food.targets.rest'), value: fmt.number(rest), tone: 'total' },
     { label: t('food.targets.trainingExtra', { kcal: TRAINING_KCAL_PER_KG }), value: plus(result.breakdown.trainingExtra), tone: 'data' },
     { label: t('food.targets.training'), value: fmt.number(result.breakdown.training), tone: 'total' },
   ]

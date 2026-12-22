@@ -66,7 +66,7 @@ function WeeklyCheckProposal({ view, result, date, className }: { view: WeeklyCh
       {view.goalKg !== null ? <TrendChart view={view} goalKg={view.goalKg} /> : null}
       <p className="border-t border-border pt-2.5 text-[15px] leading-[1.45] tabular-nums">
         {result.kcal === 0 ? (
-          t('today.weeklyCheck.onTrack')
+          t(result.atFloor ? 'goalWeight.check.floor' : 'today.weeklyCheck.onTrack')
         ) : (
           <>
             {t(result.kcal > 0 ? 'today.weeklyCheck.addLead' : 'today.weeklyCheck.removeLead')} <b className="font-semibold">{amount}</b>{' '}

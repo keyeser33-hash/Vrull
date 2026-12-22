@@ -39,10 +39,12 @@ export interface WeeklyCheckInput {
   days: readonly { date: string; kcal: number; targetKcal: number | null; planClosed?: boolean }[]
   /** Objektivi mesatar ditor i javës sot, me korrigjimet e pranuara. */
   averageTargetKcal: number
-  /** Teprica (+) ose mungesa (−) ditore e planit. */
+  /** Teprica (+) ose mungesa (−) ditore që objektivat kanë vërtet, pas dyshemesë (V190). */
   plannedAdjustmentKcal: number
   /** Ndryshimi i synuar i peshës në javë, kg. */
   plannedChangeKg: number
+  /** Sa kcal në ditë mund të hiqen pa kaluar dyshemenë (`correctionRoom`, V190); pa të, pa kufi. */
+  roomKcal?: number
 }
 
 export type WeeklyCheck =
@@ -57,8 +59,10 @@ export type WeeklyCheck =
       changeKg: number
       plannedChangeKg: number
       maintenanceKcal: number
-      /** Korrigjimi ditor i propozuar; 0 kur java ishte në ritëm. */
+      /** Korrigjimi ditor i propozuar; 0 kur java ishte në ritëm ose kur objektivat janë te dyshemeja. */
       kcal: number
+      /** Ulja nuk u propozua sepse objektivat janë te dyshemeja (V190). */
+      atFloor: boolean
     }
 
 const shift = (date: string, days: number) => {
@@ -93,7 +97,8 @@ export function weeklyCheck(input: WeeklyCheckInput): WeeklyCheck {
   const assumed = input.averageTargetKcal - input.plannedAdjustmentKcal
   if (Math.abs(maintenance - assumed) > assumed * MAX_MISMATCH) return insufficient('mismatch')
   const half = (maintenance - assumed) / 2
-  const kcal = Math.max(-MAX_STEP_KCAL, Math.min(MAX_STEP_KCAL, Math.round(half / 10) * 10))
+  const wanted = Math.round(half / 10) * 10
+  const kcal = Math.max(-MAX_STEP_KCAL, -(input.roomKcal ?? MAX_STEP_KCAL), Math.min(MAX_STEP_KCAL, wanted))
   return {
     kind: 'proposal',
     loggedDays: logged.length,
@@ -104,5 +109,6 @@ export function weeklyCheck(input: WeeklyCheckInput): WeeklyCheck {
     plannedChangeKg: round(input.plannedChangeKg, 2),
     maintenanceKcal: Math.round(maintenance),
     kcal: kcal === 0 ? 0 : kcal,
+    atFloor: wanted < 0 && kcal === 0,
   }
 }

@@ -80,6 +80,22 @@ describe('kontrolli javor', () => {
     expect(await screen.findByText(/^Week 2: 0 full days out of the 4 needed\. The next review comes on Monday, .+\.$/)).toBeInTheDocument()
   })
 
+  it('te dyshemeja e kalorive nuk propozon ulje dhe e thotë pse, në të dy gjuhët (V190)', async () => {
+    const { EMPTY_TARGETS_PROFILE, saveTargetsProfile } = await import('@/data/targets-profile')
+    await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'female', heightCm: 150, activity: 'sedentary', goal: 'lose', ratePct: 1 }, '2026-11-02')
+    for (const row of await data.store.all('body_measurements')) await data.store.put('body_measurements', { id: row.id, weight_kg: 45 })
+    for (const row of await data.store.all('diary_entries')) await data.store.put('diary_entries', { id: row.id, kcal: 1300 })
+    const view = await renderCard()
+    const card = await screen.findByRole('region', { name: 'Pesha nuk lëvizi' })
+    expect(within(card).getByText('Kaloritë janë te kufiri i sigurt dhe nuk ulen më. Objektivat mbeten si janë.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Mirë' })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: /hiq/i })).not.toBeInTheDocument()
+    view.unmount()
+    language.set('en')
+    await renderCard()
+    expect(await screen.findByText('Your calories are already at the safe minimum. Your targets stay as they are.')).toBeInTheDocument()
+  })
+
   it('në anglisht', async () => {
     language.set('en')
     await renderCard()

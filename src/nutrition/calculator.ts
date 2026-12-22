@@ -42,11 +42,25 @@ export interface TargetsResult {
   formula: Formula
   age: number
   bmrKcal: number
+  /** Ritmi i kërkuar (pa shenjë); ai që objektivat japin vërtet është `effectiveRatePct`. */
   ratePctPerWeek: number
   proteinGPerKg: number
   fatGPerKg: number
-  /** Teprica (+) ose mungesa (−) ditore, pa rrumbullakim. */
+  /** Teprica (+) ose mungesa (−) ditore e kërkuar, pa rrumbullakim. */
   adjustmentKcal: number
+  /**
+   * Teprica (+) ose mungesa (−) mesatare ditore që objektivat kanë vërtet, pas dyshemesë së kalorive
+   * dhe të karbohidrateve (V190); pa kufij është `adjustmentKcal`.
+   */
+  effectiveAdjustmentKcal: number
+  /** Ritmi që japin vërtet objektivat, në % të peshës në javë dhe me shenjë (− humbje). */
+  effectiveRatePct: number
+  /** Sa kcal në ditë vlen 1% e peshës në javë, sipas qëllimit (5 600 ose 7 700 kcal për kg). */
+  kcalPerPct: number
+  /** Dyshemeja e një dite: 1 500 / 1 200 kcal ose BMR-ja. */
+  floorKcal: number
+  /** Ditët e stërvitjes në javë, 0–7. */
+  sessions: number
   rest: Macros
   training: Macros
   /** Kaloritë mesatare të javës sipas seancave. */
@@ -87,6 +101,8 @@ function rateFor(goal: Goal, requested: number | null | undefined): number {
   return clamp(given(requested) ? Math.abs(requested) : limits.default, limits.min, limits.max)
 }
 
+const weekAverage = (rest: number, training: number, sessions: number) => (rest * (7 - sessions) + training * sessions) / 7
+
 export function calculateTargets(input: ProfileInput): TargetsResult {
   const weight = input.weightKg
   const age = ageOn(input.today, input.birthYear)
@@ -102,15 +118,16 @@ export function calculateTargets(input: ProfileInput): TargetsResult {
   const maintenanceTraining = maintenanceRest + TRAINING_KCAL_PER_KG * weight
 
   const ratePctPerWeek = rateFor(input.goal, input.ratePctPerWeek)
-  const perKg = input.goal === 'lose' ? -KCAL_PER_KG_LOSS : KCAL_PER_KG_GAIN
-  const adjustmentKcal = input.goal === 'maintain' ? 0 : ((ratePctPerWeek / 100) * weight * perKg) / 7
+  const kcalPerPct = ((input.goal === 'gain' ? KCAL_PER_KG_GAIN : KCAL_PER_KG_LOSS) * weight) / 100 / 7
+  const adjustmentKcal = input.goal === 'maintain' ? 0 : ratePctPerWeek * kcalPerPct * (input.goal === 'lose' ? -1 : 1)
 
   const floor = Math.max(KCAL_FLOOR[input.sex], bmrKcal)
+  const floorKcal = round10(floor)
   const dayKcal = (maintenance: number) => {
     const target = maintenance + adjustmentKcal
     if (target >= floor) return round10(target)
     if (!limits.includes('kcal_floor')) limits.push('kcal_floor')
-    return round10(floor)
+    return floorKcal
   }
   const restKcal = dayKcal(maintenanceRest)
   const trainingKcal = dayKcal(maintenanceTraining)
@@ -136,6 +153,9 @@ export function calculateTargets(input: ProfileInput): TargetsResult {
 
   const sessions = clamp(Math.round(input.sessionsPerWeek), 0, 7)
   const shownMaintenance = round10(maintenanceRest)
+  // Një ditë pa kufi e ka mungesën e kërkuar; me kufi, atë që mbetet deri te mirëmbajtja (V190).
+  const effective = (maintenance: number, kcal: number) => (kcal === round10(maintenance + adjustmentKcal) ? adjustmentKcal : kcal - maintenance)
+  const effectiveAdjustmentKcal = weekAverage(effective(maintenanceRest, rest.kcal), effective(maintenanceTraining, training.kcal), sessions)
 
   return {
     formula,
@@ -145,9 +165,14 @@ export function calculateTargets(input: ProfileInput): TargetsResult {
     proteinGPerKg,
     fatGPerKg,
     adjustmentKcal,
+    effectiveAdjustmentKcal,
+    effectiveRatePct: effectiveAdjustmentKcal / kcalPerPct,
+    kcalPerPct,
+    floorKcal,
+    sessions,
     rest,
     training,
-    averageKcal: (rest.kcal * (7 - sessions) + training.kcal * sessions) / 7,
+    averageKcal: weekAverage(rest.kcal, training.kcal, sessions),
     breakdown: {
       bmr: round10(bmrKcal),
       maintenanceRest: shownMaintenance,
@@ -160,25 +185,52 @@ export function calculateTargets(input: ProfileInput): TargetsResult {
   }
 }
 
-/** Objektivat me korrigjimin javor (V33): kaloritë dhe karbohidratet (kcal ÷ 4), me kufirin e karbohidrateve. */
-export function withAdjustment(macros: Macros, kcal: number): Macros {
+/**
+ * Objektivat me korrigjimin javor (V33): kaloritë dhe karbohidratet (kcal ÷ 4), me kufirin e
+ * karbohidrateve dhe me dyshemenë e kalorive (V190), që një ulje nuk e kalon edhe kur mblidhet.
+ */
+export function withAdjustment(macros: Macros, requestedKcal: number, floorKcal = 0): Macros {
+  const kcal = Math.max(requestedKcal, Math.min(0, floorKcal - macros.kcal))
   if (kcal === 0) return macros
   const carbs = macros.carbsG + kcal / 4
   if (carbs >= MIN_CARBS_G) return { ...macros, kcal: macros.kcal + kcal, carbsG: Math.round(carbs) }
   return { ...macros, kcal: macros.kcal + (MIN_CARBS_G - macros.carbsG) * 4, carbsG: MIN_CARBS_G }
 }
 
-/** Rezultati i kalkulatorit me korrigjimet e pranuara: ditët dhe zbërthimi i kalorive. */
+/**
+ * Rezultati i kalkulatorit me shumën e korrigjimeve të pranuara. Korrigjimi ndreq mirëmbajtjen, ndaj
+ * mungesa mbetet e njëjtë derisa një kufi e ndal uljen: pjesa që nuk u hoq e zvogëlon mungesën (V190).
+ */
 export function adjustedTargets(result: TargetsResult, kcal: number): TargetsResult {
   if (kcal === 0) return result
-  const rest = withAdjustment(result.rest, kcal)
-  const training = withAdjustment(result.training, kcal)
+  const rest = withAdjustment(result.rest, kcal, result.floorKcal)
+  const training = withAdjustment(result.training, kcal, result.floorKcal)
+  const averageKcal = weekAverage(rest.kcal, training.kcal, result.sessions)
+  const effectiveAdjustmentKcal = result.effectiveAdjustmentKcal + (averageKcal - result.averageKcal - kcal)
+  const limits = [...result.limits]
+  for (const [before, after] of [
+    [result.rest, rest],
+    [result.training, training],
+  ]) {
+    const limit: TargetLimit = after.kcal === result.floorKcal ? 'kcal_floor' : 'carbs_floor'
+    if (after.kcal !== before.kcal + kcal && !limits.includes(limit)) limits.push(limit)
+  }
   return {
     ...result,
+    effectiveAdjustmentKcal,
+    effectiveRatePct: effectiveAdjustmentKcal / result.kcalPerPct,
     rest,
     training,
-    breakdown: { ...result.breakdown, rest: result.breakdown.rest + rest.kcal - result.rest.kcal, training: result.breakdown.training + training.kcal - result.training.kcal },
+    averageKcal,
+    breakdown: { ...result.breakdown, rest: rest.kcal, trainingExtra: training.kcal - rest.kcal, training: training.kcal },
+    limits,
   }
+}
+
+/** Sa kcal në ditë mund të hiqen nga të dyja ditët pa kaluar një kufi, në hapa 10 (V190); 0 te dyshemeja. */
+export function correctionRoom(result: TargetsResult): number {
+  const room = (day: Macros) => Math.min(day.kcal - result.floorKcal, (day.carbsG - MIN_CARBS_G) * 4)
+  return Math.max(0, Math.floor(Math.min(room(result.rest), room(result.training)) / 10) * 10)
 }
 
 export interface NavyInput {

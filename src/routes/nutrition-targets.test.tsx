@@ -115,6 +115,27 @@ describe('Objektivat', () => {
     expect(screen.getByRole('button', { name: 'Save targets' })).toBeEnabled()
   })
 
+  it('korrigjimet nuk e ulin asnjë ditë nën BMR-në, dhe rreshtat mblidhen (V190)', async () => {
+    const { EMPTY_TARGETS_PROFILE, saveTargetsProfile } = await import('@/data/targets-profile')
+    // Grua, 165 cm, 60 kg te kalkulatori: pushimi 1 390, BMR-ja 1 320; dy korrigjime të vjetra bëjnë −250.
+    const [weighed] = await data.store.all('body_measurements')
+    await data.store.put('body_measurements', { id: weighed.id, weight_kg: 60 })
+    await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'female', heightCm: 165, activity: 'sedentary', goal: 'lose' }, '2026-12-09')
+    await data.store.put('weekly_checks', { week_start: '2026-11-23', status: 'accepted', kcal: -150, applies_from: '2026-11-30' })
+    await data.store.put('weekly_checks', { week_start: '2026-11-30', status: 'accepted', kcal: -100, applies_from: '2026-12-07' })
+    try {
+      await renderPage()
+      const how = await screen.findByRole('region', { name: 'Si u llogarit' })
+      expect(within(how).getByText('Korrigjimet javore').nextElementSibling).toHaveTextContent('−70')
+      expect(within(how).getAllByText('1 320')).toHaveLength(2)
+      expect(within(how).queryByText('1 140')).not.toBeInTheDocument()
+      expect(within(screen.getByRole('region', { name: 'Objektivat' })).getByText('Kaloritë nuk ulen nën kufirin e sigurt, ndaj ritmi del më i ngadaltë.')).toBeInTheDocument()
+    } finally {
+      for (const row of await data.store.all('weekly_checks')) await data.store.remove('weekly_checks', row.id)
+      await data.store.put('body_measurements', { id: weighed.id, weight_kg: 88 })
+    }
+  })
+
   it('me lb (V115): pesha, ritmi dhe masa pa yndyrë në lb; anglisht', async () => {
     const { weightUnit } = await import('@/lib/weight-unit')
     const user = userEvent.setup()
