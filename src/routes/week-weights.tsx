@@ -324,7 +324,8 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit:
       const last = shownWeight(basis.lastKg, unit)
       const increment = shownWeight(basis.incrementKg, unit)
       if (basis.repsFirst) return t('phase.weights.repsFirst', { week, last, increment, reps: basis.repsTarget ?? basis.min, unit })
-      return basis.held ? t('phase.weights.hold', { week, last, min: basis.min, unit }) : t('phase.weights.up', { week, last, increment, unit })
+      if (basis.held) return t('phase.weights.hold', { week, last, min: basis.min, unit })
+      return t(basis.light ? 'phase.weights.light' : 'phase.weights.up', { week, last, increment, unit })
     }
     case 'linear':
       return t('programme.weights.linear')

@@ -322,7 +322,12 @@ describe('rikujtuesit e zgjuar (V37)', () => {
     const input = smart({ logged, waterTargets: { '2026-12-09': 3000 } })
     const reminders = planReminders(base({ from: new Date('2026-12-09T13:10:00'), smart: input }), sq)
     // Çelësi i "Mbyll ditën" (V82) hiqet bashkë me të, sepse plani i ri nuk e ka.
-    expect(staleKeys(input, reminders).sort()).toEqual(['close|2026-12-09|', 'meal|2026-12-09|lunch', 'supplements|2026-12-09|bedtime'].sort())
+    const stale = staleKeys(input, reminders, new Date('2026-12-09T14:00:00'))
+    expect(stale.filter((key) => !key.startsWith('comeback|')).sort()).toEqual(['close|2026-12-09|', 'meal|2026-12-09|lunch', 'supplements|2026-12-09|bedtime'].sort())
+    // Kujtesa e kthimit që ka dalë (sot ose më herët) hiqet nga paneli sapo hapet app-i; ato që vijnë mbeten.
+    expect(stale).toContain('comeback|2026-12-09|')
+    expect(stale).toContain('comeback|2026-11-20|')
+    expect(stale.some((key) => key > 'comeback|2026-12-09|' && key.startsWith('comeback|'))).toBe(false)
   })
 })
 

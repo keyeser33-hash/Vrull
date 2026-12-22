@@ -431,6 +431,15 @@ describe('pesha e propozuar për slotin (§7)', () => {
     expect(weight('bench', reps(6, 8), { ...barbell, equipment: 'dumbbell' })).toBe(62)
   })
 
+  it('kurrë 0 kg: hapi i pajisjes, ose pesha e fundit kur ishte më e vogël', () => {
+    const cable = { equipment: 'cable' as const, tracking: 'weight_reps' as const }
+    const sets = (weightKg: number) => [set({ exerciseId: 'fly', weightKg, reps: 6, loggedAt: daysAgo(3) })]
+    const at = (kg: number) => weightFor({ exerciseId: 'fly', target: reps(9, 11), exercise: cable, history: sets(kg), now: NOW }).weightKg
+    expect(at(5)).toBe(5)
+    expect(at(2.5)).toBe(2.5)
+    expect(at(10)).toBe(5)
+  })
+
   it('pa kufi të sipërm: nga kufiri i poshtëm', () => {
     expect(weight('bench', reps(10, null))).toBe(60)
   })

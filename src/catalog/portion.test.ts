@@ -19,7 +19,7 @@ const EXPECTED: [string, number, string | null, string | null][] = [
   ['335240', 32.1, '1 fetë', '1 slice'],
   ['168878', 158, '1 filxhan', '1 cup'],
   ['169737', 124, '1 filxhan', '1 cup'],
-  ['171477', 86, 'gjysmë gjoksi', 'half a breast'],
+  ['171477', 86, 'gjysmë gjoksi', 'half breast'],
   ['171265', 244, '1 filxhan', '1 cup'],
   ['2259793', 245, '1 filxhan', '1 cup'],
   ['328637', 17, '1 fetë', '1 slice'],
@@ -33,20 +33,42 @@ const EXPECTED: [string, number, string | null, string | null][] = [
   ['170000', 110, '1 copë mesatare', '1 medium'],
   ['169655', 4.2, '1 lugë çaji', '1 tsp'],
   ['173420', 38, '1 thelë', '1 wedge'],
-  ['2346406', 150, 'gjysmë kastraveci', 'half a cucumber'],
-  ['171705', 100, 'gjysmë avokadoje', 'half an avocado'],
-  ['169096', 13.5, '5 ullinj', '5 olives'],
-  ['171719', 82, '10 qershi', '10 cherries'],
+  ['2346406', 150, 'gjysmë kastraveci', 'half cucumber'],
+  ['171705', 100, 'gjysmë avokadoje', 'half avocado'],
+  ['169096', 13.5, '1 porcion (5 ullinj)', '1 serving (5 olives)'],
+  ['171719', 82, '1 porcion (10 qershi)', '1 serving (10 cherries)'],
   ['171241', 28, '1 fetë', '1 slice'],
   ['171891', 59, '1 filxhan', '1 cup'],
   ['174915', 60, '1 bukë pita', '1 pita'],
   ['175304', 85, '1 porcion', '1 serving'],
   // "1 piece (yield from 1 lb raw meat)" nuk është copë: 313 g lepur dhe 351 g viç bien te 100 g.
+  // Pijet: filxhani, jo madhësia amerikane (smoothie "medium" 864 g, cappuccino 480 g).
+  ['2709334', 216, '1 filxhan', '1 cup'],
+  ['2710472', 240, '1 filxhan', '1 cup'],
+  // Copa është thërrime (peperoni 2 g, krakeri 3 g): 30 g, jo 100 g me 504 kcal.
+  ['174575', 30, null, null],
+  ['175057', 30, null, null],
+  // Bonfileja e pjekur e tërë (402 g) nuk është porcion.
+  ['168250', 100, null, null],
+  ['167571', 28, '1 porcion', '1 serving'],
   ['172522', 100, null, null],
   ['173822', 100, null, null],
 ]
 
 describe('porcioni i gatshëm (V174)', () => {
+  it('"1 surface inch" nuk është thërrime: waffle merr copën mesatare në të dyja gjuhët', () => {
+    const waffle = {
+      ...foods[0],
+      id: 'usda-fdc-2708325',
+      nameEn: 'Waffle, plain',
+      kcal: 373,
+      dish: null,
+      portions: [['1 thick / Belgian waffle', 135], ['1 small waffle', 40], ['1 surface inch, Belgian waffle', 3.7], ['1 surface inch', 2.5], ['1 medium waffle', 75]].map(([label, grams]) => ({ label: String(label), labelSq: null, grams: Number(grams) })),
+    }
+    expect(commonPortion(waffle, 'en')).toEqual({ label: '1 medium waffle', grams: 75 })
+    expect(commonPortion(waffle, 'sq')).toEqual({ label: null, grams: 75 })
+  })
+
   it('ushqimet e përditshme marrin atë që ha një njeri', () => {
     for (const [source, grams, sq, en] of EXPECTED) {
       const food = byId.get(`usda-fdc-${source}`)!
@@ -55,6 +77,21 @@ describe('porcioni i gatshëm (V174)', () => {
       if (sq !== null || en === null) expect(commonPortion(food, 'sq'), food.nameEn).toEqual({ label: sq, grams })
       else expect(commonPortion(food, 'sq').grams, food.nameEn).toBe(grams)
     }
+  })
+
+  it('sasia numëron porcione, ndaj etiketa nis me 1 ose pa numër, dhe asnjë porcion nuk kalon 400 g', () => {
+    for (const language of ['sq', 'en'] as const) {
+      for (const food of foods) {
+        const portion = commonPortion(food, language)
+        expect(portion.label ?? '1', `${food.nameEn} ${language}`).toMatch(/^(1 |1$|[^\d½¼¾])/)
+        if (!food.dish) expect(portion.grams, `${food.nameEn} ${language}`).toBeLessThanOrEqual(400)
+      }
+    }
+  })
+
+  it('gjalpi me shkop dhe me lugë: 1 lugë', () => {
+    const whipped = { ...byId.get('usda-fdc-173430')!, id: 'x', kcal: 731, portions: [{ label: '1 stick', labelSq: null, grams: 76 }, { label: '1 tbsp', labelSq: null, grams: 9.4 }] }
+    expect(commonPortion(whipped, 'sq')).toEqual({ label: '1 lugë gjelle', grams: 9.4 })
   })
 
   it('pjata shqiptare merr porcionin e recetës edhe kur kalon 600 kcal', () => {

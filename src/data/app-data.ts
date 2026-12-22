@@ -39,6 +39,7 @@ import { localDate } from '@/lib/calendar'
 import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
 import { adoptSavedLanguage } from './language'
+import { upgradeCatalogPortions } from './catalog-copies'
 import { refreshCatalogCopies } from './foods'
 import { adoptSavedBackground } from './background'
 import { adoptSavedWeightUnit } from './weight-unit'
@@ -63,7 +64,7 @@ import { writeTrainingToHealth } from '@/health/training-writer'
 import { onTrainingSaved } from './training-saved'
 import { pullCatalogUpdates, type CatalogUpdatesRemote } from './catalog-updates'
 import { catalogCursorFilter } from '@/catalog/cursor'
-import { catalogMeta } from '@/catalog/files'
+import { catalogFiles, catalogMeta } from '@/catalog/files'
 import { notifyCatalogUpdated } from '@/catalog/updated'
 import { CATALOG_SERVER_COLUMNS, type CatalogServerRow } from '@/catalog/server-row'
 import { watchPlugin } from '@/watch/native'
@@ -662,7 +663,7 @@ export async function planRemindersNow() {
   const input = await reminderInput(store, now)
   // Tekstet në gjuhën e app-it tani; ndërrimi i gjuhës i planifikon përsëri (user_settings).
   const reminders = planReminders(input, currentI18n())
-  await scheduleReminders(reminders, input.smart ? staleKeys(input.smart, reminders) : [])
+  await scheduleReminders(reminders, input.smart ? staleKeys(input.smart, reminders, now) : [])
 }
 
 // Çdo ndryshim që ndikon te rikujtuesit: oraret, stërvitja, suplementet, lloji i ditës, dhe (V37) çfarë
@@ -765,6 +766,8 @@ export function useDataUpgrades(ready: boolean) {
     if (!ready || !userId) return
     void upgradeShortcutToSize(store).catch(() => {})
     void ensureSupplements(store).catch(() => {})
+    // Porcionet e reja (V174) te ushqimet e Listës që përdoruesi i ka përdorur më parë: një herë pas përditësimit.
+    void upgradeCatalogPortions(store, async (ids) => (await import('@/catalog/state')).catalogFoods(db, catalogFiles, ids), language.get()).catch(() => {})
     // Arritjet (V43): ato që u plotësuan pa u dhënë (p.sh. ushqimi i së dielës) jepen në hapje. Para marrjes
     // së parë të tabelës së arritjeve (telefoni që vjen nga 0.22) dhënia pret: provohet pas çdo
     // sinkronizimi, derisa marrja të ketë ndodhur, pastaj një herë.

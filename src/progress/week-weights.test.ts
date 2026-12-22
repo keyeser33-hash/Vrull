@@ -276,6 +276,13 @@ describe('pesha nga faza në fazë (V168)', () => {
     expect(phase2(bench({ week: 2 })).proposal.basis?.kind).not.toBe('phase')
   })
 
+  it('një program tjetër me bllok në të njëjtin pozicion nuk është "faza e kaluar"', () => {
+    const mine = bench({ blockId: FAZA_1 })
+    const other = [5, 5, 5].map((reps, index) => set({ blockId: 'forca', blockName: 'Forca', sessionId: 'tjeter', setNumber: index + 1, weightKg: 85, reps, loggedAt: daysAgo(10) }))
+    expect(phase2([...mine, ...other]).proposal.basis).toMatchObject({ kind: 'phase', blockName: 'Faza 1', lastKg: 60 })
+    expect(phase2(other).proposal.basis?.kind).not.toBe('phase')
+  })
+
   it('blloku më i afërti me sete fiton, me seancën e tij të fundit; vendimi i përdoruesit fiton mbi të', () => {
     const older = bench({ weightKg: 50 })
     const later = bench({ blockPosition: 2, blockName: 'Faza 2', weightKg: 70, sessionId: 'f2-j1', loggedAt: daysAgo(14) })

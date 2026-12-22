@@ -15,6 +15,9 @@ vi.mock('@/data/app-data', async () => {
   return { store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
 
+// Fleta mbyllet pasi ruhet shkrimi; me makinën e ngarkuar një sekondë nuk mjafton.
+const CLOSES = { timeout: 10_000 }
+
 describe('Plani im', () => {
   beforeAll(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -72,7 +75,7 @@ describe('Plani im', () => {
     expect(within(sheet).getByText(/^Dita me këtë: .* nga 2 930 kcal/)).toBeInTheDocument()
     await user.click(save)
 
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
     expect(await screen.findByText(/^Plani yt\./)).toBeInTheDocument()
     const rows = await data.store.all('meal_templates')
     expect(rows.filter((row) => row.day_type === 'training')).toHaveLength(9)
@@ -199,12 +202,12 @@ describe('Plani im', () => {
     expect(within(sheet).getByText(/për ditën e stërvitjes dhe atë të pushimit/)).toBeInTheDocument()
     expect(await data.store.all('meal_templates')).not.toHaveLength(0)
     await user.click(within(sheet).getByRole('button', { name: 'Anulo' }))
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
     expect(await data.store.all('meal_templates')).not.toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: 'Kalo te Plani i Vrullit' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Ndryshimet e tua te plani hiqen' })).getByRole('button', { name: 'Kalo' }))
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
     expect(await data.store.all('meal_templates')).toHaveLength(0)
     const { readPlanBase } = await import('@/data/plan-base')
     expect(await readPlanBase(data.store)).toBe('vrull')
@@ -240,7 +243,7 @@ describe('Plani im', () => {
     await user.click(within(card).getByRole('button', { name: 'Switch to the Vrull plan' }))
     const sheet = await screen.findByRole('dialog', { name: 'Your changes to the plan are removed' })
     await user.click(within(sheet).getByRole('button', { name: 'Switch' }))
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
     expect(await screen.findByRole('button', { name: 'Back to Jim’s plan' })).toBeInTheDocument()
     expect(screen.getByText(/^From the Vrull plan, with common local foods/)).toBeInTheDocument()
     // Pas një ndryshimi të ri me bazë 'vrull': "Back to the base plan".

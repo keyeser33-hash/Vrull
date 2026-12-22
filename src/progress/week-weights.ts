@@ -153,7 +153,7 @@ function comparisonSets(
       (set) =>
         set.run === input.run &&
         set.exerciseId === slot.exerciseId &&
-        set.blockPosition === block.position &&
+        (set.blockId === undefined ? set.blockPosition === block.position : set.blockId === block.id) &&
         set.week === input.week.week &&
         !set.isWarmup &&
         (set.weightKg ?? 0) > 0 &&

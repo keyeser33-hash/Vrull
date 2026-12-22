@@ -46,6 +46,7 @@ import { RestFactCard } from './learn-cards'
 import { useSessionGuide } from './session-guide-hook'
 import { type KeypadChip, KeypadSheet } from './session-keypad'
 import { SessionLighter } from './session-lighter'
+import { setDrafts } from '@/lib/set-draft'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
@@ -610,6 +611,7 @@ function ActiveSession({
       mode={active ? 'set' : 'view'}
       sessionId={session.id}
       slotId={slot.slotId}
+      draftKey={`${session.id}:${stepKey}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}`}
       saved={saved}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
@@ -762,6 +764,7 @@ function SetView({
   mode,
   sessionId,
   slotId,
+  draftKey,
   saved,
   exercise,
   exerciseName,
@@ -804,6 +807,8 @@ function SetView({
   mode: 'set' | 'view'
   sessionId: string
   slotId: string
+  /** Seti i ekranit te kujtesa e vlerave të paruajtura (`setDrafts`). */
+  draftKey: string
   /** Setet e ruajtura të seancës, me mënyrën e ushtrimit (ngrohja, V156). */
   saved: readonly { weightKg: number | null; tracking: Tracking }[]
   exercise: ExerciseRecord | undefined
@@ -862,10 +867,21 @@ function SetView({
   const { t, fmt } = texts
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [weightKg, setWeight] = useState(defaults.weightKg)
-  const [reps, setReps] = useState(defaults.reps ?? 0)
-  const [seconds, setSeconds] = useState(defaults.seconds ?? 0)
-  const [rir, setRir] = useState(defaults.rir)
+  // Vlerat që përdoruesi ndryshoi pa i ruajtur mbeten kur del nga seanca (njoftimi i ujit, një tab) dhe kthehet (V176a).
+  const { weightKg: fromKg, rir: fromRir } = defaults
+  const fromReps = defaults.reps ?? 0
+  const fromSeconds = defaults.seconds ?? 0
+  const [start] = useState(() => {
+    const from = { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }
+    return (mode === 'set' ? setDrafts.read(draftKey, from) : undefined) ?? from
+  })
+  const [weightKg, setWeight] = useState(start.weightKg)
+  const [reps, setReps] = useState(start.reps)
+  const [seconds, setSeconds] = useState(start.seconds)
+  const [rir, setRir] = useState(start.rir)
+  useEffect(() => {
+    if (mode === 'set') setDrafts.write(draftKey, { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }, { weightKg, reps, seconds, rir })
+  }, [mode, draftKey, weightKg, reps, seconds, rir, fromKg, fromReps, fromSeconds, fromRir])
   const timed = tracking === 'timed'
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
   const needsWeight = tracking === 'weight_reps' && weightKg <= 0
@@ -931,7 +947,7 @@ function SetView({
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
       <ActiveNote row={rows.find((row) => row.state === 'active')} dropTo={dropTo} restPauseSeconds={restPauseSeconds} />
-      {segment ? null : <SetHints previous={previous} basis={basis} range={range} hint={hint} />}
+      {segment ? null : <SetHints previous={previous} basis={basis} range={range} hint={hint} weightKg={weightKg} />}
     </div>
   )
 
@@ -1008,7 +1024,9 @@ function SetView({
           disabled={busy || (!timed && reps < 1) || (timed && seconds < 1) || needsWeight}
           aria-describedby={needsWeight ? weightNeededId : undefined}
           onClick={() => {
-            if (ready()) onSave({ weightKg, reps: timed ? null : reps, seconds: timed ? seconds : null, rir })
+            if (!ready()) return
+            setDrafts.clear(draftKey)
+            onSave({ weightKg, reps: timed ? null : reps, seconds: timed ? seconds : null, rir })
           }}
         >
           {t(segment ? 'session.saveSegment' : 'session.save')}
@@ -1145,18 +1163,23 @@ function ActiveHeader({
 }
 
 /**
- * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; pastaj pragu i rekordit
- * (`recordHint`) me kupën (0.23, §0.3c).
+ * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; kur hapi i pajisjes është i madh, përsëritjet që sjellin
+ * shtesën (V168g); pastaj pragu i rekordit (`recordHint`) me kupën (0.23, §0.3c).
  */
-function SetHints({ previous, basis, range, hint }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null }) {
+function SetHints({ previous, basis, range, hint, weightKg }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const choose = !previous ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
-  if (!choose && !hint) return null
+  const goal =
+    (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
+      ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
+      : null
+  if (!choose && !goal && !hint) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
+      {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
       {hint ? (
         <p className="flex items-center justify-between gap-3">
           <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
