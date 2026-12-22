@@ -167,7 +167,7 @@ export async function adoptAccount(
  * teksti i kutisë së AI-së, njësia e peshës dhe pëlqimi për Health Connect (`health/consent.ts`: i përket llogarisë që shtypi "Lidhe"). Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
  * Parapëlqimet e telefonit (tema, gjuha, sfondi) mbeten.
  */
-export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', HEALTH_CONSENT_KEY] as const
+export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.friends.readAt', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', HEALTH_CONSENT_KEY] as const
 
 export function clearAccountPhoneKeys(storage: Pick<Storage, 'removeItem'> = safeStorage) {
   for (const key of ACCOUNT_PHONE_KEYS) storage.removeItem(key)

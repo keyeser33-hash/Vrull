@@ -18,7 +18,8 @@ import { settingsRow } from './settings-row'
 import { adoptSavedProfile } from './profile-card'
 import type { FeedbackRemote } from './feedback'
 import { cachedMyName, type FriendsRemote, myCardPayload, type RedeemProblem } from './friends'
-import { supabase, SUPABASE_SESSION_KEY } from './supabase'
+import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SESSION_KEY, SUPABASE_URL } from './supabase'
+import { createServerGate, serverDown } from './server-state'
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 // Pjesët e AI-së ngarkohen kur përdoren (F6): analizuesit e përgjigjeve nuk i duhen nisjes së app-it.
 import type { ImportRemote } from './pdf-import'
@@ -98,6 +99,7 @@ function withSession<Remote extends object>(remote: Remote, open: readonly (keyo
     open.includes(name as keyof Remote)
       ? call
       : async (...args: unknown[]) => {
+          if (navigator.onLine && !(await serverAnswers())) throw new Error('unreachable')
           if ((await auth.session()) !== 'live') throw new Error('signed_out')
           return (call as (...args: unknown[]) => unknown)(...args)
         },
@@ -139,6 +141,15 @@ export const scheduler = createSyncScheduler({
     }),
   events,
 })
+
+// Serveri që nuk përgjigjet (V180): gjendja vjen nga sinkronizimi i fundit, edhe nga ai i hapjes së kaluar.
+scheduler.subscribe(() => serverDown.set(scheduler.getStatus().last?.status === 'unreachable'))
+const serverAnswers = createServerGate({
+  probe: async () => (await fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY }, cache: 'no-store' })).ok,
+  onBack: () => void scheduler.syncNow(),
+})
+/** A ia vlen të thirret serveri tani: pa rrjet ose pa përgjigje ekrani e thotë menjëherë, në vend që të presë. */
+const reachable = async () => navigator.onLine && (await serverAnswers())
 
 export const currentUserId = userId
 
@@ -415,7 +426,7 @@ export async function searchUsda(query: string): Promise<ExternalFood[]> {
 export const programImportRemote: ImportRemote = {
   async read({ file, fileName, known, language }) {
     const { readResultFrom } = await import('./pdf-import')
-    if (!navigator.onLine) return readResultFrom(null, null)
+    if (!(await reachable())) return readResultFrom(null, null)
     const form = new FormData()
     form.append('file', file, fileName)
     form.append('known', JSON.stringify(known))
@@ -443,7 +454,7 @@ export const programImportRemote: ImportRemote = {
 export const supplementLabelRemote: LabelRemote = {
   async read(image) {
     const { labelResultFrom } = await import('./supplement-label')
-    if (!navigator.onLine) return labelResultFrom(null, null)
+    if (!(await reachable())) return labelResultFrom(null, null)
     const form = new FormData()
     form.append('file', image, 'etiketa.jpg')
     const { data, error } = await supabase.functions.invoke('supplement-label', { body: form })
@@ -465,7 +476,7 @@ export const supplementLabelRemote: LabelRemote = {
 export const boxRemote: BoxRemote = {
   async parse(request) {
     const { boxResultFrom } = await import('./ai-box')
-    if (!navigator.onLine) return boxResultFrom(null, null)
+    if (!(await reachable())) return boxResultFrom(null, null)
     const { data, error } = await supabase.functions.invoke('log-parse', { body: request })
     let result
     if (!error) result = boxResultFrom(200, data)
@@ -485,7 +496,7 @@ export const boxRemote: BoxRemote = {
 export const exerciseExplainRemote: ExplainRemote = {
   async explain(request) {
     const { explainResultFrom } = await import('./exercise-explain')
-    if (!navigator.onLine) return explainResultFrom(null, null)
+    if (!(await reachable())) return explainResultFrom(null, null)
     const { data, error } = await supabase.functions.invoke('exercise-explain', { body: request })
     let result
     if (!error) result = explainResultFrom(200, data)
@@ -505,7 +516,7 @@ export const catalogAdmin = createCatalogAdmin(createSupabaseCatalogAdminRemote(
 
 /** Kufiri i AI-së te Admini (V42), përmes funksionit `ai-admin`: vetëm me internet dhe vetëm për adminin. */
 async function invokeAdmin(body: Record<string, unknown>) {
-  if (!navigator.onLine) return adminResultFrom(null, null)
+  if (!(await reachable())) return adminResultFrom(null, null)
   const { data, error } = await supabase.functions.invoke('ai-admin', { body })
   if (!error) return adminResultFrom(200, data)
   if (error instanceof FunctionsHttpError) return adminResultFrom((error.context as Response).status, null)

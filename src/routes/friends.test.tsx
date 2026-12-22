@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { CardPayload, FriendInvite, FriendsRemote } from '@/data/friends'
@@ -124,9 +124,11 @@ describe('Miqtë', () => {
   it('miku (jo pronari) nuk e sheh "Fto një mik"; pa internet dhe pa kopje del mesazhi me "Provo sërish"', async () => {
     data.admin = false
     data.offline = true
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     const user = userEvent.setup()
     await renderAt('/miqte')
     expect(await screen.findByRole('heading', { level: 2, name: 'Miqtë duan internet' })).toBeInTheDocument()
+    online.mockRestore()
     data.offline = false
     await user.click(screen.getByRole('button', { name: 'Provo sërish' }))
     expect((await screen.findAllByRole('list')).length).toBeGreaterThan(0)
@@ -222,7 +224,7 @@ describe('Miqtë', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sfidat javore' })).toBeInTheDocument()
     const ready = await screen.findByRole('region', { name: 'Të gatshme' })
     expect(within(ready).getAllByRole('listitem').map((item) => item.querySelector('span span')?.textContent)).toEqual(['4 stërvitje këtë javë', 'Ushqimi 5 nga 7', 'Proteina 5 nga 7', 'Uji 7 nga 7', 'Një rekord secili'])
-    expect(within(within(ready).getAllByRole('listitem')[0]).getByText('Aktive')).toBeInTheDocument()
+    expect(await within(within(ready).getAllByRole('listitem')[0]).findByText('Aktive')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Zgjidh: Proteina 5 nga 7' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/miqte'))
     expect(data.challenges).toEqual([{ monday: '2026-12-07', kind: 'protein', target: 5, title: null }])
@@ -238,6 +240,31 @@ describe('Miqtë', () => {
     await user.click(screen.getByRole('button', { name: 'Krijo sfidë' }))
     expect(await screen.findByText('Nga e hëna: Uji i javës')).toBeInTheDocument()
     expect(data.challenges[1]).toEqual({ monday: '2026-12-14', kind: 'water', target: 6, title: 'Uji i javës' })
+  })
+
+  it('V180: kopja e telefonit del menjëherë; serveri që nuk përgjigjet thuhet me datën e kopjes, në të dyja gjuhët', async () => {
+    data.rows = [friend('a', 'Arbri', ['2026-12-09'], 1)]
+    await renderAt('/miqte')
+    await screen.findByText('Arbri')
+    cleanup()
+    data.offline = true
+    await renderAt('/miqte')
+    expect(await screen.findByText('Serveri nuk përgjigjet. Kjo është java siç ishte më 9 dhjetor.')).toBeInTheDocument()
+    expect(screen.getByText('Arbri')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(await screen.findByText('The server isn’t answering. This is the week as it was on 9 December.')).toBeInTheDocument()
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => language.set('sq'))
+    expect(await screen.findByText('Pa internet. Kjo është java siç ishte më 9 dhjetor.')).toBeInTheDocument()
+    online.mockRestore()
+  })
+
+  it('V180: pa server sfida e gatshme nuk shënohet si aktive dhe zgjedhja thotë pse pret', async () => {
+    data.offline = true
+    await renderAt('/miqte/sfida')
+    expect(await screen.findByText(/^Serveri nuk përgjigjet tani/)).toBeInTheDocument()
+    expect(screen.queryByText('Aktive')).not.toBeInTheDocument()
+    for (const button of screen.getAllByRole('button', { name: /^Zgjidh:/ })) expect(button).toBeDisabled()
   })
 
   it('V146: zgjedhjet e sfidës nisin me shkronjë të madhe dhe numrat 1–7 kanë 44 px, në të dyja gjuhët', async () => {

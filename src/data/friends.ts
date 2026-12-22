@@ -120,9 +120,12 @@ export interface FriendsView {
   removedSelf: boolean
   /** Kartat e të hequrve; i sheh vetëm pronari, që t'i kthejë mbrapsht. */
   removedCards: FriendCard[]
+  /** Kur u lexua kopja (ISO), vetëm me 'cached'; pa të kur kopja vjen nga një version më i vjetër. */
+  readAt?: string
 }
 
 const CACHE_KEY = 'vrull.friends.cards'
+const READ_AT_KEY = 'vrull.friends.readAt'
 
 function readCache(): FriendCard[] {
   try {
@@ -133,9 +136,10 @@ function readCache(): FriendCard[] {
   }
 }
 
-function writeCache(rows: unknown[]) {
+function writeCache(rows: unknown[], at: Date) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(rows))
+    localStorage.setItem(READ_AT_KEY, at.toISOString())
   } catch {
     // Pa vend ose pa leje: herën tjetër lexohet nga serveri.
   }
@@ -152,7 +156,7 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
     const removed = await remote.removed().catch(() => [] as string[])
     if (removed.includes(userId)) {
       // Kopja e fundit hiqet: pa internet i hequri nuk sheh më kartat e grupit, dhe rifreskimi i kartës ndalet.
-      writeCache([])
+      writeCache([], store.now())
       return { source: 'live', cards: [], myName: null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: true, removedCards: [] }
     }
     const isRemoved = (row: unknown) => removed.includes(String((row as { user_id?: unknown }).user_id))
@@ -168,7 +172,7 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
       all = await remote.cards()
       rows = all.filter((row) => !isRemoved(row))
     }
-    writeCache(rows)
+    writeCache(rows, store.now())
     // Sfidat dhe "Bravo" (4b) janë shtesë: një dështim i tyre nuk e prish javën, mbetet sfida e gatshme.
     const nextMonday = shiftDate(monday, 7)
     const [challengeRows, cheerRows] = await Promise.all([remote.challenges([monday, nextMonday]).catch(() => []), remote.cheers(shiftDate(monday, -21)).catch(() => [])])
@@ -188,8 +192,22 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
       removedCards: all.filter(isRemoved).flatMap((row) => parseCard(row) ?? []),
     }
   } catch {
-    const cards = readCache()
-    return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: false, removedCards: [] }
+    return cachedFriends(store, userId)
+  }
+}
+
+/** Java siç ishte herën e fundit, nga telefoni (V180): del menjëherë kur hapet Miqtë, dhe mbetet kur serveri nuk përgjigjet. */
+export function cachedFriends(store: Pick<LocalStore, 'now'>, userId: string): FriendsView {
+  const cards = readCache()
+  const readAt = safeRead(READ_AT_KEY)
+  return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday: mondayOf(localDate(store.now())), challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: false, removedCards: [], ...(readAt ? { readAt } : {}) }
+}
+
+function safeRead(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
   }
 }
 

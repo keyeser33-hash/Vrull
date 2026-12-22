@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
+import { ServerNote } from '@/components/layout/server-note'
 import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
@@ -28,6 +29,7 @@ export function AiSettingsPage() {
     <div className="flex flex-col gap-[18px]">
       <BackHeader title={t('ai.settings.title')} back={t('settings.backToSettings')} fallback="/cilesimet" />
 
+      <ServerNote>{t('server.ai')}</ServerNote>
       {month ? (
         <>
           <section aria-labelledby={monthTitle} className="flex flex-col gap-2.5">

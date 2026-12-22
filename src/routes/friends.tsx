@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, useCallback, useState } from 'react'
 import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ScreenHeader } from '@/components/layout/screen-header'
@@ -10,7 +10,7 @@ import { inputClass } from '@/components/ui/field-styles'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
-import { type FriendsView, loadFriends } from '@/data/friends'
+import { loadFriends } from '@/data/friends'
 import { cleanName, NAME_MAX, rankWeek } from '@/friends/card'
 import { challengeScore, cheersFor, type FriendEvent, recentEvents } from '@/friends/challenge'
 import { programDayName } from '@/i18n/domain'
@@ -18,6 +18,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { challengeTitle } from './friend-format'
+import { cachedNote, useFriends } from './use-friends'
 
 // Miqtë: java bashkë (V85–V88, V89–V93; bordi "17 · Miqtë: java bashkë" te kanavaca "Vrull - Propozimi UX"). Sfida e
 // javës (pa zgjedhje, "4 stërvitje këtë javë"), renditja e grupit sipas saj, "Së fundi" me "Bravo" dhe hyrja te
@@ -28,11 +29,12 @@ import { challengeTitle } from './friend-format'
 const NAME_PARAM = 'emri'
 
 export function FriendsPage() {
-  const { t, fmt } = useI18n()
+  const i18n = useI18n()
+  const { t, fmt } = i18n
   const { userId, admin } = useAuth()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [view, setView] = useState<FriendsView | null>(null)
+  const { view, read, setView } = useFriends(userId)
   const [busy, setBusy] = useState(false)
   const [restoreFailed, setRestoreFailed] = useState(false)
 
@@ -60,18 +62,6 @@ export function FriendsPage() {
       setBusy(false)
     }
   }
-  // Leximi i parë: pa `busy`, sepse ekrani tregon skeletin derisa të vijë pamja.
-  useEffect(() => {
-    if (!userId) return
-    let alive = true
-    void loadFriends(friendsRemote, store, userId).then((next) => {
-      if (alive) setView(next)
-    })
-    return () => {
-      alive = false
-    }
-  }, [userId])
-
   const monday = view?.monday ?? null
   const header = (
     <ScreenHeader
@@ -110,8 +100,8 @@ export function FriendsPage() {
       <div className="flex flex-col gap-[18px]">
         {header}
         <section className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
-          <h2 className="type-display-s">{t('friends.offlineTitle')}</h2>
-          <p className="type-body text-muted-foreground">{t('friends.offlineText')}</p>
+          <h2 className="type-display-s">{t(navigator.onLine ? 'server.friends.title' : 'friends.offlineTitle')}</h2>
+          <p className="type-body text-muted-foreground">{t(navigator.onLine ? 'server.friends.text' : 'friends.offlineText')}</p>
           <Button variant="secondary" size="lg" disabled={busy} onClick={() => void load()}>
             {t('friends.retry')}
           </Button>
@@ -156,7 +146,7 @@ export function FriendsPage() {
       {header}
       {view.source === 'cached' ? (
         <p role="status" className="type-caption text-muted-foreground">
-          {t('friends.cached')}
+          {cachedNote(i18n, view, read && !busy)}
         </p>
       ) : null}
 

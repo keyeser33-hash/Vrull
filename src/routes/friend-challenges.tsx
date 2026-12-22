@@ -1,15 +1,16 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
-import { chooseChallenge, type FriendsView, loadFriends } from '@/data/friends'
+import { cachedFriends, chooseChallenge, loadFriends } from '@/data/friends'
 import { type Challenge, CHALLENGE_KINDS, type ChallengeKind, PRESETS, TITLE_MAX } from '@/friends/challenge'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { challengeTitle } from './friend-format'
+import { useFriends } from './use-friends'
 
 // Sfidat javore (V89–V91; bordi "19 · Sfidat javore" te kanavaca "Vrull - Propozimi UX"): pesë të gatshme dhe
 // "Krijo tënden" (emri, çfarë numërohet, sa herë). Një sfidë në javë për gjithë grupin: zgjedhja e parë e javës
@@ -21,23 +22,15 @@ export function FriendChallengesPage() {
   const { t } = useI18n()
   const { userId } = useAuth()
   const navigate = useNavigate()
-  const [view, setView] = useState<FriendsView | null>(null)
+  const friends = useFriends(userId)
+  const { read, setView } = friends
+  // Sfidat duken menjëherë edhe pa kopje; zgjedhja pret serverin, sepse një sfidë vlen për gjithë grupin (V180).
+  const view = friends.view ?? (userId ? cachedFriends(store, userId) : null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<ChallengeKind>('training')
   const [target, setTarget] = useState(3)
-
-  useEffect(() => {
-    if (!userId) return
-    let alive = true
-    void loadFriends(friendsRemote, store, userId).then((next) => {
-      if (alive) setView(next)
-    })
-    return () => {
-      alive = false
-    }
-  }, [userId])
 
   const header = <BackHeader title={t('friends.pick.title')} subtitle={t('friends.pick.intro')} fallback="/miqte" back={t('friends.profile.back')} />
   if (!view || !userId) {
@@ -84,7 +77,7 @@ export function FriendChallengesPage() {
         <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
           {PRESETS.map((preset) => {
             const name = challengeTitle(t, preset)
-            const active = view.chosen ? same(view.challenge, preset) : preset === PRESETS[0]
+            const active = live && (view.chosen ? same(view.challenge, preset) : preset === PRESETS[0])
             const next = same(view.next, preset)
             return (
               <li key={preset.kind} className="flex items-center gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">
@@ -139,7 +132,7 @@ export function FriendChallengesPage() {
       </form>
 
       <p aria-live="polite" className="type-caption text-muted-foreground">
-        {note ?? t('friends.pick.rule')}
+        {note ?? (live ? t('friends.pick.rule') : !read ? t('server.friends.reading') : t(navigator.onLine ? 'server.noAnswer' : 'friends.offlineText'))}
       </p>
     </div>
   )

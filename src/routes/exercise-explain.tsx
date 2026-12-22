@@ -9,6 +9,7 @@ import type { ExplainMonth } from '../../supabase/functions/exercise-explain/sha
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
+import { useServerDown } from '@/data/server-state'
 
 // "Shpjegoje më shumë" (V56, SPEC §0.3e; bordi "Ushtrimi · AI"): butoni pa prush poshtë faqes, me "Me AI ·
 // hyn te kufiri yt i muajit"; shpjegimi vjen me etiketën "Shpjeguar nga AI" dhe një shënim se faktet me burim
@@ -18,6 +19,7 @@ export function ExplainMore({ subject }: { subject: ExplainSubject }) {
   const { t, fmt, lang } = useI18n()
   const language = lang === 'en' ? 'en' : 'sq'
   const online = useOnline()
+  const down = useServerDown()
   const [paragraphs, setParagraphs] = useState<string[] | null>(null)
   const [error, setError] = useState<ExplainError | null>(null)
   // Muaji që ktheu serveri me "limit": kufiri mund të arrihet në server para se telefoni ta dijë (një telefon
@@ -51,9 +53,9 @@ export function ExplainMore({ subject }: { subject: ExplainSubject }) {
   const local = state && !state.saved ? state.block : null
   // Gabimet "limit" dhe "offline" nga thirrja thonë pse, si gjendja e telefonit: lidhja që bie pas shtypjes,
   // ose kufiri i serverit që telefoni s'e di ende. Pas "limit" butoni mbetet i fikur; pas "offline" provohet prapë.
-  const blocked = error === 'limit' ? 'limit' : (local ?? (error === 'offline' ? 'offline' : null))
+  const blocked = error === 'limit' ? 'limit' : (local ?? (error === 'offline' || (down && !state?.saved) ? 'offline' : null))
   const resetsOn = serverMonth && error === 'limit' ? nextMonth(serverMonth.month) : state?.month.resetsOn
-  const reason = blocked === 'offline' ? t('programme.explain.offline') : blocked === 'limit' && resetsOn ? t('programme.explain.limit', { date: fmt.date(resetsOn, { weekday: false }) }) : null
+  const reason = blocked === 'offline' ? t(online ? 'server.explain' : 'programme.explain.offline') : blocked === 'limit' && resetsOn ? t('programme.explain.limit', { date: fmt.date(resetsOn, { weekday: false }) }) : null
   const failed = error === 'offline' || error === 'limit' ? null : error
   const open = async () => {
     setBusy(true)

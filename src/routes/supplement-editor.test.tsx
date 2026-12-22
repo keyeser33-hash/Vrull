@@ -88,13 +88,18 @@ describe('Shto suplement', () => {
     expect(screen.getByText('Shkruaj gramët e një luge që makrot të shkojnë te ushqimi.')).toBeInTheDocument()
   })
 
-  it('pa internet: fleta mbetet për plotësim me dorë', async () => {
+  it.each([
+    ['pa internet', false, 'Pa internet AI-ja nuk e lexon etiketën. Plotësoje me dorë.'],
+    ['me internet, por serveri nuk përgjigjet (V180)', true, 'Serveri nuk përgjigjet, ndaj AI-ja nuk e lexon dot etiketën. Plotësoje me dorë.'],
+  ])('%s: fleta mbetet për plotësim me dorë', async (_, online, text) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
     const user = userEvent.setup()
     data.label = { ok: false, error: 'offline' }
     await renderPage()
     await user.upload(screen.getByLabelText('Fotografo etiketën'), new File([new Uint8Array([0xff, 0xd8, 0xff])], 'etiketa.jpg', { type: 'image/jpeg' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pa internet AI-ja nuk e lexon etiketën. Plotësoje me dorë.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
     expect(screen.getByLabelText('Emri')).toBeEnabled()
+    vi.restoreAllMocks()
   })
 
   it('në anglisht', async () => {

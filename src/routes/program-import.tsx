@@ -18,6 +18,7 @@ import { buildProgram, type Choice, choiceKey, choiceName, draftCounts, type Exe
 import { euro, euroLimit, fileSize } from './ai-format'
 import { prescriptionValue } from './builder-format'
 import { BackHeader } from '@/components/layout/page'
+import { ServerNote } from '@/components/layout/server-note'
 import { EditorFooter } from './builder-parts'
 import { useEditorPaths, useSheet } from './editor-nav'
 
@@ -135,7 +136,10 @@ export function ProgramImportPage() {
       {limitReached && spend && month ? (
         <LimitCard spend={spend} resetsOn={month.resetsOn} onBuild={() => navigate(buildYourself, { replace: true })} />
       ) : phase.kind === 'choose' ? (
-        <ChooseCard spend={spend} />
+        <>
+          <ChooseCard spend={spend} />
+          <ServerNote>{t('server.ai')}</ServerNote>
+        </>
       ) : (
         <FileCard phase={phase} onChange={choose} />
       )}
@@ -143,7 +147,7 @@ export function ProgramImportPage() {
       {phase.kind === 'failed' && phase.error !== 'limit' ? (
         <div role="alert" className={cn(surfaceClass, 'flex flex-col gap-1 rounded-lg p-3.5')}>
           <h2 className="type-title">{t('ai.error.title')}</h2>
-          <p className="type-body text-muted-foreground">{t(`ai.error.${phase.error}`, { size: maxSize(fmt) })}</p>
+          <p className="type-body text-muted-foreground">{phase.error === 'offline' && navigator.onLine ? t('server.noAnswer') : t(`ai.error.${phase.error}`, { size: maxSize(fmt) })}</p>
           {phase.costEur ? <p className="type-caption text-muted-foreground tabular-nums">{t('ai.error.cost', { cost: euro(fmt, phase.costEur) })}</p> : null}
         </div>
       ) : null}

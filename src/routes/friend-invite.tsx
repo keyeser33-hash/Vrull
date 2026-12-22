@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
 import type { FriendInvite } from '@/data/friends'
+import { serverDown } from '@/data/server-state'
 import { DOWNLOAD_LINK, INVITE_DAYS, newInviteCode, showInviteCode } from '@/friends/card'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -27,7 +28,7 @@ export function FriendInvitePage() {
         await action?.()
         setInvites(await friendsRemote.invites())
       } catch {
-        setNote(t('friends.invite.failed'))
+        setNote(t(navigator.onLine && serverDown.get() ? 'server.noAnswer' : 'friends.invite.failed'))
         setInvites((current) => current ?? [])
       } finally {
         setBusy(false)
@@ -46,7 +47,7 @@ export function FriendInvitePage() {
       .catch(() => {
         if (!alive) return
         setInvites([])
-        setNote(t('friends.invite.failed'))
+        setNote(t(navigator.onLine && serverDown.get() ? 'server.noAnswer' : 'friends.invite.failed'))
       })
     return () => {
       alive = false

@@ -205,11 +205,17 @@ describe('importi nga PDF', () => {
     data.read.mockResolvedValueOnce({ ok: false, error: 'offline' })
     await user.click(screen.getByRole('button', { name: 'Zgjidh një PDF tjetër' }))
     await user.upload(screen.getByLabelText('PDF-ja e programit'), pdf())
+    // Ka rrjet, por serveri nuk përgjigjet (V180); pa rrjet del teksti i internetit.
+    expect(await screen.findByText('Serveri nuk përgjigjet tani. Provo përsëri më vonë; pjesa tjetër punon në telefon.')).toBeInTheDocument()
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    data.read.mockResolvedValueOnce({ ok: false, error: 'offline' })
+    await user.click(screen.getByRole('button', { name: 'Provo përsëri' }))
     expect(await screen.findByText('Pa internet. Leximi me AI kërkon internet.')).toBeInTheDocument()
+    online.mockRestore()
     data.read.mockResolvedValueOnce({ ok: false, error: 'limit', month: { ...MONTH, spentEur: 10.02 } })
     await user.click(screen.getByRole('button', { name: 'Provo përsëri' }))
     expect(await screen.findByText('Këtë muaj AI ka harxhuar 10,02 € nga 10 €. Leximi i PDF-ve rinis më 1 dhjetor.')).toBeInTheDocument()
-    expect(data.read).toHaveBeenCalledTimes(3)
+    expect(data.read).toHaveBeenCalledTimes(4)
   })
 
   it('skedari që nuk është PDF ose kalon 15 MB nuk dërgohet', async () => {

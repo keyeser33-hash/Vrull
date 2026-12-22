@@ -6,6 +6,7 @@ import { mealName, nameInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { compressPhoto } from '@/lib/image'
 import { useOnline } from '@/lib/use-online'
+import { useServerDown } from '@/data/server-state'
 import type { MealKey } from '@/nutrition/meals'
 
 /** Foto e pjatës: 1 568 px, si etiketa (rreth 300 KB), pastaj te kutia e AI-së. */
@@ -26,6 +27,7 @@ export function useMealPhoto(date: string, meal: MealKey, plan?: readonly { meal
   const { t, lang } = useI18n()
   const navigate = useNavigate()
   const online = useOnline()
+  const down = useServerDown()
   const input = useRef<HTMLInputElement>(null)
   const limit = useLocalQuery(async () => (await aiMonth(store)).reached, [])
   async function photo(event: ChangeEvent<HTMLInputElement>) {
@@ -36,8 +38,9 @@ export function useMealPhoto(date: string, meal: MealKey, plan?: readonly { meal
     navigate('/kutia', { state: { photo: { mediaType: 'image/jpeg', data: toBase64(data) }, text: t('food.photo.message', { meal: nameInSentence(mealName(t, meal, plan), lang) }), target: { date, meal } } })
   }
   return {
-    disabled: !online || !!limit,
-    limitReached: !!limit,
+    disabled: !online || down || !!limit,
+    /** Pse është i fikur butoni i fotos; pa internet e thotë rripi sipër. */
+    note: down ? t('server.photo') : online && limit ? t('server.photoLimit') : null,
     open: () => input.current?.click(),
     input: <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => void photo(event)} />,
   }

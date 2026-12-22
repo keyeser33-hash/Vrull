@@ -452,6 +452,7 @@ export function AddFoodPage() {
               </button>
             ))}
           </div>
+          {photo.note ? <p className="-mt-1 type-caption text-muted-foreground">{photo.note}</p> : null}
           {photo.input}
           {view.last ? (
             <PickSection title={lastText.title} onAddAll={() => void addPortions(view.last!.items)} addAllLabel={t('foodsearch.addAllLabel', { section: lastText.title })}>

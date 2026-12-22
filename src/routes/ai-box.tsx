@@ -45,6 +45,8 @@ import { euro, euroLimit } from './ai-format'
 import { boxText } from '@/lib/box-text'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
+import { useServerDown } from '@/data/server-state'
+import { ServerNote } from '@/components/layout/server-note'
 import { answerGrams } from '@/nutrition/free-text'
 import type { MealKey } from '@/nutrition/meals'
 
@@ -61,7 +63,7 @@ type Problem = BoxError | 'offline'
 
 type Phase = { kind: 'compose'; error: Problem | null; month?: MonthSpend } | { kind: 'reading'; text: string } | { kind: 'review'; review: Review }
 
-type NoteKey = 'box.note.phone' | 'box.note.limit' | 'box.note.answer' | 'box.error.offline' | 'box.error.failed'
+type NoteKey = 'box.note.phone' | 'box.note.limit' | 'box.note.answer' | 'box.error.offline' | 'box.error.failed' | 'server.noAnswer'
 
 interface Review {
   draft: BoxDraft
@@ -132,7 +134,7 @@ export function AiBoxPage() {
     const back = (problem: Problem, month?: MonthSpend) =>
       setPhase(
         previous
-          ? { kind: 'review', review: { ...previous, note: pendingFood ? 'box.note.answer' : problem === 'offline' ? 'box.error.offline' : 'box.error.failed' } }
+          ? { kind: 'review', review: { ...previous, note: pendingFood ? 'box.note.answer' : problem !== 'offline' ? 'box.error.failed' : navigator.onLine ? 'server.noAnswer' : 'box.error.offline' } }
           : { kind: 'compose', error: problem, month },
       )
     const amount = pendingFood && !withAi ? answerGrams(message, pendingFood.options) : null
@@ -226,7 +228,7 @@ export function AiBoxPage() {
 }
 
 function errorText({ t, fmt }: I18n, error: Problem, month?: MonthSpend): string {
-  if (error === 'offline') return t('box.error.offline')
+  if (error === 'offline') return t(navigator.onLine ? 'server.boxFailed' : 'box.error.offline')
   if (error === 'limit') return t('box.error.limit', { spent: euro(fmt, month?.spentEur ?? 0), limit: euro(fmt, month?.limitEur ?? AI_MONTHLY_LIMIT_EUR) })
   if (error === 'too_long') return t('box.error.tooLong')
   if (error === 'unauthorized') return t('box.error.unauthorized')
@@ -243,6 +245,7 @@ const EXAMPLES = ['box.example.1', 'box.example.2', 'box.example.3', 'box.exampl
  */
 function EmptyIntro({ showExamples, onPick }: { showExamples: boolean; onPick: (example: string) => void }) {
   const { t, fmt } = useI18n()
+  const down = useServerDown()
   const month = useLocalQuery(() => aiMonth(store), [])
   return (
     <>
@@ -265,7 +268,9 @@ function EmptyIntro({ showExamples, onPick }: { showExamples: boolean; onPick: (
           ))}
         </ul>
       ) : null}
-      {month ? (
+      {down ? (
+        <ServerNote>{t('server.box')}</ServerNote>
+      ) : month ? (
         <p className="m-0 type-caption text-muted-foreground tabular-nums">
           {t('box.empty.cost', { cost: euro(fmt, MESSAGE_COST_EUR, 3), spent: euro(fmt, month.spentEur), limit: euroLimit(fmt, month.limitEur) })}
         </p>

@@ -243,6 +243,7 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
           </Button>
         </div>
       ) : null}
+      {photo.note ? <p className="shrink-0 text-sm text-muted-foreground">{photo.note}</p> : null}
       {photo.input}
       {meal.supplements.length > 0 ? (
         <div className="flex shrink-0 flex-col gap-2">
