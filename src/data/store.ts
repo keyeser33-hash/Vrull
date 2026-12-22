@@ -1,5 +1,5 @@
 import type { LocalDatabase, WeatherDay } from './db'
-import { nextTimestamp, trackChanges } from './field-merge'
+import { nextTimestamp, sameValue, trackChanges } from './field-merge'
 import { naturalRowId } from './natural-keys'
 import { tablePulledKey } from './sync'
 import { type LocalRow, PENDING, type TableName } from './tables'
@@ -21,6 +21,10 @@ export type StoreChange = TableName | typeof DEVICE_TABLE | typeof WEATHER_TABLE
 // Vlerat e telefonit rrinë te `_meta` me këtë parashtesë, larg kursorëve të sinkronizimit.
 const DEVICE_PREFIX = 'device:'
 
+type JsonObject = Record<string, unknown>
+/** Çelësat e rinj, ose si dalin nga ata që ka rreshti në atë çast. */
+export type KeyPatch = JsonObject | ((current: JsonObject) => JsonObject)
+
 export interface LocalStore {
   /**
    * Shton ose ndryshon (pjesërisht) një rresht dhe e shënon për dërgim, me fushat që ndryshuan (`_changed`, V119).
@@ -40,6 +44,12 @@ export interface LocalStore {
    * rreshti të fshirë; kolonat që vendos store-i nuk preken.
    */
   remove(table: TableName, id: string, options?: { scrub?: Values }): Promise<void>
+  /**
+   * Ndryshon vetëm disa çelësa të një kolone jsonb (p.sh. `user_settings.reminders`): leximi dhe shkrimi janë në një
+   * transaksion, që një shkrim tjetër ndërkohë të mos humbë. `undefined` e heq çelësin; pa ndryshim, ose pa rreshtin,
+   * nuk shkruhet asgjë.
+   */
+  patchKeys(table: TableName, id: string, column: string, patch: KeyPatch): Promise<void>
   /** Rreshti, ose undefined kur nuk ekziston ose është fshirë; `deleted: true` e kthen edhe të fshirin. */
   get(table: TableName, id: string, options?: { deleted?: boolean }): Promise<LocalRow | undefined>
   all(table: TableName): Promise<LocalRow[]>
@@ -190,6 +200,23 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
         await db[table].put(trackChanges(table, existing, next))
       })
       notify(table)
+    },
+
+    async patchKeys(table, id, column, patch) {
+      requireUser()
+      const timestamp = now()
+      const changed = await db.transaction('rw', db[table], async () => {
+        const existing = visible(await db[table].get(id))
+        if (!existing) return false
+        const value = existing[column]
+        const current = value && typeof value === 'object' && !Array.isArray(value) ? (value as JsonObject) : {}
+        const merged = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) }
+        const next = Object.fromEntries(Object.entries(merged).filter(([, entry]) => entry !== undefined))
+        if (sameValue(current, next)) return false
+        await db[table].put(compose(table, existing, { [column]: next }, { id, userId: existing.user_id, timestamp, natural: false, revive: false }))
+        return true
+      })
+      if (changed) notify(table)
     },
 
     async get(table, id, { deleted = false } = {}) {

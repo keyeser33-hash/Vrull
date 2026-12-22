@@ -108,4 +108,34 @@ describe('kontrolli javor', () => {
     // Mirëmbajtja 2 200 + 0,1 × 1 100 = 2 310; e planit 2 684; gjysma e diferencës −187 → −150.
     expect(result).toMatchObject({ kind: 'proposal', maintenanceKcal: 2310, kcal: -150 })
   })
+
+  it('ulja pritet te aq sa lejon dyshemeja, dhe te dyshemeja nuk ka ulje (V190)', () => {
+    const fast = input({ kcal: Array(7).fill(2900), weights: [{ date: '2026-11-08', kg: 88 }, { date: '2026-11-15', kg: 88.9 }] })
+    expect(weeklyCheck({ ...fast, roomKcal: 150 })).toMatchObject({ kcal: -150, atFloor: false })
+    expect(weeklyCheck({ ...fast, roomKcal: 70 })).toMatchObject({ kcal: -70, atFloor: false })
+    const floored = weeklyCheck({ ...fast, roomKcal: 0 })
+    expect(floored).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: true })
+    // Te dyshemeja mungesa e vërtetë (−260) është më e vogël se e kërkuara (−495): kush humb deri te ritmi që zgjodhi është në ritëm,
+    // dhe vetëm ajo që e kalon atë kthehet si kalori.
+    const slow = (kg: number) =>
+      weeklyCheck({
+        ...input({ weights: [{ date: '2026-11-08', kg: 45 }, { date: '2026-11-15', kg: 45 + kg }] }),
+        days: WEEK.map((date) => ({ date, kcal: 1200, targetKcal: 1200 })),
+        goal: 'lose',
+        averageTargetKcal: 1200,
+        plannedAdjustmentKcal: -286,
+        plannedChangeKg: -0.26,
+        requestedAdjustmentKcal: -495,
+        requestedChangeKg: -0.45,
+        roomKcal: 0,
+      })
+    expect(slow(-0.26)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.26 })
+    expect(slow(-0.35)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.35 })
+    expect(slow(-0.45)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.45 })
+    // Pak mbi 20% larg mungesës së vërtetë, por afër ritmit të zgjedhur: regjistrimet nuk quhen të gabuara.
+    expect(slow(-0.6)).toMatchObject({ kcal: 80, plannedChangeKg: -0.45 })
+    expect(slow(0)).toMatchObject({ kcal: 0, atFloor: true, plannedChangeKg: -0.26 })
+    // Shtimi nuk varet nga dyshemeja.
+    expect(weeklyCheck({ ...input(), roomKcal: 0 })).toMatchObject({ kcal: 90, atFloor: false })
+  })
 })

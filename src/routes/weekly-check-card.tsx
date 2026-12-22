@@ -11,7 +11,7 @@ import { kcalText } from './nutrition-format'
 import { MIN_FULL_DAYS } from '@/nutrition/weekly-check'
 
 // Kontrolli javor (V33, V2-E2-04, bordi "Sot · Kontrolli javor"): java e kaluar me peshën trend,
-// synimin dhe ushqimin e regjistruar; propozimi me "Po" dhe "Jo tani". Del te Sot dhe te Objektivat
+// ndryshimin sipas ritmit dhe ushqimin e regjistruar; propozimi me "Po" dhe "Jo tani". Del te Sot dhe te Objektivat
 // derisa përdoruesi të vendosë; "Jo tani" e heq deri të hënën tjetër.
 
 type Proposal = Extract<WeeklyCheckView['result'], { kind: 'proposal' }>
@@ -66,7 +66,7 @@ function WeeklyCheckProposal({ view, result, date, className }: { view: WeeklyCh
       {view.goalKg !== null ? <TrendChart view={view} goalKg={view.goalKg} /> : null}
       <p className="border-t border-border pt-2.5 text-[15px] leading-[1.45] tabular-nums">
         {result.kcal === 0 ? (
-          t('today.weeklyCheck.onTrack')
+          t(result.atFloor ? 'goalWeight.check.floor' : 'today.weeklyCheck.onTrack')
         ) : (
           <>
             {t(result.kcal > 0 ? 'today.weeklyCheck.addLead' : 'today.weeklyCheck.removeLead')} <b className="font-semibold">{amount}</b>{' '}
@@ -99,7 +99,7 @@ function WeeklyCheckProposal({ view, result, date, className }: { view: WeeklyCh
 
 const CHART = { width: 356, height: 86, left: 4, right: 352, top: 10, bottom: 76 }
 
-/** Pesha trend e 14 ditëve dhe vija e synimit në javën e rishikuar. */
+/** Pesha trend e 14 ditëve dhe vija sipas ritmit në javën e rishikuar. */
 function TrendChart({ view, goalKg }: { view: WeeklyCheckView; goalKg: number }) {
   const i18n = useI18n()
   const { t } = i18n

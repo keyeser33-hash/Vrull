@@ -1,4 +1,5 @@
-import { type Activity, calculateTargets, type Goal, type Sex, type TargetsResult, withAdjustment } from '@/nutrition/calculator'
+import { type Activity, adjustedTargets, calculateTargets, type Goal, type Sex, type TargetsResult, withAdjustment } from '@/nutrition/calculator'
+import { type GoalWeight, goalWeightFits, parseGoalWeight } from '@/nutrition/goal-weight'
 import { type DayType, JIM_TOTALS, type Macros, nutritionTargets } from '@/nutrition/targets'
 import { numberOrNull } from '@/lib/number'
 import { settingsRow } from './settings-row'
@@ -24,6 +25,8 @@ export interface TargetsProfile {
   bodyFatPct: number | null
   /** Mirëmbajtja e njohur e një dite pushimi. */
   maintenanceKcal: number | null
+  /** Pesha e synuar (V189), siç është ruajtur; a vlen ende e thotë `goalWeightView`. */
+  goalWeight: GoalWeight | null
   /** Data nga e cila vlejnë objektivat personale; null = ende objektivat e Jimit. */
   from: string | null
   /** Korrigjimet e pranuara të kontrollit javor, sipas datës. */
@@ -58,6 +61,7 @@ export const EMPTY_TARGETS_PROFILE: TargetsProfile = {
   fatGPerKg: null,
   bodyFatPct: null,
   maintenanceKcal: null,
+  goalWeight: null,
   from: null,
   adjustments: [],
   choice: null,
@@ -87,23 +91,28 @@ export async function readAdjustments(store: LocalStore): Promise<TargetAdjustme
     .sort((a, b) => a.from.localeCompare(b.from))
 }
 
-/** Shuma e korrigjimeve që vlejnë në një datë. */
-export const adjustmentOn = (adjustments: readonly TargetAdjustment[], date: string) =>
+/** Shuma e korrigjimeve që vlejnë në një datë; dyshemeja e pret kur zbatohet, jo këtu, që një ritëm tjetër të mos i ndryshojë. */
+const adjustmentOn = (adjustments: readonly Pick<TargetAdjustment, 'from' | 'kcal'>[], date: string) =>
   adjustments.filter((adjustment) => adjustment.from <= date).reduce((sum, adjustment) => sum + adjustment.kcal, 0)
 
+/** Objektivat e kalkulatorit me korrigjimet e pranuara deri në një datë. */
+export const correctedTargets = (result: TargetsResult, adjustments: readonly Pick<TargetAdjustment, 'from' | 'kcal'>[], date: string) =>
+  adjustedTargets(result, adjustmentOn(adjustments, date))
 
 // Zgjedhja jeton te `user_settings.reminders` (jsonb, çelësi `targets_source`), si cilësimet e tjera
 // pa kolonë: sinkronizohet pa migrim dhe ruajtja e rikujtuesve e ruan (`reminders.ts`).
 const CHOICE_KEY = 'targets_source'
+// Pesha e synuar (V189c), po aty: shkruhet vetëm te `saveTargetsProfile`, bashkë me qëllimin dhe ritmin.
+const GOAL_WEIGHT_KEY = 'goal_weight'
 
 const choiceOf = (row: Record<string, unknown> | undefined): TargetsChoice | null => {
   const raw = row?.reminders
   return raw && typeof raw === 'object' && (raw as Record<string, unknown>)[CHOICE_KEY] === 'jim' ? 'jim' : null
 }
 
-function withoutChoice(reminders: unknown): Record<string, unknown> {
-  const { [CHOICE_KEY]: _previous, ...rest } = (reminders && typeof reminders === 'object' ? reminders : {}) as Record<string, unknown>
-  return rest
+const goalWeightOf = (row: Record<string, unknown>): GoalWeight | null => {
+  const raw = row.reminders
+  return raw && typeof raw === 'object' ? parseGoalWeight((raw as Record<string, unknown>)[GOAL_WEIGHT_KEY]) : null
 }
 
 /**
@@ -113,8 +122,7 @@ function withoutChoice(reminders: unknown): Record<string, unknown> {
 export async function setTargetsChoice(store: LocalStore, choice: 'jim' | 'personal', today: string) {
   const row = await settingsRow(store)
   if (!row) return
-  const rest = withoutChoice(row.reminders)
-  await store.put('user_settings', { id: row.id, reminders: choice === 'jim' ? { ...rest, [CHOICE_KEY]: 'jim' } : rest })
+  await store.patchKeys('user_settings', row.id, 'reminders', { [CHOICE_KEY]: choice === 'jim' ? 'jim' : undefined })
   await refreshSavedTargets(store, await readTargetsProfile(store), today)
 }
 
@@ -133,6 +141,7 @@ export async function readTargetsProfile(store: LocalStore): Promise<TargetsProf
     fatGPerKg: numberOrNull(row.fat_g_per_kg),
     bodyFatPct: numberOrNull(row.body_fat_pct),
     maintenanceKcal: numberOrNull(row.maintenance_kcal),
+    goalWeight: goalWeightOf(row),
     from: typeof row.targets_from === 'string' ? row.targets_from.slice(0, 10) : null,
     adjustments,
   }
@@ -168,7 +177,7 @@ export function targetsFor(
   // "Plani i Jimit" (V62): totalet e PDF-së (faqja 13), pa peshë dhe pa shkallëzim.
   if (profile.choice === 'jim') return { macros: { ...JIM_TOTALS[input.dayType] }, source: 'jim' }
   const personal = profile.from !== null && input.date >= profile.from ? personalTargets(profile, input) : null
-  if (personal) return { macros: withAdjustment(personal[input.dayType], adjustmentOn(profile.adjustments, input.date)), source: 'personal' }
+  if (personal) return { macros: withAdjustment(personal[input.dayType], adjustmentOn(profile.adjustments, input.date), personal.floorKcal), source: 'personal' }
   return { macros: nutritionTargets(input.weightKg, input.dayType), source: 'jim' }
 }
 
@@ -195,8 +204,12 @@ export async function saveTargetsProfile(store: LocalStore, input: TargetsInput,
     body_fat_pct: input.bodyFatPct,
     maintenance_kcal: input.maintenanceKcal,
     targets_from: from,
-    // Ruajtja e të dhënave personale është zgjedhja e "Të miat" (V62).
-    reminders: withoutChoice(row.reminders),
+  })
+  // Ruajtja e të dhënave personale është zgjedhja e "Të miat" (V62). Një peshë e synuar që bie ndesh me
+  // qëllimin, ose me mirëmbajtje, nuk ruhet.
+  await store.patchKeys('user_settings', row.id, 'reminders', {
+    [CHOICE_KEY]: undefined,
+    [GOAL_WEIGHT_KEY]: goalWeightFits(input.goal, input.goalWeight) ? input.goalWeight : undefined,
   })
   await refreshSavedTargets(store, { ...input, from, adjustments: current.adjustments, choice: null }, today)
 }

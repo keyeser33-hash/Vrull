@@ -849,7 +849,7 @@ async function connectOnce() {
  * Lidhja me WebView-në. WebView-ja e nisur për herë të parë pas ndezjes së emulatorit mund të mos përgjigjet
  * brenda afatit ("Log.enable pa përgjigje"): lidhja mbyllet dhe provohet sërish, deri në 3 herë.
  */
-async function connect() {
+async function connectFresh() {
   for (let attempt = 1; ; attempt++) {
     try {
       return await connectOnce()
@@ -858,6 +858,30 @@ async function connect() {
       info('lidhja me WebView', `përpjekja ${attempt}: ${error.message}; provohet sërish`)
       await sleep(3000)
     }
+  }
+}
+
+/**
+ * Faqja që i mbijeton një rilidhjeje të adb-së: kur `adb reconnect` e gjen sërish emulatorin, porta e përcjellë dhe
+ * WebSocket-i kanë vdekur, ndaj thirrja e parë pas saj lidhet përsëri (0.57.0, "instalimi": "Runtime.evaluate pa përgjigje").
+ */
+async function connect() {
+  let inner = await connectFresh()
+  let seen = reconnects
+  const live = async () => {
+    if (seen !== reconnects) {
+      const now = reconnects
+      inner.close()
+      inner = await connectFresh()
+      seen = now
+      info('lidhja me WebView', 'u hap përsëri pas rilidhjes së adb-së')
+    }
+    return inner
+  }
+  return {
+    send: async (...args) => (await live()).send(...args),
+    evaluate: async (...args) => (await live()).evaluate(...args),
+    close: () => inner.close(),
   }
 }
 
@@ -1049,11 +1073,12 @@ async function goHome(page) {
 // Jo gabime të app-it:
 // - një kërkesë drejt Supabase-s së imituar para se CDP të lidhet (procesi sapo nisi; smoke.invalid nuk
 //   ekziston jashtë provës), ose pa rrjet;
-//   e njëjta për GitHub-in (V164), edhe me 403 (kufiri i kërkesave te IP-të e përbashkëta);
+//   e njëjta për GitHub-in (V164), me çdo gabim rrjeti (0.59.0: lidhja u refuzua dy herë) dhe me 403 (kufiri i
+//   kërkesave te IP-të e përbashkëta): app-i e provon sërish më vonë dhe prova nuk varet nga GitHub-i;
 // - refuzimet e plugin-eve që app-i i pret dhe i trajton, që Capacitor i shkruan si console.error në build-in
 //   debug: muzika pa "Qasjen te njoftimet" (NO_ACCESS) dhe shkarkimi me SHA-256 të gabuar (HASH_MISMATCH).
 const ignoredError = (text) =>
-  /(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|status of 403).*api\.github\.com/.test(text) ||
+  /(net::ERR_[A-Z_]+|status of 403).*api\.github\.com/.test(text) ||
   /(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED).*smoke\.invalid|smoke\.invalid.*(ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED)/.test(text) ||
   /^\{.*code: (NO_ACCESS|HASH_MISMATCH)\b/.test(text) ||
   // CapacitorHttp në build-in debug shkruan çdo refuzim si console.error, edhe kur app-i e kap: kërkimi i
@@ -1439,7 +1464,11 @@ try {
       adb('logcat', '-c')
       adb('shell', 'am', 'start', '-W', '-n', `${PLAYER}/.MainActivity`)
       launch()
-      await waitFor(async () => ((await musicLabel(page)) ?? '').includes('Prova e ritmit'), 'ikona me "Prova e ritmit"', 20_000)
+      await waitFor(async () => ((await musicLabel(page)) ?? '').includes('Prova e ritmit'), 'ikona me "Prova e ritmit"', 20_000).catch(async (error) => {
+        // Çfarë shihte Vrulli: ikona dhe sesionet sipas sistemit (0.57.0 ra dy herë këtu pa thënë pse).
+        const seen = await page.evaluate(`Capacitor.Plugins.Music.diagnose().then(({ sessions }) => JSON.stringify(sessions.map(({ packageName, title, state }) => [packageName, title ?? null, state])), (e) => String(e))`).catch(String)
+        throw new Error(`${error.message}; ikona: ${await musicLabel(page).catch(String)}; sesionet: ${seen}`)
+      })
       await waitFor(async () => ((await musicLabel(page)) ?? '').endsWith('128 BPM'), 'ikona me 128 BPM', 20_000)
       check('muzika: ikona te kreu mban këngën dhe tempon', true, await musicLabel(page))
       screenshot('muzika-seanca')

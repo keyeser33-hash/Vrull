@@ -28,8 +28,7 @@ export async function readTrainingProfile(store: LocalStore): Promise<TrainingPr
 export async function saveTrainingProfile(store: LocalStore, profile: TrainingProfile) {
   const row = await settingsRow(store)
   if (!row) return
-  const reminders = row.reminders && typeof row.reminders === 'object' ? (row.reminders as Record<string, unknown>) : {}
-  await store.put('user_settings', { id: row.id, reminders: { ...reminders, [KEY]: { level: profile.level, goal: profile.goal, place: profile.place } } })
+  await store.patchKeys('user_settings', row.id, 'reminders', { [KEY]: { level: profile.level, goal: profile.goal, place: profile.place } })
 }
 
 /** Gjinia e hapit 1 (V102): vetëm kolona, pa i ndezur objektivat personale (`targets_from` mbetet). */

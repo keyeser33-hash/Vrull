@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { formatWeight, formatWeightNumber, useWeightUnit, type WeightUnit } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, useWeightUnit, weightStep, type WeightUnit } from '@/lib/weight-unit'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { BodyFigure } from '@/components/body/body-figure'
@@ -13,11 +13,13 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type ExplainSubject } from '@/data/exercise-explain'
+import { type LiftOutlook, liftOutlook, losingFat } from '@/data/exercise-goals'
 import { type ExerciseDetail, exerciseDetail, exerciseRowFor } from '@/data/exercises'
 import { programView, setExerciseVideo, trainingHistory } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { equipmentName, muscleName, programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
+import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { useExercisePhoto } from '@/lib/exercise-photo'
 import { youtubeId } from '@/lib/youtube'
@@ -25,13 +27,15 @@ import { groupsOf } from '@/program/exercise-catalog'
 import { guideFor } from '@/program/exercise-guide-data'
 import { type ChosenVideo, chosenVideo, curatedVideos } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
-import type { HistorySet } from '@/program/loads'
+import { currentOneRm, type HistorySet } from '@/program/loads'
 import { e1rmByWeek, exerciseRecords, recentSessions, type SessionSets, type WeekE1rm } from '@/progress/exercise-records'
 import { ExplainMore } from './exercise-explain'
+import { ExerciseGoalSheet, GoalRow } from './exercise-goal'
 import { ExerciseMusclesSheet } from './exercise-muscles'
 import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { CueList, GuideHistory, GuideSections, SESSION_CUES } from './exercise-guide'
 import { FormVideosSection } from './form-video'
+import { goalDate } from './goal-format'
 import { capitalize, dotted, groupList, weekShort } from './programme-format'
 import { ChangeExerciseSheet } from './session-sheets'
 
@@ -52,6 +56,8 @@ export function ExercisePage() {
   const detail = useLocalQuery(() => exerciseDetail(store, exerciseId), [exerciseId])
   const history = useLocalQuery(() => trainingHistory(store), [])
   const view = useLocalQuery(() => programView(store), [])
+  const lift = useLocalQuery(async () => ({ outlook: await liftOutlook(store, detail?.exerciseId ?? ''), losing: await losingFat(store) }), [detail?.exerciseId])
+  const weightUnit = useWeightUnit()
 
   if (detail === undefined || history === undefined) return <h1 className="sr-only">{t('programme.muscles')}</h1>
   if (detail === null) {
@@ -78,6 +84,8 @@ export function ExercisePage() {
   const more = curatedVideos(detail)?.more ?? []
   const tempo = tempoOf(guide?.tempo)
   const showTempo = !guide || guide.tempo !== null
+  const now = store.now()
+  const today = localDate(now)
 
   return (
     <div className="flex flex-col gap-4">
@@ -102,7 +110,7 @@ export function ExercisePage() {
         </Button>
       )}
       <Muscles detail={detail} onRotate={() => open('muskujt')} />
-      <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} />
+      <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} lift={lift ?? null} today={today} onGoal={() => open('synimi')} />
       <History sets={sets} exerciseId={detail.exerciseId} />
       <FormVideosSection exerciseId={detail.exerciseId} />
       {guide ? <GuideSections guide={guide} /> : null}
@@ -125,6 +133,17 @@ export function ExercisePage() {
       ) : null}
       {sheet === 'videoja' && chosen ? <ExerciseVideoSheet chosen={chosen} name={detail.name} onClose={() => navigate(-1)} /> : null}
       {sheet === 'shenimi' ? <ExerciseNoteSheet name={detail.name} note={detail.note} exerciseId={() => exerciseRowFor(store, detail)} onClose={() => navigate(-1)} /> : null}
+      {sheet === 'synimi' && lift && detail.tracking === 'weight_reps' ? (
+        <ExerciseGoalSheet
+          name={detail.name}
+          exerciseId={() => exerciseRowFor(store, detail)}
+          outlook={lift.outlook}
+          oneRmKg={lift.outlook.rate?.levelKg ?? currentOneRm(sets, detail.exerciseId ?? '', now)}
+          step={weightStep(detail.equipment, weightUnit, history.weightSteps)}
+          today={today}
+          onClose={() => navigate(-1)}
+        />
+      ) : null}
       {sheet === 'video' ? <VideoSheet detail={detail} onClose={() => navigate(-1)} /> : null}
       {sheet === 'ushtrimi' && view && plan && slot ? (
         <ChangeExerciseSheet
@@ -275,9 +294,29 @@ function Muscles({ detail, onRotate }: { detail: ExerciseDetail; onRotate: () =>
   )
 }
 
-/** "Rekordet e tua" (karta insight): e1RM më e lartë, shtesa që nga java e parë, grafiku, pesha më e madhe. */
-function Records({ sets, exerciseId, tracking }: { sets: HistorySet[]; exerciseId: string | null; tracking: ExerciseDetail['tracking'] }) {
-  const { t, fmt } = useI18n()
+interface Lift {
+  outlook: LiftOutlook
+  losing: boolean
+}
+
+/** "Rekordet e tua" (karta insight): e1RM më e lartë, shtesa që nga java e parë, grafiku, ngecja (V188), pesha më e madhe, synimi (V186). */
+function Records({
+  sets,
+  exerciseId,
+  tracking,
+  lift,
+  today,
+  onGoal,
+}: {
+  sets: HistorySet[]
+  exerciseId: string | null
+  tracking: ExerciseDetail['tracking']
+  lift: Lift | null
+  today: string
+  onGoal: () => void
+}) {
+  const i18n = useI18n()
+  const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
   if (tracking !== 'weight_reps') return null
   const records = exerciseId ? exerciseRecords(sets, exerciseId) : null
@@ -308,6 +347,9 @@ function Records({ sets, exerciseId, tracking }: { sets: HistorySet[]; exerciseI
             <p className="type-body text-muted-foreground">{t('programme.noE1rm')}</p>
           )}
           {weeks.length > 1 ? <E1rmChart weeks={weeks.slice(-6)} /> : null}
+          {lift?.outlook.stall ? (
+            <p className="type-caption text-muted-foreground">{t(lift.losing ? 'goal.stallLosing' : 'goal.stall', { date: goalDate(i18n, lift.outlook.stall.since, today) })}</p>
+          ) : null}
           {records.heaviest ? (
             <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5">
               <span className="type-body">{t('programme.heaviest')}</span>
@@ -316,6 +358,7 @@ function Records({ sets, exerciseId, tracking }: { sets: HistorySet[]; exerciseI
           ) : null}
         </>
       )}
+      {lift ? <GoalRow outlook={lift.outlook} today={today} onOpen={onGoal} /> : null}
     </section>
   )
 }

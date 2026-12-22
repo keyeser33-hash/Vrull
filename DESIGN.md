@@ -107,7 +107,8 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 | `Stepper` | Pesha × përsëritjet e setit: numrat `display-hero`, i fundit që ndryshoi në `ember-text`, katër butona 52 px |
 | `RirPicker` | Pesë çipa 44 px me `aria-pressed`; i zgjedhuri në bojë, jo prush |
 | `ListRow` | Rreshti 56 px brenda `<ul>`: emri, detaji, vlera djathtas; i gjithë rreshti preket, veprimi brenda ka zonën e vet |
-| `StatTile` | Numri i madh me etiketë; `aria-label` me fjalë të plota; `tone="data"` |
+| `StatTile` | Numri i madh me etiketë; `aria-label` me fjalë të plota; `tone="data"`; `dense` e zvogëlon numrin kur ka më shumë se pesë shenja ("21 334"), që të mos dalë nga kutia |
+| `TrendChart` | Vija e një matjeje me kohën; `goal` shton vijën e synimit me fjalët e saj, vetëm kur është brenda `reach` të të dhënave: më larg, trendi do të shtypej në një vijë të drejtë |
 | `ProgressBar`, `ProgressTrack` | Shiriti 6 px kundrejt objektivit: gjurma (`track` mbi faqe, `surface-2` në kartë) dhe mbushja `ember`; te Ushqimi (0.23) të tri makrot janë `ember`, emri i dallon; `data` dhe `sand` mbeten për shiritat e tjerë (kufiri i AI-së `data`); mbi 100% e thotë me fjalë |
 | `Expand` (`expand.tsx`) | Rreshti → detaji: lista hapet në vend, 250 ms ease-out (rreshti i rrjetës 0fr → 1fr); e mbyllur jashtë lexuesit të ekranit dhe radhës së Tab-it; butoni mban `aria-expanded` |
 | `Ring` (`ring.tsx`) | Unaza kundrejt objektivit (V100): gjurma `surface-2` në kartë (`track` mbi faqe), mbushja `ember-text`, `data` (uji) ose `sand-text`; numri në mes nga thirrësi, `badge` mbi vijën poshtë pa shtuar lartësi, `inner` dekor brenda rrethit pas numrit (gota e ujit); mbi 100% plot, fjalët pranë e thonë |

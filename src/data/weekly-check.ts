@@ -1,10 +1,10 @@
 import { localDate } from '@/lib/calendar'
-import { type Goal, withAdjustment } from '@/nutrition/calculator'
+import { correctionRoom, type Goal } from '@/nutrition/calculator'
 import { CLOSED_SHARE, FULL_SHARE, type WeeklyCheck, weeklyCheck, trendWeight } from '@/nutrition/weekly-check'
 import { dayTargets, nutritionDay, targetsWeight } from './nutrition'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
-import { adjustmentOn, isComplete, personalTargets, readTargetsProfile, refreshSavedTargets } from './targets-profile'
+import { correctedTargets, isComplete, personalTargets, readTargetsProfile, refreshSavedTargets } from './targets-profile'
 import { naturalId } from './natural-id'
 
 // Kontrolli javor (V33, V2-E2-04): çdo të hënë, nga java e 2-të e objektivave personale, java e
@@ -75,11 +75,7 @@ export async function readWeeklyCheck(store: LocalStore, today: string): Promise
   ])
   const personal = weightKg === null ? null : personalTargets(targets, { weightKg, sessionsPerWeek: profile.trainingDays.length, date: today })
   if (!personal || weightKg === null) return null
-  const adjustment = adjustmentOn(targets.adjustments, today)
-  const training = withAdjustment(personal.training, adjustment)
-  const rest = withAdjustment(personal.rest, adjustment)
-  const sessions = profile.trainingDays.length
-  const sign = targets.goal === 'gain' ? 1 : targets.goal === 'lose' ? -1 : 0
+  const current = correctedTargets(personal, targets.adjustments, today)
 
   const weights = measurements.filter((row) => row.weight_kg !== null && row.weight_kg !== undefined).map((row) => ({ date: String(row.date).slice(0, 10), kg: Number(row.weight_kg) }))
   // Planin e pyesim vetëm kur vendos ai: nën 50% dhe mbi 85% përgjigjja dihet nga kaloritë.
@@ -91,24 +87,31 @@ export async function readWeeklyCheck(store: LocalStore, today: string): Promise
       return { date, kcal, targetKcal, planClosed: between && (await planClosed(store, date)) }
     }),
   )
-  const result = weeklyCheck({
+  // Mungesa dhe ndryshimi janë ata që objektivat japin vërtet, pas dyshemesë dhe korrigjimeve (V190).
+  const checked = weeklyCheck({
     weekStart,
     goal: targets.goal,
     weights,
     days,
-    averageTargetKcal: (training.kcal * sessions + rest.kcal * (7 - sessions)) / 7,
-    plannedAdjustmentKcal: personal.adjustmentKcal,
-    plannedChangeKg: (sign * personal.ratePctPerWeek * weightKg) / 100,
+    averageTargetKcal: current.averageKcal,
+    plannedAdjustmentKcal: current.effectiveAdjustmentKcal,
+    plannedChangeKg: (current.effectiveRatePct * weightKg) / 100,
+    requestedAdjustmentKcal: personal.adjustmentKcal,
+    requestedChangeKg: ((personal.adjustmentKcal / personal.kcalPerPct) * weightKg) / 100,
+    roomKcal: correctionRoom(current),
   })
-  const proposal = result.kind === 'proposal' ? result.kcal : null
+  const next = checked.kind === 'proposal' ? correctedTargets(personal, [...targets.adjustments, { from: today, kcal: checked.kcal }], today) : null
+  // Një shtim që e mbulon dyshemeja (korrigjime të vjetra nën të) nuk do të lëvizte asnjë numër.
+  const swallowed = checked.kind === 'proposal' && checked.kcal > 0 && next?.rest.kcal === current.rest.kcal && next.training.kcal === current.training.kcal
+  const result: WeeklyCheck = swallowed ? { ...checked, kcal: 0, atFloor: true } : checked
   return {
     weekStart,
     week,
     goal: targets.goal,
     result,
     decided,
-    training: proposal === null ? null : withAdjustment(training, proposal).kcal,
-    rest: proposal === null ? null : withAdjustment(rest, proposal).kcal,
+    training: next?.training.kcal ?? null,
+    rest: next?.rest.kcal ?? null,
     trend: Array.from({ length: 14 }, (_, day) => ({ day, kg: trendWeight(weights, addDays(weekStart, day - 7)) })).filter((point): point is { day: number; kg: number } => point.kg !== null),
     goalKg: result.kind === 'proposal' ? Math.round((result.previousTrendKg + result.plannedChangeKg) * 100) / 100 : null,
   }

@@ -39,10 +39,18 @@ export interface WeeklyCheckInput {
   days: readonly { date: string; kcal: number; targetKcal: number | null; planClosed?: boolean }[]
   /** Objektivi mesatar ditor i javës sot, me korrigjimet e pranuara. */
   averageTargetKcal: number
-  /** Teprica (+) ose mungesa (−) ditore e planit. */
+  /** Teprica (+) ose mungesa (−) ditore që objektivat kanë vërtet, pas dyshemesë (V190). */
   plannedAdjustmentKcal: number
   /** Ndryshimi i synuar i peshës në javë, kg. */
   plannedChangeKg: number
+  /**
+   * Teprica ose mungesa dhe ndryshimi që zgjodhi përdoruesi, kur një kufi i mban objektivat më afër mirëmbajtjes (V190b); pa to,
+   * sa të vërtetat. Kush te dyshemeja humb me ritmin që zgjodhi është në ritëm: "Shto kalori" do ta largonte nga synimi i vet.
+   */
+  requestedAdjustmentKcal?: number
+  requestedChangeKg?: number
+  /** Sa kcal në ditë mund të hiqen pa kaluar dyshemenë (`correctionRoom`, V190); pa të, pa kufi. */
+  roomKcal?: number
 }
 
 export type WeeklyCheck =
@@ -57,8 +65,10 @@ export type WeeklyCheck =
       changeKg: number
       plannedChangeKg: number
       maintenanceKcal: number
-      /** Korrigjimi ditor i propozuar; 0 kur java ishte në ritëm. */
+      /** Korrigjimi ditor i propozuar; 0 kur java ishte në ritëm ose kur objektivat janë te dyshemeja. */
       kcal: number
+      /** Ulja nuk u propozua sepse objektivat janë te dyshemeja (V190). */
+      atFloor: boolean
     }
 
 const shift = (date: string, days: number) => {
@@ -91,9 +101,14 @@ export function weeklyCheck(input: WeeklyCheckInput): WeeklyCheck {
   const perKg = input.goal === 'gain' ? KCAL_PER_KG.gain : KCAL_PER_KG.other
   const maintenance = averageKcal - (changeKg * perKg) / 7
   const assumed = input.averageTargetKcal - input.plannedAdjustmentKcal
-  if (Math.abs(maintenance - assumed) > assumed * MAX_MISMATCH) return insufficient('mismatch')
-  const half = (maintenance - assumed) / 2
-  const kcal = Math.max(-MAX_STEP_KCAL, Math.min(MAX_STEP_KCAL, Math.round(half / 10) * 10))
+  // Shtimi krahasohet me ritmin e kërkuar, ulja me atë që objektivat japin vërtet; mes të dyve java është në ritëm.
+  const assumedForMore = input.averageTargetKcal - (input.requestedAdjustmentKcal ?? input.plannedAdjustmentKcal)
+  const gap = maintenance > assumedForMore ? maintenance - assumedForMore : Math.min(0, maintenance - assumed)
+  if (Math.abs(gap) > assumed * MAX_MISMATCH) return insufficient('mismatch')
+  const requestedChangeKg = input.requestedChangeKg ?? input.plannedChangeKg
+  const plannedChangeKg = Math.min(Math.max(changeKg, Math.min(input.plannedChangeKg, requestedChangeKg)), Math.max(input.plannedChangeKg, requestedChangeKg))
+  const wanted = Math.round(gap / 2 / 10) * 10
+  const kcal = Math.max(-MAX_STEP_KCAL, -(input.roomKcal ?? MAX_STEP_KCAL), Math.min(MAX_STEP_KCAL, wanted))
   return {
     kind: 'proposal',
     loggedDays: logged.length,
@@ -101,8 +116,9 @@ export function weeklyCheck(input: WeeklyCheckInput): WeeklyCheck {
     previousTrendKg: round(baseline, 2),
     trendKg: round(trend, 2),
     changeKg: round(changeKg, 2),
-    plannedChangeKg: round(input.plannedChangeKg, 2),
+    plannedChangeKg: round(plannedChangeKg, 2),
     maintenanceKcal: Math.round(maintenance),
     kcal: kcal === 0 ? 0 : kcal,
+    atFloor: wanted < 0 && kcal === 0,
   }
 }

@@ -233,7 +233,16 @@ describe('Historiku', () => {
     // Pesha me tastierë: prekja e numrit, "62,5", Vendos; pastaj Mbaro.
     await user.click(screen.getByRole('button', { name: 'Ndrysho setin 1 të Bench Press: 50 × 13' }))
     const again = screen.getByRole('dialog', { name: 'Ndrysho setin 1' })
+    // Një hap me fushën hapur e mbyll atë: "Vendos" nuk e kthen dot vlerën e vjetër.
     await user.click(within(again).getByRole('button', { name: 'Shkruaj peshën, 50 kg' }))
+    await user.click(within(again).getByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    expect(within(again).queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(within(again).getByRole('button', { name: 'Ul peshën me 2,5 kg' }))
+    await user.click(within(again).getByRole('button', { name: 'Shkruaj peshën, 50 kg' }))
+    // Hapi i përsëritjeve nuk e hedh peshën që po shkruhet.
+    await user.click(within(again).getByRole('button', { name: 'Rrit përsëritjet' }))
+    await user.click(within(again).getByRole('button', { name: 'Ul përsëritjet' }))
+    expect(within(again).getByRole('textbox')).toBeInTheDocument()
     const field = within(again).getByLabelText('Pesha, kg')
     await user.clear(field)
     await user.type(field, '700')

@@ -55,6 +55,8 @@ import * as phase from './areas/phase'
 import * as later from './areas/later'
 import * as adapt from './areas/adapt'
 import * as stage from './areas/stage'
+import * as goal from './areas/goal'
+import * as goalWeight from './areas/goal-weight'
 import * as note from './areas/note'
 import * as ownmeals from './areas/ownmeals'
 import * as server from './areas/server'
@@ -389,6 +391,8 @@ export const en: Translation = {
   ...later.en,
   ...adapt.en,
   ...stage.en,
+  ...goal.en,
+  ...goalWeight.en,
   ...note.en,
   ...ownmeals.en,
   ...server.en,

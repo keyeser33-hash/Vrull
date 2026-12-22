@@ -7,17 +7,17 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { inputClass } from '@/components/ui/field-styles'
 import { store, useLocalQuery } from '@/data/app-data'
+import { weightNow } from '@/data/goal-weight'
 import { targetsPageData } from '@/data/nutrition'
 import { adoptVrullBase, pinPlanBase } from '@/data/my-plan'
 import { ensureSupplements } from '@/data/supplements'
-import { adjustmentOn, EMPTY_TARGETS_PROFILE, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsChoice, type TargetsInput } from '@/data/targets-profile'
+import { correctedTargets, EMPTY_TARGETS_PROFILE, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetAdjustment, type TargetsChoice, type TargetsInput } from '@/data/targets-profile'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { JIM_TOTALS } from '@/nutrition/targets'
 import { cn } from '@/lib/cn'
 import {
   ACTIVITY_FACTORS,
-  adjustedTargets,
   DEFAULT_AGE,
   FAT_LIMITS,
   MIN_CARBS_G,
@@ -28,7 +28,9 @@ import {
   TRAINING_KCAL_PER_KG,
   type TargetsResult,
 } from '@/nutrition/calculator'
+import { goalWeightBlock, goalWeightFits, goalWeightView, type WeightNow } from '@/nutrition/goal-weight'
 import { EditorFooter, Segmented, StepButton } from './builder-parts'
+import { GoalWeightRow, GoalWeightSheet } from './goal-weight-parts'
 import { DEFAULT_GOAL, GOAL_ORDER, goalSummary, rateText } from './targets-format'
 import { WeeklyCheckCard, WeeklyCheckSummary } from './weekly-check-card'
 import { ActivityPicker, TargetsCard } from './targets-parts'
@@ -37,7 +39,7 @@ import { ActivityPicker, TargetsCard } from './targets-parts'
 // si u llogaritën, të dhënat e kalkulatorit dhe "Më saktë" (yndyra, mirëmbajtja) në fletë. Numrat
 // ndryshojnë me çdo zgjedhje; "Ruaj objektivat" i vendos nga sot (`saveTargetsProfile`).
 
-type SheetName = 'yndyra' | 'mirembajtja'
+type SheetName = 'yndyra' | 'mirembajtja' | 'pesha'
 const HEIGHT_DEFAULT = 175
 const RATE_STEP = 0.05
 const MACRO_STEP = 0.1
@@ -50,7 +52,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export function TargetsPage() {
   // Data e hapjes: objektivat ruhen nga kjo ditë edhe kur faqja mbetet hapur pas mesnate.
   const [date] = useState(() => localDate(new Date()))
-  const data = useLocalQuery(() => targetsPageData(store, date), [date])
+  const data = useLocalQuery(async () => ({ ...(await targetsPageData(store, date)), now: await weightNow(store) }), [date])
   if (!data) return <TargetsSkeleton />
   return (
     <TargetsEditor
@@ -59,8 +61,9 @@ export function TargetsPage() {
       initial={data.targets}
       from={data.targets.from}
       choice={data.targets.choice}
-      adjustment={adjustmentOn(data.targets.adjustments, date)}
+      adjustments={data.targets.adjustments}
       weightKg={data.weightKg}
+      now={data.now}
       sessionsPerWeek={data.sessionsPerWeek}
     />
   )
@@ -81,8 +84,9 @@ function TargetsEditor({
   initial,
   from,
   choice,
-  adjustment,
+  adjustments,
   weightKg,
+  now,
   sessionsPerWeek,
 }: {
   date: string
@@ -90,9 +94,12 @@ function TargetsEditor({
   from: string | null
   /** Zgjedhja e ruajtur (V62): 'jim' = Plani i Jimit, null = Të miat. */
   choice: TargetsChoice | null
-  /** Shuma e korrigjimeve javore që vlejnë sot. */
-  adjustment: number
+  /** Korrigjimet javore të pranuara. */
+  adjustments: readonly TargetAdjustment[]
+  /** Pesha e objektivave (V32). */
   weightKg: number | null
+  /** Mesatarja 7-ditore, si te Progresi: pesha e tanishme e peshës së synuar (V189d). */
+  now: WeightNow | null
   sessionsPerWeek: number
 }) {
   const i18n = useI18n()
@@ -105,10 +112,20 @@ function TargetsEditor({
   const [failed, setFailed] = useState(false)
   const [source, setSource] = useState<'jim' | 'personal'>(choice === 'jim' ? 'jim' : 'personal')
   const set = (patch: Partial<TargetsInput>) => setDraft((current) => ({ ...current, ...patch }))
-  const calculated = weightKg === null ? null : personalTargets(draft, { weightKg, sessionsPerWeek, date })
-  const result = calculated && adjustedTargets(calculated, adjustment)
+  const resultWith = (patch: Partial<TargetsInput>) => {
+    const calculated = weightKg === null ? null : personalTargets({ ...draft, ...patch }, { weightKg, sessionsPerWeek, date })
+    return calculated && correctedTargets(calculated, adjustments, date)
+  }
+  const result = resultWith({})
   const sheet = params.get('flete') as SheetName | null
   const goal = draft.goal ?? DEFAULT_GOAL
+  // Pesha e synuar (V189) vetëm me shtim ose humbje; një që nuk vlen më (ana tjetër, kufiri i gjatësisë) lexohet si pa të.
+  const { birthYear, heightCm, goalWeight } = draft
+  const weightGoal =
+    goal !== 'maintain' && result && now && heightCm !== null
+      ? { goal, now, heightCm, block: goalWeightBlock({ goal, birthYear, heightCm, currentKg: now.kg, today: date }), view: goalWeightView({ goalWeight, goal, jim: false, birthYear, heightCm, now, effectiveRatePct: result.effectiveRatePct, today: date }) }
+      : null
+  const activeGoalWeight = weightGoal?.view && weightGoal.view.state !== 'inactive' ? weightGoal.view : null
 
   async function save() {
     setBusy(true)
@@ -203,7 +220,7 @@ function TargetsEditor({
 
       {from !== null ? <WeeklyCheckCard date={date} /> : null}
 
-      {result ? <Breakdown result={result} draft={draft} adjustment={adjustment} /> : null}
+      {result ? <Breakdown result={result} draft={draft} /> : null}
       {from !== null ? <WeeklyCheckSummary date={date} from={from} /> : null}
 
       <section aria-labelledby="targets-you" className="flex flex-col">
@@ -262,7 +279,10 @@ function TargetsEditor({
         <Segmented
           label={t('food.targets.goal')}
           value={goal}
-          onChange={(next) => set({ goal: next, ratePct: null, proteinGPerKg: draft.proteinGPerKg })}
+          onChange={(next) =>
+            // Një peshë e synuar që tregon nga ana tjetër hiqet; me mirëmbajtje pret te drafti derisa të ruhet.
+            set({ goal: next, ratePct: null, proteinGPerKg: draft.proteinGPerKg, goalWeight: next === 'maintain' || goalWeightFits(next, draft.goalWeight) ? draft.goalWeight : null })
+          }
           options={GOAL_ORDER.map((value) => ({ value, label: t(`food.targets.goal.${value}`) }))}
         />
         {goal !== 'maintain' && result ? (
@@ -289,6 +309,15 @@ function TargetsEditor({
                 ? t('food.targets.rateNoteGain', { low: RATE_LIMITS.gain.default, high: RATE_LIMITS.gain.max })
                 : t('food.targets.rateNoteLose', { max: RATE_LIMITS.lose.max })}
             </p>
+            {weightGoal ? (
+              <GoalWeightRow
+                view={activeGoalWeight}
+                block={weightGoal.block}
+                today={date}
+                onOpen={() => setParams({ flete: 'pesha' })}
+                onMaintain={() => set({ goal: 'maintain', ratePct: null })}
+              />
+            ) : null}
           </>
         ) : null}
       </section>
@@ -367,6 +396,22 @@ function TargetsEditor({
           onClose={() => navigate(-1)}
         />
       ) : null}
+      {sheet === 'pesha' && weightGoal && result && (activeGoalWeight || !weightGoal.block) ? (
+        <GoalWeightSheet
+          goal={weightGoal.goal}
+          initial={activeGoalWeight ? goalWeight : null}
+          now={weightGoal.now}
+          heightCm={weightGoal.heightCm}
+          ratePct={result.ratePctPerWeek}
+          resultFor={(ratePct) => resultWith({ ratePct })}
+          today={date}
+          onUse={(next, ratePct) => {
+            set({ goalWeight: next, ...(ratePct === null ? {} : { ratePct }) })
+            navigate(-1)
+          }}
+          onClose={() => navigate(-1)}
+        />
+      ) : null}
       {sheet === 'mirembajtja' ? (
         <MaintenanceSheet
           initial={draft.maintenanceKcal}
@@ -381,10 +426,13 @@ function TargetsEditor({
   )
 }
 
-function Breakdown({ result, draft, adjustment }: { result: TargetsResult; draft: TargetsInput; adjustment: number }) {
+function Breakdown({ result, draft }: { result: TargetsResult; draft: TargetsInput }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const goal = draft.goal ?? DEFAULT_GOAL
+  // Korrigjimet sa u zbatuan vërtet: dyshemeja mund të ndalë një pjesë (V190), dhe rreshtat duhet të mblidhen.
+  const { rest, maintenanceRest, adjustment } = result.breakdown
+  const correction = rest - maintenanceRest - adjustment
   const plus = (value: number) => `${value >= 0 ? '+' : '−'}${fmt.number(Math.abs(value))}`
   const rows: { label: string; value: string; tone?: 'data' | 'total' }[] = [
     ...(result.formula === 'known' ? [] : [{ label: t('food.targets.bmr'), value: fmt.number(result.breakdown.bmr) }]),
@@ -393,19 +441,19 @@ function Breakdown({ result, draft, adjustment }: { result: TargetsResult; draft
         result.formula === 'known'
           ? t('food.targets.maintenanceKnown')
           : t('food.targets.maintenance', { activity: t(`food.targets.activity.${draft.activity!}`), factor: ACTIVITY_FACTORS[draft.activity!] }),
-      value: fmt.number(result.breakdown.maintenanceRest),
+      value: fmt.number(maintenanceRest),
     },
     ...(goal === 'maintain'
       ? []
       : [
           {
             label: t(goal === 'gain' ? 'food.targets.surplus' : 'food.targets.deficit', { rate: rateText(i18n, goal, result.ratePctPerWeek) }),
-            value: plus(result.breakdown.adjustment),
+            value: plus(adjustment),
             tone: 'data' as const,
           },
         ]),
-    ...(adjustment === 0 ? [] : [{ label: t('food.targets.adjustments'), value: plus(adjustment), tone: 'data' as const }]),
-    { label: t('food.targets.rest'), value: fmt.number(result.breakdown.rest), tone: 'total' },
+    ...(correction === 0 ? [] : [{ label: t('food.targets.adjustments'), value: plus(correction), tone: 'data' as const }]),
+    { label: t('food.targets.rest'), value: fmt.number(rest), tone: 'total' },
     { label: t('food.targets.trainingExtra', { kcal: TRAINING_KCAL_PER_KG }), value: plus(result.breakdown.trainingExtra), tone: 'data' },
     { label: t('food.targets.training'), value: fmt.number(result.breakdown.training), tone: 'total' },
   ]

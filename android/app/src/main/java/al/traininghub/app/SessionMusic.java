@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import org.json.JSONObject;
@@ -170,8 +171,7 @@ final class SessionMusic implements SessionNotifier.MusicRow {
         @Nullable
         private final MediaSessionManager manager;
         private final ComponentName listener;
-        @Nullable
-        private MediaController current;
+        private final List<MediaController> watched = new ArrayList<>();
 
         private final MediaSessionManager.OnActiveSessionsChangedListener sessions = controllers -> follow();
 
@@ -181,6 +181,7 @@ final class SessionMusic implements SessionNotifier.MusicRow {
                 changed(context);
             }
 
+            // Edhe një sesion që deri tani rrinte pas një tjetri: `changed` e zgjedh nga fillimi kush luan.
             @Override
             public void onPlaybackStateChanged(@Nullable PlaybackState state) {
                 changed(context);
@@ -211,13 +212,11 @@ final class SessionMusic implements SessionNotifier.MusicRow {
 
         void stop() {
             if (manager != null) manager.removeOnActiveSessionsChangedListener(sessions);
-            if (current != null) current.unregisterCallback(callback);
-            current = null;
+            MusicPlugin.watch(watched, Collections.emptyList(), callback, MAIN);
         }
 
         private void follow() {
-            List<MediaController> controllers = MusicPlugin.controllers(context);
-            current = MusicPlugin.switchTo(current, MusicPlugin.pick(controllers == null ? Collections.emptyList() : controllers), callback, MAIN);
+            MusicPlugin.watch(watched, MusicPlugin.controllers(context), callback, MAIN);
             changed(context);
         }
     }

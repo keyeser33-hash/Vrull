@@ -2,6 +2,7 @@ import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
 import type { LibraryExercise } from '@/program/library'
 import { startCycle } from './cycle'
 import { createDatabase, type LocalDatabase } from './db'
+import { liftOutlooks, removeExerciseGoal, saveExerciseGoal } from './exercise-goals'
 import { naturalId } from './natural-id'
 import { saveMeasurement } from './progress'
 import { createLocalStore, type LocalStore } from './store'
@@ -102,6 +103,29 @@ describe('dy telefona pa humbje të dhënash (V119)', () => {
         expect(row).toMatchObject({ ...expected, _dirty: CLEAN })
         expect(row?.reminders).toEqual(reminders)
         expect(row?.meal_plan).toEqual(mealPlan)
+      }
+    })
+
+    it('nga një synim në çdo telefon (V186e): mbeten të dy, dhe ai i hequr nuk kthehet', async () => {
+      const [bench, squat, row] = ['1', '2', '3'].map((digit) => `${digit.repeat(8)}-1111-4111-8111-111111111111`)
+      const goal = (exerciseId: string, kg: number) => ({ exerciseId, kg, reps: 5, by: '2027-03-01' })
+      await a.store.put('user_settings', { reminders: { meals: true } })
+      await saveExerciseGoal(a.store, goal(row, 60))
+      await a.sync.run()
+      await b.sync.run()
+
+      remote.offline = true
+      a.at(timeA)
+      await saveExerciseGoal(a.store, goal(bench, 80))
+      await removeExerciseGoal(a.store, row)
+      b.at(timeB)
+      await saveExerciseGoal(b.store, goal(squat, 120))
+      remote.offline = false
+      await syncInTurn(a, b)
+
+      for (const device of [a, b]) {
+        const goals = [...(await liftOutlooks(device.store))].map(([id, outlook]) => [id, outlook.goal?.kg]).sort()
+        expect(goals).toEqual([[bench, 80], [squat, 120]])
       }
     })
 

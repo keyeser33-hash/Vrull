@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adjustedTargets, calculateTargets, MIN_CARBS_G, navyBodyFat, type ProfileInput, withAdjustment } from './calculator'
+import { adjustedTargets, calculateTargets, correctionRoom, MIN_CARBS_G, navyBodyFat, type ProfileInput, withAdjustment } from './calculator'
 
 // Kalkulatori i objektivave (SPEC Shtojca C, V32, V2-E2-02).
 const owner: ProfileInput = {
@@ -156,6 +156,79 @@ describe('korrigjimi javor (V33)', () => {
     const adjusted = adjustedTargets(result, 90)
     expect([adjusted.rest.kcal, adjusted.training.kcal]).toEqual([result.rest.kcal + 90, result.training.kcal + 90])
     expect([adjusted.breakdown.rest, adjusted.breakdown.training]).toEqual([result.breakdown.rest + 90, result.breakdown.training + 90])
+  })
+})
+
+// Dyshemeja vlen kudo (V190): mungesa e vërtetë e objektivave dhe korrigjimet që nuk e kalojnë kufirin.
+describe('dyshemeja (V190)', () => {
+  // Grua, 150 cm, 45 kg, ulur, humbje 1%: BMR 1 076,5, mirëmbajtja 1 399 në pushim dhe 1 552 në stërvitje.
+  const floored: ProfileInput = { ...owner, sex: 'female', heightCm: 150, weightKg: 45, goal: 'lose', ratePctPerWeek: 1 }
+  // Grua, 165 cm, 60 kg, ulur, humbje 0,5%: pushimi 1 390, BMR-ja 1 320.
+  const woman: ProfileInput = { ...owner, sex: 'female', heightCm: 165, weightKg: 60, goal: 'lose' }
+
+  it('pa kufij, mungesa dhe ritmi i vërtetë janë ata të kërkuarit, me shenjë', () => {
+    const gain = calculateTargets(owner)
+    expect(gain.effectiveAdjustmentKcal).toBeCloseTo(176, 5)
+    expect(gain.effectiveRatePct).toBeCloseTo(0.25, 5)
+    const lose = calculateTargets({ ...owner, goal: 'lose' })
+    expect(lose.limits).toEqual([])
+    expect(lose.effectiveAdjustmentKcal).toBeCloseTo(-484, 5)
+    expect(lose.effectiveRatePct).toBeCloseTo(-0.5, 5)
+    const maintain = calculateTargets({ ...owner, goal: 'maintain' })
+    expect([maintain.effectiveAdjustmentKcal, maintain.effectiveRatePct]).toEqual([0, 0])
+  })
+
+  it('te dyshemeja mungesa është ajo që mbetet, jo ajo e kërkuara', () => {
+    const result = calculateTargets(floored)
+    expect([result.rest.kcal, result.training.kcal, result.floorKcal]).toEqual([1200, 1200, 1200])
+    expect(result.ratePctPerWeek).toBe(1)
+    const maintenance = 1399.45 + (4 * 3.4 * 45) / 7
+    expect(result.effectiveAdjustmentKcal).toBeCloseTo(1200 - maintenance, 5)
+    expect(result.effectiveRatePct).toBeCloseTo((((1200 - maintenance) * 7) / 7700 / 45) * 100, 5)
+  })
+
+  it('kufiri i karbohidrateve e ngadalëson njësoj', () => {
+    const result = calculateTargets({ ...owner, goal: 'lose', ratePctPerWeek: 1, proteinGPerKg: 2.4, fatGPerKg: 1.2, weightKg: 140, heightCm: 160 })
+    expect(result.limits).toContain('carbs_floor')
+    expect(result.effectiveRatePct).toBeGreaterThan(-1)
+    expect(result.effectiveRatePct).toBeLessThan(0)
+  })
+
+  it('korrigjimi nuk e ul ditën nën dyshemenë; pa dyshemenë mbetet si më parë', () => {
+    const day = { kcal: 1390, proteinG: 132, carbsG: 94, fatG: 54 }
+    expect(withAdjustment(day, -150, 1320)).toEqual({ ...day, kcal: 1320, carbsG: 77 })
+    expect(withAdjustment({ ...day, kcal: 1320 }, -150, 1320)).toEqual({ ...day, kcal: 1320 })
+    expect(withAdjustment(day, 60, 1320).kcal).toBe(1450)
+    expect(withAdjustment(day, -150).kcal).toBe(1240)
+  })
+
+  it('edhe kur mblidhen, korrigjimet ndalen te BMR-ja dhe rreshtat mblidhen saktë', () => {
+    const result = calculateTargets(woman)
+    expect([result.rest.kcal, result.floorKcal]).toEqual([1390, 1320])
+    const adjusted = adjustedTargets(result, -300)
+    expect([adjusted.rest.kcal, adjusted.training.kcal]).toEqual([1320, 1320])
+    expect(adjusted.limits).toContain('kcal_floor')
+    expect(adjusted.averageKcal).toBe(1320)
+    expect(adjusted.breakdown.rest + adjusted.breakdown.trainingExtra).toBe(adjusted.breakdown.training)
+    // Mirëmbajtja e korrigjuar është 300 kcal më e ulët, ndaj mungesa e vërtetë është ajo që mbetet
+    // deri te 1 320 (objektivat rrumbullakohen në 10 kcal).
+    const maintenance = 1320.25 * 1.3 + (4 * 3.4 * 60) / 7 - 300
+    expect(Math.abs(adjusted.effectiveAdjustmentKcal - (1320 - maintenance))).toBeLessThan(5)
+  })
+
+  it('një korrigjim brenda kufirit nuk e ndryshon ritmin: ndreq mirëmbajtjen, jo mungesën', () => {
+    const result = calculateTargets(owner)
+    const adjusted = adjustedTargets(result, -150)
+    expect(adjusted.effectiveAdjustmentKcal).toBeCloseTo(result.effectiveAdjustmentKcal, 5)
+    expect(adjusted.effectiveRatePct).toBeCloseTo(0.25, 5)
+    expect(adjusted.averageKcal).toBeCloseTo(result.averageKcal - 150, 5)
+  })
+
+  it('sa mund të hiqet nga të dyja ditët, në hapa 10', () => {
+    expect(correctionRoom(calculateTargets(floored))).toBe(0)
+    expect(correctionRoom(calculateTargets(woman))).toBe(70)
+    expect(correctionRoom(adjustedTargets(calculateTargets(woman), -30))).toBe(40)
+    expect(correctionRoom(calculateTargets(owner))).toBeGreaterThan(150)
   })
 })
 

@@ -132,7 +132,8 @@ describe('cilësimet', () => {
 
   it('gjinia me objektivat personale aktive rillogarit objektivat nga sot', async () => {
     const { saveTargetsProfile, EMPTY_TARGETS_PROFILE, readTargetsProfile } = await import('@/data/targets-profile')
-    await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'light', goal: 'gain' }, '2026-12-01')
+    const goalWeight = { kg: 92, startKg: 88, setOn: '2026-12-01' }
+    await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'light', goal: 'gain', goalWeight }, '2026-12-01')
     const before = await readTargetsProfile(data.store)
     const user = userEvent.setup()
     await renderSettings()
@@ -143,7 +144,8 @@ describe('cilësimet', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Gjinia' })).getByRole('radio', { name: 'Burrë' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const after = await readTargetsProfile(data.store)
-    expect(after).toMatchObject({ sex: 'male', heightCm: 185, goal: 'gain' })
+    // Pesha e synuar (V189) kalon bashkë me pjesën tjetër të profilit.
+    expect(after).toMatchObject({ sex: 'male', heightCm: 185, goal: 'gain', goalWeight })
     // Data e fillimit mbetet ajo e ruajtjes së parë.
     expect(after.from).toBe(before.from)
   })

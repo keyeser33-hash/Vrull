@@ -27,8 +27,5 @@ export async function savedPlanBase(store: LocalStore): Promise<PlanBase | null>
 /** Ruan bazën; vlen vetëm pasi rreshti i cilësimeve ekziston. */
 export async function savePlanBase(store: LocalStore, base: PlanBase) {
   const row = await settingsRow(store)
-  if (!row) return
-  const reminders = row.reminders && typeof row.reminders === 'object' ? (row.reminders as Record<string, unknown>) : {}
-  if (reminders[KEY] === base) return
-  await store.put('user_settings', { id: row.id, reminders: { ...reminders, [KEY]: base } })
+  if (row) await store.patchKeys('user_settings', row.id, 'reminders', { [KEY]: base })
 }

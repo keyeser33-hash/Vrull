@@ -299,6 +299,16 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 20 · Synimet me datë dhe ngecja (V186–V190)
+
+Dega `claude/project-thread-id7ng2`, si PR, version 0.59.0 (SPEC §0.3ab), pa SQL dhe pa varësi të reja. Zonat `goal` dhe `goalWeight` te `src/i18n/areas/`.
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W20-A | Logjika: ritmi me të njëjtin interval, data, ngecja, synimi i arritur | V186b, V187, V188 | `progress/strength-trend.ts`, `progress/exercise-goal.ts`, `data/exercise-goals.ts`, `data/set-ranges.ts` (+ provat) | Ndërtuar |
+| W20-B | Ekranet: faqja e ushtrimit, Forca, mbyllja, java | V186, V188 | `routes/exercise-goal.tsx`, `routes/exercise.tsx`, `routes/progress.tsx`, `routes/session-summary.tsx`, `routes/week-summary.tsx`, zona `goal` (+ provat) | Ndërtuar |
+| W20-C | Dyshemeja e kalorive, pastaj pesha e synuar | V189, V190 | `nutrition/calculator.ts`, `nutrition/weekly-check.ts`, `nutrition/goal-weight.ts`, `data/targets-profile.ts`, `data/weekly-check.ts`, `routes/nutrition-targets.tsx`, `routes/progress.tsx` (seksioni i peshës), `components/charts/trend-chart.tsx`, zona `goalWeight` (+ provat) | Ndërtuar |
+
 ## Vala 19 · Harta e programit, pasqyra e fazës dhe rezultati (V183–V185)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.58.0 (SPEC §0.3aa), pa SQL dhe pa varësi të reja. Zona `stage` te `src/i18n/areas/`.
