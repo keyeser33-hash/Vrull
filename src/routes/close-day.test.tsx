@@ -66,7 +66,9 @@ describe('Mbyll ditën', () => {
     expect(lunch.getByRole('button', { name: 'E kapërceva: Dreka' })).toBeEnabled()
     // V146 (17): katër butonat në dy rreshta me nga dy.
     expect(lunch.getByRole('button', { name: 'E kapërceva: Dreka' }).parentElement).toHaveClass('grid-cols-2')
-    expect(screen.getByRole('status')).toHaveTextContent('Mbeten edhe 7 vakte')
+    // Ora 21:30: gjashtë vakte u ka ardhur ora, "Para gjumit" vjen më vonë.
+    expect(screen.getByRole('button', { name: 'Mbyll me 6 vakte të kapërcyera' })).toBeInTheDocument()
+    expect(screen.getByText('1 vakt vjen më vonë')).toBeInTheDocument()
     expect(screen.getByText('0 nga 7')).toBeInTheDocument()
   })
 
@@ -82,7 +84,7 @@ describe('Mbyll ditën', () => {
     await waitFor(() => expect(within(card('Darka')).getByRole('button', { name: 'Hape sërish: Darka' })).toBeInTheDocument())
     expect(await rows('dinner')).toHaveLength(0)
     expect(screen.getByText('2 nga 7')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Mbeten edhe 5 vakte')
+    expect(screen.getByRole('button', { name: 'Mbyll me 4 vakte të kapërcyera' })).toBeInTheDocument()
 
     // Hapet sërish.
     await user.click(within(card('Darka')).getByRole('button', { name: 'Hape sërish: Darka' }))
@@ -103,7 +105,7 @@ describe('Mbyll ditën', () => {
     render(<RouterProvider router={router} />)
     expect(await screen.findByRole('heading', { name: 'Close the day' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Skipped it: Dinner' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: /^Close with \d meals skipped$/ }))
     expect(await screen.findByTestId('where')).toHaveTextContent('/ushqimi')
   })
 
@@ -144,7 +146,7 @@ describe('Mbyll ditën', () => {
       )
       render(<RouterProvider router={router} />)
       await screen.findAllByRole('listitem')
-      await user.click(screen.getByRole('button', { name: 'U krye' }))
+      await user.click(screen.getByRole('button', { name: /^(U krye|Mbyll me \d vakt.*)$/ }))
       return screen.findByTestId('state')
     }
     // Të djeshmen: vakte të hapura ka (ose Dreka u kapërcye më parë, jo e gjithë dita).

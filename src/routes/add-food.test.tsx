@@ -337,7 +337,7 @@ describe('Shto ushqim', () => {
     expect(egg).toHaveTextContent('Vezë')
     expect(egg).not.toHaveTextContent('Egg, whole, raw, fresh')
     expect(egg).toHaveTextContent('USDA')
-    expect(egg).toHaveTextContent('1 copë e madhe · 72 kcal · 6 g proteinë')
+    expect(egg).toHaveTextContent('1 vezë · 72 kcal · 6 g proteinë')
     await user.clear(field)
     await user.type(field, 'vezë')
     expect((await within(await screen.findByRole('region', { name: 'Lista e Vrullit' })).findAllByRole('listitem'))[0]).toHaveTextContent('Vezë')
@@ -346,7 +346,7 @@ describe('Shto ushqim', () => {
     expect(await basketRegion()).toHaveTextContent('Vezë · 1')
     const saved = (await data.store.all('foods')).filter((row) => row.source === 'catalog')
     expect(saved).toHaveLength(1)
-    expect(saved[0]).toMatchObject({ source_id: 'usda-fdc-171287', name: 'Vezë', serving_g: 50, serving_label: '1 copë e madhe' })
+    expect(saved[0]).toMatchObject({ source_id: 'usda-fdc-171287', name: 'Vezë', serving_g: 50, serving_label: '1 vezë' })
     // Asnjë kërkesë rrjeti për listën, as për Open Food Facts.
     expect(fetched).not.toHaveBeenCalled()
     expect(off.search).not.toHaveBeenCalled()
@@ -418,13 +418,13 @@ describe('Shto ushqim', () => {
     expect(saved[0]).toMatchObject({ source_id: 'vrull-dish-byrek-me-spinaq', name: 'Byrek me spinaq', serving_g: 136, serving_label: '1 copë' })
   })
 
-  it('pjata e madhe: çipi "4" fiket kur kalon 2 kg (tavë kosi 554 g), "3" mbetet', async () => {
+  it('pjata e madhe: çipi "4" fiket kur kalon 2 kg (imam bajalldi 630 g), "3" mbetet', async () => {
     const user = userEvent.setup()
     await renderPage()
-    await user.type(await screen.findByLabelText('Kërko ushqimin'), 'tave kosi')
+    await user.type(await screen.findByLabelText('Kërko ushqimin'), 'imam')
     const list = await screen.findByRole('region', { name: 'Lista e Vrullit' })
-    await user.click(within(list).getAllByRole('button', { name: /Tavë kosi/ })[0])
-    const sheet = within(await screen.findByRole('dialog', { name: 'Tavë kosi' }))
+    await user.click(within(list).getAllByRole('button', { name: /Imam bajalldi/ })[0])
+    const sheet = within(await screen.findByRole('dialog', { name: 'Imam bajalldi' }))
     expect(sheet.getByRole('button', { name: '4' })).toBeDisabled()
     expect(sheet.getByRole('button', { name: '3' })).toBeEnabled()
   })
