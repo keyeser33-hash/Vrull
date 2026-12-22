@@ -63,9 +63,10 @@ const without = (reminders: unknown, exerciseId: string) =>
 /** Dita e stërvitjes: ajo e seancës së hapur kur nisi dje, përndryshe sot. */
 async function trainingDay(store: LocalStore): Promise<string> {
   const today = localDate(store.now())
-  const open = (await store.all('workout_sessions')).find((row) => row.status === 'in_progress')
-  const date = open && String(open.date).slice(0, 10)
-  return date === shiftDate(today, -1) ? date : today
+  const yesterday = shiftDate(today, -1)
+  // Një seancë bosh e harruar e një dite tjetër mbetet e hapur dhe nuk është kjo.
+  const open = (await store.all('workout_sessions')).some((row) => row.status === 'in_progress' && String(row.date).slice(0, 10) === yesterday)
+  return open ? yesterday : today
 }
 
 /** Seancat e mbyllura me datën e tyre: një e hapur nuk e arrin synimin dhe nuk e ndryshon ritmin. */

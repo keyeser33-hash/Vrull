@@ -66,6 +66,9 @@ describe('synimi i ruajtur', () => {
     // Seanca e nisur më 20 shtator në mbrëmje mban datën e saj; synimi i vendosur në 00:20 numëron edhe setet e saj.
     clock.date = new Date(2026, 8, 20, 23, 30)
     const sessionId = await startWorkout(store)
+    // Një seancë bosh e harruar nuk e ndërron ditën.
+    const [real] = await store.where('workout_sessions', 'date', '2026-09-20')
+    await store.put('workout_sessions', { ...real, id: '00000000-0000-4000-8000-000000000001', date: '2026-08-01', status: 'in_progress' })
     clock.date = new Date(2026, 8, 21, 0, 20)
     await saveExerciseGoal(store, { exerciseId, kg: 70, reps: 5, by: '2027-04-01' })
     expect((await liftOutlook(store, exerciseId)).goal?.createdOn).toBe('2026-09-20')

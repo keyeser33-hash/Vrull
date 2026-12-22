@@ -82,6 +82,8 @@ export function ExerciseGoalSheet({
   const [draft, setDraft] = useState(() => open ?? (oneRmKg === null ? { kg: round(EMPTY_KG), reps: 5 } : suggestedGoal(oneRmKg, { recent, round, up })))
   const [by, setBy] = useState(() => (open && open.by > today ? open.by : shiftDate(today, FIRST_DAYS)))
   const [typing, setTyping] = useState<'weight' | 'reps' | null>(null)
+  // Hapi i një vlere mbyll fushën e saj: "Vendos" do ta kthente numrin e shkruar para tij. Fusha e tjetrës mbetet, me "Ruaj" të mbyllur.
+  const closeTyping = (kind: 'weight' | 'reps') => setTyping((open) => (open === kind ? null : open))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const { kg, reps } = draft
@@ -137,11 +139,11 @@ export function ExerciseGoalSheet({
         canLowerWeight={kg > 0}
         canLowerReps={reps > GOAL_REPS.min}
         onWeightStep={(direction) => {
-          setTyping(null)
+          closeTyping('weight')
           setDraft((current) => ({ ...current, kg: Math.min(GOAL_MAX_KG, stepWeight(current.kg, direction, step, unit)) }))
         }}
         onRepsStep={(direction) => {
-          setTyping(null)
+          closeTyping('reps')
           setDraft((current) => ({ ...current, reps: Math.min(GOAL_REPS.max, Math.max(GOAL_REPS.min, current.reps + direction)) }))
         }}
         onEditWeight={() => setTyping('weight')}

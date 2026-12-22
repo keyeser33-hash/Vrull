@@ -147,6 +147,11 @@ describe('faqja e ushtrimit', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
     expect(within(sheet()).queryByRole('textbox')).not.toBeInTheDocument()
     await user.click(within(sheet()).getByRole('button', { name: 'Ul peshën me 2,5 kg' }))
+    // Fusha e tjetrës mbetet hapur: numri i shkruar nuk humbet dhe "Ruaj" pret.
+    await user.click(within(sheet()).getByRole('button', { name: /^Shkruaj peshën/ }))
+    await user.click(within(sheet()).getByRole('button', { name: 'Rrit përsëritjet' }))
+    expect(within(sheet()).getByRole('textbox')).toBeInTheDocument()
+    expect(within(sheet()).getByRole('button', { name: 'Ruaj' })).toBeDisabled()
     await user.click(within(sheet()).getByRole('button', { name: /^Shkruaj përsëritjet/ }))
     await user.clear(within(sheet()).getByRole('textbox'))
     await user.type(within(sheet()).getByRole('textbox'), '16{Enter}')

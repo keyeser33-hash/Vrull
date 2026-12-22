@@ -132,7 +132,8 @@ describe('kontrolli javor', () => {
     expect(slow(-0.26)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.26 })
     expect(slow(-0.35)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.35 })
     expect(slow(-0.45)).toMatchObject({ kcal: 0, atFloor: false, plannedChangeKg: -0.45 })
-    expect(slow(-0.52)).toMatchObject({ kcal: 40, plannedChangeKg: -0.45 })
+    // Pak mbi 20% larg mungesës së vërtetë, por afër ritmit të zgjedhur: regjistrimet nuk quhen të gabuara.
+    expect(slow(-0.6)).toMatchObject({ kcal: 80, plannedChangeKg: -0.45 })
     expect(slow(0)).toMatchObject({ kcal: 0, atFloor: true, plannedChangeKg: -0.26 })
     // Shtimi nuk varet nga dyshemeja.
     expect(weeklyCheck({ ...input(), roomKcal: 0 })).toMatchObject({ kcal: 90, atFloor: false })

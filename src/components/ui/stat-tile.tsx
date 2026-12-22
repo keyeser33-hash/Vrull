@@ -30,8 +30,8 @@ export function StatTile({
       <span
         aria-hidden
         className={cn(
-          'font-display leading-none font-extrabold whitespace-nowrap tabular-nums',
-          dense && value.length > 6 ? 'text-2xl leading-9' : dense && value.length > 5 ? 'text-3xl leading-9' : 'text-4xl',
+          'font-display font-extrabold whitespace-nowrap tabular-nums',
+          dense && value.length > 6 ? 'text-2xl leading-9' : dense && value.length > 5 ? 'text-3xl leading-9' : 'text-4xl leading-none',
           tone === 'data' ? 'text-data' : 'text-foreground',
         )}
       >

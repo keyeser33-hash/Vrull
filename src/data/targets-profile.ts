@@ -1,4 +1,4 @@
-import { type Activity, adjustedTargets, appliedRoom, calculateTargets, type Goal, type Sex, type TargetsResult, withAdjustment } from '@/nutrition/calculator'
+import { type Activity, adjustedTargets, calculateTargets, type Goal, type Sex, type TargetsResult, withAdjustment } from '@/nutrition/calculator'
 import { type GoalWeight, goalWeightFits, parseGoalWeight } from '@/nutrition/goal-weight'
 import { type DayType, JIM_TOTALS, type Macros, nutritionTargets } from '@/nutrition/targets'
 import { numberOrNull } from '@/lib/number'
@@ -91,18 +91,13 @@ export async function readAdjustments(store: LocalStore): Promise<TargetAdjustme
     .sort((a, b) => a.from.localeCompare(b.from))
 }
 
-/**
- * Shuma e korrigjimeve që vlejnë në një datë për objektivat e dhëna. Një shtim niset nga ulja e zbatuar vërtet: korrigjimet e
- * para V190 mund të mblidhen nën dyshemenë, dhe atje një "Shto 90" nuk do të lëvizte asnjë numër.
- */
-export const adjustmentOn = (adjustments: readonly Pick<TargetAdjustment, 'from' | 'kcal'>[], date: string, result: TargetsResult) =>
-  adjustments
-    .filter((adjustment) => adjustment.from <= date)
-    .reduce((sum, { kcal }) => (kcal > 0 ? Math.max(sum, -appliedRoom(result)) : sum) + kcal, 0)
+/** Shuma e korrigjimeve që vlejnë në një datë; dyshemeja e pret kur zbatohet, jo këtu, që një ritëm tjetër të mos i ndryshojë. */
+const adjustmentOn = (adjustments: readonly Pick<TargetAdjustment, 'from' | 'kcal'>[], date: string) =>
+  adjustments.filter((adjustment) => adjustment.from <= date).reduce((sum, adjustment) => sum + adjustment.kcal, 0)
 
 /** Objektivat e kalkulatorit me korrigjimet e pranuara deri në një datë. */
 export const correctedTargets = (result: TargetsResult, adjustments: readonly Pick<TargetAdjustment, 'from' | 'kcal'>[], date: string) =>
-  adjustedTargets(result, adjustmentOn(adjustments, date, result))
+  adjustedTargets(result, adjustmentOn(adjustments, date))
 
 // Zgjedhja jeton te `user_settings.reminders` (jsonb, çelësi `targets_source`), si cilësimet e tjera
 // pa kolonë: sinkronizohet pa migrim dhe ruajtja e rikujtuesve e ruan (`reminders.ts`).
@@ -182,7 +177,7 @@ export function targetsFor(
   // "Plani i Jimit" (V62): totalet e PDF-së (faqja 13), pa peshë dhe pa shkallëzim.
   if (profile.choice === 'jim') return { macros: { ...JIM_TOTALS[input.dayType] }, source: 'jim' }
   const personal = profile.from !== null && input.date >= profile.from ? personalTargets(profile, input) : null
-  if (personal) return { macros: withAdjustment(personal[input.dayType], adjustmentOn(profile.adjustments, input.date, personal), personal.floorKcal), source: 'personal' }
+  if (personal) return { macros: withAdjustment(personal[input.dayType], adjustmentOn(profile.adjustments, input.date), personal.floorKcal), source: 'personal' }
   return { macros: nutritionTargets(input.weightKg, input.dayType), source: 'jim' }
 }
 

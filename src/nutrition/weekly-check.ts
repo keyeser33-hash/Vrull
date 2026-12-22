@@ -101,13 +101,13 @@ export function weeklyCheck(input: WeeklyCheckInput): WeeklyCheck {
   const perKg = input.goal === 'gain' ? KCAL_PER_KG.gain : KCAL_PER_KG.other
   const maintenance = averageKcal - (changeKg * perKg) / 7
   const assumed = input.averageTargetKcal - input.plannedAdjustmentKcal
-  if (Math.abs(maintenance - assumed) > assumed * MAX_MISMATCH) return insufficient('mismatch')
   // Shtimi krahasohet me ritmin e kërkuar, ulja me atë që objektivat japin vërtet; mes të dyve java është në ritëm.
   const assumedForMore = input.averageTargetKcal - (input.requestedAdjustmentKcal ?? input.plannedAdjustmentKcal)
-  const half = (maintenance > assumedForMore ? maintenance - assumedForMore : Math.min(0, maintenance - assumed)) / 2
+  const gap = maintenance > assumedForMore ? maintenance - assumedForMore : Math.min(0, maintenance - assumed)
+  if (Math.abs(gap) > assumed * MAX_MISMATCH) return insufficient('mismatch')
   const requestedChangeKg = input.requestedChangeKg ?? input.plannedChangeKg
   const plannedChangeKg = Math.min(Math.max(changeKg, Math.min(input.plannedChangeKg, requestedChangeKg)), Math.max(input.plannedChangeKg, requestedChangeKg))
-  const wanted = Math.round(half / 10) * 10
+  const wanted = Math.round(gap / 2 / 10) * 10
   const kcal = Math.max(-MAX_STEP_KCAL, -(input.roomKcal ?? MAX_STEP_KCAL), Math.min(MAX_STEP_KCAL, wanted))
   return {
     kind: 'proposal',
