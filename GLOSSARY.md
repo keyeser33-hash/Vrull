@@ -171,6 +171,10 @@ Koha mes seteve të një sloti, që mat timer-i; te rest-pause është 15 s.
 Njoftimi i Android-it gjatë një **Seance** të hapur: seti i radhës me peshën dhe përsëritjet e propozuara, "Ruaj setin", −/+, "Ndrysho" dhe **Pushimi**; punon edhe me ekran të kyçur. "Seti nga njoftimi" është seti i ruajtur prej tij. "Rreshti i muzikës" nën "Ruaj setin" tregon këngën që luan me kontrollet e app-it të muzikës (si "Trupi në ritëm", pa tempon, që mbetet te seanca).
 _Avoid_: widget, njoftimi i pushimit (është "Pushimi mbaroi")
 
+**Shkurtorja**:
+Një nga katër veprimet që dalin kur mbahet shtypur ikona e app-it: Fillo stërvitjen, Shto ushqim, Shëno peshën, Foto progresi (V193).
+_Avoid_: shkurtesa, menyja e ikonës
+
 **RIR**:
 Përsëritjet që mbeten në rezervë në fund të setit (Reps In Reserve).
 _Avoid_: RPE, kur synohet RIR
@@ -442,6 +446,10 @@ Dita e javës kur kujtohet matja javore: pesha para mëngjesit, perimetrat dhe f
 
 **Foto e progresit**:
 Një foto e një poze (para, anash, mbrapa) në një datë; një foto e re e së njëjtës ditë dhe pozë zëvendëson të mëparshmen.
+
+**Hija**:
+Fotoja e fundit e së njëjtës pozë, e tejdukshme mbi pamjen e kamerës, që qëndrimi dhe largësia të dalin njësoj (V192); në anglisht "Overlay".
+_Avoid_: fantazma, maska
 
 ## Gjurmimet
 

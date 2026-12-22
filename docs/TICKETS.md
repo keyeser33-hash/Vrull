@@ -305,9 +305,9 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQ
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W21-A | Shkurtoret te ikona | V193 | `res/xml/shortcuts.xml`, `ShortcutActivity.java`, `HomeWidgetPlugin.java`, `widget/widget-sync.ts`, `widget/use-home-widget.ts`, `scripts/android-smoke.mjs` (pjesa `shkurtoret`) (+ provat) | Nisur |
-| W21-B | Kamera e fotove me hijen | V192 | `lib/form-camera.ts`, `progress/photo-compare.ts`, `routes/photo-camera.tsx`, `routes/photos.tsx`, zona `photoCamera`, `scripts/android-smoke.mjs` (pjesa `kamera`) (+ provat) | Nisur |
-| W21-C | Shtrirja: lista, fotot, numërimi, shënimi | V191 | `program/stretches.ts`, `data/stretching.ts`, `routes/stretching.tsx`, `routes/session-summary.tsx`, `routes/program.tsx`, `tools/exercise-library/photos.mjs`, zona `stretch` (+ provat) | Nisur |
+| W21-A | Shkurtoret te ikona | V193 | `res/xml/shortcuts.xml`, `ShortcutActivity.java`, `HomeWidgetPlugin.java`, `widget/widget-sync.ts`, `widget/use-home-widget.ts`, `scripts/android-smoke.mjs` (pjesa `shkurtoret`) (+ provat) | Ndërtuar |
+| W21-B | Kamera e fotove me hijen | V192 | `lib/form-camera.ts`, `progress/photo-compare.ts`, `routes/photo-camera.tsx`, `routes/photos.tsx`, zona `photoCamera`, `scripts/android-smoke.mjs` (pjesa `kamera`) (+ provat) | Ndërtuar |
+| W21-C | Shtrirja: lista, fotot, numërimi, shënimi | V191 | `program/stretches.ts`, `data/stretching.ts`, `routes/stretching.tsx`, `routes/session-summary.tsx`, `routes/program.tsx`, `tools/exercise-library/photos.mjs`, zona `stretch` (+ provat) | Ndërtuar |
 
 ## Vala 20 · Synimet me datë dhe ngecja (V186–V190)
 
