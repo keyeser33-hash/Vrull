@@ -2,7 +2,7 @@ import { createDatabase } from './db'
 import { createCustomFood } from './foods'
 import { logFood, nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
-import { copyYesterdayMeal, favoriteFoods, logPortion, logQuickMacros, quickMacrosKcal, recentPortions, setFavorite, yesterdayMeal } from './quick-food'
+import { copyYesterdayMeal, favoriteFoods, lastMeal, logPortion, logPortions, logQuickMacros, quickMacrosKcal, recentPortions, setFavorite, yesterdayMeal } from './quick-food'
 import { createLocalStore } from './store'
 
 // Ushqimi më i shpejtë (V2-E2-16; bordet V22-Vakti-Shpejt, V22-Makrot): "Si dje", të fundit, të preferuarat
@@ -40,6 +40,22 @@ describe('Si dje', () => {
       ['Gjoks pule', 200],
       ['Oriz kaf', 250],
     ])
+  })
+})
+
+describe('Si më parë (V179)', () => {
+  it('dje kur ka; përndryshe dita më e afërt me po atë vakt, deri 4 javë', async () => {
+    const { store, chicken, rice } = await setup()
+    expect(await lastMeal(store, TODAY, 'lunch')).toMatchObject({ date: YESTERDAY, items: [{}, {}] })
+    await logFood(store, { date: '2026-11-13', meal: 'dinner', foodId: chicken, grams: 180 })
+    await logFood(store, { date: '2026-11-02', meal: 'dinner', foodId: rice, grams: 100 })
+    const last = (await lastMeal(store, TODAY, 'dinner'))!
+    expect(last).toMatchObject({ date: '2026-11-13', kcal: 216, items: [{ name: 'Gjoks pule', grams: 180 }] })
+    await logPortions(store, TODAY, 'dinner', last.items)
+    expect((await lastMeal(store, '2026-11-19', 'dinner'))!.date).toBe(TODAY)
+    // Shënimi i vetë ditës nuk është "më parë", dhe një vakt i vjetër nuk propozohet.
+    expect((await lastMeal(store, '2026-11-13', 'dinner'))!.date).toBe('2026-11-02')
+    expect(await lastMeal(store, '2026-12-20', 'dinner')).toBeNull()
   })
 })
 

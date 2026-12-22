@@ -1,6 +1,7 @@
 import { type ReactNode, useId, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
+import { ServerNote } from '@/components/layout/server-note'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
@@ -157,7 +158,7 @@ function SupplementEditor({ id, initial }: { id: string | undefined; initial: Dr
       return
     }
     const known = ['offline', 'limit', 'not_label', 'unreadable'] as const
-    setLabelError(t(`food.supplement.error.${(known as readonly string[]).includes(result.error) ? (result.error as (typeof known)[number]) : 'other'}`))
+    setLabelError(result.error === 'offline' && navigator.onLine ? t('server.label') : t(`food.supplement.error.${(known as readonly string[]).includes(result.error) ? (result.error as (typeof known)[number]) : 'other'}`))
     setStage({ kind: 'form' })
   }
 
@@ -216,7 +217,9 @@ function SupplementEditor({ id, initial }: { id: string | undefined; initial: Dr
           <p role="alert" className="text-sm leading-5 text-danger">
             {labelError}
           </p>
-        ) : null}
+        ) : (
+          <ServerNote>{t('server.label')}</ServerNote>
+        )}
       </section>
 
       <div aria-hidden className="flex items-center gap-3 text-[13px] text-muted-foreground">

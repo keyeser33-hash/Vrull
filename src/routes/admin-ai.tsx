@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
-import { type AdminError, type AdminPerson, stepLimit } from '@/data/ai-admin'
+import { type AdminError, type AdminPerson, type AdminResult, stepLimit } from '@/data/ai-admin'
 import { aiAdminRemote } from '@/data/app-data'
 import { useI18n } from '@/i18n/use-i18n'
 import { euro as euroText, euroLimit } from './ai-format'
@@ -16,7 +16,11 @@ import { useOnline } from '@/lib/use-online'
 // person sipas veçorisë dhe kufiri me −/+ 5 €; "Ruaj ndryshimet" i dërgon te funksioni ai-admin. Vetëm me
 // internet: lista vjen nga serveri, jo nga telefoni.
 
-type State = { kind: 'loading' } | { kind: 'error'; error: AdminError } | { kind: 'ready'; month: string; people: AdminPerson[] }
+type State = { kind: 'loading' } | { kind: 'error'; error: AdminError | 'unreachable' } | { kind: 'ready'; month: string; people: AdminPerson[] }
+
+/** Përgjigjja si gjendje. "Kërkon internet" thuhet vetëm pa rrjet; me rrjet është serveri që nuk përgjigjet (V180). */
+const stateOf = (result: AdminResult): State =>
+  result.ok ? { kind: 'ready', month: result.month, people: result.people } : { kind: 'error', error: result.error === 'offline' && navigator.onLine ? 'unreachable' : result.error }
 
 export function AdminAiPage() {
   const { t } = useI18n()
@@ -26,13 +30,13 @@ export function AdminAiPage() {
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    const result = await aiAdminRemote.list()
-    setState(result.ok ? { kind: 'ready', month: result.month, people: result.people } : { kind: 'error', error: result.error })
+    setState({ kind: 'loading' })
+    setState(stateOf(await aiAdminRemote.list()))
   }, [])
   useEffect(() => {
     let active = true
     void aiAdminRemote.list().then((result) => {
-      if (active) setState(result.ok ? { kind: 'ready', month: result.month, people: result.people } : { kind: 'error', error: result.error })
+      if (active) setState(stateOf(result))
     })
     return () => {
       active = false
@@ -47,10 +51,9 @@ export function AdminAiPage() {
     let result = null
     for (const person of changed) result = await aiAdminRemote.setLimit(person.id, limits[person.id])
     setSaving(false)
-    if (result?.ok) {
-      setLimits({})
-      setState({ kind: 'ready', month: result.month, people: result.people })
-    } else if (result) setState({ kind: 'error', error: result.error })
+    if (!result) return
+    if (result.ok) setLimits({})
+    setState(stateOf(result))
   }
 
   const owner = people.find((person) => person.isAdmin)
@@ -66,9 +69,9 @@ export function AdminAiPage() {
         <div role="alert" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-4')}>
           <p className="m-0 flex gap-2.5 type-body-l">
             {state.error === 'offline' ? <Icon name="pa-internet" size={20} className="mt-0.5 shrink-0" /> : null}
-            {t(state.error === 'offline' ? 'admin.ai.offline' : state.error === 'forbidden' ? 'admin.ai.forbidden' : 'admin.ai.failed')}
+            {t(state.error === 'offline' ? 'admin.ai.offline' : state.error === 'unreachable' ? 'server.noAnswer' : state.error === 'forbidden' ? 'admin.ai.forbidden' : 'admin.ai.failed')}
           </p>
-          {state.error === 'failed' ? (
+          {state.error === 'failed' || state.error === 'unreachable' ? (
             <Button variant="secondary" className="self-start" onClick={() => void load()}>
               {t('admin.ai.retry')}
             </Button>

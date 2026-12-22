@@ -3,7 +3,8 @@ import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
-import type { FriendInvite } from '@/data/friends'
+import { type FriendInvite, isSignedOut } from '@/data/friends'
+import { serverDown } from '@/data/server-state'
 import { DOWNLOAD_LINK, INVITE_DAYS, newInviteCode, showInviteCode } from '@/friends/card'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -11,6 +12,9 @@ import { cn } from '@/lib/cn'
 // Fto një mik (V84; bordi "18 · Fto një mik" te kanavaca "Vrull - Propozimi UX"): pronari krijon një kod që vlen 7
 // ditë dhe përdoret një herë, dhe ia dërgon mikut bashkë me lidhjen e shkarkimit. Miku e shkarkon APK-në nga
 // Release-i i fundit në GitHub (repo-ja është publike; vendim i 29.11.2026) dhe hyn me kodin te hyrja.
+
+/** Pse nuk u krye (V180): duhet hyrë përsëri, serveri nuk përgjigjet, ose rrjeti. */
+const failText = (error: unknown) => (!navigator.onLine ? 'friends.invite.failed' : isSignedOut(error) ? 'server.signedOut' : serverDown.get() ? 'server.noAnswer' : 'friends.invite.failed')
 
 export function FriendInvitePage() {
   const { t, fmt } = useI18n()
@@ -26,8 +30,8 @@ export function FriendInvitePage() {
       try {
         await action?.()
         setInvites(await friendsRemote.invites())
-      } catch {
-        setNote(t('friends.invite.failed'))
+      } catch (error) {
+        setNote(t(failText(error)))
         setInvites((current) => current ?? [])
       } finally {
         setBusy(false)
@@ -43,10 +47,10 @@ export function FriendInvitePage() {
       .then((rows) => {
         if (alive) setInvites(rows)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!alive) return
         setInvites([])
-        setNote(t('friends.invite.failed'))
+        setNote(t(failText(error)))
       })
     return () => {
       alive = false

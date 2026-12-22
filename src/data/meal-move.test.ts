@@ -70,6 +70,16 @@ describe('ruaje si të zakonshmin', () => {
     expect((await myPlan(store, 'rest', day.meals.map((meal) => meal.meal), null)).custom).toBe(false)
   })
 
+  it('ruan çfarë tregon fleta: "Pas stërvitjes" që në ditë pushimi del te vakti më i afërt', async () => {
+    const store = await setup()
+    const food = await store.put('foods', { source: 'custom', source_id: null, name: 'Byrek me djathë', kcal: 326, protein_g: 11.3, carbs_g: 30, fat_g: 18 })
+    await store.put('diary_entries', { date: '2026-12-09', meal: 'post_workout', food_id: food.id, grams: 150, kcal: 489, protein_g: 17, carbs_g: 45, fat_g: 27, logged_at: at('2026-12-09', '19:00').toISOString() })
+    const day = await nutritionDay(store, '2026-12-09', at('2026-12-09', '21:00'))
+    const shown = day.meals.find((meal) => meal.entries.length > 0)!
+    expect(shown.meal).not.toBe('post_workout')
+    expect((await mealAsPlanItems(store, '2026-12-09', shown)).map((item) => `${item.name} ${item.grams}`)).toEqual(['Byrek me djathë 150'])
+  })
+
   it('vakti i ngrënë "si në plan" e mban planin me njësitë e veta', async () => {
     const store = await setup()
     await logTemplateMeal(store, '2026-12-09', 'lunch')

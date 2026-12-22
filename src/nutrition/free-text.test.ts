@@ -1,0 +1,334 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import commonFile from '@/catalog/data/foods-common.json'
+import { decodeFile } from '@/catalog/decode'
+import type { CatalogFile, CatalogFood } from '@/catalog/types'
+import { answerGrams, type FreeTextContext, readFreeText, sameWord } from './free-text'
+
+const MACROS = { kcal: 100, proteinG: 10, carbsG: 10, fatG: 2 }
+let catalog: CatalogFood[]
+let context: FreeTextContext
+
+beforeAll(() => {
+  catalog = decodeFile(commonFile as unknown as CatalogFile)
+  context = {
+    language: 'sq',
+    known: [
+      { ref: 'f1', name: 'Kos grek 2%', per100: MACROS, portion: null, lastGrams: 180 },
+      { ref: 'f2', name: 'Bukë e thekur integrale', per100: MACROS, portion: { label: '1 fetë', grams: 32 } },
+    ],
+    catalog,
+    supplements: [
+      { ref: 's1', name: 'Kreatinë' },
+      { ref: 's2', name: 'Proteinë whey' },
+    ],
+    meals: [
+      { key: 'breakfast_1', name: 'Mëngjesi' },
+      { key: 'lunch', name: 'Dreka' },
+      { key: 'dinner', name: 'Darka' },
+      { key: 'bedtime', name: 'Para gjumit' },
+    ],
+  }
+})
+
+const read = (text: string, change: Partial<FreeTextContext> = {}) => readFreeText(text, { ...context, ...change })
+const short = (text: string, change: Partial<FreeTextContext> = {}) => read(text, change).foods.map((row) => `${row.name} · ${row.grams}`)
+
+describe('fjalët me mbaresa', () => {
+  it.each([
+    ['vezet', 'veze'], ['vezeve', 'veze'], ['buken', 'buke'], ['mollet', 'molle'], ['kosi', 'kos'], ['eggs', 'egg'], ['domatet', 'domate'],
+  ])('%s = %s', (said, name) => expect(sameWord(said, name)).toBe(true))
+  it.each([['kos', 'kokos'], ['mish', 'misher'], ['pule', 'pulla'], ['ve', 'veze']])('%s nuk është %s', (said, name) => expect(sameWord(said, name)).toBe(false))
+})
+
+describe('sasitë', () => {
+  it('gramët, kilogramët dhe numrat dhjetorë', () => {
+    expect(short('200 g domate')).toEqual(['Domate · 200'])
+    expect(short('200g domate')).toEqual(['Domate · 200'])
+    expect(short('0,5 kg domate')).toEqual(['Domate · 500'])
+  })
+
+  it('copat dhe fetat marrin gramët e vetë ushqimit', () => {
+    expect(short('3 vezë')).toEqual(['Vezë · 150'])
+    expect(short('dy feta bukë e bardhë')).toEqual(['Bukë e bardhë · 55'])
+    expect(short('gjysmë vezë')).toEqual(['Vezë · 25'])
+    expect(short('një e gjysmë vezë')).toEqual(['Vezë · 75'])
+    expect(short('1 lugë gjelle mjaltë')).toEqual(['Mjaltë · 21'])
+  })
+
+  it('pa sasi: si herën e fundit për ushqimin e përdoruesit, i shënuar si vlerësim', () => {
+    const [row] = read('kos grek').foods
+    expect(row).toMatchObject({ food: { kind: 'known', ref: 'f1' }, grams: 180, estimated: true })
+  })
+
+  it('kafja numërohet me filxhanë: dy kafe janë dy, ndërsa dy qofte nuk janë dy pjata', () => {
+    expect(short('një kafe')).toEqual([expect.stringMatching(/ · 59$/)])
+    expect(short('2 kafe')).toEqual([expect.stringMatching(/ · 118$/)])
+    expect(read('2 tavë kosi').foods[0].grams).toBeNull()
+  })
+
+  it('porcioni prej disa copash ose prej gjysme ndahet: numri i thënë është i copës (V174)', () => {
+    expect(short('avokado')).toEqual([expect.stringMatching(/ · 100$/)])
+    expect(short('një avokado')).toEqual([expect.stringMatching(/ · 200$/)])
+    expect(short('gjysmë avokado')).toEqual([expect.stringMatching(/ · 100$/)])
+    expect(short('10 qershi')).toEqual([expect.stringMatching(/ · 82$/)])
+    expect(short('2 porcione qershi')).toEqual([expect.stringMatching(/ · 164$/)])
+    expect(short('qershi')).toEqual([expect.stringMatching(/ · 82$/)])
+    expect(short('4 ullinj')).toEqual([expect.stringMatching(/ · 1[01]$/)])
+  })
+
+  it('një sasi që nuk kthehet në gramë pyetet', () => {
+    const [row] = read('2 feta kos grek').foods
+    expect(row.grams).toBeNull()
+    expect(row.options.length).toBeGreaterThan(1)
+    expect(read('2 feta kos grek').notUnderstood).toEqual([])
+  })
+})
+
+describe('ushqimet', () => {
+  it('ushqimi i përdoruesit para atij të Listës', () => {
+    expect(read('2 feta bukë integrale').foods[0]).toMatchObject({ food: { kind: 'known', ref: 'f2' }, grams: 64, estimated: false })
+  })
+
+  it('orizi në pjatë, jo i pagatuar; i pagatuar kur thuhet', () => {
+    expect(short('200 g oriz')).toEqual(['Oriz i bardhë, i zier · 200'])
+    expect(short('80 g oriz i pagatuar')).toEqual(['Oriz i bardhë, i pagatuar · 80'])
+  })
+
+  it('pjata shqiptare e tëra, jo pjesët e saj', () => {
+    expect(short('byrek me djathë')).toEqual(['Byrek me djathë · 192'])
+    expect(short('1 pjatë tavë kosi')).toEqual(['Tavë kosi · 554'])
+  })
+
+  it('"me" ndan dy ushqime kur bashkë nuk janë një', () => {
+    expect(short('2 feta bukë integrale me 10 g gjalpë')).toEqual(['Bukë e thekur integrale · 64', 'Gjalpë · 10'])
+  })
+
+  it('pa diakritika dhe me mbaresa', () => {
+    expect(short('3 vezet dhe 1 molle')).toEqual(['Vezë · 150', expect.stringMatching(/^Mollë · 1\d\d$/)])
+  })
+
+  it('anglisht', () => {
+    expect(short('2 eggs and 1 banana', { language: 'en', known: [] })).toEqual([expect.stringMatching(/^Egg.* · 100$/), expect.stringMatching(/^Banana.* · 1[01]\d$/)])
+  })
+
+  it('çfarë nuk njihet kthehet me fjalët e përdoruesit', () => {
+    const log = read('3 vezë, 2 zgjurla')
+    expect(log.foods).toHaveLength(1)
+    expect(log.notUnderstood).toEqual(['2 zgjurla'])
+    expect(log.notUnderstood).not.toHaveLength(0)
+  })
+})
+
+describe('vakti, dita, uji dhe suplementet', () => {
+  it('vakti vlen derisa thuhet një tjetër', () => {
+    const log = read('Në mëngjes 3 vezë dhe 200 g kos grek, në drekë 150 g gjoks pule')
+    expect(log.foods.map((row) => row.meal)).toEqual(['breakfast_1', 'breakfast_1', 'lunch'])
+    expect(log.notUnderstood).toEqual([])
+  })
+
+  it('dje', () => {
+    expect(read('dje në darkë 150 g gjoks pule').foods[0]).toMatchObject({ meal: 'dinner', day: -1, grams: 150 })
+  })
+
+  it('uji me gota, ml dhe litra', () => {
+    expect(read('2 gota ujë').water).toEqual([{ ml: 500, day: 0 }])
+    expect(read('piva 1,5 l ujë').water).toEqual([{ ml: 1500, day: 0 }])
+    expect(read('ujë 330 ml').water).toEqual([{ ml: 330, day: 0 }])
+  })
+
+  it('suplementet me dozat', () => {
+    expect(read('2 lugë proteinë dhe kreatinë').supplements).toEqual([
+      { ref: 's2', amount: 2, meal: null, day: 0 },
+      { ref: 's1', amount: 1, meal: null, day: 0 },
+    ])
+  })
+
+  it('një pyetje nuk është regjistrim', () => {
+    const log = read('sa proteina më kanë mbetur?')
+    expect(log.foods).toHaveLength(0)
+    expect(log.notUnderstood).toEqual(['sa proteina më kanë mbetur?'])
+  })
+
+  it('setet mbeten të tëra për AI-në', () => {
+    expect(read('200 g domate, bench 60 kg x 10').notUnderstood).toEqual(['bench 60 kg x 10'])
+    expect(read('Squat 3 × 8 me 100 kg').notUnderstood).toEqual(['Squat 3 × 8 me 100 kg'])
+  })
+
+  it('setet e palestrës nuk bëhen ushqim', () => {
+    const log = read('bench press 3x8 60 kg')
+    expect(log.foods).toHaveLength(0)
+    expect(log.notUnderstood).toHaveLength(1)
+  })
+})
+
+describe('vaktet e mia', () => {
+  const ownMeals = [{ ref: 'm1', name: 'Sanduiçi im' }, { ref: 'm2', name: 'Dreka e punës' }, { ref: 'm3', name: 'Kos me mjaltë dhe arra' }]
+  it('njihen me emrin e tyre, me vaktin dhe sasinë e thënë', () => {
+    const log = read('në mëngjes sanduiçin tim dhe një mollë, dreka e punës, në darkë 2 kos me mjaltë dhe arra', { ownMeals })
+    expect(log.ownMeals).toEqual([
+      { ref: 'm1', count: 1, meal: 'breakfast_1', day: 0 },
+      { ref: 'm2', count: 1, meal: 'breakfast_1', day: 0 },
+      { ref: 'm3', count: 2, meal: 'dinner', day: 0 },
+    ])
+    expect(log.notUnderstood).toEqual([])
+    expect(short('një mollë')).toHaveLength(1)
+  })
+  it('një fjalë e emrit nuk mjafton dhe gramët nuk vlejnë për një vakt', () => {
+    expect(read('200 g kos', { ownMeals }).ownMeals).toEqual([])
+    expect(read('kos', { ownMeals }).ownMeals).toEqual([])
+    expect(read('dje 1/2 sanduiçi im', { ownMeals }).ownMeals).toEqual([{ ref: 'm1', count: 0.5, meal: null, day: -1 }])
+  })
+})
+
+describe('vakti dhe dita në fjali (rishikimi i Valës 17)', () => {
+  const rows = (text: string, change: Partial<FreeTextContext> = {}) => read(text, change).foods.map((row) => `${row.name.split(/[ ,]/)[0]} ${row.meal ?? '-'} ${row.day}`)
+
+  it('pas ushqimeve vlen edhe për ato para tij', () => {
+    expect(rows('2 vezë dhe një fetë bukë në mëngjes')).toEqual(['Vezë breakfast_1 0', 'Bukë breakfast_1 0'])
+    expect(rows('200 g domate dhe 150 g oriz dje')).toEqual(['Domate - -1', 'Oriz - -1'])
+    expect(rows('200 g domate, 150 g oriz, dje në drekë')).toEqual(['Domate lunch -1', 'Oriz lunch -1'])
+    expect(rows('2 vezë në mëngjes, 200 g domate dhe 150 g oriz në drekë')).toEqual(['Vezë breakfast_1 0', 'Domate lunch 0', 'Oriz lunch 0'])
+  })
+
+  it('para ushqimeve vlen që aty e tutje, dhe një tjetër e ndërron', () => {
+    expect(rows('në mëngjes 2 vezë, një mollë, në drekë 200 g domate')).toEqual(['Vezë breakfast_1 0', 'Mollë breakfast_1 0', 'Domate lunch 0'])
+    expect(rows('mengjes 3 veze dreke 200 g domate')).toEqual(['Vezë breakfast_1 0', 'Domate lunch 0'])
+    expect(rows('3 veze mengjes 200 g domate dreke')).toEqual(['Vezë breakfast_1 0', 'Domate lunch 0'])
+    expect(rows('Mëngjesi:\n3 vezë\nDreka:\n200 g domate\n1 mollë')).toEqual(['Vezë breakfast_1 0', 'Domate lunch 0', 'Mollë lunch 0'])
+    // Një fjali e re nuk e ndryshon atë që u tha para saj.
+    expect(rows('3 vezë. 200 g domate në drekë')).toEqual(['Vezë - 0', 'Domate lunch 0'])
+  })
+
+  it('"sot" e mbyll "dje"', () => {
+    expect(rows('hengra sot 200 g domate')).toEqual(['Domate - 0'])
+    expect(rows('dje 2 veze, sot 3 veze, 1 molle')).toEqual(['Vezë - -1', 'Vezë - 0', 'Mollë - 0'])
+  })
+
+  it('"mbrëmë" është darka e djeshme, dhe pas mesnate darka e ditës së hapur', () => {
+    expect(rows('mbrëmë 200 g domate', { clock: { hour: 12, afterMidnight: false } })).toEqual(['Domate dinner -1'])
+    expect(rows('mbreme ne darke 200 g domate', { clock: { hour: 0, afterMidnight: true } })).toEqual(['Domate dinner 0'])
+    expect(rows('last night 200 g domate', { clock: { hour: 9, afterMidnight: false } })).toEqual(['Domate dinner -1'])
+    expect(rows('dje 200 g domate', { clock: { hour: 0, afterMidnight: true } })).toEqual(['Domate - -1'])
+  })
+
+  it('"snack" ndjek orën, "zemër" është pasdite, dhe zemra e pulës është mish', () => {
+    const meals = [...context.meals, { key: 'snack_am' as const, name: 'Snack paradite' }, { key: 'snack_pm' as const, name: 'Snack pasdite' }]
+    expect(rows('snack 1 molle', { meals, clock: { hour: 17, afterMidnight: false } })).toEqual(['Mollë snack_pm 0'])
+    expect(rows('snack 1 molle', { meals, clock: { hour: 10, afterMidnight: false } })).toEqual(['Mollë snack_am 0'])
+    expect(rows('snack pasdite, 1 molle', { meals, clock: { hour: 10, afterMidnight: false } })).toEqual(['Mollë snack_pm 0'])
+    expect(rows('zemër 1 molle', { meals })).toEqual(['Mollë snack_pm 0'])
+    expect(read('zemër pule', { meals }).foods.every((row) => row.meal === null)).toBe(true)
+  })
+})
+
+describe('sasi të pamundura dhe fjalë të vogla (rishikimi i Valës 17)', () => {
+  it('një numër i madh pa njësi është gramë, një numër mesatar pyetet', () => {
+    expect(read('200 pule').foods[0]).toMatchObject({ grams: 200, estimated: true })
+    expect(read('20 bajame').foods[0]).toMatchObject({ grams: null })
+    expect(read('2 bajame').foods[0]).toMatchObject({ grams: null })
+    expect(short('30 qershi')).toEqual([expect.stringMatching(/ · 24[56]$/)])
+    expect(short('6 vezë')).toEqual(['Vezë · 300'])
+  })
+
+  it('përqindja nuk është sasi, dhe një peshë e pamundur nuk është ushqim', () => {
+    expect(read('kos grek 5%').foods[0]).toMatchObject({ food: { kind: 'known', ref: 'f1' }, grams: 180 })
+    const lifted = read('gjoks 80 kg')
+    expect(lifted.foods).toEqual([])
+    expect(lifted.notUnderstood).toEqual(['gjoks 80 kg'])
+  })
+
+  it('"X me Y" ndahet kur pjata do të shtonte një ushqim të pathënë', () => {
+    expect(short('buke me djathe').map((row) => row.split(' · ')[0])).toEqual([expect.stringMatching(/^Bukë/), expect.stringMatching(/^Djathë/)])
+    expect(short('veze me djathe').map((row) => row.split(' · ')[0])).toEqual(['Vezë', expect.stringMatching(/^Djathë/)])
+    const pasta = read('makarona me salce')
+    expect(pasta.foods).toHaveLength(1)
+    expect(pasta.notUnderstood).toEqual(['salce'])
+    expect(short('byrek me djathe')).toEqual(['Byrek me djathë · 192'])
+    expect(short('kos me fruta')).toEqual([expect.stringMatching(/^Kos me fruta/)])
+  })
+
+  it('gjalpi, kikirikët dhe bajamet nuk bëhen gjalpë kikiriku', () => {
+    const known = [{ ref: 'p1', name: 'Gjalpë kikiriku', per100: MACROS, portion: { label: '1 lugë', grams: 16 } }]
+    expect(short('10 g gjalpe', { known })).toEqual(['Gjalpë · 10'])
+    expect(short('gjalpe kikiriku', { known })).toEqual(['Gjalpë kikiriku · 16'])
+    expect(short('30 g kikirike', { known })).toEqual([expect.stringMatching(/^Kikirikë/)])
+    const peanut = [{ ref: 'p1', name: 'Peanut butter', per100: MACROS, portion: { label: '1 tbsp', grams: 16 } }]
+    expect(short('2 slices of bread and 10 g butter', { language: 'en', known: peanut })[1]).toMatch(/^Butter/)
+  })
+
+  it('një fjalë e vogël ose një mohim nuk zgjedh një ushqim', () => {
+    expect(short('ne 8 hengra 2 veze').filter((row) => !row.startsWith('Vezë'))).toEqual([])
+    expect(read('vitamine D').foods).toEqual([])
+    expect(read('no rice', { language: 'en' }).foods).toEqual([])
+    expect(read('pa buke').foods).toEqual([])
+    expect(read('bench press 3 sete me 10 nga 60 kg').foods).toEqual([])
+  })
+
+  it('kafeja pa sheqer është kafeja e Listës', () => {
+    const log = read('një kafe pa sheqer')
+    expect(log.foods).toHaveLength(1)
+    expect(log.notUnderstood).toEqual([])
+  })
+
+  it('feta, kosi dhe burgeri kanë ushqimin e përditshëm', () => {
+    expect(short('100 g feta')).toEqual([expect.stringMatching(/^Djathë i bardhë/)])
+    expect(short('200 g yoghurt', { language: 'en', known: [] })).toEqual([expect.stringMatching(/^Yogurt, plain/)])
+    expect(short('burger', { language: 'en', known: [] })).toEqual([expect.stringMatching(/hamburger/i)])
+    // Emri në gjuhën tjetër vlen njësoj.
+    expect(short('100 g rice')).toEqual([expect.stringMatching(/^Oriz/)])
+  })
+
+  it('kreatina me gramë bëhet doza', () => {
+    const supplements = [{ ref: 's1', name: 'Kreatinë', doseGrams: 5 }]
+    expect(read('5 g kreatinë', { supplements }).supplements).toMatchObject([{ ref: 's1', amount: 1 }])
+    expect(read('10 g kreatinë', { supplements }).supplements).toMatchObject([{ ref: 's1', amount: 2 }])
+    expect(read('5 g kreatinë').supplements).toMatchObject([{ ref: 's1', amount: 1 }])
+  })
+
+  it('pika e një njësie nuk e ndan sasinë, dhe neni pas numrit nuk numërohet', () => {
+    expect(short('200 gr. domate')).toEqual(['Domate · 200'])
+    expect(read('1 l. ujë').water).toEqual([{ ml: 1000, day: 0 }])
+    expect(short('half an avocado')).toEqual([expect.stringMatching(/ · 100$/)])
+    expect(short('1 kanoçe ton')).toHaveLength(1)
+  })
+})
+
+describe('vaktet e mia: emra të vështirë (rishikimi i Valës 17)', () => {
+  const ownMeals = [
+    { ref: 'm1', name: 'Vezë dhe bukë' },
+    { ref: 'm2', name: 'Kos + mjaltë' },
+    { ref: 'm3', name: 'Omëletë me 3 vezë' },
+    { ref: 'm4', name: 'Tas me tërshërë' },
+    { ref: 'm5', name: 'Mëngjesi im' },
+    { ref: 'm6', name: 'Buka ime' },
+  ]
+  it.each([
+    ['vezë dhe bukë', 'm1'], ['kos + mjaltë', 'm2'], ['omëletë me 3 vezë', 'm3'], ['një tas me tërshërë', 'm4'], ['mëngjesi im', 'm5'],
+  ])('%s', (text, ref) => {
+    const log = read(text, { ownMeals })
+    expect(log.ownMeals).toEqual([{ ref, count: 1, meal: null, day: 0 }])
+    expect([...log.foods, ...log.notUnderstood]).toEqual([])
+  })
+
+  it('brenda një fjalie, me vaktin dhe ushqime të tjera', () => {
+    const log = read('në mëngjes vezë dhe bukë, 1 mollë dhe panetone', { ownMeals })
+    expect(log.ownMeals).toEqual([{ ref: 'm1', count: 1, meal: 'breakfast_1', day: 0 }])
+    expect(log.foods.map((row) => row.meal)).toEqual(['breakfast_1'])
+    expect(log.notUnderstood).toEqual(['panetone'])
+  })
+
+  it('kreu "Mëngjesi:" nuk është "Mëngjesi im", dhe "3 feta bukë" nuk janë tri herë "Buka ime"', () => {
+    const header = read('Mëngjesi:\n3 vezë', { ownMeals })
+    expect(header.ownMeals).toEqual([])
+    expect(header.foods.map((row) => `${row.grams} ${row.meal}`)).toEqual(['150 breakfast_1'])
+    expect(read('3 feta bukë', { ownMeals }).ownMeals).toEqual([])
+  })
+})
+
+describe('përgjigjja te pyetja për sasinë', () => {
+  const slices = [{ label: '1 fetë', grams: 80 }, { label: '2 feta', grams: 160 }]
+  it.each([
+    ['150 g', 150, ''], ['rreth 150 gram', 150, ''], ['150', 150, ''], ['0,2 kg', 200, ''], ['3 feta', 240, '3 feta'], ['një fetë e gjysmë', 120, 'një fetë e gjysmë'],
+  ])('%s', (answer, grams, portion) => expect(answerGrams(answer, slices)).toEqual({ grams, portion }))
+  it.each(['nuk e di', 'edhe një mollë', '3', '2 gota', ''])('"%s" nuk është vetëm një sasi', (answer) => expect(answerGrams(answer, slices)).toBeNull())
+})

@@ -1,6 +1,8 @@
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate } from 'react-router'
+import { commonFoods } from '@/catalog/use-catalog'
+import { portionLabel } from '@/components/food/food-labels'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -12,11 +14,15 @@ import {
   type BoxExercise,
   type BoxFood,
   type BoxSupplement,
+  type LocalDraft,
   acceptExtra,
   boxContext,
   chooseOption,
   draftRows,
   draftTotals,
+  hasRows,
+  isUnderstood,
+  localDraft,
   logBoxDraft,
   mergeAnswer,
   moveToday,
@@ -41,21 +47,34 @@ import { euro, euroLimit } from './ai-format'
 import { boxText } from '@/lib/box-text'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
+import { useServerDown } from '@/data/server-state'
+import { ServerNote } from '@/components/layout/server-note'
+import { answerGrams } from '@/nutrition/free-text'
 import type { MealKey } from '@/nutrition/meals'
 
 // Kutia e AI-së (V40, V2-E2-13; bordet V22-Kutia-*): shkrimi ose zëri i tastierës, pyetja kur mungon një
 // sasi, përmbledhja ku çdo rresht ndryshohet ose hiqet, dhe "Regjistro të gjitha". Asgjë nuk shkruhet
-// para konfirmimit. Pa internet teksti mbetet dhe "Dërgo" pret rrjetin (V22-Kutia-PaInternet).
+// para konfirmimit. Ushqimi, uji dhe suplementet lexohen së pari në telefon, pa AI dhe pa internet (V177); te AI-ja
+// shkojnë setet, pyetjet, fotoja dhe çdo tekst që telefoni nuk e kupton të tërin.
 
 /** Foto e pjatës si e dërgon fleta e vaktit (meal-quick.tsx). */
 type BoxPhoto = NonNullable<ParseRequest['image']>
 
-type Phase = { kind: 'compose'; error: BoxError | null; month?: MonthSpend } | { kind: 'reading'; text: string } | { kind: 'review'; review: Review }
+/** Pse nuk doli një lexim: gabimi i AI-së, ose pa rrjet një tekst që telefoni nuk e kupton. */
+type Problem = BoxError | 'offline'
+
+type Phase = { kind: 'compose'; error: Problem | null; month?: MonthSpend } | { kind: 'reading'; text: string } | { kind: 'review'; review: Review }
+
+type NoteKey = 'box.note.phone' | 'box.note.limit' | 'box.note.answer' | 'box.error.offline' | 'box.error.failed' | 'server.noAnswer'
 
 interface Review {
   draft: BoxDraft
   /** Mesazhet e përdoruesit dhe pyetjet, për një përgjigje të lirë. */
   history: ParseTurn[]
+  /** Kush e lexoi: telefoni (V177, pa kosto) ose AI-ja. */
+  source: 'phone' | 'ai'
+  /** Çfarë duhet ditur për këtë lexim: AI-ja nuk u përgjigj, ose përgjigjja e fundit nuk u lexua. */
+  note?: NoteKey
   costEur: number
   /** Dita e ushqimit kur u dërgua mesazhi (V46): "sot" te përmbledhja, edhe kur rreshti i parë është i djeshëm. */
   foodDate: string
@@ -66,6 +85,13 @@ interface PhotoTarget {
   date: string
   meal: MealKey
 }
+
+/** Mesazhet e përdoruesit me radhë: i pari dhe përgjigjet pas tij. */
+const saidIn = (review: Review) => review.history.filter((turn) => turn.role === 'user').map((turn) => turn.text)
+
+/** Sasia e një rreshti: porcioni me fjalë dhe gramët, ose porcionet te makrot e shpejta, që s'kanë gramë. */
+const amountText = (i18n: I18n, row: BoxFood) =>
+  row.quick ? portionLabel(i18n, { grams: null, servings: (row.grams ?? 0) / 100, servingG: null, servingLabel: null }) : [row.portion, i18n.fmt.unit(row.grams ?? 0, 'g')].filter(Boolean).join(' · ')
 
 const firstPending = (draft: BoxDraft) => draft.foods.find((row) => row.grams === null) ?? null
 
@@ -97,7 +123,7 @@ export function AiBoxPage() {
     if (!state?.photo || photoSent.current) return
     photoSent.current = true
     navigate(location.pathname, { replace: true, state: null })
-    void send(state.text ?? '', null, state.photo, state.target)
+    void send(state.text ?? '', null, { image: state.photo, target: state.target })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -106,36 +132,81 @@ export function AiBoxPage() {
     boxText.set(value)
   }
 
-  /** Dërgon mesazhin (ose përgjigjen e lirë te pyetja) dhe e bashkon me draftin që ekziston. */
-  async function send(message: string, previous: Review | null, image?: BoxPhoto, target?: PhotoTarget) {
+  /**
+   * Lexon mesazhin (ose përgjigjen te pyetja) dhe e bashkon me draftin që ekziston. Telefoni provon i pari (V177); AI-ja
+   * thirret kur ai nuk e kupton të tërin, kur ka foto ose kur kërkohet me "Lexoje me AI" (`reread`: leximi që ajo zëvendëson).
+   * Kur AI-ja nuk përgjigjet, mbetet leximi i telefonit me çfarë kuptoi. Vaktet e ruajtura (V178e) i njeh vetëm telefoni:
+   * rreshtat e tyre mbeten, dhe te AI-ja shkon teksti pa to.
+   */
+  async function send(message: string, previous: Review | null, { image, target, reread }: { image?: BoxPhoto; target?: PhotoTarget; reread?: Review } = {}) {
     const now = new Date()
-    const history = previous?.history ?? []
-    setPhase({ kind: 'reading', text: message })
-    let box: BoxContext
-    try {
-      box = await boxContext(store, now, i18n)
-    } catch {
-      setPhase(previous ? { kind: 'review', review: previous } : { kind: 'compose', error: 'ai_failed' })
+    const pendingFood = previous ? firstPending(previous.draft) : null
+    const back = (problem: Problem, month?: MonthSpend) =>
+      setPhase(
+        previous
+          ? { kind: 'review', review: { ...previous, note: pendingFood ? 'box.note.answer' : problem !== 'offline' ? 'box.error.failed' : navigator.onLine ? 'server.noAnswer' : 'box.error.offline' } }
+          : reread
+            ? { kind: 'review', review: { ...reread, note: problem === 'limit' ? 'box.note.limit' : 'box.note.phone' } }
+            : { kind: 'compose', error: problem, month },
+      )
+    const amount = pendingFood ? answerGrams(message, pendingFood.options) : null
+    if (previous && pendingFood && amount) {
+      const draft = chooseOption(previous.draft, pendingFood.key, { label: amount.portion, grams: amount.grams })
+      setPhase({ kind: 'review', review: { ...previous, note: undefined, draft, history: nextTurns(previous.history, message, draft) } })
       return
     }
-    const result = await boxRemote.parse({ ...box.request, text: message, history, ...(image ? { image } : {}) }).catch(() => ({ ok: false as const, error: 'ai_failed' as const }))
+    setPhase({ kind: 'reading', text: message })
+    let box: BoxContext
+    let local: LocalDraft | null
+    try {
+      box = await boxContext(store, now, i18n)
+      local = image ? null : await localDraft(store, message, box, await commonFoods(), now, i18n)
+    } catch {
+      back('ai_failed')
+      return
+    }
+    const review = (parsed: BoxDraft, source: Review['source'], extra: Partial<Review> = {}, answer?: CoachAnswer | null): Phase => {
+      const resolved = target ? placeFoods(parsed, target) : askedDate ? moveToday(parsed, box.request.date, askedDate) : parsed
+      const draft = previous ? mergeAnswer(previous.draft, resolved) : resolved
+      return {
+        kind: 'review',
+        review: { draft, history: nextTurns(previous?.history ?? [], message, draft, answer), source: previous?.source === 'ai' ? 'ai' : source, costEur: previous?.costEur ?? 0, foodDate: previous?.foodDate ?? box.request.date, ...extra },
+      }
+    }
+    if (local && !reread && (isUnderstood(local) || (!navigator.onLine && hasRows(local)))) {
+      setPhase(review(local, 'phone'))
+      return
+    }
+    if (!navigator.onLine) {
+      back('offline')
+      return
+    }
+    // Me "Lexoje me AI" rreshtat e vakteve merren nga leximi që sheh përdoruesi, me ndryshimet e tij.
+    const own = (reread?.draft ?? local)?.foods.filter((row) => row.own) ?? []
+    const rest = own.length > 0 ? (local?.forAi ?? null) : null
+    const result = await boxRemote.parse({ ...box.request, text: rest ?? message, history: previous?.history ?? [], ...(image ? { image } : {}) }).catch(() => ({ ok: false as const, error: 'ai_failed' as const }))
     if (!result.ok) {
-      setPhase(previous ? { kind: 'review', review: previous } : { kind: 'compose', error: result.error, month: 'month' in result ? result.month : undefined })
+      if (local && !reread && hasRows(local)) setPhase(review(local, 'phone', { note: result.error === 'limit' ? 'box.note.limit' : 'box.note.phone' }))
+      else back(result.error, 'month' in result ? result.month : undefined)
       return
     }
     const parsed = await resolveDraft(store, result.draft, box, now)
-    const resolved = target ? placeFoods(parsed, target) : askedDate ? moveToday(parsed, box.request.date, askedDate) : parsed
-    const draft = previous ? mergeAnswer(previous.draft, resolved) : resolved
+    setPhase(review({ ...parsed, foods: rest === null ? parsed.foods : [...own, ...parsed.foods] }, 'ai', { source: 'ai', costEur: (previous?.costEur ?? 0) + result.costEur }, result.draft.answer))
+  }
+
+  /** Biseda me mesazhin e ri dhe me pyetjen ose përgjigjen e trajnerit që del pas tij. */
+  function nextTurns(history: ParseTurn[], message: string, draft: BoxDraft, answer?: CoachAnswer | null): ParseTurn[] {
     const pending = firstPending(draft)
     const turns: ParseTurn[] = [...history, { role: 'user', text: message }]
     if (pending) turns.push({ role: 'assistant', text: t('box.question.amount', { food: nameInSentence(pending.name, i18n.lang) }) })
-    else if (result.draft.answer) turns.push({ role: 'assistant', text: [result.draft.answer.headline, result.draft.answer.text].filter(Boolean).join('. ') })
-    setPhase({ kind: 'review', review: { draft, history: turns, costEur: (previous?.costEur ?? 0) + result.costEur, foodDate: previous?.foodDate ?? box.request.date } })
+    else if (answer) turns.push({ role: 'assistant', text: [answer.headline, answer.text].filter(Boolean).join('. ') })
+    return turns
   }
 
-  async function logAll(draft: BoxDraft) {
+  async function logAll(draft: BoxDraft, source: Review['source']) {
     await logBoxDraft(store, draft)
-    changeText('')
+    // Çfarë telefoni nuk e kuptoi mbetet te kutia, që AI-ja ta lexojë kur të ketë rrjet.
+    changeText(source === 'phone' ? notLogged(draft).parts.join(', ') : '')
     close()
   }
 
@@ -154,7 +225,8 @@ export function AiBoxPage() {
           online={online}
           onChange={(draft) => setPhase({ kind: 'review', review: { ...phase.review, draft } })}
           onAnswer={(answer) => void send(answer, phase.review)}
-          onLog={(draft) => void logAll(draft)}
+          onReadWithAi={() => void send(saidIn(phase.review).join('\n'), null, { reread: phase.review })}
+          onLog={(draft) => void logAll(draft, phase.review.source)}
         />
       ) : (
         <ComposeView
@@ -171,7 +243,8 @@ export function AiBoxPage() {
   )
 }
 
-function errorText({ t, fmt }: I18n, error: BoxError, month?: MonthSpend): string {
+function errorText({ t, fmt }: I18n, error: Problem, month?: MonthSpend): string {
+  if (error === 'offline') return t(navigator.onLine ? 'server.boxFailed' : 'box.error.offline')
   if (error === 'limit') return t('box.error.limit', { spent: euro(fmt, month?.spentEur ?? 0), limit: euro(fmt, month?.limitEur ?? AI_MONTHLY_LIMIT_EUR) })
   if (error === 'too_long') return t('box.error.tooLong')
   if (error === 'unauthorized') return t('box.error.unauthorized')
@@ -186,8 +259,9 @@ const EXAMPLES = ['box.example.1', 'box.example.2', 'box.example.3', 'box.exampl
  * Kutia bosh (V2-E3-30; bordi "Kutia e AI-së · bosh"): "Shkruaj si i thua një shoku", një rresht se çfarë
  * kupton, katër shembuj që preken dhe e mbushin fushën, dhe kostoja e mesazhit me shumën e muajit.
  */
-function EmptyIntro({ showExamples, onPick }: { showExamples: boolean; onPick: (example: string) => void }) {
+function EmptyIntro({ showExamples, failed, onPick }: { showExamples: boolean; failed: boolean; onPick: (example: string) => void }) {
   const { t, fmt } = useI18n()
+  const down = useServerDown()
   const month = useLocalQuery(() => aiMonth(store), [])
   return (
     <>
@@ -210,7 +284,10 @@ function EmptyIntro({ showExamples, onPick }: { showExamples: boolean; onPick: (
           ))}
         </ul>
       ) : null}
-      {month ? (
+      {/* Gabimi i dërgimit e thotë vetë që serveri nuk përgjigjet: dy herë do të ishte tepër. */}
+      {down ? (
+        failed ? null : <ServerNote>{t('server.box')}</ServerNote>
+      ) : month ? (
         <p className="m-0 type-caption text-muted-foreground tabular-nums">
           {t('box.empty.cost', { cost: euro(fmt, MESSAGE_COST_EUR, 3), spent: euro(fmt, month.spentEur), limit: euroLimit(fmt, month.limitEur) })}
         </p>
@@ -231,7 +308,7 @@ function ComposeView({
   text: string
   online: boolean
   reading: boolean
-  error: BoxError | null
+  error: Problem | null
   month?: MonthSpend
   onChange: (text: string) => void
   onSend: () => void
@@ -248,7 +325,7 @@ function ComposeView({
     onChange(example)
     field.current?.focus()
   }
-  const canSend = online && !reading && text.trim().length > 0
+  const canSend = !reading && text.trim().length > 0
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (canSend) onSend()
@@ -265,7 +342,7 @@ function ComposeView({
             </p>
           </>
         ) : (
-          <EmptyIntro showExamples={text.trim() === ''} onPick={pick} />
+          <EmptyIntro showExamples={text.trim() === ''} failed={error !== null} onPick={pick} />
         )}
         {error && !reading ? (
           <p role="alert" className={cn(surfaceClass, 'm-0 rounded-lg p-3.5 type-body')}>
@@ -302,7 +379,7 @@ function ComposeView({
             variant={canSend ? 'primary' : 'secondary'}
             size="icon"
             ground="page"
-            aria-label={online ? t('box.send') : t('box.sendOffline')}
+            aria-label={t('box.send')}
             disabled={!canSend}
             className="size-[52px] rounded-lg"
           >
@@ -321,6 +398,7 @@ function ReviewView({
   askedDate,
   onChange,
   onAnswer,
+  onReadWithAi,
   onLog,
 }: {
   review: Review
@@ -328,21 +406,45 @@ function ReviewView({
   online: boolean
   onChange: (draft: BoxDraft) => void
   onAnswer: (answer: string) => void
+  onReadWithAi: () => void
   onLog: (draft: BoxDraft) => void
 }) {
+  const down = useServerDown()
   const pending = firstPending(review.draft)
-  const said = review.history.filter((turn) => turn.role === 'user').map((turn) => turn.text)
-  if (pending) return <QuestionView draft={review.draft} pending={pending} said={said} online={online} onChange={onChange} onAnswer={onAnswer} />
+  const said = saidIn(review)
+  // Leximi i telefonit mund t'i jepet edhe AI-së, përveç kur ajo sapo nuk u përgjigj ose serveri është i ndalur.
+  const readWithAi = review.source === 'phone' && online && !down && review.note !== 'box.note.phone' && review.note !== 'box.note.limit' ? onReadWithAi : null
+  if (pending) return <QuestionView draft={review.draft} pending={pending} said={said} note={review.note} readWithAi={readWithAi} onChange={onChange} onAnswer={onAnswer} />
   // Vetëm një pyetje për trajnerin, pa asgjë për të regjistruar: përgjigja dhe kutia për mesazhin e radhës.
-  if (review.draft.answer && draftRows(review.draft) === 0 && !pendingExtra(review.draft)) return <CoachView answer={review.draft.answer} said={said} online={online} onAnswer={onAnswer} />
-  return <SummaryView review={review} askedDate={askedDate} said={said} onChange={onChange} onLog={onLog} />
+  if (review.draft.answer && draftRows(review.draft) === 0 && !pendingExtra(review.draft)) return <CoachView answer={review.draft.answer} said={said} note={review.note} onAnswer={onAnswer} />
+  return <SummaryView review={review} askedDate={askedDate} said={said} readWithAi={readWithAi} onChange={onChange} onLog={onLog} />
+}
+
+function Note({ note }: { note?: NoteKey }) {
+  const { t } = useI18n()
+  return note ? (
+    <p role="alert" className={cn(surfaceClass, 'm-0 rounded-lg p-3.5 type-body')}>
+      {t(note)}
+    </p>
+  ) : null
+}
+
+/** Leximi i telefonit nuk u pëlqye: të njëjtat mesazhe te AI-ja, që njeh edhe ushqime jashtë Listës (V177). */
+function ReadWithAi({ onRead }: { onRead: (() => void) | null }) {
+  const { t } = useI18n()
+  return onRead ? (
+    <Button variant="ghost" className="h-touch gap-2 self-start rounded-md px-0 font-text text-base font-semibold normal-case tracking-normal text-data" onClick={onRead}>
+      <Icon name="shkendija" size={18} />
+      {t('box.phone.withAi')}
+    </Button>
+  ) : null
 }
 
 function Said({ texts }: { texts: string[] }) {
   return (
     <>
       {texts.map((text, index) => (
-        <p key={index} className="m-0 max-w-[300px] self-end rounded-[16px_16px_4px_16px] border border-border bg-surface-2 px-3.5 py-3 type-body-l">
+        <p key={index} className="m-0 max-w-[300px] self-end rounded-[16px_16px_4px_16px] border border-border bg-surface-2 px-3.5 py-3 type-body-l whitespace-pre-line">
           {text}
         </p>
       ))}
@@ -354,14 +456,16 @@ function QuestionView({
   draft,
   pending,
   said,
-  online,
+  note,
+  readWithAi,
   onChange,
   onAnswer,
 }: {
   draft: BoxDraft
   pending: BoxFood
   said: string[]
-  online: boolean
+  note?: NoteKey
+  readWithAi: (() => void) | null
   onChange: (draft: BoxDraft) => void
   onAnswer: (answer: string) => void
 }) {
@@ -372,7 +476,7 @@ function QuestionView({
   const food = nameInSentence(pending.name, lang)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (online && answer.trim()) onAnswer(answer.trim())
+    if (answer.trim()) onAnswer(answer.trim())
   }
   return (
     <div className="flex flex-1 flex-col">
@@ -389,8 +493,8 @@ function QuestionView({
           <p className="m-0 type-body text-muted-foreground">{t('box.question.why')}</p>
           <div role="group" aria-label={t('box.question.options', { food })} className="flex flex-wrap gap-2">
             {pending.options.map((option) => (
-              <Button key={option.label} variant="secondary" ground="page" className="h-12 rounded-md font-text text-base font-semibold normal-case tracking-normal" onClick={() => onChange(chooseOption(draft, pending.key, option))}>
-                {`${option.label} · ${fmt.unit(option.grams, 'g')}`}
+              <Button key={`${option.label}${option.grams}`} variant="secondary" ground="page" className="h-12 rounded-md font-text text-base font-semibold normal-case tracking-normal" onClick={() => onChange(chooseOption(draft, pending.key, option))}>
+                {[option.label, fmt.unit(option.grams, 'g')].filter(Boolean).join(' · ')}
               </Button>
             ))}
             <Button variant="ghost" className="h-12 rounded-md font-text text-base font-semibold normal-case tracking-normal text-muted-foreground" onClick={() => onChange(removeRow(draft, pending.key))}>
@@ -398,7 +502,9 @@ function QuestionView({
             </Button>
           </div>
         </section>
+        <Note note={note} />
         <Understood draft={draft} />
+        <ReadWithAi onRead={readWithAi} />
       </div>
       <form onSubmit={submit} className="sticky bottom-0 flex items-end gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+16px)]">
         <label htmlFor={answerId} className="sr-only">
@@ -412,7 +518,7 @@ function QuestionView({
           onChange={(event) => setAnswer(event.target.value)}
           className="min-h-[52px] min-w-0 flex-1 resize-none rounded-lg border border-subtle bg-surface p-3.5 type-body-l text-foreground placeholder:text-muted-foreground"
         />
-        <Button type="submit" variant="secondary" ground="page" size="icon" aria-label={online ? t('box.send') : t('box.sendOffline')} disabled={!online || !answer.trim()} className="size-[52px] rounded-lg">
+        <Button type="submit" variant="secondary" ground="page" size="icon" aria-label={t('box.send')} disabled={!answer.trim()} className="size-[52px] rounded-lg">
           <Icon name="dergo" size={22} />
         </Button>
       </form>
@@ -422,10 +528,11 @@ function QuestionView({
 
 /** "Çfarë kuptova": çdo rresht me vaktin e vet; ai që pret sasinë ka "sa?". */
 function Understood({ draft }: { draft: BoxDraft }) {
-  const { t, fmt } = useI18n()
+  const i18n = useI18n()
+  const { t, fmt } = i18n
   const headingId = useId()
   const rows = [
-    ...draft.foods.map((row) => ({ key: row.key, meal: row.meal, text: row.grams === null ? row.name : `${row.name}, ${row.portion || fmt.unit(row.grams, 'g')}`, pending: row.grams === null })),
+    ...draft.foods.map((row) => ({ key: row.key, meal: row.meal, text: row.grams === null ? row.name : `${row.name}, ${(!row.quick && row.portion) || amountText(i18n, row)}`, pending: row.grams === null })),
     ...draft.supplements.map((row) => ({ key: row.key, meal: row.meal, text: row.name, pending: false })),
     ...draft.water.map((row) => ({ key: row.key, meal: null, text: `${t('box.summary.water')}, ${fmt.unit(row.ml, 'ml')}`, pending: false })),
   ]
@@ -447,8 +554,9 @@ function Understood({ draft }: { draft: BoxDraft }) {
   )
 }
 
-function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Review; askedDate?: string; said: string[]; onChange: (draft: BoxDraft) => void; onLog: (draft: BoxDraft) => void }) {
-  const { t, fmt } = useI18n()
+function SummaryView({ review, askedDate, said, readWithAi, onChange, onLog }: { review: Review; askedDate?: string; said: string[]; readWithAi: (() => void) | null; onChange: (draft: BoxDraft) => void; onLog: (draft: BoxDraft) => void }) {
+  const i18n = useI18n()
+  const { t, fmt } = i18n
   const { draft } = review
   const [editing, setEditing] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -495,6 +603,7 @@ function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Rev
         <Said texts={said} />
         {draft.answer ? <CoachCard answer={draft.answer} /> : null}
         <h2 className="m-0 type-display-s">{t('box.summary.title')}</h2>
+        <Note note={review.note} />
         {empty ? <p className="m-0 type-body-l text-muted-foreground">{t(skipped.photoWithoutFood ? 'box.summary.photoEmpty' : 'box.summary.empty')}</p> : null}
         {draft.exercises.map((row) => (
           <ExerciseCard key={row.key} row={row} onExtra={(accept) => onChange(acceptExtra(draft, row.key, accept))} onRemove={() => onChange(removeRow(draft, row.key))} />
@@ -514,7 +623,7 @@ function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Rev
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="type-body-strong">{row.name}</span>
                       <span className="type-caption text-muted-foreground tabular-nums">
-                        {[row.portion, fmt.unit(row.grams ?? 0, 'g')].filter(Boolean).join(' · ')}
+                        {amountText(i18n, row)}
                         {row.estimated || row.isNew ? ` · ${t('box.summary.estimate')}` : ''}
                       </span>
                     </span>
@@ -564,7 +673,8 @@ function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Rev
           </section>
         ) : null}
         {skipped.photoWithoutFood && !empty ? <p className="m-0 type-caption text-muted-foreground">{t('box.summary.photoEmpty')}</p> : null}
-        {skipped.parts.length ? <p className="m-0 type-caption text-muted-foreground">{t('box.summary.notUnderstood', { text: skipped.parts.join('; ') })}</p> : null}
+        {skipped.parts.length ? <p className="m-0 type-caption text-muted-foreground">{t(review.source === 'phone' ? 'box.phone.notUnderstood' : 'box.summary.notUnderstood', { text: skipped.parts.join('; ') })}</p> : null}
+        <ReadWithAi onRead={readWithAi} />
       </div>
       <div className="sticky bottom-0 flex shrink-0 flex-col gap-2 bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
         {totals?.targets && draft.foods.length ? (
@@ -590,7 +700,7 @@ function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Rev
           {t('box.summary.log')}
         </Button>
         <span className="text-center type-caption text-muted-foreground tabular-nums">
-          {[extra ? t('box.sets.waiting', { exercise: extra.exerciseName }) : null, t('box.summary.cost', { cost: euro(fmt, cost, 3) })].filter(Boolean).join(' · ')}
+          {[extra ? t('box.sets.waiting', { exercise: extra.exerciseName }) : null, review.source === 'phone' ? t('box.phone.source') : t('box.summary.cost', { cost: euro(fmt, cost, 3) })].filter(Boolean).join(' · ')}
         </span>
       </div>
       {editedSupplement ? (
@@ -622,7 +732,9 @@ function SummaryView({ review, askedDate, said, onChange, onLog }: { review: Rev
   )
 }
 
+/** Hapi i −/+ në gramë; makrot e shpejta ndryshohen me gjysmë porcioni (100 "gramë" janë një porcion). */
 const GRAM_STEP = 10
+const SERVING_G = 100
 
 function EditFoodSheet({
   row,
@@ -642,6 +754,7 @@ function EditFoodSheet({
   const { t, fmt } = useI18n()
   const gramsId = useId()
   const grams = row.grams ?? 0
+  const step = row.quick ? SERVING_G / 2 : GRAM_STEP
   const commit = (value: number) => {
     if (Number.isFinite(value) && value >= 1 && value <= 3000) onGrams(Math.round(value))
   }
@@ -657,15 +770,15 @@ function EditFoodSheet({
       }
     >
       <label htmlFor={gramsId} className="type-label text-muted-foreground">
-        {t('box.edit.grams')}
+        {t(row.quick ? 'box.edit.servings' : 'box.edit.grams')}
       </label>
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="secondary" size="icon" aria-label={t('box.edit.less')} className="size-[52px] rounded-md" onClick={() => commit(grams - GRAM_STEP)}>
+        <Button variant="secondary" size="icon" aria-label={t('box.edit.less')} className="size-[52px] rounded-md" onClick={() => commit(grams - step)}>
           <span aria-hidden className="text-2xl">−</span>
         </Button>
         {/* Fusha rifillon nga gramët e rinj pas −/+ (key), pa efekt që e sinkronizon. */}
-        <GramsInput key={grams} id={gramsId} grams={grams} onCommit={commit} />
-        <Button variant="secondary" size="icon" aria-label={t('box.edit.more')} className="size-[52px] rounded-md" onClick={() => commit(grams + GRAM_STEP)}>
+        <AmountInput key={grams} id={gramsId} text={row.quick ? fmt.number(grams / SERVING_G) : String(grams)} onCommit={(value) => commit(row.quick ? value * SERVING_G : value)} />
+        <Button variant="secondary" size="icon" aria-label={t('box.edit.more')} className="size-[52px] rounded-md" onClick={() => commit(grams + step)}>
           <Icon name="plus" size={22} />
         </Button>
       </div>
@@ -726,8 +839,8 @@ function RemoveRow({ onRemove }: { onRemove: () => void }) {
   )
 }
 
-function GramsInput({ id, grams, onCommit }: { id: string; grams: number; onCommit: (grams: number) => void }) {
-  const [typed, setTyped] = useState(String(grams))
+function AmountInput({ id, text, onCommit }: { id: string; text: string; onCommit: (amount: number) => void }) {
+  const [typed, setTyped] = useState(text)
   return (
     <input
       id={id}
@@ -759,19 +872,20 @@ function CoachCard({ answer }: { answer: CoachAnswer }) {
   )
 }
 
-function CoachView({ answer, said, online, onAnswer }: { answer: CoachAnswer; said: string[]; online: boolean; onAnswer: (message: string) => void }) {
+function CoachView({ answer, said, note, onAnswer }: { answer: CoachAnswer; said: string[]; note?: NoteKey; onAnswer: (message: string) => void }) {
   const { t } = useI18n()
   const fieldId = useId()
   const [message, setMessage] = useState('')
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (online && message.trim()) onAnswer(message.trim())
+    if (message.trim()) onAnswer(message.trim())
   }
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1 flex-col gap-4 px-4 pt-4 pb-4">
         <Said texts={said} />
         <CoachCard answer={answer} />
+        <Note note={note} />
       </div>
       <form onSubmit={submit} className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+16px)]">
         <div className="flex items-end gap-2">
@@ -786,7 +900,7 @@ function CoachView({ answer, said, online, onAnswer }: { answer: CoachAnswer; sa
             onChange={(event) => setMessage(event.target.value)}
             className="min-h-[52px] min-w-0 flex-1 resize-none rounded-lg border border-subtle bg-surface p-3.5 type-body-l text-foreground placeholder:text-muted-foreground"
           />
-          <Button type="submit" variant="secondary" ground="page" size="icon" aria-label={online ? t('box.send') : t('box.sendOffline')} disabled={!online || !message.trim()} className="size-[52px] rounded-lg">
+          <Button type="submit" variant="secondary" ground="page" size="icon" aria-label={t('box.send')} disabled={!message.trim()} className="size-[52px] rounded-lg">
             <Icon name="dergo" size={22} />
           </Button>
         </div>

@@ -1,0 +1,156 @@
+import commonFile from '@/catalog/data/foods-common.json'
+import { decodeFile } from '@/catalog/decode'
+import type { CatalogFile } from '@/catalog/types'
+import { i18nFor } from '@/i18n'
+import { boxContext, hasRows, isUnderstood, localDraft, logBoxDraft } from './ai-box'
+import { createDatabase } from './db'
+import { logFood, nutritionDay, planFoodId } from './nutrition'
+import { mealPortions, saveOwnMeal } from './own-meals'
+import { completeOnboarding } from './profile'
+import { logQuickMacros } from './quick-food'
+import { createLocalStore, type LocalStore } from './store'
+import { ensureSupplements } from './supplements'
+import { setTargetsChoice } from './targets-profile'
+
+// Kutia pa AI (V177): teksti lexohet në telefon, me ushqimet e përdoruesit dhe Listën e Vrullit, dhe regjistrohet si
+// drafti i AI-së.
+const USER = '11111111-1111-4111-8111-111111111111'
+const WEDNESDAY = '2026-12-09'
+const NOON = new Date('2026-12-09T12:40:00')
+const sq = i18nFor('sq')
+const catalog = decodeFile(commonFile as unknown as CatalogFile)
+
+async function setup() {
+  const store = createLocalStore(createDatabase(`ai-box-local-${crypto.randomUUID()}`), { userId: () => USER, now: () => NOON })
+  await completeOnboarding(store, { weightKg: 88, trainingDays: [1, 2, 4, 5], trainingTime: '21:00', wakeTime: '08:20', sleepTime: '01:00' }, () => new Date('2026-12-01T08:00:00'))
+  await setTargetsChoice(store, 'jim', '2026-12-01')
+  await ensureSupplements(store)
+  return store
+}
+const read = async (store: LocalStore, text: string, i18n = sq) => localDraft(store, text, await boxContext(store, NOON, i18n), catalog, NOON, i18n)
+
+describe('leximi pa AI', () => {
+  it('ushqimet shkojnë te vakti i thënë dhe te ditari, me ushqimin e Listës të ruajtur një herë', async () => {
+    const store = await setup()
+    const draft = await read(store, 'në mëngjes 2 patate të ziera, në drekë 200 g gjoks pule dhe 150 g oriz')
+    expect(isUnderstood(draft)).toBe(true)
+    expect(draft.foods.map((row) => row.meal)).toEqual(['breakfast_1', 'lunch', 'lunch'])
+    expect(draft.foods.every((row) => !row.isNew)).toBe(true)
+    await logBoxDraft(store, draft)
+    await logBoxDraft(store, await read(store, 'në darkë 100 g oriz'))
+    const day = await nutritionDay(store, WEDNESDAY, NOON)
+    expect(day.meals.find((meal) => meal.meal === 'lunch')?.entries).toHaveLength(2)
+    const saved = (await store.all('foods')).filter((food) => food.source === 'catalog')
+    expect(new Set(saved.map((food) => food.source_id)).size).toBe(saved.length)
+    expect(saved.filter((food) => String(food.name).startsWith('Oriz'))).toHaveLength(1)
+  })
+
+  it('pa sasi: gramët e herës së fundit të ushqimit', async () => {
+    const store = await setup()
+    await logBoxDraft(store, await read(store, 'dje në darkë 230 g salmon të pjekur'))
+    const draft = await read(store, 'salmon i pjekur')
+    expect(draft.foods[0]).toMatchObject({ grams: 230, estimated: true, target: { kind: 'food' } })
+  })
+
+  it('ushqimi i planit pa sasi: gramët e herës së fundit; pa histori, porcioni i planit dhe asnjë rresht i ri (V177c)', async () => {
+    const store = await setup()
+    expect((await read(store, 'bukë integrale')).foods[0]).toMatchObject({ grams: 32, target: { kind: 'plan' } })
+    expect((await store.all('foods')).filter((food) => food.source === 'template')).toEqual([])
+    const { target } = (await read(store, 'bukë integrale')).foods[0]
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: await planFoodId(store, target.kind === 'plan' ? target.food : ''), grams: 96 })
+    expect((await read(store, 'bukë integrale')).foods[0]).toMatchObject({ grams: 96, estimated: true, target: { kind: 'plan' } })
+  })
+
+  it('ushqimi i përdoruesit fiton mbi Listën', async () => {
+    const store = await setup()
+    const id = (await store.put('foods', { source: 'custom', source_id: null, name: 'Kos fshati', brand: null, kcal: 70, protein_g: 4, carbs_g: 5, fat_g: 4, serving_g: null, serving_label: null })).id
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: id, grams: 300 })
+    const draft = await read(store, '250 g kos fshati')
+    expect(draft.foods[0]).toMatchObject({ name: 'Kos fshati', grams: 250, target: { kind: 'food', id } })
+    expect(draft.foods[0].macros.kcal).toBe(175)
+  })
+
+  it('uji dhe suplementi', async () => {
+    const store = await setup()
+    const draft = await read(store, '2 gota ujë dhe kreatinë')
+    expect(draft.water).toMatchObject([{ ml: 500, date: WEDNESDAY }])
+    expect(draft.supplements).toMatchObject([{ name: 'Kreatinë', amount: 1 }])
+    expect(isUnderstood(draft)).toBe(true)
+    // Doza e kreatinës është 5 g: gramët bëhen doza.
+    expect((await read(store, '10 g kreatinë')).supplements).toMatchObject([{ name: 'Kreatinë', amount: 2 }])
+  })
+
+  it('pas mesnate "mbrëmë" është darka e ditës që nuk ka mbaruar, dhe në mesditë ajo e djeshmja', async () => {
+    const store = await setup()
+    const midnight = new Date('2026-12-10T00:30:00')
+    const late = await localDraft(store, 'mbrëmë 200 g oriz', await boxContext(store, midnight, sq), catalog, midnight, sq)
+    expect(late.foods.map((row) => [row.date, row.meal])).toEqual([[WEDNESDAY, 'dinner']])
+    expect((await read(store, 'mbrëmë 200 g oriz')).foods.map((row) => [row.date, row.meal])).toEqual([['2026-12-08', 'dinner']])
+  })
+
+  it('një vakt i ruajtur bëhet rreshtat e ushqimeve të tij (V178)', async () => {
+    const store = await setup()
+    const bread = (await store.put('foods', { source: 'custom', source_id: null, name: 'Bukë shtëpie', brand: null, kcal: 250, protein_g: 9, carbs_g: 50, fat_g: 1, serving_g: null, serving_label: null })).id
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: bread, grams: 60 })
+    await logQuickMacros(store, { date: '2026-12-08', meal: 'lunch', name: 'Krem kaçkavalli', kcal: 120, proteinG: 6, carbsG: 2, fatG: 10, favorite: false })
+    await saveOwnMeal(store, 'Sanduiçi im', await mealPortions(store, '2026-12-08', 'lunch'))
+    const draft = await read(store, 'në darkë 2 sanduiçi im')
+    expect(isUnderstood(draft)).toBe(true)
+    expect(draft.foods.map((row) => row.grams).sort()).toEqual([120, 200])
+    await logBoxDraft(store, draft)
+    const dinner = (await nutritionDay(store, WEDNESDAY, NOON)).meals.find((meal) => meal.meal === 'dinner')!
+    expect(Math.round(dinner.totals.kcal)).toBe(540)
+    expect(dinner.entries.find((entry) => entry.name === 'Krem kaçkavalli')?.grams).toBeNull()
+  })
+
+  it('një pyetje ose diçka e panjohur nuk është e lexuar e tëra', async () => {
+    const store = await setup()
+    const question = await read(store, 'sa proteina më kanë mbetur?')
+    expect(hasRows(question)).toBe(false)
+    const partly = await read(store, '3 vezë dhe 2 zgjurla')
+    expect(hasRows(partly)).toBe(true)
+    expect(isUnderstood(partly)).toBe(false)
+    expect(partly.notUnderstood).toEqual(['2 zgjurla'])
+  })
+
+  it('rreshtat e vaktit të ruajtur në anglisht: emri si te fleta e vaktit, dhe makrot e shpejta një porcion', async () => {
+    const store = await setup()
+    const en = i18nFor('en')
+    const { target } = (await read(store, 'bukë integrale')).foods[0]
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: await planFoodId(store, target.kind === 'plan' ? target.food : ''), grams: 64 })
+    await logQuickMacros(store, { date: '2026-12-08', meal: 'lunch', name: 'Office soup', kcal: 120, proteinG: 6, carbsG: 2, fatG: 10, favorite: false })
+    await saveOwnMeal(store, 'Work lunch', await mealPortions(store, '2026-12-08', 'lunch'))
+    const draft = await read(store, '2 work lunch', en)
+    expect(draft.foods.map((row) => [row.name, row.grams, row.quick ?? false]).sort()).toEqual([['Office soup', 200, true], ['Wholemeal bread', 128, false]].sort())
+    // Vetë makrot e shpejta, pa vaktin.
+    expect((await read(store, 'office soup', en)).foods[0]).toMatchObject({ name: 'Office soup', quick: true })
+  })
+
+  describe('teksti për AI-në pa vaktet e ruajtura (V178e)', () => {
+    async function withMeals(...names: string[]) {
+      const store = await setup()
+      const bread = (await store.put('foods', { source: 'custom', source_id: null, name: 'Bukë shtëpie', brand: null, kcal: 250, protein_g: 9, carbs_g: 50, fat_g: 1, serving_g: null, serving_label: null })).id
+      for (const name of names) await saveOwnMeal(store, name, [{ foodId: bread, name: 'Bukë shtëpie', sourceId: null, grams: 60, servings: null, kcal: 150, proteinG: 5 }])
+      return store
+    }
+
+    it.each([
+      ['sanduiçi im dhe zgjurla', 'zgjurla'],
+      ['në darkë hëngra 2 sanduiçi im, 200 g oriz dhe zgjurla', 'në darkë 200 g oriz dhe zgjurla'],
+      ['200 g oriz dhe sanduiçin tim në darkë, zgjurla', '200 g oriz dhe në darkë, zgjurla'],
+      ['dje hëngra sanduiçin tim dhe bëra bench 60 kg x 10', 'dje dhe bëra bench 60 kg x 10'],
+      ['dje 2 vezë, sot sanduiçi im, zgjurla', 'dje 2 vezë, sot zgjurla'],
+      ['dreka e punës dhe zgjurla', 'zgjurla'],
+    ])('"%s" → "%s"', async (text, forAi) => {
+      const draft = await read(await withMeals('Sanduiçi im', 'Dreka e punës'), text)
+      expect(draft.foods.filter((row) => row.own).map((row) => row.name)).toEqual(['Bukë shtëpie'])
+      expect(draft.forAi).toBe(forAi)
+    })
+
+    it('null kur teksti s\'ka vakt të ruajtur ose s\'ka asgjë tjetër', async () => {
+      const store = await withMeals('Sanduiçi im')
+      expect((await read(store, '3 vezë dhe zgjurla')).forAi).toBeNull()
+      expect((await read(store, 'hëngra sanduiçin tim në darkë')).forAi).toBeNull()
+    })
+  })
+})

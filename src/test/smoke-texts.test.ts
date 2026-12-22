@@ -35,7 +35,6 @@ const HELPERS: Record<string, number[]> = {
 const NOT_CATALOG: Record<string, string> = {
   'Prova e ritmit': 'kënga e luajtësit të provës (android-test/)',
   'Kënga e dytë': 'kënga e luajtësit të provës (android-test/)',
-  'Pulë e pjekur': 'ushqim nga përgjigjja e imituar e AI-së (fakeResponse te skripti)',
   'Makarona me karkaleca': 'ushqim nga përgjigjja e imituar e AI-së (fakeResponse te skripti)',
 }
 

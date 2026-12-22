@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ScreenHeader } from '@/components/layout/screen-header'
@@ -10,14 +10,17 @@ import { inputClass } from '@/components/ui/field-styles'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
-import { type FriendsView, loadFriends } from '@/data/friends'
 import { cleanName, NAME_MAX, rankWeek } from '@/friends/card'
 import { challengeScore, cheersFor, type FriendEvent, recentEvents } from '@/friends/challenge'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { useOnline } from '@/lib/use-online'
+import { mondayOf } from '@/progress/weekly-goals'
 import { challengeTitle } from './friend-format'
+import { FriendsAgain, FriendsCopyNote } from './friends-copy'
+import { useFriends } from './use-friends'
 
 // Miqtë: java bashkë (V85–V88, V89–V93; bordi "17 · Miqtë: java bashkë" te kanavaca "Vrull - Propozimi UX"). Sfida e
 // javës (pa zgjedhje, "4 stërvitje këtë javë"), renditja e grupit sipas saj, "Së fundi" me "Bravo" dhe hyrja te
@@ -32,46 +35,31 @@ export function FriendsPage() {
   const { userId, admin } = useAuth()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [view, setView] = useState<FriendsView | null>(null)
+  const { view, read, reload, change } = useFriends(userId)
+  const online = useOnline()
   const [busy, setBusy] = useState(false)
   const [restoreFailed, setRestoreFailed] = useState(false)
 
-  const load = useCallback(
-    async (name?: string) => {
-      if (!userId) return
-      setBusy(true)
-      try {
-        setView(await loadFriends(friendsRemote, store, userId, name))
-      } finally {
-        setBusy(false)
-      }
-    },
-    [userId],
-  )
+  const load = async (name?: string) => {
+    setBusy(true)
+    try {
+      await reload(name)
+    } finally {
+      setBusy(false)
+    }
+  }
   const restore = async (friendId: string) => {
     setRestoreFailed(false)
     setBusy(true)
     try {
       await friendsRemote.restoreFriend(friendId)
-      setView(await loadFriends(friendsRemote, store, userId ?? ''))
+      await reload()
     } catch {
       setRestoreFailed(true)
     } finally {
       setBusy(false)
     }
   }
-  // Leximi i parë: pa `busy`, sepse ekrani tregon skeletin derisa të vijë pamja.
-  useEffect(() => {
-    if (!userId) return
-    let alive = true
-    void loadFriends(friendsRemote, store, userId).then((next) => {
-      if (alive) setView(next)
-    })
-    return () => {
-      alive = false
-    }
-  }, [userId])
-
   const monday = view?.monday ?? null
   const header = (
     <ScreenHeader
@@ -106,15 +94,14 @@ export function FriendsPage() {
   }
 
   if (view.source === 'empty') {
+    const signedOut = online && view.signedOut
     return (
       <div className="flex flex-col gap-[18px]">
         {header}
         <section className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
-          <h2 className="type-display-s">{t('friends.offlineTitle')}</h2>
-          <p className="type-body text-muted-foreground">{t('friends.offlineText')}</p>
-          <Button variant="secondary" size="lg" disabled={busy} onClick={() => void load()}>
-            {t('friends.retry')}
-          </Button>
+          <h2 className="type-display-s">{t(!online ? 'friends.offlineTitle' : signedOut ? 'sync.signedOutTitle' : 'server.friends.title')}</h2>
+          <p className="type-body text-muted-foreground">{t(!online ? 'friends.offlineText' : signedOut ? 'server.friends.signedOut' : 'server.friends.text')}</p>
+          <FriendsAgain size="lg" signedOut={view.signedOut} busy={busy} onRetry={() => void load()} />
         </section>
         <p className="type-caption text-muted-foreground">{t('friends.privacy')}</p>
       </div>
@@ -128,8 +115,8 @@ export function FriendsPage() {
   const events = recentEvents(view.cards)
   const cheer = async (event: FriendEvent, mine: boolean) => {
     // Shenja ndryshon menjëherë; rileximi e vërteton me serverin.
-    setView((current) =>
-      current && userId
+    change((current) =>
+      userId
         ? { ...current, cheers: mine ? current.cheers.filter((row) => !(row.fromUser === userId && row.toUser === event.userId && row.subject === event.subject)) : [...current.cheers, { fromUser: userId, toUser: event.userId, subject: event.subject }] }
         : current,
     )
@@ -143,9 +130,11 @@ export function FriendsPage() {
   const done = mine?.count ?? 0
   const leader = ranked.find((row) => !row.me && row.count > done) ?? null
   const today = localDate(store.now())
+  // Kopja e një jave të kaluar (V180): java ka mbaruar, ndaj s'ka as ditë të mbetura, as "edhe 2 dhe e mbyll".
+  const over = view.monday < mondayOf(today)
   const daysLeft = Math.max(0, Math.round((Date.parse(`${shiftDate(view.monday, 6)}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / 86_400_000))
   const sentence = [
-    done >= target ? t('friends.challenge.done') : t('friends.challenge.toGo', { count: target - done }),
+    done >= target ? t('friends.challenge.done') : over ? null : t('friends.challenge.toGo', { count: target - done }),
     leader ? t('friends.challenge.ahead', { name: leader.card.name, count: leader.count - done }) : null,
   ]
     .filter(Boolean)
@@ -154,11 +143,7 @@ export function FriendsPage() {
   return (
     <div className="flex flex-col gap-[18px]">
       {header}
-      {view.source === 'cached' ? (
-        <p role="status" className="type-caption text-muted-foreground">
-          {t('friends.cached')}
-        </p>
-      ) : null}
+      <FriendsCopyNote view={view} read={read} onRetry={() => void reload()} />
 
       {view.myName === null ? (
         <NameForm busy={busy} disabled={view.source !== 'live'} onSave={(name) => void load(name)} />
@@ -166,7 +151,7 @@ export function FriendsPage() {
         <section aria-labelledby="friends-challenge" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="type-label text-muted-foreground">{t('friends.challenge.label')}</span>
-            <span className="type-caption text-muted-foreground tabular-nums">{daysLeft === 0 ? t('friends.challenge.lastDay') : t('friends.challenge.left', { count: daysLeft })}</span>
+            {over ? null : <span className="type-caption text-muted-foreground tabular-nums">{daysLeft === 0 ? t('friends.challenge.lastDay') : t('friends.challenge.left', { count: daysLeft })}</span>}
           </div>
           <h2 id="friends-challenge" className="type-display-s">
             {challengeTitle(t, challenge)}
@@ -178,7 +163,7 @@ export function FriendsPage() {
             </div>
             <ProgressTrack ratio={done / target} />
           </div>
-          <p className="type-body text-muted-foreground">{sentence}</p>
+          {sentence ? <p className="type-body text-muted-foreground">{sentence}</p> : null}
           {view.next ? <p className="type-caption text-muted-foreground">{t('friends.challenge.next', { title: challengeTitle(t, view.next) })}</p> : null}
           {view.source === 'live' ? (
             <Link to="/miqte/sfida" className="min-h-touch content-center self-start text-sm font-medium text-muted-foreground underline underline-offset-4">

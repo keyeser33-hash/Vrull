@@ -68,6 +68,53 @@ describe('Vakti i shpejtë', () => {
     await waitFor(async () => expect(await lunchEntries()).toHaveLength(0))
   })
 
+  it('"Si më parë": kur dje vakti ishte bosh, merret hera e fundit dhe butoni thotë datën (V179)', async () => {
+    vi.setSystemTime(new Date('2026-12-11T12:40:00'))
+    onTestFinished(() => void vi.setSystemTime(new Date('2026-12-09T12:40:00')))
+    const user = userEvent.setup()
+    const sheet = await openLunch()
+    const last = await within(sheet).findByRole('button', { name: /^Si më parë: e martë, 8 dhjetor, 548 kcal$/ })
+    // Data dhe kaloritë duken edhe në ekran, jo vetëm te etiketa e lexuesit.
+    expect(last).toHaveTextContent(/^Si më parë8 dhjetor · 548 kcal$/)
+    expect(within(sheet).queryByRole('button', { name: 'Si dje' })).toBeNull()
+    await user.click(last)
+    await waitFor(async () => expect((await data.store.where('diary_entries', 'date', '2026-12-11')).map((row) => [row.meal, Number(row.grams)]).sort()).toEqual([['lunch', 200], ['lunch', 250]]))
+    for (const row of await data.store.where('diary_entries', 'date', '2026-12-11')) await data.store.remove('diary_entries', row.id)
+  })
+
+  it('"Vaktet e mia": vakti i shënuar ruhet me emër dhe një prekje e regjistron të tërin (V178)', async () => {
+    const user = userEvent.setup()
+    let sheet = await openLunch()
+    const yesterday = within(sheet).getByRole('button', { name: 'Si dje' })
+    await waitFor(() => expect(yesterday).toBeEnabled())
+    await user.click(yesterday)
+    await waitFor(async () => expect(await lunchEntries()).toHaveLength(2))
+    cleanup()
+    sheet = await openLunch()
+    await user.click(await within(sheet).findByRole('button', { name: 'Ruaje me emër' }))
+    const naming = await screen.findByRole('dialog', { name: 'Ruaje te vaktet e mia' })
+    const save = within(naming).getByRole('button', { name: 'Ruaje me emër' })
+    expect(save).toBeDisabled()
+    await user.type(within(naming).getByLabelText('Emri i vaktit'), 'Pulë me oriz')
+    await user.click(save)
+    expect(await screen.findByRole('status')).toHaveTextContent('Pulë me oriz: u ruajt te vaktet e mia')
+    cleanup()
+    for (const row of await lunchEntries()) await data.store.remove('diary_entries', row.id)
+
+    sheet = await openLunch()
+    const own = await within(sheet).findByRole('region', { name: 'Vaktet e mia' })
+    await user.click(within(own).getByRole('button', { name: 'Regjistro Pulë me oriz, 548 kcal' }))
+    await waitFor(async () => expect(await lunchEntries()).toHaveLength(2))
+    cleanup()
+    // Edhe kur vakti ka tashmë ushqime: një prekje shton të tërin sërish.
+    sheet = await openLunch()
+    await user.click(within(await within(sheet).findByRole('region', { name: 'Vaktet e mia' })).getByRole('button', { name: 'Regjistro Pulë me oriz, 548 kcal' }))
+    await waitFor(async () => expect(await lunchEntries()).toHaveLength(4))
+    await user.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Zhbëj' }))
+    await waitFor(async () => expect((await lunchEntries()).map((row) => Number(row.grams)).sort()).toEqual([200, 250]))
+    for (const row of await data.store.all('recipes')) await data.store.remove('recipes', row.id)
+  })
+
   it('makrot e shpejta: kaloritë e shkruara ruhen dhe rreshti e thotë diferencën', async () => {
     const user = userEvent.setup()
     const sheet = await openLunch()

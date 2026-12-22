@@ -795,4 +795,27 @@ describe('Shto ushqim', () => {
       expect(await screen.findByText('Logging for Monday, 16 November')).toBeInTheDocument()
     })
   })
+
+  it('"Vaktet e mia" te kërkimi: "+" i shton të gjitha, emri hap fletën, heqja ka "Zhbëj" (V178)', async () => {
+    const user = userEvent.setup()
+    await seed()
+    const { mealPortions, ownMeals, saveOwnMeal } = await import('@/data/own-meals')
+    const saved = (await saveOwnMeal(data.store, 'Dreka e punës', await mealPortions(data.store, YESTERDAY, 'lunch')))!
+    onTestFinished(() => void saved.undo())
+    await renderPage()
+    const section = await screen.findByRole('region', { name: 'Vaktet e mia' })
+    await user.click(within(section).getByRole('button', { name: 'Shto Dreka e punës në shportë' }))
+    expect(await basketRegion()).toHaveTextContent('2')
+    await user.click(within(section).getByRole('button', { name: /^Dreka e punës/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Dreka e punës' })
+    expect(within(sheet).getByText('Oriz kaf')).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Hiqe nga vaktet e mia' }))
+    expect(await screen.findByText('Dreka e punës u hoq. Ditari nuk ndryshon.')).toBeInTheDocument()
+    expect(await ownMeals(data.store)).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Zhbëj' }))
+    await waitFor(async () => expect(await ownMeals(data.store)).toHaveLength(1))
+    // Kërkimi e gjen me emër, edhe pa diakritika.
+    await user.type(await screen.findByLabelText(/Kërko/), 'dreka pun')
+    expect(await screen.findByRole('region', { name: 'Vaktet e mia' })).toHaveTextContent('Dreka e punës')
+  })
 })

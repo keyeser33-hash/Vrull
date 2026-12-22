@@ -53,6 +53,8 @@ import * as widget from './areas/widget'
 import * as copy from './areas/copy'
 import * as phase from './areas/phase'
 import * as later from './areas/later'
+import * as ownmeals from './areas/ownmeals'
+import * as server from './areas/server'
 import * as closeday from './areas/closeday'
 import * as comeback from './areas/comeback'
 import type { Messages, TranslationOf } from './translate'
@@ -344,7 +346,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget, copy, phase, later, closeday, comeback }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget, copy, phase, later, closeday, comeback, ownmeals, server }
 
 export const sq = {
   ...base,
@@ -403,6 +405,8 @@ export const sq = {
   ...copy.sq,
   ...phase.sq,
   ...later.sq,
+  ...ownmeals.sq,
+  ...server.sq,
   ...closeday.sq,
   ...comeback.sq,
 } as const satisfies Messages

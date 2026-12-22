@@ -9,6 +9,7 @@ import { catalogSourceKey, portionLabel, sourceKey } from '@/components/food/foo
 import { PickRow, PickSection } from '@/components/food/food-pick'
 import { logWithUndo } from '@/components/food/meal-actions'
 import { MealChip, MealPicker } from '@/components/food/meal-chip'
+import { OwnMealSheet } from '@/components/food/own-meal-sheets'
 import { type BasketApi, useBasket } from '@/components/food/use-basket'
 import { useMealPhoto } from '@/components/food/use-meal-photo'
 import { Sheet } from '@/components/layout/sheet'
@@ -16,7 +17,7 @@ import { BackButton } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { Icon, type IconName } from '@/components/ui/icons'
 import { catalogNames, sourceLabelOf } from '@/catalog/names'
-import { commonPortion, searchCatalog } from '@/catalog/search'
+import { commonPortion, normalize, searchCatalog } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { useCatalog } from '@/catalog/use-catalog'
 import { store, useLocalQuery } from '@/data/app-data'
@@ -24,10 +25,12 @@ import { type BasketItem, basketItemFromFood, basketItemFromPortion, basketTotal
 import { type GroupProduct, saveProductFood, searchProducts } from '@/data/products'
 import { type Food, foodById, foodsById, saveCatalogFood, saveExternalFood, searchFoods } from '@/data/foods'
 import { currentFoodDate, nutritionDay, planFoodId, type TemplateLine } from '@/data/nutrition'
-import { favoriteFoods, type Portion, recentPortions, yesterdayMeal } from '@/data/quick-food'
+import { type OwnMeal, ownMeals } from '@/data/own-meals'
+import { favoriteFoods, lastMeal, type Portion, recentPortions } from '@/data/quick-food'
 import { mealPowder } from '@/data/supplements'
 import { foodName, mealName, portionText } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
+import { shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
@@ -91,6 +94,8 @@ export function AddFoodPage() {
   const [pickedMeal, setPickedMeal] = useState<MealKey>(routeMeal)
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [busy, setBusy] = useState(false)
+  // Vakti i ruajtur që u hap: mbetet te fleta edhe pasi hiqet, që "Zhbëj" ta kthejë.
+  const [ownShown, setOwnShown] = useState<OwnMeal | null>(null)
   const basket = useBasket()
   const field = useRef<HTMLInputElement>(null)
   const searchId = useId()
@@ -107,14 +112,15 @@ export function AddFoodPage() {
     const date = askedFoodDate(asked, await currentFoodDate(store, now))
     const day = await nutritionDay(store, date, now)
     const meal = (day.meals.find((entry) => entry.meal === pickedMeal) ?? day.next ?? day.meals[0]).meal
-    const [yesterday, favorites, recent, foods, powder] = await Promise.all([
-      yesterdayMeal(store, date, meal),
+    const [last, own, favorites, recent, foods, powder] = await Promise.all([
+      lastMeal(store, date, meal),
+      ownMeals(store),
       favoriteFoods(store),
       recentPortions(store, 8),
       foodsById(store),
       mealPowder(store, date, meal),
     ])
-    return { date, day, meal, yesterday, favorites, recent, foods, powderTaken: powder.supplement }
+    return { date, day, meal, last, own, favorites, recent, foods, powderTaken: powder.supplement }
   }, [pickedMeal, asked])
   const meal = view?.meal ?? pickedMeal
   const slot = view?.day.meals.find((entry) => entry.meal === meal)
@@ -209,6 +215,27 @@ export function AddFoodPage() {
       />
     )
   }
+
+  /** Një vakt i ruajtur me emër (V178): "+" i shton të gjitha ushqimet e tij, prekja e emrit hap fletën. */
+  const ownRow = (own: OwnMeal) => (
+    <PickRow
+      key={own.id}
+      name={own.name}
+      detail={t('ownmeal.row', { count: own.items.length, kcal: kcalText(i18n, own.kcal), protein: fmt.number(Math.round(own.proteinG)) })}
+      basket={basket}
+      match={none}
+      unit={0}
+      resolve={async () => null}
+      onOpen={() => undefined}
+      onAdd={() => void addPortions(own.items)}
+      addLabel={t('ownmeal.add', { name: own.name })}
+      onTap={() => {
+        setOwnShown(own)
+        open('vakti-im')
+      }}
+    />
+  )
+  const ownFound = searching ? (view?.own ?? []).filter((own) => normalize(trimmed).split(' ').every((word) => normalize(own.name).includes(word))) : []
 
   /** Një rresht nga ushqimet e tua (në telefon). */
   const foodRow = (food: Food) => {
@@ -305,6 +332,11 @@ export function AddFoodPage() {
   }
 
   const mealLabel = mealName(t, meal, view?.day.meals)
+  // "Si dje", ose hera e fundit me datën e saj kur dje ky vakt ishte bosh (V179).
+  const lastDate = view?.last && view.last.date !== shiftDate(view.date, -1) ? fmt.date(new Date(`${view.last.date}T12:00:00`), { weekday: false }) : null
+  const lastText = lastDate
+    ? { title: t('ownmeal.lastSection', { meal: mealLabel, date: lastDate }), add: t('ownmeal.addLast', { meal: mealLabel, date: lastDate }) }
+    : { title: t('foodsearch.yesterday', { meal: mealLabel }), add: t('foodsearch.addYesterday', { meal: mealLabel }) }
   const tools: { key: string; icon: IconName; text: string; disabled?: boolean; onClick: () => void }[] = [
     { key: 'barcode', icon: 'barkodi-vija', text: t('foodsearch.tool.barcode'), onClick: () => open('barkodi') },
     { key: 'photo', icon: 'kamera', text: t('foodsearch.tool.photo'), disabled: !view || photo.disabled, onClick: photo.open },
@@ -369,6 +401,7 @@ export function AddFoodPage() {
 
       {searching ? (
         <div className="flex flex-col gap-3.5">
+          {ownFound.length > 0 ? <PickSection title={t('ownmeal.title')}>{ownFound.map(ownRow)}</PickSection> : null}
           {local === undefined ? null : local.length > 0 ? (
             <PickSection title={t('foodsearch.mine')}>{local.map(foodRow)}</PickSection>
           ) : (
@@ -419,19 +452,20 @@ export function AddFoodPage() {
               </button>
             ))}
           </div>
+          {photo.note ? <p className="-mt-1 type-caption text-muted-foreground">{photo.note}</p> : null}
           {photo.input}
-          {view.yesterday ? (
-            <PickSection title={t('foodsearch.yesterday', { meal: mealLabel })} onAddAll={() => void addPortions(view.yesterday!.items)} addAllLabel={t('foodsearch.addAllLabel', { section: t('foodsearch.yesterday', { meal: mealLabel }) })}>
+          {view.last ? (
+            <PickSection title={lastText.title} onAddAll={() => void addPortions(view.last!.items)} addAllLabel={t('foodsearch.addAllLabel', { section: lastText.title })}>
               <PickRow
-                name={view.yesterday.items.map((item) => foodName(t, item)).join(', ')}
-                detail={t('foodsearch.yesterdayRow', { count: view.yesterday.items.length, kcal: kcalText(i18n, view.yesterday.kcal), protein: fmt.number(Math.round(view.yesterday.items.reduce((sum, item) => sum + item.proteinG, 0))) })}
+                name={view.last.items.map((item) => foodName(t, item)).join(', ')}
+                detail={t('foodsearch.yesterdayRow', { count: view.last.items.length, kcal: kcalText(i18n, view.last.kcal), protein: fmt.number(Math.round(view.last.items.reduce((sum, item) => sum + item.proteinG, 0))) })}
                 basket={basket}
                 match={none}
                 unit={0}
                 resolve={async () => null}
                 onOpen={() => undefined}
-                onAdd={() => void addPortions(view.yesterday!.items)}
-                addLabel={t('foodsearch.addYesterday', { meal: mealLabel })}
+                onAdd={() => void addPortions(view.last!.items)}
+                addLabel={lastText.add}
               />
             </PickSection>
           ) : null}
@@ -451,6 +485,7 @@ export function AddFoodPage() {
               ))}
             </PickSection>
           ) : null}
+          {view.own.length > 0 ? <PickSection title={t('ownmeal.title')}>{view.own.map(ownRow)}</PickSection> : null}
           {view.favorites.length > 0 ? <PickSection title={t('foodsearch.favorites')}>{view.favorites.map(portionRow)}</PickSection> : null}
           {view.recent.length > 0 ? <PickSection title={t('foodsearch.recent')}>{view.recent.map(portionRow)}</PickSection> : null}
         </>
@@ -495,6 +530,7 @@ export function AddFoodPage() {
       ) : null}
       {sheet === 'i-ri' ? <CustomFoodSheet initialName={trimmed} onClose={close} onCreated={(id) => swap('sasia', { ushqimi: id })} /> : null}
       {sheet === 'barkodi' ? <BarcodeSheet onClose={close} onFound={(id) => swap('sasia', { ushqimi: id })} onMissing={() => swap('i-ri')} /> : null}
+      {sheet === 'vakti-im' && ownShown ? <OwnMealSheet key={ownShown.id} meal={ownShown} onClose={close} /> : null}
       {sheet === 'makrot' && view && slot ? <QuickMacrosSheet date={view.date} meal={slot} plan={view.day.meals} onClose={close} onSaved={() => navigate(back, { replace: true })} /> : null}
     </div>
   )

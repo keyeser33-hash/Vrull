@@ -38,7 +38,8 @@ export function InviteEntry() {
     const result = await friendsRemote.redeem({ code: normalized, email: email.trim(), password, name: cleanName(name) })
     if (!result.ok) {
       setBusy(false)
-      setProblem(t(`entry.invite.problem.${result.problem}`))
+      // "Nuk ka internet" thuhet vetëm kur telefoni s'ka rrjet (V180).
+      setProblem(t(result.problem === 'unreachable' ? 'server.noAnswer' : `entry.invite.problem.${result.problem}`))
       return
     }
     const signedIn = await auth.signIn(email.trim(), password)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
 import { useNavigate, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
@@ -6,12 +6,15 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { surfaceClass } from '@/components/ui/surface'
-import { friendsRemote, store, useAuth } from '@/data/app-data'
-import { type FriendsView, loadFriends } from '@/data/friends'
+import { friendsRemote, useAuth } from '@/data/app-data'
+import { forgetFriend } from '@/data/friends'
 import { weekCount } from '@/friends/card'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { useOnline } from '@/lib/use-online'
+import { FriendsAgain, FriendsCopyNote } from './friends-copy'
+import { useFriends } from './use-friends'
 
 // Profili i mikut (V86; bordet "20 · Profili i mikut" dhe "21 · Çfarë shohin miqtë" te kanavaca "Vrull - Propozimi
 // UX"): tri numra (stërvitjet e javës, vargu, rekordet), stërvitjet dhe rekordet e fundit, dhe çfarë mbetet
@@ -23,17 +26,16 @@ export function FriendProfilePage() {
   const { userId, admin } = useAuth()
   const navigate = useNavigate()
   const { friendId } = useParams()
-  const [view, setView] = useState<FriendsView | null>(null)
+  const { view, read, reload } = useFriends(userId)
+  const online = useOnline()
   const [confirming, setConfirming] = useState(false)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (userId) void loadFriends(friendsRemote, store, userId).then(setView)
-  }, [userId])
 
   const card = view?.cards.find((entry) => entry.userId === friendId) ?? null
   const back = <BackHeader title={card?.name ?? t('tab.friends')} subtitle={card?.program || undefined} fallback="/miqte" back={t('friends.profile.back')} />
-  if (!view) {
+  // Karta që s'është te kopja pret leximin: "nuk u gjet" thuhet vetëm pasi serveri u përgjigj (V180).
+  if (!view || (!card && !read)) {
     return (
       <div className="flex flex-col gap-4" aria-busy>
         {back}
@@ -46,7 +48,8 @@ export function FriendProfilePage() {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <p className="type-body text-muted-foreground">{t('friends.profile.missing')}</p>
+        <p className="type-body text-muted-foreground">{t(view.source === 'live' ? 'friends.profile.missing' : !online ? 'friends.offlineText' : view.signedOut ? 'server.friends.signedOut' : 'server.friends.text')}</p>
+        {view.source === 'live' ? null : <FriendsAgain size="lg" signedOut={view.signedOut} onRetry={() => void reload()} />}
       </div>
     )
   }
@@ -56,6 +59,7 @@ export function FriendProfilePage() {
     setFailed(false)
     try {
       await friendsRemote.removeFriend(card.userId)
+      forgetFriend(card.userId)
       navigate('/miqte', { replace: true })
     } catch {
       setFailed(true)
@@ -72,6 +76,7 @@ export function FriendProfilePage() {
   return (
     <div className="flex flex-col gap-[18px]">
       {back}
+      <FriendsCopyNote view={view} read={read} onRetry={() => void reload()} />
       <div className="flex items-center gap-3">
         <Avatar name={card.name} src={card.avatar} className="size-14 text-lg" />
         <dl className="grid flex-1 grid-cols-3 gap-2">

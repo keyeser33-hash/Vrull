@@ -75,7 +75,7 @@ export interface FriendInvite {
   usedAt: string | null
 }
 
-export type RedeemProblem = 'bad_request' | 'weak_password' | 'invalid_code' | 'expired' | 'used' | 'full' | 'email_taken' | 'offline' | 'failed'
+export type RedeemProblem = 'bad_request' | 'weak_password' | 'invalid_code' | 'expired' | 'used' | 'full' | 'email_taken' | 'offline' | 'unreachable' | 'failed'
 
 /** Pjesa e serverit që përdor Miqtë; `app-data.ts` e lidh me Supabase-in, provat me një kopje në kujtesë. */
 export interface FriendsRemote {
@@ -120,9 +120,21 @@ export interface FriendsView {
   removedSelf: boolean
   /** Kartat e të hequrve; i sheh vetëm pronari, që t'i kthejë mbrapsht. */
   removedCards: FriendCard[]
+  /** Kur u lexua kopja (ISO), vetëm me 'cached'; pa të kur kopja vjen nga një version më i vjetër. */
+  readAt?: string
+  /** Nuk dihet a e ka zgjedhur dikush sfidën e javës: sfidat nuk u lexuan dhe kopja s'e ka (V180). */
+  challengeUnknown?: true
+  /** Leximi dështoi sepse sesioni ka mbaruar (V163): duhet hyrë përsëri, jo të pritet serveri. */
+  signedOut?: true
 }
 
+/** Sesioni me serverin ka mbaruar: gabimi i `withSession` te `app-data.ts`. */
+export const isSignedOut = (error: unknown) => error instanceof Error && error.message === 'signed_out'
+
 const CACHE_KEY = 'vrull.friends.cards'
+const READ_AT_KEY = 'vrull.friends.readAt'
+/** Sfida e javës së lexuar, që kopja të mos tregojë sfidën e gatshme në vend të asaj që zgjodhi grupi. */
+const CHALLENGE_KEY = 'vrull.friends.challenge'
 
 function readCache(): FriendCard[] {
   try {
@@ -133,9 +145,10 @@ function readCache(): FriendCard[] {
   }
 }
 
-function writeCache(rows: unknown[]) {
+function writeCache(rows: unknown[], at: Date) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(rows))
+    localStorage.setItem(READ_AT_KEY, at.toISOString())
   } catch {
     // Pa vend ose pa leje: herën tjetër lexohet nga serveri.
   }
@@ -152,7 +165,7 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
     const removed = await remote.removed().catch(() => [] as string[])
     if (removed.includes(userId)) {
       // Kopja e fundit hiqet: pa internet i hequri nuk sheh më kartat e grupit, dhe rifreskimi i kartës ndalet.
-      writeCache([])
+      writeCache([], store.now())
       return { source: 'live', cards: [], myName: null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: true, removedCards: [] }
     }
     const isRemoved = (row: unknown) => removed.includes(String((row as { user_id?: unknown }).user_id))
@@ -168,28 +181,101 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
       all = await remote.cards()
       rows = all.filter((row) => !isRemoved(row))
     }
-    writeCache(rows)
+    writeCache(rows, store.now())
     // Sfidat dhe "Bravo" (4b) janë shtesë: një dështim i tyre nuk e prish javën, mbetet sfida e gatshme.
     const nextMonday = shiftDate(monday, 7)
-    const [challengeRows, cheerRows] = await Promise.all([remote.challenges([monday, nextMonday]).catch(() => []), remote.cheers(shiftDate(monday, -21)).catch(() => [])])
-    const challenges = challengeRows.flatMap((row) => parseChallenge(row) ?? [])
+    const [challengeRows, cheerRows] = await Promise.all([remote.challenges([monday, nextMonday]).catch(() => null), remote.cheers(shiftDate(monday, -21)).catch(() => [])])
+    const challenges = (challengeRows ?? []).flatMap((row) => parseChallenge(row) ?? [])
     const current = challenges.find((challenge) => challenge.monday === monday)
     const next = challenges.find((challenge) => challenge.monday === nextMonday)
+    if (challengeRows) writeChallenge(current)
+    // Sfidat nuk u lexuan: vlen ajo e kopjes për këtë javë, sepse zgjedhja e parë e javës mbetet.
+    const kept = challengeRows ? null : cachedChallenge(monday)
     return {
       source: 'live',
       cards: rows.flatMap((row) => parseCard(row) ?? []),
       myName: myName === '' ? null : myName,
       monday,
-      challenge: current ? { kind: current.kind, target: current.target, title: current.title } : DEFAULT_CHALLENGE,
-      chosen: current !== undefined,
+      challenge: current ? { kind: current.kind, target: current.target, title: current.title } : (kept ?? DEFAULT_CHALLENGE),
+      chosen: current !== undefined || kept !== null,
       next: next ? { kind: next.kind, target: next.target, title: next.title } : null,
       cheers: cheerRows.flatMap((row) => parseCheer(row) ?? []),
       removedSelf: false,
       removedCards: all.filter(isRemoved).flatMap((row) => parseCard(row) ?? []),
+      ...(challengeRows || kept ? {} : { challengeUnknown: true as const }),
     }
+  } catch (error) {
+    return { ...cachedFriends(store, userId), ...(isSignedOut(error) ? { signedOut: true as const } : {}) }
+  }
+}
+
+function writeChallenge(current: (Challenge & { monday: string }) | undefined) {
+  try {
+    if (current) localStorage.setItem(CHALLENGE_KEY, JSON.stringify(current))
+    else localStorage.removeItem(CHALLENGE_KEY)
   } catch {
-    const cards = readCache()
-    return { source: cards.length > 0 ? 'cached' : 'empty', cards, myName: cards.find((card) => card.userId === userId)?.name ?? null, monday, challenge: DEFAULT_CHALLENGE, chosen: false, next: null, cheers: [], removedSelf: false, removedCards: [] }
+    // Pa vend ose pa leje: kopja tregon sfidën e gatshme.
+  }
+}
+
+function cachedChallenge(monday: string): Challenge | null {
+  try {
+    const { monday: week, ...rest } = JSON.parse(safeRead(CHALLENGE_KEY) ?? 'null') ?? {}
+    const row = week === monday ? parseChallenge({ monday, ...rest }) : null
+    return row ? { kind: row.kind, target: row.target, title: row.title } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * E hëna e javës së kopjes: kartat mbajnë numrat e javës kur u lexuan, dhe te një javë e re të gjithë do të dilnin me zero.
+ * Kopja e një versioni më të vjetër nuk e mban kohën; atëherë javën e thotë karta më e re.
+ */
+function copyMonday(cards: readonly FriendCard[], readAt: string | null, now: Date): string {
+  if (cards.length === 0) return mondayOf(localDate(now))
+  const stamps = readAt ? [readAt] : cards.map((card) => card.updatedAt)
+  const at = Math.max(...stamps.map((stamp) => Date.parse(stamp)).filter(Number.isFinite))
+  return mondayOf(localDate(Number.isFinite(at) ? new Date(at) : now))
+}
+
+/** Java siç ishte herën e fundit, nga telefoni (V180): del menjëherë kur hapet Miqtë, dhe mbetet kur serveri nuk përgjigjet. */
+export function cachedFriends(store: Pick<LocalStore, 'now'>, userId: string): FriendsView {
+  const cards = readCache()
+  const readAt = safeRead(READ_AT_KEY)
+  const monday = copyMonday(cards, readAt, store.now())
+  const challenge = cachedChallenge(monday)
+  return {
+    source: cards.length > 0 ? 'cached' : 'empty',
+    cards,
+    myName: cards.find((card) => card.userId === userId)?.name ?? null,
+    monday,
+    challenge: challenge ?? DEFAULT_CHALLENGE,
+    chosen: challenge !== null,
+    next: null,
+    cheers: [],
+    removedSelf: false,
+    removedCards: [],
+    ...(readAt ? { readAt } : {}),
+    ...(challenge ? {} : { challengeUnknown: true as const }),
+  }
+}
+
+/** Heq kartën e një miku nga kopja (V99a): i hequri nuk del më te Miqtë, edhe kur leximi i radhës nuk merr përgjigje. */
+export function forgetFriend(friendId: string) {
+  try {
+    const rows = JSON.parse(safeRead(CACHE_KEY) ?? '[]') as unknown
+    if (Array.isArray(rows)) localStorage.setItem(CACHE_KEY, JSON.stringify(rows.filter((row: { user_id?: unknown } | null) => row?.user_id !== friendId)))
+  } catch {
+    // Pa vend ose pa leje: karta hiqet me leximin e radhës nga serveri.
+  }
+}
+
+function safeRead(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
   }
 }
 
@@ -201,6 +287,11 @@ export function cachedMyName(userId: string): string | null {
 /** Vendos sfidën (V89, V91): për këtë javë kur s'ka ende, përndryshe për javën tjetër. Kthen javën ku u vendos, ose null kur të dyja janë zënë. */
 export async function chooseChallenge(remote: FriendsRemote, view: Pick<FriendsView, 'monday' | 'chosen'>, challenge: Challenge): Promise<string | null> {
   const mondays = view.chosen ? [shiftDate(view.monday, 7)] : [view.monday, shiftDate(view.monday, 7)]
-  for (const monday of mondays) if (await remote.setChallenge(monday, challenge)) return monday
+  for (const monday of mondays) {
+    if (!(await remote.setChallenge(monday, challenge))) continue
+    // Miqtë hapen me kopjen: sfida e sapozgjedhur duhet të jetë aty.
+    if (monday === view.monday) writeChallenge({ monday, ...challenge })
+    return monday
+  }
   return null
 }
