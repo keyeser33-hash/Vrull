@@ -107,12 +107,12 @@ describe('Mbyll ditën', () => {
     expect(await screen.findByTestId('where')).toHaveTextContent('/ushqimi')
   })
 
-  it('me ?data= të djeshme mbyll ditën e djeshme, pa "Tjetër"; një datë më e vjetër bie te sot', async () => {
+  it('me ?data= të djeshme mbyll ditën e djeshme, edhe me "Tjetër" te ajo ditë; një datë më e vjetër bie te sot', async () => {
     const user = userEvent.setup()
     await renderPage('/ushqimi/mbyll?data=2026-12-08')
     expect(screen.getByRole('heading', { name: 'Mbyll dje' })).toBeInTheDocument()
     const lunch = within(card('Dreka'))
-    expect(lunch.queryByRole('link', { name: 'Tjetër: Dreka' })).not.toBeInTheDocument()
+    expect(lunch.getByRole('link', { name: 'Tjetër: Dreka' })).toHaveAttribute('href', '/ushqimi/shto/lunch?data=2026-12-08')
     await user.click(lunch.getByRole('button', { name: 'E kapërceva: Dreka' }))
     await waitFor(() => expect(within(card('Dreka')).getByRole('button', { name: 'Hape sërish: Dreka' })).toBeInTheDocument())
     const { readSchedule, skippedOn } = await import('@/data/schedule-settings')

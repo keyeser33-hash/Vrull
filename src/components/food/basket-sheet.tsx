@@ -112,7 +112,7 @@ export function BasketSheet({
         }
         className="flex shrink-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-3.5 py-3"
       >
-        <span className="text-[13px] text-muted-foreground">{t('foodsearch.review.after')}</span>
+        <span className="text-[13px] text-muted-foreground">{t(day.isToday ? 'foodsearch.review.after' : 'foodsearch.review.afterDay')}</span>
         <div className="grid grid-cols-2 gap-3">
           {tracks.map((track) => (
             <span key={track.key} className="flex min-w-0 flex-col gap-1.5">

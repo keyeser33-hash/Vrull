@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -315,12 +315,37 @@ describe('Ushqimi', () => {
     await router.navigate('/ushqimi')
     await user.type(await screen.findByRole('textbox', { name: 'Çfarë hëngre?' }), 'dy vezë{Enter}')
     await waitFor(() => expect(router.state.location.pathname).toBe('/ushqimi/shto/lunch'))
-    expect(router.state.location.search).toBe('?q=dy%20vez%C3%AB')
+    expect(router.state.location.search).toBe('?q=dy+vez%C3%AB')
     await router.navigate('/ushqimi')
     await user.type(await screen.findByRole('textbox', { name: 'Çfarë hëngre?' }), 'pesë feta bukë')
     await user.click(screen.getByRole('button', { name: 'Dërgo' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/kutia'))
     expect(router.state.location.state).toEqual({ text: 'pesë feta bukë' })
+  })
+
+  it('te një ditë tjetër fleta e vaktit dhe fusha poshtë e çojnë ditën te lidhja (V167a)', async () => {
+    const user = userEvent.setup()
+    const router = await renderPage('/ushqimi?data=2026-12-07&vakti=lunch')
+    const sheet = await screen.findByRole('dialog', { name: 'Dreka · 13:00' })
+    expect(within(sheet).getByRole('link', { name: 'Shto ushqim' })).toHaveAttribute('href', '/ushqimi/shto/lunch?data=2026-12-07')
+    expect(within(sheet).getByRole('link', { name: 'Barkodi' })).toHaveAttribute('href', '/ushqimi/shto/lunch?data=2026-12-07&barkod=1')
+
+    const open = async () => {
+      await act(() => router.navigate('/ushqimi?data=2026-12-07'))
+      return screen.findByRole('textbox', { name: 'Çfarë hëngre?' })
+    }
+    const search = () => new URLSearchParams(router.state.location.search)
+    await open()
+    await user.click(screen.getByRole('button', { name: 'Skano barkodin' }))
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+    expect([...search()]).toEqual([['data', '2026-12-07'], ['barkod', '1']])
+    await user.type(await open(), 'dy vezë{Enter}')
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+    expect([...search()]).toEqual([['data', '2026-12-07'], ['q', 'dy vezë']])
+    await user.type(await open(), 'pesë feta bukë')
+    await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/kutia'))
+    expect(router.state.location.state).toEqual({ text: 'pesë feta bukë', date: '2026-12-07' })
   })
 
   it('"A e dije?" pas regjistrimit (§0.3e): karta poshtë vaktit me ushqimin e faktit; "×" e mbyll për sot', async () => {

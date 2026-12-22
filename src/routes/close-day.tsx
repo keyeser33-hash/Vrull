@@ -14,6 +14,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { minutesInFoodDay } from '@/nutrition/food-day'
+import { addFoodPath, askedFoodDate, foodDayPath } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
 import { kcalText } from './nutrition-format'
 
@@ -21,7 +22,7 @@ import { kcalText } from './nutrition-format'
 // ushqimit në një ekran, për kë e shënon ushqimin një herë në mbrëmje. Çdo vakt i hapur ka katër veprime me një
 // prekje: Si në plan, Si dje, Tjetër (hap Shto ushqim) dhe E kapërceva. Vakti i mbyllur tregon çfarë u shënua dhe
 // hapet sërish. Poshtë: proteina e ditës kundrejt objektivit dhe sa vakte janë mbyllur. Vlen për ditën e ushqimit të
-// sotme (V46) dhe, me `?data=`, për të djeshmen (edhe aty "Si dje" kopjon ditën para saj): aty "Tjetër" mungon, sepse Shto ushqim regjistron vetëm te sot.
+// sotme (V46) dhe, me `?data=`, për të djeshmen (edhe aty "Si dje" kopjon ditën para saj, dhe "Tjetër" shton te ajo ditë, V167a).
 
 /** Vakti është i mbyllur: i ngrënë ose i kapërcyer. */
 const closed = (meal: MealSlot) => meal.status === 'done' || meal.status === 'skipped'
@@ -36,13 +37,13 @@ export function CloseDayPage() {
     const now = store.now()
     const today = await currentFoodDate(store, now)
     // Vetëm sot ose dje: ditët më të vjetra ndryshohen vakt pas vakti te Ushqimi.
-    const date = asked === shiftDate(today, -1) ? asked : today
+    const date = askedFoodDate(asked, today) === shiftDate(today, -1) ? shiftDate(today, -1) : today
     const day = await nutritionDay(store, date, now)
     const yesterday: Partial<Record<MealKey, boolean>> = {}
     for (const meal of day.meals) yesterday[meal.meal] = (await yesterdayMeal(store, date, meal.meal)) !== null
     return { day, yesterday }
   }, [asked])
-  const back = view && !view.day.isToday ? `/ushqimi?data=${view.day.date}` : '/ushqimi'
+  const back = view ? foodDayPath(view.day) : '/ushqimi'
 
   if (!view) {
     return (
@@ -148,11 +149,9 @@ function MealCard({ day, meal, hasYesterday }: { day: NutritionDay; meal: MealSl
           <Button variant="secondary" aria-label={t('foodday.close.yesterdayFor', { meal: name })} disabled={busy || !hasYesterday} className={action} onClick={() => run(() => copyYesterdayMeal(store, day.date, meal.meal))}>
             {t('food.quick.yesterday')}
           </Button>
-          {day.isToday ? (
-            <Link to={`/ushqimi/shto/${meal.meal}`} aria-label={t('foodday.close.otherFor', { meal: name })} className={cn(buttonVariants({ variant: 'secondary' }), action)}>
-              {t('foodday.close.other')}
-            </Link>
-          ) : null}
+          <Link to={addFoodPath(meal.meal, day)} aria-label={t('foodday.close.otherFor', { meal: name })} className={cn(buttonVariants({ variant: 'secondary' }), action)}>
+            {t('foodday.close.other')}
+          </Link>
           <Button variant="secondary" aria-label={t('foodday.skipFor', { meal: name })} disabled={busy} className={action} onClick={() => run(() => setMealSkipped(store, day.date, meal.meal, true))}>
             {t('foodday.skip')}
           </Button>
