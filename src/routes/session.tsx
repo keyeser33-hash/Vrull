@@ -968,15 +968,24 @@ function SetView({
     <>
       <main className="flex flex-1 touch-pan-y flex-col gap-3 px-4 pt-1" {...swipe}>
         <Dots {...dots} />
-        <div className="flex flex-col">
-          {group ? <p className="mb-1 type-label text-ember-text tabular-nums">{group}</p> : null}
-          <div className="flex items-start justify-between gap-2">
-            <h1 className="min-w-0 flex-1 type-display-l">{exerciseName}</h1>
-            {exercise && !exercise.note ? (
-              <Button variant="ghost" size="icon" aria-haspopup="dialog" aria-label={t('note.add')} onClick={() => setParams({ shenimi: '1' })} className="shrink-0 text-muted-foreground">
-                <Icon name="shenimi" size={20} />
-              </Button>
-            ) : null}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            {group ? <p className="mb-1 type-label text-ember-text tabular-nums">{group}</p> : null}
+            <h1 className="type-display-l">{exerciseName}</h1>
+            {todayOnly ? <SwapBadge /> : null}
+            <p className="mt-1 type-body text-muted-foreground tabular-nums">
+              {viewing ? (
+                <span>{t('session.doneSubtitle', { done, sets, target: targetText(target, texts) })}</span>
+              ) : (
+                <>
+                  <span>{subtitle}</span>
+                  {!segment && restSeconds > 0 ? <span> · {t('session.restSeconds', { seconds: restSeconds })}</span> : null}
+                </>
+              )}
+            </p>
+          </div>
+          {/* Njëri nën tjetrin: një emër i gjatë mban gjerësinë që kishte. */}
+          <div className="flex shrink-0 flex-col">
             {guide.hasMotion ? (
               <Button
                 variant="secondary"
@@ -985,23 +994,16 @@ function SetView({
                 aria-expanded={!folded}
                 aria-label={t(folded ? 'session.guide.show' : 'session.guide.hide')}
                 onClick={() => onFold(!folded)}
-                className="shrink-0"
               >
                 <Icon name={folded ? 'chevron-poshte' : 'chevron-lart'} size={20} />
               </Button>
             ) : null}
+            {exercise && !exercise.note ? (
+              <Button variant="ghost" size="icon" aria-haspopup="dialog" aria-label={t('note.add')} onClick={() => setParams({ shenimi: '1' })} className="text-muted-foreground">
+                <Icon name="shenimi" size={20} />
+              </Button>
+            ) : null}
           </div>
-          {todayOnly ? <SwapBadge /> : null}
-          <p className="mt-1 type-body text-muted-foreground tabular-nums">
-            {viewing ? (
-              <span>{t('session.doneSubtitle', { done, sets, target: targetText(target, texts) })}</span>
-            ) : (
-              <>
-                <span>{subtitle}</span>
-                {!segment && restSeconds > 0 ? <span> · {t('session.restSeconds', { seconds: restSeconds })}</span> : null}
-              </>
-            )}
-          </p>
         </div>
 
         {exercise?.note ? <NoteLine note={exercise.note} onOpen={() => setParams({ shenimi: '1' })} className="-my-2" /> : null}

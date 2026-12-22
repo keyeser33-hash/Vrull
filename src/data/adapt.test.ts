@@ -99,6 +99,21 @@ describe('"Përshtate për sot" mbi bazën (V181)', () => {
     expect(slot!.sets).toBeGreaterThanOrEqual(1)
   })
 
+  it('fleta e hapur përsëri mes seteve nis me kohën që ka mbetur, jo me atë të zgjedhur në fillim', async () => {
+    const store = await setup()
+    await applyAdaptation(store, library, { ...plan, minutes: 30 })
+    expect((await adaptSource(store))!.initial.minutes).toBe(30)
+    const [first, second] = (await trainingSnapshot(store))!.plan.slots
+    for (const [index, slot] of [first, second].entries()) for (let set = 1; set <= slot.sets; set++) await log(store, index, set)
+    const source = (await adaptSource(store))!
+    expect(source.current!.minutes).toBe(30)
+    expect(source.initial.minutes).toBeLessThan(30)
+    // Ruajtja pa ndryshuar asgjë nuk e zgjat stërvitjen.
+    const before = minutes(await trainingSnapshot(store))
+    await applyAdaptation(store, library, source.initial)
+    expect(minutes(await trainingSnapshot(store))).toBeLessThanOrEqual(before)
+  })
+
   it('ushtrimi i përshtatur që nisi mbetet pas "Kthe planin e plotë"; të tjerët kthehen', async () => {
     const store = await setup()
     await applyAdaptation(store, library, { ...plan, avoid: ['shoulder'] })

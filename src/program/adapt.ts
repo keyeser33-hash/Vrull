@@ -268,7 +268,8 @@ export function adaptWorkout({ slots, exercises, library, options, homeProfile =
         restSeconds: slots[index].restSeconds,
         position: slots[index].position,
         supersetGroup: slots[index].supersetGroup,
-        groups: slot.swap ? slot.swap.primary : exercises[slot.exerciseId] ? primaryGroups(exercises[slot.exerciseId]!, library) : [],
+        // Muskuli i planit edhe pas ndërrimit: ushtrimi i tretë i shpinës hiqet i pari, edhe kur e zëvendëson një i mesit.
+        groups: exercises[slot.exerciseId] ? primaryGroups(exercises[slot.exerciseId]!, library) : [],
       })),
       options.minutes,
     )

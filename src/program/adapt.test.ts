@@ -198,6 +198,12 @@ describe('adaptWorkout', () => {
     expect(kept(result).length).toBeGreaterThanOrEqual(2)
   })
 
+  it('koha pas ndërrimit numëron muskulin e planit: vozitja e shpinës mbetet, zgjatja e mesit në vend të saj hiqet', () => {
+    const names = kept(adapt(day(2), { minutes: 30, place: 'home', avoid: ['shoulder'] })).map(nameOf)
+    expect(names).toContain('One-Arm Dumbbell Row')
+    expect(names).not.toContain('Hyperextensions With No Hyperextension Bench')
+  })
+
   it('e njëjta hyrje jep të njëjtin plan', () => {
     const options: Partial<AdaptOptions> = { place: 'home', avoid: ['shoulder'], minutes: 30 }
     expect(adapt(day(3), options)).toEqual(adapt(day(3), options))

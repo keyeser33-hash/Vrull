@@ -73,7 +73,7 @@ export function ExerciseNoteSheet({ name, note, exerciseId, onClose }: { name: s
         placeholder={t('note.example')}
         aria-describedby={`${id}-hint`}
         onChange={(event) => setText(event.currentTarget.value)}
-        className={cn(inputClass, 'h-auto min-h-touch py-2.5')}
+        className={cn(inputClass, 'h-auto min-h-touch resize-none py-2.5')}
       />
       <p id={`${id}-hint`} className="type-caption text-muted-foreground">
         {t('note.hint')}
