@@ -17,6 +17,32 @@ describe('klienti i Supabase', () => {
     expect(await fetchWithPause('https://x.invalid/rest/v1/')).toBe(fine)
   })
 
+  it('një server që e pranon lidhjen dhe hesht nuk e mban app-in: hyrja lëshohet pas 15 s, të dhënat pas 60 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        (_input, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+      )
+      const ended: Record<string, string> = {}
+      const ask = (path: string) => void fetchWithPause(`https://x.invalid${path}`).catch((error: Error) => (ended[path] = error.name))
+      ask('/auth/v1/token')
+      ask('/rest/v1/foods')
+      ask('/storage/v1/object/photos/a.jpg')
+      ask('/functions/v1/ai')
+      await vi.advanceTimersByTimeAsync(14_900)
+      expect(ended).toEqual({})
+      await vi.advanceTimersByTimeAsync(200)
+      // AbortError: biblioteka e të dhënave nuk e provon përsëri vetë (një TimeoutError do ta provonte katër herë).
+      expect(ended).toEqual({ '/auth/v1/token': 'AbortError' })
+      await vi.advanceTimersByTimeAsync(45_000)
+      expect(ended).toEqual({ '/auth/v1/token': 'AbortError', '/rest/v1/foods': 'AbortError' })
+      // Fotot dhe AI-ja mund të zgjasin: atje kufirin e vendos ekrani i tyre.
+      expect(fetchSpy.mock.calls.slice(2).every(([, init]) => init?.signal === undefined)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('çelësi i sesionit mbetet ai që supabase-js përdorte vetë, që hyrjet e vjetra të mos humbasin', () => {
     expect(SUPABASE_SESSION_KEY).toBe('sb-hxwkyhfqcadtipkpopnq-auth-token')
     expect((supabase.auth as unknown as { storageKey: string }).storageKey).toBe(SUPABASE_SESSION_KEY)

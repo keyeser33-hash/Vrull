@@ -449,7 +449,7 @@ describe('seanca (V2-E1-07)', () => {
     expect(lastSets).toHaveLength(9)
     expect(lastSets.every((set) => Array.isArray(set.segments) && set.segments.length === 1)).toBe(true)
     expect(sets.every((set) => set.rir === null)).toBe(true)
-    expect(await sync.run()).toMatchObject({ status: 'offline' })
+    expect(await sync.run()).toMatchObject({ status: 'unreachable' })
     expect(remote.rows('set_logs')).toEqual([])
 
     remote.offline = false

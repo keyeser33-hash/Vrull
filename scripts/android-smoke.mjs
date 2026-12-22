@@ -602,6 +602,8 @@ const parseBody = (request) => {
   }
 }
 
+const STATUS_PHRASES = { 200: 'OK', 201: 'Created', 400: 'Bad Request', 404: 'Not Found', 409: 'Conflict', 540: 'Project Paused' }
+
 /** Përgjigja e imituar për një kërkesë drejt Supabase: [status, trupi]. */
 function fakeResponse(request) {
   const url = new URL(request.url)
@@ -749,9 +751,14 @@ async function connectOnce() {
       send('Fetch.fulfillRequest', {
         requestId,
         responseCode: status,
+        // Pa fjalët Chrome e refuzon një status jo standard si 540, dhe kërkesa do të varej pa përgjigje.
+        responsePhrase: STATUS_PHRASES[status] ?? 'OK',
         responseHeaders: [...cors(request), { name: 'Content-Type', value: 'application/json' }],
         body: Buffer.from(JSON.stringify(body)).toString('base64'),
-      }).catch(() => {})
+      })
+        // Një përgjigje e imituar që Chrome e refuzon është gabim i provës; app-i i mbyllur ndërkohë (catch) nuk është.
+        .then(({ error }) => /Invalid/.test(error?.message ?? '') && report.errors.push(`Prova: përgjigjja ${status} u refuzua: ${error.message}`))
+        .catch(() => {})
       return
     }
     // Çdo gabim mban kontrollin e fundit që kaloi, që të dihet ku ndodhi.
@@ -1013,7 +1020,9 @@ const ignoredError = (text) =>
   // tempos (MusicBrainz/AcousticBrainz) mbaron me "offline" kur rrjeti i emulatorit vonon.
   /^\{message: timeout, code: SocketTimeoutException\}/.test(text) ||
   // Pjesa "serveri": statusi 540 i projektit të ndalur, i kthyer me qëllim.
-  /status of 540/.test(text)
+  /status of 540/.test(text) ||
+  // Kopja e parë (V165): dosja Vrull ende nuk ekziston, app-i e kap dhe e krijon.
+  /code: OS-PLUG-FILE-0008\b/.test(text)
 
 try {
   // Nis nga një pajisje pa app-in; çinstalimi dështon kur s'ka çfarë të heqë.

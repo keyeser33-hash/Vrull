@@ -78,9 +78,22 @@ const OUT = 'out'
 const EXPIRY_MARGIN_MS = 120_000
 /** Sa pret "Dil" përgjigjen e serverit; dalja në telefon ndodh gjithsesi. */
 const SIGN_OUT_WAIT_MS = 4_000
+/** Sa pritet rifreskimi i sesionit para se të thuhet "Serveri nuk përgjigjet"; përgjigjja e vonuar vjen prapë si lajm nga biblioteka. */
+const SESSION_WAIT_MS = 12_000
 
 const LOADING: AuthState = { status: 'loading', userId: null, email: null, admin: false, live: false }
 const SIGNED_OUT: AuthState = { ...LOADING, status: 'signed_out' }
+
+/** Përgjigjja, ose null kur nuk vjen brenda kohës a dështon. */
+async function within<T>(answer: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), ms)))
+  try {
+    return await Promise.race([answer.catch(() => null), waited])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 const parse = (text: string | null): unknown => {
   try {
@@ -163,16 +176,12 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
      */
     async session(): Promise<SessionState> {
       if (state.status !== 'signed_in') return 'none'
-      try {
-        const { data, error } = await client.getSession()
-        const mine = data.session?.user.id === state.userId ? data.session : null
-        apply(mine)
-        if (mine) return 'live'
-        return error?.name === 'AuthRetryableFetchError' ? 'unreachable' : 'none'
-      } catch {
-        apply(null)
-        return 'unreachable'
-      }
+      const answer = await within(client.getSession(), SESSION_WAIT_MS)
+      const session = answer?.data.session
+      const mine = session && session.user.id === state.userId ? session : null
+      apply(mine)
+      if (mine) return 'live'
+      return !answer || answer.error?.name === 'AuthRetryableFetchError' ? 'unreachable' : 'none'
     },
 
     /** Hyn në llogari; me pronar në telefon vetëm në të njëjtën llogari (hyrja përsëri te Cilësimet). */
@@ -207,10 +216,7 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
       storage.setItem(OWNER_KEY, OUT)
       const expires = storedSession()?.expires_at
       if (!navigator.onLine || (expires !== undefined && expires * 1000 < now() + EXPIRY_MARGIN_MS)) forgetSession()
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const waited = new Promise<void>((resolve) => (timer = setTimeout(resolve, SIGN_OUT_WAIT_MS)))
-      await Promise.race([client.signOut({ scope: 'local' }).catch(() => {}), waited])
-      clearTimeout(timer)
+      await within(client.signOut({ scope: 'local' }), SIGN_OUT_WAIT_MS)
       forgetSession()
       setState(SIGNED_OUT)
     },

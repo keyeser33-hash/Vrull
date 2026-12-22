@@ -140,6 +140,28 @@ describe('pronari në telefon', () => {
     expect(await next.session()).toBe('none')
   })
 
+  it('serveri që pranon lidhjen dhe hesht: pas 12 s thuhet që nuk përgjigjet, dhe përgjigjja e vonuar e kthen sesionin', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const storage = withSession(ME, OWNER)
+      const client = fakeClient(storage)
+      client.refresh = () => new Promise(() => {})
+      const auth = authOf(storage, client)
+      await auth.start()
+      let answer: string | undefined
+      void auth.session().then((value) => (answer = value))
+      await vi.advanceTimersByTimeAsync(11_900)
+      expect(answer).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(answer).toBe('unreachable')
+      expect(auth.getState()).toMatchObject({ status: 'signed_in', live: false })
+      client.emit('TOKEN_REFRESHED', ME)
+      expect(auth.getState()).toMatchObject({ status: 'signed_in', live: true })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('telefoni që 0.53 e la te hyrja (sesioni u fshi): hapet me pronarin e të dhënave lokale', async () => {
     const auth = authOf(phoneStorage(), undefined, async () => 'user-1')
     await auth.start()
