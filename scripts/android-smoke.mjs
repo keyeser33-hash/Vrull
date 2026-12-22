@@ -1707,6 +1707,39 @@ try {
     const afterShift = await readDb(page, ['water_logs'])
     const glasses = afterShift.water_logs.filter((row) => row.date === today && !row.deleted_at)
     check('id e ripërdorur: butoni vepron mbi njoftimin që shihet (një gotë uji, jo darka)', glasses.length === 1 && Number(glasses[0].ml) === 250, JSON.stringify(glasses.map((row) => row.ml)))
+
+    // 6. "Mbyll ditën" (V172c, V176a): butoni "Krejt si në plan" i regjistron vaktet pa hapur app-in; prekja e njoftimit hap ekranin e ditës.
+    const before = await readDb(page, ['diary_entries', 'user_settings'])
+    const closedMeals = [...before.diary_entries.filter((row) => row.date === today && !row.deleted_at).map((row) => row.meal), ...(before.user_settings[0]?.meal_plan?.skipped?.[today] ?? [])]
+    const meals = ['breakfast_1', 'breakfast_2', 'snack_am', 'snack_pm', 'bedtime'].filter((meal) => !closedMeals.includes(meal))
+    const closeReminder = (id) => ({
+      ...reminder(id, 'close', null, [{ id: 'plan', title: 'Krejt si në plan' }], { plan: { title: '2 vakte u regjistruan', body: '' } }),
+      title: 'Mbyll ditën',
+      key: `close|${today}|`,
+      data: { date: today, meals },
+    })
+    await scheduleAndKill(closeReminder(5191))
+    await tapNotificationButton('Krejt si në plan', 'Mbyll ditën')
+    await waitForNotificationTitle(5191, '2 vakte u regjistruan')
+    collapseShade()
+    await unlock()
+    page = await open()
+    await waitFor(() => reminderPrefs().queue.length === 0, 'radha e zbrazur pas "Krejt si në plan"', 45_000)
+    const logged = await waitFor(async () => {
+      const { diary_entries: rows } = await readDb(page, ['diary_entries'])
+      const found = rows.filter((row) => row.date === today && meals.includes(row.meal) && !row.deleted_at)
+      return found.length > 0 ? found : null
+    }, 'vaktet e "Krejt si në plan" te ditari', 20_000)
+    check('"Krejt si në plan" regjistron vaktet e hapura', logged.length > 0, `${new Set(logged.map((row) => row.meal)).size} vakte`)
+    await scheduleAndKill(closeReminder(5192))
+    collapseShade()
+    await unlock()
+    await expandShade()
+    const title = await waitFor(() => (uiNodes() ?? []).find((node) => node.text === 'Mbyll ditën'), 'njoftimi "Mbyll ditën" te paneli', 15_000)
+    shell(`input tap ${title.x} ${title.y}`)
+    page = await connect()
+    await waitForPath(page, '/ushqimi/mbyll')
+    check('prekja e "Mbyll ditën" hap ekranin e ditës', true)
   })
 
   // ==== E. Trupi 3D, butoni mbrapa dhe tema ====

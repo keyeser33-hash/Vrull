@@ -5,7 +5,8 @@ import type { Messages, TranslationOf } from '../translate'
 
 export const sq = {
   'comeback.done': 'E bërë sot',
-  'comeback.doneLine': '{minutes} min · {sets} sete',
+  'comeback.doneMinutes': '{minutes} min',
+  'comeback.doneSets': { one: '{count} set', other: '{count} sete' },
   'comeback.allPlan': 'Krejt si në plan',
   'comeback.allPlanDone': { one: '{count} vakt u regjistrua', other: '{count} vakte u regjistruan' },
   'comeback.allPlanDoneText': 'Si në plan. Hape app-in kur të duash t’i ndryshosh.',
@@ -19,7 +20,8 @@ export const sq = {
 
 export const en: TranslationOf<typeof sq> = {
   'comeback.done': 'Done today',
-  'comeback.doneLine': '{minutes} min · {sets} sets',
+  'comeback.doneMinutes': '{minutes} min',
+  'comeback.doneSets': { one: '{count} set', other: '{count} sets' },
   'comeback.allPlan': 'All as planned',
   'comeback.allPlanDone': { one: '{count} meal logged', other: '{count} meals logged' },
   'comeback.allPlanDoneText': 'As planned. Open the app to change them.',

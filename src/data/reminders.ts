@@ -157,6 +157,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     startedOn: missed.startedOn,
     sessionDates: missed.sessionDates,
     checkedIn,
+    comeback: true,
     smart: await smartInput(store, now, settings, profile.trainingDays, dayTypes, schedule.plan.skipped, schedule.plan.logging === 'evening'),
   }
 }
