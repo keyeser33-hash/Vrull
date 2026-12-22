@@ -44,9 +44,11 @@ export async function moveDiaryEntries(store: LocalStore, ids: readonly string[]
  * Regjistrimet e një vakti si artikuj të Planit tim, në gramë. Mbeten jashtë suplementet (V39),
  * makrot e shpejta pa gramë dhe ushqimet që nuk gjenden më.
  */
-export async function mealAsPlanItems(store: LocalStore, date: string, meal: Pick<MealSlot, 'meal'>): Promise<MyPlanItem[]> {
+export async function mealAsPlanItems(store: LocalStore, date: string, meal: Pick<MealSlot, 'meal'> & Partial<Pick<MealSlot, 'entries'>>): Promise<MyPlanItem[]> {
+  // Ato që tregon fleta: "Pas stërvitjes" në ditë pushimi del te vakti më i afërt.
+  const shown = meal.entries && new Set(meal.entries.map((entry) => entry.id))
   const rows = (await store.where('diary_entries', 'date', date))
-    .filter((row) => row.meal === meal.meal)
+    .filter((row) => (shown ? shown.has(row.id) : row.meal === meal.meal))
     .sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
   const items: MyPlanItem[] = []
   for (const row of rows) {

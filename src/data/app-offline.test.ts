@@ -113,4 +113,55 @@ describe('nisja pa server', () => {
     session.mockResolvedValue('none')
     expect(await app.deleteMyAccount()).toEqual({ ok: false, error: 'signed_out' })
   })
+
+  it('Miqtë dallojnë sesionin e mbaruar nga serveri që nuk përgjigjet (V180)', async () => {
+    await phoneWithData(ME)
+    const app = await launch()
+    await app.startData()
+    app.scheduler.stop()
+    const { serverDown } = await import('./server-state')
+    serverDown.set(false)
+    const session = vi.spyOn(app.auth, 'session').mockResolvedValue('none')
+    await expect(app.friendsRemote.cards()).rejects.toThrow('signed_out')
+    expect(serverDown.get()).toBe(false)
+    // Rifreskimi i sesionit nuk mori përgjigje: nuk ka pse të hyhet përsëri.
+    session.mockResolvedValue('unreachable')
+    await expect(app.friendsRemote.cards()).rejects.toThrow('unreachable')
+    expect(serverDown.get()).toBe(true)
+  })
+
+  it('me projektin e ndalur kutia, kufiri i AI-së dhe ftesa thonë "pa përgjigje", jo një gabim të AI-së (V180)', async () => {
+    const app = await launch()
+    const { serverDown } = await import('./server-state')
+    const request = { text: '200 g pulë', language: 'sq', history: [] } as unknown as Parameters<typeof app.boxRemote.parse>[0]
+    const invite = { code: 'ABCDEFGH', email: 'a@example.com', password: '12345678', name: 'Arbri' }
+    serverDown.set(false)
+    expect(await app.boxRemote.parse(request)).toEqual({ ok: false, error: 'offline' })
+    expect(serverDown.get()).toBe(true)
+    serverDown.set(false)
+    expect(await app.aiAdminRemote.list()).toEqual({ ok: false, error: 'offline' })
+    serverDown.set(false)
+    expect(await app.friendsRemote.redeem(invite)).toEqual({ ok: false, problem: 'unreachable' })
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    expect(await app.friendsRemote.redeem(invite)).toEqual({ ok: false, problem: 'offline' })
+    online.mockRestore()
+  })
+
+  it('sonda që gjen serverin nuk kthehet pas nga sinkronizimi që niset (V180)', async () => {
+    const app = await launch()
+    const { serverDown } = await import('./server-state')
+    const done = { at: '2026-12-22T10:00:00.000Z', pushed: 0, pulled: 0, rejected: 0 }
+    const run = vi.spyOn(app.sync, 'run').mockResolvedValueOnce({ status: 'unreachable', ...done })
+    await app.scheduler.syncNow()
+    expect(serverDown.get()).toBe(true)
+    let finish = () => {}
+    run.mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve({ status: 'ok', ...done }))))
+    paused.mockImplementation(async () => new Response('{}', { status: 200 }))
+    await app.aiAdminRemote.list()
+    expect(app.scheduler.getStatus()).toMatchObject({ syncing: true, last: { status: 'unreachable' } })
+    expect(serverDown.get()).toBe(false)
+    finish()
+    await waitFor(() => expect(app.scheduler.getStatus()).toMatchObject({ syncing: false, last: { status: 'ok' } }))
+    expect(serverDown.get()).toBe(false)
+  })
 })

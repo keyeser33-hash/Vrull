@@ -72,9 +72,22 @@ describe('Kufiri i AI-së', () => {
   })
 
   it('pa internet, jo admin', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     data.list.mockResolvedValueOnce({ ok: false, error: 'offline' })
     await renderPage()
     expect(await screen.findByRole('alert')).toHaveTextContent('Kufiri i AI-së kërkon internet.')
+    expect(screen.queryByRole('button', { name: 'Provo përsëri' })).not.toBeInTheDocument()
+  })
+
+  it('me rrjet dhe pa përgjigje thuhet serveri, jo interneti, dhe provohet përsëri (V180)', async () => {
+    const user = userEvent.setup()
+    data.list.mockResolvedValueOnce({ ok: false, error: 'offline' })
+    await renderPage()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Serveri nuk përgjigjet tani.')
+    expect(alert).not.toHaveTextContent('kërkon internet')
+    await user.click(screen.getByRole('button', { name: 'Provo përsëri' }))
+    expect(await screen.findByRole('region', { name: 'Ti (pronari)' })).toBeInTheDocument()
   })
 
   it('jo admin; anglisht', async () => {

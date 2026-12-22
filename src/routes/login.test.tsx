@@ -199,6 +199,13 @@ describe('hyrja', () => {
     friendsRemote.redeem.mockResolvedValueOnce({ ok: false, problem: 'used' })
     await user.click(submit)
     expect(await screen.findByRole('alert')).toHaveTextContent('Ky kod është përdorur. Kërko një të ri.')
+    // Me rrjet dhe pa përgjigje nga serveri nuk thuhet "Nuk ka internet" (V180).
+    friendsRemote.redeem.mockResolvedValueOnce({ ok: false, problem: 'unreachable' })
+    await user.click(submit)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Serveri nuk përgjigjet tani.'))
+    friendsRemote.redeem.mockResolvedValueOnce({ ok: false, problem: 'offline' })
+    await user.click(submit)
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Nuk ka internet. Lidhu dhe provo sërish.'))
     expect(auth.signIn).not.toHaveBeenCalled()
     await user.click(submit)
     expect(friendsRemote.redeem).toHaveBeenLastCalledWith({ code: 'ABCDEFGH', email: 'arbri@example.com', password: '12345678', name: 'Arbri' })

@@ -75,7 +75,7 @@ export interface FriendInvite {
   usedAt: string | null
 }
 
-export type RedeemProblem = 'bad_request' | 'weak_password' | 'invalid_code' | 'expired' | 'used' | 'full' | 'email_taken' | 'offline' | 'failed'
+export type RedeemProblem = 'bad_request' | 'weak_password' | 'invalid_code' | 'expired' | 'used' | 'full' | 'email_taken' | 'offline' | 'unreachable' | 'failed'
 
 /** Pjesa e serverit që përdor Miqtë; `app-data.ts` e lidh me Supabase-in, provat me një kopje në kujtesë. */
 export interface FriendsRemote {
@@ -122,7 +122,14 @@ export interface FriendsView {
   removedCards: FriendCard[]
   /** Kur u lexua kopja (ISO), vetëm me 'cached'; pa të kur kopja vjen nga një version më i vjetër. */
   readAt?: string
+  /** Nuk dihet a e ka zgjedhur dikush sfidën e javës: sfidat nuk u lexuan dhe kopja s'e ka (V180). */
+  challengeUnknown?: true
+  /** Leximi dështoi sepse sesioni ka mbaruar (V163): duhet hyrë përsëri, jo të pritet serveri. */
+  signedOut?: true
 }
+
+/** Sesioni me serverin ka mbaruar: gabimi i `withSession` te `app-data.ts`. */
+export const isSignedOut = (error: unknown) => error instanceof Error && error.message === 'signed_out'
 
 const CACHE_KEY = 'vrull.friends.cards'
 const READ_AT_KEY = 'vrull.friends.readAt'
@@ -182,20 +189,23 @@ export async function loadFriends(remote: FriendsRemote, store: LocalStore, user
     const current = challenges.find((challenge) => challenge.monday === monday)
     const next = challenges.find((challenge) => challenge.monday === nextMonday)
     if (challengeRows) writeChallenge(current)
+    // Sfidat nuk u lexuan: vlen ajo e kopjes për këtë javë, sepse zgjedhja e parë e javës mbetet.
+    const kept = challengeRows ? null : cachedChallenge(monday)
     return {
       source: 'live',
       cards: rows.flatMap((row) => parseCard(row) ?? []),
       myName: myName === '' ? null : myName,
       monday,
-      challenge: current ? { kind: current.kind, target: current.target, title: current.title } : DEFAULT_CHALLENGE,
-      chosen: current !== undefined,
+      challenge: current ? { kind: current.kind, target: current.target, title: current.title } : (kept ?? DEFAULT_CHALLENGE),
+      chosen: current !== undefined || kept !== null,
       next: next ? { kind: next.kind, target: next.target, title: next.title } : null,
       cheers: cheerRows.flatMap((row) => parseCheer(row) ?? []),
       removedSelf: false,
       removedCards: all.filter(isRemoved).flatMap((row) => parseCard(row) ?? []),
+      ...(challengeRows || kept ? {} : { challengeUnknown: true as const }),
     }
-  } catch {
-    return cachedFriends(store, userId)
+  } catch (error) {
+    return { ...cachedFriends(store, userId), ...(isSignedOut(error) ? { signedOut: true as const } : {}) }
   }
 }
 
@@ -218,11 +228,22 @@ function cachedChallenge(monday: string): Challenge | null {
   }
 }
 
+/**
+ * E hëna e javës së kopjes: kartat mbajnë numrat e javës kur u lexuan, dhe te një javë e re të gjithë do të dilnin me zero.
+ * Kopja e një versioni më të vjetër nuk e mban kohën; atëherë javën e thotë karta më e re.
+ */
+function copyMonday(cards: readonly FriendCard[], readAt: string | null, now: Date): string {
+  if (cards.length === 0) return mondayOf(localDate(now))
+  const stamps = readAt ? [readAt] : cards.map((card) => card.updatedAt)
+  const at = Math.max(...stamps.map((stamp) => Date.parse(stamp)).filter(Number.isFinite))
+  return mondayOf(localDate(Number.isFinite(at) ? new Date(at) : now))
+}
+
 /** Java siç ishte herën e fundit, nga telefoni (V180): del menjëherë kur hapet Miqtë, dhe mbetet kur serveri nuk përgjigjet. */
 export function cachedFriends(store: Pick<LocalStore, 'now'>, userId: string): FriendsView {
   const cards = readCache()
   const readAt = safeRead(READ_AT_KEY)
-  const monday = mondayOf(localDate(store.now()))
+  const monday = copyMonday(cards, readAt, store.now())
   const challenge = cachedChallenge(monday)
   return {
     source: cards.length > 0 ? 'cached' : 'empty',
@@ -236,6 +257,17 @@ export function cachedFriends(store: Pick<LocalStore, 'now'>, userId: string): F
     removedSelf: false,
     removedCards: [],
     ...(readAt ? { readAt } : {}),
+    ...(challenge ? {} : { challengeUnknown: true as const }),
+  }
+}
+
+/** Heq kartën e një miku nga kopja (V99a): i hequri nuk del më te Miqtë, edhe kur leximi i radhës nuk merr përgjigje. */
+export function forgetFriend(friendId: string) {
+  try {
+    const rows = JSON.parse(safeRead(CACHE_KEY) ?? '[]') as unknown
+    if (Array.isArray(rows)) localStorage.setItem(CACHE_KEY, JSON.stringify(rows.filter((row: { user_id?: unknown } | null) => row?.user_id !== friendId)))
+  } catch {
+    // Pa vend ose pa leje: karta hiqet me leximin e radhës nga serveri.
   }
 }
 

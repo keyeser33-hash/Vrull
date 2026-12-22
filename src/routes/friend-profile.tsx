@@ -7,24 +7,27 @@ import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, useAuth } from '@/data/app-data'
+import { forgetFriend } from '@/data/friends'
 import { weekCount } from '@/friends/card'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { cachedNote, useFriends } from './use-friends'
+import { useOnline } from '@/lib/use-online'
+import { FriendsAgain, FriendsCopyNote } from './friends-copy'
+import { useFriends } from './use-friends'
 
 // Profili i mikut (V86; bordet "20 · Profili i mikut" dhe "21 · Çfarë shohin miqtë" te kanavaca "Vrull - Propozimi
 // UX"): tri numra (stërvitjet e javës, vargu, rekordet), stërvitjet dhe rekordet e fundit, dhe çfarë mbetet
 // private. Profili im hapet njësoj, që të shoh si më shohin të tjerët.
 
 export function FriendProfilePage() {
-  const i18n = useI18n()
-  const { t, fmt } = i18n
+  const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const { userId, admin } = useAuth()
   const navigate = useNavigate()
   const { friendId } = useParams()
-  const { view, read } = useFriends(userId)
+  const { view, read, reload } = useFriends(userId)
+  const online = useOnline()
   const [confirming, setConfirming] = useState(false)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,7 +48,8 @@ export function FriendProfilePage() {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <p className="type-body text-muted-foreground">{t(view.source === 'live' ? 'friends.profile.missing' : navigator.onLine ? 'server.friends.text' : 'friends.offlineText')}</p>
+        <p className="type-body text-muted-foreground">{t(view.source === 'live' ? 'friends.profile.missing' : !online ? 'friends.offlineText' : view.signedOut ? 'server.friends.signedOut' : 'server.friends.text')}</p>
+        {view.source === 'live' ? null : <FriendsAgain size="lg" signedOut={view.signedOut} onRetry={() => void reload()} />}
       </div>
     )
   }
@@ -55,6 +59,7 @@ export function FriendProfilePage() {
     setFailed(false)
     try {
       await friendsRemote.removeFriend(card.userId)
+      forgetFriend(card.userId)
       navigate('/miqte', { replace: true })
     } catch {
       setFailed(true)
@@ -71,11 +76,7 @@ export function FriendProfilePage() {
   return (
     <div className="flex flex-col gap-[18px]">
       {back}
-      {view.source === 'cached' ? (
-        <p role="status" className="type-caption text-muted-foreground">
-          {cachedNote(i18n, view, read)}
-        </p>
-      ) : null}
+      <FriendsCopyNote view={view} read={read} onRetry={() => void reload()} />
       <div className="flex items-center gap-3">
         <Avatar name={card.name} src={card.avatar} className="size-14 text-lg" />
         <dl className="grid flex-1 grid-cols-3 gap-2">

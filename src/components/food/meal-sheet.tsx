@@ -80,16 +80,11 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
         : t('food.quick.empty')
   // Tre veprimet e vaktit të ngrënë në një rresht; në 390 px hyjnë në të dyja gjuhët, dhe kalojnë poshtë me shkrim të madh.
   const doneAction = 'px-2 font-text text-sm font-semibold normal-case tracking-normal'
-  const action = 'h-16 min-w-0 flex-col gap-1 px-1 font-text text-[13px] leading-none font-semibold normal-case tracking-normal'
-  const grid: { key: string; icon: IconName; text: string; label?: string; disabled?: boolean; onClick?: () => void; to?: string }[] = [
-    {
-      key: 'last',
-      icon: 'rrotullo',
-      text: t(earlier ? 'ownmeal.last' : 'foodday.sheet.yesterday'),
-      label: earlier && last ? t('ownmeal.lastLabel', { date: fmt.date(new Date(`${last.date}T12:00:00`)), kcal: kcalText(i18n, last.kcal) }) : undefined,
-      disabled: busy || !last,
-      onClick: () => run(() => logPortions(store, day.date, meal.meal, last!.items)),
-    },
+  const action = 'h-16 min-w-0 flex-col gap-1 px-1 text-center font-text text-[13px] leading-[1.1] font-semibold whitespace-normal normal-case tracking-normal'
+  const logLast = () => run(() => logPortions(store, day.date, meal.meal, last!.items))
+  const lastDate = earlier ? new Date(`${last.date}T12:00:00`) : null
+  const grid: { key: string; icon: IconName; text: string; disabled?: boolean; onClick?: () => void; to?: string }[] = [
+    ...(earlier ? [] : [{ key: 'last', icon: 'rrotullo' as const, text: t('foodday.sheet.yesterday'), disabled: busy || !last, onClick: logLast }]),
     { key: 'photo', icon: 'kamera', text: t('food.quick.photo'), disabled: photo.disabled, onClick: photo.open },
     { key: 'macros', icon: 'laps', text: t('food.quick.macros'), onClick: () => setMacros(true) },
     { key: 'barcode', icon: 'barkodi-vija', text: t('foodday.sheet.barcode'), to: addFoodPath(meal.meal, day, { barkod: '1' }) },
@@ -157,7 +152,23 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
         <Icon name="plus" size={20} />
         {t('foodday.sheet.add')}
       </Link>
-      <div className="grid shrink-0 grid-cols-4 gap-2">
+      {/* "Si më parë" (V179) zë një rresht të vetin: data dhe kaloritë nuk hyjnë te një katërt e rreshtit në 390 px. */}
+      {earlier && lastDate ? (
+        <Button
+          variant="secondary"
+          aria-label={t('ownmeal.lastLabel', { date: fmt.date(lastDate), kcal: kcalText(i18n, last.kcal) })}
+          disabled={busy}
+          onClick={logLast}
+          className="h-auto min-h-button w-full flex-wrap justify-between gap-x-3 gap-y-0.5 px-4 py-2 font-text text-sm tracking-normal normal-case"
+        >
+          <span className="flex items-center gap-2 font-semibold">
+            <Icon name="rrotullo" size={20} />
+            {t('ownmeal.last')}
+          </span>
+          <span className="font-normal text-muted-foreground tabular-nums">{t('ownmeal.lastDetail', { date: fmt.date(lastDate, { weekday: false }), kcal: kcalText(i18n, last.kcal) })}</span>
+        </Button>
+      ) : null}
+      <div className={cn('grid shrink-0 gap-2', earlier ? 'grid-cols-3' : 'grid-cols-4')}>
         {grid.map((entry) => {
           const content: ReactNode = (
             <>
@@ -170,15 +181,15 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
               {content}
             </Link>
           ) : (
-            <Button key={entry.key} variant="secondary" aria-label={entry.label} disabled={entry.disabled} onClick={entry.onClick} className={action}>
+            <Button key={entry.key} variant="secondary" disabled={entry.disabled} onClick={entry.onClick} className={action}>
               {content}
             </Button>
           )
         })}
       </div>
       {photo.note ? <p className="shrink-0 text-sm text-muted-foreground">{photo.note}</p> : null}
-      {/* Vaktet e ruajtura me emër (V178): një prekje i regjistron të tërë te ky vakt. */}
-      {meal.status !== 'done' && own && own.length > 0 ? (
+      {/* Vaktet e ruajtura me emër (V178): një prekje i regjistron të tërë te ky vakt, edhe kur ai ka tashmë ushqime. */}
+      {own && own.length > 0 ? (
         <section aria-label={t('ownmeal.title')} className="flex shrink-0 flex-col gap-2">
           <span className="flex min-h-touch items-center justify-between gap-3">
             <span className="type-label text-muted-foreground">{t('ownmeal.title')}</span>

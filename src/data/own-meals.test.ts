@@ -1,9 +1,11 @@
+import { createFakeRemote } from '@/test/fake-remote'
 import { createDatabase } from './db'
 import { logFood, nutritionDay } from './nutrition'
 import { mealPortions, ownMeals, removeOwnMeal, renameOwnMeal, saveOwnMeal } from './own-meals'
 import { completeOnboarding } from './profile'
 import { logPortion, logQuickMacros } from './quick-food'
 import { createLocalStore } from './store'
+import { createSync } from './sync'
 
 // "Vaktet e mia" (V178): një vakt i regjistruar ruhet me emër dhe regjistrohet sërish i tëri, me sasitë e veta.
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -95,5 +97,120 @@ describe('vaktet e mia', () => {
     expect((await ownMeals(store))[0].items.map((item) => item.name)).toEqual(['Djathë'])
     await store.remove('foods', cheese)
     expect(await ownMeals(store)).toEqual([])
+  })
+
+  it('emrat vetëm me emoji nuk janë i njëjti emër: secili mban vaktin e vet', async () => {
+    const { store, bread, cheese } = await setup()
+    await logFood(store, { date: TODAY, meal: 'lunch', foodId: bread, grams: 40 })
+    await logFood(store, { date: TODAY, meal: 'dinner', foodId: cheese, grams: 100 })
+    await saveOwnMeal(store, '🍕', await mealPortions(store, TODAY, 'lunch'))
+    await saveOwnMeal(store, '🥗', await mealPortions(store, TODAY, 'dinner'))
+    expect((await ownMeals(store)).map((meal) => [meal.name, meal.items[0].name]).sort()).toEqual([['🍕', 'Bukë'], ['🥗', 'Djathë']].sort())
+    // I njëjti emoji mbetet i njëjti emër.
+    await saveOwnMeal(store, ' 🍕 ', await mealPortions(store, TODAY, 'dinner'))
+    expect(await ownMeals(store)).toHaveLength(2)
+  })
+
+  it('emri i një vakti tjetër nuk merret: riemërtimi kthen false dhe asgjë nuk ndryshon', async () => {
+    const { store, bread, cheese } = await setup()
+    await logFood(store, { date: TODAY, meal: 'lunch', foodId: bread, grams: 40 })
+    await logFood(store, { date: TODAY, meal: 'dinner', foodId: cheese, grams: 100 })
+    const { id } = (await saveOwnMeal(store, 'Dreka e punës', await mealPortions(store, TODAY, 'lunch')))!
+    await saveOwnMeal(store, 'Darka', await mealPortions(store, TODAY, 'dinner'))
+    expect(await renameOwnMeal(store, id, ' darka')).toBe(false)
+    expect((await ownMeals(store)).map((meal) => meal.name)).toEqual(['Darka', 'Dreka e punës'])
+    // I njëjti vakt me shkrim tjetër lejohet.
+    expect(await renameOwnMeal(store, id, 'Dreka e Punës')).toBe(true)
+    expect((await ownMeals(store)).map((meal) => meal.name)).toEqual(['Darka', 'Dreka e Punës'])
+  })
+
+  it('një regjistrim që fleta e tregon te ky vakt (pas stërvitjes, ditë pushimi) ruhet bashkë me të', async () => {
+    const { store, bread, cheese } = await setup()
+    await logFood(store, { date: TODAY, meal: 'post_workout', foodId: bread, grams: 80 })
+    const shown = (await nutritionDay(store, TODAY, NOON)).meals.find((slot) => slot.entries.length > 0)!
+    expect(shown.meal).not.toBe('post_workout')
+    expect((await mealPortions(store, TODAY, shown.meal)).map((item) => [item.name, item.grams])).toEqual([['Bukë', 80]])
+    await logFood(store, { date: TODAY, meal: shown.meal, foodId: cheese, grams: 50 })
+    expect((await mealPortions(store, TODAY, shown.meal)).map((item) => item.name)).toEqual(['Bukë', 'Djathë'])
+  })
+})
+
+describe('vaktet e mia në dy telefona (V119)', () => {
+  function phone(remote: ReturnType<typeof createFakeRemote>) {
+    const db = createDatabase(`own-meals-phone-${crypto.randomUUID()}`)
+    let clock = Date.parse('2026-12-01T08:00:00.000Z')
+    const now = () => new Date(clock)
+    const store = createLocalStore(db, { userId: () => USER, now })
+    const at = (time: string) => {
+      clock = Date.parse(`2026-12-01T${time}.000Z`)
+    }
+    return { store, at, sync: createSync({ db, remote, userId: () => USER, now }) }
+  }
+  type Phone = ReturnType<typeof phone>
+  const contents = async (device: Phone) => (await ownMeals(device.store)).map((meal) => [meal.name, ...meal.items.map((item) => `${item.name} ${item.grams}`)])
+  const inTurn = async (...devices: Phone[]) => {
+    for (const device of devices) expect(await device.sync.run()).toMatchObject({ status: 'ok', rejected: 0 })
+  }
+
+  /** Vakti "Sanduiçi" me dy ushqime në të dy telefonat; pastaj pa rrjet. */
+  async function twoPhones() {
+    const remote = createFakeRemote()
+    const [a, b] = [phone(remote), phone(remote)]
+    const food = async (name: string) => (await a.store.put('foods', { source: 'custom', source_id: null, name, brand: null, kcal: 200, protein_g: 10, carbs_g: 5, fat_g: 2, serving_g: null, serving_label: null })).id
+    const ids = { bread: await food('Bukë'), cheese: await food('Djathë'), egg: await food('Vezë'), rice: await food('Oriz') }
+    const items = (...rows: [keyof typeof ids, number][]) => rows.map(([name, grams]) => ({ foodId: ids[name], name, sourceId: null, grams, servings: null, kcal: 0, proteinG: 0 }))
+    await saveOwnMeal(a.store, 'Sanduiçi', items(['bread', 80], ['cheese', 40]))
+    await inTurn(a, b)
+    expect(await contents(b)).toEqual([['Sanduiçi', 'Bukë 80', 'Djathë 40']])
+    remote.offline = true
+    return { remote, a, b, items }
+  }
+
+  it.each([
+    { order: 'B e ruajti më vonë', timeA: '08:10:00', timeB: '08:20:00', expected: ['Sanduiçi', 'Oriz 150'] },
+    { order: 'A e ruajti më vonë', timeA: '08:20:00', timeB: '08:10:00', expected: ['Sanduiçi', 'Vezë 100', 'Oriz 60'] },
+  ])('i njëjti vakt i zëvendësuar në të dy pa rrjet: mbetet ruajtja më e re, jo bashkimi ($order)', async ({ timeA, timeB, expected }) => {
+    const { remote, a, b, items } = await twoPhones()
+    a.at(timeA)
+    await saveOwnMeal(a.store, 'Sanduiçi', items(['egg', 100], ['rice', 60]))
+    b.at(timeB)
+    await saveOwnMeal(b.store, 'Sanduiçi', items(['rice', 150]))
+    remote.offline = false
+    await inTurn(a, b, a)
+    expect(await contents(a)).toEqual([expected])
+    expect(await contents(b)).toEqual([expected])
+  })
+
+  it('ruajtja e mbuluar e telefonit tjetër nuk del kur vakti hiqet ose merr një emër tjetër', async () => {
+    const { remote, a, b, items } = await twoPhones()
+    a.at('08:10:00')
+    await saveOwnMeal(a.store, 'Sanduiçi', items(['egg', 100]))
+    b.at('08:20:00')
+    await saveOwnMeal(b.store, 'Sanduiçi', items(['rice', 150]))
+    remote.offline = false
+    await inTurn(a, b, a)
+    const [meal] = await ownMeals(a.store)
+    a.at('08:30:00')
+    const undo = await removeOwnMeal(a.store, meal.id)
+    expect(await contents(a)).toEqual([])
+    await undo()
+    expect(await contents(a)).toEqual([['Sanduiçi', 'Oriz 150']])
+    b.at('08:40:00')
+    expect(await renameOwnMeal(b.store, meal.id, 'Drekë')).toBe(true)
+    expect(await contents(b)).toEqual([['Drekë', 'Oriz 150']])
+  })
+
+  it('heqja dhe "Zhbëj" kthejnë të njëjtët rreshta, edhe te serveri', async () => {
+    const { remote, a, b } = await twoPhones()
+    a.at('08:10:00')
+    const [meal] = await ownMeals(a.store)
+    const undo = await removeOwnMeal(a.store, meal.id)
+    remote.offline = false
+    await inTurn(a, b)
+    expect(await contents(b)).toEqual([])
+    await undo()
+    await inTurn(a, b)
+    expect(await contents(b)).toEqual([['Sanduiçi', 'Bukë 80', 'Djathë 40']])
+    expect(remote.rows('recipe_items')).toHaveLength(2)
   })
 })
