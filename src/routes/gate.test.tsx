@@ -40,6 +40,7 @@ vi.mock('@/data/app-data', () => ({
   useLanguageSync: () => undefined,
   useBackgroundSync: () => undefined,
 }))
+vi.mock('@/data/auto-copy-hook', () => ({ useAutoCopy: () => undefined }))
 
 function renderAt(path: string, phase: AppPhase) {
   mock.phase = phase

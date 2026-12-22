@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { language } from '@/i18n/language'
@@ -11,7 +11,15 @@ const friendsRemote = vi.hoisted(() => ({
   redeem: vi.fn(async (_request: { code: string; email: string; password: string; name: string }) => ({ ok: true }) as { ok: true } | { ok: false; problem: string }),
 }))
 const update = vi.hoisted(() => ({ state: { status: 'idle' } as unknown }))
-vi.mock('@/data/app-data', () => ({ auth, friendsRemote, useAppUpdate: () => update.state, updater: { check: vi.fn(), update: vi.fn(), allowInstall: vi.fn() } }))
+const copy = vi.hoisted(() => ({ open: vi.fn(async (_file: unknown) => ({ added: 2, updated: 0, skipped: 0 })), replaces: vi.fn(async (_file: unknown) => false) }))
+vi.mock('@/data/app-data', () => ({
+  auth,
+  friendsRemote,
+  openFromCopy: copy.open,
+  copyReplacesPhone: copy.replaces,
+  useAppUpdate: () => update.state,
+  updater: { check: vi.fn(), update: vi.fn(), allowInstall: vi.fn() },
+}))
 
 function renderLogin(entry = '/hyrja') {
   render(
@@ -105,6 +113,48 @@ describe('hyrja', () => {
     expect(password).toHaveAttribute('type', 'text')
     await userEvent.click(screen.getByRole('button', { name: 'Fshih fjalëkalimin' }))
     expect(password).toHaveAttribute('type', 'password')
+  })
+
+  // V166: kopja e hap app-in pa server.
+  const copyFile = (patch: Record<string, unknown> = {}) => {
+    const content = {
+      app: 'Vrull',
+      version: '0.1.0',
+      exported_at: '2026-12-21T18:42:00.000Z',
+      user_id: '11111111-1111-4111-8111-111111111111',
+      tables: { workout_sessions: [], body_measurements: [{ id: 'm1', date: '2026-12-21', weight_kg: 80 }] },
+      ...patch,
+    }
+    return new File([JSON.stringify(content)], 'vrull-kopja-2026-12-21.json', { type: 'application/json' })
+  }
+
+  it('"Rikthe nga një kopje": parapamja, shënimi dhe hapja me skedarin', async () => {
+    renderLogin()
+    expect(screen.getByRole('button', { name: 'Rikthe nga një kopje' })).toBeEnabled()
+    await userEvent.upload(screen.getByTestId('restore-input'), copyFile())
+    const sheet = await screen.findByRole('dialog', { name: 'Rikthe të dhënat' })
+    expect(sheet).toHaveTextContent('1 matje')
+    expect(sheet).toHaveTextContent('Vrull hapet me të dhënat e kopjes, pa pritur serverin.')
+    expect(sheet).not.toHaveTextContent('Asgjë nuk fshihet')
+    expect(copy.open).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Rikthe' }))
+    expect(copy.open).toHaveBeenCalledWith(expect.objectContaining({ user_id: '11111111-1111-4111-8111-111111111111' }))
+  })
+
+  it('kopja e një llogarie tjetër thotë para konfirmimit që të dhënat e telefonit fshihen', async () => {
+    copy.replaces.mockResolvedValueOnce(true)
+    renderLogin()
+    await userEvent.upload(screen.getByTestId('restore-input'), copyFile())
+    expect(await screen.findByRole('note')).toHaveTextContent('Kur hapet kjo kopje, ato fshihen nga telefoni')
+  })
+
+  it('një skedar i huaj ose pa llogari thuhet me fjalë, pa fletë', async () => {
+    renderLogin()
+    await userEvent.upload(screen.getByTestId('restore-input'), copyFile({ app: 'Tjetër' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ky skedar nuk vjen nga Vrull.')
+    await userEvent.upload(screen.getByTestId('restore-input'), copyFile({ user_id: null }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Kopja nuk thotë e cilës llogari është.'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('në anglisht: titulli, fushat dhe veprimi', () => {

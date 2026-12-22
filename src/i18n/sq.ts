@@ -190,7 +190,7 @@ export const base = {
   'settings.syncNow': 'Sinkronizo tani',
   'settings.export': 'Eksporto të dhënat',
   'settings.exporting': 'Po përgatitet',
-  'settings.exportHint': 'Kopja JSON përmban çdo tabelë, pa fotot. Ruaje diku jashtë telefonit.',
+  'settings.exportHint': 'Kopja JSON përmban çdo tabelë, pa fotot dhe videot. Ruaje diku jashtë telefonit.',
   'settings.exportFailed': 'Eksporti nuk u krye. Provo përsëri.',
   'settings.version': 'Versioni',
   'settings.appVersion': 'Vrull {version}',

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
+import { dayClosed } from '@/data/day-closed'
 import { currentFoodDate, logTemplateMeal, type MealSlot, type NutritionDay, nutritionDay } from '@/data/nutrition'
 import { copyYesterdayMeal, yesterdayMeal } from '@/data/quick-food'
 import { setMealSkipped } from '@/data/schedule-settings'
@@ -63,6 +64,7 @@ export function CloseDayPage() {
   // vonë sot (para gjumit) mbeten të hapura, si te rikujtuesi i mbrëmjes (V96b). Pa të tilla kthen mbrapa.
   const finish = () => {
     if (finishing) return
+    dayClosed()
     const nowMinutes = day.isToday ? minutesInFoodDay(store.now(), day.date) : Infinity
     const open = day.meals.filter((meal) => !closed(meal) && meal.minutes <= nowMinutes).map((meal) => meal.meal)
     if (open.length === 0) return void navigate(back)

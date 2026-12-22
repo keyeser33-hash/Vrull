@@ -9,11 +9,11 @@
 // Rrjedha: v1 me të dhënat e veta (seanca me një set, ushqimi, matja, fotoja) → përditësimi nga app-i te v2
 // ("Vrull u përditësua" shqip, pa gjuhë të dërguar) → v2 i gjen të dhënat → seanca: "Ruaj setin", pushimi me
 // ekran të kyçur, seti nga njoftimi (prekja e dyfishtë, ekrani i kyçur, procesi i vrarë), videot e formës,
-// muzika, mp3 (muzika ime), anglishtja, mbyllja → butoni mbrapa, tema → serveri i ndalur → instalim i ri: hyrja dhe hapat e parë me gjuhën →
+// muzika, mp3 (muzika ime), anglishtja, mbyllja → butoni mbrapa, tema → serveri i ndalur → kopja dhe rikthimi pa server → instalim i ri: hyrja dhe hapat e parë me gjuhën →
 // përditësimi v2 → v3 në anglisht → hapja pa internet.
 //
 // Pjesët: A–C (v1, përditësimi, v2 me të dhënat) janë baza; kur dështojnë, prova ndalet. Pjesët e tjera
-// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, serveri, instalimi) e shënojnë gabimin, e kthejnë app-in te
+// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, serveri, kopja, instalimi) e shënojnë gabimin, e kthejnë app-in te
 // Sot dhe vazhdojnë, që një nisje të tregojë të gjitha gabimet. SMOKE_SKIP=kamera,muzika i kapërcen
 // (docs/MESIMET.md: pas një dështimi përsërit vetëm pjesën që dështoi).
 import { execFileSync } from 'node:child_process'
@@ -1916,6 +1916,65 @@ try {
     await waitForText(page, 'I sinkronizuar')
     check('serveri: pas kthimit sinkronizimi vazhdon pa hyrje të re', (await page.evaluate('location.pathname')) === '/cilesimet')
     await goHome(page)
+  })
+
+  // E4. Kopja automatike (V165) dhe rikthimi nga hyrja (V166): skedari te Documents/Vrull shkruhet pa leje, mbetet pas çinstalimit
+  // dhe e hap një instalim të ri me serverin e ndalur. Zgjedhësi i skedarëve i Android-it nuk preket nga CDP: skedari i jepet fushës.
+  await section('kopja', 'Kopja te Documents dhe rikthimi nga hyrja pa server', async () => {
+    const FOLDER = '/sdcard/Documents/Vrull'
+    page?.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    page = await open()
+    await waitForPath(page, '/')
+    await page.evaluate(`location.assign('/cilesimet/llogaria')`)
+    await waitForHeading(page, 'Llogaria')
+    await clickButton(page, 'Ruaj një kopje tani')
+    await waitForText(page, 'U ruajt', 30_000)
+    screenshot('kopja-llogaria')
+    const copies = () => adb('shell', 'ls', FOLDER).split(/\s+/).filter((name) => /^vrull-kopja-\d{4}-\d{2}-\d{2}(-\d{4})?\.json$/.test(name)).sort()
+    const written = copies()
+    check('kopja: skedari i ditës është te Documents/Vrull', written.length > 0, written.join(', '))
+    const text = adb('shell', 'cat', `${FOLDER}/${written.at(-1)}`)
+    const copy = JSON.parse(text)
+    const sessions = copy.tables.workout_sessions.filter((row) => !row.deleted_at).length
+    check('kopja: ka llogarinë dhe stërvitjet', copy.user_id === USER_ID && sessions > 0, `${sessions} stërvitje, ${Math.round(text.length / 1024)} kB`)
+    page.close()
+
+    adb('uninstall', PKG)
+    check('kopja: mbetet pas çinstalimit', copies().length === written.length)
+    adb('install', apkV2)
+    adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
+    serverPaused = true
+    try {
+      page = await open()
+      await page.send('Page.reload')
+      const english = String(await page.evaluate('(navigator.languages[0] ?? navigator.language).toLowerCase()')).startsWith('en')
+      await waitForHeading(page, english ? 'Welcome' : 'Mirë se erdhe')
+      await waitFor(() => hasButton(page, english ? 'Restore from a copy' : 'Rikthe nga një kopje'), 'rikthimi te hyrja', 20_000)
+      await page.evaluate(`(() => {
+        const input = document.querySelector('[data-testid="restore-input"]')
+        const files = new DataTransfer()
+        files.items.add(new File([${JSON.stringify(text)}], 'kopja.json', { type: 'application/json' }))
+        input.files = files.files
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })()`)
+      await waitForText(page, english ? 'Restore data' : 'Rikthe të dhënat', 20_000)
+      screenshot('kopja-hyrja')
+      await clickButton(page, english ? 'Restore' : 'Rikthe')
+      await waitForPath(page, '/', 60_000)
+      await waitForText(page, 'Java 0')
+      const restored = (await readDb(page, ['workout_sessions'])).workout_sessions.filter((row) => !row.deleted_at).length
+      check('kopja: instalimi i ri hapet te Sot me stërvitjet e kopjes, pa server', restored === sessions, `${restored} nga ${sessions}`)
+      page.close()
+      adb('shell', 'am', 'force-stop', PKG)
+      page = await open()
+      await waitForPath(page, '/')
+      await waitForText(page, 'Java 0')
+      check('kopja: edhe rihapja pa server mbetet te Sot', true)
+      screenshot('kopja-sot')
+    } finally {
+      serverPaused = false
+    }
   })
 
   await section('instalimi', 'Instalim i ri, hapat e parë dhe përditësimi v2 → v3', async () => {
