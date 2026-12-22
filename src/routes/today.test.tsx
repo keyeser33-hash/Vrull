@@ -591,7 +591,9 @@ describe('Sot', () => {
     expect(screen.getByRole('link', { name: 'Zgjidh një program tjetër' })).toHaveAttribute('href', '/programet')
     act(() => language.set('en'))
     expect(screen.getByRole('heading', { level: 2, name: 'Programme complete' })).toBeInTheDocument()
-    expect(emberButtons().map((button) => button.textContent)).toEqual(['Restart from Phase 1'])
+    // Rezultati është veprimi kryesor (V185); rinisja pranë tij.
+    expect(emberButtons()).toEqual([])
+    expect(screen.getByRole('link', { name: 'Programme results' })).toHaveAttribute('href', '/programi/rezultati')
     act(() => language.set('sq'))
 
     await user.click(screen.getByRole('button', { name: 'Rinis nga Faza 1' }))

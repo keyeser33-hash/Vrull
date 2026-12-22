@@ -2,6 +2,7 @@ import { localDate } from '@/lib/calendar'
 import { groupsOf } from '@/program/exercise-catalog'
 import type { DayStatus } from '@/program/overview'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
+import { isTemplateId, type TemplateId } from '@/program/templates'
 import type { SessionPlan } from '@/program/types'
 import { targetSummary, type TargetSummary } from '@/progress/history'
 import { type MetricKey, movingAverage, type Point } from '@/progress/metrics'
@@ -12,6 +13,7 @@ import { forecastDates, isFinished, trainedOn } from './programme'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programView, type ProgramView, trainingHistory } from './training'
+import { recommendationFor } from './training-profile'
 
 // Harta e programit (V183), pasqyra e një faze (V184) dhe rezultati i programit (V185), SPEC §0.3aa, mbi bazën lokale.
 // Datat e shkuara vijnë nga seancat; ato që vijnë janë parashikim nga ditët e stërvitjes (Q3). Asgjë nuk ruhet.
@@ -43,7 +45,7 @@ export interface MapPhase {
   state: 'done' | 'current' | 'ahead'
   from: string | null
   to: string | null
-  /** Faza ka të paktën një stërvitje të bërë: pasqyra e saj ka çfarë të tregojë. */
+  /** Faza ka më shumë se një javë dhe të paktën një stërvitje të bërë: pasqyra e saj ka çfarë të tregojë. */
   hasReview: boolean
 }
 
@@ -121,7 +123,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
       state: own.every((week) => week.finished) ? 'done' : own.some((week) => week.current) ? 'current' : 'ahead',
       from: dates[0] ?? null,
       to: dates[dates.length - 1] ?? null,
-      hasReview: own.some((week) => week.days.some((day) => day.status === 'done')),
+      hasReview: own.length > 1 && own.some((week) => week.days.some((day) => day.status === 'done')),
     }
   })
   const counted = overview.weeks.filter((entry) => !isTechniqueBlock(entry.blockName))
@@ -177,10 +179,12 @@ export interface PhaseReview extends StageReview {
   name: string
   weeks: number
   body: BodyLine[]
-  /** Faza tjetër, me intervalet e javës së saj të parë dhe të kësaj; null te e fundit. */
-  next: { blockId: string; name: string; weeks: number; target: TargetSummary; before: TargetSummary } | null
+  /** Faza tjetër: intervalet e çdo jave dhe ushtrimet që kjo fazë nuk i ka; null te e fundit. */
+  next: { blockId: string; name: string; weeks: number; targets: TargetSummary[]; newExercises: string[] } | null
   /** Çdo stërvitje e fazës u bë ose u kapërcye. */
   finished: boolean
+  /** Faza mbaroi dhe tjetra nuk ka nisur ende: peshat e javës së saj të parë presin te "Peshat e javës". */
+  weightsReady: boolean
 }
 
 async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Promise<(StageReview & { body: BodyLine[] }) | null> {
@@ -209,18 +213,51 @@ export async function phaseReview(store: LocalStore, blockId: string): Promise<P
   const rows = (await store.where('workout_sessions', 'program_id', view.programId)).filter((row) => Number(row.run ?? 1) === view.pointer.run && String(row.block_id) === blockId)
   const stage = await stageOf(store, rows, weeks.reduce((total, week) => total + week.days.length, 0))
   if (!stage) return null
-  const target = (id: string) => weekTarget(weeks[0].days.map((day) => view.plan(id, 1, day.dayId)), view)
-  const after = view.overview.weeks[view.overview.weeks.indexOf(weeks[weeks.length - 1]) + 1]
+  const all = view.overview.weeks
+  const after = all[all.indexOf(weeks[weeks.length - 1]) + 1]
+  const nextWeeks = after ? all.filter((week) => week.blockId === after.blockId) : []
+  const plansOf = (week: (typeof all)[number]) => week.days.map((day) => view.plan(week.blockId, week.week, day.dayId))
+  const exercisesOf = (week: (typeof all)[number]) => new Set(plansOf(week).flatMap((plan) => plan.slots.map((slot) => slot.exerciseId)))
+  const mine = exercisesOf(weeks[0])
+  const finished = weeks.every((week) => week.days.every((day) => isFinished(day.status)))
   return {
     ...stage,
     blockId,
     name: weeks[0].blockName,
     weeks: weeks.length,
-    finished: weeks.every((week) => week.days.every((day) => isFinished(day.status))),
+    finished,
+    weightsReady: finished && nextWeeks.length > 0 && nextWeeks[0].days[0]?.status === 'next',
     next: after
-      ? { blockId: after.blockId, name: after.blockName, weeks: view.overview.weeks.filter((week) => week.blockId === after.blockId).length, target: target(after.blockId), before: target(blockId) }
+      ? {
+          blockId: after.blockId,
+          name: after.blockName,
+          weeks: nextWeeks.length,
+          targets: nextWeeks.map((week) => weekTarget(plansOf(week), view)),
+          newExercises: [...exercisesOf(after)].filter((id) => !mine.has(id)).flatMap((id) => view.exercises[id]?.name ?? []),
+        }
       : null,
   }
+}
+
+export interface ClosedStage {
+  /** Mbyllja e fazës, ose e gjithë programit. */
+  kind: 'phase' | 'programme'
+  blockId: string
+  name: string
+}
+
+/** Faza (ose programi) që mbylli kjo seancë, për ekranin e mbylljes; null kur seanca nuk është e fundit e saj. */
+export async function closedStage(store: LocalStore, sessionId: string): Promise<ClosedStage | null> {
+  const [view, session] = await Promise.all([programView(store), store.get('workout_sessions', sessionId)])
+  if (!view || !session || session.status !== 'completed' || session.program_id !== view.programId || Number(session.run ?? 1) !== view.pointer.run) return null
+  const blockId = String(session.block_id)
+  const weeks = view.overview.weeks.filter((week) => week.blockId === blockId)
+  if (weeks.length < 2 || !weeks.every((week) => week.days.every((day) => isFinished(day.status)))) return null
+  const later = (await store.where('workout_sessions', 'program_id', view.programId)).some(
+    (row) => row.status === 'completed' && Number(row.run ?? 1) === view.pointer.run && String(row.block_id) === blockId && String(row.ended_at ?? '') > String(session.ended_at ?? ''),
+  )
+  if (later) return null
+  return view.pointer.completed && blockId === view.overview.weeks.at(-1)?.blockId ? { kind: 'programme', blockId, name: view.programName } : { kind: 'phase', blockId, name: weeks[0].blockName }
 }
 
 export interface ProgrammeResult extends StageReview {
@@ -251,4 +288,13 @@ export async function programmeResult(store: LocalStore, run?: number): Promise<
     completed: (run ?? view.pointer.run) < view.pointer.run || view.pointer.completed,
     weeks: view.overview.weeks.filter((week) => !isTechniqueBlock(week.blockName)).length,
   }
+}
+
+/** Dy programet që i shkojnë përdoruesit pas këtij (V102), pa atë që sapo mbaroi; bosh pa profil stërvitjeje. */
+export async function nextProgrammes(store: LocalStore): Promise<TemplateId[]> {
+  const [recommendation, [settings]] = await Promise.all([recommendationFor(store), store.all('user_settings')])
+  if (!recommendation) return []
+  const program = settings?.active_program_id ? await store.get('programs', String(settings.active_program_id)) : undefined
+  const current = isTemplateId(program?.template) ? program.template : program?.source === 'shortcut_to_size' ? 'shortcut_to_size' : null
+  return [recommendation.id, ...recommendation.alternatives].filter((id) => id !== current).slice(0, 2)
 }

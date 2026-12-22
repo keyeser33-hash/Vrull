@@ -72,7 +72,12 @@ export function ProgramPage() {
       </header>
       <Blocks home={home} />
       {home.completed ? (
-        <p className="type-body text-muted-foreground">{t('programme.completedText')}</p>
+        <>
+          <p className="type-body text-muted-foreground">{t('programme.completedText')}</p>
+          <Link to="/programi/rezultati" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'w-full')}>
+            {t('stage.result')}
+          </Link>
+        </>
       ) : (
         <WeekDays home={home} now={now} />
       )}
@@ -107,12 +112,20 @@ function Blocks({ home }: { home: ActiveProgramHome }) {
     home.completed ? null : t('programme.now', { label }),
   ]
   return (
-    <section aria-label={t('programme.blocks')} className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-lg px-3.5 py-3')}>
-      <div className="flex items-baseline justify-between gap-2">
+    <section aria-label={t('programme.blocks')} className={cn(surfaceClass, 'relative flex flex-col gap-2.5 rounded-lg px-3.5 py-3')}>
+      <div className="flex items-center justify-between gap-2">
         <span className="type-title font-extrabold">{label}</span>
-        <span className="type-caption whitespace-nowrap text-muted-foreground tabular-nums">
-          {home.weekNumber === 0 ? t('programme.techniqueThen', { total: home.totalWeeks }) : t('programme.weekOf', { current: home.weekNumber, total: home.totalWeeks })}
-        </span>
+        {/* Gjithë karta hap hartën e programit (V183). */}
+        <Link
+          to="/programi/harta"
+          aria-label={t('stage.map.open')}
+          className="flex shrink-0 items-center gap-1 outline-none after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foreground"
+        >
+          <span className="type-caption whitespace-nowrap text-muted-foreground tabular-nums">
+            {home.weekNumber === 0 ? t('programme.techniqueThen', { total: home.totalWeeks }) : t('programme.weekOf', { current: home.weekNumber, total: home.totalWeeks })}
+          </span>
+          <Icon name="hap" size={18} className="text-muted-foreground" />
+        </Link>
       </div>
       <div
         role="img"

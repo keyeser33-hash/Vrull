@@ -1,7 +1,8 @@
 import { sampleWeek, TODAY, type TestClock } from '@/routes/programme-test-setup'
 import { createDatabase } from './db'
-import { phaseReview, programmeMap, programmeResult } from './programme-map'
+import { closedStage, nextProgrammes, phaseReview, programmeMap, programmeResult } from './programme-map'
 import { createLocalStore, type LocalStore } from './store'
+import { saveSex, saveTrainingProfile } from './training-profile'
 import { activeProgram, finishWorkout, restartProgram, saveSet, skipWorkout, startWorkout, trainingSnapshot } from './training'
 
 // Harta e programit (V183), pasqyra e fazës (V184) dhe rezultati (V185) mbi bazën: Shortcut to Size.
@@ -19,6 +20,7 @@ async function train(weightKg: number, reps: number) {
   const [slot] = (await trainingSnapshot(store))!.plan.slots
   await saveSet(store, { sessionId, slot, setNumber: 1, weightKg, reps, rir: null })
   await finishWorkout(store, sessionId)
+  return sessionId
 }
 
 describe('programmeMap', () => {
@@ -32,7 +34,8 @@ describe('programmeMap', () => {
     ])
     expect([map.weekNumber, map.totalWeeks, map.completed, map.pastRuns]).toEqual([2, 12, false, []])
     const [technique, first] = map.phases
-    expect([technique.from, technique.hasReview]).toEqual(['2026-10-25', true])
+    // Një javë e vetme nuk ka me çfarë të krahasohet.
+    expect([technique.from, technique.hasReview, first.hasReview]).toEqual(['2026-10-25', false, true])
     const [one, two, three] = first.weeks
     expect(one).toMatchObject({ finished: true, current: false, from: '2026-11-01' })
     // Stërvitja e kapërcyer nuk ka datë; ajo e bërë ka datën e seancës.
@@ -62,8 +65,11 @@ describe('phaseReview', () => {
     expect(review).toMatchObject({ name: 'Faza 1', done: 2, planned: 16, weeks: 4, finished: false, first: '2026-11-01', last: '2026-11-08' })
     expect(review.stronger.map((lift) => lift.name)).toEqual(['Bench Press'])
     expect(review.next).toMatchObject({ name: 'Faza 2', weeks: 4 })
-    expect(review.next!.target.main).not.toBeNull()
-    expect(review.next!.before.main).toEqual({ min: 12, max: 15 })
+    expect(review.next!.targets.map((target) => target.main?.min)).toEqual([12, 9, 6, 3])
+    // Vetëm ushtrimet që faza e tanishme nuk i ka.
+    expect(review.next!.newExercises).toContain('Incline Dumbbell Press')
+    expect(review.next!.newExercises).not.toContain('Bench Press')
+    expect(review.weightsReady).toBe(false)
   })
 
   it('një fazë e pabërë ose që nuk është në program nuk ka pasqyrë', async () => {
@@ -73,18 +79,53 @@ describe('phaseReview', () => {
   })
 })
 
+describe('closedStage', () => {
+  it('vetëm stërvitja që mbylli fazën e di; pastaj peshat e fazës tjetër janë gati', async () => {
+    const phase = (await programmeMap(store, TODAY))!.phases[1]
+    const middle = await train(66, 11)
+    expect(await closedStage(store, middle)).toBeNull()
+    for (let index = 0; index < 10; index++) await skipWorkout(store)
+    clock.date = new Date(2026, 10, 28, 18, 0)
+    const last = await train(80, 5)
+    expect(await closedStage(store, last)).toEqual({ kind: 'phase', blockId: phase.blockId, name: 'Faza 1' })
+    expect(await closedStage(store, middle)).toBeNull()
+    expect(await closedStage(store, 'mungon')).toBeNull()
+    expect(await phaseReview(store, phase.blockId)).toMatchObject({ finished: true, weightsReady: true, done: 3 })
+    // Java e parë e fazës tjetër nis: peshat e saj janë zgjedhur.
+    await train(66, 12)
+    expect((await phaseReview(store, phase.blockId))!.weightsReady).toBe(false)
+  })
+})
+
+describe('nextProgrammes', () => {
+  it('rekomandimi dhe alternativa e parë, pa programin që sapo mbaroi; pa profil asnjë', async () => {
+    expect(await nextProgrammes(store)).toEqual([])
+    await saveTrainingProfile(store, { level: 'intermediate', goal: 'mass', place: 'gym' })
+    await saveSex(store, 'male')
+    const ids = await nextProgrammes(store)
+    expect(ids).toHaveLength(2)
+    expect(ids).not.toContain('shortcut_to_size')
+  })
+})
+
 describe('programmeResult', () => {
   it('në fund: e gjithë xhiroja, me matjet në nisje dhe në fund; pas rinisjes mbetet te xhiroja e parë', async () => {
     await store.put('body_measurements', { date: '2026-10-26', weight_kg: 80, arm_left_cm: 36, arm_right_cm: 37 })
     let week = 0
+    let last = ''
+    const sessions: string[] = []
     while (!(await activeProgram(store))!.pointer.completed) {
       clock.date = new Date(2026, 10, 8 + 7 * week++, 18, 0)
-      await train(60 + week, 10)
       for (let day = 0; day < 3; day++) await skipWorkout(store)
+      last = await train(60 + week, 10)
+      sessions.push(last)
     }
     await store.put('body_measurements', { date: '2027-01-17', weight_kg: 82.4, arm_left_cm: 37, arm_right_cm: 38 })
     const map = (await programmeMap(store, clock.date))!
     expect(map).toMatchObject({ completed: true, endsOn: '2027-01-17' })
+    expect(await closedStage(store, last)).toEqual({ kind: 'programme', blockId: map.phases[3].blockId, name: 'Shortcut to Size' })
+    // Faza e parë mbetet fazë edhe pasi programi mbaroi.
+    expect(await closedStage(store, sessions[2])).toMatchObject({ kind: 'phase', name: 'Faza 1' })
     const result = (await programmeResult(store))!
     expect(result).toMatchObject({ run: 1, completed: true, weeks: 12, done: 13, planned: 52 })
     expect(result.body).toEqual([

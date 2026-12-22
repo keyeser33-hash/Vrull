@@ -551,7 +551,7 @@ function SkipWorkout() {
   )
 }
 
-/** Pas stërvitjes së fundit (SPEC §4): rinis nga Faza 1, ose zgjidh një program tjetër. */
+/** Pas stërvitjes së fundit (SPEC §4, V185): rezultati i programit, rinisja nga Faza 1, ose një program tjetër. */
 function ProgrammeCompleted({ snapshot }: { snapshot: TrainingSnapshot }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
@@ -564,8 +564,12 @@ function ProgrammeCompleted({ snapshot }: { snapshot: TrainingSnapshot }) {
         {t('today.completedTitle')}
       </h2>
       <p className="type-body-l text-foreground">{t('today.completedText', { block })}</p>
+      {/* Fillimisht çfarë ndryshoi (V185), pastaj çfarë vjen. */}
+      <Link to="/programi/rezultati" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'w-full')}>
+        {t('stage.result')}
+      </Link>
       <Button
-        variant="primary"
+        variant="outline"
         size="lg"
         className="w-full"
         disabled={busy}

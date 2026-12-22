@@ -11,6 +11,7 @@ import { loadLevel, WEEKLY_TARGET } from '@/body/body-map'
 import { type AchievementKey, sessionAchievements, type SessionAchievements } from '@/data/achievements'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type CoachNote, sessionCoachNote } from '@/data/coach-note'
+import { type ClosedStage, closedStage } from '@/data/programme-map'
 import { type CloseWeek, sessionCloseWeek } from '@/data/session-close'
 import { sessionSummary, type SessionSummary } from '@/data/training'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
@@ -54,6 +55,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const week = useLocalQuery(() => sessionCloseWeek(store, summary.id), [summary.id])
   const achievements = useLocalQuery(() => sessionAchievements(store, summary.id), [summary.id])
   const coach = useLocalQuery(() => sessionCoachNote(store, summary.id), [summary.id])
+  const stage = useLocalQuery(() => closedStage(store, summary.id), [summary.id])
   const medal = closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary), day: String(summary.dayNumber) })
@@ -117,6 +119,9 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           </div>
           {summary.load ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
 
+          {/* Stërvitja që mbylli fazën ose programin (V184): pasqyra e saj, një herë, këtu. */}
+          {stage ? <StageClosed stage={stage} /> : null}
+
           {coach ? <CoachNoteCard note={coach} /> : null}
 
           <HeartSummaryLine sessionId={summary.id} />
@@ -157,6 +162,24 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
         </div>
       </div>
     </div>
+  )
+}
+
+function StageClosed({ stage }: { stage: ClosedStage }) {
+  const { t } = useI18n()
+  const programme = stage.kind === 'programme'
+  return (
+    <Link
+      to={programme ? '/programi/rezultati' : `/programi/faza/${stage.blockId}`}
+      className={cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-lg px-3.5 py-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
+    >
+      <Icon name="rritje" size={24} className="shrink-0 text-ember-text" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="type-body-strong">{programme ? t('stage.close.programme') : t('stage.close.phase', { phase: programBlockName(t, stage.name) })}</span>
+        <span className="type-caption text-muted-foreground">{t(programme ? 'stage.resultText' : 'stage.reviewText')}</span>
+      </span>
+      <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
+    </Link>
   )
 }
 

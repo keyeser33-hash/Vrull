@@ -54,6 +54,7 @@ import * as copy from './areas/copy'
 import * as phase from './areas/phase'
 import * as later from './areas/later'
 import * as adapt from './areas/adapt'
+import * as stage from './areas/stage'
 import * as note from './areas/note'
 import * as ownmeals from './areas/ownmeals'
 import * as server from './areas/server'
@@ -387,6 +388,7 @@ export const en: Translation = {
   ...phase.en,
   ...later.en,
   ...adapt.en,
+  ...stage.en,
   ...note.en,
   ...ownmeals.en,
   ...server.en,
