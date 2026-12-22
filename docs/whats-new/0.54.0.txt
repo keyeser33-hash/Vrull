@@ -1,0 +1,5 @@
+Vrull hapet gjithmonë me të dhënat e telefonit, edhe kur serveri nuk përgjigjet
+Përditësimet vijnë tani drejtpërdrejt nga GitHub, pa pritur serverin
+Kopje automatike çdo ditë te Documents › Vrull, dhe rikthim nga faqja e hyrjes
+Ushqimi i shtuar te një ditë e kaluar ruhet te ajo ditë
+"Rinis programin" nis nga faza e parë e vërtetë
