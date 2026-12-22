@@ -310,7 +310,7 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQ
 | W21-C | Shtrirja: lista, fotot, numërimi, shënimi | V191 | `program/stretches.ts`, `data/stretching.ts`, `routes/stretching.tsx`, `routes/session-summary.tsx`, `routes/program.tsx`, `tools/exercise-library/photos.mjs`, zona `stretch` (+ provat) | Ndërtuar |
 | W21-D | Risitë e versioneve të kapërcyera | V194 | `update/github-releases.ts`, `update/updater.ts`, `routes/app-update.tsx` (+ provat) | Ndërtuar |
 
-**Rishikimi (22.12.2026):** tre lexues me nga një validues: 2 P2 dhe 9 P3, pastaj dy lexues mbi ndreqjet dhe V194: 4 P2 dhe 3 P3; të gjitha të ndrequra me provë. Më të rëndësishmet: "Fillo stërvitjen" i hapte seancën e djeshme kujt e kishte lënë hapur; "Shëno peshën" të nesërmen ruante te dita e djeshme; një stërvitje e mbyllur në telefonin tjetër mund të kalonte te dita e sotme; një përgjigje e ngadaltë e GitHub-it mund të humbte vetë versionin e ri. Mbetet: në anglisht shënimet e versioneve dalin shqip, si më parë.
+**Rishikimi (22.12.2026):** tre lexues me nga një validues: 2 P2 dhe 9 P3, pastaj tre lexues mbi ndreqjet dhe V194: 6 P2 dhe 4 P3; të gjitha të ndrequra me provë. Më të rëndësishmet: "Fillo stërvitjen" i hapte seancën e djeshme kujt e kishte lënë hapur; "Shëno peshën" të nesërmen ruante te dita e djeshme; një stërvitje e mbyllur në telefonin tjetër mund të kalonte te dita e sotme; një përgjigje e ngadaltë e GitHub-it mund të humbte vetë versionin e ri. Mbetet: në anglisht shënimet e versioneve dalin shqip, si më parë.
 
 ## Vala 20 · Synimet me datë dhe ngecja (V186–V190)
 

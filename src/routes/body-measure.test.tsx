@@ -113,24 +113,40 @@ describe('Shto matjen', () => {
     }
   })
 
-  it('faqja e mbetur hapur gjatë natës me një vlerë të shkruar: vlera dhe data e saj mbeten (V193)', async () => {
+  it('faqja e mbetur hapur gjatë natës me vlera të paruajtura: kalojnë te dita e re, dhe një datë tjetër nis e pastër (V193)', async () => {
     const user = userEvent.setup()
     const visibility = vi.spyOn(document, 'visibilityState', 'get')
     const show = (state: DocumentVisibilityState) => {
       visibility.mockReturnValue(state)
       act(() => void document.dispatchEvent(new Event('visibilitychange')))
     }
+    const retype = async (label: string, value: string) => {
+      await user.clear(await screen.findByLabelText(label))
+      await user.type(screen.getByLabelText(label), value)
+    }
     try {
       vi.setSystemTime(new Date('2026-11-09T23:55:00'))
-      await renderAt()
-      await user.clear(await screen.findByLabelText('Pesha e trupit'))
-      await user.type(screen.getByLabelText('Pesha e trupit'), '81,3')
+      const router = await renderAt()
+      await retype('Pesha e trupit', '81,3')
+      await user.click(screen.getByRole('button', { name: /^Më shumë matje/ }))
+      await retype('Qafa', '38')
       show('hidden')
       vi.setSystemTime(new Date('2026-11-10T00:05:00'))
       show('visible')
-      expect(await screen.findByText('e hënë 9 nëntor 2026')).toBeInTheDocument()
+      expect(await screen.findByText('Sot, e martë 10 nëntor 2026')).toBeInTheDocument()
       expect(screen.getByLabelText('Pesha e trupit')).toHaveValue('81,3')
-      expect(screen.getByLabelText('Data')).toHaveValue('2026-11-09')
+      expect(screen.getByLabelText('Qafa')).toHaveValue('38')
+      expect(screen.getByLabelText('Beli')).toHaveValue('83,7')
+
+      // Një ditë tjetër nga zgjedhësi nis me vlerat e saj; çfarë shkruhet atje nuk kalon te sot, edhe kur shkurtorja e hap prapë faqen.
+      fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-11-07' } })
+      expect(await screen.findByText('e shtunë 7 nëntor 2026')).toBeInTheDocument()
+      expect(screen.getByLabelText('Pesha e trupit')).toHaveValue('80,0')
+      await retype('Pesha e trupit', '70')
+      await act(() => router.navigate('/progresi/matja'))
+      expect(await screen.findByText('Sot, e martë 10 nëntor 2026')).toBeInTheDocument()
+      expect(screen.getByLabelText('Pesha e trupit')).not.toHaveValue('70')
+      expect(screen.getByLabelText('Pesha e trupit')).not.toHaveValue('81,3')
     } finally {
       visibility.mockRestore()
       vi.setSystemTime(new Date('2026-11-08T08:00:00'))
