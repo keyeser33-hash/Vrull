@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shkurtorja "Shto ushqim" (V193) për Android 7.1, pa ikona adaptive: i njëjti simbol mbi një rreth prushi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@color/ic_launcher_background"
+        android:pathData="M2,24a22,22 0,1 0,44 0a22,22 0,1 0,-44 0z" />
+    <group
+        android:translateX="12"
+        android:translateY="12">
+        <path
+            android:pathData="M2.5,13.5a5.5,5.5 0,1 0,11 0a5.5,5.5 0,1 0,-11 0zM18.5,4v16M15.5,4v4a3,3 0,0 0,6 0V4"
+            android:strokeColor="@color/ic_launcher_line"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

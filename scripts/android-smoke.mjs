@@ -13,9 +13,9 @@
 // përditësimi v2 → v3 në anglisht → hapja pa internet.
 //
 // Pjesët: A–C (v1, përditësimi, v2 me të dhënat) janë baza; kur dështojnë, prova ndalet. Pjesët e tjera
-// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, navigimi, serveri, kopja, instalimi) e shënojnë gabimin, e kthejnë app-in te
-// Sot dhe vazhdojnë, që një nisje të tregojë të gjitha gabimet. SMOKE_SKIP=kamera,muzika i kapërcen
-// (docs/MESIMET.md: pas një dështimi përsërit vetëm pjesën që dështoi).
+// (njoftimi, kamera, muzika, mp3, anglishtja, mbyllja, rikujtuesit, navigimi, widget, shkurtoret, kutia, serveri, kopja,
+// instalimi) e shënojnë gabimin, e kthejnë app-in te Sot dhe vazhdojnë, që një nisje të tregojë të gjitha gabimet.
+// SMOKE_SKIP=kamera,muzika i kapërcen (docs/MESIMET.md: pas një dështimi përsërit vetëm pjesën që dështoi).
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -489,6 +489,32 @@ function widgetPrefs() {
     }
   }
   return { queue: value('queue') ?? [], snapshot: value('snapshot') }
+}
+
+/** Shkurtoret e ikonës (V193, res/xml/shortcuts.xml). */
+const SHORTCUTS = ['start', 'food', 'weigh', 'photo']
+
+/**
+ * Id-të e shkurtoreve që sistemi lexoi nga APK-ja. Forma e `dumpsys shortcut` ndryshon mes versioneve (një rresht ose disa,
+ * `id=start` ose `mId=start`), ndaj çdo bllok "ShortcutInfo {…}" lexohet më vete dhe merret kur përmend paketën tonë.
+ */
+function shortcutIds() {
+  return shell('dumpsys shortcut')
+    .split(/ShortcutInfo\s*\{/)
+    .slice(1)
+    // Pas shkurtores së fundit të një pakete vjen kreu i paketës tjetër.
+    .map((block) => block.split(/\n\s*Package:/)[0])
+    .filter((block) => block.includes(PKG))
+    .map((block) => block.match(/\bm?id\s*[=:]\s*"?([\w-]+)/i)?.[1])
+    .filter(Boolean)
+}
+
+/**
+ * Prekja e një shkurtoreje: launcher-i e nis gjithnjë me NEW_TASK | CLEAR_TASK (0x10008000), që e mbyll çdo aktivitet të
+ * detyrës. Pa këta flamurë `am start` do të kalonte edhe me një shkurtore të gabuar drejt te MainActivity.
+ */
+function tapShortcut(action) {
+  adb('shell', 'am', 'start', '-f', '0x10008000', '-n', `${PKG}/.ShortcutActivity`, '-a', 'android.intent.action.VIEW', '--es', 'vrull.shortcut', action)
 }
 
 /** SharedPreferences "vrull_reminders" e rikujtuesve të zgjuar (ReminderNotifier.java). */
@@ -1913,6 +1939,70 @@ try {
     await waitForPath(page, '/', 20_000)
     check('widget-i: "Hap" çon te Sot', true)
     screenshot('widget-sot')
+  })
+
+  // E2b. Shkurtoret e ikonës (V193): sistemi i lexon të katërta nga APK-ja; secila e gjen app-in siç ishte (një shenjë te
+  // `window` mbetet, pra WebView-ja nuk u rikrijua) dhe hap vendin e vet; me app-in e mbyllur e nis; e njëjta prekje nuk
+  // zbatohet dy herë kur sistemi e rikthen intent-in e nisjes. "Fillo stërvitjen" provohet te Vitest dhe në telefon: këtu do
+  // të linte një seancë të hapur për pjesët që vijnë. Menyja e launcher-it: docs/PROVA-NE-TELEFON.md.
+  await section('shkurtoret', 'Shkurtoret e ikonës, me app-in e hapur dhe të mbyllur', async () => {
+    let ids = []
+    const listed = await waitFor(() => {
+      ids = shortcutIds()
+      return SHORTCUTS.every((id) => ids.includes(id))
+    }, 'katër shkurtoret te dumpsys shortcut', 30_000).catch(() => false)
+    if (!listed) writeFileSync(join(outDir, 'shkurtoret.txt'), shell('dumpsys shortcut'))
+    check('shkurtoret: sistemi i lexon të katërta nga APK-ja', listed, ids.join(', ') || 'asnjë; shih shkurtoret.txt')
+    // Kamera e fotove (V192) e kërkon lejen kur hapet; këtu provohet vetëm rruga, ndaj leja jepet para.
+    adb('shell', 'pm', 'grant', PKG, 'android.permission.CAMERA')
+    page?.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    page = await open()
+    await waitForPath(page, '/')
+    await click(page, 'a[href="/progresi"]')
+    await waitForPath(page, '/progresi')
+    await page.evaluate(`window.__shkurtorja = 'e njëjta faqe'`)
+    const samePage = async () => (await page.evaluate('window.__shkurtorja')) === 'e njëjta faqe'
+    // Si nga launcher-i: app-i është në sfond kur preket ikona.
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    await waitFor(() => !isForeground(), 'app-i në sfond para shkurtores', 15_000)
+    tapShortcut('weigh')
+    await waitForPath(page, '/progresi/matja', 20_000)
+    await waitFor(() => isForeground(), 'app-i përpara pas shkurtores', 15_000)
+    check('shkurtoret: "Shëno peshën" hap matjen pa e rikrijuar faqen', await samePage())
+    screenshot('shkurtorja-pesha')
+    // E njëjta shkurtore dy herë: një hyrje në histori, dhe mbrapa kthen aty ku ishte përdoruesi.
+    tapShortcut('weigh')
+    await sleep(2500)
+    await pressBack()
+    await waitForPath(page, '/progresi', 15_000)
+    check('shkurtoret: mbrapa kthen te faqja e mëparshme, pa hyrje të dyfishtë', await samePage())
+    tapShortcut('photo')
+    await waitForPath(page, '/progresi/fotot', 20_000)
+    check('shkurtoret: "Foto progresi" hap fotot pa e rikrijuar faqen', await samePage(), await page.evaluate('location.search'))
+    screenshot('shkurtorja-foto')
+    tapShortcut('food')
+    const food = await waitFor(async () => {
+      const path = await page.evaluate('location.pathname')
+      return path.startsWith('/ushqimi') ? path : null
+    }, 'Shto ushqim nga shkurtorja', 20_000)
+    check('shkurtoret: "Shto ushqim" hap vaktin e çastit pa e rikrijuar faqen', /^\/ushqimi\/shto\/\w+$/.test(food) && (await samePage()), food)
+    screenshot('shkurtorja-ushqimi')
+    // App-i i mbyllur: shkurtorja e nis dhe hap të njëjtin vend.
+    page.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    await waitFor(() => pidOf() === '', 'app-i i mbyllur', 10_000)
+    tapShortcut('weigh')
+    page = await connect()
+    await waitForPath(page, '/progresi/matja')
+    check('shkurtoret: nga app-i i mbyllur hapet matja', true)
+    // Procesi i vrarë në sfond: aktiviteti rikthehet me intent-in e shkurtores që e nisi. Prekja vlen një herë.
+    page.close()
+    await killInBackground()
+    page = await open()
+    await sleep(4000)
+    const reopened = await page.evaluate('location.pathname')
+    check('shkurtoret: kthimi pas një procesi të vrarë nuk e hap shkurtoren përsëri', reopened === '/', reopened)
   })
 
   // ==== F. Instalim i ri (një mik): hyrja në gjuhën e telefonit, hapat e parë me gjuhën ====

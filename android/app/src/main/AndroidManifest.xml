@@ -26,8 +26,20 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Shkurtoret e ikonës (V193): lexohen te aktiviteti i launcher-it. -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
         </activity>
+
+        <!-- Hapi pa pamje mes një shkurtoreje dhe MainActivity (V193): `taskAffinity=""` e mban në detyrën e vet, që
+             Android-i të mos e mbyllë faqen e hapur të app-it. Pranon vetëm katër veprimet e veta. -->
+        <activity
+            android:name=".ShortcutActivity"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:exported="true" />
 
         <!-- Health Connect (V125): arsyeja e lejeve hap app-in te Cilësimet › Privatësia (HealthConnectPlugin,
              ngjarja "rationale"). Deri në Android 13: lidhja e privatësisë te dialogu i lejeve. -->

@@ -1,7 +1,7 @@
 import { type PluginListenerHandle, registerPlugin } from '@capacitor/core'
-import type { HomeWidgetPort } from '@/widget/widget-sync'
+import type { HomeWidgetPort, OpenAction } from '@/widget/widget-sync'
 import type { WidgetTap } from '@/widget/widget-data'
-import type { WidgetAction, WidgetSnapshot } from '@/widget/widget-state'
+import type { WidgetSnapshot } from '@/widget/widget-state'
 
 // Plugin-i lokal i widget-it "Vrull sot" (V155): android/app/src/main/java/al/traininghub/app/HomeWidgetPlugin.java.
 // Telefoni ruan pamjen dhe radhën e gotave te SharedPreferences ("vrull_widget"), që widget-i të vizatohet dhe "+250 ml"
@@ -11,8 +11,8 @@ interface HomeWidgetPlugin {
   /** Ruan pamjen, heq nga radha gotat e zbatuara dhe vizaton çdo widget, në një hap. */
   update(options: { snapshot: WidgetSnapshot; ack: string[] }): Promise<void>
   pending(): Promise<{ taps: WidgetTap[] }>
-  /** Butoni kryesor i prekur ("start", "resume", "open"), një herë; null kur s'ka. */
-  consumeOpen(): Promise<{ action: WidgetAction | null }>
+  /** Butoni i widget-it ("start", "resume", "open") ose shkurtorja (V193) që u prek, një herë; null kur s'ka. */
+  consumeOpen(): Promise<{ action: OpenAction | null }>
   addListener(event: 'action' | 'open', listener: () => void): Promise<PluginListenerHandle>
 }
 

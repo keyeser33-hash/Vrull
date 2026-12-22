@@ -46,7 +46,7 @@ final class ReminderNotifier {
     static final String EXTRA_ACTION = "action";
     static final String EXTRA_TARGET = "target";
     static final String EXTRA_KEY = "vrull.key";
-    /** Kur u ndërtua njoftimi: dallon një prekje të re nga intent-i i vjetër që sistemi e jep sërish. */
+    /** Kur u ndërtua njoftimi (ose u prek shkurtorja, V193): dallon një prekje të re nga intent-i i vjetër që sistemi e jep sërish. */
     static final String EXTRA_STAMP = "vrull.stamp";
     /** Njoftimi "u regjistrua": nuk e heq plani i ri, që "Kthe mbrapsht" të mbetet deri në skadim. */
     static final String EXTRA_DONE = "vrull.done";
@@ -318,7 +318,8 @@ final class ReminderNotifier {
     /**
      * E merr prekjen një herë. Kur Android-i e vret procesin në sfond, aktiviteti rikthehet me intent-in e nisjes
      * së tij: pa këtë, dreka e djeshme do të hapej sërish (V176a). Mbahen vulat e fundit, jo vetëm një: nisja mund të jetë
-     * nga njoftimi i drekës edhe kur më pas u prek uji. Pa vulë (njoftim i një versioni më të vjetër) kalon.
+     * nga njoftimi i drekës edhe kur më pas u prek uji. Pa vulë (njoftim i një versioni më të vjetër, widget-i) kalon.
+     * E njëjta listë mban edhe vulat e shkurtoreve (HomeWidgetPlugin, V193): ato janë në ms, të njoftimeve në ms × 1000.
      */
     static boolean takeOpen(Context context, long stamp) {
         if (stamp <= 0) return true;

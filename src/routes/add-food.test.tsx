@@ -796,6 +796,16 @@ describe('Shto ushqim', () => {
     })
   })
 
+  it('një vakt tjetër te adresa hapet nga e para, edhe kur faqja ishte e hapur (shkurtorja "Shto ushqim", V193)', async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage('/ushqimi/shto/lunch')
+    expect(await screen.findByRole('button', { name: /^Te Dreka · / })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Kërko ushqimin'), 'oriz')
+    await act(() => router.navigate('/ushqimi/shto/dinner'))
+    expect(await screen.findByRole('button', { name: /^Te Darka · / })).toBeInTheDocument()
+    expect(screen.getByLabelText('Kërko ushqimin')).toHaveValue('')
+  })
+
   it('"Vaktet e mia" te kërkimi: "+" i shton të gjitha, emri hap fletën, heqja ka "Zhbëj" (V178)', async () => {
     const user = userEvent.setup()
     await seed()

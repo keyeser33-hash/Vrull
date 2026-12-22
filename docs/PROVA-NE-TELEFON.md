@@ -105,3 +105,7 @@ Emulatori provon nisjen me sesion të skaduar dhe server të ndalur; këtu shihe
 - [ ] Pas "Mbyll stërvitjen" ose "Mbyll ditën": te app-i i skedarëve, Documents › Vrull ka `vrull-kopja-<data>-<ora>.json`; Cilësimet › Llogaria tregon "Kopja e fundit".
 - [ ] Ushqimi › dje › një vakt › "Shto": faqja thotë ditën, dhe ushqimi del te dje, jo te sot.
 - [ ] Cilësimet › Versioni › "Kontrollo tani" thotë "i fundit" pa pasur nevojë për Supabase.
+
+## 12. Shkurtoret te ikona (0.60.0, 1 min)
+
+- [ ] Mbaj shtypur ikonën e Vrullit: dalin Fillo stërvitjen, Shto ushqim, Shëno peshën dhe Foto progresi, me ikonat e tyre. Me një stërvitje të hapur, dil me Home dhe prek "Shëno peshën": hapet matja, dhe butoni mbrapa kthen te seanca, te i njëjti set.

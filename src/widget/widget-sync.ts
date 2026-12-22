@@ -8,12 +8,18 @@ import { setupSnapshot, type WidgetAction, type WidgetSnapshot } from './widget-
 // i jep telefonit pamjen e re dhe id-të e zbatuara në një hap, që widget-i të mos i numërojë dy herë (pamja i ka
 // tashmë te uji i ditës) dhe të mos i humbasë (radha i mban deri te ky hap).
 
+/** Shkurtoret e ikonës (V193): id-të te `res/xml/shortcuts.xml`; `ShortcutActivity.java` pranon vetëm këto. */
+export const SHORTCUT_ACTIONS = ['start', 'food', 'weigh', 'photo'] as const
+/** Prekjet jashtë app-it që e hapin: butoni i widget-it dhe shkurtoret. */
+export type OpenAction = WidgetAction | (typeof SHORTCUT_ACTIONS)[number]
+
 export interface HomeWidgetPort {
   update(snapshot: WidgetSnapshot, ack: string[]): Promise<void>
   pending(): Promise<WidgetTap[]>
   /** Një "+250 ml" ndërsa app-i jeton. */
   onTap(listener: () => void): () => void
-  consumeOpen(): Promise<WidgetAction | null>
+  /** Prekja që hapi app-in (widget-i ose një shkurtore e ikonës), një herë; null kur s'ka. */
+  consumeOpen(): Promise<OpenAction | null>
   onOpen(listener: () => void): () => void
 }
 
@@ -50,18 +56,48 @@ export interface OpenDeps {
   /** Fleta "Njoftimi i pushimit" duhet të dalë para lejes: nisja bëhet nga Sot. */
   needsRestChoice(): Promise<boolean>
   start(): Promise<void>
+  /** "Shto ushqim" te vakti i çastit (`addFoodNowPath`). */
+  addFood(): Promise<string>
 }
 
 /**
- * Ku hap app-in butoni kryesor i widget-it: "Vazhdo" te seanca; "Fillo" e nis stërvitjen si butoni i Sot dhe hap
- * seancën, përveç herës së parë, kur fleta e njoftimeve del te Sot; "Hap" (dhe një "Fillo" i vjetëruar, p.sh. pasi
- * stërvitja u mbyll nga telefoni tjetër) hap Sot.
+ * Ku hap app-in një prekje e widget-it ose e shkurtores. "Vazhdo" te seanca; "Fillo" e nis stërvitjen si butoni i Sot
+ * dhe hap seancën, përveç herës së parë, kur fleta e njoftimeve del te Sot; "Hap" (dhe një "Fillo" i vjetëruar, p.sh.
+ * pasi stërvitja u mbyll nga telefoni tjetër) hap Sot. "Shto ushqim", "Shëno peshën" dhe "Foto progresi" (V193) hapin
+ * vendin e tyre dhe nuk e prekin seancën. Një veprim i panjohur hap Sot: MainActivity pranon intent-e nga çdo app.
  */
-export async function openRoute(action: WidgetAction, deps: OpenDeps): Promise<string> {
-  if (action === 'open') return '/'
-  if (await deps.openSession()) return '/seanca'
-  if (action === 'resume' || !(await deps.canStart())) return '/'
-  if (await deps.needsRestChoice()) return '/'
-  await deps.start()
-  return '/seanca'
+export async function openRoute(action: OpenAction, deps: OpenDeps): Promise<string> {
+  switch (action) {
+    case 'food':
+      return deps.addFood()
+    case 'weigh':
+      return '/progresi/matja'
+    case 'photo':
+      return '/progresi/fotot?kamera=front'
+    case 'start':
+    case 'resume':
+      if (await deps.openSession()) return '/seanca'
+      if (action === 'resume' || !(await deps.canStart())) return '/'
+      if (await deps.needsRestChoice()) return '/'
+      await deps.start()
+      return '/seanca'
+    default:
+      return '/'
+  }
+}
+
+/**
+ * Si kalohet nga ekrani i hapur te `route`, që butoni mbrapa të kthejë te Sot ose aty ku ishte përdoruesi:
+ * - 'stay': i njëjti ekran është tashmë i hapur, edhe me një fletë mbi të ose me kamerën te një pozë tjetër. Asgjë nuk
+ *   humbet dhe historia nuk e merr dy herë;
+ * - 'replace': i njëjti ekran me një fletë tjetër, që ajo e re ia zë vendin;
+ * - 'push': një ekran tjetër, ose i njëjti ekran për një ditë tjetër (`?data=`), sepse prekja vlen për sot.
+ */
+export function openStep(here: { pathname: string; search: string }, route: string): 'stay' | 'replace' | 'push' {
+  const [pathname, query] = route.split('?')
+  const now = new URLSearchParams(here.search)
+  const wanted = new URLSearchParams(query)
+  if (here.pathname !== pathname || now.get('data') !== wanted.get('data')) return 'push'
+  if ([...wanted.keys()].every((key) => now.has(key))) return 'stay'
+  return here.search ? 'replace' : 'push'
 }
