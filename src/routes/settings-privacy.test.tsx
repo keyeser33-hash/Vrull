@@ -23,6 +23,7 @@ describe('privatësia', () => {
     await renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Privatësia' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Çfarë ruhet dhe ku' }).parentElement).toHaveTextContent(/Supabase.*Frankfurt/)
+    expect(screen.getByRole('heading', { level: 2, name: 'Çfarë ruhet dhe ku' }).parentElement).toHaveTextContent('pyet GitHub-in, pa të dhënat e tua')
     expect(screen.getByRole('heading', { level: 2, name: 'Çfarë shohin miqtë' }).parentElement).toHaveTextContent('nuk shihen kurrë')
     const ai = screen.getByRole('heading', { level: 2, name: 'Çfarë i dërgohet AI-së dhe kur' }).parentElement as HTMLElement
     for (const what of ['kutia e ushqimit', 'fotoja e ushqimit', 'PDF-ja e programit', 'trajnerit', 'Anthropic']) expect(ai).toHaveTextContent(what)
@@ -58,6 +59,7 @@ describe('privatësia', () => {
     language.set('en')
     await renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'What is stored and where' }).parentElement).toHaveTextContent('asks GitHub, without sending your data')
     expect(screen.getByRole('heading', { level: 2, name: 'What friends see' }).parentElement).toHaveTextContent('never shown')
     expect(screen.getByRole('heading', { level: 2, name: 'What is sent to the AI and when' }).parentElement).toHaveTextContent('Anthropic')
     expect(screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement).toHaveTextContent('stays on your phone')
