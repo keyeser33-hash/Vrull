@@ -74,7 +74,9 @@ describe('Vakti i shpejtë', () => {
     const user = userEvent.setup()
     const sheet = await openLunch()
     const last = await within(sheet).findByRole('button', { name: /^Si më parë: e martë, 8 dhjetor, 548 kcal$/ })
-    expect(last).toHaveTextContent('Si më parë')
+    // Data dhe kaloritë duken edhe në ekran, jo vetëm te etiketa e lexuesit.
+    expect(last).toHaveTextContent(/^Si më parë8 dhjetor · 548 kcal$/)
+    expect(within(sheet).queryByRole('button', { name: 'Si dje' })).toBeNull()
     await user.click(last)
     await waitFor(async () => expect((await data.store.where('diary_entries', 'date', '2026-12-11')).map((row) => [row.meal, Number(row.grams)]).sort()).toEqual([['lunch', 200], ['lunch', 250]]))
     for (const row of await data.store.where('diary_entries', 'date', '2026-12-11')) await data.store.remove('diary_entries', row.id)
@@ -102,9 +104,14 @@ describe('Vakti i shpejtë', () => {
     sheet = await openLunch()
     const own = await within(sheet).findByRole('region', { name: 'Vaktet e mia' })
     await user.click(within(own).getByRole('button', { name: 'Regjistro Pulë me oriz, 548 kcal' }))
-    await waitFor(async () => expect((await lunchEntries()).map((row) => Number(row.grams)).sort()).toEqual([200, 250]))
+    await waitFor(async () => expect(await lunchEntries()).toHaveLength(2))
+    cleanup()
+    // Edhe kur vakti ka tashmë ushqime: një prekje shton të tërin sërish.
+    sheet = await openLunch()
+    await user.click(within(await within(sheet).findByRole('region', { name: 'Vaktet e mia' })).getByRole('button', { name: 'Regjistro Pulë me oriz, 548 kcal' }))
+    await waitFor(async () => expect(await lunchEntries()).toHaveLength(4))
     await user.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Zhbëj' }))
-    await waitFor(async () => expect(await lunchEntries()).toHaveLength(0))
+    await waitFor(async () => expect((await lunchEntries()).map((row) => Number(row.grams)).sort()).toEqual([200, 250]))
     for (const row of await data.store.all('recipes')) await data.store.remove('recipes', row.id)
   })
 

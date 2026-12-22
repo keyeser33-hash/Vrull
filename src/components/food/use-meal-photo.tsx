@@ -38,9 +38,10 @@ export function useMealPhoto(date: string, meal: MealKey, plan?: readonly { meal
     navigate('/kutia', { state: { photo: { mediaType: 'image/jpeg', data: toBase64(data) }, text: t('food.photo.message', { meal: nameInSentence(mealName(t, meal, plan), lang) }), target: { date, meal } } })
   }
   return {
-    disabled: !online || down || !!limit,
-    /** Pse është i fikur butoni i fotos; pa internet e thotë rripi sipër. */
-    note: down ? t('server.photo') : online && limit ? t('server.photoLimit') : null,
+    // Serveri që nuk u përgjigj herën e fundit nuk e fik butonin (V180): dërgimi e pyet përsëri, brenda 3 s.
+    disabled: !online || !!limit,
+    /** Pse është i fikur butoni i fotos, ose pse fotoja mund të presë; pa internet e thotë rripi sipër. */
+    note: online && limit ? t('server.photoLimit') : down ? t('server.photo') : null,
     open: () => input.current?.click(),
     input: <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => void photo(event)} />,
   }

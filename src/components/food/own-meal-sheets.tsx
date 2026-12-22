@@ -1,10 +1,9 @@
 import { type FormEvent, useState } from 'react'
-import { normalize } from '@/catalog/search'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { store, useLocalQuery } from '@/data/app-data'
-import { type OwnMeal, ownMeals, removeOwnMeal, renameOwnMeal, saveOwnMeal } from '@/data/own-meals'
+import { isNameTaken, type OwnMeal, ownMeals, removeOwnMeal, renameOwnMeal, sameMealName, saveOwnMeal } from '@/data/own-meals'
 import type { Portion } from '@/data/quick-food'
 import { foodName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -42,7 +41,7 @@ export function SaveMealSheet({ items, onClose, onSaved }: { items: readonly Por
   const [busy, setBusy] = useState(false)
   const saved = useLocalQuery(() => ownMeals(store), [])
   const clean = name.trim()
-  const replaces = clean !== '' && (saved ?? []).some((meal) => normalize(meal.name).trim() === normalize(clean).trim())
+  const replaces = clean !== '' && (saved ?? []).some((meal) => sameMealName(meal.name, clean))
   const save = (event?: FormEvent) => {
     event?.preventDefault()
     if (!clean || busy) return
@@ -78,10 +77,29 @@ export function OwnMealSheet({ meal, onClose }: { meal: OwnMeal; onClose: () => 
   const { t, fmt } = i18n
   const [name, setName] = useState(meal.name)
   const [undo, setUndo] = useState<(() => Promise<void>) | null>(null)
+  const [busy, setBusy] = useState(false)
   const clean = name.trim()
+  const taken = useLocalQuery(() => isNameTaken(store, meal.id, clean), [meal.id, clean]) ?? false
+  /**
+   * Një veprim (true: fleta mbyllet pas tij). Një prekje e dytë nuk e përsërit, as ndërsa fleta mbyllet: ajo do të mbyllej
+   * dy herë, dhe "Zhbëj" do të humbte vaktin.
+   */
+  const run = (action: () => Promise<boolean>) => {
+    if (busy) return
+    setBusy(true)
+    let closes = false
+    void action()
+      .then((done) => (closes = done))
+      .finally(() => (closes ? onClose() : setBusy(false)))
+  }
+  const remove = async () => {
+    const back = await removeOwnMeal(store, meal.id)
+    setUndo(() => back)
+    return false
+  }
   const save = (event?: FormEvent) => {
     event?.preventDefault()
-    if (clean) void renameOwnMeal(store, meal.id, clean).then(onClose)
+    if (clean && !taken) run(() => renameOwnMeal(store, meal.id, clean))
   }
   if (undo) {
     return (
@@ -89,7 +107,7 @@ export function OwnMealSheet({ meal, onClose }: { meal: OwnMeal; onClose: () => 
         <p role="status" className="m-0 type-body">
           {t('ownmeal.removed', { name: meal.name })}
         </p>
-        <Button variant="secondary" size="lg" className="w-full shrink-0" onClick={() => void undo().then(onClose)}>
+        <Button variant="secondary" size="lg" className="w-full shrink-0" disabled={busy} onClick={() => run(() => undo().then(() => true))}>
           {t('foodday.undo')}
         </Button>
       </Sheet>
@@ -101,16 +119,16 @@ export function OwnMealSheet({ meal, onClose }: { meal: OwnMeal; onClose: () => 
       description={t('ownmeal.row', { count: meal.items.length, kcal: kcalText(i18n, meal.kcal), protein: fmt.number(Math.round(meal.proteinG)) })}
       onClose={onClose}
       footer={
-        <Button variant="primary" size="xl" disabled={!clean || clean === meal.name} onClick={() => save()}>
+        <Button variant="primary" size="xl" disabled={!clean || clean === meal.name || taken || busy} onClick={() => save()}>
           {t('ownmeal.done')}
         </Button>
       }
     >
       <form onSubmit={save}>
-        <Field label={t('ownmeal.name')}>{(control) => <input {...control} value={name} maxLength={60} autoComplete="off" enterKeyHint="done" onChange={(event) => setName(event.target.value)} className={input} />}</Field>
+        <Field label={t('ownmeal.name')} hint={taken ? t('ownmeal.taken') : undefined}>{(control) => <input {...control} value={name} maxLength={60} autoComplete="off" enterKeyHint="done" onChange={(event) => setName(event.target.value)} className={input} />}</Field>
       </form>
       <PortionList items={meal.items} />
-      <Button variant="ghost" className="w-full shrink-0" onClick={() => void removeOwnMeal(store, meal.id).then((back) => setUndo(() => back))}>
+      <Button variant="ghost" className="w-full shrink-0" disabled={busy} onClick={() => run(remove)}>
         {t('ownmeal.remove')}
       </Button>
     </Sheet>

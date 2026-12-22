@@ -496,6 +496,97 @@ describe('Kutia e AI-së', () => {
       expect(boxText.get()).toBe('bench 60 kg x 10')
     })
 
+    describe('vakti i ruajtur dhe AI-ja (V178e)', () => {
+      const row = (name: string, grams: number): Draft['foods'][number] => ({ said: name, ref: null, name, grams, portion: '', estimated: true, per100: { kcal: 100, proteinG: 5, carbsG: 10, fatG: 4 }, options: [], meal: null, time: null, day: 0 })
+      beforeEach(async () => {
+        const { createCustomFood } = await import('@/data/foods')
+        const { saveOwnMeal } = await import('@/data/own-meals')
+        const { logQuickMacros } = await import('@/data/quick-food')
+        const bread = await createCustomFood(data.store, { name: 'Bukë shtëpie', kcal: 250, proteinG: 9, carbsG: 50, fatG: 1 })
+        const cream = await logQuickMacros(data.store, { date: '2026-12-01', meal: 'lunch', name: 'Krem kaçkavalli', kcal: 120, proteinG: 6, carbsG: 2, fatG: 10, favorite: false })
+        for (const entry of await data.store.all('diary_entries')) await data.store.remove('diary_entries', entry.id)
+        const portion = { sourceId: null, kcal: 0, proteinG: 0 }
+        await saveOwnMeal(data.store, 'Sanduiçi im', [
+          { ...portion, foodId: bread, name: 'Bukë shtëpie', grams: 60, servings: null },
+          { ...portion, foodId: cream, name: 'Krem kaçkavalli', grams: null, servings: 1 },
+        ])
+      })
+      afterEach(async () => {
+        for (const table of ['recipes', 'recipe_items', 'foods'] as const) for (const item of await data.store.all(table)) await data.store.remove(table, item.id)
+      })
+      const logged = async () => {
+        const foods = new Map((await data.store.all('foods')).map((food) => [food.id, String(food.name)]))
+        return (await data.store.all('diary_entries')).map((entry) => `${foods.get(String(entry.food_id))} ${entry.grams ?? `x${entry.servings}`}`).sort()
+      }
+
+      it('vakti dhe një ushqim i panjohur: te AI-ja shkon vetëm ushqimi, dhe rreshtat e vaktit mbeten siç janë', async () => {
+        data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [row('Zgjurla', 80)] } })
+        await renderPage()
+        const user = await write('në darkë sanduiçi im dhe zgjurla')
+        expect(await screen.findByRole('button', { name: 'Ndrysho Zgjurla' })).toBeInTheDocument()
+        expect(data.requests.map((request) => request.text)).toEqual(['në darkë dhe zgjurla'])
+        expect(screen.getByText('në darkë sanduiçi im dhe zgjurla')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Ndrysho Bukë shtëpie' })).toHaveTextContent(/60\sg150\skcal/)
+        expect(screen.getByRole('button', { name: 'Ndrysho Krem kaçkavalli' })).toHaveTextContent(/1 porcion120\skcal/)
+        await user.click(screen.getByRole('button', { name: 'Regjistro të gjitha' }))
+        expect(await screen.findByText('Sot')).toBeInTheDocument()
+        expect(await logged()).toEqual(['Bukë shtëpie 60', 'Krem kaçkavalli x1', 'Zgjurla 80'])
+      })
+
+      it('vakti, një ushqim i njohur dhe një i panjohur: asnjë rresht dy herë', async () => {
+        data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [row('Pulë', 200), row('Zgjurla', 80)] } })
+        await renderPage()
+        const user = await write('sanduiçi im, 200 g gjoks pule dhe zgjurla')
+        expect(await screen.findByRole('button', { name: 'Ndrysho Zgjurla' })).toBeInTheDocument()
+        expect(data.requests.map((request) => request.text)).toEqual(['200 g gjoks pule dhe zgjurla'])
+        await user.click(screen.getByRole('button', { name: 'Regjistro të gjitha' }))
+        expect(await screen.findByText('Sot')).toBeInTheDocument()
+        expect(await logged()).toEqual(['Bukë shtëpie 60', 'Krem kaçkavalli x1', 'Pulë 200', 'Zgjurla 80'])
+      })
+
+      it('pas "Lexoje me AI" rreshtat nuk dyfishohen te regjistrimi, dhe vakti mban ndryshimet e tua', async () => {
+        data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [row('Pulë', 200)] } })
+        await renderPage()
+        const user = await write('sanduiçi im dhe 200 g gjoks pule')
+        await user.click(await screen.findByRole('button', { name: 'Ndrysho Bukë shtëpie' }))
+        await user.click(within(screen.getByRole('dialog', { name: 'Bukë shtëpie' })).getByRole('button', { name: 'Më shumë' }))
+        await user.click(within(screen.getByRole('dialog', { name: 'Bukë shtëpie' })).getByRole('button', { name: 'Gati' }))
+        await user.click(screen.getByRole('button', { name: 'Lexoje me AI' }))
+        expect(await screen.findByRole('button', { name: 'Ndrysho Pulë' })).toBeInTheDocument()
+        expect(data.requests.map((request) => request.text)).toEqual(['200 g gjoks pule'])
+        await user.click(screen.getByRole('button', { name: 'Regjistro të gjitha' }))
+        expect(await screen.findByText('Sot')).toBeInTheDocument()
+        expect(await logged()).toEqual(['Bukë shtëpie 70', 'Krem kaçkavalli x1', 'Pulë 200'])
+      })
+
+      it('makrot e shpejta ndryshohen me porcione, jo me gramë', async () => {
+        await renderPage()
+        const user = await write('sanduiçi im')
+        await user.click(await screen.findByRole('button', { name: 'Ndrysho Krem kaçkavalli' }))
+        const sheet = screen.getByRole('dialog', { name: 'Krem kaçkavalli' })
+        expect(within(sheet).getByLabelText('Porcionet')).toHaveValue('1')
+        await user.click(within(sheet).getByRole('button', { name: 'Më shumë' }))
+        expect(within(sheet).getByLabelText('Porcionet')).toHaveValue('1,5')
+        await user.click(within(sheet).getByRole('button', { name: 'Gati' }))
+        expect(screen.getByRole('button', { name: 'Ndrysho Krem kaçkavalli' })).toHaveTextContent(/1,5 porcion180\skcal/)
+        await user.click(screen.getByRole('button', { name: 'Regjistro të gjitha' }))
+        expect(await screen.findByText('Sot')).toBeInTheDocument()
+        expect(await logged()).toEqual(['Bukë shtëpie 60', 'Krem kaçkavalli x1.5'])
+      })
+    })
+
+    it('"Lexoje me AI" dërgon të gjitha mesazhet me radhë; kur AI-ja nuk përgjigjet, përgjigjet e dhëna mbeten', async () => {
+      data.reply = () => ({ ok: false, error: 'ai_failed' })
+      await renderPage()
+      const user = await write('2 panetone')
+      await user.type(await screen.findByLabelText('Përgjigju ose shto diçka'), '120 g')
+      await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+      await user.click(await screen.findByRole('button', { name: 'Lexoje me AI' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('AI-ja nuk u përgjigj, ndaj ky është leximi i telefonit.')
+      expect(data.requests.map((request) => [request.text, request.history])).toEqual([['2 panetone\n120 g', []]])
+      expect(screen.getByRole('button', { name: 'Ndrysho Panetone' })).toHaveTextContent(/120\sg/)
+    })
+
     it('sasia që mungon: përgjigjja me gramë lexohet në telefon', async () => {
       await renderPage()
       const user = await write('2 panetone')

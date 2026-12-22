@@ -1,5 +1,6 @@
+import { rankWeek } from '@/friends/card'
 import { createDatabase } from './db'
-import { type CardPayload, cachedFriends, chooseChallenge, type FriendsRemote, loadFriends, myCardPayload } from './friends'
+import { type CardPayload, cachedFriends, chooseChallenge, forgetFriend, type FriendsRemote, loadFriends, myCardPayload } from './friends'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
@@ -125,14 +126,56 @@ describe('hapja e Miqve', () => {
     expect(offline.cards).toHaveLength(2)
   })
 
-  it('kopja mban edhe sfidën e javës (V180), por jo javën tjetër', async () => {
+  it('kopja mban edhe sfidën e javës (V180); javën tjetër mbetet java e leximit, jo një javë e re me zero', async () => {
     const { store } = await setup()
     localStorage.clear()
     const { remote } = memoryRemote([arbri])
     const view = await loadFriends(remote, store, ME)
     const monday = await chooseChallenge(remote, view, { kind: 'water', target: 6, title: 'Uji' })
     expect(cachedFriends(store, ME)).toMatchObject({ source: 'cached', monday, challenge: { kind: 'water', target: 6, title: 'Uji' }, chosen: true })
-    expect(cachedFriends({ now: () => new Date(store.now().getTime() + 7 * 86_400_000) }, ME)).toMatchObject({ challenge: { kind: 'training', target: 4 }, chosen: false })
+    const later = { now: () => new Date(store.now().getTime() + 7 * 86_400_000) }
+    const copy = cachedFriends(later, ME)
+    expect(copy).toMatchObject({ source: 'cached', monday, readAt: store.now().toISOString(), challenge: { kind: 'water', target: 6 }, chosen: true })
+    expect(rankWeek(copy.cards, copy.monday, ME).map((row) => row.count)).toEqual([1])
+    // Kopja e një versioni më të vjetër nuk e mban kohën e leximit: javën e thotë karta më e re.
+    localStorage.removeItem('vrull.friends.readAt')
+    expect(cachedFriends(later, ME)).toMatchObject({ monday, chosen: true })
+    // Pa karta s'ka asnjë javë për të treguar: mbetet e sotmja.
+    localStorage.clear()
+    expect(cachedFriends(later, ME)).toMatchObject({ source: 'empty', monday: '2026-12-14', chosen: false })
+  })
+
+  it('kur sfidat nuk vijnë por kartat po, mbetet sfida e kopjes për atë javë; pa të thuhet që s’dihet', async () => {
+    const { store, setClock } = await setup()
+    localStorage.clear()
+    const { remote } = memoryRemote([arbri])
+    const silent: FriendsRemote = { ...remote, challenges: () => Promise.reject(new Error('friend_challenges')) }
+    expect(await loadFriends(silent, store, ME)).toMatchObject({ source: 'live', challenge: { kind: 'training', target: 4 }, chosen: false, challengeUnknown: true })
+    await remote.setChallenge('2026-12-07', { kind: 'water', target: 6, title: 'Uji' })
+    expect((await loadFriends(remote, store, ME)).challengeUnknown).toBeUndefined()
+    const kept = await loadFriends(silent, store, ME)
+    expect(kept).toMatchObject({ source: 'live', challenge: { kind: 'water', target: 6, title: 'Uji' }, chosen: true })
+    expect(kept.challengeUnknown).toBeUndefined()
+    // Javën tjetër sfida e vjetër nuk vlen më.
+    setClock(new Date(2026, 11, 14, 9, 0))
+    expect(await loadFriends(silent, store, ME)).toMatchObject({ monday: '2026-12-14', challenge: { kind: 'training' }, chosen: false, challengeUnknown: true })
+  })
+
+  it('sesioni i mbaruar dallohet nga serveri që nuk përgjigjet (V180)', async () => {
+    const { store } = await setup()
+    localStorage.clear()
+    const refuse = (message: string): FriendsRemote => ({ ...memoryRemote().remote, cards: () => Promise.reject(new Error(message)) })
+    expect(await loadFriends(refuse('signed_out'), store, ME)).toMatchObject({ source: 'empty', signedOut: true })
+    expect((await loadFriends(refuse('unreachable'), store, ME)).signedOut).toBeUndefined()
+  })
+
+  it('i hequri del nga kopja, dhe data e saj mbetet', async () => {
+    const { store } = await setup()
+    localStorage.clear()
+    await loadFriends(memoryRemote([arbri]).remote, store, ME, 'Andi')
+    const { readAt } = cachedFriends(store, ME)
+    forgetFriend(ARBRI)
+    expect(cachedFriends(store, ME)).toMatchObject({ source: 'cached', readAt, cards: [{ name: 'Andi' }] })
   })
 
   it('sfida (V89): pa zgjedhje vlen "4 stërvitje"; e para zgjedhje merr këtë javë, e dyta javën tjetër, e treta asnjë', async () => {

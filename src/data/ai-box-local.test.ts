@@ -4,7 +4,7 @@ import type { CatalogFile } from '@/catalog/types'
 import { i18nFor } from '@/i18n'
 import { boxContext, hasRows, isUnderstood, localDraft, logBoxDraft } from './ai-box'
 import { createDatabase } from './db'
-import { logFood, nutritionDay } from './nutrition'
+import { logFood, nutritionDay, planFoodId } from './nutrition'
 import { mealPortions, saveOwnMeal } from './own-meals'
 import { completeOnboarding } from './profile'
 import { logQuickMacros } from './quick-food'
@@ -27,7 +27,7 @@ async function setup() {
   await ensureSupplements(store)
   return store
 }
-const read = async (store: LocalStore, text: string) => localDraft(store, text, await boxContext(store, NOON, sq), catalog, NOON, 'sq')
+const read = async (store: LocalStore, text: string, i18n = sq) => localDraft(store, text, await boxContext(store, NOON, i18n), catalog, NOON, i18n)
 
 describe('leximi pa AI', () => {
   it('ushqimet shkojnë te vakti i thënë dhe te ditari, me ushqimin e Listës të ruajtur një herë', async () => {
@@ -52,6 +52,15 @@ describe('leximi pa AI', () => {
     expect(draft.foods[0]).toMatchObject({ grams: 230, estimated: true, target: { kind: 'food' } })
   })
 
+  it('ushqimi i planit pa sasi: gramët e herës së fundit; pa histori, porcioni i planit dhe asnjë rresht i ri (V177c)', async () => {
+    const store = await setup()
+    expect((await read(store, 'bukë integrale')).foods[0]).toMatchObject({ grams: 32, target: { kind: 'plan' } })
+    expect((await store.all('foods')).filter((food) => food.source === 'template')).toEqual([])
+    const { target } = (await read(store, 'bukë integrale')).foods[0]
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: await planFoodId(store, target.kind === 'plan' ? target.food : ''), grams: 96 })
+    expect((await read(store, 'bukë integrale')).foods[0]).toMatchObject({ grams: 96, estimated: true, target: { kind: 'plan' } })
+  })
+
   it('ushqimi i përdoruesit fiton mbi Listën', async () => {
     const store = await setup()
     const id = (await store.put('foods', { source: 'custom', source_id: null, name: 'Kos fshati', brand: null, kcal: 70, protein_g: 4, carbs_g: 5, fat_g: 4, serving_g: null, serving_label: null })).id
@@ -67,6 +76,16 @@ describe('leximi pa AI', () => {
     expect(draft.water).toMatchObject([{ ml: 500, date: WEDNESDAY }])
     expect(draft.supplements).toMatchObject([{ name: 'Kreatinë', amount: 1 }])
     expect(isUnderstood(draft)).toBe(true)
+    // Doza e kreatinës është 5 g: gramët bëhen doza.
+    expect((await read(store, '10 g kreatinë')).supplements).toMatchObject([{ name: 'Kreatinë', amount: 2 }])
+  })
+
+  it('pas mesnate "mbrëmë" është darka e ditës që nuk ka mbaruar, dhe në mesditë ajo e djeshmja', async () => {
+    const store = await setup()
+    const midnight = new Date('2026-12-10T00:30:00')
+    const late = await localDraft(store, 'mbrëmë 200 g oriz', await boxContext(store, midnight, sq), catalog, midnight, sq)
+    expect(late.foods.map((row) => [row.date, row.meal])).toEqual([[WEDNESDAY, 'dinner']])
+    expect((await read(store, 'mbrëmë 200 g oriz')).foods.map((row) => [row.date, row.meal])).toEqual([['2026-12-08', 'dinner']])
   })
 
   it('një vakt i ruajtur bëhet rreshtat e ushqimeve të tij (V178)', async () => {
@@ -92,5 +111,46 @@ describe('leximi pa AI', () => {
     expect(hasRows(partly)).toBe(true)
     expect(isUnderstood(partly)).toBe(false)
     expect(partly.notUnderstood).toEqual(['2 zgjurla'])
+  })
+
+  it('rreshtat e vaktit të ruajtur në anglisht: emri si te fleta e vaktit, dhe makrot e shpejta një porcion', async () => {
+    const store = await setup()
+    const en = i18nFor('en')
+    const { target } = (await read(store, 'bukë integrale')).foods[0]
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: await planFoodId(store, target.kind === 'plan' ? target.food : ''), grams: 64 })
+    await logQuickMacros(store, { date: '2026-12-08', meal: 'lunch', name: 'Office soup', kcal: 120, proteinG: 6, carbsG: 2, fatG: 10, favorite: false })
+    await saveOwnMeal(store, 'Work lunch', await mealPortions(store, '2026-12-08', 'lunch'))
+    const draft = await read(store, '2 work lunch', en)
+    expect(draft.foods.map((row) => [row.name, row.grams, row.quick ?? false]).sort()).toEqual([['Office soup', 200, true], ['Wholemeal bread', 128, false]].sort())
+    // Vetë makrot e shpejta, pa vaktin.
+    expect((await read(store, 'office soup', en)).foods[0]).toMatchObject({ name: 'Office soup', quick: true })
+  })
+
+  describe('teksti për AI-në pa vaktet e ruajtura (V178e)', () => {
+    async function withMeals(...names: string[]) {
+      const store = await setup()
+      const bread = (await store.put('foods', { source: 'custom', source_id: null, name: 'Bukë shtëpie', brand: null, kcal: 250, protein_g: 9, carbs_g: 50, fat_g: 1, serving_g: null, serving_label: null })).id
+      for (const name of names) await saveOwnMeal(store, name, [{ foodId: bread, name: 'Bukë shtëpie', sourceId: null, grams: 60, servings: null, kcal: 150, proteinG: 5 }])
+      return store
+    }
+
+    it.each([
+      ['sanduiçi im dhe zgjurla', 'zgjurla'],
+      ['në darkë hëngra 2 sanduiçi im, 200 g oriz dhe zgjurla', 'në darkë 200 g oriz dhe zgjurla'],
+      ['200 g oriz dhe sanduiçin tim në darkë, zgjurla', '200 g oriz dhe në darkë, zgjurla'],
+      ['dje hëngra sanduiçin tim dhe bëra bench 60 kg x 10', 'dje dhe bëra bench 60 kg x 10'],
+      ['dje 2 vezë, sot sanduiçi im, zgjurla', 'dje 2 vezë, sot zgjurla'],
+      ['dreka e punës dhe zgjurla', 'zgjurla'],
+    ])('"%s" → "%s"', async (text, forAi) => {
+      const draft = await read(await withMeals('Sanduiçi im', 'Dreka e punës'), text)
+      expect(draft.foods.filter((row) => row.own).map((row) => row.name)).toEqual(['Bukë shtëpie'])
+      expect(draft.forAi).toBe(forAi)
+    })
+
+    it('null kur teksti s\'ka vakt të ruajtur ose s\'ka asgjë tjetër', async () => {
+      const store = await withMeals('Sanduiçi im')
+      expect((await read(store, '3 vezë dhe zgjurla')).forAi).toBeNull()
+      expect((await read(store, 'hëngra sanduiçin tim në darkë')).forAi).toBeNull()
+    })
   })
 })

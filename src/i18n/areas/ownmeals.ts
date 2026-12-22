@@ -12,6 +12,7 @@ export const sq = {
   'ownmeal.name': 'Emri i vaktit',
   'ownmeal.namePlaceholder': 'Sanduiçi im',
   'ownmeal.replaces': 'E ke tashmë një vakt me këtë emër. Ky e zëvendëson.',
+  'ownmeal.taken': 'E ke tashmë një vakt me këtë emër.',
   'ownmeal.saved': '{name}: u ruajt te vaktet e mia',
   'ownmeal.log': 'Regjistro {name}, {kcal} kcal',
   'ownmeal.chip': '{name} · {kcal} kcal',
@@ -22,6 +23,7 @@ export const sq = {
   'ownmeal.removed': '{name} u hoq. Ditari nuk ndryshon.',
   'ownmeal.last': 'Si më parë',
   'ownmeal.lastLabel': 'Si më parë: {date}, {kcal} kcal',
+  'ownmeal.lastDetail': '{date} · {kcal} kcal',
   'ownmeal.lastSection': 'Herën e fundit · {meal}, {date}',
   'ownmeal.addLast': 'Shto në shportë vaktin e herës së fundit: {meal}, {date}',
 } as const satisfies Messages
@@ -35,6 +37,7 @@ export const en: TranslationOf<typeof sq> = {
   'ownmeal.name': 'Meal name',
   'ownmeal.namePlaceholder': 'My sandwich',
   'ownmeal.replaces': 'You already have a meal with this name. This one replaces it.',
+  'ownmeal.taken': 'You already have a meal with this name.',
   'ownmeal.saved': '{name}: saved to my meals',
   'ownmeal.log': 'Log {name}, {kcal} kcal',
   'ownmeal.chip': '{name} · {kcal} kcal',
@@ -45,6 +48,7 @@ export const en: TranslationOf<typeof sq> = {
   'ownmeal.removed': '{name} removed. Your diary doesn’t change.',
   'ownmeal.last': 'Like last time',
   'ownmeal.lastLabel': 'Like last time: {date}, {kcal} kcal',
+  'ownmeal.lastDetail': '{date} · {kcal} kcal',
   'ownmeal.lastSection': 'Last time · {meal}, {date}',
   'ownmeal.addLast': 'Add last time’s meal to the basket: {meal}, {date}',
 }

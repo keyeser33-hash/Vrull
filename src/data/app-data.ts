@@ -19,8 +19,8 @@ import { adoptSavedProfile } from './profile-card'
 import type { FeedbackRemote } from './feedback'
 import { cachedMyName, type FriendsRemote, myCardPayload, type RedeemProblem } from './friends'
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SESSION_KEY, SUPABASE_URL } from './supabase'
-import { createServerGate, serverDown } from './server-state'
-import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
+import { functionAnswer } from './function-answer'
+import { createServerGate, followSync, serverDown } from './server-state'
 // Pjesët e AI-së ngarkohen kur përdoren (F6): analizuesit e përgjigjeve nuk i duhen nisjes së app-it.
 import type { ImportRemote } from './pdf-import'
 import type { LabelRemote } from './supplement-label'
@@ -101,7 +101,10 @@ function withSession<Remote extends object>(remote: Remote, open: readonly (keyo
       ? call
       : async (...args: unknown[]) => {
           if (navigator.onLine && !(await serverAnswers())) throw new Error('unreachable')
-          if ((await auth.session()) !== 'live') throw new Error('signed_out')
+          const session = await auth.session()
+          // Një rifreskim i sesionit pa përgjigje është server që hesht, jo sesion i mbaruar.
+          if (session === 'unreachable' && navigator.onLine) serverDown.set(true)
+          if (session !== 'live') throw new Error(session === 'unreachable' ? 'unreachable' : 'signed_out')
           return (call as (...args: unknown[]) => unknown)(...args)
         },
   ])
@@ -143,8 +146,8 @@ export const scheduler = createSyncScheduler({
   events,
 })
 
-// Serveri që nuk përgjigjet (V180): gjendja vjen nga sinkronizimi i fundit, edhe nga ai i hapjes së kaluar.
-scheduler.subscribe(() => serverDown.set(scheduler.getStatus().last?.status === 'unreachable'))
+// Serveri që nuk përgjigjet (V180): gjendja vjen nga sinkronizimi i fundit i mbaruar, edhe nga ai i hapjes së kaluar.
+scheduler.subscribe(() => followSync(scheduler.getStatus()))
 const serverAnswers = createServerGate({
   probe: async () => (await fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY }, cache: 'no-store' })).ok,
   onBack: () => void scheduler.syncNow(),
@@ -432,17 +435,8 @@ export const programImportRemote: ImportRemote = {
     form.append('file', file, fileName)
     form.append('known', JSON.stringify(known))
     form.append('language', language)
-    const { data, error } = await supabase.functions.invoke('program-import', { body: form })
-    let result
-    if (!error) {
-      result = readResultFrom(200, data)
-    } else if (error instanceof FunctionsHttpError) {
-      const response = error.context as Response
-      result = readResultFrom(response.status, await response.json().catch(() => null))
-    } else {
-      // Pa lidhje (FunctionsFetchError) ose relay-i i Supabase-it pa përgjigje.
-      result = readResultFrom(error instanceof FunctionsFetchError ? null : 502, null)
-    }
+    const { status, body } = await functionAnswer(await supabase.functions.invoke('program-import', { body: form }))
+    const result = readResultFrom(status, body)
     if (result.ok || result.costEur !== undefined) void scheduler.syncNow()
     return result
   },
@@ -458,13 +452,8 @@ export const supplementLabelRemote: LabelRemote = {
     if (!(await reachable())) return labelResultFrom(null, null)
     const form = new FormData()
     form.append('file', image, 'etiketa.jpg')
-    const { data, error } = await supabase.functions.invoke('supplement-label', { body: form })
-    let result
-    if (!error) result = labelResultFrom(200, data)
-    else if (error instanceof FunctionsHttpError) {
-      const response = error.context as Response
-      result = labelResultFrom(response.status, await response.json().catch(() => null))
-    } else result = labelResultFrom(error instanceof FunctionsFetchError ? null : 502, null)
+    const { status, body } = await functionAnswer(await supabase.functions.invoke('supplement-label', { body: form }))
+    const result = labelResultFrom(status, body)
     if (result.ok || result.costEur !== undefined) void scheduler.syncNow()
     return result
   },
@@ -478,13 +467,8 @@ export const boxRemote: BoxRemote = {
   async parse(request) {
     const { boxResultFrom } = await import('./ai-box')
     if (!(await reachable())) return boxResultFrom(null, null)
-    const { data, error } = await supabase.functions.invoke('log-parse', { body: request })
-    let result
-    if (!error) result = boxResultFrom(200, data)
-    else if (error instanceof FunctionsHttpError) {
-      const response = error.context as Response
-      result = boxResultFrom(response.status, await response.json().catch(() => null))
-    } else result = boxResultFrom(error instanceof FunctionsFetchError ? null : 502, null)
+    const { status, body } = await functionAnswer(await supabase.functions.invoke('log-parse', { body: request }))
+    const result = boxResultFrom(status, body)
     if (result.ok || result.error === 'unreadable') void scheduler.syncNow()
     return result
   },
@@ -498,13 +482,8 @@ export const exerciseExplainRemote: ExplainRemote = {
   async explain(request) {
     const { explainResultFrom } = await import('./exercise-explain')
     if (!(await reachable())) return explainResultFrom(null, null)
-    const { data, error } = await supabase.functions.invoke('exercise-explain', { body: request })
-    let result
-    if (!error) result = explainResultFrom(200, data)
-    else if (error instanceof FunctionsHttpError) {
-      const response = error.context as Response
-      result = explainResultFrom(response.status, await response.json().catch(() => null))
-    } else result = explainResultFrom(error instanceof FunctionsFetchError ? null : 502, null)
+    const { status, body } = await functionAnswer(await supabase.functions.invoke('exercise-explain', { body: request }))
+    const result = explainResultFrom(status, body)
     // Pas një kostoje (ok, unreadable) ose kur serveri thotë "limit", sinkronizimi sjell `ai_usage` dhe telefoni
     // e mëson kufirin, që butoni të thotë pse pa thirrje të reja.
     if (result.ok || result.error === 'unreadable' || result.error === 'limit') void scheduler.syncNow()
@@ -516,12 +495,10 @@ export const exerciseExplainRemote: ExplainRemote = {
 export const catalogAdmin = createCatalogAdmin(createSupabaseCatalogAdminRemote(supabase), () => navigator.onLine)
 
 /** Kufiri i AI-së te Admini (V42), përmes funksionit `ai-admin`: vetëm me internet dhe vetëm për adminin. */
-async function invokeAdmin(body: Record<string, unknown>) {
+async function invokeAdmin(request: Record<string, unknown>) {
   if (!(await reachable())) return adminResultFrom(null, null)
-  const { data, error } = await supabase.functions.invoke('ai-admin', { body })
-  if (!error) return adminResultFrom(200, data)
-  if (error instanceof FunctionsHttpError) return adminResultFrom((error.context as Response).status, null)
-  return adminResultFrom(error instanceof FunctionsFetchError ? null : 502, null)
+  const { status, body } = await functionAnswer(await supabase.functions.invoke('ai-admin', { body: request }))
+  return adminResultFrom(status, body)
 }
 
 export const aiAdminRemote: AdminRemote = {
@@ -879,15 +856,11 @@ export const friendsRemote: FriendsRemote = withSession<FriendsRemote>({
     if (error) throw new Error(error.code ?? 'friend_invites')
   },
   async redeem(request) {
-    if (!navigator.onLine) return { ok: false, problem: 'offline' }
-    const { error } = await supabase.functions.invoke('invite-redeem', { body: request })
-    if (!error) return { ok: true }
-    if (error instanceof FunctionsHttpError) {
-      const body = (await (error.context as Response).json().catch(() => null)) as { error?: string } | null
-      const known: RedeemProblem[] = ['bad_request', 'weak_password', 'invalid_code', 'expired', 'used', 'full', 'email_taken']
-      return { ok: false, problem: known.find((problem) => problem === body?.error) ?? 'failed' }
-    }
-    return { ok: false, problem: error instanceof FunctionsFetchError ? 'offline' : 'failed' }
+    const { status, body } = (await reachable()) ? await functionAnswer(await supabase.functions.invoke('invite-redeem', { body: request })) : { status: null, body: null }
+    if (status === 200) return { ok: true }
+    if (status === null) return { ok: false, problem: navigator.onLine ? 'unreachable' : 'offline' }
+    const known: RedeemProblem[] = ['bad_request', 'weak_password', 'invalid_code', 'expired', 'used', 'full', 'email_taken']
+    return { ok: false, problem: known.find((problem) => problem === (body as { error?: unknown } | null)?.error) ?? 'failed' }
   },
   async challenges(mondays) {
     const { data, error } = await supabase.from('friend_challenges').select('monday, kind, target, title').in('monday', mondays)

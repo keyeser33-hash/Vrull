@@ -309,6 +309,8 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.56.0 (SPEC §0.3y), pa SQL
 | W17-B | "Vaktet e mia" dhe "Si më parë" | V178, V179 | `data/own-meals.ts`, `data/quick-food.ts`, `components/food/own-meal-sheets.tsx`, `components/food/meal-sheet.tsx`, `routes/add-food.tsx`, zona `ownmeals` (+ provat) | Bërë |
 | W17-C | Gjendja kur serveri nuk përgjigjet | V180 | `data/server-state.ts`, `components/layout/server-note.tsx`, `routes/use-friends.ts`, ekranet e Miqve, `data/friends.ts`, `app-data.ts`, zona `server` (+ provat) | Bërë |
 
+**Rishikimi (22.12.2026):** katër lexues me nga një validues: 2 P1, 11 P2 dhe rreth 20 P3, të gjitha të ndrequra me provë. P1: vakti dhe dita u ngjiteshin vetëm fjalëve pas tyre, ndaj "2 vezë dhe një fetë bukë në mëngjes" shkruhej në dy vakte dhe "… dje" te dita e sotme; dhe një numër pa njësi bëhej copa ("200 pulë" si 200 porcione). Tri nga P2-të: AI-ja e zëvendësonte vaktin e ruajtur me vlerësimin e vet, dy telefona pa rrjet bashkonin përmbajtjen e të njëjtit vakt, dhe kopja e Miqve e një jave të kaluar dilte si java e tanishme. Mbetet: një pyetje në të njëjtin mesazh me një vakt të ruajtur e çon të gjithë mesazhin te AI-ja; dhe te `field-merge.ts` një fshirje e vjetër lokale fiton ndaj një ruajtjeje më të re të serverit (vaktet e mia e shmangin me rresht të ri; tabelat e tjera duhen parë).
+
 ## Vala 16 · Këshilla e drejtë, dita me një prekje (V168–V176)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.55.0 (SPEC §0.3x), pa SQL dhe pa varësi të reja. Skeleti: zonat `phase`, `later`, `closeday`, `comeback` te `src/i18n/areas/`, profili me gjashtë javë të dhënash (`tools/live-check/seed.mjs`).
@@ -321,6 +323,8 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.55.0 (SPEC §0.3x), pa SQL
 | W16-D | Radha te Sot, rikujtuesit që çojnë ku duhet | V172c, V175, V176 | `routes/today.tsx`, `routes/day-rhythm.tsx`, faqja e stërvitjes te `routes/program.tsx`, `data/friends.ts`, `reminders/plan.ts`, `data/reminders.ts`, `data/reminder-actions.ts`, `lib/reminder-open.ts`, `RemindersPlugin.java`, `ReminderNotifier.java`, zona `comeback` (+ provat), pjesa `rikujtuesit` te prova e Android-it | Bërë |
 
 **Rishikimi (22.12.2026):** katër lexues me nga një validues: 2 P1, 8 P2 dhe 11 P3. Të gjitha P1 dhe P2 u ndreqën me provë, dhe P3-të përveç dyve. P1: pesha e fazës së re dilte mbi forcën e tanishme pas një dëmtimi ose pushimi (V168h), dhe porcionet e reja nuk arrinin te ushqimet që përdoruesi i kishte përdorur tashmë (V174, `PORTION_RULES`). Një lexim i dytë vetëm mbi ndreqjet gjeti edhe 2 P1, 3 P2 dhe 1 P3, të ndrequra me provë: drafti i një seti shkonte te ushtrimi i ndërruar me "Vetëm sot" ose pas "Zhbëj", dhe rënia e forcës gjykohej nga një set i vetëm i vjetër (V168h). Mbeten: volumi te mbyllja i një seance me "Jo sot" krahasohet me seancën e plotë; kutia e AI-së nuk e njeh "Jo sot".
+
+**Lëshimi 0.55.0 (22.12.2026, 20:39):** PR #41 te `main` si 442f214, nisja 51146392682: prova e plotë e Android-it, `npm test`, APK-të e telefonit dhe të orës dhe Release-i në GitHub të gjelbra. "Publiko përditësimin brenda app-it" ra sërish, sepse Supabase është i ndalur; telefoni e merr nga GitHub (V164).
 
 ## Vala 15 · App që nuk varet nga serveri (V162–V167)
 
