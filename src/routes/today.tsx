@@ -24,6 +24,7 @@ import { AiBoxDock } from './ai-box-dock'
 import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
+import { restartBlock } from '@/program/engine'
 import { useI18n } from '@/i18n/use-i18n'
 import { facesBack } from '@/body/model-focus'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -480,7 +481,7 @@ function SkipWorkout() {
 function ProgrammeCompleted({ snapshot }: { snapshot: TrainingSnapshot }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
-  const restartFrom = snapshot.blocks.find((block) => block.position === 1) ?? snapshot.blocks[0]
+  const restartFrom = restartBlock(snapshot.blocks)
   const block = programBlockName(t, restartFrom.name)
   return (
     <section aria-labelledby="today-completed" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
