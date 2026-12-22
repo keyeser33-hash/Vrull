@@ -117,9 +117,9 @@ export function sameWord(said: string, name: string): boolean {
 /**
  * Si i thonë njerëzit ushqimet e përditshme kur Lista i ka me një emër tjetër ose me disa: fjalët → ID e Listës.
  * null: fjala është tepër e përgjithshme ("peshk"), ndaj nuk zgjidhet një ushqim me hamendje. Prova kontrollon që
- * çdo ID gjendet te të zakonshmet. Numri: porcioni kur Lista s'e ka (një filxhan kafe turke, 60 g).
+ * çdo ID gjendet te të zakonshmet.
  */
-export const EVERYDAY: [phrases: string[], id: string | null, portionG?: number][] = [
+export const EVERYDAY: [phrases: string[], id: string | null][] = [
   [['pule', 'mish pule', 'gjoks pule', 'pule e pjekur', 'chicken', 'chicken breast'], 'usda-fdc-171477'],
   [['mish i bluar', 'mish i grire', 'mish vici i bluar', 'mish vici i grire', 'mish gjedhi i bluar', 'ground beef', 'minced beef', 'mince'], 'usda-fdc-171793'],
   [['ton', 'ton i konservuar', 'tuna'], 'usda-fdc-334194'],
@@ -127,7 +127,7 @@ export const EVERYDAY: [phrases: string[], id: string | null, portionG?: number]
   [['fasule', 'fasulet'], 'vrull-dish-fasule'],
   [['tost', 'toast', 'buke e thekur'], 'usda-fdc-174925'],
   [['kos i kulluar', 'greek yoghurt', 'greek yogurt'], 'usda-fdc-2259794'],
-  [['kafe', 'kafe turke', 'kafe ekspres', 'ekspres', 'espresso', 'coffee'], 'usda-fdc-171891', 60],
+  [['kafe', 'kafe turke', 'kafe ekspres', 'ekspres', 'espresso', 'coffee'], 'usda-fdc-171891'],
   [['koka kola', 'coca cola', 'cola', 'coke'], 'usda-fdc-174852'],
   [['koka kola zero', 'coca cola zero', 'coke zero', 'diet coke'], 'usda-fdc-175099'],
   [['proshute', 'ham'], 'usda-fdc-173864'],
@@ -144,12 +144,12 @@ interface Candidate {
   rank: number
   known: KnownText | null
   portions: { label: string; grams: number }[]
-  /** Porcioni i `EVERYDAY`, kur asnjë porcion i Listës nuk vlen për një njeri (V174). */
-  usualG?: number
+  /** Pihet: "2 kafe" janë dy filxhanë, ndërsa "2 qofte" nuk janë dy pjata. */
+  drink?: boolean
 }
 
 const words = (phrase: string) => normalize(phrase).split(' ').filter((word) => word && !FILLER.has(word))
-const EVERYDAY_WORDS = EVERYDAY.flatMap(([phrases, id, portionG]) => phrases.map((phrase) => ({ words: words(phrase), id, portionG })))
+const EVERYDAY_WORDS = EVERYDAY.flatMap(([phrases, id]) => phrases.map((phrase) => ({ words: words(phrase), id })))
 
 /** Emri i përditshëm që ka po këto fjalë, në çfarëdo radhe; undefined kur nuk është te lista. */
 const everyday = (said: readonly string[]) => EVERYDAY_WORDS.find((entry) => entry.words.length === said.length && said.every((word) => entry.words.some((own) => sameWord(word, own))))
@@ -158,6 +158,8 @@ const headOf = (name: string) =>
   normalize(name.split(/[,(]/)[0])
     .split(' ')
     .filter((word) => word && !FILLER.has(word) && !/^\d+$/.test(word))
+
+const DRINKS = /^(beverages|coffee|tea|wine|liquor|sport and energy|fermented milk)/i
 
 function candidates(context: FreeTextContext): Candidate[] {
   const known = context.known.map((item, index): Candidate => ({
@@ -182,6 +184,7 @@ function candidates(context: FreeTextContext): Candidate[] {
       rank: (food.commonRank ?? 5000) + (/pagatuar/i.test(food.nameSq ?? '') ? 3000 : 0),
       known: null,
       portions: food.portions,
+      drink: DRINKS.test(food.group),
     }
   })
   return [...known, ...catalog]
@@ -198,8 +201,7 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
   const usual = everyday(words)
   if (usual) {
     const own = list.find((item) => item.known && item.head.length <= words.length + 1 && words.every((word) => item.head.some((other) => sameWord(word, other))))
-    const found = own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === usual.id) ?? null
-    return found && usual.portionG ? { ...found, usualG: usual.portionG } : found
+    return own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === usual.id) ?? null
   }
   let best: { item: Candidate; outside: number; missing: number } | null = null
   for (const item of list) {
@@ -245,7 +247,7 @@ const unitOf = (words: readonly string[], at: number): { unit: Unit; length: num
   return null
 }
 
-function quantity(part: string): Quantity {
+function readQuantity(part: string): Quantity {
   const words = tokens(part).filter((word) => !VERBS.has(normalize(word)))
   const said: string[] = []
   let count: number | null = null
@@ -308,20 +310,21 @@ const round = (grams: number) => Math.max(1, Math.round(grams))
 function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en'): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
   const usual = item.food.kind === 'catalog' ? commonPortion(item.food.food, language) : (item.known?.portion ?? { label: null, grams: 100 })
   const count = quantity.count ?? 1
-  if (item.usualG && !usual.label && !quantity.measure) return { grams: round(count * item.usualG), portion: quantity.phrase, estimated: true, options: [] }
+  // Porcioni mund të jetë disa copa ose një pjesë ("10 qershi", "gjysmë avokadoje"): një numër i thënë ka të bëjë me copën.
+  const one = usual.grams / (usual.label ? (readQuantity(usual.label).count ?? 1) : 1)
   if (quantity.measure) return { grams: round(count * quantity.measure.factor), portion: '', estimated: false, options: [] }
   if (quantity.unit) {
     const found = unitGrams(quantity.unit, item)
     if (found) return { grams: round(count * found.grams), portion: quantity.phrase, estimated: found.estimated, options: [] }
     // "3 copë petulla": copa është vetë porcioni i ushqimit, kur ai nuk është një pjatë e tërë.
-    if (quantity.unit.words.includes('cope') && usual.label && !isWhole(usual.label)) return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: false, options: [] }
+    if (quantity.unit.words.includes('cope') && usual.label && !isWhole(usual.label)) return { grams: round(count * one), portion: quantity.phrase, estimated: false, options: [] }
   } else if (quantity.count === null) {
     // Pa sasi: si herën e fundit, ose porcioni i zakonshëm.
     if (item.known?.lastGrams) return { grams: round(item.known.lastGrams), portion: '', estimated: true, options: [] }
     if (usual.label) return { grams: round(usual.grams), portion: usual.label, estimated: true, options: [] }
-  } else if (usual.label && (count <= 1 || !isWhole(usual.label))) {
+  } else if (usual.label && (count <= 1 || item.drink || !isWhole(usual.label))) {
     // "2 qofte" nuk janë dy pjata: me porcion pjate vlen vetëm një.
-    return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: isWhole(usual.label), options: [] }
+    return { grams: round(count * one), portion: quantity.phrase, estimated: isWhole(usual.label), options: [] }
   }
   // Sasia nuk kthehet në gramë: pyetet, pa hamendje.
   const choices = [...(usual.label ? [{ label: usual.label, grams: round(usual.grams) }] : []), ...[100, 150, 200].map((grams) => ({ label: '', grams }))]
@@ -404,7 +407,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     return true
   }
   const add = (part: string): boolean => {
-    const amountSaid = quantity(part)
+    const amountSaid = readQuantity(part)
     const { rest } = amountSaid
     if (rest.length === 0) return false
     if (addOwn(amountSaid)) return true
@@ -430,7 +433,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
       return !past
     })
     // "Dreka e punës" është emri i një vakti të ruajtur, jo dreka.
-    if (addOwn(quantity(words.join(' ')))) continue
+    if (addOwn(readQuantity(words.join(' ')))) continue
     const found = mealIn(words.join(' '), context)
     if (found.meal) meal = found.meal
     // "Bench 60 kg × 10" dhe "3x8" janë sete: mbeten të tëra për AI-në, pa u ndarë te sasitë.
@@ -439,7 +442,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
       continue
     }
     for (const part of splitAtWith(found.text.replace(/^[\s:,-]+|[\s:,-]+$/g, '')).flatMap(splitAtQuantities)) {
-      const said = quantity(part)
+      const said = readQuantity(part)
       if (said.rest.length === 0 && said.count === null) continue
       if (add(part)) continue
       // "2 feta bukë me gjalpë": pa një ushqim me të gjitha fjalët, secila anë e "me" lexohet vetëm.
@@ -456,11 +459,11 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
  * ofruan. null: përgjigjja thotë diçka tjetër dhe lexohet si një mesazh i ri.
  */
 export function answerGrams(answer: string, options: readonly { label: string; grams: number }[]): { grams: number; portion: string } | null {
-  const said = quantity(answer)
+  const said = readQuantity(answer)
   if (said.rest.length > 0 || said.count === null || said.count <= 0) return null
   if (said.measure) return { grams: round(said.count * said.measure.factor), portion: '' }
   const own = options.flatMap((option) => {
-    const parsed = quantity(option.label)
+    const parsed = readQuantity(option.label)
     return parsed.count && parsed.unit === said.unit && parsed.rest.length === 0 && option.label ? [option.grams / parsed.count] : []
   })
   if (own.length > 0) return { grams: round(said.count * own[0]), portion: said.phrase }

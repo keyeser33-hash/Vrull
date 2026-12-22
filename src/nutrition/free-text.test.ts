@@ -60,8 +60,18 @@ describe('sasitë', () => {
     expect(row).toMatchObject({ food: { kind: 'known', ref: 'f1' }, grams: 180, estimated: true })
   })
 
-  it('kafja merr filxhanin e përditshëm kur Lista s\'ka porcion për një njeri', () => {
-    expect(short('një kafe')).toEqual([expect.stringMatching(/ · 60$/)])
+  it('kafja numërohet me filxhanë: dy kafe janë dy, ndërsa dy qofte nuk janë dy pjata', () => {
+    expect(short('një kafe')).toEqual([expect.stringMatching(/ · 59$/)])
+    expect(short('2 kafe')).toEqual([expect.stringMatching(/ · 118$/)])
+    expect(read('2 tavë kosi').foods[0].grams).toBeNull()
+  })
+
+  it('porcioni prej disa copash ose prej gjysme ndahet: numri i thënë është i copës (V174)', () => {
+    expect(short('avokado')).toEqual([expect.stringMatching(/ · 100$/)])
+    expect(short('një avokado')).toEqual([expect.stringMatching(/ · 200$/)])
+    expect(short('gjysmë avokado')).toEqual([expect.stringMatching(/ · 100$/)])
+    expect(short('10 qershi')).toEqual([expect.stringMatching(/ · 82$/)])
+    expect(short('4 ullinj')).toEqual([expect.stringMatching(/ · 1[01]$/)])
   })
 
   it('një sasi që nuk kthehet në gramë pyetet', () => {
