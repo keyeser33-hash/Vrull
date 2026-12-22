@@ -86,6 +86,10 @@ export function ProgramPage() {
         {t('programme.allProgrammes')}
         <Icon name="hap" size={20} />
       </Link>
+      <Link to="/shtrirja" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
+        {t('stretch.programme')}
+        <Icon name="hap" size={20} />
+      </Link>
     </div>
   )
 }
