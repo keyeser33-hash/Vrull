@@ -25,6 +25,7 @@ import { SESSION_MEDALS, sessionMedal } from '@/progress/achievements'
 import { achievementName } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
 import { CardioSheetHost } from './cardio-sheet'
+import { ReachedGoals } from './exercise-goal'
 import { PostWorkoutMeal } from './post-workout-meal'
 import { rangeText, spokenDuration } from './session-format'
 import { recordPulse, useRecordBurst } from './session-motion'
@@ -118,6 +119,9 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             ) : null}
           </div>
           {summary.load && !summary.load.adapted ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
+
+          {/* Synimi (V186c) dhe pjesa tjetër e mbylljes: ajo që ai priste vjen para fazës, trajnerit dhe arritjeve. */}
+          <ReachedGoals sessionId={summary.id} />
 
           {/* Stërvitja që mbylli fazën ose programin (V184): pasqyra e saj, një herë, këtu. */}
           {stage ? <StageClosed stage={stage} /> : null}

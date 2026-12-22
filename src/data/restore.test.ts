@@ -137,6 +137,8 @@ describe('restoreExport', () => {
       tables: {
         ...file.tables,
         foods: [{ ...base, id: 'food-old', name: 'Kos', source: 'own', source_id: null }],
+        exercises: [{ ...base, id: 'lift-old', name: 'Squat im', library_id: null }],
+        user_settings: [{ ...base, id: 'settings-old', reminders: { 'goal:a': { kind: 'lift', exerciseId: 'lift-old', kg: 100, reps: 5, by: '2027-03-01', createdOn: '2026-11-20' } } }],
         meal_templates: [{ ...base, id: 'meal-old', name: 'Mëngjesi', items: [{ food: 'food:food-old', grams: 200 }, { food: 'jim:oats', grams: 80 }] }],
         progress_photos: [{ ...base, id: 'photo-old', date: '2026-11-20', storage_path: `${OLD}/photo-old.jpg` }],
       },
@@ -146,6 +148,9 @@ describe('restoreExport', () => {
     const foodId = await naturalId(['restore', NEW, 'food-old'])
     const [meal] = await db.meal_templates.toArray()
     expect(meal.items).toEqual([{ food: `food:${foodId}`, grams: 200 }, { food: 'jim:oats', grams: 80 }])
+    // Synimi (V186) mban ushtrimin te vlera: çelësi mbetet, ushtrimi është i ri.
+    const [settings] = await db.user_settings.toArray()
+    expect((settings.reminders as Record<string, { exerciseId: string }>)['goal:a'].exerciseId).toBe(await naturalId(['restore', NEW, 'lift-old']))
     expect(await db.progress_photos.count()).toBe(0)
     expect(result.skipped).toBe(1)
 

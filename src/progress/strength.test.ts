@@ -1,6 +1,6 @@
 import type { HistorySet } from '@/program/loads'
 import { MUSCLE_GROUPS } from '@/program/muscles'
-import { e1rmSeries, strengthSummary, weeklyVolume } from './strength'
+import { e1rmSeries, strengthSummary, weeklyVolume, strengthShown } from './strength'
 
 let counter = 0
 const set = (exerciseId: string, loggedAt: string, weightKg: number, reps: number, extra: Partial<HistorySet> = {}): HistorySet => ({
@@ -71,5 +71,17 @@ describe('volumi javor', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  })
+})
+
+describe('strengthShown', () => {
+  const rows = ['a', 'b', 'c', 'd', 'e'].map((exerciseId) => ({ exerciseId }))
+  const shown = (goals: string[], stalled: string[], limit: number) => strengthShown(rows, { goals: new Set(goals), stalled: new Set(stalled) }, limit).map((row) => row.exerciseId)
+
+  it('synimet të parat; ngecjet brenda kufirit, në radhën e tyre', () => {
+    expect(shown([], [], 3)).toEqual(['a', 'b', 'c'])
+    expect(shown(['d'], [], 3)).toEqual(['d', 'a', 'b'])
+    expect(shown(['d'], ['e'], 3)).toEqual(['d', 'a', 'e'])
+    expect(shown(['b', 'c', 'd', 'e'], ['a'], 3)).toEqual(['b', 'c', 'd'])
   })
 })

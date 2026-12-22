@@ -3,6 +3,7 @@ import { formatWeight, fromKg, shownWeight, toKg, useWeightUnit } from '@/lib/we
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Tone } from '@/body/model-math'
 import { BackHeader } from '@/components/layout/page'
+import { DateRow } from '@/components/forms/date-row'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
@@ -181,7 +182,7 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('measure.title')} back={t('measure.back')} fallback="/progresi" />
 
-      <DateRow date={date} today={today} onDate={onDate} />
+      <MeasureDate date={date} today={today} onDate={onDate} />
 
       <WeightCard
         value={texts.weight_kg ?? ''}
@@ -286,40 +287,11 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
   )
 }
 
-/** Data e matjes: rreshti hap zgjedhësin e datës së telefonit (deri sot). */
-function DateRow({ date, today, onDate }: { date: string; today: string; onDate: (date: string) => void }) {
+/** Data e matjes, deri sot. */
+function MeasureDate({ date, today, onDate }: { date: string; today: string; onDate: (date: string) => void }) {
   const { t, fmt } = useI18n()
-  const id = useId()
   const shown = `${fmt.weekday(day(date))} ${fmt.date(day(date), { weekday: false, year: true })}`
-  return (
-    <div className={cn(surfaceClass, 'relative flex h-14 items-center gap-2 rounded-lg pr-1.5 pl-4 has-focus-visible:outline-2 has-focus-visible:outline-foreground')}>
-      <label htmlFor={id} className="shrink-0 type-body-strong">
-        {t('measure.date')}
-      </label>
-      <span aria-hidden className="min-w-0 flex-1 truncate text-right type-body font-medium tabular-nums">
-        {date === today ? t('measure.today', { date: shown }) : shown}
-      </span>
-      <Icon name="kalendari" size={20} className="mx-2 shrink-0 text-muted-foreground" />
-      {/* Fusha e datës mbulon gjithë rreshtin: prekja hap zgjedhësin e telefonit. */}
-      <input
-        id={id}
-        type="date"
-        value={date}
-        max={today}
-        onChange={(event) => {
-          if (event.currentTarget.value) onDate(event.currentTarget.value)
-        }}
-        onClick={(event) => {
-          try {
-            event.currentTarget.showPicker?.()
-          } catch {
-            // Disa shfletues e lejojnë vetëm me prekje të drejtpërdrejtë; fusha mbetet e prekshme.
-          }
-        }}
-        className="absolute inset-0 size-full cursor-pointer opacity-0"
-      />
-    </div>
-  )
+  return <DateRow label={t('measure.date')} shown={date === today ? t('measure.today', { date: shown }) : shown} date={date} max={today} onDate={onDate} className={surfaceClass} />
 }
 
 function WeightCard({

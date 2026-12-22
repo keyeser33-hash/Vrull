@@ -41,6 +41,18 @@ export function strengthSummary(sets: HistorySet[], names: Record<string, string
     .sort((a, b) => b.latest.date.localeCompare(a.latest.date) || a.name.localeCompare(b.name))
 }
 
+/**
+ * Rreshtat që tregon Forca: ata me synim të parët (V186d), pastaj më të fundit. Ata që kanë ngecur (V188) nuk mbeten jashtë
+ * kufirit, por rrinë në radhën e vet.
+ */
+export function strengthShown<T extends { exerciseId: string }>(rows: readonly T[], pinned: { goals: ReadonlySet<string>; stalled: ReadonlySet<string> }, limit: number): T[] {
+  const goals = rows.filter((row) => pinned.goals.has(row.exerciseId))
+  const others = rows.filter((row) => !pinned.goals.has(row.exerciseId))
+  const isStalled = (row: T) => pinned.stalled.has(row.exerciseId)
+  const kept = new Set([...others.filter(isStalled), ...others.filter((row) => !isStalled(row))].slice(0, Math.max(0, limit - goals.length)))
+  return [...goals.slice(0, limit), ...others.filter((row) => kept.has(row))]
+}
+
 export interface VolumeRow {
   group: MuscleGroup
   thisWeek: number

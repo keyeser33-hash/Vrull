@@ -15,6 +15,7 @@ import { BackButton } from '@/components/layout/page'
 import { GoalSegments } from './week-parts'
 import { spokenDuration } from './session-format'
 import { durationParts } from './history-format'
+import { ReachedGoals } from './exercise-goal'
 import { achievementName, achievementRule } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
 import { shiftDate } from '@/lib/calendar'
@@ -114,6 +115,7 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
         </div>
       ) : null}
 
+      <ReachedGoals since={summary.monday} until={shiftDate(summary.monday, 6)} />
       <WeekAchievements monday={summary.monday} />
 
       <section aria-labelledby="summary-training" className="flex flex-col gap-3 border-t border-border pt-3.5">

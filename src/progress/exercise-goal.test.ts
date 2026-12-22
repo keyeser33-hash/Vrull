@@ -1,5 +1,5 @@
 import type { HistorySet } from '@/program/loads'
-import { type ExerciseGoal, goalReached, goalStatus, normalGoal } from './exercise-goal'
+import { doneOn, type ExerciseGoal, goalReached, goalStatus, normalGoal, suggestedGoal } from './exercise-goal'
 
 // Synimi për një ushtrim (V186).
 
@@ -57,5 +57,20 @@ describe('normalGoal', () => {
     for (const wrong of [null, 'x', [], { ...raw, kind: 'tjetër' }, { ...raw, kg: 0 }, { ...raw, kg: '80' }, { ...raw, reps: 16 }, { ...raw, reps: 2.5 }, { ...raw, by: 'mars' }, { ...raw, exerciseId: '' }]) {
       expect(normalGoal(wrong)).toBeNull()
     }
+  })
+})
+
+describe('synimi i parë që propozohet', () => {
+  const step = { round: (kg: number) => Math.floor(kg / 2.5) * 2.5, up: (kg: number) => kg + 2.5 }
+
+  it('5% mbi 1RM-në e tanishme me 5 përsëritje, te hapi lart; kur ajo peshë sapo u bë, më lart', () => {
+    expect(suggestedGoal(100, { recent: [], ...step })).toEqual({ kg: 92.5, reps: 5 })
+    expect(suggestedGoal(100, { recent: [{ kg: 95, reps: 5, on: '2026-12-20' }], ...step })).toEqual({ kg: 97.5, reps: 5 })
+  })
+
+  it('doneOn: dita e fundit me të paktën atë peshë dhe ato përsëritje', () => {
+    const recent = [{ kg: 80, reps: 6, on: '2026-12-10' }, { kg: 85, reps: 5, on: '2026-12-17' }, { kg: 90, reps: 3, on: '2026-12-20' }]
+    expect(doneOn({ kg: 80, reps: 5 }, recent)).toBe('2026-12-17')
+    expect(doneOn({ kg: 90, reps: 5 }, recent)).toBeNull()
   })
 })

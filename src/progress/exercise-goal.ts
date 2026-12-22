@@ -45,6 +45,25 @@ export function goalReached(
   return first
 }
 
+/** Hera e fundit që u bë tashmë mes seteve të fundit: një peshë që sapo u ngrit nuk është synim. */
+export function doneOn(goal: Pick<ExerciseGoal, 'kg' | 'reps'>, recent: readonly { kg: number; reps: number; on: string }[]): string | null {
+  return recent.reduce<string | null>((last, set) => (set.kg >= goal.kg && set.reps >= goal.reps && (last === null || set.on > last) ? set.on : last), null)
+}
+
+/** Sa mbi forcën e tanishme propozohet synimi i parë, dhe me sa përsëritje. */
+const FIRST_GOAL = { share: 1.05, reps: 5 }
+
+/** Synimi që propozohet: 5% mbi 1RM-në e tanishme, te hapi më i afërt lart që nuk është bërë ende. `up` rrit një hap. */
+export function suggestedGoal(
+  oneRmKg: number,
+  { recent, round, up }: { recent: readonly { kg: number; reps: number; on: string }[]; round: (kg: number) => number; up: (kg: number) => number },
+): { kg: number; reps: number } {
+  const { share, reps } = FIRST_GOAL
+  let kg = up(round((oneRmKg * share) / (1 + reps / 30)))
+  while (kg < GOAL_MAX_KG && doneOn({ kg, reps }, recent) !== null) kg = up(kg)
+  return { kg: Math.min(kg, GOAL_MAX_KG), reps }
+}
+
 export type GoalStatus = { kind: 'reached'; on: string; sessionId: string } | { kind: 'expired' } | GoalOutlook
 
 export function goalStatus(input: { goal: ExerciseGoal; sets: readonly HistorySet[]; sessions: ReadonlyMap<string, string>; rate: StrengthRate | null; today: string }): GoalStatus {

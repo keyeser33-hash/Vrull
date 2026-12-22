@@ -12,18 +12,20 @@ import { surfaceClass } from '@/components/ui/surface'
 import { photos, store, useLocalQuery } from '@/data/app-data'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { type ComplianceDay, metricHistory, progressStart, progressView, trainingProgress } from '@/data/progress'
+import { type LiftOutlook, liftOutlooks } from '@/data/exercise-goals'
 import { trainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { useStartWorkout } from './start-workout'
-import type { StrengthRow, VolumeRow } from '@/progress/strength'
+import { type StrengthRow, strengthShown, type VolumeRow } from '@/progress/strength'
 import { METRICS, type Metric, metricByKey, movingAverage } from '@/progress/metrics'
 import { cn } from '@/lib/cn'
 import { weekNow } from '@/data/week-now'
 import { weekGoalsView, weekSummary } from '@/data/weekly-goals'
 import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
+import { outlookDetail } from './goal-format'
 import { summaryTitle, weekRangeText } from './week-format'
 import { HealthSection } from './progress-health'
 import { HabitsRow } from './progress-habits'
@@ -361,11 +363,16 @@ function useTrainingProgress() {
   return useLocalQuery(() => trainingProgress(store, now), [])
 }
 
+const STRENGTH_ROWS = 8
+
 /** Forca (bordi "Progresi"): ushtrimi i parë me e1RM-në e madhe dhe ndryshimin, pastaj të tjerët si lista. */
 function TrainingSections() {
   const progress = useTrainingProgress()
-  if (!progress) return null
-  return <Strength rows={progress.strength.slice(0, 8)} />
+  const outlooks = useLocalQuery(() => liftOutlooks(store), [])
+  if (!progress || !outlooks) return null
+  const ids = (match: (outlook: LiftOutlook) => boolean) => new Set([...outlooks].flatMap(([id, outlook]) => (match(outlook) ? [id] : [])))
+  const pinned = { goals: ids((outlook) => outlook.goal !== null), stalled: ids((outlook) => outlook.stall !== null) }
+  return <Strength rows={strengthShown(progress.strength, pinned, STRENGTH_ROWS)} outlooks={outlooks} />
 }
 
 /** Volumi javor dhe ushqimi i 7 ditëve, pas peshës. */
@@ -382,7 +389,13 @@ function TrainingExtras() {
 
 const KG = METRICS[0]
 
-function Strength({ rows }: { rows: StrengthRow[] }) {
+type Outlooks = ReadonlyMap<string, LiftOutlook>
+
+/** Rreshti nën emër: synimi ose ngecja; pa to, ndryshimi i 1RM-së në 28 ditë. */
+const strengthDetail = (i18n: I18n, row: StrengthRow, outlooks: Outlooks) =>
+  outlookDetail(i18n, outlooks.get(row.exerciseId), phoneUnit.get(), localDate(store.now())) ?? (row.change ? changeText(i18n, KG, row.change) : dayText(i18n, row.latest.date))
+
+function Strength({ rows, outlooks }: { rows: StrengthRow[]; outlooks: Outlooks }) {
   const i18n = useI18n()
   const { t } = i18n
   if (rows.length === 0) {
@@ -406,10 +419,10 @@ function Strength({ rows }: { rows: StrengthRow[] }) {
         <span className="font-display text-[72px] leading-[0.85] font-extrabold tracking-[-0.02em] tabular-nums">{numberText(i18n, lead.latest.value)}</span>
         <span className="flex flex-col gap-px pb-0.5 text-[15px]">
           <span className="text-muted-foreground">{phoneUnit.get()}</span>
-          <span className="font-semibold text-data tabular-nums">{lead.change ? changeText(i18n, KG, lead.change) : dayText(i18n, lead.latest.date)}</span>
+          <span className="font-semibold text-data tabular-nums">{strengthDetail(i18n, lead, outlooks)}</span>
         </span>
       </div>
-      {rest.length > 0 ? <StrengthList rows={rest} /> : null}
+      {rest.length > 0 ? <StrengthList rows={rest} outlooks={outlooks} /> : null}
       <Link
         to="/progresi/rekordet"
         className="-mx-2 flex min-h-12 items-center justify-between gap-2 rounded-md px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
@@ -421,7 +434,7 @@ function Strength({ rows }: { rows: StrengthRow[] }) {
   )
 }
 
-function StrengthList({ rows }: { rows: StrengthRow[] }) {
+function StrengthList({ rows, outlooks }: { rows: StrengthRow[]; outlooks: Outlooks }) {
   const i18n = useI18n()
   return (
     <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
@@ -431,7 +444,7 @@ function StrengthList({ rows }: { rows: StrengthRow[] }) {
           to={`/ushtrimi/${row.exerciseId}`}
           label={row.name}
           value={valueText(i18n, KG, row.latest.value)}
-          detail={row.change ? changeText(i18n, KG, row.change) : dayText(i18n, row.latest.date)}
+          detail={strengthDetail(i18n, row, outlooks)}
         />
       ))}
     </div>

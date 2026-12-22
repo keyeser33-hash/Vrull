@@ -71,8 +71,8 @@ export interface LiftOutlook {
   recent: { kg: number; reps: number; on: string }[]
 }
 
-/** Synimi, ritmi dhe ngecja e çdo ushtrimi me sete ose me synim. */
-export async function liftOutlooks(store: LocalStore): Promise<Map<string, LiftOutlook>> {
+/** Synimi, ritmi dhe ngecja e çdo ushtrimi me sete ose me synim; me `only`, vetëm e atij ushtrimi. */
+export async function liftOutlooks(store: LocalStore, only?: string): Promise<Map<string, LiftOutlook>> {
   const [history, { rows, dates }, lighter, adapted, goals] = await Promise.all([trainingHistory(store), completedSessions(store), lighterSessions(store), adaptedSessions(store), storedGoals(store)])
   const rangeOf = await setRanges(store, rows)
   const counted = countedSessions([...dates].map(([id, date]) => ({ id, date })), lighter)
@@ -80,7 +80,7 @@ export async function liftOutlooks(store: LocalStore): Promise<Map<string, LiftO
   const since = shiftDate(today, -28)
   const byExercise = new Map<string, HistorySet[]>([...goals.keys()].map((id) => [id, []]))
   for (const set of history.sets) {
-    if (!dates.has(set.sessionId) || set.isWarmup) continue
+    if (!dates.has(set.sessionId) || set.isWarmup || (only && set.exerciseId !== only)) continue
     const sets = byExercise.get(set.exerciseId)
     if (sets) sets.push(set)
     else byExercise.set(set.exerciseId, [set])
@@ -105,7 +105,7 @@ export async function liftOutlooks(store: LocalStore): Promise<Map<string, LiftO
 }
 
 export async function liftOutlook(store: LocalStore, exerciseId: string): Promise<LiftOutlook> {
-  return (await liftOutlooks(store)).get(exerciseId) ?? { goal: null, status: null, rate: null, stall: null, recent: [] }
+  return (await liftOutlooks(store, exerciseId)).get(exerciseId) ?? { goal: null, status: null, rate: null, stall: null, recent: [] }
 }
 
 export interface ReachedGoal {
