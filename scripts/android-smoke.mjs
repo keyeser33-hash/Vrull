@@ -303,6 +303,21 @@ function pidOf(pkg = PKG) {
   }
 }
 
+/** App-i kalon në sfond dhe procesi i tij vritet, si kur sistemit i duhet kujtesa; detyra dhe njoftimet mbeten. */
+async function killInBackground() {
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  await sleep(1500)
+  await waitFor(() => {
+    adb('shell', 'am', 'kill', PKG)
+    return pidOf() === ''
+  }, 'procesi i vrarë me am kill', 10_000).catch(() => {
+    // `am kill` vret vetëm procesin "në cache"; përndryshe si sistemi kur i duhet kujtesa.
+    info('procesi', 'am kill nuk e vrau; vritet me kill nga vetë përdoruesi i app-it')
+    adb('shell', 'run-as', PKG, 'kill', '-9', pidOf())
+  })
+  await waitFor(() => pidOf() === '', 'procesi i vrarë', 10_000)
+}
+
 function launch() {
   adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`)
 }
@@ -507,7 +522,7 @@ function notificationButton(label) {
  * Prekja e një butoni të njoftimit. Ekrani i kyçur dhe paneli e tregojnë njoftimin të mbledhur, pa
  * butona: shigjeta "Zgjero" pranë titullit e hap, si përdoruesi.
  */
-async function tapNotificationButton(label, title) {
+async function expandToButton(label, title) {
   for (let attempt = 0; attempt < 3 && !notificationButton(label); attempt++) {
     const nodes = uiNodes() ?? []
     const heading = nodes.find((node) => node.text === title)
@@ -518,8 +533,26 @@ async function tapNotificationButton(label, title) {
     shell(`input tap ${expand.x} ${expand.y}`)
     await sleep(1500)
   }
-  const button = await waitFor(() => notificationButton(label), `butoni "${label}" te njoftimi`, 15_000)
+  return waitFor(() => notificationButton(label), `butoni "${label}" te njoftimi`, 15_000)
+}
+
+async function tapNotificationButton(label, title) {
+  const button = await expandToButton(label, title)
   shell(`input tap ${button.x} ${button.y}`)
+}
+
+/**
+ * Prekja e vetë njoftimit (jo e një butoni). Me katër njoftime Android-i i mbledh në një grup, dhe prekja e grupit të mbyllur
+ * hap app-in te Sot: grupi hapet derisa të duket butoni `label`, pastaj preket titulli mbi të.
+ */
+async function tapNotification(label, title) {
+  const button = await expandToButton(label, title)
+  const heading = await waitFor(
+    () => (uiNodes() ?? []).filter((node) => node.text === title && node.y < button.y).sort((a, b) => b.y - a.y)[0],
+    `titulli "${title}" te paneli`,
+    15_000,
+  )
+  shell(`input tap ${heading.x} ${heading.y}`)
 }
 
 /** Prekja e "Ruaj setin" te njoftimi i dukshëm (ekrani i kyçur ose paneli). `times` 2 = prekja e dyfishtë. */
@@ -841,7 +874,14 @@ const waitForHeading = (page, text, timeout) => waitFor(async () => (await headi
 const PAGE_TEXT = `(document.body.innerText + '\\n' + document.body.textContent).replace(/[\\u00A0\\u202F]/g, ' ')`
 const hasText = (page, text) => page.evaluate(`${PAGE_TEXT}.includes(${JSON.stringify(text)})`)
 const waitForText = (page, text, timeout) => waitFor(() => hasText(page, text), `teksti "${text}"`, timeout)
-const waitForPath = (page, path, timeout) => waitFor(async () => (await page.evaluate('location.pathname')) === path, `adresa ${path}`, timeout)
+const waitForPath = async (page, path, timeout) => {
+  let now = ''
+  try {
+    return await waitFor(async () => (now = await page.evaluate('location.pathname')) === path, `adresa ${path}`, timeout)
+  } catch (error) {
+    throw new Error(`${error.message}; ishte ${now}`)
+  }
+}
 // Pret elementin (ekrani mund të jetë ende duke lexuar të dhënat), pastaj e prek.
 const click = async (page, selector) => {
   const query = `document.querySelector(${JSON.stringify(selector)})`
@@ -1300,17 +1340,7 @@ try {
     // D4. Procesi i vrarë: "Ruaj setin" e nis procesin, njoftimi kalon te seti tjetër, radha mbetet derisa hapet app-i.
     await waitForNotificationTitle(4200, 'Incline Bench Press · Seti 2 nga 2')
     page.close()
-    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-    await sleep(1500)
-    await waitFor(() => {
-      adb('shell', 'am', 'kill', PKG)
-      return pidOf() === ''
-    }, 'procesi i vrarë me am kill', 10_000).catch(() => {
-      // `am kill` vret vetëm procesin "në cache"; përndryshe si sistemi kur i duhet kujtesa.
-      info('procesi', 'am kill nuk e vrau; vritet me kill nga vetë përdoruesi i app-it')
-      adb('shell', 'run-as', PKG, 'kill', '-9', pidOf())
-    })
-    await waitFor(() => pidOf() === '', 'procesi i vrarë', 10_000)
+    await killInBackground()
     check('procesi i app-it është vrarë, njoftimi mbetet', notification(4200)?.title === 'Incline Bench Press · Seti 2 nga 2')
     await expandShade()
     const killedTap = await tapSave('procesi-i-vrare', 'Incline Dumbbell Flye · Seti 1 nga 2')
@@ -1707,6 +1737,45 @@ try {
     const afterShift = await readDb(page, ['water_logs'])
     const glasses = afterShift.water_logs.filter((row) => row.date === today && !row.deleted_at)
     check('id e ripërdorur: butoni vepron mbi njoftimin që shihet (një gotë uji, jo darka)', glasses.length === 1 && Number(glasses[0].ml) === 250, JSON.stringify(glasses.map((row) => row.ml)))
+
+    // 6. "Mbyll ditën" (V172c, V176a): butoni "Krejt si në plan" i regjistron vaktet pa hapur app-in; prekja e njoftimit hap ekranin e ditës.
+    const before = await readDb(page, ['diary_entries', 'user_settings'])
+    const closedMeals = [...before.diary_entries.filter((row) => row.date === today && !row.deleted_at).map((row) => row.meal), ...(before.user_settings[0]?.meal_plan?.skipped?.[today] ?? [])]
+    const meals = ['breakfast_1', 'breakfast_2', 'snack_am', 'snack_pm', 'bedtime'].filter((meal) => !closedMeals.includes(meal))
+    const closeReminder = (id) => ({
+      ...reminder(id, 'close', null, [{ id: 'plan', title: 'Krejt si në plan' }], { plan: { title: '2 vakte u regjistruan', body: '' } }),
+      title: 'Mbyll ditën',
+      key: `close|${today}|`,
+      data: { date: today, meals },
+    })
+    await scheduleAndKill(closeReminder(5191))
+    await tapNotificationButton('Krejt si në plan', 'Mbyll ditën')
+    await waitForNotificationTitle(5191, '2 vakte u regjistruan')
+    collapseShade()
+    await unlock()
+    page = await open()
+    await waitFor(() => reminderPrefs().queue.length === 0, 'radha e zbrazur pas "Krejt si në plan"', 45_000)
+    const logged = await waitFor(async () => {
+      const { diary_entries: rows } = await readDb(page, ['diary_entries'])
+      const found = rows.filter((row) => row.date === today && meals.includes(row.meal) && !row.deleted_at)
+      return found.length > 0 ? found : null
+    }, 'vaktet e "Krejt si në plan" te ditari', 20_000)
+    check('"Krejt si në plan" regjistron vaktet e hapura', logged.length > 0, `${new Set(logged.map((row) => row.meal)).size} vakte`)
+    await scheduleAndKill(closeReminder(5192))
+    collapseShade()
+    await unlock()
+    await expandShade()
+    await tapNotification('Krejt si në plan', 'Mbyll ditën')
+    page = await connect()
+    await waitForPath(page, '/ushqimi/mbyll')
+    check('prekja e "Mbyll ditën" hap ekranin e ditës', true)
+    // Procesi i vrarë në sfond: aktiviteti rikthehet me intent-in e njoftimit që e nisi. Prekja vlen një herë (V176a).
+    page.close()
+    await killInBackground()
+    page = await open()
+    await sleep(4000)
+    const reopened = await page.evaluate('location.pathname')
+    check('kthimi pas një procesi të vrarë nuk e hap njoftimin e vjetër', reopened === '/', reopened)
   })
 
   // ==== E. Trupi 3D, butoni mbrapa dhe tema ====

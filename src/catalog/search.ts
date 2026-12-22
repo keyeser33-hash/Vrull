@@ -1,4 +1,3 @@
-import { portionSq } from './portion-sq'
 import { CATALOG_SOURCES, type CatalogFood } from './types'
 
 // Kërkimi pa internet te Lista e Vrullit (SPEC §0.3h): shqip dhe anglisht, pa diakritika, me fjalë të pjesshme.
@@ -78,20 +77,5 @@ export function searchCatalog(index: CatalogIndex, query: string, options: Searc
   return hits.slice(0, limit).map((hit) => hit.food)
 }
 
-/**
- * Porcioni i zakonshëm i rreshtit: i pari që fillon me "1 " (një njësi, p.sh. "1 large", "1 cup"), me etiketë të shkurtër dhe gramë të
- * arsyeshme; "2 tablespoon" ose "1 cup (4.86 large eggs)" nuk hyjnë, sepse etiketa do të gënjente për njësinë. Pa të: 100 g pa etiketë.
- */
-export function commonPortion(food: CatalogFood, language: 'sq' | 'en' = 'en'): { label: string | null; grams: number } {
-  // Pjata shqiptare (V65): porcioni është një i vetëm, i recetës, me etiketën në gjuhën e kërkuar ("1 copë" / "1 piece").
-  if (food.dish && food.portions[0]?.grams > 0) return { label: food.dish.portion[language], grams: food.portions[0].grams }
-  const usable = food.portions.filter((item) => /^1 \S/.test(item.label) && item.label.length <= 20 && item.grams > 0 && item.grams <= 1000)
-  if (language === 'en') return usable[0] ? { label: usable[0].label, grams: usable[0].grams } : { label: null, grams: 100 }
-  // Në shqip: etiketa e Adminit (`labelSq`) ka përparësi; ndryshe porcioni i parë që përkthehet i plotë (`portionSq`);
-  // "1 oz" e të ngjashmet kapërcehen, dhe pa asnjë mbeten 100 g.
-  for (const item of usable) {
-    const label = item.labelSq?.trim() || portionSq(item.label)
-    if (label) return { label, grams: item.grams }
-  }
-  return { label: null, grams: 100 }
-}
+// Porcioni i gatshëm ka rregullat e veta (V174); thirrësit e marrin nga këtu si më parë.
+export { commonPortion } from './portion'

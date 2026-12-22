@@ -1,7 +1,8 @@
 import type { HistorySet } from '@/program/loads'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import type { Program } from '@/program/types'
-import { acceptAll, pendingWeights, postpone, weekToReview, weekWeights, type WeekWeightRow, type WeekWeightsInput } from './week-weights'
+import { planSession } from '@/program/engine'
+import { acceptAll, fromKg, pendingWeights, postpone, weekToReview, weekWeights, type WeekWeightRow, type WeekWeightsInput } from './week-weights'
 
 // Shembujt e kanavacës "Vrull · Ekranet" (SPEC §0.3a): Faza 1, Bench Press dhe Triceps Pressdown.
 const NOW = new Date('2026-11-08T18:00:00.000Z')
@@ -39,6 +40,7 @@ const input = (values: Partial<WeekWeightsInput>): WeekWeightsInput => ({
   overrides: {},
   steps: {},
   decisions: [],
+  run: 1,
   ...values,
 })
 const rowOf = (rows: ReturnType<typeof weekWeights>, exerciseId: string) => rows.find((row) => row.exerciseId === exerciseId)
@@ -113,8 +115,8 @@ describe('peshat e javës (V23, §7)', () => {
       expect(acceptAll(weekWeights(input({ history: [set({})], decisions: [changed] })))).toEqual([])
     })
 
-    it('"Më vonë": mbeten peshat e javës së kaluar, vetëm ku ka një të tillë', () => {
-      expect(postpone(weekWeights(input({ history: [set({})] })))).toEqual([{ slotId: bench, exerciseId: 'Bench Press', weightKg: 60, status: 'postponed' }])
+    it('"Më vonë" me interval tjetër nga java e kaluar mban propozimin (V168g); pa histori, asgjë', () => {
+      expect(postpone(weekWeights(input({ history: [set({})] })))).toEqual([{ slotId: bench, exerciseId: 'Bench Press', weightKg: 62.5, status: 'postponed' }])
     })
 
     it('"Më vonë" nuk prek peshën që përdoruesi ndryshoi', () => {
@@ -242,5 +244,90 @@ describe('pendingWeights', () => {
     expect(decisions).toEqual([{ slotId: 's', exerciseId: 'e', weightKg: 40, status: 'postponed' }])
     expect(pendingWeights([{ ...fresh, decision: decisions[0] }])).toBe(0)
     expect(postpone([{ ...fresh, proposal: { weightKg: null, basis: null } }])).toEqual([])
+  })
+})
+
+describe('pesha nga faza në fazë (V168)', () => {
+  const FAZA_2 = 'faza-2'
+  const bench = (values: Partial<HistorySet> = {}) =>
+    [12, 12, 13].map((reps, index) => set({ reps, setNumber: index + 1, loggedAt: daysAgo(28), ...values }))
+  const phase2 = (history: HistorySet[], values: Partial<WeekWeightsInput> = {}) =>
+    rowOf(weekWeights(input({ week: { blockId: FAZA_2, week: 1 }, history, ...values })), 'Bench Press')!
+
+  it('Faza 2 · Java 1 niset nga Faza 1 · Java 1, jo nga 3–5 e javës së kaluar', () => {
+    const heavy = set({ sessionId: 'f1-j4', week: 4, weightKg: 80, reps: 4, loggedAt: daysAgo(7) })
+    const row = phase2([...bench(), heavy])
+    expect(row.proposal).toMatchObject({ basis: { kind: 'phase', blockName: 'Faza 1', week: 1, lastKg: 60 } })
+    expect(row.weightKg).toBeGreaterThanOrEqual(62.5)
+    expect(fromKg(row)).toBe(60)
+    expect(row.previousKg).toBe(80)
+    // "Më vonë": intervali ndryshoi (3–5 → 12–15), ndaj mbetet propozimi.
+    expect(row.sameRange).toBe(false)
+    expect(postpone([row])[0].weightKg).toBe(row.weightKg)
+  })
+
+  it('bllok 85 ditë i vjetër, xhiro tjetër ose ushtrim tjetër: s’ka bazë faze', () => {
+    expect(phase2(bench({ loggedAt: daysAgo(85) })).proposal.basis?.kind).not.toBe('phase')
+    expect(phase2(bench({ loggedAt: daysAgo(83) })).proposal.basis?.kind).toBe('phase')
+    expect(phase2(bench({ run: 2 })).proposal.basis?.kind).not.toBe('phase')
+    expect(phase2(bench(), { run: 2 }).proposal.basis?.kind).not.toBe('phase')
+    // Java 0 ka RIR dhe jo shkallë; java tjetër e të njëjtit bllok nuk vlen.
+    expect(phase2(bench({ blockPosition: 0, blockName: 'Java 0', blockWeeks: 1 })).proposal.basis?.kind).not.toBe('phase')
+    expect(phase2(bench({ week: 2 })).proposal.basis?.kind).not.toBe('phase')
+  })
+
+  it('një program tjetër me bllok në të njëjtin pozicion nuk është "faza e kaluar"', () => {
+    const mine = bench({ blockId: FAZA_1 })
+    const other = [5, 5, 5].map((reps, index) => set({ blockId: 'forca', blockName: 'Forca', sessionId: 'tjeter', setNumber: index + 1, weightKg: 85, reps, loggedAt: daysAgo(10) }))
+    expect(phase2([...mine, ...other]).proposal.basis).toMatchObject({ kind: 'phase', blockName: 'Faza 1', lastKg: 60 })
+    expect(phase2(other).proposal.basis?.kind).not.toBe('phase')
+  })
+
+  it('blloku më i afërti me sete fiton, me seancën e tij të fundit; vendimi i përdoruesit fiton mbi të', () => {
+    const older = bench({ weightKg: 50 })
+    const later = bench({ blockPosition: 2, blockName: 'Faza 2', weightKg: 70, sessionId: 'f2-j1', loggedAt: daysAgo(14) })
+    const row = rowOf(weekWeights(input({ week: { blockId: 'faza-3', week: 1 }, history: [...older, ...later] })), 'Bench Press')!
+    expect(row.proposal.basis).toMatchObject({ kind: 'phase', blockName: 'Faza 2', lastKg: 70 })
+    const skipped = rowOf(weekWeights(input({ week: { blockId: 'faza-3', week: 1 }, history: older })), 'Bench Press')!
+    expect(skipped.proposal.basis).toMatchObject({ kind: 'phase', blockName: 'Faza 1', lastKg: 50 })
+    const decided = phase2(bench(), { decisions: [{ slotId: 'dita-1-slot-1', exerciseId: 'Bench Press', weightKg: 55, status: 'changed' }] })
+    expect(decided.weightKg).toBe(55)
+  })
+
+  it('"Më vonë" me të njëjtin interval mban peshën e javës së kaluar', () => {
+    const row = rowOf(weekWeights(input({ week: { blockId: FAZA_1, week: 1 }, history: bench({ blockPosition: 0, blockName: 'Java 0', blockWeeks: 1, weightKg: 40 }) })), 'Bench Press')!
+    expect(row.sameRange).toBe(true)
+    expect(postpone([row])[0].weightKg).toBe(40)
+  })
+
+  it('Shortcut to Size i plotë: çdo javë e Fazës 2 propozon jo më pak se ajo e Fazës 1', () => {
+    const history: HistorySet[] = []
+    const used = new Map<string, number>()
+    let day = 56
+    for (let week = 1; week <= 4; week++) {
+      for (const dayPlan of program.days) {
+        day -= 1
+        const plan = planSession(program, { run: 1, blockId: FAZA_1, week, dayId: dayPlan.id, completed: false })
+        for (const slot of plan.slots) {
+          if (slot.target.kind !== 'reps' || program.exercises[slot.exerciseId].tracking !== 'weight_reps') continue
+          const weightKg = 40 + (week - 1) * 5
+          used.set(`${slot.slotId}|${slot.exerciseId}|${week}`, weightKg)
+          for (let index = 0; index < slot.sets; index++) {
+            history.push(set({ exerciseId: slot.exerciseId, sessionId: `${dayPlan.id}-${week}`, week, weightKg, reps: slot.target.max ?? slot.target.min, setNumber: index + 1, loggedAt: daysAgo(day) }))
+          }
+        }
+      }
+    }
+    let checked = 0
+    for (let week = 1; week <= 4; week++) {
+      for (const row of weekWeights(input({ week: { blockId: FAZA_2, week }, history }))) {
+        const before = used.get(`${row.slotId}|${row.exerciseId}|${week}`)
+        if (before === undefined) continue
+        checked += 1
+        expect(row.proposal.basis?.kind, `${row.exerciseId} java ${week}`).toBe('phase')
+        expect(row.weightKg!, `${row.exerciseId} java ${week}`).toBeGreaterThanOrEqual(before)
+      }
+    }
+    expect(checked).toBeGreaterThan(60)
   })
 })

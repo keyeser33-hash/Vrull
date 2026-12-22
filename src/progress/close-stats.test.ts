@@ -76,11 +76,11 @@ describe('compareVolume', () => {
 
   it('krahason me seancën e fundit të mbyllur të së njëjtës ditë dhe të të njëjtit program', () => {
     const volumes = sets({ old: [set(50, 10)], mid: [set(60, 10)], now: [set(70, 10)], 'other-day': [set(200, 10)], 'other-program': [set(200, 10)], skipped: [set(200, 10)], later: [set(200, 10)] })
-    expect(compareVolume(sessions, volumes, 'now')).toEqual({ volumeKg: 700, previousKg: 600, deltaKg: 100 })
+    expect(compareVolume(sessions, volumes, 'now')).toMatchObject({ volumeKg: 700, previousKg: 600, deltaKg: 100, reference: 'mid', lastTime: true })
   })
 
   it('thotë se është hera e parë kur nuk ka seancë të mëparshme', () => {
-    expect(compareVolume(sessions, sets({ old: [set(50, 10)] }), 'old')).toEqual({ volumeKg: 500, previousKg: null, deltaKg: null })
+    expect(compareVolume(sessions, sets({ old: [set(50, 10)] }), 'old')).toMatchObject({ volumeKg: 500, previousKg: null, deltaKg: null })
   })
 
   it('delta negative kur volumi ra', () => {
@@ -88,19 +88,40 @@ describe('compareVolume', () => {
   })
 
   it('seanca e mëparshme pa volum me peshë kapërcehet: krahasohet me të fundit që ka volum', () => {
-    expect(compareVolume(sessions, sets({ old: [set(40, 10)], mid: [set(null, 10)], now: [set(50, 10)] }), 'now')).toEqual({ volumeKg: 500, previousKg: 400, deltaKg: 100 })
+    expect(compareVolume(sessions, sets({ old: [set(40, 10)], mid: [set(null, 10)], now: [set(50, 10)] }), 'now')).toMatchObject({ volumeKg: 500, previousKg: 400, deltaKg: 100 })
   })
 
   it('asnjë seancë e mëparshme me volum nuk jep krahasim', () => {
-    expect(compareVolume(sessions, sets({ mid: [set(null, 10)], now: [set(50, 10)] }), 'now')).toEqual({ volumeKg: 500, previousKg: null, deltaKg: null })
+    expect(compareVolume(sessions, sets({ mid: [set(null, 10)], now: [set(50, 10)] }), 'now')).toMatchObject({ volumeKg: 500, previousKg: null, deltaKg: null })
   })
 
   it('seancat pa ditë programi nuk krahasohen me njëra-tjetrën', () => {
     const loose = [session('x', '2026-11-20T10:00:00Z', { dayId: null }), session('y', '2026-12-04T10:00:00Z', { dayId: null })]
-    expect(compareVolume(loose, sets({ x: [set(50, 10)], y: [set(60, 10)] }), 'y')).toEqual({ volumeKg: 600, previousKg: null, deltaKg: null })
+    expect(compareVolume(loose, sets({ x: [set(50, 10)], y: [set(60, 10)] }), 'y')).toMatchObject({ volumeKg: 600, previousKg: null, deltaKg: null })
   })
 
   it('pa sete me peshë kthen null', () => {
     expect(compareVolume(sessions, sets({ mid: [set(50, 10)], now: [set(null, 15)] }), 'now')).toBeNull()
+  })
+
+  describe('firma e planit (V169b)', () => {
+    const signed = (values: Record<string, string>, lighter: string[] = []) =>
+      sessions.map((entry) => ({ ...entry, signature: values[entry.id] ?? null, lighter: lighter.includes(entry.id) }))
+    const volumes = { old: [set(40, 10)], mid: [set(60, 10)], now: [set(50, 10)] }
+
+    it('krahason me seancën e fundit me të njëjtën firmë, dhe thotë që s’është hera e fundit', () => {
+      expect(compareVolume(signed({ old: 'a', mid: 'b', now: 'a' }), volumes, 'now')).toMatchObject({ deltaKg: 100, reference: 'old', lastTime: false, hasHistory: true })
+    })
+
+    it('pa firmë të njëjtë: pa krahasim, por dita ka histori', () => {
+      expect(compareVolume(signed({ old: 'a', mid: 'b', now: 'c' }), volumes, 'now')).toMatchObject({ deltaKg: null, reference: null, hasHistory: true })
+      expect(compareVolume(signed({ now: 'c' }), { now: volumes.now }, 'now')).toMatchObject({ hasHistory: false })
+    })
+
+    it('seanca më e lehtë nuk është referencë kur ka tjetër', () => {
+      const same = { old: 'a', mid: 'a', now: 'a' }
+      expect(compareVolume(signed(same, ['mid']), volumes, 'now')).toMatchObject({ reference: 'old', lastTime: false })
+      expect(compareVolume(signed(same, ['old', 'mid']), volumes, 'now')).toMatchObject({ reference: 'mid', lastTime: true })
+    })
   })
 })

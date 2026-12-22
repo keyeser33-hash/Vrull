@@ -153,7 +153,8 @@ function catalogCopy(food: CatalogFood, language: CatalogLanguage) {
     carbs_g: food.carbsG,
     fat_g: food.fatG,
     fiber_g: food.fiberG,
-    serving_g: portion.label ? portion.grams : null,
+    // Pa etiketë gramët ruhen vetëm kur nuk janë 100 g (ushqimet e dendura, V174), që "+" të mos regjistrojë 100 g.
+    serving_g: portion.label || portion.grams !== 100 ? portion.grams : null,
     serving_label: portion.label,
   }
 }
@@ -172,6 +173,25 @@ export async function refreshCatalogCopies(store: LocalStore, foods: CatalogFood
     const same = (Object.keys(next) as (keyof typeof next)[]).every((key) => (existing[key] ?? null) === next[key])
     if (same) continue
     await store.put('foods', { id: existing.id, ...next })
+    updated++
+  }
+  return updated
+}
+
+/**
+ * Rregullat e reja të porcionit (V174) te kopjet e përdoruesit: ndryshon vetëm porcioni. Gjuha është ajo e emrit të kopjes,
+ * që një telefon i ri, ende pa gjuhën e llogarisë, të mos i kthejë porcionet në gjuhën tjetër.
+ */
+export async function refreshCatalogPortions(store: LocalStore, foods: CatalogFood[], language: CatalogLanguage): Promise<number> {
+  let updated = 0
+  for (const food of foods) {
+    const [existing] = await store.where('foods', '[source+source_id]', ['catalog', food.id])
+    if (!existing) continue
+    const [sq, en] = [catalogCopy(food, 'sq'), catalogCopy(food, 'en')]
+    const own = sq.name === en.name ? catalogCopy(food, language) : existing.name === sq.name ? sq : existing.name === en.name ? en : catalogCopy(food, language)
+    const { serving_g, serving_label } = own
+    if (existing.serving_g === serving_g && (existing.serving_label ?? null) === serving_label) continue
+    await store.put('foods', { id: existing.id, serving_g, serving_label })
     updated++
   }
   return updated

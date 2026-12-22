@@ -48,7 +48,7 @@ describe('kontrolli javor', () => {
     await renderCard()
     const card = await screen.findByRole('region', { name: 'Pesha nuk lëvizi' })
     expect(within(card).getByText('Kontrolli javor · Java 2')).toBeInTheDocument()
-    expect(within(card).getByText(/^Synimi ishte \+0,2\skg\. Regjistrove ushqimin 6 ditë nga 7, mesatarisht 2\s800 kcal\.$/)).toBeInTheDocument()
+    expect(within(card).getByText(/^Synimi ishte \+0,2\skg\. 6 ditë të plota nga 7, mesatarisht 2\s800 kcal\.$/)).toBeInTheDocument()
     expect(within(card).getByRole('img', { name: /^Pesha trend në 14 ditë: nga 88,0\skg në 88,0\skg; synimi 88,2\skg$/ })).toBeInTheDocument()
     expect(card).toHaveTextContent(/Shto 90 kcal në ditë, te karbohidratet: stërvitje 3\s020, pushim 2\s720\./)
 
@@ -67,6 +67,17 @@ describe('kontrolli javor', () => {
     expect(screen.queryByRole('region', { name: 'Pesha nuk lëvizi' })).not.toBeInTheDocument()
     const { readAdjustments } = await import('@/data/targets-profile')
     expect(await readAdjustments(data.store)).toEqual([])
+  })
+
+  it('pa ditë të plota: te Sot s\'ka kartë, te Objektivat del arsyeja, në të dy gjuhët (V173)', async () => {
+    for (const row of await data.store.all('diary_entries')) await data.store.put('diary_entries', { id: row.id, kcal: 1600 })
+    const view = await renderCard()
+    expect(await screen.findByText(/^Java 2: 0 ditë të plota nga 4 që duhen\. Kontrolli tjetër del e hënë, \d+ \S+\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Pesha nuk lëvizi' })).not.toBeInTheDocument()
+    view.unmount()
+    language.set('en')
+    await renderCard()
+    expect(await screen.findByText(/^Week 2: 0 full days out of the 4 needed\. The next review comes on Monday, .+\.$/)).toBeInTheDocument()
   })
 
   it('në anglisht', async () => {

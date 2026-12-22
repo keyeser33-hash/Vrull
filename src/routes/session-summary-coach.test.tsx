@@ -61,7 +61,7 @@ afterEach(async () => {
 })
 
 describe('shënimi i trajnerit', () => {
-  /** Faza 1 · Java 1 me Bench Press 60 × 13, pastaj Java 2 me 62,5 × 11. */
+  /** Faza 1 · Java 1 me Bench Press 60 × 13, pastaj Java 2 me 62,5 × 12 (e1RM-ja rritet). */
   async function weekTwo() {
     const { skipWorkout } = await import('@/data/training')
     await onboarded()
@@ -70,8 +70,8 @@ describe('shënimi i trajnerit', () => {
     await train('2026-11-09', [[60, 13]])
     for (let day = 0; day < 3; day++) await skipWorkout(data.store)
     return train('2026-11-16', [
+      [62.5, 12],
       [62.5, 11],
-      [62.5, 10],
     ])
   }
 
@@ -79,8 +79,31 @@ describe('shënimi i trajnerit', () => {
     const sessionId = await weekTwo()
     await renderSummary(sessionId)
     const card = (await screen.findByRole('heading', { name: 'Shënimi i trajnerit' })).closest('section')!
-    expect(within(card).getByText('Bench Press: +2,5 kg nga herën e kaluar')).toBeInTheDocument()
+    expect(within(card).getByText('Bench Press: e1RM +1,5 kg nga herën e kaluar')).toBeInTheDocument()
     expect(within(card).getByText(/^Herën tjetër: Bench Press \d+(,\d+)? kg × \d+–\d+$/)).toBeInTheDocument()
+  })
+
+  it('12–15 → 9–11 pa rritje të e1RM-së: pa rreshtin e parë; Faza 2 krahasohet me Fazën 1 me emër (V169c)', async () => {
+    const { skipWorkout } = await import('@/data/training')
+    await onboarded()
+    data.clock = at('2026-11-02', '08:00')
+    for (let day = 0; day < 4; day++) await skipWorkout(data.store) // Java 0
+    await train('2026-11-09', [[60, 13]])
+    for (let day = 0; day < 3; day++) await skipWorkout(data.store)
+    const second = await train('2026-11-16', [[62.5, 9]])
+    await renderSummary(second)
+    const first = (await screen.findByRole('heading', { name: 'Shënimi i trajnerit' })).closest('section')!
+    expect(first).not.toHaveTextContent(/herën e kaluar/)
+    cleanup()
+
+    for (let day = 0; day < 11; day++) await skipWorkout(data.store)
+    const phaseTwo = await train('2026-12-07', [[62.5, 13]])
+    await renderSummary(phaseTwo)
+    expect(await screen.findByText('Bench Press: +2,5 kg nga Faza 1 · Java 1')).toBeInTheDocument()
+    cleanup()
+    await act(() => language.set('en'))
+    await renderSummary(phaseTwo)
+    expect(await screen.findByText('Bench Press: +2.5 kg on Phase 1 · Week 1')).toBeInTheDocument()
   })
 
   it('anglisht', async () => {
@@ -88,7 +111,7 @@ describe('shënimi i trajnerit', () => {
     await act(() => language.set('en'))
     await renderSummary(sessionId)
     const card = (await screen.findByRole('heading', { name: 'Coach note' })).closest('section')!
-    expect(within(card).getByText('Bench Press: +2.5 kg since last time')).toBeInTheDocument()
+    expect(within(card).getByText('Bench Press: e1RM +1.5 kg since last time')).toBeInTheDocument()
     expect(within(card).getByText(/^Next time: Bench Press \d+(\.\d+)? kg × \d+–\d+$/)).toBeInTheDocument()
   })
 })

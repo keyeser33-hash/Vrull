@@ -8,7 +8,7 @@ import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import { sessionSummary, trainingHistory, trainingSnapshot } from './training'
 import { weekNow } from './week-now'
-import { weekSummary } from './weekly-goals'
+import { weekGoalsView } from './weekly-goals'
 
 // Miqtë, vala 4a (V84–V88). Telefoni shkruan kartën e vet te `friend_cards` dhe lexon kartat e grupit; asgjë nuk
 // kalon nga baza lokale, ndaj ekrani do internet dhe mban një kopje të fundit për kur s'ka. Karta ndërtohet këtu
@@ -31,9 +31,9 @@ export interface CardPayload {
 export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const today = localDate(store.now())
   const monday = mondayOf(today)
-  const [snapshot, history, rows, week, now, settings] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekSummary(store, monday), weekNow(store), settingsRow(store)])
+  const [snapshot, history, rows, goals, now, settings] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekGoalsView(store), weekNow(store), settingsRow(store)])
   const completed = rows.filter((row) => row.status === 'completed').sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
-  const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id)))).filter((summary) => summary !== null)
+  const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id, { history, withLoad: false })))).filter((summary) => summary !== null)
   const dateOf = new Map(completed.map((row) => [row.id, String(row.date).slice(0, 10)]))
   // Rekord është vetëm një më i mirë i thyer: seti i parë i një ushtrimi nuk numërohet.
   const atTheTime = recordsAtTheTime(history.sets)
@@ -51,7 +51,8 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
       records: completed.filter((row) => String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday).reduce((sum, row) => sum + beaten(row.id), 0),
     },
     program: snapshot ? `${snapshot.programName} · ${snapshot.label}` : '',
-    streakWeeks: week?.streak ?? 0,
+    // I njëjti varg si te Progresi (V175e): java e tanishme numërohet vetëm kur është arritur, jo e mbyllur para kohe.
+    streakWeeks: goals.streak,
     recordsTotal,
     sessions: summaries.map((summary) => ({
       date: dateOf.get(summary.id) ?? today,

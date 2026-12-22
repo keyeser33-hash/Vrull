@@ -10,6 +10,8 @@ import { Stepper } from '@/components/ui/stepper'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseBar } from '@/data/exercise-bar'
+import { workoutKey } from '@/data/lighter-day'
+import { dropToday, moveLater, restoreToday } from '@/data/session-order'
 import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
@@ -36,7 +38,7 @@ import { ExerciseMusclesSheet } from './exercise-muscles'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
 import { type BeatContext, BodyBeatScreen, MusicButton, MusicConnectScreen, TapSheet } from './music'
 import { useSessionBeat } from './music-beat'
-import { editable, elapsedText, loadText, previousText, rangeText, setValue, spokenDuration, targetShort, targetText } from './session-format'
+import { editable, elapsedText, loadText, previousText, rangeText, referenceLabel, setValue, spokenDuration, targetShort, targetText } from './session-format'
 import { type BannerRecord, RecordBanner } from './session-banner'
 import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
 import { SessionGuide } from './session-guide'
@@ -44,6 +46,7 @@ import { RestFactCard } from './learn-cards'
 import { useSessionGuide } from './session-guide-hook'
 import { type KeypadChip, KeypadSheet } from './session-keypad'
 import { SessionLighter } from './session-lighter'
+import { setDrafts } from '@/lib/set-draft'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
 import { ActiveNote, SetTable } from './session-table'
@@ -292,6 +295,13 @@ function ActiveSession({
     onClosing(session.id)
     void enqueue(() => finishWorkout(store, session.id))
   }
+  const orderChange = (slotId: string) => ({ sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId })
+  /** "Më vonë" dhe "Jo sot" (V171): fleta mbyllet dhe ekrani kalon te ushtrimi tjetër; pushimi vazhdon. */
+  const reorder = (task: () => Promise<unknown>) => {
+    setSelected(null)
+    closeSheet()
+    void enqueue(task)
+  }
   /** Pesha e ushtrimit në këtë seancë: e setit të fundit, ose pesha e javës për setin e parë. */
   const weightOf = (target: PlannedSlot) => {
     const inSession = lastInSlot(sets, target)
@@ -432,6 +442,9 @@ function ActiveSession({
           onSelect={setSelected}
           onClose={closeSheet}
           onChange={() => setParams({ ndrysho: '1' }, { replace: true })}
+          onLater={(slotId) => reorder(() => moveLater(store, orderChange(slotId)))}
+          onDrop={(slotId) => reorder(() => dropToday(store, orderChange(slotId)))}
+          onRestore={(slotId) => void enqueue(() => restoreToday(store, orderChange(slotId)))}
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
         />
       ) : null}
@@ -508,7 +521,8 @@ function ActiveSession({
         notice={notice}
         onEdit={openEdit}
         onFinish={finish}
-        onBack={() => (params.has('kontrollo') ? navigate(-1) : setSelected(plan.slots[lastIndex].slotId))}
+        // Kur "Jo sot" i ka hequr të gjitha, s'ka ushtrim ku të kthehet: hapet lista, ku është "Kthe".
+        onBack={() => (params.has('kontrollo') ? navigate(-1) : plan.slots.length ? setSelected(plan.slots[lastIndex].slotId) : openSheet('lista'))}
       />,
     )
   }
@@ -538,6 +552,7 @@ function ActiveSession({
             segment: segment ? segment.set.technique : null,
             newExercise: lastSet.slotId !== slot.slotId && current.done === 0 && !segment,
             weightKg: tracking === 'timed' ? null : defaults.weightKg,
+            reps: tracking === 'timed' ? null : defaults.reps,
             tracking,
             rows: rowsFor(slot, setNumber),
             dropTo,
@@ -556,8 +571,8 @@ function ActiveSession({
         banner={banner}
         onBannerDone={() => setBanner(null)}
         onEdit={openEdit}
-        onSave={() => {
-          if (slot && defaults) save({ slot, setNumber, technique, segment }, defaults)
+        onSave={(reps) => {
+          if (slot && defaults) save({ slot, setNumber, technique, segment }, reps === undefined ? defaults : { ...defaults, reps })
         }}
       />,
       next,
@@ -596,6 +611,7 @@ function ActiveSession({
       mode={active ? 'set' : 'view'}
       sessionId={session.id}
       slotId={slot.slotId}
+      draftKey={`${session.id}:${stepKey}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}`}
       saved={saved}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
@@ -748,6 +764,7 @@ function SetView({
   mode,
   sessionId,
   slotId,
+  draftKey,
   saved,
   exercise,
   exerciseName,
@@ -790,6 +807,8 @@ function SetView({
   mode: 'set' | 'view'
   sessionId: string
   slotId: string
+  /** Seti i ekranit te kujtesa e vlerave të paruajtura (`setDrafts`). */
+  draftKey: string
   /** Setet e ruajtura të seancës, me mënyrën e ushtrimit (ngrohja, V156). */
   saved: readonly { weightKg: number | null; tracking: Tracking }[]
   exercise: ExerciseRecord | undefined
@@ -848,10 +867,21 @@ function SetView({
   const { t, fmt } = texts
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [weightKg, setWeight] = useState(defaults.weightKg)
-  const [reps, setReps] = useState(defaults.reps ?? 0)
-  const [seconds, setSeconds] = useState(defaults.seconds ?? 0)
-  const [rir, setRir] = useState(defaults.rir)
+  // Vlerat që përdoruesi ndryshoi pa i ruajtur mbeten kur del nga seanca (njoftimi i ujit, një tab) dhe kthehet (V176a).
+  const { weightKg: fromKg, rir: fromRir } = defaults
+  const fromReps = defaults.reps ?? 0
+  const fromSeconds = defaults.seconds ?? 0
+  const [start] = useState(() => {
+    const from = { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }
+    return (mode === 'set' ? setDrafts.read(draftKey, from) : undefined) ?? from
+  })
+  const [weightKg, setWeight] = useState(start.weightKg)
+  const [reps, setReps] = useState(start.reps)
+  const [seconds, setSeconds] = useState(start.seconds)
+  const [rir, setRir] = useState(start.rir)
+  useEffect(() => {
+    if (mode === 'set') setDrafts.write(draftKey, { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }, { weightKg, reps, seconds, rir })
+  }, [mode, draftKey, weightKg, reps, seconds, rir, fromKg, fromReps, fromSeconds, fromRir])
   const timed = tracking === 'timed'
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
   const needsWeight = tracking === 'weight_reps' && weightKg <= 0
@@ -917,7 +947,7 @@ function SetView({
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
       <ActiveNote row={rows.find((row) => row.state === 'active')} dropTo={dropTo} restPauseSeconds={restPauseSeconds} />
-      {segment ? null : <SetHints previous={previous} basis={basis} range={range} hint={hint} />}
+      {segment ? null : <SetHints previous={previous} basis={basis} range={range} hint={hint} weightKg={weightKg} />}
     </div>
   )
 
@@ -994,7 +1024,9 @@ function SetView({
           disabled={busy || (!timed && reps < 1) || (timed && seconds < 1) || needsWeight}
           aria-describedby={needsWeight ? weightNeededId : undefined}
           onClick={() => {
-            if (ready()) onSave({ weightKg, reps: timed ? null : reps, seconds: timed ? seconds : null, rir })
+            if (!ready()) return
+            setDrafts.clear(draftKey)
+            onSave({ weightKg, reps: timed ? null : reps, seconds: timed ? seconds : null, rir })
           }}
         >
           {t(segment ? 'session.saveSegment' : 'session.save')}
@@ -1081,9 +1113,9 @@ function useSwipe(onSwipe: (direction: -1 | 1) => void) {
 function keypadChips(field: 'pesha' | 'perseritjet' | 'sekondat', previous: Reference | null, weekWeightKg: number | null, t: I18n['t']): KeypadChip[] {
   const chips: KeypadChip[] = []
   if (field === 'pesha') {
-    if (previous?.weightKg) chips.push({ label: t('session.keypad.lastTime'), value: previous.weightKg })
+    if (previous?.weightKg) chips.push({ label: referenceLabel(previous, t), value: previous.weightKg })
     if (weekWeightKg) chips.push({ label: t('session.keypad.week'), value: weekWeightKg })
-  } else if (field === 'perseritjet' && previous?.reps) chips.push({ label: t('session.keypad.lastTime'), value: previous.reps })
+  } else if (field === 'perseritjet' && previous?.reps) chips.push({ label: referenceLabel(previous, t), value: previous.reps })
   return chips
 }
 
@@ -1104,6 +1136,7 @@ function ActiveHeader({
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const value = previousText(previous, tracking, fmt)
+  const name = referenceLabel(previous, t)
   const diff = weightKg && previous?.weightKg ? Math.round((weightKg - previous.weightKg) * 100) / 100 : 0
   const label = segment
     ? t('session.review.setTag', { set: setNumber, technique: t(segment === 'drop_set' ? 'session.chip.dropSet' : 'session.chip.restPause') })
@@ -1112,8 +1145,8 @@ function ActiveHeader({
     <div className="flex items-baseline justify-between gap-2">
       <span className="shrink-0 type-title">{label}</span>
       {value ? (
-        <span className="min-w-0 truncate text-right text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
-          {t('session.table.previousValue', { value })}
+        <span className="min-w-0 text-right text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
+          {t('later.previous', { reference: name, value })}
           {diff !== 0 ? (
             <>
               {' · '}
@@ -1130,18 +1163,23 @@ function ActiveHeader({
 }
 
 /**
- * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; pastaj pragu i rekordit
- * (`recordHint`) me kupën (0.23, §0.3c).
+ * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; kur hapi i pajisjes është i madh, përsëritjet që sjellin
+ * shtesën (V168g); pastaj pragu i rekordit (`recordHint`) me kupën (0.23, §0.3c).
  */
-function SetHints({ previous, basis, range, hint }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null }) {
+function SetHints({ previous, basis, range, hint, weightKg }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const choose = !previous ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
-  if (!choose && !hint) return null
+  const goal =
+    (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
+      ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
+      : null
+  if (!choose && !goal && !hint) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
-    <section aria-label={t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
+    <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
+      {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
       {hint ? (
         <p className="flex items-center justify-between gap-3">
           <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
@@ -1313,6 +1351,8 @@ interface RestNext {
   /** Seti i parë i një ushtrimi tjetër: lëvizja dhe sinjalet e tij në vend të tabelës. */
   newExercise: boolean
   weightKg: number | null
+  /** Përsëritjet e propozuara; null te ushtrimet me kohë. */
+  reps: number | null
   tracking: Tracking
   rows: SetRow<SetRecord>[]
   dropTo: number | null
@@ -1354,7 +1394,8 @@ function RestView({
   banner: BannerRecord | null
   onBannerDone: () => void
   onEdit: (set: SetRecord) => void
-  onSave: () => void
+  /** Pa numër: vlerat e propozuara; me numër: ato përsëritje (V170). */
+  onSave: (reps?: number) => void
 }) {
   const texts = useI18n()
   const weightUnit = useWeightUnit()
@@ -1423,9 +1464,6 @@ function RestView({
           </Button>
         </div>
 
-        {/* "A e dije?" (§0.3e): një fakt i ushtrimit aktual, poshtë kohëmatësit dhe mbi "Ruaj setin", pa e mbuluar. */}
-        <RestFactCard exercise={exercise} />
-
         {next && next.newExercise ? (
           <NewExerciseCard next={next} target={target} />
         ) : next ? (
@@ -1461,30 +1499,71 @@ function RestView({
             </section>
           </>
         ) : null}
+
+        {/* "A e dije?" (§0.3e, V170): një fakt i ushtrimit aktual, i fundit, pas setit që vjen. */}
+        <RestFactCard exercise={exercise} />
       </main>
       {notice || (next && next.canSave) ? (
         <SessionFooter>
           {notice}
-          {next && next.canSave ? <RestSave key={next.key} label={next.segment ? t('session.saveSegment') : t('session.rest.saveNext', { set: next.setNumber })} onSave={onSave} /> : null}
+          {next && next.canSave ? <RestSave key={next.key} next={next} onSave={onSave} /> : null}
         </SessionFooter>
       ) : null}
     </>
   )
 }
 
-/** "Ruaj setin N" te pushimi; me rojën e prekjes së dytë, sepse del aty ku ishte "Ruaj setin". */
-function RestSave({ label, onSave }: { label: string; onSave: () => void }) {
+/**
+ * "Ruaj setin 2 · 24 kg × 9" te pushimi, dhe mbi të katër numra për përsëritjet e vërteta (V170). Një rojë
+ * për të gjithë, sepse butonat dalin aty ku ishte "Ruaj setin" dhe prekja e dytë s'duhet të ruajë setin tjetër.
+ * Ushtrimet me kohë kanë vetëm butonin kryesor.
+ */
+function RestSave({ next, onSave }: { next: RestNext; onSave: (reps?: number) => void }) {
   const ready = useTapGuard()
+  const texts = useI18n()
+  const { t, fmt } = texts
+  const { segment, setNumber, reps, tracking } = next
+  // Segmenti i peshës së trupit ruhet pa peshë (`save`), ndaj as teksti s'e thotë.
+  const weightKg = segment && tracking !== 'weight_reps' ? null : next.weightKg
+  const valueOf = (count: number) => setValue({ weightKg, reps: count, seconds: null, segments: [] }, texts, { unit: true })
+  const save = (count?: number) => {
+    if (ready()) onSave(count)
+  }
+  const choices = reps === null ? [] : [-2, -1, 1, 2].map((change) => reps + change).filter((count) => count >= 1)
   return (
-    <Button
-      variant="primary"
-      size="xl"
-      onClick={() => {
-        if (ready()) onSave()
-      }}
-    >
-      {label}
-    </Button>
+    <>
+      {choices.length ? (
+        <div role="group" aria-label={t('later.orWith')} className="flex flex-col gap-1.5">
+          <span aria-hidden className="type-caption text-muted-foreground">
+            {t('later.orWith')}
+          </span>
+          <div className="grid auto-cols-fr grid-flow-col gap-2">
+            {choices.map((count) => (
+              <Button
+                key={count}
+                variant="secondary"
+                ground="page"
+                size="lg"
+                className="px-0 text-xl tabular-nums"
+                aria-label={segment ? t('later.saveSegmentWith', { value: valueOf(count) }) : t('later.saveWith', { set: setNumber, value: valueOf(count) })}
+                onClick={() => save(count)}
+              >
+                {fmt.number(count)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <Button variant="primary" size="xl" className="tabular-nums" onClick={() => save()}>
+        {reps === null
+          ? segment
+            ? t('session.saveSegment')
+            : t('session.rest.saveNext', { set: setNumber })
+          : segment
+            ? t('later.saveSegment', { value: valueOf(reps) })
+            : t('later.save', { set: setNumber, value: valueOf(reps) })}
+      </Button>
+    </>
   )
 }
 

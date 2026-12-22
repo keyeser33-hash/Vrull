@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -92,7 +92,7 @@ describe('Peshat e javës', () => {
 
     // Ditët e tjera mbyllur, me numrin e peshave.
     expect(screen.getByRole('button', { name: 'Stërvitja 2, Shpinë, biceps, bark: 9 pesha' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText('Më vonë: seancat nisin me peshat e Javës 1.')).toBeInTheDocument()
+    expect(screen.getByText('Më vonë: intervali ndryshon, ndaj seancat nisin me peshat e propozuara.')).toBeInTheDocument()
   })
 
   it('"Ndrysho" vendos peshën me hapin e pajisjes dhe e thotë', async () => {
@@ -108,7 +108,7 @@ describe('Peshat e javës', () => {
     expect(await decisions()).toEqual([['changed', 65]])
   })
 
-  it('"Prano peshat" i ruan dhe kthehet te programi; "Më vonë" mban peshën e fundit', async () => {
+  it('"Prano peshat" i ruan dhe kthehet te programi; "Më vonë" me interval tjetër mban propozimin', async () => {
     const user = userEvent.setup()
     await renderWeights()
     await user.click(screen.getByRole('button', { name: 'Prano peshat' }))
@@ -118,7 +118,7 @@ describe('Peshat e javës', () => {
     for (const row of await data.store.all('week_weights')) await data.store.remove('week_weights', row.id)
     await renderWeights()
     await user.click(screen.getAllByRole('button', { name: 'Më vonë' }).at(-1)!)
-    await waitFor(async () => expect(await decisions()).toEqual([['postponed', 60]]))
+    await waitFor(async () => expect(await decisions()).toEqual([['postponed', 62.5]]))
   })
 
   it('anglisht', async () => {
@@ -131,6 +131,23 @@ describe('Peshat e javës', () => {
     expect(day).toHaveTextContent('1 goes up · 8 without a suggestion')
     expect(within(day).getByRole('listitem', { name: 'Bench Press: from 60 to 62.5 kg' })).toHaveTextContent('86.0 ÷ 1.367 = 62.9 → 62.5 · 1RM on 1 November')
     expect(screen.getByRole('button', { name: 'Accept weights' })).toBeInTheDocument()
-    expect(screen.getByText('Later: sessions start with the Week 1 weights.')).toBeInTheDocument()
+    expect(screen.getByText('Later: the rep range changes, so sessions start with the proposed weights.')).toBeInTheDocument()
+  })
+
+  // I fundit: e çon programin te Faza 2.
+  it('nga faza në fazë (V168f): rreshti niset nga pesha e fazës së kaluar dhe thotë pse, në të dyja gjuhët', async () => {
+    const { skipWorkout } = await import('@/data/training')
+    for (let day = 0; day < 12; day++) await skipWorkout(data.store)
+    await renderWeights()
+    const bench = screen.getByRole('listitem', { name: 'Bench Press: nga 60 në 62,5 kg' })
+    expect(bench).toHaveTextContent('60→62,5kg+2,5 kg')
+    expect(bench).toHaveTextContent('Faza 1 · Java 1: 60 kg brenda intervalit, tani +2,5 kg')
+    expect(screen.getByRole('region', { name: /^Stërvitja 1/ })).toHaveTextContent('1 rritet')
+    cleanup()
+    act(() => language.set('en'))
+    await renderWeights()
+    expect(screen.getByRole('listitem', { name: 'Bench Press: from 60 to 62.5 kg' })).toHaveTextContent(
+      'Phase 1 · Week 1: 60 kg within the range, now +2.5 kg',
+    )
   })
 })

@@ -40,6 +40,9 @@ export function ExerciseListSheet({
   onSelect,
   onClose,
   onChange,
+  onLater,
+  onDrop,
+  onRestore,
   onFinish,
 }: {
   snapshot: TrainingSnapshot
@@ -54,6 +57,9 @@ export function ExerciseListSheet({
   onSelect: (slotId: string) => void
   onClose: () => void
   onChange: () => void
+  onLater: (slotId: string) => void
+  onDrop: (slotId: string) => void
+  onRestore: (slotId: string) => void
   onFinish: () => void
 }) {
   const { t } = useI18n()
@@ -95,6 +101,8 @@ export function ExerciseListSheet({
             last={slotSets.at(-1) ?? null}
             onSelect={onClose}
             onChange={onChange}
+            onLater={() => onLater(entry.slot.slotId)}
+            onDrop={() => onDrop(entry.slot.slotId)}
           />
         )
       }
@@ -155,6 +163,25 @@ export function ExerciseListSheet({
           ),
         )}
       </ol>
+      {snapshot.dropped.length ? (
+        // "Jo sot" (V171): ushtrimet e hequra, që kthehen me gjithë setet.
+        <section aria-label={t('later.dropped')} className="flex shrink-0 flex-col gap-1 border-t border-border pt-2.5">
+          <h3 className="type-label text-muted-foreground">{t('later.dropped')}</h3>
+          <ul className="flex flex-col">
+            {snapshot.dropped.map((slot) => {
+              const name = snapshot.exercises[slot.exerciseId]?.name ?? ''
+              return (
+                <li key={slot.slotId} className="flex min-h-row items-center gap-3 px-3">
+                  <span className="min-w-0 flex-1 type-body-strong text-muted-foreground">{name}</span>
+                  <Button variant="outline" className={SHEET_OUTLINE} aria-label={t('later.restoreFor', { exercise: name })} onClick={() => onRestore(slot.slotId)}>
+                    {t('later.restore')}
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
     </Sheet>
   )
 }
@@ -239,6 +266,8 @@ function CurrentRow({
   last,
   onSelect,
   onChange,
+  onLater,
+  onDrop,
 }: {
   index: number
   name: string
@@ -247,6 +276,8 @@ function CurrentRow({
   last: SetRecord | null
   onSelect: () => void
   onChange: () => void
+  onLater: () => void
+  onDrop: () => void
 }) {
   const texts = useI18n()
   const { t, fmt } = texts
@@ -265,10 +296,16 @@ function CurrentRow({
         </span>
         <SetCount entry={entry} />
       </button>
-      <div className="pr-3 pl-[88px]">
-        <Button variant="outline" className={SHEET_OUTLINE} onClick={onChange}>
-          <Icon name="nderro" size={18} />
-          {t('session.list.change')}
+      {/* Tri veprimet (V171) në një rresht, pa ikona, që të hyjnë në 390 px. */}
+      <div className="grid grid-cols-3 gap-2 px-3">
+        <Button variant="outline" className={cn(SHEET_OUTLINE, 'px-2')} aria-label={t('session.list.change')} onClick={onChange}>
+          {t('later.change')}
+        </Button>
+        <Button variant="outline" className={cn(SHEET_OUTLINE, 'px-2')} aria-label={t('later.moveFor', { exercise: name })} onClick={onLater}>
+          {t('later.move')}
+        </Button>
+        <Button variant="outline" className={cn(SHEET_OUTLINE, 'px-2')} aria-label={t('later.dropFor', { exercise: name })} onClick={onDrop}>
+          {t('later.drop')}
         </Button>
       </div>
     </li>

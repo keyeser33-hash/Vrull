@@ -2,6 +2,7 @@ import { decideWeeklyCheck, readWeeklyCheck } from './weekly-check'
 import { createDatabase } from './db'
 import { nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
+import { setMealSkipped } from './schedule-settings'
 import { createLocalStore } from './store'
 import { EMPTY_TARGETS_PROFILE, saveTargetsProfile } from './targets-profile'
 
@@ -45,15 +46,14 @@ describe('kontrolli javor', () => {
 
   it('vlerat jashtë kufijve të serverit ruhen bosh; vendimi i dytë ndryshon të njëjtin rresht', async () => {
     const store = await setup()
-    // +3,4 kg në një javë (ujë, kreatina): mirëmbajtja del nën 500 kcal.
-    for (const day of [3, 4, 5, 6, 7, 8]) await store.put('body_measurements', { date: `2026-11-0${day}`, weight_kg: 84 })
-    const view = (await readWeeklyCheck(store, '2026-11-16'))!
-    expect(view.result).toMatchObject({ kind: 'proposal', kcal: -150 })
+    const read = (await readWeeklyCheck(store, '2026-11-16'))!
+    // Vlera të pamundura (mospërputhja i ndal para kësaj, V173): rreshti nuk duhet të refuzohet nga serveri.
+    const view = { ...read, result: { ...read.result, kcal: -150, maintenanceKcal: 300, changeKg: 11 } as typeof read.result }
     await decideWeeklyCheck(store, view, 'dismissed', '2026-11-16')
     await decideWeeklyCheck(store, view, 'accepted', '2026-11-16')
     const rows = await store.all('weekly_checks')
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ status: 'accepted', kcal: -150, maintenance_kcal: null, trend_change_kg: 3.43, average_kcal: 2800 })
+    expect(rows[0]).toMatchObject({ status: 'accepted', kcal: -150, maintenance_kcal: null, trend_change_kg: null, average_kcal: 2800 })
   })
 
   it('"Jo tani" e lë deri të hënën tjetër dhe objektivat mbeten', async () => {
@@ -67,7 +67,34 @@ describe('kontrolli javor', () => {
 
   it('me më pak se 4 ditë ushqim: pa propozim', async () => {
     const store = await setup({ logged: REVIEWED.slice(0, 3) })
-    expect((await readWeeklyCheck(store, '2026-11-16'))?.result).toEqual({ kind: 'insufficient', loggedDays: 3, weighIns: 1 })
+    expect((await readWeeklyCheck(store, '2026-11-16'))?.result).toEqual({ kind: 'insufficient', reason: 'days', loggedDays: 3, weighIns: 1 })
+  })
+
+  it('+3,4 kg në një javë: regjistrimet nuk përputhen me peshën, pa propozim (V173)', async () => {
+    const store = await setup()
+    for (const day of [3, 4, 5, 6, 7, 8]) await store.put('body_measurements', { date: `2026-11-0${day}`, weight_kg: 84 })
+    expect((await readWeeklyCheck(store, '2026-11-16'))?.result).toMatchObject({ kind: 'insufficient', reason: 'mismatch' })
+  })
+
+  it('me 55% të objektivit dita numërohet vetëm me planin e mbyllur dhe së shumti një vakt të kapërcyer', async () => {
+    const store = await setup({ logged: [] })
+    const days = REVIEWED.slice(0, 4)
+    for (const date of days) await store.put('diary_entries', { date, meal: 'lunch', kcal: 1700, protein_g: 100, carbs_g: 200, fat_g: 50, logged_at: at(date, '13:00').toISOString() })
+    const full = async () => (await readWeeklyCheck(store, '2026-11-16'))!.result.loggedDays
+    expect(await full()).toBe(0)
+    // Çdo vakt tjetër i planit i ngrënë (pa kalori të reja), përveç njërit që kapërcehet.
+    for (const date of days) {
+      const meals = (await nutritionDay(store, date, at('2026-11-16'))).meals.map((meal) => meal.meal).filter((meal) => meal !== 'lunch')
+      for (const meal of meals.slice(1)) await store.put('diary_entries', { date, meal, kcal: 0, logged_at: at(date, '14:00').toISOString() })
+      await setMealSkipped(store, date, meals[0], true)
+    }
+    expect(await full()).toBe(4)
+    // Dy të kapërcyera: plani nuk quhet i mbyllur.
+    const second = (await nutritionDay(store, days[0], at('2026-11-16'))).meals.filter((meal) => meal.status === 'done' && meal.meal !== 'lunch')[0].meal
+    const row = (await store.where('diary_entries', 'date', days[0])).find((entry) => entry.meal === second)!
+    await store.remove('diary_entries', row.id)
+    await setMealSkipped(store, days[0], second, true)
+    expect(await full()).toBe(3)
   })
 
   it('java e parë dhe objektivat e Jimit: pa kontroll', async () => {

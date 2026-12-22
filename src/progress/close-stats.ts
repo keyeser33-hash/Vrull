@@ -9,6 +9,10 @@ export interface CloseSession {
   dayId: string | null
   /** Sa sete ka seanca (ngrohjet përfshihen). */
   setCount: number
+  /** Firma e planit të javës së saj (V169b): slotet, setet dhe intervalet; null kur plani s'lexohet. */
+  signature?: string | null
+  /** Seanca më e lehtë (V50): nuk është referencë kur ka tjetër. */
+  lighter?: boolean
 }
 
 export interface CloseSet {
@@ -45,27 +49,36 @@ export function volumeKg(sets: CloseSet[]): number {
 
 export interface VolumeComparison {
   volumeKg: number
-  /** Volumi i herës së kaluar me të njëjtën ditë; null kur nuk ka. */
+  /** Volumi i seancës së referencës (e njëjta ditë dhe i njëjti plan); null kur nuk ka. */
   previousKg: number | null
   deltaKg: number | null
+  /** Id-ja e seancës së referencës. */
+  reference: string | null
+  /** Referenca është vërtet hera e fundit e kësaj dite (V169a). */
+  lastTime: boolean
+  /** Dita ka seancë të mëparshme me volum, edhe kur s'është e krahasueshme. */
+  hasHistory: boolean
 }
 
 /**
- * Volumi i seancës dhe krahasimi me seancën e fundit të mbyllur para saj me të njëjtin program dhe
- * të njëjtën ditë programi (cilado javë). Null pa sete me peshë.
+ * Volumi i seancës dhe krahasimi (V169b) me seancën e fundit të mbyllur para saj me të njëjtin program, të
+ * njëjtën ditë dhe të njëjtën firmë plani (pa firmë, cilado javë). Null pa sete me peshë.
  */
 export function compareVolume(sessions: CloseSession[], setsBySession: Record<string, CloseSet[]>, currentId: string): VolumeComparison | null {
   const current = sessions.find((session) => session.id === currentId)
   if (!current) return null
   const volume = volumeKg(setsBySession[currentId] ?? [])
   if (volume <= 0) return null
-  // Seanca e fundit e së njëjtës ditë që ka volum: një seancë pa sete me peshë nuk e fshin krahasimin.
-  const previousKg = sessions
+  // Vetëm seancat që kanë volum: një seancë pa sete me peshë nuk e fshin krahasimin.
+  const prior = sessions
     .filter((session) => session.id !== currentId && counts(session) && session.dayId !== null && session.programId === current.programId && session.dayId === current.dayId && before(session, current) < 0)
     .sort(before)
-    .map((session) => volumeKg(setsBySession[session.id] ?? []))
-    .filter((kg) => kg > 0)
-    .at(-1)
-  if (previousKg === undefined) return { volumeKg: volume, previousKg: null, deltaKg: null }
-  return { volumeKg: volume, previousKg, deltaKg: volume - previousKg }
+    .filter((session) => volumeKg(setsBySession[session.id] ?? []) > 0)
+  const same = current.signature ? prior.filter((session) => session.signature === current.signature) : prior
+  const full = same.filter((session) => !session.lighter)
+  const reference = (full.length ? full : same).at(-1)
+  const hasHistory = prior.length > 0
+  if (!reference) return { volumeKg: volume, previousKg: null, deltaKg: null, reference: null, lastTime: false, hasHistory }
+  const previousKg = volumeKg(setsBySession[reference.id] ?? [])
+  return { volumeKg: volume, previousKg, deltaKg: volume - previousKg, reference: reference.id, lastTime: reference === prior.at(-1), hasHistory }
 }

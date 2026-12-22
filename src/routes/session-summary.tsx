@@ -58,12 +58,17 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const [top, ...others] = summary.records
   const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
-  // Rreshti poshtë pllakave: ndryshimi i volumit kundrejt herës së kaluar, ose "Hera e parë me këtë ditë".
+  // Rreshti poshtë pllakave (V169b): ndryshimi i volumit kundrejt të njëjtit plan, me emrin e javës kur s'është
+  // hera e fundit; pa të njëjtin plan thuhet "me këto përsëritje", pa minus.
   const volumeLine = () => {
-    const delta = summary.load?.deltaKg
-    if (delta === null || delta === undefined) return t('session.summary.volumeFirst')
-    if (delta === 0) return t('session.summary.volumeSame')
-    return t(delta > 0 ? 'session.summary.volumeMore' : 'session.summary.volumeLess', { amount: formatWeight(fmt, Math.abs(delta), weightUnit, { maxDigits: 0 }) })
+    const load = summary.load
+    if (!load || load.deltaKg === null) return t(load?.hasHistory ? 'phase.volume.first' : 'session.summary.volumeFirst')
+    const delta = load.deltaKg
+    const week = load.week ? programWeekLabel(t, load.week) : null
+    if (delta === 0) return week ? t('phase.volume.same', { week }) : t('session.summary.volumeSame')
+    const amount = formatWeight(fmt, Math.abs(delta), weightUnit, { maxDigits: 0 })
+    if (week) return t(delta > 0 ? 'phase.volume.more' : 'phase.volume.less', { amount, week })
+    return t(delta > 0 ? 'session.summary.volumeMore' : 'session.summary.volumeLess', { amount })
   }
   const hours = seconds === null ? null : `${Math.floor(seconds / 3600)}:${pad(Math.floor((seconds % 3600) / 60))}`
   // Me tri pllaka "1:04 orë" nuk hyn në një të tretën e 390 px: ora mbetet "1:04", fjala e plotë është te `aria-label`.
@@ -203,17 +208,21 @@ function CoachNoteCard({ note }: { note: CoachNote }) {
   const progress = (() => {
     const entry = note.progress
     if (!entry) return null
+    // Java e referencës kur s'është hera e fundit (V169a).
+    const week = entry.reference ? programWeekLabel(t, entry.reference) : null
     switch (entry.kind) {
       case 'weight':
+        if (week) return t('phase.coach.weight', { exercise: entry.exerciseName ?? '', kg: weight(entry.deltaKg), week })
         return t('coach.weight', { exercise: entry.exerciseName ?? '', amount: weight(entry.deltaKg) })
       case 'reps':
         return t('coach.reps', { exercise: entry.exerciseName ?? '', count: entry.deltaReps, weight: weight(entry.weightKg) })
       case 'e1rm':
+        if (week) return t('phase.coach.e1rm', { exercise: entry.exerciseName ?? '', kg: formatWeight(fmt, entry.deltaKg, weightUnit, { maxDigits: 1 }), week })
         return t('coach.e1rm', { exercise: entry.exerciseName ?? '', amount: formatWeight(fmt, entry.deltaKg, weightUnit, { maxDigits: 1 }) })
       case 'held':
-        return t('coach.held')
+        return week ? t('phase.coach.held', { week }) : t('coach.held')
       case 'lighter':
-        return t('coach.lighter')
+        return week ? t('phase.coach.lighter', { week }) : t('coach.lighter')
     }
   })()
   const next = note.next

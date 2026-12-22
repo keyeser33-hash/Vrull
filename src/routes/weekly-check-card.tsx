@@ -8,6 +8,7 @@ import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText } from './nutrition-format'
+import { MIN_FULL_DAYS } from '@/nutrition/weekly-check'
 
 // Kontrolli javor (V33, V2-E2-04, bordi "Sot · Kontrolli javor"): java e kaluar me peshën trend,
 // synimin dhe ushqimin e regjistruar; propozimi me "Po" dhe "Jo tani". Del te Sot dhe te Objektivat
@@ -60,7 +61,7 @@ function WeeklyCheckProposal({ view, result, date, className }: { view: WeeklyCh
       </h2>
       <p className="text-[15px] leading-[1.45]">
         {view.goal === 'maintain' ? t('today.weeklyCheck.goalMaintain') : t('today.weeklyCheck.goalRate', { change: signedWeight(i18n, result.plannedChangeKg) })}{' '}
-        {t('today.weeklyCheck.logged', { days: result.loggedDays, kcal: kcalText(i18n, Math.round(result.averageKcal / 10) * 10) })}
+        {t('closeday.check.logged', { days: result.loggedDays, kcal: kcalText(i18n, Math.round(result.averageKcal / 10) * 10) })}
       </p>
       {view.goalKg !== null ? <TrendChart view={view} goalKg={view.goalKg} /> : null}
       <p className="border-t border-border pt-2.5 text-[15px] leading-[1.45] tabular-nums">
@@ -157,7 +158,9 @@ export function WeeklyCheckSummary({ date, from }: { date: string; from: string 
     : view.decided
       ? t(view.decided.status === 'accepted' ? 'food.targets.weeklyCheck.accepted' : 'food.targets.weeklyCheck.dismissed', { week: view.week, date: next })
       : view.result.kind === 'insufficient'
-        ? t('food.targets.weeklyCheck.insufficient', { week: view.week, date: next })
+        ? view.result.reason === 'days'
+          ? t('closeday.check.days', { count: view.result.loggedDays, needed: MIN_FULL_DAYS, week: view.week, date: next })
+          : t(view.result.reason === 'weighIns' ? 'closeday.check.weighIns' : 'closeday.check.mismatch', { week: view.week, date: next })
         : null
   if (!status && history.length === 0) return null
   return (

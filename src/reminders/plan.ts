@@ -2,6 +2,7 @@ import type { I18n } from '@/i18n'
 import { foodName, mealName, missedNo, nameInSentence, programDayName, programWeekLabel, supplementName } from '@/i18n/domain'
 import { JIM_FOODS, JIM_MEALS } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
+import { foodDayPath } from '@/nutrition/food-route'
 import { type MealPlan, mealSchedule } from '@/nutrition/schedule'
 import type { SupplementDef } from '@/nutrition/supplements'
 import type { DayType } from '@/nutrition/targets'
@@ -91,12 +92,14 @@ export interface ReminderInput {
    * (thirrës të vjetër) teksti nuk ndryshon.
    */
   checkedIn?: readonly string[]
+  /** Kujtesat e kthimit (V176b): tri njoftime pas fundit të planit, për kur app-i nuk hapet. */
+  comeback?: boolean
   smart?: SmartInput
 }
 
 export type WaterMode = 'behind' | 'meals' | 'hours'
-export type ReminderKind = 'meal' | 'supplements' | 'water' | 'training' | 'measurement' | 'missed' | 'week' | 'month' | 'close'
-export type ReminderActionId = 'ate' | 'snooze' | 'drank' | 'took' | 'yes' | 'no'
+export type ReminderKind = 'meal' | 'supplements' | 'water' | 'training' | 'measurement' | 'missed' | 'week' | 'month' | 'close' | 'comeback'
+export type ReminderActionId = 'ate' | 'snooze' | 'drank' | 'took' | 'yes' | 'no' | 'plan'
 
 export interface Reminder {
   id: number
@@ -107,7 +110,7 @@ export interface Reminder {
   /** Butonat te njoftimi (V37), që telefoni i zbaton pa hapur app-in. */
   actions?: { id: ReminderActionId; title: string }[]
   /** Çfarë regjistron një buton: dita, vakti, suplementet ose gota; te "Java jote" e hëna e javës, te raporti dita e parë e muajit. */
-  data?: { date: string; meal?: MealKey; supplementIds?: string[]; ml?: number }
+  data?: { date: string; meal?: MealKey; meals?: MealKey[]; supplementIds?: string[]; ml?: number }
   /** Njoftimi pas butonit, sipas butonit ("Dreka u regjistrua"). */
   done?: Partial<Record<ReminderActionId, { title: string; body: string }>>
   /** "lloji|data|vakti": njoftimi dhe shtyrja e tij hiqen sapo regjistrohet. */
@@ -141,6 +144,10 @@ const WATER_EVERY_MINUTES = 120
 export const CLOSE_BEFORE_SLEEP = 90
 /** Ora e datës 1 kur vjen "Raporti i muajit është gati" (V120). */
 export const MONTH_REPORT_HOUR = 9
+/** Kujtesat e kthimit (V176b): sa ditë pas hapjes së fundit vijnë. Plani i ditëve mbaron para të parës. */
+const COMEBACK_DAYS = [8, 15, 29] as const
+/** Id-të e tyre, pas grupeve të ditëve (deri në 5159) dhe brenda `REMINDER_IDS`, që plani i ri t'i zëvendësojë. */
+const COMEBACK_FIRST_ID = 5160
 
 const minutesOf = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
@@ -162,6 +169,18 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes }
   const loggedMeals = new Set(smart?.logged.meals ?? [])
   const loggedSupplements = new Set(smart?.logged.supplements ?? [])
+  // Orët e qeta që zgjedh përdoruesi: njoftimi bie në fund të intervalit.
+  const afterQuiet = (when: Date): Date => {
+    if (!smart?.quiet) return when
+    const from = minutesOf(smart.quiet.from)
+    const to = minutesOf(smart.quiet.to)
+    const minute = when.getHours() * 60 + when.getMinutes()
+    const inside = from <= to ? minute >= from && minute < to : minute >= from || minute < to
+    if (!inside) return when
+    const moved = new Date(when.getFullYear(), when.getMonth(), when.getDate(), 0, to)
+    if (moved < when) moved.setDate(moved.getDate() + 1)
+    return moved
+  }
   // Ditët e stërvitjes së planit pa seancë ende: pas tyre treguesi i programit nuk dihet.
   let pending = 0
   // Dita e djeshme vetëm për vaktet pas mesnate që nuk kanë ardhur ende (V46): planifikimi në 00:10
@@ -179,7 +198,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const dayItems: Omit<Reminder, 'id'>[] = []
 
     if (input.toggles.measurements && weekday === input.measurementDay && !late) {
-      dayItems.push({ at: at(day, input.wakeTime), title: t('reminders.notify.measurement'), body: t('reminders.notify.measurementText'), kind: 'measurement' })
+      dayItems.push({ at: at(day, input.wakeTime), title: t('reminders.notify.measurement'), body: t('reminders.notify.measurementText'), kind: 'measurement', key: `measurement|${date}|` })
     }
     // Dita e humbur (V38): rregulli i Sot (`missedYesterday`), vetëm me një program që ka ende
     // stërvitje. Kur dje ka ende kohë (një ditë e planit), njoftimi ikën vetë me seancën, sepse plani
@@ -270,6 +289,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     // Uji brenda njoftimit të vaktit (V81): vetëm sa kohë objektivi i ditës nuk është mbyllur.
     const waterLeft = smart?.water === 'meals' && input.toggles.water !== false && !smart.muted.water && (smart.waterTargets[date] ?? 0) > (smart.logged.water[date] ?? []).reduce((sum, entry) => sum + entry.ml, 0)
     const open: { meal: MealKey; minutes: number }[] = []
+    // Vaktet e hapura me ushqime në plan: vetëm ato i regjistron "Krejt si në plan" (V172c).
+    const ready: { meal: MealKey; minutes: number }[] = []
     const withSupplements = input.toggles.supplements && !smart?.muted.supplements
     const myPlan = smart?.plan[training ? 'training' : 'rest']
     const candidates: (Omit<Reminder, 'id'> & { priority: number })[] = []
@@ -289,6 +310,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
         ? planned.items.map((item) => foodName(t, item))
         : (JIM_MEALS[meal] ?? []).map((item) => foodName(t, { name: JIM_FOODS[item.food].name, sourceId: `jim:${item.food}` }))
       const priority = MEAL_PRIORITY.indexOf(meal)
+      if (!mealLogged && foods.length > 0) ready.push({ meal, minutes })
       const data = { date, meal, supplementIds: taken.map((item) => item.id) }
       if (meals && foods.length > 0 && !mealLogged) {
         const withFoods = supplements.length > 0 ? t('reminders.notify.mealWith', { foods: sentence(foods), supplements: supplements.map(lower).join(', ') }) : sentence(foods)
@@ -342,19 +364,28 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     for (const { priority: _priority, ...item } of chosen) dayItems.push(item)
 
     // "Mbyll ditën" (V82): një njoftim para gjumit kur ka vakte pa shënuar; prekja hap ekranin (`reminderRoute`).
-    if (smart?.closeDay && input.toggles.meals && !smart.muted.meal && open.length > 0) {
+    // Heshtja e rikujtuesve të vakteve (V37) nuk e prek (V176c): është mënyra e shkurtër për t'i zëvendësuar.
+    if (smart?.closeDay && input.toggles.meals && open.length > 0) {
       const sleep = minutesOf(input.sleepTime)
       // Gjumi pas mesnate i përket së nesërmes kalendarike (V46).
       const sleepMinute = sleep <= minutesOf(input.wakeTime) ? sleep + 1440 : sleep
       // Numërohen vetëm vaktet që ora e tyre ka ardhur (V96b): vakti para gjumit nuk është ende "pa shënuar".
-      const count = open.filter((entry) => entry.minutes <= sleepMinute - CLOSE_BEFORE_SLEEP).length
+      const due = (entry: { minutes: number }) => entry.minutes <= sleepMinute - CLOSE_BEFORE_SLEEP
+      const count = open.filter(due).length
+      const planned = ready.filter(due).map((entry) => entry.meal)
       dayItems.push({
         at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, sleepMinute - CLOSE_BEFORE_SLEEP),
         title: t('reminders.notify.close'),
         body: count > 0 ? t('reminders.notify.closeText', { count }) : t('reminders.notify.closeTextNone'),
         kind: 'close',
         key: `close|${date}|`,
-        data: { date },
+        data: planned.length > 0 ? { date, meals: planned } : { date },
+        ...(planned.length > 0
+          ? {
+              actions: [{ id: 'plan' as const, title: t('comeback.allPlan') }],
+              done: { plan: { title: t('comeback.allPlanDone', { count: planned.length }), body: t('comeback.allPlanDoneText') } },
+            }
+          : {}),
       })
     }
 
@@ -411,23 +442,28 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       }
     }
 
-    // Orët e qeta që zgjedh përdoruesi: njoftimi bie në fund të intervalit.
-    const quiet = smart?.quiet
-    if (quiet) {
-      const from = minutesOf(quiet.from)
-      const to = minutesOf(quiet.to)
-      for (const item of dayItems) {
-        const minute = item.at.getHours() * 60 + item.at.getMinutes()
-        const inside = from <= to ? minute >= from && minute < to : minute >= from || minute < to
-        if (!inside) continue
-        const moved = new Date(item.at.getFullYear(), item.at.getMonth(), item.at.getDate(), 0, to)
-        if (moved < item.at) moved.setDate(moved.getDate() + 1)
-        item.at = moved
-      }
-    }
+    for (const item of dayItems) item.at = afterQuiet(item.at)
     dayItems.sort((a, b) => a.at.getTime() - b.at.getTime())
     dayItems.forEach((item, index) => {
       if (item.at > input.from) reminders.push({ ...item, id: idBase + index })
+    })
+  }
+  // "Kur app-i nuk hapet" (V176b): çdo hapje e rillogarit planin dhe i shtyn përpara, ndaj vijnë vetëm te kush s'kthehet.
+  const next = input.nextWorkout
+  if (input.comeback && input.toggles.training && next) {
+    const workout = next.dayName ? programDayName(t, next.dayName) : t('today.workoutTitle', { day: next.dayNumber })
+    COMEBACK_DAYS.forEach((days, index) => {
+      const day = new Date(input.from.getFullYear(), input.from.getMonth(), input.from.getDate() + days)
+      const date = isoDate(day)
+      const time = input.trainingTimes?.[day.getDay() || 7] ?? input.trainingTime
+      reminders.push({
+        id: COMEBACK_FIRST_ID + index,
+        at: afterQuiet(at(day, time)),
+        title: t(`comeback.day${days}`, { workout }),
+        body: t(`comeback.day${days}Text`, { workout }),
+        kind: 'comeback',
+        key: `comeback|${date}|`,
+      })
     })
   }
   return reminders.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id)
@@ -443,26 +479,31 @@ function nextTrainingDay(day: Date, isTraining: (date: Date) => boolean): Date |
 }
 
 /**
- * Rruga që hap një njoftim i prekur: "week|2026-11-16|" → përmbledhja e asaj jave; "month|2026-11|" → raporti i atij muaji
- * (V120); "checkin|2026-11-16|" → Sot me story-n e parë pa përgjigje të gjendjes së ditës (V57; shikuesi zgjedh pyetjen);
- * null për të tjerët.
+ * Rruga që hap një njoftim i prekur (V176a): vakti dhe suplementi → fleta e vaktit te Ushqimi; uji → Ushqimi; matja → faqja e
+ * matjes; "Mbyll ditën" (V82) → ekrani i ditës së vet; "week|2026-11-16|" → përmbledhja e asaj jave; "month|2026-11|" →
+ * raporti i atij muaji (V120); "checkin|2026-11-16|" → story-ja e parë pa përgjigje e gjendjes së ditës (V57). Null për të
+ * tjerët, që mbeten te Sot. `today`: dita e ushqimit (V46); një njoftim i një dite tjetër hap ditën e vet.
  */
-export function reminderRoute(key: string | null): string | null {
-  const week = key ? /^week\|(\d{4}-\d{2}-\d{2})\|$/.exec(key) : null
-  if (week) return `/progresi/java/${week[1]}`
-  const month = key ? /^month\|(\d{4}-\d{2})\|$/.exec(key) : null
-  if (month) return `/progresi/muaji/${month[1]}`
-  // "Mbyll ditën" (V82) hap ekranin e ditës së vet: sot, ose dje kur njoftimi preket pas mesnate.
-  const close = key ? /^close\|(\d{4}-\d{2}-\d{2})\|$/.exec(key) : null
-  if (close) return `/ushqimi/mbyll?data=${close[1]}`
-  return key && /^checkin\|\d{4}-\d{2}-\d{2}\|$/.test(key) ? '/?fleta=gjendja' : null
+export function reminderRoute(key: string | null, today: string | null = null): string | null {
+  if (!key) return null
+  const [kind, date = '', meal = ''] = key.split('|')
+  if (kind === 'month') return /^\d{4}-\d{2}$/.test(date) ? `/progresi/muaji/${date}` : null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const day = { date, isToday: date === today }
+  if (kind === 'week') return `/progresi/java/${date}`
+  if (kind === 'close') return `/ushqimi/mbyll?data=${date}`
+  if (kind === 'checkin') return '/?fleta=gjendja'
+  if (kind === 'water') return foodDayPath(day)
+  if (kind === 'measurement') return '/progresi/matja'
+  if ((kind === 'meal' || kind === 'supplements') && /^[a-z0-9_]+$/.test(meal)) return `/ushqimi?${day.isToday ? '' : `data=${date}&`}vakti=${meal}`
+  return null
 }
 
 /**
  * Njoftimet që duhen hequr nga paneli: ato të një vakti, suplementi ose uji të regjistruar ndërkohë,
- * që plani i ri nuk i ka më (V37).
+ * që plani i ri nuk i ka më (V37), dhe kujtesa e kthimit që e solli app-in në ekran (V176b).
  */
-export function staleKeys(smart: SmartInput, reminders: readonly Reminder[]): string[] {
+export function staleKeys(smart: SmartInput, reminders: readonly Reminder[], now: Date): string[] {
   const planned = new Set(reminders.map((item) => item.key).filter(Boolean))
   const keys = new Set<string>()
   for (const meal of smart.logged.meals) keys.add(`meal|${meal}`)
@@ -470,5 +511,7 @@ export function staleKeys(smart: SmartInput, reminders: readonly Reminder[]): st
   for (const [date, logs] of Object.entries(smart.logged.water)) if (logs.some((entry) => entry.ml > 0)) keys.add(`water|${date}|`)
   // "Mbyll ditën": hiqet sapo dita s'ka më vakte të hapura (plani i ri nuk e ka).
   for (const meal of smart.logged.meals) keys.add(`close|${meal.split('|')[0]}|`)
+  // App-i u hap: kujtesa e kthimit që ka dalë nuk ka më punë te paneli. Të planifikuarat janë gjithmonë pas sot.
+  for (let back = 0; back <= COMEBACK_DAYS.at(-1)!; back++) keys.add(`comeback|${isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back))}|`)
   return [...keys].filter((key) => !planned.has(key))
 }

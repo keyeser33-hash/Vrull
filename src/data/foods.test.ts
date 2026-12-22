@@ -108,7 +108,7 @@ describe('ushqimet', () => {
     expect(await saveCatalogFood(store, egg, 'en')).toBe(id)
     const rows = (await store.all('foods')).filter((row) => row.source === 'catalog')
     expect(rows).toHaveLength(1)
-    expect(await foodById(store, id)).toMatchObject({ source: 'catalog', sourceId: 'usda-fdc-171287', name: 'Egg, whole, raw, fresh', kcal: 143, proteinG: 12.6, servingG: 50, servingLabel: '1 large' })
+    expect(await foodById(store, id)).toMatchObject({ source: 'catalog', sourceId: 'usda-fdc-171287', name: 'Egg, whole, raw, fresh', kcal: 143, proteinG: 12.6, servingG: 50, servingLabel: '1 egg' })
     const byrek: CatalogFood = {
       ...egg,
       id: 'vrull-dish-byrek-me-spinaq',

@@ -232,7 +232,7 @@ describe('rikujtuesit e zgjuar (V37)', () => {
     expect(reminderRoute('week|2026-12-07|')).toBe('/progresi/java/2026-12-07')
     expect(reminderRoute('month|2026-11|')).toBe('/progresi/muaji/2026-11')
     expect(reminderRoute('checkin|2026-12-07|')).toBe('/?fleta=gjendja')
-    expect(reminderRoute('meal|2026-12-07|lunch')).toBeNull()
+    expect(reminderRoute('meal|2026-12-07|lunch', '2026-12-07')).toBe('/ushqimi?vakti=lunch')
     expect(reminderRoute(null)).toBeNull()
   })
 
@@ -322,7 +322,12 @@ describe('rikujtuesit e zgjuar (V37)', () => {
     const input = smart({ logged, waterTargets: { '2026-12-09': 3000 } })
     const reminders = planReminders(base({ from: new Date('2026-12-09T13:10:00'), smart: input }), sq)
     // Çelësi i "Mbyll ditën" (V82) hiqet bashkë me të, sepse plani i ri nuk e ka.
-    expect(staleKeys(input, reminders).sort()).toEqual(['close|2026-12-09|', 'meal|2026-12-09|lunch', 'supplements|2026-12-09|bedtime'].sort())
+    const stale = staleKeys(input, reminders, new Date('2026-12-09T14:00:00'))
+    expect(stale.filter((key) => !key.startsWith('comeback|')).sort()).toEqual(['close|2026-12-09|', 'meal|2026-12-09|lunch', 'supplements|2026-12-09|bedtime'].sort())
+    // Kujtesa e kthimit që ka dalë (sot ose më herët) hiqet nga paneli sapo hapet app-i; ato që vijnë mbeten.
+    expect(stale).toContain('comeback|2026-12-09|')
+    expect(stale).toContain('comeback|2026-11-20|')
+    expect(stale.some((key) => key > 'comeback|2026-12-09|' && key.startsWith('comeback|'))).toBe(false)
   })
 })
 
@@ -382,4 +387,93 @@ describe('vala 3: koha përpara, uji, mbyllja e ditës (V79–V82)', () => {
     expect(evening.filter((item) => item.kind === 'meal')).toHaveLength(0)
     expect(evening.filter((item) => item.kind === 'close')).toHaveLength(1)
   })
+})
+
+describe('"Mbyll ditën" me "Krejt si në plan" (V172c, V176c)', () => {
+  const smart = (over: Partial<NonNullable<ReminderInput['smart']>> = {}): NonNullable<ReminderInput['smart']> => ({
+    maxDaily: 5,
+    logged: { meals: [], supplements: [], water: {} },
+    quiet: null,
+    muted: {},
+    closeDay: { only: false },
+    waterTargets: {},
+    plan: {},
+    ...over,
+  })
+  const close = (input: ReminderInput, texts = sq) => planReminders(input, texts).find((item) => item.kind === 'close')
+
+  it('butoni merr vaktet e hapura që u ka ardhur ora dhe kanë ushqime; edhe në anglisht', () => {
+    const item = close(base({ smart: smart({ logged: { meals: ['2026-12-09|lunch'], supplements: [], water: {} } }) }))!
+    expect(item.actions).toEqual([{ id: 'plan', title: 'Krejt si në plan' }])
+    // "Para gjumit" (22:30) s'ka ardhur ende në 21:30, dreka është shënuar.
+    expect(item.data).toEqual({ date: '2026-12-09', meals: ['breakfast_1', 'breakfast_2', 'snack_am', 'snack_pm', 'dinner'] })
+    expect(item.done?.plan?.title).toBe('5 vakte u regjistruan')
+    expect(close(base({ smart: smart() }), en)!.actions).toEqual([{ id: 'plan', title: 'All as planned' }])
+  })
+
+  it('pa vakte me ushqime në plan nuk ka buton', () => {
+    const empty = { items: [], kcal: 0, proteinG: 0 }
+    const plan = { rest: Object.fromEntries(['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime'].map((meal) => [meal, empty])) }
+    const item = close(base({ smart: smart({ plan }) }))!
+    expect(item.actions).toBeUndefined()
+    expect(item.data).toEqual({ date: '2026-12-09' })
+  })
+
+  it('heshtja e rikujtuesve të vakteve nuk e prek; çelësi i vakteve po', () => {
+    expect(close(base({ smart: smart({ muted: { meal: true } }) }))).toBeDefined()
+    expect(close(base({ smart: smart(), toggles: { ...base().toggles, meals: false } }))).toBeUndefined()
+  })
+})
+
+describe('kujtesat e kthimit (V176b)', () => {
+  const input = (over: Partial<ReminderInput> = {}) =>
+    base({ comeback: true, nextWorkout: { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1, dayNumber: 3, dayName: 'Shpinë, biceps, bark' }, trainingTimes: { 4: '19:30' }, ...over })
+  const comebacks = (value: ReminderInput, texts = sq) => planReminders(value, texts).filter((item) => item.kind === 'comeback')
+  const day = (date: Date) => `${date.getMonth() + 1}-${date.getDate()} ${hhmm(date)}`
+
+  it('ditët 8, 15 dhe 29 nga hapja, në orën e stërvitjes, me stërvitjen e radhës', () => {
+    const items = comebacks(input())
+    // 17, 24 dhjetor dhe 7 janar janë të enjte: ora e asaj dite (19:30).
+    expect(items.map((item) => [item.id, day(item.at), item.key])).toEqual([
+      [5160, '12-17 19:30', 'comeback|2026-12-17|'],
+      [5161, '12-24 19:30', 'comeback|2026-12-24|'],
+      [5162, '1-7 19:30', 'comeback|2027-01-07|'],
+    ])
+    expect(items[0].title).toBe('Shpinë, biceps, bark të pret')
+    expect(items[1].body).toBe('E radhës: Shpinë, biceps, bark. Një stërvitje e shkurtër mjafton për t’u kthyer.')
+    expect(comebacks(input(), en)[2].body).toBe('When you want to restart, begin with Back, biceps, abs. This is the last reminder.')
+  })
+
+  it('orët e qeta i shtyjnë; plani i ri i zhvendos përpara', () => {
+    const smart = { maxDaily: 5, logged: { meals: [], supplements: [], water: {} }, quiet: { from: '19:00', to: '20:00' }, muted: {}, waterTargets: {}, plan: {} }
+    expect(comebacks(input({ smart })).map((item) => hhmm(item.at))).toEqual(['20:00', '20:00', '20:00'])
+    const later = comebacks(input({ from: new Date('2026-12-12T06:00:00'), trainingTimes: {} }))
+    expect(later.map((item) => day(item.at))).toEqual(['12-20 18:00', '12-27 18:00', '1-10 18:00'])
+  })
+
+  it('pa çelësin e stërvitjes, pa stërvitje të radhës ose pa kërkesë nuk vijnë', () => {
+    expect(comebacks(input({ toggles: { ...base().toggles, training: false } }))).toEqual([])
+    expect(comebacks(input({ nextWorkout: null }))).toEqual([])
+    expect(comebacks(input({ comeback: false }))).toEqual([])
+  })
+})
+
+describe('rruga e çdo njoftimi (V176a)', () => {
+  it.each([
+    ['meal|2026-12-09|lunch', '/ushqimi?vakti=lunch'],
+    ['supplements|2026-12-09|bedtime', '/ushqimi?vakti=bedtime'],
+    ['meal|2026-12-08|dinner', '/ushqimi?data=2026-12-08&vakti=dinner'],
+    ['water|2026-12-09|', '/ushqimi'],
+    ['water|2026-12-08|', '/ushqimi?data=2026-12-08'],
+    ['measurement|2026-12-09|', '/progresi/matja'],
+    ['close|2026-12-08|', '/ushqimi/mbyll?data=2026-12-08'],
+    ['week|2026-12-07|', '/progresi/java/2026-12-07'],
+    ['month|2026-11|', '/progresi/muaji/2026-11'],
+    ['checkin|2026-12-09|', '/?fleta=gjendja'],
+    ['missed|2026-12-09|', null],
+    ['comeback|2026-12-17|', null],
+    ['training|5003', null],
+    ['measurement|5000', null],
+    ['', null],
+  ])('%s → %s', (key, route) => expect(reminderRoute(key, '2026-12-09')).toBe(route))
 })

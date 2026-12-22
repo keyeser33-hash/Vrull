@@ -17,9 +17,8 @@ import org.json.JSONObject;
 /**
  * Ura e rikujtuesve të zgjuar me JS-in (V37, V2-E2-08; lib/reminders-native.ts). Planifikimi, alarmet,
  * butonat dhe radha jetojnë te ReminderNotifier, që punon edhe pa këtë plugin; plugin-i i përcjell dhe
- * i thotë JS-it kur ka një prekje të re ("action"). Prekja e "Java jote është gati" (V43) ruan çelësin
- * e njoftimit dhe i thotë JS-it ("open"), që hap përmbledhjen e javës ose story-n e gjendjes së ditës (`consumeOpen`, një herë);
- * po ashtu "Raporti i muajit është gati" (V120, "month|2026-11|"), që hap Progresi › Muaji.
+ * i thotë JS-it kur ka një prekje të re ("action"). Prekja e një njoftimi ruan çelësin e tij dhe i thotë
+ * JS-it ("open"), që hap vendin e vet (`consumeOpen`, një herë; V43, V176a).
  */
 @CapacitorPlugin(name = "Reminders")
 public class RemindersPlugin extends Plugin {
@@ -27,7 +26,7 @@ public class RemindersPlugin extends Plugin {
     @Nullable
     private static volatile RemindersPlugin instance;
 
-    /** Çelësi i njoftimit që hap një faqe ("week|2026-11-16|"), deri sa JS-i ta marrë. */
+    /** Çelësi i njoftimit të prekur ("week|2026-11-16|"), deri sa JS-i ta marrë. */
     @Nullable
     private String openKey;
 
@@ -120,9 +119,11 @@ public class RemindersPlugin extends Plugin {
         if (!ReminderNotifier.ACTION_OPEN.equals(intent.getAction())) return;
         String key = intent.getStringExtra(ReminderNotifier.EXTRA_KEY);
         ReminderNotifier.markActed(getContext(), key);
-        // Një rikrijim i aktivitetit (p.sh. rrotullimi) nuk e hap faqen përsëri.
+        // Një rikrijim i aktivitetit (rrotullimi, ose kthimi pasi sistemi vrau procesin) nuk e hap faqen përsëri.
         intent.setAction(Intent.ACTION_MAIN);
-        if (key != null && (key.startsWith("week|") || key.startsWith("month|") || key.startsWith("checkin|"))) {
+        if (!ReminderNotifier.takeOpen(getContext(), intent.getLongExtra(ReminderNotifier.EXTRA_STAMP, 0))) return;
+        // Cilën faqe hap çdo çelës e vendos JS-i (reminderRoute, V176a).
+        if (key != null && !key.trim().isEmpty()) {
             synchronized (this) {
                 openKey = key;
             }

@@ -11,7 +11,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { type WeekReview, weekReview } from '@/data/programme'
 import { acceptWeekWeights, changeWeekWeight, postponeWeekWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
-import { equipmentName, programBlockName, programDayName } from '@/i18n/domain'
+import { equipmentName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, formatWeightNumber, shownWeight, stepWeight, toKg, useWeightUnit, type WeightUnit, weightStep } from '@/lib/weight-unit'
@@ -19,7 +19,7 @@ import { roundDown } from '@/program/loads'
 import type { Equipment } from '@/program/types'
 import { oneRmSource } from '@/progress/exercise-records'
 import { daySummary, rowChange } from '@/progress/week-review'
-import type { WeekWeightRow } from '@/progress/week-weights'
+import { fromKg, type WeekWeightRow } from '@/progress/week-weights'
 import { dotted, rangeText, techniqueName, weekLabel, weekShort } from './programme-format'
 
 // Peshat e javës (bordi "Sugjerimi", V2-E1-09; SPEC §7, V23): për javën që shqyrtohet, çdo ushtrim me
@@ -128,11 +128,19 @@ function accusative(block: WeekReview['block'], t: I18n['t']) {
   return week ? t('programme.weights.weekAcc', { number: week[1] }) : programBlockName(t, block.blockName)
 }
 
+/** Çfarë bën "Më vonë" (V168g): pesha e javës së kaluar mbetet vetëm ku intervali është i njëjtë. */
 function laterNote(review: WeekReview, t: I18n['t']) {
   const previous = review.previous
   const number = previous ? (previous.blockWeeks > 1 ? String(previous.week) : /^Java (\d+)$/.exec(previous.blockName)?.[1]) : undefined
-  return number !== undefined ? t('programme.weights.laterNote', { week: t('programme.weights.weekGen', { number }) }) : t('programme.weights.laterNoteLast')
+  const weighted = review.rows.filter((row) => row.proposal.weightKg !== null || row.previousKg !== null)
+  if (weighted.length > 0 && weighted.every((row) => !row.sameRange)) return t('phase.weights.laterNew')
+  if (number === undefined) return t('programme.weights.laterNoteLast')
+  const week = t('programme.weights.weekGen', { number })
+  return weighted.some((row) => !row.sameRange) ? t('phase.weights.laterMixed', { week }) : t('programme.weights.laterNote', { week })
 }
+
+/** Ndryshimi i rreshtit kundrejt peshës nga e cila niset (V168f: faza e kaluar, ose herën e fundit). */
+const changeOf = (row: WeekWeightRow) => rowChange({ previousKg: fromKg(row), weightKg: row.weightKg })
 
 /** "Pesha = 1RM aktuale … ÷ (1 + 8/30), poshtë te hapi: shufër 2,5 · dumbbell 2 · kabëll 5 kg." */
 function formulaText(review: WeekReview, { t, fmt }: I18n, unit: WeightUnit) {
@@ -166,7 +174,7 @@ function DaySection({
   const { t, fmt } = useI18n()
   const [open, setOpen] = useState(initiallyOpen)
   const [showSame, setShowSame] = useState(false)
-  const summary = daySummary(rows)
+  const summary = daySummary(rows.map((row) => ({ previousKg: fromKg(row), weightKg: row.weightKg })))
   const name = (row: WeekWeightRow) => review.exercises[row.exerciseId]?.name ?? ''
   const title = t('programme.workout', { number: day.dayNumber })
 
@@ -193,9 +201,9 @@ function DaySection({
     )
   }
 
-  const changed = rows.filter((row) => ['up', 'down', 'new'].includes(rowChange(row)))
-  const same = rows.filter((row) => rowChange(row) === 'same')
-  const none = rows.filter((row) => rowChange(row) === 'none')
+  const changed = rows.filter((row) => ['up', 'down', 'new'].includes(changeOf(row)))
+  const same = rows.filter((row) => changeOf(row) === 'same')
+  const none = rows.filter((row) => changeOf(row) === 'none')
   const counts = dotted([
     summary.up + summary.new ? t('programme.weights.up', { count: summary.up + summary.new }) : null,
     summary.down ? t('programme.weights.down', { count: summary.down }) : null,
@@ -247,15 +255,16 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
   const i18n = useI18n()
   const unit = useWeightUnit()
   const { t, fmt } = i18n
-  const change = rowChange(row)
+  const change = changeOf(row)
   const weight = row.weightKg!
-  const delta = row.previousKg !== null ? weight - row.previousKg : 0
+  const from = fromKg(row)
+  const delta = from !== null ? weight - from : 0
   const spoken =
     change === 'same'
       ? t('programme.weights.rowSame', { name, to: shownWeight(weight, unit), unit })
-      : row.previousKg === null
+      : from === null
         ? t('programme.weights.rowNew', { name, to: shownWeight(weight, unit), unit })
-        : t('programme.weights.rowChange', { name, from: shownWeight(row.previousKg, unit), to: shownWeight(weight, unit), unit })
+        : t('programme.weights.rowChange', { name, from: shownWeight(from, unit), to: shownWeight(weight, unit), unit })
   return (
     <li aria-label={spoken} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-border py-1.5 last:border-b-0">
       <ExercisePhoto libraryId={review.exercises[row.exerciseId]?.libraryId ?? null} size="square" className="row-span-2" />
@@ -264,9 +273,9 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
         {t('programme.weights.change')}
       </Button>
       <span aria-hidden className="col-start-2 flex items-baseline gap-2 tabular-nums">
-        {row.previousKg !== null ? (
+        {from !== null ? (
           <>
-            <span className="text-base text-muted-foreground">{formatWeightNumber(fmt, row.previousKg, unit)}</span>
+            <span className="text-base text-muted-foreground">{formatWeightNumber(fmt, from, unit)}</span>
             <span className="text-base text-muted-foreground">→</span>
           </>
         ) : null}
@@ -274,7 +283,7 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
         <span className="text-sm text-muted-foreground">{unit}</span>
         {change === 'same' ? (
           <span className="text-[15px] font-semibold text-muted-foreground">{t('programme.weights.same')}</span>
-        ) : row.previousKg !== null ? (
+        ) : from !== null ? (
           <span className={cn('text-[15px] font-semibold', delta > 0 ? 'text-data' : 'text-muted-foreground')}>{`${delta > 0 ? '+' : '−'}${formatWeight(fmt, Math.abs(delta), unit)}`}</span>
         ) : null}
       </span>
@@ -296,7 +305,7 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit:
         exact: one(basis.exactKg),
         weight: formatWeightNumber(fmt, row.proposal.weightKg ?? 0, unit),
       })
-      if (rowChange(row) === 'same') return dotted([math, t('programme.weights.step', { step: shownWeight(basis.stepKg, unit), unit })])
+      if (changeOf(row) === 'same') return dotted([math, t('programme.weights.step', { step: shownWeight(basis.stepKg, unit), unit })])
       const source = oneRmSource(review.history, row.exerciseId, basis.oneRmKg, review.overrides[row.exerciseId] ?? null)
       const note = source?.kind === 'manual' ? t('programme.weights.manual') : source ? t('programme.weights.oneRmOn', { date: fmt.date(new Date(source.at), { weekday: false }) }) : null
       return dotted([math, note])
@@ -310,6 +319,14 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit:
       return basis.earned
         ? t('programme.weights.earned', { last: shownWeight(basis.lastKg, unit), increment: shownWeight(basis.incrementKg, unit), reps: basis.repsTarget ?? basis.topReps, rir: basis.minRir, unit })
         : t('programme.weights.notEarned', { last: shownWeight(basis.lastKg, unit), reps: basis.topReps, rir: basis.minRir, unit })
+    case 'phase': {
+      const week = programWeekLabel(t, { ...basis, run: 1 })
+      const last = shownWeight(basis.lastKg, unit)
+      const increment = shownWeight(basis.incrementKg, unit)
+      if (basis.repsFirst) return t('phase.weights.repsFirst', { week, last, increment, reps: basis.repsTarget ?? basis.min, unit })
+      if (basis.held) return t('phase.weights.hold', { week, last, min: basis.min, unit })
+      return t(basis.light ? 'phase.weights.light' : 'phase.weights.up', { week, last, increment, unit })
+    }
     case 'linear':
       return t('programme.weights.linear')
     default:

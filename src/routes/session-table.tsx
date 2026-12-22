@@ -7,7 +7,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import type { SetRow } from '@/program/set-table'
 import type { Target, Tracking } from '@/program/types'
-import { editable, previousText, setValue, targetShort } from './session-format'
+import { editable, previousText, referenceLabel, setValue, targetShort } from './session-format'
 
 // Tabela e seteve të seancës (SPEC §0.3g, V58; bordet "Seanca · seti 1", "· seti 3", "Ndrysho",
 // "Pushimi · Zhbëj"): një rresht për çdo set, me "Herën e kaluar", kg, përsëritjet dhe ✓. Rreshti aktiv
@@ -55,11 +55,20 @@ export function SetTable({
   const weightUnit = useWeightUnit()
   const timed = tracking === 'timed'
   const columns = timed ? COLUMNS.timed : COLUMNS.weighted
+  // Referenca vjen nga e njëjta seancë për çdo set, ndaj një emër për gjithë kolonën (V169a).
+  const reference = rows.find((row) => row.previous)?.previous ?? null
   return (
     <section aria-label={t('session.table.title')} className={cn('flex flex-col', className)}>
       <div aria-hidden className={cn('grid items-center gap-x-2 px-2 pb-1.5 text-xs leading-tight font-semibold text-muted-foreground', columns)}>
         <span>{t('session.table.set')}</span>
-        <span className="truncate">{t('session.table.previous')}</span>
+        {/* "Phase 1 · Week 2" nuk zë në një rresht: java kalon poshtë, sepse ajo e thotë krahasimin. */}
+        <span className="flex min-w-0 flex-wrap gap-x-1">
+          {referenceLabel(reference, t).split(' · ').map((part, index, parts) => (
+            <span key={index} className={index === 0 ? 'max-w-full truncate' : 'whitespace-nowrap'}>
+              {index < parts.length - 1 ? `${part} ·` : part}
+            </span>
+          ))}
+        </span>
         {timed ? null : <span>{t('session.table.kg', { unit: weightUnit })}</span>}
         <span className="truncate">{timed ? t('session.table.seconds') : t('session.table.reps')}</span>
         <span className="flex justify-center">

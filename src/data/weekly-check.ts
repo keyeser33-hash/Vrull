@@ -1,7 +1,7 @@
 import { localDate } from '@/lib/calendar'
 import { type Goal, withAdjustment } from '@/nutrition/calculator'
-import { type WeeklyCheck, weeklyCheck, trendWeight } from '@/nutrition/weekly-check'
-import { dayTargets, targetsWeight } from './nutrition'
+import { CLOSED_SHARE, FULL_SHARE, type WeeklyCheck, weeklyCheck, trendWeight } from '@/nutrition/weekly-check'
+import { dayTargets, nutritionDay, targetsWeight } from './nutrition'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
 import { adjustmentOn, isComplete, personalTargets, readTargetsProfile, refreshSavedTargets } from './targets-profile'
@@ -44,6 +44,12 @@ const addDays = (date: string, days: number) => {
 const mondayOf = (date: string) => addDays(date, -((parse(date).getDay() + 6) % 7))
 const daysBetween = (from: string, to: string) => Math.round((parse(to).getTime() - parse(from).getTime()) / 86_400_000)
 
+/** Plani i ditës është mbyllur (V173): çdo vakt i ngrënë ose i kapërcyer, së shumti një i kapërcyer. */
+async function planClosed(store: LocalStore, date: string) {
+  const { meals } = await nutritionDay(store, date, store.now())
+  return meals.every((meal) => meal.status === 'done' || meal.status === 'skipped') && meals.filter((meal) => meal.status === 'skipped').length <= 1
+}
+
 /** E hëna e parë me kontroll: pas javës së dytë të objektivave personale. */
 export const firstWeeklyCheckDate = (from: string) => addDays(mondayOf(from), 14)
 /** E hëna e kontrollit të radhës pas një jave të rishikuar. */
@@ -76,11 +82,20 @@ export async function readWeeklyCheck(store: LocalStore, today: string): Promise
   const sign = targets.goal === 'gain' ? 1 : targets.goal === 'lose' ? -1 : 0
 
   const weights = measurements.filter((row) => row.weight_kg !== null && row.weight_kg !== undefined).map((row) => ({ date: String(row.date).slice(0, 10), kg: Number(row.weight_kg) }))
+  // Planin e pyesim vetëm kur vendos ai: nën 50% dhe mbi 85% përgjigjja dihet nga kaloritë.
+  const days = await Promise.all(
+    dates.map(async (date, index) => {
+      const kcal = entries[index].reduce((sum, row) => sum + Number(row.kcal ?? 0), 0)
+      const targetKcal = dayGoals[index]?.kcal ?? null
+      const between = targetKcal !== null && kcal >= targetKcal * CLOSED_SHARE && kcal < targetKcal * FULL_SHARE
+      return { date, kcal, targetKcal, planClosed: between && (await planClosed(store, date)) }
+    }),
+  )
   const result = weeklyCheck({
     weekStart,
     goal: targets.goal,
     weights,
-    days: dates.map((date, index) => ({ date, kcal: entries[index].reduce((sum, row) => sum + Number(row.kcal ?? 0), 0), targetKcal: dayGoals[index]?.kcal ?? null })),
+    days,
     averageTargetKcal: (training.kcal * sessions + rest.kcal * (7 - sessions)) / 7,
     plannedAdjustmentKcal: personal.adjustmentKcal,
     plannedChangeKg: (sign * personal.ratePctPerWeek * weightKg) / 100,

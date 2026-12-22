@@ -1,6 +1,7 @@
 import type { MealKey } from '@/nutrition/meals'
 import type { ReminderActionId } from '@/reminders/plan'
 import { logTemplateMeal, setDayType } from './nutrition'
+import { readSchedule, skippedOn } from './schedule-settings'
 import { setSupplementTaken, supplementFoodIds } from './supplements'
 import type { LocalStore } from './store'
 import { addWater } from './water'
@@ -14,7 +15,9 @@ export interface QueuedReminderAction {
   id: string
   action: ReminderActionId | 'undo'
   key: string
-  data: { date: string; meal?: MealKey; supplementIds?: string[]; ml?: number } | null
+  data: { date: string; meal?: MealKey; meals?: MealKey[]; supplementIds?: string[]; ml?: number } | null
+  /** Kur u prek, ms (V176d); radhët e vjetra mund të mos e kenë. */
+  at?: number
   /** Për "undo": prekja që kthehet. */
   target?: string
 }
@@ -42,6 +45,19 @@ async function takeSupplements(store: LocalStore, date: string, meal: MealKey, i
     if (diary) created.diary.push(diary)
   }
   return created
+}
+
+/** Vakti që s'është as i shënuar (pa numëruar proteinën "E mora"), as i kapërcyer. */
+async function mealOpen(store: LocalStore, date: string, meal: MealKey) {
+  const supplementFoods = await supplementFoodIds(store)
+  const logged = (await store.where('diary_entries', 'date', date)).some((row) => row.meal === meal && !supplementFoods.has(String(row.food_id)))
+  return !logged && !skippedOn((await readSchedule(store)).plan, date).includes(meal)
+}
+
+/** Ora e prekjes kur është e besueshme dhe jo në të ardhmen; përndryshe tani. */
+function tappedAt(store: LocalStore, at: unknown): Date {
+  const now = store.now()
+  return typeof at === 'number' && Number.isFinite(at) && at > 0 && at <= now.getTime() ? new Date(at) : now
 }
 
 /** Zbatimet që po vazhdojnë, sipas regjistrit: një zbatim i ri pret të mëparshmin. */
@@ -86,12 +102,17 @@ async function applyInOrder(store: LocalStore, actions: readonly QueuedReminderA
         record.supplements = taken.logs
         record.diary = [...taken.diary]
         if (existing.length === 0) record.diary.push(...(await logTemplateMeal(store, data.date, data.meal)))
+      } else if (entry.action === 'plan' && Array.isArray(data.meals)) {
+        // "Krejt si në plan" (V172c): vetëm vaktet ende të hapura, pa suplementet.
+        for (const meal of data.meals) {
+          if (await mealOpen(store, data.date, meal)) record.diary.push(...(await logTemplateMeal(store, data.date, meal)))
+        }
       } else if (entry.action === 'took' && data.meal) {
         const taken = await takeSupplements(store, data.date, data.meal, data.supplementIds ?? [])
         record.supplements = taken.logs
         record.diary = taken.diary
       } else if (entry.action === 'drank') {
-        record.water = [await addWater(store, data.date, store.now(), data.ml)]
+        record.water = [await addWater(store, data.date, tappedAt(store, entry.at), data.ml)]
       } else if (entry.action === 'yes' || entry.action === 'no') {
         await setDayType(store, data.date, entry.action === 'yes' ? 'training' : 'rest')
       }

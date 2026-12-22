@@ -2,7 +2,8 @@
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 export const BASE = `http://127.0.0.1:${process.env.LIVE_PORT ?? 4173}`
-export async function open({ width = 390, height = 844 } = {}) {
+// `now` ("2026-12-22T12:10", ora e Tiranës): ora që sheh faqja nis nga aty në çdo ngarkim dhe ecën vetë; pa të, ora e vërtetë.
+export async function open({ width = 390, height = 844, now } = {}) {
   const chrome = spawn('google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${process.env.LIVE_PROFILE ?? '/tmp/live/profile'}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const wsUrl = await new Promise((resolve, reject) => {
     let out = ''
@@ -27,6 +28,7 @@ export async function open({ width = 390, height = 844 } = {}) {
   await page('Page.enable'); await page('Runtime.enable')
   await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
   await page('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Tirane' })
+  if (now) await page('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const Real = Date; const shift = new Real(${JSON.stringify(now)}).getTime() - Real.now(); const at = () => Real.now() + shift; window.Date = new Proxy(Real, { construct: (target, args, self) => Reflect.construct(target, args.length ? args : [at()], self), apply: () => new Real(at()).toString(), get: (target, key) => (key === 'now' ? at : Reflect.get(target, key)) }) })()` })
   const evaluate = async (expression) => {
     const r = await page('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)

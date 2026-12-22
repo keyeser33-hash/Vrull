@@ -299,6 +299,19 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 16 · Këshilla e drejtë, dita me një prekje (V168–V176)
+
+Dega `claude/project-thread-id7ng2`, si PR, version 0.55.0 (SPEC §0.3x), pa SQL dhe pa varësi të reja. Skeleti: zonat `phase`, `later`, `closeday`, `comeback` te `src/i18n/areas/`, profili me gjashtë javë të dhënash (`tools/live-check/seed.mjs`).
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W16-A | Pesha nga faza në fazë, krahasimi me të njëjtën gjë te mbyllja | V168, V169b–c | `program/loads.ts`, `progress/week-weights.ts`, `progress/week-review.ts`, `progress/close-stats.ts`, `progress/coach-note.ts`, `data/week-weights.ts`, `data/coach-note.ts`, `sessionSummary` te `data/training.ts`, `routes/week-weights.tsx`, `routes/session-summary.tsx`, zona `phase` (+ provat) | Bërë |
+| W16-B | Seti nga pushimi me përsëritjet e vërteta, "Më vonë" dhe "Jo sot" | V169a, V170, V171 | `routes/session.tsx`, `routes/session-sheets.tsx`, `data/session-order.ts`, `trainingSnapshot` te `data/training.ts`, `program/session-progress.ts`, `lib/session-notification.ts`, zona `later` (+ provat), tekstet te prova e Android-it | Bërë |
+| W16-C | "Krejt si në plan", kontrolli javor nga ditë të plota, porcionet | V172a–b, V173, V174 | `routes/close-day.tsx`, `nutrition/weekly-check.ts`, `data/weekly-check.ts`, `routes/weekly-check-card.tsx`, `routes/nutrition-targets.tsx`, `catalog/search.ts` dhe porcionet, zona `closeday` (+ provat) | Bërë |
+| W16-D | Radha te Sot, rikujtuesit që çojnë ku duhet | V172c, V175, V176 | `routes/today.tsx`, `routes/day-rhythm.tsx`, faqja e stërvitjes te `routes/program.tsx`, `data/friends.ts`, `reminders/plan.ts`, `data/reminders.ts`, `data/reminder-actions.ts`, `lib/reminder-open.ts`, `RemindersPlugin.java`, `ReminderNotifier.java`, zona `comeback` (+ provat), pjesa `rikujtuesit` te prova e Android-it | Bërë |
+
+**Rishikimi (22.12.2026):** katër lexues me nga një validues: 2 P1, 8 P2 dhe 11 P3. Të gjitha P1 dhe P2 u ndreqën me provë, dhe P3-të përveç dyve. P1: pesha e fazës së re dilte mbi forcën e tanishme pas një dëmtimi ose pushimi (V168h), dhe porcionet e reja nuk arrinin te ushqimet që përdoruesi i kishte përdorur tashmë (V174, `PORTION_RULES`). Një lexim i dytë vetëm mbi ndreqjet gjeti edhe 2 P1, 3 P2 dhe 1 P3, të ndrequra me provë: drafti i një seti shkonte te ushtrimi i ndërruar me "Vetëm sot" ose pas "Zhbëj", dhe rënia e forcës gjykohej nga një set i vetëm i vjetër (V168h). Mbeten: volumi te mbyllja i një seance me "Jo sot" krahasohet me seancën e plotë; kutia e AI-së nuk e njeh "Jo sot".
+
 ## Vala 15 · App që nuk varet nga serveri (V162–V167)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.54.0 (SPEC §0.3w), pa SQL. Skeleti: zona `copy` te `src/i18n/areas/` dhe `openFromCopy` te `app-data.ts`.
@@ -311,6 +324,8 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.54.0 (SPEC §0.3w), pa SQL
 | W15-D | Dita e duhur te Shto ushqim, rinisja nga blloku i duhur | V167 | `routes/add-food.tsx`, `routes/close-day.tsx`, `routes/ai-box.tsx`, `components/food/ask-dock.tsx`, `components/food/meal-sheet.tsx`, `routes/today.tsx` (`ProgrammeCompleted`), `program/` (+ provat) | Bërë |
 
 **Rishikimi (22.12.2026):** katër lexues dhe validimi i gjetjeve: 2 P1, 2 P2, 9 P3, të gjitha të ndrequra me provë. P1: fleta "Dil" nuk paralajmëronte kur sesioni mungonte (telefoni që 0.53 e kishte lënë pa token), dhe kopja e parë e bënte të kuqe kontrollin e gabimeve te prova e Android-it. Një lexim i dytë vetëm mbi ndreqjet gjeti edhe 5 P3, po ashtu të ndrequra. Prova në emulator nxori edhe një rast që kodi nuk e mbulonte: një server që e pranon lidhjen dhe hesht (kufijtë te V162).
+
+**Lëshimi 0.54.0 (22.12.2026, 18:14):** PR #40 te `main` si 2a9b2a2, nisja 51114990993: prova e plotë e Android-it, `npm test`, APK-të e telefonit dhe të orës dhe Release-i në GitHub të gjelbra. "Publiko përditësimin brenda app-it" ra sërish, sepse Supabase është i ndalur. Instalohet një herë me dorë mbi 0.53.2; nga ky version përditësimet lexohen nga GitHub.
 
 ## Vala 14 · Shtesat e konceptit (V155–V161)
 
