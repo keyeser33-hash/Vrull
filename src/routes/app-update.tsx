@@ -67,16 +67,20 @@ export function UpdateSheet({ onClose }: { onClose: () => void }) {
           <h3 id="update-whats-new" className="type-label text-muted-foreground">
             {t('update.whatsNew')}
           </h3>
-          <ul aria-labelledby="update-whats-new" className="flex flex-col gap-1.5">
-            {release.notes.map((note) => (
-              <li key={note} className="flex gap-2.5 type-body-strong font-normal">
-                <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-pill bg-foreground" />
-                {note}
-              </li>
-            ))}
-          </ul>
+          <NoteList labelledBy="update-whats-new" notes={release.notes} />
         </section>
       ) : null}
+      {release.earlier?.map(({ version, notes }) => {
+        const id = `update-notes-${version.replaceAll('.', '-')}`
+        return (
+          <section key={version} aria-labelledby={id} className="flex flex-col gap-2">
+            <h3 id={id} className="type-label text-muted-foreground tabular-nums">
+              {t('update.earlier', { version })}
+            </h3>
+            <NoteList labelledBy={id} notes={notes} />
+          </section>
+        )
+      })}
       <Steps state={state} release={release} />
       {state.status === 'failed' ? (
         <p role="alert" className="type-body text-danger">
@@ -84,6 +88,19 @@ export function UpdateSheet({ onClose }: { onClose: () => void }) {
         </p>
       ) : null}
     </Sheet>
+  )
+}
+
+function NoteList({ labelledBy, notes }: { labelledBy: string; notes: string[] }) {
+  return (
+    <ul aria-labelledby={labelledBy} className="flex flex-col gap-1.5">
+      {notes.map((note) => (
+        <li key={note} className="flex gap-2.5 type-body-strong font-normal">
+          <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-pill bg-foreground" />
+          {note}
+        </li>
+      ))}
+    </ul>
   )
 }
 

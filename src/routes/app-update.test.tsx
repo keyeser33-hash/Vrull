@@ -73,6 +73,22 @@ describe('përditësimi brenda app-it', () => {
     expect(fake.update).toHaveBeenCalledTimes(1)
   })
 
+  it('fleta: versionet e kapërcyera kanë listën e tyre, me versionin si titull; edhe në anglisht', async () => {
+    fake.state = { status: 'available', release: { ...release, earlier: [{ version: '0.15.0', notes: ['Kardio'] }, { version: '0.14.0', notes: ['Fotot', 'Zakonet'] }] } }
+    const { sheet, unmount } = await renderSheet()
+    expect(within(sheet).getByRole('list', { name: 'Çfarë ka të re' })).not.toHaveTextContent('Kardio')
+    expect(within(sheet).getByRole('list', { name: 'Nga versioni 0.15.0' })).toHaveTextContent('Kardio')
+    expect(within(within(sheet).getByRole('list', { name: 'Nga versioni 0.14.0' })).getAllByRole('listitem')).toHaveLength(2)
+    unmount()
+    const { language } = await import('@/i18n')
+    language.set('en')
+    try {
+      expect(within((await renderSheet()).sheet).getByRole('list', { name: 'From version 0.15.0' })).toHaveTextContent('Kardio')
+    } finally {
+      language.set('sq')
+    }
+  })
+
   it('fleta: pa lejen e instalimit shpjegon lejen dhe e hap', async () => {
     fake.state = { status: 'permission', release }
     const { sheet } = await renderSheet()
