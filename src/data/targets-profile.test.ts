@@ -181,7 +181,7 @@ describe('zgjedhja e objektivave', () => {
 describe('pesha e synuar te profili', () => {
   const goalWeight = { kg: 82, startKg: 88, setOn: '2026-12-07' }
   const losing: TargetsInput = { ...owner, goal: 'lose', ratePct: 0.5, goalWeight }
-  const reminders = async (store: Awaited<ReturnType<typeof setup>>) => (await store.all('user_settings'))[0].reminders as Record<string, unknown>
+  const reminders = async (store: Awaited<ReturnType<typeof setup>>) => ((await store.all('user_settings'))[0].reminders ?? {}) as Record<string, unknown>
 
   it('ruhet bashkë me qëllimin dhe ritmin, lexohet, dhe hiqet kur s\'ka më', async () => {
     const store = await setup()

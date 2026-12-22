@@ -112,11 +112,6 @@ const goalWeightOf = (row: Record<string, unknown>): GoalWeight | null => {
   return raw && typeof raw === 'object' ? parseGoalWeight((raw as Record<string, unknown>)[GOAL_WEIGHT_KEY]) : null
 }
 
-function withoutChoice(reminders: unknown): Record<string, unknown> {
-  const { [CHOICE_KEY]: _previous, ...rest } = (reminders && typeof reminders === 'object' ? reminders : {}) as Record<string, unknown>
-  return rest
-}
-
 /**
  * Zgjedh burimin e objektivave (V62). 'personal' heq zgjedhjen e Jimit dhe rikthen objektivat
  * personale kur profili është i plotë; ato të ruajtura nga sot rillogariten, të kaluarat mbeten.
@@ -124,8 +119,7 @@ function withoutChoice(reminders: unknown): Record<string, unknown> {
 export async function setTargetsChoice(store: LocalStore, choice: 'jim' | 'personal', today: string) {
   const row = await settingsRow(store)
   if (!row) return
-  const rest = withoutChoice(row.reminders)
-  await store.put('user_settings', { id: row.id, reminders: choice === 'jim' ? { ...rest, [CHOICE_KEY]: 'jim' } : rest })
+  await store.patchKeys('user_settings', row.id, 'reminders', { [CHOICE_KEY]: choice === 'jim' ? 'jim' : undefined })
   await refreshSavedTargets(store, await readTargetsProfile(store), today)
 }
 
@@ -194,7 +188,6 @@ export async function saveTargetsProfile(store: LocalStore, input: TargetsInput,
   if (!row) return
   const current = await readTargetsProfile(store)
   const from = current.from ?? today
-  const { [GOAL_WEIGHT_KEY]: _goalWeight, ...reminders } = withoutChoice(row.reminders)
   await store.put('user_settings', {
     id: row.id,
     sex: input.sex,
@@ -208,9 +201,12 @@ export async function saveTargetsProfile(store: LocalStore, input: TargetsInput,
     body_fat_pct: input.bodyFatPct,
     maintenance_kcal: input.maintenanceKcal,
     targets_from: from,
-    // Ruajtja e të dhënave personale është zgjedhja e "Të miat" (V62). Një peshë e synuar që bie ndesh me
-    // qëllimin, ose me mirëmbajtje, nuk ruhet.
-    reminders: goalWeightFits(input.goal, input.goalWeight) ? { ...reminders, [GOAL_WEIGHT_KEY]: input.goalWeight } : reminders,
+  })
+  // Ruajtja e të dhënave personale është zgjedhja e "Të miat" (V62). Një peshë e synuar që bie ndesh me
+  // qëllimin, ose me mirëmbajtje, nuk ruhet.
+  await store.patchKeys('user_settings', row.id, 'reminders', {
+    [CHOICE_KEY]: undefined,
+    [GOAL_WEIGHT_KEY]: goalWeightFits(input.goal, input.goalWeight) ? input.goalWeight : undefined,
   })
   await refreshSavedTargets(store, { ...input, from, adjustments: current.adjustments, choice: null }, today)
 }
