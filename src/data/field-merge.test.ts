@@ -93,6 +93,21 @@ describe('bashkimi në nivel fushe', () => {
     expect(merged._changed).toEqual(['waist_cm', 'deleted_at'])
   })
 
+  it('seanca e mbyllur në telefonin tjetër mban ditën dhe orën e saj: rinisja e orës këtu nuk e zhvendos (V97a, V193)', () => {
+    const base = { date: '2026-11-30', started_at: '2026-11-30T17:00:00.000Z' }
+    const restarted = { date: '2026-12-01', started_at: '2026-12-01T08:20:00.000Z' }
+    const phone = local({ ...restarted, status: 'in_progress', notes: 'supi' }, ['date', 'started_at', 'notes'], { ...base, notes: null })
+    const finished = server({ ...base, status: 'completed', ended_at: '2026-11-30T18:00:00.000Z', notes: null })
+    // Një fushë tjetër e telefonit mbetet.
+    const merged = mergeServerRow(phone, finished, NOW, 'workout_sessions')
+    expect(merged).toMatchObject({ ...base, status: 'completed', notes: 'supi', _changed: ['notes'] })
+    expect(mergeServerRow({ ...phone, notes: null, _changed: ['date', 'started_at'] }, finished, NOW, 'workout_sessions')).toEqual({ ...finished, _dirty: CLEAN })
+    // Ende e hapur te serveri: vlen ora e re.
+    expect(mergeServerRow(phone, { ...finished, status: 'in_progress' }, NOW, 'workout_sessions')).toMatchObject(restarted)
+    // E mbyllur edhe këtu: ndryshimi i datës është i përdoruesit dhe mbetet.
+    expect(mergeServerRow({ ...phone, status: 'completed' }, finished, NOW, 'workout_sessions')).toMatchObject(restarted)
+  })
+
   it('vlerat e njëjta në formate të ndryshme nuk janë ndryshim', () => {
     expect(sameValue('2026-12-01T08:00:00+00:00', '2026-12-01T08:00:00.000Z')).toBe(true)
     expect(sameValue('07:00:00', '07:00')).toBe(true)

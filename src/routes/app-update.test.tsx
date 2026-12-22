@@ -79,6 +79,9 @@ describe('përditësimi brenda app-it', () => {
     expect(within(sheet).getByRole('list', { name: 'Çfarë ka të re' })).not.toHaveTextContent('Kardio')
     expect(within(sheet).getByRole('list', { name: 'Nga versioni 0.15.0' })).toHaveTextContent('Kardio')
     expect(within(within(sheet).getByRole('list', { name: 'Nga versioni 0.14.0' })).getAllByRole('listitem')).toHaveLength(2)
+    // Shiriti i shkarkimit duhet parë pa rrëshqitur: hapat vijnë para versioneve të kapërcyera.
+    const headings = within(sheet).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Çfarë ka të re', 'Si shkon', 'Nga versioni 0.15.0', 'Nga versioni 0.14.0'])
     unmount()
     const { language } = await import('@/i18n')
     language.set('en')

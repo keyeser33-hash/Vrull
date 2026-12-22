@@ -453,6 +453,8 @@ describe('Kamera e fotove me hijen (V192)', () => {
     await act(() => router.navigate(-1))
     expect(router.state.location.search).toBe('?kamera=front')
     expect(within(await live()).queryByRole('img', { name: 'Fotoja e re' })).toBeNull()
+    // "Ruaje" iku: fokusi kthehet te shkrepësi, jo jashtë dialogut.
+    expect(within(dialog).getByRole('button', { name: 'Bëj foton' })).toHaveFocus()
     await act(() => router.navigate(-1))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(router.state.location.search).toBe('')

@@ -101,8 +101,14 @@ export function createUpdater(ports: UpdatePorts) {
     state = next
     for (const listener of listeners) listener(state)
   }
-  const fromRelease = (release: Release | null): UpdateState =>
-    release && compareVersions(release.version, ports.currentVersion) > 0 ? { status: 'available', release } : { status: 'current' }
+  const newer = (version: string) => compareVersions(version, ports.currentVersion) > 0
+  const fromRelease = (release: Release | null): UpdateState => {
+    if (!release || !newer(release.version)) return { status: 'current' }
+    // Release-i mund të jetë ruajtur nga një version më i vjetër i app-it: ç'ka telefoni tashmë nuk është e kapërcyer.
+    const { earlier, ...rest } = release
+    const skipped = (earlier ?? []).filter(({ version }) => newer(version))
+    return { status: 'available', release: skipped.length > 0 ? { ...rest, earlier: skipped } : rest }
+  }
   const busy = () => state.status === 'checking' || state.status === 'downloading' || state.status === 'installing'
   const pending = () => ('release' in state ? state.release : undefined)
   const fetchRelease = async () => {

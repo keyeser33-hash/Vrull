@@ -56,7 +56,9 @@ export function MeasurePage() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
   const today = useToday()
-  const date = params.get('data') ?? today
+  // Dita ndjek telefonin derisa shkruhet diçka: pas mesnatës vlerat e shkruara mbeten te dita ku u shkruan.
+  const [startedOn, setStartedOn] = useState<string | null>(null)
+  const date = params.get('data') ?? startedOn ?? today
   const context = useLocalQuery(() => measureContext(store, date), [date])
   // Pas ndryshimit të datës, konteksti i vjetër mbetet derisa të vijë i riu: forma pret atë të datës.
   if (!context || context.date !== date) return <h1 className="sr-only">{t('measure.title')}</h1>
@@ -67,11 +69,12 @@ export function MeasurePage() {
       today={today}
       context={context}
       onDate={(next) => setParams((current) => (current.set('data', next), current), { replace: true })}
+      onStart={() => setStartedOn(date)}
     />
   )
 }
 
-function MeasureForm({ date, today, context, onDate }: { date: string; today: string; context: MeasureContext; onDate: (date: string) => void }) {
+function MeasureForm({ date, today, context, onDate, onStart }: { date: string; today: string; context: MeasureContext; onDate: (date: string) => void; onStart: () => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
@@ -110,6 +113,7 @@ function MeasureForm({ date, today, context, onDate }: { date: string; today: st
     return parsed.ok ? parsed.value : null
   }
   const change = (key: MetricKey, next: string) => {
+    onStart()
     setTexts((current) => ({ ...current, [key]: next }))
     setLive(key)
     setErrors((current) => {

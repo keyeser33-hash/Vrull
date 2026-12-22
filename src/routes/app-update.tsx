@@ -70,6 +70,13 @@ export function UpdateSheet({ onClose }: { onClose: () => void }) {
           <NoteList labelledBy="update-whats-new" notes={release.notes} />
         </section>
       ) : null}
+      {/* Para versioneve të kapërcyera, që shiriti i shkarkimit dhe një gabim të shihen pa rrëshqitur. */}
+      <Steps state={state} release={release} />
+      {state.status === 'failed' ? (
+        <p role="alert" className="type-body text-danger">
+          {failureText(state.reason, i18n)}
+        </p>
+      ) : null}
       {release.earlier?.map(({ version, notes }) => {
         const id = `update-notes-${version.replaceAll('.', '-')}`
         return (
@@ -81,12 +88,6 @@ export function UpdateSheet({ onClose }: { onClose: () => void }) {
           </section>
         )
       })}
-      <Steps state={state} release={release} />
-      {state.status === 'failed' ? (
-        <p role="alert" className="type-body text-danger">
-          {failureText(state.reason, i18n)}
-        </p>
-      ) : null}
     </Sheet>
   )
 }

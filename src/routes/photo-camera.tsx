@@ -152,6 +152,7 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
 
   const panel = useRef<HTMLDivElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
+  const shutterButton = useRef<HTMLButtonElement>(null)
   const preview = useRef<HTMLVideoElement>(null)
   const capturing = useRef(false)
   const mounted = useRef(false)
@@ -170,10 +171,14 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
     if (preview.current) preview.current.srcObject = camera?.stream ?? null
   }, [camera])
 
-  // Shkrepësi zëvendësohet nga "Ruaje": fokusi shkon atje, që lexuesi i ekranit dhe tastiera të mos mbeten pa vend.
+  // Shkrepësi dhe "Ruaje" zëvendësojnë njëri-tjetrin: fokusi shkon te i riu, që lexuesi i ekranit dhe tastiera të mos mbeten
+  // pa vend. Pa shkrepës gati (kamera s'është hapur) merr fokusin vetë dialogu.
   const shotUrl = shot?.url
+  const reviewed = useRef(false)
   useEffect(() => {
     if (shotUrl) saveButton.current?.focus()
+    else if (reviewed.current) (shutterButton.current?.disabled === false ? shutterButton : panel).current?.focus()
+    reviewed.current = Boolean(shotUrl)
   }, [shotUrl])
 
   // Adresa e fotos së mëparshme lirohet kur vjen një e re ose kur mbyllet kamera.
@@ -380,6 +385,7 @@ export function PhotoCameraScreen({ pose, timeline }: { pose: Pose; timeline: Ph
                       <span className="min-w-0">{t('photoCamera.gallery')}</span>
                     </label>
                     <button
+                      ref={shutterButton}
                       type="button"
                       aria-label={t(counting ? 'photoCamera.stop' : 'photoCamera.shoot')}
                       disabled={!ready}

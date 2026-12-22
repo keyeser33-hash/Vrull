@@ -1,6 +1,7 @@
 // Versioni i fundit nga Release-i publik i GitHub-it (SPEC §3b, V164): punon edhe kur Supabase është
 // i ndalur. Kërkesa nuk ka asnjë të dhënë të përdoruesit; përgjigja kthehet në formën e latest.json.
 
+import { SOURCE_TIMEOUT_MS } from './sources'
 import { compareVersions, type Release, type VersionNotes } from './updater'
 
 const REPO = 'keyeser33-hash/Vrull'
@@ -9,6 +10,8 @@ const LIST_URL = `https://api.github.com/repos/${REPO}/releases?per_page=20`
 const HEADERS = { Accept: 'application/vnd.github+json' }
 /** Shënimet e versioneve të kapërcyera janë shtesë: sa kohë pritet për to, dhe sa versione dalin. */
 const EARLIER_TIMEOUT_MS = 4000
+/** Lista mbaron para kufirit të burimit: pa këtë, një `latest` i ngadaltë do të humbiste bashkë me të. */
+const EARLIER_DEADLINE_MS = SOURCE_TIMEOUT_MS - 1000
 const EARLIER_MAX = 5
 const TAG = /^v?(\d+\.\d+\.\d+)$/
 const APK_NAME = /^TrainingHub-(\d+\.\d+\.\d+)\.apk$/
@@ -42,10 +45,11 @@ function notesFrom(body: unknown) {
 
 const versionOf = (release: GithubRelease) => (typeof release.tag_name === 'string' ? TAG.exec(release.tag_name)?.[1] : undefined)
 
-/** Shënimet e versioneve mes `from` dhe `to`, nga më i riu; pa përgjigje ose me përgjigje të prishur, bosh. */
-async function earlierNotes(fetch: GithubFetch, from: string, to: string): Promise<VersionNotes[]> {
+/** Shënimet e versioneve mes `from` dhe `to`, nga më i riu; pa përgjigje brenda `wait` ms ose me përgjigje të prishur, bosh. */
+async function earlierNotes(fetch: GithubFetch, from: string, to: string, wait: number): Promise<VersionNotes[]> {
+  if (wait <= 0) return []
   let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<null>((resolve) => (timer = setTimeout(resolve, EARLIER_TIMEOUT_MS, null)))
+  const late = new Promise<null>((resolve) => (timer = setTimeout(resolve, wait, null)))
   try {
     const list = await Promise.race([fetch(LIST_URL, { headers: HEADERS }).then((response) => (response.ok ? response.json() : null)), late])
     if (!Array.isArray(list)) return []
@@ -71,6 +75,7 @@ export function createGithubReleases({ fetch, currentVersion }: { fetch: GithubF
   return {
     /** null: pa Release, ose APK-ja ende s'është gati (mungon, po ngarkohet ose s'ka digest). */
     async latest(): Promise<Release | null> {
+      const started = performance.now()
       const response = await fetch(LATEST_URL, { headers: HEADERS })
       if (response.status === 404) {
         known = null
@@ -88,7 +93,8 @@ export function createGithubReleases({ fetch, currentVersion }: { fetch: GithubF
       if (!sha256 || typeof asset.size !== 'number' || typeof release.published_at !== 'string') return null
       if (typeof asset.browser_download_url === 'string') known = { apk, url: asset.browser_download_url }
       // Kush ka kapërcyer versione i sheh të gjitha risitë, jo vetëm të fundit (V194); pyetja e dytë bëhet vetëm kur ka version të ri.
-      const earlier = compareVersions(version, currentVersion) > 0 ? await earlierNotes(fetch, currentVersion, version) : []
+      const wait = Math.min(EARLIER_TIMEOUT_MS, EARLIER_DEADLINE_MS - (performance.now() - started))
+      const earlier = compareVersions(version, currentVersion) > 0 ? await earlierNotes(fetch, currentVersion, version, wait) : []
       return { version, apk, sha256, bytes: asset.size, notes: notesFrom(release.body), publishedAt: release.published_at, ...(earlier.length > 0 ? { earlier } : {}) }
     },
 

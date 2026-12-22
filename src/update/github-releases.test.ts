@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import pkg from '../../package.json'
 import { createGithubReleases } from './github-releases'
+import { createReleaseSources } from './sources'
 import { parseRelease } from './updater'
 
 const SHA = '1'.repeat(64)
@@ -119,6 +120,24 @@ describe('versioni nga Release-i i GitHub-it', () => {
       const waiting = skipped(() => new Promise(() => {})).github.latest()
       await vi.advanceTimersByTimeAsync(4000)
       expect(await waiting).toEqual(plain)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('një përgjigje e ngadaltë e versionit nuk humbet nga pritja e listës: burimi kthehet brenda kufirit të tij', async () => {
+    vi.useFakeTimers()
+    try {
+      const { fetch } = skipped(() => new Promise(() => {}))
+      const slow = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
+        if (url.endsWith('/latest')) await new Promise((resolve) => setTimeout(resolve, 7000))
+        return fetch(url, init)
+      })
+      const github = createGithubReleases({ fetch: slow, currentVersion: '0.52.0' })
+      const supabase = { latest: async () => null, downloadUrl: async () => '' }
+      const found = createReleaseSources({ github, supabase, supabaseReady: () => false, currentVersion: '0.52.0' }).latest()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await found).toMatchObject({ version: '0.54.1' })
     } finally {
       vi.useRealTimers()
     }

@@ -113,6 +113,30 @@ describe('Shto matjen', () => {
     }
   })
 
+  it('faqja e mbetur hapur gjatë natës me një vlerë të shkruar: vlera dhe data e saj mbeten (V193)', async () => {
+    const user = userEvent.setup()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const show = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state)
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    }
+    try {
+      vi.setSystemTime(new Date('2026-11-09T23:55:00'))
+      await renderAt()
+      await user.clear(await screen.findByLabelText('Pesha e trupit'))
+      await user.type(screen.getByLabelText('Pesha e trupit'), '81,3')
+      show('hidden')
+      vi.setSystemTime(new Date('2026-11-10T00:05:00'))
+      show('visible')
+      expect(await screen.findByText('e hënë 9 nëntor 2026')).toBeInTheDocument()
+      expect(screen.getByLabelText('Pesha e trupit')).toHaveValue('81,3')
+      expect(screen.getByLabelText('Data')).toHaveValue('2026-11-09')
+    } finally {
+      visibility.mockRestore()
+      vi.setSystemTime(new Date('2026-11-08T08:00:00'))
+    }
+  })
+
   it('"Më shumë matje": gabimi te fusha, % e yndyrës ruhet; data që ka matje mban vlerat e saj', async () => {
     const user = userEvent.setup()
     await renderAt('/progresi/matja?data=2026-11-08')
