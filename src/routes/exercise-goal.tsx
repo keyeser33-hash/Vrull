@@ -75,10 +75,12 @@ export function ExerciseGoalSheet({
   const { t, fmt } = i18n
   const unit = useWeightUnit()
   const { goal, rate, recent } = outlook
+  // Një synim i arritur nuk ndryshohet: fleta hapet me të radhës dhe ruajtja e zëvendëson.
+  const open = outlook.status?.kind === 'reached' ? null : goal
   const up = (kg: number) => Math.min(GOAL_MAX_KG, stepWeight(kg, 1, step, unit))
   const round = (kg: number) => roundToStep(kg, unit, step)
-  const [draft, setDraft] = useState(() => goal ?? (oneRmKg === null ? { kg: round(EMPTY_KG), reps: 5 } : suggestedGoal(oneRmKg, { recent, round, up })))
-  const [by, setBy] = useState(() => (goal && goal.by > today ? goal.by : shiftDate(today, FIRST_DAYS)))
+  const [draft, setDraft] = useState(() => open ?? (oneRmKg === null ? { kg: round(EMPTY_KG), reps: 5 } : suggestedGoal(oneRmKg, { recent, round, up })))
+  const [by, setBy] = useState(() => (open && open.by > today ? open.by : shiftDate(today, FIRST_DAYS)))
   const [typing, setTyping] = useState<'weight' | 'reps' | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -88,7 +90,7 @@ export function ExerciseGoalSheet({
   const goalKg = formatWeight(fmt, target, unit, { maxDigits: 0 })
   const done = doneOn(draft, recent)
   const outcome = goalOutlook({ goalE1rmKg: target, by, rate, today })
-  const changed = !goal || goal.kg !== kg || goal.reps !== reps || goal.by !== by
+  const changed = !open || open.kg !== kg || open.reps !== reps || open.by !== by
 
   async function write(save: () => Promise<void>) {
     if (busy) return
@@ -134,8 +136,14 @@ export function ExerciseGoalSheet({
         weightStep={step}
         canLowerWeight={kg > 0}
         canLowerReps={reps > GOAL_REPS.min}
-        onWeightStep={(direction) => setDraft((current) => ({ ...current, kg: Math.min(GOAL_MAX_KG, stepWeight(current.kg, direction, step, unit)) }))}
-        onRepsStep={(direction) => setDraft((current) => ({ ...current, reps: Math.min(GOAL_REPS.max, Math.max(GOAL_REPS.min, current.reps + direction)) }))}
+        onWeightStep={(direction) => {
+          setTyping(null)
+          setDraft((current) => ({ ...current, kg: Math.min(GOAL_MAX_KG, stepWeight(current.kg, direction, step, unit)) }))
+        }}
+        onRepsStep={(direction) => {
+          setTyping(null)
+          setDraft((current) => ({ ...current, reps: Math.min(GOAL_REPS.max, Math.max(GOAL_REPS.min, current.reps + direction)) }))
+        }}
         onEditWeight={() => setTyping('weight')}
         onEditReps={() => setTyping('reps')}
       />

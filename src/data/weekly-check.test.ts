@@ -124,6 +124,11 @@ describe('dyshemeja te kontrolli javor (V190)', () => {
     expect(view.result).toMatchObject({ kind: 'proposal', kcal: 0, changeKg: -0.26, plannedChangeKg: -0.26, atFloor: false })
   })
 
+  it('te dyshemeja, kush humb me ritmin që zgjodhi nuk merr "Shto kalori"', async () => {
+    const store = await woman({ heightCm: 150, weightKg: 45, endKg: 44.55, ratePct: 1, kcal: 1200 })
+    expect((await readWeeklyCheck(store, '2026-11-16'))!.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: false, plannedChangeKg: -0.45 })
+  })
+
   it('te dyshemeja, edhe kur pesha nuk lëviz: pa ulje, dhe kontrolli thotë pse', async () => {
     const store = await woman({ heightCm: 150, weightKg: 45, endKg: 45, ratePct: 1, kcal: 1300 })
     expect((await readWeeklyCheck(store, '2026-11-16'))!.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: true })
@@ -144,13 +149,16 @@ describe('dyshemeja te kontrolli javor (V190)', () => {
     expect((await nutritionDay(store, '2026-11-25', at('2026-11-16'))).targets?.kcal).toBe(1320)
   })
 
-  it('një shtim që dyshemeja e ha nuk propozohet: numrat nuk do të lëviznin', async () => {
-    const store = await woman({ heightCm: 165, weightKg: 60, endKg: 59.95, ratePct: null, kcal: 1320 })
+  it('korrigjime të vjetra nën dysheme: një shtim niset nga ulja e zbatuar, që numrat të lëvizin', async () => {
+    const store = await woman({ heightCm: 165, weightKg: 60, endKg: 59.6, ratePct: null, kcal: 1320 })
     await store.put('weekly_checks', { week_start: '2026-11-02', status: 'accepted', kcal: -150, applies_from: '2026-11-09' })
-    await store.put('weekly_checks', { week_start: '2026-10-26', status: 'accepted', kcal: -150, applies_from: '2026-11-02' })
-    await store.put('weekly_checks', { week_start: '2026-10-19', status: 'accepted', kcal: -100, applies_from: '2026-11-02' })
+    await store.put('weekly_checks', { week_start: '2026-10-26', status: 'accepted', kcal: -100, applies_from: '2026-11-02' })
     const view = (await readWeeklyCheck(store, '2026-11-16'))!
-    expect(view).toMatchObject({ training: 1320, rest: 1320 })
-    expect(view.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: true })
+    expect(view.result).toMatchObject({ kind: 'proposal', atFloor: false })
+    const { kcal } = view.result as { kcal: number }
+    expect(kcal).toBeGreaterThan(0)
+    expect(view.training).toBeGreaterThan(1320)
+    await decideWeeklyCheck(store, view, 'accepted', '2026-11-16')
+    expect((await nutritionDay(store, '2026-11-17', at('2026-11-16'))).targets?.kcal).toBe(view.training)
   })
 })

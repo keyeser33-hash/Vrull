@@ -227,11 +227,15 @@ export function adjustedTargets(result: TargetsResult, kcal: number): TargetsRes
   }
 }
 
+const dayRoom = (result: TargetsResult, day: Macros) => Math.max(0, Math.min(day.kcal - result.floorKcal, (day.carbsG - MIN_CARBS_G) * 4))
+
 /** Sa kcal në ditë mund të hiqen nga të dyja ditët pa kaluar një kufi, në hapa 10 (V190); 0 te dyshemeja. */
 export function correctionRoom(result: TargetsResult): number {
-  const room = (day: Macros) => Math.min(day.kcal - result.floorKcal, (day.carbsG - MIN_CARBS_G) * 4)
-  return Math.max(0, Math.floor(Math.min(room(result.rest), room(result.training)) / 10) * 10)
+  return Math.floor(Math.min(dayRoom(result, result.rest), dayRoom(result, result.training)) / 10) * 10
 }
+
+/** Ulja më e madhe që lëviz ende të paktën një ditë (V190): çdo gjë përtej saj nuk është zbatuar askund. */
+export const appliedRoom = (result: TargetsResult) => Math.max(dayRoom(result, result.rest), dayRoom(result, result.training))
 
 export interface NavyInput {
   sex: Sex

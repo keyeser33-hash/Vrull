@@ -1,11 +1,10 @@
-import { adjustedTargets } from '@/nutrition/calculator'
 import { type GoalWeightView, goalWeightView, type WeightNow } from '@/nutrition/goal-weight'
 import { movingAverage } from '@/progress/metrics'
 import { targetsWeight } from './nutrition'
 import { readProfile } from './profile'
 import { metricHistory } from './progress'
 import type { LocalStore } from './store'
-import { adjustmentOn, personalTargets, readTargetsProfile } from './targets-profile'
+import { correctedTargets, personalTargets, readTargetsProfile } from './targets-profile'
 
 // Pesha e synuar (V189): pesha e tanishme dhe gjendja, nga një vend për Objektivat dhe Progresin.
 
@@ -33,7 +32,7 @@ export async function weightGoalView(store: LocalStore, today: string): Promise<
     birthYear: targets.birthYear,
     heightCm: targets.heightCm,
     now,
-    effectiveRatePct: personal ? adjustedTargets(personal, adjustmentOn(targets.adjustments, today)).effectiveRatePct : null,
+    effectiveRatePct: personal ? correctedTargets(personal, targets.adjustments, today).effectiveRatePct : null,
     today,
   })
 }

@@ -112,6 +112,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             <StatTile label={t('session.summary.workSets')} value={fmt.number(summary.workSets)} ariaLabel={t('session.summary.workSetsSpoken', { count: summary.workSets })} />
             {summary.load ? (
               <StatTile
+                dense
                 label={t('session.summary.volume', { unit: weightUnit })}
                 value={formatWeightNumber(fmt, summary.load.volumeKg, weightUnit, { maxDigits: 0 })}
                 ariaLabel={t('session.summary.volumeSpoken', { volume: formatWeight(fmt, summary.load.volumeKg, weightUnit, { maxDigits: 0 }) })}

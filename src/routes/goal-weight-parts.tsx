@@ -10,7 +10,8 @@ import { fromKg, parseWeight, useWeightUnit } from '@/lib/weight-unit'
 import { MIN_CARBS_G, type TargetsResult } from '@/nutrition/calculator'
 import { type DateRate, FAR_WEEKS, type GoalWeight, goalWeightBounds, type GoalWeightView, goalWeightView, rateForDate, suggestedGoalKg, type WeightNow } from '@/nutrition/goal-weight'
 import { StepButton } from './builder-parts'
-import { goalDate, goalWeightText, goalWeightWhen } from './goal-weight-format'
+import { goalDate } from './goal-format'
+import { goalWeightText, goalWeightWhen } from './goal-weight-format'
 import { rateText } from './targets-format'
 
 // Pesha e synuar te Ushqimi › Objektivat (V189): rreshti nën ritmin dhe fleta `?flete=pesha`. Fleta
@@ -22,12 +23,14 @@ const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 export function GoalWeightRow({
   view,
   block,
+  today,
   onOpen,
   onMaintain,
 }: {
   /** Pesha e synuar e draftit; null pa një që vlen. */
   view: GoalWeightView | null
   block: 'underage' | 'underweight' | null
+  today: string
   onOpen: () => void
   onMaintain: () => void
 }) {
@@ -47,7 +50,7 @@ export function GoalWeightRow({
       <button type="button" onClick={onOpen} className={cn('flex min-h-[60px] items-center justify-between gap-3 py-1.5 text-left', focusRing)}>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-base">{t('goalWeight.title')}</span>
-          <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{view ? goalWeightWhen(i18n, view) : t('goalWeight.setHint')}</span>
+          <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{view ? goalWeightWhen(i18n, view, today) : t('goalWeight.setHint')}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
           {view ? (
@@ -147,7 +150,9 @@ export function GoalWeightSheet({
     next !== null
       ? null
       : goal === 'gain'
-        ? t('goalWeight.above', { weight: goalWeightText(i18n, now.kg, unit) })
+        ? shown !== null && shown > high
+          ? t('goalWeight.max', { weight: fmt.unit(high, unit, { maxDigits: 1 }) })
+          : t('goalWeight.above', { weight: goalWeightText(i18n, now.kg, unit) })
         : shown !== null && shown < low
           ? t('goalWeight.min', { weight: fmt.unit(low, unit, { maxDigits: 1 }) })
           : t('goalWeight.below', { weight: goalWeightText(i18n, now.kg, unit) })
@@ -158,7 +163,7 @@ export function GoalWeightSheet({
       : view.state === 'far'
         ? t('goalWeight.lineFar', { rate: shownRate })
         : view.date
-          ? t('goalWeight.line', { rate: shownRate, date: goalDate(i18n, view.date) })
+          ? t('goalWeight.line', { rate: shownRate, date: goalDate(i18n, view.date, today) })
           : t('goalWeight.lineNone')
 
   return (
@@ -205,7 +210,7 @@ export function GoalWeightSheet({
             {t('goalWeight.date')}
           </label>
           <span aria-hidden className={cn('min-w-0 flex-1 truncate text-right text-base tabular-nums', view.date ? 'font-semibold' : 'text-muted-foreground')}>
-            {view.date ? t('goalWeight.around', { date: goalDate(i18n, view.date) }) : t('goalWeight.dateChoose')}
+            {view.date ? t('goalWeight.around', { date: goalDate(i18n, view.date, today) }) : t('goalWeight.dateChoose')}
           </span>
           <Icon name="kalendari" size={20} className="mx-2 shrink-0 text-muted-foreground" />
           {/* Fusha e datës mbulon gjithë rreshtin, si te "Shto matjen": prekja hap zgjedhësin e telefonit. */}
@@ -230,7 +235,7 @@ export function GoalWeightSheet({
 
       <div id={helpId} aria-live="polite" className="flex flex-col gap-1 text-[15px] leading-[1.4] tabular-nums">
         {problem ? <p>{problem}</p> : null}
-        {limit && view?.date ? <p>{t(`goalWeight.${limit}`, { date: goalDate(i18n, view.date) })}</p> : null}
+        {limit && view?.date ? <p>{t(`goalWeight.${limit}`, { date: goalDate(i18n, view.date, today) })}</p> : null}
         {outcome ? <p>{outcome}</p> : null}
         {view
           ? result?.limits.map((entry) => (

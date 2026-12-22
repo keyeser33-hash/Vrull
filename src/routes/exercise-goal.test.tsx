@@ -142,6 +142,11 @@ describe('faqja e ushtrimit', () => {
     await user.click(within(sheet()).getByRole('button', { name: 'Vendos' }))
     expect(sheet()).toHaveTextContent('E ke bërë më 25 tetor. Zgjidh më shumë peshë ose përsëritje.')
     expect(within(sheet()).getByRole('button', { name: 'Ruaj' })).toBeDisabled()
+    // "+" e mbyll fushën e hapur: vlera e vjetër e saj nuk e mbulon dot hapin.
+    await user.click(within(sheet()).getByRole('button', { name: /^Shkruaj peshën/ }))
+    await user.click(within(sheet()).getByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    expect(within(sheet()).queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(within(sheet()).getByRole('button', { name: 'Ul peshën me 2,5 kg' }))
     await user.click(within(sheet()).getByRole('button', { name: /^Shkruaj përsëritjet/ }))
     await user.clear(within(sheet()).getByRole('textbox'))
     await user.type(within(sheet()).getByRole('textbox'), '16{Enter}')
@@ -155,10 +160,24 @@ describe('faqja e ushtrimit', () => {
     await waitFor(async () => expect((await outlook(exerciseId)).goal).toMatchObject({ kg: 77.5, reps: 8 }))
   })
 
+  it('synimi i arritur: fleta hapet me një të ri, jo me atë që u bë', async () => {
+    const user = userEvent.setup()
+    const { exerciseId } = await benchWeek(50, 14, 2)
+    await saveGoal(exerciseId, 60)
+    await benchWeek(60, 14)
+    await renderAt(`/ushtrimi/${exerciseId}`)
+    await user.click(await within(await card()).findByRole('button', { name: /^Synimi.*U arrit/ }))
+    expect(within(sheet()).queryByRole('group', { name: 'Synimi: 60 kg, 5 përsëritje' })).not.toBeInTheDocument()
+    expect(within(sheet()).getByRole('button', { name: 'Hiqe' })).toBeEnabled()
+    await user.click(within(sheet()).getByRole('button', { name: 'Ruaj' }))
+    await waitFor(async () => expect((await outlook(exerciseId)).goal?.kg).toBeGreaterThan(60))
+    expect((await outlook(exerciseId)).status?.kind).not.toBe('reached')
+  })
+
   it('ngecja del si një rresht i qetë me një hap; në humbje yndyre mbajtja e forcës është rezultat; edhe në anglisht dhe lb', async () => {
     const exerciseId = await history()
     await renderAt(`/ushtrimi/${exerciseId}`)
-    expect(await within(await card()).findByText(/^Forca këtu është e njëjtë që më 11 tetor\. Provo një variant/)).toBeInTheDocument()
+    expect(await within(await card()).findByText(/^Forca këtu nuk është rritur që më 11 tetor\. Provo një variant/)).toBeInTheDocument()
     await act(async () => {
       await (await import('@/data/training-profile')).saveTrainingProfile(data.store, { level: 'beginner', goal: 'fat_loss', place: 'gym' })
     })
@@ -169,7 +188,7 @@ describe('faqja e ushtrimit', () => {
       weightUnit.set('lb')
     })
     const records = await screen.findByRole('region', { name: 'Your records' })
-    expect(within(records).getByText(/^Your strength here has been the same since 11 October\./)).toBeInTheDocument()
+    expect(within(records).getByText(/^Your strength here hasn’t gone up since 11 October\./)).toBeInTheDocument()
     expect(await within(records).findByRole('button', { name: /^Target/ })).toHaveTextContent('220.5 lb × 5by 1 March')
   })
 })
@@ -179,10 +198,10 @@ describe('Progresi, mbyllja dhe java', () => {
     const exerciseId = await history()
     await renderAt('/progresi')
     const strength = await screen.findByRole('region', { name: /^Forca/ })
-    expect(strength).toHaveTextContent('E njëjtë që më 11 tetor')
+    expect(strength).toHaveTextContent('Pa rritje që më 11 tetor')
     await act(() => saveGoal(exerciseId, 100))
-    await waitFor(() => expect(strength).toHaveTextContent('Synimi 100 kg × 5'))
-    expect(strength).not.toHaveTextContent('E njëjtë që më')
+    await waitFor(() => expect(strength).toHaveTextContent('Synimi 100 kg × 5, pa rritje'))
+    expect(strength).not.toHaveTextContent('Pa rritje që më')
   })
 
   it('mbyllja e seancës dhe përmbledhja e asaj jave thonë "Synimi u arrit"; të tjerat jo', async () => {

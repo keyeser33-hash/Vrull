@@ -37,13 +37,17 @@ export interface NewGoal {
   by: string
 }
 
-/** Vendos ose ndryshon synimin e një ushtrimi. Kur ndryshon vetëm data, dita e vendosjes mbetet; përndryshe nis nga sot. */
+/**
+ * Vendos ose ndryshon synimin e një ushtrimi. Kur ndryshon vetëm data e një synimi ende të hapur, dita e vendosjes mbetet;
+ * përndryshe nis nga sot, ose nga dita e seancës së hapur kur ajo nisi para mesnatës: setet e saj mbajnë atë datë.
+ */
 export async function saveExerciseGoal(store: LocalStore, { exerciseId, kg, reps, by }: NewGoal) {
   const row = await settingsRow(store)
   if (!row) return
   const current = (await storedGoals(store)).get(exerciseId)
   const same = current && current.goal.kg === kg && current.goal.reps === reps
-  const createdOn = same ? current.goal.createdOn : localDate(store.now())
+  const reached = same && goalReached(current.goal, (await trainingHistory(store)).sets, (await completedSessions(store)).dates)
+  const createdOn = same && !reached ? current.goal.createdOn : await trainingDay(store)
   const key = current?.key ?? `${PREFIX}${crypto.randomUUID()}`
   await store.patchKeys('user_settings', row.id, 'reminders', (reminders) => ({ ...without(reminders, exerciseId), [key]: { kind: 'lift', exerciseId, kg, reps, by, createdOn } }))
 }
@@ -55,6 +59,14 @@ export async function removeExerciseGoal(store: LocalStore, exerciseId: string) 
 
 const without = (reminders: unknown, exerciseId: string) =>
   Object.fromEntries(goalEntries(reminders).flatMap(({ key, goal }) => (goal.exerciseId === exerciseId ? [[key, undefined]] : [])))
+
+/** Dita e stërvitjes: ajo e seancës së hapur kur nisi dje, përndryshe sot. */
+async function trainingDay(store: LocalStore): Promise<string> {
+  const today = localDate(store.now())
+  const open = (await store.all('workout_sessions')).find((row) => row.status === 'in_progress')
+  const date = open && String(open.date).slice(0, 10)
+  return date === shiftDate(today, -1) ? date : today
+}
 
 /** Seancat e mbyllura me datën e tyre: një e hapur nuk e arrin synimin dhe nuk e ndryshon ritmin. */
 async function completedSessions(store: LocalStore) {

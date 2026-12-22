@@ -43,6 +43,12 @@ export interface WeeklyCheckInput {
   plannedAdjustmentKcal: number
   /** Ndryshimi i synuar i peshës në javë, kg. */
   plannedChangeKg: number
+  /**
+   * Teprica ose mungesa dhe ndryshimi që zgjodhi përdoruesi, kur një kufi i mban objektivat më afër mirëmbajtjes (V190b); pa to,
+   * sa të vërtetat. Kush te dyshemeja humb me ritmin që zgjodhi është në ritëm: "Shto kalori" do ta largonte nga synimi i vet.
+   */
+  requestedAdjustmentKcal?: number
+  requestedChangeKg?: number
   /** Sa kcal në ditë mund të hiqen pa kaluar dyshemenë (`correctionRoom`, V190); pa të, pa kufi. */
   roomKcal?: number
 }
@@ -96,7 +102,11 @@ export function weeklyCheck(input: WeeklyCheckInput): WeeklyCheck {
   const maintenance = averageKcal - (changeKg * perKg) / 7
   const assumed = input.averageTargetKcal - input.plannedAdjustmentKcal
   if (Math.abs(maintenance - assumed) > assumed * MAX_MISMATCH) return insufficient('mismatch')
-  const half = (maintenance - assumed) / 2
+  // Shtimi krahasohet me ritmin e kërkuar, ulja me atë që objektivat japin vërtet; mes të dyve java është në ritëm.
+  const assumedForMore = input.averageTargetKcal - (input.requestedAdjustmentKcal ?? input.plannedAdjustmentKcal)
+  const half = (maintenance > assumedForMore ? maintenance - assumedForMore : Math.min(0, maintenance - assumed)) / 2
+  const requestedChangeKg = input.requestedChangeKg ?? input.plannedChangeKg
+  const plannedChangeKg = Math.min(Math.max(changeKg, Math.min(input.plannedChangeKg, requestedChangeKg)), Math.max(input.plannedChangeKg, requestedChangeKg))
   const wanted = Math.round(half / 10) * 10
   const kcal = Math.max(-MAX_STEP_KCAL, -(input.roomKcal ?? MAX_STEP_KCAL), Math.min(MAX_STEP_KCAL, wanted))
   return {
@@ -106,7 +116,7 @@ export function weeklyCheck(input: WeeklyCheckInput): WeeklyCheck {
     previousTrendKg: round(baseline, 2),
     trendKg: round(trend, 2),
     changeKg: round(changeKg, 2),
-    plannedChangeKg: round(input.plannedChangeKg, 2),
+    plannedChangeKg: round(plannedChangeKg, 2),
     maintenanceKcal: Math.round(maintenance),
     kcal: kcal === 0 ? 0 : kcal,
     atFloor: wanted < 0 && kcal === 0,

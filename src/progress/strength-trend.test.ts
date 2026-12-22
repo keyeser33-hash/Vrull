@@ -133,6 +133,21 @@ describe('stall', () => {
     expect(stall(build(ladder([SAME, SAME]).slice(0, 7)), day(START, 42 + 15))).toBeNull()
   })
 
+  it('kush po kthehet pas një pushimi rritet brenda dritares: as ngecje, as "forca nuk është rritur"', () => {
+    const range: SetRange = { key: '8-10', min: 8 }
+    // Tetë herë me 90 kg, tre javë pushim, pastaj 72 → 85 kg: ende nën më të mirën, por çdo javë më shumë.
+    const before: Session[] = [0, 7, 14, 21, 28].map((offset) => ({ date: day(START, offset), kg: 90, reps: 9, range }))
+    const back: Session[] = [[56, 72], [63, 76], [70, 80], [76, 85]].map(([offset, kg]) => ({ date: day(START, offset), kg, reps: 9, range }))
+    const list = build([...before, ...back])
+    const today = day(START, 76)
+    expect(stall(list, today)).toBeNull()
+    const rate = strengthRate(list, today)!
+    expect(rate.kgPerWeek).toBeLessThan(0)
+    expect(goalOutlook({ goalE1rmKg: 130, by: day(START, 200), rate, today })).toEqual({ kind: 'unknown' })
+    // Pa u rritur pas kthimit mbetet ngecje.
+    expect(stall(build([...before, ...back.map((entry) => ({ ...entry, kg: 80 }))]), today)).not.toBeNull()
+  })
+
   it('setet pa interval të njohur nuk krahasohen', () => {
     const unknown: Session[] = [0, 7, 14, 21, 28, 35].map((offset) => ({ date: day(START, offset), kg: 70, reps: 9, range: null }))
     expect(stall(build(unknown), day(START, 35))).toBeNull()
@@ -141,7 +156,7 @@ describe('stall', () => {
 
 describe('goalOutlook', () => {
   const today = '2026-12-22'
-  const rate = (kgPerWeek: number, levelKg = 90) => ({ kgPerWeek, levelKg })
+  const rate = (kgPerWeek: number, levelKg = 90) => ({ kgPerWeek, levelKg, climbing: false })
 
   it('data nga ritmi, dhe a është brenda asaj që zgjodhi përdoruesi', () => {
     expect(goalOutlook({ goalE1rmKg: 95, by: '2027-03-01', rate: rate(1), today })).toEqual({ kind: 'date', date: '2027-01-26', late: false })
@@ -168,5 +183,16 @@ describe('countedSessions', () => {
 
   it('kush stërvitet një herë në javë nuk ka pushime: numërohen të gjitha', () => {
     expect(countedSessions(dates(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23']), new Set()).size).toBe(4)
+  })
+
+  it('ritmi i fundit vendos, jo e gjithë historia: tri herë në javë dikur, një herë tani', () => {
+    const often = Array.from({ length: 30 }, (_, week) => [0, 2, 4].map((offset) => day('2026-01-05', week * 7 + offset))).flat()
+    const weekly = Array.from({ length: 16 }, (_, week) => day('2026-01-05', 30 * 7 + 4 + week * 7))
+    const counted = countedSessions(dates([...often, ...weekly]), new Set())
+    // Dy javët e para të ritmit të ri lexohen ende si pushim.
+    expect(weekly.filter((date) => [...counted.values()].includes(date)).length).toBeGreaterThanOrEqual(13)
+    // Dhe anasjelltas: një pushim tre javësh te kush stërvitet një herë në javë është pushim.
+    const paused = [...weekly, day(weekly.at(-1)!, 21)]
+    expect([...countedSessions(dates(paused), new Set()).values()]).not.toContain(paused.at(-1))
   })
 })

@@ -9,9 +9,10 @@ cd "$HERE/../.."
 VITE_SUPABASE_URL=https://smoke.invalid VITE_SUPABASE_PUBLISHABLE_KEY=prove npx vite build --outDir "$ROOT" --base / --emptyOutDir > /tmp/live-build.log 2>&1
 cp "$HERE/mock.js" "$ROOT/mock.js"
 sed -i 's#<head>#<head><script src="/mock.js"></script>#' "$ROOT/index.html"
-# Ndalo një server tjetër në portë: ai mund të shërbejë një build të vjetër (MESIMET).
-pkill -f "tools/live-check/serve.mjs" 2>/dev/null || true
-(LIVE_ROOT="$ROOT" LIVE_PORT="$PORT" nohup node "$HERE/serve.mjs" > /tmp/live-serve.log 2>&1 &)
+# Ndalo serverin e mëparshëm të kësaj porte: ai mund të shërbejë një build të vjetër (MESIMET). Vetëm të kësaj porte,
+# që provat paralele të disa worktree-ve të mos ia mbyllin njëra-tjetrës.
+pkill -f "tools/live-check/serve.mjs --port=$PORT\$" 2>/dev/null || true
+(LIVE_ROOT="$ROOT" LIVE_PORT="$PORT" nohup node "$HERE/serve.mjs" "--port=$PORT" > "/tmp/live-serve-$PORT.log" 2>&1 &)
 sleep 1
 served=$(curl -s "127.0.0.1:$PORT/" | grep -o 'assets/index-[^"]*' | head -1)
 built=$(ls "$ROOT/assets" | grep -o '^index-[^"]*\.js$' | head -1)
