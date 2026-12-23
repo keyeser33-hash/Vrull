@@ -193,9 +193,13 @@ function screenshot(name) {
 
 /** Pamja e papërpunuar e ekranit: gjerësia, lartësia dhe pikselat RGBA pas kokës. */
 function rawScreen() {
-  const raw = withDevice(() => execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }))
-  // Një emulator që ra (adb offline) kthen pak ose aspak bajte: gabim i qartë, jo "offset out of range".
-  if (raw.length < 16) throw new Error(`screencap ktheu ${raw.length} bajte: emulatori ose adb nuk përgjigjet (infrastrukturë)`)
+  const raw = withDevice(() => {
+    const bytes = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+    // Kur adb e humb emulatorin gjatë pamjes, komanda del me sukses dhe pak ose aspak bajte (0.60.0): e njëjta humbje si te
+    // `lostDevice`, ndaj rilidhet dhe provohet edhe një herë; përndryshe gabim i qartë, jo "offset out of range".
+    if (bytes.length < 16) throw new Error(`screencap ktheu ${bytes.length} bajte: device offline ose emulatori nuk përgjigjet (infrastrukturë)`)
+    return bytes
+  })
   const width = raw.readUInt32LE(0)
   const height = raw.readUInt32LE(4)
   return { raw, width, height, header: raw.length - width * height * 4 }

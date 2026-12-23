@@ -305,12 +305,14 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQ
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W21-A | Shkurtoret te ikona | V193 | `res/xml/shortcuts.xml`, `ShortcutActivity.java`, `HomeWidgetPlugin.java`, `widget/widget-sync.ts`, `widget/use-home-widget.ts`, `scripts/android-smoke.mjs` (pjesa `shkurtoret`) (+ provat) | Ndërtuar |
-| W21-B | Kamera e fotove me hijen | V192 | `lib/form-camera.ts`, `progress/photo-compare.ts`, `routes/photo-camera.tsx`, `routes/photos.tsx`, zona `photoCamera`, `scripts/android-smoke.mjs` (pjesa `kamera`) (+ provat) | Ndërtuar |
-| W21-C | Shtrirja: lista, fotot, numërimi, shënimi | V191 | `program/stretches.ts`, `data/stretching.ts`, `routes/stretching.tsx`, `routes/session-summary.tsx`, `routes/program.tsx`, `tools/exercise-library/photos.mjs`, zona `stretch` (+ provat) | Ndërtuar |
-| W21-D | Risitë e versioneve të kapërcyera | V194 | `update/github-releases.ts`, `update/updater.ts`, `routes/app-update.tsx` (+ provat) | Ndërtuar |
+| W21-A | Shkurtoret te ikona | V193 | `res/xml/shortcuts.xml`, `ShortcutActivity.java`, `HomeWidgetPlugin.java`, `widget/widget-sync.ts`, `widget/use-home-widget.ts`, `scripts/android-smoke.mjs` (pjesa `shkurtoret`) (+ provat) | Bërë |
+| W21-B | Kamera e fotove me hijen | V192 | `lib/form-camera.ts`, `progress/photo-compare.ts`, `routes/photo-camera.tsx`, `routes/photos.tsx`, zona `photoCamera`, `scripts/android-smoke.mjs` (pjesa `kamera`) (+ provat) | Bërë |
+| W21-C | Shtrirja: lista, fotot, numërimi, shënimi | V191 | `program/stretches.ts`, `data/stretching.ts`, `routes/stretching.tsx`, `routes/session-summary.tsx`, `routes/program.tsx`, `tools/exercise-library/photos.mjs`, zona `stretch` (+ provat) | Bërë |
+| W21-D | Risitë e versioneve të kapërcyera | V194 | `update/github-releases.ts`, `update/updater.ts`, `routes/app-update.tsx` (+ provat) | Bërë |
 
 **Rishikimi (22.12.2026):** tre lexues me nga një validues: 2 P2 dhe 9 P3, pastaj tre lexues mbi ndreqjet dhe V194: 6 P2 dhe 4 P3; të gjitha të ndrequra me provë. Më të rëndësishmet: "Fillo stërvitjen" i hapte seancën e djeshme kujt e kishte lënë hapur; "Shëno peshën" të nesërmen ruante te dita e djeshme; një stërvitje e mbyllur në telefonin tjetër mund të kalonte te dita e sotme; një përgjigje e ngadaltë e GitHub-it mund të humbte vetë versionin e ri. Mbetet: në anglisht shënimet e versioneve dalin shqip, si më parë.
+
+**Lëshimi 0.60.0 (23.12.2026, 00:49):** PR #46 te `main` si 0da27e5, nisja 51188342329: prova e plotë e Android-it kaloi në përpjekjen e dytë (e para humbi emulatorin para pjesëve të app-it, MESIMET), `npm test`, APK-të e telefonit dhe të orës dhe Release-i në GitHub të gjelbra; mban edhe 0.59. "Publiko përditësimin brenda app-it" ra, sepse Supabase është i ndalur.
 
 ## Vala 20 · Synimet me datë dhe ngecja (V186–V190)
 
@@ -318,11 +320,13 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.59.0 (SPEC §0.3ab), pa SQ
 
 | Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
 |---|---|---|---|---|
-| W20-A | Logjika: ritmi me të njëjtin interval, data, ngecja, synimi i arritur | V186b, V187, V188 | `progress/strength-trend.ts`, `progress/exercise-goal.ts`, `data/exercise-goals.ts`, `data/set-ranges.ts` (+ provat) | Ndërtuar |
-| W20-B | Ekranet: faqja e ushtrimit, Forca, mbyllja, java | V186, V188 | `routes/exercise-goal.tsx`, `routes/exercise.tsx`, `routes/progress.tsx`, `routes/session-summary.tsx`, `routes/week-summary.tsx`, zona `goal` (+ provat) | Ndërtuar |
-| W20-C | Dyshemeja e kalorive, pastaj pesha e synuar | V189, V190 | `nutrition/calculator.ts`, `nutrition/weekly-check.ts`, `nutrition/goal-weight.ts`, `data/targets-profile.ts`, `data/weekly-check.ts`, `routes/nutrition-targets.tsx`, `routes/progress.tsx` (seksioni i peshës), `components/charts/trend-chart.tsx`, zona `goalWeight` (+ provat) | Ndërtuar |
+| W20-A | Logjika: ritmi me të njëjtin interval, data, ngecja, synimi i arritur | V186b, V187, V188 | `progress/strength-trend.ts`, `progress/exercise-goal.ts`, `data/exercise-goals.ts`, `data/set-ranges.ts` (+ provat) | Bërë |
+| W20-B | Ekranet: faqja e ushtrimit, Forca, mbyllja, java | V186, V188 | `routes/exercise-goal.tsx`, `routes/exercise.tsx`, `routes/progress.tsx`, `routes/session-summary.tsx`, `routes/week-summary.tsx`, zona `goal` (+ provat) | Bërë |
+| W20-C | Dyshemeja e kalorive, pastaj pesha e synuar | V189, V190 | `nutrition/calculator.ts`, `nutrition/weekly-check.ts`, `nutrition/goal-weight.ts`, `data/targets-profile.ts`, `data/weekly-check.ts`, `routes/nutrition-targets.tsx`, `routes/progress.tsx` (seksioni i peshës), `components/charts/trend-chart.tsx`, zona `goalWeight` (+ provat) | Bërë |
 
 **Rishikimi (22.12.2026):** dy raunde, 8 P2 dhe 15 P3 (pa P0 dhe P1), të ndrequra me provë. Më të rëndësishmet: kontrolli javor te dyshemeja u thoshte "Shto kalori" edhe atyre që humbnin me ritmin e zgjedhur; "forca nuk është rritur" dilte pas një pushimi; "+" pranë një numri që po shkruhej humbte.
+
+**Lëshimi 0.59.0 (22.12.2026):** PR #45 te `main` si 75a0d04, nisja 51183272482: prova e plotë e Android-it, `npm test` dhe APK-të të gjelbra, por "Publiko Release-in" ra me 403, sepse ndërkohë te `main` ishte bashkuar 0.60.0 me një ndryshim te `.github/workflows` (MESIMET). 0.59 doli brenda 0.60.0.
 
 ## Vala 19 · Harta e programit, pasqyra e fazës dhe rezultati (V183–V185)
 
@@ -337,6 +341,8 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.58.0 (SPEC §0.3aa), pa SQ
 
 **Rishikimi (22.12.2026):** tre lexues me nga një validues: 8 P2 dhe 10 P3 (pa P0 dhe P1 pas validimit), të gjitha të ndrequra me provë përveç njërës, që është kufi i shkruar te SPEC (përshtatja mbetet në telefonin ku u bë). Më të rëndësishmet: rezultati i një programi të mbaruar humbte sapo nisje tjetrin; "Programe që të shkojnë" mund të propozonte një nën nivelin tënd; një matje e mesit të programit dilte si ndryshimi i gjithë periudhës; mbyllja e një programi që mbaron me deload nuk thuhej; një stërvitje e shënuar "dje" me kutinë i shtonte 32 orë kohës, edhe te Historiku dhe raporti i muajit.
 
+**Lëshimi 0.58.0 (22.12.2026, 23:18):** PR #44 te `main` si 525bcf6, nisja 51176636987: prova e plotë e Android-it, `npm test`, APK-të e telefonit dhe të orës dhe Release-i në GitHub të gjelbra; mban edhe 0.57. "Publiko përditësimin brenda app-it" ra, sepse Supabase është i ndalur.
+
 ## Vala 18 · Përshtate për sot dhe shënimi i ushtrimit (V181, V182)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.57.0 (SPEC §0.3z), pa SQL dhe pa varësi të reja. Zonat `adapt` dhe `note` te `src/i18n/areas/`.
@@ -349,6 +355,8 @@ Dega `claude/project-thread-id7ng2`, si PR, version 0.57.0 (SPEC §0.3z), pa SQL
 | W18-D | Shënimi i ushtrimit | V182 | `routes/exercise-note.tsx`, `routes/session.tsx`, `routes/exercise.tsx`, `setExerciseNote` te `data/training.ts`, zona `note` (+ provat) | Bërë |
 
 **Rishikimi (22.12.2026):** katër lexues me nga një validues: 28 gjetje, pa P0 dhe P1 pas validimit; të gjitha P2-të dhe pothuajse të gjitha P3-të të ndrequra me provë. Më të rëndësishmet: një ushtrim i ndërruar për një vend që dhemb mund të mbante dështimin e planit; "pa pajisje" i jepte shpinës një ushtrim që kërkon stol; setet e një dite të përshtatur ndikonin peshën e javës tjetër dhe krahasimin e vëllimit; prekja e dytë mbi "Përshtate" ruante një set; shënimi që po shkruhej humbte kur një set ruhej nga njoftimi. Mbetet: minutat janë të përafërta (rrumbullakosen në 5), sepse vijnë nga pushimi dhe numri i seteve.
+
+**Lëshimi 0.57.0 (22.12.2026):** PR #43 te `main` si 767dcff. Prova e Android-it ra dy herë te "muzika" (gabim i app-it, i ndrequr te 0.59), ndaj nuk pati Release më vete: doli brenda 0.58.0.
 
 ## Vala 17 · Ushqimi me fjalë, pa AI (V177–V180)
 
