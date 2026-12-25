@@ -127,4 +127,21 @@ describe('bashkimi në nivel fushe', () => {
     expect(sameValue([1, 2], [2, 1])).toBe(false)
     expect(sameValue('07:30', '07:00')).toBe(false)
   })
+
+  it('`meal_plan.times` dhe `meal_plan.byDay` bashkohen si një njësi: asnjë orë vakti nuk humbet (V208)', () => {
+    // Telefoni tjetër (i pari): dreka e stërvitjes 14:00, ajo e pushimit mbetet 13:00.
+    const theirs = { removed: [], times: {}, byDay: { training: { lunch: '14:00' }, rest: { lunch: '13:00' } } }
+    // Ky telefon (më i ri): vetëm darka e stërvitjes; `times` nuk u prek.
+    const mine = { removed: [], times: { lunch: '13:00' }, byDay: { training: { dinner: '20:30' } } }
+    const merged = mergeServerRow(local({ meal_plan: mine }, ['meal_plan.byDay'], { 'meal_plan.byDay': undefined }), server({ meal_plan: theirs }), NOW, 'user_settings')
+    expect(merged.meal_plan).toEqual(mine)
+    expect([...merged._changed!].sort()).toEqual(['meal_plan.byDay', 'meal_plan.times'])
+    // Kur telefoni është më i vjetër, të dyja janë të serverit.
+    const older = mergeServerRow(local({ meal_plan: mine }, ['meal_plan.byDay'], { 'meal_plan.byDay': undefined }, '2026-12-01T08:00:00.000Z'), server({ meal_plan: theirs }), NOW, 'user_settings')
+    expect(older.meal_plan).toEqual(theirs)
+    // Serveri s'i preku orët: mbeten të telefonit, edhe kur `byDay` hiqet.
+    const flat = { removed: [], times: { lunch: '12:00' } }
+    const kept = mergeServerRow(local({ meal_plan: flat }, ['meal_plan.times', 'meal_plan.byDay'], { 'meal_plan.times': {}, 'meal_plan.byDay': theirs.byDay }, '2026-12-01T08:00:00.000Z'), server({ meal_plan: theirs }), NOW, 'user_settings')
+    expect(kept.meal_plan).toEqual(flat)
+  })
 })

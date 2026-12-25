@@ -1,4 +1,5 @@
 import { localDate } from '@/lib/calendar'
+import { sessionFoodDate } from '@/nutrition/food-day'
 import type { MissedInput } from '@/program/missed-day'
 import { isMissed } from '@/program/missed-day'
 import { currentFoodDate, setDayType } from './nutrition'
@@ -19,7 +20,8 @@ export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
     trainingDays: profile.trainingDays,
     // Dita e hapave të para nuk numërohet: kush instalon në mbrëmje një ditë stërvitjeje nuk e ka humbur atë.
     startedOn: typeof settings?.onboarded_at === 'string' ? dayAfter(new Date(settings.onboarded_at)) : null,
-    sessionDates: sessions.map((row) => String(row.date).slice(0, 10)),
+    // Një seancë pas mesnate i përket ditës së ushqimit që po mbaronte (V207), si te pyetja dhe te "Dita".
+    sessionDates: sessions.map((row) => sessionFoodDate(row, profile.wakeTime)),
     dayTypes: Object.fromEntries(targets.filter((row) => row.is_manual).map((row) => [String(row.date).slice(0, 10), row.day_type === 'training' ? 'training' : 'rest'])),
   }
 }

@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal } from '@/data/nutrition'
+import { readDailyChoice } from '@/data/daily-state'
+import { readMissedInput } from '@/data/missed-day'
+import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal, sessionsOfDay } from '@/data/nutrition'
 import { readSchedule, setMealSkipped, trainingTimeOn } from '@/data/schedule-settings'
 import { setSupplementTaken } from '@/data/supplements'
 import { trainingSnapshot } from '@/data/training'
@@ -14,8 +16,10 @@ import { foodName, mealName, nameInSentence, portionText, programDayName, progra
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText, relativeTime } from '@/routes/nutrition-format'
-import { minutesInFoodDay } from '@/nutrition/food-day'
+import { shiftDate } from '@/lib/calendar'
+import { foodDate, minutesInFoodDay } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
+import { isMissed } from '@/program/missed-day'
 import { clockText } from '@/today/rhythm'
 import { logWithUndo } from './meal-actions'
 import { planNames } from './plan-names'
@@ -300,6 +304,8 @@ interface DayWorkout {
   time: string
   /** Minutat nga mesnata e ditës së ushqimit. */
   minutes: number
+  /** Pa seancë, ditë stërvitjeje e humbur po të ketë mbaruar (V38, me një program të hapur). */
+  missable: boolean
   /** Seanca e asaj date (e mbyllur e fundit, ose e hapura); null kur s'ka. */
   session: { id: string; done: boolean; dayNumber: number | null; dayName: string | null } | null
   /** Stërvitja e radhës së programit; vlen vetëm për sot pa seancë. */
@@ -313,7 +319,7 @@ const toMinutes = (time: string) => {
 
 /** Stërvitja e një date te "Dita" (V207). Në ditë pushimi vetëm kur u bë një seancë atë ditë. */
 async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkout | null> {
-  const [schedule, sessions] = await Promise.all([readSchedule(store), store.where('workout_sessions', 'date', date)])
+  const [schedule, sessions] = await Promise.all([readSchedule(store), sessionsOfDay(store, date)])
   const done = sessions
     .filter((row) => row.status === 'completed')
     .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
@@ -322,17 +328,21 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
   if (!trainingDay && !done) return null
   const days = row?.program_id ? [...(await store.where('program_days', 'program_id', String(row.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
   const index = days.findIndex((entry) => entry.id === row?.day_id)
-  // Në ditë pushimi ora është ajo kur nisi seanca.
-  const started = !trainingDay && row?.started_at ? new Date(String(row.started_at)) : null
+  // Me seancë, ora është ajo kur nisi; një seancë e shkruar më vonë për këtë datë (nisja bie në një ditë tjetër) mban orën e planit.
+  const at = row?.started_at ? new Date(String(row.started_at)) : null
+  const started = at && foodDate(at, schedule.wakeTime) === date ? at : null
   const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : trainingTimeOn(schedule, date)
-  let minutes = toMinutes(time)
-  if (minutes < toMinutes(schedule.wakeTime) - 60) minutes += 1440
+  let minutes = started ? minutesInFoodDay(started, date) : toMinutes(time)
+  if (!started && minutes < toMinutes(schedule.wakeTime) - 60) minutes += 1440
   const snapshot = row ? null : await trainingSnapshot(store)
+  const open = !!snapshot && !snapshot.completed
   return {
     time,
     minutes,
+    // `date` e ka mbaruar apo jo e vendos rreshti; këtu pyetet si e shihte dita pas saj.
+    missable: open && isMissed(await readMissedInput(store), date, shiftDate(date, 1)) && (await readDailyChoice(store, date))?.choice !== 'tomorrow',
     session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null } : null,
-    next: snapshot && !snapshot.completed ? snapshot.plan : null,
+    next: open ? snapshot.plan : null,
   }
 }
 
@@ -341,8 +351,8 @@ function WorkoutRow({ day, now, workout }: { day: NutritionDay; now: Date; worko
   const { t } = i18n
   const { time, minutes, session } = workout
   const nowMinutes = minutesInFoodDay(now, day.date)
-  // Një ditë ushqimi e mbaruar pa seancë: stërvitja nuk u bë. Një ditë që vjen nuk e merr stërvitjen e radhës.
-  const missed = !session && !day.isToday && nowMinutes >= 1440
+  // Një ditë e humbur (V38) e mbaruar: stërvitja nuk u bë. Një ditë që vjen nuk e merr stërvitjen e radhës.
+  const missed = workout.missable && !day.isToday && nowMinutes >= 1440
   const plan = !session && day.isToday ? workout.next : null
   const number = session ? session.dayNumber : (plan?.dayNumber ?? null)
   const title = missed ? t('foodday.workout.missed') : number === null ? t('foodday.workout') : t('today.workoutTitle', { day: number })

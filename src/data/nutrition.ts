@@ -1,7 +1,7 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
 import { localDate, shiftDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
-import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay } from '@/nutrition/food-day'
+import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
@@ -144,9 +144,15 @@ export async function dayTypeFor(store: LocalStore, date: string, trainingDays: 
   return { dayType: auto, manual: false, saved: saved?.day_type === auto ? saved : undefined }
 }
 
+/** Seancat e një dite ushqimi (V46, V207): ato të datës dhe ato të nisura pas mesnate, para ndërrimit të ditës. */
+export async function sessionsOfDay(store: LocalStore, date: string) {
+  const [{ wakeTime }, same, after] = await Promise.all([readProfile(store), store.where('workout_sessions', 'date', date), store.where('workout_sessions', 'date', shiftDate(date, 1))])
+  return [...same, ...after].filter((row) => sessionFoodDate(row, wakeTime) === date)
+}
+
 async function autoDayType(store: LocalStore, date: string, trainingDays: number[]): Promise<DayType> {
   if (trainingDays.includes(isoWeekday(date))) return 'training'
-  const sessions = await store.where('workout_sessions', 'date', date)
+  const sessions = await sessionsOfDay(store, date)
   return sessions.some((row) => row.status === 'completed' || row.status === 'in_progress') ? 'training' : 'rest'
 }
 

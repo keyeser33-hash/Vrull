@@ -541,6 +541,14 @@ describe('rikujtuesit që thonë atë që bëjnë (V209)', () => {
     }
   })
 
+  it('një vakt që vetë bie para zgjimit njoftohet në orën e tij: parakoha s\'e çon më herët (V209)', () => {
+    const meals = (overrides: Partial<ReminderInput>) => rows(planReminders(base({ from: new Date('2026-12-07T05:00:00'), smart: smart({ lead: 30, maxDaily: 20 }), ...overrides }), sq), 'meal')
+    // Para stërvitjes, me stërvitje 07:10.
+    expect(meals({ trainingTime: '07:10' })).toContain('06:55 Para stërvitjes në 06:55')
+    // Mëngjesi i lëvizur me dorë para zgjimit.
+    expect(meals({ mealPlan: { removed: [], times: { breakfast_1: '06:30' }, from: null, previous: null } })).toContain('06:30 Mëngjesi 1 në 06:30')
+  })
+
   it('stërvitja herët: njoftimi i dytë vjen në zgjim me minutat që mbeten, dhe hiqet kur stërvitja s\'i le asnjë', () => {
     const monday = (trainingTime: string) => planReminders(base({ from: new Date('2026-12-07T05:00:00'), trainingTime, smart: smart({ lead: 30 }) }), sq)
     expect(rows(monday('07:15'), 'training')).toContain('07:00 Stërvitja pas 15 min')
