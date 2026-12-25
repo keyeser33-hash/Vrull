@@ -170,7 +170,8 @@ describe('Sot', () => {
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Stërvitja e sotme' })
     expect(screen.getByRole('heading', { level: 1, name: 'Sot' })).toBeInTheDocument()
-    expect(banner()).toHaveTextContent('E diel, 8 nëntor · Faza 1 · Java 2')
+    // Java e stërvitjeve të bëra këtë javë kalendarike mbetet deri të dielën (V214); karta thotë javën e vet.
+    expect(banner()).toHaveTextContent('E diel, 8 nëntor · Faza 1 · Java 1')
     expect(within(banner()).getByRole('link', { name: 'Profili dhe cilësimet' })).toHaveAttribute('href', '/cilesimet')
 
     // Radha e SPEC §0.3f: rrathët · matësit · ritmi · karta · java · kutia.
@@ -179,7 +180,7 @@ describe('Sot', () => {
       screen.getByRole('region', { name: 'Kaloritë, proteina dhe uji sot' }),
       screen.getByRole('region', { name: /^Ritmi i ditës, nga 07:00 deri në 23:00$/ }),
       card,
-      screen.getByRole('region', { name: 'Java 2' }),
+      screen.getByRole('region', { name: 'Java 1' }),
       screen.getByRole('link', { name: 'Kutia e AI-së' }),
     ]
     order.slice(1).forEach((element, index) => expect(order[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
@@ -191,7 +192,7 @@ describe('Sot', () => {
     expect(screen.queryByRole('region', { name: 'Uji' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Si ndihesh sot?' })).not.toBeInTheDocument()
 
-    const week = screen.getByRole('region', { name: 'Java 2' })
+    const week = screen.getByRole('region', { name: 'Java 1' })
     expect(within(week).getByRole('link', { name: 'Qëllimet' })).toHaveAttribute('href', '/sot/java')
     expect(within(week).getByText('Pikat: stërvitja · ushqimi · uji')).toBeInTheDocument()
     expect(weekLabels('Java')).toEqual([
@@ -204,7 +205,7 @@ describe('Sot', () => {
       'Sot, e diel 8, stërvitja e radhës. stërvitja jo, ushqimi jo, uji jo',
     ])
 
-    expect(within(card).getByText('Sot · 17:15 · Stërvitja 1')).toBeInTheDocument()
+    expect(within(card).getByText('Sot · 17:15 · Java 2 · Stërvitja 1')).toBeInTheDocument()
     expect(within(card).getByText('Pas 7 orë 15 min')).toBeInTheDocument()
     expect(within(card).getByRole('heading', { level: 2, name: 'Gjoks, triceps, pulpa' })).toBeInTheDocument()
     expect(within(card).getByText('9 ushtrime · ~65 min')).toBeInTheDocument()
@@ -217,16 +218,16 @@ describe('Sot', () => {
 
     act(() => language.set('en'))
     expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
-    expect(banner()).toHaveTextContent('Sunday, 8 November · Phase 1 · Week 2')
+    expect(banner()).toHaveTextContent('Sunday, 8 November · Phase 1 · Week 1')
     expect(screen.getByRole('list', { name: 'Today’s circles' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'How are you?, new' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Calories, protein and water today' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Your day, from 07:00 to 23:00' })).toBeInTheDocument()
     expect(weekLabels('This week').at(-1)).toBe('Today, Sunday 8, next workout. no workout, food not reached, water not reached')
-    expect(within(screen.getByRole('region', { name: 'Week 2' })).getByRole('link', { name: 'Goals' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Week 1' })).getByRole('link', { name: 'Goals' })).toBeInTheDocument()
     expect(screen.getByText('Dots: workout · food · water')).toBeInTheDocument()
     const english = screen.getByRole('region', { name: "Today's workout" })
-    expect(within(english).getByText('Today · 17:15 · Workout 1')).toBeInTheDocument()
+    expect(within(english).getByText('Today · 17:15 · Week 2 · Workout 1')).toBeInTheDocument()
     expect(within(english).getByText('In 7 hours 15 min')).toBeInTheDocument()
     expect(within(english).getByText('9 exercises · ~65 min')).toBeInTheDocument()
     expect(within(english).getByRole('heading', { level: 2, name: 'Chest, triceps, calves' })).toBeInTheDocument()
@@ -371,12 +372,12 @@ describe('Sot', () => {
     await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 62.5, reps: 12 })
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Stërvitja e sotme' })
-    expect(within(card).getByText('Sot · 17:15 · Stërvitja 1 · 1 nga 30 sete')).toBeInTheDocument()
+    expect(within(card).getByText('Sot · 17:15 · Java 2 · Stërvitja 1 · 1 nga 30 sete')).toBeInTheDocument()
     expect(within(card).queryByText(/^Pas /)).not.toBeInTheDocument()
     expect(emberButtons().map((button) => button.textContent)).toEqual(['Vazhdo stërvitjen'])
     expect(screen.queryByRole('button', { name: 'Kapërce këtë stërvitje' })).not.toBeInTheDocument()
     act(() => language.set('en'))
-    expect(screen.getByText('Today · 17:15 · Workout 1 · 1 of 30 sets')).toBeInTheDocument()
+    expect(screen.getByText('Today · 17:15 · Week 2 · Workout 1 · 1 of 30 sets')).toBeInTheDocument()
     expect(emberButtons().map((button) => button.textContent)).toEqual(['Continue workout'])
   })
 
@@ -386,14 +387,14 @@ describe('Sot', () => {
     data.clock = at(7, 11)
     await renderToday()
     expect(await screen.findByRole('region', { name: 'Kaloritë, proteina dhe uji sot' })).toBeInTheDocument()
-    expect(banner()).toHaveTextContent('E shtunë, 7 nëntor · Faza 1 · Java 2')
+    expect(banner()).toHaveTextContent('E shtunë, 7 nëntor · Faza 1 · Java 1')
     expect(screen.queryByRole('region', { name: /^Stërvitja e/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Kapërce këtë stërvitje' })).not.toBeInTheDocument()
     expect(emberButtons()).toEqual([])
     expect(screen.getByRole('img', { name: 'Sot, e shtunë 7, pushim. ushqimi jo, uji jo' })).toBeInTheDocument()
     // Pa pikën e stërvitjes te ritmi i ditës: sot s'ka stërvitje.
     expect(screen.queryByRole('button', { name: /^Stërvitja, / })).not.toBeInTheDocument()
-    const next = screen.getByRole('button', { name: /^Nesër · e diel, 8 nëntor · Stërvitja 1/ })
+    const next = screen.getByRole('button', { name: /^Nesër · e diel, 8 nëntor · Java 2 · Stërvitja 1/ })
     expect(next).toHaveTextContent('Gjoks, triceps, pulpa')
     expect(next).toHaveTextContent('9 ushtrime · ~65 min')
     await user.click(next)

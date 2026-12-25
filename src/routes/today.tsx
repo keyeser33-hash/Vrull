@@ -25,6 +25,7 @@ import { AiBoxDock } from './ai-box-dock'
 import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
+import { weekShort } from './programme-format'
 import { restartBlock } from '@/program/engine'
 import { useI18n } from '@/i18n/use-i18n'
 import { facesBack } from '@/body/model-focus'
@@ -158,19 +159,24 @@ export function TodayPage() {
 
 function TodayHeader({ view }: { view: TodayView }) {
   const { t, fmt } = useI18n()
-  const { snapshot } = view
   const date = capitalize(fmt.date(view.now))
-  const plan = snapshot && !snapshot.completed ? snapshot.plan : null
   // Pas mesnate kaloritë janë ende të djeshmet (V46, V207): kreu e thotë.
   const food = view.date === localDate(view.now) ? null : t(`today.lateFood.${atNoon(view.date).getDay() || 7}` as 'today.lateFood.1')
-  const line = [date, plan ? programWeekLabel(t, plan) : null, food].filter(Boolean).join(' · ')
+  const line = [date, view.programWeek ? programWeekLabel(t, view.programWeek) : null, food].filter(Boolean).join(' · ')
   return <ScreenHeader title={t('tab.today')} subtitle={<span className="tabular-nums">{line}</span>} />
+}
+
+/** Java e stërvitjes së radhës kur kreu mban ende javën e stërvitjeve të bëra (V214); përndryshe null. */
+function newWeek({ snapshot, programWeek }: TodayView, t: I18n['t']): string | null {
+  const plan = snapshot!.plan
+  if (programWeek?.blockId === plan.blockId && programWeek.week === plan.week) return null
+  return weekShort(t, { ...plan, blockName: plan.blockName ?? '' })
 }
 
 /** Ora dhe dita e stërvitjes që tregon karta: "Sot · 17:15 · Stërvitja 1", "Nesër · 17:15 · Stërvitja 2". */
 function whenLine(view: TodayView, { t, fmt }: I18n): string {
   const plan = view.snapshot!.plan
-  const workout = t('today.workoutTitle', { day: plan.dayNumber })
+  const workout = [newWeek(view, t), t('today.workoutTitle', { day: plan.dayNumber })].filter(Boolean).join(' · ')
   if (isTrainingMode(view)) return [t('today.when.today'), view.trainingTime, workout].join(' · ')
   if (!view.nextDate) return workout
   const tomorrow = view.nextDate === shiftDate(localDate(view.now), 1)
@@ -436,7 +442,8 @@ function NextWorkoutRow({ view }: { view: TodayView }) {
   const line = [
     nextDate ? (tomorrow ? t('today.when.tomorrow') : null) : null,
     nextDate ? fmt.date(atNoon(nextDate)) : null,
-    sameWeek ? null : t('plan.week', { week: plan.week }),
+    // Java e vet, kur java tjetër kalendarike e nis ose kur kreu mban ende javën e stërvitjeve të bëra (V214).
+    newWeek(view, t) ?? (sameWeek ? null : weekShort(t, { ...plan, blockName: plan.blockName ?? '' })),
     t('today.workoutTitle', { day: plan.dayNumber }),
   ]
     .filter(Boolean)

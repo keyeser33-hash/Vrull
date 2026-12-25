@@ -111,12 +111,11 @@ export async function setMeasurementDay(store: LocalStore, day: number) {
 
 /** Gjithçka që i duhet planit të rikujtuesve për 7 ditët nga `now`, me rikujtuesit e zgjuar (V37). */
 export async function reminderInput(store: LocalStore, now: Date): Promise<ReminderInput> {
-  const [profile, settings, supplements, snapshot, targets, schedule, missed, workoutMinutes] = await Promise.all([
+  const [profile, settings, supplements, snapshot, schedule, missed, workoutMinutes] = await Promise.all([
     readProfile(store),
     reminderSettings(store),
     supplementList(store),
     trainingSnapshot(store),
-    store.all('nutrition_targets'),
     readSchedule(store),
     readMissedInput(store),
     plannedWorkoutMinutes(store),
@@ -124,7 +123,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
   // Ditët me check-in (V50): rikujtuesi i stërvitjes shton "Si ndihesh?" vetëm në ditët pa të.
   const today = localDate(now)
   const checkedIn = [...(await dailyStates(store, Array.from({ length: 9 }, (_, index) => shiftDate(today, index - 1)))).keys()]
-  const dayTypes = Object.fromEntries(targets.filter((row) => row.is_manual).map((row) => [String(row.date), row.day_type as DayType]))
+  const dayTypes: Record<string, DayType> = { ...missed.dayTypes }
   return {
     from: now,
     days: 7,
@@ -151,6 +150,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     trainingTimes: schedule.trainingTimes,
     mealPlan: schedule.plan,
     startedOn: missed.startedOn,
+    programmeFrom: missed.programmeFrom,
     sessionDates: missed.sessionDates,
     checkedIn,
     comeback: true,

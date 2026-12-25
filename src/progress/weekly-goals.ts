@@ -199,7 +199,9 @@ export function trainingDays(input: TrainingInput, week: TrainingWeek, options: 
                 : 'planned'
               : isMissed(input.days, date, options.foodToday)
                 ? 'missed'
-                : 'planned'
+                : input.days.programmeFrom && date < input.days.programmeFrom && date < options.foodToday
+                  ? 'rest'
+                  : 'planned'
     return { date, training, state, sessionId: done?.id ?? null }
   })
 }

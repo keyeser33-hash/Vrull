@@ -1,10 +1,10 @@
-import { localDate, shiftDate, weekRange } from '@/lib/calendar'
+import { localDate, weekRange } from '@/lib/calendar'
 import { dayTheme, type DayTheme } from '@/progress/history'
 import { MUSCLE_GROUPS, type MuscleGroup } from '@/program/muscles'
-import { isMissed, missedYesterday } from '@/program/missed-day'
+import { isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
 import { recoveryFor, type RecoveryStatus } from '@/program/recovery'
-import { workoutMinutes } from '@/program/week-plan'
-import type { Target, Tracking } from '@/program/types'
+import { upcomingDates, workoutMinutes } from '@/program/week-plan'
+import type { ProgramWeek, Target, Tracking } from '@/program/types'
 import type { MealKey } from '@/nutrition/meals'
 import { weekCardMonday } from '@/progress/weekly-goals'
 import { readDailyChoice } from './daily-state'
@@ -56,7 +56,9 @@ export function calendarWeek(
   completed: { date: string; id: string }[],
   missed: (date: string) => boolean = () => false,
   /** Ditë me lloj të zgjedhur (stërvitja e shtyrë, V50): vlen mbi ditët e stërvitjes të profilit. */
-  dayTypes: Record<string, 'training' | 'rest'> = {},
+  dayTypes: Readonly<Record<string, 'training' | 'rest'>> = {},
+  /** Ditë e lirë: e kaluar, para nisjes së programit (V214). */
+  free: (date: string) => boolean = () => false,
 ): TodayWeekDay[] {
   const [monday] = weekRange(now)
   const today = localDate(now)
@@ -69,7 +71,7 @@ export function calendarWeek(
       date: key,
       weekday,
       day: date.getDate(),
-      state: done.has(key) ? 'done' : missed(key) ? 'missed' : (dayTypes[key] ? dayTypes[key] === 'training' : trainingDays.includes(weekday)) ? 'planned' : 'rest',
+      state: done.has(key) ? 'done' : free(key) ? 'rest' : missed(key) ? 'missed' : (dayTypes[key] ? dayTypes[key] === 'training' : trainingDays.includes(weekday)) ? 'planned' : 'rest',
       today: key === today,
       sessionId: done.get(key) ?? null,
     }
@@ -77,13 +79,9 @@ export function calendarWeek(
 }
 
 /** Dita e parë pas sotme që është ditë stërvitjeje; null pa ditë stërvitjeje. */
-export function nextTrainingDate(now: Date, trainingDays: number[]): string | null {
-  if (trainingDays.length === 0) return null
-  for (let offset = 1; offset <= 7; offset += 1) {
-    const date = addDays(now, offset)
-    if (trainingDays.includes(isoWeekday(date))) return localDate(date)
-  }
-  return null
+export function nextTrainingDate(now: Date, trainingDays: number[], dayTypes: Readonly<Record<string, 'training' | 'rest'>> = {}): string | null {
+  const [next] = upcomingDates({ count: 1, trainingDays, today: now, trainedToday: true, dayTypes })
+  return next ? localDate(next) : null
 }
 
 export interface FocusGroup {
@@ -146,6 +144,11 @@ export interface TodayView {
   mode: TodayMode
   snapshot: TrainingSnapshot | null
   week: TodayWeekDay[]
+  /**
+   * Java e programit e rripit dhe e kreut (V214): e stërvitjes së fundit të bërë në këtë javë kalendarike, edhe kur
+   * treguesi ka kaluar; pa të, ajo e stërvitjes së radhës. Null pa program.
+   */
+  programWeek: (ProgramWeek & { blockId: string }) | null
   /** Dita e radhës e stërvitjes pas sotme (dita e pushimit, pas mbylljes). */
   nextDate: string | null
   /** Asnjë set i ruajtur ende: stërvitja e parë. */
@@ -253,18 +256,19 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
     .map((row) => ({ date: String(row.date), id: row.id }))
   // Dita e humbur ndjek ditën e ushqimit (V46): dita e stërvitjes nuk ka mbaruar para ndërrimit të saj.
-  const [choice, previous, rawMissed] = await Promise.all([readDailyChoice(store, eatingDate), readDailyChoice(store, shiftDate(eatingDate, -1)), readMissedInput(store)])
-  // Stërvitja e shtyrë (V50): sot pushim dhe nesër stërvitje, edhe pa objektiva të ruajtur (pa peshë nuk ka rresht
-  // të llojit të ditës); dje e shtyrë këtu, sot është ditë stërvitjeje dhe dje nuk është ditë e humbur.
+  const [choice, missedInput] = await Promise.all([readDailyChoice(store, eatingDate), readMissedInput(store)])
+  // Stërvitja e shtyrë (V50): sot pushim dhe nesër stërvitje; llojet e ditëve i ka `readMissedInput` (V214).
   const postponedHere = choice?.choice === 'tomorrow'
-  const moved: Record<string, 'training' | 'rest'> = {
-    ...(previous?.choice === 'tomorrow' ? { [shiftDate(eatingDate, -1)]: 'rest', [eatingDate]: 'training' } : {}),
-    ...(postponedHere ? { [eatingDate]: 'rest', [shiftDate(eatingDate, 1)]: 'training' } : {}),
-  }
-  const missedInput = { ...rawMissed, dayTypes: { ...rawMissed.dayTypes, ...moved } }
   // Pa program me stërvitje (asnjë, ose i mbaruar) nuk ka ditë të humbura.
   const programmeOpen = !!snapshot && !snapshot.completed
-  const week = calendarWeek(now, profile.trainingDays, completed, (date) => programmeOpen && isMissed(missedInput, date, eatingDate), missedInput.dayTypes)
+  const week = calendarWeek(
+    now,
+    profile.trainingDays,
+    completed,
+    (date) => programmeOpen && isMissed(missedInput, date, eatingDate),
+    missedInput.dayTypes,
+    (date) => !!missedInput.programmeFrom && date < missedInput.programmeFrom && date < eatingDate,
+  )
   const question = programmeOpen && !snapshot.session ? missedYesterday(missedInput, eatingDate) : null
   // Orët brenda ditës së ushqimit: pas orës së gjumit nuk pyetet; pas orës së stërvitjes "Po" do të thotë tani.
   const nowMinutes = minutesInFoodDay(now, eatingDate)
@@ -278,16 +282,39 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     question && nowMinutes < sleep
       ? { ...question, time: trainingAt, timePassed: nowMinutes > training, trainingKcal: (await dayTargets(store, eatingDate, 'training'))?.kcal ?? null }
       : null
-  const trainingToday = !postponedHere && (profile.trainingDays.includes(isoWeekday(now)) || missedInput.dayTypes[today] === 'training')
+  const trainingToday = !postponedHere && isTrainingDay(missedInput, today)
   // Me seancën të hapur "Mirë se u ktheve" matet në datën e saj, si peshat (`workoutWeights`).
   const openDate = snapshot?.session ? (await store.get('workout_sessions', snapshot.session.id))?.date : null
   const back = programmeOpen ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
   // Pa seancë të nisur dhe pa stërvitje të bërë sot, "Shtyje për nesër" vlen; stërvitja e radhës është nesër.
   const postponed = postponedHere && programmeOpen && !snapshot.session && !completed.some((session) => session.date === today)
-  const nextDate = postponed ? shiftDate(eatingDate, 1) : nextTrainingDate(now, profile.trainingDays)
+  // Pas shtyrjes nga e nesërmja e ditës së ushqimit, që pas mesnate është sot.
+  const nextDate = nextTrainingDate(postponed ? atNoon(eatingDate) : now, profile.trainingDays, missedInput.dayTypes)
+  // Vetëm seancat e xhiros së tanishme të programit aktiv.
+  const lastDone = sessions
+    .filter(
+      (row) =>
+        row.status === 'completed' &&
+        !!snapshot &&
+        row.program_id === snapshot.programId &&
+        Number(row.run ?? 1) === snapshot.pointer.run &&
+        String(row.date) >= week[0].date &&
+        String(row.date) <= week[6].date,
+    )
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ended_at).localeCompare(String(b.ended_at)))
+    .at(-1)
+  const doneBlock = lastDone ? await store.get('program_blocks', String(lastDone.block_id)) : undefined
+  // Programi i mbaruar nuk ka javë.
+  const programWeek: TodayView['programWeek'] =
+    !snapshot || snapshot.completed
+      ? null
+      : doneBlock
+        ? { blockId: doneBlock.id, blockName: String(doneBlock.name), blockWeeks: Number(doneBlock.weeks), week: Number(lastDone!.week ?? 1), run: snapshot.pointer.run }
+        : snapshot.plan
   const base = {
     now,
     snapshot,
+    programWeek,
     week,
     nextDate,
     firstEver: history.sets.length === 0,
