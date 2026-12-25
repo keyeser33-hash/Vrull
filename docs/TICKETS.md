@@ -305,12 +305,16 @@ Version 0.63.0 (SPEC §0.3af), mbi Valën 23, pa SQL, pa varësi të reja dhe pa
 
 | Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
 |---|---|---|---|---|
-| W24-A | Kapërcimi që kthehet dhe faqja e stërvitjes së bërë | V210 | b5, e4, e10 | Në ndërtim |
-| W24-B | Kronometri i seteve me kohë | V211 | b9, e6 | Në ndërtim |
-| W24-C | Pesha e nisjes, "një dumbbell", "Peshat e javës" | V212, V213 | a4, a9, e11 | Në ndërtim |
-| W24-D | Datat, java dhe ditët e humbura | V214 | a5, b13, e5, e8, e14 | Në ndërtim |
-| W24-E | Ndërrimi i programit, editori dhe kërkimi i ushtrimeve | V215, V216 | e3, e7, e9, e12, e13 | Në ndërtim |
-| W24-F | Seanca nuk lëviz dhe nuk kundërshton veten | V217 | b3, b4, b7, b8, b10, b11, b12 | Në ndërtim |
+| W24-A | Kapërcimi që kthehet dhe faqja e stërvitjes së bërë | V210 | b5, e4, e10 | Ndërtuar, rishikuar |
+| W24-B | Kronometri i seteve me kohë | V211 | b9, e6 | Ndërtuar, rishikuar |
+| W24-C | Pesha e nisjes, "një dumbbell", "Peshat e javës" | V212, V213 | a4, a9, e11 | Ndërtuar, rishikuar |
+| W24-D | Datat, java dhe ditët e humbura | V214 | a5, b13, e5, e8, e14 | Ndërtuar, rishikuar |
+| W24-E | Ndërrimi i programit, editori dhe kërkimi i ushtrimeve | V215, V216 | e3, e7, e9, e12, e13 | Ndërtuar, rishikuar |
+| W24-F | Seanca nuk lëviz dhe nuk kundërshton veten | V217 | b3, b4, b7, b8, b10, b11, b12 | Ndërtuar, rishikuar |
+
+**Rishikimi:** tri raunde. I pari (tre provues në app, tre lexues të kodit) gjeti 57 gjetje, i dyti 19 të reja te vetë ndreqjet, i treti 12; të gjitha u mbyllën. Pesë faqe u panë në 390 px, në tri temat.
+
+**Për më vonë:** një recetë "Kohë" e vënë me dorë te një ushtrim me përsëritje nuk ka kronometër; "Shtyje për nesër" ende e fshin një seancë të hapur pa sete (V210 e ruan kudo tjetër); dy telefona që stërviten pa internet mund ta lënë treguesin te një stërvitje e bërë.
 
 ## Vala 23 · Ushqimi që korrigjohet (V201–V209)
 

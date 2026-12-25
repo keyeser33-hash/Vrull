@@ -293,3 +293,8 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 - Vala 24: një fletë që hapet nga `useBlocker` humbte kur formulari rimontohej pas ruajtjes → roja rri te prindi, jo te formulari me `key`; dhe "mbrapa" për herë të dytë krahasohet me objektin e `blocker`-it, jo me `location.key`.
 - Vala 24: emri i një butoni me `fmt.unit` ka hapësirë që nuk thyhet, dhe `getByRole` me tekst të saktë pret deri në kufirin e kohës → në prova emrat me numra dhe njësi kërkohen me regex (`\s`).
 - Vala 24: një skript me shumë zëvendësime që ndalet në mes e lë pjesën tjetër pa u bërë, pa asnjë shenjë → pas një dështimi shihet `git diff` për çdo skedar të listës.
+- Vala 24: një listë me `key={index}` e ripërdor butonin për rreshtin tjetër me të njëjtin emër, dhe roja e prekjes së dyfishtë nuk e dallon → `key` sipas asaj mbi të cilën vepron butoni; një veprim te `pointerup` mban `data-tap`.
+- Vala 24: një rresht që ruan ushqimin e vet u zhvendos nga gishti, dhe prekja e dytë ra mbi një tjetër → prekjet e përsëritura provohen me rreshtin që lëviz, jo vetëm me një që rri në vend.
+- Vala 24: `store.remove` mbi një seancë pa sete i humbte setet që një telefon tjetër i kishte ende pa dërguar → një rresht prind që mund të ketë fëmijë gjetkë nuk fshihet, por nuk numërohet te leximet (`session-days.ts`).
+- Vala 24: karta e setit në 390×844 s'ka vend për një rresht të ri: RIR-i kalonte nën butonin e ngjitur → vendi i një rreshti të ri te seanca matet live, jo vetëm me radhën në DOM.
+- Vala 24: një provë merrte `blocks[1]` nga snapshot-i, që s'është i renditur, dhe binte një herë në pesë → në prova blloku zgjidhet me `position`, jo me vendin në listë.
