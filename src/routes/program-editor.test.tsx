@@ -46,6 +46,9 @@ async function upperLower(names = { block: { base: 'Bazat', strength: 'Forca' },
   return (await programEditor(data.store, programId))!
 }
 
+/** Fleta nuk e merr prekjen e dytë të një prekjeje të dyfishtë; prova pret sa një njeri. */
+const secondTap = () => new Promise((resolve) => setTimeout(resolve, 520))
+
 /** Rreshtat e listës së ditës janë 76 px me 8 px mes tyre, që tërheqja të gjejë vendin. */
 function layoutRows() {
   return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -177,6 +180,11 @@ describe('ndërtuesi i programeve', () => {
     const saved = await screen.findByRole('dialog', { name: 'Programi u ruajt' })
     expect((await data.store.get('programs', programId))?.draft).toBe(false)
     await user.click(within(saved).getByRole('button', { name: 'Fillo programin' }))
+    // V215: çdo nisje kalon nga "Ndërro programin?", me ditët që do të kesh.
+    const change = await screen.findByRole('dialog', { name: 'Ndërro programin?' })
+    expect(change).toHaveTextContent('Ditët e stërvitjes bëhen 3:')
+    await secondTap()
+    await user.click(within(change).getByRole('button', { name: 'Ndërro programin' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/programi'))
     expect((await data.store.all('user_settings'))[0].active_program_id).toBe(programId)
     expect(await screen.findByRole('heading', { level: 1, name: 'Full body 3 ditë' })).toBeInTheDocument()
@@ -406,5 +414,103 @@ describe('ndërtuesi i programeve', () => {
     cleanup()
     await renderAt('/programet/upper_lower_4')
     expect(await screen.findByText('Superset A: Triceps Pushdown + Hammer Curls')).toBeInTheDocument()
+  })
+
+  it('kthimi te programi i nisur: ditët me orën e secilës dhe "Vazhdo nga" (V215), shqip dhe anglisht', async () => {
+    const user = userEvent.setup()
+    const { programList } = await import('@/data/program-editor')
+    const { startTemplate } = await import('@/data/program-start')
+    const { switchProgram } = await import('@/data/training')
+    const old = (await programList(data.store)).find((program) => program.name === 'Shortcut to Size')!
+    await switchProgram(data.store, old.id)
+    const [row] = await data.store.all('user_settings')
+    const times = { '1': '18:00', '2': '18:00', '4': '18:00', '5': '07:15' }
+    await data.store.put('user_settings', { id: row.id, training_days: [1, 2, 4, 5], training_times: times })
+    const [state] = await data.store.where('program_state', 'program_id', old.id)
+    await data.store.put('program_state', { id: state.id, started_at: '2026-11-02T18:00:00Z', week: 1, completed_at: null, run: 1 })
+    await startTemplate(data.store, 'full_body_3', { program: { full_body_3: 'Full body 3' }, block: {}, day: {} } as never)
+    expect((await data.store.all('user_settings'))[0].training_days).toHaveLength(3)
+
+    const router = await renderAt(`/programet|/programi/editori/${old.id}`)
+    const resume = await screen.findByRole('button', { name: /^Vazhdo nga / })
+    const label = resume.textContent!
+    await user.click(resume)
+    const sheet = await screen.findByRole('dialog', { name: 'Ndërro programin?' })
+    expect(sheet).toHaveTextContent('Ditët e stërvitjes bëhen 4: e hënë, e martë, e enjte, e premte')
+    await secondTap()
+    await user.click(within(sheet).getByRole('button', { name: label }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/programi'))
+    const [after] = await data.store.all('user_settings')
+    expect(after).toMatchObject({ active_program_id: old.id, training_days: [1, 2, 4, 5], training_times: times })
+
+    cleanup()
+    language.set('en')
+    const other = (await programList(data.store)).find((program) => program.name === 'Full body 3')!
+    const [otherState] = await data.store.where('program_state', 'program_id', other.id)
+    await data.store.put('program_state', { id: otherState.id, week: 2 })
+    await renderAt(`/programi/editori/${other.id}`)
+    await user.click(await screen.findByRole('button', { name: /^Continue from / }))
+    const english = await screen.findByRole('dialog', { name: 'Change programme?' })
+    await user.click(within(english).getByRole('button', { name: 'Change days' }))
+    const picker = await screen.findByRole('dialog', { name: 'Training days' })
+    // Më pak ditë se programi lejohet (Q3).
+    await user.click(within(picker).getByRole('button', { name: 'Monday' }))
+    expect(within(picker).getByRole('button', { name: 'Done' })).toBeEnabled()
+  })
+
+  it('editori i ushtrimit: mbrapa me ndryshime pyet "Ruaj" ose "Hiq ndryshimet" (V215)', async () => {
+    const view = await upperLower()
+    const [upperA] = view.days
+    const bench = upperA.slots[0]
+    const dayPath = `/programi/editori/${view.id}/dita/${upperA.id}`
+    const user = userEvent.setup()
+    const router = await renderAt(`${dayPath}|/programi/editori/${view.id}/sloti/${bench.id}`)
+    const sets = async () => (await data.store.get('program_slots', bench.id))!.sets
+    await user.click(await screen.findByRole('button', { name: 'Një set më shumë' }))
+
+    // Butoni mbrapa i telefonit është `history.back`.
+    await act(() => router.navigate(-1))
+    let sheet = await screen.findByRole('dialog', { name: 'Ruaj ndryshimet?' })
+    expect(router.state.location.pathname).toContain('/sloti/')
+    // Mbrapa edhe një herë: fleta mbyllet dhe drafti mbetet.
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('group', { name: 'Setet: 5' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Mbrapa te dita' }))
+    sheet = await screen.findByRole('dialog', { name: 'Ruaj ndryshimet?' })
+    await user.click(within(sheet).getByRole('button', { name: 'Hiq ndryshimet' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sipër A' })).toBeInTheDocument()
+    expect(await sets()).toBe(4)
+
+    cleanup()
+    language.set('en')
+    const again = await renderAt(`${dayPath}|/programi/editori/${view.id}/sloti/${bench.id}`)
+    await user.click(await screen.findByRole('button', { name: 'One set more' }))
+    await act(() => again.navigate(-1))
+    sheet = await screen.findByRole('dialog', { name: 'Save your changes?' })
+    await user.click(within(sheet).getByRole('button', { name: 'Save for the whole programme' }))
+    await waitFor(() => expect(again.state.location.pathname).toBe(dayPath))
+    expect(await sets()).toBe(5)
+  })
+
+  it('"Shto ushtrim" gjen emrat e app-it dhe muskulin, me filtrat e Bibliotekës (V216)', async () => {
+    const view = await upperLower()
+    const user = userEvent.setup()
+    await renderAt(`/programi/editori/${view.id}/dita/${view.days[0].id}`)
+    await user.click(await screen.findByRole('button', { name: 'Shto ushtrim' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Shto ushtrim' })
+    const search = within(sheet).getByRole('searchbox')
+    await user.type(search, 'triceps pressdown')
+    expect(await within(sheet).findByRole('button', { name: /^Triceps Pressdown/ })).toBeInTheDocument()
+    await user.clear(search)
+    await user.type(search, 'bicepsi')
+    expect(within(sheet).queryByText('Asnjë ushtrim me këtë emër')).not.toBeInTheDocument()
+    await user.clear(search)
+    await user.click(within(sheet).getByRole('button', { name: 'Kabëll' }))
+    await user.type(search, 'squat')
+    expect(within(sheet).queryByRole('button', { name: /^Squat/ })).not.toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Kabëll' }))
+    expect(within(sheet).getAllByRole('button', { name: /^Squat/ })[0]).toHaveTextContent(/^SquatShufër/)
   })
 })

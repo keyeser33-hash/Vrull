@@ -9,7 +9,7 @@ import {
   takenNames,
   volumeShare,
 } from './exercise-catalog'
-import type { LibraryExercise } from './library'
+import { type LibraryExercise, loadLibrary } from './library'
 
 // Biblioteka e ekranit (bordi "Biblioteka"): free-exercise-db bashkë me ushtrimet në telefon, filtrat
 // sipas muskujve dhe pajisjes, dhe ushtrimi i përdoruesit ("Krijo ushtrim").
@@ -70,6 +70,8 @@ describe('biblioteka me ushtrimet e telefonit', () => {
       exerciseId: 'ex-bench',
       libraryId: 'Barbell_Bench_Press_-_Medium_Grip',
       name: 'Bench Press',
+      alias: 'Barbell Bench Press - Medium Grip',
+      active: false,
       equipment: 'barbell',
       primary: ['pectoralis_major_sternocostal'],
       secondary: ['deltoid_anterior', 'triceps_brachii'],
@@ -85,6 +87,8 @@ describe('biblioteka me ushtrimet e telefonit', () => {
       exerciseId: null,
       libraryId: 'Arnold_Dumbbell_Press',
       name: 'Arnold Dumbbell Press',
+      alias: null,
+      active: false,
       equipment: 'dumbbell',
       primary: ['deltoid_anterior', 'deltoid_lateral', 'deltoid_posterior'],
       secondary: ['triceps_brachii'],
@@ -105,7 +109,8 @@ describe('biblioteka me ushtrimet e telefonit', () => {
     // Shufra përfshin shufrën EZ.
     expect(names({ equipment: 'barbell' })).toEqual(['Barbell Squat', 'Bench Press', 'EZ-Bar Curl', 'Landmine Press'])
     expect(names({ area: 'arms', equipment: 'dumbbell' })).toEqual(['dumbbell bicep curl'])
-    expect(names({ query: '  PRESS ' })).toEqual(['Arnold Dumbbell Press', 'Bench Press', 'Landmine Press'])
+    // V216: me kërkim, ushtrimet e tua dalin para të tjerave.
+    expect(names({ query: '  PRESS ' })).toEqual(['Landmine Press', 'Arnold Dumbbell Press', 'Bench Press'])
     expect(names({ query: 'press dumb' })).toEqual(['Arnold Dumbbell Press'])
     expect(names({})).toHaveLength(7)
   })
@@ -141,5 +146,55 @@ describe('grupet e muskujve', () => {
       { group: 'gjoksi', sets: 0.5 },
       { group: 'tricepsi', sets: 0.5 },
     ])
+  })
+})
+
+describe('kërkimi me emrat që përdor app-i (V216)', () => {
+  const items = buildCatalog(library, rows, programNames, new Set(['ex-bench']))
+  const names = (query: string) => filterCatalog(items, { query }).map((item) => item.name)
+
+  it('gjen me emrin e app-it, me atë të bibliotekës dhe me muskulin në të dy gjuhët', () => {
+    expect(names('standing pulldown')).toEqual(['Standing Pulldown'])
+    expect(names('barbell bench press medium grip')).toEqual(['Bench Press'])
+    expect(names('gjoksi')).toEqual(['Bench Press'])
+    expect(names('chest')).toEqual(['Bench Press'])
+    expect(names('bicepsi')).toEqual(['dumbbell bicep curl', 'EZ-Bar Curl'])
+  })
+
+  it('pa dallim shenjash, fjalët në çdo radhë dhe shkurtimet', () => {
+    expect(names('gjóksi')).toEqual(['Bench Press'])
+    expect(names('curl ez')).toEqual(['EZ-Bar Curl'])
+    expect(names('db curl')).toEqual(['dumbbell bicep curl'])
+    expect(names('bb squat')).toEqual(['Barbell Squat'])
+    // "ohp" = overhead ose shoulder press: emri, ose muskuli "Shoulders" me "press".
+    expect(names('ohp')).toEqual(['Landmine Press', 'Arnold Dumbbell Press'])
+    const more = buildCatalog(
+      [...library, { id: 'Romanian_Deadlift', name: 'Romanian Deadlift', equipment: 'barbell', primary: ['hamstrings'], secondary: [] }, { id: 'Hurdle_Hops', name: 'Hurdle Hops', equipment: 'bodyweight', primary: ['hamstrings'], secondary: [] }],
+      [],
+      programNames,
+    )
+    expect(filterCatalog(more, { query: 'rdl' }).map((item) => item.name)).toEqual(['Romanian Deadlift'])
+  })
+
+  it('renditja: emri i saktë, programi dhe të tutë, ato që nisin me fjalën, të tjerat', () => {
+    const press = (name: string, id = name): LibraryExercise => ({ id, name, equipment: 'barbell', primary: ['chest'], secondary: [] })
+    const list = buildCatalog(
+      [press('Alternating Press'), press('Press Down'), press('Press'), press('Zercher Press')],
+      [{ id: 'mine', name: 'Wall Press', libraryId: null, equipment: 'other', primary: [], secondary: [] }, { id: 'active', name: 'Zercher Press', libraryId: null, equipment: 'barbell', primary: [], secondary: [] }],
+      new Set(),
+      new Set(['active']),
+    )
+    expect(filterCatalog(list, { query: 'press' }).map((item) => item.name)).toEqual(['Press', 'Wall Press', 'Zercher Press', 'Press Down', 'Alternating Press'])
+    // Pa kërkim mbetet A–Z.
+    expect(filterCatalog(list, {}).map((item) => item.name)).toEqual(['Alternating Press', 'Press', 'Press Down', 'Wall Press', 'Zercher Press'])
+  })
+
+  it('739 ushtrimet e bibliotekës kërkohen shpejt', async () => {
+    const all = buildCatalog(await loadLibrary(), [], new Set())
+    filterCatalog(all, { query: 'a' })
+    const start = performance.now()
+    for (let index = 0; index < 20; index++) filterCatalog(all, { query: 'bench press' })
+    expect((performance.now() - start) / 20).toBeLessThan(25)
+    expect(filterCatalog(all, { query: 'squat' }).length).toBeGreaterThan(20)
   })
 })

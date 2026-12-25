@@ -1,6 +1,6 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { formatWeight, incrementOptions, shownWeight, useWeightUnit } from '@/lib/weight-unit'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
 import { LibraryPicker } from '@/components/forms/library-picker'
 import { Sheet } from '@/components/layout/sheet'
@@ -35,6 +35,7 @@ const FIELDS: RuleField[] = ['exerciseId', 'sets', 'restSeconds', 'prescription'
 const RIR_CHIPS = [0, 1, 2, 3, 4]
 const RIR_OPTIONS = [0, 1, 2, 3, 4]
 const TECHNIQUES = ['none', 'rest_pause', 'drop_set'] as const
+const DOUBLE_TAP_MS = 500
 
 export function SlotEditorPage() {
   const { t } = useI18n()
@@ -53,6 +54,15 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
   const [, setParams] = useSearchParams()
   const navigate = useNavigate()
   const paths = useEditorPaths()
+  // Drafti i recetës (V215): me ndryshime të paruajtura, dalja nga faqja pyet, edhe me butonin mbrapa të telefonit.
+  const draft = useRef<RuleFields | null>(null)
+  const leaving = useRef(false)
+  const onDraft = useCallback((changes: RuleFields | null) => {
+    draft.current = changes
+  }, [])
+  const onLeave = useCallback(() => {
+    leaving.current = true
+  }, [])
   const day = view.days.find((candidate) => candidate.id === dayId)!
   const index = day.slots.findIndex((slot) => slot.id === slotId)
 
@@ -184,7 +194,11 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
         onRecipe={() => open('receta')}
         recipeOpen={sheet === 'receta'}
         onCloseRecipe={close}
+        onDraft={onDraft}
+        onLeave={onLeave}
       />
+
+      <UnsavedGuard draft={draft} leaving={leaving} onLeave={onLeave} saveText={saveLabel(t, scope, blockNames)} onSave={(changes) => editSlot(store, slotId, scope, changes)} />
 
       {sheet === 'ushtrimi' ? (
         <Sheet title={t('builder.slot.changeTitle')} description={t('builder.slot.changeScope', { level: levelName(t, scope, blockNames) })} onClose={close}>
@@ -198,6 +212,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
           action={t('builder.slot.remove')}
           onClose={close}
           onConfirm={async () => {
+            onLeave()
             await removeSlot(store, slotId)
             navigate(paths.day(view.id, dayId), { replace: true })
           }}
@@ -284,6 +299,8 @@ function RecipeForm({
   onRecipe,
   recipeOpen,
   onCloseRecipe,
+  onDraft,
+  onLeave,
 }: {
   view: ProgramEditorView
   slotId: string
@@ -297,6 +314,8 @@ function RecipeForm({
   onRecipe: () => void
   recipeOpen: boolean
   onCloseRecipe: () => void
+  onDraft: (changes: RuleFields | null) => void
+  onLeave: () => void
 }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
@@ -323,12 +342,17 @@ function RecipeForm({
   if (mode === 'own' && JSON.stringify(rule) !== JSON.stringify(ownRule)) changes.progression = rule
   if (mode === 'inherit' && ownRule) changes.progression = null
   const dirty = Object.keys(changes).length > 0
+  useEffect(() => {
+    onDraft(dirty ? changes : null)
+    return () => onDraft(null)
+  })
 
   /** Ruan ndryshimet në nivelin e zgjedhur dhe kthehet te dita (si te bordi "Sloti"). */
   async function save() {
     setBusy(true)
     try {
       if (dirty) await editSlot(store, slotId, scope, changes)
+      onLeave()
       if (location.key === 'default') navigate(paths.day(view.id, dayId), { replace: true })
       else navigate(-1)
     } finally {
@@ -506,6 +530,73 @@ function RecipeForm({
         />
       ) : null}
     </>
+  )
+}
+
+/**
+ * "Ruaj ndryshimet?" (V215): kur drafti i recetës ka ndryshime dhe përdoruesi largohet nga faqja. "Ruaj" bën atë që bën
+ * butoni kryesor, në të njëjtin nivel. Mbrapa edhe një herë mbyll fletën dhe lë njeriun te ushtrimi.
+ */
+function UnsavedGuard({
+  draft,
+  leaving,
+  onLeave,
+  saveText,
+  onSave,
+}: {
+  draft: RefObject<RuleFields | null>
+  leaving: RefObject<boolean>
+  onLeave: () => void
+  saveText: string
+  onSave: (changes: RuleFields) => Promise<void>
+}) {
+  const { t } = useI18n()
+  const blocker = useBlocker(useCallback(({ currentLocation, nextLocation }) => !leaving.current && draft.current !== null && currentLocation.pathname !== nextLocation.pathname, [draft, leaving]))
+  const [busy, setBusy] = useState(false)
+  const asked = useRef<{ blocker: typeof blocker; at: number } | null>(null)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') {
+      asked.current = null
+      return
+    }
+    // Një largim i dytë ndërsa fleta është hapur (mbrapa përsëri) sjell një bllokim të ri: ai e mbyll atë.
+    if (asked.current && asked.current.blocker !== blocker) blocker.reset()
+    else asked.current ??= { blocker, at: performance.now() }
+  }, [blocker])
+  if (blocker.state !== 'blocked') return null
+
+  async function save() {
+    const changes = draft.current
+    if (blocker.state !== 'blocked') return
+    setBusy(true)
+    try {
+      if (changes) await onSave(changes)
+      onLeave()
+      blocker.proceed()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={t('builder.slot.unsaved.title')}
+      description={t('builder.slot.unsaved.text')}
+      // Prekja e dytë e një prekjeje të dyfishtë mbi shigjetën mbrapa bie mbi sfond.
+      onClose={() => {
+        if (performance.now() - (asked.current?.at ?? 0) >= DOUBLE_TAP_MS) blocker.reset()
+      }}
+      footer={
+        <div className="flex flex-col gap-2">
+          <Button variant="primary" size="xl" disabled={busy} onClick={() => void save()}>
+            {saveText}
+          </Button>
+          <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => blocker.proceed()}>
+            {t('builder.slot.unsaved.discard')}
+          </Button>
+        </div>
+      }
+    />
   )
 }
 

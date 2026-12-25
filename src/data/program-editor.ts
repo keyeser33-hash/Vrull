@@ -8,6 +8,7 @@ import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supersets'
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
 import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
+import { forgetDays } from './program-days'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { exerciseFromLibrary, type ExerciseRecord, programModel } from './training'
@@ -202,6 +203,7 @@ export async function deleteProgram(store: LocalStore, programId: string) {
     for (const row of await store.where(table, 'program_id', programId)) await store.remove(table, row.id)
   }
   await store.remove('programs', programId)
+  await forgetDays(store, programId)
 }
 
 export async function addBlock(store: LocalStore, programId: string, block: { name: string; weeks: number }): Promise<string> {
@@ -676,7 +678,7 @@ export async function addSlotFromLibrary(store: LocalStore, dayId: string, libra
  * Shablloni nga i cili nisi programi. Programi i parë Shortcut to Size (i krijuar para V101 nga `training.ts`)
  * nuk ka `template`, por ka `source`: njihet si i njëjti shabllon, që Programet ta tregojnë si "Aktiv".
  */
-function rowTemplate(row: LocalRow): TemplateId | null {
+export function rowTemplate(row: LocalRow): TemplateId | null {
   if (isTemplateId(row.template)) return row.template
   return row.source === 'shortcut_to_size' ? 'shortcut_to_size' : null
 }

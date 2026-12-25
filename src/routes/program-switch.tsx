@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { DayPicker } from '@/components/forms/day-picker'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -6,9 +6,12 @@ import { Icon } from '@/components/ui/icons'
 import { weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 
-// Fleta "Ndërro programin" (V103, bordi "Ndërro programin"): çfarë mbetet, çfarë ndryshon (ditët e
-// stërvitjes, kur programi ka numër tjetër ditësh) dhe "Ndrysho ditët". Hapi i ditëve është fletë e vetë
+// Fleta "Ndërro programin" (V103, V215, bordi "Ndërro programin"), për çdo nisje: çfarë mbetet, çfarë ndryshon
+// (ditët e stërvitjes), "Ndrysho ditët" dhe ku vazhdon programi i nisur. Hapi i ditëve është fletë e vetë
 // (?ndrysho=ditet), që butoni mbrapa të kthejë te përmbledhja.
+
+/** Sa zgjat prekja e dytë e një prekjeje të dyfishtë: fleta që sapo doli nuk e merr. */
+const DOUBLE_TAP_MS = 500
 
 export interface SwitchSheetProps {
   step: 'ndrysho' | 'ditet'
@@ -18,6 +21,8 @@ export interface SwitchSheetProps {
   currentDays: number[]
   days: number[]
   programDays: number
+  /** "Faza 2 · Java 2" kur programi që nis ishte nisur; null = nisje si e re. */
+  resume: string | null
   busy: boolean
   onDays: (days: number[]) => void
   onEditDays: () => void
@@ -38,8 +43,13 @@ export function SwitchSheet(props: SwitchSheetProps) {
   const { t, lang } = useI18n()
   const labelId = useId()
   const { days, programDays } = props
+  const [openedAt] = useState(() => performance.now())
+  const settled = (action: () => void) => () => {
+    if (performance.now() - openedAt >= DOUBLE_TAP_MS) action()
+  }
   if (props.step === 'ditet') {
-    const ok = days.length === programDays
+    // Mund të mbash më pak ose më shumë ditë se programi: radha e stërvitjeve ecën (Q3).
+    const ok = days.length > 0
     return (
       <Sheet
         title={t('programs.switch.pickDays')}
@@ -64,13 +74,13 @@ export function SwitchSheet(props: SwitchSheetProps) {
     <Sheet
       title={t('programs.switch.title')}
       description={props.week ? t('programs.switch.text', { name: props.activeName, week: props.week }) : t('programs.switch.textPlain', { name: props.activeName })}
-      onClose={props.onClose}
+      onClose={settled(props.onClose)}
       footer={
         <div className="flex flex-col gap-2">
-          <Button variant="primary" size="xl" disabled={props.busy || days.length !== programDays} onClick={props.onConfirm}>
-            {t('programs.switch.confirm')}
+          <Button variant="primary" size="xl" disabled={props.busy || days.length === 0} onClick={settled(props.onConfirm)}>
+            {props.resume ? t('programs.switch.resume', { week: props.resume }) : t('programs.switch.confirm')}
           </Button>
-          <Button variant="outline" size="lg" className="w-full" onClick={props.onClose}>
+          <Button variant="outline" size="lg" className="w-full" onClick={settled(props.onClose)}>
             {t('programs.switch.cancel')}
           </Button>
         </div>

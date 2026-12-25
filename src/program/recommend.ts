@@ -23,6 +23,8 @@ export interface RecommendInput extends TrainingProfile {
   sex: Sex | null
   /** Ditët e stërvitjes në javë (hapi 2). */
   days: number
+  /** Niveli i programit më të lartë që përdoruesi ka mbaruar: nën të nuk propozohet asgjë (V185, V215). */
+  floor?: Level
 }
 
 export interface Recommendation {
@@ -73,7 +75,7 @@ export function recommend(input: RecommendInput): Recommendation {
  * fillestar dhe mbaroi një program mesatar vlen si mesatar. Një program me theks poshtë propozohet vetëm për gratë.
  */
 export function nextAfter(input: RecommendInput, finished: TemplateId | null): TemplateId[] {
-  const done = finished ? LEVELS.indexOf(templateById(finished).level) : 0
+  const done = Math.max(finished ? LEVELS.indexOf(templateById(finished).level) : 0, input.floor ? LEVELS.indexOf(input.floor) : 0)
   const raised = { ...input, level: LEVELS[Math.max(LEVELS.indexOf(input.level), done)] }
   const first = pick(raised)
   return [first, ...byDistance(raised, first).map((entry) => entry.id)]
