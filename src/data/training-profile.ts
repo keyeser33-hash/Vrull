@@ -41,22 +41,23 @@ export async function saveSex(store: LocalStore, sex: Sex) {
 }
 
 /**
- * Shabllonet e programeve të mbaruara (`completed_at`, ose me një xhiro të mbyllur), dhe ai i programit aktiv kur
- * sapo mbaroi.
+ * Shabllonet e programeve të mbaruara (`completed_at`, ose me një xhiro të mbyllur), dhe ai i mbaruar së fundi, edhe
+ * pasi nis një program tjetër.
  */
-async function finishedTemplates(store: LocalStore, activeId: unknown): Promise<{ all: TemplateId[]; active: TemplateId | null }> {
+async function finishedTemplates(store: LocalStore): Promise<{ all: TemplateId[]; last: TemplateId | null }> {
   const [programs, states] = await Promise.all([store.all('programs'), store.all('program_state')])
   const all: TemplateId[] = []
-  let active: TemplateId | null = null
+  let last: { template: TemplateId; at: string } | null = null
   for (const state of states) {
     if (!state.completed_at && Number(state.run ?? 1) <= 1) continue
     const program = programs.find((row) => row.id === state.program_id)
     const template = program ? rowTemplate(program) : null
     if (!template) continue
     all.push(template)
-    if (program?.id === activeId && state.completed_at) active = template
+    const at = state.completed_at ? String(state.completed_at) : ''
+    if (at && (!last || at > last.at)) last = { template, at }
   }
-  return { all, active }
+  return { all, last: last?.template ?? null }
 }
 
 /** Ajo që duhet për të rekomanduar një program; null pa profil stërvitjeje. Niveli ngrihet te ai i mbaruar (V215). */
@@ -66,7 +67,7 @@ export async function recommendInput(store: LocalStore): Promise<RecommendInput 
   if (!row || !profile) return null
   const days = Array.isArray(row.training_days) ? row.training_days.length : 4
   const sex = row.sex === 'male' || row.sex === 'female' ? row.sex : null
-  const done = (await finishedTemplates(store, row.active_program_id)).all.map((id) => LEVELS.indexOf(templateById(id).level))
+  const done = (await finishedTemplates(store)).all.map((id) => LEVELS.indexOf(templateById(id).level))
   if (!done.length) return { ...profile, sex, days }
   const floor = LEVELS[Math.max(...done)]
   return { ...profile, level: LEVELS[Math.max(LEVELS.indexOf(profile.level), ...done)], sex, days, floor }
@@ -81,7 +82,7 @@ export async function recommendationFor(store: LocalStore): Promise<Recommendati
   if (!input) return null
   const base = recommend(input)
   if (!input.floor) return base
-  const finished = (await finishedTemplates(store, (await settingsRow(store))?.active_program_id)).active
+  const finished = (await finishedTemplates(store)).last
   if (base.id !== finished && LEVELS.indexOf(templateById(base.id).level) >= LEVELS.indexOf(input.floor)) return base
   const [next] = nextAfter(input, finished)
   if (!next) return base

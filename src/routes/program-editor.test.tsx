@@ -520,4 +520,105 @@ describe('ndërtuesi i programeve', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Kabëll' }))
     expect(within(sheet).getAllByRole('button', { name: /^Squat/ })[0]).toHaveTextContent(/^SquatShufër/)
   })
+
+  it('fleta e ndërrimit: seanca e hapur me numrin e seteve dhe ditët që mbeten, shqip dhe anglisht', async () => {
+    const user = userEvent.setup()
+    const { startTemplate } = await import('@/data/program-start')
+    const { saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    const names = { program: { full_body_3: 'Full body 3', upper_lower_4: 'Upper/Lower 4' }, block: {}, day: {} } as never
+    await startTemplate(data.store, 'upper_lower_4', names, [1, 2, 4, 5])
+    const sessionId = await startWorkout(data.store)
+    const slot = (await trainingSnapshot(data.store))!.plan.slots[0]
+    await saveSet(data.store, { sessionId, slot, setNumber: 1, weightKg: 40, reps: 8 })
+
+    await renderAt('/programet/shortcut_to_size')
+    await user.click(await screen.findByRole('button', { name: 'Fillo këtë program' }))
+    let sheet = await screen.findByRole('dialog', { name: 'Ndërro programin?' })
+    expect(sheet).toHaveTextContent('Stërvitja e hapur me 1 set mbyllet si e bërë')
+    expect(sheet).toHaveTextContent('Ditët e stërvitjes mbeten: e hënë, e martë, e enjte, e premte')
+    expect(sheet).toHaveTextContent('E vazhdon kur të duash nga Programet, nga vendi ku e le.')
+    expect(sheet).not.toHaveTextContent('Rikujtuesit e stërvitjes ndjekin')
+
+    cleanup()
+    language.set('en')
+    await data.store.remove('set_logs', (await data.store.where('set_logs', 'session_id', sessionId))[0].id)
+    await renderAt('/programet/shortcut_to_size')
+    await user.click(await screen.findByRole('button', { name: 'Start this programme' }))
+    sheet = await screen.findByRole('dialog', { name: 'Change programme?' })
+    expect(sheet).toHaveTextContent('The open workout has no sets, so it is removed')
+    expect(sheet).toHaveTextContent('Training days stay the same: Monday, Tuesday, Thursday, Friday')
+    expect(sheet).toHaveTextContent('Pick it up from Programmes whenever you like, where you left off.')
+    await data.store.remove('workout_sessions', sessionId)
+  })
+
+  /** Sloti i Plank-ut te Shortcut to Size: sekondat 60–105 sipas javës, me Side Plank në javë të tjera. */
+  async function shortcutPlank() {
+    const { programList, programEditor } = await import('@/data/program-editor')
+    const old = (await programList(data.store)).find((program) => program.name === 'Shortcut to Size')!
+    const view = (await programEditor(data.store, old.id))!
+    const day = view.days.find((candidate) => candidate.slots.some((slot) => slot.name === 'Plank'))!
+    return { view, day, slot: day.slots.find((slot) => slot.name === 'Plank')! }
+  }
+
+  it('Plank te Shortcut to Size: dita dhe faqja e ushtrimit tregojnë sekondat që dalin', async () => {
+    const { view, day, slot } = await shortcutPlank()
+    const user = userEvent.setup()
+    await renderAt(`/programi/editori/${view.id}/dita/${day.id}`)
+    expect(await screen.findByText(/^3 × 60–105 s/)).toBeInTheDocument()
+    cleanup()
+    await renderAt(`/programi/editori/${view.id}/sloti/${slot.id}`)
+    expect(await screen.findByRole('button', { name: /^Koha: 60–105\ss$/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Ky bllok' }))
+    await user.click(screen.getByRole('radio', { name: 'Faza 2' }))
+    expect(await screen.findByRole('button', { name: /^Koha: 75–90\ss$/ })).toBeInTheDocument()
+  })
+
+  it('ndërrimi i nivelit me ndryshime të paruajtura pyet, dhe "Ruaj" ruan te niveli i vjetër', async () => {
+    const view = await upperLower()
+    const [upperA] = view.days
+    const bench = upperA.slots[0]
+    const user = userEvent.setup()
+    const router = await renderAt(`/programi/editori/${view.id}/sloti/${bench.id}`)
+    const sets = async () => (await data.store.get('program_slots', bench.id))!.sets
+    await user.click(await screen.findByRole('button', { name: 'Një set më shumë' }))
+    await user.click(screen.getByRole('radio', { name: 'Ky bllok' }))
+    let sheet = await screen.findByRole('dialog', { name: 'Ruaj ndryshimet?' })
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj për gjithë programin' }))
+    await waitFor(() => expect(router.state.location.search).toContain('blloku='))
+    expect(await sets()).toBe(5)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Faqja mbetet e hapur: ndryshimi tjetër pyet përsëri.
+    await user.click(screen.getByRole('button', { name: 'Një set më shumë' }))
+    await user.click(screen.getByRole('radio', { name: 'Gjithë programi' }))
+    sheet = await screen.findByRole('dialog', { name: 'Ruaj ndryshimet?' })
+    await user.click(within(sheet).getByRole('button', { name: 'Hiq ndryshimet' }))
+    await waitFor(() => expect(router.state.location.search).not.toContain('blloku='))
+    expect(screen.getByRole('group', { name: 'Setet: 5' })).toBeInTheDocument()
+  })
+
+  it('Plank i ndërruar vetëm për një bllok: editori dhe dita tregojnë përsëritje, si seanca', async () => {
+    const user = userEvent.setup()
+    const { addSlot, editSlot, programEditor, setSlotExercise, startProgram } = await import('@/data/program-editor')
+    const { exerciseFromLibrary } = await import('@/data/training')
+    const { loadLibrary } = await import('@/program/library')
+    const library = await loadLibrary()
+    const entry = (id: string) => library.find((candidate) => candidate.id === id)!
+    const programId = await startProgram(data.store, 'Barku')
+    const view = (await programEditor(data.store, programId))!
+    const dayId = view.days[0].id
+    const slotId = await addSlot(data.store, dayId, { exerciseId: await exerciseFromLibrary(data.store, entry('Plank')), sets: 3, restSeconds: 60 })
+    await editSlot(data.store, slotId, { blockId: null, week: null }, { prescription: { type: 'timed', seconds: 45 } })
+    await setSlotExercise(data.store, slotId, { blockId: view.blocks[0].id, week: null }, entry('Crunches'))
+
+    await renderAt(`/programi/editori/${programId}/dita/${dayId}`)
+    expect(await screen.findByText(/Te blloku Blloku 1: Crunch · 3 × 8–12 · RIR 2/)).toBeInTheDocument()
+    cleanup()
+    await renderAt(`/programi/editori/${programId}/sloti/${slotId}?blloku=${view.blocks[0].id}`)
+    expect(await screen.findByRole('button', { name: 'Përsëritjet: 8–12' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Rest-pause' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Koha/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Gjithë programi' }))
+    expect(await screen.findByRole('button', { name: /^Koha: 45\ss$/ })).toBeInTheDocument()
+  })
 })

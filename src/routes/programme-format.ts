@@ -1,6 +1,6 @@
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programWeekLabel } from '@/i18n/domain'
-import type { Target, Technique } from '@/program/types'
+import type { ProgramWeek, Target, Technique } from '@/program/types'
 
 // Tekstet e programit (V2-E1-09) në të dyja gjuhët: javët, setet, intervalet dhe pajisjet. Emrat e
 // domenit (grupet e muskujve, blloqet dhe ditët e Shortcut to Size) vijnë nga `@/i18n/domain`.
@@ -12,6 +12,15 @@ type Fmt = I18n['fmt']
 export function weekLabel(t: T, block: { blockName: string; blockWeeks: number; week: number; run?: number }): string {
   return programWeekLabel(t, { ...block, run: block.run ?? 1 })
 }
+
+type Place = Omit<ProgramWeek, 'blockName'> & { blockName: string | null }
+
+/** Te fleta "Ndërro programin?": ku ndalon programi aktiv, pasi të mbyllet seanca e hapur; null kur mbaron ose s'ka tregues. */
+export function stopsAt(t: T, leaving: { stops?: Place | null } | null, pointer: Place | null): string | null {
+  const place = leaving?.stops !== undefined ? leaving.stops : pointer
+  return place ? programWeekLabel(t, place) : null
+}
+
 
 /** "Java 2" (pa fazën), ose emri i bllokut kur ka një javë. */
 export function weekShort(t: T, block: { blockName: string; blockWeeks: number; week: number }): string {

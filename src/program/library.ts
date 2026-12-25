@@ -1,4 +1,4 @@
-import type { Equipment } from './types'
+import type { Equipment, Tracking } from './types'
 
 // Biblioteka e ushtrimeve (free-exercise-db, domain publik), për zëvendësimet dhe editorin.
 // Ngarkohet vetëm kur hapet zgjedhja e ushtrimit, që nisja e app-it të mos e paguajë.
@@ -41,16 +41,22 @@ export const GROUP_KEYS: Record<string, string[]> = {
   neck: ['sternocleidomastoid'],
 }
 
+/** Mbajtjet statike të bibliotekës (V211): maten me sekonda, jo me përsëritje. */
+export const HELD_LIBRARY_IDS: ReadonlySet<string> = new Set([
+  'Plank',
+  'Side_Bridge',
+  'Isometric_Chest_Squeezes',
+  'Isometric_Neck_Exercise_-_Front_And_Back',
+  'Isometric_Neck_Exercise_-_Sides',
+])
+
+/** Si regjistrohet një ushtrim i bibliotekës. */
+export function libraryTracking(exercise: Pick<LibraryExercise, 'equipment'> & { id?: string }): Tracking {
+  if (exercise.id && HELD_LIBRARY_IDS.has(exercise.id)) return 'timed'
+  return exercise.equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps'
+}
+
 /** Çelësat e muskujve në model për grupet e free-exercise-db (Shtojca D). */
 export function muscleKeys(groups: string[]): string[] {
   return [...new Set(groups.flatMap((group) => GROUP_KEYS[group] ?? []))]
-}
-
-/** Kërkimi sipas emrit: çdo fjalë e kërkesës duhet të jetë në emër; fillimi i emrit del i pari. */
-export function searchLibrary(library: LibraryExercise[], query: string): LibraryExercise[] {
-  const text = query.trim().toLowerCase()
-  const words = text.split(/\s+/).filter(Boolean)
-  const found = library.filter((exercise) => words.every((word) => exercise.name.toLowerCase().includes(word)))
-  const starts = (exercise: LibraryExercise) => (exercise.name.toLowerCase().startsWith(text) ? 0 : 1)
-  return found.sort((a, b) => starts(a) - starts(b))
 }

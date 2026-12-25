@@ -1,4 +1,4 @@
-import { loadLibrary, muscleKeys, searchLibrary } from './library'
+import { loadLibrary, muscleKeys } from './library'
 
 describe('biblioteka e ushtrimeve', () => {
   it('ngarkon ushtrimet e forcës nga free-exercise-db', async () => {
@@ -41,14 +41,4 @@ describe('biblioteka e ushtrimeve', () => {
     ])
   })
 
-  it('kërkimi gjen me çdo fjalë, pa dallim shkronjash, dhe nxjerr përpara emrat që nisin me kërkesën', () => {
-    const library = [
-      { id: 'a', name: 'Incline Dumbbell Curl', equipment: 'dumbbell' as const, primary: [], secondary: [] },
-      { id: 'b', name: 'Dumbbell Curl', equipment: 'dumbbell' as const, primary: [], secondary: [] },
-      { id: 'c', name: 'Barbell Curl', equipment: 'barbell' as const, primary: [], secondary: [] },
-    ]
-    expect(searchLibrary(library, 'curl dumbbell').map((exercise) => exercise.id)).toEqual(['a', 'b'])
-    expect(searchLibrary(library, 'DUMBBELL').map((exercise) => exercise.id)).toEqual(['b', 'a'])
-    expect(searchLibrary(library, '  ').map((exercise) => exercise.id)).toEqual(['a', 'b', 'c'])
-  })
 })

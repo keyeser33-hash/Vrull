@@ -20,13 +20,10 @@ export function daysForTemplate(templateId: TemplateId, current: readonly number
   return fitDays(current, templateSummary(templateById(templateId)).days)
 }
 
-/**
- * Ditët që propozon fleta: ato të ruajtura kur numri i tyre i shkon programit; përndryshe të ruajturat (ose
- * të tanishmet) të përshtatura me `count` ditë.
- */
+/** Ditët që propozon fleta: ato të ruajtura siç ishin; pa kujtesë, të tanishmet të përshtatura me `count` ditë. */
 export function proposedDays(current: readonly number[], saved: readonly number[] | null, count: number): number[] {
-  if (saved?.length === count) return [...saved].sort((a, b) => a - b)
-  return fitDays(saved ?? current, Math.min(count, 7))
+  if (saved?.length) return [...saved].sort((a, b) => a - b)
+  return fitDays(current, Math.min(count, 7))
 }
 
 /**
@@ -52,7 +49,8 @@ export async function resumePoint(store: LocalStore, programId: string): Promise
 
 /**
  * E bën programin aktiv. `trainingDays`: ditët që zgjodhi përdoruesi ("Ndrysho ditët"); pa to, `proposedDays`.
- * Çdo ditë merr orën e ruajtur të programit, përndryshe të tanishmen e saj, përndryshe orën e ditës së parë.
+ * Ditët që ke tani mbajnë orën e tanishme (edhe kur u ndryshua ndërkohë); ditët që shtohen marrin orën e ruajtur të
+ * programit; përndryshe orën e ditës së parë. Programi aktiv, ditët dhe orët shkruhen me një shkrim të vetëm.
  */
 export async function startProgramme(store: LocalStore, programId: string, trainingDays?: number[]) {
   const row = await settingsRow(store)
@@ -66,14 +64,15 @@ export async function startProgramme(store: LocalStore, programId: string, train
   }
   const saved = await savedDays(store, programId)
   const count = (await store.where('program_days', 'program_id', programId)).length
-  await switchProgram(store, programId)
   const days = [...(trainingDays ?? (count ? proposedDays(current, saved?.days ?? null, count) : current))].sort((a, b) => a - b)
-  const settings = await settingsRow(store)
-  if (!settings) return
   const first = times[String(current[0])] ?? DEFAULT_PROFILE.trainingTime
-  const next = Object.fromEntries(days.map((day) => [String(day), [saved?.times[String(day)], times[String(day)]].find((time) => isTime(time ?? '')) ?? first]))
-  if (sameValue(days, settings.training_days) && sameValue(next, times)) return
-  await store.put('user_settings', { id: settings.id, training_days: days, training_times: next })
+  const timeOf = (day: number) => {
+    const kept = [saved?.times[String(day)], times[String(day)]]
+    return (current.includes(day) ? [times[String(day)]] : kept).find((time) => isTime(time ?? '')) ?? first
+  }
+  const next = Object.fromEntries(days.map((day) => [String(day), timeOf(day)]))
+  const unchanged = sameValue(days, row?.training_days) && sameValue(next, times)
+  await switchProgram(store, programId, unchanged ? {} : { training_days: days, training_times: next })
 }
 
 /** Krijon kopjen e shabllonit dhe e nis si çdo program. */

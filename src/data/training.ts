@@ -3,7 +3,7 @@ import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
 import { advanceOpen, blockWeekLabel, fitSlot, planSession, restart } from '@/program/engine'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
-import { type LibraryExercise, muscleKeys } from '@/program/library'
+import { HELD_LIBRARY_IDS, type LibraryExercise, libraryTracking, muscleKeys } from '@/program/library'
 import type { HistorySet, LastRun } from '@/program/loads'
 import type { WorkedSession } from '@/program/recovery'
 import { sessionVolume } from '@/progress/history'
@@ -354,55 +354,57 @@ const closing = new WeakMap<LocalStore, Promise<void>>()
 export function closeForgottenSessions(store: LocalStore): Promise<void> {
   const running = closing.get(store)
   if (running) return running
-  const work = (async () => {
-    const programId = (await settings(store))?.active_program_id as string | undefined
-    if (programId) await closeForgotten(store, programId)
-  })().finally(() => closing.delete(store))
+  const work = closeForgotten(store).finally(() => closing.delete(store))
   closing.set(store, work)
   return work
 }
 
+const isAt = (session: LocalRow, pointer: Pointer) =>
+  session.run === pointer.run && session.block_id === pointer.blockId && session.week === pointer.week && session.day_id === pointer.dayId
+
+/** Koha kur seanca e hapur mbaroi vërtet: seti i fundit; te një e kthyer nga kapërcimi (V210), ora e re e nisjes. */
+function endOf(session: LocalRow, lastSet: string) {
+  const started = session.started_at ? String(session.started_at) : null
+  return started && started > lastSet ? started : lastSet
+}
+
 /**
- * Seanca e harruar (V97a): e hapur ku seti i fundit është më i vjetër se 12 orë mbyllet vetë, "completed" me
- * `ended_at` = seti i fundit (jo tani, që kohëzgjatja të mos numërojë orët e harruara), dhe treguesi kalon përpara si
- * te `finishWorkout` kur seanca është ajo e treguesit. Një seancë pa sete nuk mbyllet: kapërcimi bëhet vetëm me dorë
+ * Seanca e hapur mbyllet si e bërë me `ended_at` = seti i fundit (jo tani, që kohëzgjatja të mos numërojë orët e
+ * harruara), dhe treguesi i programit të saj kalon përpara si te `finishWorkout` kur seanca është ajo e treguesit.
+ */
+async function closeAsDone(store: LocalStore, session: LocalRow, lastSet: string) {
+  const endedAt = endOf(session, lastSet)
+  await store.put('workout_sessions', { id: session.id, status: 'completed', ended_at: endedAt })
+  const loaded = await loadProgram(store, String(session.program_id))
+  if (loaded && !loaded.pointer.completed && isAt(session, loaded.pointer)) await moveForward(store, loaded, new Date(endedAt))
+  // Si te `finishWorkout`: përmbledhja e zemrës (V131) dhe Health Connect (V126) nuk duhet të humbin kur seanca mbyllet vetë.
+  trainingSaved({
+    kind: 'session',
+    sessionId: session.id,
+    dayId: session.day_id ? String(session.day_id) : null,
+    startedAt: session.started_at ? String(session.started_at) : null,
+    endedAt,
+  })
+}
+
+/**
+ * Seanca e harruar (V97a), e çdo programi (edhe ato që versionet e vjetra i linin hapur te programi i lënë): e hapur ku
+ * seti i fundit është më i vjetër se 12 orë mbyllet vetë. Një seancë pa sete nuk mbyllet: kapërcimi bëhet vetëm me dorë
  * (§4), dhe "Vazhdo stërvitjen" e rinis orën e saj (`startWorkout`). Niset nga Sot dhe nga widget-i (`closeForgottenSessions`),
  * jo nga leximet e programit, që "E bëra, po e shënoj" dhe sinkronizimi të mos e nisin në mes të punës së tyre.
  */
-async function closeForgotten(store: LocalStore, programId: string) {
+async function closeForgotten(store: LocalStore) {
   const now = store.now()
   const limit = FORGOTTEN_AFTER_HOURS * 3_600_000
-  const open = (await store.where('workout_sessions', 'program_id', programId))
+  const open = (await store.all('workout_sessions'))
     .filter((row) => row.status === 'in_progress')
     .sort((a, b) => String(a.started_at ?? a.created_at).localeCompare(String(b.started_at ?? b.created_at)))
-  if (open.length === 0) return
   const closed: AutoClosed[] = []
   for (const session of open) {
-    const lastSet = (await store.where('set_logs', 'session_id', session.id)).map((row) => String(row.logged_at)).sort().at(-1)
-    const started = session.started_at ? String(session.started_at) : null
-    if (!lastSet) continue
-    // Një seancë e kthyer nga kapërcimi (V210) ka orën e re të nisjes dhe sete të vjetra: harrohet nga ora e re.
-    const endedAt = started && started > lastSet ? started : lastSet
-    if (now.getTime() - new Date(endedAt).getTime() <= limit) continue
-    await store.put('workout_sessions', { id: session.id, status: 'completed', ended_at: endedAt })
-    const loaded = await loadProgram(store, programId)
-    const matches =
-      loaded &&
-      !loaded.pointer.completed &&
-      session.run === loaded.pointer.run &&
-      session.block_id === loaded.pointer.blockId &&
-      session.week === loaded.pointer.week &&
-      session.day_id === loaded.pointer.dayId
-    if (loaded && matches) await moveForward(store, loaded, new Date(endedAt))
+    const lastSet = await lastSetAt(store, session.id)
+    if (!lastSet || now.getTime() - new Date(endOf(session, lastSet)).getTime() <= limit) continue
+    await closeAsDone(store, session, lastSet)
     closed.push({ id: session.id, date: String(session.date).slice(0, 10) })
-    // Si te `finishWorkout`: përmbledhja e zemrës (V131) dhe Health Connect (V126) nuk duhet të humbin kur seanca mbyllet vetë.
-    trainingSaved({
-      kind: 'session',
-      sessionId: session.id,
-      dayId: session.day_id ? String(session.day_id) : null,
-      startedAt: started,
-      endedAt,
-    })
   }
   if (closed.length > 0) {
     const seen = ((await store.readDevice(AUTO_CLOSED_KEY)) as AutoClosed[] | undefined) ?? []
@@ -888,12 +890,56 @@ export async function ensureProgramState(store: LocalStore, programId: string) {
   await store.put('program_state', { program_id: programId, run: 1, block_id: block?.id ?? null, week: 1, day_id: day?.id ?? null })
 }
 
-/** Programi aktiv ndërrohet; secili mban historinë dhe treguesin e vet. */
-export async function switchProgram(store: LocalStore, programId: string) {
-  const row = await settings(store)
+/** Seancat e hapura që mbyll ndërrimi te `programId` (null: një program i ri). */
+async function leftOpen(store: LocalStore, programId: string | null) {
+  const open = (await store.all('workout_sessions')).filter((row) => row.status === 'in_progress' && row.program_id !== programId)
+  return Promise.all(open.map(async (session) => ({ session, sets: await store.where('set_logs', 'session_id', session.id) })))
+}
+
+/**
+ * Për fletën "Ndërro programin?": sa sete ka seanca e hapur që do të mbyllet, dhe te cila javë ndalon programi aktiv pasi
+ * ajo të mbyllet; null pa seancë të hapur.
+ */
+export async function openBeforeSwitch(store: LocalStore, programId: string | null) {
+  const left = await leftOpen(store, programId)
+  if (left.length === 0) return null
+  const sets = left.reduce((total, entry) => total + entry.sets.length, 0)
+  const loaded = await activeProgram(store)
+  const atPointer = loaded && left.some((entry) => entry.sets.length > 0 && entry.session.program_id === loaded.row.id && isAt(entry.session, loaded.pointer))
+  if (!loaded || !atPointer) return { sets }
+  const next = advanceOpen(loaded.engine, loaded.pointer, () => false)
+  const block = loaded.engine.blocks.find((candidate) => candidate.id === next.blockId)!
+  return { sets, stops: next.completed ? null : { blockName: block.name, blockWeeks: block.weeks, week: next.week, run: next.run } }
+}
+
+/**
+ * Programi aktiv ndërrohet; secili mban historinë dhe treguesin e vet. Seanca e hapur e programit të lënë nuk hapet dot më:
+ * me sete mbyllet si e bërë në orën e setit të fundit, pa sete hiqet. `values`: çka tjetër ndryshon bashkë me programin,
+ * në të njëjtin shkrim (ditët e stërvitjes).
+ */
+export async function switchProgram(store: LocalStore, programId: string, values: { training_days?: number[]; training_times?: Record<string, string> } = {}) {
   await ensureProgramState(store, programId)
-  await store.put('user_settings', { id: row?.id, active_program_id: programId })
+  const closed: LocalRow[] = []
+  for (const { session, sets } of await leftOpen(store, programId)) {
+    if (sets.length === 0) await store.remove('workout_sessions', session.id)
+    else closed.push(session)
+  }
+  for (const session of closed) await closeAsDone(store, session, (await lastSetAt(store, session.id))!)
+  const row = await settings(store)
+  await store.put('user_settings', { id: row?.id, active_program_id: programId, ...values })
   await markProgrammeStart(store, programId, localDate(store.now()))
+}
+
+/**
+ * Një mbajtje statike e ruajtur me përsëritje (versionet e vjetra) kalon te koha (V211). Setet mbeten siç u regjistruan.
+ */
+export async function holdByTime(store: LocalStore, exercise: LocalRow) {
+  if (exercise.tracking === 'bodyweight_reps') await store.put('exercises', { id: exercise.id, tracking: 'timed' })
+}
+
+/** Në hapje: Plank dhe mbajtjet e tjera të bibliotekës që u shtuan me përsëritje. */
+export async function upgradeHeldExercises(store: LocalStore) {
+  for (const row of await store.all('exercises')) if (HELD_LIBRARY_IDS.has(String(row.library_id))) await holdByTime(store, row)
 }
 
 /**
@@ -901,16 +947,20 @@ export async function switchProgram(store: LocalStore, programId: string) {
  * ushtrim me të njëjtin emër (p.sh. nga Shortcut to Size) ripërdoret, që historia të mbetet bashkë.
  */
 export async function exerciseFromLibrary(store: LocalStore, library: LibraryExercise) {
-  if (library.exerciseId && (await store.get('exercises', library.exerciseId))) return library.exerciseId
-  const [existing] = await store.where('exercises', 'library_id', library.id)
-  if (existing) return existing.id
-  const sameName = (await store.all('exercises')).find((row) => String(row.name).toLowerCase() === library.name.toLowerCase())
-  if (sameName) return sameName.id
+  const own = library.exerciseId ? await store.get('exercises', library.exerciseId) : undefined
+  const existing =
+    own ??
+    (await store.where('exercises', 'library_id', library.id))[0] ??
+    (await store.all('exercises')).find((row) => String(row.name).toLowerCase() === library.name.toLowerCase())
+  if (existing) {
+    if (libraryTracking(library) === 'timed') await holdByTime(store, existing)
+    return existing.id
+  }
   const row = await store.put('exercises', {
     library_id: library.id,
     name: library.name,
     equipment: library.equipment,
-    tracking: library.equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps',
+    tracking: libraryTracking(library),
     primary_muscles: muscleKeys(library.primary),
     secondary_muscles: muscleKeys(library.secondary).filter((key) => !muscleKeys(library.primary).includes(key)),
   })
@@ -1241,11 +1291,10 @@ export async function sessionSummary(store: LocalStore, sessionId: string, optio
   }
 }
 
-/** Seanca e hapur për rripin mbi tab-bar-in (V148): më e fundit e nisur, me emrin e ditës; null kur nuk ka asnjë. */
+/** Seanca e hapur për rripin mbi tab-bar-in (V148): ajo që hap `/seanca`, me emrin e ditës; null kur nuk ka asnjë. */
 export async function openSessionStrip(store: LocalStore): Promise<{ id: string; startedAt: string | null; dayName: string | null } | null> {
-  const open = (await store.all('workout_sessions'))
-    .filter((row) => row.status === 'in_progress')
-    .sort((a, b) => String(b.started_at ?? b.created_at).localeCompare(String(a.started_at ?? a.created_at)))[0]
+  const loaded = await activePointer(store)
+  const open = loaded ? await openSession(store, loaded.row.id, loaded.pointer) : undefined
   if (!open) return null
   const day = open.day_id ? await store.get('program_days', String(open.day_id)) : undefined
   return { id: open.id, startedAt: open.started_at ? String(open.started_at) : null, dayName: day?.name ? String(day.name) : null }

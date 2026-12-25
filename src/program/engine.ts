@@ -43,6 +43,8 @@ function targetFor(prescription: Prescription | undefined, week: number): Target
 /** Synimi i një ushtrimi me kohë kur programi s'ka asnjë recetë me sekonda (V211). */
 export const HOLD_SECONDS = 30
 const FREE_REPS: Target = { kind: 'reps', min: 8, max: 12, beyond: false }
+/** Receta me përsëritje kur sloti s'ka asnjë të tillë: ajo e ushtrimit të ri te ndërtuesi. */
+const FREE_RECIPE: Prescription = { type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 } }
 
 /**
  * Synimi që i përgjigjet mënyrës së ushtrimit (V211): një ushtrim me kohë ka gjithnjë sekonda, të tjerët kurrë.
@@ -69,7 +71,13 @@ const hadTimed = (program: Program, slot: { id: string; exerciseId: string }) =>
  * kohë. Me kohë: java e fundit para kësaj në të njëjtin bllok, pastaj blloqet e mëparshme, pastaj të tjerat.
  */
 function recipeFor(program: Program, slotId: string, pointer: Pointer, timed: boolean): Prescription | undefined {
-  const rows = program.overrides.filter((row) => row.slotId === slotId && row.prescription && (row.prescription.type === 'timed') === timed)
+  const rows = program.overrides.flatMap((row) => {
+    if (row.slotId !== slotId || !row.prescription) return []
+    if ((row.prescription.type === 'timed') === timed) return [row]
+    // Sekondat e ruajtura te një rresht që u bë me përsëritje.
+    const kept = timed && row.prescription.type === 'rir' ? row.prescription.holdSeconds : undefined
+    return kept ? [{ ...row, prescription: { type: 'timed', seconds: kept } as Prescription }] : []
+  })
   if (!timed) return resolve(rows, slotId, pointer, 'prescription') ?? undefined
   const position = new Map(program.blocks.map((block) => [block.id, block.position]))
   const here = position.get(pointer.blockId) ?? 0
@@ -89,6 +97,52 @@ function recipeFor(program: Program, slotId: string, pointer: Pointer, timed: bo
     })
     .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
   return near[0]?.row.prescription ?? undefined
+}
+
+/**
+ * Receta e slotit në këtë vend, sipas ushtrimit që del aty (V211): rregulli i vetëm i motorit, i editorit, i ditës dhe
+ * i faqes së programit. `prescription`: ajo e nivelit. Një ushtrim me kohë ka gjithnjë sekonda; një ushtrim me
+ * përsëritje nuk merr sekondat e një ushtrimi me kohë të slotit. Një recetë "Kohë" e zgjedhur vetë për një ushtrim
+ * tjetër mbetet.
+ */
+export function fitPrescription(
+  program: Program,
+  slot: { id: string; exerciseId: string },
+  exerciseId: string,
+  pointer: Pointer,
+  prescription: Prescription | undefined,
+): Prescription | undefined {
+  const tracking = program.exercises[exerciseId]?.tracking
+  if (tracking === undefined) return prescription
+  const timed = tracking === 'timed'
+  const wrong = timed ? prescription?.type !== 'timed' : prescription?.type === 'timed' && hadTimed(program, slot)
+  if (!wrong) return prescription
+  return recipeFor(program, slot.id, pointer, timed) ?? (timed ? { type: 'timed', seconds: HOLD_SECONDS } : FREE_RECIPE)
+}
+
+/**
+ * Sekondat që dalin vërtet për ushtrimin me kohë në javët e nivelit (bllok, javë, ose gjithë programi): nga më e
+ * pakta te më e shumta; null kur ushtrimi nuk del në asnjë javë me sekonda.
+ */
+export function heldRange(
+  program: Program,
+  slotId: string,
+  exerciseId: string,
+  scope: { blockId: string | null; week: number | null },
+): { min: number; max: number } | null {
+  const slot = program.slots.find((candidate) => candidate.id === slotId)
+  if (!slot) return null
+  const seconds = program.blocks
+    .filter((block) => scope.blockId === null || block.id === scope.blockId)
+    .flatMap((block) =>
+      Array.from({ length: block.weeks }, (_, index) => index + 1)
+        .filter((week) => scope.week === null || week === scope.week)
+        .flatMap((week) => {
+          const planned = planSession(program, { run: 1, blockId: block.id, week, dayId: slot.dayId, completed: false }).slots.find((entry) => entry.slotId === slotId)
+          return planned?.exerciseId === exerciseId && planned.target.kind === 'timed' ? [planned.target.seconds] : []
+        }),
+    )
+  return seconds.length ? { min: Math.min(...seconds), max: Math.max(...seconds) } : null
 }
 
 /**
@@ -123,15 +177,7 @@ export function planSession(program: Program, pointer: Pointer): SessionPlan {
       const field = <K extends keyof SlotOverride>(name: K) => resolve(program.overrides, slot.id, pointer, name)
       const prescription = field('prescription')
       const exerciseId = field('exerciseId') ?? slot.exerciseId
-      const tracking = program.exercises[exerciseId]?.tracking
-      let target = targetFor(prescription, pointer.week)
-      // Receta e gabuar për ushtrimin (V211): një ushtrim me kohë pa sekonda, ose sekondat e një ushtrimi me kohë
-      // të slotit te ai që ia zuri vendin. Një recetë "Kohë" e zgjedhur vetë për një ushtrim tjetër mbetet.
-      const wrong = tracking === 'timed' ? target.kind !== 'timed' : tracking !== undefined && target.kind === 'timed' && hadTimed(program, slot)
-      if (wrong) {
-        const other = recipeFor(program, slot.id, pointer, tracking === 'timed')
-        target = fitTarget(target, tracking, other && targetFor(other, pointer.week))
-      }
+      const target = targetFor(fitPrescription(program, slot, exerciseId, pointer, prescription), pointer.week)
       // Rregulli i slotit në nivelin më të saktë; pa të, ai i gjithë programit (V2-E1-10).
       const progression = field('progression') ?? program.progression ?? undefined
       return {

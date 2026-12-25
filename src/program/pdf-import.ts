@@ -1,5 +1,5 @@
 import type { Draft, Target } from '../../supabase/functions/program-import/shared'
-import type { LibraryExercise } from './library'
+import { HELD_LIBRARY_IDS, type LibraryExercise } from './library'
 import type { Equipment, Prescription, Program, RepRange, SlotOverride, Technique, Tracking } from './types'
 
 // Importi i programit nga PDF me AI (V2-E1-11; bordi "Importo nga PDF"), pa UI dhe pa bazë. Drafti vjen
@@ -165,7 +165,9 @@ export interface ImportedProgram {
 function exerciseInfo(choice: Choice, timed: boolean): Omit<ImportedExercise, 'choice'> {
   if (choice.kind === 'own') return { name: choice.name, tracking: choice.tracking, equipment: choice.equipment }
   const equipment = choice.kind === 'library' ? choice.exercise.equipment : choice.equipment
-  const tracking: Tracking = timed ? 'timed' : equipment === 'bodyweight' || equipment === 'band' ? 'bodyweight_reps' : 'weight_reps'
+  // Plank dhe mbajtjet e tjera të bibliotekës maten me kohë edhe kur PDF-ja u jep përsëritje (V211).
+  const held = choice.kind === 'library' && HELD_LIBRARY_IDS.has(choice.exercise.id)
+  const tracking: Tracking = timed || held ? 'timed' : equipment === 'bodyweight' || equipment === 'band' ? 'bodyweight_reps' : 'weight_reps'
   return { name: choiceName(choice), tracking, equipment }
 }
 

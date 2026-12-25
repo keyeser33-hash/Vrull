@@ -1,4 +1,5 @@
 import { en as domainEn, sq as domainSq } from '@/i18n/areas/domain'
+import { en as programmeEn, sq as programmeSq } from '@/i18n/areas/programme'
 import { GROUP_KEYS, type LibraryExercise, muscleKeys } from './library'
 import { MUSCLE_GROUPS } from './muscles'
 import type { Equipment } from './types'
@@ -129,10 +130,29 @@ const fold = (text: string) =>
 /** Shkurtimet e palestrës (V216); fjala e shkurtër nuk kërkohet vetë ("rdl" nuk është "hurdle"). */
 const SHORTCUTS: Record<string, string[]> = {
   rdl: ['romanian deadlift'],
-  ohp: ['overhead press', 'shoulder press', 'military press'],
+  // Dy emrat e saktë dalin si "emri i saktë", pra në krye.
+  ohp: ['barbell shoulder press', 'standing military press', 'overhead press', 'shoulder press', 'military press'],
   bb: ['barbell'],
   db: ['dumbbell'],
 }
+
+/** Trajtat e tjera të emrave të zonave, përveç emrit te filtri ("Këmbët"): kërkimi i gjen edhe me to. */
+const AREA_FORMS: Record<LibraryArea, string> = {
+  chest: 'gjoks gjoksi',
+  back: 'shpine shpina',
+  shoulders: 'shpatulla',
+  legs: 'kembe kemba',
+  arms: 'krahe krahu',
+  abs: 'bark core',
+}
+
+/** Zonat e muskujve kryesorë, me emrat e tyre në të dyja gjuhët. */
+const areaWords = (groups: string[]) =>
+  LIBRARY_AREAS.filter((area) => groups.some((group) => (area.groups as readonly string[]).includes(group))).flatMap((area) => [
+    fold(programmeSq[`programme.area.${area.id}`]),
+    fold(programmeEn[`programme.area.${area.id}`]),
+    AREA_FORMS[area.id],
+  ])
 
 const indexed = new WeakMap<CatalogItem, { names: string[]; text: string }>()
 
@@ -141,8 +161,9 @@ function searchable(item: CatalogItem) {
   let entry = indexed.get(item)
   if (!entry) {
     const names = [item.name, item.alias].filter((name): name is string => name !== null).map(fold)
-    const muscles = groupsOf(item.primary).flatMap((group) => [domainSq[`muscle.${group}` as 'muscle.gjoksi'], domainEn[`muscle.${group}` as 'muscle.gjoksi']])
-    entry = { names, text: [...names, ...muscles.map((muscle) => fold(String(muscle)))].join(' | ') }
+    const groups = groupsOf(item.primary)
+    const muscles = groups.flatMap((group) => [domainSq[`muscle.${group}` as 'muscle.gjoksi'], domainEn[`muscle.${group}` as 'muscle.gjoksi']])
+    entry = { names, text: [...names, ...muscles.map((muscle) => fold(String(muscle))), ...areaWords(groups)].join(' | ') }
     indexed.set(item, entry)
   }
   return entry

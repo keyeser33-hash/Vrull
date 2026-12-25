@@ -83,10 +83,10 @@ describe('ndërrimi i programit ruan ditët e tua (V215)', () => {
     expect(await savedDays(store, three)).toMatchObject({ days: [1, 2, 4] })
   })
 
-  it('pa kujtesë ditët përshtaten; me numër tjetër të ruajtur, propozohet numri i programit', () => {
+  it('pa kujtesë ditët përshtaten; të ruajturat kthehen siç ishin, edhe me numër tjetër', () => {
     expect(proposedDays([1, 2, 4], null, 4)).toEqual([1, 2, 4, 5])
     expect(proposedDays([1, 3, 5], [2, 3, 6, 7], 4)).toEqual([2, 3, 6, 7])
-    expect(proposedDays([1, 3, 5], [2, 4, 6], 4)).toEqual([1, 2, 4, 6])
+    expect(proposedDays([1, 3, 5], [2, 4, 6], 4)).toEqual([2, 4, 6])
   })
 
   it('"Vazhdo nga" vetëm kur programi ishte nisur dhe s\'ka mbaruar', async () => {

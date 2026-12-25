@@ -3,6 +3,7 @@ import { type LibraryExercise, muscleKeys } from '@/program/library'
 import { type Choice, choiceKey, type ImportedProgram, type OwnExercise } from '@/program/pdf-import'
 import type { Equipment, Tracking } from '@/program/types'
 import { insertProgramParts } from './program-editor'
+import { holdByTime } from './training'
 import type { LocalStore } from './store'
 
 // Importi nga PDF (V2-E1-11) te baza lokale: ushtrimet që njeh app-i për AI-në, përgjigjet e funksionit
@@ -97,6 +98,7 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
       (choice.kind === 'library' ? rows.find((row) => row.library_id === choice.exercise.id) : undefined) ??
       rows.find((row) => String(row.name).toLowerCase() === name.toLowerCase())
     if (existing) {
+      if (tracking === 'timed') await holdByTime(store, existing)
       id = existing.id
     } else if (choice.kind === 'library') {
       const primary = muscleKeys(choice.exercise.primary)
