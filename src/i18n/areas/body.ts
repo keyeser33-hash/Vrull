@@ -301,6 +301,10 @@ export const sq = {
   'measure.model': 'Trupi 3D sipas matjeve',
   'measure.modelText': 'Pas ruajtjes merr perimetrat e reja. Krahasimi me Javën 0 përditësohet.',
   'measure.save': 'Ruaj matjen',
+  'measure.delete': 'Fshi matjen',
+  'measure.deleteText': 'Fshihen pesha dhe perimetrat e kësaj date: {date}. Fotot mbeten.',
+  'measure.deleteYes': 'Po, fshi matjen',
+  'measure.deleteDone': 'Matja u fshi',
   'measure.atLeastOne': 'Shkruaj të paktën një matje.',
   'measure.range': '{name} duhet të jetë nga {min} deri në {max} {unit}.',
 } as const satisfies Messages
@@ -591,6 +595,10 @@ export const en: TranslationOf<typeof sq> = {
   'measure.model': '3D body by measurements',
   'measure.modelText': 'After saving it takes on the new measurements. The comparison with Week 0 updates.',
   'measure.save': 'Save measurement',
+  'measure.delete': 'Delete measurement',
+  'measure.deleteText': 'The weight and tape measurements for {date} will be deleted. Photos stay.',
+  'measure.deleteYes': 'Yes, delete the measurement',
+  'measure.deleteDone': 'Measurement deleted',
   'measure.atLeastOne': 'Enter at least one measurement.',
   'measure.range': '{name} must be between {min} and {max} {unit}.',
 }

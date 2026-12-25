@@ -891,6 +891,21 @@ function passedWithoutRecord({ engine, pointer }: LoadedProgram, sessions: reado
   return (position.get(at.blockId) ?? -Infinity) >= started
 }
 
+/**
+ * Pasi fshihet kjo stërvitje e bërë (V222), vendi i saj mbetet para treguesit pa seancë dhe Programi e kthen me
+ * "Ktheje". False për programin jo aktiv, për një xhiro të vjetër, kur vendi është bërë edhe një herë dhe kur treguesi
+ * s'e ka kaluar.
+ */
+export async function reopensAfterDelete(store: LocalStore, sessionId: string): Promise<boolean> {
+  const loaded = await activeProgram(store)
+  const session = await store.get('workout_sessions', sessionId)
+  if (!loaded || !session || session.program_id !== loaded.row.id || Number(session.run ?? 1) !== loaded.pointer.run) return false
+  const at = placeOf(session)
+  if (!loaded.engine.blocks.some((block) => block.id === at.blockId && at.week <= block.weeks) || !loaded.engine.days.some((day) => day.id === at.dayId)) return false
+  const others = (await store.where('workout_sessions', 'program_id', loaded.row.id)).filter((row) => row.id !== sessionId && Number(row.run ?? 1) === loaded.pointer.run)
+  return passedWithoutRecord(loaded, others, at)
+}
+
 async function restore(store: LocalStore, target: string | WorkoutPlace): Promise<boolean> {
   const loaded = await activeProgram(store)
   if (!loaded) return false

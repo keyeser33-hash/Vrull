@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { language } from '@/i18n/language'
 import { background } from '@/lib/background'
+import { undoNotice } from '@/lib/undo-notice'
 import { appRoutes as routes } from '@/router'
 
 // Korniza e Vrullit (V2-E1-05): pesë tab-et, butoni i profilit te kreu, pa tab-bar te cilësimet dhe
@@ -33,6 +34,13 @@ describe('korniza', () => {
     renderAt('/')
     const labels = within(nav()!).getAllByRole('link').map((link) => link.textContent)
     expect(labels).toEqual(['Sot', 'Programi', 'Ushqimi', 'Progresi', 'Miqtë'])
+  })
+
+  it('njoftimi me "Zhbëj" pas një fshirjeje del mbi kornizë (V222)', () => {
+    renderAt('/')
+    act(() => undoNotice.show('Matja u fshi', async () => {}))
+    expect(screen.getByRole('button', { name: 'Zhbëj' }).closest('[role="status"]')).toHaveTextContent('Matja u fshi')
+    act(() => undoNotice.clear())
   })
 
   it('në anglisht ndërrohen menjëherë, me termat e SPEC §0.3a', () => {

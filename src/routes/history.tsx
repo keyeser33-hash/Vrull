@@ -3,6 +3,7 @@ import { formatWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
 import { BackHeader } from '@/components/layout/page'
+import { type DeleteChoice, DeleteSheet } from '@/components/layout/delete-confirm'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { Button } from '@/components/ui/button'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
@@ -18,6 +19,8 @@ import {
   type PastSession,
   pastSession,
   type PastSet,
+  deleteSession,
+  deleteSet,
 } from '@/data/history'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
@@ -43,6 +46,7 @@ import {
 } from './history-format'
 import { muscleName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
+import { undoNotice } from '@/lib/undo-notice'
 import { cardioLine } from './cardio-format'
 import type { CardioEntry } from '@/data/cardio'
 import { HeartSummaryLine } from '@/watch/heart-line'
@@ -369,14 +373,43 @@ function PastSessionView({ session }: { session: PastSession }) {
 
   const openSet = openSetId ? session.exercises.flatMap((exercise) => exercise.sets.map((set) => ({ exercise, set }))).find((entry) => entry.set.id === openSetId) : undefined
   // Mënyra e ndryshimit dhe fleta hyjnë në histori, që butoni mbrapa i Android-it t'i mbyllë një nga një;
-  // "Mbaro" dhe "Mbyll" kthehen mbrapa, përveç kur faqja u hap drejt me parametrin.
+  // "Mbaro" dhe "Mbyll" kthehen mbrapa, përveç kur faqja u hap drejt me parametrin. `depth` numëron ato hyrje, që pas
+  // "Fshi stërvitjen" të kthehesh nga erdhe.
+  const entry = location.state as { depth?: number; direct?: boolean } | null
+  const depth = entry?.depth ?? 0
+  const direct = entry?.direct ?? location.key === 'default'
+  const child = { state: { depth: depth + 1, direct } }
   const closeSheet = () => (location.key === 'default' ? setParams({ ndrysho: '1' }, { replace: true }) : navigate(-1))
   const toggleEditing = () => {
-    if (!editing) setParams({ ndrysho: '1' })
+    if (!editing) setParams({ ndrysho: '1' }, child)
     else if (location.key === 'default') setParams({}, { replace: true })
     else navigate(-1)
   }
-  const pick = (set: PastSet) => setParams({ ndrysho: '1', seti: set.id })
+  const pick = (set: PastSet) => setParams({ ndrysho: '1', seti: set.id }, child)
+
+  // "Fshi stërvitjen" (V222): çfarë thotë pyetja dhe çfarë ndodh pas saj.
+  const deleteLines = [t('history.delete.sets', { count: session.workSets }), ...(session.reopens ? [t('history.delete.reopens')] : [])]
+  const removeSession = async () => {
+    const undo = await deleteSession(store, session.id)
+    undoNotice.show(t('history.delete.sessionDone'), undo)
+    if (direct) navigate('/progresi/historiku', { replace: true })
+    else navigate(-(depth + 1))
+  }
+  const onlySet = session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0) === 1
+  const deleteChoice = (set: PastSet): DeleteChoice | undefined => {
+    if (!session.completed) return undefined
+    if (onlySet) return { label: t('history.delete.session'), lines: deleteLines, confirm: t('history.delete.sessionYes'), onConfirm: removeSession }
+    return {
+      label: t('history.delete.set'),
+      lines: [t('history.delete.setText', { n: set.setNumber })],
+      confirm: t('history.delete.setYes'),
+      onConfirm: async () => {
+        const undo = await deleteSet(store, set.id)
+        undoNotice.show(t('history.delete.setDone'), undo)
+        closeSheet()
+      },
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -444,7 +477,23 @@ function PastSessionView({ session }: { session: PastSession }) {
           step={weightStep(openSet.exercise.equipment, weightUnit, session.weightSteps)}
           showRir={openSet.set.rir !== null || (openSet.exercise.target?.kind === 'reps' && openSet.exercise.target.rir !== undefined)}
           history={session.history}
+          remove={deleteChoice(openSet.set)}
           onClose={closeSheet}
+        />
+      ) : null}
+
+      {session.completed && !editing ? (
+        <Button variant="ghost" size="lg" className="mt-4 w-full text-danger" onClick={() => setParams({ fshi: '1' }, child)}>
+          {t('history.delete.session')}
+        </Button>
+      ) : null}
+      {params.get('fshi') === '1' && session.completed ? (
+        <DeleteSheet
+          title={t('history.delete.session')}
+          lines={deleteLines}
+          confirm={t('history.delete.sessionYes')}
+          onConfirm={removeSession}
+          onClose={() => (location.key === 'default' ? setParams({}, { replace: true }) : navigate(-1))}
         />
       ) : null}
     </div>
