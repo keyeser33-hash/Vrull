@@ -2,6 +2,7 @@ import type { LocalDatabase, WeatherDay } from './db'
 import { nextTimestamp, sameValue, trackChanges } from './field-merge'
 import { naturalRowId } from './natural-keys'
 import { tablePulledKey } from './sync'
+import { tableCache } from './table-cache'
 import { type LocalRow, PENDING, type TableName } from './tables'
 
 // Çdo veprim i app-it shkruan këtu, në telefon, dhe përfundon menjëherë. Sinkronizimi
@@ -123,6 +124,7 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
   const clock = options.now ?? (() => new Date())
   const now = () => clock().toISOString()
   const uuid = options.uuid ?? (() => crypto.randomUUID())
+  const cache = tableCache(db)
   const listeners = new Set<(table: StoreChange) => void>()
   const notify = (table: StoreChange) => listeners.forEach((listener) => listener(table))
 
@@ -225,15 +227,11 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     },
 
     async all(table) {
-      return db[table].filter((row) => row.deleted_at === null).toArray()
+      return cache.all(table)
     },
 
     async where(table, index, value) {
-      return db[table]
-        .where(index)
-        .equals(value as never)
-        .filter((row) => row.deleted_at === null)
-        .toArray()
+      return cache.where(table, index, value)
     },
 
     now: () => clock(),
@@ -249,7 +247,7 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     },
 
     async weatherDay(date) {
-      return db._weather_days.get(date)
+      return cache.weather(date)
     },
 
     async saveWeatherDay(row) {

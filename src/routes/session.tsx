@@ -328,7 +328,8 @@ function ActiveSession({
   // "Ndrysho setin": prekja e një seti të ruajtur të çdo ushtrimi te tabela; fleta e historikut.
   const editId = params.get('seti')
   const edited = editId ? sets.find((set) => set.id === editId && editable(set)) : undefined
-  const openEdit = (set: SetRecord) => setParams({ seti: set.id })
+  // "Kontrollo setet" mbetet nën fletë: pa të, ekrani poshtë kalonte te seti dhe kthehej me mbylljen.
+  const openEdit = (set: SetRecord) => setParams(params.has('kontrollo') ? { kontrollo: '1', seti: set.id } : { seti: set.id })
 
   /**
    * "Ruaj setin" (§6, §0.3c): seti del menjëherë te tabela me "Zhbëj", pushimi nis, rekordi del te

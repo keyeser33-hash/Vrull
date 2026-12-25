@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { installTableCache } from './table-cache'
 import { INDEXES, type LocalRow, TABLES, type TableName } from './tables'
 
 // Gjendja e sinkronizimit dhe të dhëna të vogla të app-it (kursorët, përdoruesi aktiv).
@@ -174,5 +175,6 @@ export function createDatabase(name = 'training-hub'): LocalDatabase {
   db.version(19).stores({ _session_hr: 'sessionId' })
   // Versioni 20: përditësimet e Listës nga Admini dhe fotot e pjatave (V134, V136), "Muzika ime" (V137); vetëm në telefon.
   db.version(20).stores({ _catalog_updates: 'id', _catalog_photos: 'path, foodId', _music_tracks: 'uri, order' })
+  installTableCache(db)
   return db
 }

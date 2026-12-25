@@ -63,7 +63,10 @@ export function WorkoutAfterPage() {
   return <AfterForm view={view} />
 }
 
-function AfterForm({ view }: { view: WorkoutAfter }) {
+function AfterForm({ view: opened }: { view: WorkoutAfter }) {
+  // Fletorja mbetet ajo e stërvitjes që u hap: ruajtja e çon programin te stërvitja tjetër para se të hapet mbyllja, dhe ushtrimet e
+  // saj nuk kanë rreshta këtu.
+  const [view] = useState(opened)
   const { t, fmt } = useI18n()
   const unit = useWeightUnit()
   const navigate = useNavigate()

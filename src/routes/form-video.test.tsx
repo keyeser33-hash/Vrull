@@ -192,7 +192,7 @@ describe('videot e formës (V2-E1-13)', () => {
     })
     expect(await data.db._video_files.get(row.id)).toMatchObject({ uploaded: 0, removed: 0 })
     // Kamera fiket kur mbyllet ekrani; seanca mbetet aty ku ishte.
-    expect(camera.current?.close).toHaveBeenCalled()
+    await waitFor(() => expect(camera.current?.close).toHaveBeenCalled())
     expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument()
 
     // Përsëri te i njëjti set: videoja e ruajtur është "Sot"; një regjistrim i ri do ta zëvendësonte.

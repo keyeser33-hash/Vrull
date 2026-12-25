@@ -302,7 +302,7 @@ describe('cilësimet', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
     await vi.waitFor(async () => expect(await readProfile(data.store)).toMatchObject({ trainingTime: '18:15', wakeTime: '06:45', sleepTime: '23:00' }))
     expect(await screen.findByRole('button', { name: /^Oraret, 18:15 · zgjimi 06:45/ })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('pesha ruhet si matja e sotme; një peshë e pavlefshme nuk ruhet dhe e thotë', async () => {

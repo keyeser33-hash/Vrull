@@ -29,7 +29,7 @@ import type { ExplainRemote } from './exercise-explain'
 import { type AdminRemote, adminResultFrom } from './ai-admin'
 import { createCatalogAdmin, createSupabaseCatalogAdminRemote } from './catalog-admin'
 import { createSync } from './sync'
-import { PENDING, REJECTED, TABLES } from './tables'
+import { PENDING, REJECTED, TABLES, type TableName } from './tables'
 import { currentI18n, language } from '@/i18n'
 import { planReminders, staleKeys } from '@/reminders/plan'
 import { profilePhone } from '@/lib/profile-phone'
@@ -63,6 +63,7 @@ import { healthPlugin } from '@/health/native'
 import { writeTrainingToHealth } from '@/health/training-writer'
 import { onTrainingSaved } from './training-saved'
 import { pullCatalogUpdates, type CatalogUpdatesRemote } from './catalog-updates'
+import { tableCache } from './table-cache'
 import { catalogCursorFilter } from '@/catalog/cursor'
 import { catalogFiles, catalogMeta } from '@/catalog/files'
 import { notifyCatalogUpdated } from '@/catalog/updated'
@@ -76,6 +77,27 @@ import { notifySessionHr, registerSessionHr, saveSessionHeart } from '@/watch/st
 const events = new EventTarget()
 
 export const db = createDatabase()
+
+// Tabelat që i duhen Sot, me ato të programit përpara: nisin të lexohen bashkë sapo dihet që app-i hapet (V195), jo njëra pas
+// tjetrës sipas radhës së ekranit. Para kësaj do ta vononin vetë kornizën.
+const FIRST_SCREEN = [
+  'programs',
+  'program_blocks',
+  'program_days',
+  'program_slots',
+  'slot_prescriptions',
+  'program_state',
+  'exercises',
+  'workout_sessions',
+  'set_logs',
+  'body_measurements',
+  'nutrition_targets',
+  'foods',
+  'diary_entries',
+  'supplements',
+  'supplement_logs',
+  'water_logs',
+] as const satisfies readonly TableName[]
 
 // Pronari në telefon hap app-in pa server (V162); sinkronizimi niset vetëm me sesion (V163).
 export const auth = createAuth(supabase.auth, { sessionKey: SUPABASE_SESSION_KEY, localOwner })
@@ -305,7 +327,11 @@ export function useAppPhase() {
   const status = useSyncStatus()
   const onboarded = useLocalQuery(
     // Të dhënat e një llogarie tjetër (telefon i përbashkët) nuk hapin app-in: pastrohen para sinkronizimit të parë.
-    async () => !otherOwner(await sync.pulledFor(), session.userId) && Boolean((await store.all('user_settings'))[0]?.onboarded_at),
+    async () => {
+      const open = !otherOwner(await sync.pulledFor(), session.userId) && Boolean((await store.all('user_settings'))[0]?.onboarded_at)
+      if (open) tableCache(db).warm(FIRST_SCREEN)
+      return open
+    },
     [session.userId],
   )
   const pulled = useLocalQuery(async () => (await sync.pulledFor()) === session.userId, [session.userId])

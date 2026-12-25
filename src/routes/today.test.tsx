@@ -573,7 +573,7 @@ describe('Sot', () => {
     await user.click(screen.getByRole('button', { name: 'Kapërce këtë stërvitje' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kapërce' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Shpinë, biceps, bark' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('programi i përfunduar: rinis nga Faza 1 ose zgjidh një program tjetër', async () => {
