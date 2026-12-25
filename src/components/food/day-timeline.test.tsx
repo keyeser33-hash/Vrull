@@ -132,6 +132,52 @@ describe('rreshti i stërvitjes te "Dita"', () => {
     expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^18:00.*e bërë/)
   })
 
+  it('një seancë e matur e mban orën e vet edhe kur mbyllet pas ndërrimit të ditës së ushqimit', async () => {
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    // E hënë 20:30, "Mbyll stërvitjen" harrohet deri të martën 07:30; po ashtu në ditë pushimi (e mërkurë 20:00).
+    await onboard(8)
+    for (const [day, hour] of [[9, 20], [11, 20]]) {
+      data.clock = at(day, hour)
+      const sessionId = await startWorkout(data.store)
+      const [first] = (await trainingSnapshot(data.store))!.plan.slots
+      data.clock = at(day, hour + 1)
+      await saveSet(data.store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+      data.clock = at(day + 1, 7, 30)
+      await finishWorkout(data.store, sessionId)
+    }
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^20:00.*e bërë/)
+    expect((await workoutRow('2026-11-11'))!).toHaveTextContent(/^20:00.*e bërë/)
+  })
+
+  it('stërvitja që kalon vetë ndërrimin e ditës së ushqimit mban orën e nisjes', async () => {
+    await onboard(8, [1, 2, 4, 5], '10:00')
+    await train(at(10, 6, 30), at(10, 7, 45))
+    data.clock = at(10, 12)
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^06:30.*e bërë/)
+  })
+
+  it('"E bëra sot" para orës së planit mban orën e shënimit, edhe të nesërmen', async () => {
+    const { saveWorkoutAfter, workoutAfter } = await import('@/data/workout-after')
+    await onboard(8)
+    data.clock = at(9, 11)
+    const rows = (await workoutAfter(data.store))!.rows.map((row) => ({ ...row, sets: row.sets.map((set) => ({ ...set, weightKg: 50 })) }))
+    await saveWorkoutAfter(data.store, '2026-11-09', rows)
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^11:00.*e bërë/)
+    data.clock = at(10, 12)
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^11:00.*e bërë/)
+  })
+
+  it('kutia pas mesnate për "dje" nuk e merr 12:00 e sajuar si orë të matur', async () => {
+    const { saveSet, finishWorkout, sessionForNext, trainingSnapshot } = await import('@/data/training')
+    await onboard(8)
+    data.clock = at(10, 0, 30)
+    const sessionId = (await sessionForNext(data.store, '2026-11-09'))!
+    const [first] = (await trainingSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    await finishWorkout(data.store, sessionId)
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^18:00.*e bërë/)
+  })
+
   it('"Stërvitja nuk u bë" vetëm për një ditë të humbur: jo para hapave të parë (V38)', async () => {
     await onboard(10)
     data.clock = at(13, 10)
