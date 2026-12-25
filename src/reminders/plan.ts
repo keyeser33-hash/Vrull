@@ -297,7 +297,9 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const candidates: (Omit<Reminder, 'id'> & { priority: number })[] = []
     const scheduleInput = { wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.workoutMinutes, plan }
     const dayMeals = mealSchedule(scheduleInput)
-    // Vaktet, pastaj orët e suplementeve që nuk janë vakt (V198): pa ushqim dhe jashtë "Mbyll ditën".
+    // Vaktet, pastaj orët e suplementeve që nuk janë vakt (V198): pa ushqim dhe jashtë "Mbyll ditën". Një orë me një
+    // suplement që shtoi përdoruesi mban vendin e saj te përparësia e §13; ajo vetëm me listën e planit vjen pas
+    // vakteve, që kufiri i ditës (`maxDaily`) të mos i heqë njoftimin mëngjesit për një orë që askush nuk e kërkoi.
     const slots = [
       ...dayMeals.map(({ meal, minutes }) => ({ meal, minutes, offPlan: false, items: input.supplements.filter((item) => item.enabled && item.timing.includes(meal)) })),
       ...supplementHoursOf(input.supplements, scheduleInput).map(({ meal, minutes, supplements }) => ({ meal, minutes, offPlan: true, items: supplements })),
@@ -318,7 +320,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
         : planned
         ? planned.items.map((item) => foodName(t, item))
         : (JIM_MEALS[meal] ?? []).map((item) => foodName(t, { name: JIM_FOODS[item.food].name, sourceId: `jim:${item.food}` }))
-      const priority = MEAL_PRIORITY.indexOf(meal)
+      const priority = MEAL_PRIORITY.indexOf(meal) + (offPlan && !items.some((item) => item.custom) ? MEAL_PRIORITY.length : 0)
       if (!mealLogged && foods.length > 0) ready.push({ meal, minutes })
       const data = { date, meal, supplementIds: taken.map((item) => item.id) }
       if (meals && foods.length > 0 && !mealLogged) {
