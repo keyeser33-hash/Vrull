@@ -305,11 +305,11 @@ Version 0.62.0 (SPEC §0.3ae), mbi Valën 22, pa SQL, pa varësi të reja dhe pa
 
 | Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
 |---|---|---|---|---|
-| W23-A | Fleta e vaktit: sasia, heqja, "vetëm sot" | V201, V202 | c2, c4 | Në punë |
-| W23-B | Uji, rikujtuesit dhe rreshtat e Cilësimeve | V203, V209 | c10, f1, f2, f3, f10, f12 | Në punë |
-| W23-C | Ushqimet e mia, Plani im, Plotëso makrot | V204, V205 | c3, c7, c9, c11, c12 | Në punë |
-| W23-D | Kutia dhe "Çfarë hëngre?" | V201, V206 | c5, c6, c13, f6, f8 | Në punë |
-| W23-E | Dita dhe ora: Ushqimi dhe Sot | V207, V208 | a8, a13, a14, c8, c14, g1, g2, g3, g4, g7, g10 | Në punë |
+| W23-A | Fleta e vaktit: sasia, heqja, "vetëm sot" | V201, V202 | c2, c4 | Ndërtuar, rishikuar |
+| W23-B | Uji, rikujtuesit dhe rreshtat e Cilësimeve | V203, V209 | c10, f1, f2, f3, f10, f12 | Ndërtuar, rishikuar |
+| W23-C | Ushqimet e mia, Plani im, Plotëso makrot | V204, V205 | c3, c7, c9, c11, c12 | Ndërtuar, rishikuar |
+| W23-D | Kutia dhe "Çfarë hëngre?" | V201, V206 | c5, c6, c13, f6, f8 | Ndërtuar, rishikuar |
+| W23-E | Dita dhe ora: Ushqimi dhe Sot | V207, V208 | a8, a13, a14, c8, c14, g1, g2, g3, g4, g7, g10 | Ndërtuar, rishikuar |
 
 ## Vala 22 · I shpejtë dhe i saktë (V195–V200)
 
