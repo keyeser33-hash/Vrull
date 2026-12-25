@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import { Icon } from '@/components/ui/icons'
 import type { BasketItem } from '@/data/basket'
 import { useI18n } from '@/i18n/use-i18n'
@@ -79,6 +79,8 @@ export function PickRow({
   onTap?: () => void
 }) {
   const { t, fmt } = useI18n()
+  // "+" i këtij rreshti është një veprim, edhe pse butoni ndërrohet pas porcionit të parë.
+  const repeat = `add:${useId()}`
   const current = basket.items.find(match)
   const amount = current ? (current.grams ?? current.servings ?? 0) : 0
   const count = current && unit > 0 ? Math.max(0.5, Math.round((amount / unit) * 2) / 2) : 0
@@ -126,12 +128,12 @@ export function PickRow({
             <Icon name="hiq" size={20} />
           </button>
           <span className="min-w-6 text-center text-sm font-semibold">{fmt.number(count)}</span>
-          <button type="button" aria-label={t('foodsearch.more', { food: name })} onClick={() => void add()} className={cn(touch, 'rounded-r-md')}>
+          <button type="button" data-repeat={repeat} aria-label={t('foodsearch.more', { food: name })} onClick={() => void add()} className={cn(touch, 'rounded-r-md')}>
             <Icon name="shto" size={20} />
           </button>
         </span>
       ) : (
-        <button type="button" aria-label={addLabel ?? t('foodsearch.add', { food: name })} onClick={() => void add()} className={cn(touch, 'rounded-md border border-subtle text-foreground')}>
+        <button type="button" data-repeat={repeat} aria-label={addLabel ?? t('foodsearch.add', { food: name })} onClick={() => void add()} className={cn(touch, 'rounded-md border border-subtle text-foreground')}>
           <Icon name="shto" size={20} />
         </button>
       )}

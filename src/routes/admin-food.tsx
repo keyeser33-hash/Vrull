@@ -314,7 +314,8 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
             </div>
             <div className="flex items-end gap-2">
               <TextField label={t('adminFoods.portion.grams')} numeric value={portion.grams} error={e[`portions:${index}`]} onChange={(value) => set({ portions: form.portions.map((item, at) => (at === index ? { ...item, grams: value } : item)) })} />
-              <Button variant="ghost" size="icon" aria-label={t('adminFoods.portion.remove', { index: index + 1 })} onClick={() => set({ portions: form.portions.filter((_, at) => at !== index) })}>
+              {/* `key`: rreshti që ngjitet del nën gisht me të njëjtin emër; prekja e dytë s'duhet ta fshijë. */}
+              <Button key={form.portions.length} variant="ghost" size="icon" aria-label={t('adminFoods.portion.remove', { index: index + 1 })} onClick={() => set({ portions: form.portions.filter((_, at) => at !== index) })}>
                 <Icon name="mbyll-vrull" size={20} />
               </Button>
             </div>
@@ -392,7 +393,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
                 <TextField label={t('adminFoods.ingredient.text')} value={item.text} error={e[`ingredients:${index}`]} onChange={(value) => patch({ text: value })} />
                 <div className="flex items-end gap-2">
                   <TextField label={t('adminFoods.ingredient.grams')} numeric value={item.grams} error={e[`ingredients:${index}`]} onChange={(value) => patch({ grams: value })} />
-                  <Button variant="ghost" size="icon" aria-label={t('adminFoods.ingredient.remove', { index: index + 1 })} onClick={() => set({ ingredients: form.ingredients.filter((_, at) => at !== index) })}>
+                  <Button key={form.ingredients.length} variant="ghost" size="icon" aria-label={t('adminFoods.ingredient.remove', { index: index + 1 })} onClick={() => set({ ingredients: form.ingredients.filter((_, at) => at !== index) })}>
                     <Icon name="mbyll-vrull" size={20} />
                   </Button>
                 </div>

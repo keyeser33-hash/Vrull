@@ -182,6 +182,7 @@ export function CreateExercisePage() {
                 key={group}
                 type="button"
                 onClick={() => cycle(group)}
+                data-repeat={`muscle:${group}`}
                 aria-label={t(role === 'primary' ? 'programme.chipPrimary' : role === 'secondary' ? 'programme.chipSecondary' : 'programme.chipNone', { group: label })}
                 className={cn(
                   'flex h-touch items-center gap-1.5 rounded-pill border text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',

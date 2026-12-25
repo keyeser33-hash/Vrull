@@ -49,7 +49,7 @@ export function Sheet({
   )
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end">
-      <div aria-hidden className="absolute inset-0 bg-scrim" onClick={onClose} />
+      <div aria-hidden data-tap className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div
         ref={panel}
         role="dialog"

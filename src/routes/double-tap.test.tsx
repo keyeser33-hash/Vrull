@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalDatabase } from '@/data/db'
 import type { LocalStore } from '@/data/store'
@@ -200,6 +200,119 @@ describe('prekja e dyfishtë te ekranet', () => {
     await settle()
     expect(router.state.location.pathname).toBe('/programi/peshat')
     expect((await data.store.all('week_weights')).filter((row) => row.status === 'accepted')).toEqual([])
+  })
+})
+
+/** Prekjet e qëllimshme me radhë dhe mbulesat (gjetjet e kontrollit të dytë), te ekranet e vërteta. */
+describe('prekja e shpejtë me radhë te ekranet', () => {
+  it('katër prekje te rrethi i ujit te Sot janë katër gota', async () => {
+    await renderAt('/')
+    const ring = await find(/Shto 250\sml ujë/)
+    for (const at of [1000, 1120, 1240, 1360]) await tap(ring, at)
+    await waitFor(async () => expect(await data.store.all('water_logs')).toHaveLength(4))
+  })
+
+  it('katër prekje te "Muaji i kaluar" te Historiku kthejnë katër muaj', async () => {
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    data.clock.date = new Date(2026, 5, 1, 17, 0)
+    const sessionId = await startWorkout(data.store)
+    const [bench] = (await trainingSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId, slot: bench, setNumber: 1, weightKg: 40, reps: 10 })
+    await finishWorkout(data.store, sessionId)
+    data.clock.date = TODAY
+    const router = await renderAt('/progresi/historiku')
+    const previous = await find(/^Muaji i kaluar/)
+    for (const at of [1000, 1120, 1240, 1360]) await tap(previous, at)
+    await waitFor(() => expect(router.state.location.search).toBe('?muaji=2026-07'))
+    const next = await find(/^Muaji tjetër/)
+    for (const at of [1480, 1600]) await tap(next, at)
+    // Shigjeta tjetër e ka shenjën e vet: e para prej tyre bie si prekje e dytë mbi diçka tjetër.
+    await waitFor(() => expect(router.state.location.search).toBe('?muaji=2026-07'))
+    for (const at of [3000, 3120]) await tap(next, at)
+    await waitFor(() => expect(router.state.location.search).toBe('?muaji=2026-09'))
+  })
+
+  it('ditët te Ushqimi dhe muajt te raporti: prekjet me radhë numërohen të gjitha', async () => {
+    const router = await renderAt('/ushqimi')
+    const previous = await find('Dita e kaluar')
+    for (const at of [1000, 1120, 1240]) {
+      await tap(previous, at)
+      await settle()
+    }
+    expect(router.state.location.search).toBe('?data=2026-11-05')
+    await act(() => router.navigate('/progresi/muaji/2026-11'))
+    for (const at of [3000, 3120, 3240]) {
+      await tap(await screen.findByRole('link', { name: 'Muaji i kaluar' }), at)
+      await settle()
+    }
+    expect(router.state.location.pathname).toBe('/progresi/muaji/2026-08')
+  })
+
+  it('tri prekje te "+" i një ushqimi janë tri porcione, edhe pse butoni ndërrohet pas së parës', async () => {
+    const { createCustomFood } = await import('@/data/foods')
+    const { setFavorite } = await import('@/data/quick-food')
+    const yogurt = await createCustomFood(data.store, { name: 'Kos', kcal: 60, proteinG: 3.5, carbsG: 4.7, fatG: 3.3, servingG: 200, servingLabel: '1 gotë' })
+    await setFavorite(data.store, yogurt, 200)
+    await renderAt('/ushqimi/shto/lunch')
+    await tap(await find('Shto Kos në shportë'), 1000)
+    for (const at of [1200, 1400]) await tap(await find('Një porcion më shumë: Kos'), at)
+    expect(await screen.findByRole('group', { name: 'Kos: 3 në shportë' })).toBeInTheDocument()
+    // "−" nuk e ka shenjën e "+".
+    await tap(await find('Një porcion më pak: Kos'), 1500)
+    expect(screen.getByRole('group', { name: 'Kos: 3 në shportë' })).toBeInTheDocument()
+  })
+
+  it('dy prekje te "Si në plan" i vaktit të radhës shënojnë vetëm atë vakt', async () => {
+    const { currentFoodDate } = await import('@/data/nutrition')
+    const date = await currentFoodDate(data.store, TODAY)
+    const logged = async () => new Set((await data.store.where('diary_entries', 'date', date)).filter((row) => !row.deleted_at).map((row) => row.meal))
+    await renderAt('/ushqimi')
+    const card = () =>
+      waitFor(() => {
+        const element = document.querySelector<HTMLElement>('[aria-labelledby="next-meal"]')
+        expect(element).not.toBeNull()
+        return element!
+      })
+    const first = within(await card()).getByRole('button', { name: 'Si në plan' })
+    const meal = (await card()).querySelector('h2')!.textContent
+    await tap(first, 1000)
+    await waitFor(async () => expect((await card()).querySelector('h2')!.textContent).not.toBe(meal))
+    await tap(within(await card()).getByRole('button', { name: 'Si në plan' }), 1150)
+    await settle()
+    expect([...(await logged())]).toHaveLength(1)
+    // Me qëllim, më vonë: vakti i radhës shënohet.
+    await tap(within(await card()).getByRole('button', { name: 'Si në plan' }), 2000)
+    await waitFor(async () => expect([...(await logged())]).toHaveLength(2))
+  })
+
+  it('suplementi i njëjtë te grupi i radhës nuk shënohet nga prekja e dytë', async () => {
+    const { saveSupplement } = await import('@/data/supplements')
+    await saveSupplement(data.store, { name: 'Magnez', kind: 'capsule', doseAmount: 1, doseUnit: 'capsule', scoopG: null, timing: ['breakfast_1', 'lunch'], macros: null, countsAsFood: false })
+    await renderAt('/ushqimi')
+    const chip = () => find(/Magnez/)
+    await tap(await chip(), 1000)
+    await settle()
+    await tap(await chip(), 1150)
+    await settle()
+    expect(await data.store.all('supplement_logs')).toHaveLength(1)
+  })
+
+  it('dy prekje mbi sfondin e fletës së ujit nuk shtojnë gotën poshtë', async () => {
+    const router = await renderAt('/ushqimi', '/ushqimi?fleta=uji')
+    await screen.findByRole('dialog')
+    await tap(document.querySelector('.bg-scrim')!, 1000)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await tap(await find(/^Shto 250\sml ujë/), 1150)
+    await settle()
+    expect(await data.store.all('water_logs')).toEqual([])
+    expect(router.state.location.search).toBe('')
+  })
+
+  it('rrethi i muskulit te "Krijo ushtrim" kalon nëpër gjendjet me prekje të shpejta', async () => {
+    await renderAt('/programi/biblioteka/krijo')
+    const [chip] = await screen.findAllByRole('button', { name: /: pa zgjedhur$/ })
+    for (const at of [1000, 1120]) await tap(chip, at)
+    expect(chip.getAttribute('aria-label')).toMatch(/: ndihmës/)
   })
 })
 

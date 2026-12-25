@@ -178,6 +178,7 @@ function WaterTile({ date }: { date: string }) {
     <>
       <button
         type="button"
+        data-repeat="water"
         aria-label={`${target === null ? t('sot.water.spokenNoTarget', { total }) : t('sot.water.spoken', { total, target })}. ${t('sot.water.add', { ml: GLASS_ML })}`}
         onPointerDown={down}
         onPointerMove={move}

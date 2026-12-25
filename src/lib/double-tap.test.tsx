@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
+import { StoryViewer } from '@/components/ui/story-viewer'
 import { tap } from '@/test/tap'
 import { acceptTap, createTapMemory, installDoubleTapGuard, isStrayTap, type Tap } from './double-tap'
 
@@ -17,6 +18,89 @@ describe('a është e dyta e një prekjeje të dyfishtë', () => {
     expect(isStrayTap(first, { ...first, element: {}, at: 1351 })).toBe(false)
     expect(isStrayTap(first, { ...first, element: {}, at: 1100, x: 125 })).toBe(false)
     expect(isStrayTap(null, first)).toBe(false)
+  })
+})
+
+describe('shenjat', () => {
+  const button = (name: string, repeat?: string) => {
+    const element = Object.assign(document.createElement('button'), { textContent: name })
+    if (repeat) element.dataset.repeat = repeat
+    return element
+  }
+  const second = (first: Element, next: Element) => {
+    const memory = createTapMemory()
+    memory.press()
+    memory.accept(first, 0, 0, 1000)
+    memory.press()
+    return memory.accept(next, 0, 0, 1100)
+  }
+
+  it('`data-repeat` me të njëjtën vlerë kalon, edhe me emër ose element tjetër', () => {
+    expect(second(button('0,5 L', 'water'), button('0,75 L', 'water'))).toBe(true)
+  })
+
+  it('vlerë tjetër, ose vetëm njëri me shenjë: e ndalur', () => {
+    expect(second(button('Para', 'month-previous'), button('Pas', 'month-next'))).toBe(false)
+    expect(second(button('+', 'add:1'), button('+', 'add:2'))).toBe(false)
+    expect(second(button('+', 'add:1'), button('−'))).toBe(false)
+    expect(second(button('Ruaj'), button('+', 'add:1'))).toBe(false)
+  })
+
+  it('mbulesa me `data-tap` mbahet mend; teksti i saj s\'është emër', () => {
+    const cover = Object.assign(document.createElement('div'), { textContent: 'Faqja 1' })
+    cover.dataset.tap = ''
+    expect(second(cover, button('Shto 250 ml'))).toBe(false)
+    const memory = createTapMemory()
+    memory.press()
+    memory.accept(cover, 0, 0, 1000)
+    cover.textContent = 'Faqja 2'
+    memory.press()
+    expect(memory.accept(cover, 0, 0, 1100)).toBe(true)
+  })
+})
+
+describe('mbulesat me `onClick`', () => {
+  let remove = () => {}
+  beforeEach(() => {
+    remove = installDoubleTapGuard()
+  })
+  afterEach(() => remove())
+
+  function Stories({ below, onClosed }: { below: () => void; onClosed: () => void }) {
+    const [index, setIndex] = useState<number | null>(0)
+    const pages = [0, 1, 2].map((n) => ({ key: String(n), label: `Faqja ${n + 1}`, children: <p>Teksti {n + 1}</p> }))
+    return (
+      <>
+        <button type="button" onClick={below}>
+          Poshtë
+        </button>
+        {index === null ? null : (
+          <StoryViewer
+            title="Story"
+            pages={pages}
+            index={index}
+            onIndex={setIndex}
+            onClose={() => {
+              setIndex(null)
+              onClosed()
+            }}
+          />
+        )}
+      </>
+    )
+  }
+
+  it('story: prekjet me radhë kalojnë faqet, dhe e dyta pas mbylljes nuk vepron poshtë', async () => {
+    const below = vi.fn()
+    const closed = vi.fn()
+    render(<Stories below={below} onClosed={closed} />)
+    await tap(screen.getByText('Teksti 1'), 1000)
+    await tap(screen.getByText('Teksti 2'), 1100)
+    expect(screen.getByText('Teksti 3')).toBeInTheDocument()
+    await tap(screen.getByText('Teksti 3'), 1200)
+    expect(closed).toHaveBeenCalledOnce()
+    await tap(screen.getByRole('button', { name: 'Poshtë' }), 1300)
+    expect(below).not.toHaveBeenCalled()
   })
 })
 

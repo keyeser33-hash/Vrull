@@ -153,6 +153,9 @@ export function StoryViewer({
         </header>
         <div
           key={page.key}
+          // Faqet kalohen me prekje me radhë; prekja mbahet mend, që ajo që e mbyll story-n të mos veprojë poshtë tij.
+          data-tap
+          data-repeat="story"
           onPointerDown={onDown}
           onPointerUp={onUp}
           onPointerCancel={() => (start.current = null)}

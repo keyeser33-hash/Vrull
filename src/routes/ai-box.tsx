@@ -528,7 +528,8 @@ function QuestionView({
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1 flex-col gap-4 px-4 pt-4 pb-4">
         <Said texts={said} />
-        <section aria-labelledby={headingId} className="flex flex-col gap-3">
+        {/* `key`: pyetja tjetër ka butonat e vet, edhe me të njëjtat masa; prekja e dytë nuk i përgjigjet. */}
+        <section key={pending.key} aria-labelledby={headingId} className="flex flex-col gap-3">
           <span className="flex items-center gap-2 type-label text-data">
             <Icon name="shkendija" size={16} />
             {t('box.question.label')}

@@ -8,6 +8,9 @@ import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
 import { shiftDate } from '@/lib/calendar'
 import { boxText } from '@/lib/box-text'
+import { installDoubleTapGuard } from '@/lib/double-tap'
+import { tap } from '@/test/tap'
+import { onTestFinished } from 'vitest'
 
 // Kutia e AI-së (V40, V2-E2-13; bordet V22-Kutia-*): dërgimi, pyetja, përmbledhja, regjistrimi dhe pa internet.
 const data = vi.hoisted(() => ({
@@ -168,6 +171,20 @@ describe('Kutia e AI-së', () => {
     await screen.findByRole('heading', { level: 1 })
     return router
   }
+
+  it('dy prekje te masa e pyetjes nuk i përgjigjen edhe pyetjes tjetër me të njëjtat masa', async () => {
+    const user = userEvent.setup()
+    data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [panetone(null), { ...panetone(null), said: 'kulaç', name: 'Kulaç' }] } })
+    await renderPage()
+    await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), 'panetone dhe kulaç')
+    await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+    expect(await screen.findByRole('heading', { name: 'Sa panetone hëngre?' })).toBeInTheDocument()
+    onTestFinished(installDoubleTapGuard())
+    const option = () => screen.getByRole('button', { name: /^1 fetë · 80\sg$/ })
+    await tap(option(), 1000)
+    await tap(option(), 1120)
+    expect(screen.getByRole('heading', { name: 'Sa kulaç hëngre?' })).toBeInTheDocument()
+  })
 
   it('mesazhi shembull: pyetja për panetonen, përmbledhja dhe regjistrimi me një prekje', async () => {
     const user = userEvent.setup()
