@@ -125,6 +125,18 @@ _Avoid_: grup (në UI), circuit
 Një set i çdo ushtrimi të superset-it ose qarkut; pushimi vjen pas raundit.
 _Avoid_: xhiro (xhiro është përsëritja e gjithë programit)
 
+**Pesha e nisjes**:
+Pesha që app-i propozon për një ushtrim që s'e njeh ende: nga forca te një ushtrim tjetër për të njëjtin muskul ose nga pesha e trupit, me qëllim e ulët (V212).
+_Avoid_: pesha fillestare, pesha e parë
+
+**Kronometri**:
+Numërimi i një seti me kohë: 5 sekonda për t'u vendosur, pastaj sekondat e mbajtura drejt synimit (V211).
+_Avoid_: timer-i (ky është i pushimit)
+
+**Banderola**:
+Shiriti që del mbi pushimin kur një set thyen rekordin e e1RM-së ose peshën më të madhe për ato përsëritje.
+_Avoid_: njoftimi (ai është i telefonit)
+
 **Vetëm sot**:
 Ndërrimi i ushtrimit të një sloti vetëm për seancën e hapur (V111); programi nuk ndryshon. Kundër tij: "Për gjithë fazën".
 _Avoid_: zëvendësim i përkohshëm

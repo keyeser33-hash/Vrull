@@ -136,3 +136,11 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Pa internet, te "Çfarë hëngre?" shkruaj "një mollë e madhe dhe 2 vezë": kutia i lexon të dyja, dhe pas regjistrimit njoftimi ka "Zhbëj".
 - [ ] Cilësimet › Rikujtuesit, me ushqimin që e shënon në mbrëmje: rreshti i ujit thotë si vepron, dhe asnjë njoftim vakti nuk vjen para orës së zgjimit.
 - [ ] Hape Ushqimin pas mesnate: "Mbyll ditën" është ende lart, dhe Sot thotë se kaloritë janë të ditës që shkoi.
+
+## Stërvitja (0.63.0, 3 min)
+
+- [ ] Te Sot prek "Kapërce", pastaj "Ktheje": stërvitja është prapë e radhës, dhe asnjë njoftim stërvitjeje nuk vjen sa ajo është e kapërcyer.
+- [ ] Te Plank: "Nis", vendose telefonin në dysheme dhe mbaj. Telefoni dridhet te synimi, ekrani rri ndezur, dhe koha vazhdon edhe pasi e kyç dhe e hap.
+- [ ] Një ushtrim që nuk e ke bërë kurrë: pesha e propozuar duket e lehtë, por jo qesharake. Shkruaj sa ishte e vërteta: kjo e rregullon tabelën.
+- [ ] Prek dy herë shpejt "Ruaj setin" te seti i fundit: "Kontrollo setet" mbetet hapur.
+- [ ] Prek shpejt "+" te pesha disa herë: çdo prekje numërohet.
