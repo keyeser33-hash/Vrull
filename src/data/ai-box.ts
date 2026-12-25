@@ -1,7 +1,7 @@
 import { type CoachAnswer, type ContextFood, type ContextSupplement, type Draft, NO_FOOD_IN_PHOTO, PARSE_ERRORS, type ParseErrorCode, type ParseMealKey, type ParseRequest } from '../../supabase/functions/log-parse/shared'
 import { type BoxExercise, logSets, resolveSets, type TrainingRefs, workoutContext } from './ai-box-training'
 import { coachFacts } from './ai-coach'
-import { createCustomFood, isRemovedFood, planServingText, recentFoods, saveCatalogFood } from './foods'
+import { createCustomFood, type Food, isRemovedFood, keptFoods, planServingText, recentFoods, saveCatalogFood, searchFoods } from './foods'
 import type { MonthSpend } from './pdf-import'
 import { currentFoodDate, logFood, logServing, nutritionDay, planFoodId } from './nutrition'
 import { ownMeals, portionGrams } from './own-meals'
@@ -10,6 +10,7 @@ import type { LocalStore } from './store'
 import { setSupplementTaken, type Supplement, supplementList } from './supplements'
 import { addWater } from './water'
 import type { CatalogLanguage } from '@/catalog/names'
+import { buildIndex, searchCatalog } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { foodName, mealName, portionText, supplementDose, supplementName } from '@/i18n/domain'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -71,6 +72,35 @@ const plain = (value: string) =>
 const gramsPerDose = ({ doseUnit, doseAmount, scoopG }: Pick<Supplement, 'doseUnit' | 'doseAmount' | 'scoopG'>): number | null =>
   doseUnit === 'g' ? doseAmount : doseUnit === 'mg' ? doseAmount / 1000 : doseUnit === 'scoop' && scoopG ? scoopG * doseAmount : null
 
+/** Një ushqim i ruajtur siç e njeh kutia. Makrot e shpejta janë një vakt i tërë (serving_g 100): një porcion. */
+function knownFood(food: Food, t: I18n['t']): KnownFood {
+  const label = isQuickFood(food.sourceId) ? t('food.quick.serving') : food.servingLabel
+  return {
+    target: { kind: 'food', id: food.id },
+    name: foodName(t, { name: food.name, sourceId: food.sourceId }),
+    per100: { kcal: food.kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG },
+    portion: label && food.servingG ? { label, grams: food.servingG } : null,
+    sourceId: food.sourceId,
+  }
+}
+
+/**
+ * A e ka këtë emër si një ushqim të vetëm kërkimi, dhe e lexon kutia si një (V206): "lakror me hithra" po, "kos me
+ * çokollatë" jo, edhe pse kërkimi gjen një çokollatë me kokos.
+ */
+export async function findsDish(store: LocalStore, text: string, catalog: readonly CatalogFood[], { lang, t }: Pick<I18n, 'lang' | 't'>): Promise<boolean> {
+  if (!(await findsFood(store, text, catalog, t))) return false
+  const own = await searchFoods(store, text, (food) => foodName(t, food))
+  const known = own.map((food) => ({ ref: food.id, name: foodName(t, food), per100: food, portion: null }))
+  return readFreeText(text, { language: lang, known, catalog, supplements: [], meals: [] }).foods.length === 1
+}
+
+/** A jep kërkimi i ushqimeve diçka për këtë emër, te ushqimet e tua ose te Lista (V206). */
+export async function findsFood(store: LocalStore, query: string, catalog: readonly CatalogFood[], t: I18n['t']): Promise<boolean> {
+  const own = await searchFoods(store, query, (food) => foodName(t, food))
+  return own.length > 0 || searchCatalog(buildIndex(catalog), query, { limit: 1 }).length > 0
+}
+
 /** Konteksti i kutisë për ditën e ushqimit të tanishme (V46): vaktet, ushqimet dhe suplementet e përdoruesit. */
 export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Promise<BoxContext> {
   const { lang, t, fmt } = i18n
@@ -111,24 +141,9 @@ export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Prom
   }
   for (const food of recent) {
     if (food.sourceId?.startsWith('supplement:')) continue
-    // Makrot e shpejta janë një vakt i tërë (vlerat "për 100 g" me serving_g 100): një porcion, që AI-ja ta numërojë si të tillë.
-    const label = isQuickFood(food.sourceId) ? t('food.quick.serving') : food.servingLabel
-    const portion = label && food.servingG ? `${label} = ${fmt.unit(food.servingG, 'g')}` : null
-    addFood(
-      {
-        target: { kind: 'food', id: food.id },
-        name: foodName(t, { name: food.name, sourceId: food.sourceId }),
-        per100: {
-          kcal: food.kcal,
-          proteinG: food.proteinG,
-          carbsG: food.carbsG,
-          fatG: food.fatG,
-        },
-        portion: label && food.servingG ? { label, grams: food.servingG } : null,
-        sourceId: food.sourceId,
-      },
-      portion,
-    )
+    // Që AI-ja ta numërojë si porcion, edhe makrot e shpejta.
+    const known = knownFood(food, t)
+    addFood(known, known.portion ? `${known.portion.label} = ${fmt.unit(known.portion.grams, 'g')}` : null)
   }
 
   const contextSupplements: ContextSupplement[] = supplements
@@ -388,14 +403,26 @@ export type LocalDraft = BoxDraft & { forAi: string | null }
  */
 export async function localDraft(store: LocalStore, text: string, box: BoxContext, catalog: readonly CatalogFood[], now: Date, { lang, t }: Pick<I18n, 'lang' | 't'>): Promise<LocalDraft> {
   const last = new Map<string, number>()
-  const [recent, own, templates] = await Promise.all([recentPortions(store, RECENT_FOODS), ownMeals(store), store.all('foods')])
+  const [recent, own, templates, used, kept] = await Promise.all([recentPortions(store, Number.MAX_SAFE_INTEGER), ownMeals(store), store.all('foods'), recentFoods(store, Number.MAX_SAFE_INTEGER), keptFoods(store)])
   for (const portion of recent) if (portion.grams !== null) last.set(portion.foodId, portion.grams)
   // Një ushqim i planit ka rresht te `foods` vetëm pasi regjistrohet; pa të s'ka histori, dhe leximi nuk e krijon.
   const templateIds = new Map(templates.filter((food) => food.source === 'template').map((food) => [String(food.source_id), food.id]))
   const lastGrams = ({ target, sourceId }: KnownFood) => last.get(target.kind === 'food' ? target.id : (templateIds.get(sourceId ?? '') ?? '')) ?? null
+  // Telefoni njeh të gjitha ushqimet e tua, jo vetëm ato që i shkojnë AI-së (V206): të tjerat pas tyre, me të përdorurat
+  // më parë se ato pa asnjë regjistrim.
+  const foods = new Map(box.refs.foods)
+  const seen = new Set([...foods.values()].map((food) => plain(food.name)))
+  const older = new Set<string>()
+  for (const food of [...used, ...kept]) {
+    const known = knownFood(food, t)
+    if (food.sourceId?.startsWith('supplement:') || seen.has(plain(known.name))) continue
+    seen.add(plain(known.name))
+    older.add(`x${foods.size + 1}`)
+    foods.set(`x${foods.size + 1}`, known)
+  }
   const context: FreeTextContext = {
     language: lang,
-    known: [...box.refs.foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: lastGrams(food), catalogId: catalogIdOf(food.sourceId) })),
+    known: [...foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: lastGrams(food), catalogId: catalogIdOf(food.sourceId), whole: older.has(ref) })),
     catalog,
     supplements: [...box.refs.supplements].map(([ref, supplement]) => ({ ref, name: supplement.name, doseGrams: supplement.doseGrams, scoopsPerDose: supplement.scoopsPerDose })),
     ownMeals: own.map((meal) => ({ ref: meal.id, name: meal.name })),
@@ -406,7 +433,6 @@ export async function localDraft(store: LocalStore, text: string, box: BoxContex
   }
   const log = readFreeText(text, context)
   // Një vakt i ruajtur bëhet rreshtat e ushqimeve të tij (V178), që secili të ndryshohet para regjistrimit.
-  const foods = new Map(box.refs.foods)
   const ownRows = log.ownMeals.flatMap(({ ref, count, meal, day }) => {
     const saved = own.find((item) => item.id === ref)!
     return saved.items.map((item, index): Draft['foods'][number] => {

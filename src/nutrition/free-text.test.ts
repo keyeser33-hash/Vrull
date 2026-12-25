@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import commonFile from '@/catalog/data/foods-common.json'
 import { decodeFile } from '@/catalog/decode'
 import type { CatalogFile, CatalogFood } from '@/catalog/types'
-import { answerGrams, EVERYDAY, foodQuery, type FreeTextContext, readFreeText, readsInBox, sameWord, waitsForServer } from './free-text'
+import { answerGrams, EVERYDAY, foodQueries, foodQuery, joinedOnly, type FreeTextContext, readFreeText, readsInBox, sameWord, waitsForServer } from './free-text'
 
 const MACROS = { kcal: 100, proteinG: 10, carbsG: 10, fatG: 2 }
 let catalog: CatalogFood[]
@@ -502,5 +502,178 @@ describe('gjetjet e rishikimit të Valës 23', () => {
 
   it('përgjigjja "2 lugë" vlen për porcionin "1 lugë gjelle"', () => {
     expect(answerGrams('2 lugë', [{ label: '1 lugë gjelle', grams: 14 }])).toEqual({ grams: 28, portion: '2 lugë' })
+  })
+})
+
+describe('"me" dhe "with": pjata e tëra para ndarjes', () => {
+  const bare = { known: [], supplements: [] }
+  const en = { ...bare, language: 'en' } as const
+  const names = (text: string, change: Partial<FreeTextContext> = bare) => read(text, change).foods.map((row) => row.name)
+
+  it.each([
+    ['lakror me hithra', 'Lakror me miell misri dhe hithra'],
+    ['sandviç me proshutë', 'Sandviç me proshutë dhe djathë'],
+    ['tarator me kos', 'Tarator me kos dhe kastravec'],
+    ['sarma me oriz', 'Sarma me mish dhe oriz'],
+    ['pispili me presh', 'Pispili me spinaq dhe presh'],
+    ['tërshërë me qumësht', 'Tërshërë e gatuar me qumësht'],
+  ])('"%s" është një pjatë, me sasi të vlerësuar', (said, name) => {
+    const log = read(said, bare)
+    expect(log.foods.map((row) => [row.name, row.estimated])).toEqual([[name, true]])
+    expect(log.notUnderstood).toEqual([])
+  })
+
+  it('"mish me patate" nuk e humbet mishin', () => {
+    expect(names('mish me patate')).toEqual([expect.stringMatching(/^Mish .* me patate$/)])
+  })
+
+  it('anglisht', () => {
+    expect(names('macaroni with cheese', en)).toEqual(['Macaroni or noodles with cheese'])
+    expect(names('chicken with rice', en)).toEqual(['Chicken with rice'])
+  })
+
+  it('ushqimi yt me "me"', () => {
+    const known = [{ ref: 'k', name: 'Byrek me kungull', per100: MACROS, portion: { label: '1 copë', grams: 150 } }]
+    expect(read('byrek me kungull', { ...bare, known }).foods.map((row) => row.food)).toEqual([{ kind: 'known', ref: 'k' }])
+  })
+
+  it('emri i përbërë vlen vetëm me kokën e duhur', () => {
+    expect(names('kafe me sheqer')).toEqual([expect.not.stringMatching(/^Sheqer/), expect.stringMatching(/^Sheqer/)])
+    expect(names('oats with milk', en)).toHaveLength(2)
+    expect(names('oats with milk', en)).not.toContain('Oat milk')
+    expect(names('supë me perime')).toEqual(['Supë perimesh'])
+    const known = [{ ref: 'v', name: 'Vegetable soup', per100: MACROS, portion: null }]
+    expect(names('soup with vegetables', { ...en, known })).toEqual(['Vegetable soup'])
+  })
+
+  it('përshkrimi pas presjes nuk e bën pjatë', () => {
+    expect(names('bread with milk', en)).toHaveLength(2)
+  })
+
+  it('i njëjti ushqim nga të dyja anët shkruhet një herë', () => {
+    const known = [{ ref: 'k', name: 'Byrek', per100: MACROS, portion: { label: '1 copë', grams: 150 } }]
+    expect(read('byrek me byrek', { ...bare, known }).foods).toHaveLength(1)
+  })
+
+  it('anët me sasinë e vet mbeten dy ushqime', () => {
+    expect(names('byrek me dy vezë')).toHaveLength(2)
+    expect(names('bukë me djathë')).toHaveLength(2)
+  })
+
+  it('joinedOnly: vetëm kur "me" është arsyeja e vetme', () => {
+    for (const text of ['lakror me hithra', 'soup with rice', 'kafe me sheqer']) expect(joinedOnly(text), text).toBe(true)
+    for (const text of ['byrek', 'hëngra byrek me djathë', '2 vezë me djathë', 'byrek me djathë dje', 'whey me qumësht', 'bukë me djathë dhe kos']) expect(joinedOnly(text), text).toBe(false)
+  })
+})
+
+describe('foljet, lugët dhe kërkimi nga teksti', () => {
+  it.each(['kam pirë kafe', 'kam pirë qumësht', 'po pi kafe', 'I drunk coffee', 'kemi ngrënë byrek', 'kishim ngrënë byrek'])('"%s" lexohet te kutia', (text) => {
+    expect(readsInBox(text)).toBe(true)
+    const log = read(text, { known: [], language: text.startsWith('I ') ? 'en' : 'sq' })
+    expect(log.foods).toHaveLength(1)
+    expect(log.notUnderstood).toEqual([])
+  })
+
+  it('porcioni i ruajtur "1 lugë gjelle" njihet', () => {
+    const known = [{ ref: 'h', name: 'Mjaltë', per100: MACROS, portion: { label: '1 lugë gjelle', grams: 21 } }]
+    for (const text of ['1 lugë gjelle mjaltë', '1 lugë supe mjaltë', '1 lugë mjaltë']) expect(read(text, { known }).foods.map((row) => row.grams), text).toEqual([21])
+    const tea = [{ ...known[0], portion: { label: '1 lugë çaji', grams: 7 } }]
+    expect(read('1 lugë gjelle mjaltë', { known: tea }).foods[0].grams).toBe(15)
+  })
+
+  it('luga e gjellës e pluhurit është 15 g, e çajit 5 g, e kthyer në doza', () => {
+    const supplements = [{ ref: 's9', name: 'Whey Gold', scoopsPerDose: 2, doseGrams: 60 }]
+    const amounts = (text: string, language: 'sq' | 'en' = 'sq') => read(text, { language, known: [], supplements }).supplements.map((row) => row.amount)
+    expect(amounts('2 lugë gjelle whey')).toEqual([0.5])
+    expect(amounts('2 tbsp whey', 'en')).toEqual([0.5])
+    expect(amounts('6 lugë çaji whey')).toEqual([0.5])
+    expect(amounts('2 lugë whey')).toEqual([1])
+  })
+
+  it.each([
+    ['1 shishe birrë', 'birrë'],
+    ['1 pako biskota', 'biskota'],
+    ['a pint of beer', 'beer'],
+    ['supë me mish', 'supë'],
+    ['200 g peshk i skarës', 'peshk skarës'],
+  ])('foodQuery("%s") = "%s"', (text, query) => expect(foodQuery(text)).toBe(query))
+
+  it('foodQueries: emri i plotë, ana e parë, fjala e parë', () => {
+    expect(foodQueries('supë me mish')).toEqual(['supë me mish', 'supë'])
+    expect(foodQueries('200 g peshk i skarës')).toEqual(['peshk skarës', 'peshk'])
+    expect(foodQueries('vezë')).toEqual(['vezë'])
+  })
+})
+
+describe('pjata me "me": raste që nuk lexohen më keq se më parë', () => {
+  const bare = { known: [], supplements: [] }
+  const names = (text: string, language: 'sq' | 'en' = 'sq') => read(text, { ...bare, language }).foods.map((row) => row.name)
+
+  it('buka me diçka mbetet dy ushqime kur emri ka më shumë se ç\'u tha', () => {
+    expect(names('bukë me vezë')).toHaveLength(2)
+    expect(names('bukë me hudhër')).toEqual(['Bukë me hudhër'])
+  })
+
+  it('pjata me po ato fjalë në radhë tjetër, pas asaj me radhën e thënë', () => {
+    expect(names('oriz me pulë')).toEqual(['Pulë me oriz'])
+    expect(names('rice with chicken', 'en')).toEqual(['Chicken with rice'])
+    expect(names('qumësht me çokollatë')).toEqual(['Qumësht me çokollatë'])
+    expect(names('çokollatë me qumësht')).toEqual(['Çokollatë me qumësht'])
+  })
+})
+
+describe('rishikimi i pjatave me "me"', () => {
+  const bare = { known: [], supplements: [] }
+  const en = { ...bare, language: 'en' } as const
+  const names = (text: string, change: Partial<FreeTextContext> = bare) => read(text, change).foods.map((row) => row.name)
+
+  it.each([
+    ['tost me proshutë dhe djathë', 'Tost me proshutë dhe djathë'],
+    ['sarma me mish dhe oriz', 'Sarma me mish dhe oriz'],
+    ['lakror me miell misri dhe hithra', 'Lakror me miell misri dhe hithra'],
+    ['sallatë me ton dhe majonezë', 'Sallatë me ton dhe majonezë'],
+    ['2 tost me proshutë dhe djathë në mëngjes', 'Tost me proshutë dhe djathë'],
+  ])('"%s": "dhe" brenda emrit të pjatës nuk e numëron dy herë', (said, name) => {
+    const log = read(said, bare)
+    expect(log.foods.map((row) => row.name)).toEqual([name])
+    expect(log.notUnderstood).toEqual([])
+  })
+
+  it('"dhe" para një sasie tjetër mbetet ndarës', () => {
+    expect(names('tost me proshutë dhe 2 vezë')).toHaveLength(3)
+    expect(names('byrek me spinaq dhe djathë')).toHaveLength(2)
+  })
+
+  it.each(['sallatë me domate', '1 sallatë me domate', '2 tost me djathë', 'tost me djathë në mëngjes'])('"%s" nuk shton ushqime që nuk u thanë', (said) => {
+    const found = names(said)
+    expect(found).toHaveLength(2)
+    expect(found.join(' ')).not.toMatch(/shqiptare|proshutë/)
+  })
+
+  it('një fjalë që saktëson atë që u tha, ose kllapat, nuk janë ushqim i shtuar', () => {
+    expect(names('bamje me mish')).toEqual(['Bamje me mish qengji'])
+    expect(names('patate me djathë')).toEqual(['Patate me djathë në furrë (au gratin)'])
+  })
+
+  it('anglisht koka është para "with": pula me vezë nuk është supë', () => {
+    for (const text of ['200 g chicken with eggs', '150 g chicken with lemon', 'chicken with eggs', '1 cereal with fruit']) {
+      const found = names(text, en)
+      expect(found, text).toHaveLength(2)
+      expect(found.join(' '), text).not.toMatch(/soup|bar/i)
+    }
+  })
+
+  it('"buk" pa ë mbetet bukë', () => {
+    for (const text of ['1 fetë buk me vez', '2 feta buk me vezë', 'hëngra buk me vez']) expect(names(text), text).toHaveLength(2)
+  })
+
+  it('ushqimi "vetëm me emrin e plotë" nuk zë vendin e ushqimit bazë', () => {
+    const known = [
+      { ref: 'a', name: 'Pulë me oriz', per100: MACROS, portion: null, whole: true },
+      { ref: 'b', name: 'Kafe latte', per100: MACROS, portion: null, whole: true },
+      { ref: 'c', name: 'Pulë me perime', per100: MACROS, portion: null, whole: true },
+    ]
+    for (const text of ['200 g pulë', '150 g oriz', '1 kafe']) expect(read(text, { ...bare, known }).foods[0].food.kind, text).toBe('catalog')
+    for (const text of ['200 g pulë me oriz', '1 kafe latte']) expect(read(text, { ...bare, known }).foods.map((row) => row.food.kind), text).toEqual(['known'])
   })
 })

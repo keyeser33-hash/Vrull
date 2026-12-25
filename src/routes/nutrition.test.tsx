@@ -538,6 +538,41 @@ describe('Ushqimi', () => {
     expect(router.state.location.state).toEqual({ text: 'pesë feta bukë', send: true, from: '/ushqimi' })
   })
 
+  it('"me" te "Çfarë hëngre?": emri që ke ti ose Lista shkon te kërkimi, pjesa tjetër te kutia (V206)', async () => {
+    const user = userEvent.setup()
+    const { createCustomFood, removeFood } = await import('@/data/foods')
+    const values = { kcal: 200, proteinG: 5, carbsG: 30, fatG: 7 }
+    await createCustomFood(data.store, { name: 'Byrek me kungull', ...values })
+    await removeFood(data.store, await createCustomFood(data.store, { name: 'Byrek me qershi', ...values }))
+    const router = await renderPage()
+    const write = async (text: string) => {
+      await act(() => router.navigate('/ushqimi'))
+      const field = await screen.findByRole('textbox', { name: 'Çfarë hëngre?' })
+      await user.clear(field)
+      await user.type(field, text)
+      return field
+    }
+    // Ushqimi yt dhe një pjatë e Listës: butoni e thotë dhe Enter e hap kërkimin.
+    for (const text of ['byrek me kungull', 'lakror me hithra']) {
+      const field = await write(text)
+      expect(await screen.findByRole('button', { name: 'Kërko' }, { timeout: 5000 })).toBeEnabled()
+      expect(field).toHaveAttribute('enterkeyhint', 'search')
+      await user.keyboard('{Enter}')
+      await waitFor(() => expect(router.state.location.pathname).toBe('/ushqimi/shto/lunch'))
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe(text)
+    }
+    // Një ushqim i hequr dhe dy ushqime: kutia. Enter pret përgjigjen.
+    for (const text of ['byrek me qershi', 'kos me zgjurla']) {
+      await write(`${text}{Enter}`)
+      await waitFor(() => expect(router.state.location.pathname).toBe('/kutia'))
+      expect(router.state.location.state).toMatchObject({ text, send: true })
+    }
+    language.set('en')
+    await act(() => router.navigate('/ushqimi'))
+    await user.type(await screen.findByRole('textbox', { name: 'What did you eat?' }), 'lakror with nettles')
+    expect(await screen.findByRole('button', { name: 'Send' })).toBeEnabled()
+  })
+
   it('te një ditë tjetër fleta e vaktit dhe fusha poshtë e çojnë ditën te lidhja (V167a)', async () => {
     const user = userEvent.setup()
     const router = await renderPage('/ushqimi?data=2026-12-07&vakti=lunch')

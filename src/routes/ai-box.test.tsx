@@ -15,9 +15,11 @@ const data = vi.hoisted(() => ({
   requests: [] as ParseRequest[],
   reply: null as null | ((request: ParseRequest) => BoxResult),
   catalog: [] as CatalogFood[],
+  /** Pjesa e Listës që nuk është te të zakonshmet. */
+  rest: [] as CatalogFood[],
 }))
 // Leximi në telefon (V177) sheh vetëm ushqimet që i jep prova; bosh, mesazhi shkon te AI-ja.
-vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog }))
+vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog, allFoods: async () => [...data.catalog, ...data.rest] }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
@@ -144,8 +146,8 @@ describe('Kutia e AI-së', () => {
     data.requests = []
     data.catalog = []
     boxText.set('')
-    // Çdo provë nis pa regjistrimet e tjetrës (MESIMET, "Provat"): edhe setet dhe seancat.
-    for (const table of ['diary_entries', 'supplement_logs', 'water_logs', 'set_logs', 'workout_sessions'] as const) for (const row of await data.store.all(table)) await data.store.remove(table, row.id)
+    // Çdo provë nis pa regjistrimet e tjetrës (MESIMET, "Provat"): edhe setet, seancat dhe ushqimet (kutia i njeh të gjitha, V206).
+    for (const table of ['diary_entries', 'foods', 'supplement_logs', 'water_logs', 'set_logs', 'workout_sessions'] as const) for (const row of await data.store.all(table)) await data.store.remove(table, row.id)
   })
   afterEach(() => {
     language.set('sq')
@@ -239,6 +241,49 @@ describe('Kutia e AI-së', () => {
       await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
       expect(new URLSearchParams(router.state.location.search).get('q')).toBe('zgjurla')
     } finally {
+      serverDown.set(false)
+    }
+  })
+
+  it('"Kërko te ushqimet" merr të parin emër që gjen diçka: i ploti, ana e parë, fjala e parë (V206)', async () => {
+    const user = userEvent.setup()
+    const { serverDown } = await import('@/data/server-state')
+    const { createCustomFood } = await import('@/data/foods')
+    await createCustomFood(data.store, { name: 'Peshk i freskët', kcal: 120, proteinG: 20, carbsG: 0, fatG: 4 })
+    serverDown.set(true)
+    try {
+      data.reply = () => ({ ok: false, error: 'offline' })
+      for (const [said, query] of [['2 peshk zgjurla', 'peshk'], ['2 zgjurla me mish', 'zgjurla me mish']]) {
+        boxText.set('')
+        const router = await renderPage()
+        await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), said)
+        await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+        await user.click(await screen.findByRole('button', { name: 'Kërko te ushqimet' }))
+        await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+        expect(new URLSearchParams(router.state.location.search).get('q')).toBe(query)
+        cleanup()
+      }
+    } finally {
+      serverDown.set(false)
+    }
+  })
+
+  it('"Search foods" e kërkon emrin te e gjithë Lista, jo vetëm te të zakonshmet (V206)', async () => {
+    const user = userEvent.setup()
+    const { serverDown } = await import('@/data/server-state')
+    language.set('en')
+    serverDown.set(true)
+    data.rest = [{ id: 'duck', nameEn: 'Duck breast raw', nameSq: null, group: 'Poultry', source: 'usda', kcal: 123, proteinG: 20, carbsG: 0, fatG: 4, portions: [], commonRank: null } as unknown as CatalogFood]
+    try {
+      data.reply = () => ({ ok: false, error: 'offline' })
+      const router = await renderPage()
+      await user.type(await screen.findByLabelText('Type or say what you did'), '150 g duck breast')
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+      await user.click(await screen.findByRole('button', { name: 'Search foods' }))
+      await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('duck breast')
+    } finally {
+      data.rest = []
       serverDown.set(false)
     }
   })
