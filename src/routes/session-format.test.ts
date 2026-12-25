@@ -1,6 +1,6 @@
 import { i18nFor } from '@/i18n'
 import type { SetRecord } from '@/data/training'
-import { elapsedText, loadText, rangeText, setValue, setsDetail, spokenDuration, targetText } from './session-format'
+import { elapsedText, loadText, previousText, rangeText, setValue, setsDetail, spokenDuration, targetText } from './session-format'
 
 const sq = i18nFor('sq')
 const en = i18nFor('en')
@@ -66,5 +66,13 @@ describe('tekstet e seancës në dy gjuhët', () => {
     expect(spokenDuration(90, en.t)).toBe('1 minute 30 seconds')
     expect(spokenDuration(3960, sq.t)).toBe('1 orë e 6 minuta')
     expect(spokenDuration(45, en.t)).toBe('45 seconds')
+  })
+})
+
+describe('referenca e setit me kohë (b9)', () => {
+  const previous = { kind: 'last_time' as const, blockName: 'Java 0', blockWeeks: 1, week: 1, setNumber: 1, weightKg: null, reps: null, seconds: 55 }
+  it('sekondat e mbajtura', () => {
+    expect(previousText(previous, 'timed', sq.fmt)).toBe(sq.fmt.unit(55, 's'))
+    expect(previousText({ ...previous, seconds: undefined }, 'timed', sq.fmt)).toBeNull()
   })
 })

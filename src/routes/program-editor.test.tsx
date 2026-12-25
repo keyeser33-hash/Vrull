@@ -235,10 +235,17 @@ describe('ndërtuesi i programeve', () => {
 
     await user.click(screen.getByRole('button', { name: 'Shto ushtrim' }))
     const picker = screen.getByRole('dialog', { name: 'Shto ushtrim' })
-    expect(picker).toHaveAccessibleDescription('Del i fundit te Sipër A, me 3 sete dhe 8–12 përsëritje me RIR 2. I ndryshon pas shtimit.')
+    expect(picker).toHaveAccessibleDescription('Del i fundit te Sipër A, me 3 sete dhe 8–12 përsëritje me RIR 2; ushtrimet me kohë me 30 sekonda. I ndryshon pas shtimit.')
     await user.type(within(picker).getByLabelText('Kërko ushtrimin'), 'goblet squat')
     await user.click(await within(picker).findByRole('button', { name: /^Goblet Squat/ }))
     await waitFor(() => expect(rows()[6]).toBe('7 · Goblet Squat3 × 8–12 · RIR 2 · pushim 1:30'))
+
+    // Ushtrimi me kohë (V211): sekonda, jo përsëritje.
+    await user.click(screen.getByRole('button', { name: 'Shto ushtrim' }))
+    const again = screen.getByRole('dialog', { name: 'Shto ushtrim' })
+    await user.type(within(again).getByLabelText('Kërko ushtrimin'), 'plank')
+    await user.click(await within(again).findByRole('button', { name: /^Plank/ }))
+    await waitFor(() => expect(rows()[7]).toMatch(/^8 · Plank3 × 30\ss · pushim/))
   })
 
   it('sloti: niveli "Ky bllok", vlerat me burimin, RIR-i dhe "Ruaj për bllokun Forca"; "Hiq ndryshimin"', async () => {

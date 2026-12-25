@@ -1,6 +1,6 @@
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
-import { advance, blockWeekLabel, planSession, restart } from '@/program/engine'
+import { advance, blockWeekLabel, fitSlot, planSession, restart } from '@/program/engine'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { type LibraryExercise, muscleKeys } from '@/program/library'
@@ -465,7 +465,10 @@ export function todayPlan(planned: PlannedSlot[], exercises: Record<string, Exer
   const swaps = Object.fromEntries(swapped.map((slot) => [slot.slotId, slot.exerciseId]))
   const slots = planned.map((slot) => (swaps[slot.slotId] ? { ...slot, exerciseId: today[slot.slotId] } : slot))
   const ordered = applyOrder(applyAdapt(lighter ? lightenPlan(slots) : slots, adapt, done, new Map(planned.map((slot) => [slot.slotId, slot.exerciseId]))), order, done)
-  return { slots: ordered.slots, swaps, dropped: ordered.dropped }
+  // Synimi ndjek ushtrimin e sotëm (V211): sekonda për ato me kohë, përsëritje për të tjerët.
+  const own = new Map(planned.map((slot) => [slot.slotId, slot.exerciseId]))
+  const fitted = ordered.slots.map((slot) => (own.get(slot.slotId) === slot.exerciseId ? slot : fitSlot(slot, exercises[slot.exerciseId]?.tracking)))
+  return { slots: fitted, swaps, dropped: ordered.dropped }
 }
 
 /** Gjithçka që i duhet ekranit Sot dhe seancës: plani i stërvitjes së radhës dhe seanca e nisur. */
@@ -832,6 +835,7 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
       setNumber: Number(set.set_number),
       weightKg: numberOrNull(set.weight_kg),
       reps: numberOrNull(set.reps),
+      seconds: numberOrNull(set.seconds),
       rir: numberOrNull(set.rir),
       isWarmup: Boolean(set.is_warmup),
       loggedAt: String(set.logged_at),

@@ -36,6 +36,7 @@ import { openedSet, sessionView } from '@/lib/session-notification'
 import { useRestTimer } from '@/lib/use-rest-timer'
 import { HeartRateLine } from '@/watch/heart-line'
 import { CueList } from './exercise-guide'
+import { holdKey, holds } from '@/program/hold-clock'
 import { ExerciseMusclesSheet } from './exercise-muscles'
 import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
@@ -45,6 +46,8 @@ import { editable, elapsedText, loadText, previousText, rangeText, referenceLabe
 import { type BannerRecord, RecordBanner } from './session-banner'
 import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
 import { SessionGuide } from './session-guide'
+import { HoldButtons, HoldDial } from './session-hold'
+import { useHold } from './session-hold-hook'
 import { RestFactCard } from './learn-cards'
 import { useSessionGuide } from './session-guide-hook'
 import { type KeypadChip, KeypadSheet } from './session-keypad'
@@ -114,6 +117,15 @@ function useNow(intervalMs: number) {
   return now
 }
 
+/** Sloti i kronometrit të ruajtur (V211), kur seti i tij është ende ai që vjen. */
+function heldSlot(plan: SessionPlan, session: OpenSession): string | null {
+  const hold = holds.read(session.id)
+  const slot = hold ? plan.slots.find((entry) => entry.slotId === hold.slotId) : undefined
+  if (!hold || !slot) return null
+  const done = session.sets.filter((set) => set.slotId === slot.slotId).length
+  return hold.key === holdKey(slot.slotId, done + 1, slot.exerciseId) ? slot.slotId : null
+}
+
 /** Seti i sapo ruajtur si set i historisë, para se leximi i ri ta sjellë. */
 function asHistory(set: SetRecord, plan: SessionPlan, sessionId: string): HistorySet {
   return {
@@ -128,6 +140,7 @@ function asHistory(set: SetRecord, plan: SessionPlan, sessionId: string): Histor
     setNumber: set.setNumber,
     weightKg: set.weightKg,
     reps: set.reps,
+    seconds: set.seconds,
     rir: set.rir,
     isWarmup: false,
     loggedAt: set.loggedAt,
@@ -198,7 +211,8 @@ function ActiveSession({
   const navigate = useNavigate()
   const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const [selected, setSelected] = useState<string | null>(null)
+  // Një kronometër i nisur (V211) e hap seancën te ushtrimi i tij, edhe pas rinisjes së app-it.
+  const [selected, setSelected] = useState<string | null>(() => heldSlot(snapshot.plan, session))
   // Segmenti që përdoruesi e kapërceu; pa të, seti i fundit me teknikë pret segmentin e vet.
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -293,6 +307,11 @@ function ActiveSession({
   const [foldedSlots, setFoldedSlots] = useState<Record<string, boolean>>({})
   const demo = exercise ? chosenVideo(exercise, exercise.videoUrl) : null
   const closeSheet = () => navigate(-1)
+  /** Kalimi te një ushtrim me dorë: kronometri i një tjetri fshihet (V211). */
+  const pick = (slotId: string) => {
+    holds.moveTo(session.id, slotId)
+    setSelected(slotId)
+  }
   const openNote = (exerciseId: string) => setParams({ shenimi: exerciseId })
   const noted = exercises[params.get('shenimi') ?? '']
   // "Ndrysho" (V197): sloti i rreshtit vjen te adresa, jo ushtrimi i ekranit poshtë. Një ushtrim me të
@@ -301,12 +320,14 @@ function ActiveSession({
   const finish = () => {
     setBusy(true)
     rest.skip()
+    holds.clear(session.id)
     onClosing(session.id)
     void enqueue(() => finishWorkout(store, session.id))
   }
   const orderChange = (slotId: string) => ({ sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId })
   /** "Më vonë" dhe "Jo sot" (V171): fleta mbyllet dhe ekrani kalon te ushtrimi tjetër; pushimi vazhdon. */
   const reorder = (task: () => Promise<unknown>) => {
+    holds.clear(session.id)
     setSelected(null)
     closeSheet()
     void enqueue(task)
@@ -333,7 +354,7 @@ function ActiveSession({
   /** Ushtrimi tjetër ose i mëparshmi (rrëshqitja anash), edhe kur është bërë. */
   const go = (index: number) => {
     const target = plan.slots[Math.min(plan.slots.length - 1, Math.max(0, index))]
-    if (target) setSelected(target.slotId)
+    if (target) pick(target.slotId)
   }
 
   // "Ndrysho setin": prekja e një seti të ruajtur të çdo ushtrimi te tabela; fleta e historikut.
@@ -351,6 +372,7 @@ function ActiveSession({
     const tracking = exercises[at.exerciseId]?.tracking ?? 'weight_reps'
     // Seti i ri e mbyll pushimin: njoftimi i tij anulohet (TH-09).
     if (rest.running) rest.skip()
+    holds.clear(session.id)
     setRestored(null)
     const weightKg = tracking === 'timed' ? null : values.weightKg
     const key = setKey({ slotId: at.slotId, setNumber: number })
@@ -457,7 +479,7 @@ function ActiveSession({
           sessionId={session.id}
           elapsed={elapsedText(elapsed)}
           busy={busy}
-          onSelect={setSelected}
+          onSelect={pick}
           onClose={closeSheet}
           onChange={(slotId) => {
             // Nga një ushtrim i bërë ekrani kthehet te radha, që ndërrimi të shihet.
@@ -522,8 +544,10 @@ function ActiveSession({
   // "Ndrysho" te njoftimi hap këtë set me përsëritjet ose sekondat e zgjedhura atje (V2-E1-08).
   const fromNotification = opened !== null && slot !== null && !segment && opened.slotId === slot.slotId && opened.setNumber === setNumber
   const stepKey = slot ? `${setKey({ slotId: slot.slotId, setNumber })}${segment ? ':segment' : ''}` : ''
+  // Një set me kohë nis nga sekondat e recetës (V211): "Nis · 45 s", edhe pas një mbajtjeje më të shkurtër.
+  const planned = proposed && slot?.target.kind === 'timed' && tracking === 'timed' ? { ...proposed, seconds: slot.target.seconds } : proposed
   const defaults: SetValues | null =
-    proposed && restored?.key === stepKey ? restored.values : proposed && fromNotification ? { ...proposed, ...opened.values } : proposed
+    proposed && restored?.key === stepKey ? restored.values : proposed && fromNotification ? { ...proposed, ...opened.values } : planned
   const technique: Technique = slot && setNumber === slot.sets && !segment ? slot.technique : { type: 'none' }
   const dropTo = slot?.technique.type === 'drop_set' ? drop(lastSaved?.weightKg ?? defaults?.weightKg ?? 0) : null
   const restPauseSeconds = slot?.technique.type === 'rest_pause' ? (slot.technique.restSeconds ?? 15) : null
@@ -609,6 +633,8 @@ function ActiveSession({
         onSave={(reps) => {
           if (slot && defaults) save({ slot, setNumber, technique, segment }, reps === undefined ? defaults : { ...defaults, reps })
         }}
+        // Një set me kohë matet te kronometri (V211): pushimi mbyllet dhe del ekrani i setit.
+        onClock={() => rest.skip()}
       />,
       next,
       false,
@@ -918,12 +944,19 @@ function SetView({
   })
   const [weightKg, setWeight] = useState(start.weightKg)
   const [reps, setReps] = useState(start.reps)
-  const [seconds, setSeconds] = useState(start.seconds)
+  const [typedSeconds, setSeconds] = useState(start.seconds)
   const [rir, setRir] = useState(start.rir)
   useEffect(() => {
-    if (mode === 'set') setDrafts.write(draftKey, { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }, { weightKg, reps, seconds, rir })
-  }, [mode, draftKey, weightKg, reps, seconds, rir, fromKg, fromReps, fromSeconds, fromRir])
+    if (mode === 'set') setDrafts.write(draftKey, { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }, { weightKg, reps, seconds: typedSeconds, rir })
+  }, [mode, draftKey, weightKg, reps, typedSeconds, rir, fromKg, fromReps, fromSeconds, fromRir])
   const timed = tracking === 'timed'
+  // Kronometri (V211): pas "Ndal" sekondat e setit janë ato që u mbajtën.
+  const hold = useHold(sessionId, slotId, setNumber, exercise?.id ?? '')
+  const seconds = hold.view?.phase === 'stopped' ? hold.view.seconds : typedSeconds
+  const changeSeconds = (value: number) => {
+    setSeconds(value)
+    hold.edit(value)
+  }
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
   const needsWeight = tracking === 'weight_reps' && weightKg <= 0
   const weightNeededId = useId()
@@ -960,7 +993,7 @@ function SetView({
     <div className="flex flex-col gap-3 rounded-lg border-2 border-ember-text bg-surface p-3">
       <ActiveHeader setNumber={setNumber} segment={segment} previous={segment ? null : previous} weightKg={timed ? null : weightKg} tracking={tracking} />
       {timed ? (
-        <SecondsStepper setNumber={setNumber} seconds={seconds} onChange={(value) => setSeconds(clamp(value))} onEdit={() => edit('sekondat')} />
+        <HoldDial timer={hold} setNumber={setNumber} seconds={seconds} onChange={(value) => changeSeconds(clamp(value, 3600))} onEdit={() => edit('sekondat')} />
       ) : (
         <Stepper
           size="card"
@@ -1067,19 +1100,33 @@ function SetView({
       ) : (
       <SessionFooter>
         {notice}
-        <Button
-          variant="primary"
-          size="xl"
-          disabled={busy || (!timed && reps < 1) || (timed && seconds < 1) || needsWeight}
-          aria-describedby={needsWeight ? weightNeededId : undefined}
-          onClick={() => {
-            if (!ready()) return
-            setDrafts.clear(draftKey)
-            onSave({ weightKg, reps: timed ? null : reps, seconds: timed ? seconds : null, rir })
-          }}
-        >
-          {t(segment ? 'session.saveSegment' : 'session.save')}
-        </Button>
+        {timed ? (
+          <HoldButtons
+            timer={hold}
+            setNumber={setNumber}
+            seconds={seconds}
+            disabled={busy}
+            onSave={() => {
+              if (!ready()) return
+              setDrafts.clear(draftKey)
+              onSave({ weightKg, reps: null, seconds, rir })
+            }}
+          />
+        ) : (
+          <Button
+            variant="primary"
+            size="xl"
+            disabled={busy || reps < 1 || needsWeight}
+            aria-describedby={needsWeight ? weightNeededId : undefined}
+            onClick={() => {
+              if (!ready()) return
+              setDrafts.clear(draftKey)
+              onSave({ weightKg, reps, seconds: null, rir })
+            }}
+          >
+            {t(segment ? 'session.saveSegment' : 'session.save')}
+          </Button>
+        )}
         {needsWeight ? (
           <p id={weightNeededId} className="text-center type-caption text-muted-foreground">
             {t('session.weightNeeded')}
@@ -1107,7 +1154,7 @@ function SetView({
           chips={keypadChips(editing, previous, weekWeightKg, texts.t)}
           onSave={(value) => {
             if (editing === 'pesha') setWeight(clamp(value))
-            else if (editing === 'sekondat') setSeconds(clamp(Math.round(value), 3600))
+            else if (editing === 'sekondat') changeSeconds(clamp(Math.round(value), 3600))
             else setReps(clamp(Math.round(value)))
             navigate(-1)
           }}
@@ -1165,6 +1212,7 @@ function keypadChips(field: 'pesha' | 'perseritjet' | 'sekondat', previous: Refe
     if (previous?.weightKg) chips.push({ label: referenceLabel(previous, t), value: previous.weightKg })
     if (weekWeightKg) chips.push({ label: t('session.keypad.week'), value: weekWeightKg })
   } else if (field === 'perseritjet' && previous?.reps) chips.push({ label: referenceLabel(previous, t), value: previous.reps })
+  else if (field === 'sekondat' && previous?.seconds) chips.push({ label: referenceLabel(previous, t), value: previous.seconds })
   return chips
 }
 
@@ -1241,31 +1289,6 @@ function SetHints({ previous, basis, range, hint, weightKg }: { previous: Refere
         </p>
       ) : null}
     </section>
-  )
-}
-
-/** Setet me kohë (Plank): një numër i madh me sekondat dhe −5 / +5. */
-function SecondsStepper({ setNumber, seconds, onChange, onEdit }: { setNumber: number; seconds: number; onChange: (value: number) => void; onEdit: () => void }) {
-  const { t, fmt } = useI18n()
-  return (
-    <div role="group" aria-label={t('session.seconds.summary', { set: setNumber, count: seconds })} className="flex flex-col gap-3">
-      <div className="flex flex-col items-center gap-1">
-        <button type="button" aria-label={t('session.seconds.edit', { seconds })} onClick={onEdit} className="min-h-touch rounded-md">
-          <span className="font-display text-[72px] leading-[0.85] font-extrabold text-foreground tabular-nums">{fmt.number(seconds)}</span>
-        </button>
-        <span aria-hidden className="type-caption text-muted-foreground">
-          {t('session.seconds.unit', { count: seconds })}
-        </span>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" ground="card" size="lg" aria-label={t('session.seconds.lower')} disabled={seconds <= 5} onClick={() => onChange(seconds - 5)} className="px-0 text-xl tabular-nums">
-          −{fmt.number(5)}
-        </Button>
-        <Button variant="secondary" ground="card" size="lg" aria-label={t('session.seconds.raise')} onClick={() => onChange(seconds + 5)} className="px-0 text-xl tabular-nums">
-          +{fmt.number(5)}
-        </Button>
-      </div>
-    </div>
   )
 }
 
@@ -1429,6 +1452,7 @@ function RestView({
   onEdit,
   onNote,
   onSave,
+  onClock,
 }: {
   rest: ReturnType<typeof useRestTimer>
   /** Ushtrimi i setit të fundit ("A e dije?" i ushtrimit aktual). */
@@ -1447,6 +1471,7 @@ function RestView({
   onNote: (exerciseId: string) => void
   /** Pa numër: vlerat e propozuara; me numër: ato përsëritje (V170). */
   onSave: (reps?: number) => void
+  onClock: () => void
 }) {
   const texts = useI18n()
   const weightUnit = useWeightUnit()
@@ -1557,7 +1582,7 @@ function RestView({
       {notice || (next && next.canSave) ? (
         <SessionFooter>
           {notice}
-          {next && next.canSave ? <RestSave key={next.key} next={next} onSave={onSave} /> : null}
+          {next && next.canSave ? <RestSave key={next.key} next={next} onSave={onSave} onClock={onClock} /> : null}
         </SessionFooter>
       ) : null}
     </>
@@ -1567,9 +1592,9 @@ function RestView({
 /**
  * "Ruaj setin 2 · 24 kg × 9" te pushimi, dhe mbi të katër numra për përsëritjet e vërteta (V170). Një rojë
  * për të gjithë, sepse butonat dalin aty ku ishte "Ruaj setin" dhe prekja e dytë s'duhet të ruajë setin tjetër.
- * Ushtrimet me kohë kanë vetëm butonin kryesor.
+ * Ushtrimet me kohë kanë vetëm butonin kryesor, që çon te kronometri (V211).
  */
-function RestSave({ next, onSave }: { next: RestNext; onSave: (reps?: number) => void }) {
+function RestSave({ next, onSave, onClock }: { next: RestNext; onSave: (reps?: number) => void; onClock: () => void }) {
   const ready = useTapGuard()
   const texts = useI18n()
   const { t, fmt } = texts
@@ -1581,6 +1606,13 @@ function RestSave({ next, onSave }: { next: RestNext; onSave: (reps?: number) =>
     if (ready()) onSave(count)
   }
   const choices = reps === null ? [] : [-2, -1, 1, 2].map((change) => reps + change).filter((count) => count >= 1)
+  if (tracking === 'timed') {
+    return (
+      <Button variant="primary" size="xl" className="tabular-nums" onClick={() => ready() && onClock()}>
+        {t('session.rest.toClock', { set: setNumber })}
+      </Button>
+    )
+  }
   return (
     <>
       {choices.length ? (

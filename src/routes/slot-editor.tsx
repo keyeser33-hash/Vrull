@@ -21,7 +21,7 @@ import { BackHeader } from '@/components/layout/page'
 import { ChoiceChip, ConfirmSheet, EditorFooter, MoreButton, NotFound, Segmented, SelectButton, SheetAction, StepButton } from './builder-parts'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { PrescriptionSheet } from './prescription-sheet'
-import { DEFAULT_PRESCRIPTION } from './prescription-form'
+import { DEFAULT_PRESCRIPTION, recipeForTracking } from './prescription-form'
 import { setsText, techniqueName } from './programme-format'
 import { clock } from './training-format'
 
@@ -305,6 +305,8 @@ function RecipeForm({
   const [rest, setRest] = useState(rules.restSeconds.value)
   const [prescription, setPrescription] = useState<Prescription | null | undefined>(rules.prescription.value)
   const [technique, setTechnique] = useState<Technique['type']>(rules.technique.value?.type ?? 'none')
+  // Një ushtrim me kohë tregon sekondat edhe kur receta u ruajt me përsëritje (V211), si seanca.
+  const shownPrescription = timed ? recipeForTracking('timed', prescription) : prescription
   // Rregulli i progresit: "Si programi" = pa rregull në këtë nivel; "Rregull më vete" = rregulli këtu.
   const ownRule = sameScope(rules.progression.from, scope) ? (rules.progression.value ?? null) : null
   const inherited = inheritedRule(view, slotId, scope)
@@ -367,14 +369,14 @@ function RecipeForm({
           </div>
         </Row>
 
-        <Row label={prescriptionLabel(t, prescription)} source={repsSource}>
+        <Row label={prescriptionLabel(t, shownPrescription)} source={repsSource}>
           <button
             type="button"
-            aria-label={t('builder.slot.repsValue', { label: prescriptionLabel(t, prescription), value: prescriptionValue(t, fmt, prescription) })}
+            aria-label={t('builder.slot.repsValue', { label: prescriptionLabel(t, shownPrescription), value: prescriptionValue(t, fmt, shownPrescription) })}
             onClick={onRecipe}
             className="flex h-touch max-w-[190px] min-w-0 items-center gap-1.5 rounded-sm border border-subtle bg-surface-2 pr-2.5 pl-3.5 font-display text-[28px] leading-none font-extrabold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
-            <span className="truncate">{prescriptionValue(t, fmt, prescription)}</span>
+            <span className="truncate">{prescriptionValue(t, fmt, shownPrescription)}</span>
             <Icon name="chevron-poshte" size={16} className="shrink-0 text-muted-foreground" />
           </button>
         </Row>
@@ -498,6 +500,7 @@ function RecipeForm({
         <PrescriptionSheet
           levelText={levelName(t, scope, blockNames)}
           initial={prescription}
+          timed={timed}
           onApply={(next) => {
             setPrescription(next.type === 'rir' && prescription?.type === 'rir' ? { ...next, rir: prescription.rir } : next)
             onCloseRecipe()

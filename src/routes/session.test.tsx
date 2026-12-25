@@ -1057,8 +1057,10 @@ describe('seti nga pushimi me përsëritjet e vërteta (V170)', () => {
     await user.click(await screen.findByRole('button', { name: /^Ushtrimet e seancës/ }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Plank/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Plank' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
-    expect(await screen.findByRole('button', { name: 'Ruaj setin 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ruaj setin 1' }))
+    // Te pushimi seti me kohë nuk ruhet me synimin: butoni çon te kronometri (V211).
+    await user.click(await screen.findByRole('button', { name: 'Te kronometri · seti 2' }))
+    expect(await screen.findByRole('button', { name: /^Nis · / })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Ose ruaj me' })).not.toBeInTheDocument()
   })
 

@@ -16,6 +16,8 @@ export interface HistorySet {
   setNumber: number
   weightKg: number | null
   reps: number | null
+  /** Sekondat e mbajtura te setet me kohë. */
+  seconds?: number | null
   rir: number | null
   isWarmup: boolean
   loggedAt: string
@@ -114,6 +116,8 @@ export interface Reference {
   setNumber: number
   weightKg: number | null
   reps: number | null
+  /** Vetëm te setet me kohë. */
+  seconds?: number
 }
 
 const latestFirst = (a: HistorySet, b: HistorySet) => b.loggedAt.localeCompare(a.loggedAt)
@@ -125,8 +129,8 @@ function setOf(sets: HistorySet[], setNumber: number) {
 }
 
 function asReference(kind: Reference['kind'], set: HistorySet): Reference {
-  const { blockName, blockWeeks, week, setNumber, weightKg, reps } = set
-  return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps }
+  const { blockName, blockWeeks, week, setNumber, weightKg, reps, seconds } = set
+  return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps, ...(seconds ? { seconds } : {}) }
 }
 
 type BlockRef = { id: string; position: number }
@@ -147,6 +151,9 @@ export interface LastRun {
   since: string
 }
 
+/** Një set me përsëritje ose me sekonda. */
+const measured = (set: HistorySet) => set.reps !== null || (set.seconds ?? null) !== null
+
 /**
  * Setet e punës së një ushtrimi te e njëjta javë e xhiros së kaluar (V196): seanca e fundit e bllokut të parë te
  * `blocks` që ka të tilla. Bosh kur ushtrimi është bërë më pas te një program tjetër: atëherë forca lexohet prej tij.
@@ -155,8 +162,8 @@ export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run
   const mine = history.filter((set) => set.exerciseId === at.exerciseId && !set.isWarmup).sort(latestFirst)
   const elsewhere = mine.find((set) => !lastRun.program.some((block) => inBlock(set, block)))
   for (const block of lastRun.blocks) {
-    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && set.reps !== null && set.loggedAt >= lastRun.since)
-    if (last) return elsewhere && elsewhere.loggedAt > last.loggedAt ? [] : mine.filter((set) => set.sessionId === last.sessionId && set.reps !== null)
+    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && measured(set) && set.loggedAt >= lastRun.since)
+    if (last) return elsewhere && elsewhere.loggedAt > last.loggedAt ? [] : mine.filter((set) => set.sessionId === last.sessionId && measured(set))
   }
   return []
 }

@@ -428,6 +428,7 @@ export async function editSlot(store: LocalStore, slotId: string, scope: RuleSco
     if (slot) for (const mate of await groupMates(store, slot)) if (mate !== slotId) await setRule(store, mate, scope, { restSeconds: fields.restSeconds })
   }
   if (scope.blockId !== null || scope.week !== null) return setRule(store, slotId, scope, fields)
+  if (fields.exerciseId) await dropSeconds(store, slotId, fields.exerciseId)
   const base = Object.fromEntries(BASE_FIELDS.filter((key) => fields[key] !== undefined && fields[key] !== null).map((key) => [key, fields[key]]))
   if (Object.keys(base).length > 0) {
     await updateSlot(store, slotId, base)
@@ -436,6 +437,18 @@ export async function editSlot(store: LocalStore, slotId: string, scope: RuleSco
   }
   const rest = Object.fromEntries(Object.entries(fields).filter(([key]) => !(key in base)))
   if (Object.keys(rest).length > 0) await setRule(store, slotId, scope, rest)
+}
+
+/** Kur një ushtrim me përsëritje zë vendin e një me kohë për gjithë programin, sekondat e slotit bëhen 8–12 (V211). */
+async function dropSeconds(store: LocalStore, slotId: string, exerciseId: string) {
+  const slot = await store.get('program_slots', slotId)
+  if (!slot || slot.exercise_id === exerciseId) return
+  const [before, after] = await Promise.all([store.get('exercises', String(slot.exercise_id)), store.get('exercises', exerciseId)])
+  if (before?.tracking !== 'timed' || !after || after.tracking === 'timed') return
+  for (const rule of await store.where('slot_prescriptions', 'slot_id', slotId)) {
+    if ((rule.prescription as Prescription | null | undefined)?.type !== 'timed') continue
+    await store.put('slot_prescriptions', { id: rule.id, prescription: { type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 } } })
+  }
 }
 
 /** Program i ri, gati për t'u plotësuar: një bllok me 4 javë dhe një ditë. */

@@ -606,3 +606,20 @@ describe('superset-et dhe qarqet te editori (V110)', () => {
     expect(await groups(store, copy)).toEqual(await groups(store, day))
   })
 })
+
+describe('sekondat dhe përsëritjet kur ndërrohet ushtrimi (V211)', () => {
+  const library = (id: string, name: string) => ({ id, name, equipment: 'bodyweight' as const, primary: ['abdominals'], secondary: [] })
+
+  it('një ushtrim me përsëritje që zë vendin e Plank-ut për gjithë programin merr 8–12, jo sekonda', async () => {
+    const store = setup()
+    const plank = await store.put('exercises', { name: 'Plank', equipment: 'bodyweight', tracking: 'timed', primary_muscles: ['rectus_abdominis'], secondary_muscles: [] })
+    const programId = await startProgram(store, 'Imi')
+    const view = (await programEditor(store, programId))!
+    const slotId = await addSlot(store, view.days[0].id, { exerciseId: plank.id, sets: 3, restSeconds: 60 })
+    await editSlot(store, slotId, { blockId: null, week: null }, { prescription: { type: 'timed', seconds: 45 } })
+    await setSlotExercise(store, slotId, { blockId: null, week: null }, library('Crunches', 'Crunches'))
+    const after = (await programEditor(store, programId))!
+    const slot = planSession(after.engine, { run: 1, blockId: after.blocks[0].id, week: 1, dayId: after.days[0].id, completed: false }).slots[0]
+    expect(slot.target).toMatchObject({ kind: 'reps', min: 8, max: 12 })
+  })
+})

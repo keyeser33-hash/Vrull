@@ -105,10 +105,10 @@ export function referenceLabel(previous: Reference | null, t: T): string {
   return previous?.kind === 'previous_block' ? programWeekLabel(t, { ...previous, run: 1 }) : t('session.table.previous')
 }
 
-/** "62,5 × 9", "9" pa peshë, "60 s"; null pa referencë. */
+/** "62,5 × 9", "9" pa peshë, "60 s" (sekondat e mbajtura); null pa referencë. */
 export function previousText(previous: Reference | null, tracking: Tracking, fmt: Format): string | null {
   if (!previous) return null
-  if (tracking === 'timed') return previous.reps === null ? null : fmt.number(previous.reps)
+  if (tracking === 'timed') return previous.seconds ? fmt.unit(previous.seconds, 's') : null
   if (previous.reps === null) return null
   return previous.weightKg ? `${formatWeightNumber(fmt, previous.weightKg, weightUnit.get())} × ${fmt.number(previous.reps)}` : fmt.number(previous.reps)
 }

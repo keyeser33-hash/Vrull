@@ -48,7 +48,7 @@ import { cn } from '@/lib/cn'
 import { progressionIncrement } from '@/program/loads'
 import { slotRules } from '@/program/rules'
 import { isTemplateId } from '@/program/templates'
-import type { Equipment, ProgressionRule } from '@/program/types'
+import type { Equipment, ProgressionRule, Tracking } from '@/program/types'
 import { prescriptionValue, rirText, slotSummary, useTemplateNames } from './builder-format'
 import {
   ConfirmSheet,
@@ -64,7 +64,8 @@ import {
   TemplateSheet,
 } from './builder-parts'
 import { ProgramLibrary } from './program-library'
-import { DEFAULT_PRESCRIPTION } from './prescription-form'
+import { HOLD_SECONDS } from '@/program/engine'
+import { DEFAULT_PRESCRIPTION, recipeForTracking } from './prescription-form'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { clock } from './training-format'
 
@@ -735,8 +736,12 @@ export function DayEditorPage() {
   const items: SlotItem[] = day.slots.map((slot, position) => {
     const at = (blockId: string | null) => {
       const rules = slotRules(view.engine, slot.id, blockId ? { blockId, week: null } : base)
-      const exercise = view.exercises[rules.exerciseId.value]?.name ?? ''
-      return { exercise, rest: rules.restSeconds.value, text: slotSummary(t, fmt, { sets: rules.sets.value, restSeconds: rules.restSeconds.value, prescription: rules.prescription.value }) }
+      const info = view.exercises[rules.exerciseId.value]
+      const exercise = info?.name ?? ''
+      // Receta e ruajtur gabim për një ushtrim me kohë (V211) lexohet si sekonda, si te seanca; me sekonda diku, mbetet si është.
+      const timedSomewhere = view.engine.overrides.some((row) => row.slotId === slot.id && row.prescription?.type === 'timed')
+      const prescription = timedSomewhere ? rules.prescription.value : recipeForTracking(info?.tracking, rules.prescription.value)
+      return { exercise, rest: rules.restSeconds.value, text: slotSummary(t, fmt, { sets: rules.sets.value, restSeconds: rules.restSeconds.value, prescription }) }
     }
     const program = at(null)
     // Blloqet që e ndryshojnë ushtrimin (bordi: "Te blloku Forca: 4 × 4–6 · RIR 1").
@@ -820,7 +825,7 @@ export function DayEditorPage() {
       {sheet === 'shto' ? (
         <Sheet
           title={t('builder.day.add')}
-          description={t('builder.day.addNote', { day: dayName, sets: 3, range: '8–12', rir: 2 })}
+          description={t('builder.day.addNote', { day: dayName, sets: 3, range: '8–12', rir: 2, seconds: HOLD_SECONDS })}
           onClose={close}
         >
           <LibraryPicker
@@ -828,7 +833,13 @@ export function DayEditorPage() {
             onPick={(item) => {
               setBusy(true)
               void addSlotFromLibrary(store, day.id, item)
-                .then((slotId) => editSlot(store, slotId, base, { prescription: DEFAULT_PRESCRIPTION }))
+                .then(async (slotId) => {
+                  // Ushtrimi me kohë merr sekonda, jo "8–12, RIR 2" (V211).
+                  const added = await store.get('program_slots', slotId)
+                  const exercise = added ? await store.get('exercises', String(added.exercise_id)) : null
+                  const tracking = exercise?.tracking as Tracking | undefined
+                  return editSlot(store, slotId, base, { prescription: recipeForTracking(tracking, DEFAULT_PRESCRIPTION) })
+                })
                 .finally(() => {
                   setBusy(false)
                   close()
