@@ -1,6 +1,7 @@
+import { MAX_PORTION_KCAL } from '@/catalog/portion'
 import { JIM_FOODS, type JimFoodKey, type PortionUnit } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
-import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
+import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, PLAN_ITEM_MAX_G, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
 import { scaleVrullPlan, VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
@@ -98,6 +99,16 @@ export function userFoodItem(food: { id: string; name: string; sourceId: string 
 }
 
 /**
+ * Sasia te "Ndërro": gramët që mbajnë proteinën ose kaloritë e `item`. Kur dalin mbi kufirin e artikullit (350 g ose
+ * 600 kcal, ose sa ka vetë `item`), jo kilogramë por `usual`, porcioni i zakonshëm.
+ */
+export function swapGrams(item: MyPlanItem, per100: Macros, usual: number): number {
+  const grams = matchingGrams(item, per100)
+  const fits = grams <= Math.max(PLAN_ITEM_MAX_G, item.grams) && (grams * per100.kcal) / 100 <= Math.max(MAX_PORTION_KCAL, (item.grams * item.per100.kcal) / 100)
+  return fits ? grams : usual
+}
+
+/**
  * Ushqimet e përdoruesit (jo të shabllonit), të filtruara me kërkimin. Si ndërrim i një artikulli
  * (V34): porcioni që mban proteinën ose kaloritë, 6 më të afërtat sipas pjesës së proteinës; për
  * "Shto ushqim" (pa artikull): 100 g, sipas emrit.
@@ -110,7 +121,8 @@ export async function userFoodOptions(store: LocalStore, item: MyPlanItem | null
   const options = rows.map((row) => {
     const per100 = { kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }
     const food = { id: row.id, name: String(row.name), sourceId: (row.source_id as string | null) ?? null, per100 }
-    return { option: userFoodItem(food, item ? matchingGrams(item, per100) : 100), distance: item ? Math.abs(ratio(per100) - ratio(item.per100)) : 0 }
+    const usual = Number(row.serving_g) || Math.min(100, Math.floor((MAX_PORTION_KCAL * 100) / per100.kcal))
+    return { option: userFoodItem(food, item ? swapGrams(item, per100, usual) : 100), distance: item ? Math.abs(ratio(per100) - ratio(item.per100)) : 0 }
   })
   if (!item) return options.map((entry) => entry.option).sort((a, b) => a.name.localeCompare(b.name, 'sq')).slice(0, 12)
   return options

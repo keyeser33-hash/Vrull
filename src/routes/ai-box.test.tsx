@@ -237,7 +237,7 @@ describe('Kutia e AI-së', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Shkruaj ushqimin me sasinë')
       await user.click(screen.getByRole('button', { name: 'Kërko te ushqimet' }))
       await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
-      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('2 zgjurla')
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('zgjurla')
     } finally {
       serverDown.set(false)
     }

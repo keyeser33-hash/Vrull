@@ -1,9 +1,8 @@
 import { catalogSavedName, type CatalogLanguage, sourceLabelOfId } from '@/catalog/names'
 import { commonPortion, searchCatalog, type CatalogIndex } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
-import { matchingGrams } from '@/nutrition/my-plan'
 import { foldedName, saveCatalogFood } from './foods'
-import { type MyPlanItem, userFoodItem } from './my-plan'
+import { type MyPlanItem, swapGrams, userFoodItem } from './my-plan'
 import type { LocalStore } from './store'
 
 // "Shto ushqim" dhe "Ndërro" te Plani im (V204): me një kërkim të shkruar edhe Lista e Vrullit, pa rrjet. Ushqimi i
@@ -22,7 +21,8 @@ export function catalogPlanOptions(index: CatalogIndex | null, item: MyPlanItem 
 
 function planItemOf(food: CatalogFood, item: MyPlanItem | null, language: CatalogLanguage): MyPlanItem {
   const per100 = { kcal: food.kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG }
-  const grams = item ? matchingGrams(item, per100) : commonPortion(food, language).grams
+  const usual = commonPortion(food, language).grams
+  const grams = item ? swapGrams(item, per100, usual) : usual
   return { ...userFoodItem({ id: food.id, name: catalogSavedName(language, food), sourceId: food.id, per100 }, grams), food: `${CATALOG}${food.id}` }
 }
 

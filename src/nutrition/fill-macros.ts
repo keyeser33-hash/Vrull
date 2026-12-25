@@ -102,6 +102,8 @@ export const MAX_MEAT_G = 200
  * ato të planit nuk kanë një grup të përbashkët. Gjiza hahet me filxhan dhe nuk është djathë për këtë kufi.
  */
 const CHEESE = /\b(djath\w*|cheese\w*|mocarel\w*|mozzarel\w*|feta|kackavall\w*|parmesan\w*|parmigiano|cheddar|gouda)\b/
+/** "Në feta" është i prerë, dhe "me djathë" është një pjatë me pak djathë: asnjëra nuk është djathë. */
+const CHEESE_ASIDE = new RegExp(`\\b(ne|in) feta\\b|\\b(me|with) ${CHEESE.source.slice(2)}`, 'g')
 const NOT_CHEESE = /\b(cottage|gjiz\w*|cheesecake)\b/
 const MEAT = /\b(mish\w*|pule|pula|gjoks\w*|kofshe\w*|gjel|gjeli|gjeldet\w*|vic|vici|derr|derri|qengj\w*|bizon\w*|proshut\w*|sallam\w*|suxhuk\w*|qofte\w*|biftek\w*|peshk\w*|ton|toni|salmon\w*|troft\w*|tilapia|karkalec\w*|gaforr\w*|levrek\w*|koce|sardel\w*|chicken|turkey|beef|veal|pork|ham|lamb|meat|steak|fish|tuna|trout|shrimp|prawns?|crab|cod|bison|sausage)\b/
 const NOT_MEAT = /\b(veze\w*|egg\w*|vaj|oil|supe|soup)\b/
@@ -115,7 +117,7 @@ export function itemCapG(food: Pick<FillFood, 'name' | 'sourceId' | 'per100'>): 
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
   const key = food.sourceId ?? ''
-  const cheese = CHEESE_KEYS.test(key) || (CHEESE.test(name) && !NOT_CHEESE.test(name))
+  const cheese = CHEESE_KEYS.test(key) || (CHEESE.test(name.replace(CHEESE_ASIDE, ' ')) && !NOT_CHEESE.test(name))
   const meat = MEAT_KEYS.test(key) || (MEAT.test(name) && !NOT_MEAT.test(name))
   const byKcal = food.per100.kcal > 0 ? (MAX_ITEM_KCAL * 100) / food.per100.kcal : Number.POSITIVE_INFINITY
   return Math.min(MAX_ITEM_G, cheese ? MAX_CHEESE_G : meat ? MAX_MEAT_G : MAX_ITEM_G, byKcal)
