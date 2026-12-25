@@ -15,10 +15,12 @@ export const gramsText = ({ fmt }: Texts, value: number) => fmt.unit(value, 'g',
 export const macrosLine = ({ t }: Texts, macros: Macros) =>
   t('food.macros', { protein: Math.round(macros.proteinG), carbs: Math.round(macros.carbsG), fat: Math.round(macros.fatG) })
 
-/** "pas 20 min", "pas 2 orë 50 min", "para 30 min", "tani" / "in 20 min", "30 min ago", "now". */
-export function relativeTime({ t }: Texts, time: string, now: Date) {
-  const [hours, minutes] = time.split(':').map(Number)
-  const diff = hours * 60 + minutes - (now.getHours() * 60 + now.getMinutes())
+/**
+ * "pas 20 min", "pas 2 orë 50 min", "para 30 min", "tani" / "in 20 min", "30 min ago", "now". Të dyja në minuta nga
+ * mesnata e ditës së ushqimit (V46, V207): pas mesnate kalojnë 1440 (`slot.minutes`, `minutesInFoodDay`).
+ */
+export function relativeTime({ t }: Texts, at: number, nowMinutes: number) {
+  const diff = at - nowMinutes
   if (diff === 0) return t('food.time.now')
   const span = Math.abs(diff)
   const whole = Math.floor(span / 60)

@@ -154,6 +154,15 @@ describe('Programi', () => {
     expect((await activeProgramHome(store, now()))!.next).toMatchObject({ missedOn: null })
   })
 
+  it('pas mesnate, sa dita e ushqimit është ende e djeshmja, ajo ditë nuk quhet e humbur (V207)', async () => {
+    const { store, now, setClock } = await atPhaseOneWeekTwo()
+    // E hëna 2 është ditë stërvitjeje; të martën në 00:30 ende s'ka mbaruar.
+    setClock(new Date(2026, 10, 3, 0, 30))
+    expect((await activeProgramHome(store, now()))!.next).toMatchObject({ missedOn: null })
+    setClock(new Date(2026, 10, 3, 4, 0))
+    expect((await activeProgramHome(store, now()))!.next).toMatchObject({ missedOn: '2026-11-02' })
+  })
+
   it('pa program aktiv: null', async () => {
     const store = createLocalStore(createDatabase(`programme-${crypto.randomUUID()}`), { userId: () => USER })
     expect(await activeProgramHome(store, new Date())).toBeNull()

@@ -52,6 +52,7 @@ async function renderRhythm() {
     [
       { path: '/', element: <Host /> },
       { path: '/ushqimi', element: <h1>Ushqimi</h1> },
+      { path: '/ushqimi/mbyll', element: <h1>Mbyll ditën</h1> },
       { path: '/programi/:blockId/:week/:dayId', element: <h1>Faqja e stërvitjes</h1> },
       { path: '/seanca/mbyllja/:sessionId', element: <h1>Mbyllja</h1> },
     ],
@@ -197,5 +198,61 @@ describe('ritmi i ditës te Sot', () => {
     expect(region).toHaveTextContent(/Next: .+ · \d\d:\d\d · in/)
     expect(region).toHaveTextContent('Sleep 23:00')
     expect(within(region).getByRole('button', { name: 'Workout, 17:15' })).toBeInTheDocument()
+  })
+
+  it('kur orët kaluan dhe vaktet s\'janë shënuar, rreshti i numëron dhe hap "Mbyll ditën" (V207)', async () => {
+    const user = userEvent.setup()
+    await setup(at(8, 11, 23, 40))
+    const { region, router, rhythm } = await renderRhythm()
+    expect(rhythm.next).toBeNull()
+    expect(region).not.toHaveTextContent('Vaktet e sotme mbaruan')
+    const link = within(region).getByRole('link', { name: `${rhythm.totalMeals} vakte pa shënuar` })
+    expect(link).toHaveClass('min-h-touch')
+    act(() => language.set('en'))
+    expect(within(region).getByRole('link', { name: `${rhythm.totalMeals} meals not logged` })).toBeInTheDocument()
+    await user.click(within(region).getByRole('link'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ushqimi/mbyll'))
+  })
+
+  it('të kapërcyerat nuk numërohen; kur janë të gjitha, "Vaktet e sotme mbaruan"', async () => {
+    const store = await setup(at(8, 11, 23, 40))
+    const { setMealSkipped } = await import('@/data/schedule-settings')
+    const { todayView } = await import('@/data/today')
+    const meals = (await todayView(store)).meals
+    for (const meal of meals) await setMealSkipped(store, '2026-11-08', meal.meal, true)
+    const { region } = await renderRhythm()
+    expect(region).toHaveTextContent('Vaktet e sotme mbaruan')
+    expect(within(region).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('me një mëngjes të vetëm emri s\'ka numër (V145)', async () => {
+    const store = await setup(at(8, 11, 6, 30))
+    const { saveFoodSetup } = await import('@/data/schedule-settings')
+    await saveFoodSetup(store, { meals: 4, logging: 'day' }, '2026-11-07')
+    const { region } = await renderRhythm()
+    expect(region).toHaveTextContent('I radhës: Mëngjesi · 07:00')
+    expect(region).not.toHaveTextContent('Mëngjesi 1')
+  })
+
+  it('ora e tanishme nuk shkruhet mbi "Gjumi": kur preken, "Gjumi" fshihet nga pamja', async () => {
+    // jsdom s'ka paraqitje: gjerësitë jepen sipas tekstit, me "Gjumi" në të djathtë dhe orën pas tij.
+    let nowRight = 100
+    const rect = (left: number, right: number) => ({ left, right, width: right - left, top: 0, bottom: 12, height: 12, x: left, y: 0, toJSON: () => ({}) })
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.textContent?.startsWith('Gjumi ')) return rect(270, 346)
+      return /^\d\d:\d\d$/.test(this.textContent ?? '') ? rect(nowRight - 30, nowRight) : rect(0, 0)
+    })
+    try {
+      await setup(at(8, 11, 10, 0))
+      await renderRhythm()
+      expect(screen.getByText('Gjumi 23:00', { selector: 'span[aria-hidden]' })).not.toHaveClass('invisible')
+      cleanup()
+      nowRight = 280
+      await setup(at(8, 11, 20, 26))
+      await renderRhythm()
+      await waitFor(() => expect(screen.getByText('Gjumi 23:00', { selector: 'span[aria-hidden]' })).toHaveClass('invisible'))
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

@@ -161,7 +161,10 @@ function TodayHeader({ view }: { view: TodayView }) {
   const { snapshot } = view
   const date = capitalize(fmt.date(view.now))
   const plan = snapshot && !snapshot.completed ? snapshot.plan : null
-  return <ScreenHeader title={t('tab.today')} subtitle={<span className="tabular-nums">{plan ? `${date} · ${programWeekLabel(t, plan)}` : date}</span>} />
+  // Pas mesnate kaloritë janë ende të djeshmet (V46, V207): kreu e thotë.
+  const food = view.date === localDate(view.now) ? null : t(`today.lateFood.${atNoon(view.date).getDay() || 7}` as 'today.lateFood.1')
+  const line = [date, plan ? programWeekLabel(t, plan) : null, food].filter(Boolean).join(' · ')
+  return <ScreenHeader title={t('tab.today')} subtitle={<span className="tabular-nums">{line}</span>} />
 }
 
 /** Ora dhe dita e stërvitjes që tregon karta: "Sot · 17:15 · Stërvitja 1", "Nesër · 17:15 · Stërvitja 2". */

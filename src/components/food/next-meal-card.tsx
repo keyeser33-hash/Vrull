@@ -7,6 +7,7 @@ import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText, relativeTime } from '@/routes/nutrition-format'
+import { minutesInFoodDay } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
 import { logWithUndo } from './meal-actions'
 import type { ShowToast } from './meal-sheet'
@@ -24,7 +25,7 @@ export function NextMealCard({ day, meal, now, onOpen, onToast }: { day: Nutriti
   return (
     <section aria-labelledby="next-meal" className={cn(surfaceClass, 'flex min-w-0 flex-col gap-2 rounded-xl p-3.5')}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[13px] leading-[1.35] font-semibold text-ember-text">{t('foodday.nextIn', { span: relativeTime(i18n, meal.time, now) })}</span>
+        <span className="text-[13px] leading-[1.35] font-semibold text-ember-text">{t('foodday.nextIn', { span: relativeTime(i18n, meal.minutes, minutesInFoodDay(now, day.date)) })}</span>
         {hasPlan ? <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{t('foodday.nextTotals', { kcal: kcalText(i18n, meal.templateTotals.kcal), protein: Math.round(meal.templateTotals.proteinG) })}</span> : null}
       </div>
       <div className="flex items-baseline justify-between gap-2">

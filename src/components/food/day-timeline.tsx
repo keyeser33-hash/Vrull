@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { FoodTile } from '@/components/food/food-tile'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -9,11 +10,13 @@ import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal 
 import { readSchedule, setMealSkipped, trainingTimeOn } from '@/data/schedule-settings'
 import { setSupplementTaken } from '@/data/supplements'
 import { trainingSnapshot } from '@/data/training'
-import { foodName, mealName, nameInSentence, portionText, programWeekLabel, supplementName } from '@/i18n/domain'
+import { foodName, mealName, nameInSentence, portionText, programDayName, programWeekLabel, supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText, relativeTime } from '@/routes/nutrition-format'
+import { minutesInFoodDay } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
+import { clockText } from '@/today/rhythm'
 import { logWithUndo } from './meal-actions'
 import { planNames } from './plan-names'
 import type { ShowToast } from './meal-sheet'
@@ -72,14 +75,11 @@ export function DayTimeline({
 }) {
   const i18n = useI18n()
   const { t } = i18n
-  const training = useLocalQuery(
-    async () => (day.dayType === 'training' ? { time: trainingTimeOn(await readSchedule(store), day.date), snapshot: await trainingSnapshot(store) } : null),
-    [day.date, day.dayType],
-  )
+  const training = useLocalQuery(() => dayWorkout(day.date, day.dayType === 'training'), [day.date, day.dayType])
   // Vaktet dhe orët e suplementeve jashtë planit (V198), sipas orës.
   const entries = [...day.meals.map((meal) => ({ meal, hour: null })), ...day.supplementHours.map((hour) => ({ meal: null, hour }))].sort((a, b) => (a.meal ?? a.hour).minutes - (b.meal ?? b.hour).minutes)
   // Vendi i stërvitjes në rreshta: para vaktit të parë pas orës së saj (karta "A e dije?" numërohet si rresht).
-  const workoutAt = training ? entries.findIndex((entry) => (entry.meal ?? entry.hour).time > training.time) : -1
+  const workoutAt = training ? entries.findIndex((entry) => (entry.meal ?? entry.hour).minutes > training.minutes) : -1
   const factAt = after ? entries.findIndex((entry) => entry.meal?.meal === after.meal) : -1
   const shift = (index: number) => index + (factAt !== -1 && factAt < index ? 1 : 0)
   const workoutIndex = training ? (workoutAt === -1 ? entries.length + (factAt !== -1 ? 1 : 0) : shift(workoutAt)) : -1
@@ -97,7 +97,7 @@ export function DayTimeline({
         ]
       : [<SupplementRow key={hour.meal} date={day.date} hour={hour} onToast={onToast} />],
   )
-  if (training) rows.splice(workoutIndex, 0, <WorkoutRow key="workout" day={day} now={now} time={training.time} plan={training.snapshot && !training.snapshot.completed ? training.snapshot.plan : null} />)
+  if (training) rows.splice(workoutIndex, 0, <WorkoutRow key="workout" day={day} now={now} workout={training} />)
   return (
     <section aria-labelledby="day-title" className="flex flex-col">
       <h2 id="day-title" className="type-label text-muted-foreground">
@@ -241,7 +241,7 @@ function NextMeal({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal
   const { t, fmt, lang } = i18n
   const [busy, setBusy] = useState(false)
   const name = mealName(t, meal.meal, day.meals)
-  const heading = day.isToday ? t('foodday.nextIn', { span: relativeTime(i18n, meal.time, now) }) : t('food.status.next')
+  const heading = day.isToday ? t('foodday.nextIn', { span: relativeTime(i18n, meal.minutes, minutesInFoodDay(now, day.date)) }) : t('food.status.next')
   const supplements = [...new Set(meal.supplements.map((item) => supplementName(t, item.name)))]
   return (
     <Row time={meal.time} strong marker={dot.next}>
@@ -296,18 +296,79 @@ function NextMeal({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal
   )
 }
 
-function WorkoutRow({ day, now, time, plan }: { day: NutritionDay; now: Date; time: string; plan: Parameters<typeof programWeekLabel>[1] & { dayNumber: number } | null }) {
+interface DayWorkout {
+  time: string
+  /** Minutat nga mesnata e ditës së ushqimit. */
+  minutes: number
+  /** Seanca e asaj date (e mbyllur e fundit, ose e hapura); null kur s'ka. */
+  session: { id: string; done: boolean; dayNumber: number | null; dayName: string | null } | null
+  /** Stërvitja e radhës së programit; vlen vetëm për sot pa seancë. */
+  next: (Parameters<typeof programWeekLabel>[1] & { dayNumber: number }) | null
+}
+
+const toMinutes = (time: string) => {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+/** Stërvitja e një date te "Dita" (V207). Në ditë pushimi vetëm kur u bë një seancë atë ditë. */
+async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkout | null> {
+  const [schedule, sessions] = await Promise.all([readSchedule(store), store.where('workout_sessions', 'date', date)])
+  const done = sessions
+    .filter((row) => row.status === 'completed')
+    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
+    .at(-1)
+  const row = done ?? sessions.find((entry) => entry.status === 'in_progress')
+  if (!trainingDay && !done) return null
+  const days = row?.program_id ? [...(await store.where('program_days', 'program_id', String(row.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
+  const index = days.findIndex((entry) => entry.id === row?.day_id)
+  // Në ditë pushimi ora është ajo kur nisi seanca.
+  const started = !trainingDay && row?.started_at ? new Date(String(row.started_at)) : null
+  const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : trainingTimeOn(schedule, date)
+  let minutes = toMinutes(time)
+  if (minutes < toMinutes(schedule.wakeTime) - 60) minutes += 1440
+  const snapshot = row ? null : await trainingSnapshot(store)
+  return {
+    time,
+    minutes,
+    session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null } : null,
+    next: snapshot && !snapshot.completed ? snapshot.plan : null,
+  }
+}
+
+function WorkoutRow({ day, now, workout }: { day: NutritionDay; now: Date; workout: DayWorkout }) {
   const i18n = useI18n()
   const { t } = i18n
-  const [hours, minutes] = time.split(':').map(Number)
-  const upcoming = day.isToday && hours * 60 + minutes > now.getHours() * 60 + now.getMinutes()
-  const detail = [plan ? programWeekLabel(t, plan) : null, upcoming ? relativeTime(i18n, time, now) : null].filter(Boolean).join(' · ')
+  const { time, minutes, session } = workout
+  const nowMinutes = minutesInFoodDay(now, day.date)
+  // Një ditë ushqimi e mbaruar pa seancë: stërvitja nuk u bë. Një ditë që vjen nuk e merr stërvitjen e radhës.
+  const missed = !session && !day.isToday && nowMinutes >= 1440
+  const plan = !session && day.isToday ? workout.next : null
+  const number = session ? session.dayNumber : (plan?.dayNumber ?? null)
+  const title = missed ? t('foodday.workout.missed') : number === null ? t('foodday.workout') : t('today.workoutTitle', { day: number })
+  const detail = (
+    session
+      ? [programDayName(t, session.dayName), t(session.done ? 'foodday.workout.done' : 'foodday.workout.open')]
+      : [plan ? programWeekLabel(t, plan) : null, day.isToday && minutes > nowMinutes ? relativeTime(i18n, minutes, nowMinutes) : null]
+  )
+    .filter(Boolean)
+    .join(' · ')
+  const body = (
+    <>
+      <span className="text-[15px] leading-5 font-medium text-muted-foreground">{title}</span>
+      {detail ? <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{detail}</span> : null}
+    </>
+  )
+  const box = 'flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5'
   return (
-    <Row time={time} marker={dot.workout}>
-      <span className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5">
-        <span className="text-[15px] leading-5 font-medium text-muted-foreground">{plan ? t('today.workoutTitle', { day: plan.dayNumber }) : t('foodday.workout')}</span>
-        {detail ? <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{detail}</span> : null}
-      </span>
+    <Row time={time} marker={session?.done ? dot.done : dot.workout}>
+      {session ? (
+        <Link to={session.done ? `/seanca/mbyllja/${session.id}` : '/seanca'} className={box}>
+          {body}
+        </Link>
+      ) : (
+        <span className={box}>{body}</span>
+      )}
     </Row>
   )
 }

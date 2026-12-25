@@ -221,12 +221,19 @@ export interface TodayMissed {
   streak: number
   /** Ora e stërvitjes nëse bëhet sot. */
   time: string
+  /** Ajo orë ka kaluar: "Po, tani" nis stërvitjen (V207). */
+  timePassed: boolean
   /** Kaloritë e sotme si ditë stërvitjeje. */
   trainingKcal: number | null
 }
 
 /** Sot ka stërvitje të radhës: dita e stërvitjes ose seanca e nisur. */
 export const isTrainingMode = (view: Pick<TodayView, 'mode'>) => view.mode === 'train' || view.mode === 'session'
+
+const clockMinutes = (time: string) => {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
 
 export async function todayView(store: LocalStore): Promise<TodayView> {
   const now = store.now()
@@ -259,9 +266,18 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const programmeOpen = !!snapshot && !snapshot.completed
   const week = calendarWeek(now, profile.trainingDays, completed, (date) => programmeOpen && isMissed(missedInput, date, eatingDate), missedInput.dayTypes)
   const question = programmeOpen && !snapshot.session ? missedYesterday(missedInput, eatingDate) : null
-  const missed: TodayMissed | null = question
-    ? { ...question, time: trainingTimeOn(schedule, eatingDate), trainingKcal: (await dayTargets(store, eatingDate, 'training'))?.kcal ?? null }
-    : null
+  // Orët brenda ditës së ushqimit: pas orës së gjumit nuk pyetet; pas orës së stërvitjes "Po" do të thotë tani.
+  const nowMinutes = minutesInFoodDay(now, eatingDate)
+  const trainingAt = trainingTimeOn(schedule, eatingDate)
+  const wake = clockMinutes(profile.wakeTime)
+  let sleep = clockMinutes(profile.sleepTime)
+  if (sleep <= wake) sleep += 1440
+  let training = clockMinutes(trainingAt)
+  if (training < wake - 60) training += 1440
+  const missed: TodayMissed | null =
+    question && nowMinutes < sleep
+      ? { ...question, time: trainingAt, timePassed: nowMinutes > training, trainingKcal: (await dayTargets(store, eatingDate, 'training'))?.kcal ?? null }
+      : null
   const trainingToday = !postponedHere && (profile.trainingDays.includes(isoWeekday(now)) || missedInput.dayTypes[today] === 'training')
   // Me seancën të hapur "Mirë se u ktheve" matet në datën e saj, si peshat (`workoutWeights`).
   const openDate = snapshot?.session ? (await store.get('workout_sessions', snapshot.session.id))?.date : null
@@ -286,7 +302,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     meals: nutrition.meals.map((slot) => ({ meal: slot.meal, time: slot.time, minutes: slot.minutes, eaten: slot.status === 'done', skipped: slot.status === 'skipped', kcal: Math.round(slot.totals.kcal), proteinG: Math.round(slot.totals.proteinG) })),
     wakeTime: profile.wakeTime,
     sleepTime: profile.sleepTime,
-    nowMinutes: minutesInFoodDay(now, eatingDate),
+    nowMinutes,
     trainingTime: trainingTimeOn(schedule, today),
     nextTime: nextDate ? trainingTimeOn(schedule, nextDate) : null,
     weekCard: weekCardMonday(now),

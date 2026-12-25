@@ -79,19 +79,21 @@ const litres = (fmt: { number: (value: number, options?: { minDigits?: number; m
  * Proteina e ditës (unaza) me vargun e ditëve të shënuara (V72); pranë saj kaloritë, karbohidratet dhe yndyrat me
  * shiritat kundrejt objektivave, pastaj uji dhe "Plotëso makrot".
  */
-export function DayHero({ day, onToast }: { day: NutritionDay; onToast: ShowToast }) {
+export function DayHero({ day, late = false, onToast }: { day: NutritionDay; late?: boolean; onToast: ShowToast }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const eaten = Math.round(day.totals.kcal)
   const target = day.targets ? Math.round(day.targets.kcal) : null
   const left = target === null ? null : target - eaten
   const date = fmt.date(atNoon(day.date), { weekday: false })
+  // "Sot" vetëm kur dita e ushqimit është edhe dita e kalendarit (V207).
+  const current = day.isToday && !late
   const spoken =
     target === null || left === null
-      ? t(day.isToday ? 'food.hero.noTargets' : 'foodday.hero.otherNone', { eaten, date })
+      ? t(current ? 'food.hero.noTargets' : 'foodday.hero.otherNone', { eaten, date })
       : left >= 0
-        ? t(day.isToday ? 'food.hero.left' : 'foodday.hero.otherLeft', { eaten, target, left, date })
-        : t(day.isToday ? 'food.hero.over' : 'foodday.hero.otherOver', { eaten, target, over: -left, date })
+        ? t(current ? 'food.hero.left' : 'foodday.hero.otherLeft', { eaten, target, left, date })
+        : t(current ? 'food.hero.over' : 'foodday.hero.otherOver', { eaten, target, over: -left, date })
   const protein = Math.round(day.totals.proteinG)
   const proteinTarget = day.targets ? Math.round(day.targets.proteinG) : null
   const rows = day.targets
@@ -122,7 +124,7 @@ export function DayHero({ day, onToast }: { day: NutritionDay; onToast: ShowToas
               <RollingNumber aria-hidden value={protein} className="font-display text-[40px] leading-none font-extrabold tabular-nums" />
             </Ring>
             <span aria-hidden className="flex flex-col items-center gap-0.5">
-              <span className="text-sm leading-[1.2] font-semibold">{t(day.isToday ? 'foodday.hero.protein' : 'food.protein')}</span>
+              <span className="text-sm leading-[1.2] font-semibold">{t(current ? 'foodday.hero.protein' : 'food.protein')}</span>
               <span className="text-xs leading-[1.2] text-muted-foreground tabular-nums">{proteinTarget === null ? t('foodday.hero.grams') : t('foodday.hero.proteinOf', { target: proteinTarget })}</span>
             </span>
           </div>

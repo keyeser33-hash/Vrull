@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -56,7 +56,8 @@ describe('Oraret e vakteve', () => {
     await user.click(screen.getByRole('button', { name: 'Ruaj oraret' }))
     expect(await screen.findByText('Ushqimi')).toBeInTheDocument()
     const { readSchedule } = await import('@/data/schedule-settings')
-    expect((await readSchedule(data.store)).plan).toMatchObject({ removed: ['snack_am'], times: { lunch: '14:00' }, from: '2026-12-08' })
+    // V208: ora vlen vetëm për ditët e stërvitjes, ku u ndryshua; heqja e vaktit vlen për të dyja.
+    expect((await readSchedule(data.store)).plan).toMatchObject({ removed: ['snack_am'], times: {}, byDay: { training: { lunch: '14:00' } }, from: '2026-12-08' })
   })
 
   it('në anglisht', async () => {
@@ -76,5 +77,23 @@ describe('Oraret e vakteve', () => {
     expect(lunch.parentElement).toHaveClass('h-touch')
     expect(screen.getByLabelText('Ora e vaktit Para gjumit').parentElement).toHaveTextContent('00:30')
     expect(document.body).not.toHaveTextContent(/[AP]M/)
+  })
+
+  it('ora e lëvizur vlen vetëm për llojin e ditës, faqja e thotë, dhe një orë para vaktit të mëparshëm paralajmëron (V208)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    const rest = await screen.findByRole('radio', { name: 'Ditë pushimi' })
+    await user.click(rest)
+    expect(screen.getByText('Orët që ndryshon këtu vlejnë vetëm për ditët e pushimit')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Ora e vaktit Darka'), { target: { value: '11:00' } })
+    expect(screen.getByText(/^Bie para vaktit të mëparshëm: .+, \d\d:\d\d$/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /^Stërvitje në/ }))
+    expect(screen.getByText('Orët që ndryshon këtu vlejnë vetëm për ditët e stërvitjes')).toBeInTheDocument()
+    expect(screen.queryByText(/^Bie para/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Ora e vaktit Darka')).not.toHaveValue('11:00')
+    act(() => language.set('en'))
+    await user.click(screen.getByRole('radio', { name: 'Rest day' }))
+    expect(screen.getByText('Times you change here apply to rest days only')).toBeInTheDocument()
+    expect(screen.getByText(/^Falls before the previous meal: /)).toBeInTheDocument()
   })
 })

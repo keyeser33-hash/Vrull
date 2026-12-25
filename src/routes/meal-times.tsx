@@ -13,7 +13,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import type { MealKey } from '@/nutrition/meals'
-import { MEAL_REMOVAL_ORDER, type MealPlan, mealSchedule, withMealCount } from '@/nutrition/schedule'
+import { type DayKind, MEAL_ORDER, MEAL_REMOVAL_ORDER, type MealPlan, mealSchedule, timesOn, withMealCount, withTime } from '@/nutrition/schedule'
 import { EditorFooter, Segmented, StepButton } from './builder-parts'
 
 // Ushqimi › Oraret e vakteve (V35, V2-E2-06, bordi "Oraret e vakteve"): zgjimi, gjumi, ora e
@@ -75,12 +75,23 @@ function MealTimesEditor({ schedule, today, workoutMinutes }: { schedule: Schedu
     const other = draft.plan.removed.filter((meal) => !available.includes(meal))
     setPlan({ ...draft.plan, removed: [...other, ...withMealCount(removed, available.length, count, order)] })
   }
+  // Ora e ndryshuar vlen për llojin e ditës që po shihet (V208); pa ditë stërvitjeje nuk ka skeda, dhe vlen për të dyja.
+  const kind: DayKind = trainingTime ? 'training' : 'rest'
+  const times = timesOn(draft.plan, kind)
   const setMealTime = (meal: MealKey, time: string) => {
-    const times = { ...draft.plan.times }
     const original = defaults.find((entry) => entry.meal === meal)?.time
-    if (!time || time === original) delete times[meal]
-    else times[meal] = time
-    setPlan({ ...draft.plan, times })
+    setPlan(withTime(draft.plan, meal, firstDay === undefined ? ['training', 'rest'] : [kind], !time || time === original ? undefined : time))
+  }
+  // Një orë e lëvizur që del para vaktit të mëparshëm (ose pas atij që vjen) thuhet te vakti.
+  const ordered = MEAL_ORDER.flatMap((meal) => meals.filter((entry) => entry.meal === meal))
+  const outOfOrder = (meal: MealKey) => {
+    const index = ordered.findIndex((entry) => entry.meal === meal)
+    const entry = ordered[index]
+    const before = ordered[index - 1]
+    const after = ordered[index + 1]
+    if (before && entry.minutes < before.minutes) return t('food.schedule.beforePrevious', { meal: mealName(t, before.meal, meals), time: before.time })
+    if (after && entry.minutes > after.minutes) return t('food.schedule.afterNext', { meal: mealName(t, after.meal, meals), time: after.time })
+    return null
   }
   const lateSleep = draft.sleepTime < draft.wakeTime
 
@@ -157,11 +168,13 @@ function MealTimesEditor({ schedule, today, workoutMinutes }: { schedule: Schedu
             ]}
           />
         ) : null}
+        {schedule.trainingDays.length > 0 ? <p className="m-0 text-[13px] leading-[1.35] text-muted-foreground">{t(kind === 'training' ? 'food.schedule.forTraining' : 'food.schedule.forRest')}</p> : null}
         <ol aria-label={t('food.schedule.meals')} className="m-0 flex list-none flex-col p-0">
           {meals.map((entry, index) => {
             const original = defaults.find((item) => item.meal === entry.meal)?.time
             const linked = WORKOUT.includes(entry.meal)
-            const moved = !linked && draft.plan.times[entry.meal] !== undefined && original !== entry.time
+            const moved = !linked && times[entry.meal] !== undefined && original !== entry.time
+            const warning = moved ? outOfOrder(entry.meal) : null
             const name = mealName(t, entry.meal, meals)
             return (
               <li key={entry.meal} className={cn('flex min-h-14 items-center gap-2.5 py-1.5', index < meals.length - 1 && 'border-b border-border')}>
@@ -187,6 +200,11 @@ function MealTimesEditor({ schedule, today, workoutMinutes }: { schedule: Schedu
                     >
                       {t('food.schedule.moved', { time: original ?? '' })} · {t('food.schedule.reset')}
                     </button>
+                  ) : null}
+                  {warning ? (
+                    <span role="status" className="text-[13px] leading-[1.35] text-danger">
+                      {warning}
+                    </span>
                   ) : null}
                 </span>
                 <Button
