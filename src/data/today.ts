@@ -119,6 +119,8 @@ export interface TodayExercise {
   weightKg: number | null
   /** Pesha e javës kur seanca e parë pas pushimit e ul `weightKg` në 90% (V43): "55 në vend të 62,5"; përndryshe null. */
   weekKg: number | null
+  /** Pesha e nisjes që hap seanca kur `weightKg` është null (V212); null kur app-i nuk propozon asgjë. */
+  startKg: number | null
 }
 
 export interface TodayWorkout {
@@ -378,6 +380,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
       target: current.target,
       weightKg: weight?.weightKg ?? null,
       weekKg: weight?.weekKg ?? null,
+      startKg: weight?.start?.weightKg ?? null,
     }
   }
   // Stërvitja e radhës me peshat e javës së vet që presin vendimin: vetëm kur Sot e tregon si rresht (pushim, e bërë).

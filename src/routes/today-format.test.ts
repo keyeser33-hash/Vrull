@@ -11,6 +11,7 @@ const exercise = (target: Target, weightKg: number | null, tracking: 'weight_rep
   target,
   weightKg,
   weekKg: null,
+  startKg: null as number | null,
 })
 
 describe('rreshti i ushtrimit të parë', () => {
@@ -29,6 +30,13 @@ describe('rreshti i ushtrimit të parë', () => {
   it('pa peshë (para setit të parë): zgjidh peshën ku mbyll intervalin (§7)', () => {
     expect(targetLine(sq, exercise(reps(12, 15), null))).toBe('Bench Press: zgjidh peshën ku mbyll 12–\u206015.')
     expect(targetLine(en, exercise(reps(12, 15), null))).toBe('Bench Press: pick a weight you can lift for 12–\u206015.')
+  })
+
+  it('pa peshë të njohur, me një peshë nisjeje: thotë atë që hap seanca, me emrin e saj (V212)', () => {
+    const first = { ...exercise(reps(12, 15), null), startKg: 24 }
+    expect(targetLine(sq, first)).toBe('Bench Press: pesha e nisjes 24\u00A0×\u00A012–\u206015.')
+    expect(targetLine(en, first)).toBe('Bench Press: starting weight 24\u00A0×\u00A012–\u206015.')
+    expect(targetLine(sq, { ...exercise(reps(12, 15), 60), startKg: null })).toBe('Bench Press: synim 60\u00A0×\u00A012–\u206015.')
   })
 
   it('pesha e trupit, koha dhe përqindja e 1RM-së pa 1RM', () => {

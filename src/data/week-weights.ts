@@ -164,8 +164,8 @@ export interface WorkoutWeight extends WeekWeightRow {
    */
   weekKg: number | null
   /**
-   * Pesha e nisjes (V212) kur app-i s'njeh asnjë peshë për ushtrimin (`weightKg` null). E lexojnë vetëm seanca dhe
-   * njoftimi i saj: Sot, Programi dhe "Peshat e javës" nuk e tregojnë si peshë të dëshmuar.
+   * Pesha e nisjes (V212) kur app-i s'njeh asnjë peshë për ushtrimin (`weightKg` null). E lexojnë seanca, njoftimi
+   * i saj dhe Sot, gjithnjë me emrin "pesha e nisjes"; Programi dhe "Peshat e javës" nuk e tregojnë si propozim.
    */
   start: StartWeight | null
 }
