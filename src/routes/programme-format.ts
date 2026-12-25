@@ -1,5 +1,6 @@
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programWeekLabel } from '@/i18n/domain'
+import { repRangeText } from '@/program/rep-range'
 import type { ProgramWeek, Target, Technique } from '@/program/types'
 
 // Tekstet e programit (V2-E1-09) në të dyja gjuhët: javët, setet, intervalet dhe pajisjet. Emrat e
@@ -31,8 +32,7 @@ export function weekShort(t: T, block: { blockName: string; blockWeeks: number; 
 export function rangeText(fmt: Fmt, target: Target): string {
   switch (target.kind) {
     case 'reps':
-      if (target.max === null) return `${fmt.number(target.min)}+`
-      return `${target.min === target.max ? '' : `${fmt.number(target.min)}–`}${fmt.number(target.max)}${target.beyond ? '+' : ''}`
+      return repRangeText(target, fmt.number)
     case 'timed':
       return fmt.unit(target.seconds, 's')
     case 'percent_1rm':

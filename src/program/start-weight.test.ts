@@ -283,3 +283,19 @@ describe('seti i dytë', () => {
     expect(run(set(13.61, 3), { equipment: 'ez_bar', stepKg: 5 * lb })).toEqual({ weightKg: 11.34, was: 'heavy' })
   })
 })
+
+it('mungesa e gjinisë ose e nivelit nuk e ul një forcë të njohur: tavani merr faktorët më të lartë', () => {
+  const lifted8 = (name: string, kg: number) => ({ exerciseId: name, exercise: exercise(name), e1rmKg: kg * (1 + 10 / 30), at: '2026-12-01T10:00:00.000Z' })
+  const sources = [lifted8(BENCH, 100), lifted8('Barbell Squat', 130), lifted8('Bent Over Barbell Row', 90), lifted8('Standing Military Press', 60), lifted8('Barbell Curl', 40)]
+  const run = (target: string, body: Parameters<typeof startWeight>[0]['body']) =>
+    startWeight({ exercise: exercise(target), target: { min: 8, max: 12, rir: 2 }, stepKg: STEPS[exercise(target).equipment] ?? 2.5, sources, body })?.weightKg ?? null
+  for (const target of ['Dumbbell Bench Press', 'Smith Machine Bench Press', 'Butterfly', 'Upright Barbell Row']) {
+    const free = run(target, null)
+    expect(free).not.toBeNull()
+    for (const body of [{ weightKg: 95, sex: null, level: null }, { weightKg: 95, sex: 'male', level: null }, { weightKg: 95, sex: null, level: 'advanced' }] as const) {
+      expect(run(target, body)).toBe(free)
+    }
+  }
+  // Profili i plotë e mban tavanin.
+  expect(run('Dumbbell Bench Press', { weightKg: 60, sex: 'female', level: 'beginner' })!).toBeLessThan(run('Dumbbell Bench Press', null)!)
+})

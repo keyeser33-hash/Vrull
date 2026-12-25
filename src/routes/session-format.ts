@@ -3,6 +3,7 @@ import type { SetRecord } from '@/data/training'
 import type { Format, I18n, T } from '@/i18n'
 import { programWeekLabel } from '@/i18n/domain'
 import type { Reference } from '@/program/loads'
+import { repRangeText } from '@/program/rep-range'
 import type { Target, Tracking } from '@/program/types'
 
 // Tekstet e seancës sipas gjuhës (V2-E1-07): intervali, receta, vlera e setit dhe kohët. Numrat
@@ -14,9 +15,8 @@ type Texts = Pick<I18n, 't' | 'fmt'>
 export function rangeText(target: Target, fmt: Format): string | null {
   switch (target.kind) {
     case 'reps':
-      // "10", jo "10–10".
-      if (target.min === target.max) return fmt.number(target.min)
-      return target.max === null ? `${fmt.number(target.min)}+` : `${fmt.number(target.min)}–${fmt.number(target.max)}`
+      // "Deri në dështim" e thotë receta (`targetText`), jo shenja "+".
+      return repRangeText({ min: target.min, max: target.max }, fmt.number)
     case 'percent_1rm':
       return `${fmt.number(target.reps)}${target.amrap ? '+' : ''}`
     case 'linear':

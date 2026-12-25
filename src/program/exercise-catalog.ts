@@ -154,7 +154,7 @@ const areaWords = (groups: string[]) =>
     AREA_FORMS[area.id],
   ])
 
-const indexed = new WeakMap<CatalogItem, { names: string[]; text: string }>()
+const indexed = new WeakMap<CatalogItem, { names: string[]; muscles: string; text: string }>()
 
 /** Emrat dhe muskujt kryesorë (shqip dhe anglisht) të ushtrimit, të palosur një herë për kërkimin. */
 function searchable(item: CatalogItem) {
@@ -162,8 +162,8 @@ function searchable(item: CatalogItem) {
   if (!entry) {
     const names = [item.name, item.alias].filter((name): name is string => name !== null).map(fold)
     const groups = groupsOf(item.primary)
-    const muscles = groups.flatMap((group) => [domainSq[`muscle.${group}` as 'muscle.gjoksi'], domainEn[`muscle.${group}` as 'muscle.gjoksi']])
-    entry = { names, text: [...names, ...muscles.map((muscle) => fold(String(muscle))), ...areaWords(groups)].join(' | ') }
+    const muscles = groups.flatMap((group) => [domainSq[`muscle.${group}` as 'muscle.gjoksi'], domainEn[`muscle.${group}` as 'muscle.gjoksi']]).map((muscle) => fold(String(muscle)))
+    entry = { names, muscles: ` ${muscles.join(' ')}`, text: [...names, ...muscles, ...areaWords(groups)].join(' | ') }
     indexed.set(item, entry)
   }
   return entry
@@ -171,8 +171,8 @@ function searchable(item: CatalogItem) {
 
 /**
  * Ushtrimet sipas kërkimit, zonës (muskujt kryesorë) dhe pajisjes. Me kërkim (çdo fjalë te emri, emri i bibliotekës ose
- * muskuli, në çdo radhë) renditja është: emri i saktë, ato të programit aktiv dhe të tuat, ato që nisin me kërkimin, të
- * tjerat; brenda secilës, radha e listës. Pa kërkim, radha e listës.
+ * muskuli, në çdo radhë) renditja është: emri i saktë, ato të programit aktiv dhe të tuat, ato që nisin me kërkimin, ato
+ * që i kanë fjalët njëra pas tjetrës, të tjerat; me disa fjalë, në fund ato që plotësohen vetëm nga emri i zonës. Brenda secilës, radha e listës. Pa kërkim, radha e listës.
  */
 export function filterCatalog(items: CatalogItem[], { query = '', area = null, equipment = null }: CatalogFilter): CatalogItem[] {
   const words = fold(query).split(' ').filter(Boolean)
@@ -189,11 +189,22 @@ export function filterCatalog(items: CatalogItem[], { query = '', area = null, e
       found.push({ item, rank: 0 })
       continue
     }
-    const { names, text } = searchable(item)
-    if (!terms.some((term) => term.every((word) => text.includes(word)))) continue
+    const { names, muscles, text } = searchable(item)
+    // Në një kërkim me disa fjalë shumësi anglisht gjen edhe njëjësin ("leg raises" = "Leg Raise"), jo "press".
+    const singular = (word: string) => (words.length > 1 && word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word)
+    if (!terms.some((term) => term.every((word) => text.includes(singular(word))))) continue
+    // Me disa fjalë, ato që plotësohen vetëm nga zona ("leg" te "Legs") vijnë pas atyre me fjalët te emri ose muskuli.
+    // Te muskuli vlen fillimi i fjalës: "arm" nuk është te "forearms". Një fjalë e vetme kërkon zonën: renditja e zakonshme.
+    const direct = (word: string) => names.some((name) => name.includes(word)) || muscles.includes(` ${word}`)
+    if (words.length > 1 && !terms.some((term) => term.every((word) => direct(singular(word))))) {
+      found.push({ item, rank: item.active || item.own ? 4 : 5 })
+      continue
+    }
     const exact = variants.some((variant) => names.includes(variant))
     const starts = () => variants.some((variant) => names.some((name) => name.startsWith(variant)))
-    found.push({ item, rank: exact ? 0 : item.active || item.own ? 1 : starts() ? 2 : 3 })
+    // Disa fjalë njëra pas tjetrës te emri ("Hanging Leg Raise") para atyre të shpërndara ("One-Leg Calf Raise").
+    const phrase = () => words.length > 1 && terms.some((term) => names.some((name) => name.includes(term.map(singular).join(' '))))
+    found.push({ item, rank: exact ? 0 : item.active || item.own ? 1 : starts() ? 2 : phrase() ? 2.5 : 3 })
   }
   return found.sort((a, b) => a.rank - b.rank).map((entry) => entry.item)
 }

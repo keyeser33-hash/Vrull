@@ -138,3 +138,10 @@ describe('tabela e seteve', () => {
     expect(none.every((row) => row.technique === null)).toBe(true)
   })
 })
+
+it('pas "Vetëm sot" në mes të slotit pesha e ndrequr vjen pas setit të vetëm të ushtrimit të ri, edhe kur është nr. 2 (V217)', () => {
+  const swapped = { ...bench, exerciseId: 'flye', technique: { type: 'none' as const } }
+  const sets = [logged(1, { exerciseId: 'bench-ex', weightKg: 60 }), logged(2, { exerciseId: 'flye', weightKg: 16 })]
+  const rows = setTable({ slot: swapped, sets, active: 3, segment: false, weekWeightKg: null, adjustedKg: 18, history: [], at: { ...at, exerciseId: 'flye' } })
+  expect(rows.map((row) => row.weightKg)).toEqual([60, 16, 18, 18])
+})

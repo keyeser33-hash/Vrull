@@ -34,7 +34,7 @@ export function setTable<S extends LoggedSet>(input: {
   active: number | null
   segment: boolean
   weekWeightKg: number | null
-  /** Pesha e ndrequr pas setit 1 (V212), për setet që vijnë. */
+  /** Pesha e ndrequr pas setit të parë të ushtrimit (V212), për setet që vijnë. */
   adjustedKg?: number | null
   history: HistorySet[]
   /** Koordinatat e referencës së §7: ushtrimi, blloku, java, xhiroja dhe seanca e tanishme (jashtë referencës). */
@@ -60,7 +60,8 @@ export function setTable<S extends LoggedSet>(input: {
       weightKg: saved ? saved.weightKg : weight,
       segment: isActive && segment,
     })
-    if (setNumber === 1 && saved && input.adjustedKg) weight = input.adjustedKg
+    // Pesha e ndrequr vjen pas setit të vetëm të ushtrimit të tanishëm, që pas "Vetëm sot" nuk është seti 1.
+    if (saved && input.adjustedKg && (saved.exerciseId === undefined || saved.exerciseId === slot.exerciseId)) weight = input.adjustedKg
   }
   return rows
 }

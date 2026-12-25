@@ -221,11 +221,14 @@ describe('ushtrimi i ri (11, 15)', () => {
     await renderApp()
     await firstFlyeSet(user)
     const note = await screen.findByText(/^Seti i parë doli i lehtë/)
-    const dumbbell = screen.getByText('kg · një dumbbell')
+    const dumbbell = screen.getByText('një dumbbell')
     const table = screen.getByRole('region', { name: 'Setet e ushtrimit' })
     for (const line of [note, dumbbell]) expect(line.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Njësia nuk del vetëm, pa numër: rreshti rri ngjitur me peshën.
+    expect(screen.queryByText(/^kg · /)).not.toBeInTheDocument()
+    expect(dumbbell.previousElementSibling).toHaveTextContent(/18 kg × /)
     act(() => language.set('en'))
-    expect(await screen.findByText('kg · one dumbbell')).toBeInTheDocument()
+    expect(await screen.findByText('one dumbbell')).toBeInTheDocument()
   })
 
   it('15: te karta e ushtrimit të ri rreshti i peshës vjen para saj', async () => {
@@ -240,9 +243,11 @@ describe('ushtrimi i ri (11, 15)', () => {
     await user.click(button('Ruaj setin'))
     expect(await screen.findByText('Ushtrim i ri')).toBeInTheDocument()
     const card = screen.getByRole('region', { name: /Flye/ })
-    for (const line of [screen.getByText(/^Pesha e nisjes, /), screen.getByText('kg · një dumbbell')]) {
-      expect(line.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    }
+    expect(screen.getByText(/^Pesha e nisjes, /).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(card).getByText(/kg × .* · një dumbbell$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^kg · /)).not.toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(await within(card).findByText(/kg × .* · one dumbbell$/)).toBeInTheDocument()
   })
 })
 
@@ -298,6 +303,81 @@ describe('segmenti te superset-i (13)', () => {
     await user.click(button(/^Zhbëj/))
     await heading('Bench Press')
     expect(screen.getByRole('button', { name: /^Ruaj segmentin( · |$)/ })).toBeInTheDocument()
+  })
+
+  it('segmenti del edhe kur ushtrimi i tij zgjidhet nga lista, me butonat e vet; "Zhbëj" dhe ruajtja mbeten', async () => {
+    const { sessionId, bench } = await superset()
+    const user = userEvent.setup()
+    await renderApp()
+    await lastBenchSet(user)
+    // `pass`: ora është e rreme, dhe dy prekje pa kohë mes tyre janë një prekje e dyfishtë (V217).
+    const pick = async (name: RegExp) => {
+      pass(1)
+      await user.click(button(/^Ushtrimet e seancës/))
+      pass(1)
+      const list = await screen.findByRole('dialog')
+      await user.click(within(list).getByRole('button', { name }))
+      await waitFor(() => expect(list).not.toBeInTheDocument())
+    }
+    await pick(/^Incline Dumbbell Flye/)
+    await heading('Incline Dumbbell Flye')
+    expect(screen.queryByRole('button', { name: /^Ruaj segmentin/ })).not.toBeInTheDocument()
+    await pick(/^(E bërë)?Bench Press/)
+    await heading('Bench Press')
+    expect(button(/^Ruaj segmentin( · |$)/)).toBeInTheDocument()
+    expect(button('Kapërce segmentin')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Vazhdo te / })).not.toBeInTheDocument()
+    await user.click(button(/^Ruaj segmentin( · |$)/))
+    await heading('Incline Bench Press')
+    await waitFor(async () => expect((await rows(sessionId)).find((row) => row.slot_id === bench.slotId && Number(row.set_number) === bench.sets)?.segments).toHaveLength(1))
+  })
+
+  it('"Kapërce segmentin" te ushtrimi i zgjedhur nga lista nuk e kthen segmentin', async () => {
+    await superset()
+    const user = userEvent.setup()
+    await renderApp()
+    await lastBenchSet(user)
+    pass(1)
+    await user.click(button(/^Ushtrimet e seancës/))
+    const list = await screen.findByRole('dialog')
+    pass(1)
+    await user.click(within(list).getByRole('button', { name: /^(E bërë)?Bench Press/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(await screen.findByRole('button', { name: 'Kapërce segmentin' }))
+    await heading('Incline Bench Press')
+    expect(screen.queryByRole('button', { name: /^Ruaj segmentin/ })).not.toBeInTheDocument()
+  })
+
+  it('"Tani" i listës hap ushtrimin e radhës, dhe "Vazhdo te" thotë ushtrimin e segmentit që pret', async () => {
+    const { saveSet, skipWorkout, startWorkout, trainingSnapshot } = await import('@/data/training')
+    for (let day = 0; day < 4; day++) await skipWorkout(data.store)
+    const sessionId = await startWorkout(data.store)
+    const [bench, incline] = (await trainingSnapshot(data.store))!.plan.slots
+    for (let setNumber = 1; setNumber <= bench.sets; setNumber++) await saveSet(data.store, { sessionId, slot: bench, setNumber, weightKg: 60, reps: 12 })
+    for (let setNumber = 1; setNumber < incline.sets; setNumber++) await saveSet(data.store, { sessionId, slot: incline, setNumber, weightKg: 40, reps: 12 })
+    const user = userEvent.setup()
+    await renderApp()
+    await heading('Incline Bench Press')
+    await user.click(button('Ruaj setin'))
+    await screen.findByRole('button', { name: /^Ruaj segmentin( · |$)/ })
+    await user.click(button('Kapërce'))
+    await screen.findByRole('button', { name: /^Ruaj segmentin( · |$)/ })
+    const pick = async (name: RegExp) => {
+      pass(1)
+      await user.click(button(/^Ushtrimet e seancës/))
+      pass(1)
+      const list = await screen.findByRole('dialog')
+      await user.click(within(list).getByRole('button', { name }))
+      await waitFor(() => expect(list).not.toBeInTheDocument())
+    }
+    await pick(/^\d*Incline Dumbbell Flye/)
+    await heading('Incline Dumbbell Flye')
+    await pick(/^(E bërë)?Bench Press/)
+    await heading('Bench Press')
+    pass(1)
+    await user.click(button('Vazhdo te Incline Bench Press'))
+    await heading('Incline Bench Press')
+    expect(button(/^Ruaj segmentin( · |$)/)).toBeInTheDocument()
   })
 
   it('njoftimi ndjek të njëjtën radhë edhe kur ekrani e ka mbajtur ushtrimin e zgjedhur', async () => {

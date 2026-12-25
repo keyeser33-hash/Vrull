@@ -938,7 +938,7 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     const card = screen.getByRole('region', { name: 'Incline Bench Press' })
     expect(card).toHaveTextContent('Pastaj')
     expect(card).toHaveTextContent('Seti 1 nga 3 · 45 kg × 9–11')
-    expect(screen.getByText('Pesha e nisjes, nga Bench Press. Ndryshoje po të duhet.')).toBeInTheDocument()
+    expect(screen.getByText('Pesha e nisjes, nga Bench Press')).toBeInTheDocument()
     expect(card).toHaveTextContent('Ushtrim i ri')
     expect(within(card).getByText('Poshtë 2 s · lart 1 s')).toBeInTheDocument()
     expect(within(card).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Shpina fort te jastëku', '2Tërhiq shpatullat pas', '3Ule shufrën drejt gjoksit të sipërm'])

@@ -14,9 +14,10 @@ import { programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
+import { repRangeText } from '@/program/rep-range'
 import { restartBlock } from '@/program/engine'
 import { templateById } from '@/program/templates'
-import type { RepRange, TargetSummary } from '@/progress/history'
+import type { TargetSummary } from '@/progress/history'
 import { liftPercent, type StageLift, type StageReview } from '@/progress/stage-review'
 import { useTemplateNames, useTemplateText } from './builder-format'
 import { dotted, periodText } from './programme-format'
@@ -217,15 +218,13 @@ function BodyRow({ line }: { line: BodyLine }) {
   )
 }
 
-const rangeOf = (fmt: ReturnType<typeof useI18n>['fmt'], range: RepRange) => (range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}`)
-
 /** Sa emra ushtrimesh dalin para "dhe 5 të tjera". */
 const NEW_SHOWN = 3
 
 /** Faza tjetër: përsëritjet e çdo jave, ushtrimet e reja, dhe peshat e javës së parë kur janë gati. */
 function Next({ review, next }: { review: PhaseReview; next: NonNullable<PhaseReview['next']> }) {
   const { t, fmt } = useI18n()
-  const ranges = next.targets.map((target: TargetSummary) => (target.main ? rangeOf(fmt, target.main) : null))
+  const ranges = next.targets.map((target: TargetSummary) => (target.main ? repRangeText(target.main, fmt.number) : null))
   const same = new Set(ranges).size === 1
   const rest = next.newExercises.length - NEW_SHOWN
   const listed = next.newExercises.slice(0, rest > 1 ? NEW_SHOWN : undefined).join(', ')

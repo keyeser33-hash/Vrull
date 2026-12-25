@@ -238,16 +238,18 @@ export function startWeight(input: {
   const muscle = MUSCLES[muscleGroup(exercise.primary)!]
   const source = sourceFor(exercise, input.sources)
   // 1RM-ja që pritet nga trupi, pa uljen e sigurisë; null pa peshë trupi.
-  const expected =
-    body && body.weightKg > 0
-      ? body.weightKg * muscle.body * (body.sex === 'male' ? 1 : muscle.lower ? 0.7 : 0.5) * LEVEL_FACTORS[body.level ?? 'beginner'] * factor
-      : null
+  const fromBody = (sex: StartBody['sex'], level: Level) =>
+    body && body.weightKg > 0 ? body.weightKg * muscle.body * (sex === 'male' ? 1 : muscle.lower ? 0.7 : 0.5) * LEVEL_FACTORS[level] * factor : null
+  // Pa gjini a nivel, propozimi nga trupi merr vlerat më të ulëta.
+  const expected = fromBody(body?.sex ?? null, body?.level ?? 'beginner')
+  // Tavani mbi forcën e matur merr ato më të lartat: një fushë bosh nuk e ul atë që dihet.
+  const known = fromBody(body?.sex ?? 'male', body?.level ?? 'advanced')
   let oneRmKg: number
   let from: StartFrom
   if (source) {
     oneRmKg = (source.e1rmKg / sourceFactor(source.exercise, exercise)) * factor * FROM_EXERCISE
     // Tavani i trupit mban edhe çiftet që faktorët nuk i parashikojnë.
-    if (expected !== null && !sameMovement(source.exercise, exercise)) oneRmKg = Math.min(oneRmKg, expected * BODY_CAP)
+    if (known !== null && !sameMovement(source.exercise, exercise)) oneRmKg = Math.min(oneRmKg, known * BODY_CAP)
     from = { kind: 'exercise', name: source.exercise.name }
   } else {
     if (expected === null) return null

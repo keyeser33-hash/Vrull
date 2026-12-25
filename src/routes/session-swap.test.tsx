@@ -124,7 +124,7 @@ describe('"Vetëm sot" te seanca (V111)', () => {
     expect(screen.queryByRole('dialog', { name: 'Ndrysho ushtrimin' })).not.toBeInTheDocument()
     expect(screen.getByText('Vetëm sot')).toBeInTheDocument()
     // Pa histori: ushtrimi i ri vjen me një peshë nisjeje (V212).
-    expect(await screen.findByText(/^Pesha e nisjes, nga .*Ndryshoje po të duhet\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Pesha e nisjes, nga /)).toBeInTheDocument()
     expect(await programFirst()).toBe('Bench Press')
 
     sheet = await openChange(user, texts)

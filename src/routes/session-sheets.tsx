@@ -38,6 +38,7 @@ export function ExerciseListSheet({
   sessionId,
   elapsed,
   busy,
+  shownSlotId,
   onSelect,
   onClose,
   onChange,
@@ -56,6 +57,8 @@ export function ExerciseListSheet({
   /** "24:10" */
   elapsed: string
   busy: boolean
+  /** Sloti që është në ekran poshtë fletës. */
+  shownSlotId: string | null
   onSelect: (slotId: string) => void
   onClose: () => void
   onChange: (slotId: string) => void
@@ -102,7 +105,7 @@ export function ExerciseListSheet({
             libraryId={libraryId}
             entry={entry}
             last={slotSets.at(-1) ?? null}
-            onSelect={onClose}
+            onSelect={entry.slot.slotId === shownSlotId ? onClose : select}
             onChange={() => onChange(entry.slot.slotId)}
             onLater={() => onLater(entry.slot.slotId)}
             onDrop={() => onDrop(entry.slot.slotId)}
