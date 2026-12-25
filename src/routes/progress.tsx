@@ -30,6 +30,7 @@ import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { outlookDetail } from './goal-format'
 import { goalWeightLeft, goalWeightText } from './goal-weight-format'
+import { weekShort } from './programme-format'
 import { summaryTitle, weekRangeText } from './week-format'
 import { HealthSection } from './progress-health'
 import { HabitsRow } from './progress-habits'
@@ -220,7 +221,7 @@ function WeekLink() {
       className={cn(surfaceClass, 'flex items-center gap-3.5 rounded-xl px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="type-caption text-muted-foreground tabular-nums">{summary.programWeek ? `${t('plan.week', { week: summary.programWeek.week })} · ${range}` : range}</span>
+        <span className="type-caption text-muted-foreground tabular-nums">{summary.programWeek ? `${weekShort(t, summary.programWeek)} · ${range}` : range}</span>
         <span className="type-display-s">{summaryTitle(i18n, summary)}</span>
         <span className="flex flex-wrap gap-x-3 type-caption text-muted-foreground tabular-nums">
           <span>{t('progress.week.training', { value: training })}</span>

@@ -113,7 +113,8 @@ export interface WeekSummary {
   /** Java mbaroi. E diela në mbrëmje java e tanishme përmblidhet si do të mbyllej (dita rezervë, vargu). */
   closed: boolean
   /** Java e programit e seancës së fundit të mbyllur të javës ("Faza 1 · Java 3"); null pa seancë. */
-  programWeek: ProgramWeek | null
+  /** `open`: treguesi është ende te kjo javë programi, ndaj ajo s'ka mbaruar. */
+  programWeek: (ProgramWeek & { open?: boolean }) | null
   goals: { training: TrainingGoal; food: IntakeGoal | null; water: IntakeGoal | null; complete: boolean }
   trainingDays: WeekTrainingDay[]
   /** Dita rezervë që u përdor këtë javë ("Për të premten, 27 nëntor"); null kur nuk u përdor. */
@@ -221,7 +222,7 @@ function blockEndsOn(context: TrainingContext, key: string, now: Date): string |
   const remaining = (block.weeks - loaded.pointer.week) * days.length + (days.length - dayIndex)
   const today = localDate(now)
   const trainedToday = input.sessions.some((entry) => entry.status === 'completed' && entry.date === today)
-  const last = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday }).at(-1)
+  const last = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes }).at(-1)
   return last ? shiftDate(mondayOf(localDate(last)), 6) : null
 }
 
@@ -267,7 +268,7 @@ async function nextWorkout(store: LocalStore, context: TrainingContext, from: st
   if (!loaded || loaded.pointer.completed) return null
   const plan = planSession(loaded.engine, loaded.pointer)
   const trainedToday = from === today && context.input.sessions.some((entry) => entry.status === 'completed' && entry.date === today)
-  const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday })
+  const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes })
   const date = first ? localDate(first) : null
   return { date, time: date ? trainingTimeOn(await readSchedule(store), date) : null, plan, minutes: workoutMinutes(plan.slots) }
 }
@@ -303,6 +304,8 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
   const names = new Map(exercises.map((row) => [row.id, String(row.name)]))
   const weekly = weekRecords(completed.flatMap((row) => sessionRecords(history.sets, row.id, records)))
   const lastBlock = completed.at(-1)?.block_id ? context.blocks.get(String(completed.at(-1)!.block_id)) : undefined
+  const pointer = context.programmeOpen ? context.loaded!.pointer : null
+  const open = !!pointer && pointer.blockId === lastBlock?.id && pointer.week === Number(completed.at(-1)!.week ?? 1) && pointer.run === Number(completed.at(-1)!.run ?? 1)
   // Mesatarja e ushqimit në ditët e regjistruara (SPEC §0.3c), me rregullin e kontrollit javor (≥ 50%).
   const logged = intake.days.filter(isLoggedDay)
   const spareBlock = week.spare ? parseBlockKey(week.spare.block) : null
@@ -316,7 +319,7 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
     sunday,
     closed: today > sunday,
     programWeek: lastBlock
-      ? { blockName: String(lastBlock.name), blockWeeks: Number(lastBlock.weeks), week: Number(completed.at(-1)!.week ?? 1), run: Number(completed.at(-1)!.run ?? 1) }
+      ? { blockName: String(lastBlock.name), blockWeeks: Number(lastBlock.weeks), week: Number(completed.at(-1)!.week ?? 1), run: Number(completed.at(-1)!.run ?? 1), ...(open ? { open } : {}) }
       : null,
     goals: { training: trainingGoal(week), food: intake.food, water: intake.water, complete: completeWeek(week.met, intake.food, intake.water) },
     trainingDays: weekDays(context, week, today, foodToday),

@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type ProgrammeBlock, type ProgrammeDay, type ActiveProgramHome, activeProgramHome } from '@/data/programme'
+import { programmeMap } from '@/data/programme-map'
 import { readSchedule, trainingTimeOn, type ScheduleSettings } from '@/data/schedule-settings'
 import { programView } from '@/data/training'
 import { supersetPlaces } from '@/program/supersets'
@@ -23,6 +24,7 @@ import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
 import { capitalize, dayShort, dotted, setsText, techniqueName, weekLabel, weekShort } from './programme-format'
+import { atNoon } from './week-format'
 
 // Programi (bordi "Programi", V2-E1-09): programi aktiv me blloqet dhe javët, java e treguesit me
 // ditët, stërvitja e radhës me ushtrimin e parë dhe "Fillo stërvitjen" (prushi i vetëm i ekranit), dhe
@@ -308,8 +310,8 @@ export function WorkoutPage() {
   const { blockId = '', week = '1', dayId = '' } = useParams()
   const view = useLocalQuery(() => programView(store), [])
   const upcoming = useLocalQuery(async () => {
-    const [home, schedule] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store)])
-    return { home, schedule }
+    const [home, schedule, map] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store), programmeMap(store, store.now())])
+    return { home, schedule, map }
   }, [])
   const starter = useStartWorkout()
   if (view === undefined) return <h1 className="sr-only">{t('term.workout')}</h1>
@@ -325,7 +327,17 @@ export function WorkoutPage() {
   }
   const plan = view.plan(blockId, Number(week), dayId)
   const home = upcoming?.home
-  const turn = upcoming ? <WorkoutTurn dayStatus={day.status} home={home ?? null} schedule={upcoming.schedule} starter={starter} /> : null
+  const forecast = upcoming?.map?.phases.find((phase) => phase.blockId === blockId)?.weeks.find((candidate) => candidate.week === Number(week))
+  const turn = upcoming ? (
+    <WorkoutTurn
+      dayStatus={day.status}
+      date={forecast?.days.find((candidate) => candidate.dayId === dayId)?.date ?? null}
+      sameWeek={home?.week.blockId === blockId && home.week.week === Number(week)}
+      home={home ?? null}
+      schedule={upcoming.schedule}
+      starter={starter}
+    />
+  ) : null
   const places = supersetPlaces(plan.slots, (slot) => slot.slotId)
   const blockWeeks = view.overview.weeks.filter((candidate) => candidate.blockId === blockId).length
   return (
@@ -385,10 +397,25 @@ function WorkoutFooter({ children }: { children: ReactNode }) {
 
 /**
  * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1"):
- * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë një rresht "Vjen pas Stërvitjes N",
- * pa buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
+ * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë data e parashikuar e hartës (V214), dhe
+ * brenda javës së tanishme "Vjen pas Stërvitjes N", pa buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
  */
-function WorkoutTurn({ dayStatus, home, schedule, starter }: { dayStatus: DayStatus; home: ActiveProgramHome | null; schedule: ScheduleSettings; starter: ReturnType<typeof useStartWorkout> }) {
+function WorkoutTurn({
+  dayStatus,
+  date: planned,
+  sameWeek,
+  home,
+  schedule,
+  starter,
+}: {
+  dayStatus: DayStatus
+  /** Data e parashikuar e kësaj stërvitjeje te harta. */
+  date: string | null
+  sameWeek: boolean
+  home: ActiveProgramHome | null
+  schedule: ScheduleSettings
+  starter: ReturnType<typeof useStartWorkout>
+}) {
   const { t, fmt } = useI18n()
   const next = home?.next
   if (!home || !next) return null
@@ -411,5 +438,10 @@ function WorkoutTurn({ dayStatus, home, schedule, starter }: { dayStatus: DaySta
   if (dayStatus !== 'upcoming') return null
   const after = home.days.find((candidate) => candidate.dayId === next.dayId)
   if (!after) return null
-  return <p className="type-body text-muted-foreground">{t('programme.after', { number: after.dayNumber })}</p>
+  return (
+    <div className="flex flex-col gap-1 type-body text-muted-foreground tabular-nums">
+      {planned ? <p>{t('programme.planned', { date: fmt.date(atNoon(planned)) })}</p> : null}
+      {sameWeek ? <p>{t('programme.after', { number: after.dayNumber })}</p> : null}
+    </div>
+  )
 }

@@ -87,6 +87,8 @@ export interface ReminderInput {
   mealPlan?: MealPlan & { from: string | null; previous: MealPlan | null; training?: { date: string; time: string } | null }
   /** Dita e humbur (V38): dita e parë që numërohet dhe datat me seancë; pa to, pa njoftimin. */
   startedOn?: string | null
+  /** E nesërmja e nisjes së programit (V214): para saj asnjë ditë e humbur. */
+  programmeFrom?: string | null
   sessionDates?: readonly string[]
   /**
    * Datat që kanë check-in (V50): rikujtuesi i stërvitjes shton "Si ndihesh?" në ditët pa të. Pa këtë fushë
@@ -167,7 +169,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   let labelUsed = false
   const isTraining = (date: string, weekday: number) => (input.dayTypes[date] ?? (input.trainingDays.includes(weekday) ? 'training' : 'rest')) === 'training'
   const done = new Set(input.sessionDates ?? [])
-  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes }
+  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes }
   const loggedMeals = new Set(smart?.logged.meals ?? [])
   const loggedSupplements = new Set(smart?.logged.supplements ?? [])
   // Orët e qeta që zgjedh përdoruesi: njoftimi bie në fund të intervalit.

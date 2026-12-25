@@ -4,6 +4,7 @@ import { programWeekLabel } from '@/i18n/domain'
 import { mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
 import { fromKg, type WeightUnit } from '@/lib/weight-unit'
+import { weekShort } from './programme-format'
 
 // Tekstet e javës (V43, SPEC §0.3c): data e javës, vlerat e qëllimeve dhe titulli i përmbledhjes, të
 // njëjta te Sot, te Qëllimet e javës, te përmbledhja dhe te karta për ndarje.
@@ -103,7 +104,8 @@ export function goalsSpoken({ t }: Pick<I18n, 't'>, cells: GoalCell[], complete:
 /** Titulli i përmbledhjes: "Java e plotë", ose pa faj "Java 4 u mbyll". */
 export function summaryTitle({ t }: Pick<I18n, 't'>, summary: Pick<WeekSummary, 'goals' | 'programWeek'>): string {
   if (summary.goals.complete) return t('week.summary.complete')
-  return summary.programWeek ? t('week.summary.closed', { week: summary.programWeek.week }) : t('week.summary.closedPlain')
+  const week = summary.programWeek
+  return week && !week.open ? t('week.summary.closed', { name: weekShort(t, week) }) : t('week.summary.closedPlain')
 }
 
 /** Java e programit dhe data: "Faza 1 · Java 3 · 16–22 nëntor". */

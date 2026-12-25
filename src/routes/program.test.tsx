@@ -139,8 +139,16 @@ describe('Programi', () => {
     const current = view.overview.weeks[2]
     await renderAt(`/programi/${current.blockId}/${current.week}/${current.days[1].dayId}`)
     expect(await screen.findByText('Vjen pas Stërvitjes 1')).toBeInTheDocument()
+    // Data e parashikuar e hartës (V214).
+    expect(screen.getByText('E planifikuar: e hënë, 9 nëntor')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /stërvitjen/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/^E radhës/)).not.toBeInTheDocument()
+    cleanup()
+    // Një javë tjetër: vetëm data, pa "Vjen pas".
+    const later = view.overview.weeks[3]
+    await renderAt(`/programi/${later.blockId}/${later.week}/${later.days[3].dayId}`)
+    expect(await screen.findByText('E planifikuar: e enjte, 19 nëntor')).toBeInTheDocument()
+    expect(screen.queryByText(/^Vjen pas/)).not.toBeInTheDocument()
     cleanup()
     const done = view.overview.weeks[1]
     await renderAt(`/programi/${done.blockId}/1/${done.days[0].dayId}`)
@@ -161,6 +169,7 @@ describe('Programi', () => {
     cleanup()
     await renderAt(`/programi/${current.blockId}/${current.week}/${current.days[2].dayId}`)
     expect(await screen.findByText('Comes after Workout 1')).toBeInTheDocument()
+    expect(screen.getByText(/^Planned: Tuesday,? 10 November$/)).toBeInTheDocument()
   })
 
   it('"Fillo stërvitjen" nis seancën e radhës', async () => {

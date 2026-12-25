@@ -26,6 +26,7 @@ import type {
   Tracking,
 } from '@/program/types'
 import { localDate } from '@/lib/calendar'
+import { markProgrammeStart } from './programme-start'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { numberOrNull } from '@/lib/number'
@@ -704,6 +705,7 @@ export async function restartProgram(store: LocalStore, blockId: string) {
     started_at: null,
     completed_at: null,
   })
+  await markProgrammeStart(store, loaded.row.id, localDate(store.now()))
 }
 
 /** Treguesi i programit te java 1 e bllokut të parë, dita e parë, kur programi s'ka ende një. */
@@ -720,6 +722,7 @@ export async function switchProgram(store: LocalStore, programId: string) {
   const row = await settings(store)
   await ensureProgramState(store, programId)
   await store.put('user_settings', { id: row?.id, active_program_id: programId })
+  await markProgrammeStart(store, programId, localDate(store.now()))
 }
 
 /**

@@ -26,7 +26,8 @@ export function dayDots(goals: DotsInput, date: string): DayDots | null {
   }
   const done = training.state === 'done' || training.state === 'spare'
   return {
-    training: done ? 'on' : training.training ? 'off' : null,
+    // Një ditë stërvitjeje e lirë (para nisjes së programit, ose pas mbarimit, V214) nuk ka pikë.
+    training: done ? 'on' : training.training && training.state !== 'rest' ? 'off' : null,
     food: intake(goals.food),
     water: intake(goals.water),
   }

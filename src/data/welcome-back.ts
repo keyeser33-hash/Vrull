@@ -1,5 +1,7 @@
 import { localDate } from '@/lib/calendar'
 import { welcomeBackDays } from '@/progress/weekly-goals'
+import { programmeStart } from './programme-start'
+import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import { activeProgram, openSession } from './training'
 
@@ -52,8 +54,10 @@ async function lighterOn(store: LocalStore, date: string): Promise<boolean> {
  */
 export async function welcomeBack(store: LocalStore, date?: string): Promise<WelcomeBack | null> {
   const today = date ?? (await referenceDate(store))
-  const last = await lastCompletedOn(store, today)
-  const days = welcomeBackDays(last, today)
+  const [last, settings] = await Promise.all([lastCompletedOn(store, today), settingsRow(store)])
+  // Ditët para nisjes ose rinisjes së programit nuk janë pushim nga ai (V214).
+  const started = programmeStart(settings)
+  const days = welcomeBackDays(last !== null && started !== null && started > last && started <= today ? started : last, today)
   if (days === null || last === null) return null
   return { days, lastSessionOn: last, lighter: await lighterOn(store, today) }
 }

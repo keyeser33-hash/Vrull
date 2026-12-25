@@ -81,3 +81,15 @@ describe('datat e stërvitjeve që vijnë', () => {
     expect(upcomingDates({ count: 3, trainingDays: [], today: day('2026-11-08'), trainedToday: false })).toEqual([])
   })
 })
+
+describe('llojet e ditëve të zgjedhura me dorë (V214)', () => {
+  // E premte 13 nëntor 2026; ditët e hënë, e martë, e enjte, e premte.
+  const dates = (dayTypes: Record<string, string>) =>
+    upcomingDates({ count: 3, trainingDays: [1, 2, 4, 5], today: new Date(2026, 10, 13, 10), trainedToday: false, dayTypes }).map((date) => date.getDate())
+
+  it('pushimi e heq datën, stërvitja e shton', () => {
+    expect(dates({})).toEqual([13, 16, 17])
+    expect(dates({ '2026-11-13': 'rest', '2026-11-14': 'training' })).toEqual([14, 16, 17])
+    expect(dates({ '2026-11-16': 'rest' })).toEqual([13, 17, 19])
+  })
+})

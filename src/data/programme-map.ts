@@ -1,4 +1,5 @@
 import { localDate } from '@/lib/calendar'
+import { upcomingDates } from '@/program/week-plan'
 import { groupsOf } from '@/program/exercise-catalog'
 import { restartBlock } from '@/program/engine'
 import type { DayStatus } from '@/program/overview'
@@ -11,7 +12,7 @@ import { type MetricKey, movingAverage, type Point } from '@/progress/metrics'
 import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSession } from '@/progress/stage-review'
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
-import { forecastDates, isFinished, trainedOn } from './programme'
+import { isFinished, trainedOn } from './programme'
 import { adaptedSessions } from './session-adapt'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -122,9 +123,9 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
   const doneOn = new Map(mine.filter((session) => session.status === 'completed').map((session) => [keyOf(String(session.block_id), Number(session.week), String(session.day_id)), dateOf(session)]))
   const ahead = pointer.completed ? [] : overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
   const today = localDate(now)
-  const forecast = forecastDates({
+  const forecast = upcomingDates({
     count: ahead.length,
-    now,
+    today: now,
     trainingDays: (settings?.training_days as number[] | undefined) ?? [],
     dayTypes: missed.dayTypes,
     trainedToday: trainedOn(sessions, today),
