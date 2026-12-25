@@ -13,7 +13,9 @@ vi.mock('@/data/app-data', async () => {
       return typeof value === 'function' ? value.bind(data.store) : value
     },
   })
-  return { store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
+  // Fleta "Ndërro" (V204) e lidh Listën me bazën sapo ngarkohet moduli.
+  const db = (await import('@/data/db')).createDatabase(`food-times-catalog-${crypto.randomUUID()}`)
+  return { store, db, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
 
 const USER = '11111111-1111-4111-8111-111111111111'

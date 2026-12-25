@@ -173,6 +173,8 @@ describe('hapat e parë', () => {
     await vi.waitFor(async () => expect((await store.all('user_settings'))[0]?.onboarded_at).toBeTruthy())
     expect(await readProfile(store)).toEqual({
       weightKg: 80.5,
+      weightDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      timesVary: false,
       trainingDays: [1, 2, 4, 5],
       trainingTime: '18:00',
       wakeTime: '07:00',
