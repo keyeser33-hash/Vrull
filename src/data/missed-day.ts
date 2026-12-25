@@ -20,8 +20,9 @@ export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
     trainingDays: profile.trainingDays,
     // Dita e hapave të para nuk numërohet: kush instalon në mbrëmje një ditë stërvitjeje nuk e ka humbur atë.
     startedOn: typeof settings?.onboarded_at === 'string' ? dayAfter(new Date(settings.onboarded_at)) : null,
-    // Një seancë pas mesnate i përket ditës së ushqimit që po mbaronte (V207), si te pyetja dhe te "Dita".
-    sessionDates: sessions.map((row) => sessionFoodDate(row, profile.wakeTime)),
+    // Një seancë pas mesnate ka dy data: ditën e ushqimit që po mbaronte (V207) dhe atë të kalendarit, që Sot e tregon
+    // "e bërë". Vlejnë të dyja, që asnjëra ditë të mos quhet e humbur.
+    sessionDates: [...new Set(sessions.flatMap((row) => [sessionFoodDate(row, profile.wakeTime), String(row.date).slice(0, 10)]))],
     dayTypes: Object.fromEntries(targets.filter((row) => row.is_manual).map((row) => [String(row.date).slice(0, 10), row.day_type === 'training' ? 'training' : 'rest'])),
   }
 }

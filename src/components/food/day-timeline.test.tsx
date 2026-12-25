@@ -5,7 +5,7 @@ import { language } from '@/i18n/language'
 
 // Rreshti i stërvitjes te "Dita" (V207): ora kur nisi seanca, dita e ushqimit pas mesnate (V46) dhe "nuk u bë"
 // vetëm për një ditë të humbur (V38).
-const data = vi.hoisted(() => ({ store: null as unknown as LocalStore, clock: new Date() }))
+const data = vi.hoisted(() => ({ store: null as unknown as LocalStore, clock: new Date(2026, 10, 8) }))
 
 vi.mock('@/data/app-data', async () => {
   const store = new Proxy({} as LocalStore, {
@@ -85,7 +85,8 @@ describe('rreshti i stërvitjes te "Dita"', () => {
     expect(within(wednesday).getByRole('link')).toHaveAttribute('href', `/seanca/mbyllja/${id}`)
 
     data.clock = at(12, 10)
-    expect([...(await readMissedInput(data.store)).sessionDates].sort()).toEqual(['2026-11-09', '2026-11-10', '2026-11-11'])
+    // Për ditën e humbur vlejnë të dyja datat, ajo e ushqimit dhe ajo e kalendarit (si Sot).
+    expect([...(await readMissedInput(data.store)).sessionDates].sort()).toEqual(['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12'])
     const { todayView } = await import('@/data/today')
     expect((await todayView(data.store)).missed).toBeNull()
     expect((await workoutRow('2026-11-11'))!).toHaveTextContent(/e bërë/)
@@ -103,6 +104,32 @@ describe('rreshti i stërvitjes te "Dita"', () => {
     expect((await nutritionDay(data.store, '2026-11-11', data.clock)).dayType).toBe('training')
     expect((await workoutRow('2026-11-11'))!).toHaveTextContent(/^00:10.*e bërë/)
     expect(await workoutRow('2026-11-12')).toBeNull()
+  })
+
+  it('një stërvitje e shënuar më vonë mban orën e planit, jo orën e sajuar ose atë të shënimit', async () => {
+    const { saveWorkoutAfter, workoutAfter } = await import('@/data/workout-after')
+    await onboard(8)
+    // Përdorues i ri pa pesha: setet pa peshë nuk ruhen.
+    const rows = async () => (await workoutAfter(data.store))!.rows.map((row) => ({ ...row, sets: row.sets.map((set) => ({ ...set, weightKg: 50 })) }))
+    // E martë 10:00: "Dje".
+    data.clock = at(10, 10)
+    expect(await saveWorkoutAfter(data.store, '2026-11-09', await rows())).toBeTruthy()
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^18:00.*e bërë/)
+    // E martë 21:40: "Sot".
+    data.clock = at(10, 21, 40)
+    expect(await saveWorkoutAfter(data.store, '2026-11-10', await rows())).toBeTruthy()
+    expect((await workoutRow('2026-11-10'))!).toHaveTextContent(/^18:00.*e bërë/)
+  })
+
+  it('seanca e djeshme e mbyllur sot nga kutia mban orën e planit', async () => {
+    const { finishWorkout, saveSet, sessionForNext, trainingSnapshot } = await import('@/data/training')
+    await onboard(8)
+    data.clock = at(10, 10)
+    const sessionId = (await sessionForNext(data.store, '2026-11-09'))!
+    const [first] = (await trainingSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    await finishWorkout(data.store, sessionId)
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^18:00.*e bërë/)
   })
 
   it('"Stërvitja nuk u bë" vetëm për një ditë të humbur: jo para hapave të parë (V38)', async () => {

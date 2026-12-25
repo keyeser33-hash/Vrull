@@ -328,9 +328,12 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
   if (!trainingDay && !done) return null
   const days = row?.program_id ? [...(await store.where('program_days', 'program_id', String(row.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
   const index = days.findIndex((entry) => entry.id === row?.day_id)
-  // Me seancë, ora është ajo kur nisi; një seancë e shkruar më vonë për këtë datë (nisja bie në një ditë tjetër) mban orën e planit.
+  // Ora e nisjes vetëm për një seancë të matur: e hapur, ose e mbyllur më vonë brenda së njëjtës ditë ushqimi. Një
+  // stërvitje e shënuar pas palestrës (për sot ose dje) nuk ka orë të vërtetë dhe mban orën e planit.
   const at = row?.started_at ? new Date(String(row.started_at)) : null
-  const started = at && foodDate(at, schedule.wakeTime) === date ? at : null
+  const ended = done?.ended_at ? new Date(String(done.ended_at)) : null
+  const measured = !!at && foodDate(at, schedule.wakeTime) === date && (!done || (!!ended && ended > at && foodDate(ended, schedule.wakeTime) === date))
+  const started = measured ? at : null
   const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : trainingTimeOn(schedule, date)
   let minutes = started ? minutesInFoodDay(started, date) : toMinutes(time)
   if (!started && minutes < toMinutes(schedule.wakeTime) - 60) minutes += 1440
