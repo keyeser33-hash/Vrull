@@ -55,6 +55,9 @@ export function fitTarget(target: Target, tracking: Tracking | undefined, fallba
   return fallback ?? (tracking === 'timed' ? { kind: 'timed', seconds: HOLD_SECONDS } : FREE_REPS)
 }
 
+/** Receta me përsëritje që zë vendin e një me sekonda dhe i mban ato për kur ushtrimi me kohë kthehet (V211). */
+export const repsKeeping = (seconds: number): Prescription => ({ type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 }, holdSeconds: seconds })
+
 /** `fitTarget` për një slot të planit; një set me kohë nuk ka teknikë. */
 export function fitSlot<S extends { target: Target; technique: Technique }>(slot: S, tracking: Tracking | undefined): S {
   const target = fitTarget(slot.target, tracking)

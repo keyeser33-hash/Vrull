@@ -1,3 +1,4 @@
+import { repsKeeping } from '@/program/engine'
 import type { Prescription } from '@/program/types'
 import type { LocalStore } from './store'
 
@@ -25,6 +26,6 @@ export async function keepingSeconds(store: LocalStore, slotId: string, change: 
   for (const rule of await store.where('slot_prescriptions', 'slot_id', slotId)) {
     const recipe = rule.prescription as Prescription | null | undefined
     if (recipe?.type !== 'timed') continue
-    await store.put('slot_prescriptions', { id: rule.id, prescription: { type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 }, holdSeconds: recipe.seconds } })
+    await store.put('slot_prescriptions', { id: rule.id, prescription: repsKeeping(recipe.seconds) })
   }
 }

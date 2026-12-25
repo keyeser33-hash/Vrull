@@ -2,14 +2,14 @@ import { planSession } from '@/program/engine'
 import { loadLibrary } from '@/program/library'
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
 import type { Draft } from '../../supabase/functions/program-import/shared'
-import { buildProgram, matchExercises } from '@/program/pdf-import'
+import { buildProgram, matchExercises, previewDays } from '@/program/pdf-import'
 import { createDatabase, type LocalDatabase } from './db'
 import { sessionsOfDay } from './nutrition'
 import { knownExercises, saveImportedDraft } from './pdf-import'
 import { completeOnboarding } from './profile'
 import { activeProgramHome } from './programme'
 import { programmeMap } from './programme-map'
-import { editSlot, programEditor, programList, setRule, setSlotExercise, type TemplateNames } from './program-editor'
+import { addDay, editSlot, programEditor, programList, setRule, setSlotExercise, type TemplateNames } from './program-editor'
 import { startProgramme, startTemplate } from './program-start'
 import { reminderInput } from './reminders'
 import { createLocalStore, type LocalStore } from './store'
@@ -160,7 +160,7 @@ describe('gjetja 13: seanca bosh e lënë nuk prek asgjë', () => {
     await startTemplate(store, 'full_body_3', NAMES)
     clock = at(20, 9)
     await startProgramme(store, old)
-    expect((await todayView(store)).mode).toBe('session')
+    expect((await todayView(store)).mode).toBe('train')
     expect((await todayView(store)).welcomeBack).not.toBeNull()
   })
 })
@@ -266,7 +266,7 @@ describe('gjetja 8: "u stërvit sot" është e njëjta kudo', () => {
   it('kapërcimi i fundit dhe rinisja po sot: Programi e ofron sot si Sot, dhe rikujtuesi nuk heshtet', async () => {
     const store = await solo()
     for (let workout = 0; workout < 13 * 4; workout++) await skipWorkout(store)
-    const faza1 = (await trainingSnapshot(store))!.blocks[1].id
+    const faza1 = (await trainingSnapshot(store))!.blocks.find((block) => block.position === 1)!.id
     advance()
     await restartProgram(store, faza1)
     expect((await todayView(store)).mode).toBe('train')
@@ -333,7 +333,7 @@ describe('gjetja 16: ç\'nuk kthehet', () => {
     const store = await solo()
     const zero = await pointer(store)
     for (let workout = 0; workout < 13 * 4; workout++) await skipWorkout(store)
-    const faza1 = (await trainingSnapshot(store))!.blocks[1].id
+    const faza1 = (await trainingSnapshot(store))!.blocks.find((block) => block.position === 1)!.id
     await restartProgram(store, faza1)
     const done = await pointer(store)
     const id = await startWorkout(store)
@@ -384,7 +384,8 @@ describe('gjetja 14: PDF-ja me sekonda nuk e kthen ushtrimin me përsëritje në
     expect((await store.all('exercises')).filter((row) => row.tracking === 'bodyweight_reps')).toHaveLength(before)
     const { engine } = (await programModel(store, programId))!
     const plan = planSession(engine, { run: 1, blockId: engine.blocks[0].id, week: 1, dayId: engine.days[0].id, completed: false })
-    expect(plan.slots[0].target).toEqual({ kind: 'timed', seconds: 30 })
+    // Seanca e regjistron me përsëritje; sekondat mbeten te receta.
+    expect(plan.slots[0].target).toMatchObject({ kind: 'reps', min: 8, max: 12 })
   })
 })
 
@@ -453,5 +454,97 @@ describe('gjetja 15: pa asnjë ushtrim me kohë, sloti s\'ka sekonda', () => {
     await setSlotExercise(store, slot.id, BASE, await entry('Russian_Twist'))
     const rows = await store.where('slot_prescriptions', 'slot_id', slot.id)
     expect(rows.some((row) => (row.prescription as { type?: string; seconds?: number } | null)?.seconds === 20)).toBe(true)
+  })
+})
+
+describe('seanca bosh e lënë nuk quhet më e hapur', () => {
+  it('pas "Ktheje" dhe stërvitjes së parë, Sot thotë "E bërë" dhe e dyta merr datën kur bëhet', async () => {
+    const store = await solo()
+    const one = await pointer(store)
+    await skipWorkout(store)
+    clock = at(3, 18)
+    const two = await startWorkout(store)
+    advance()
+    await restoreSkipped(store, (await workoutRecord(store, one))!.sessionId!)
+    const id = await startWorkout(store)
+    await addSet(store, id)
+    advance(45)
+    await finishWorkout(store, id)
+
+    expect((await todayView(store)).mode).toBe('done')
+    expect(await openSessionStrip(store)).toBeNull()
+    expect((await reminderInput(store, clock)).closedDates).toContain('2026-11-03')
+
+    clock = at(4, 7)
+    expect((await todayView(store)).mode).not.toBe('session')
+    expect(await openSessionStrip(store)).toBeNull()
+    expect(await startWorkout(store)).toBe(two)
+    expect(await store.get('workout_sessions', two)).toMatchObject({ date: '2026-11-04', started_at: clock.toISOString() })
+    expect(await openSessionStrip(store)).toMatchObject({ id: two })
+  })
+
+  it('kapërcimi i një seance të lënë e shënon me datën e sotme, pa seancë të dytë', async () => {
+    const store = await solo()
+    const old = await sts(store)
+    const id = await startWorkout(store)
+    await startTemplate(store, 'full_body_3', NAMES)
+    clock = at(20, 9)
+    await startProgramme(store, old)
+    await skipWorkout(store)
+    expect(await store.get('workout_sessions', id)).toMatchObject({ status: 'skipped', date: '2026-11-20' })
+    expect((await store.all('workout_sessions')).length).toBe(1)
+  })
+
+  it('kthimi te programi 19 ditë më vonë, në ditë pushimi: pa rrip dhe pa "Vazhdo"', async () => {
+    const store = await solo()
+    const old = await sts(store)
+    await startWorkout(store)
+    await startTemplate(store, 'full_body_3', NAMES)
+    clock = at(21, 9)
+    await startProgramme(store, old)
+    expect((await todayView(store)).mode).toBe('rest')
+    expect(await openSessionStrip(store)).toBeNull()
+  })
+})
+
+describe('"Ktheje" e një dite të shtuar më vonë', () => {
+  it('pas saj treguesi kthehet aty ku ishte, jo te dita e re e çdo jave', async () => {
+    const store = await solo()
+    for (let workout = 0; workout < 12; workout++) await skipWorkout(store)
+    const before = await pointer(store)
+    await addDay(store, await sts(store), 'Krahët')
+    const { engine } = (await programModel(store, await sts(store)))!
+    const added = [...engine.days].sort((a, b) => a.position - b.position).at(-1)!
+    const place = { blockId: [...engine.blocks].sort((a, b) => a.position - b.position)[0].id, week: 1, dayId: added.id }
+    expect(await restoreSkipped(store, place)).toBe(true)
+    await skipWorkout(store)
+    expect(await pointer(store)).toEqual(before)
+  })
+})
+
+describe('sekondat e PDF-së për një ushtrim të bibliotekës me përsëritje', () => {
+  const draft = (name: string): Draft => ({
+    found: true,
+    name: 'Barku',
+    pages: 1,
+    blocks: [{ name: 'Blloku 1', weeks: 1 }],
+    plans: [{ weeks: [{ reps_min: -1, reps_max: -1, to_failure: false, seconds: 30, rir_min: -1, rir_max: -1, last_set: 'none' }] }],
+    exercises: [{ pdf_name: name, page: 1, match: name, alternative: '', sure: true, equipment: 'bodyweight', muscles: ['abdominals'], timed: true }],
+    days: [{ name: 'Dita 1', slots: [{ exercise: 0, sets: 3, rest_seconds: 60, plan: 0, blocks: [], weeks: [] }] }],
+  })
+
+  it.each(['Crunches', 'Russian Twist'])('%s 30 s ruhet me përsëritje, dhe sekondat mbahen te receta', async (name) => {
+    const store = await solo()
+    const library = await loadLibrary()
+    const { own } = await knownExercises(store, library)
+    const { choices, questions } = matchExercises(draft(name), { own, library })
+    const picked = choices.map((choice, index) => choice ?? questions.find((question) => question.index === index)!.suggestion!)
+    const imported = buildProgram(draft(name), picked)
+    expect(previewDays(draft(name), picked)[0].slots[0].prescription).toMatchObject({ type: 'rir', holdSeconds: 30 })
+    const programId = await saveImportedDraft(store, imported)
+    const { engine, exercises } = (await programModel(store, programId))!
+    const plan = planSession(engine, { run: 1, blockId: engine.blocks[0].id, week: 1, dayId: engine.days[0].id, completed: false })
+    expect(exercises[plan.slots[0].exerciseId].tracking).toBe('bodyweight_reps')
+    expect(plan.slots[0].target).toMatchObject({ kind: 'reps', min: 8, max: 12 })
   })
 })
