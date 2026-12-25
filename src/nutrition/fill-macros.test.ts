@@ -258,4 +258,17 @@ describe('kufiri i djathit (rishikimi i Valës 23)', () => {
     for (const name of ['Omletë me djathë', 'Pica me djathë', 'Byrek me djathë', 'Omelette with cheese', 'Sallatë me feta']) expect(cap(name), name).toBe(350)
     for (const name of ['Djathë i bardhë (feta)', 'Cream cheese', 'Feta']) expect(cap(name), name).toBe(MAX_CHEESE_G)
   })
+  it('djathi kudo pas "me/with" është pjesë e pjatës: pas "dhe", pas presjes, "djathë feta"', () => {
+    for (const name of [
+      'Tost me proshutë dhe djathë',
+      'Sandviç me proshutë dhe djathë',
+      'Sandviç me vezë dhe djathë',
+      'Sallatë shqiptare me domate, kastravec, djathë dhe ullinj',
+      'Byrek me djathë feta',
+      'Toast with ham and cheese',
+      'Salad with tomato, feta and olives',
+    ])
+      expect(cap(name), name).not.toBe(MAX_CHEESE_G)
+    for (const name of ['Djathë i bardhë me pak yndyrë', 'Cheese with herbs', 'Djathë kaçkavall']) expect(cap(name), name).toBe(MAX_CHEESE_G)
+  })
 })

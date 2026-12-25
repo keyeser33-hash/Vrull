@@ -317,6 +317,9 @@ const toMinutes = (time: string) => {
   return hours * 60 + minutes
 }
 
+/** Sa larg nisjes mund të shkruhet seti i parë që ora e nisjes të jetë e matur. */
+const SET_NEAR_START_MS = 6 * 3_600_000
+
 /** Stërvitja e një date te "Dita" (V207). Në ditë pushimi vetëm kur u bë një seancë atë ditë. */
 async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkout | null> {
   const [schedule, sessions] = await Promise.all([readSchedule(store), sessionsOfDay(store, date)])
@@ -328,12 +331,22 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
   if (!trainingDay && !done) return null
   const days = row?.program_id ? [...(await store.where('program_days', 'program_id', String(row.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
   const index = days.findIndex((entry) => entry.id === row?.day_id)
-  // Me seancë, ora është ajo kur nisi; një seancë e shkruar më vonë për këtë datë (nisja bie në një ditë tjetër) mban orën e planit.
   const at = row?.started_at ? new Date(String(row.started_at)) : null
-  const started = at && foodDate(at, schedule.wakeTime) === date ? at : null
-  const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : trainingTimeOn(schedule, date)
-  let minutes = started ? minutesInFoodDay(started, date) : toMinutes(time)
-  if (!started && minutes < toMinutes(schedule.wakeTime) - 60) minutes += 1440
+  const ended = done?.ended_at ? new Date(String(done.ended_at)) : null
+  // Nisja e barabartë me mbylljen: e shënuar pas palestrës ("E bëra, po e shënoj").
+  const noted = !!at && !!ended && ended.getTime() === at.getTime()
+  // `started_at` është orë e vërtetë vetëm kur setet u shkruan afër saj. Për një datë tjetër ajo sajohet (12:00) dhe
+  // setet shkruhen orë më vonë; kur mbyllet stërvitja nuk ka rëndësi.
+  const written = at && row ? (await store.where('set_logs', 'session_id', row.id)).map((set) => Date.parse(String(set.created_at))).sort((a, b) => a - b) : []
+  const set = noted ? written.at(-1) : written[0]
+  const real = !!at && foodDate(at, schedule.wakeTime) === date && (set === undefined || Math.abs(set - at.getTime()) < SET_NEAR_START_MS) && (!done || (!!ended && ended >= at))
+  const planTime = trainingTimeOn(schedule, date)
+  let planMinutes = toMinutes(planTime)
+  if (planMinutes < toMinutes(schedule.wakeTime) - 60) planMinutes += 1440
+  // Një stërvitje e shënuar sot ndodhi para shënimit: ora e planit, ose ajo e shënimit kur është më herët.
+  const started = real && (!noted || minutesInFoodDay(at, date) < planMinutes) ? at : null
+  const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : planTime
+  const minutes = started ? minutesInFoodDay(started, date) : planMinutes
   const snapshot = row ? null : await trainingSnapshot(store)
   const open = !!snapshot && !snapshot.completed
   return {
