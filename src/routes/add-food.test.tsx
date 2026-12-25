@@ -100,6 +100,19 @@ describe('Shto ushqim', () => {
   })
   afterEach(() => language.set('sq'))
 
+  it('pas fotos nga kjo faqe kutia kthehet me `state.boxed`: njoftimi me "Zhbëj" heq çfarë u shkrua (V201)', async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await screen.findByRole('group', { name: 'Mjetet' })
+    const water = await data.store.put('water_logs', { date: TODAY, ml: 500, logged_at: '2026-11-18T10:00:00.000Z' })
+    const written = { diary_entries: [], water_logs: [water.id], supplement_logs: [], set_logs: [], workout_sessions: [], program_state: [], setsKept: false }
+    await act(() => router.navigate('/ushqimi/shto/lunch', { replace: true, state: { boxed: { written, rows: 1, kcal: 0 } } }))
+    const toast = await screen.findByText('U regjistrua 1 rresht')
+    await waitFor(() => expect(router.state.location.state).toBeNull())
+    await user.click(within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Zhbëj' }))
+    await waitFor(async () => expect(await data.store.get('water_logs', water.id)).toBeUndefined())
+  })
+
   it('pa shkrim: mjetet, Si dje, Plani im, të preferuarat dhe të fundit; "+" e shton në shportë dhe bëhet − N +', async () => {
     const user = userEvent.setup()
     await seed()

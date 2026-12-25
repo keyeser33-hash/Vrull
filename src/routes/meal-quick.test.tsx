@@ -133,8 +133,17 @@ describe('Vakti i shpejtë', () => {
     await waitFor(async () => expect((await lunchEntries()).map((row) => [Number(row.kcal), row.grams ?? null, Number(row.servings)])).toEqual([[650, null, 1]]))
     // Fleta mbyllet dhe njoftimi jep "Zhbëj" (V201).
     const toast = await screen.findByText('U shtua te Dreka · 650 kcal')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await user.click(within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Zhbëj' }))
+    // Fleta mbetet hapur dhe njoftimi del brenda saj: edhe kur u hap nga Sot, mbyllja e saj do ta humbte (V201).
+    const sheetAfter = await screen.findByRole('dialog', { name: /^Dreka · / })
+    expect(sheetAfter).toContainElement(toast)
+    // Gjysmë sekonde pa prekje, që "Ruaj" i prekur dy herë të mos zhbëjë.
+    const realNow = performance.now.bind(performance)
+    const zhbej = within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Zhbëj' })
+    await user.click(zhbej)
+    expect(toast).toBeInTheDocument()
+    const later = vi.spyOn(performance, 'now').mockImplementation(() => realNow() + 600)
+    await user.click(zhbej)
+    later.mockRestore()
     await waitFor(async () => expect(await lunchEntries()).toEqual([]))
   })
 

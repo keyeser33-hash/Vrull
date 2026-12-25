@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { serverDown } from '@/data/server-state'
 import { useMealPhoto } from './use-meal-photo'
 
@@ -25,6 +26,13 @@ const open = () =>
       <Camera />
     </MemoryRouter>,
   )
+
+vi.mock('@/lib/image', () => ({ compressPhoto: async () => ({ data: new ArrayBuffer(2) }) }))
+
+function Picker() {
+  const photo = useMealPhoto('2026-12-22', 'lunch')
+  return <>{photo.input}</>
+}
 
 describe('fotoja e pjatës', () => {
   beforeEach(() => {
@@ -53,5 +61,24 @@ describe('fotoja e pjatës', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     open()
     expect(camera()).toBeDisabled()
+  })
+
+  it.each([
+    ['/ushqimi?vakti=lunch&data=2026-12-22', '/ushqimi?data=2026-12-22'],
+    ['/ushqimi/shto/lunch', '/ushqimi/shto/lunch'],
+    ['/ushqimi/shto/lunch?data=2026-12-21&q=oriz', '/ushqimi/shto/lunch?data=2026-12-21&q=oriz'],
+  ])('kutia merr faqen ku kthehet njoftimi me "Zhbëj": %s (V201)', async (entry, from) => {
+    const router = createMemoryRouter(
+      [
+        { path: '/ushqimi', element: <Picker /> },
+        { path: '/ushqimi/shto/:meal', element: <Picker /> },
+        { path: '/kutia', element: <p>Kutia</p> },
+      ],
+      { initialEntries: [entry] },
+    )
+    const view = render(<RouterProvider router={router} />)
+    await userEvent.upload(view.container.querySelector('input')!, new File(['x'], 'pjata.jpg', { type: 'image/jpeg' }))
+    await screen.findByText('Kutia')
+    expect(router.state.location.state).toMatchObject({ from })
   })
 })

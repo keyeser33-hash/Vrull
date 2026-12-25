@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AmountSheet, type LeftToday } from '@/components/food/amount-sheet'
 import { BarcodeSheet } from '@/components/food/barcode-sheet'
 import { BasketBar } from '@/components/food/basket-bar'
@@ -22,6 +22,7 @@ import { catalogNames, sourceLabelOf } from '@/catalog/names'
 import { commonPortion, normalize, searchCatalog } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { useCatalog } from '@/catalog/use-catalog'
+import { type Boxed, boxedText, undoBox } from '@/data/ai-box'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BasketItem, basketItemFromFood, basketItemFromPortion, basketTotals, itemMacros, logBasket } from '@/data/basket'
 import { type GroupProduct, saveProductFood, searchProducts } from '@/data/products'
@@ -105,6 +106,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
   const [ownShown, setOwnShown] = useState<OwnMeal | null>(null)
   const basket = useBasket()
   const { toast, show, clear } = useFoodToast()
+  const location = useLocation()
   const field = useRef<HTMLInputElement>(null)
   const searchId = useId()
   const fromTool = params.get('barkod') === '1'
@@ -159,6 +161,14 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
     // Vetëm kur hapet ekrani.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Pas "Regjistro të gjitha" te kutia (fotoja nga kjo faqe) vjen `location.state.boxed`: njoftimi me "Zhbëj" (V201).
+  useEffect(() => {
+    const boxed = (location.state as { boxed?: Boxed } | null)?.boxed
+    if (!boxed) return
+    show(boxedText(t, boxed), () => undoBox(store, boxed.written))
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location, navigate, show, t])
 
   const open = (name: string, extra: Record<string, string> = {}) => setParams({ ...keep, ndrysho: name, ...extra })
   // Kalim nga një fletë te tjetra pa shtuar hyrje në histori; `barkod=1` mbetet, që mbyllja të kthejë te faqja pa hyrë mbrapa.
