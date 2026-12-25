@@ -4,6 +4,7 @@ import { createDatabase } from './db'
 import { nutritionDay } from './nutrition'
 import { completeOnboarding } from './profile'
 import { logQuickMacros } from './quick-food'
+import { saveFoodSetup } from './schedule-settings'
 import { createLocalStore } from './store'
 import { ensureSupplements, saveSupplement } from './supplements'
 import { setTargetsChoice } from './targets-profile'
@@ -209,6 +210,16 @@ describe('drafti', () => {
       }),
       expect.objectContaining({ name: 'Multivitaminë', meal: 'lunch' }),
     ])
+  })
+
+  it('suplementi me kohë jashtë vakteve shkon te ora e vet (V198)', async () => {
+    const { store, wheyId } = await setup()
+    await saveFoodSetup(store, { meals: 4, logging: 'day' }, '2026-12-01')
+    await saveSupplement(store, { name: 'Gold Standard 100% Whey', kind: 'protein', doseAmount: 1, doseUnit: 'scoop', scoopG: 30, timing: ['bedtime'], macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1.5 }, countsAsFood: true }, wheyId)
+    const box = await boxContext(store, EVENING, sq)
+    const ref = box.request.context.supplements.find((item) => item.name === 'Gold Standard 100% Whey')!.ref
+    const draft = await resolveDraft(store, { ...empty, supplements: [{ ref, amount: 1, meal: null, time: null, day: 0 }] }, box, EVENING)
+    expect(draft.supplements).toEqual([expect.objectContaining({ supplementId: wheyId, meal: 'bedtime' })])
   })
 
   it('zgjedhja e sasisë, gramët, vakti dhe heqja e një rreshti', async () => {

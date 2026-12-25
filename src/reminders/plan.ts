@@ -4,7 +4,7 @@ import { JIM_FOODS, JIM_MEALS } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
 import { foodDayPath } from '@/nutrition/food-route'
 import { type MealPlan, mealSchedule } from '@/nutrition/schedule'
-import type { SupplementDef } from '@/nutrition/supplements'
+import { type SupplementDef, supplementHoursOf } from '@/nutrition/supplements'
 import type { DayType } from '@/nutrition/targets'
 import { GLASS_ML } from '@/nutrition/water'
 import { type MissedInput, missedYesterday } from '@/program/missed-day'
@@ -75,7 +75,8 @@ export interface ReminderInput {
   measurementDay: number
   /** Stërvitja e radhës, për ditën e parë të stërvitjes. */
   nextWorkout: NextWorkout | null
-  supplements: (Omit<SupplementDef, 'key'> & { id: string; enabled: boolean })[]
+  /** `custom`: i shtuar nga përdoruesi, që njoftohet te çdo kohë e tij edhe jashtë vakteve (V198). */
+  supplements: (Omit<SupplementDef, 'key'> & { id: string; enabled: boolean; custom?: boolean })[]
   /** Llojet e ditëve të ndryshuara me dorë, sipas datës. */
   dayTypes: Record<string, DayType>
   /** Kohëzgjatja e vlerësuar e stërvitjes (V62), për orën e vaktit pas stërvitjes; pa të, 60 min. */
@@ -294,19 +295,27 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const withSupplements = input.toggles.supplements && !smart?.muted.supplements
     const myPlan = smart?.plan[training ? 'training' : 'rest']
     const candidates: (Omit<Reminder, 'id'> & { priority: number })[] = []
-    const dayMeals = mealSchedule({ wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.workoutMinutes, plan })
-    for (const { meal, minutes } of dayMeals) {
+    const scheduleInput = { wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.workoutMinutes, plan }
+    const dayMeals = mealSchedule(scheduleInput)
+    // Vaktet, pastaj orët e suplementeve që nuk janë vakt (V198): pa ushqim dhe jashtë "Mbyll ditën".
+    const slots = [
+      ...dayMeals.map(({ meal, minutes }) => ({ meal, minutes, offPlan: false, items: input.supplements.filter((item) => item.enabled && item.timing.includes(meal)) })),
+      ...supplementHoursOf(input.supplements, scheduleInput).map(({ meal, minutes, supplements }) => ({ meal, minutes, offPlan: true, items: supplements })),
+    ]
+    for (const { meal, minutes, offPlan, items } of slots) {
       // Minutat e ditës: një vakt pas mesnate bie të nesërmen kalendarike, por i përket kësaj dite (V46).
       const mealAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes)
       const mealKey = `${date}|${meal}`
       const mealLogged = loggedMeals.has(mealKey)
-      if (!mealLogged) open.push({ meal, minutes })
+      if (!offPlan && !mealLogged) open.push({ meal, minutes })
       // Njoftimi vjen `lead` minuta para vaktit (V79) dhe titulli mban orën e vaktit.
       const notifyAt = new Date(mealAt.getTime() - lead * 60_000)
-      const taken = withSupplements ? input.supplements.filter((item) => item.enabled && item.timing.includes(meal) && !loggedSupplements.has(`${mealKey}|${item.id}`)) : []
+      const taken = withSupplements ? items.filter((item) => !loggedSupplements.has(`${mealKey}|${item.id}`)) : []
       const supplements = taken.map((item) => supplementName(t, item.name))
-      const planned = myPlan?.[meal]
-      const foods = planned
+      const planned = offPlan ? undefined : myPlan?.[meal]
+      const foods = offPlan
+        ? []
+        : planned
         ? planned.items.map((item) => foodName(t, item))
         : (JIM_MEALS[meal] ?? []).map((item) => foodName(t, { name: JIM_FOODS[item.food].name, sourceId: `jim:${item.food}` }))
       const priority = MEAL_PRIORITY.indexOf(meal)
@@ -342,7 +351,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       } else if (supplements.length > 0) {
         candidates.push({
           at: notifyAt,
-          title: t('reminders.notify.supplements', { meal: mealName(t, meal, dayMeals) }),
+          title: t('reminders.notify.supplements', { meal: mealName(t, meal, offPlan ? undefined : dayMeals) }),
           body: supplements.join(', '),
           kind: 'supplements',
           priority,

@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { type MealSlot, type NutritionDay, logTemplateMeal } from '@/data/nutrition'
+import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal } from '@/data/nutrition'
 import { readSchedule, setMealSkipped, trainingTimeOn } from '@/data/schedule-settings'
+import { setSupplementTaken } from '@/data/supplements'
 import { trainingSnapshot } from '@/data/training'
 import { foodName, mealName, nameInSentence, portionText, programWeekLabel, supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -16,6 +17,7 @@ import type { MealKey } from '@/nutrition/meals'
 import { logWithUndo } from './meal-actions'
 import { planNames } from './plan-names'
 import type { ShowToast } from './meal-sheet'
+import { SupplementChip } from './supplement-chip'
 
 // Vija e kohës "Dita" (SPEC §0.3h, bordet "Ushqimi · Dita", "Mbrëmje", "Regjistruar"): çdo vakt në një rresht me orën dhe
 // shenjën në shinë. Të regjistruarat janë të ngjeshura (emri, një pllakë për çdo regjistrim deri në 5, kcal dhe proteina);
@@ -74,21 +76,27 @@ export function DayTimeline({
     async () => (day.dayType === 'training' ? { time: trainingTimeOn(await readSchedule(store), day.date), snapshot: await trainingSnapshot(store) } : null),
     [day.date, day.dayType],
   )
+  // Vaktet dhe orët e suplementeve jashtë planit (V198), sipas orës.
+  const entries = [...day.meals.map((meal) => ({ meal, hour: null })), ...day.supplementHours.map((hour) => ({ meal: null, hour }))].sort((a, b) => (a.meal ?? a.hour).minutes - (b.meal ?? b.hour).minutes)
   // Vendi i stërvitjes në rreshta: para vaktit të parë pas orës së saj (karta "A e dije?" numërohet si rresht).
-  const workoutAt = training ? day.meals.findIndex((meal) => meal.time > training.time) : -1
-  const factAt = after ? day.meals.findIndex((meal) => meal.meal === after.meal) : -1
+  const workoutAt = training ? entries.findIndex((entry) => (entry.meal ?? entry.hour).time > training.time) : -1
+  const factAt = after ? entries.findIndex((entry) => entry.meal?.meal === after.meal) : -1
   const shift = (index: number) => index + (factAt !== -1 && factAt < index ? 1 : 0)
-  const workoutIndex = training ? (workoutAt === -1 ? day.meals.length + (factAt !== -1 ? 1 : 0) : shift(workoutAt)) : -1
-  const rows = day.meals.flatMap((meal) => [
-    <MealRow key={meal.meal} day={day} meal={meal} now={now} onOpen={onOpen} onToast={onToast} />,
-    ...(after && after.meal === meal.meal
+  const workoutIndex = training ? (workoutAt === -1 ? entries.length + (factAt !== -1 ? 1 : 0) : shift(workoutAt)) : -1
+  const rows = entries.flatMap(({ meal, hour }) =>
+    meal
       ? [
-          <li key="fact" className="py-2">
-            {after.node}
-          </li>,
+          <MealRow key={meal.meal} day={day} meal={meal} now={now} onOpen={onOpen} onToast={onToast} />,
+          ...(after && after.meal === meal.meal
+            ? [
+                <li key="fact" className="py-2">
+                  {after.node}
+                </li>,
+              ]
+            : []),
         ]
-      : []),
-  ])
+      : [<SupplementRow key={hour.meal} date={day.date} hour={hour} onToast={onToast} />],
+  )
   if (training) rows.splice(workoutIndex, 0, <WorkoutRow key="workout" day={day} now={now} time={training.time} plan={training.snapshot && !training.snapshot.completed ? training.snapshot.plan : null} />)
   return (
     <section aria-labelledby="day-title" className="flex flex-col">
@@ -97,6 +105,33 @@ export function DayTimeline({
       </h2>
       <ol className="mt-1 flex list-none flex-col p-0">{rows}</ol>
     </section>
+  )
+}
+
+/** Ora e suplementeve që nuk është vakt (V198): pa ushqim; çipat i shënojnë aty. */
+function SupplementRow({ date, hour, onToast }: { date: string; hour: SupplementHour; onToast: ShowToast }) {
+  const { t } = useI18n()
+  const name = mealName(t, hour.meal)
+  const done = hour.supplements.every((item) => item.taken)
+  const take = (id: string, taken: boolean) => setSupplementTaken(store, { date, supplementId: id, meal: hour.meal }, taken)
+  return (
+    <Row time={hour.time} marker={done ? dot.done : dot.todo}>
+      <div role="group" aria-label={t('foodday.supp.group', { meal: name, time: hour.time })} className="flex min-w-0 flex-1 flex-col gap-1.5 py-3">
+        <span className="text-[15px] leading-5 font-medium text-muted-foreground">{name}</span>
+        <span className="flex flex-wrap gap-2">
+          {hour.supplements.map((item) => (
+            <SupplementChip
+              key={item.id}
+              item={item}
+              onToggle={() => {
+                void take(item.id, !item.taken)
+                if (!item.taken) onToast(t('foodday.supp.toast', { name: supplementName(t, item.name) }), () => take(item.id, false))
+              }}
+            />
+          ))}
+        </span>
+      </div>
+    </Row>
   )
 }
 

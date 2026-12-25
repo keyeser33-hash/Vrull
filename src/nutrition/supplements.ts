@@ -1,5 +1,5 @@
 import type { MealKey } from './meals'
-import type { ScheduledMeal } from './schedule'
+import { mealSchedule, type ScheduledMeal } from './schedule'
 
 // Suplementet e planit (SPEC §10): kur merren (sipas vakteve), doza e PDF-së dhe evidenca. Shake-u
 // para/gjatë/pas stërvitjes ndahet te vakti para dhe ai pas stërvitjes. Emri dhe doza ruhen shqip te
@@ -90,6 +90,22 @@ export function supplementPlan(supplements: (SupplementDef & { id: string; enabl
       .filter((supplement) => supplement.enabled && supplement.timing.includes(meal))
       .map((supplement) => ({ id: supplement.id, name: supplement.name, doseText: doseForMeal({ ...supplement, custom: false }, meal).doseText, evidence: supplement.evidence, meal, time })),
   )
+}
+
+/**
+ * Orët e suplementeve që nuk janë vakt i ditës (V198): ora që do të kishte ai vakt po të ishte në plan.
+ * Një suplement i përdoruesit del te çdo kohë e tij; një i listës vetëm kur asnjë kohë e tij nuk është vakt.
+ */
+export function supplementHoursOf<T extends { enabled: boolean; custom?: boolean; timing: readonly MealKey[] }>(
+  supplements: readonly T[],
+  day: Parameters<typeof mealSchedule>[0],
+): (ScheduledMeal & { supplements: T[] })[] {
+  const planned = new Set(mealSchedule(day).map((slot) => slot.meal))
+  const outside = supplements.filter((item) => item.enabled && (item.custom || !item.timing.some((meal) => planned.has(meal))))
+  return mealSchedule({ ...day, plan: day.plan && { ...day.plan, removed: [] } })
+    .filter((slot) => !planned.has(slot.meal))
+    .map((slot) => ({ ...slot, supplements: outside.filter((item) => item.timing.includes(slot.meal)) }))
+    .filter((slot) => slot.supplements.length > 0)
 }
 
 /**

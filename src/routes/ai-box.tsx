@@ -36,7 +36,7 @@ import {
 } from '@/data/ai-box'
 import { AI_MONTHLY_LIMIT_EUR, aiMonth } from '@/data/ai-usage'
 import { boxRemote, store, useLocalQuery } from '@/data/app-data'
-import { nutritionDay } from '@/data/nutrition'
+import { type NutritionDay, nutritionDay } from '@/data/nutrition'
 import type { MonthSpend } from '@/data/pdf-import'
 import type { CoachAnswer, ParseRequest, ParseTurn } from '../../supabase/functions/log-parse/shared'
 import type { I18n } from '@/i18n'
@@ -565,7 +565,7 @@ function SummaryView({ review, askedDate, said, readWithAi, onChange, onLog }: {
   // Kur asnjë ushqim s'shkon te sot (kutia nga një ditë tjetër, V167a), totali poshtë është i ditës së tyre.
   const totalsDate = askedDate && !draft.foods.some((row) => row.date === date) ? askedDate : date
   const totals = useLocalQuery(() => nutritionDay(store, totalsDate, new Date()), [totalsDate])
-  const slotTime = useMemo(() => new Map((today?.meals ?? []).map((slot) => [slot.meal, slot.time])), [today])
+  const slotTime = useMemo(() => new Map([...(today?.meals ?? []), ...(today?.supplementHours ?? [])].map((slot) => [slot.meal, slot.time])), [today])
   const groups = useMemo(() => {
     const order = new Map((today?.meals ?? []).map((slot, index) => [slot.meal, index]))
     const byGroup = new Map<string, BoxFood[]>()
@@ -706,7 +706,7 @@ function SummaryView({ review, askedDate, said, readWithAi, onChange, onLog }: {
       {editedSupplement ? (
         <EditSupplementSheet
           row={editedSupplement}
-          meals={mealKeys}
+          meals={supplementMealKeys(today, editedSupplement.supplementId)}
           onClose={() => setEditing(null)}
           onMeal={(meal) => onChange(setMeal(draft, editedSupplement.key, meal))}
           onRemove={() => {
@@ -828,6 +828,13 @@ function MealPicker({ meals, value, onChange }: { meals: MealKey[]; value: MealK
       </div>
     </>
   )
+}
+
+/** Vaktet e ditës dhe orët jashtë tyre ku del ky suplement (V198), sipas orës. */
+function supplementMealKeys(day: NutritionDay | undefined, supplementId: string): MealKey[] {
+  if (!day) return []
+  const hours = day.supplementHours.filter((hour) => hour.supplements.some((item) => item.id === supplementId))
+  return [...day.meals, ...hours].sort((a, b) => a.minutes - b.minutes).map((slot) => slot.meal)
 }
 
 function RemoveRow({ onRemove }: { onRemove: () => void }) {

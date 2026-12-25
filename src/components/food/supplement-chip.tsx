@@ -18,14 +18,14 @@ export function SupplementChip({ item, onToggle }: { item: MealSupplement; onTog
       aria-label={t(item.taken ? 'foodday.supp.taken' : 'foodday.supp.take', { name })}
       onClick={onToggle}
       className={cn(
-        'flex min-h-touch items-center gap-2.5 rounded-md border border-subtle bg-surface-2 py-1 pr-3.5 pl-3 text-left whitespace-nowrap',
+        'flex min-h-touch max-w-full items-center gap-2.5 rounded-md border border-subtle bg-surface-2 py-1 pr-3.5 pl-3 text-left',
         item.taken && 'opacity-60',
       )}
     >
       <span aria-hidden className={cn('flex size-5 shrink-0 items-center justify-center rounded-[6px] border-2', item.taken ? 'border-foreground bg-foreground text-background' : 'border-muted-foreground')}>
         {item.taken ? <Icon name="zgjedhur" size={12} /> : null}
       </span>
-      <span className="text-[15px] leading-5 font-semibold">{name}</span>
+      <span className="min-w-0 text-[15px] leading-5 font-semibold [overflow-wrap:anywhere]">{name}</span>
       <span className="text-sm leading-5 text-muted-foreground tabular-nums">{dose}</span>
     </button>
   )
