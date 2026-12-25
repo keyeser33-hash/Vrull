@@ -137,7 +137,7 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Cilësimet › Rikujtuesit, me ushqimin që e shënon në mbrëmje: rreshti i ujit thotë si vepron, dhe asnjë njoftim vakti nuk vjen para orës së zgjimit.
 - [ ] Hape Ushqimin pas mesnate: "Mbyll ditën" është ende lart, dhe Sot thotë se kaloritë janë të ditës që shkoi.
 
-## Stërvitja (0.63.0, 3 min)
+## 16. Stërvitja pa surpriza (0.63.0, 3 min)
 
 - [ ] Te Sot prek "Kapërce", pastaj "Ktheje": stërvitja është prapë e radhës, dhe asnjë njoftim stërvitjeje nuk vjen sa ajo është e kapërcyer.
 - [ ] Te Plank: "Nis", vendose telefonin në dysheme dhe mbaj. Telefoni dridhet te synimi, ekrani rri ndezur, dhe koha vazhdon edhe pasi e kyç dhe e hap.
