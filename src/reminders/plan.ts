@@ -196,6 +196,9 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const trainingTime = (input.mealPlan?.training?.date === date ? input.mealPlan.training.time : undefined) ?? input.trainingTimes?.[weekday] ?? input.trainingTime
     const plan = input.mealPlan && input.mealPlan.from !== null && date < input.mealPlan.from ? (input.mealPlan.previous ?? undefined) : input.mealPlan
     const idBase = REMINDER_IDS.first + (offset + 1) * 20
+    // Sa më parë, por jo para zgjimit (V209) dhe kurrë pas vetë orës.
+    const wakeAt = at(day, input.wakeTime).getTime()
+    const ahead = (when: Date, lead: number) => new Date(Math.min(when.getTime(), Math.max(when.getTime() - lead * 60_000, wakeAt)))
     const dayItems: Omit<Reminder, 'id'>[] = []
 
     if (input.toggles.measurements && weekday === input.measurementDay && !late) {
@@ -277,8 +280,11 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       // I dyti, pak para orës së ditës (V80): vetëm kur dita s'ka ende seancë. Ora "vetëm sot" (V76) e lëviz bashkë me vete.
       const lead = smart?.lead ?? 0
       if (lead > 0 && !done.has(date)) {
-        const [hours, minutes] = trainingTime.split(':').map(Number)
-        dayItems.push({ at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes - lead), title: t('reminders.notify.workoutSoon', { minutes: lead }), body: workoutAt, kind: 'training' })
+        const startAt = at(day, trainingTime)
+        const soonAt = ahead(startAt, lead)
+        // Stërvitja para zgjimit ose në zgjim nuk ka njoftim të dytë; më afër zgjimit, titulli thotë minutat që mbeten.
+        const left = Math.round((startAt.getTime() - soonAt.getTime()) / 60_000)
+        if (left > 0) dayItems.push({ at: soonAt, title: t('reminders.notify.workoutSoon', { minutes: left }), body: workoutAt, kind: 'training' })
       }
     }
 
@@ -310,8 +316,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       const mealKey = `${date}|${meal}`
       const mealLogged = loggedMeals.has(mealKey)
       if (!offPlan && !mealLogged) open.push({ meal, minutes })
-      // Njoftimi vjen `lead` minuta para vaktit (V79) dhe titulli mban orën e vaktit.
-      const notifyAt = new Date(mealAt.getTime() - lead * 60_000)
+      // Njoftimi vjen `lead` minuta para vaktit (V79), jo para zgjimit (V209); titulli mban orën e vaktit.
+      const notifyAt = ahead(mealAt, lead)
       const taken = withSupplements ? items.filter((item) => !loggedSupplements.has(`${mealKey}|${item.id}`)) : []
       const supplements = taken.map((item) => supplementName(t, item.name))
       const planned = offPlan ? undefined : myPlan?.[meal]
@@ -403,7 +409,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     // Uji sipas ritmit (V37): vetëm kur je prapa, një herë në ditë. Një pikë që ka kaluar, ku ishe
     // prapa, e mori rikujtuesin e ditës; pas saj nuk vjen tjetër.
     const waterTarget = smart?.waterTargets[date]
-    const waterMode = smart?.water ?? 'behind'
+    // "Në mbrëmje" (V209): pa njoftime vaktesh, "me çdo vakt" vepron si "kur jam prapa".
+    const waterMode = smart?.water === 'meals' && smart.closeDay?.only ? 'behind' : (smart?.water ?? 'behind')
     if (smart && waterTarget && waterMode === 'hours' && input.toggles.water !== false && !smart.muted.water && !late) {
       // "Çdo 2 orë" (V81): hesht sapo objektivi i ditës mbyllet. Të gjitha kanë të njëjtin çelës: një gotë e
       // regjistruar e heq atë që është në panel, dhe plani i ri sjell të radhës.
@@ -414,13 +421,14 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
         for (let minute = WATER_EVERY_MINUTES; minute <= span - 60; minute += WATER_EVERY_MINUTES) {
           dayItems.push({
             at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, wake + minute),
-            title: t('reminders.notify.water', { total: litres(total), target: litres(waterTarget) }),
+            // Pa total (V209): njoftimet e mëvonshme të ditës nuk dinë për gotat e shënuara me app-in të mbyllur.
+            title: t('reminders.notify.waterEveryTitle'),
             body: t('reminders.notify.waterEvery'),
             kind: 'water',
             key: `water|${date}|`,
             data: { date, ml: GLASS_ML },
             actions: [{ id: 'drank', title: t('reminders.notify.drank') }],
-            done: { drank: { title: t('reminders.notify.waterDone'), body: t('reminders.notify.waterDoneText', { total: litres(total + GLASS_ML), target: litres(waterTarget) }) } },
+            done: { drank: { title: t('reminders.notify.waterDone'), body: t('reminders.notify.waterEveryDone', { target: litres(waterTarget) }) } },
           })
         }
       }

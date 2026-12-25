@@ -1,29 +1,28 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Sheet } from '@/components/layout/sheet'
+import { Link } from 'react-router'
+import { UNDO_MS } from '@/components/food/use-food-toast'
 import { Button } from '@/components/ui/button'
 import { Ring } from '@/components/ui/ring'
 import { RollingNumber } from '@/components/ui/rolling-number'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import type { TodayView } from '@/data/today'
-import { addWater, undoWater, waterDay } from '@/data/water'
+import { waterDay } from '@/data/water'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { GLASS_ML } from '@/nutrition/water'
-import { SHEET, useOpenSheet } from './sheet-params'
+import { litres } from '@/components/water/litres'
+import { type AddedWater, useAddWater } from '@/components/water/use-add-water'
+import { WATER_SHEET, WaterSheets } from '@/components/water/water-sheets'
+import { useOpenSheet } from './sheet-params'
 import { useTodayWeather } from './use-today-weather'
 
 // Matësit e drejtpërdrejtë te Sot (V57, SPEC §0.3f; bordi "Sot", drejtimi A): kaloritë (çfarë mbetet), proteina (gramë)
 // dhe uji (litra), secila me unazën e vet. Kaloritë dhe proteina hapin Ushqimin. Uji: një prekje shton 250 ml
 // me njoftimin "U shtua 250 ml · Zhbëj"; shtypja e gjatë hap 250, 330, 500 ml dhe "Sasi tjetër".
 
-const UNDO_MS = 6000
 const LONG_PRESS_MS = 450
 const MOVE_SLOP = 10
-const WATER_SIZES = [250, 330, 500] as const
-const MIN_ML = 50
-const MAX_ML = 2000
 
 // Drejtimi A "Qartësi" (05.12.2026): të tria në një kartë, secila me unazën e vet kundrejt objektivit, numrin në mes,
 // emrin dhe objektivin poshtë. Kaloritë mbeten "çfarë mbetet"; unaza tregon sa u ha.
@@ -103,8 +102,6 @@ function WaterGlass({ ratio, ml }: { ratio: number; ml: number }) {
   )
 }
 
-const litres = (fmt: { number: (value: number, options?: { minDigits?: number; maxDigits?: number }) => string }, ml: number) => fmt.number(ml / 1000, { minDigits: 1, maxDigits: 2 })
-
 /** Një shtim ose zhbërje që leximi i bazës nuk e ka sjellë ende: nga `base` te `base + ml`. */
 interface PendingWater {
   base: number
@@ -122,9 +119,8 @@ function WaterTile({ date }: { date: string }) {
   const weather = useTodayWeather(date)
   const day = useLocalQuery(() => waterDay(store, date), [date])
   const open = useOpenSheet()
-  const [params] = useSearchParams()
-  const navigate = useNavigate()
-  const [added, setAdded] = useState<{ id: string; ml: number } | null>(null)
+  const addGlass = useAddWater(date)
+  const [added, setAdded] = useState<AddedWater | null>(null)
   // Prekja shfaqet menjëherë (V57: numri rrotullohet me prekjen). Te Sot leximi i ujit mund të vonojë disa sekonda
   // pas një shkrimi, sepse çdo shkrim rinis të gjitha leximet e ekranit; totali i pritur mbetet deri sa leximi ta arrijë.
   const [pending, setPending] = useState<PendingWater | null>(null)
@@ -146,7 +142,7 @@ function WaterTile({ date }: { date: string }) {
   async function add(ml: number) {
     bump(ml)
     try {
-      setAdded({ id: await addWater(store, date, store.now(), ml), ml })
+      setAdded(await addGlass(ml))
     } catch {
       setPending(null)
     }
@@ -164,7 +160,7 @@ function WaterTile({ date }: { date: string }) {
       timer: setTimeout(() => {
         fired.current = true
         press.current = null
-        open('uji')
+        open(WATER_SHEET)
       }, LONG_PRESS_MS),
     }
   }
@@ -178,11 +174,6 @@ function WaterTile({ date }: { date: string }) {
   const target = day.targetMl === null ? null : litres(fmt, day.targetMl)
   const heatParams = weather.maxC !== null && day.weatherExtraMl > 0 ? { extra: litres(fmt, day.weatherExtraMl), temp: fmt.number(Math.round(weather.maxC)) } : null
   const heat = heatParams ? t('weather.heat', heatParams) : null
-  const sheet = params.get(SHEET)
-  const close = () => navigate(-1)
-  const pick = (ml: number) => {
-    void add(ml).then(close)
-  }
   return (
     <>
       <button
@@ -197,7 +188,7 @@ function WaterTile({ date }: { date: string }) {
           event.preventDefault()
           cancel()
           fired.current = true
-          open('uji')
+          open(WATER_SHEET)
         }}
         onClick={() => {
           if (fired.current) {
@@ -234,69 +225,20 @@ function WaterTile({ date }: { date: string }) {
       </button>
       {added ? (
         <div role="status" className="fixed inset-x-4 bottom-[calc(var(--spacing-tab-bar)+var(--safe-bottom)+84px)] z-30 mx-auto flex min-h-button max-w-[448px] items-center justify-between gap-3 rounded-md bg-foreground py-1 pr-1.5 pl-4 text-background">
-          <span className="text-[15px] font-semibold tabular-nums">{t('sot.water.added', { ml: fmt.number(added.ml) })}</span>
+          <span className="text-[15px] font-semibold tabular-nums">{added.text}</span>
           <Button
             variant="ghost"
             className="text-background underline underline-offset-[3px]"
             onClick={async () => {
-              bump(-added.ml)
               setAdded(null)
-              await undoWater(store, added.id)
+              bump(-(await added.undo()))
             }}
           >
             {t('sot.water.undo')}
           </Button>
         </div>
       ) : null}
-      {sheet === 'uji' ? (
-        <Sheet title={t('sot.water.menu')} onClose={close}>
-          <div className="grid grid-cols-1 gap-2 pb-4">
-            {WATER_SIZES.map((ml) => (
-              <Button key={ml} variant="secondary" size="lg" onClick={() => pick(ml)}>
-                {fmt.unit(ml, 'ml')}
-              </Button>
-            ))}
-            <Button variant="outline" size="lg" onClick={() => open('uji-sasia', {}, true)}>
-              {t('sot.water.custom')}
-            </Button>
-          </div>
-        </Sheet>
-      ) : null}
-      {sheet === 'uji-sasia' ? <CustomAmount onClose={close} onAdd={pick} /> : null}
+      <WaterSheets date={date} onAdd={add} />
     </>
-  )
-}
-
-function CustomAmount({ onClose, onAdd }: { onClose: () => void; onAdd: (ml: number) => void }) {
-  const { t, fmt } = useI18n()
-  const [text, setText] = useState('')
-  const ml = Number(text.replace(',', '.'))
-  const valid = text.trim() !== '' && Number.isInteger(ml) && ml >= MIN_ML && ml <= MAX_ML
-  return (
-    <Sheet
-      title={t('sot.water.custom')}
-      onClose={onClose}
-      footer={
-        <Button variant="secondary" size="lg" className="w-full" disabled={!valid} onClick={() => onAdd(ml)}>
-          {t('sot.water.customAdd')}
-        </Button>
-      }
-    >
-      <label className="flex flex-col gap-2 pb-4">
-        <span className="type-label text-muted-foreground">{t('sot.water.customLabel')}</span>
-        <input
-          inputMode="numeric"
-          autoFocus
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          aria-label={t('sot.water.customLabel')}
-          aria-describedby="sot-water-range"
-          className="min-h-button rounded-md border border-subtle bg-surface-2 px-3 text-[19px] tabular-nums text-foreground"
-        />
-        <span id="sot-water-range" className={cn('type-caption', text !== '' && !valid ? 'text-danger' : 'text-muted-foreground')}>
-          {t('sot.water.customRange', { min: fmt.number(MIN_ML), max: fmt.number(MAX_ML) })}
-        </span>
-      </label>
-    </Sheet>
   )
 }

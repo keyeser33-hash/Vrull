@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { DayPicker } from '@/components/forms/day-picker'
 import { TimeStepper } from '@/components/forms/time-stepper'
 import { ValueStepper } from '@/components/forms/value-stepper'
@@ -21,7 +21,8 @@ import {
   useSyncStatus,
 } from '@/data/app-data'
 import { factsEnabled, setFactsEnabled } from '@/data/learn'
-import { parseWeight, type Profile, readProfile, updateProfile } from '@/data/profile'
+import { measureContext } from '@/data/body'
+import { localDate, parseWeight, type Profile, type ProfileView, readProfile, updateProfile } from '@/data/profile'
 import { reminderSettings } from '@/data/reminders'
 import { shareExport } from '@/data/share-export'
 import { syncSummary } from '@/data/sync-status-text'
@@ -30,10 +31,14 @@ import { useI18n } from '@/i18n/use-i18n'
 import { useBackground } from '@/lib/background'
 import { bodyWeightRange, formatWeight, fromKg, roundShown, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
+import { useToday } from '@/lib/use-today'
+import { type Jump, measureJumps } from '@/progress/measure-check'
+import { isDayBefore } from '@/progress/measure-form'
 import { batteryUnrestricted, requestBatteryExemption } from '@/lib/rest-alarm'
 import { readTheme } from '@/lib/theme'
 import type { ReminderToggles } from '@/reminders/plan'
 import { UpdateSheet } from './app-update'
+import { oneDecimal } from './body-format'
 import { AiUsageGroup } from './settings-ai'
 import { CycleRow } from './settings-cycle'
 import { HealthConnectRow } from './settings-health'
@@ -53,6 +58,9 @@ import { versionRowDetail } from './update-format'
 // ekran (Pamja, Rikujtuesit).
 
 type ProfileEditor = 'pesha' | 'dite' | 'oraret'
+/** Sa kohë pas pyetjes prekjet numërohen ende si pjesë e asaj që e hapi (si te "Shto matjen"). */
+const DOUBLE_TAP_MS = 500
+
 type Editor = ProfileEditor | TrainingEditor | 'dil' | 'hyr' | 'burimet' | 'perditesimi'
 const isProfileEditor = (value: Editor | null): value is ProfileEditor => value === 'pesha' || value === 'dite' || value === 'oraret'
 
@@ -70,11 +78,16 @@ export function SettingsPage() {
   const [theme] = useState(readTheme)
   const background = useBackground()
   const unit = useWeightUnit()
+  const today = useToday()
   const editor = params.get('ndrysho') as Editor | null
   const open = (name: Editor) => setParams({ ndrysho: name })
   const close = () => navigate(-1)
 
   const days = profile ? [...profile.trainingDays].sort((a, b) => a - b).map((day) => t(`day.short.${day}` as 'day.short.1')).join(', ') : ''
+  // Orët që ndryshojnë sipas ditës nuk thuhen si një orë e vetme (V209).
+  const scheduleDetail = profile
+    ? t('settings.scheduleDetail', { training: profile.timesVary ? t('settings.byDay') : profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })
+    : ''
   const enabled = reminders ? REMINDER_ORDER.filter((key) => reminders.toggles[key]).map((key) => t(`reminders.list.${key}`)) : []
   const remindersDetail = enabled.length ? capitalize(enabled.join(', ')) : t('settings.remindersOff')
 
@@ -90,7 +103,8 @@ export function SettingsPage() {
         {profile ? (
           <Group title={t('settings.profile')}>
             <Row
-              label={t('settings.weightToday')}
+              label={t('settings.weight')}
+              detail={profile.weightDate && profile.weightDate !== today ? fmt.date(new Date(`${profile.weightDate}T12:00:00`), { weekday: false }) : undefined}
               value={profile.weightKg === null ? t('settings.noWeight') : formatWeight(fmt, profile.weightKg, unit, { minDigits: 1, maxDigits: 1 })}
               onClick={() => open('pesha')}
             />
@@ -98,8 +112,8 @@ export function SettingsPage() {
             <Row label={t('settings.trainingDays')} value={days} onClick={() => open('dite')} />
             <Row
               label={t('settings.schedule')}
-              detail={t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}
-              ariaLabel={`${t('settings.schedule')}, ${t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}`}
+              detail={scheduleDetail}
+              ariaLabel={`${t('settings.schedule')}, ${scheduleDetail}`}
               onClick={() => open('oraret')}
             />
           </Group>
@@ -382,11 +396,12 @@ function SignOutSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-const SHEET_TITLES = { pesha: 'settings.weightToday', dite: 'settings.trainingDays', oraret: 'settings.schedule' } as const
+const SHEET_TITLES = { pesha: 'settings.weight', dite: 'settings.trainingDays', oraret: 'settings.schedule' } as const
 
 /** Një vlerë e profilit në fletë; ruhet vetëm me "Ruaj", që një prekje e gabuar të mos ndryshojë asgjë. */
-function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; profile: Profile; onClose: () => void }) {
-  const { t, fmt } = useI18n()
+function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; profile: ProfileView; onClose: () => void }) {
+  const i18n = useI18n()
+  const { t, fmt } = i18n
   const daysLabel = useId()
   const errorId = useId()
   const unit = useWeightUnit()
@@ -395,8 +410,22 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
   const bodyStep = unit === 'lb' ? 1 : 0.5
   const [days, setDays] = useState(profile.trainingDays)
   const [times, setTimes] = useState({ trainingTime: profile.trainingTime, wakeTime: profile.wakeTime, sleepTime: profile.sleepTime })
-  const [weight, setWeight] = useState<number | null>(profile.weightKg === null ? null : roundShown(fromKg(profile.weightKg, unit), unit))
-  const [weightText, setWeightText] = useState(profile.weightKg === null ? '' : shown(fromKg(profile.weightKg, unit)))
+  // Fusha mban vetëm peshën e sotme; një matje e vjetër del e zbehtë dhe − e + nisin prej saj (V209).
+  const last = profile.weightKg === null ? null : roundShown(fromKg(profile.weightKg, unit), unit)
+  const lastText = profile.weightKg === null ? '' : shown(fromKg(profile.weightKg, unit))
+  const [today] = useState(() => localDate(new Date()))
+  const fromToday = profile.weightDate === today
+  const [weight, setWeight] = useState<number | null>(fromToday ? last : null)
+  const [weightText, setWeightText] = useState(fromToday ? lastText : '')
+  const [touched, setTouched] = useState(false)
+  // Një numër larg të fundit pyet një herë, si te "Shto matjen" (V199).
+  const [question, setQuestion] = useState<{ jump: Jump; kg: number } | null>(null)
+  const asked = useRef<number | null>(null)
+  const askedAt = useRef(0)
+  // Një prekje e dyfishtë mbi "Ruaj" bie mbi butonat e pyetjes: ata nuk marrin prekje derisa pyetja të jetë parë.
+  const answer = (action: () => void) => () => {
+    if (performance.now() - askedAt.current >= DOUBLE_TAP_MS) action()
+  }
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -405,20 +434,11 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
     setWeight(rounded)
     setWeightText(shown(rounded))
     setProblem(null)
+    setTouched(true)
+    setQuestion(null)
   }
 
-  async function save() {
-    let patch: Partial<Profile>
-    if (editor === 'pesha') {
-      const value = weight === null ? null : parseWeight(String(toKg(weight, unit)))
-      if (value === null) return setProblem(t('profile.weightInvalid', bodyWeightRange(unit)))
-      patch = { weightKg: value }
-    } else if (editor === 'dite') {
-      if (days.length === 0) return setProblem(t('profile.daysInvalid'))
-      patch = { trainingDays: days }
-    } else {
-      patch = times
-    }
+  async function write(patch: Partial<Profile>) {
     setBusy(true)
     try {
       await updateProfile(store, patch)
@@ -429,7 +449,55 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
     }
   }
 
-  const footer = (
+  async function save() {
+    let patch: Partial<Profile>
+    if (editor === 'pesha') {
+      // Një vlerë e paprekur nuk ruhet si matje (V209).
+      if (!touched && profile.weightKg !== null) return onClose()
+      const value = weight === null ? null : parseWeight(String(toKg(weight, unit)))
+      if (value === null) return setProblem(t('profile.weightInvalid', bodyWeightRange(unit)))
+      const latest = profile.weightKg !== null && profile.weightDate ? { value: profile.weightKg, date: profile.weightDate } : undefined
+      const before = (await measureContext(store, today)).previous.weight_kg ?? latest
+      const [jump] = measureJumps({ weight_kg: value }, { weight_kg: before }, today)
+      if (jump && asked.current !== value) {
+        asked.current = value
+        askedAt.current = performance.now()
+        return setQuestion({ jump, kg: value })
+      }
+      patch = { weightKg: value }
+    } else if (editor === 'dite') {
+      if (days.length === 0) return setProblem(t('profile.daysInvalid'))
+      patch = { trainingDays: days }
+    } else {
+      // Me orë që ndryshojnë sipas ditës, fleta ruan vetëm zgjimin dhe gjumin.
+      patch = profile.timesVary ? { wakeTime: times.wakeTime, sleepTime: times.sleepTime } : times
+    }
+    await write(patch)
+  }
+
+  const jumpText = ({ value, before }: Jump) => {
+    const delta = Math.abs(fromKg(value, unit) - fromKg(before.value, unit))
+    const params = {
+      value: formatWeight(fmt, value, unit, { minDigits: 1, maxDigits: 1 }),
+      delta: `${oneDecimal(i18n, delta)}\u00a0${unit}`,
+      when: isDayBefore(before.date, today) ? t('measure.jumpYesterday') : t('measure.jumpOn', { date: fmt.date(new Date(`${before.date}T12:00:00`), { weekday: false }) }),
+    }
+    return t(value < before.value ? 'measure.jumpLess' : 'measure.jumpMore', params)
+  }
+
+  const footer = question ? (
+    <div className="flex flex-col gap-2">
+      <p role="alert" className="type-body tabular-nums">
+        {`${jumpText(question.jump)} ${t('measure.jumpAsk')}`}
+      </p>
+      <Button variant="primary" size="xl" disabled={busy} onClick={answer(() => void write({ weightKg: question.kg }))}>
+        {t('measure.jumpYes')}
+      </Button>
+      <Button variant="outline" size="xl" disabled={busy} onClick={answer(() => setQuestion(null))}>
+        {t('measure.jumpEdit')}
+      </Button>
+    </div>
+  ) : (
     <Button variant="primary" size="xl" disabled={busy} onClick={() => void save()}>
       {t('common.save')}
     </Button>
@@ -444,12 +512,12 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
             label={t('profile.weight')}
             text={weightText}
             unit={unit}
-            placeholder={shown(unit === 'lb' ? 177.5 : 80.5)}
+            placeholder={lastText || shown(unit === 'lb' ? 177.5 : 80.5)}
             inputMode="decimal"
             minusLabel={t('ui.stepper.lowerWeight', { step: bodyStep, unit })}
             plusLabel={t('ui.stepper.raiseWeight', { step: bodyStep, unit })}
-            onMinus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) - bodyStep)}
-            onPlus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) + bodyStep)}
+            onMinus={() => setWeightValue((weight ?? last ?? (unit === 'lb' ? 176 : 80)) - bodyStep)}
+            onPlus={() => setWeightValue((weight ?? last ?? (unit === 'lb' ? 176 : 80)) + bodyStep)}
             onCommit={(text) => {
               const parsed = Number(text.trim().replace(',', '.'))
               if (text.trim() && Number.isFinite(parsed)) setWeightValue(parsed)
@@ -469,13 +537,23 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
         </div>
       ) : (
         <div className="flex flex-col gap-2">
+          {profile.timesVary ? (
+            // `replace`: mbrapa nga Oraret e vakteve kthehet te Cilësimet, jo te kjo fletë me vlerat e vjetra.
+            <Link to="/ushqimi/oraret" replace className={cn(rowClass, 'rounded-lg border border-border py-2.5')}>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="type-body-strong">{t('profile.trainingTime')}</span>
+                <span className="type-caption text-muted-foreground">{t('settings.byDayLink')}</span>
+              </span>
+              <Icon name="poshte" size={18} className="shrink-0 -rotate-90 text-muted-foreground" />
+            </Link>
+          ) : null}
           {(
             [
               ['trainingTime', 'profile.trainingTime'],
               ['wakeTime', 'profile.wake'],
               ['sleepTime', 'profile.sleep'],
             ] as const
-          ).map(([key, label]) => (
+          ).filter(([key]) => key !== 'trainingTime' || !profile.timesVary).map(([key, label]) => (
             <TimeStepper
               key={key}
               variant="row"
