@@ -10,9 +10,10 @@ const data = vi.hoisted(() => ({ store: null as unknown as LocalStore }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
-  const store = createLocalStore(createDatabase(`meal-quick-${crypto.randomUUID()}`), { userId: () => '11111111-1111-4111-8111-111111111111' })
+  const db = createDatabase(`meal-quick-${crypto.randomUUID()}`)
+  const store = createLocalStore(db, { userId: () => '11111111-1111-4111-8111-111111111111' })
   data.store = store
-  return { store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
+  return { store, db, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
 
 const TODAY = '2026-12-09'

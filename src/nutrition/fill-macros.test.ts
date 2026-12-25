@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type FillFood, fillMacros, fillTarget } from './fill-macros'
+import { type FillFood, fillMacros, fillTarget, itemCapG, MAX_CHEESE_G, MAX_ITEM_KCAL, MAX_MEAT_G } from './fill-macros'
 import { PLAN_POWDER_MAX_SCOOPS } from './my-plan'
 
 // Plotëso makrot (V2-E3-28c, SPEC §0.3h): propozime nga proteina dhe kaloritë që mbeten, pa AI dhe pa rrjet.
@@ -18,7 +18,7 @@ const food = (id: string, source: FillFood['source'], kcal: number, proteinG: nu
 // Pluhur proteine: 30 g për lugë, 400 kcal dhe 80 g proteinë për 100 g (120 kcal, 24 g P për lugë).
 const powder = food('powder', 'supplement', 400, 80, 30)
 // Gjizë: 226 g për gotë, 72 kcal dhe 12,4 g proteinë për 100 g.
-const cheese = food('cheese', 'plan', 72, 12.4, 226)
+const cheese = food('cheese', 'plan', 72, 12.4, 226, 'Gjizë')
 // Ton: një kanoçe 142 g, 116 kcal dhe 26 g proteinë për 100 g.
 const tuna = food('tuna', 'own', 116, 26, 142)
 // Bukë: një fetë 28 g, 250 kcal dhe 10 g proteinë për 100 g.
@@ -91,9 +91,9 @@ describe('fillMacros', () => {
 
   it('pa porcion ushqimi shtohet me hapa 10 g', () => {
     const [only] = fillMacros({ proteinG: 46, kcal: 520 }, [chicken]).proposals
-    // 46 / 2,25 = 20,4 hapa: 21 hapa = 210 g = 47,25 g proteinë, 252 kcal.
-    expect(only.items[0]).toMatchObject({ count: 21, grams: 210 })
-    expect(only.coverage).toBe(1)
+    // 46 / 2,25 = 20,4 hapa do të ishin 210 g; mishi ndalet te 200 g (V205).
+    expect(only.items[0]).toMatchObject({ count: 20, grams: 200 })
+    expect(only.coverage).toBeCloseTo(45 / 46, 5)
   })
 
   it('kalorit janë kufi: propozimi ndalet te porcioni i fundit që futet dhe proteina mbetet e pambushur', () => {
@@ -216,5 +216,37 @@ describe('fillTarget', () => {
 
   it('pa asnjë kalori që mbetet: "Kaloritë e ditës mbaruan" ka përparësi mbi planin', () => {
     expect(fillTarget({ kcal: -63, proteinG: 160 }, { kcal: 2000, proteinG: 190, meals: 5 }).plan).toBeNull()
+  })
+})
+
+describe('porcionet që hahen (V205)', () => {
+  const white = food('white', 'plan', 265, 14.2, null, 'Djathë i bardhë (feta)')
+  const beef = food('beef', 'plan', 150, 28.1, null, 'Mish viçi, i pjekur')
+  const breast = food('breast', 'plan', 165, 31, null, 'Gjoks pule pa lëkurë, i pjekur')
+
+  it('djathë deri në 60 g, mish dhe peshk deri në 200 g, asnjë artikull mbi 600 kcal', () => {
+    const { proposals } = fillMacros({ proteinG: 141, kcal: 2300 }, [white, beef, breast, powder])
+    expect(proposals.length).toBeGreaterThan(0)
+    for (const item of proposals.flatMap((proposal) => proposal.items)) {
+      expect(item.kcal).toBeLessThanOrEqual(MAX_ITEM_KCAL)
+      if (item.food.foodId === 'white') expect(item.grams).toBeLessThanOrEqual(MAX_CHEESE_G)
+      if (['beef', 'breast'].includes(item.food.foodId)) expect(item.grams).toBeLessThanOrEqual(MAX_MEAT_G)
+    }
+  })
+
+  it('dy ushqime në radhë të kundërt janë një propozim, dhe mbetja thuhet nga mbulimi', () => {
+    const { proposals } = fillMacros({ proteinG: 141, kcal: 2300 }, [beef, breast, white])
+    const sets = proposals.map((proposal) => proposal.items.map((item) => item.food.foodId).sort().join('+'))
+    expect(new Set(sets).size).toBe(sets.length)
+    expect(proposals[0].coverage).toBeLessThan(1)
+  })
+
+  it('një porcion mbi kufirin matet me hapa 10 g; vaji ndalet te 600 kcal; gjiza nuk është djathë për kufirin', () => {
+    const block = food('block', 'own', 265, 14.2, 250, 'Djathë feta')
+    expect(fillMacros({ proteinG: 40, kcal: 900 }, [block]).proposals[0].items[0].grams).toBe(60)
+    expect(itemCapG(food('nuts', 'own', 600, 20, null, 'Bajame'))).toBe(100)
+    expect(itemCapG(food('cc', 'own', 84, 11, 220, 'Gjizë me pak yndyrë'))).toBe(350)
+    expect(itemCapG(food('cc', 'own', 84, 11, 220, 'Cheese, cottage'))).toBe(350)
+    expect(itemCapG(food('s', 'own', 142, 20, null, 'Salmon'))).toBe(MAX_MEAT_G)
   })
 })

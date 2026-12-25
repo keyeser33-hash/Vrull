@@ -7,6 +7,7 @@ import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence, supplementHoursOf } from '@/nutrition/supplements'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
+import { planServingText } from './foods'
 import { naturalId } from './natural-id'
 import { readProfile } from './profile'
 import { plannedWorkoutMinutes } from './training'
@@ -28,6 +29,9 @@ export interface DiaryEntry extends Macros {
   /** `jim:<çelësi>` për ushqimet e shabllonit, kodi i produktit për Open Food Facts dhe USDA. */
   sourceId: string | null
   grams: number | null
+  /** Porcioni i ushqimit, që sasia të thuhet me copë ("2 vezë"), jo vetëm me gramë. */
+  servingG: number | null
+  servingLabel: string | null
 }
 
 export interface TemplateLine extends Macros {
@@ -239,6 +243,8 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
         name: food ? String(food.name) : null,
         sourceId: (food?.source_id as string | null | undefined) ?? null,
         grams: row.grams === null || row.grams === undefined ? null : Number(row.grams),
+        servingG: food?.serving_g ? Number(food.serving_g) : null,
+        servingLabel: (food?.serving_label as string | null | undefined) ?? null,
         ...entryMacros(row),
       }
     })
@@ -343,6 +349,7 @@ async function templateFood(store: LocalStore, food: string) {
   // Id nga çelësi natyror (përdoruesi, burimi, çelësi): dy telefona që regjistrojnë të njëjtin artikull pa u sinkronizuar
   // shkruajnë të njëjtin rresht, që `foods_source_unique` i serverit të mos refuzojë të dytin (MESIMET › id natyrore).
   const userId = store.userId()
+  const serving = planServingText(sourceId)
   const row = await store.put('foods', {
     ...(userId ? { id: await naturalId(['foods', userId, 'template', sourceId]) } : {}),
     source: 'template',
@@ -352,6 +359,9 @@ async function templateFood(store: LocalStore, food: string) {
     protein_g: values.proteinG,
     carbs_g: values.carbsG,
     fat_g: values.fatG,
+    // Njësia e planit (V204), që "2 vezë" të mbeten dy vezë edhe pas regjistrimit.
+    serving_g: serving?.grams ?? null,
+    serving_label: serving?.label ?? null,
   }, { revive: true })
   return row.id
 }

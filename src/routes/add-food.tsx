@@ -6,6 +6,8 @@ import { BasketBar } from '@/components/food/basket-bar'
 import { BasketSheet } from '@/components/food/basket-sheet'
 import { CustomFoodSheet } from '@/components/food/custom-food-sheet'
 import { catalogSourceKey, portionLabel, sourceKey } from '@/components/food/food-labels'
+import { FoodToastBar } from '@/components/food/food-toast'
+import { useFoodToast } from '@/components/food/use-food-toast'
 import { PickRow, PickSection } from '@/components/food/food-pick'
 import { logWithUndo } from '@/components/food/meal-actions'
 import { MealChip, MealPicker } from '@/components/food/meal-chip'
@@ -23,10 +25,10 @@ import { useCatalog } from '@/catalog/use-catalog'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BasketItem, basketItemFromFood, basketItemFromPortion, basketTotals, itemMacros, logBasket } from '@/data/basket'
 import { type GroupProduct, saveProductFood, searchProducts } from '@/data/products'
-import { type Food, foodById, foodsById, saveCatalogFood, saveExternalFood, searchFoods } from '@/data/foods'
+import { coveredCatalogIds, type Food, foldedName, foodById, foodsById, isEditableFood, removeFood, sameFoodValues, saveCatalogFood, saveExternalFood, searchFoods } from '@/data/foods'
 import { currentFoodDate, nutritionDay, planFoodId, type TemplateLine } from '@/data/nutrition'
 import { type OwnMeal, ownMeals } from '@/data/own-meals'
-import { favoriteFoods, lastMeal, type Portion, recentPortions } from '@/data/quick-food'
+import { favoriteFoods, isQuickFood, lastMeal, type Portion, recentPortions } from '@/data/quick-food'
 import { mealPowder } from '@/data/supplements'
 import { foodName, mealName, portionText } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -102,6 +104,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
   // Vakti i ruajtur që u hap: mbetet te fleta edhe pasi hiqet, që "Zhbëj" ta kthejë.
   const [ownShown, setOwnShown] = useState<OwnMeal | null>(null)
   const basket = useBasket()
+  const { toast, show, clear } = useFoodToast()
   const field = useRef<HTMLInputElement>(null)
   const searchId = useId()
   const fromTool = params.get('barkod') === '1'
@@ -136,11 +139,19 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
   const local = useLocalQuery(() => searchFoods(store, query, (food) => foodName(t, food)), [query, lang])
   const group = useLocalQuery(() => searchProducts(store, query), [query])
   const catalog = useCatalog()
-  const ownCatalogIds = useMemo(() => new Set((local ?? []).filter((food) => food.source === 'catalog').map((food) => food.sourceId ?? '')), [local])
+  const ownCatalogIds = useMemo(() => coveredCatalogIds(local ?? []), [local])
   // Produktet e grupit që i ke tashmë te të tuat (i njëjti barkod) nuk dalin dy herë.
   const ownCodes = useMemo(() => new Set((local ?? []).map((food) => (food.sourceId ?? '').replace(/^label:/, ''))), [local])
   const groupShown = useMemo(() => (group ?? []).filter((product) => !ownCodes.has(product.barcode)), [group, ownCodes])
-  const listed = useMemo(() => (catalog.index && searching ? searchCatalog(catalog.index, query, { exclude: ownCatalogIds }) : []), [catalog.index, query, searching, ownCatalogIds])
+  // I njëjti ushqim nuk del dy herë (V204): as me ID-në e Listës, as me emrin dhe vlerat e një rreshti të planit.
+  const listed = useMemo(() => {
+    if (!catalog.index || !searching) return []
+    const planned = (local ?? []).filter((food) => food.source === 'template').map((food) => ({ name: foldedName(foodName(t, food)), kcal: food.kcal }))
+    return searchCatalog(catalog.index, query, { exclude: ownCatalogIds }).filter((food) => {
+      const name = foldedName(catalogNames(lang, food).name)
+      return !planned.some((own) => own.name === name && sameFoodValues(own.kcal, food.kcal))
+    })
+  }, [catalog.index, query, searching, ownCatalogIds, local, lang, t])
   const packaged = usePackagedSearch(query)
 
   useEffect(() => {
@@ -205,7 +216,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
   /** Një rresht nga një porcion i fundit ose i preferuar. */
   const portionRow = (portion: Portion) => {
     const food = view?.foods.get(portion.foodId)
-    const text = portionLabel(i18n, { grams: portion.grams, servings: portion.servings, servingG: food?.servingG ?? null, servingLabel: food?.servingLabel ?? null })
+    const text = portionLabel(i18n, { grams: portion.grams, servings: portion.servings, servingG: food?.servingG ?? null, servingLabel: food?.servingLabel ?? null, sourceId: portion.sourceId })
     return (
       <PickRow
         key={portion.foodId}
@@ -500,7 +511,49 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
         <BasketBar items={basket.items} meal={meal} plan={view?.day.meals} busy={busy} onOpen={() => open('shporta')} onRemove={basket.remove} onSubmit={() => void submit()} />
       ) : null}
 
-      {sheet === 'sasia' && foodId ? <AmountEntry key={foodId} foodId={foodId} edit={params.get('redakto') === '1'} basket={basket} left={left} onClose={close} /> : null}
+      {sheet === 'sasia' && foodId ? (
+        <AmountEntry
+          key={foodId}
+          foodId={foodId}
+          edit={params.get('redakto') === '1'}
+          basket={basket}
+          left={left}
+          onClose={close}
+          onChangeFood={() => swap('ndrysho-ushqimin', { ushqimi: foodId })}
+          onRemoveFood={async (name) => {
+            const item = basket.items.find((entry) => entry.foodId === foodId)
+            const undo = await removeFood(store, foodId)
+            basket.remove(foodId)
+            show(t('food.remove.toast', { food: name }), async () => {
+              await undo()
+              if (item) basket.add(item)
+            })
+            close()
+          }}
+        />
+      ) : null}
+      {sheet === 'ndrysho-ushqimin' && foodId ? (
+        <EditFood
+          key={foodId}
+          foodId={foodId}
+          onClose={() => swap('sasia', { ushqimi: foodId })}
+          onSaved={async (id) => {
+            // Artikulli i shportës mban vlerat e vjetra: merr të rejat me sasinë e tij.
+            const current = basket.items.find((entry) => entry.foodId === id)
+            const saved = await foodById(store, id)
+            if (current && saved) {
+              basket.remove(id)
+              basket.add(basketItemFromFood(saved, current.grams ?? undefined))
+            }
+            swap('sasia', { ushqimi: id })
+          }}
+        />
+      ) : null}
+      {toast ? (
+        <div className={cn('fixed inset-x-0 z-20 px-4', basket.items.length > 0 ? 'bottom-[calc(9rem+var(--safe-bottom))]' : 'bottom-[calc(1rem+var(--safe-bottom))]')}>
+          <FoodToastBar toast={toast} onClear={clear} />
+        </div>
+      ) : null}
       {sheet === 'shporta' && view ? (
         <BasketSheet
           items={basket.items}
@@ -569,7 +622,7 @@ function PackagedRow({ query, state, onSearch }: { query: string; state: Remote[
 }
 
 /** Fleta e sasisë: ushqimi nga baza (shtim) ose artikulli i shportës (ndryshim nga rishikimi). */
-function AmountEntry({ foodId, edit, basket, left, onClose }: { foodId: string; edit: boolean; basket: BasketApi; left: LeftToday | null; onClose: () => void }) {
+function AmountEntry({ foodId, edit, basket, left, onClose, onChangeFood, onRemoveFood }: { foodId: string; edit: boolean; basket: BasketApi; left: LeftToday | null; onClose: () => void; onChangeFood: () => void; onRemoveFood: (name: string) => void }) {
   const { t } = useI18n()
   const food = useLocalQuery(() => foodById(store, foodId), [foodId])
   const existing = basket.items.find((item) => item.foodId === foodId)
@@ -594,6 +647,23 @@ function AmountEntry({ foodId, edit, basket, left, onClose }: { foodId: string; 
       left={left}
       dish={dish}
       photo={listed?.photo ?? null}
+      actions={
+        !edit && food && isEditableFood(food) ? (
+          <div className="flex shrink-0 gap-2">
+            {/* Makrot e shpejta janë për porcion, jo për 100 g: vetëm hiqen. */}
+            {isQuickFood(food.sourceId) ? null : (
+              <Button variant="ghost" onClick={onChangeFood}>
+                <Icon name="laps" size={18} />
+                {t('food.edit.action')}
+              </Button>
+            )}
+            <Button variant="ghost" onClick={() => onRemoveFood(food.name)}>
+              <Icon name="mbyll-vrull" size={18} />
+              {t('food.remove.action')}
+            </Button>
+          </div>
+        ) : null
+      }
       onClose={onClose}
       onSubmit={(result) => {
         if (edit) basket.setAmount(foodId, result.grams !== null ? { grams: result.grams } : { servings: result.servings ?? 1 })
@@ -602,4 +672,10 @@ function AmountEntry({ foodId, edit, basket, left, onClose }: { foodId: string; 
       }}
     />
   )
+}
+
+/** "Ndrysho" te një ushqim i përdoruesit (V204). */
+function EditFood({ foodId, onClose, onSaved }: { foodId: string; onClose: () => void; onSaved: (id: string) => void }) {
+  const food = useLocalQuery(() => foodById(store, foodId), [foodId])
+  return food ? <CustomFoodSheet initialName={food.name} food={food} onClose={onClose} onCreated={onSaved} /> : null
 }

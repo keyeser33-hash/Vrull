@@ -12,10 +12,12 @@ const data = vi.hoisted(() => ({ store: null as unknown as LocalStore }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
-  const store = createLocalStore(createDatabase(`nutrition-ui-${crypto.randomUUID()}`), { userId: () => '11111111-1111-4111-8111-111111111111' })
+  const db = createDatabase(`nutrition-ui-${crypto.randomUUID()}`)
+  const store = createLocalStore(db, { userId: () => '11111111-1111-4111-8111-111111111111' })
   data.store = store
   return {
     store,
+    db,
     useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store),
   }
 })
@@ -194,6 +196,13 @@ describe('Ushqimi', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('"Plotëso makrot" nga një ditë tjetër e mban datën te lidhja (V205)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Dita tjetër' }))
+    await waitFor(() => expect(screen.getByRole('link', { name: /^Plotëso makrot/ })).toHaveAttribute('href', '/ushqimi/plotesomakrot?data=2026-12-10'))
+  })
+
   it('‹ › ndërrojnë ditën: deri te nesër, jo më tej; data te kreu kthen te sot', async () => {
     const user = userEvent.setup()
     await renderPage()
@@ -325,7 +334,8 @@ describe('Ushqimi', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Dreka · 13:00' })
     await user.click(within(sheet).getByRole('button', { name: /^Ndrysho sasinë e Mollë: / }))
     const amount = await screen.findByRole('dialog', { name: 'Mollë' })
-    await user.click(within(amount).getByRole('button', { name: '10 g më shumë' }))
+    // Molla e planit ka porcionin e vet (V204): hapi është një copë, jo 10 g.
+    await user.click(within(amount).getByRole('button', { name: 'Një më shumë' }))
     await user.click(within(amount).getByRole('button', { name: /^Ruaj sasinë/ }))
     const back = await screen.findByRole('dialog', { name: 'Dreka · 13:00' })
     expect(await within(back).findByRole('status')).toHaveTextContent('Mollë: sasia u ndryshuaZhbëj')

@@ -9,7 +9,7 @@ import { saveMealAsUsual } from '@/data/meal-move'
 import type { BasketItem } from '@/data/basket'
 import { foodById } from '@/data/foods'
 import { type MyPlanItem, myPlanTotals, saveMyPlanMeal } from '@/data/my-plan'
-import { logPlanList, type MealSlot, type NutritionDay, takeOffDiaryEntry, updateDiaryAmount } from '@/data/nutrition'
+import { logPlanList, type MealSlot, type NutritionDay, removeDiaryEntry, takeOffDiaryEntry, updateDiaryAmount } from '@/data/nutrition'
 import { mealPortions, type OwnMealItem, ownMeals } from '@/data/own-meals'
 import { lastMeal, logPortions } from '@/data/quick-food'
 import { setMealSkipped } from '@/data/schedule-settings'
@@ -21,9 +21,10 @@ import { cn } from '@/lib/cn'
 import { addFoodPath } from '@/nutrition/food-route'
 import { macrosOf } from '@/nutrition/my-plan'
 import { StepButton } from '@/routes/builder-parts'
-import { gramsText, kcalText, macrosLine } from '@/routes/nutrition-format'
+import { kcalText, macrosLine } from '@/routes/nutrition-format'
 import { QuickMacrosSheet } from '@/routes/meal-quick'
 import { AmountSheet } from './amount-sheet'
+import { amountText } from './food-labels'
 import { FoodTile } from './food-tile'
 import { FoodToastBar } from './food-toast'
 import { logWithUndo } from './meal-actions'
@@ -219,7 +220,7 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
         <ul className="flex shrink-0 flex-col tabular-nums">
           {meal.entries.map((entry) => {
             const name = foodName(t, entry)
-            const detail = `${entry.grams === null ? '' : `${gramsText(i18n, entry.grams)} · `}${kcalText(i18n, entry.kcal)} kcal`
+            const detail = `${entry.grams === null ? '' : `${amountText(i18n, entry.grams, entry)} · `}${kcalText(i18n, entry.kcal)} kcal`
             return (
               <li key={entry.id} className="flex min-h-14 items-center gap-3 border-t border-border first:border-t-0">
                 <button

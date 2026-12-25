@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { FoodTile } from '@/components/food/food-tile'
 import { portionLabel } from '@/components/food/food-labels'
 import { BackButton } from '@/components/layout/page'
@@ -13,6 +13,7 @@ import { fillView, proposalBasketItems } from '@/data/fill-foods'
 import { foodName, portionText, supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { type FillItem, type FillProposal, type FillStatus, fillMacros, fillTarget } from '@/nutrition/fill-macros'
+import { addFoodPath, foodDayPath } from '@/nutrition/food-route'
 import { gramsText, kcalText } from './nutrition-format'
 
 // Ushqimi › Plotëso makrot (V2-E3-28c, SPEC §0.3h, bordi "Ushqimi · Plotëso makrot"): deri në 3 propozime për proteinën që
@@ -31,21 +32,26 @@ export function FillMacrosPage() {
   const { t, fmt } = i18n
   const navigate = useNavigate()
   const [busy, setBusy] = useState<number | null>(null)
+  const [params] = useSearchParams()
+  const asked = params.get('data')
   const view = useLocalQuery(async () => {
     const now = store.now()
-    return { ...(await fillView(store, now)), now }
-  }, [])
+    return { ...(await fillView(store, now, asked)), now }
+  }, [asked])
+  // Dita nga e cila u hap (V205): kthimi dhe shporta mbeten te ajo.
+  const back = view ? foodDayPath(view) : '/ushqimi'
   // Gjatë ditës mbushet vetëm ajo që nuk e sjellin vaktet e planit që vijnë; në mbrëmje, gjithë sa mbetet.
   const target = view?.left ? fillTarget(view.left, view.ahead) : null
   const result = target && target.plan === null ? fillMacros(target, view!.foods) : null
   const header = (
     <header className="flex items-start gap-1">
-      <BackButton label={t('foodday.fill.back')} fallback="/ushqimi" />
+      <BackButton label={t('foodday.fill.back')} fallback={back} />
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-2">
         <h1 className="type-display-m">{t('foodday.fill.title')}</h1>
+        {view && !view.isToday ? <p className="type-caption font-semibold">{t('foodday.fill.otherDay', { date: fmt.date(new Date(`${view.date}T12:00:00`)) })}</p> : null}
         {view?.left ? (
           <p className="type-caption text-muted-foreground tabular-nums">
-            {t('foodday.fill.remaining', { kcal: kcalText(i18n, Math.max(0, view.left.kcal)), protein: fmt.number(Math.max(0, Math.round(view.left.proteinG))), time: fmt.time(view.now) })}
+            {t(view.isToday ? 'foodday.fill.remaining' : 'foodday.fill.remainingDay', { kcal: kcalText(i18n, Math.max(0, view.left.kcal)), protein: fmt.number(Math.max(0, Math.round(view.left.proteinG))), time: fmt.time(view.now) })}
           </p>
         ) : null}
         {view && target && target.plan === null && view.ahead.meals > 0 && target.proteinG > 0 ? (
@@ -78,7 +84,7 @@ export function FillMacrosPage() {
     try {
       const items = await proposalBasketItems(store, proposal)
       saveBasket(items.reduce(addItem, loadBasket()))
-      navigate(`/ushqimi/shto/${view.meal}?ndrysho=shporta`)
+      navigate(addFoodPath(view.meal, view, { ndrysho: 'shporta' }))
     } finally {
       setBusy(null)
     }
@@ -112,6 +118,11 @@ export function FillMacrosPage() {
           empty(t(EMPTY[result.status].title), t(EMPTY[result.status].hint))
         )
       ) : (
+        <>
+          {/* Kufijtë e porcioneve (V205): kur as i pari nuk e mbush, thuhet sa mbetet. */}
+          {result.proposals[0].coverage < 1 - 1e-9 && Math.round(target!.proteinG - result.proposals[0].proteinG) > 0 ? (
+            <p className="type-caption text-muted-foreground tabular-nums">{t('foodday.fill.partNote', { protein: fmt.number(Math.round(target!.proteinG - result.proposals[0].proteinG)) })}</p>
+          ) : null}
         <ul aria-label={t('foodday.fill.proposals')} className="flex flex-col gap-3">
           {result.proposals.map((proposal, index) => {
             const total = Math.round(target!.proteinG)
@@ -149,6 +160,7 @@ export function FillMacrosPage() {
             )
           })}
         </ul>
+        </>
       )}
       {result && result.proposals.length > 0 ? <p className="type-caption text-muted-foreground">{t('foodday.fill.note')}</p> : null}
     </div>

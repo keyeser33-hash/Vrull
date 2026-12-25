@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { CatalogDish, CatalogFoodPhoto } from '@/catalog/types'
 import { ValueStepper } from '@/components/forms/value-stepper'
 import { Sheet } from '@/components/layout/sheet'
@@ -46,7 +46,7 @@ function startOf(item: BasketItem): { unit: Unit; count: number } {
   return count !== null ? { unit: 'serving', count } : { unit: 'gram', count: grams }
 }
 
-export function AmountSheet({ item, mode, left, dish, photo, onClose, onSubmit }: { item: BasketItem; mode: 'add' | 'edit'; left: LeftToday | null; /** Receta kur ushqimi është pjatë shqiptare (V65). */ dish?: CatalogDish | null; /** Fotoja e pjatës nga Admini (V136), sipër recetës. */ photo?: CatalogFoodPhoto | null; onClose: () => void; onSubmit: (item: BasketItem) => void }) {
+export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, onSubmit }: { /** "Ndrysho" dhe "Hiqe" te ushqimet e përdoruesit (V204). */ actions?: ReactNode; item: BasketItem; mode: 'add' | 'edit'; left: LeftToday | null; /** Receta kur ushqimi është pjatë shqiptare (V65). */ dish?: CatalogDish | null; /** Fotoja e pjatës nga Admini (V136), sipër recetës. */ photo?: CatalogFoodPhoto | null; onClose: () => void; onSubmit: (item: BasketItem) => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const quick = item.servings !== null
@@ -163,6 +163,7 @@ export function AmountSheet({ item, mode, left, dish, photo, onClose, onSubmit }
           </div>
         </section>
       ) : null}
+      {actions}
       {photo ? <FoodPhoto photo={photo} name={name} /> : null}
       {dish ? <DishRecipe dish={dish} /> : null}
       {item.source === 'off' ? <p className="shrink-0 type-caption text-muted-foreground">{t('foodsearch.attribution')}</p> : null}

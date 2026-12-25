@@ -175,7 +175,7 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
         <WaterTile date={day.date} onToast={onToast} />
         {proteinLeft === null ? null : (
           <Link
-            to="/ushqimi/plotesomakrot"
+            to={day.isToday ? '/ushqimi/plotesomakrot' : `/ushqimi/plotesomakrot?data=${day.date}`}
             aria-label={proteinLeft > 0 ? t('foodday.fill.leftLabel', { protein: proteinLeft }) : t('foodday.fill.doneLabel')}
             className={cn(surfaceClass, 'flex min-h-14 items-center gap-2.5 rounded-lg py-2 pr-2 pl-3')}
           >

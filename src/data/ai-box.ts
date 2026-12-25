@@ -1,7 +1,7 @@
 import { type CoachAnswer, type ContextFood, type ContextSupplement, type Draft, NO_FOOD_IN_PHOTO, PARSE_ERRORS, type ParseErrorCode, type ParseMealKey, type ParseRequest } from '../../supabase/functions/log-parse/shared'
 import { type BoxExercise, logSets, resolveSets, type TrainingRefs, workoutContext } from './ai-box-training'
 import { coachFacts } from './ai-coach'
-import { createCustomFood, recentFoods, saveCatalogFood } from './foods'
+import { createCustomFood, isRemovedFood, planServingText, recentFoods, saveCatalogFood } from './foods'
 import type { MonthSpend } from './pdf-import'
 import { currentFoodDate, logFood, logServing, nutritionDay, planFoodId } from './nutrition'
 import { ownMeals, portionGrams } from './own-meals'
@@ -92,14 +92,16 @@ export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Prom
       // Pluhuri i planit është suplement (V39): kutia e njeh te suplementet.
       if (line.food === 'protein') continue
       const { item } = line
-      const portion = item.unit === 'gram' ? null : `${portionText(t, fmt, { unit: item.unit, count: 1 })} = ${fmt.unit(item.unitGrams, 'g')}`
+      // Domatja dhe patatja plani i mat me gramë, por numërohen (V204).
+      const counted = item.unit === 'gram' ? planServingText(line.sourceId) : null
+      const portion = item.unit === 'gram' ? (counted ? `${counted.label} = ${fmt.unit(counted.grams, 'g')}` : null) : `${portionText(t, fmt, { unit: item.unit, count: 1 })} = ${fmt.unit(item.unitGrams, 'g')}`
       const target: KnownFood['target'] = line.food.startsWith('food:') ? { kind: 'food', id: line.food.slice('food:'.length) } : { kind: 'plan', food: line.food }
       addFood(
         {
           target,
           name: foodName(t, { name: line.name, sourceId: line.sourceId }),
           per100: item.per100,
-          portion: item.unit === 'gram' ? null : { label: portionText(t, fmt, { unit: item.unit, count: 1 }), grams: item.unitGrams },
+          portion: item.unit === 'gram' ? counted : { label: portionText(t, fmt, { unit: item.unit, count: 1 }), grams: item.unitGrams },
           sourceId: line.sourceId,
         },
         portion,
@@ -577,7 +579,7 @@ export const isAiFood = (sourceId: unknown) => typeof sourceId === 'string' && s
 
 /** Ushqimi i ri i AI-së ruhet një herë sipas emrit, që herën tjetër të jetë i njohur. */
 async function newFoodId(store: LocalStore, row: BoxFood): Promise<string> {
-  const existing = (await store.all('foods')).find((food) => food.source === 'custom' && isAiFood(food.source_id) && plain(String(food.name)) === plain(row.name))
+  const existing = (await store.all('foods')).find((food) => food.source === 'custom' && isAiFood(food.source_id) && !isRemovedFood(food.source_id) && plain(String(food.name)) === plain(row.name))
   if (existing) return existing.id
   const id = await createCustomFood(store, { name: row.name, ...row.per100 })
   await store.put('foods', { id, source_id: `${AI_SOURCE}${id}` })

@@ -4,6 +4,7 @@ import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodIt
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
 import { scaleVrullPlan, VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
+import { isRemovedFood } from './foods'
 import { type PlanBase, readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -104,7 +105,7 @@ export function userFoodItem(food: { id: string; name: string; sourceId: string 
 export async function userFoodOptions(store: LocalStore, item: MyPlanItem | null, query = ''): Promise<MyPlanItem[]> {
   const fold = (text: string) => text.toLocaleLowerCase('sq').normalize('NFD').replace(/\p{M}/gu, '')
   const needle = fold(query.trim())
-  const rows = (await store.all('foods')).filter((row) => row.source !== 'template' && Number(row.kcal) > 0 && (!needle || fold(String(row.name)).includes(needle)))
+  const rows = (await store.all('foods')).filter((row) => row.source !== 'template' && !isRemovedFood(row.source_id) && Number(row.kcal) > 0 && (!needle || fold(String(row.name)).includes(needle)))
   const ratio = (per100: Macros) => (per100.kcal > 0 ? (per100.proteinG * 4) / per100.kcal : 0)
   const options = rows.map((row) => {
     const per100 = { kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }

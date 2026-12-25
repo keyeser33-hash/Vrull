@@ -52,6 +52,8 @@ export function NutritionPage() {
   const { toast, show, clear } = useFoodToast()
   const { t } = useI18n()
   const location = useLocation()
+  // Hyrja e historikut ku fleta e vaktit sapo u mbyll: njoftimi i saj del menjëherë mbi fushën poshtë, jo një çast brenda fletës që ikën.
+  const [closedAt, setClosedAt] = useState<string | null>(null)
   const asked = params.get('data')
   // Dita e ushqimit (V46): pas mesnate, deri 3 orë para zgjimit, mbetet dita e djeshme. Jo përtej sot + 1.
   const view = useLocalQuery(async () => {
@@ -127,6 +129,7 @@ export function NutritionPage() {
   const closeOnTop = logging === 'evening' && !early
   const nextMeal = hoistedNext(day)
   const meal = day.meals.find((entry) => entry.meal === opened)
+  const inSheet = !!meal && closedAt !== location.key
   const factMeal = fact ? day.meals.filter((entry) => entry.entries.some((line) => line.sourceId === `jim:${fact.food}`)).at(-1)?.meal : undefined
 
   return (
@@ -146,8 +149,20 @@ export function NutritionPage() {
       {/* Vendi i fushës "Çfarë hëngre?" mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}
       <div aria-hidden className="h-[76px] shrink-0" />
       {/* Me fletën e vaktit hapur njoftimi del brenda saj (V201): ajo e mbulon fushën poshtë. */}
-      <AskDock day={day} toast={meal ? null : toast} onClearToast={clear} />
-      {meal ? <MealSheet day={day} meal={meal} onClose={() => navigate(-1)} onToast={show} toast={toast} onClearToast={clear} /> : null}
+      <AskDock day={day} toast={inSheet ? null : toast} onClearToast={clear} />
+      {meal ? (
+        <MealSheet
+          day={day}
+          meal={meal}
+          onClose={() => {
+            setClosedAt(location.key)
+            void navigate(-1)
+          }}
+          onToast={show}
+          toast={inSheet ? toast : null}
+          onClearToast={clear}
+        />
+      ) : null}
       {(hour && !meal) || params.get('suplementet') === '1' ? <SupplementsSheet day={day} at={hour ?? undefined} onClose={() => navigate(-1)} /> : null}
     </div>
   )
