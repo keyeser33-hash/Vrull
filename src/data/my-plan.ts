@@ -9,9 +9,9 @@ import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
 // Plani im (V34, V2-E2-05): vaktet e përdoruesit për ditën e stërvitjes dhe të pushimit. Pa
-// ndryshime, plani i Jimit i shkallëzuar te objektivat e ditës (`scalePlan`); ndryshimi i parë e
-// ruan gjithë ditën te `meal_templates` (një rresht për vakt, artikujt si jsonb), që vaktet e tjera
-// të mos lëvizin më vetë. "Kthe planin bazë" i heq rreshtat; baza është Plani i Vrullit ose i Jimit (V106).
+// ndryshime, plani i Jimit i shkallëzuar te objektivat e ditës (`scalePlan`). Ruhet vetëm vakti i
+// ndryshuar te `meal_templates` (një rresht për vakt, artikujt si jsonb): vaktet pa rresht vazhdojnë të
+// ndjekin objektivat (V202). Planet e vjetra me të gjitha vaktet e ruajtura mbeten siç janë. "Kthe planin bazë" i heq rreshtat; baza është Plani i Vrullit ose i Jimit (V106).
 
 export const MY_PLAN = 'my_plan'
 
@@ -50,41 +50,39 @@ function itemsOf(row: LocalRow): MyPlanItem[] {
 }
 
 /**
- * Vaktet e planit për një lloj dite; `custom` kur përdoruesi e ka ndryshuar. Pa ndryshime: me objektivat personale
- * (`targets`) baza e zgjedhur (V106) e shkallëzuar; pa to ("Plani i Jimit" te objektivat), vaktet e Jimit siç janë.
+ * Vaktet e planit për një lloj dite; `custom` kur përdoruesi ka ndryshuar ndonjë vakt. Vaktet pa rresht vijnë nga baza:
+ * me objektivat personale (`targets`) baza e zgjedhur (V106) e shkallëzuar; pa to ("Plani i Jimit" te objektivat), vaktet
+ * e Jimit siç janë. Një rresht me `items` bosh është vakt që përdoruesi e zbrazi vetë.
  */
 export async function myPlan(store: LocalStore, dayType: DayType, meals: readonly MealKey[], targets: Macros | null): Promise<{ meals: MyPlanMeal[]; custom: boolean }> {
   const rows = await rowsFor(store, dayType)
-  if (rows.length > 0) {
-    const byMeal = new Map(rows.map((row) => [row.meal as MealKey, itemsOf(row)]))
-    return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal) ?? [] })), custom: true }
-  }
-  if (!targets) return { meals: named(jimPlan(meals)), custom: false }
+  const byMeal = new Map(rows.map((row) => [row.meal as MealKey, itemsOf(row)]))
+  const custom = rows.length > 0
+  if (meals.every((meal) => byMeal.has(meal)) && custom) return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal)! })), custom }
+  const base = await basePlan(store, meals, targets)
+  return { meals: base.map((entry) => ({ meal: entry.meal, items: byMeal.get(entry.meal) ?? entry.items })), custom }
+}
+
+async function basePlan(store: LocalStore, meals: readonly MealKey[], targets: Macros | null): Promise<MyPlanMeal[]> {
+  if (!targets) return named(jimPlan(meals))
   // Plani i Vrullit me tri grupet dhe kufijtë e porcioneve (`scaleVrullPlan`); i Jimit me dy faktorët e V34.
   const scaled = (await readPlanBase(store)) === 'vrull' ? scaleVrullPlan(vrullPlan(meals), targets) : scalePlan(jimPlan(meals), targets)
-  return { meals: named(scaled.meals), custom: false }
+  return named(scaled.meals)
 }
 
 export const myPlanTotals = (meals: readonly MyPlanMeal[]): Macros => planTotals(meals)
 
 /**
- * Ruan artikujt e një vakti. Ndryshimi i parë ruan edhe vaktet e tjera të ditës siç janë tani, që
- * plani të mos ndryshojë vetë kur ndryshojnë objektivat.
+ * Ruan artikujt e një vakti, vetëm atë (V202). Kthen "Zhbëj": rreshti merr artikujt e mëparshëm, ose hiqet kur vakti
+ * nuk kishte rresht.
  */
-export async function saveMyPlanMeal(store: LocalStore, dayType: DayType, current: readonly MyPlanMeal[], meal: MealKey, items: MyPlanItem[]) {
-  const rows = await rowsFor(store, dayType)
-  const byMeal = new Map(rows.map((row) => [row.meal as MealKey, row]))
-  // Vaktet që mungojnë shkruhen bashkë: një nga një, plani do të dilte për një çast (ose, po të mbyllej app-i, përgjithmonë) me
-  // vakte "Pa ushqime".
-  const missing = current.filter((entry) => !byMeal.has(entry.meal))
-  if (missing.length > 0) {
-    await store.insertMany(
-      'meal_templates',
-      missing.map((entry) => ({ name: MY_PLAN, meal: entry.meal, day_type: dayType, items: entry.meal === meal ? items : entry.items, position: 0 })),
-    )
+export async function saveMyPlanMeal(store: LocalStore, dayType: DayType, meal: MealKey, items: MyPlanItem[]): Promise<() => Promise<void>> {
+  const own = (await rowsFor(store, dayType)).filter((row) => row.meal === meal).at(-1)
+  const row = await store.put('meal_templates', { id: own?.id, name: MY_PLAN, meal, day_type: dayType, items, position: 0 })
+  return async () => {
+    if (own) await store.put('meal_templates', { id: own.id, items: own.items })
+    else await store.remove('meal_templates', row.id)
   }
-  const own = byMeal.get(meal)
-  if (own) await store.put('meal_templates', { id: own.id, name: MY_PLAN, meal, day_type: dayType, items, position: 0 })
 }
 
 export async function resetMyPlan(store: LocalStore, dayType: DayType) {

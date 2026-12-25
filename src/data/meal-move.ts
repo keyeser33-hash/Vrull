@@ -1,5 +1,5 @@
 import type { MealKey } from '@/nutrition/meals'
-import { type MyPlanItem, myPlan, resetMyPlan, saveMyPlanMeal, userFoodItem } from './my-plan'
+import { type MyPlanItem, myPlan, saveMyPlanMeal, userFoodItem } from './my-plan'
 import { dayTypeFor, type MealSlot, type NutritionDay, nearestMeal, nutritionDay, planFoodId, saveTargets } from './nutrition'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
@@ -68,7 +68,7 @@ export async function mealAsPlanItems(store: LocalStore, date: string, meal: Pic
 
 /**
  * E bën vaktin e sotëm planin e atij vakti për këtë lloj dite. `count` 0 = asgjë për të ruajtur;
- * `undo` e kthen planin si ishin: të Jimit (pa rreshta) ose artikujt e mëparshëm të vaktit.
+ * `undo` e kthen rreshtin e vaktit si ishte (artikujt e mëparshëm, ose pa rresht).
  */
 export async function saveMealAsUsual(store: LocalStore, day: Pick<NutritionDay, 'date' | 'dayType' | 'meals' | 'targets' | 'targetsSource'>, meal: Pick<MealSlot, 'meal'>): Promise<{ count: number; undo: () => Promise<void> }> {
   const items = await mealAsPlanItems(store, day.date, meal)
@@ -83,12 +83,6 @@ export async function saveMealAsUsual(store: LocalStore, day: Pick<NutritionDay,
     // Gramët e ditarit rrumbullakohen me hapin 10 g: deri 5 g larg është e njëjta sasi.
     return same && Math.abs(same.grams - item.grams) <= 5 ? same : item
   })
-  await saveMyPlanMeal(store, day.dayType, current.meals, meal.meal, next)
-  return {
-    count: items.length,
-    undo: async () => {
-      if (!current.custom) return resetMyPlan(store, day.dayType)
-      await saveMyPlanMeal(store, day.dayType, current.meals, meal.meal, before)
-    },
-  }
+  const undo = await saveMyPlanMeal(store, day.dayType, meal.meal, next)
+  return { count: items.length, undo }
 }

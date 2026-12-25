@@ -136,8 +136,9 @@ export function NutritionPage() {
       <PlanLinks day={day} />
       {/* Vendi i fushës "Çfarë hëngre?" mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}
       <div aria-hidden className="h-[76px] shrink-0" />
-      <AskDock day={day} toast={toast} onClearToast={clear} />
-      {meal ? <MealSheet day={day} meal={meal} onClose={() => navigate(-1)} onToast={show} /> : null}
+      {/* Me fletën e vaktit hapur njoftimi del brenda saj (V201): ajo e mbulon fushën poshtë. */}
+      <AskDock day={day} toast={meal ? null : toast} onClearToast={clear} />
+      {meal ? <MealSheet day={day} meal={meal} onClose={() => navigate(-1)} onToast={show} toast={toast} onClearToast={clear} /> : null}
       {(hour && !meal) || params.get('suplementet') === '1' ? <SupplementsSheet day={day} at={hour ?? undefined} onClose={() => navigate(-1)} /> : null}
     </div>
   )

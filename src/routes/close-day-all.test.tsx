@@ -83,9 +83,8 @@ describe('Mbyll ditën · Krejt si në plan', () => {
   it('vakti pa ushqime në plan mbetet i hapur dhe butoni poshtë e numëron', async () => {
     const user = userEvent.setup()
     const { day, meals } = await due()
-    const { myPlan, saveMyPlanMeal } = await import('@/data/my-plan')
-    const current = (await myPlan(data.store, day.dayType, day.meals.map((meal) => meal.meal), null)).meals
-    await saveMyPlanMeal(data.store, day.dayType, current, meals[0], [])
+    const { saveMyPlanMeal } = await import('@/data/my-plan')
+    await saveMyPlanMeal(data.store, day.dayType, meals[0], [])
     await renderPage()
     expect(screen.getByRole('button', { name: `Mbyll me ${meals.length} vakte të kapërcyera` })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Krejt si në plan' }))

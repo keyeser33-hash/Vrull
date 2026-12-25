@@ -55,7 +55,7 @@ async function plan(item?: { id: string; name: string; per100: { kcal: number; p
   const { nutritionDay } = await import('@/data/nutrition')
   const day = await nutritionDay(data.store, TODAY, data.store.now())
   const current = (await myPlan(data.store, 'rest', day.meals.map((entry) => entry.meal), null)).meals
-  for (const entry of current) await saveMyPlanMeal(data.store, 'rest', current, entry.meal, entry.meal === slot && item ? [userFoodItem({ ...item, sourceId: null }, 210)] : [])
+  for (const entry of current) await saveMyPlanMeal(data.store, 'rest', entry.meal, entry.meal === slot && item ? [userFoodItem({ ...item, sourceId: null }, 210)] : [])
 }
 
 async function seedPowder() {
@@ -230,7 +230,7 @@ describe('Plotëso makrot', () => {
     const { nutritionDay } = await import('@/data/nutrition')
     const day = await nutritionDay(data.store, TODAY, data.store.now())
     const current = (await myPlan(data.store, 'rest', day.meals.map((entry) => entry.meal), null)).meals
-    for (const entry of current) await saveMyPlanMeal(data.store, 'rest', current, entry.meal, entry.meal === 'lunch' ? [{ ...jimFoodItem('protein'), name: 'Pluhur proteine', sourceId: 'jim:protein' }] : [])
+    for (const entry of current) await saveMyPlanMeal(data.store, 'rest', entry.meal, entry.meal === 'lunch' ? [{ ...jimFoodItem('protein'), name: 'Pluhur proteine', sourceId: 'jim:protein' }] : [])
     const { toggleSupplement } = await import('@/data/supplements')
     for (const taken of [false, true]) {
       if (taken) await toggleSupplement(data.store, { date: TODAY, supplementId: powder, meal: 'lunch' })
