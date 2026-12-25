@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
@@ -11,7 +11,7 @@ import { type AdaptedSlot, type AdaptOptions, type AdaptPlace, type AdaptResult,
 import { type Joint, JOINTS } from '@/program/joint-load'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import type { Target } from '@/program/types'
-import { adaptState } from './adapt-format'
+import { adaptState, adaptSummary, splitChanges } from './adapt-format'
 import { targetText } from './session-format'
 
 // "Përshtate për sot" (V181, SPEC §0.3z): tri pyetje dhe poshtë tyre çfarë ndryshon, para se të vendoset. Hapet nga Sot
@@ -81,7 +81,9 @@ interface SheetProps {
 }
 
 export function AdaptSheet({ busy, action, onApply, onRestore, onClose }: SheetProps) {
-  const { t } = useI18n()
+  const i18n = useI18n()
+  const { t } = i18n
+  const preview = useRef<HTMLElement>(null)
   const source = useLocalQuery(() => adaptSource(store), [])
   const library = useLibrary()
   const [chosen, setChosen] = useState<AdaptOptions | null>(null)
@@ -99,8 +101,23 @@ export function AdaptSheet({ busy, action, onApply, onRestore, onClose }: SheetP
   const result = adaptFrom(source, library, options)
   const left = result.slots.filter((slot, index) => slot.sets > source.slots[index].done).length
 
+  // Pranë butonit, ndryshimet me emra (V217): pjesa e plotë mbetet poshtë pyetjeve.
+  const summary = result.changed && left > 0 ? adaptSummary(i18n, source, result, (slot) => source.exercises[slot.exerciseId]?.name ?? '') : null
+
   const footer = (
     <div className="flex flex-col gap-2.5">
+      {summary ? (
+        <button
+          type="button"
+          onClick={() => {
+            preview.current?.scrollIntoView({ block: 'start' })
+          }}
+          className={cn('flex min-h-touch w-full items-center gap-2 rounded-md text-left type-body tabular-nums', FOCUS_RING)}
+        >
+          <span className="min-w-0 flex-1">{summary}</span>
+          <Icon name="chevron-poshte" size={20} className="shrink-0 text-muted-foreground" />
+        </button>
+      ) : null}
       {left > 0 ? (
         <p aria-live="polite" className="flex items-baseline justify-between gap-3 tabular-nums">
           <span className="type-title">
@@ -144,7 +161,7 @@ export function AdaptSheet({ busy, action, onApply, onRestore, onClose }: SheetP
     <Sheet title={t('adapt.title')} description={t('adapt.text')} onClose={onClose} footer={footer}>
       <div className="flex flex-col gap-5">
         <Questions source={source} library={library} options={options} onChange={setChosen} />
-        <Preview source={source} result={result} touched={options.minutes !== null || options.place !== 'plan' || options.avoid.length > 0} />
+        <Preview ref={preview} source={source} result={result} touched={options.minutes !== null || options.place !== 'plan' || options.avoid.length > 0} />
       </div>
     </Sheet>
   )
@@ -194,17 +211,12 @@ function Questions({ source, library, options, onChange }: { source: AdaptSource
 }
 
 /** Çfarë ndryshon, ushtrim për ushtrim: të ndërruarat, të shkurtuarat, "Sot jo", dhe sa mbeten si në plan. */
-function Preview({ source, result, touched }: { source: AdaptSource; result: AdaptResult; touched: boolean }) {
+function Preview({ source, result, touched, ref }: { source: AdaptSource; result: AdaptResult; touched: boolean; ref: Ref<HTMLElement> }) {
   const { t } = useI18n()
   const name = (slot: AdaptedSlot) => source.exercises[slot.exerciseId]?.name ?? ''
-  const done = new Map(source.slots.map((slot) => [slot.slotId, slot.done]))
-  const gone = (slot: AdaptedSlot) => slot.sets < slot.planSets && slot.sets <= (done.get(slot.slotId) ?? 0)
-  const changed = result.slots.filter((slot) => !gone(slot) && (slot.swap !== null || slot.sets !== slot.planSets))
-  const dropped = result.slots.filter((slot) => gone(slot) && slot.sets === 0)
-  const stopped = result.slots.filter((slot) => gone(slot) && slot.sets > 0)
-  const kept = result.slots.length - changed.length - dropped.length - stopped.length
+  const { changed, dropped, stopped, kept } = splitChanges(source, result)
   return (
-    <section aria-label={t('adapt.preview')} className="flex flex-col gap-1 border-t border-border pt-4">
+    <section ref={ref} aria-label={t('adapt.preview')} className="flex flex-col gap-1 border-t border-border pt-4">
       <h3 className="type-label text-muted-foreground">{t('adapt.preview')}</h3>
       {result.changed ? (
         <>

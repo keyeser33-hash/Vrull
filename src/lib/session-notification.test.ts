@@ -4,6 +4,7 @@ import { createLocalStore, type LocalStore } from '@/data/store'
 import { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } from '@/data/training'
 import { workoutKey } from '@/data/lighter-day'
 import { dropToday, moveLater, restoreToday } from '@/data/session-order'
+import { skipSegment } from '@/data/session-skips'
 import { changeWeekWeight, weekWeightsView, workoutWeights } from '@/data/week-weights'
 import { currentI18n, language } from '@/i18n'
 import { weightUnit } from '@/lib/weight-unit'
@@ -233,6 +234,19 @@ describe('njoftimi i seancës: çfarë tregon', () => {
     const fake = fakePort()
     await notifier(store, fake.port).sync()
     expect(fake.last()!.steps[0]).toMatchObject({ setNumber: 2, weightKg: 62.5, reps: 11 })
+  })
+
+  it('segmenti i kapërcyer nuk del te njoftimi, edhe pa ekran të hapur (V217)', async () => {
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
+    for (const setNumber of [1, 2, 3]) await saveSet(store, { sessionId, slot: bench, setNumber, weightKg: 62.5, reps: 10 })
+    const last = await saveSet(store, { sessionId, slot: bench, setNumber: 4, weightKg: 62.5, reps: 10, technique: 'rest_pause' })
+    const fake = fakePort()
+    const notify = notifier(store, fake.port)
+    await notify.sync()
+    expect(fake.last()!.steps[0]).toMatchObject({ segment: 'rest_pause' })
+    await skipSegment(store, sessionId, last.id)
+    await notify.sync()
+    expect(fake.last()!.steps[0]).toMatchObject({ segment: null, setNumber: 1 })
   })
 
   it('ushtrimi i zgjedhur te seanca del i pari te njoftimi', async () => {

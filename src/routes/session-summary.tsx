@@ -30,6 +30,7 @@ import { CardioSheetHost } from './cardio-sheet'
 import { ReachedGoals } from './exercise-goal'
 import { PostWorkoutMeal } from './post-workout-meal'
 import { rangeText, spokenDuration } from './session-format'
+import { useWeightRecordText } from './session-weight-record'
 import { recordPulse, useRecordBurst } from './session-motion'
 import { CARDIO_DATE_PARAM, CARDIO_SHEET, useOpenSheet } from './sheet-params'
 
@@ -61,6 +62,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const stage = useLocalQuery(() => closedStage(store, summary.id), [summary.id])
   const medal = closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
+  const weightRecordText = useWeightRecordText()
   const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
   // Rreshti poshtë pllakave (V169b): ndryshimi i volumit kundrejt të njëjtit plan, me emrin e javës kur s'është
@@ -87,10 +89,10 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
         : t('session.summary.minutes', { minutes: Math.max(1, Math.round(seconds / 60)) })
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background pt-[var(--safe-top)] pb-[var(--safe-bottom)]">
+    <div className="flex min-h-dvh flex-col bg-background pt-[var(--safe-top)]">
       <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[var(--safe-top)] bg-background" />
       <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col">
-        <main className="flex flex-1 flex-col gap-4 px-4 pt-6">
+        <main className="flex flex-1 flex-col gap-4 px-4 pt-6 pb-4">
           <div className="flex flex-col gap-0.5">
             <span className="type-label text-muted-foreground">{t('session.summary.ordinal', { count: summary.ordinal })}</span>
             <span className="type-caption text-muted-foreground">{label}</span>
@@ -155,14 +157,28 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             </section>
           ) : null}
 
+          {summary.weightRecords.length ? (
+            <section aria-labelledby="weight-records" className="flex flex-col gap-1">
+              <h2 id="weight-records" className="type-label text-muted-foreground">
+                {t('session.summary.weights')}
+              </h2>
+              <ul>
+                {summary.weightRecords.map((record) => (
+                  <ListRow key={`${record.exerciseId}:${record.setNumber}`} name={record.exerciseName} detail={weightRecordText(record)} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {/* Hapi i radhës (V78): vakti pas stërvitjes, vetëm për një seancë të mbyllur sot. */}
           {summary.endedAt && localDate(new Date(summary.endedAt)) === localDate(store.now()) ? <PostWorkoutMeal /> : null}
 
           {week ? <CloseWeekSection week={week} summary={summary} /> : null}
           {achievements ? <CloseAchievements achievements={achievements} /> : null}
         </main>
-        <div className="flex shrink-0 flex-col gap-2 px-4 pt-2.5 pb-5">
-          {/* Dy veprimet dytësore krah për krah, që butoni kryesor të mos dalë nga ekrani. */}
+        {/* Ngjitur poshtë (V217): kartat që vijnë vonë vetëm e zgjasin faqen, "Mbaro" rri në vend. */}
+        <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+          {/* Dy veprimet dytësore krah për krah. */}
           <div className="flex flex-wrap gap-2">
             <AddCardio summary={summary} />
             <StretchLink sessionId={summary.id} />
@@ -172,6 +188,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           </Button>
         </div>
       </div>
+      {/* Jashtë rreshtit të ngjitur, që fleta të mos mbetet nën shtresën e tij. */}
+      <CardioSheetHost />
     </div>
   )
 }
@@ -283,12 +301,9 @@ function AddCardio({ summary }: { summary: SessionSummary }) {
   const endedAt = summary.endedAt
   const date = useLocalQuery(() => cardioDateAt(store, endedAt ? new Date(endedAt) : store.now()), [endedAt])
   return (
-    <>
-      <Button variant="secondary" size="lg" className="flex-auto px-3 text-lg" disabled={!date} onClick={() => date && open(CARDIO_SHEET, { [CARDIO_DATE_PARAM]: date })}>
-        {t('cardio.add')}
-      </Button>
-      <CardioSheetHost />
-    </>
+    <Button variant="secondary" size="lg" className="flex-auto px-3 text-lg" disabled={!date} onClick={() => date && open(CARDIO_SHEET, { [CARDIO_DATE_PARAM]: date })}>
+      {t('cardio.add')}
+    </Button>
   )
 }
 

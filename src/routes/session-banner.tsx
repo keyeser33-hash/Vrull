@@ -9,7 +9,7 @@ import { useBannerMotion, useSpeedSweep } from './session-motion'
 
 // Banderola e rekordit (SPEC §0.3c, V2-E2-21; bordet "Pushimi · banderola e rekordit" dhe "Lëvizja"):
 // kur seti i sapo ruajtur jep rekord, zbret nga lart mbi pushimin me "Rekord i ri", ushtrimin, e1RM-në
-// dhe shtesën (ose peshën më të madhe për ato përsëritje, §6); rri 3 s ose mbyllet me "Mbyll" (44 px). Pushimi vazhdon poshtë saj. Rajoni `status`
+// dhe shtesën (V217: vetëm e1RM-ja); rri 3 s ose mbyllet me "Mbyll" (44 px). Pushimi vazhdon poshtë saj. Rajoni `status`
 // rri gjithnjë në faqe, që lexuesi i ekranit ta lexojë banderolën kur hyn. Shkëndijat mbeten te mbyllja.
 // Momenti i rekordit (V141): e1RM-ja rrotullohet nga rekordi i vjetër sapo banderola zbret, vija e
 // shpejtësisë së logos kalon një herë mbi kartë, dhe dridhja e rëndë vjen nga "Ruaj setin" (`recordPulse`).
@@ -23,8 +23,8 @@ export interface BannerRecord {
   /** Seti që dha rekordin; një set i ri rinis banderolën. */
   id: string
   exercise: string
-  /** `setRecord`: e1RM-ja me shtesën, ose pesha më e madhe për ato përsëritje. */
-  record: SetRecordResult
+  /** Vetëm rekordi i e1RM-së (V217); pesha më e madhe për ato përsëritje del te `session-weight-record.tsx`. */
+  record: Extract<SetRecordResult, { kind: 'e1rm' }>
 }
 
 /**
@@ -64,14 +64,8 @@ function BannerCard({ banner, onDone }: { banner: BannerRecord; onDone: () => vo
           <span className="type-title">{t('session.banner.title')}</span>
           <span className="type-caption">
             {banner.exercise} ·{' '}
-            {record.kind === 'e1rm' ? (
-              <>
-                <E1rm record={record} />{' '}
-                <span className="font-semibold whitespace-nowrap text-ember-text tabular-nums">+{formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })}</span>
-              </>
-            ) : (
-              <span className="tabular-nums">{t('session.banner.weight', { count: record.reps, weight: formatWeight(fmt, record.weightKg, weightUnit) })}</span>
-            )}
+            <E1rm record={record} />{' '}
+            <span className="font-semibold whitespace-nowrap text-ember-text tabular-nums">+{formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })}</span>
           </span>
         </span>
         <Button variant="ghost" size="icon" aria-label={t('session.banner.close')} className="relative rounded-pill" onClick={dismiss}>
@@ -88,7 +82,7 @@ function BannerCard({ banner, onDone }: { banner: BannerRecord; onDone: () => vo
 }
 
 /** "e1RM 87,5 kg", me numrin që rrotullohet nga rekordi i vjetër; dhjetoret e njëjta te të dy, që shifrat të rrinë në vend. */
-function E1rm({ record }: { record: Extract<SetRecordResult, { kind: 'e1rm' }> }) {
+function E1rm({ record }: { record: BannerRecord['record'] }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const digits = Number.isInteger(Math.round(fromKg(record.e1rmKg, weightUnit) * 10) / 10) ? 0 : 1

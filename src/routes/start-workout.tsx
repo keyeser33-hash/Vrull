@@ -43,6 +43,8 @@ export function useStartWorkout() {
     setMine(false)
     prepare.current = null
   }, [shown])
+  /** Një nisje në një kohë: prekja e dytë mund të vijë para se `busy` të vizatohet (V217). */
+  const starting = useRef(false)
   /** A ka ende një fletë te adresa: mbyllja gjatë fillimit e ndryshon atë që duhet zëvendësuar. */
   const sheetOpen = useRef(false)
   useEffect(() => {
@@ -74,7 +76,8 @@ export function useStartWorkout() {
    * thirrësit ose kjo e njoftimeve), ekrani tjetër zë vendin e saj dhe butoni mbrapa kthen te Sot, jo te fleta.
    */
   async function start(then?: Prepare) {
-    if (busy) return
+    if (starting.current) return
+    starting.current = true
     prepare.current = then ?? null
     setBusy(true)
     try {
@@ -87,17 +90,20 @@ export function useStartWorkout() {
       }
       await run(choice !== 'declined', choice === undefined)
     } finally {
+      starting.current = false
       setBusy(false)
     }
   }
 
   async function choose(allow: boolean) {
-    if (busy) return
+    if (starting.current) return
+    starting.current = true
     setBusy(true)
     try {
       await store.writeDevice(REST_CHOICE_KEY, allow ? 'allowed' : 'declined')
       await run(allow, true)
     } finally {
+      starting.current = false
       setBusy(false)
     }
   }

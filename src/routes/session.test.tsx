@@ -649,7 +649,7 @@ describe('seanca (V2-E1-07)', () => {
     expect(set1).toMatchObject({ weight_kg: 60, reps: 10, rir: null })
   })
 
-  it('pulpat pa e1RM: pesha më e madhe për 30 përsëritje jep rekord, me banderolën dhe etiketën', async () => {
+  it('pulpat pa e1RM: pesha më e madhe për 30 përsëritje del si rresht i qetë, pa banderolë dhe pa kupë (V217)', async () => {
     await atPhaseOneWeekTwo()
     const user = userEvent.setup()
     await renderApp()
@@ -667,8 +667,10 @@ describe('seanca (V2-E1-07)', () => {
     expect(screen.queryByText('Rekord i ri me')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Ruaj setin' }))
 
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Rekord i riStanding Calf Raise · Pesha më e madhe për 30 përsëritje: 75 kg'))
-    expect(await screen.findByRole('button', { name: 'Seti 1: 75\u00A0kg × 30, rekord. Prek për ta ndryshuar' })).toBeInTheDocument()
+    expect(await screen.findByText('Standing Calf Raise · Pesha më e madhe për 30 përsëritje: 75 kg')).toBeInTheDocument()
+    expect(screen.queryByText('Rekord i ri')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Seti 1: 75\u00A0kg × 30. Prek për ta ndryshuar' })).toBeInTheDocument()
+    expect(pulses.record).not.toHaveBeenCalled()
   })
 
   it('segmenti i rest-pause kapërcehet; "Mbrapa" e lë seancën të hapur', async () => {

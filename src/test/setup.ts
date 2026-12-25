@@ -13,3 +13,5 @@ configure({ asyncUtilTimeout: 60_000 })
 // jsdom nuk e ka `scrollIntoView`. Chrome i ri kthen një Promise prej tij: një efekt që e kthen atë (`() => el.scrollIntoView()`)
 // e rrëzon ekranin kur mbyllet, sepse React e thërret si pastrim. Kështu e kap prova. (Provat me mjedis `node` s'kanë `Element`.)
 if (typeof Element !== 'undefined') Element.prototype.scrollIntoView = () => Promise.resolve() as never
+// jsdom nuk e ka `scrollTo` të dritares (seanca hap çdo pamje nga kreu, V217).
+if (typeof window !== 'undefined') window.scrollTo = () => {}
