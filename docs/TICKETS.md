@@ -309,7 +309,7 @@ Dega `claude/project-thread-hgmf1d`, si PR, version 0.61.0 (SPEC §0.3ad), pa SQ
 | W22-1 | Peshat e javës dhe referenca e xhiros së dytë | V196 | `program/loads.ts`, `progress/week-weights.ts`, `routes/week-weights.tsx`, `data/programme.ts` (+ provat) | Bërë |
 | W22-A | Suplementet jashtë vakteve | V198 | `nutrition/supplements.ts`, `data/nutrition.ts`, `reminders/plan.ts`, `components/food/{day-timeline,supplement-strip}.tsx`, `routes/ai-box.tsx` (+ provat) | Bërë |
 | W22-B | "Ndrysho" te lista e seancës; matja ruan çfarë u prek | V197, V199 | `routes/session.tsx`, `routes/session-sheets.tsx`, `routes/body-measure.tsx`, `progress/measure-check.ts` (+ provat) | Bërë |
-| W22-C | Progresi dhe Cilësimet pa zhvendosje | V200 | `routes/progress.tsx`, `routes/settings.tsx`, `routes/settings-training.tsx`, `data/week-now.ts` (+ provat) | Po punohet |
+| W22-C | Progresi dhe Cilësimet pa zhvendosje | V200 | `components/layout/page-gate.tsx`, `routes/progress*.tsx`, `routes/settings*.tsx`, `data/week-now.ts` (+ provat) | Bërë |
 
 ## Vala 21 · Shtrirja, fotoja me hijen dhe shkurtoret (V191–V194)
 

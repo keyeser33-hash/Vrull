@@ -118,11 +118,11 @@ describe('Peshat e javës', () => {
 
     cleanup()
     await renderWeights()
-    expect(screen.getByText('Pranuar. Seancat e kësaj jave nisin me këto pesha.')).toBeInTheDocument()
+    expect(screen.getByText('Pranuar për Javën 2: seancat nisin me këto pesha.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Prano peshat' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ndrysho peshën e Bench Press' })).toBeInTheDocument()
     act(() => language.set('en'))
-    expect(screen.getByText('Accepted. This week’s sessions start with these weights.')).toBeInTheDocument()
+    expect(screen.getByText('Accepted for Week 2: its sessions start with these weights.')).toBeInTheDocument()
   })
 
   it('anglisht', async () => {
@@ -135,6 +135,39 @@ describe('Peshat e javës', () => {
     expect(day).toHaveTextContent('1 goes up · 8 without a suggestion')
     expect(within(day).getByRole('listitem', { name: 'Bench Press: from 60 to 62.5 kg' })).toHaveTextContent('86.0 ÷ 1.367 = 62.9 → 62.5 · 1RM on 1 November')
     expect(screen.getByRole('button', { name: 'Accept weights' })).toBeInTheDocument()
+  })
+
+  it('"Më vonë" del kur mban një peshë tjetër nga e propozuara: e thotë në të dyja gjuhët dhe e ruan (V196)', async () => {
+    const { store } = data
+    const { trainingSnapshot } = await import('@/data/training')
+    const { plan, programId } = (await trainingSnapshot(store))!
+    const [bench] = plan.slots
+    // I njëjti interval si java e kaluar (12–15) dhe një 1RM e vendosur me dorë: propozohet 65 kg, e fundit ishte 60.
+    const [rule] = (await store.where('slot_prescriptions', 'slot_id', bench.slotId)).filter((row) => row.block_id === plan.blockId && row.week === 2)
+    const saved = await store.put('slot_prescriptions', {
+      id: rule?.id,
+      program_id: programId,
+      slot_id: bench.slotId,
+      block_id: plan.blockId,
+      week: 2,
+      prescription: { type: 'rep_ladder', ladder: [{ min: 12, max: 15 }] },
+    })
+    const oneRm = await store.put('one_rm_overrides', { exercise_id: bench.exerciseId, one_rm_kg: 100, set_at: TODAY.toISOString() })
+    try {
+      const user = userEvent.setup()
+      await renderWeights()
+      expect(screen.getByRole('listitem', { name: 'Bench Press: nga 60 në 65 kg' })).toBeInTheDocument()
+      expect(screen.getByText('Më vonë: seancat nisin me peshat e Javës 1.')).toBeInTheDocument()
+      act(() => language.set('en'))
+      expect(screen.getByText('Later: sessions start with the Week 1 weights.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Later' }))
+      expect(await screen.findByRole('heading', { name: 'Programi' })).toBeInTheDocument()
+      expect(await decisions()).toEqual([['postponed', 60]])
+    } finally {
+      await store.remove('one_rm_overrides', oneRm.id)
+      if (rule) await store.put('slot_prescriptions', { id: rule.id, prescription: rule.prescription ?? null })
+      else await store.remove('slot_prescriptions', saved.id)
+    }
   })
 
   // I fundit: e çon programin te Faza 2.

@@ -82,7 +82,7 @@ export function WeekWeightsPage() {
         {accepted ? (
           <span className="flex min-h-touch items-center gap-2 text-[15px] leading-[1.4] font-semibold">
             <Icon name="zgjedhur" size={20} className="shrink-0 text-data" />
-            {t('programme.weights.acceptedNote')}
+            {t('programme.weights.acceptedNote', { next: accusative(review.block, t) })}
           </span>
         ) : (
           <>

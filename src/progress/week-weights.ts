@@ -71,7 +71,7 @@ export function weekToReview(program: Program, pointer: Pointer): WeekRef | null
 }
 
 /**
- * Peshat e reja që presin vendimin (rreshti "N pesha të reja presin vendimin" te Sot): rreshtat pa vendim
+ * Peshat e reja që presin vendimin (rreshti "N pesha të reja" te Sot): rreshtat pa vendim
  * që kanë një propozim; po ata që "Prano peshat" do t'i pranonte (`acceptAll`), pa ato që ndryshoi përdoruesi.
  */
 export function pendingWeights(rows: WeekWeightRow[]): number {
@@ -96,7 +96,7 @@ export function acceptAll(rows: WeekWeightRow[]): WeekWeightDecision[] {
 
 /**
  * "Më vonë": mbetet pesha e javës së kaluar kur intervali është i njëjtë; kur ndryshon (V168g), ose kur s'ka
- * peshë të kaluar, mbetet propozimi (12–15 nuk merr peshën e 3–5), që rreshti "N pesha të reja presin vendimin" te Sot të ikë pas "Më vonë".
+ * peshë të kaluar, mbetet propozimi (12–15 nuk merr peshën e 3–5), që rreshti "N pesha të reja" te Sot të ikë pas "Më vonë".
  */
 export function postpone(rows: WeekWeightRow[]): WeekWeightDecision[] {
   return rows.flatMap((row) => {
