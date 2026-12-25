@@ -1,4 +1,5 @@
 import type { LocalStore } from '@/data/store'
+import { skippedSegments } from '@/data/session-skips'
 import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
@@ -234,6 +235,8 @@ export function notificationSteps(input: {
   history: Pick<TrainingHistory, 'sets' | 'weightSteps'>
   weights: ReadonlyMap<string, { weightKg: number | null }>
   view?: SessionView | null
+  /** Setet me segment të kapërcyer (V217, `data/session-skips.ts`), edhe pa ekran të hapur. */
+  skipped?: readonly string[]
 }): { steps: NotificationStep[]; complete: boolean } {
   const { snapshot, history, weights } = input
   const { plan, exercises, session } = snapshot
@@ -248,7 +251,7 @@ export function notificationSteps(input: {
     const first = index === 0
     const selected = first ? (view?.selected ?? null) : null
     const due = selected ? null : pendingSegment(plan, sets)
-    if (due && !(first && view?.dismissedSegment === due.set.id)) {
+    if (due && !(first && view?.dismissedSegment === due.set.id) && !input.skipped?.includes(due.set.id)) {
       const { set, slot } = due
       const exercise = exercises[slot.exerciseId]
       const tracking = exercise?.tracking ?? 'weight_reps'
@@ -502,7 +505,8 @@ export function createSessionNotifier(deps: {
     if (!snapshot?.session) return null
     const [history, weights] = await Promise.all([trainingHistory(store), workoutWeights(store, snapshot.plan)])
     const session = { ...snapshot, session: snapshot.session }
-    return notificationState(session, notificationSteps({ snapshot: session, history, weights, view }), deps.i18n())
+    const skipped = await skippedSegments(store, session.session.id)
+    return notificationState(session, notificationSteps({ snapshot: session, history, weights, view, skipped }), deps.i18n())
   }
 
   async function syncNow() {

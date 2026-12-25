@@ -116,6 +116,18 @@ describe('Fillimi i stërvitjes', () => {
     expect(screen.getByRole('button', { name: 'Preparing the session' })).toBeInTheDocument()
   })
 
+  it('dy prekje njëra pas tjetrës, para se butoni të vizatohet si i zënë: një seancë e vetme (V217)', async () => {
+    const router = await renderStart()
+    const button = await screen.findByRole('button', { name: 'Fillo stërvitjen' })
+    act(() => {
+      button.click()
+      button.click()
+    })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/seanca'))
+    expect(await data.store.all('workout_sessions')).toHaveLength(1)
+    expect(data.prepare).toHaveBeenCalledTimes(1)
+  })
+
   it('pa pyetje nga telefoni: nis drejt, pa fletë', async () => {
     const user = userEvent.setup()
     const router = await renderStart()

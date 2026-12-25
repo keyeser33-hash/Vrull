@@ -32,6 +32,7 @@ export const sq = {
   'session.record.label': 'Rekord i ri me',
   'session.record.reps': { one: '{count} përsëritje · e1RM {e1rm}', other: '{count} përsëritje · e1RM {e1rm}' },
   'session.record.any': 'çdo set në interval · e1RM të paktën {e1rm}',
+  'session.record.weight': { one: 'Pesha më e madhe për {count} përsëritje: {weight}', other: 'Pesha më e madhe për {count} përsëritje: {weight}' },
   // Etiketat e seteve te tabela: i tanishmi, rekordi, teknika; emri i setit të ruajtur që preket.
   'session.chip.now': 'tani',
   'session.chip.record': 'rekord',
@@ -71,7 +72,6 @@ export const sq = {
   // Banderola e rekordit mbi pushimin (0.23, E2-21).
   'session.banner.title': 'Rekord i ri',
   'session.banner.e1rm': 'e1RM {e1rm}',
-  'session.banner.weight': { one: 'Pesha më e madhe për {count} përsëritje: {weight}', other: 'Pesha më e madhe për {count} përsëritje: {weight}' },
   'session.banner.close': 'Mbyll njoftimin e rekordit',
   'session.notify.title': 'Pushimi mbaroi',
   'session.notify.body': 'Pushimi mbaroi. Koha për setin tjetër.',
@@ -116,6 +116,7 @@ export const sq = {
   'session.summary.gain': '+{gain} nga rekordi i kaluar',
   'session.summary.recordSpoken': 'Rekord i ri: {exercise}, e1RM {e1rm}, {gain} më shumë se rekordi i kaluar',
   'session.summary.otherRecords': 'Rekorde të tjera',
+  'session.summary.weights': 'Pesha më e madhe',
   'session.summary.otherRecord': 'e1RM {e1rm}, +{gain}',
   'session.summary.duration': 'Kohëzgjatja',
   'session.summary.durationSpoken': 'Kohëzgjatja {duration}',
@@ -239,6 +240,7 @@ export const en: TranslationOf<typeof sq> = {
   'session.record.label': 'Personal best with',
   'session.record.reps': { one: '{count} rep · e1RM {e1rm}', other: '{count} reps · e1RM {e1rm}' },
   'session.record.any': 'any set in the range · e1RM at least {e1rm}',
+  'session.record.weight': { one: 'Heaviest weight for {count} rep: {weight}', other: 'Heaviest weight for {count} reps: {weight}' },
   'session.chip.now': 'now',
   'session.chip.record': 'record',
   'session.chip.restPause': 'rest-pause',
@@ -273,7 +275,6 @@ export const en: TranslationOf<typeof sq> = {
 
   'session.banner.title': 'New personal best',
   'session.banner.e1rm': 'e1RM {e1rm}',
-  'session.banner.weight': { one: 'Heaviest weight for {count} rep: {weight}', other: 'Heaviest weight for {count} reps: {weight}' },
   'session.banner.close': 'Dismiss personal best',
   'session.notify.title': 'Rest is over',
   'session.notify.body': 'Rest is over. Time for the next set.',
@@ -315,6 +316,7 @@ export const en: TranslationOf<typeof sq> = {
   'session.summary.gain': '+{gain} on your previous best',
   'session.summary.recordSpoken': 'New personal best: {exercise}, e1RM {e1rm}, {gain} more than your previous best',
   'session.summary.otherRecords': 'Other personal bests',
+  'session.summary.weights': 'Heaviest weight',
   'session.summary.otherRecord': 'e1RM {e1rm}, +{gain}',
   'session.summary.duration': 'Duration',
   'session.summary.durationSpoken': 'Duration {duration}',

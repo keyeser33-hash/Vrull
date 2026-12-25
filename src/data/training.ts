@@ -7,7 +7,7 @@ import { type LibraryExercise, muscleKeys } from '@/program/library'
 import type { HistorySet, LastRun } from '@/program/loads'
 import type { WorkedSession } from '@/program/recovery'
 import { sessionVolume } from '@/progress/history'
-import { sessionBests } from '@/progress/records'
+import { sessionBests, sessionWeightRecords, standingWeightRecords } from '@/progress/records'
 import { lastRunOf } from '@/progress/week-weights'
 import { SHORTCUT_RENAMES, SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { workoutMinutes } from '@/program/week-plan'
@@ -927,6 +927,8 @@ export interface SessionSummary {
   workSets: number
   /** Rekordet e e1RM-së kundrejt historisë para seancës (si te historiku), më i madhi i pari. */
   records: SummaryRecord[]
+  /** "Pesha më e madhe për N përsëritje" pa rekord e1RM (V217). */
+  weightRecords: { exerciseId: string; exerciseName: string; setNumber: number; weightKg: number; reps: number }[]
   /**
    * Volumi javor i grupit me më shumë sete në seancë (kryesori 1, ndihmësi 0,5; SPEC §11): java
    * kalendarike deri te mbyllja e seancës dhe pjesa e vetë seancës. Null pa sete pune.
@@ -1056,6 +1058,7 @@ export async function sessionSummary(store: LocalStore, sessionId: string, optio
         gainKg: record.gainKg,
       }
     }),
+    weightRecords: standingWeightRecords(sessionWeightRecords(history.sets, sessionId)).map((record) => ({ ...record, exerciseName: names.get(record.exerciseId) ?? '' })),
     volume: weekVolume(history.sets, sessionId, exercises, new Date(endedAt ?? store.now().toISOString())),
     ordinal: workoutOrdinal(closeSessions, sessionId),
     load: options.withLoad === false ? null : await closeLoad(store, allSessions, closeSessions, setsBySession, session),
