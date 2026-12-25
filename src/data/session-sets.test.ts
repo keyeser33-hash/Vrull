@@ -1,7 +1,7 @@
 import { notificationSteps } from '@/lib/session-notification'
 import { pendingSegment } from '@/program/next-set'
 import { previewEdit } from '@/progress/history'
-import { sessionSetRecords } from '@/progress/records'
+import { sessionSetRecords, sessionWeightRecords } from '@/progress/records'
 import { createDatabase } from './db'
 import { editSet } from './history'
 import { completeOnboarding } from './profile'
@@ -118,9 +118,9 @@ describe('ndryshimi i një seti të një ushtrimi tjetër gjatë seancës', () =
     const records = sessionSetRecords(history, sessionId)
     expect(records.has(record.id)).toBe(false)
     expect(records.get(current.id)).toMatchObject({ kind: 'e1rm', e1rmKg: expect.closeTo(73.5, 5) })
-    // Seti 2 (62,5 × 10) nuk ishte rekord pas 62,5 × 12; tani është pesha më e madhe për 10 përsëritje (§6).
-    expect(records.get(second.id)).toEqual({ kind: 'weight', weightKg: 62.5, reps: 10 })
-    expect(records.size).toBe(2)
+    // Seti 2 (62,5 × 10) nuk ishte rekord pas 62,5 × 12; tani është pesha më e madhe për 10 përsëritje (§6), pa kupë (V217).
+    expect(records.size).toBe(1)
+    expect(sessionWeightRecords(history, sessionId).get(second.id)).toMatchObject({ weightKg: 62.5, reps: 10 })
   })
 
   it('ndryshimi i ngre setin te rekordi: parapamja dhe rekordet e seancës e thonë njësoj', async () => {

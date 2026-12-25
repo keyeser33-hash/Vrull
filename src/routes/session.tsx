@@ -1085,7 +1085,7 @@ function SetView({
           {t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })}
         </p>
       ) : null}
-      {pending && barbell ? <p aria-hidden className="-mt-2 type-caption">&nbsp;</p> : null}
+      {pending && barbell ? <p aria-hidden className="-mt-2 type-caption">{'\u00a0'}</p> : null}
       {!timed && weekKg !== null && weekKg !== weightKg ? (
         <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: formatWeight(fmt, weekKg, weightUnit) })}</p>
       ) : null}
