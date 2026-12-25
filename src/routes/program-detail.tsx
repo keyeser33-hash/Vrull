@@ -195,6 +195,8 @@ function Detail({ template }: { template: ProgramTemplate }) {
 
       {(sheet === 'ndrysho' || sheet === 'ditet') && active ? (
         <SwitchSheet
+          // Çdo hap është fletë e re: roja e prekjes së saj nis nga e para.
+          key={sheet}
           step={sheet}
           activeName={active.name}
           week={active.pointer ? programWeekLabel(t, active.pointer) : null}

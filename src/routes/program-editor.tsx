@@ -479,6 +479,8 @@ export function ProgramEditorPage() {
 
       {(sheet === 'nderro' || sheet === 'ditet') && switching?.active ? (
         <SwitchSheet
+          // Çdo hap është fletë e re: roja e prekjes së saj nis nga e para.
+          key={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
           step={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
           activeName={switching.active.name}
           week={switching.active.pointer ? programWeekLabel(t, switching.active.pointer) : null}
@@ -501,7 +503,13 @@ export function ProgramEditorPage() {
           <SheetAction
             label={t('builder.more.copyProgramme')}
             detail={t('builder.more.copyProgrammeText')}
-            onClick={() => void duplicateProgram(store, view.id, t('builder.copyName', { name: view.name })).then((copyId) => navigate(paths.program(copyId), { replace: true }))}
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void duplicateProgram(store, view.id, t('builder.copyName', { name: view.name }))
+                .then((copyId) => navigate(paths.program(copyId), { replace: true }))
+                .finally(() => setBusy(false))
+            }}
           />
           <SheetAction
             label={t('builder.more.delete')}
@@ -636,6 +644,7 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
   const block = view.blocks[index]
   const [name, setName] = useState(programBlockName(t, block.name))
   const [confirm, setConfirm] = useState(false)
+  const [copying, setCopying] = useState(false)
   const nameId = useId()
   const only = view.blocks.length === 1
   const footer = (
@@ -674,7 +683,15 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
           {t('builder.block.down')}
         </Button>
       </div>
-      <Button variant="secondary" size="lg" onClick={() => void copyBlock(store, blockId).then(onClose)}>
+      <Button
+        variant="secondary"
+        size="lg"
+        disabled={copying}
+        onClick={() => {
+          setCopying(true)
+          void copyBlock(store, blockId).then(onClose)
+        }}
+      >
         {t('builder.block.copy')}
       </Button>
       {confirm ? (
@@ -701,6 +718,7 @@ function CopyWeekSheet({ view, onClose }: { view: ProgramEditorView; onClose: ()
   )
   const [from, setFrom] = useState(weeks[0]?.value ?? '')
   const [to, setTo] = useState(weeks[1]?.value ?? weeks[0]?.value ?? '')
+  const [copying, setCopying] = useState(false)
   const fromId = useId()
   const toId = useId()
   const parse = (value: string) => {
@@ -709,7 +727,15 @@ function CopyWeekSheet({ view, onClose }: { view: ProgramEditorView; onClose: ()
   }
   const select = cn('h-button w-full appearance-none rounded-md border border-border bg-surface-2 px-3.5 text-base text-foreground', focusRing)
   const footer = (
-    <Button variant="primary" size="xl" disabled={from === to} onClick={() => void copyWeek(store, view.id, parse(from), parse(to)).then(onClose)}>
+    <Button
+      variant="primary"
+      size="xl"
+      disabled={from === to || copying}
+      onClick={() => {
+        setCopying(true)
+        void copyWeek(store, view.id, parse(from), parse(to)).then(onClose)
+      }}
+    >
       {t('builder.copyWeek.action')}
     </Button>
   )
@@ -893,7 +919,13 @@ export function DayEditorPage() {
           <SheetAction
             label={t('builder.day.copy')}
             detail={t('builder.day.copyText')}
-            onClick={() => void copyDay(store, day.id, t('builder.copyName', { name: dayName })).then((copyId) => navigate(paths.day(view.id, copyId), { replace: true }))}
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void copyDay(store, day.id, t('builder.copyName', { name: dayName }))
+                .then((copyId) => navigate(paths.day(view.id, copyId), { replace: true }))
+                .finally(() => setBusy(false))
+            }}
           />
           <SheetAction label={t('builder.day.up')} disabled={index === 0} onClick={() => void moveDay(store, day.id, -1).then(close)} />
           <SheetAction label={t('builder.day.down')} disabled={index === view.days.length - 1} onClick={() => void moveDay(store, day.id, 1).then(close)} />

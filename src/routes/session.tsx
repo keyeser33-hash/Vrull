@@ -1208,7 +1208,7 @@ function SetView({
           </p>
         ) : null}
         {onSkipSegment ? (
-          <Button variant="ghost" disabled={busy} onClick={onSkipSegment}>
+          <Button variant="ghost" disabled={busy} onClick={() => ready() && onSkipSegment()}>
             {t('session.skipSegment')}
           </Button>
         ) : null}

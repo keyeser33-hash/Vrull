@@ -158,7 +158,7 @@ describe('"Përshtate për sot" (V181)', () => {
     await user.click(await screen.findByRole('button', { name: 'Përshtate për sot' }))
     const sheet = await screen.findByRole('dialog', { name: 'Përshtate për sot' })
     await user.click(within(await within(sheet).findByRole('group', { name: 'Diçka të dhemb' })).getByRole('button', { name: 'Supi' }))
-    const summary = within(sheet).getByRole('button', { name: /të ndërruara|i ndërruar|me më pak sete|Sot jo:/ })
+    const summary = within(sheet).getByRole('button', { name: /Të ndërruara|I ndërruar|[Mm]e më pak sete|Sot jo:/ })
     expect(summary).toHaveClass('min-h-touch')
     await user.click(summary)
     expect(scrolled.mock.contexts.at(-1)).toBe(within(sheet).getByRole('region', { name: 'Çfarë ndryshon' }))

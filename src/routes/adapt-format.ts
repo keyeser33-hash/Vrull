@@ -26,8 +26,8 @@ export function splitChanges(source: { slots: { slotId: string; done: number }[]
 const SUMMARY_NAMES_MAX = 44
 
 /**
- * Ndryshimet me pak fjalë, pranë butonit (V217): "2 të ndërruara · Sot jo: Front Squat, Leg Extension". Kur emrat
- * nuk nxënë, sa ushtrime; null kur asgjë nuk ndryshon.
+ * Ndryshimet me emra, pranë butonit (V217): "Të ndërruara: Squat, Walking Lunge · Sot jo: Front Squat". Kur emrat
+ * e një lloji nuk nxënë, sa ushtrime; null kur asgjë nuk ndryshon.
  */
 export function adaptSummary(
   { t }: Pick<I18n, 't'>,
@@ -36,13 +36,22 @@ export function adaptSummary(
   name: (slot: AdaptedSlot) => string,
 ): string | null {
   const { changed, dropped, stopped } = splitChanges(source, result)
-  const swapped = changed.filter((slot) => slot.swap !== null).length
-  const fewer = changed.filter((slot) => slot.swap === null && slot.sets < slot.planSets).length + stopped.length
-  const names = dropped.map(name).join(', ')
+  const swapped = changed.filter((slot) => slot.swap !== null)
+  const fewer = [...changed.filter((slot) => slot.swap === null && slot.sets < slot.planSets), ...stopped]
+  // Emrat e planit për secilin lloj; null kur nuk nxënë.
+  const names = (slots: AdaptedSlot[]) => {
+    const text = slots.map(name).join(', ')
+    return text.length > SUMMARY_NAMES_MAX ? null : text
+  }
+  const part = (slots: AdaptedSlot[], named: (text: string) => string, counted: () => string) => {
+    if (!slots.length) return null
+    const text = names(slots)
+    return text === null ? counted() : named(text)
+  }
   const parts = [
-    swapped ? t('adapt.summary.swapped', { count: swapped }) : null,
-    fewer ? t('adapt.summary.fewer', { count: fewer }) : null,
-    dropped.length ? `${t('adapt.dropped')}: ${names.length > SUMMARY_NAMES_MAX ? t('adapt.exercises', { count: dropped.length }) : names}` : null,
+    part(swapped, (text) => t('adapt.summary.swappedNames', { count: swapped.length, names: text }), () => t('adapt.summary.swapped', { count: swapped.length })),
+    part(fewer, (text) => t('adapt.summary.fewerNames', { names: text }), () => t('adapt.summary.fewer', { count: fewer.length })),
+    part(dropped, (text) => `${t('adapt.dropped')}: ${text}`, () => `${t('adapt.dropped')}: ${t('adapt.exercises', { count: dropped.length })}`),
   ].filter(Boolean)
   return parts.length ? parts.join(' · ') : null
 }

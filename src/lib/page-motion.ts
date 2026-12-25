@@ -1,5 +1,6 @@
 import type { createBrowserRouter, NavigationType, RouterState, To } from 'react-router'
 import { activeTab, NAV_PLACES, type TabId } from '@/components/layout/nav-places'
+import { acceptTap } from '@/lib/double-tap'
 
 // Kalimet mes faqeve (vala 1 e animacioneve, 10.12.2026; DESIGN.md › Lëvizja). React Router i nis me
 // View Transitions (`viewTransition` te çdo navigim që ndryshon faqen); drejtimi vendoset te <html>
@@ -133,7 +134,8 @@ function keepTaps() {
             // Ikonat (SVG) nuk kanë `click()`: elementi HTML më i afërt që i mban.
             let target = document.elementFromPoint(up.clientX, up.clientY)
             while (target && !(target instanceof HTMLElement)) target = target.parentElement
-            if (!target) return
+            // E dyta e një prekjeje të dyfishtë s'kalon as nga kjo rrugë (klikimi me kod s'e sheh roja).
+            if (!target || !acceptTap(target, up.clientX, up.clientY, up.timeStamp)) return
             const field = target.closest(FIELD)
             if (field instanceof HTMLElement) field.focus()
             target.click()
