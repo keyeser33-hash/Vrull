@@ -93,9 +93,12 @@ export function forecastDates({ count, now, trainingDays, dayTypes, trainedToday
   return movedToday ? [new Date(now.getFullYear(), now.getMonth(), now.getDate()), ...upcoming].slice(0, count) : upcoming
 }
 
-/** Një stërvitje e datës së sotme e mbyllur: e radhës pritet ditën tjetër. Ajo e nisur dje dhe e mbyllur pas mesnate është e djeshme. */
+/**
+ * Sot u mbyll: një stërvitje e datës së sotme e bërë ose e kapërcyer (V210), dhe e radhës pritet ditën tjetër. Ajo e
+ * nisur dje dhe e mbyllur pas mesnate është e djeshme.
+ */
 export const trainedOn = (sessions: readonly LocalRow[], today: string) =>
-  sessions.some((session) => session.status === 'completed' && String(session.date ?? '').slice(0, 10) === today)
+  sessions.some((session) => (session.status === 'completed' || session.status === 'skipped') && String(session.date ?? '').slice(0, 10) === today)
 
 export async function activeProgramHome(store: LocalStore, now: Date): Promise<ActiveProgramHome | null> {
   const view = await programView(store)

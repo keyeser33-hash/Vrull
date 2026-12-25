@@ -1,4 +1,4 @@
-import { advance, blockWeekLabel, planSession, restart } from './engine'
+import { advance, advanceOpen, blockWeekLabel, planSession, restart } from './engine'
 import type { Pointer, Program, SlotOverride } from './types'
 
 // Një program i vogël: dy blloqe (1 dhe 4 javë), dy ditë, dy slote në ditën e parë.
@@ -214,6 +214,14 @@ describe('radha e stërvitjeve', () => {
     expect(advance(p, at('b1', 4, 'd2'))).toEqual({ ...at('b1', 4, 'd2'), completed: true })
     const done = { ...at('b1', 4, 'd2'), completed: true }
     expect(advance(p, done)).toEqual(done)
+  })
+
+  it('pas një kthimi (V210) kalon mbi stërvitjet e mbyllura; pa asnjë të mbetur, programi përfundon', () => {
+    const closed = new Set(['b1|2|d2', 'b1|3|d1'])
+    const isClosed = (pointer: { blockId: string; week: number; dayId: string }) => closed.has(`${pointer.blockId}|${pointer.week}|${pointer.dayId}`)
+    expect(advanceOpen(p, at('b1', 2, 'd1'), isClosed)).toEqual(at('b1', 3, 'd2'))
+    expect(advanceOpen(p, at('b1', 1, 'd2'), () => false)).toEqual(at('b1', 2, 'd1'))
+    expect(advanceOpen(p, at('b1', 1, 'd2'), () => true)).toMatchObject({ completed: true })
   })
 
   it('një program i përfunduar mbetet i tillë deri në rinisje, edhe pasi editori shton javë', () => {

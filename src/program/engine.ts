@@ -106,6 +106,16 @@ export function advance(program: Program, pointer: Pointer): Pointer {
   return { ...pointer, completed: true }
 }
 
+/**
+ * Treguesi pas mbylljes kur disa stërvitje përpara janë mbyllur tashmë (V210): e para pas asaj që nuk është as e bërë,
+ * as e kapërcyer (`isClosed`), që një stërvitje e kthyer të mos i përsërisë ato pas saj. Pa asnjë të mbetur: "Përfunduar".
+ */
+export function advanceOpen(program: Program, pointer: Pointer, isClosed: (at: Pointer) => boolean): Pointer {
+  let next = advance(program, pointer)
+  while (!next.completed && isClosed(next)) next = advance(program, next)
+  return next
+}
+
 /** Rinisja e programit nga një bllok (Shortcut to Size: nga Faza 1), si xhiro e re. */
 export function restart(program: Program, pointer: Pointer, blockId: string): Pointer {
   const [firstDay] = [...program.days].sort(byPosition)

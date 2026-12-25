@@ -10,8 +10,11 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type ProgrammeBlock, type ProgrammeDay, type ActiveProgramHome, activeProgramHome } from '@/data/programme'
 import { readSchedule, trainingTimeOn, type ScheduleSettings } from '@/data/schedule-settings'
-import { programView } from '@/data/training'
+import { pastSession } from '@/data/history'
+import { programView, restoreSkipped, workoutRecord } from '@/data/training'
 import { supersetPlaces } from '@/program/supersets'
+import { setsDetail } from './session-format'
+import { atNoon } from './week-format'
 import { clock } from './training-format'
 import type { DayStatus } from '@/program/overview'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -312,6 +315,11 @@ export function WorkoutPage() {
     return { home, schedule }
   }, [])
   const starter = useStartWorkout()
+  // E bëra dhe e kapërcyera (V210): seanca e vet, jo plani i sotëm.
+  const record = useLocalQuery(async () => {
+    const found = await workoutRecord(store, { blockId, week: Number(week), dayId })
+    return { found, past: found?.status === 'completed' ? await pastSession(store, found.sessionId) : null }
+  }, [blockId, week, dayId])
   if (view === undefined) return <h1 className="sr-only">{t('term.workout')}</h1>
   const entry = view?.overview.weeks.find((candidate) => candidate.blockId === blockId && candidate.week === Number(week))
   const day = entry?.days.find((candidate) => candidate.dayId === dayId)
@@ -328,14 +336,31 @@ export function WorkoutPage() {
   const turn = upcoming ? <WorkoutTurn dayStatus={day.status} home={home ?? null} schedule={upcoming.schedule} starter={starter} /> : null
   const places = supersetPlaces(plan.slots, (slot) => slot.slotId)
   const blockWeeks = view.overview.weeks.filter((candidate) => candidate.blockId === blockId).length
+  const header = (
+    <BackHeader
+      title={t('programme.workout', { number: day.dayNumber })}
+      subtitle={dotted([weekLabel(t, { blockName: entry.blockName, blockWeeks, week: entry.week }), programDayName(t, day.name)])}
+      back={t('programme.backToProgramme')}
+      fallback="/programi"
+    />
+  )
+  if (day.status === 'done') {
+    return (
+      <div className="flex flex-col gap-3">
+        {header}
+        {record?.past ? <DoneWorkout session={record.past} /> : null}
+      </div>
+    )
+  }
+  const skipped = day.status === 'skipped' ? record : null
   return (
     <div className="flex flex-col gap-3">
-      <BackHeader
-        title={t('programme.workout', { number: day.dayNumber })}
-        subtitle={dotted([weekLabel(t, { blockName: entry.blockName, blockWeeks, week: entry.week }), programDayName(t, day.name)])}
-        back={t('programme.backToProgramme')}
-        fallback="/programi"
-      />
+      {header}
+      {day.status === 'skipped' ? (
+        <p className="type-body-strong">
+          {skipped?.found?.status === 'skipped' ? t('programme.skippedOn', { date: fmt.date(atNoon(skipped.found.date)) }) : t('programme.daySkipped')}
+        </p>
+      ) : null}
       <ol className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
         {plan.slots.map((slot, index) => {
           const exercise = view.exercises[slot.exerciseId]
@@ -367,7 +392,62 @@ export function WorkoutPage() {
         })}
       </ol>
       {turn}
+      {skipped?.found?.status === 'skipped' ? <RestoreTurn sessionId={skipped.found.sessionId} canRestore={skipped.found.canRestore} /> : null}
     </div>
+  )
+}
+
+/** Stërvitja e bërë (V210): data, ushtrimet që u bënë vërtet me setet e tyre, dhe seanca te historiku. */
+function DoneWorkout({ session }: { session: NonNullable<Awaited<ReturnType<typeof pastSession>>> }) {
+  const i18n = useI18n()
+  const { t, fmt } = i18n
+  return (
+    <>
+      <p className="type-body-strong">{t('programme.doneOn', { date: fmt.date(atNoon(session.date)) })}</p>
+      {session.exercises.length > 0 ? (
+        <ol className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
+          {session.exercises.map((exercise, index) => (
+            <li key={exercise.exerciseId} className="flex min-h-row items-center gap-3 border-b border-border py-2 tabular-nums last:border-b-0">
+              <span className="w-5 type-caption text-muted-foreground">{index + 1}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="type-body-strong">{exercise.name}</span>
+                <span className="type-caption text-muted-foreground">{setsDetail(exercise.sets, i18n)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="type-body text-muted-foreground">{t('programme.doneNoSets')}</p>
+      )}
+      <Link to={`/progresi/historiku/${session.id}`} className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
+        {t('programme.openSession')}
+        <Icon name="hap" size={20} />
+      </Link>
+    </>
+  )
+}
+
+/** "Ktheje te radha" (V210): te çdo stërvitje e kapërcyer e xhiros së tanishme; kur nuk mundet, me arsyen. */
+function RestoreTurn({ sessionId, canRestore }: { sessionId: string; canRestore: boolean }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <WorkoutFooter>
+      <p className="type-caption text-muted-foreground">{t(canRestore ? 'programme.restoreText' : 'programme.restoreBlocked')}</p>
+      <Button
+        variant="secondary"
+        ground="page"
+        size="lg"
+        className="w-full"
+        disabled={busy || !canRestore}
+        onClick={() => {
+          setBusy(true)
+          void restoreSkipped(store, sessionId).finally(() => setBusy(false))
+        }}
+      >
+        {t('programme.restore')}
+      </Button>
+    </WorkoutFooter>
   )
 }
 

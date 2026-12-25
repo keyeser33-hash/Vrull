@@ -593,21 +593,59 @@ describe('Sot', () => {
     expect(emberButtons().map((button) => button.textContent)).toEqual(['Start your first workout'])
   })
 
-  it('"Kapërce këtë stërvitje" pyet në fletë dhe e çon treguesin te stërvitja tjetër', async () => {
+  it('"Kapërce këtë stërvitje": fleta ka dy zgjedhje me nga një fjali; pas kapërcimit "u kapërcye" me "Ktheje", pa prush (V210)', async () => {
     const user = userEvent.setup()
-    await boardWeek()
+    const { store, train } = await boardWeek()
+    // Java 1, e diel: "Stërvitja 1" u bë; të hënën pritet "Stërvitja 2".
+    await train(at(8, 11, 17, 15), [{ weightKg: 62.5, reps: 12 }])
+    data.clock = at(9, 11)
     await renderToday()
     await user.click(await screen.findByRole('button', { name: 'Kapërce këtë stërvitje' }))
     const dialog = screen.getByRole('dialog', { name: 'Kapërce këtë stërvitje' })
-    expect(dialog).toHaveAccessibleDescription('Kalon te stërvitja tjetër pa e bërë këtë. Stërvitja shënohet si e kapërcyer.')
+    expect(within(dialog).getByRole('button', { name: 'Shtyje për nesër' })).toHaveAccessibleDescription('Mbetet stërvitja e radhës. E bën nesër, e martë, 10 nëntor, dhe sot bëhet ditë pushimi.')
+    expect(within(dialog).getByRole('button', { name: 'Kapërce' })).toHaveAccessibleDescription('Kalon te stërvitja tjetër. Këtë e kthen me "Ktheje", sot nga ky ekran ose më vonë nga Programi.')
     await user.click(within(dialog).getByRole('button', { name: 'Anulo' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Gjoks, triceps, pulpa' })).toBeInTheDocument()
+    const { todayView } = await import('@/data/today')
+    const before = await todayView(store)
 
     await user.click(screen.getByRole('button', { name: 'Kapërce këtë stërvitje' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kapërce' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Shpinë, biceps, bark' })).toBeInTheDocument()
+    const card = await screen.findByRole('region', { name: 'Stërvitja 2 u kapërcye' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(card).toHaveTextContent('Nesër · e martë, 10 nëntor · Stërvitja 3')
+    expect(emberButtons()).toEqual([])
+    expect(screen.queryByRole('button', { name: /Fillo stërvitjen/ })).not.toBeInTheDocument()
+    expect(banner()).toHaveTextContent('Faza 1 · Java 2')
+    // Lloji i ditës, orët e vakteve dhe objektivat mbeten siç ishin.
+    const after = await todayView(store)
+    expect({ trainingDay: after.trainingDay, meals: after.meals, food: after.food }).toEqual({ trainingDay: before.trainingDay, meals: before.meals, food: before.food })
+    act(() => language.set('en'))
+    expect(screen.getByRole('region', { name: 'Workout 2 skipped' })).toHaveTextContent('Undo')
+    act(() => language.set('sq'))
+
+    await user.click(within(card).getByRole('button', { name: 'Ktheje' }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Shpinë, biceps, bark' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fillo stërvitjen' })).toBeEnabled()
+  })
+
+  it('"u kapërcye" vlen deri në mesnatë; "Shtyje për nesër" nga fleta e lë stërvitjen të radhës (V210)', async () => {
+    const user = userEvent.setup()
+    const { store, train } = await boardWeek()
+    const { skipWorkout } = await import('@/data/training')
+    await train(at(8, 11, 17, 15), [{ weightKg: 62.5, reps: 12 }])
+    data.clock = at(9, 11, 23, 50)
+    await skipWorkout(store)
+    data.clock = at(10, 11, 0, 10)
+    await renderToday()
+    expect(await screen.findByRole('region', { name: 'Stërvitja e sotme' })).toBeInTheDocument()
+    expect(screen.queryByText(/u kapërcye/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Kapërce këtë stërvitje' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Shtyje për nesër' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Fillo stërvitjen/ })).not.toBeInTheDocument())
+    const { trainingSnapshot } = await import('@/data/training')
+    expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(3)
   })
 
   it('programi i përfunduar: rinis nga Faza 1 ose zgjidh një program tjetër', async () => {

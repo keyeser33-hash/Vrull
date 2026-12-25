@@ -88,8 +88,12 @@ export const sq = {
 
   // Kapërce (SPEC §4: vetëm me dorë).
   'today.skip': 'Kapërce këtë stërvitje',
-  'today.skipText': 'Kalon te stërvitja tjetër pa e bërë këtë. Stërvitja shënohet si e kapërcyer.',
+  'today.skipText': 'Kalon te stërvitja tjetër. Këtë e kthen me "Ktheje", sot nga ky ekran ose më vonë nga Programi.',
   'today.skipConfirm': 'Kapërce',
+  'today.skip.postpone': 'Shtyje për nesër',
+  'today.skip.postponeText': 'Mbetet stërvitja e radhës. E bën nesër, {date}, dhe sot bëhet ditë pushimi.',
+  'today.skippedTitle': 'Stërvitja {day} u kapërcye',
+  'today.undoSkip': 'Ktheje',
 
   // Programi i përfunduar dhe pa program.
   'today.completedTitle': 'Programi u përfundua',
@@ -221,8 +225,12 @@ export const en: TranslationOf<typeof sq> = {
   'today.food.spokenNoTarget': 'Food: {kcal} kcal, protein {protein} grams',
 
   'today.skip': 'Skip this workout',
-  'today.skipText': 'You move on to the next workout without doing this one. It is marked as skipped.',
+  'today.skipText': 'You move on to the next workout. You can bring this one back with “Undo”, here today or later from Programme.',
   'today.skipConfirm': 'Skip',
+  'today.skip.postpone': 'Move to tomorrow',
+  'today.skip.postponeText': 'It stays your next workout. You do it tomorrow, {date}, and today becomes a rest day.',
+  'today.skippedTitle': 'Workout {day} skipped',
+  'today.undoSkip': 'Undo',
 
   'today.completedTitle': 'Programme complete',
   'today.completedText': 'Restart from {block}: suggested weights come from your new 1RMs.',

@@ -62,7 +62,7 @@ export function setValue(set: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds' | 
 export const editable = (set: Pick<SetRecord, 'reps'>) => set.reps !== null
 
 /** Setet e një ushtrimi te lista: "62,5 kg · 12, 10, 9, 9 + 3"; me pesha të ndryshme "12 × 11, 14 × 9". */
-export function setsDetail(sets: SetRecord[], texts: Texts): string {
+export function setsDetail(sets: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds' | 'segments'>[], texts: Texts): string {
   const { fmt } = texts
   if (sets.every((set) => set.seconds !== null && set.reps === null)) return sets.map((set) => fmt.unit(set.seconds!, 's')).join(', ')
   const weights = new Set(sets.map((set) => set.weightKg ?? 0))

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MUSCLE_ROLE } from '@/components/body/roles'
@@ -13,6 +13,8 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { isTrainingMode, type TodayView, todayView } from '@/data/today'
 import { weekGoalsView } from '@/data/weekly-goals'
 import { mondayOf } from '@/progress/weekly-goals'
+import { postponeWorkout } from '@/data/day-choice'
+import { decisionDate } from '@/data/lighter-day'
 import { setLighterFirstSession } from '@/data/welcome-back'
 import { FirstWeekCard, useWelcomeStarts } from './today-first-week'
 import { DayLine } from './day-line'
@@ -22,7 +24,7 @@ import { useStrengths, useSuggestionPending } from './readiness-suggestion-state
 import { strengthLine } from './readiness-suggestion-text'
 import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
-import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
+import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { restartBlock } from '@/program/engine'
@@ -54,7 +56,7 @@ import { untilText } from './until-text'
 // ose "Mirë se u ktheve" pas 7 ditësh pa seancë, ose në ditë pushimi stërvitja e radhës si rresht; java me tri pika nën
 // datë; kutia e AI-së poshtë. "Fillo stërvitjen" është i vetmi veprim në prush dhe duhet të dukej pa lëvizur faqen në
 // 390 × 844. "Kapërce këtë stërvitje" si lidhje e qetë poshtë kartës. Gjendjet e mëparshme mbeten: seanca e hapur,
-// pas mbylljes, programi i përfunduar, pa program.
+// pas mbylljes, pas kapërcimit (V210: "u kapërcye" me "Ktheje" dhe stërvitja e radhës, pa prush), programi i përfunduar, pa program.
 
 const BodyModel = lazy(() => import('@/components/body/body-model'))
 
@@ -129,7 +131,9 @@ export function TodayPage() {
       {view.mode === 'none' ? (
         <NoProgramme />
       ) : view.mode === 'completed' ? (
-        <ProgrammeCompleted snapshot={view.snapshot!} />
+        <ProgrammeCompleted snapshot={view.snapshot!} skipped={view.skipped} />
+      ) : view.mode === 'skipped' ? (
+        <SkippedCard view={view} />
       ) : back ? (
         <WelcomeBackCard view={view} />
       ) : upcoming && view.mode !== 'session' && !view.postponed ? (
@@ -160,7 +164,8 @@ function TodayHeader({ view }: { view: TodayView }) {
   const { t, fmt } = useI18n()
   const { snapshot } = view
   const date = capitalize(fmt.date(view.now))
-  const plan = snapshot && !snapshot.completed ? snapshot.plan : null
+  // Pas kapërcimit kreu mban javën e sotme, jo atë të stërvitjes që vjen (V210).
+  const plan = view.skipped?.plan ?? (snapshot && !snapshot.completed ? snapshot.plan : null)
   // Pas mesnate kaloritë janë ende të djeshmet (V46, V207): kreu e thotë.
   const food = view.date === localDate(view.now) ? null : t(`today.lateFood.${atNoon(view.date).getDay() || 7}` as 'today.lateFood.1')
   const line = [date, plan ? programWeekLabel(t, plan) : null, food].filter(Boolean).join(' · ')
@@ -207,7 +212,7 @@ function TodayWorkout({ view }: { view: TodayView }) {
       {view.mode === 'session' ? null : (
         <div className="-my-2 -ml-2 flex flex-wrap items-center gap-x-3">
           <AdaptWorkout starter={starter} />
-          <SkipWorkout />
+          <SkipWorkout view={view} />
         </div>
       )}
       {starter.sheet}
@@ -383,6 +388,9 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
 // Drejtimi A (05.12.2026): stërvitja si kartë, jo si rresht pa sfond, që të duket si gjëja kryesore e ditës.
 const ROW_CLASS = cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-xl p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')
 
+// Brenda kartës së kapërcimit (V210): pjesë e saj, jo kartë më vete.
+const EMBEDDED_ROW_CLASS = 'flex min-h-row items-center gap-3 border-t border-border pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
+
 function WorkoutRowBody({ caption, title, detail, done }: { caption: string; title: string; detail: string; done?: boolean }) {
   return (
     <>
@@ -395,6 +403,47 @@ function WorkoutRowBody({ caption, title, detail, done }: { caption: string; tit
       {done ? <Icon name="zgjedhur" size={20} className="shrink-0 text-muted-foreground" /> : null}
       <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
     </>
+  )
+}
+
+/** "Ktheje" (V210): e bën stërvitjen e kapërcyer sërish të radhës; dy prekje nuk bëjnë dy kthime. */
+function RestoreButton({ sessionId }: { sessionId: string }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      variant="secondary"
+      size="lg"
+      className="w-full"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        void restoreSkipped(store, sessionId).finally(() => setBusy(false))
+      }}
+    >
+      {t('today.undoSkip')}
+    </Button>
+  )
+}
+
+/**
+ * Pas kapërcimit, deri në fund të ditës (V210): karta kryesore thotë çfarë u kapërcye, me "Ktheje", dhe poshtë
+ * stërvitjen e radhës me datën e saj. Pa prush: sot nuk ka veprim kryesor për stërvitjen.
+ */
+function SkippedCard({ view }: { view: TodayView }) {
+  const { t } = useI18n()
+  const { sessionId, plan } = view.skipped!
+  return (
+    <section id="sot-workout" aria-labelledby="today-skipped" className={cn(surfaceClass, 'flex shrink-0 scroll-mt-4 flex-col gap-3 rounded-xl p-4')}>
+      <div className="flex flex-col gap-1">
+        <h2 id="today-skipped" className="type-display-s">
+          {t('today.skippedTitle', { day: plan.dayNumber })}
+        </h2>
+        <p className="type-caption text-muted-foreground">{programDayName(t, plan.dayName)}</p>
+      </div>
+      <RestoreButton sessionId={sessionId} />
+      <NextWorkoutRow view={view} embedded />
+    </section>
   )
 }
 
@@ -422,7 +471,7 @@ function DoneTodayRow({ view }: { view: TodayView }) {
  * Ditë pushimi ose stërvitja e sotme u bë (bordet "Sot · Pushim", "Sot · Diela"): stërvitja e radhës si rresht me datën,
  * emrin dhe ushtrimet; prekja hap fletën e ditës së saj (vetëm për t'u parë).
  */
-function NextWorkoutRow({ view }: { view: TodayView }) {
+function NextWorkoutRow({ view, embedded = false }: { view: TodayView; embedded?: boolean }) {
   const { t, fmt } = useI18n()
   const [, setParams] = useSearchParams()
   const { workout, snapshot, nextDate } = view
@@ -430,13 +479,15 @@ function NextWorkoutRow({ view }: { view: TodayView }) {
   const plan = snapshot.plan
   const tomorrow = nextDate === shiftDate(localDate(view.now), 1)
   const sameWeek = !nextDate || mondayOf(nextDate) === mondayOf(localDate(view.now))
+  // Pas kapërcimit (V210) java e programit mund të ndryshojë brenda së njëjtës javë kalendarike.
+  const otherWeek = view.skipped !== null && (view.skipped.plan.week !== plan.week || view.skipped.plan.blockName !== plan.blockName)
   // Java e re e programit nis me stërvitjen e radhës (bordi "Sot · e diel"): peshat e saj që presin vendimin
   // dalin në rresht; brenda të njëjtës javë rreshti mbetet si te "Sot · Pushim".
   const pending = sameWeek ? 0 : view.pendingWeights
   const line = [
     nextDate ? (tomorrow ? t('today.when.tomorrow') : null) : null,
     nextDate ? fmt.date(atNoon(nextDate)) : null,
-    sameWeek ? null : t('plan.week', { week: plan.week }),
+    sameWeek && !otherWeek ? null : otherWeek ? programWeekLabel(t, plan) : t('plan.week', { week: plan.week }),
     t('today.workoutTitle', { day: plan.dayNumber }),
   ]
     .filter(Boolean)
@@ -452,7 +503,7 @@ function NextWorkoutRow({ view }: { view: TodayView }) {
       }
     />
   )
-  const className = ROW_CLASS
+  const className = embedded ? EMBEDDED_ROW_CLASS : ROW_CLASS
   // Peshat e reja pret vendimin (bordi "Sot · e diel"): i gjithë rreshti hap peshat e javës.
   if (pending > 0) {
     return (
@@ -510,52 +561,68 @@ function WorkoutModel({ primary, focus }: { primary: string[]; focus: string[] }
   )
 }
 
-/** "Kapërce këtë stërvitje" (SPEC §4): lidhje e qetë poshtë kartës, vetëm me dorë, pas konfirmimit në fletë. */
-function SkipWorkout() {
-  const { t } = useI18n()
+/**
+ * "Kapërce këtë stërvitje" (SPEC §4): lidhje e qetë poshtë kartës, vetëm me dorë. Fleta ka dy zgjedhje me nga një fjali
+ * (V210): "Shtyje për nesër" (vetëm në ditë stërvitjeje, para setit të parë) dhe "Kapërce".
+ */
+function SkipWorkout({ view }: { view: TodayView }) {
+  const { t, fmt } = useI18n()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const open = params.get('veprim') === 'kaperce'
   const close = () => navigate(-1)
+  // Me seancë të hapur lidhja s'del fare; e shtyra nuk shtyhet dy herë (karta e saj s'e ka lidhjen).
+  const canPostpone = view.mode === 'train' && !view.postponed
+  const run = (work: () => Promise<unknown>) => {
+    setBusy(true)
+    void work()
+      .then(close)
+      .finally(() => setBusy(false))
+  }
   return (
     <>
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setParams({ veprim: 'kaperce' })}
-          className={QUIET_LINK}
-        >
-          {t('today.skip')}
-        </button>
-        {open ? (
-          <Sheet title={t('today.skip')} description={t('today.skipText')} onClose={close}>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" size="lg" onClick={close}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
+      <button type="button" aria-haspopup="dialog" onClick={() => setParams({ veprim: 'kaperce' })} className={QUIET_LINK}>
+        {t('today.skip')}
+      </button>
+      {open ? (
+        <Sheet title={t('today.skip')} onClose={close}>
+          <div className="flex flex-col gap-4">
+            {canPostpone ? (
+              <SkipChoice
+                label={t('today.skip.postpone')}
+                text={t('today.skip.postponeText', { date: fmt.date(atNoon(shiftDate(view.date, 1))) })}
                 disabled={busy}
-                onClick={() => {
-                  setBusy(true)
-                  void skipWorkout(store)
-                    .then(close)
-                    .finally(() => setBusy(false))
-                }}
-              >
-                {t('today.skipConfirm')}
-              </Button>
-            </div>
-          </Sheet>
-        ) : null}
+                onClick={() => run(async () => postponeWorkout(store, await decisionDate(store)))}
+              />
+            ) : null}
+            <SkipChoice label={t('today.skipConfirm')} text={t('today.skipText')} disabled={busy} onClick={() => run(() => skipWorkout(store))} />
+            <Button variant="ghost" size="lg" className="w-full" onClick={close}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </Sheet>
+      ) : null}
     </>
   )
 }
 
+function SkipChoice({ label, text, disabled, onClick }: { label: string; text: string; disabled: boolean; onClick: () => void }) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Button variant="outline" size="lg" className="w-full" disabled={disabled} aria-describedby={id} onClick={onClick}>
+        {label}
+      </Button>
+      <p id={id} className="type-caption text-muted-foreground">
+        {text}
+      </p>
+    </div>
+  )
+}
+
 /** Pas stërvitjes së fundit (SPEC §4, V185): rezultati i programit, rinisja nga Faza 1, ose një program tjetër. */
-function ProgrammeCompleted({ snapshot }: { snapshot: TrainingSnapshot }) {
+function ProgrammeCompleted({ snapshot, skipped }: { snapshot: TrainingSnapshot; skipped: TodayView['skipped'] }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const restartFrom = restartBlock(snapshot.blocks)
@@ -567,6 +634,13 @@ function ProgrammeCompleted({ snapshot }: { snapshot: TrainingSnapshot }) {
         {t('today.completedTitle')}
       </h2>
       <p className="type-body-l text-foreground">{t('today.completedText', { block })}</p>
+      {/* Kapërcimi që e mbylli programin kthehet edhe këtu (V210). */}
+      {skipped ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <p className="type-body-strong">{t('today.skippedTitle', { day: skipped.plan.dayNumber })}</p>
+          <RestoreButton sessionId={skipped.sessionId} />
+        </div>
+      ) : null}
       {/* Fillimisht çfarë ndryshoi (V185), pastaj çfarë vjen. */}
       <Link to="/programi/rezultati" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'w-full')}>
         {t('stage.result')}
