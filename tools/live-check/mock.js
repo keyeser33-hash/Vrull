@@ -46,6 +46,7 @@
     var path = url.pathname
     var data = parse(body)
     if (paused) return json(540, { message: 'Project paused' })
+    if (path === '/auth/v1/health') return json(200, { name: 'GoTrue' })
     if (path.indexOf('/auth/v1/token') === 0) return json(200, session())
     if (path.indexOf('/auth/v1/user') === 0) return json(200, session().user)
     if (path.indexOf('/auth/v1/logout') === 0) return json(204, null)

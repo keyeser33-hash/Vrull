@@ -672,6 +672,9 @@ function fakeResponse(request) {
   const url = new URL(request.url)
   const body = parseBody(request)
   if (serverPaused && url.hostname === SUPABASE) return [540, { message: 'Project paused' }]
+  // App-i e pyet para fotos kur sinkronizimi i fundit nuk mori përgjigje (V180): kërkesat e para mund të dështojnë para se
+  // të lidhet prova, dhe serveri i vërtetë pastaj përgjigjet këtu me 200.
+  if (url.pathname === '/auth/v1/health') return [200, { name: 'GoTrue', version: 'prove', description: 'prove' }]
   if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
     return body?.refresh_token === 'prove' ? [200, fakeSession()] : [400, { code: 'refresh_token_not_found', error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }]
   }
@@ -927,7 +930,15 @@ const waitForHeading = (page, text, timeout) => waitFor(async () => (await headi
 // Hapësirat që nuk thyhen (fmt.unit: "85 cm") krahasohen si hapësira të zakonshme.
 const PAGE_TEXT = `(document.body.innerText + '\\n' + document.body.textContent).replace(/[\\u00A0\\u202F]/g, ' ')`
 const hasText = (page, text) => page.evaluate(`${PAGE_TEXT}.includes(${JSON.stringify(text)})`)
-const waitForText = (page, text, timeout) => waitFor(() => hasText(page, text), `teksti "${text}"`, timeout)
+const waitForText = async (page, text, timeout) => {
+  try {
+    return await waitFor(() => hasText(page, text), `teksti "${text}"`, timeout)
+  } catch (error) {
+    // Ekrani në çast e thotë shkakun më mirë se teksti që mungoi (p.sh. "Serveri nuk përgjigjet tani").
+    const seen = await page.evaluate(`(document.querySelector('[role="dialog"]') ?? document.body).innerText.replace(/\\s+/g, ' ').slice(0, 400)`).catch(() => '?')
+    throw new Error(`${error.message}; ekrani: ${seen}`)
+  }
+}
 const waitForPath = async (page, path, timeout) => {
   let now = ''
   try {
