@@ -528,3 +528,38 @@ describe('orët e suplementeve jashtë vakteve (V198)', () => {
     expect([item.at.getDate(), hhmm(item.at)]).toEqual([8, '00:30'])
   })
 })
+
+describe('rikujtuesit që thonë atë që bëjnë (V209)', () => {
+  const smart = (overrides: Partial<NonNullable<ReminderInput['smart']>> = {}): NonNullable<ReminderInput['smart']> => ({ maxDaily: 5, logged: { meals: [], supplements: [], water: {} }, quiet: null, muted: {}, waterTargets: {}, plan: {}, ...overrides })
+  const rows = (items: ReturnType<typeof planReminders>, kind: string) => items.filter((item) => item.kind === kind).map((item) => `${hhmm(item.at)} ${item.title}`)
+
+  it('asnjë njoftim vakti nuk bie para zgjimit, me 30 min dhe me 1 orë; titulli mban orën e vaktit', () => {
+    for (const lead of [30, 60]) {
+      const items = planReminders(base({ smart: smart({ lead }) }), sq).filter((item) => item.kind === 'meal' || item.kind === 'supplements')
+      expect(items.every((item) => hhmm(item.at) >= '07:00')).toBe(true)
+      expect(`${hhmm(items[0].at)} ${items[0].title}`).toBe('07:00 Mëngjesi 1 në 07:00')
+    }
+  })
+
+  it('stërvitja herët: njoftimi i dytë vjen në zgjim me minutat që mbeten, dhe hiqet kur stërvitja s\'i le asnjë', () => {
+    const monday = (trainingTime: string) => planReminders(base({ from: new Date('2026-12-07T05:00:00'), trainingTime, smart: smart({ lead: 30 }) }), sq)
+    expect(rows(monday('07:15'), 'training')).toContain('07:00 Stërvitja pas 15 min')
+    expect(rows(monday('06:30'), 'training').filter((line) => line.includes('pas'))).toEqual([])
+  })
+
+  it('"në mbrëmje": uji me çdo vakt vjen si "kur jam prapa"; pa "në mbrëmje" mbetet brenda vakteve', () => {
+    const waterTargets = { '2026-12-09': 2800 }
+    const evening = planReminders(base({ smart: smart({ water: 'meals', waterTargets, closeDay: { only: true } }) }), sq)
+    expect(evening.filter((item) => item.kind === 'meal')).toEqual([])
+    expect(rows(evening, 'water')).toEqual(['15:00 Uji: 0,0 nga 2,8 L'])
+    expect(rows(planReminders(base({ smart: smart({ water: 'meals', waterTargets, closeDay: { only: false } }) }), sq), 'water')).toEqual([])
+  })
+
+  it('"çdo 2 orë": asnjë total i vjetër, as te njoftimi, as pas "Piva një gotë"; edhe në anglisht', () => {
+    const input = base({ smart: smart({ water: 'hours', waterTargets: { '2026-12-09': 2800 } }) })
+    const water = planReminders(input, sq).filter((item) => item.kind === 'water')
+    expect(water[0]).toMatchObject({ title: 'Koha për ujë', body: 'Një gotë tani?', done: { drank: { title: 'U shtua një gotë', body: 'Objektivi i ditës: 2,8 L' } } })
+    expect(new Set(water.map((item) => item.title)).size).toBe(1)
+    expect(planReminders(input, en).find((item) => item.kind === 'water')).toMatchObject({ title: 'Time for water', done: { drank: { body: 'Today’s target: 2.8 L' } } })
+  })
+})

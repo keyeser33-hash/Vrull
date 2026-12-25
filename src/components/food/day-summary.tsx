@@ -9,10 +9,14 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { foodStreak } from '@/data/food-streak'
 import type { NutritionDay } from '@/data/nutrition'
 import { setDayType } from '@/data/nutrition'
-import { addWater, undoWater, waterDay } from '@/data/water'
+import { waterDay } from '@/data/water'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { litres } from '@/components/water/litres'
+import { useAddWater } from '@/components/water/use-add-water'
+import { WATER_SHEET, WaterSheets } from '@/components/water/water-sheets'
 import { kcalText } from '@/routes/nutrition-format'
+import { useOpenSheet } from '@/routes/sheet-params'
 import { GLASS_ML } from '@/nutrition/water'
 import type { ShowToast } from './meal-sheet'
 
@@ -72,8 +76,6 @@ function shift(date: string, days: number) {
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
-
-const litres = (fmt: { number: (value: number, options?: { minDigits?: number; maxDigits?: number }) => string }, ml: number) => fmt.number(ml / 1000, { minDigits: 1, maxDigits: 2 })
 
 /**
  * Proteina e ditës (unaza) me vargun e ditëve të shënuara (V72); pranë saj kaloritë, karbohidratet dhe yndyrat me
@@ -191,35 +193,51 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
   )
 }
 
-/** Uji i ditës: prekja shton 250 ml (si te Sot) dhe njoftimi jep "Zhbëj". */
+/**
+ * Uji i ditës (V203), dy butona pranë njëri-tjetrit: majtas fleta e ujit (gotat e ditës dhe sasitë e tjera), djathtas
+ * "+250" me një prekje, me njoftimin e "Zhbëj". Pllaka është gjysma e rreshtit: ikona rri te rreshti i titullit, që
+ * "3,25 L" dhe "+250" të hyjnë të dyja.
+ */
 function WaterTile({ date, onToast }: { date: string; onToast: ShowToast }) {
   const { t, fmt } = useI18n()
   const water = useLocalQuery(() => waterDay(store, date), [date])
+  const open = useOpenSheet()
+  const addGlass = useAddWater(date)
+  const add = async (ml: number) => {
+    const added = await addGlass(ml)
+    onToast(added.text, added.undo)
+  }
   if (!water) return <div aria-hidden className="min-h-14 rounded-lg bg-surface" />
   const total = litres(fmt, water.totalMl)
   const target = water.targetMl === null ? null : litres(fmt, water.targetMl)
   return (
-    <button
-      type="button"
-      aria-label={target === null ? t('foodday.water.labelNoTarget', { total, ml: GLASS_ML }) : t('foodday.water.label', { total, target, ml: GLASS_ML })}
-      onClick={async () => {
-        const id = await addWater(store, date)
-        onToast(t('today.water.added', { total: litres(fmt, water.totalMl + GLASS_ML) }), () => undoWater(store, id))
-      }}
-      className={cn(surfaceClass, 'flex min-h-14 items-center gap-2.5 rounded-lg py-2 pr-2 pl-3 text-left')}
-    >
-      <Icon name="gota" size={20} className="shrink-0 text-muted-foreground" />
-      {/* Si pllaka "Plotëso makrot": titulli lart dhe sasia poshtë, që "3,25 L" të mos fshihet pas "+250". */}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm leading-5 font-semibold">{t('today.water.title')}</span>
-        <span className="text-[13px] leading-[1.35] whitespace-nowrap text-muted-foreground tabular-nums">
-          <span className="font-semibold text-foreground">{total}</span> {target === null ? t('today.water.ofNoTarget') : t('today.water.of', { target })}
-        </span>
-        {water.targetMl ? <ProgressTrack ratio={water.totalMl / water.targetMl} ground="card" className="mt-1" /> : null}
-      </span>
-      <span aria-hidden className="flex h-8 shrink-0 items-center rounded-[10px] bg-surface-2 px-2 text-[13px] leading-none font-bold">
-        {t('foodday.water.add', { ml: GLASS_ML })}
-      </span>
-    </button>
+    <>
+      <div className={cn(surfaceClass, 'flex min-h-14 items-stretch gap-1 rounded-lg pr-1.5')}>
+        <button
+          type="button"
+          aria-label={target === null ? t('foodday.water.openNoTarget', { total }) : t('foodday.water.open', { total, target })}
+          onClick={() => open(WATER_SHEET)}
+          className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-l-lg py-2 pl-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+        >
+          <span className="flex items-center gap-1.5 text-sm leading-5 font-semibold">
+            <Icon name="gota" size={16} className="shrink-0 text-muted-foreground" />
+            {t('today.water.title')}
+          </span>
+          <span className="text-[13px] leading-[1.35] whitespace-nowrap text-muted-foreground tabular-nums">
+            <span className="font-semibold text-foreground">{total}</span> {target === null ? t('today.water.ofNoTarget') : t('today.water.of', { target })}
+          </span>
+          {water.targetMl ? <ProgressTrack ratio={water.totalMl / water.targetMl} ground="card" className="mt-1" /> : null}
+        </button>
+        <button
+          type="button"
+          aria-label={t('foodday.water.addLabel', { ml: GLASS_ML })}
+          onClick={() => void add(GLASS_ML)}
+          className="flex h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center self-center rounded-[10px] bg-surface-2 px-1.5 text-[13px] leading-none font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        >
+          {t('foodday.water.add', { ml: GLASS_ML })}
+        </button>
+      </div>
+      <WaterSheets date={date} onAdd={add} />
+    </>
   )
 }

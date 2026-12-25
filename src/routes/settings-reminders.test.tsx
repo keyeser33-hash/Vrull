@@ -87,6 +87,21 @@ describe('Rikujtuesit', () => {
     expect(screen.getByRole('switch', { name: /Mbyll ditën: 21:30, vetëm kur ka vakte pa shënuar/ })).toBeInTheDocument()
   })
 
+  it('"në mbrëmje" (V209): vaktet, "Sa më parë" dhe uji thonë çfarë vjen; edhe në anglisht', async () => {
+    const { saveFoodLogging } = await import('@/data/schedule-settings')
+    const { setReminderLead, setWaterMode } = await import('@/data/reminders')
+    await setReminderLead(data.store, 30)
+    await setWaterMode(data.store, 'meals')
+    await saveFoodLogging(data.store, 'evening')
+    await renderReminders()
+    expect(await screen.findByRole('switch', { name: /Vaktet.*Ushqimin e shënon në mbrëmje: i mbledh "Mbyll ditën" në 21:30/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Sa më parë, 30 min/ })).toHaveTextContent('Për suplementet dhe për njoftimin e dytë të stërvitjes.')
+    expect(screen.getByRole('button', { name: /^Uji vjen, Me çdo vakt/ })).toHaveTextContent('Ushqimin e shënon në mbrëmje: uji vjen kur je prapa ritmit')
+    act(() => language.set('en'))
+    expect(await screen.findByRole('button', { name: /^Water comes, With every meal/ })).toHaveTextContent('You log food in the evening: water comes when you are behind')
+    await saveFoodLogging(data.store, 'day')
+  })
+
   it('orët e qeta (V37): intervali ruhet dhe hiqet; teksti i rikujtuesve të zgjuar', async () => {
     const user = userEvent.setup()
     await renderReminders()
