@@ -5,6 +5,7 @@ import { TimeStepper } from '@/components/forms/time-stepper'
 import { ValueStepper } from '@/components/forms/value-stepper'
 import { Group, LinkRow, Row, rowClass, SwitchRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
+import { PageGate, useGatedQuery, useGatePart, useSettledQuery } from '@/components/layout/page-gate'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -16,7 +17,6 @@ import {
   updatesSupported,
   useAppUpdate,
   useAuth,
-  useLocalQuery,
   usePendingChanges,
   useSyncStatus,
 } from '@/data/app-data'
@@ -62,8 +62,9 @@ const REMINDER_ORDER: (keyof ReminderToggles)[] = ['training', 'meals', 'supplem
 export function SettingsPage() {
   const { t, fmt, lang } = useI18n()
   const session = useAuth()
-  const profile = useLocalQuery(() => readProfile(store), [])
-  const reminders = useLocalQuery(() => reminderSettings(store), [])
+  const [profileRead, remindersRead] = [useSettledQuery(() => readProfile(store), []), useSettledQuery(() => reminderSettings(store), [])]
+  const profile = profileRead.value
+  const reminders = remindersRead.value
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [theme] = useState(readTheme)
@@ -81,83 +82,85 @@ export function SettingsPage() {
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('settings.title')} back={t('common.back')} />
 
-      <ProfileCard />
+      <PageGate className="flex flex-col gap-3.5" skeleton={<div aria-hidden className="h-80 rounded-lg bg-surface" />}>
+        <GatePart settled={profileRead.settled && remindersRead.settled} />
 
-      {profile ? (
-        <Group title={t('settings.profile')}>
-          <Row
-            label={t('settings.weightToday')}
-            value={profile.weightKg === null ? t('settings.noWeight') : formatWeight(fmt, profile.weightKg, unit, { minDigits: 1, maxDigits: 1 })}
-            onClick={() => open('pesha')}
-          />
-          <SexRow onOpen={() => open('gjinia')} />
-          <Row label={t('settings.trainingDays')} value={days} onClick={() => open('dite')} />
-          <Row
-            label={t('settings.schedule')}
-            detail={t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}
-            ariaLabel={`${t('settings.schedule')}, ${t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}`}
-            onClick={() => open('oraret')}
-          />
+        <ProfileCard />
+
+        {profile ? (
+          <Group title={t('settings.profile')}>
+            <Row
+              label={t('settings.weightToday')}
+              value={profile.weightKg === null ? t('settings.noWeight') : formatWeight(fmt, profile.weightKg, unit, { minDigits: 1, maxDigits: 1 })}
+              onClick={() => open('pesha')}
+            />
+            <SexRow onOpen={() => open('gjinia')} />
+            <Row label={t('settings.trainingDays')} value={days} onClick={() => open('dite')} />
+            <Row
+              label={t('settings.schedule')}
+              detail={t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}
+              ariaLabel={`${t('settings.schedule')}, ${t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}`}
+              onClick={() => open('oraret')}
+            />
+          </Group>
+        ) : null}
+
+        <TrainingGroup onOpen={open} />
+
+        <CycleRow />
+
+        <Group title={t('health.group')}>
+          <HealthConnectRow />
+          <WeatherRow />
+          <WatchRow />
+          <MusicRow />
         </Group>
-      ) : (
-        <div aria-hidden className="h-52 rounded-lg bg-surface" />
-      )}
 
-      <TrainingGroup onOpen={open} />
-
-      <CycleRow />
-
-      <Group title={t('health.group')}>
-        <HealthConnectRow />
-        <WeatherRow />
-        <WatchRow />
-        <MusicRow />
-      </Group>
-
-      <Group title={t('settings.appearance')}>
-        <LinkRow to="/cilesimet/pamja" label={t('settings.theme')} value={t(`settings.theme.${theme}`)} ariaLabel={`${t('settings.theme')}, ${t(`settings.theme.${theme}`)}`} />
-        <LinkRow
-          to="/cilesimet/pamja"
-          label={t('settings.background')}
-          value={t(`settings.background.${background}`)}
-          ariaLabel={`${t('settings.background')}, ${t(`settings.background.${background}`)}`}
-        />
-        <LinkRow to="/cilesimet/pamja" label={t('units.weight')} value={unit} ariaLabel={`${t('units.weight')}, ${unit}`} />
-        <LinkRow to="/cilesimet/pamja" label={t('settings.language')} value={LANGUAGE_NAMES[lang]} ariaLabel={`${t('settings.language')}, ${LANGUAGE_NAMES[lang]}`} />
-      </Group>
-
-      <LearnGroup />
-
-      <Group title={t('settings.notifications')}>
-        <LinkRow to="/cilesimet/rikujtuesit" label={t('settings.reminders')} detail={reminders ? remindersDetail : undefined} />
-        <TimerRow />
-      </Group>
-
-      <AiUsageGroup />
-
-      {session.admin ? (
-        <Group title={t('admin.group')}>
-          <LinkRow to="/cilesimet/admin" label={t('admin.row')} value={t('admin.rowDetail')} ariaLabel={`${t('admin.row')}, ${t('admin.rowDetail')}`} />
-          <LinkRow to="/cilesimet/admin/ushqimet" label={t('adminFoods.row')} detail={t('adminFoods.rowDetail')} ariaLabel={`${t('adminFoods.row')}, ${t('adminFoods.rowDetail')}`} />
+        <Group title={t('settings.appearance')}>
+          <LinkRow to="/cilesimet/pamja" label={t('settings.theme')} value={t(`settings.theme.${theme}`)} ariaLabel={`${t('settings.theme')}, ${t(`settings.theme.${theme}`)}`} />
+          <LinkRow
+            to="/cilesimet/pamja"
+            label={t('settings.background')}
+            value={t(`settings.background.${background}`)}
+            ariaLabel={`${t('settings.background')}, ${t(`settings.background.${background}`)}`}
+          />
+          <LinkRow to="/cilesimet/pamja" label={t('units.weight')} value={unit} ariaLabel={`${t('units.weight')}, ${unit}`} />
+          <LinkRow to="/cilesimet/pamja" label={t('settings.language')} value={LANGUAGE_NAMES[lang]} ariaLabel={`${t('settings.language')}, ${LANGUAGE_NAMES[lang]}`} />
         </Group>
-      ) : null}
 
-      <SyncGroup onSignIn={() => open('hyr')} />
+        <LearnGroup />
 
-      <Group title={t('settings.accountGroup')}>
-        <LinkRow to="/cilesimet/llogaria" label={t('account.title')} />
-        <LinkRow to="/cilesimet/ndihme" label={t('help.title')} />
-        <LinkRow to="/cilesimet/privatesia" label={t('privacy.title')} />
-      </Group>
+        <Group title={t('settings.notifications')}>
+          <LinkRow to="/cilesimet/rikujtuesit" label={t('settings.reminders')} detail={reminders ? remindersDetail : undefined} />
+          <TimerRow />
+        </Group>
 
-      <VersionGroup onOpenUpdate={() => open('perditesimi')} onOpenSources={() => open('burimet')} />
+        <AiUsageGroup />
 
-      <div className="flex flex-col gap-2 pt-1">
-        <Button variant="outline" size="lg" className="w-full" onClick={() => open('dil')}>
-          {t('settings.signOut')}
-        </Button>
-        <p className="text-center type-caption text-muted-foreground">{t('settings.signOutNote')}</p>
-      </div>
+        {session.admin ? (
+          <Group title={t('admin.group')}>
+            <LinkRow to="/cilesimet/admin" label={t('admin.row')} value={t('admin.rowDetail')} ariaLabel={`${t('admin.row')}, ${t('admin.rowDetail')}`} />
+            <LinkRow to="/cilesimet/admin/ushqimet" label={t('adminFoods.row')} detail={t('adminFoods.rowDetail')} ariaLabel={`${t('adminFoods.row')}, ${t('adminFoods.rowDetail')}`} />
+          </Group>
+        ) : null}
+
+        <SyncGroup onSignIn={() => open('hyr')} />
+
+        <Group title={t('settings.accountGroup')}>
+          <LinkRow to="/cilesimet/llogaria" label={t('account.title')} />
+          <LinkRow to="/cilesimet/ndihme" label={t('help.title')} />
+          <LinkRow to="/cilesimet/privatesia" label={t('privacy.title')} />
+        </Group>
+
+        <VersionGroup onOpenUpdate={() => open('perditesimi')} onOpenSources={() => open('burimet')} />
+
+        <div className="flex flex-col gap-2 pt-1">
+          <Button variant="outline" size="lg" className="w-full" onClick={() => open('dil')}>
+            {t('settings.signOut')}
+          </Button>
+          <p className="text-center type-caption text-muted-foreground">{t('settings.signOutNote')}</p>
+        </div>
+      </PageGate>
 
       {isTrainingEditor(editor) ? <TrainingSheet editor={editor} onClose={close} /> : null}
       {editor === 'dil' ? <SignOutSheet onClose={close} /> : null}
@@ -169,6 +172,12 @@ export function SettingsPage() {
   )
 }
 
+/** Leximet e vetë faqes, si pjesë e `PageGate`. */
+function GatePart({ settled }: { settled: boolean }) {
+  useGatePart(settled)
+  return null
+}
+
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
 
 /**
@@ -177,7 +186,7 @@ const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.s
  */
 function LearnGroup() {
   const { t } = useI18n()
-  const saved = useLocalQuery(() => factsEnabled(store), [])
+  const saved = useGatedQuery(() => factsEnabled(store), [])
   const [chosen, setChosen] = useState<boolean | null>(null)
   if (saved === undefined) return null
   return (
@@ -198,7 +207,8 @@ function LearnGroup() {
 /** Vetëm në telefon: përjashtimi nga optimizimi i baterisë, kur timer-i vonon me ekran të kyçur. */
 function TimerRow() {
   const { t } = useI18n()
-  const [unrestricted, setUnrestricted] = useState<boolean | null>(null)
+  // undefined sa kohë pyetet telefoni; null në shfletues ose pa përgjigje.
+  const [unrestricted, setUnrestricted] = useState<boolean | null | undefined>(undefined)
   useEffect(() => {
     const check = () => void batteryUnrestricted().then(setUnrestricted)
     check()
@@ -206,7 +216,8 @@ function TimerRow() {
     document.addEventListener('visibilitychange', check)
     return () => document.removeEventListener('visibilitychange', check)
   }, [])
-  if (unrestricted === null) return null
+  useGatePart(unrestricted !== undefined)
+  if (unrestricted === null || unrestricted === undefined) return null
   return (
     <Row
       label={t('settings.restTimer')}

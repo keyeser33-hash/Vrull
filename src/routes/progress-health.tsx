@@ -1,6 +1,7 @@
+import { useGatePart, useGatedQuery } from '@/components/layout/page-gate'
 import { Group } from '@/components/layout/list-group'
 import { ListRow } from '@/components/ui/list-row'
-import { store, useLocalQuery } from '@/data/app-data'
+import { store } from '@/data/app-data'
 import { readProfile } from '@/data/profile'
 import { sleepText } from '@/health/format'
 import { useHealthDays } from '@/health/store'
@@ -16,8 +17,9 @@ export function HealthSection() {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const days = useHealthDays()
-  const profile = useLocalQuery(() => readProfile(store), [])
+  const profile = useGatedQuery(() => readProfile(store), [])
   const [now] = useState(() => new Date())
+  useGatePart(days !== undefined)
   if (!days || !profile) return null
   const today = foodDate(now, profile.wakeTime)
   const steps = stepsAverage(days, today)

@@ -1,3 +1,4 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { useId, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Group, LinkRow, Row, SwitchRow } from '@/components/layout/list-group'
@@ -238,7 +239,7 @@ function ClearSheet({ onClose }: { onClose: () => void }) {
 /** Rreshti "Cikli" te Cilësimet: del kur gjinia është "Grua" ose kur cikli është i ndezur (V124). */
 export function CycleRow() {
   const { t } = useI18n()
-  const state = useLocalQuery(async () => ({ on: await cycleTracking(store), female: (await settingsRow(store))?.sex === 'female' }), [])
+  const state = useGatedQuery(async () => ({ on: await cycleTracking(store), female: (await settingsRow(store))?.sex === 'female' }), [])
   if (!state || !(state.on || state.female)) return null
   const value = t(state.on ? 'cycle.on' : 'cycle.off')
   return (

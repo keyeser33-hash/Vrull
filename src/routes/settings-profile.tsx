@@ -1,3 +1,4 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Group, rowClass } from '@/components/layout/list-group'
@@ -117,7 +118,7 @@ export function ProfilePage() {
 export function ProfileCard() {
   const { t } = useI18n()
   const session = useAuth()
-  const profile = useLocalQuery(() => readProfile(store), [])
+  const profile = useGatedQuery(() => readProfile(store), [])
   const phoneAvatar = useAvatar()
   const name = profile?.name ?? null
   const avatar = profile ? profile.avatar : phoneAvatar

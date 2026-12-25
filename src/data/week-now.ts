@@ -30,16 +30,13 @@ export interface WeekNow {
 export async function weekNow(store: LocalStore): Promise<WeekNow> {
   const goals = await weekGoalsView(store)
   const now = store.now()
-  let proteinDays: number | null = null
-  if (goals.food) {
-    proteinDays = 0
-    for (let offset = 0; offset < 7; offset++) {
-      const date = shiftDate(goals.monday, offset)
-      if (date > goals.foodToday) break
-      const day = await nutritionDay(store, date, now)
-      if (day.targets && day.targets.proteinG > 0 && day.totals.proteinG >= day.targets.proteinG * PROTEIN_SHARE - 1e-9) proteinDays += 1
-    }
-  }
+  // Ditët lexohen bashkë (V200): një nga një, karta vinte e fundit te Progresi.
+  const dates = Array.from({ length: 7 }, (_, offset) => shiftDate(goals.monday, offset)).filter((date) => date <= goals.foodToday)
+  const proteinDays = goals.food
+    ? (await Promise.all(dates.map((date) => nutritionDay(store, date, now)))).filter(
+        (day) => day.targets && day.targets.proteinG > 0 && day.totals.proteinG >= day.targets.proteinG * PROTEIN_SHARE - 1e-9,
+      ).length
+    : null
   const cardio = await cardioWeek(store, goals.monday)
   const short = (goal: { counted: number; goal: number; met: boolean } | null) => (goal && !goal.met ? Math.max(0, goal.goal - goal.counted) : 0)
   return {
