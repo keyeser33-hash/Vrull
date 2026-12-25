@@ -70,7 +70,7 @@ describe('pesha e nisjes (V212)', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('pa histori: pesha nga trupi te numri, me burimin; pesha e javës mbetet null për Sot dhe Programin', async () => {
+  it('pa histori: pesha nga trupi te numri, me burimin; pesha e javës mbetet null', async () => {
     const at = await firstWorkout()
     const row = (await weights(at)).get(at.first.slotId)!
     expect(at.name(at.first.exerciseId)).toBe('Bench Press')
@@ -102,6 +102,15 @@ describe('pesha e nisjes (V212)', () => {
     await renderApp()
     expect(await screen.findByText(/^Zgjidh peshën ku mbyll/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ruaj setin' })).toBeDisabled()
+  })
+
+  it('pasi zgjodhe peshën te seti 1, seti 2 nuk thotë më "Zgjidh peshën"', async () => {
+    const at = await firstWorkout(null)
+    const { saveSet } = await import('@/data/training')
+    await saveSet(data.store, { sessionId: at.sessionId, slot: at.first, setNumber: 1, weightKg: 40, reps: 13 })
+    await renderApp()
+    expect(await screen.findByRole('group', { name: /^Seti 2: 40 kg/ })).toBeInTheDocument()
+    expect(screen.queryByText(/^Zgjidh peshën ku mbyll/)).not.toBeInTheDocument()
   })
 
   it('nga forca te ushtrimi tjetër për të njëjtin muskul; "një dumbbell" në kartë dhe te tastiera', async () => {

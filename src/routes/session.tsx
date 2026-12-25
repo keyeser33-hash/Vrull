@@ -738,7 +738,8 @@ function ActiveSession({
       pending={weights === undefined && !lastSaved}
       step={step}
       previous={previous}
-      basis={week?.proposal.basis ?? null}
+      // "Zgjidh peshën" vlen deri te seti i parë: pas tij pesha e zgjedhur është te numri.
+      basis={lastSaved && week?.proposal.basis?.kind === 'choose' ? null : (week?.proposal.basis ?? null)}
       start={start}
       adjusted={adjusted}
       weekKg={week?.weekKg ?? null}
