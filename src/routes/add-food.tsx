@@ -87,6 +87,7 @@ async function externalItem(food: ExternalFood): Promise<BasketItem | null> {
 const amountOf = (item: BasketItem) => item.grams ?? item.servings ?? 0
 const sameFood = (foodId: string) => (item: BasketItem) => item.foodId === foodId
 const none = () => false
+const savedKey = (source: string, sourceId: string | null) => `${source}:${sourceId}`
 
 /** Një vakt tjetër te adresa është hapje e re (shkurtorja "Shto ushqim" mbi një faqe që mbeti e hapur, V193); shporta ruhet në telefon. */
 export function AddFoodPage() {
@@ -139,11 +140,21 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
   const trimmed = query.trim()
   const searching = trimmed.length > 0
   const local = useLocalQuery(() => searchFoods(store, query, (food) => foodName(t, food)), [query, lang])
+  // Ushqimet që u ruajtën nga një rresht i këtij kërkimi (Lista, grupi, të paketuarat): derisa të ndryshojë teksti,
+  // rreshti mbetet ku preket dhe kopja s'del te "Të tuat", që "+" të mos ikë nga gishti.
+  const [held, setHeld] = useState<{ query: string; keys: string[] }>({ query: '', keys: [] })
+  const mine = useMemo(() => local?.filter((food) => held.query !== query || !held.keys.includes(savedKey(food.source, food.sourceId))), [local, held, query])
+  /** Para ruajtjes: ushqimi që është tashmë te "Të tuat" mbetet aty. */
+  const hold = (source: string, sourceId: string) => {
+    const key = savedKey(source, sourceId)
+    if (local?.some((food) => savedKey(food.source, food.sourceId) === key)) return
+    setHeld((current) => ({ query, keys: [...(current.query === query ? current.keys : []), key] }))
+  }
   const group = useLocalQuery(() => searchProducts(store, query), [query])
   const catalog = useCatalog()
-  const ownCatalogIds = useMemo(() => coveredCatalogIds(local ?? []), [local])
+  const ownCatalogIds = useMemo(() => coveredCatalogIds(mine ?? []), [mine])
   // Produktet e grupit që i ke tashmë te të tuat (i njëjti barkod) nuk dalin dy herë.
-  const ownCodes = useMemo(() => new Set((local ?? []).map((food) => (food.sourceId ?? '').replace(/^label:/, ''))), [local])
+  const ownCodes = useMemo(() => new Set((mine ?? []).map((food) => (food.sourceId ?? '').replace(/^label:/, ''))), [mine])
   const groupShown = useMemo(() => (group ?? []).filter((product) => !ownCodes.has(product.barcode)), [group, ownCodes])
   // I njëjti ushqim nuk del dy herë (V204): as me ID-në e Listës, as me emrin dhe vlerat e një rreshti të planit.
   const listed = useMemo(() => {
@@ -297,7 +308,10 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
         basket={basket}
         match={(item) => item.source === food.source && item.sourceId === food.sourceId}
         unit={grams}
-        resolve={() => externalItem(food)}
+        resolve={() => {
+          hold(food.source, food.sourceId)
+          return externalItem(food)
+        }}
         onOpen={(id) => open('sasia', { ushqimi: id })}
       />
     )
@@ -326,6 +340,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
         match={(item) => item.source === 'catalog' && item.sourceId === food.id}
         unit={portion.grams}
         resolve={async () => {
+          hold('catalog', food.id)
           const saved = await foodById(store, await saveCatalogFood(store, food, lang))
           return saved ? basketItemFromFood(saved) : null
         }}
@@ -349,6 +364,8 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
         match={(item) => item.sourceId === (product.source === 'open_food_facts' ? product.barcode : `label:${product.barcode}`)}
         unit={grams}
         resolve={async () => {
+          if (product.source === 'open_food_facts') hold('off', product.barcode)
+          else hold('custom', `label:${product.barcode}`)
           const saved = await foodById(store, await saveProductFood(store, product))
           return saved ? basketItemFromFood(saved) : null
         }}
@@ -389,7 +406,10 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
             enterKeyHint="search"
             placeholder={t('foodsearch.field')}
             value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            onChange={(event) => {
+              setQuery(event.currentTarget.value)
+              setHeld({ query: '', keys: [] })
+            }}
             className="h-11 min-w-0 flex-1 appearance-none bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none"
           />
           {query ? (
@@ -398,6 +418,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
               aria-label={t('foodsearch.clear')}
               onClick={() => {
                 setQuery('')
+                setHeld({ query: '', keys: [] })
                 field.current?.focus()
               }}
               className="flex size-11 shrink-0 items-center justify-center text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
@@ -428,8 +449,8 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
       {searching ? (
         <div className="flex flex-col gap-3.5">
           {ownFound.length > 0 ? <PickSection title={t('ownmeal.title')}>{ownFound.map(ownRow)}</PickSection> : null}
-          {local === undefined ? null : local.length > 0 ? (
-            <PickSection title={t('foodsearch.mine')}>{local.map(foodRow)}</PickSection>
+          {mine === undefined ? null : mine.length > 0 ? (
+            <PickSection title={t('foodsearch.mine')}>{mine.map(foodRow)}</PickSection>
           ) : (
             <p className="type-caption text-muted-foreground">{t('foodsearch.noMine', { query: trimmed })}</p>
           )}

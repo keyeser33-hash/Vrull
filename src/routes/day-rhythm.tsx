@@ -189,6 +189,8 @@ export function DayRhythm({ view }: { view: TodayView }) {
     <section aria-label={t('sot.rhythm.label', { wake: rhythm.wakeTime, sleep: rhythm.sleepTime })} className="flex flex-col gap-1.5">
       <div
         ref={area}
+        // Pika hapet te `pointerup`; klikimi që vjen pas tij mbahet mend nga roja e prekjes së dyfishtë.
+        data-tap
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={() => void up()}

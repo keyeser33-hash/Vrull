@@ -208,22 +208,14 @@ function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal:
             <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{names ? t('foodday.unloggedWith', { items: names }) : t('food.status.missed')}</span>
           </button>
           {meal.template.length > 0 ? (
-            // Drejtimi A (05.12.2026): vaktet e kaluara pa shënuar kanë një buton të qetë (i mbushur, pa shkronja të mëdha),
-            // që prushi i vaktit të radhës të mbetet i vetmi veprim i fortë i ditës.
-            <Button
-              variant="secondary"
-              ground="page"
-              className="px-3 font-text text-sm font-semibold tracking-normal normal-case"
-              aria-label={t('foodday.asPlanFor', { meal: name })}
-              onClick={() => {
-                void (async () => {
-                  const { kcal, undo } = await logWithUndo(store, day.date, meal.meal, () => logTemplateMeal(store, day.date, meal.meal))
-                  onToast(t('foodday.added', { meal: name, kcal: Math.round(kcal) }), undo)
-                })()
+            <AsPlanButton
+              name={name}
+              log={async () => {
+                const { kcal, undo } = await logWithUndo(store, day.date, meal.meal, () => logTemplateMeal(store, day.date, meal.meal))
+                onToast(t('foodday.added', { meal: name, kcal: Math.round(kcal) }), undo)
+                return kcal
               }}
-            >
-              {t('food.quick.plan')}
-            </Button>
+            />
           ) : null}
         </span>
       </Row>
@@ -236,6 +228,36 @@ function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal:
         {names ? <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{names}</span> : null}
       </button>
     </Row>
+  )
+}
+
+/**
+ * "Si në plan" i një vakti të kaluar pa shënuar. Drejtimi A (05.12.2026): buton i qetë (i mbushur, pa shkronja të mëdha),
+ * që prushi i vaktit të radhës të mbetet i vetmi veprim i fortë i ditës. Mbetet i ndalur derisa rreshti të ndërrohet, që
+ * prekja e dytë të mos e shënojë vaktin dy herë; hapet përsëri vetëm kur s'u shkrua gjë.
+ */
+function AsPlanButton({ name, log }: { name: string; log: () => Promise<number> }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      variant="secondary"
+      ground="page"
+      className="px-3 font-text text-sm font-semibold tracking-normal normal-case"
+      aria-label={t('foodday.asPlanFor', { meal: name })}
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        void log().then(
+          (kcal) => {
+            if (kcal === 0) setBusy(false)
+          },
+          () => setBusy(false),
+        )
+      }}
+    >
+      {t('food.quick.plan')}
+    </Button>
   )
 }
 

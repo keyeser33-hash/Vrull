@@ -102,6 +102,29 @@ describe('mbulesat me `onClick`', () => {
     await tap(screen.getByRole('button', { name: 'Poshtë' }), 1300)
     expect(below).not.toHaveBeenCalled()
   })
+
+  it('story me pyetje të hapur: prekja pranë opsionit nuk mbahet mend, opsioni e merr prekjen e shpejtë', async () => {
+    const answer = vi.fn()
+    const pages = [
+      {
+        key: 'q',
+        label: 'Pyetja',
+        open: true,
+        children: (
+          <>
+            <p>Si ndihesh?</p>
+            <button type="button" onClick={answer}>
+              Mirë
+            </button>
+          </>
+        ),
+      },
+    ]
+    render(<StoryViewer title="Story" pages={pages} index={0} onIndex={() => {}} onClose={() => {}} />)
+    await tap(screen.getByText('Si ndihesh?'), 1000)
+    await tap(screen.getByRole('button', { name: 'Mirë' }), 1250)
+    expect(answer).toHaveBeenCalledOnce()
+  })
 })
 
 describe('kujtesa e rojës', () => {

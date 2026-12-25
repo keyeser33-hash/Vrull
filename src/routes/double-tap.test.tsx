@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalDatabase } from '@/data/db'
 import type { LocalStore } from '@/data/store'
@@ -313,6 +313,82 @@ describe('prekja e shpejtë me radhë te ekranet', () => {
     const [chip] = await screen.findAllByRole('button', { name: /: pa zgjedhur$/ })
     for (const at of [1000, 1120]) await tap(chip, at)
     expect(chip.getAttribute('aria-label')).toMatch(/: ndihmës/)
+  })
+  it('tri prekje te "+" i Listës së Vrullit janë tri porcione, dhe rreshti mbetet në vend', async () => {
+    const { createCustomFood } = await import('@/data/foods')
+    await createCustomFood(data.store, { name: 'Patate e nënës', kcal: 90, proteinG: 2, carbsG: 20, fatG: 0.1 })
+    await renderAt('/ushqimi/shto/lunch?q=patate')
+    const listed = () => screen.getByRole('region', { name: 'Lista e Vrullit' })
+    const second = await waitFor(() => within(listed()).getAllByRole('button', { name: /^Shto .* në shportë$/ })[1], { timeout: 8000 })
+    const food = second.getAttribute('aria-label')!.replace(/^Shto (.*) në shportë$/, '$1')
+    const rows = () => within(listed()).getAllByRole('listitem').length
+    const before = rows()
+    await tap(second, 1000)
+    for (const at of [1200, 1400]) {
+      await settle()
+      await tap(screen.getByRole('button', { name: `Një porcion më shumë: ${food}` }), at)
+    }
+    await settle()
+    expect(screen.getByRole('group', { name: `${food}: 3 në shportë` })).toBeInTheDocument()
+    expect(listed()).toContainElement(screen.getByRole('group', { name: `${food}: 3 në shportë` }))
+    expect(rows()).toBe(before)
+    expect(within(screen.getByRole('region', { name: 'Të tuat' })).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('tri prekje te e njëjta pikë nuk e regjistrojnë vaktin nga rripi që sapo doli', async () => {
+    const { createCustomFood } = await import('@/data/foods')
+    const { setFavorite } = await import('@/data/quick-food')
+    const yogurt = await createCustomFood(data.store, { name: 'Kos', kcal: 60, proteinG: 3.5, carbsG: 4.7, fatG: 3.3, servingG: 200, servingLabel: '1 gotë' })
+    await setFavorite(data.store, yogurt, 200)
+    const router = await renderAt('/ushqimi/shto/lunch')
+    await tap(await find('Shto Kos në shportë'), 1000)
+    const submit = await find(/^Shto te Dreka/)
+    for (const at of [1200, 1400]) await tap(submit, at)
+    await settle()
+    expect(router.state.location.pathname).toBe('/ushqimi/shto/lunch')
+    expect(await data.store.all('diary_entries')).toEqual([])
+    // Me qëllim, më vonë.
+    await tap(submit, 2200)
+    await waitFor(async () => expect(await data.store.all('diary_entries')).toHaveLength(1))
+  })
+
+  it('dy klikime radhazi te "Si në plan" i një vakti të kaluar e shënojnë një herë', async () => {
+    vi.setSystemTime(new Date(2026, 10, 8, 16, 30))
+    data.clock.date = new Date(2026, 10, 8, 16, 30)
+    await renderAt('/ushqimi')
+    const [button] = await screen.findAllByRole('button', { name: /^Si në plan: / }, { timeout: 8000 })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await settle()
+    await settle()
+    const rows = await data.store.all('diary_entries')
+    const keys = rows.map((row) => `${row.meal}|${row.food_id}|${row.grams}`)
+    expect(rows.length).toBeGreaterThan(0)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('prekja e dytë te pika e një vakti te Sot nuk e mbyll fletën që doli', async () => {
+    await import('./nutrition')
+    const router = await renderAt('/')
+    const area = await waitFor(
+      () => {
+        const element = document.querySelector('.touch-pan-y')
+        expect(element).not.toBeNull()
+        return element!
+      },
+      { timeout: 8000 },
+    )
+    const point = { clientX: 180, clientY: 730, pointerId: 1, pointerType: 'touch', button: 0 }
+    fireEvent.pointerDown(area, point)
+    fireEvent.pointerUp(area, point)
+    const click = createEvent.click(area, { ...point, detail: 1 })
+    Object.defineProperty(click, 'timeStamp', { value: 1000 })
+    await act(async () => void fireEvent(area, click))
+    await screen.findByRole('dialog', {}, { timeout: 8000 })
+    await tap(document.querySelector('.bg-scrim')!, 1150)
+    await settle()
+    expect(router.state.location.search).toMatch(/^\?vakti=/)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
 
