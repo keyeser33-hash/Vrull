@@ -58,7 +58,7 @@ export function ExerciseListSheet({
   busy: boolean
   onSelect: (slotId: string) => void
   onClose: () => void
-  onChange: () => void
+  onChange: (slotId: string) => void
   onLater: (slotId: string) => void
   onDrop: (slotId: string) => void
   onRestore: (slotId: string) => void
@@ -103,7 +103,7 @@ export function ExerciseListSheet({
             entry={entry}
             last={slotSets.at(-1) ?? null}
             onSelect={onClose}
-            onChange={onChange}
+            onChange={() => onChange(entry.slot.slotId)}
             onLater={() => onLater(entry.slot.slotId)}
             onDrop={() => onDrop(entry.slot.slotId)}
           />

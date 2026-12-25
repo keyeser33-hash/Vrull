@@ -27,6 +27,19 @@ vi.mock('@/data/app-data', async () => {
   }
 })
 
+// Leximi i peshave mbahet, që prova të shohë çastin mes ndërrimit dhe peshës së re (V197).
+const weightsGate = vi.hoisted(() => ({ wait: null as Promise<void> | null }))
+vi.mock('@/data/week-weights', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/data/week-weights')>()
+  return {
+    ...real,
+    workoutWeights: async (...args: Parameters<typeof real.workoutWeights>) => {
+      await weightsGate.wait
+      return real.workoutWeights(...args)
+    },
+  }
+})
+
 const fetchSpy = vi.spyOn(globalThis, 'fetch')
 
 async function reset() {
@@ -39,10 +52,31 @@ async function reset() {
   await startWorkout(data.store)
 }
 
-async function renderSession() {
+async function renderSession(path = '/seanca') {
   const { appRoutes } = await import('@/router')
-  render(<RouterProvider router={createMemoryRouter(appRoutes, { initialEntries: ['/seanca'] })} />)
+  render(<RouterProvider router={createMemoryRouter(appRoutes, { initialEntries: [path] })} />)
 }
+
+/** Ruan të gjitha setet e slotit të parë (60 kg × 8); me `technique`, seti i fundit pret segmentin. */
+async function finishFirstSlot(technique?: 'rest_pause') {
+  const { trainingSnapshot, saveSet } = await import('@/data/training')
+  const snapshot = (await trainingSnapshot(data.store))!
+  const slot = snapshot.plan.slots[0]
+  for (let setNumber = 1; setNumber <= slot.sets; setNumber++) {
+    await saveSet(data.store, { sessionId: snapshot.session!.id, slot, setNumber, weightKg: 60, reps: 8, technique: setNumber === slot.sets ? technique : undefined })
+  }
+  const nameOf = (index: number) => snapshot.exercises[snapshot.plan.slots[index].exerciseId].name
+  return { slot, first: nameOf(0), second: nameOf(1), exerciseId: slot.exerciseId }
+}
+
+const LIST = { list: /^Ushtrimet e seancës/, listTitle: 'Ushtrimet e sotme', change: 'Ndrysho ushtrimin' }
+const pickFirst = async (user: ReturnType<typeof userEvent.setup>, sheet: HTMLElement) => {
+  const region = within(sheet).getByRole('region', { name: 'Alternativa për të njëjtin muskul' })
+  const [choice] = await within(region).findAllByRole('button')
+  await user.click(choice)
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ndrysho ushtrimin' })).not.toBeInTheDocument())
+}
+const loggedExercises = async () => [...new Set((await data.db.set_logs.toArray()).map((row) => row.exercise_id))]
 
 /** Lista e ushtrimeve → "Ndrysho ushtrimin": fleta e ndërrimit. */
 async function openChange(user: ReturnType<typeof userEvent.setup>, texts: { list: RegExp; listTitle: string; change: string }) {
@@ -143,5 +177,67 @@ describe('"Vetëm sot" te seanca (V111)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Dumbbell Flye' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Just today')).not.toBeInTheDocument())
     expect(await programFirst()).toBe('Dumbbell Flye')
+  })
+})
+
+describe('"Ndrysho" te lista ndërron ushtrimin e rreshtit (V197)', () => {
+  beforeEach(reset)
+  afterEach(() => {
+    weightsGate.wait = null
+    language.set('sq')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('nga një ushtrim i bërë në ekran: ndërrohet ai i rreshtit, dhe setet e bëra mbajnë emrin e tyre', async () => {
+    const { first, second, exerciseId } = await finishFirstSlot()
+    const user = userEvent.setup()
+    await renderSession()
+    expect(await screen.findByRole('heading', { level: 1, name: second })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: LIST.list }))
+    await user.click(within(screen.getByRole('dialog', { name: LIST.listTitle })).getByText(first))
+    expect(await screen.findByRole('heading', { level: 1, name: first })).toBeInTheDocument()
+
+    const sheet = await openChange(user, LIST)
+    expect(sheet).toHaveTextContent(`Zëvendëson ${second} vetëm në këtë seancë.`)
+    await pickFirst(user, sheet)
+    await waitFor(() => expect(screen.getByText('Vetëm sot')).toBeInTheDocument())
+    expect(screen.queryByRole('heading', { level: 1, name: first })).not.toBeInTheDocument()
+    expect(await loggedExercises()).toEqual([exerciseId])
+  })
+
+  it('me segmentin e fundit në pritje: ndërrohet rreshti i listës, jo ushtrimi i segmentit', async () => {
+    const { first, second, exerciseId } = await finishFirstSlot('rest_pause')
+    const user = userEvent.setup()
+    await renderSession()
+    expect(await screen.findByRole('heading', { level: 1, name: first })).toBeInTheDocument()
+    const sheet = await openChange(user, LIST)
+    expect(sheet).toHaveTextContent(`Zëvendëson ${second} vetëm në këtë seancë.`)
+    await pickFirst(user, sheet)
+    expect(screen.getByRole('heading', { level: 1, name: first })).toBeInTheDocument()
+    expect(await loggedExercises()).toEqual([exerciseId])
+  })
+
+  it('një adresë me slotin e një ushtrimi të bërë nuk hap fletë', async () => {
+    const { slot, second } = await finishFirstSlot()
+    await renderSession(`/seanca?ndrysho=${slot.slotId}`)
+    expect(await screen.findByRole('heading', { level: 1, name: second })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('pas ndërrimit pesha e ushtrimit të mëparshëm nuk del për të riun, derisa të vijë e tija', async () => {
+    const { changeWeekWeight } = await import('@/data/week-weights')
+    const { trainingSnapshot } = await import('@/data/training')
+    const { plan } = (await trainingSnapshot(data.store))!
+    await changeWeekWeight(data.store, { blockId: plan.blockId, week: plan.week }, plan.slots[0].slotId, 60)
+    const user = userEvent.setup()
+    await renderSession()
+    expect(await screen.findByRole('group', { name: /^Seti 1: 60 kg/ })).toBeInTheDocument()
+    let release = () => {}
+    weightsGate.wait = new Promise<void>((resolve) => (release = resolve))
+    await pickFirst(user, await openChange(user, LIST))
+    expect(await screen.findByText('Vetëm sot')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /^Seti 1: 0 kg/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ruaj setin' })).toBeDisabled()
+    release()
   })
 })
