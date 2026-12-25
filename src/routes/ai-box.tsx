@@ -17,6 +17,7 @@ import {
   type LocalDraft,
   acceptExtra,
   boxContext,
+  boxedToast,
   chooseOption,
   draftRows,
   draftTotals,
@@ -36,7 +37,7 @@ import {
 } from '@/data/ai-box'
 import { AI_MONTHLY_LIMIT_EUR, aiMonth } from '@/data/ai-usage'
 import { boxRemote, store, useLocalQuery } from '@/data/app-data'
-import { type NutritionDay, nutritionDay } from '@/data/nutrition'
+import { currentFoodDate, type NutritionDay, nutritionDay } from '@/data/nutrition'
 import type { MonthSpend } from '@/data/pdf-import'
 import type { CoachAnswer, ParseRequest, ParseTurn } from '../../supabase/functions/log-parse/shared'
 import type { I18n } from '@/i18n'
@@ -49,7 +50,8 @@ import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
 import { useServerDown } from '@/data/server-state'
 import { ServerNote } from '@/components/layout/server-note'
-import { answerGrams } from '@/nutrition/free-text'
+import { answerGrams, waitsForServer } from '@/nutrition/free-text'
+import { addFoodPath, mealNow } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
 
 // Kutia e AI-së (V40, V2-E2-13; bordet V22-Kutia-*): shkrimi ose zëri i tastierës, pyetja kur mungon një
@@ -101,7 +103,7 @@ export function AiBoxPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const online = useOnline()
-  // Teksti nga fusha "Çfarë hëngre?" te Ushqimi (`state.text` pa foto) e mbush fushën; përndryshe teksti i ruajtur.
+  // Teksti nga fusha "Çfarë hëngre?" te Ushqimi (`state.text` pa foto) e mbush fushën, dhe me `state.send` lexohet menjëherë (V206).
   const [text, setText] = useState(() => {
     const state = location.state as { photo?: BoxPhoto; text?: string } | null
     return state?.text && !state.photo ? state.text : boxText.get()
@@ -109,19 +111,26 @@ export function AiBoxPage() {
   const [phase, setPhase] = useState<Phase>({ kind: 'compose', error: null })
   // Dita e Ushqimit nga e cila u shkrua teksti, kur nuk është sot (V167a); `state` fshihet më poshtë, ndaj lexohet një herë.
   const [askedDate] = useState(() => (location.state as { date?: string } | null)?.date)
+  // Faqja nga u hap kutia: atje shkon njoftimi me "Zhbëj".
+  const [from] = useState(() => (location.state as { from?: string } | null)?.from)
   const close = () => (location.key === 'default' ? navigate('/', { replace: true }) : navigate(-1))
 
-  // Foto e pjatës nga fleta e vaktit (V2-E2-16): dërgohet menjëherë, një herë, pa prekur tekstin e ruajtur.
-  const photoSent = useRef(false)
+  // Foto e pjatës nga fleta e vaktit (V2-E2-16): dërgohet menjëherë, një herë, pa prekur tekstin e ruajtur. Teksti me
+  // `send` njësoj (V206): `state` fshihet, që kthimi mbrapa të mos e dërgojë përsëri.
+  const sent = useRef(false)
   useEffect(() => {
-    const state = location.state as { photo?: BoxPhoto; text?: string; target?: PhotoTarget } | null
+    const state = location.state as { photo?: BoxPhoto; text?: string; send?: boolean; target?: PhotoTarget } | null
     if (state?.text && !state.photo) {
       boxText.set(state.text)
       navigate(location.pathname, { replace: true, state: null })
+      if (state.send && !sent.current) {
+        sent.current = true
+        void send(state.text.trim(), null)
+      }
       return
     }
-    if (!state?.photo || photoSent.current) return
-    photoSent.current = true
+    if (!state?.photo || sent.current) return
+    sent.current = true
     navigate(location.pathname, { replace: true, state: null })
     void send(state.text ?? '', null, { image: state.photo, target: state.target })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -204,10 +213,23 @@ export function AiBoxPage() {
   }
 
   async function logAll(draft: BoxDraft, source: Review['source']) {
-    await logBoxDraft(store, draft)
+    const { written } = await logBoxDraft(store, draft)
+    const boxed = await boxedToast(store, draft, written)
     // Çfarë telefoni nuk e kuptoi mbetet te kutia, që AI-ja ta lexojë kur të ketë rrjet.
     changeText(source === 'phone' ? notLogged(draft).parts.join(', ') : '')
-    close()
+    if (location.key === 'default') await navigate('/', { replace: true, state: boxed ? { boxed } : null })
+    else {
+      // Kthimi si "Mbyll", pastaj e njëjta faqe merr njoftimin te `state`, pa shtuar hyrje në histori.
+      await navigate(-1)
+      if (boxed && from) await navigate(from, { replace: true, state: { boxed } })
+    }
+  }
+
+  /** "Kërko te ushqimet" kur kutia nuk e lexoi: kërkimi i vaktit të radhës me të njëjtin tekst, te dita e hapur (V167a). */
+  async function searchFoods() {
+    const now = new Date()
+    const day = await nutritionDay(store, askedDate ?? (await currentFoodDate(store, now)), now)
+    void navigate(addFoodPath(mealNow(day) ?? 'lunch', day, { q: text.trim() }), { replace: true })
   }
 
   return (
@@ -237,13 +259,16 @@ export function AiBoxPage() {
           month={phase.kind === 'compose' ? phase.month : undefined}
           onChange={changeText}
           onSend={() => void send(text.trim(), null)}
+          onSearch={() => void searchFoods()}
         />
       )}
     </div>
   )
 }
 
-function errorText({ t, fmt }: I18n, error: Problem, month?: MonthSpend): string {
+function errorText({ t, fmt }: I18n, error: Problem, text: string, month?: MonthSpend): string {
+  // Një set ose pyetje pret serverin; një ushqim i palexuar merr këshillën e sasisë (V206).
+  if (error === 'offline' && waitsForServer(text)) return t(navigator.onLine ? 'box.error.serverWaits' : 'box.error.waits')
   if (error === 'offline') return t(navigator.onLine ? 'server.boxFailed' : 'box.error.offline')
   if (error === 'limit') return t('box.error.limit', { spent: euro(fmt, month?.spentEur ?? 0), limit: euro(fmt, month?.limitEur ?? AI_MONTHLY_LIMIT_EUR) })
   if (error === 'too_long') return t('box.error.tooLong')
@@ -254,6 +279,8 @@ function errorText({ t, fmt }: I18n, error: Problem, month?: MonthSpend): string
 /** Typical cost of one box message with Haiku (docs/MESIMET.md › AI-ja: 0,001 € the first message, less after). */
 const MESSAGE_COST_EUR = 0.001
 const EXAMPLES = ['box.example.1', 'box.example.2', 'box.example.3', 'box.example.4'] as const
+/** Pa serverin ose pa internet, vetëm shembuj që i lexon telefoni (V206). */
+const PHONE_EXAMPLES = ['box.example.1', 'box.example.2', 'box.example.phone.1', 'box.example.phone.2'] as const
 
 /**
  * Kutia bosh (V2-E3-30; bordi "Kutia e AI-së · bosh"): "Shkruaj si i thua një shoku", një rresht se çfarë
@@ -262,6 +289,7 @@ const EXAMPLES = ['box.example.1', 'box.example.2', 'box.example.3', 'box.exampl
 function EmptyIntro({ showExamples, failed, onPick }: { showExamples: boolean; failed: boolean; onPick: (example: string) => void }) {
   const { t, fmt } = useI18n()
   const down = useServerDown()
+  const online = useOnline()
   const month = useLocalQuery(() => aiMonth(store), [])
   return (
     <>
@@ -271,7 +299,7 @@ function EmptyIntro({ showExamples, failed, onPick }: { showExamples: boolean; f
       </div>
       {showExamples ? (
         <ul aria-label={t('box.examples')} className="m-0 flex list-none flex-col gap-2 p-0">
-          {EXAMPLES.map((key) => (
+          {(down || !online ? PHONE_EXAMPLES : EXAMPLES).map((key) => (
             <li key={key}>
               <button
                 type="button"
@@ -304,6 +332,7 @@ function ComposeView({
   month,
   onChange,
   onSend,
+  onSearch,
 }: {
   text: string
   online: boolean
@@ -312,6 +341,7 @@ function ComposeView({
   month?: MonthSpend
   onChange: (text: string) => void
   onSend: () => void
+  onSearch: () => void
 }) {
   const i18n = useI18n()
   const { t } = i18n
@@ -346,8 +376,13 @@ function ComposeView({
         )}
         {error && !reading ? (
           <p role="alert" className={cn(surfaceClass, 'm-0 rounded-lg p-3.5 type-body')}>
-            {errorText(i18n, error, month)}
+            {errorText(i18n, error, text, month)}
           </p>
+        ) : null}
+        {error && error !== 'too_long' && !reading && text.trim() && !waitsForServer(text) ? (
+          <Button variant="secondary" className="shrink-0 self-start" onClick={onSearch}>
+            {t('box.search')}
+          </Button>
         ) : null}
       </div>
       <div className="sticky bottom-0 flex shrink-0 flex-col gap-2.5 border-t border-border bg-background px-4 pt-3 pb-[calc(var(--safe-bottom)+16px)]">

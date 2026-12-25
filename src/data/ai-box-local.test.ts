@@ -2,7 +2,7 @@ import commonFile from '@/catalog/data/foods-common.json'
 import { decodeFile } from '@/catalog/decode'
 import type { CatalogFile } from '@/catalog/types'
 import { i18nFor } from '@/i18n'
-import { boxContext, hasRows, isUnderstood, localDraft, logBoxDraft } from './ai-box'
+import { boxContext, boxedText, boxedToast, hasRows, isUnderstood, localDraft, logBoxDraft, undoBox } from './ai-box'
 import { createDatabase } from './db'
 import { logFood, nutritionDay, planFoodId } from './nutrition'
 import { mealPortions, saveOwnMeal } from './own-meals'
@@ -169,5 +169,39 @@ describe('leximi pa AI', () => {
       expect((await read(store, '3 vezë dhe zgjurla')).forAi).toBeNull()
       expect((await read(store, 'hëngra sanduiçin tim në darkë')).forAi).toBeNull()
     })
+  })
+})
+
+describe('"Zhbëj" pas kutisë (V201)', () => {
+  const left = async (store: LocalStore) => ({
+    diary: (await store.all('diary_entries')).length,
+    water: (await store.all('water_logs')).length,
+    supplements: (await store.all('supplement_logs')).length,
+  })
+
+  it('heq çdo rresht që shkroi, dhe vetëm ata', async () => {
+    const store = await setup()
+    await logBoxDraft(store, await read(store, 'në drekë 2 gota ujë dhe kreatinë'))
+    const before = await left(store)
+    const draft = await read(store, 'në drekë 200 g oriz, 1 gotë ujë dhe kreatinë')
+    const { written } = await logBoxDraft(store, draft)
+    // Kreatina ishte e shënuar tashmë: nuk u shkrua, ndaj "Zhbëj" nuk e heq.
+    expect(written.supplement_logs).toEqual([])
+    expect(written.diary_entries).toHaveLength(1)
+    expect(written.water_logs).toHaveLength(1)
+    await undoBox(store, written)
+    expect(await left(store)).toEqual(before)
+  })
+
+  it('njoftimi: vakti dhe kaloritë kur është vetëm ushqim, përndryshe numri i rreshtave', async () => {
+    const store = await setup()
+    const food = await read(store, 'në drekë 200 g oriz')
+    const boxed = (await boxedToast(store, food, (await logBoxDraft(store, food)).written))!
+    expect(boxedText(sq.t, boxed)).toBe(`U shtua te Dreka · ${Math.round(food.foods[0].macros.kcal)} kcal`)
+    const mixed = await read(store, 'në darkë 100 g oriz dhe 1 gotë ujë')
+    expect(boxedText(sq.t, (await boxedToast(store, mixed, (await logBoxDraft(store, mixed)).written))!)).toBe('U regjistruan 2 rreshta')
+    const nothing = await read(store, 'kreatinë')
+    await logBoxDraft(store, nothing)
+    expect(await boxedToast(store, nothing, (await logBoxDraft(store, nothing)).written)).toBeNull()
   })
 })

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import commonFile from '@/catalog/data/foods-common.json'
 import { decodeFile } from '@/catalog/decode'
 import type { CatalogFile, CatalogFood } from '@/catalog/types'
-import { answerGrams, type FreeTextContext, readFreeText, sameWord } from './free-text'
+import { answerGrams, EVERYDAY, type FreeTextContext, readFreeText, readsInBox, sameWord, waitsForServer } from './free-text'
 
 const MACROS = { kcal: 100, proteinG: 10, carbsG: 10, fatG: 2 }
 let catalog: CatalogFood[]
@@ -363,5 +363,85 @@ describe('orët e suplementeve si vakte dhe si emra (V198)', () => {
   it('njësoj kur para stërvitjes është vakt i ditës', () => {
     const meals = [...context.meals, { key: 'pre_workout' as const, name: 'Para stërvitjes' }]
     expect(read('dreka 150 g oriz, pre workout', { supplements, meals })).toMatchObject({ foods: [{ meal: 'lunch' }], supplements: [{ ref: 's1' }] })
+  })
+})
+
+describe('si flet njeriu (V206)', () => {
+  const grams = (text: string, change: Partial<FreeTextContext> = {}) => read(text, change).foods.map((row) => row.grams)
+  const portion = (name: string, label: RegExp) => catalog.find((food) => food.id === name)!.portions.find((item) => label.test(item.label))!.grams
+  const bare = { known: [], supplements: [] }
+
+  it('madhësitë zgjedhin porcionin e Listës dhe nuk e prishin njohjen', () => {
+    const large = portion('usda-fdc-173944', /^1 large/)
+    const small = portion('usda-fdc-171688', /^1 small/)
+    expect(grams('1 banane e madhe', bare)).toEqual([large])
+    expect(grams('2 banane të mëdha', bare)).toEqual([2 * large])
+    expect(grams('1 mollë e vogël', bare)).toEqual([small])
+    expect(grams('large banana', { ...bare, language: 'en' })).toEqual([large])
+    expect(grams('1 small apple', { ...bare, language: 'en' })).toEqual([small])
+    expect(read('1 banane e mesme', bare).notUnderstood).toEqual([])
+    // Pa atë porcion: ai i zakonshëm.
+    expect(grams('1 suflaqe e madhe', bare)).toEqual([200])
+  })
+
+  it('kopja e përdoruesit e një ushqimi të Listës merr madhësinë nga Lista', () => {
+    const known = [{ ref: 'f9', name: 'Banane', per100: MACROS, portion: { label: '1 mesatare', grams: 118 } }]
+    expect(read('1 banane e madhe', { known }).foods[0]).toMatchObject({ food: { kind: 'known', ref: 'f9' }, grams: portion('usda-fdc-173944', /^1 large/) })
+  })
+
+  it('dorë, grusht, kile', () => {
+    expect(grams('një dorë arra', bare)).toEqual(grams('një grusht arra', bare))
+    expect(grams('gjysmë kile domate', bare)).toEqual([500])
+    expect(grams('një çerek kile domate', bare)).toEqual([250])
+    expect(grams('një kilë domate', bare)).toEqual([1000])
+    expect(grams('1 kg domate', bare)).toEqual([1000])
+    expect(grams('një kile e gjysmë domate', bare)).toEqual([1500])
+  })
+
+  it('"kile" si peshë në sete nuk bëhet ushqim', () => {
+    for (const text of ['bench 60 kile', 'squat 100 kile', 'bench 3x10 me 60 kile']) expect(read(text).foods).toEqual([])
+  })
+
+  it('whey dhe luga e tij: pluhuri i Listës', () => {
+    for (const text of ['30 g whey', 'whey protein 30 g', '30 g pluhur proteine', 'proteinë pluhur 30 g']) expect(short(text, bare)).toEqual(['Pluhur proteine (whey) · 30'])
+    for (const text of ['1 scoop whey', 'një lugë matëse whey', '1 matës whey', '1 lugë whey']) expect(grams(text, bare)).toEqual([32])
+    expect(grams('2 scoops of whey', { ...bare, language: 'en' })).toEqual([64])
+  })
+
+  it('whey te suplementi i përdoruesit kur ka, edhe me orë (V198)', () => {
+    const supplements = [{ ref: 's9', name: 'Pluhur proteine', doseGrams: 32 }]
+    expect(read('1 scoop whey', { supplements }).supplements).toEqual([{ ref: 's9', amount: 1, meal: null, day: 0 }])
+    expect(read('64 g whey', { supplements }).supplements).toEqual([{ ref: 's9', amount: 2, meal: null, day: 0 }])
+    expect(read('whey para gjumit', { supplements })).toMatchObject({ supplements: [{ ref: 's9', meal: 'bedtime' }], foods: [], notUnderstood: [] })
+  })
+
+  it('çdo ID e emrave të përditshëm gjendet te të zakonshmet', () => {
+    const ids = new Set(catalog.map((food) => food.id))
+    expect(EVERYDAY.flatMap(([, id]) => (id && !ids.has(id) ? [id] : []))).toEqual([])
+  })
+
+  it('sufllaqe', () => {
+    expect(short('1 suflaqe', bare)).toEqual(['Sufllaqe me gjiro · 200'])
+    expect(short('2 sufllaqe', bare)).toEqual(['Sufllaqe me gjiro · 400'])
+  })
+
+  it('shembujt pa server lexohen të tërë në telefon, në të dyja gjuhët', () => {
+    for (const [language, texts] of [['sq', ['30 g whey dhe 1 banane e madhe', '200 g pulë dhe 150 g oriz në drekë']], ['en', ['30 g whey and 1 large banana', '200 g chicken and 150 g rice for lunch']]] as const) {
+      for (const text of texts) {
+        const log = read(text, { ...bare, language })
+        expect(log.notUnderstood).toEqual([])
+        expect(log.foods).toHaveLength(2)
+      }
+    }
+  })
+})
+
+describe('fusha "Çfarë hëngre?": kutia apo kërkimi (V206)', () => {
+  it.each(['2 vezë dhe 1 domate', '2 eggs and 1 tomato', 'vezë, bukë', 'kos + mjaltë', '200 g pulë', 'dy vezë', 'two eggs', 'banane e madhe', 'small banana', 'ujë', 'water', 'kreatinë', 'creatine', 'një gotë qumësht', 'vezë në mëngjes', 'eggs for breakfast', 'bench 60 kg x 10', 'sa proteinë më mbetet?'])('%s te kutia', (text) => expect(readsInBox(text)).toBe(true))
+  it.each(['vezë', 'eggs', 'byrek me djathë', 'chicken breast', 'kos grek 5%', 'zemër pule', 'darka', ''])('"%s" te kërkimi', (text) => expect(readsInBox(text)).toBe(false))
+  it('një suplement i përdoruesit', () => expect(readsInBox('ashwagandha', ['Ashwagandha'])).toBe(true))
+  it('setet dhe pyetjet presin serverin; ushqimi jo', () => {
+    for (const text of ['Bench 60 kg × 10, tri sete', 'Sa proteinë më mbetet sot?', 'sa kalori kam ngrënë', 'how much protein is left']) expect(waitsForServer(text)).toBe(true)
+    for (const text of ['gjysmë kile mish', '30g whey']) expect(waitsForServer(text)).toBe(false)
   })
 })

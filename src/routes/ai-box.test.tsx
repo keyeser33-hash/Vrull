@@ -152,12 +152,13 @@ describe('Kutia e AI-së', () => {
     vi.restoreAllMocks()
   })
 
-  async function renderPage(state?: { photo?: NonNullable<ParseRequest['image']>; text: string; date?: string; target?: { date: string; meal: string } }) {
+  async function renderPage(state?: { photo?: NonNullable<ParseRequest['image']>; text: string; send?: boolean; from?: string; date?: string; target?: { date: string; meal: string } }) {
     const { AiBoxPage } = await import('./ai-box')
     const router = createMemoryRouter(
       [
         { path: '/', element: <p>Sot</p> },
         { path: '/kutia', element: <AiBoxPage /> },
+        { path: '/ushqimi/shto/:meal', element: <p>Kërkimi</p> },
       ],
       { initialEntries: ['/', state ? { pathname: '/kutia', state } : '/kutia'], initialIndex: 1 },
     )
@@ -209,6 +210,71 @@ describe('Kutia e AI-së', () => {
     await waitFor(() => expect(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre')).toHaveValue('dy vezë dhe një mollë'))
     expect(boxText.get()).toBe('dy vezë dhe një mollë')
     expect(data.requests).toHaveLength(0)
+  })
+
+  it('teksti me `send` lexohet menjëherë dhe një herë (V206)', async () => {
+    data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [panetone(80)] } })
+    const router = await renderPage({ text: 'panetone 80 g', send: true })
+    expect(await screen.findByRole('heading', { name: 'Kontrollo dhe regjistro' })).toBeInTheDocument()
+    expect(data.requests).toHaveLength(1)
+    // `state` u fshi: kthimi te kutia nuk e dërgon përsëri.
+    expect(router.state.location.state).toBeNull()
+  })
+
+  it('pa serverin shembujt lexohen në telefon dhe gabimi i ushqimit jep kërkimin (V206)', async () => {
+    const user = userEvent.setup()
+    const { serverDown } = await import('@/data/server-state')
+    serverDown.set(true)
+    try {
+      data.reply = () => ({ ok: false, error: 'offline' })
+      const router = await renderPage()
+      const examples = screen.getByRole('list', { name: 'Shembuj, prekja i mbush fushën' })
+      expect(examples).not.toHaveTextContent('Bench')
+      expect(examples).not.toHaveTextContent('më mbetet')
+      expect(within(examples).getAllByRole('button')).toHaveLength(4)
+      await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), '2 zgjurla')
+      await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Shkruaj ushqimin me sasinë')
+      await user.click(screen.getByRole('button', { name: 'Kërko te ushqimet' }))
+      await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('2 zgjurla')
+    } finally {
+      serverDown.set(false)
+    }
+  })
+
+  it('serveri poshtë, një set: gabimi thotë se pret serverin, edhe anglisht', async () => {
+    const user = userEvent.setup()
+    language.set('en')
+    data.reply = () => ({ ok: false, error: 'offline' })
+    await renderPage()
+    await user.type(await screen.findByLabelText('Type or say what you did'), 'Bench 60 kg x 10')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sets and questions wait for the server')
+    expect(screen.queryByRole('button', { name: 'Search foods' })).toBeNull()
+  })
+
+  it('pas regjistrimit faqja merr njoftimin me "Zhbëj" (V201)', async () => {
+    const user = userEvent.setup()
+    data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, water: [{ ml: 500, time: null, day: 0 }] } })
+    const router = await renderPage({ text: 'ujë 500 ml', send: true, from: '/' })
+    await user.click(await screen.findByRole('button', { name: 'Regjistro të gjitha' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.state).toMatchObject({ boxed: { rows: 1, written: { water_logs: [expect.any(String)] } } }))
+  })
+
+  it('te Sot kutia tregon njoftimin me "Zhbëj", edhe anglisht (V201)', async () => {
+    const user = userEvent.setup()
+    language.set('en')
+    const water = await data.store.put('water_logs', { date: '2026-11-10', ml: 500, logged_at: '2026-11-10T10:00:00.000Z' })
+    const written = { diary_entries: [], water_logs: [water.id], supplement_logs: [], set_logs: [], workout_sessions: [], program_state: [], setsKept: false }
+    const { AiBoxDock } = await import('./ai-box-dock')
+    const router = createMemoryRouter([{ path: '/', element: <AiBoxDock /> }], { initialEntries: [{ pathname: '/', state: { boxed: { written, rows: 1, kcal: 0 } } }] })
+    render(<RouterProvider router={router} />)
+    const toast = await screen.findByText('1 row logged')
+    await user.click(within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect(await data.store.all('water_logs')).toEqual([]))
+    expect(router.state.location.state).toBeNull()
   })
 
   it('përgjigja e lirë dërgohet me bisedën dhe plotëson rreshtin', async () => {
@@ -612,7 +678,8 @@ describe('Kutia e AI-së', () => {
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
       await renderPage()
       await write('Sa proteinë më mbetet sot?')
-      expect(await screen.findByRole('alert')).toHaveTextContent('Këtë nuk e lexoj dot pa internet.')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Setet dhe pyetjet presin rrjetin. Teksti mbetet këtu.')
+      expect(screen.queryByRole('button', { name: 'Kërko te ushqimet' })).toBeNull()
       expect(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre')).toHaveValue('Sa proteinë më mbetet sot?')
       expect(boxText.get()).toBe('Sa proteinë më mbetet sot?')
       expect(data.requests).toHaveLength(0)

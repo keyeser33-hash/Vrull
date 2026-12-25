@@ -536,7 +536,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
       {sheet === 'i-ri' ? <CustomFoodSheet initialName={trimmed} onClose={close} onCreated={(id) => swap('sasia', { ushqimi: id })} /> : null}
       {sheet === 'barkodi' ? <BarcodeSheet onClose={close} onFound={(id) => swap('sasia', { ushqimi: id })} onMissing={() => swap('i-ri')} /> : null}
       {sheet === 'vakti-im' && ownShown ? <OwnMealSheet key={ownShown.id} meal={ownShown} onClose={close} /> : null}
-      {sheet === 'makrot' && view && slot ? <QuickMacrosSheet date={view.date} meal={slot} plan={view.day.meals} onClose={close} onSaved={() => navigate(back, { replace: true })} /> : null}
+      {sheet === 'makrot' && view && slot ? <QuickMacrosSheet date={view.date} meal={slot} plan={view.day.meals} onClose={close} onSaved={(saved) => navigate(back, { replace: true, state: { added: { ...saved, plan: view.day.meals.map((entry) => entry.meal) } } })} /> : null}
     </div>
   )
 }

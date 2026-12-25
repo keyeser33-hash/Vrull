@@ -342,7 +342,7 @@ describe('regjistrimi', () => {
     }
     const draft = await resolveDraft(store, parsed, box, EVENING)
     const counts = await logBoxDraft(store, draft)
-    expect(counts).toEqual({
+    expect(counts).toMatchObject({
       foods: 2,
       water: 1,
       supplements: 1,
