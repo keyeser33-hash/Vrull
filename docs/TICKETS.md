@@ -299,6 +299,18 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 23 · Ushqimi që korrigjohet (V201–V209)
+
+Version 0.62.0 (SPEC §0.3ae), mbi Valën 22, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (c4, f2…) janë te kontrolli i 0.60.
+
+| Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
+|---|---|---|---|---|
+| W23-A | Fleta e vaktit: sasia, heqja, "vetëm sot" | V201, V202 | c2, c4 | Në punë |
+| W23-B | Uji, rikujtuesit dhe rreshtat e Cilësimeve | V203, V209 | c10, f1, f2, f3, f10, f12 | Në punë |
+| W23-C | Ushqimet e mia, Plani im, Plotëso makrot | V204, V205 | c3, c7, c9, c11, c12 | Në punë |
+| W23-D | Kutia dhe "Çfarë hëngre?" | V201, V206 | c5, c6, c13, f6, f8 | Në punë |
+| W23-E | Dita dhe ora: Ushqimi dhe Sot | V207, V208 | a8, a13, a14, c8, c14, g1, g2, g3, g4, g7, g10 | Në punë |
+
 ## Vala 22 · I shpejtë dhe i saktë (V195–V200)
 
 Dega `claude/project-thread-hgmf1d`, si PR, version 0.61.0 (SPEC §0.3ad), pa SQL dhe pa varësi të reja. Gjetjet e 0.60 dhe valët 0.62–0.64: dokumenti "Vrull 0.60: çfarë gjeta dhe katër valët e radhës".
