@@ -261,8 +261,10 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
     draft.foods.some((row) => row.day === -1) || draft.water.some((row) => row.day === -1) || draft.supplements.some((row) => row.day === -1) ? nutritionDay(store, yesterday, now) : null,
   ])
   const nowClock = clockOf(now)
-  const pick = (day: -1 | 0, meal: MealKey | null, time: string | null, preferred: readonly MealKey[] = []): MealKey => {
-    const slots = (day === -1 ? yesterdayDay! : todayDay).meals
+  // Një suplement ka edhe orët e veta jashtë vakteve të ditës (V198).
+  const pick = (day: -1 | 0, meal: MealKey | null, time: string | null, preferred: readonly MealKey[] = [], supplementId?: string): MealKey => {
+    const asked = day === -1 ? yesterdayDay! : todayDay
+    const slots = [...asked.meals, ...asked.supplementHours.filter((hour) => hour.supplements.some((item) => item.id === supplementId))]
     if (meal && slots.some((slot) => slot.meal === meal)) return meal
     if (time) return nearestMeal(slots, time) ?? 'lunch'
     const own = slots.filter((slot) => preferred.includes(slot.meal))
@@ -305,7 +307,7 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
         supplementId: known.id,
         name: known.name,
         amount: row.amount,
-        meal: pick(row.day, row.meal, row.time, known.timing),
+        meal: pick(row.day, row.meal, row.time, known.timing, known.id),
         date: dateOf(row.day),
       },
     ]
