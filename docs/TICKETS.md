@@ -299,6 +299,19 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 25 · Progresi që përgjigjet, dhe dita e parë (V218–V225)
+
+Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (d5, a2…) janë te kontrolli i 0.60; f13 u rrëzua gjatë kontrollit.
+
+| Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
+|---|---|---|---|---|
+| W25-A | Forca: ushtrimet kryesore, ushtrimi nga Progresi, raporti mujor | V218 b–e, V219, V221 f | d5, d10, d12, d13, d14 | Në ndërtim |
+| W25-B | Java, qëllimet, pesha dhe numrat e njëjtë | V218 a, V220, V221 a–e, V223 | d6, d7, d9, d11, a7, a11, g14 | Në ndërtim |
+| W25-C | Fshirja nga historiku dhe zakonet | V222 | d3, d8 | Në ndërtim |
+| W25-D | Hapat e parë dhe programet në dy gjuhë | V224 | a2, a3, a6, a10, a12 | Në ndërtim |
+| W25-E | Cilësimet, Miqtë, njoftimet dhe fleta | V225 c, i–l | f4, f5, f7, f9, f14, g8 | Në ndërtim |
+| W25-F | E njëjta pamje: zgjedhja, shkronjat e mëdha, shigjetat | V225 a, b, d–h | g5, g6, g9, g11, g12, g13, g14 | Në ndërtim |
+
 ## Vala 24 · Stërvitja pa surpriza (V210–V217)
 
 Version 0.63.0 (SPEC §0.3af), mbi Valën 23, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (b5, e3…) janë te kontrolli i 0.60; b2 dhe b6 u mbyllën te Vala 22 (V196, V197).
