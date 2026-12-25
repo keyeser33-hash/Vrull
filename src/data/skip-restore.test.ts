@@ -70,7 +70,7 @@ async function restore(index: number) {
   const record = await workoutRecord(store, places[index])
   if (!record) return null
   advance()
-  return restoreSkipped(store, record.sessionId)
+  return restoreSkipped(store, record.sessionId!)
 }
 
 describe('rinisja (gjetja 0)', () => {
@@ -236,7 +236,7 @@ describe('binjakët e dy telefonave (gjetja 38)', () => {
     await store.put('set_logs', { session_id: twin.id, exercise_id: exercise.id, set_number: 1, weight_kg: 50, reps: 10, logged_at: clock.toISOString() })
     const record = await workoutRecord(store, (await firstPlaces())[0])
     expect(record?.canRestore).toBe(true)
-    expect(await restoreSkipped(store, record!.sessionId)).toBe(true)
+    expect(await restoreSkipped(store, record!.sessionId!)).toBe(true)
     expect((await trainingSnapshot(store))!.session?.id).toBe(twin.id)
   })
 })
@@ -265,7 +265,7 @@ describe('"java e parë me stërvitje të hapur" (gjetjet 3, 4, 40, 41)', () => 
     for (let workout = 0; workout < 3 + 8; workout++) await train()
     const places = (await programView(store))!.overview.weeks[1]
     const record = await workoutRecord(store, { blockId: places.blockId, week: 1, dayId: places.days[0].dayId })
-    await restoreSkipped(store, record!.sessionId)
+    await restoreSkipped(store, record!.sessionId!)
     const map = (await programmeMap(store, clock))!
     const last = map.phases[1].to!
     const sunday = new Date(`${last}T12:00:00`)

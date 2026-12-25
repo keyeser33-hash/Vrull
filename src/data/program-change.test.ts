@@ -46,13 +46,14 @@ describe('ndërrimi i programit me një seancë të hapur', () => {
     expect(await openSessionStrip(store)).toBeNull()
   })
 
-  it('pa sete hiqet dhe treguesi mbetet', async () => {
+  it('pa sete mbetet e hapur te programi i lënë, fleta nuk e përmend dhe treguesi mbetet', async () => {
     const { store, old } = await setup()
     const id = await startWorkout(store)
-    expect(await openBeforeSwitch(store, null)).toMatchObject({ sets: 0 })
+    expect(await openBeforeSwitch(store, null)).toBeNull()
     const before = await pointer(store, old)
     await startTemplate(store, 'full_body_3', NAMES)
-    expect(await session(store, id)).toBeUndefined()
+    expect(await session(store, id)).toMatchObject({ status: 'in_progress' })
+    expect(await openSessionStrip(store)).toBeNull()
     expect((await pointer(store, old)).day_id).toBe(before.day_id)
   })
 

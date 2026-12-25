@@ -205,18 +205,19 @@ describe('kapërcimi që kthehet (V210)', () => {
   const rows = async (db: ReturnType<typeof setup>['db']) => (await db.workout_sessions.toArray()).filter((row) => !row.deleted_at)
   const skippedId = async (db: ReturnType<typeof setup>['db']) => (await rows(db)).find((row) => row.status === 'skipped')!.id
 
-  it('"Ktheje" e bën sërish të radhës dhe e fshin seancën bosh; një e hapur bosh e tjetrës hiqet', async () => {
+  it('"Ktheje" e bën sërish të radhës; e hapura bosh e tjetrës mbetet për setet e një telefoni tjetër', async () => {
     const { store, db } = await onboarded()
     const minutes = await plannedWorkoutMinutes(store)
     await skipWorkout(store)
     // Orët e vakteve të sotme mbeten siç ishin: vlen ende stërvitja e kapërcyer.
     expect(await plannedWorkoutMinutes(store)).toBe(minutes)
     expect((await skippedToday(store))?.plan.dayNumber).toBe(1)
-    await startWorkout(store)
+    const id = await startWorkout(store)
     expect(await restoreSkipped(store, await skippedId(db))).toBe(true)
     expect((await trainingSnapshot(store))).toMatchObject({ plan: { dayNumber: 1 }, session: null })
-    expect(await rows(db)).toEqual([])
     expect(await skippedToday(store)).toBeNull()
+    expect(await rows(db)).toMatchObject([{ id, status: 'in_progress' }])
+    expect(await startWorkout(store)).not.toBe(id)
   })
 
   it('kur kishte sete, seanca hapet sërish me to, dhe ditë më vonë nuk mbyllet vetë', async () => {

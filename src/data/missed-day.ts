@@ -6,6 +6,7 @@ import { isMissed } from '@/program/missed-day'
 import { currentFoodDate, setDayType } from './nutrition'
 import { readProfile } from './profile'
 import { programmeStart } from './programme-start'
+import { daySessions } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -21,7 +22,7 @@ export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
   const [profile, settings, sessions, targets, choices] = await Promise.all([
     readProfile(store),
     settingsRow(store),
-    store.all('workout_sessions'),
+    daySessions(store),
     store.all('nutrition_targets'),
     store.all('daily_choices'),
   ])

@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { LogoIntro } from '@/components/layout/logo-intro'
 import { store } from '@/data/app-data'
+import { liveSessions } from '@/data/session-days'
 import { localDate } from '@/lib/calendar'
 import { installPageMotion } from '@/lib/page-motion'
 import { routes } from '@/router'
@@ -13,7 +14,7 @@ installPageMotion(router)
 async function sessionOpen() {
   const user = store.userId()
   if (!user) return false
-  const sessions = await store.where('workout_sessions', 'date', localDate(new Date()))
+  const sessions = await liveSessions(store, await store.where('workout_sessions', 'date', localDate(new Date())))
   return sessions.some((row) => row.status === 'in_progress' && row.user_id === user)
 }
 

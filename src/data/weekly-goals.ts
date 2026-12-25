@@ -26,6 +26,7 @@ import {
 } from '@/progress/weekly-goals'
 import { isLoggedDay } from '@/nutrition/weekly-check'
 import { readMissedInput } from './missed-day'
+import { daySessions } from './session-days'
 import { currentFoodDate, dayTargets } from './nutrition'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import type { LocalStore } from './store'
@@ -155,7 +156,7 @@ function toGoalSession(row: LocalRow): GoalSession {
 
 /** Seancat, ditët e stërvitjes, blloqet dhe programi aktiv: gjithçka që i duhet qëllimit të stërvitjes. */
 async function readTraining(store: LocalStore) {
-  const [days, rows, blocks, loaded] = await Promise.all([readMissedInput(store), store.all('workout_sessions'), store.all('program_blocks'), activeProgram(store)])
+  const [days, rows, blocks, loaded] = await Promise.all([readMissedInput(store), daySessions(store), store.all('program_blocks'), activeProgram(store)])
   const input: TrainingInput = {
     days,
     sessions: rows.map(toGoalSession),

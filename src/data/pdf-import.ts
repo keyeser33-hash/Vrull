@@ -1,5 +1,5 @@
 import { type Draft, IMPORT_ERRORS, type ImportErrorCode, type Language } from '../../supabase/functions/program-import/shared'
-import { type LibraryExercise, muscleKeys } from '@/program/library'
+import { HELD_LIBRARY_IDS, type LibraryExercise, muscleKeys } from '@/program/library'
 import { type Choice, choiceKey, type ImportedProgram, type OwnExercise } from '@/program/pdf-import'
 import type { Equipment, Tracking } from '@/program/types'
 import { insertProgramParts } from './program-editor'
@@ -98,7 +98,8 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
       (choice.kind === 'library' ? rows.find((row) => row.library_id === choice.exercise.id) : undefined) ??
       rows.find((row) => String(row.name).toLowerCase() === name.toLowerCase())
     if (existing) {
-      if (tracking === 'timed') await holdByTime(store, existing)
+      // Vetëm mbajtjet statike kalojnë te koha; sekondat e një PDF-je për një ushtrim me përsëritje i mban receta.
+      if (tracking === 'timed' && HELD_LIBRARY_IDS.has(String(existing.library_id))) await holdByTime(store, existing)
       id = existing.id
     } else if (choice.kind === 'library') {
       const primary = muscleKeys(choice.exercise.primary)

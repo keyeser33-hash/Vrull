@@ -16,8 +16,8 @@ export function weekLabel(t: T, block: { blockName: string; blockWeeks: number; 
 type Place = Omit<ProgramWeek, 'blockName'> & { blockName: string | null }
 
 /** Te fleta "Ndërro programin?": ku ndalon programi aktiv, pasi të mbyllet seanca e hapur; null kur mbaron ose s'ka tregues. */
-export function stopsAt(t: T, leaving: { stops?: Place | null } | null, pointer: Place | null): string | null {
-  const place = leaving?.stops !== undefined ? leaving.stops : pointer
+export function stopsAt(t: T, leaving: { stops?: Place | null } | null, pointer: (Place & { completed?: boolean }) | null): string | null {
+  const place = leaving?.stops !== undefined ? leaving.stops : pointer?.completed ? null : pointer
   return place ? programWeekLabel(t, place) : null
 }
 

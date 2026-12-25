@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -179,7 +179,7 @@ describe('Programi', () => {
     const place = (index: number) => ({ blockId: current.blockId, week: current.week, dayId: current.days[index].dayId })
     await skipWorkout(data.store)
     await skipWorkout(data.store)
-    await restoreSkipped(data.store, (await workoutRecord(data.store, place(0)))!.sessionId)
+    await restoreSkipped(data.store, (await workoutRecord(data.store, place(0)))!.sessionId!)
     await renderAt(`/programi/${current.blockId}/${current.week}/${current.days[1].dayId}`)
     expect(await screen.findByText('Kthehet te radha e saj: bëhet pas stërvitjeve para saj.')).toBeInTheDocument()
     act(() => language.set('en'))
@@ -250,5 +250,19 @@ describe('Programi', () => {
     await user.click(screen.getByRole('button', { name: 'Ktheje te radha' }))
     expect(await screen.findByRole('button', { name: 'Fillo stërvitjen' })).toBeEnabled()
     expect((await programView(data.store))!.pointer).toMatchObject({ week: 1, dayId: done.days[1].dayId })
+  })
+
+  it('e kapërcyer pa rresht (kthimi humbi në bashkim): faqja ofron "Ktheje te radha"', async () => {
+    const { programView, skipWorkout } = await import('@/data/training')
+    const view = (await programView(data.store))!
+    const current = view.overview.weeks[view.overview.currentWeek]
+    const at = current.days.findIndex((day) => day.status === 'next')
+    await skipWorkout(data.store)
+    for (const row of await data.store.all('workout_sessions')) if (row.status === 'skipped') await data.store.remove('workout_sessions', row.id)
+    const user = userEvent.setup()
+    await renderAt(`/programi/${current.blockId}/${current.week}/${current.days[at].dayId}`)
+    expect(await screen.findByText('Kapërcyer')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ktheje te radha' }))
+    await waitFor(async () => expect((await programView(data.store))!.pointer.dayId).toBe(current.days[at].dayId))
   })
 })

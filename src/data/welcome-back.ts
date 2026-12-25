@@ -1,4 +1,4 @@
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { welcomeBackDays } from '@/progress/weekly-goals'
 import { programmeStart } from './programme-start'
 import { settingsRow } from './settings-row'
@@ -34,13 +34,23 @@ async function lastCompletedOn(store: LocalStore, today: string): Promise<string
 }
 
 /**
+ * A e cakton seanca e hapur ditën e matjes: me sete po; pa sete vetëm kur është e sotme ose e djeshme. Një seancë bosh
+ * e mbetur nga para javësh (ndërrimi i programit dhe kthimi) nuk e zhvendos matjen mbrapa.
+ */
+export async function measuresOn(store: LocalStore, open: { id: string; date?: unknown }): Promise<boolean> {
+  if (!open.date) return false
+  if (String(open.date).slice(0, 10) >= shiftDate(localDate(store.now()), -1)) return true
+  return (await store.where('set_logs', 'session_id', open.id)).length > 0
+}
+
+/**
  * Data nga e cila matet "Mirë se u ktheve": e seancës së hapur, që peshat e saj të mos ndryshojnë pas
  * mesnatës (rishikimi i 0.23); pa seancë, sot.
  */
 async function referenceDate(store: LocalStore): Promise<string> {
   const loaded = await activeProgram(store)
   const open = loaded && !loaded.pointer.completed ? await openSession(store, loaded.row.id, loaded.pointer) : undefined
-  return open?.date ? String(open.date).slice(0, 10) : localDate(store.now())
+  return open && (await measuresOn(store, open)) ? String(open.date).slice(0, 10) : localDate(store.now())
 }
 
 async function lighterOn(store: LocalStore, date: string): Promise<boolean> {

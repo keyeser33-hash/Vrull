@@ -2,6 +2,7 @@ import { localDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import { closesDay, upcomingDates } from '@/program/week-plan'
 import { readMissedInput } from './missed-day'
+import { daySessions } from './session-days'
 import type { LocalStore } from './store'
 import { activeProgram } from './training'
 import { weekGoalsView } from './weekly-goals'
@@ -34,7 +35,7 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
   const [session, view, rows, loaded, days] = await Promise.all([
     store.get('workout_sessions', sessionId),
     weekGoalsView(store),
-    store.all('workout_sessions'),
+    daySessions(store),
     activeProgram(store),
     readMissedInput(store),
   ])

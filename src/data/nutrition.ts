@@ -10,6 +10,7 @@ import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type M
 import { planServingText } from './foods'
 import { naturalId } from './natural-id'
 import { readProfile } from './profile'
+import { liveSessions } from './session-days'
 import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
 import { myPlan, type MyPlanItem } from './my-plan'
@@ -147,7 +148,7 @@ export async function dayTypeFor(store: LocalStore, date: string, trainingDays: 
 /** Seancat e një dite ushqimi (V46, V207): ato të datës dhe ato të nisura pas mesnate, para ndërrimit të ditës. */
 export async function sessionsOfDay(store: LocalStore, date: string) {
   const [{ wakeTime }, same, after] = await Promise.all([readProfile(store), store.where('workout_sessions', 'date', date), store.where('workout_sessions', 'date', shiftDate(date, 1))])
-  return [...same, ...after].filter((row) => sessionFoodDate(row, wakeTime) === date)
+  return (await liveSessions(store, [...same, ...after])).filter((row) => sessionFoodDate(row, wakeTime) === date)
 }
 
 async function autoDayType(store: LocalStore, date: string, trainingDays: number[]): Promise<DayType> {

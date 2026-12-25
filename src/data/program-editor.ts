@@ -9,6 +9,7 @@ import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supers
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
 import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
 import { forgetDays } from './program-days'
+import { keepingSeconds } from './slot-seconds'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { exerciseFromLibrary, type ExerciseRecord, holdByTime, programModel } from './training'
@@ -387,6 +388,11 @@ const sameScope = (rule: LocalRow, scope: RuleScope) => (rule.block_id ?? null) 
  * një javë, ose një javë e një blloku. Rreshti pa asnjë fushë fshihet.
  */
 export async function setRule(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
+  if (fields.exerciseId === undefined) return writeRule(store, slotId, scope, fields)
+  await keepingSeconds(store, slotId, () => writeRule(store, slotId, scope, fields))
+}
+
+async function writeRule(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
   const slot = await store.get('program_slots', slotId)
   if (!slot) throw new Error('Sloti nuk gjendet.')
   const existing = (await store.where('slot_prescriptions', 'slot_id', slotId)).find((rule) => sameScope(rule, scope))
@@ -408,6 +414,14 @@ export async function setRule(store: LocalStore, slotId: string, scope: RuleScop
 
 /** Rregullat e një jave (blloku dhe java) kopjohen te një javë tjetër; ato të javës së synuar zëvendësohen. */
 export async function copyWeek(store: LocalStore, programId: string, from: { blockId: string; week: number }, to: { blockId: string; week: number }) {
+  // Java e kopjuar mund të sjellë ose të heqë ushtrime (V211): çdo slot i prekur provohet veç.
+  const touched = (await store.where('slot_prescriptions', 'program_id', programId)).filter((rule) => sameScope(rule, from) || sameScope(rule, to))
+  const slotIds = [...new Set(touched.map((rule) => String(rule.slot_id)))]
+  const run = slotIds.reduce<() => Promise<unknown>>((inner, slotId) => () => keepingSeconds(store, slotId, inner), () => copyRules(store, programId, from, to))
+  await run()
+}
+
+async function copyRules(store: LocalStore, programId: string, from: { blockId: string; week: number }, to: { blockId: string; week: number }) {
   const rules = await store.where('slot_prescriptions', 'program_id', programId)
   for (const rule of rules.filter((candidate) => sameScope(candidate, to))) await store.remove('slot_prescriptions', rule.id)
   const source = rules.filter((candidate) => sameScope(candidate, from))
@@ -424,41 +438,25 @@ const BASE_FIELDS = ['exerciseId', 'sets', 'restSeconds'] as const
  * (dhe hiqen nga rregulli pa bllok e pa javë, që të mos e mbulojnë); çdo gjë tjetër bëhet rregull.
  */
 export async function editSlot(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
+  if (!fields.exerciseId) return changeSlot(store, slotId, scope, fields)
+  await keepingSeconds(store, slotId, () => changeSlot(store, slotId, scope, fields))
+}
+
+async function changeSlot(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
   // Pushimi i një sloti në grup ndryshon gjithë grupin (V110), në të njëjtin nivel.
   if (fields.restSeconds !== undefined && (scope.blockId !== null || scope.week !== null)) {
     const slot = await store.get('program_slots', slotId)
     if (slot) for (const mate of await groupMates(store, slot)) if (mate !== slotId) await setRule(store, mate, scope, { restSeconds: fields.restSeconds })
   }
-  if (scope.blockId !== null || scope.week !== null) return setRule(store, slotId, scope, fields)
-  if (fields.exerciseId) await dropSeconds(store, slotId, fields.exerciseId)
+  if (scope.blockId !== null || scope.week !== null) return writeRule(store, slotId, scope, fields)
   const base = Object.fromEntries(BASE_FIELDS.filter((key) => fields[key] !== undefined && fields[key] !== null).map((key) => [key, fields[key]]))
   if (Object.keys(base).length > 0) {
     await updateSlot(store, slotId, base)
     const rule = (await store.where('slot_prescriptions', 'slot_id', slotId)).find((row) => sameScope(row, scope))
-    if (rule) await setRule(store, slotId, scope, Object.fromEntries(Object.keys(base).map((key) => [key, null])))
+    if (rule) await writeRule(store, slotId, scope, Object.fromEntries(Object.keys(base).map((key) => [key, null])))
   }
   const rest = Object.fromEntries(Object.entries(fields).filter(([key]) => !(key in base)))
-  if (Object.keys(rest).length > 0) await setRule(store, slotId, scope, rest)
-}
-
-/**
- * Kur një ushtrim me përsëritje zë vendin e një me kohë për gjithë programin (V211). Kur sloti ka ende javë me ushtrim
- * me kohë, recetat nuk preken: motori (`fitPrescription`) u jep përsëritje javëve të ushtrimit të ri. Përndryshe
- * rreshtat me kohë bëhen 8–12 dhe mbajnë sekondat, që të kthehen kur ushtrimi me kohë kthehet.
- */
-async function dropSeconds(store: LocalStore, slotId: string, exerciseId: string) {
-  const slot = await store.get('program_slots', slotId)
-  if (!slot || slot.exercise_id === exerciseId) return
-  const [before, after] = await Promise.all([store.get('exercises', String(slot.exercise_id)), store.get('exercises', exerciseId)])
-  if (before?.tracking !== 'timed' || !after || after.tracking === 'timed') return
-  const rules = await store.where('slot_prescriptions', 'slot_id', slotId)
-  const others = rules.filter((rule) => rule.exercise_id && (rule.block_id || rule.week))
-  for (const rule of others) if ((await store.get('exercises', String(rule.exercise_id)))?.tracking === 'timed') return
-  for (const rule of rules) {
-    const held = rule.prescription as Prescription | null | undefined
-    if (held?.type !== 'timed') continue
-    await store.put('slot_prescriptions', { id: rule.id, prescription: { type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 }, holdSeconds: held.seconds } })
-  }
+  if (Object.keys(rest).length > 0) await writeRule(store, slotId, scope, rest)
 }
 
 /** Program i ri, gati për t'u plotësuar: një bllok me 4 javë dhe një ditë. */

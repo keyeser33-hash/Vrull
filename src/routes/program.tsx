@@ -12,7 +12,7 @@ import { type ProgrammeBlock, type ProgrammeDay, type ActiveProgramHome, activeP
 import { programmeMap } from '@/data/programme-map'
 import { readSchedule, trainingTimeOn, type ScheduleSettings } from '@/data/schedule-settings'
 import { pastSession } from '@/data/history'
-import { programView, restoreSkipped, workoutRecord } from '@/data/training'
+import { programView, restoreSkipped, type WorkoutPlace, workoutRecord } from '@/data/training'
 import { supersetPlaces } from '@/program/supersets'
 import { setsDetail } from './session-format'
 import { atNoon } from './week-format'
@@ -319,7 +319,7 @@ export function WorkoutPage() {
   // E bëra dhe e kapërcyera (V210): seanca e vet, jo plani i sotëm.
   const record = useLocalQuery(async () => {
     const found = await workoutRecord(store, { blockId, week: Number(week), dayId })
-    return { found, past: found?.status === 'completed' ? await pastSession(store, found.sessionId) : null }
+    return { found, past: found?.status === 'completed' ? await pastSession(store, found.sessionId!) : null }
   }, [blockId, week, dayId])
   if (view === undefined) return <h1 className="sr-only">{t('term.workout')}</h1>
   const entry = view?.overview.weeks.find((candidate) => candidate.blockId === blockId && candidate.week === Number(week))
@@ -368,7 +368,7 @@ export function WorkoutPage() {
       {header}
       {day.status === 'skipped' ? (
         <p className="type-body-strong">
-          {skipped?.found?.status === 'skipped' ? t('programme.skippedOn', { date: fmt.date(atNoon(skipped.found.date)) }) : t('programme.daySkipped')}
+          {skipped?.found?.status === 'skipped' && skipped.found.date ? t('programme.skippedOn', { date: fmt.date(atNoon(skipped.found.date)) }) : t('programme.daySkipped')}
         </p>
       ) : null}
       <ol className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
@@ -402,7 +402,7 @@ export function WorkoutPage() {
         })}
       </ol>
       {turn}
-      {skipped?.found?.status === 'skipped' ? <RestoreTurn sessionId={skipped.found.sessionId} canRestore={skipped.found.canRestore} later={skipped.found.later} /> : null}
+      {skipped?.found?.status === 'skipped' ? <RestoreTurn target={skipped.found.sessionId ?? { blockId, week: Number(week), dayId }} canRestore={skipped.found.canRestore} later={skipped.found.later} /> : null}
     </div>
   )
 }
@@ -438,7 +438,7 @@ function DoneWorkout({ session }: { session: NonNullable<Awaited<ReturnType<type
 }
 
 /** "Ktheje te radha" (V210): te çdo stërvitje e kapërcyer e xhiros së tanishme; kur nuk mundet, me arsyen. */
-function RestoreTurn({ sessionId, canRestore, later }: { sessionId: string; canRestore: boolean; later: boolean }) {
+function RestoreTurn({ target, canRestore, later }: { target: string | WorkoutPlace; canRestore: boolean; later: boolean }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   return (
@@ -452,7 +452,7 @@ function RestoreTurn({ sessionId, canRestore, later }: { sessionId: string; canR
         disabled={busy || !canRestore}
         onClick={() => {
           setBusy(true)
-          void restoreSkipped(store, sessionId).finally(() => setBusy(false))
+          void restoreSkipped(store, target).finally(() => setBusy(false))
         }}
       >
         {t('programme.restore')}

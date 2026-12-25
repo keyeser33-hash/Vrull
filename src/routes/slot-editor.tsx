@@ -17,6 +17,7 @@ import { useExercisePhoto } from '@/lib/exercise-photo'
 import { groupsOf } from '@/program/exercise-catalog'
 import { fitPrescription, heldRange } from '@/program/engine'
 import { resolveRow, type RuleField, sameScope, type Scope } from '@/program/rules'
+import type { LibraryExercise } from '@/program/library'
 import type { Pointer, Prescription, ProgressionRule, Technique } from '@/program/types'
 import { levelName, levelTitle, prescriptionLabel, prescriptionValue, rirText, saveLabel, secondsRange } from './builder-format'
 import { BackHeader } from '@/components/layout/page'
@@ -106,6 +107,14 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
   ]
     .filter(Boolean)
     .join(' · ')
+
+  // Setet, pushimi ose teknika e paruajtur ruhen bashkë me ushtrimin, te i njëjti nivel: ndërrimi mund ta kthejë recetën
+  // nga sekonda në përsëritje, dhe forma rindërtohet (V215). Së pari drafti, që receta e tij të kthehet me ushtrimin.
+  async function changeExercise(item: LibraryExercise) {
+    const changes = draft.current
+    if (changes) await editSlot(store, slotId, scope, changes)
+    await setSlotExercise(store, slotId, scope, item)
+  }
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -204,7 +213,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
 
       {sheet === 'ushtrimi' ? (
         <Sheet title={t('builder.slot.changeTitle')} description={t('builder.slot.changeScope', { level: levelName(t, scope, blockNames) })} onClose={close}>
-          <LibraryPicker onPick={(item) => void setSlotExercise(store, slotId, scope, item).then(close)} />
+          <LibraryPicker onPick={(item) => void changeExercise(item).then(close)} />
         </Sheet>
       ) : null}
       {sheet === 'hiq' ? (

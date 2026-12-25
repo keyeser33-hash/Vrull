@@ -12,6 +12,7 @@ import { type MetricKey, movingAverage, type Point } from '@/progress/metrics'
 import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSession } from '@/progress/stage-review'
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
+import { daySessions } from './session-days'
 import { isFinished, trainedOn } from './programme'
 import { adaptedSessions } from './session-adapt'
 import type { LocalStore } from './store'
@@ -113,11 +114,12 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
   const view = await programView(store)
   if (!view) return null
   const { overview, pointer } = view
-  const [sessions, [settings], missed, finished] = await Promise.all([
+  const [sessions, [settings], missed, finished, dayRows] = await Promise.all([
     store.where('workout_sessions', 'program_id', view.programId),
     store.all('user_settings'),
     readMissedInput(store),
     finishedRuns(store),
+    daySessions(store),
   ])
   const mine = sessions.filter((session) => Number(session.run ?? 1) === pointer.run)
   const doneOn = new Map(mine.filter((session) => session.status === 'completed').map((session) => [keyOf(String(session.block_id), Number(session.week), String(session.day_id)), dateOf(session)]))
@@ -128,7 +130,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
     today: now,
     trainingDays: (settings?.training_days as number[] | undefined) ?? [],
     dayTypes: missed.dayTypes,
-    trainedToday: trainedOn(sessions, today),
+    trainedToday: trainedOn(dayRows, today),
   }).map(localDate)
   const expected = new Map(ahead.map((key, index) => [key, forecast[index] ?? null]))
 

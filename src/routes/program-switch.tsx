@@ -99,7 +99,7 @@ export function SwitchSheet(props: SwitchSheetProps) {
         <>
           <h3 className="type-label text-muted-foreground">{t('programs.switch.change')}</h3>
           <ul className="flex flex-col gap-2">
-            {props.open ? <Item icon="dergo">{props.open.sets > 0 ? t('programs.switch.open', { count: props.open.sets }) : t('programs.switch.openEmpty')}</Item> : null}
+            {props.open ? <Item icon="dergo">{t('programs.switch.open', { count: props.open.sets })}</Item> : null}
             {changed ? (
               <>
                 <Item icon="dergo">{t('programs.switch.change.days', { count: days.length, days: dayNames })}</Item>

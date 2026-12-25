@@ -7,6 +7,7 @@ import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
 import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
+import { daySessions } from './session-days'
 import { currentFoodDate } from './nutrition'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -96,7 +97,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const [snapshot, [settings], sessions, program, missed] = await Promise.all([
     trainingSnapshot(store),
     store.all('user_settings'),
-    store.where('workout_sessions', 'program_id', view.programId),
+    daySessions(store),
     store.get('programs', view.programId),
     readMissedInput(store),
   ])

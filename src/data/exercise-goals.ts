@@ -4,6 +4,7 @@ import { type ExerciseGoal, goalReached, type GoalStatus, goalStatus, normalGoal
 import { countedSessions, exposures, type Stall, stall, type StrengthRate, strengthRate } from '@/progress/strength-trend'
 import { lighterSessions } from './lighter-day'
 import { adaptedSessions } from './session-adapt'
+import { daySessions } from './session-days'
 import { setRanges } from './set-ranges'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
@@ -65,7 +66,7 @@ async function trainingDay(store: LocalStore): Promise<string> {
   const today = localDate(store.now())
   const yesterday = shiftDate(today, -1)
   // Një seancë bosh e harruar e një dite tjetër mbetet e hapur dhe nuk është kjo.
-  const open = (await store.all('workout_sessions')).some((row) => row.status === 'in_progress' && String(row.date).slice(0, 10) === yesterday)
+  const open = (await daySessions(store)).some((row) => row.status === 'in_progress' && String(row.date).slice(0, 10) === yesterday)
   return open ? yesterday : today
 }
 

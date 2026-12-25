@@ -545,10 +545,59 @@ describe('ndërtuesi i programeve', () => {
     await renderAt('/programet/shortcut_to_size')
     await user.click(await screen.findByRole('button', { name: 'Start this programme' }))
     sheet = await screen.findByRole('dialog', { name: 'Change programme?' })
-    expect(sheet).toHaveTextContent('The open workout has no sets, so it is removed')
+    expect(sheet).not.toHaveTextContent('open workout')
     expect(sheet).toHaveTextContent('Training days stay the same: Monday, Tuesday, Thursday, Friday')
     expect(sheet).toHaveTextContent('Pick it up from Programmes whenever you like, where you left off.')
     await data.store.remove('workout_sessions', sessionId)
+  })
+
+  it('programi i përfunduar: fleta e ndërrimit nuk premton vazhdim, shqip dhe anglisht', async () => {
+    const user = userEvent.setup()
+    const { startTemplate } = await import('@/data/program-start')
+    const names = { program: { full_body_3: 'Full body 3', upper_lower_4: 'Upper/Lower 4' }, block: {}, day: {} } as never
+    const programId = await startTemplate(data.store, 'upper_lower_4', names, [1, 2, 4, 5])
+    const [state] = await data.store.where('program_state', 'program_id', programId)
+    await data.store.put('program_state', { id: state.id, completed_at: '2026-11-15T12:00:00.000Z' })
+
+    await renderAt('/programet/shortcut_to_size')
+    await user.click(await screen.findByRole('button', { name: 'Fillo këtë program' }))
+    let sheet = await screen.findByRole('dialog', { name: 'Ndërro programin?' })
+    expect(sheet).toHaveTextContent('Upper/Lower 4 ndalon këtu. E gjen përsëri te Programet.')
+    expect(sheet).not.toHaveTextContent('nga vendi ku e le')
+    cleanup()
+    language.set('en')
+    await renderAt('/programet/shortcut_to_size')
+    await user.click(await screen.findByRole('button', { name: 'Start this programme' }))
+    sheet = await screen.findByRole('dialog', { name: 'Change programme?' })
+    expect(sheet).toHaveTextContent('Upper/Lower 4 stops here. You can find it again under Programmes.')
+  })
+
+  it('ndërrimi i Plank-ut me setet dhe pushimin të paruajtura: ruhen bashkë me ushtrimin, pa pyetur', async () => {
+    const user = userEvent.setup()
+    const { addSlot, editSlot, programEditor, startProgram } = await import('@/data/program-editor')
+    const { exerciseFromLibrary } = await import('@/data/training')
+    const { loadLibrary } = await import('@/program/library')
+    const plank = (await loadLibrary()).find((candidate) => candidate.id === 'Plank')!
+    const programId = await startProgram(data.store, 'Barku 2')
+    const dayId = (await programEditor(data.store, programId))!.days[0].id
+    const slotId = await addSlot(data.store, dayId, { exerciseId: await exerciseFromLibrary(data.store, plank), sets: 3, restSeconds: 60 })
+    // Receta me kohë: ndërrimi e kthen në përsëritje, dhe forma rindërtohet.
+    await editSlot(data.store, slotId, { blockId: null, week: null }, { prescription: { type: 'timed', seconds: 45 } })
+
+    await renderAt(`/programi/editori/${programId}/sloti/${slotId}`)
+    await user.click(await screen.findByRole('button', { name: 'Një set më shumë' }))
+    await user.click(screen.getByRole('button', { name: 'Një set më shumë' }))
+    await user.click(screen.getByRole('button', { name: '15 sekonda më shumë' }))
+    await user.click(screen.getByRole('button', { name: 'Ndrysho ushtrimin' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Ushtrimi' })
+    await user.type(within(sheet).getByRole('searchbox'), 'Oblique Crunches')
+    await secondTap()
+    await user.click(await within(sheet).findByRole('button', { name: /^Oblique Crunches - On The Floor/ }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oblique Crunches - On The Floor' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Setet: 5' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /^Pushimi: 1:15/ })).toBeInTheDocument()
   })
 
   /** Sloti i Plank-ut te Shortcut to Size: sekondat 60–105 sipas javës, me Side Plank në javë të tjera. */

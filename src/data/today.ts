@@ -17,7 +17,7 @@ import type { LocalStore } from './store'
 import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
 import { pendingWeights } from '@/progress/week-weights'
 import { weekWeightsView, workoutWeights } from './week-weights'
-import { type WelcomeBack, welcomeBack } from './welcome-back'
+import { type WelcomeBack, measuresOn, welcomeBack } from './welcome-back'
 
 // Ekrani Sot (V2-E1-06, bordi "Sot"): çfarë i duhet nga baza lokale, në një vend. Java kalendarike
 // me ditët e bëra dhe të pushimit, stërvitja e radhës me kohëzgjatjen (`workoutMinutes`, si te
@@ -288,7 +288,8 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
       : null
   const trainingToday = !postponedHere && isTrainingDay(missedInput, today)
   // Me seancën të hapur "Mirë se u ktheve" matet në datën e saj, si peshat (`workoutWeights`).
-  const openDate = snapshot?.session ? (await store.get('workout_sessions', snapshot.session.id))?.date : null
+  const openRow = snapshot?.session ? await store.get('workout_sessions', snapshot.session.id) : undefined
+  const openDate = openRow && (await measuresOn(store, openRow)) ? openRow.date : null
   const back = programmeOpen ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
   // Pa seancë të nisur dhe pa stërvitje të bërë sot, "Shtyje për nesër" vlen; stërvitja e radhës është nesër.
   const postponed = postponedHere && programmeOpen && !snapshot.session && !completed.some((session) => session.date === today)
