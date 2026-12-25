@@ -326,6 +326,15 @@ describe('përmbledhja e javës', () => {
       ['bench', 88.7, 1.2],
     ])
     expect(weekRecords([])).toEqual({ count: 0, top: [] })
+    // Ushtrimi i ri (pa më të mirë para javës) s'ka shtesë dhe vjen i fundit.
+    const fresh = weekRecords([
+      { exerciseId: 'new', e1rmKg: 40, previousBestKg: 0 },
+      { exerciseId: 'bench', e1rmKg: 88, previousBestKg: 86 },
+    ] as Parameters<typeof weekRecords>[0])
+    expect(fresh.top.map((record) => [record.exerciseId, record.gainKg])).toEqual([
+      ['bench', 2],
+      ['new', 0],
+    ])
   })
 
   it('pesha: mesatarja 7-ditore e së dielës dhe ndryshimi kundrejt së dielës para', () => {

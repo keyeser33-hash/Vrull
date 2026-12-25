@@ -14,6 +14,8 @@ type Texts = Pick<I18n, 't' | 'fmt'>
 export function rangeText(target: Target, fmt: Format): string | null {
   switch (target.kind) {
     case 'reps':
+      // "10", jo "10–10".
+      if (target.min === target.max) return fmt.number(target.min)
       return target.max === null ? `${fmt.number(target.min)}+` : `${fmt.number(target.min)}–${fmt.number(target.max)}`
     case 'percent_1rm':
       return `${fmt.number(target.reps)}${target.amrap ? '+' : ''}`
@@ -58,8 +60,8 @@ export function setValue(set: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds' | 
   return `${unit ? formatWeight(fmt, set.weightKg, weightUnit.get()) : formatWeightNumber(fmt, set.weightKg, weightUnit.get())} × ${fmt.number(reps)}${segmentsText(set, fmt)}`
 }
 
-/** Vetëm setet me përsëritje ndryshohen te fleta "Ndrysho setin" (pesha, përsëritjet, RIR-i), si te historiku. */
-export const editable = (set: Pick<SetRecord, 'reps'>) => set.reps !== null
+/** Setet që ndryshohen te fleta "Ndrysho setin": me përsëritje (pesha, RIR-i) ose me kohë (sekondat), si te historiku. */
+export const editable = (set: Pick<SetRecord, 'reps' | 'seconds'>) => set.reps !== null || set.seconds !== null
 
 /** Setet e një ushtrimi te lista: "62,5 kg · 12, 10, 9, 9 + 3"; me pesha të ndryshme "12 × 11, 14 × 9". */
 export function setsDetail(sets: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds' | 'segments'>[], texts: Texts): string {

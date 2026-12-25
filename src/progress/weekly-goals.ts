@@ -316,8 +316,9 @@ export function weekRecords(records: readonly WeekRecordInput[], limit = 3): { c
     else byExercise.set(record.exerciseId, { e1rmKg: record.e1rmKg, baseKg: record.previousBestKg })
   }
   const top = [...byExercise.entries()]
-    .map(([exerciseId, entry]) => ({ exerciseId, e1rmKg: entry.e1rmKg, gainKg: entry.e1rmKg - entry.baseKg }))
-    .sort((a, b) => b.gainKg - a.gainKg)
+    // Pa më të mirë para javës s'ka shtesë (0), dhe ushtrimi vjen i fundit.
+    .map(([exerciseId, entry]) => ({ exerciseId, e1rmKg: entry.e1rmKg, gainKg: entry.baseKg > 0 ? entry.e1rmKg - entry.baseKg : 0 }))
+    .sort((a, b) => b.gainKg - a.gainKg || b.e1rmKg - a.e1rmKg)
     .slice(0, limit)
   return { count: records.length, top }
 }

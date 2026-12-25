@@ -93,7 +93,8 @@ export function setsSummary(fmt: Format, sets: PastSet[]): { weight: string | nu
   return { weight: same && weights[0] > 0 ? formatWeight(fmt, weights[0], weightUnit.get()) : null, reps: sets.map(one).join(', ') }
 }
 
-const rangeText = (fmt: Format, range: RepRange) => (range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}`)
+const rangeText = (fmt: Format, range: RepRange) =>
+  range.max === null ? `${fmt.number(range.min)}+` : range.min === range.max ? fmt.number(range.min) : `${fmt.number(range.min)}–${fmt.number(range.max)}`
 
 /** "12–15 · pulpat 25–30 · + rest-pause". */
 export function summaryText(t: T, fmt: Format, lang: Language, summary: TargetSummary | null): string {

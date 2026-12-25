@@ -112,6 +112,13 @@ describe('rekordet e seancës', () => {
     expect(setRecord(today({ weightKg: 60, reps: 10 }), java1)).toBeNull()
   })
 
+  it('ushtrimi pa rekord të kaluar nuk zë vendin e parë: shtesa e tij s\'ka me çfarë të krahasohet', () => {
+    const incline = [today({ exerciseId: 'incline', weightKg: 20, reps: 15 }), today({ exerciseId: 'incline', setNumber: 2, weightKg: 25, reps: 13 })]
+    const records = sessionBests([...java1, ...incline, today({ reps: 12 })], 'java-2')
+    expect(records.map((record) => record.exerciseId)).toEqual(['bench', 'incline'])
+    expect(records[1].previousBestKg).toBe(0)
+  })
+
   it('disa rekorde: më i madhi i pari', () => {
     const fly = [set({ exerciseId: 'fly', weightKg: 10, reps: 11 }), today({ exerciseId: 'fly', weightKg: 14, reps: 11 })]
     const records = sessionBests([...java1, ...fly, today({ reps: 12 })], 'java-2')

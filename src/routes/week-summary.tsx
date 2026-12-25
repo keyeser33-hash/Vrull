@@ -139,7 +139,8 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
               <li key={record.exerciseId} className="flex min-h-11 items-center justify-between gap-3 border-t border-border">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{record.name}</span>
                 <span className="shrink-0 type-caption text-muted-foreground tabular-nums">
-                  {t('week.summary.recordLine', { kg: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })} · <span className="text-ember-text">{signedWeightText(i18n, record.gainKg, weightUnit)}</span>
+                  {t('week.summary.recordLine', { kg: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })}
+                  {record.gainKg > 0 ? <> · <span className="text-ember-text">{signedWeightText(i18n, record.gainKg, weightUnit)}</span></> : null}
                 </span>
               </li>
             ))}

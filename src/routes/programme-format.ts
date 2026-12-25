@@ -32,7 +32,7 @@ export function rangeText(fmt: Fmt, target: Target): string {
   switch (target.kind) {
     case 'reps':
       if (target.max === null) return `${fmt.number(target.min)}+`
-      return `${fmt.number(target.min)}–${fmt.number(target.max)}${target.beyond ? '+' : ''}`
+      return `${target.min === target.max ? '' : `${fmt.number(target.min)}–`}${fmt.number(target.max)}${target.beyond ? '+' : ''}`
     case 'timed':
       return fmt.unit(target.seconds, 's')
     case 'percent_1rm':

@@ -41,9 +41,9 @@ describe('seti i radhës: vlerat e propozuara', () => {
     expect(setDefaults(bench, logged({ slotId: 'bench', setNumber: 2, weightKg: 60, reps: 11 }), 62.5)).toMatchObject({ weightKg: 60, reps: 11 })
   })
 
-  it('setet me kohë propozojnë sekondat e recetës, pastaj ato të setit të mëparshëm', () => {
+  it('setet me kohë propozojnë gjithnjë sekondat e recetës, jo ato të mbajtura te seti i mëparshëm (V211)', () => {
     expect(setDefaults(plank, undefined, null)).toEqual({ weightKg: 0, reps: null, seconds: 60, rir: null })
-    expect(setDefaults(plank, logged({ slotId: 'plank', setNumber: 1, weightKg: null, reps: null, seconds: 45 }), null)).toMatchObject({ seconds: 45 })
+    expect(setDefaults(plank, logged({ slotId: 'plank', setNumber: 1, weightKg: null, reps: null, seconds: 45 }), null)).toMatchObject({ seconds: 60 })
   })
 
   it('RIR-i vetëm kur receta e kërkon: kufiri i poshtëm, pastaj ai i setit të mëparshëm', () => {

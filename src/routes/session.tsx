@@ -38,7 +38,7 @@ import { openedSet, sessionView } from '@/lib/session-notification'
 import { useRestTimer } from '@/lib/use-rest-timer'
 import { HeartRateLine } from '@/watch/heart-line'
 import { CueList } from './exercise-guide'
-import { holdKey, holds } from '@/program/hold-clock'
+import { type Hold, holdAt, holdKey, holds } from '@/program/hold-clock'
 import { ExerciseMusclesSheet } from './exercise-muscles'
 import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
@@ -198,6 +198,8 @@ interface UndoEntry {
   text: string
   /** Vlerat e ruajtura: pas "Zhbëj" seti hapet me to, që të ndreqet dhe të ruhet përsëri. */
   values: SetValues
+  /** Kronometri i ndalur i setit me kohë, që "Zhbëj" e kthen. */
+  hold: Hold | null
   done: Promise<SetRecord>
 }
 
@@ -286,7 +288,9 @@ function ActiveSession({
 
   const lastSet = sets.at(-1) ?? null
   const lastSlot = lastSet ? plan.slots.find((entry) => entry.slotId === lastSet.slotId) : undefined
-  const segmentDue = selected ? null : pendingSegment(plan, sets)
+  // Segmenti pret edhe kur ekrani e ka të zgjedhur ushtrimin e tij (grupi, ose lista), jo kur je te një tjetër.
+  const waiting = pendingSegment(plan, sets)
+  const segmentDue = waiting && (!selected || selected === waiting.slot.slotId) ? waiting : null
   const dismissed = segmentDue && (skipped.includes(segmentDue.set.id) || justSkipped.includes(segmentDue.set.id)) ? segmentDue.set.id : null
   const segment: SegmentStep | null = segmentDue && !dismissed ? segmentDue : null
   // Njoftimi tregon të njëjtin ushtrim si ekrani; pa ekran, radhën e programit.
@@ -384,6 +388,9 @@ function ActiveSession({
     const tracking = exercises[at.exerciseId]?.tracking ?? 'weight_reps'
     // Seti i ri e mbyll pushimin: njoftimi i tij anulohet (TH-09).
     if (rest.running) rest.skip()
+    // "Zhbëj" e kthen kronometrin te "ndalur" me sekondat e ruajtura; synimi mbetet ai me të cilin u nis (V211).
+    const clockRow = holds.read(session.id)
+    const held = clockRow?.key === holdKey(at.slotId, number, at.exerciseId) && holdAt(clockRow, Date.now()).phase === 'stopped' ? clockRow : null
     holds.clear(session.id)
     setRestored(null)
     const weightKg = tracking === 'timed' ? null : values.weightKg
@@ -405,9 +412,10 @@ function ActiveSession({
         }),
       )
       const token = local(key, withSegment, done)
-      setUndo({ key, token, slotId: at.slotId, setId: due.set.id, setNumber: number, segment: true, base: due.set, text: setValue(withSegment, texts), values, done })
+      setUndo({ key, token, slotId: at.slotId, setId: due.set.id, setNumber: number, segment: true, base: due.set, text: setValue(withSegment, texts), values, hold: null, done })
       void savePulse()
-      setSelected(null)
+      // Te superset-i segmenti e mbyll setin: tani vjen ushtrimi tjetër i grupit.
+      setSelected(groupNext(plan, sets, due.slot))
       startRest(due.slot, sets)
       return
     }
@@ -432,7 +440,8 @@ function ActiveSession({
       saveSet(store, { newId: id, sessionId: session.id, slot: at, setNumber: number, weightKg, reps: values.reps, seconds: values.seconds, rir: values.rir, technique: technique.type }),
     )
     const token = local(key, saved, done)
-    setUndo({ key, token, slotId: at.slotId, setId: id, setNumber: number, segment: false, base: null, text: setValue(saved, texts), values, done })
+    const hold = held && { ...held, stopped: values.seconds }
+    setUndo({ key, token, slotId: at.slotId, setId: id, setNumber: number, segment: false, base: null, text: setValue(saved, texts), values: held ? { ...values, seconds: held.goal } : values, hold, done })
     // Rekordi del në moment (§6, §0.3c): e1RM-ja ose pesha më e madhe për ato përsëritje; banderola
     // mbi pushimin dhe një dridhje e rëndë në vend të së lehtës së çdo ruajtjeje.
     const record = setRecord(asHistory(saved, plan, session.id), live)
@@ -441,14 +450,16 @@ function ActiveSession({
       setBanner({ id, exercise: exercises[at.exerciseId]?.name ?? '', record })
       void recordPulse()
     } else void savePulse()
+    if (technique.type === 'rest_pause' || technique.type === 'drop_set') {
+      // Segmenti bëhet para çdo ushtrimi tjetër, edhe brenda një grupi.
+      setSelected(null)
+      if (technique.type === 'rest_pause') rest.start(technique.restSeconds ?? 15)
+      return
+    }
     // Ushtrimi i zgjedhur mbetet në ekran derisa t'i mbarojnë setet.
     // Te superset-i (V110) mbetet në ekran ushtrimi i radhës i grupit, edhe kur grupi u nis me dorë nga lista.
     if (places.has(at.slotId)) setSelected(groupNext(plan, [...sets, saved], at))
     else if (number >= at.sets) setSelected(null)
-    if (technique.type === 'rest_pause' || technique.type === 'drop_set') {
-      if (technique.type === 'rest_pause') rest.start(technique.restSeconds ?? 15)
-      return
-    }
     startRest(at, [...sets, saved])
   }
 
@@ -463,7 +474,9 @@ function ActiveSession({
     })
     local(entry.key, entry.segment && entry.base ? { ...entry.base, segments: [] } : null, done)
     setRestored({ key: entry.segment ? `${entry.key}:segment` : entry.key, values: entry.values })
-    if (!entry.segment) setSelected(entry.slotId)
+    if (entry.hold) holds.write(session.id, entry.hold)
+    // Segmenti i zhbërë pritet përsëri: ekrani e gjen vetë.
+    setSelected(entry.segment ? null : entry.slotId)
   }
 
   const notice = undo ? <UndoToast key={undo.token} text={t(undo.segment ? 'session.undo.segment' : 'session.undo.saved', { set: undo.setNumber, value: undo.text })} setNumber={undo.setNumber} onUndo={() => undoLast(undo)} onExpire={() => setUndo((entry) => (entry?.token === undo.token ? null : entry))} /> : null
@@ -550,9 +563,10 @@ function ActiveSession({
   const drop = (base: number) =>
     slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg) : null
   // Ushtrimi pa histori (V212): pesha e nisjes para setit të parë, dhe ndreqja e setit të dytë prej të parit.
+  const fresh = slot ? firstTime(history.sets, slot.exerciseId, session.id) : false
   const adjusted =
     slot && exercise && !segment
-      ? adjustedWeight({ last: lastSaved, target: slot.target, exercise, stepKg: dropStepKg, fresh: firstTime(history.sets, slot.exerciseId, session.id) })
+      ? adjustedWeight({ last: lastSaved, target: slot.target, exercise, stepKg: dropStepKg, fresh })
       : null
   const start = week && !lastSaved ? week.start : null
   const proposed: SetValues | null = !slot
@@ -563,10 +577,8 @@ function ActiveSession({
   // "Ndrysho" te njoftimi hap këtë set me përsëritjet ose sekondat e zgjedhura atje (V2-E1-08).
   const fromNotification = opened !== null && slot !== null && !segment && opened.slotId === slot.slotId && opened.setNumber === setNumber
   const stepKey = slot ? `${setKey({ slotId: slot.slotId, setNumber })}${segment ? ':segment' : ''}` : ''
-  // Një set me kohë nis nga sekondat e recetës (V211): "Nis · 45 s", edhe pas një mbajtjeje më të shkurtër.
-  const planned = proposed && slot?.target.kind === 'timed' && tracking === 'timed' ? { ...proposed, seconds: slot.target.seconds } : proposed
   const defaults: SetValues | null =
-    proposed && restored?.key === stepKey ? restored.values : proposed && fromNotification ? { ...proposed, ...opened.values } : planned
+    proposed && restored?.key === stepKey ? restored.values : proposed && fromNotification ? { ...proposed, ...opened.values } : proposed
   const technique: Technique = slot && setNumber === slot.sets && !segment ? slot.technique : { type: 'none' }
   const dropTo = slot?.technique.type === 'drop_set' ? drop(lastSaved?.weightKg ?? defaults?.weightKg ?? 0) : null
   const restPauseSeconds = slot?.technique.type === 'rest_pause' ? (slot.technique.restSeconds ?? 15) : null
@@ -718,6 +730,7 @@ function ActiveSession({
       segment={segment ? segment.set.technique : null}
       defaults={defaults}
       follow={!lastSaved}
+      refollow={fresh && Boolean(lastSaved)}
       pending={weights === undefined && !lastSaved}
       step={step}
       previous={previous}
@@ -749,6 +762,7 @@ function ActiveSession({
           ? () => {
               setJustSkipped((ids) => [...ids, segment.set.id])
               void skipSegment(store, session.id, segment.set.id)
+              setSelected(groupNext(plan, sets, segment.slot))
               startRest(segment.slot, sets)
             }
           : undefined
@@ -882,6 +896,7 @@ function SetView({
   segment,
   defaults,
   follow,
+  refollow,
   pending,
   step,
   previous,
@@ -939,6 +954,8 @@ function SetView({
   defaults: SetValues
   /** Pa set të ruajtur të slotit: numrat ndjekin propozimin kur ai ndryshon (peshat e javës). */
   follow: boolean
+  /** Ushtrim pa histori me një set të ruajtur: numri që s'u prek ndjek propozimin kur ndreqet seti i mëparshëm. */
+  refollow: boolean
   /** Pesha e javës ende po lexohet: vendi i saj mbetet bosh dhe "Ruaj setin" pret. */
   pending: boolean
   step: number
@@ -1010,6 +1027,16 @@ function SetView({
       setRir((draft ?? from).rir)
     }
   }
+  // Te një ushtrim pa histori ndreqja e setit 1 ndryshon peshën e setit 2 (V212): numri që s'u prek ndjek propozimin
+  // e ri; ai që u shkrua me dorë mbetet.
+  const [base, setBase] = useState({ weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir })
+  if (refollow && (base.weightKg !== fromKg || base.reps !== fromReps || base.seconds !== fromSeconds || base.rir !== fromRir)) {
+    setBase({ weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir })
+    if (weightKg === base.weightKg) setWeight(fromKg)
+    if (reps === base.reps) setReps(fromReps)
+    if (typedSeconds === base.seconds) setSeconds(fromSeconds)
+    if (rir === base.rir) setRir(fromRir)
+  }
   useEffect(() => {
     if (mode === 'set' && !pending) setDrafts.write(draftKey, { weightKg: fromKg, reps: fromReps, seconds: fromSeconds, rir: fromRir }, { weightKg, reps, seconds: typedSeconds, rir })
   }, [mode, pending, draftKey, weightKg, reps, typedSeconds, rir, fromKg, fromReps, fromSeconds, fromRir])
@@ -1017,9 +1044,10 @@ function SetView({
   // Kronometri (V211): pas "Ndal" sekondat e setit janë ato që u mbajtën.
   const hold = useHold(sessionId, slotId, setNumber, exercise?.id ?? '')
   const seconds = hold.view?.phase === 'stopped' ? hold.view.seconds : typedSeconds
+  // Pas "Ndal" ndryshohen vetëm sekondat e mbajtura; synimi (`typedSeconds`) mbetet (V211).
   const changeSeconds = (value: number) => {
-    setSeconds(value)
-    hold.edit(value)
+    if (hold.view?.phase === 'stopped') hold.edit(value)
+    else setSeconds(value)
   }
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
   const needsWeight = !pending && tracking === 'weight_reps' && weightKg <= 0
@@ -1625,6 +1653,12 @@ function RestView({
           </Button>
         </div>
 
+        {/* Nga vjen pesha (V212), para kartës: poshtë saj mbetej nën butonat e ngjitur. */}
+        {next?.weightKg && next.tracking === 'weight_reps' && next.exercise && perDumbbell(next.exercise) ? (
+          <p className="type-caption text-muted-foreground">{t('session.oneDumbbell', { unit: weightUnit })}</p>
+        ) : null}
+        {next?.note ? <p className="type-caption text-muted-foreground tabular-nums">{next.note}</p> : null}
+
         {next && next.newExercise ? (
           <NewExerciseCard next={next} target={target} onNote={onNote} />
         ) : next ? (
@@ -1660,8 +1694,6 @@ function RestView({
             </section>
           </>
         ) : null}
-
-        {next?.note ? <p className="type-caption text-muted-foreground tabular-nums">{next.note}</p> : null}
 
         {/* "A e dije?" (§0.3e, V170): një fakt i ushtrimit aktual, i fundit, pas setit që vjen. */}
         <RestFactCard exercise={exercise} />
@@ -1798,7 +1830,7 @@ function EditSavedSet({
   return (
     <EditSetSheet
       key={set.id}
-      set={{ id: set.id, setNumber: set.setNumber, weightKg: set.weightKg, reps: set.reps, rir: set.rir, record }}
+      set={{ id: set.id, setNumber: set.setNumber, weightKg: set.weightKg, reps: set.reps, seconds: set.seconds, rir: set.rir, record }}
       description={exercise?.name ?? ''}
       step={exercise ? weightStep(exercise.equipment, weightUnit, history.weightSteps) : weightUnit === 'lb' ? 5 : 2.5}
       showRir={set.rir !== null || (target?.kind === 'reps' && target.rir !== undefined)}

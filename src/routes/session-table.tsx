@@ -141,7 +141,8 @@ function TableRow({
   const current = now || awaiting
   const weight = row.weightKg ? formatWeightNumber(fmt, row.weightKg, weightUnit) : '–'
   let reps: string
-  if (saved && !now) reps = timed ? fmt.unit(saved.seconds ?? 0, 's') : `${repsWithSegments(saved, fmt)}${awaiting ? '+…' : ''}`
+  // Njësia vjen nga vetë seti: pas "Vetëm sot" një set me kohë rri te një ushtrim me përsëritje, dhe anasjelltas.
+  if (saved && !now) reps = saved.reps === null && saved.seconds !== null ? fmt.unit(saved.seconds, 's') : `${repsWithSegments(saved, fmt)}${awaiting ? '+…' : ''}`
   else reps = targetShort(target, fmt)
 
   const grid = (

@@ -100,8 +100,9 @@ export function standingWeightRecords(records: ReadonlyMap<string, WeightRecord>
 
 /**
  * Rekordet e seancës (`sessionRecords` i historikut: seti më i mirë që theu rekord, kundrejt më të
- * mirit para seancës); më i madhi i pari.
+ * mirit para seancës); më i madhi i pari. Ushtrimet pa më të mirë para seancës vijnë të fundit: "shtesa" e tyre
+ * është e gjithë e1RM-ja dhe s'ka me çfarë të krahasohet.
  */
 export function sessionBests(history: HistorySet[], sessionId: string): ExerciseRecord[] {
-  return sessionRecords(history, sessionId).sort((a, b) => b.gainKg - a.gainKg)
+  return sessionRecords(history, sessionId).sort((a, b) => Number(b.previousBestKg > 0) - Number(a.previousBestKg > 0) || b.gainKg - a.gainKg)
 }
