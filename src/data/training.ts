@@ -727,6 +727,7 @@ export async function switchProgram(store: LocalStore, programId: string) {
  * ushtrim me të njëjtin emër (p.sh. nga Shortcut to Size) ripërdoret, që historia të mbetet bashkë.
  */
 export async function exerciseFromLibrary(store: LocalStore, library: LibraryExercise) {
+  if (library.exerciseId && (await store.get('exercises', library.exerciseId))) return library.exerciseId
   const [existing] = await store.where('exercises', 'library_id', library.id)
   if (existing) return existing.id
   const sameName = (await store.all('exercises')).find((row) => String(row.name).toLowerCase() === library.name.toLowerCase())

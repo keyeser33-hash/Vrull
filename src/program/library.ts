@@ -6,6 +6,8 @@ import type { Equipment } from './types'
 
 export interface LibraryExercise {
   id: string
+  /** Rreshti te `exercises`, kur zgjedhja është një ushtrim që është tashmë në telefon (V216). */
+  exerciseId?: string
   name: string
   equipment: Equipment
   /** Grupet e free-exercise-db (chest, lats...). */

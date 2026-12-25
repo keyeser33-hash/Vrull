@@ -201,6 +201,7 @@ function Detail({ template }: { template: ProgramTemplate }) {
           currentDays={currentDays}
           days={nextDays}
           programDays={days}
+          resume={null}
           busy={busy}
           onDays={setPicked}
           onEditDays={() => open('ditet')}

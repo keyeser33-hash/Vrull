@@ -41,7 +41,9 @@ import {
   setProgramProgression,
   updateBlock,
 } from '@/data/program-editor'
-import { switchProgram } from '@/data/training'
+import { readProfile } from '@/data/profile'
+import { savedDays } from '@/data/program-days'
+import { proposedDays, resumePoint, startProgramme } from '@/data/program-start'
 import { programBlockName, programDayName, programProgress, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -64,6 +66,7 @@ import {
   TemplateSheet,
 } from './builder-parts'
 import { ProgramLibrary } from './program-library'
+import { SwitchSheet } from './program-switch'
 import { DEFAULT_PRESCRIPTION } from './prescription-form'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { clock } from './training-format'
@@ -288,6 +291,12 @@ export function ProgramEditorPage() {
   const names = useTemplateNames()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  // "Fillo programin" (V215): programi i tanishëm, ditët dhe ku vazhdon ky.
+  const [picked, setPicked] = useState<number[] | null>(null)
+  const switching = useLocalQuery(async () => {
+    const [programs, profile, saved, resume] = await Promise.all([programList(store), readProfile(store), savedDays(store, programId), resumePoint(store, programId)])
+    return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume }
+  }, [programId])
   if (view === undefined) return <h1 className="sr-only">{t('builder.structure.title')}</h1>
   if (view === null) return <NotFound text={t('builder.notFound.programme')} back={t('builder.structure.back')} fallback={paths.programmes} />
 
@@ -331,10 +340,25 @@ export function ProgramEditorPage() {
     }
   }
 
-  async function start(current: ProgramEditorView) {
+  const resume = switching?.resume ? programWeekLabel(t, switching.resume) : null
+  const startText = resume ? t('programs.switch.resume', { week: resume }) : t('builder.start')
+  const nextDays = picked ?? (switching ? proposedDays(switching.days, switching.saved, view.days.length) : [])
+
+  async function begin(current: ProgramEditorView) {
     setBusy(true)
-    await switchProgram(store, current.id)
-    navigate('/programi', { replace: true })
+    try {
+      await startProgramme(store, current.id, picked ?? undefined)
+      navigate('/programi', { replace: true })
+    } catch {
+      setBusy(false)
+    }
+  }
+
+  /** Kur ka program tjetër aktiv, pyet fleta "Ndërro programin?"; nga "Programi u ruajt" ajo zë vendin e saj. */
+  async function start(current: ProgramEditorView) {
+    if (!switching?.active || switching.active.id === current.id) return begin(current)
+    if (sheet === 'ruajtur') swap('nderro')
+    else open('nderro')
   }
 
   const footer = paths.onboarding || view.draft ? 'save' : view.active ? null : 'start'
@@ -445,13 +469,29 @@ export function ProgramEditorPage() {
               {busy ? t('builder.saving') : t('builder.save')}
             </Button>
           ) : (
-            <Button variant="primary" size="xl" disabled={busy} onClick={() => void start(view)}>
-              {t('builder.start')}
+            <Button variant="primary" size="xl" disabled={busy || switching === undefined} onClick={() => void start(view)}>
+              {startText}
             </Button>
           )}
         </EditorFooter>
       ) : null}
 
+      {(sheet === 'nderro' || sheet === 'ditet') && switching?.active ? (
+        <SwitchSheet
+          step={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
+          activeName={switching.active.name}
+          week={switching.active.pointer ? programWeekLabel(t, switching.active.pointer) : null}
+          currentDays={switching.days}
+          days={nextDays}
+          programDays={view.days.length}
+          resume={resume}
+          busy={busy}
+          onDays={setPicked}
+          onEditDays={() => open('ditet')}
+          onConfirm={() => void begin(view)}
+          onClose={close}
+        />
+      ) : null}
       {sheet === 'blloku' && block ? <BlockSheet view={view} blockId={block.id} onClose={close} /> : null}
       {sheet === 'kopjo-javen' ? <CopyWeekSheet view={view} onClose={close} /> : null}
       {sheet === 'me-shume' ? (
@@ -490,8 +530,8 @@ export function ProgramEditorPage() {
           onClose={() => navigate(paths.programmes, { replace: true })}
           footer={
             <div className="flex flex-col gap-2">
-              <Button variant="primary" size="xl" disabled={busy} onClick={() => void start(view)}>
-                {t('builder.start')}
+              <Button variant="primary" size="xl" disabled={busy || switching === undefined} onClick={() => void start(view)}>
+                {startText}
               </Button>
               <Button variant="ghost" size="lg" className="w-full" onClick={() => navigate(paths.programmes, { replace: true })}>
                 {t('builder.later')}

@@ -1,6 +1,8 @@
 import { createDatabase } from './db'
 import { programList, type TemplateNames } from './program-editor'
-import { daysForTemplate, startTemplate } from './program-start'
+import { savedDays } from './program-days'
+import { deleteProgram } from './program-editor'
+import { daysForTemplate, proposedDays, resumePoint, startProgramme, startTemplate } from './program-start'
 import { completeOnboarding, readProfile } from './profile'
 import { createLocalStore } from './store'
 import { trainingSnapshot } from './training'
@@ -60,5 +62,50 @@ describe('nisja e një shablloni', () => {
   it('daysForTemplate: mbeten kur përputhen, përshtaten kur jo', () => {
     expect(daysForTemplate('upper_lower_4', [1, 2, 4, 5])).toEqual([1, 2, 4, 5])
     expect(daysForTemplate('ppl_6', [1, 3, 5])).toEqual([1, 2, 3, 4, 5, 6])
+  })
+})
+
+describe('ndërrimi i programit ruan ditët e tua (V215)', () => {
+  const settings = async (store: Awaited<ReturnType<typeof setup>>) => (await store.all('user_settings'))[0]
+  const shortcut = async (store: Awaited<ReturnType<typeof setup>>) => (await programList(store)).find((program) => program.name === 'Shortcut to Size')!
+
+  it('nga 4 ditë te 3 dhe mbrapa: të katërta, me orën e secilës', async () => {
+    const store = await setup([1, 2, 4, 5])
+    const row = await settings(store)
+    await store.put('user_settings', { id: row.id, training_times: { '1': '18:30', '2': '18:30', '4': '18:30', '5': '07:15' } })
+    const old = await shortcut(store)
+    const three = await startTemplate(store, 'full_body_3', NAMES)
+    expect((await readProfile(store)).trainingDays).toHaveLength(3)
+    expect(await savedDays(store, old.id)).toEqual({ days: [1, 2, 4, 5], times: { '1': '18:30', '2': '18:30', '4': '18:30', '5': '07:15' } })
+    await startProgramme(store, old.id)
+    expect((await settings(store)).training_days).toEqual([1, 2, 4, 5])
+    expect((await settings(store)).training_times).toEqual({ '1': '18:30', '2': '18:30', '4': '18:30', '5': '07:15' })
+    expect(await savedDays(store, three)).toMatchObject({ days: [1, 2, 4] })
+  })
+
+  it('pa kujtesë ditët përshtaten; me numër tjetër të ruajtur, propozohet numri i programit', () => {
+    expect(proposedDays([1, 2, 4], null, 4)).toEqual([1, 2, 4, 5])
+    expect(proposedDays([1, 3, 5], [2, 3, 6, 7], 4)).toEqual([2, 3, 6, 7])
+    expect(proposedDays([1, 3, 5], [2, 4, 6], 4)).toEqual([1, 2, 4, 6])
+  })
+
+  it('"Vazhdo nga" vetëm kur programi ishte nisur dhe s\'ka mbaruar', async () => {
+    const store = await setup()
+    const old = await shortcut(store)
+    expect(await resumePoint(store, old.id)).toBeNull()
+    const [state] = await store.where('program_state', 'program_id', old.id)
+    await store.put('program_state', { id: state.id, started_at: '2026-12-06T09:00:00Z' })
+    expect(await resumePoint(store, old.id)).toMatchObject({ blockName: 'Java 0', week: 1, run: 1 })
+    await store.put('program_state', { id: state.id, completed_at: '2026-12-06T10:00:00Z' })
+    expect(await resumePoint(store, old.id)).toBeNull()
+  })
+
+  it('fshirja e programit heq ditët e tij të ruajtura', async () => {
+    const store = await setup()
+    const old = await shortcut(store)
+    await startTemplate(store, 'full_body_3', NAMES)
+    expect(await savedDays(store, old.id)).not.toBeNull()
+    await deleteProgram(store, old.id)
+    expect(await savedDays(store, old.id)).toBeNull()
   })
 })

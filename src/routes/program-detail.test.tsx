@@ -153,6 +153,8 @@ describe('programet me filtra dhe faqja e programit', () => {
     await user.click(within(picker).getByRole('button', { name: 'Gati' }))
     const back = await screen.findByRole('dialog', { name: 'Ndërro programin?' })
     expect(back).toHaveTextContent('Ditët e stërvitjes bëhen 3: e martë, e mërkurë, e shtunë')
+    // Fleta nuk e merr prekjen e dytë të një prekjeje të dyfishtë (V215): prova pret sa një njeri.
+    await new Promise((resolve) => setTimeout(resolve, 520))
     await user.click(within(back).getByRole('button', { name: 'Ndërro programin' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/programi'))
