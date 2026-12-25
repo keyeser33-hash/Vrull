@@ -1,6 +1,6 @@
 import { localDate } from '@/lib/calendar'
 import { lightTarget } from '@/program/adapt'
-import { planSession } from '@/program/engine'
+import { fitTarget, planSession } from '@/program/engine'
 import { lastWeight, weightFor, weightStep } from '@/program/loads'
 import { type StartBody, type StartWeight, startWeight, strengthSources } from '@/program/start-weight'
 import type { ProgramWeek } from '@/program/types'
@@ -127,7 +127,8 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
     if (!exercise) return rows.filter((row) => row.slotId === slot.slotId)
     if (exercise.tracking !== 'weight_reps') return []
     const light = lightFor(adapt, { slotId: slot.slotId, exerciseId })
-    const target = light ? lightTarget(light, slot.target) : slot.target
+    const planTarget = fitTarget(slot.target, exercise.tracking)
+    const target = light ? lightTarget(light, planTarget) : planTarget
     const history = light ? read.closedHistory : read.proposalHistory
     const proposal = weightFor({
       exerciseId,

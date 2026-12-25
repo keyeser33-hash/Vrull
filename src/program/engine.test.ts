@@ -1,4 +1,5 @@
 import { advance, advanceOpen, blockWeekLabel, planSession, restart } from './engine'
+import { SHORTCUT_TO_SIZE } from './shortcut-to-size'
 import type { Pointer, Program, SlotOverride } from './types'
 
 // Një program i vogël: dy blloqe (1 dhe 4 javë), dy ditë, dy slote në ditën e parë.
@@ -320,5 +321,36 @@ describe('emërtimi', () => {
   it('blloku me një javë pa numër jave; të tjerët me javën', () => {
     expect(blockWeekLabel(planSession(program(), at('b0', 1, 'd1')))).toBe('Java 0')
     expect(blockWeekLabel(planSession(program(), at('b1', 2, 'd2')))).toBe('Faza 1 · Java 2')
+  })
+})
+
+describe('synimi ndjek mënyrën e ushtrimit (V211)', () => {
+  const slot = (overrides: SlotOverride[], blockId = 'b1', week = 1) => planSession(program(overrides), at(blockId, week, 'd1')).slots[0]
+  const plank = (rows: SlotOverride[] = []): SlotOverride[] => [{ slotId: 's1', blockId: null, week: null, exerciseId: 'plank', prescription: LADDER, technique: { type: 'drop_set' } }, ...rows]
+  const timed = (blockId: string | null, week: number | null, seconds: number): SlotOverride => ({ slotId: 's1', blockId, week, prescription: { type: 'timed', seconds } })
+
+  it('një ushtrim me kohë me recetë përsëritjesh: 30 s, pa teknikë', () => {
+    expect(slot(plank())).toMatchObject({ target: { kind: 'timed', seconds: 30 }, technique: { type: 'none' } })
+  })
+
+  it('java pa sekonda merr javën e fundit para saj në bllok, pastaj blloqet e tjera', () => {
+    const rows = plank([timed('b0', null, 40), timed('b1', 1, 50), timed('b1', 2, 55)])
+    expect(slot(rows, 'b1', 4).target).toEqual({ kind: 'timed', seconds: 55 })
+    expect(slot(plank([timed('b0', null, 40), timed('b1', 3, 70)]), 'b1', 2).target).toEqual({ kind: 'timed', seconds: 40 })
+  })
+
+  it('sekondat e një ushtrimi me kohë nuk i mbeten atij me përsëritje që ia zuri vendin', () => {
+    const rows = plank([timed('b1', 2, 60), { slotId: 's1', blockId: 'b1', week: 2, exerciseId: 'dip' }])
+    expect(slot(rows, 'b1', 2).target).toMatchObject({ kind: 'reps', min: 9, max: 11 })
+  })
+
+  it('te Shortcut to Size java e 5-të e një faze mban sekondat e javës së fundit', () => {
+    const { program: s2s } = SHORTCUT_TO_SIZE
+    const longer = { ...s2s, blocks: s2s.blocks.map((block) => (block.id === 'faza-1' ? { ...block, weeks: 5 } : block)) }
+    const found = longer.days.flatMap((day) =>
+      planSession(longer, { run: 1, blockId: 'faza-1', week: 5, dayId: day.id, completed: false }).slots.filter((entry) => longer.exercises[entry.exerciseId].tracking === 'timed'),
+    )
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.map((entry) => entry.target)).toEqual(found.map(() => ({ kind: 'timed', seconds: 75 })))
   })
 })

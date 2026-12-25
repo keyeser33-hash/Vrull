@@ -1,5 +1,6 @@
 import type { MessageKey } from '@/i18n'
-import type { Prescription, RepRange } from '@/program/types'
+import { HOLD_SECONDS } from '@/program/engine'
+import type { Prescription, RepRange, Tracking } from '@/program/types'
 
 // Forma e recetës te ndërtuesi (SPEC §4): gjashtë llojet, me fushat si tekst që lejojnë presjen ose
 // pikën dhjetore. Gabimet janë çelësa të katalogut (`builder.recipe.error.*`) me parametrat e tyre.
@@ -47,6 +48,11 @@ export type ParseResult = { ok: true; value: Prescription } | { ok: false; error
 
 /** Receta e ushtrimit të ri te ndërtuesi (SPEC §4, V2-E1-10): 8–12 përsëritje me RIR 2. */
 export const DEFAULT_PRESCRIPTION: Prescription = { type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 } }
+
+/** Receta që i përgjigjet mënyrës së ushtrimit (V211): një ushtrim me kohë s'ka recetë me përsëritje. */
+export function recipeForTracking(tracking: Tracking | undefined, prescription: Prescription | null | undefined): Prescription | null | undefined {
+  return tracking === 'timed' && prescription?.type !== 'timed' ? { type: 'timed', seconds: HOLD_SECONDS } : prescription
+}
 
 const DEFAULT: PrescriptionDraft = {
   type: 'rir',

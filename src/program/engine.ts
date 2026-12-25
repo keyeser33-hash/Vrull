@@ -1,5 +1,5 @@
 import { resolveRow } from './rules'
-import type { ExerciseInfo, Pointer, Prescription, Program, SessionPlan, SlotOverride, Target, Technique } from './types'
+import type { ExerciseInfo, Pointer, Prescription, Program, SessionPlan, SlotOverride, Target, Technique, Tracking } from './types'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 
@@ -40,6 +40,57 @@ function targetFor(prescription: Prescription | undefined, week: number): Target
   return { kind: 'reps', min: 0, max: null, beyond: false }
 }
 
+/** Synimi i një ushtrimi me kohë kur programi s'ka asnjë recetë me sekonda (V211). */
+export const HOLD_SECONDS = 30
+const FREE_REPS: Target = { kind: 'reps', min: 8, max: 12, beyond: false }
+
+/**
+ * Synimi që i përgjigjet mënyrës së ushtrimit (V211): një ushtrim me kohë ka gjithnjë sekonda, të tjerët kurrë.
+ * `fallback`: receta e slotit e llojit të duhur, kur ka një.
+ */
+export function fitTarget(target: Target, tracking: Tracking | undefined, fallback?: Target): Target {
+  if (tracking === undefined || (tracking === 'timed') === (target.kind === 'timed')) return target
+  return fallback ?? (tracking === 'timed' ? { kind: 'timed', seconds: HOLD_SECONDS } : FREE_REPS)
+}
+
+/** `fitTarget` për një slot të planit; një set me kohë nuk ka teknikë. */
+export function fitSlot<S extends { target: Target; technique: Technique }>(slot: S, tracking: Tracking | undefined): S {
+  const target = fitTarget(slot.target, tracking)
+  if (target === slot.target) return slot
+  return { ...slot, target, ...(target.kind === 'timed' ? { technique: { type: 'none' } as Technique } : {}) }
+}
+
+/** A e ka pasur sloti një ushtrim me kohë, si ushtrimin e vet ose me një rregull. */
+const hadTimed = (program: Program, slot: { id: string; exerciseId: string }) =>
+  [slot.exerciseId, ...program.overrides.flatMap((row) => (row.slotId === slot.id && row.exerciseId ? [row.exerciseId] : []))].some((id) => program.exercises[id]?.tracking === 'timed')
+
+/**
+ * Receta e slotit e llojit të kërkuar, kur ajo e javës nuk është. Me përsëritje: rregulli i zakonshëm pa recetat me
+ * kohë. Me kohë: java e fundit para kësaj në të njëjtin bllok, pastaj blloqet e mëparshme, pastaj të tjerat.
+ */
+function recipeFor(program: Program, slotId: string, pointer: Pointer, timed: boolean): Prescription | undefined {
+  const rows = program.overrides.filter((row) => row.slotId === slotId && row.prescription && (row.prescription.type === 'timed') === timed)
+  if (!timed) return resolve(rows, slotId, pointer, 'prescription') ?? undefined
+  const position = new Map(program.blocks.map((block) => [block.id, block.position]))
+  const here = position.get(pointer.blockId) ?? 0
+  /** Sa larg është rreshti nga java e tanishme; null kur nuk vlen. */
+  const distance = (row: SlotOverride): [number, number] | null => {
+    const week = row.week ?? 0
+    if (row.blockId === null) return [3, -week]
+    if (row.blockId === pointer.blockId) return week < pointer.week ? [0, -week] : null
+    const at = position.get(row.blockId)
+    if (at === undefined) return null
+    return at < here ? [1, (here - at) * 1000 - week] : [2, (at - here) * 1000 - week]
+  }
+  const near = rows
+    .flatMap((row) => {
+      const at = distance(row)
+      return at ? [{ row, at }] : []
+    })
+    .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
+  return near[0]?.row.prescription ?? undefined
+}
+
 /**
  * Teknika e setit të fundit pas rregullave të §5: jo për kohën; drop set-i pa peshë bëhet
  * rest-pause, përveç llastikut (drop set-i bëhet me llastikun më të lehtë).
@@ -72,7 +123,15 @@ export function planSession(program: Program, pointer: Pointer): SessionPlan {
       const field = <K extends keyof SlotOverride>(name: K) => resolve(program.overrides, slot.id, pointer, name)
       const prescription = field('prescription')
       const exerciseId = field('exerciseId') ?? slot.exerciseId
-      const target = targetFor(prescription, pointer.week)
+      const tracking = program.exercises[exerciseId]?.tracking
+      let target = targetFor(prescription, pointer.week)
+      // Receta e gabuar për ushtrimin (V211): një ushtrim me kohë pa sekonda, ose sekondat e një ushtrimi me kohë
+      // të slotit te ai që ia zuri vendin. Një recetë "Kohë" e zgjedhur vetë për një ushtrim tjetër mbetet.
+      const wrong = tracking === 'timed' ? target.kind !== 'timed' : tracking !== undefined && target.kind === 'timed' && hadTimed(program, slot)
+      if (wrong) {
+        const other = recipeFor(program, slot.id, pointer, tracking === 'timed')
+        target = fitTarget(target, tracking, other && targetFor(other, pointer.week))
+      }
       // Rregulli i slotit në nivelin më të saktë; pa të, ai i gjithë programit (V2-E1-10).
       const progression = field('progression') ?? program.progression ?? undefined
       return {
