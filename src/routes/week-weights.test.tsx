@@ -137,6 +137,44 @@ describe('Peshat e javës', () => {
     expect(screen.getByRole('button', { name: 'Accept weights' })).toBeInTheDocument()
   })
 
+  it('një propozim që ndryshon pas pranimit e kthen "Prano peshat", këtu dhe te Programi (V196)', async () => {
+    const { store } = data
+    const { acceptWeekWeights } = await import('@/data/week-weights')
+    const { trainingSnapshot } = await import('@/data/training')
+    const { activeProgramHome } = await import('@/data/programme')
+    const { plan } = (await trainingSnapshot(store))!
+    await acceptWeekWeights(store, { blockId: plan.blockId, week: 2 })
+    expect((await activeProgramHome(store, TODAY))!.review?.status).toBe('accepted')
+    // Si një stërvitje më e mirë pas pranimit: 1RM-ja rritet dhe propozimi bëhet 72,5 kg.
+    const oneRm = await store.put('one_rm_overrides', { exercise_id: plan.slots[0].exerciseId, one_rm_kg: 100, set_at: TODAY.toISOString() })
+    try {
+      expect((await activeProgramHome(store, TODAY))!.review?.status).toBe('pending')
+      const user = userEvent.setup()
+      await renderWeights()
+      expect(screen.queryByText(/^Pranuar për/)).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Prano peshat' }))
+      expect(await screen.findByRole('heading', { name: 'Programi' })).toBeInTheDocument()
+      expect(await decisions()).toEqual([['accepted', 72.5]])
+    } finally {
+      await store.remove('one_rm_overrides', oneRm.id)
+    }
+  })
+
+  it('pa asnjë set: faqja e thotë dhe nuk ka çfarë të pranohet (V196)', async () => {
+    const { store } = data
+    const sets = await store.all('set_logs')
+    for (const row of sets) await store.remove('set_logs', row.id)
+    try {
+      await renderWeights()
+      expect(screen.getByText('Ende pa pesha: propozimet dalin pasi të ruash setet e para.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Prano peshat' })).not.toBeInTheDocument()
+      act(() => language.set('en'))
+      expect(screen.getByText('No weights yet: suggestions appear once you log your first sets.')).toBeInTheDocument()
+    } finally {
+      for (const { id } of sets) await store.put('set_logs', { id }, { revive: true })
+    }
+  })
+
   it('"Më vonë" del kur mban një peshë tjetër nga e propozuara: e thotë në të dyja gjuhët dhe e ruan (V196)', async () => {
     const { store } = data
     const { trainingSnapshot } = await import('@/data/training')

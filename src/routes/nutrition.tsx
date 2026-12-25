@@ -113,6 +113,8 @@ export function NutritionPage() {
   const closeOnTop = logging === 'evening' && !early
   const nextMeal = hoistedNext(day)
   const meal = day.meals.find((entry) => entry.meal === opened)
+  // Njoftimi i një ore suplementesh që nuk është vakt i ditës (V198) hap fletën e tyre te ajo orë.
+  const hour = day.supplementHours.find((entry) => entry.meal === opened)?.meal
   const factMeal = fact ? day.meals.filter((entry) => entry.entries.some((line) => line.sourceId === `jim:${fact.food}`)).at(-1)?.meal : undefined
 
   return (
@@ -133,7 +135,7 @@ export function NutritionPage() {
       <div aria-hidden className="h-[76px] shrink-0" />
       <AskDock day={day} toast={toast} onClearToast={clear} />
       {meal ? <MealSheet day={day} meal={meal} onClose={() => navigate(-1)} onToast={show} /> : null}
-      {params.get('suplementet') === '1' ? <SupplementsSheet day={day} onClose={() => navigate(-1)} /> : null}
+      {hour || params.get('suplementet') === '1' ? <SupplementsSheet day={day} at={hour} onClose={() => navigate(-1)} /> : null}
     </div>
   )
 }

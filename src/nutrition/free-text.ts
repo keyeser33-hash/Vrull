@@ -29,6 +29,8 @@ export interface FreeTextContext {
   ownMeals?: readonly { ref: string; name: string }[]
   /** Vaktet e ditës me emrin që sheh përdoruesi. */
   meals: readonly { key: MealKey; name: string }[]
+  /** Orët e suplementeve që nuk janë vakt i ditës (V198): "whey para gjumit". */
+  supplementHours?: readonly MealKey[]
   /** Ora e tanishme (0–23) dhe a ka kaluar mesnata pa ndërruar dita e ushqimit: vlejnë vetëm për "snack" dhe "mbrëmë". */
   clock?: { hour: number; afterMidnight: boolean }
 }
@@ -421,7 +423,7 @@ function mealMarks(plain: readonly string[], context: FreeTextContext): Mark<Mea
       if (!phrase || (plain[at].startsWith('zem') && HEARTS.has(plain[at + 1] ?? ''))) continue
       // "Snack" pa pjesë të ditës është ai më i afërt me orën.
       const keys = phrase === 'snack' && (context.clock?.hour ?? 0) >= 14 ? [...entry.keys].reverse() : entry.keys
-      const meal = keys.find((key) => context.meals.some((slot) => slot.key === key))
+      const meal = keys.find((key) => context.meals.some((slot) => slot.key === key)) ?? keys.find((key) => context.supplementHours?.includes(key))
       if (!meal) continue
       const from = at > 0 && NEW_MEAL.test(plain[at - 1]) ? at - 1 : at
       marks.push({ value: meal, from, to: at + phrase.split(' ').length })

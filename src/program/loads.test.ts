@@ -587,7 +587,9 @@ describe('referenca te një xhiro e dytë (V196)', () => {
     set({ run: 1, blockPosition: 3, blockName: 'Faza 3', sessionId: 'f3', weightKg: 60, reps: 13, loggedAt: daysAgo(28) }),
     set({ run: 1, blockPosition: 3, blockName: 'Faza 3', sessionId: 'f3-4', week: 4, weightKg: 80, reps: 4, loggedAt: daysAgo(7) }),
   ]
-  const at = { exerciseId: 'bench', blockPosition: 1, week: 1, setNumber: 1, run: 2, blockWeeks: 4 }
+  const blocks = [0, 1, 2, 3].map((position) => ({ id: `b${position}`, position }))
+  const lastRun = { blocks: [blocks[3], blocks[2], blocks[1]], program: blocks, since: daysAgo(84) }
+  const at = { exerciseId: 'bench', blockPosition: 1, week: 1, setNumber: 1, run: 2, lastRun }
 
   it('faza e parë krahasohet me të njëjtën javë të fazës së fundit, jo me Javën 0 e as me 3–5', () => {
     expect(reference(first, at)).toMatchObject({ kind: 'previous_block', blockName: 'Faza 3', week: 1, weightKg: 60 })
@@ -600,5 +602,21 @@ describe('referenca te një xhiro e dytë (V196)', () => {
 
   it('pa sete të së njëjtës javë: herën e fundit', () => {
     expect(reference(first, { ...at, week: 2 })).toMatchObject({ kind: 'last_time', weightKg: 80 })
+  })
+
+  it('vetëm blloqet me të njëjtin interval, brenda 84 ditëve dhe nga xhiroja e fundit', () => {
+    expect(reference(first, { ...at, lastRun: { ...lastRun, blocks: [blocks[1]] } })).toMatchObject({ kind: 'previous_block', blockName: 'Faza 1', weightKg: 50 })
+    expect(reference(first, { ...at, lastRun: { ...lastRun, blocks: [] } })).toMatchObject({ kind: 'last_time', weightKg: 80 })
+    expect(reference(first, { ...at, lastRun: { ...lastRun, since: daysAgo(20) } })).toMatchObject({ kind: 'last_time' })
+    expect(reference(first, { ...at, run: 3 })).toMatchObject({ kind: 'last_time' })
+  })
+
+  it('pas një programi tjetër: herën e fundit, jo blloku i tij dhe as xhiroja e vjetër', () => {
+    // "Forca" është te pozicioni 0 dhe te java 1, si një bllok i këtij programi.
+    const other = set({ run: 1, blockId: 'forca', blockPosition: 0, blockName: 'Forca', sessionId: 'forca', weightKg: 90, reps: 5, loggedAt: daysAgo(2) })
+    expect(reference([...first, other], at)).toMatchObject({ kind: 'last_time', blockName: 'Forca', weightKg: 90 })
+    expect(reference([...first, other], { ...at, run: 1 })).toMatchObject({ kind: 'previous_block', blockName: 'Java 0', weightKg: 45 })
+    // Një program tjetër para xhiros së kaluar nuk e prek.
+    expect(reference([...first, { ...other, loggedAt: daysAgo(200) }], at)).toMatchObject({ kind: 'previous_block', blockName: 'Faza 3' })
   })
 })

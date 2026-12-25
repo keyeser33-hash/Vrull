@@ -14,6 +14,11 @@ import { type LocalRow, TABLES, type TableName } from './tables'
 
 interface Entry {
   rows: Promise<LocalRow[]>
+  /**
+   * Rreshtat sapo leximi mbaron. Vetëm mbi një kopje të mbaruar vihen ndryshimet e një shkrimi: një lexim ende në pritje
+   * mund të shohë edhe shkrime që IndexedDB i ka radhitur pas këtij, dhe rreshti i vjetër do t'u vihej atyre sipër.
+   */
+  ready: LocalRow[] | null
   /** Rreshtat sipas vlerës së një indeksi, të ndërtuar në leximin e parë me të. */
   indexes: Map<string, Promise<Map<unknown, LocalRow[]>>>
 }
@@ -48,7 +53,7 @@ function freeze(value: unknown): void {
 
 /** Çfarë shkroi një transaksion në një tabelë, mbi kopjen që kishte tabela para shkrimit të parë të tij. */
 interface Pending {
-  base: Entry
+  base: LocalRow[]
   /** Numri i shkrimeve të tabelës kur kopja vlente, plus ato të këtij transaksioni: një shkrim tjetër ndërkohë e bën të pavlefshme. */
   version: number
   /** Rreshti i ri sipas id-së; `null` kur u fshi krejt nga tabela. Bosh (`undefined`) kur ndryshimi nuk dihet rresht për rresht. */
@@ -104,11 +109,17 @@ export function installTableCache(db: LocalDatabase): TableCache {
     if (!writes) {
       open.set(trans, (writes = new Map()))
       const all = writes
-      // `capture`: para dëgjuesit të Dexie-t, që premtimi i shkrimit (dhe leximi pas tij) ta gjejë kopjen e re.
-      trans.addEventListener('complete', () => commit(all), { capture: true })
+      // Para Dexie-t, që premtimi i shkrimit (dhe leximi pas tij) ta gjejë kopjen e re. Dexie e ka vënë `oncomplete` kur krijoi
+      // transaksionin; një dëgjues i shtuar tani thirret pas tij, edhe me `capture`: te Chrome çdo shkrim e lexonte përsëri tërë
+      // tabelën (fake-indexeddb i provave e respekton `capture`, ndaj atje nuk dukej; prova: `tools/live-check/table-cache.mjs`).
+      const { oncomplete } = trans
+      trans.oncomplete = function (event) {
+        commit(all)
+        return oncomplete?.call(this, event)
+      }
     }
     const known = writes.get(name)
-    const base = entries.get(name)
+    const base = entries.get(name)?.ready
     const pending = known !== undefined ? known : base ? { base, version, changes: new Map<string, LocalRow | null>() } : null
     if (pending) pending.version = version === pending.version || version === pending.version + 1 ? version : -1
     writes.set(name, pending)
@@ -131,21 +142,22 @@ export function installTableCache(db: LocalDatabase): TableCache {
       const changes = pending?.changes
       // Një kopje e lexuar ndërkohë ka pritur mbarimin e këtij shkrimi, ndaj vlen edhe pa ndryshimet.
       if (!pending || !changes || pending.version !== versions.get(name) || entries.has(name)) continue
-      keep(name, pending.base.rows.then((rows) => {
-        const next = patched(rows, changes)
-        if (FREEZE) next.forEach(freeze)
-        return next
-      }))
+      const rows = patched(pending.base, changes)
+      if (FREEZE) rows.forEach(freeze)
+      entries.set(name, { rows: Promise.resolve(rows), ready: rows, indexes: new Map() })
     }
   }
 
   function keep(name: string, rows: Promise<LocalRow[]>): Entry {
-    const created: Entry = { rows, indexes: new Map() }
+    const created: Entry = { rows, ready: null, indexes: new Map() }
     entries.set(name, created)
-    // Një lexim i dështuar nuk mbahet: tjetri e provon përsëri.
-    rows.catch(() => {
-      if (entries.get(name) === created) entries.delete(name)
-    })
+    rows.then(
+      (list) => (created.ready = list),
+      // Një lexim i dështuar nuk mbahet: tjetri e provon përsëri.
+      () => {
+        if (entries.get(name) === created) entries.delete(name)
+      },
+    )
     return created
   }
 

@@ -209,8 +209,12 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
   const wakeMinutes = profile.wakeTime.split(':').reduce((sum, part, index) => sum + Number(part) * (index === 0 ? 60 : 1), 0)
   const dayStart = Math.max(0, wakeMinutes - FOOD_DAY_LEAD_MINUTES)
   const plannedKeys = new Set<string>(planned.map((entry) => entry.meal))
+  const hours = supplementHoursOf(supplements, scheduleInput)
   const slotOf = (row: LocalRow): string => {
     if (plannedKeys.has(String(row.meal)) || planned.length === 0) return String(row.meal)
+    // Pluhuri i një ore suplementesh (V198) shkon te vakti më afër asaj ore: "E mora" i mbrëmjes mund të zbatohet të nesërmen.
+    const hour = hours.find((entry) => entry.meal === row.meal)
+    if (hour) return nearestMeal(planned, hour.minutes)
     const logged = new Date(String(row.logged_at))
     let at = logged.getHours() * 60 + logged.getMinutes()
     if (Number.isNaN(at)) at = 0
@@ -286,7 +290,7 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
     totals: sumMacros(meals.flatMap((meal) => meal.entries)),
     meals,
     next: next ?? null,
-    supplementHours: supplementHoursOf(supplements, scheduleInput).map(({ meal, time, minutes, supplements: items }) => ({
+    supplementHours: hours.map(({ meal, time, minutes, supplements: items }) => ({
       meal,
       time,
       minutes,

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
+import { reminderRoute } from '@/reminders/plan'
 
 // Ushqimi i ri (V59, SPEC §0.3h) me store të vërtetë, të mërkurën 9 dhjetor në 12:40 (ditë pushimi, 80 kg, ngrihet 07:00).
 // Dreka (13:00) është e radhës; Mëngjesi 1 e 2 dhe Snack paradite kanë kaluar pa regjistrim. Testing Library e kthen
@@ -534,6 +535,11 @@ describe('Ushqimi', () => {
     await user.click(screen.getByRole('button', { name: 'Suplementet e ditës: 0 nga 1. Hap listën' }))
     const sheet = await screen.findByRole('dialog', { name: 'Suplementet e ditës' })
     expect(within(sheet).getByRole('region', { name: 'Para gjumit · 22:30' })).toHaveTextContent('Whey Gold')
+    cleanup()
+    // Njoftimi i asaj ore hap po atë fletë; mbyllja kthehet te dita.
+    await renderPage(reminderRoute(`supplements|${TODAY}|bedtime`, TODAY)!)
+    const fromReminder = await screen.findByRole('dialog', { name: 'Suplementet e ditës' })
+    expect(within(fromReminder).getByRole('checkbox', { name: /Whey Gold/ })).not.toBeChecked()
     cleanup()
     language.set('en')
     await renderPage()

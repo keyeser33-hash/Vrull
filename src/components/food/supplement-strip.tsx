@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -134,8 +134,10 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
 }
 
 /** Fleta e plotë e ditës (bordi "Ushqimi · Suplementet"): grupet sipas orës me kutinë, dozën dhe evidencën; "Ndrysho listën" i aktivizon ose çaktivizon. */
-export function SupplementsSheet({ day, onClose }: { day: NutritionDay; onClose: () => void }) {
+export function SupplementsSheet({ day, at, onClose }: { day: NutritionDay; /** Ora ku hapet fleta (njoftimi i saj). */ at?: MealKey; onClose: () => void }) {
   const { t, fmt } = useI18n()
+  const opened = useRef<HTMLElement>(null)
+  useEffect(() => opened.current?.scrollIntoView?.({ block: 'nearest' }), [])
   const [editing, setEditing] = useState(false)
   const list = useLocalQuery(() => supplementList(store), [])
   const slots = supplementSlots(day)
@@ -200,7 +202,7 @@ export function SupplementsSheet({ day, onClose }: { day: NutritionDay; onClose:
           {slots.map((meal) => {
             const left = remaining(meal)
             return (
-              <section key={meal.meal} aria-label={t('foodday.supp.group', { meal: slotName(t, meal, day), time: meal.time })} className="flex flex-col">
+              <section key={meal.meal} ref={meal.meal === at ? opened : undefined} aria-label={t('foodday.supp.group', { meal: slotName(t, meal, day), time: meal.time })} className="flex flex-col">
                 <div className="flex min-h-touch items-center justify-between gap-2">
                   <h3 className="m-0 text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: slotName(t, meal, day), time: meal.time })}</h3>
                   {left.length > 1 ? (

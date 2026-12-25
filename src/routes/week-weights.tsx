@@ -19,7 +19,7 @@ import { roundDown } from '@/program/loads'
 import type { Equipment } from '@/program/types'
 import { oneRmSource } from '@/progress/exercise-records'
 import { daySummary, rowChange } from '@/progress/week-review'
-import { fromKg, postpone, type WeekWeightRow } from '@/progress/week-weights'
+import { fromKg, postpone, weekAccepted, type WeekWeightRow } from '@/progress/week-weights'
 import { dotted, rangeText, techniqueName, weekLabel, weekShort } from './programme-format'
 
 // Peshat e javës (bordi "Sugjerimi", V2-E1-09; SPEC §7, V23): për javën që shqyrtohet, çdo ushtrim me
@@ -47,8 +47,7 @@ export function WeekWeightsPage() {
   }
 
   // Të gjitha të pranuara (ose të ndryshuara me dorë): java është e vendosur dhe faqja e thotë (V196).
-  const proposed = review.rows.filter((row) => row.proposal.weightKg !== null)
-  const accepted = proposed.length > 0 && proposed.every((row) => row.decision !== null && row.decision.status !== 'postponed')
+  const accepted = weekAccepted(review.rows)
   // "Më vonë" del vetëm kur ndryshon ndonjë peshë: me intervale të reja ai do të mbante po ato që propozohen (V168g).
   const later = postpone(review.rows).some((decision) => decision.weightKg !== review.rows.find((row) => row.slotId === decision.slotId)?.proposal.weightKg)
   const editing = review.rows.find((row) => row.slotId === params.get('ndrysho'))
@@ -78,28 +77,31 @@ export function WeekWeightsPage() {
         />
       ))}
 
-      <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
-        {accepted ? (
-          <span className="flex min-h-touch items-center gap-2 text-[15px] leading-[1.4] font-semibold">
-            <Icon name="zgjedhur" size={20} className="shrink-0 text-data" />
-            {t('programme.weights.acceptedNote', { next: accusative(review.block, t) })}
-          </span>
-        ) : (
-          <>
-            {later ? <span className="text-[13px] leading-[1.4] text-muted-foreground">{laterNote(review, t)}</span> : null}
-            <div className={cn('grid gap-2', later && 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)]')}>
-              {later ? (
-                <Button variant="outline" size="xl" className="text-xl" disabled={busy} onClick={() => void decide(postponeWeekWeights)}>
-                  {t('programme.weights.later')}
+      {/* Pa asnjë propozim (përdorues i ri te Java 0) "Prano peshat" nuk do të ruante gjë. */}
+      {accepted || review.rows.some((row) => row.proposal.weightKg !== null) ? (
+        <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+          {accepted ? (
+            <span className="flex min-h-touch items-center gap-2 text-[15px] leading-[1.4] font-semibold">
+              <Icon name="zgjedhur" size={20} className="shrink-0 text-data" />
+              {t('programme.weights.acceptedNote', { next: accusative(review.block, t) })}
+            </span>
+          ) : (
+            <>
+              {later ? <span className="text-[13px] leading-[1.4] text-muted-foreground">{laterNote(review, t)}</span> : null}
+              <div className={cn('grid gap-2', later && 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)]')}>
+                {later ? (
+                  <Button variant="outline" size="xl" className="text-xl" disabled={busy} onClick={() => void decide(postponeWeekWeights)}>
+                    {t('programme.weights.later')}
+                  </Button>
+                ) : null}
+                <Button variant="primary" size="xl" disabled={busy} onClick={() => void decide(acceptWeekWeights)}>
+                  {t('programme.weights.accept')}
                 </Button>
-              ) : null}
-              <Button variant="primary" size="xl" disabled={busy || review.rows.length === 0} onClick={() => void decide(acceptWeekWeights)}>
-                {t('programme.weights.accept')}
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
 
       {editing ? <ChangeSheet review={review} row={editing} onClose={() => navigate(-1)} /> : null}
     </div>
@@ -117,7 +119,11 @@ function Intro({ review }: { review: WeekReview }) {
   const reps = review.headline?.target.kind === 'reps' ? rangeText(fmt, review.headline.target) : null
   const plan = reps ? (technique ? t('programme.weights.plan', { reps, technique }) : t('programme.weights.planPlain', { reps })) : null
   const next = accusative(review.block, t)
-  const lead = review.closed && review.previous ? t('programme.weights.closed', { week: weekShort(t, review.previous), next }) : t('programme.weights.open', { next })
+  const lead = review.rows.every((row) => row.weightKg === null)
+    ? t('programme.weights.empty')
+    : review.closed && review.previous
+      ? t('programme.weights.closed', { week: weekShort(t, review.previous), next })
+      : t('programme.weights.open', { next })
   const formula = formulaText(review, i18n, unit)
   return (
     <>
@@ -127,12 +133,14 @@ function Intro({ review }: { review: WeekReview }) {
         </b>
         {plan ? ` ${plan}` : null}
       </p>
-      <InsightCard icon="rritje">
-        <span className="flex flex-col gap-1.5">
-          <span className="text-[15px] leading-[1.4]">{lead}</span>
-          {formula ? <span className="text-[13px] leading-[1.4] text-muted-foreground">{formula}</span> : null}
-        </span>
-      </InsightCard>
+      {review.rows.length > 0 ? (
+        <InsightCard icon="rritje">
+          <span className="flex flex-col gap-1.5">
+            <span className="text-[15px] leading-[1.4]">{lead}</span>
+            {formula ? <span className="text-[13px] leading-[1.4] text-muted-foreground">{formula}</span> : null}
+          </span>
+        </InsightCard>
+      ) : null}
     </>
   )
 }

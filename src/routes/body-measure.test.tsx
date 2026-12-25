@@ -42,9 +42,17 @@ describe('Shto matjen', () => {
   })
   afterAll(() => vi.useRealTimers())
   afterEach(() => {
+    vi.restoreAllMocks()
     language.set('sq')
     weightUnit.set('kg')
   })
+  /** Koha që i duhet dikujt për ta lexuar pyetjen: prekjet e para 0,5 s i përkasin asaj që e hapi. */
+  const realNow = performance.now.bind(performance)
+  let waited = 0
+  const readQuestion = () => {
+    waited += 600
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow() + waited)
+  }
 
   async function renderAt(path = '/progresi/matja') {
     const { MeasurePage } = await import('./body-measure')
@@ -166,8 +174,9 @@ describe('Shto matjen', () => {
     const user = userEvent.setup()
     await renderAt('/progresi/matja?data=2026-11-08')
     expect(await screen.findByLabelText('Pesha e trupit')).toHaveValue('80,1')
-    // Data që ka matje: vlerat e saj, pa shënimin e referencave; pa ndryshim nuk ka çfarë të ruhet.
-    expect(screen.queryByText('Vlerat e zbehta nuk ruhen')).not.toBeInTheDocument()
+    // Data që ka matje: vlerat e saj; perimetrat që i mungojnë mbeten të zbehtë, dhe pa ndryshim nuk ka çfarë të ruhet.
+    faded('Krahu', '34,4')
+    expect(screen.getByText('Vlerat e zbehta nuk ruhen')).toBeInTheDocument()
     expect(screen.getByLabelText('Beli')).toHaveValue('83,7')
     expect(screen.queryByRole('button', { name: 'Njësoj: Beli' })).not.toBeInTheDocument()
     expect(save()).toBeDisabled()
@@ -296,6 +305,12 @@ describe('Shto matjen', () => {
     await user.click(save())
     expect(nbsp(screen.getByRole('alert').textContent)).toBe('39,6 kg, 40,0 kg më pak se dje. E saktë?')
     expect(screen.queryByRole('button', { name: 'Ruaj matjen' })).not.toBeInTheDocument()
+    // Prekja e dytë e një dyfisheje bie mbi pyetjen: ajo mbetet, dhe vlera nuk ruhet.
+    await user.click(screen.getByRole('button', { name: 'Ndryshoje' }))
+    await user.click(screen.getByRole('button', { name: 'Po, ruaje' }))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(await data.store.where('body_measurements', 'date', '2026-11-02')).toEqual([])
+    readQuestion()
     await user.click(screen.getByRole('button', { name: 'Ndryshoje' }))
     expect(screen.getByLabelText('Pesha e trupit')).toHaveFocus()
     expect(await data.store.where('body_measurements', 'date', '2026-11-02')).toEqual([])
@@ -305,10 +320,18 @@ describe('Shto matjen', () => {
     await user.type(screen.getByLabelText('Beli'), '48')
     await user.click(save())
     expect(nbsp(screen.getByRole('alert').textContent)).toBe('Beli 48,0 cm, 36,0 cm më pak se dje. E saktë?')
+    readQuestion()
     await user.click(screen.getByRole('button', { name: 'Po, ruaje' }))
     expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
     const [saved] = await data.store.where('body_measurements', 'date', '2026-11-02')
     expect(saved).toMatchObject({ weight_kg: 79.5, waist_cm: 48 })
+  })
+
+  it('një ditë me vetëm peshën: perimetrat e zbehtë thonë që nuk ruhen', async () => {
+    await renderAt('/progresi/matja?data=2026-11-06')
+    expect(await screen.findByLabelText('Pesha e trupit')).toHaveValue('79,8')
+    faded('Beli', '84,0')
+    expect(screen.getByText('Vlerat e zbehta nuk ruhen')).toBeInTheDocument()
   })
 
   it('pyetja bëhet një herë për ato vlera; anglisht', async () => {
@@ -325,6 +348,7 @@ describe('Shto matjen', () => {
     await user.click(save())
     expect(nbsp(screen.getByRole('alert').textContent)).toBe('120.0 kg, 40.5 kg more than on 2 November. Is that right?')
     expect(screen.getByRole('button', { name: 'Yes, save it' })).toBeInTheDocument()
+    readQuestion()
     await user.click(screen.getByRole('button', { name: 'Change it' }))
     await user.click(save())
     expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()

@@ -51,6 +51,8 @@ const MORE: { key: MetricKey; label: FieldKey }[] = [
 ]
 const ALL: MetricKey[] = ['weight_kg', ...MAIN.map((field) => field.key), ...MORE.map((field) => field.key)]
 const STEP = 0.1
+/** Sa kohë pas pyetjes prekjet numërohen ende si pjesë e asaj që e hapi. */
+const DOUBLE_TAP_MS = 500
 type Texts = Partial<Record<MetricKey, string>>
 const THUMB: Tone = { token: '--muted-foreground', alpha: 0.45 }
 
@@ -133,6 +135,11 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
   const [question, setQuestion] = useState<{ jumps: Jump[]; values: MeasurementValues } | null>(null)
   // Pyetja bëhet një herë për ato vlera: pas "Ndryshoje", e njëjta vlerë ruhet pa pyetur përsëri.
   const asked = useRef('')
+  // Një prekje e dyfishtë mbi "Ruaj matjen" bie mbi butonat e pyetjes: ata nuk marrin prekje derisa pyetja të jetë parë.
+  const askedAt = useRef(0)
+  const answer = (action: () => void) => () => {
+    if (performance.now() - askedAt.current >= DOUBLE_TAP_MS) action()
+  }
   const [busy, setBusy] = useState(false)
 
   const shownText = (key: MetricKey) => texts[key] ?? (saved ? text(key, saved[key]) : '')
@@ -211,6 +218,7 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
     const signature = JSON.stringify(jumps.map((jump) => [jump.key, jump.value]))
     if (jumps.length > 0 && asked.current !== signature) {
       asked.current = signature
+      askedAt.current = performance.now()
       if (jumps.some((jump) => hidden(jump.key))) setMore(true)
       setQuestion({ jumps, values })
       return
@@ -231,7 +239,8 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
     return value < before.value ? t('measure.jumpLess', params) : t('measure.jumpMore', params)
   }
 
-  const fadedShown = !saved && MAIN.some((field) => previous[field.key])
+  // Edhe një ditë me vetëm peshën e ka perimetrat e zbehtë.
+  const fadedShown = MAIN.some((field) => typeof saved?.[field.key] !== 'number' && previous[field.key])
   const deltaLine = (key: MetricKey, unit: string): ReactNode => {
     const before = previous[key]
     if (!before) return t('measure.none')
@@ -364,18 +373,18 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
               {[...question.jumps.map(jumpText), t('measure.jumpAsk')].join(' ')}
             </p>
             {/* "Ndryshoje" rri aty ku ishte "Ruaj matjen": një prekje e dyfishtë nuk e konfirmon vlerën. */}
-            <Button variant="primary" size="xl" disabled={busy} onClick={() => void write(question.values)}>
+            <Button variant="primary" size="xl" disabled={busy} onClick={answer(() => void write(question.values))}>
               {t('measure.jumpYes')}
             </Button>
             <Button
               variant="outline"
               size="xl"
               disabled={busy}
-              onClick={() => {
+              onClick={answer(() => {
                 const key = question.jumps[0].key
                 setQuestion(null)
                 document.getElementById(inputId(key))?.focus()
-              }}
+              })}
             >
               {t('measure.jumpEdit')}
             </Button>

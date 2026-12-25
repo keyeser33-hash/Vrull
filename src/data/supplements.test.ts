@@ -290,4 +290,16 @@ describe('orët e suplementeve jashtë vakteve të ditës (V198)', () => {
     expect(day.meals.filter((slot) => slot.entries.length > 0)).toHaveLength(1)
     expect(day.meals.every((slot) => slot.status !== 'done')).toBe(true)
   })
+
+  it('pluhuri i orës së gjumit mbetet te darka, edhe kur "E mora" shtypet të nesërmen në mëngjes', async () => {
+    const store = createLocalStore(createDatabase(`supp-late-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-12-08T08:00:00') })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    await ensureSupplements(store)
+    await saveFoodSetup(store, { meals: 4, logging: 'day' }, '2026-12-01')
+    await disableList(store)
+    const id = await whey(store, ['bedtime'])
+    await toggleSupplement(store, { date: MONDAY, supplementId: id, meal: 'bedtime' })
+    const day = await nutritionDay(store, MONDAY, new Date('2026-12-08T08:01:00'))
+    expect(day.meals.filter((slot) => slot.entries.length > 0).map((slot) => slot.meal)).toEqual(['dinner'])
+  })
 })

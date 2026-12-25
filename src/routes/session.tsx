@@ -535,7 +535,7 @@ function ActiveSession({
       segment: Boolean(segment),
       weekWeightKg: weekOf(at)?.weightKg ?? null,
       history: live,
-      at: { exerciseId: at.exerciseId, blockPosition: plan.blockPosition, blockWeeks: plan.blockWeeks, run: plan.run, week: plan.week, sessionId: session.id },
+      at: { exerciseId: at.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[at.exerciseId], sessionId: session.id },
     })
 
   // "Kontrollo setet" para "Mbyll stërvitjen" (bordi "Mbyllja · Kontrollo"): nga lista, nga ushtrimi i bërë,
@@ -619,7 +619,7 @@ function ActiveSession({
 
   const previous = segment
     ? null
-    : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, blockWeeks: plan.blockWeeks, run: plan.run, week: plan.week, setNumber, sessionId: session.id })
+    : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[slot.exerciseId], setNumber, sessionId: session.id })
   // Setet e ruajtura të seancës me mënyrën e ushtrimit: ngrohja (V156) del vetëm para setit të parë të rëndë.
   const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps' }))
   const rows = rowsFor(slot, active ? setNumber : null)

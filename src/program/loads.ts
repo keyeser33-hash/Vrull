@@ -129,20 +129,53 @@ function asReference(kind: Reference['kind'], set: HistorySet): Reference {
   return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps }
 }
 
+type BlockRef = { id: string; position: number }
+
+/** A janë setet të bllokut: sipas id-së, ose sipas pozicionit te setet pa të. */
+export const inBlock = (set: HistorySet, block: BlockRef) => (set.blockId === undefined ? set.blockPosition === block.position : set.blockId === block.id)
+
+/** Setet e javës së krahasimit vlejnë deri në kaq ditë (V168a). */
+const COMPARE_DAYS = 84
+export const compareSince = (now: Date) => new Date(now.getTime() - COMPARE_DAYS * DAY_MS).toISOString()
+
+/** Ku kërkohet java e krahasimit te xhiroja e kaluar e programit (V196). */
+export interface LastRun {
+  /** Blloqet që planifikojnë ushtrimin me të njëjtin interval në këtë javë, i fundit i pari. */
+  blocks: readonly BlockRef[]
+  /** Të gjitha blloqet e programit. */
+  program: readonly BlockRef[]
+  since: string
+}
+
+/**
+ * Setet e punës së një ushtrimi te e njëjta javë e xhiros së kaluar (V196): seanca e fundit e bllokut të parë te
+ * `blocks` që ka të tilla. Bosh kur ushtrimi është bërë më pas te një program tjetër: atëherë forca lexohet prej tij.
+ */
+export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run: number; week: number }, lastRun: LastRun): HistorySet[] {
+  const mine = history.filter((set) => set.exerciseId === at.exerciseId && !set.isWarmup).sort(latestFirst)
+  const elsewhere = mine.find((set) => !lastRun.program.some((block) => inBlock(set, block)))
+  for (const block of lastRun.blocks) {
+    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && set.reps !== null && set.loggedAt >= lastRun.since)
+    if (last) return elsewhere && elsewhere.loggedAt > last.loggedAt ? [] : mine.filter((set) => set.sessionId === last.sessionId && set.reps !== null)
+  }
+  return []
+}
+
 /**
  * Referenca e §7: e njëjta javë te blloku i mëparshëm (seanca më e fundit), i njëjti set. Me `run`, blloku i
- * mëparshëm është i së njëjtës xhiro; faza e parë e një xhiroje të re merr të njëjtën javë të fazës së fundit të
- * xhiros së kaluar (V196). Pa to: seti i njëjtë herën e fundit që u bë ushtrimi, jashtë seancës së tanishme.
+ * mëparshëm është i së njëjtës xhiro dhe i këtij programi; faza e parë e një xhiroje të re merr javën e krahasimit të
+ * xhiros së kaluar (`lastRunSets`, V196). Pa to: seti i njëjtë herën e fundit që u bë ushtrimi, jashtë seancës së tanishme.
  */
 export function reference(
   history: HistorySet[],
-  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; blockWeeks?: number },
+  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; lastRun?: LastRun },
 ): Reference | null {
   const mine = history.filter((set) => set.exerciseId === at.exerciseId && set.sessionId !== at.sessionId).sort(latestFirst)
-  const { run } = at
+  const { run, lastRun } = at
+  const before = lastRun?.program.find((block) => block.position === at.blockPosition - 1)
   const previous =
-    mine.find((set) => set.blockPosition === at.blockPosition - 1 && set.week === at.week && (run === undefined || set.run === run)) ??
-    (run === undefined ? undefined : mine.find((set) => set.run < run && set.week === at.week && set.blockWeeks === at.blockWeeks))
+    mine.find((set) => set.blockPosition === at.blockPosition - 1 && set.week === at.week && (run === undefined || set.run === run) && (!before || inBlock(set, before))) ??
+    (run === undefined || !lastRun ? undefined : lastRunSets(mine, { exerciseId: at.exerciseId, run, week: at.week }, lastRun)[0])
   if (previous) {
     const match = setOf(mine.filter((set) => set.sessionId === previous.sessionId), at.setNumber)
     if (match) return asReference('previous_block', match)
@@ -306,7 +339,7 @@ export interface WeightInput {
    */
   progression?: { rule: ProgressionRule; topReps: number | null; history?: HistorySet[] } | null
   /** Setet e javës së krahasimit (V168) dhe `blockIncreaseKg` e slotit; vetëm për slotet me shtesë nga blloku në bllok. */
-  phase?: { sets: HistorySet[]; increaseKg: { min: number; max: number } } | null
+  phase?: { sets: HistorySet[]; increaseKg: { min: number; max: number }; /** Setet vijnë nga xhiroja e kaluar (V196). */ lastRun?: boolean } | null
 }
 
 /** Setet e punës me peshë të seancës më të fundit të ushtrimit, i fundit i pari. */
@@ -471,6 +504,9 @@ export function weightFor(input: WeightInput): WeightProposal {
   // Rregulli i progresit (V9) ka përparësi; pastaj faza e kaluar (V168); pa javë krahasimi, §7.
   if (input.phase && target.kind === 'reps') {
     const phased = phaseWeight({ ...input.phase, min: target.min, max: target.max, stepKg, oneRmKg, recentOneRmKg: recentOneRm(input), rir: target.rir?.min })
+    // Xhiroja e kaluar është javë më parë: një peshë më e rëndë që u mbajt pas saj (Java 0 e kësaj xhiroje) fiton (V196).
+    const provenKg = input.phase.lastRun ? provenWeight(input, target.min, target.rir?.min ?? 0) : null
+    if (phased && provenKg !== null && provenKg > phased.weightKg!) return { weightKg: provenKg, basis: { kind: 'held', weightKg: provenKg, min: target.min } }
     if (phased) return phased
   }
   if (target.kind === 'percent_1rm') {

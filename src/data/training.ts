@@ -4,10 +4,11 @@ import { advance, blockWeekLabel, planSession, restart } from '@/program/engine'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { type LibraryExercise, muscleKeys } from '@/program/library'
-import type { HistorySet } from '@/program/loads'
+import type { HistorySet, LastRun } from '@/program/loads'
 import type { WorkedSession } from '@/program/recovery'
 import { sessionVolume } from '@/progress/history'
 import { sessionBests } from '@/progress/records'
+import { lastRunOf } from '@/progress/week-weights'
 import { SHORTCUT_RENAMES, SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { workoutMinutes } from '@/program/week-plan'
 import type {
@@ -89,6 +90,8 @@ export interface TrainingSnapshot {
   session: { id: string; startedAt: string; sets: SetRecord[] } | null
   /** Slotet e ndërruara "Vetëm sot" (V111): slotId → ushtrimi i programit; ushtrimi i sotëm është te `plan`. */
   swaps: Record<string, string>
+  /** Ku e gjen "Herën e kaluar" javën e krahasimit te xhiroja e kaluar, sipas ushtrimit (V196); null te xhiroja e parë. */
+  lastRun: Record<string, LastRun> | null
   /** Slotet "Jo sot" (V171) me setet e planit; `plan` i ka hequr ose mbyllur. */
   dropped: PlannedSlot[]
 }
@@ -496,6 +499,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     exercises,
     session: session ? { id: session.id, startedAt: String(session.started_at), sets } : null,
     swaps: today.swaps,
+    lastRun: lastRunOf(engine, pointer, today.slots, store.now()),
     dropped: today.dropped,
   }
 }
