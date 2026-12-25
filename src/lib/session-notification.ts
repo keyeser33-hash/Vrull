@@ -1,6 +1,7 @@
 import type { LocalStore } from '@/data/store'
 import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { workoutWeights } from '@/data/week-weights'
+import { adjustedWeight, firstTime } from '@/program/start-weight'
 import type { I18n } from '@/i18n'
 import { language, type Language } from '@/i18n/language'
 import { dropWeight, weightStep } from '@/program/loads'
@@ -232,7 +233,7 @@ const MAX_STEPS = 40
 export function notificationSteps(input: {
   snapshot: SessionSnapshot
   history: Pick<TrainingHistory, 'sets' | 'weightSteps'>
-  weights: ReadonlyMap<string, { weightKg: number | null }>
+  weights: ReadonlyMap<string, { weightKg: number | null; start?: { weightKg: number } | null }>
   view?: SessionView | null
 }): { steps: NotificationStep[]; complete: boolean } {
   const { snapshot, history, weights } = input
@@ -294,7 +295,20 @@ export function notificationSteps(input: {
     const { slot, done } = progress.slots[progress.current]
     const setNumber = done + 1
     const tracking = exercises[slot.exerciseId]?.tracking ?? 'weight_reps'
-    const values = setDefaults(slot, lastInSlot(sets, slot), weights.get(slot.slotId)?.weightKg ?? null)
+    const row = weights.get(slot.slotId)
+    const last = lastInSlot(sets, slot)
+    const info = exercises[slot.exerciseId]
+    // Seti i dytë i një ushtrimi pa histori (V212), me po atë rregull si ekrani i seancës.
+    const adjusted = info
+      ? adjustedWeight({
+          last,
+          target: slot.target,
+          exercise: info,
+          stepKg: weightStep(info.equipment, history.weightSteps),
+          fresh: firstTime(history.sets, slot.exerciseId, session.id),
+        })
+      : null
+    const values = setDefaults(slot, last, row?.weightKg ?? row?.start?.weightKg ?? null, adjusted)
     const technique: Technique = setNumber === slot.sets ? slot.technique : { type: 'none' }
     const timed = tracking === 'timed'
     const key = keyOf(slot.slotId, setNumber)

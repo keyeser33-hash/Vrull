@@ -94,7 +94,7 @@ describe('Programi', () => {
     ])
     expect(rows[0]).toHaveTextContent('Dumbbell Bent-Over Row · Barbell Curl')
 
-    expect(screen.getByRole('link', { name: /Peshat e javës/ })).toHaveTextContent('Faza 1 · Java 2 · të propozuara')
+    expect(screen.getByRole('link', { name: /Peshat e javës/ })).toHaveTextContent('Faza 1 · Java 2 · vlejnë nëse nuk i ndryshon')
     expect(screen.getByRole('link', { name: 'Shiko të gjitha programet' })).toHaveAttribute('href', '/programet')
     // Një veprim kryesor në ekran.
     expect(document.querySelectorAll('button.bg-ember, a.bg-ember')).toHaveLength(1)
@@ -116,7 +116,7 @@ describe('Programi', () => {
     expect(within(week).getByRole('list', { name: 'Workout exercises' }).firstElementChild).toHaveTextContent('Bench Press4 × 9–11 · 62.5 kg')
     expect(within(week).getByRole('link', { name: 'Workout 2, Back, biceps, abs, Monday 9' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start workout' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Week weights/ })).toHaveTextContent('Phase 1 · Week 2 · proposed')
+    expect(screen.getByRole('link', { name: /Week weights/ })).toHaveTextContent('Phase 1 · Week 2 · apply unless you change them')
     expect(screen.getByRole('link', { name: 'See all programmes' })).toBeInTheDocument()
   })
 

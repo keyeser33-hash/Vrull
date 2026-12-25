@@ -919,7 +919,7 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     expect((await data.store.where('learn_events', 'kind', 'fact'))[0]).toMatchObject({ dismissed: true })
   })
 
-  it('para një ushtrimi tjetër: lëvizja, tempo dhe 3 sinjalet e tij; pa peshë "Ruaj setin" pret ekranin e setit', async () => {
+  it('para një ushtrimi tjetër: lëvizja, tempo dhe 3 sinjalet e tij; pesha e nisjes me burimin e vet', async () => {
     const { bench, sessionId } = await atPhaseOneWeekTwo()
     const { saveSet } = await import('@/data/training')
     for (const setNumber of [1, 2, 3]) await saveSet(data.store, { sessionId, slot: bench, setNumber, weightKg: 62.5, reps: 10 })
@@ -932,15 +932,16 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     await user.click(screen.getByRole('button', { name: /^Ruaj segmentin( · |$)/ }))
     expect(screen.getByText('Segmenti i setit 4 u ruajt · 62,5 × 10 + 3')).toBeInTheDocument()
 
-    // Pushimi para Incline Bench Press (pa histori): karta e ushtrimit të ri, pa tabelë.
+    // Pushimi para Incline Bench Press (pa histori): karta e ushtrimit të ri, pa tabelë, me peshën e nisjes (V212).
     const card = screen.getByRole('region', { name: 'Incline Bench Press' })
     expect(card).toHaveTextContent('Pastaj')
-    expect(card).toHaveTextContent('Seti 1 nga 3 · 9–11')
+    expect(card).toHaveTextContent('Seti 1 nga 3 · 45 kg × 9–11')
+    expect(screen.getByText('Pesha e nisjes, nga Bench Press. Ndryshoje po të duhet.')).toBeInTheDocument()
     expect(card).toHaveTextContent('Ushtrim i ri')
     expect(within(card).getByText('Poshtë 2 s · lart 1 s')).toBeInTheDocument()
     expect(within(card).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['1Shpina fort te jastëku', '2Tërhiq shpatullat pas', '3Ule shufrën drejt gjoksit të sipërm'])
     expect(screen.queryByRole('region', { name: 'Setet e ushtrimit' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Ruaj setin 1/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Ruaj setin 1 · 45/ })).toBeInTheDocument()
     const [set4] = (await data.store.where('set_logs', 'session_id', sessionId)).filter((row) => row.set_number === 4)
     await waitFor(async () => expect((await data.store.get('set_logs', set4.id))?.segments).toEqual([{ weight_kg: 62.5, reps: 3 }]))
   })
@@ -955,7 +956,7 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     await renderApp()
     await user.click(await screen.findByRole('button', { name: 'Log segment' }))
     const card = screen.getByRole('region', { name: 'Incline Bench Press' })
-    expect(card).toHaveTextContent('NextIncline Bench PressSet 1 of 3 · 9–11New exercise')
+    expect(card).toHaveTextContent('NextIncline Bench PressSet 1 of 3 · 45 kg × 9–11New exercise')
     expect(within(card).getAllByRole('listitem')[0]).toHaveTextContent('Back firmly on the pad')
     expect(screen.getByText('Set 4 segment logged · 62.5 × 10 + 3')).toBeInTheDocument()
   })
