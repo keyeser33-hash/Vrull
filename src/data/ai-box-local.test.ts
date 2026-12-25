@@ -56,7 +56,7 @@ describe('leximi pa AI', () => {
       expect(draft.notUnderstood, text).toEqual([])
     }
     // Një suplement tjetër i thënë te ajo orë mbetet te koha e vet, ku e presin rripi dhe rikujtuesi.
-    const lunch = await saveSupplement(store, { name: 'Magnez Forte', kind: 'mineral', doseAmount: 1, doseUnit: 'capsule', scoopG: null, timing: ['lunch'], macros: null, countsAsFood: false })
+    const lunch = await saveSupplement(store, { name: 'Magnez Forte', kind: 'capsule', doseAmount: 1, doseUnit: 'capsule', scoopG: null, timing: ['lunch'], macros: null, countsAsFood: false })
     expect((await read(store, 'whey gold dhe magnez forte para gjumit')).supplements.map((row) => [row.supplementId, row.meal])).toEqual([[whey, 'bedtime'], [lunch, 'lunch']])
     const [rice] = (await read(store, '150 g oriz para gjumit')).foods
     expect(rice).toMatchObject({ grams: 150, meal: 'dinner' })
