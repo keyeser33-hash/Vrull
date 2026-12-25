@@ -553,6 +553,19 @@ describe('superset-et dhe qarqet te editori (V110)', () => {
     expect(after.rules(slots[2], scope).restSeconds.value).toBe(120)
   })
 
+  it('radha e re shkruhet e tëra përnjëherë: asnjë çast me dy ushtrime në të njëjtin vend', async () => {
+    const { store, day, slots } = await dayWith(6)
+    const seen: Promise<number[]>[] = []
+    // Ekrani lexon pas çdo njoftimi: një shkrim rresht për rresht do t'i jepte për një çast dy ushtrime me vendin 0.
+    const stop = store.subscribe(() => seen.push(store.where('program_slots', 'day_id', day).then((rows) => rows.map((row) => Number(row.position)).sort((a, b) => a - b))))
+    const next = [slots[5], ...slots.slice(0, 5)]
+    await reorderSlots(store, day, next)
+    stop()
+    expect(await Promise.all(seen)).toEqual([[0, 1, 2, 3, 4, 5]])
+    const rows = await store.where('program_slots', 'day_id', day)
+    expect(rows.sort((a, b) => Number(a.position) - Number(b.position)).map((row) => row.id)).toEqual(next)
+  })
+
   it('lëvizja jashtë grupit e shkëput: numri që mbetet vetëm bëhet null', async () => {
     const { store, day, slots } = await dayWith(4)
     await linkSlotToPrevious(store, slots[1])

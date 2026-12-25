@@ -40,6 +40,11 @@ export interface LocalStore {
    */
   insertMany(table: TableName, rows: Values[]): Promise<LocalRow[]>
   /**
+   * Ndryshon (pjesërisht) disa rreshta që ekzistojnë, në një transaksion dhe me një njoftim të vetëm: një radhë e re lexohet
+   * e tëra ose aspak, kurrë me dy rreshta në të njëjtin vend. Një id që mungon ose është fshirë kapërcehet.
+   */
+  updateMany(table: TableName, rows: (Values & { id: string })[]): Promise<void>
+  /**
    * Fshirje e butë: rreshti mbetet me deleted_at, që fshirja të arrijë edhe në Supabase. `scrub`: vlerat që zëvendësojnë
    * fushat e rreshtit në të njëjtin shkrim (p.sh. datat e ciklit, V124), që serveri të mos mbajë vlerën e vërtetë të një
    * rreshti të fshirë; kolonat që vendos store-i nuk preken.
@@ -188,6 +193,22 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
       })
       notify(table)
       return rows
+    },
+
+    async updateMany(table, values) {
+      const userId = requireUser()
+      if (values.length === 0) return
+      const timestamp = now()
+      const changed = await db.transaction('rw', db[table], async () => {
+        const next: LocalRow[] = []
+        for (const row of values) {
+          const existing = visible(await db[table].get(row.id))
+          if (existing) next.push(compose(table, existing, ownValues(row), { id: row.id, userId, timestamp, natural: false, revive: false }))
+        }
+        await db[table].bulkPut(next)
+        return next.length > 0
+      })
+      if (changed) notify(table)
     },
 
     async remove(table, id, { scrub = {} } = {}) {
