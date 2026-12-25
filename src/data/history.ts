@@ -376,26 +376,30 @@ export async function historyGlance(store: LocalStore): Promise<{ total: number;
 
 export interface SetChange {
   weightKg: number | null
-  reps: number
+  /** Null vetëm te një set me kohë, që ka `seconds`. */
+  reps: number | null
+  /** Sekondat e mbajtura; pa to kolona mbetet si është. */
+  seconds?: number | null
   rir: number | null
 }
 
 /** Kufijtë e kolonave të `set_logs` (numeric(6,2), smallint 0–200, RIR 0–10). */
-function validChange({ weightKg, reps, rir }: SetChange): boolean {
+function validChange({ weightKg, reps, seconds, rir }: SetChange): boolean {
   const weightOk = weightKg === null || (Number.isFinite(weightKg) && weightKg >= 0 && weightKg <= 9999.99)
-  const repsOk = Number.isInteger(reps) && reps >= 1 && reps <= 200
+  const repsOk = reps === null ? typeof seconds === 'number' : Number.isInteger(reps) && reps >= 1 && reps <= 200
+  const secondsOk = seconds === undefined || seconds === null || (Number.isInteger(seconds) && seconds >= 1 && seconds <= 3600)
   const rirOk = rir === null || (Number.isInteger(rir) && rir >= 0 && rir <= 10)
-  return weightOk && repsOk && rirOk
+  return weightOk && repsOk && secondsOk && rirOk
 }
 
 /**
- * "Ndrysho një set": pesha, përsëritjet dhe RIR-i i një seti të ruajtur, në telefon së pari dhe pastaj
- * në Supabase me sinkronizimin. Numri, koha, teknika dhe segmentet mbeten; e1RM-ja, rekordet dhe
+ * "Ndrysho një set": pesha, përsëritjet (ose sekondat) dhe RIR-i i një seti të ruajtur, në telefon së pari dhe pastaj
+ * në Supabase me sinkronizimin. Numri, teknika dhe segmentet mbeten; e1RM-ja, rekordet dhe
  * peshat e sugjeruara rillogariten nga setet.
  */
 export async function editSet(store: LocalStore, id: string, change: SetChange) {
   if (!validChange(change)) throw new Error('Vlerat e setit nuk vlejnë.')
   const row = await store.get('set_logs', id)
   if (!row) throw new Error('Seti nuk ekziston.')
-  await store.put('set_logs', { id, weight_kg: change.weightKg, reps: change.reps, rir: change.rir })
+  await store.put('set_logs', { id, weight_kg: change.weightKg, reps: change.reps, rir: change.rir, ...(change.seconds === undefined ? {} : { seconds: change.seconds }) })
 }

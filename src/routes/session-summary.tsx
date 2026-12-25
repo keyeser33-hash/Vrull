@@ -109,13 +109,15 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             </div>
           )}
 
-          <div className={cn('grid gap-2', summary.load ? 'grid-cols-3' : 'grid-cols-2')}>
+          {/* Pllaka kalon në rresht tjetër kur numri i saj s'zë (shkrim i madh), në vend që të pritet. */}
+          <div className="flex flex-wrap gap-2">
             {duration && seconds !== null ? (
-              <StatTile label={t('session.summary.duration')} value={duration} ariaLabel={t('session.summary.durationSpoken', { duration: spokenDuration(seconds, t) })} />
+              <StatTile className="min-w-fit flex-1" label={t('session.summary.duration')} value={duration} ariaLabel={t('session.summary.durationSpoken', { duration: spokenDuration(seconds, t) })} />
             ) : null}
-            <StatTile label={t('session.summary.workSets')} value={fmt.number(summary.workSets)} ariaLabel={t('session.summary.workSetsSpoken', { count: summary.workSets })} />
+            <StatTile className="min-w-fit flex-1" label={t('session.summary.workSets')} value={fmt.number(summary.workSets)} ariaLabel={t('session.summary.workSetsSpoken', { count: summary.workSets })} />
             {summary.load ? (
               <StatTile
+                className="min-w-fit flex-1"
                 dense
                 label={t('session.summary.volume', { unit: weightUnit })}
                 value={formatWeightNumber(fmt, summary.load.volumeKg, weightUnit, { maxDigits: 0 })}
@@ -147,7 +149,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
                   <ListRow
                     key={record.exerciseId}
                     name={record.exerciseName}
-                    detail={t('session.summary.otherRecord', {
+                    detail={t(record.previousBestKg > 0 ? 'session.summary.otherRecord' : 'session.summary.otherRecordFirst', {
                       e1rm: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }),
                       gain: formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 }),
                     })}
@@ -491,8 +493,10 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
   }, [])
   const e1rm = formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 })
   const gain = formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })
+  // Pa më të mirë para seancës (ushtrim i ri) s'ka "rekord të kaluar" për të krahasuar.
+  const beaten = record.previousBestKg > 0
   return (
-    <section aria-label={t('session.summary.recordSpoken', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
+    <section aria-label={t(beaten ? 'session.summary.recordSpoken' : 'session.summary.recordSpokenFirst', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
       <h1 className="type-display-l">{t('session.summary.record')}</h1>
       <div aria-hidden className="relative h-[200px] w-full max-w-[358px]">
         {sparkle ? (
@@ -522,7 +526,7 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
       <span className="type-body-strong tabular-nums">
         {t('session.summary.recordSet', { exercise: record.exerciseName, set: record.setNumber, value: `${formatWeightNumber(fmt, record.weightKg, weightUnit)} × ${fmt.number(record.reps)}` })}
       </span>
-      <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span>
+      {beaten ? <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span> : null}
     </section>
   )
 }

@@ -364,7 +364,7 @@ function PastSessionView({ session }: { session: PastSession }) {
   // Ushtrimi me rekordin më të madh hapet si kartë "Rekord i ri" (një në ekran); të tjerët me radhë.
   const featured = session.exercises
     .filter((exercise) => exercise.record)
-    .reduce<PastExercise | null>((top, exercise) => (top && top.record!.gainKg >= exercise.record!.gainKg ? top : exercise), null)
+    .reduce<PastExercise | null>((top, exercise) => (top && comparable(top) >= comparable(exercise) ? top : exercise), null)
   const others = session.exercises.filter((exercise) => exercise !== featured)
 
   const openSet = openSetId ? session.exercises.flatMap((exercise) => exercise.sets.map((set) => ({ exercise, set }))).find((entry) => entry.set.id === openSetId) : undefined
@@ -450,6 +450,9 @@ function PastSessionView({ session }: { session: PastSession }) {
     </div>
   )
 }
+
+/** Sa peshon rekordi për kartën: pa më të mirë para seancës, "shtesa" s'krahasohet me të tjerat. */
+const comparable = (exercise: PastExercise) => (exercise.record!.previousBestKg > 0 ? exercise.record!.gainKg : 0)
 
 /** Pllaka e numrit: etiketa sipër, numri 36 px me njësinë e vogël anash. */
 function Tile({ label, value, unit, spoken }: { label: string; value: string; unit?: string; spoken: string }) {
@@ -585,7 +588,7 @@ function SetList({ exercise, editing, onPick, divider }: { exercise: PastExercis
     <ol aria-label={exercise.name} className="flex flex-col">
       {exercise.sets.map((set) => {
         const row = <SetRow exercise={exercise} set={set} editing={editing} />
-        const editable = editing && set.reps !== null
+        const editable = editing && (set.reps !== null || set.seconds !== null)
         return (
           <li key={set.id} className={cn('border-t', divider)}>
             {editable ? (
@@ -632,7 +635,7 @@ function SetRow({ exercise, set, editing }: { exercise: PastExercise; set: PastS
       ) : (
         <span className="font-display text-[22px] leading-none font-bold text-muted-foreground tabular-nums">{set.e1rmKg === null ? '' : kg1(fmt, set.e1rmKg)}</span>
       )}
-      {editing ? set.reps === null ? <span /> : <Icon name="edito" size={18} className="text-muted-foreground" /> : null}
+      {editing ? set.reps === null && set.seconds === null ? <span /> : <Icon name="edito" size={18} className="text-muted-foreground" /> : null}
       {note ? <span className={cn('type-caption text-muted-foreground', editing ? 'col-span-3 col-start-2' : 'col-span-2 col-start-2')}>{note}</span> : null}
     </div>
   )

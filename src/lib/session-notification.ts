@@ -251,7 +251,9 @@ export function notificationSteps(input: {
   for (let index = 0; steps.length < MAX_STEPS; index++) {
     const first = index === 0
     const selected = first ? (view?.selected ?? null) : null
-    const due = selected ? null : pendingSegment(plan, sets)
+    // Si te ekrani: segmenti pret edhe kur i zgjedhuri është ushtrimi i tij.
+    const waiting = pendingSegment(plan, sets)
+    const due = waiting && (!selected || selected === waiting.slot.slotId) ? waiting : null
     if (due && !(first && view?.dismissedSegment === due.set.id) && !input.skipped?.includes(due.set.id)) {
       const { set, slot } = due
       const exercise = exercises[slot.exerciseId]

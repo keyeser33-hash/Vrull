@@ -17,6 +17,7 @@ import { TypeValue } from './type-value'
 
 const MAX_WEIGHT = 500
 const MAX_REPS = 200
+const MAX_SECONDS = 3600
 
 /** Seti që ndryshohet: vlerat e ruajtura dhe nëse ishte rekord në kohën e vet. */
 export interface EditableSet {
@@ -24,11 +25,90 @@ export interface EditableSet {
   setNumber: number
   weightKg: number | null
   reps: number | null
+  /** Sekondat e mbajtura te një set me kohë (`reps` null). */
+  seconds: number | null
   rir: number | null
   record: boolean
 }
 
-export function EditSetSheet({
+export function EditSetSheet(props: Parameters<typeof RepsSetSheet>[0]) {
+  return props.set.reps === null && props.set.seconds !== null ? <TimedSetSheet {...props} /> : <RepsSetSheet {...props} />
+}
+
+/** Një set me kohë ndreqet vetëm me sekondat: pa peshë, e1RM dhe rekord. */
+function TimedSetSheet({ set, description, onClose }: { set: EditableSet; description: string; onClose: () => void }) {
+  const { t, fmt } = useI18n()
+  const [seconds, setSeconds] = useState(set.seconds!)
+  const [typing, setTyping] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  // Si te fleta me përsëritje: −5/+5 mbyll fushën, që "Vendos" të mos kthejë numrin e shkruar para tyre.
+  const step = (change: number) => {
+    setTyping(false)
+    setSeconds((current) => Math.min(MAX_SECONDS, Math.max(1, current + change)))
+  }
+
+  async function save() {
+    setBusy(true)
+    setFailed(false)
+    try {
+      await editSet(store, set.id, { weightKg: set.weightKg, reps: null, seconds, rir: set.rir })
+      onClose()
+    } catch {
+      setFailed(true)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={t('history.edit.title', { n: set.setNumber })}
+      description={description}
+      onClose={onClose}
+      footer={
+        <Button variant="primary" size="xl" disabled={seconds === set.seconds || busy || typing} onClick={() => void save()}>
+          {t('history.edit.save')}
+        </Button>
+      }
+    >
+      <div role="group" aria-label={t('session.seconds.summary', { set: set.setNumber, count: seconds })} className="flex flex-col items-center gap-3">
+        <button type="button" aria-label={t('session.seconds.edit', { seconds })} onClick={() => setTyping(true)} className="min-h-touch min-w-touch rounded-md px-2">
+          <span className="font-display text-[72px] leading-[0.85] font-extrabold tabular-nums">{fmt.number(seconds)}</span>
+        </button>
+        <span aria-hidden className="type-caption text-muted-foreground">
+          {t('session.seconds.unit', { count: seconds })}
+        </span>
+        <div className="grid w-full grid-cols-2 gap-2">
+          <Button variant="secondary" ground="card" size="lg" aria-label={t('session.seconds.lower')} disabled={seconds <= 5} onClick={() => step(-5)} className="px-0 text-xl tabular-nums">
+            −{fmt.number(5)}
+          </Button>
+          <Button variant="secondary" ground="card" size="lg" aria-label={t('session.seconds.raise')} disabled={seconds >= MAX_SECONDS} onClick={() => step(5)} className="px-0 text-xl tabular-nums">
+            +{fmt.number(5)}
+          </Button>
+        </div>
+      </div>
+      {typing ? (
+        <TypeValue
+          kind="seconds"
+          unit="kg"
+          max={MAX_SECONDS}
+          initial={String(seconds)}
+          onApply={(next) => {
+            setSeconds(next)
+            setTyping(false)
+          }}
+        />
+      ) : null}
+      {failed ? (
+        <p role="alert" className="type-caption text-danger">
+          {t('history.edit.failed')}
+        </p>
+      ) : null}
+    </Sheet>
+  )
+}
+
+function RepsSetSheet({
   set,
   description,
   step,

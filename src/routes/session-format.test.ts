@@ -28,6 +28,8 @@ describe('tekstet e seancës në dy gjuhët', () => {
   it('intervali dhe receta e setit', () => {
     expect(rangeText(reps(9, 11), sq.fmt)).toBe('9–11')
     expect(rangeText(reps(20, null), sq.fmt)).toBe('20+')
+    // Një synim me një numër të vetëm nuk shkruhet "10–10".
+    expect(rangeText(reps(10, 10), sq.fmt)).toBe('10')
     expect(targetText(reps(9, 11), sq)).toBe('9–11 përsëritje')
     expect(targetText(reps(9, 11), en)).toBe('9–11 reps')
     expect(targetText(reps(20, 30, true), en)).toBe('20–30 reps, to failure')

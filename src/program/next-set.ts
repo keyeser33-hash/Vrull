@@ -49,8 +49,9 @@ export function pendingSegment<S extends LoggedSet>(plan: Pick<SessionPlan, 'slo
 
 /**
  * Vlerat e propozuara të një seti: seti i parë i ushtrimit merr peshën e javës dhe kufirin e poshtëm
- * të intervalit; setet e tjera mbajnë peshën, përsëritjet, sekondat dhe RIR-in e setit të mëparshëm
- * të slotit në këtë seancë. Pa peshë jave pesha mbetet 0, që përdoruesi ta zgjedhë.
+ * të intervalit; setet e tjera mbajnë peshën, përsëritjet dhe RIR-in e setit të mëparshëm
+ * të slotit në këtë seancë. Sekondat janë gjithnjë ato të recetës (V211): janë synimi i kronometrit, edhe pas
+ * një mbajtjeje më të shkurtër. Pa peshë jave pesha mbetet 0, që përdoruesi ta zgjedhë.
  */
 export function setDefaults(
   slot: PlannedSlot,
@@ -65,7 +66,7 @@ export function setDefaults(
   return {
     weightKg: adjusted ? adjusted.weightKg : lastInSlot ? (lastInSlot.weightKg ?? 0) : (weekWeightKg ?? 0),
     reps: kept?.reps ?? (target.kind === 'reps' ? Math.max(target.min, 1) : target.kind === 'timed' ? null : target.reps),
-    seconds: target.kind === 'timed' ? (lastInSlot?.seconds ?? target.seconds) : null,
+    seconds: target.kind === 'timed' ? target.seconds : null,
     rir: target.kind === 'reps' && target.rir ? (lastInSlot?.rir ?? target.rir.min) : null,
   }
 }

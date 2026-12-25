@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useKeepAwake } from '@/lib/keep-awake'
-import { type Hold, holdAt, holdKey, holds, type HoldView, stopHold } from '@/program/hold-clock'
+import { type Hold, holdAt, holdKey, holds, type HoldView, keepHold, stopHold } from '@/program/hold-clock'
 import { stretchPulse } from './session-motion'
 
 // Lidhja e ekranit me kronometrin e setit (V211): ora, ruajtja në telefon, ekrani i ndezur dhe dridhja te synimi.
@@ -42,9 +42,18 @@ export function useHold(sessionId: string, slotId: string, setNumber: number, ex
   useKeepAwake(running)
   useEffect(() => {
     if (!running) return
-    const id = window.setInterval(() => setNow(Date.now()), TICK_MS)
+    const id = window.setInterval(() => {
+      const time = Date.now()
+      const current = holds.read(sessionId)
+      const kept = current?.key === key ? keepHold(current, time) : current
+      if (kept && kept !== current) {
+        holds.write(sessionId, kept)
+        setStored(kept)
+      }
+      setNow(time)
+    }, TICK_MS)
     return () => window.clearInterval(id)
-  }, [running])
+  }, [running, sessionId, key])
 
   // Dridhja kur arrihet synimi para syve; jo kur hyhet te një mbajtje që e kishte kaluar.
   const held = view?.phase === 'hold' ? view.held : null

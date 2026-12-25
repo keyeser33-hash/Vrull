@@ -13,6 +13,12 @@ export function HoldDial({ timer, setNumber, seconds, onChange, onEdit }: { time
   const { view } = timer
   const goal = timer.goal ?? seconds
   const counting = view?.phase === 'settle' || view?.phase === 'hold'
+  // Me shkrim të madh ose në ekran të shkurtër numri mbetej nën butonat e ngjitur: sapo nis numërimi (edhe kur
+  // rikthehesh te një mbajtje) unaza vjen në mes të ekranit.
+  const ring = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (counting) ring.current?.scrollIntoView?.({ block: 'center' })
+  }, [counting])
   const time = (value: number) => fmt.unit(value, 's')
   const shown = view?.phase === 'settle' ? view.left : view?.phase === 'hold' ? view.held : seconds
   const caption =
@@ -43,7 +49,7 @@ export function HoldDial({ timer, setNumber, seconds, onChange, onEdit }: { time
       <p aria-live="polite" className="sr-only">
         {spoken}
       </p>
-      <div role="timer" className="self-center">
+      <div ref={ring} role="timer" className="self-center">
         <Ring ratio={view?.phase === 'hold' ? view.held / goal : view?.phase === 'stopped' ? view.seconds / goal : 0} size={168} stroke={10}>
           {counting ? (
             <span className="flex min-h-touch items-center">{big}</span>

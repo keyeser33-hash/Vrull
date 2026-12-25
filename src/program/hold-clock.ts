@@ -15,6 +15,8 @@ export interface Hold {
   goal: number
   /** Sekondat pas "Ndal" (edhe të ndryshuara me −5/+5); null sa numëron. */
   stopped: number | null
+  /** Ora e fundit që u pa sa numëronte (`keepHold`); mungon para goditjes së parë. */
+  seenAt?: number
 }
 
 export const holdKey = (slotId: string, setNumber: number, exerciseId: string) => `${slotId}:${setNumber}:${exerciseId}`
@@ -32,13 +34,25 @@ export function holdAt(hold: Hold, now: number): HoldView {
   if (hold.stopped !== null) return { phase: 'stopped', seconds: hold.stopped }
   const held = heldAt(hold, now)
   if (held < 0) return { phase: 'settle', left: Math.min(HOLD.settleSeconds, -held) }
-  // I harruar (V211): pas 10 minutash ndalet vetë, me sekondat e synimit.
-  if (held >= HOLD.limitSeconds) return { phase: 'stopped', seconds: hold.goal }
+  // I harruar (V211): pas 10 minutash ndalet vetë, me sekondat e synimit (kurrë më shumë se sa zgjati).
+  if (held >= HOLD.limitSeconds) return { phase: 'stopped', seconds: Math.min(hold.goal, HOLD.limitSeconds) }
   return { phase: 'hold', held, over: Math.max(0, held - hold.goal) }
 }
 
+/**
+ * Ora e telefonit mund të kthehet prapa sa mbahet: nisja zhvendoset po aq, që koha e mbajtur të mos ulet. Shënohet
+ * një herë në sekondë; pa ndryshim kthehet i njëjti objekt.
+ */
+export function keepHold(hold: Hold, now: number): Hold {
+  if (hold.stopped !== null) return hold
+  const seen = hold.seenAt ?? hold.startedAt
+  if (hold.seenAt !== undefined && now >= seen && now - seen < 1000) return hold
+  return { ...hold, seenAt: now, startedAt: hold.startedAt - Math.max(0, seen - now) }
+}
+
 /** "Ndal": gjendja e ndalur, ose null kur s'ka çfarë mbahet (vendosja, ose nën një sekondë) dhe kronometri anulohet. */
-export function stopHold(hold: Hold, now: number): Hold | null {
+export function stopHold(running: Hold, now: number): Hold | null {
+  const hold = keepHold(running, now)
   const view = holdAt(hold, now)
   if (view.phase === 'settle') return null
   const seconds = view.phase === 'hold' ? view.held : view.seconds

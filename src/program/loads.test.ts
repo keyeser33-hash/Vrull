@@ -179,6 +179,13 @@ describe('pesha e drop set-it', () => {
     expect(dropWeight([], at, 60, { percent: 72 }, 2.5)).toBe(42.5)
   })
 
+  it('një drop set nuk është kurrë sa seti ose më i rëndë: atëherë pa sugjerim', () => {
+    const history = [set({ week: 1, setNumber: 1, weightKg: 30 })]
+    expect(dropWeight(history, at, 24, {}, 2.5)).toBeNull()
+    expect(dropWeight(history, at, 30, {}, 2.5)).toBeNull()
+    expect(dropWeight(history, at, 32, {}, 2.5)).toBe(30)
+  })
+
   it('pa javën 1 në histori: pa sugjerim', () => {
     expect(dropWeight([set({ week: 2 })], at, 60, {}, 2.5)).toBeNull()
   })
