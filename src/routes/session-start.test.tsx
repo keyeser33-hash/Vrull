@@ -132,9 +132,25 @@ describe('pesha e nisjes (V212)', () => {
 
     await renderApp()
     expect(await screen.findByRole('group', { name: /^Seti 2: 18 kg/ })).toBeInTheDocument()
-    expect(screen.getByText('Seti 1 doli i lehtë, prandaj 18 kg')).toBeInTheDocument()
+    expect(screen.getByText('Seti i parë doli i lehtë, prandaj 18 kg')).toBeInTheDocument()
     act(() => language.set('en'))
-    expect(await screen.findByText('Set 1 was light, so 18 kg')).toBeInTheDocument()
+    expect(await screen.findByText('Your first set was light, so 18 kg')).toBeInTheDocument()
+  })
+
+  it('ndreqja bëhet një herë: seti 3 mban peshën e setit 2, te ekrani dhe te njoftimi', async () => {
+    const at = await firstWorkout()
+    for (const rule of await data.store.where('slot_prescriptions', 'slot_id', at.second.slotId)) await data.store.put('slot_prescriptions', { id: rule.id, sets: 4 })
+    await logBench(at)
+    const { saveSet, trainingHistory, trainingSnapshot } = await import('@/data/training')
+    await saveSet(data.store, { sessionId: at.sessionId, slot: at.second, setNumber: 1, weightKg: 16, reps: 20, rir: 2 })
+    await saveSet(data.store, { sessionId: at.sessionId, slot: at.second, setNumber: 2, weightKg: 18, reps: 20, rir: 2 })
+    const { notificationSteps } = await import('@/lib/session-notification')
+    const snapshot = (await trainingSnapshot(data.store))!
+    const { steps } = notificationSteps({ snapshot: { ...snapshot, session: snapshot.session! }, history: await trainingHistory(data.store), weights: await weights(at) })
+    expect(steps[0]).toMatchObject({ setNumber: 3, weightKg: 18 })
+    await renderApp()
+    expect(await screen.findByRole('group', { name: /^Seti 3: 18 kg/ })).toBeInTheDocument()
+    expect(screen.queryByText(/^Seti i parë doli/)).not.toBeInTheDocument()
   })
 
   it('te pushimi pas setit 1 pesha e re dhe arsyeja; "Ruaj setin 2" e ruan atë', async () => {
@@ -150,7 +166,7 @@ describe('pesha e nisjes (V212)', () => {
     for (let rep = 0; rep < 8; rep++) await user.click(screen.getByRole('button', { name: 'Rrit përsëritjet' }))
     await user.click(save())
 
-    expect(await screen.findByText(/^Seti 1 doli i lehtë, prandaj/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Seti i parë doli i lehtë, prandaj/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Ruaj setin 2 · / }))
     await waitFor(async () => {
       const sets = (await data.store.all('set_logs')).filter((row) => row.slot_id === at.second.slotId)
@@ -169,6 +185,6 @@ describe('pesha e nisjes (V212)', () => {
     await saveSet(data.store, { sessionId: at.sessionId, slot: at.second, setNumber: 1, weightKg: 14, reps: 30, rir: 2 })
     await renderApp()
     expect(await screen.findByRole('group', { name: /^Seti 2: 14 kg/ })).toBeInTheDocument()
-    expect(screen.queryByText(/^Seti 1 doli/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Seti i parë doli/)).not.toBeInTheDocument()
   })
 })

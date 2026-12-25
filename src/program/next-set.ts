@@ -28,6 +28,15 @@ export function lastInSlot<S extends LoggedSet>(sets: readonly S[], slot: Pick<P
   return sets.filter((set) => set.slotId === slot.slotId && (set.exerciseId === undefined || set.exerciseId === slot.exerciseId)).at(-1)
 }
 
+/**
+ * Seti i parë i ushtrimit te sloti, kur është i vetmi set i atij ushtrimi në seancë: vetëm prej tij ndreqet pesha e
+ * setit tjetër (`adjustedWeight`, V212). Numri i tij nuk ka rëndësi: pas "Vetëm sot" ushtrimi i ri mund të nisë te seti 2.
+ */
+export function soleSet<S extends LoggedSet>(sets: readonly S[], slot: Pick<PlannedSlot, 'slotId' | 'exerciseId'>): S | undefined {
+  const mine = sets.filter((set) => (set.exerciseId === undefined ? set.slotId === slot.slotId : set.exerciseId === slot.exerciseId))
+  return mine.length === 1 && mine[0].slotId === slot.slotId ? mine[0] : undefined
+}
+
 export interface SetValues {
   weightKg: number
   reps: number | null

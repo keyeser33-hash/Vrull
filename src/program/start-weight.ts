@@ -300,8 +300,7 @@ export interface Adjusted {
  */
 export function adjustedWeight(input: {
   /**
-   * Seti i fundit i slotit, vetëm kur është i vetmi set i këtij ushtrimi në seancë (përndryshe undefined: këtë e
-   * sheh thirrësi). Numri i tij në slot nuk ka rëndësi: pas "Vetëm sot" seti i parë i ushtrimit mund të jetë i dyti.
+   * Seti i vetëm i këtij ushtrimi në seancë (`soleSet` te `next-set.ts`); undefined para tij dhe pas setit të dytë.
    */
   last: LoggedSet | undefined
   target: Target

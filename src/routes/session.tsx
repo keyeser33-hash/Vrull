@@ -23,7 +23,7 @@ import { dropWeight, type HistorySet, type Reference, reference, type WeightBasi
 import { formatWeight, formatWeightNumber, roundToStep, stepKg, stepWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
-import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues } from '@/program/next-set'
+import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues, soleSet } from '@/program/next-set'
 import { type Adjusted, adjustedWeight, firstTime, perDumbbell, type StartWeight } from '@/program/start-weight'
 import { platesPerSide } from '@/program/plates'
 import { WARMUP_MIN_KG, warmupDue, warmupSets } from '@/program/warmup'
@@ -566,7 +566,7 @@ function ActiveSession({
   const fresh = slot ? firstTime(history.sets, slot.exerciseId, session.id) : false
   const adjusted =
     slot && exercise && !segment
-      ? adjustedWeight({ last: lastSaved, target: slot.target, exercise, stepKg: dropStepKg, fresh })
+      ? adjustedWeight({ last: soleSet(sets, slot), target: slot.target, exercise, stepKg: dropStepKg, fresh })
       : null
   const start = week && !lastSaved ? week.start : null
   const proposed: SetValues | null = !slot

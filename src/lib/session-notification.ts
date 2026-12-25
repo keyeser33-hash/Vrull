@@ -7,7 +7,7 @@ import type { I18n } from '@/i18n'
 import { language, type Language } from '@/i18n/language'
 import { dropWeight, weightStep } from '@/program/loads'
 import { formatWeightNumber, type WeightUnit, weightUnit } from '@/lib/weight-unit'
-import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from '@/program/next-set'
+import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults, soleSet } from '@/program/next-set'
 import { restAfterSet, sessionProgress } from '@/program/session-progress'
 import type { PlannedSlot, SessionPlan, Technique, Tracking } from '@/program/types'
 // Intervali i recetës ("9–11") është i njëjtë me atë të ekranit të seancës.
@@ -306,7 +306,7 @@ export function notificationSteps(input: {
     // Seti i dytë i një ushtrimi pa histori (V212), me po atë rregull si ekrani i seancës.
     const adjusted = info
       ? adjustedWeight({
-          last,
+          last: soleSet(sets, slot),
           target: slot.target,
           exercise: info,
           stepKg: weightStep(info.equipment, history.weightSteps),

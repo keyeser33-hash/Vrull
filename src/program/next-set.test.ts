@@ -1,4 +1,4 @@
-import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from './next-set'
+import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults, soleSet } from './next-set'
 import type { PlannedSlot, SessionPlan } from './types'
 
 // Vlerat e propozuara të setit të radhës (V2-E1-07), të përbashkëta për ekranin e seancës dhe
@@ -50,6 +50,27 @@ describe('seti i radhës: vlerat e propozuara', () => {
     expect(setDefaults(java0, undefined, 40)).toMatchObject({ rir: 2 })
     expect(setDefaults(java0, logged({ slotId: 'java0', setNumber: 1, rir: 3 }), 40)).toMatchObject({ rir: 3 })
     expect(setDefaults(bench, undefined, 62.5).rir).toBeNull()
+  })
+})
+
+describe('seti i vetëm i ushtrimit në seancë (V212)', () => {
+  const first = logged({ slotId: 'bench', setNumber: 1, exerciseId: 'bench-ex' })
+
+  it('pas setit të parë po, pas të dytit jo: ndreqja bëhet një herë', () => {
+    expect(soleSet([], bench)).toBeUndefined()
+    expect(soleSet([first], bench)).toBe(first)
+    expect(soleSet([first, logged({ slotId: 'bench', setNumber: 2, exerciseId: 'bench-ex' })], bench)).toBeUndefined()
+  })
+
+  it('pas "Vetëm sot" në mes të slotit: seti i parë i ushtrimit të ri vlen, edhe pse ka numrin 2', () => {
+    const old = logged({ slotId: 'bench', setNumber: 1, exerciseId: 'dips-ex' })
+    const second = logged({ slotId: 'bench', setNumber: 2, exerciseId: 'bench-ex' })
+    expect(soleSet([old, second], bench)).toBe(second)
+  })
+
+  it('i njëjti ushtrim te një slot tjetër e mbyll çështjen: pesha njihet tashmë', () => {
+    expect(soleSet([logged({ slotId: 'java0', setNumber: 1, exerciseId: 'bench-ex' })], bench)).toBeUndefined()
+    expect(soleSet([logged({ slotId: 'java0', setNumber: 1, exerciseId: 'bench-ex' }), first], bench)).toBeUndefined()
   })
 })
 
