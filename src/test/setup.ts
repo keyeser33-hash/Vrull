@@ -11,5 +11,5 @@ import 'fake-indexeddb/auto'
 configure({ asyncUtilTimeout: 60_000 })
 
 // jsdom nuk e ka `scrollIntoView`. Chrome i ri kthen një Promise prej tij: një efekt që e kthen atë (`() => el.scrollIntoView()`)
-// e rrëzon ekranin kur mbyllet, sepse React e thërret si pastrim. Kështu e kap prova.
-Element.prototype.scrollIntoView = () => Promise.resolve() as never
+// e rrëzon ekranin kur mbyllet, sepse React e thërret si pastrim. Kështu e kap prova. (Provat me mjedis `node` s'kanë `Element`.)
+if (typeof Element !== 'undefined') Element.prototype.scrollIntoView = () => Promise.resolve() as never
