@@ -26,7 +26,7 @@ vi.mock('@/lib/rest-alarm', () => ({ prepareRestNotifications: () => data.prepar
 
 const NOW = new Date(2026, 10, 16, 10, 0)
 
-async function renderStart() {
+async function renderStart(entries = ['/']) {
   const { useStartWorkout } = await import('./start-workout')
   function Start() {
     const starter = useStartWorkout()
@@ -37,6 +37,9 @@ async function renderStart() {
         <Button variant="primary" size="lg" {...starter.buttonProps}>
           {starter.label('Fillo stërvitjen')}
         </Button>
+        <Button variant="outline" size="lg" onClick={() => void starter.start(async () => {})}>
+          Po, tani
+        </Button>
         {starter.sheet}
       </>
     )
@@ -45,8 +48,9 @@ async function renderStart() {
     [
       { path: '/', element: <Start /> },
       { path: '/seanca', element: <h1>Seanca</h1> },
+      { path: '/progresi', element: <h1>Progresi</h1> },
     ],
-    { initialEntries: ['/'] },
+    { initialEntries: entries, initialIndex: entries.length - 1 },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -153,6 +157,19 @@ describe('Fillimi i stërvitjes', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/seanca'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(data.prepare).not.toHaveBeenCalled()
+  })
+
+  it('"Po, tani" me Sot si hyrje e parë: fleta hap hyrjen e vet dhe "Mbyll" kthen te Sot', async () => {
+    data.prompt = true
+    for (const entries of [['/'], ['/progresi', '/']]) {
+      const user = userEvent.setup()
+      const router = await renderStart(entries)
+      await user.click(await screen.findByRole('button', { name: 'Po, tani' }))
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Mbyll' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(router.state.location.pathname + router.state.location.search).toBe('/')
+      cleanup()
+    }
   })
 
   it('mbyllja e fletës nuk nis stërvitjen dhe nuk ruan zgjedhje; anglisht', async () => {

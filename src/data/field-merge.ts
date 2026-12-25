@@ -14,6 +14,9 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 /** Kolonat jsonb ku ndryshimi shënohet sipas çelësit të nivelit të parë. */
 export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_settings: ['reminders', 'meal_plan'] }
 
+/** Fushat që kanë kuptim vetëm bashkë: orët e vakteve ndahen te `times` dhe `byDay` (V208) dhe merren nga e njëjta anë. */
+const JOINT: Partial<Record<TableName, readonly (readonly string[])[]>> = { user_settings: [['meal_plan.times', 'meal_plan.byDay']] }
+
 /** Kolonat që një fshirje i pastron te rreshti (`store.remove` me `scrub`); `cycle.test.ts` e krahason me `SCRUBBED` te `cycle.ts`. */
 export const SCRUBBED_ON_DELETE: Partial<Record<TableName, readonly string[]>> = { cycle_logs: ['start_date', 'end_date'] }
 
@@ -156,17 +159,23 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
   const session = table === 'workout_sessions'
   const closedThere = session && local.status === 'in_progress' && server.status !== 'in_progress'
   const closedHere = session && local.status !== 'in_progress' && server.status === 'in_progress'
-  const kept = (local._changed ?? []).filter((key) => {
+  const changed = local._changed ?? []
+  const jointOf = (key: string) => (table && JOINT[table]?.find((keys) => keys.includes(key))) || [key]
+  const kept = changed.filter((key) => {
     if (closedThere && SESSION_CLOCK.has(key)) return false
-    const mine = read(local, key)
+    const keys = jointOf(key)
+    const mine = keys.map((part) => read(local, part))
+    // Një pjesë e paprekur këtu e ka vlerën bazë te vetë telefoni.
+    const was = keys.map((part) => (changed.includes(part) ? base[part] : read(local, part)))
     // U kthye te vlera e mëparshme (ose null te një rresht i ri): s'ka ndryshim për të mbajtur.
-    if (sameValue(mine, base[key])) return false
-    const theirs = read(server, key)
+    if (sameValue(mine, was)) return false
+    const theirs = keys.map((part) => read(server, part))
     if (sameValue(theirs, mine)) return false
     // Serveri s'e preku: mbetet e telefonit. Përndryshe e ndryshuan të dy: fiton më e reja.
-    if (sameValue(theirs, base[key])) return true
+    if (sameValue(theirs, was)) return true
     return localNewer
   })
+  for (const key of [...kept]) for (const part of jointOf(key)) if (!kept.includes(part)) kept.push(part)
   if (closedHere && kept.includes('status')) {
     for (const key of SESSION_CLOCK) if (!kept.includes(key) && !sameValue(read(local, key), read(server, key))) kept.push(key)
   }

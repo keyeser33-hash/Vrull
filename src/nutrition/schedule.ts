@@ -48,7 +48,8 @@ export interface MealPlan {
   times: Partial<Record<MealKey, string>>
   /**
    * Orët e një lloji dite (V208), vetëm ato që ndryshojnë mes dy llojeve. Fushë më vete: versioni i vjetër i
-   * app-it e injoron dhe lexon `times` si më parë.
+   * app-it lexon vetëm `times`, dhe kur shkruan `meal_plan` (p.sh. "E kapërceva") e heq `byDay`, që sinkronizimi e
+   * fshin edhe këtu. Prandaj orët sipas llojit mbeten vetëm kur të dy telefonat janë përditësuar.
    */
   byDay?: Partial<Record<DayKind, MealTimes>>
 }

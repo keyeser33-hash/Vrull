@@ -196,7 +196,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const trainingTime = (input.mealPlan?.training?.date === date ? input.mealPlan.training.time : undefined) ?? input.trainingTimes?.[weekday] ?? input.trainingTime
     const plan = input.mealPlan && input.mealPlan.from !== null && date < input.mealPlan.from ? (input.mealPlan.previous ?? undefined) : input.mealPlan
     const idBase = REMINDER_IDS.first + (offset + 1) * 20
-    // Sa më parë, por jo para zgjimit (V209) dhe kurrë pas vetë orës.
+    // Sa më parë, por parakoha nuk e çon njoftimin para zgjimit (V209), dhe kurrë pas vetë orës: një vakt që vetë bie
+    // para zgjimit (para stërvitjes së hershme, ose i lëvizur me dorë) njoftohet në orën e tij.
     const wakeAt = at(day, input.wakeTime).getTime()
     const ahead = (when: Date, lead: number) => new Date(Math.min(when.getTime(), Math.max(when.getTime() - lead * 60_000, wakeAt)))
     const dayItems: Omit<Reminder, 'id'>[] = []

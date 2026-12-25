@@ -19,7 +19,7 @@ import { useTodayWeather } from './use-today-weather'
 
 // Matësit e drejtpërdrejtë te Sot (V57, SPEC §0.3f; bordi "Sot", drejtimi A): kaloritë (çfarë mbetet), proteina (gramë)
 // dhe uji (litra), secila me unazën e vet. Kaloritë dhe proteina hapin Ushqimin. Uji: një prekje shton 250 ml
-// me njoftimin "U shtua 250 ml · Zhbëj"; shtypja e gjatë hap 250, 330, 500 ml dhe "Sasi tjetër".
+// me njoftimin "U shtua një gotë · X L" dhe "Zhbëj"; shtypja e gjatë hap fletën e përbashkët të ujit me gotat e ditës (V203).
 
 const LONG_PRESS_MS = 450
 const MOVE_SLOP = 10

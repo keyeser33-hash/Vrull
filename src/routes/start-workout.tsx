@@ -70,8 +70,8 @@ export function useStartWorkout() {
   }
 
   /**
-   * Nis stërvitjen. `then` bëhet pasi seanca hapet dhe para se të dalë ekrani i saj; vjen nga një fletë me parametër në
-   * adresë, prandaj ekrani tjetër zë vendin e fletës dhe butoni mbrapa kthen te Sot, jo te fleta.
+   * Nis stërvitjen. `then` bëhet pasi seanca hapet dhe para se të dalë ekrani i saj. Kur adresa ka një fletë (e
+   * thirrësit ose kjo e njoftimeve), ekrani tjetër zë vendin e saj dhe butoni mbrapa kthen te Sot, jo te fleta.
    */
   async function start(then?: Prepare) {
     if (busy) return
@@ -81,7 +81,8 @@ export function useStartWorkout() {
       const choice = await store.readDevice(REST_CHOICE_KEY)
       if (choice === undefined && (await restNotificationsPrompt())) {
         setMine(true)
-        setParams({ [SHEET_PARAM]: '1' }, { replace: prepare.current !== null })
+        // Zëvendësohet vetëm një hyrje që ka tashmë një fletë; përndryshe fleta merr hyrjen e vet, që "Mbyll" të ketë ku të kthehet.
+        setParams({ [SHEET_PARAM]: '1' }, { replace: sheetOpen.current })
         return
       }
       await run(choice !== 'declined', choice === undefined)
