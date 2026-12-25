@@ -137,7 +137,10 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
 export function SupplementsSheet({ day, at, onClose }: { day: NutritionDay; /** Ora ku hapet fleta (njoftimi i saj). */ at?: MealKey; onClose: () => void }) {
   const { t, fmt } = useI18n()
   const opened = useRef<HTMLElement>(null)
-  useEffect(() => opened.current?.scrollIntoView?.({ block: 'nearest' }), [])
+  // Me kllapa: Chrome i ri kthen një Promise nga `scrollIntoView`, dhe React do ta thërriste si pastrim kur mbyllet fleta.
+  useEffect(() => {
+    opened.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   const [editing, setEditing] = useState(false)
   const list = useLocalQuery(() => supplementList(store), [])
   const slots = supplementSlots(day)

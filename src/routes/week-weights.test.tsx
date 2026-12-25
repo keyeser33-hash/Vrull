@@ -155,6 +155,7 @@ describe('Peshat e javës', () => {
       // Rreshti tregon numrin që do të ruhet, nisur nga ai i pranuar.
       expect(screen.getByRole('listitem', { name: /nga 62,5 në 72,5/ })).toBeInTheDocument()
       expect(screen.getByText('1 propozim ndryshoi pasi i pranove peshat. Derisa ta pranosh, vlen pesha e pranuar.')).toBeInTheDocument()
+      expect(screen.getByText('Më vonë: mbeten peshat që ke pranuar.')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Prano peshat' }))
       expect(await screen.findByRole('heading', { name: 'Programi' })).toBeInTheDocument()
       expect(await decisions()).toEqual([['accepted', 72.5]])

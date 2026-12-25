@@ -9,3 +9,7 @@ import 'fake-indexeddb/auto'
 // 1 s dështonte herë pas here; një pritje e gjatë nuk e ngadalëson provën që kalon, sepse waitFor
 // mbaron sapo kushti plotësohet. Koha e provës dhe e hook-ëve: `test.testTimeout` te vite.config.ts.
 configure({ asyncUtilTimeout: 60_000 })
+
+// jsdom nuk e ka `scrollIntoView`. Chrome i ri kthen një Promise prej tij: një efekt që e kthen atë (`() => el.scrollIntoView()`)
+// e rrëzon ekranin kur mbyllet, sepse React e thërret si pastrim. Kështu e kap prova.
+Element.prototype.scrollIntoView = () => Promise.resolve() as never

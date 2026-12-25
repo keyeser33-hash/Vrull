@@ -157,6 +157,7 @@ function accusative(block: WeekReview['block'], t: I18n['t']) {
 
 /** Çfarë bën "Më vonë" (V168g): pesha e javës së kaluar mbetet vetëm ku intervali është i njëjtë. */
 function laterNote(review: WeekReview, t: I18n['t']) {
+  if (review.rows.some(reproposed)) return t('programme.weights.laterNoteAccepted')
   const previous = review.previous
   const number = previous ? (previous.blockWeeks > 1 ? String(previous.week) : /^Java (\d+)$/.exec(previous.blockName)?.[1]) : undefined
   const mixed = review.rows.some((row) => row.previousKg !== null && !row.sameRange)

@@ -463,8 +463,9 @@ function clausesOf(part: string, context: FreeTextContext, last: boolean): Claus
   const plain = list.map((word) => normalize(word))
   const found = mealMarks(plain, context)
   const days = dayMarks(plain, context)
-  // "Pre workout" është vakti kur ka ushqim pranë; vetëm, është emri i një suplementi ("1 lugë pre workout", "pre workout dje").
-  const named = (mark: Mark<MealKey>) => context.supplements.some((item) => ` ${normalize(item.name)} `.includes(` ${plain.slice(mark.from, mark.to).join(' ')} `))
+  // "Pre workout" është vakti kur ka ushqim pranë ose dy pika; vetëm, është emri i një suplementi ("1 lugë pre workout",
+  // "pre workout dje"). Të tjerat ("para gjumit", "breakfast") janë gjithnjë vakte, edhe kur i ka një emër suplementi.
+  const named = (mark: Mark<MealKey>) => ['pre_workout', 'post_workout'].includes(mark.value) && !/:\s*$/.test(part) && context.supplements.some((item) => ` ${normalize(item.name)} `.includes(` ${plain.slice(mark.from, mark.to).join(' ')} `))
   const alone = readQuantity(list.filter((_, index) => ![...found, ...days].some((mark) => index >= mark.from && index < mark.to)).join(' ')).rest.length === 0
   const meals = alone ? found.filter((mark) => !named(mark)) : found
   const inside = (index: number) => [...meals, ...days].some((mark) => index >= mark.from && index < mark.to)

@@ -246,9 +246,15 @@ describe('pendingWeights', () => {
     expect(weekAccepted([again])).toBe(false)
     expect([fromKg(again), shownKg(again)]).toEqual([60, 62.5])
     expect(acceptAll([again])).toEqual([expect.objectContaining({ weightKg: 62.5 })])
+    // "Më vonë" lë mënjanë vetëm propozimin e ri: pesha e pranuar mbetet, dhe java nuk pyetet përsëri për të.
+    const later = postpone([{ ...again, sameRange: true }])
+    expect(later).toEqual([expect.objectContaining({ weightKg: 60, status: 'postponed' })])
+    expect(pendingWeights([{ ...again, decision: later[0] }])).toBe(0)
+    expect(postpone([{ ...again, sameRange: true, decision: later[0] }])).toEqual([])
     // Pa propozim të ri vlen vendimi, edhe kur e ndryshoi vetë.
     const same = { ...row(60, decided), previousKg: 57.5, weightKg: 60 } as WeekWeightRow
     expect([weekAccepted([same]), fromKg(same), shownKg(same)]).toEqual([true, 57.5, 60])
+    expect(postpone([{ ...same, sameRange: true }])).toEqual([])
     const own = { ...row(62.5, { ...decided, status: 'changed' }), previousKg: 57.5, weightKg: 60 } as WeekWeightRow
     expect([weekAccepted([own]), fromKg(own), shownKg(own)]).toEqual([true, 57.5, 60])
   })

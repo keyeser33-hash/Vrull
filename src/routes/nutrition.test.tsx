@@ -537,7 +537,9 @@ describe('Ushqimi', () => {
     expect(within(sheet).getByRole('region', { name: 'Para gjumit · 22:30' })).toHaveTextContent('Whey Gold')
     cleanup()
     // Njoftimi i asaj ore hap po atë fletë; mbyllja kthehet te dita.
-    await renderPage(reminderRoute(`supplements|${TODAY}|bedtime`, TODAY)!)
+    const router = await renderPage()
+    await timeline()
+    await act(() => router.navigate(reminderRoute(`supplements|${TODAY}|bedtime`, TODAY)!))
     const fromReminder = await screen.findByRole('dialog', { name: 'Suplementet e ditës' })
     expect(within(fromReminder).getByRole('checkbox', { name: /Whey Gold/ })).not.toBeChecked()
     // "Ndrysho listën" e fik suplementin e vetëm të asaj ore: fleta nuk mbyllet nën gisht, dhe ndryshimi kthehet.
@@ -548,6 +550,10 @@ describe('Ushqimi', () => {
     expect(screen.getByRole('dialog', { name: 'Suplementet e ditës' })).toBeInTheDocument()
     await user.click(within(fromReminder).getByRole('switch', { name: /Whey Gold/ }))
     await waitFor(() => expect(within(fromReminder).getByRole('switch', { name: /Whey Gold/ })).toBeChecked())
+    // Mbyllja kthehet te dita (Chrome kthen një Promise nga `scrollIntoView`: një pastrim i gabuar e rrëzonte ekranin).
+    await user.click(within(fromReminder).getByRole('button', { name: 'Mbyll' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await timeline()).toBeInTheDocument()
     cleanup()
     language.set('en')
     await renderPage()

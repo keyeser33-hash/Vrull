@@ -1,4 +1,4 @@
-import { PageGate, useGatedQuery, useSettledQuery } from '@/components/layout/page-gate'
+import { GateSkeleton, PageGate, useGatedQuery, useSettledQuery } from '@/components/layout/page-gate'
 import { useState } from 'react'
 import { formatWeight, formatWeightNumber, fromKg, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
@@ -122,7 +122,7 @@ export function ProgressPage() {
     return (
       <div className="flex flex-col gap-3.5">
         <ProgressHeader active="summary" />
-        {skeleton}
+        <GateSkeleton>{skeleton}</GateSkeleton>
       </div>
     )
   }

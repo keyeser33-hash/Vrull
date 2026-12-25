@@ -19,6 +19,12 @@ const GateContext = createContext<Gate | null>(null)
 /** Lartësia e fundit e çdo faqeje: skeleti e mban, që butoni mbrapa ta gjejë vendin ku ishte lëvizur faqja. */
 const heights = new Map<string, number>()
 
+/** Skeleti i faqes me lartësinë që kishte ajo; edhe para se faqja të dijë çfarë të montojë brenda `PageGate`. */
+export function GateSkeleton({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  return <div style={{ minHeight: heights.get(pathname) }}>{children}</div>
+}
+
 export function PageGate({ skeleton, className, children }: { skeleton: ReactNode; className?: string; children: ReactNode }) {
   const pending = useState(() => new Set<string>())[0]
   const [, setChecked] = useState(0)
@@ -47,7 +53,7 @@ export function PageGate({ skeleton, className, children }: { skeleton: ReactNod
   }, [pathname, ready])
   return (
     <GateContext.Provider value={gate}>
-      {ready ? null : <div style={{ minHeight: heights.get(pathname) }}>{skeleton}</div>}
+      {ready ? null : <GateSkeleton>{skeleton}</GateSkeleton>}
       {/* Jo `display: none`: gjerësia mbetet, që grafikët të maten drejt. */}
       <div ref={page} className={className} style={ready ? undefined : { visibility: 'hidden', height: 0, overflow: 'hidden' }}>
         {children}

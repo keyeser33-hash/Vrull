@@ -120,11 +120,14 @@ export function acceptAll(rows: WeekWeightRow[]): WeekWeightDecision[] {
 /**
  * "Më vonë": mbetet pesha e javës së kaluar kur intervali është i njëjtë; kur ndryshon (V168g), ose kur s'ka
  * peshë të kaluar, mbetet propozimi (12–15 nuk merr peshën e 3–5), që rreshti "N pesha të reja" te Sot të ikë pas "Më vonë".
+ * Një vendim i marrë tashmë mbetet; kur propozimi ndryshoi pas pranimit, "Më vonë" lë mënjanë vetëm të renë dhe pesha e
+ * pranuar vlen (V196e).
  */
 export function postpone(rows: WeekWeightRow[]): WeekWeightDecision[] {
   return rows.flatMap((row) => {
-    const weightKg = row.sameRange ? (row.previousKg ?? row.proposal.weightKg) : (row.proposal.weightKg ?? row.previousKg)
-    return weightKg === null || changed(row) ? [] : [{ slotId: row.slotId, exerciseId: row.exerciseId, weightKg, status: 'postponed' as const }]
+    if (row.decision && !reproposed(row)) return []
+    const weightKg = row.decision ? row.decision.weightKg : row.sameRange ? (row.previousKg ?? row.proposal.weightKg) : (row.proposal.weightKg ?? row.previousKg)
+    return weightKg === null ? [] : [{ slotId: row.slotId, exerciseId: row.exerciseId, weightKg, status: 'postponed' as const }]
   })
 }
 

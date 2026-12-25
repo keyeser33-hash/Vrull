@@ -353,6 +353,13 @@ describe('orët e suplementeve si vakte dhe si emra (V198)', () => {
     expect(read('pre workout 200 g domate', change).foods).toEqual([expect.objectContaining({ grams: 200, meal: 'pre_workout' })])
   })
 
+  it('kreu i një vakti mbetet kreu, edhe kur emri i një suplementi e ka brenda', () => {
+    const night = { supplements: [{ ref: 's1', name: 'Kazeinë para gjumit' }, { ref: 's2', name: 'Pre workout' }], supplementHours: ['bedtime' as const, 'pre_workout' as const] }
+    for (const text of ['para gjumit, domate 200 g', 'para gjumit:\ndomate 200 g', 'pre workout:\ndomate 200 g']) {
+      expect(read(text, night)).toMatchObject({ supplements: [], foods: [{ grams: 200, meal: text.startsWith('pre') ? 'pre_workout' : 'bedtime' }] })
+    }
+  })
+
   it('njësoj kur para stërvitjes është vakt i ditës', () => {
     const meals = [...context.meals, { key: 'pre_workout' as const, name: 'Para stërvitjes' }]
     expect(read('dreka 150 g oriz, pre workout', { supplements, meals })).toMatchObject({ foods: [{ meal: 'lunch' }], supplements: [{ ref: 's1' }] })
