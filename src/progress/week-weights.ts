@@ -70,15 +70,22 @@ export function weekToReview(program: Program, pointer: Pointer): WeekRef | null
   return next ? { blockId: next.id, week: 1 } : null
 }
 
+const changed = (row: WeekWeightRow) => row.decision?.status === 'changed'
+
+/** A solli një stërvitje pas "Prano peshat" një propozim tjetër (V196e). Pesha e pranuar vlen derisa të pranohet e reja. */
+export const reproposed = (row: Pick<WeekWeightRow, 'proposal' | 'decision'>) =>
+  row.decision?.status === 'accepted' && row.proposal.weightKg !== null && row.decision.weightKg !== row.proposal.weightKg
+
+/** Pesha që tregon rreshti te "Peshat e javës": ajo që ruan "Prano peshat", ose vendimi i përdoruesit. */
+export const shownKg = (row: Pick<WeekWeightRow, 'proposal' | 'decision' | 'weightKg'>) => (reproposed(row) ? row.proposal.weightKg : row.weightKg)
+
 /**
- * Peshat e reja që presin vendimin (rreshti "N pesha të reja" te Sot): rreshtat pa vendim
- * që kanë një propozim; po ata që "Prano peshat" do t'i pranonte (`acceptAll`), pa ato që ndryshoi përdoruesi.
+ * Peshat e reja që presin vendimin (rreshti "N pesha të reja" te Sot): rreshtat me një propozim pa vendim, ose me një
+ * propozim që ndryshoi pas pranimit; po ata që "Prano peshat" do t'i ndryshonte (`acceptAll`).
  */
 export function pendingWeights(rows: WeekWeightRow[]): number {
-  return rows.filter((row) => !row.decision && row.proposal.weightKg !== null).length
+  return rows.filter((row) => (!row.decision && row.proposal.weightKg !== null) || reproposed(row)).length
 }
-
-const changed = (row: WeekWeightRow) => row.decision?.status === 'changed'
 
 /**
  * A është java e pranuar (V196): çdo propozim ka vendim, i ndryshuar me dorë ose i pranuar me po atë peshë. Kur një
@@ -87,15 +94,16 @@ const changed = (row: WeekWeightRow) => row.decision?.status === 'changed'
 export function weekAccepted(rows: WeekWeightRow[]): boolean {
   return (
     rows.some((row) => row.decision) &&
-    rows.every((row) => row.proposal.weightKg === null || changed(row) || (row.decision?.status === 'accepted' && row.decision.weightKg === row.proposal.weightKg))
+    rows.every((row) => row.proposal.weightKg === null || changed(row) || (row.decision?.status === 'accepted' && !reproposed(row)))
   )
 }
 
 /**
- * Pesha nga e cila niset rreshti: ajo e fazës së kaluar kur propozimi vjen prej saj (V168f), ajo që mbetet kur e thotë
+ * Pesha nga e cila niset rreshti: ajo e pranuar kur propozimi ndryshoi pas pranimit (V196e), ajo e fazës së kaluar kur propozimi vjen prej saj (V168f), ajo që mbetet kur e thotë
  * rreshti ("Mbetet 60 kg", V196), ndryshe e setit të fundit.
  */
-export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal'>): number | null {
+export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal' | 'decision'>): number | null {
+  if (reproposed(row)) return row.decision!.weightKg
   const { basis } = row.proposal
   return basis?.kind === 'phase' ? basis.lastKg : basis?.kind === 'held' ? basis.weightKg : row.previousKg
 }

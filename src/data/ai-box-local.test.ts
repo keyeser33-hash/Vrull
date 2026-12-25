@@ -49,12 +49,15 @@ describe('leximi pa AI', () => {
   it('ora e një suplementi jashtë vakteve njihet te teksti; ushqimi me po atë orë shkon te vakti më afër saj (V198)', async () => {
     const store = await setup()
     await saveFoodSetup(store, { meals: 4, logging: 'day' }, '2026-12-01')
-    const whey = await saveSupplement(store, { name: 'Whey Gold', kind: 'protein', doseAmount: 1, doseUnit: 'scoop', scoopG: 30, timing: ['bedtime', 'post_workout'], macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1 }, countsAsFood: true })
-    for (const [text, i18n, meal] of [['whey gold para gjumit', sq, 'bedtime'], ['whey gold pas stërvitjes', sq, 'post_workout'], ['whey gold before bed', i18nFor('en'), 'bedtime']] as const) {
+    const whey = await saveSupplement(store, { name: 'Whey Gold', kind: 'protein', doseAmount: 1, doseUnit: 'scoop', scoopG: 30, timing: ['bedtime'], macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1 }, countsAsFood: true })
+    for (const [text, i18n, meal] of [['whey gold para gjumit', sq, 'bedtime'], ['whey gold before bed', i18nFor('en'), 'bedtime']] as const) {
       const draft = await read(store, text, i18n)
       expect(draft.supplements, text).toEqual([expect.objectContaining({ supplementId: whey, meal })])
       expect(draft.notUnderstood, text).toEqual([])
     }
+    // Një suplement tjetër i thënë te ajo orë mbetet te koha e vet, ku e presin rripi dhe rikujtuesi.
+    const lunch = await saveSupplement(store, { name: 'Magnez Forte', kind: 'mineral', doseAmount: 1, doseUnit: 'capsule', scoopG: null, timing: ['lunch'], macros: null, countsAsFood: false })
+    expect((await read(store, 'whey gold dhe magnez forte para gjumit')).supplements.map((row) => [row.supplementId, row.meal])).toEqual([[whey, 'bedtime'], [lunch, 'lunch']])
     const [rice] = (await read(store, '150 g oriz para gjumit')).foods
     expect(rice).toMatchObject({ grams: 150, meal: 'dinner' })
   })

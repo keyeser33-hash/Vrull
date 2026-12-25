@@ -1,4 +1,5 @@
-import { createContext, type DependencyList, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useState } from 'react'
+import { createContext, type DependencyList, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { useLocalQuery } from '@/data/app-data'
 
 // Pjesët e një faqeje shfaqen bashkë, në vendin e tyre përfundimtar (V200): çdo pjesë thotë kur leximet e saj kanë
@@ -15,10 +16,15 @@ interface Gate {
 
 const GateContext = createContext<Gate | null>(null)
 
+/** Lartësia e fundit e çdo faqeje: skeleti e mban, që butoni mbrapa ta gjejë vendin ku ishte lëvizur faqja. */
+const heights = new Map<string, number>()
+
 export function PageGate({ skeleton, className, children }: { skeleton: ReactNode; className?: string; children: ReactNode }) {
   const pending = useState(() => new Set<string>())[0]
   const [, setChecked] = useState(0)
   const [ready, setReady] = useState(false)
+  const { pathname } = useLocation()
+  const page = useRef<HTMLDivElement>(null)
   const gate = useState<Gate>(() => ({
     wait: (part) => void pending.add(part),
     done: (part) => {
@@ -33,11 +39,17 @@ export function PageGate({ skeleton, className, children }: { skeleton: ReactNod
     const timer = setTimeout(() => setReady(true), GATE_LIMIT_MS)
     return () => clearTimeout(timer)
   }, [])
+  // Matet kur faqja ikën, sa është ende në ekran.
+  useLayoutEffect(() => {
+    const node = page.current
+    if (!ready || !node) return
+    return () => void heights.set(pathname, node.offsetHeight)
+  }, [pathname, ready])
   return (
     <GateContext.Provider value={gate}>
-      {ready ? null : skeleton}
+      {ready ? null : <div style={{ minHeight: heights.get(pathname) }}>{skeleton}</div>}
       {/* Jo `display: none`: gjerësia mbetet, që grafikët të maten drejt. */}
-      <div className={className} style={ready ? undefined : { visibility: 'hidden', height: 0, overflow: 'hidden' }}>
+      <div ref={page} className={className} style={ready ? undefined : { visibility: 'hidden', height: 0, overflow: 'hidden' }}>
         {children}
       </div>
     </GateContext.Provider>

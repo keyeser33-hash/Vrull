@@ -193,7 +193,8 @@ export function installTableCache(db: LocalDatabase): TableCache {
     checkConnection()
     const existing = entries.get(table)
     if (existing) return existing
-    return keep(
+    const version = versions.get(table)
+    const created = keep(
       table,
       db[table].toArray().then((all) => {
         const visible = all.filter((row) => row.deleted_at === null)
@@ -201,6 +202,10 @@ export function installTableCache(db: LocalDatabase): TableCache {
         return visible
       }),
     )
+    // Dexie mund ta nisë një shkrim që po priste brenda vetë `toArray`: ai nuk gjeti kopje për të hequr, dhe ky lexim është
+    // më i vjetër se ai. Kush pyeti e merr; kopja nuk mbahet.
+    if (versions.get(table) !== version) entries.delete(table)
+    return created
   }
 
   const cache: TableCache = {

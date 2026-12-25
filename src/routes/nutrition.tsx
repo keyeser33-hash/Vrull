@@ -86,6 +86,11 @@ export function NutritionPage() {
   // "A e dije?" pas regjistrimit (§0.3e): vetëm në ditën e ushqimit të sotme, poshtë vaktit me ushqimin e faktit.
   const fact = useFoodFact(view?.day.date ?? '', !!view?.day.isToday)
   const opened = params.get('vakti') as MealKey | null
+  // Njoftimi i një ore suplementesh që nuk është vakt i ditës (V198) hap fletën e tyre te ajo orë. Ora mbahet derisa fleta
+  // mbyllet: "Ndrysho listën" mund ta heqë suplementin e saj të fundit, dhe ora ikën nga dita.
+  const [held, setHeld] = useState<MealKey | null>(null)
+  const hour = view?.day.supplementHours.find((entry) => entry.meal === opened)?.meal ?? (opened === held ? held : null)
+  if (hour !== held) setHeld(hour)
   const open = (next: Record<string, string>) => setParams({ ...Object.fromEntries(params), ...next })
   const go = (date: string, today: string) => {
     const next = new URLSearchParams(params)
@@ -113,8 +118,6 @@ export function NutritionPage() {
   const closeOnTop = logging === 'evening' && !early
   const nextMeal = hoistedNext(day)
   const meal = day.meals.find((entry) => entry.meal === opened)
-  // Njoftimi i një ore suplementesh që nuk është vakt i ditës (V198) hap fletën e tyre te ajo orë.
-  const hour = day.supplementHours.find((entry) => entry.meal === opened)?.meal
   const factMeal = fact ? day.meals.filter((entry) => entry.entries.some((line) => line.sourceId === `jim:${fact.food}`)).at(-1)?.meal : undefined
 
   return (
@@ -135,7 +138,7 @@ export function NutritionPage() {
       <div aria-hidden className="h-[76px] shrink-0" />
       <AskDock day={day} toast={toast} onClearToast={clear} />
       {meal ? <MealSheet day={day} meal={meal} onClose={() => navigate(-1)} onToast={show} /> : null}
-      {hour || params.get('suplementet') === '1' ? <SupplementsSheet day={day} at={hour} onClose={() => navigate(-1)} /> : null}
+      {(hour && !meal) || params.get('suplementet') === '1' ? <SupplementsSheet day={day} at={hour ?? undefined} onClose={() => navigate(-1)} /> : null}
     </div>
   )
 }

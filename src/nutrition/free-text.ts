@@ -461,8 +461,12 @@ interface Clause {
 function clausesOf(part: string, context: FreeTextContext, last: boolean): Clause[] {
   const list = part.split(/\s+/)
   const plain = list.map((word) => normalize(word))
-  const meals = mealMarks(plain, context)
+  const found = mealMarks(plain, context)
   const days = dayMarks(plain, context)
+  // "Pre workout" është vakti kur ka ushqim pranë; vetëm, është emri i një suplementi ("1 lugë pre workout", "pre workout dje").
+  const named = (mark: Mark<MealKey>) => context.supplements.some((item) => ` ${normalize(item.name)} `.includes(` ${plain.slice(mark.from, mark.to).join(' ')} `))
+  const alone = readQuantity(list.filter((_, index) => ![...found, ...days].some((mark) => index >= mark.from && index < mark.to)).join(' ')).rest.length === 0
+  const meals = alone ? found.filter((mark) => !named(mark)) : found
   const inside = (index: number) => [...meals, ...days].some((mark) => index >= mark.from && index < mark.to)
   const isFood = (index: number) => !inside(index) && plain[index] !== '' && !VERBS.has(plain[index]) && !FILLER.has(plain[index])
   const foodBefore = (at: number, from = 0) => plain.some((_, index) => index >= from && index < at && isFood(index))

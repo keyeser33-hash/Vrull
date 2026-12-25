@@ -19,7 +19,7 @@ import { roundDown } from '@/program/loads'
 import type { Equipment } from '@/program/types'
 import { oneRmSource } from '@/progress/exercise-records'
 import { daySummary, rowChange } from '@/progress/week-review'
-import { fromKg, postpone, weekAccepted, type WeekWeightRow } from '@/progress/week-weights'
+import { fromKg, postpone, reproposed, shownKg, weekAccepted, type WeekWeightRow } from '@/progress/week-weights'
 import { dotted, rangeText, techniqueName, weekLabel, weekShort } from './programme-format'
 
 // Peshat e javës (bordi "Sugjerimi", V2-E1-09; SPEC §7, V23): për javën që shqyrtohet, çdo ushtrim me
@@ -119,11 +119,14 @@ function Intro({ review }: { review: WeekReview }) {
   const reps = review.headline?.target.kind === 'reps' ? rangeText(fmt, review.headline.target) : null
   const plan = reps ? (technique ? t('programme.weights.plan', { reps, technique }) : t('programme.weights.planPlain', { reps })) : null
   const next = accusative(review.block, t)
+  const again = review.rows.filter(reproposed).length
   const lead = review.rows.every((row) => row.weightKg === null)
     ? t('programme.weights.empty')
-    : review.closed && review.previous
-      ? t('programme.weights.closed', { week: weekShort(t, review.previous), next })
-      : t('programme.weights.open', { next })
+    : again > 0
+      ? t('programme.weights.reproposed', { count: again })
+      : review.closed && review.previous
+        ? t('programme.weights.closed', { week: weekShort(t, review.previous), next })
+        : t('programme.weights.open', { next })
   const formula = formulaText(review, i18n, unit)
   return (
     <>
@@ -163,7 +166,7 @@ function laterNote(review: WeekReview, t: I18n['t']) {
 }
 
 /** Ndryshimi i rreshtit kundrejt peshës nga e cila niset (V168f: faza e kaluar, ose herën e fundit). */
-const changeOf = (row: WeekWeightRow) => rowChange({ previousKg: fromKg(row), weightKg: row.weightKg })
+const changeOf = (row: WeekWeightRow) => rowChange({ previousKg: fromKg(row), weightKg: shownKg(row) })
 
 /** "Pesha = 1RM aktuale … ÷ (1 + 8/30), poshtë te hapi: shufër 2,5 · dumbbell 2 · kabëll 5 kg." */
 function formulaText(review: WeekReview, { t, fmt }: I18n, unit: WeightUnit) {
@@ -197,7 +200,7 @@ function DaySection({
   const { t, fmt } = useI18n()
   const [open, setOpen] = useState(initiallyOpen)
   const [showSame, setShowSame] = useState(false)
-  const summary = daySummary(rows.map((row) => ({ previousKg: fromKg(row), weightKg: row.weightKg })))
+  const summary = daySummary(rows.map((row) => ({ previousKg: fromKg(row), weightKg: shownKg(row) })))
   const name = (row: WeekWeightRow) => review.exercises[row.exerciseId]?.name ?? ''
   const title = t('programme.workout', { number: day.dayNumber })
 
@@ -279,7 +282,7 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
   const unit = useWeightUnit()
   const { t, fmt } = i18n
   const change = changeOf(row)
-  const weight = row.weightKg!
+  const weight = shownKg(row)!
   const from = fromKg(row)
   const delta = from !== null ? weight - from : 0
   const spoken =
@@ -385,7 +388,7 @@ function ChangeSheet({ review, row, onClose }: { review: WeekReview; row: WeekWe
   const exercise = review.exercises[row.exerciseId]
   const unit = useWeightUnit()
   const step = weightStep(exercise?.equipment ?? 'other', unit, review.steps)
-  const [weight, setWeight] = useState(row.weightKg ?? row.previousKg ?? toKg(step, unit))
+  const [weight, setWeight] = useState(shownKg(row) ?? row.previousKg ?? toKg(step, unit))
   // Hapi te fleta është në njësinë e zgjedhur; pesha ruhet në kg (V115).
   const move = (value: number, direction: 1 | -1) => (unit === 'kg' ? roundDown(Math.max(0, value + direction * step), 0.25) : stepWeight(value, direction, step, unit))
   const [busy, setBusy] = useState(false)

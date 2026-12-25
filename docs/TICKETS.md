@@ -311,6 +311,10 @@ Dega `claude/project-thread-hgmf1d`, si PR, version 0.61.0 (SPEC §0.3ad), pa SQ
 | W22-B | "Ndrysho" te lista e seancës; matja ruan çfarë u prek | V197, V199 | `routes/session.tsx`, `routes/session-sheets.tsx`, `routes/body-measure.tsx`, `progress/measure-check.ts` (+ provat) | Bërë |
 | W22-C | Progresi dhe Cilësimet pa zhvendosje | V200 | `components/layout/page-gate.tsx`, `routes/progress*.tsx`, `routes/settings*.tsx`, `data/week-now.ts` (+ provat) | Bërë |
 
+**Rishikimi (25.12.2026):** katër lexues me nga një validues: 8 P2 dhe 8 P3; pastaj tre lexues mbi ndreqjet: 2 P2 dhe 5 P3 (pa P0 dhe P1), të gjitha të ndrequra me provë. Më të rëndësishmet: kujtesa e tabelave te Chrome e lexonte përsëri tërë tabelën pas çdo shkrimi, gjë që provat nuk e shihnin; "Pranuar" e ngrinte javën edhe kur stërvitja tjetër jepte pesha të reja; një prekje e dyfishtë mbi "Ruaj matjen" e kapërcente pyetjen; njoftimi i një suplementi jashtë vakteve nuk hapte asgjë; "pre workout" si emër suplementi humbiste pa fjalë.
+
+Për më vonë: "Pesha sot" te Cilësimet nuk pyet për një numër të gabuar dhe ruan edhe vlerën e paprekur (vala 0.62); "1 scoop whey" lexohet ende vetëm nga AI-ja.
+
 ## Vala 21 · Shtrirja, fotoja me hijen dhe shkurtoret (V191–V194)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQL dhe pa varësi të reja. Zonat `stretch` dhe `photoCamera` te `src/i18n/areas/`; ekrani i ndezur: `lib/keep-awake.ts` dhe `KeepAwakePlugin.java`.

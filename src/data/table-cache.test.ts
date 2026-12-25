@@ -157,6 +157,20 @@ describe('tabelat në kujtesë (V195)', () => {
     }
   })
 
+  it('një lexim i parë që nis pak pas një shkrimi të ri nuk e fsheh rreshtin e ri', async () => {
+    // Dexie e nis shkrimin që pret brenda `toArray` të leximit: vlen vetëm një radhë e caktuar, ndaj provohen të gjitha afër.
+    for (let ticks = 0; ticks < 12; ticks++) {
+      const db = createDatabase(`cache-${crypto.randomUUID()}`)
+      const store = createLocalStore(db, { userId: () => USER })
+      await db.open()
+      const writing = store.put('water_logs', { date: '2026-12-01', amount_ml: 250 })
+      for (let index = 0; index < ticks; index++) await null
+      await Promise.all([store.where('water_logs', 'date', '2026-12-01'), writing])
+      expect(await store.where('water_logs', 'date', '2026-12-01'), `${ticks} hapa`).toHaveLength(1)
+      db.close()
+    }
+  })
+
   it('një transaksion që kthehet mbrapsht nuk lë rreshta që nuk ekzistojnë', async () => {
     const { db, store } = setup()
     await store.all('set_logs')

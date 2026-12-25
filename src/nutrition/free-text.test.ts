@@ -332,3 +332,29 @@ describe('përgjigjja te pyetja për sasinë', () => {
   ])('%s', (answer, grams, portion) => expect(answerGrams(answer, slices)).toEqual({ grams, portion }))
   it.each(['nuk e di', 'edhe një mollë', '3', '2 gota', ''])('"%s" nuk është vetëm një sasi', (answer) => expect(answerGrams(answer, slices)).toBeNull())
 })
+
+describe('orët e suplementeve si vakte dhe si emra (V198)', () => {
+  const supplements = [{ ref: 's1', name: 'C4 Pre workout' }, { ref: 's2', name: 'Proteinë whey' }]
+  const change = { supplements, supplementHours: ['pre_workout' as const] }
+
+  it.each(['pre workout', '2 lugë pre workout', 'c4 pre workout', 'dreka 150 g oriz, pre workout', 'pre workout and 200 g domate'])('"%s": suplementi me atë emër nuk humbet', (text) => {
+    const log = read(text, change)
+    expect(log.supplements.map((row) => row.ref)).toEqual(['s1'])
+    expect(log.notUnderstood).toEqual([])
+    expect(log.foods.map((row) => row.meal)).toEqual(text.startsWith('dreka') ? ['lunch'] : text.includes('domate') ? [null] : [])
+  })
+
+  it('"pre workout dje" mban ditën', () => {
+    expect(read('pre workout dje', change).supplements).toEqual([expect.objectContaining({ ref: 's1', day: -1 })])
+  })
+
+  it('me ushqim ose suplement tjetër pranë është vakti', () => {
+    expect(read('whey pre workout', change).supplements).toEqual([expect.objectContaining({ ref: 's2', meal: 'pre_workout' })])
+    expect(read('pre workout 200 g domate', change).foods).toEqual([expect.objectContaining({ grams: 200, meal: 'pre_workout' })])
+  })
+
+  it('njësoj kur para stërvitjes është vakt i ditës', () => {
+    const meals = [...context.meals, { key: 'pre_workout' as const, name: 'Para stërvitjes' }]
+    expect(read('dreka 150 g oriz, pre workout', { supplements, meals })).toMatchObject({ foods: [{ meal: 'lunch' }], supplements: [{ ref: 's1' }] })
+  })
+})

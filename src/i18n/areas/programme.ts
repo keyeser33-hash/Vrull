@@ -144,6 +144,10 @@ export const sq = {
   'programme.weights.closed': '{week} u mbyll. Këto pesha vlejnë për {next}, nëse nuk i ndryshon.',
   'programme.weights.open': 'Këto pesha vlejnë për {next}, nëse nuk i ndryshon.',
   'programme.weights.empty': 'Ende pa pesha: propozimet dalin pasi të ruash setet e para.',
+  'programme.weights.reproposed': {
+    one: '{count} propozim ndryshoi pasi i pranove peshat. Derisa ta pranosh, vlen pesha e pranuar.',
+    other: '{count} propozime ndryshuan pasi i pranove peshat. Derisa t\'i pranosh, vlejnë peshat e pranuara.',
+  },
   'programme.weights.formula': 'Pesha = 1RM aktuale (më e larta e 28 ditëve) ÷ (1\u00A0+\u00A0{reps}/30), te hapi i pajisjes: {steps}.',
   'programme.weights.up': { one: '{count} rritet', other: '{count} rriten' },
   'programme.weights.down': { one: '{count} ulet', other: '{count} ulen' },
@@ -372,6 +376,10 @@ export const en: TranslationOf<typeof sq> = {
   'programme.weights.closed': '{week} is done. These weights apply to {next} unless you change them.',
   'programme.weights.open': 'These weights apply to {next} unless you change them.',
   'programme.weights.empty': 'No weights yet: suggestions appear once you log your first sets.',
+  'programme.weights.reproposed': {
+    one: '{count} suggestion changed after you accepted the weights. Until you accept it, the accepted weight applies.',
+    other: '{count} suggestions changed after you accepted the weights. Until you accept them, the accepted weights apply.',
+  },
   'programme.weights.formula': 'Weight = current 1RM (best of 28 days) ÷ (1\u00A0+\u00A0{reps}/30), rounded to the equipment step: {steps}.',
   'programme.weights.up': { one: '{count} goes up', other: '{count} go up' },
   'programme.weights.down': { one: '{count} goes down', other: '{count} go down' },

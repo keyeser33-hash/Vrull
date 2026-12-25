@@ -2,7 +2,7 @@ import type { HistorySet } from '@/program/loads'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import type { Program } from '@/program/types'
 import { planSession } from '@/program/engine'
-import { acceptAll, fromKg, pendingWeights, postpone, weekToReview, weekWeights, type WeekWeightRow, type WeekWeightsInput } from './week-weights'
+import { acceptAll, fromKg, pendingWeights, postpone, shownKg, weekAccepted, weekToReview, weekWeights, type WeekWeightRow, type WeekWeightsInput } from './week-weights'
 
 // Shembujt e kanavacës "Vrull · Ekranet" (SPEC §0.3a): Faza 1, Bench Press dhe Triceps Pressdown.
 const NOW = new Date('2026-11-08T18:00:00.000Z')
@@ -233,10 +233,24 @@ describe('peshat e javës (V23, §7)', () => {
 describe('pendingWeights', () => {
   const row = (weightKg: number | null, decision: WeekWeightRow['decision'] = null) => ({ proposal: { weightKg, basis: null }, decision }) as WeekWeightRow
 
+  const decided = { slotId: 's', exerciseId: 'e', weightKg: 60, status: 'accepted' as const }
+
   it('rreshtat pa vendim me propozim; pa propozim, pranuar, ndryshuar ose për më vonë nuk numërohen', () => {
-    const decided = { slotId: 's', exerciseId: 'e', weightKg: 60, status: 'accepted' as const }
-    expect(pendingWeights([row(62.5), row(60), row(null), row(62.5, decided), row(62.5, { ...decided, status: 'changed' }), row(62.5, { ...decided, status: 'postponed' })])).toBe(2)
+    expect(pendingWeights([row(62.5), row(60), row(null), row(60, decided), row(62.5, { ...decided, status: 'changed' }), row(62.5, { ...decided, status: 'postponed' })])).toBe(2)
     expect(pendingWeights([])).toBe(0)
+  })
+
+  it('një propozim që ndryshoi pas pranimit pret përsëri: rreshti shkon nga pesha e pranuar te ajo që ruan "Prano peshat" (V196e)', () => {
+    const again = { ...row(62.5, decided), previousKg: 57.5, weightKg: 60 } as WeekWeightRow
+    expect(pendingWeights([again])).toBe(1)
+    expect(weekAccepted([again])).toBe(false)
+    expect([fromKg(again), shownKg(again)]).toEqual([60, 62.5])
+    expect(acceptAll([again])).toEqual([expect.objectContaining({ weightKg: 62.5 })])
+    // Pa propozim të ri vlen vendimi, edhe kur e ndryshoi vetë.
+    const same = { ...row(60, decided), previousKg: 57.5, weightKg: 60 } as WeekWeightRow
+    expect([weekAccepted([same]), fromKg(same), shownKg(same)]).toEqual([true, 57.5, 60])
+    const own = { ...row(62.5, { ...decided, status: 'changed' }), previousKg: 57.5, weightKg: 60 } as WeekWeightRow
+    expect([weekAccepted([own]), fromKg(own), shownKg(own)]).toEqual([true, 57.5, 60])
   })
 
   it('"Më vonë" e heq rreshtin edhe për një slot pa peshë të kaluar: mbetet propozimi', () => {

@@ -71,6 +71,19 @@ async function overlap(ticks, gets) {
   return same
 }
 
+/** Leximi i parë i një tabele, \`ticks\` hapa pas një shkrimi: Dexie mund ta nisë shkrimin brenda vetë leximit. */
+async function first(ticks) {
+  const { db, store } = await setup()
+  await db.open()
+  const writing = store.put('set_logs', { session_id: 's1', reps: 8 })
+  for (let index = 0; index < ticks; index++) await Promise.resolve()
+  await Promise.all([store.where('set_logs', 'session_id', 's1'), writing])
+  await pause(5)
+  const same = text(await store.all('set_logs')) === text(await db.set_logs.toArray())
+  await db.delete()
+  return same
+}
+
 async function mixed(seed) {
   const { db, store } = await setup()
   const random = (max) => ((seed = (seed * 1103515245 + 12345) % 2147483648), seed % max)
@@ -102,9 +115,11 @@ async function mixed(seed) {
 window.check = async () => {
   const overlaps = []
   for (let ticks = 0; ticks < 12; ticks++) for (let gets = 0; gets < 4; gets++) overlaps.push(await overlap(ticks, gets))
+  const firsts = []
+  for (let ticks = 0; ticks < 16; ticks++) firsts.push(await first(ticks))
   let wrong = 0
   for (let seed = 1; seed <= 40; seed++) wrong += await mixed(seed * 7919)
-  return JSON.stringify({ writes: await writes(), overlaps, mixedWrong: wrong })
+  return JSON.stringify({ writes: await writes(), overlaps, firsts, mixedWrong: wrong })
 }
 `
 
@@ -134,10 +149,11 @@ try {
   await browser.go('/')
   await browser.waitFor(`typeof window.check === 'function'`, 'faqja e provës')
   const result = JSON.parse(await browser.evaluate('window.check().catch((error) => { throw new Error(`${error.name}: ${error.message} ${error.stack}`) })'))
-  const { writes, overlaps, mixedWrong } = result
-  failed = writes.reads > 0 || !writes.same || overlaps.includes(false) || mixedWrong > 0
+  const { writes, overlaps, firsts, mixedWrong } = result
+  failed = writes.reads > 0 || !writes.same || overlaps.includes(false) || firsts.includes(false) || mixedWrong > 0
   console.log(`10 shkrime me nga një lexim (5 000 sete): ${writes.reads} lexime të tërë tabelës, ${writes.ms} ms secili${writes.same ? '' : ', KOPJA NDRYSHON NGA BAZA'}`)
   console.log(`Shkrime që presin njëri-tjetrin: ${overlaps.filter(Boolean).length} nga ${overlaps.length} të sakta`)
+  console.log(`Leximi i parë pranë një shkrimi: ${firsts.filter(Boolean).length} nga ${firsts.length} të sakta`)
   console.log(`Shkrime dhe lexime të përziera: ${mixedWrong} mospërputhje në 2 400 hapa`)
   if (browser.errors.length) console.log(browser.errors.join('\n'))
 } finally {

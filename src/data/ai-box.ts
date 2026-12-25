@@ -269,8 +269,9 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
     const asked = day === -1 ? yesterdayDay! : todayDay
     const slots = [...asked.meals, ...asked.supplementHours.filter((hour) => hour.supplements.some((item) => item.id === supplementId))]
     if (meal && slots.some((slot) => slot.meal === meal)) return meal
-    // "Kos para gjumit" kur para gjumit merret vetëm një suplement: vakti më afër asaj ore.
-    const hour = asked.supplementHours.find((slot) => slot.meal === meal)
+    // "Kos para gjumit" kur para gjumit merret vetëm një suplement: vakti më afër asaj ore. Një suplement tjetër ("whey dhe
+    // kreatinë para gjumit") mbetet te koha e vet, ku e presin rripi dhe rikujtuesi.
+    const hour = supplementId ? undefined : asked.supplementHours.find((slot) => slot.meal === meal)
     if (hour) return nearestMeal(asked.meals, hour.time) ?? 'lunch'
     if (time) return nearestMeal(slots, time) ?? 'lunch'
     const own = slots.filter((slot) => preferred.includes(slot.meal))
