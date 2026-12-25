@@ -1,4 +1,4 @@
-import { FEEDBACK_MAX, type FeedbackRemote, listFeedback, markRead, parseFeedback, sendFeedback } from './feedback'
+import { clearSentDraft, FEEDBACK_DRAFT_KEY, FEEDBACK_MAX, type FeedbackRemote, listFeedback, markRead, parseFeedback, readDraft, saveDraft, sendFeedback } from './feedback'
 
 // Sugjerimet (V117): dërgimi, lista për adminin, "Shëno si të lexuar".
 const ENV = { online: true, version: '0.41.0', lastSync: { status: 'ok', at: '2026-12-07T20:00:00.000Z' } }
@@ -91,5 +91,44 @@ describe('lista për adminin', () => {
     expect(read).toEqual([{ id: 'a', at: '2026-12-07T21:00:00.000Z' }])
     failWith(new Error('500'))
     expect(await markRead(remote, 'a', new Date('2026-12-07T21:00:00Z'))).toBe(false)
+  })
+})
+
+describe('arsyeja e dështimit (V225i)', () => {
+  const failing = (message: string): FeedbackRemote => ({ send: async () => Promise.reject(new Error(message)), list: async () => [], markRead: async () => {} })
+
+  it.each([
+    ['unreachable', 'unreachable'],
+    ['signed_out', 'signed_out'],
+    ['23514', 'failed'],
+  ])('gabimi "%s" kthehet si "%s"', async (message, problem) => {
+    expect(await sendFeedback(failing(message), { kind: 'idea', body: 'Një ide e mirë për ekranin' }, ENV)).toEqual({ ok: false, problem })
+  })
+})
+
+describe('drafti i sugjerimit në telefon (V225i)', () => {
+  const storage = () => {
+    const map = new Map<string, string>()
+    return { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => void map.set(key, value), removeItem: (key: string) => void map.delete(key) }
+  }
+
+  it('ruhet ndërsa shkruhet dhe lexohet me llojin e vet; bosh ose i prishur jep draft bosh', () => {
+    const phone = storage()
+    expect(readDraft(phone)).toEqual({ kind: 'idea', body: '' })
+    saveDraft({ kind: 'problem', body: 'Ora ngec' }, phone)
+    expect(readDraft(phone)).toEqual({ kind: 'problem', body: 'Ora ngec' })
+    saveDraft({ kind: 'problem', body: '' }, phone)
+    expect(phone.getItem(FEEDBACK_DRAFT_KEY)).toBeNull()
+    phone.setItem(FEEDBACK_DRAFT_KEY, '{')
+    expect(readDraft(phone)).toEqual({ kind: 'idea', body: '' })
+  })
+
+  it('hiqet pasi dërgohet; një tekst tjetër i shkruar ndërkohë mbetet', () => {
+    const phone = storage()
+    saveDraft({ kind: 'idea', body: 'i pari' }, phone)
+    clearSentDraft('tjetër', phone)
+    expect(readDraft(phone).body).toBe('i pari')
+    clearSentDraft('i pari', phone)
+    expect(readDraft(phone).body).toBe('')
   })
 })

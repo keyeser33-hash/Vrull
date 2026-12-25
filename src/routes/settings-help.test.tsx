@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { serverDown } from '@/data/server-state'
 import { language } from '@/i18n/language'
 
 // Cilësimet › Ndihmë dhe sugjerime (V117): pyetjet që hapen dhe fleta e dërgimit.
@@ -35,6 +36,8 @@ describe('ndihmë dhe sugjerime', () => {
   beforeEach(() => {
     data.send.mockReset()
     data.send.mockResolvedValue(undefined)
+    window.localStorage.clear()
+    act(() => serverDown.set(false))
     online(true)
   })
   afterEach(() => language.set('sq'))
@@ -99,6 +102,59 @@ describe('ndihmë dhe sugjerime', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Dërgo' }))
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Nuk u dërgua. Provo përsëri.')
     expect(within(sheet).getByRole('textbox')).toHaveValue('Një ide e mirë për ekranin')
+  })
+
+  const openSheet = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: /^(Dërgo një sugjerim|Send a suggestion)/ }))
+    return screen.findByRole('dialog')
+  }
+  const closeSheet = async (user: ReturnType<typeof userEvent.setup>, sheet: HTMLElement) => {
+    await user.click(within(sheet).getAllByRole('button', { name: /^(Mbyll|Close)$/ })[0])
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+
+  it('teksti dhe lloji mbeten pas mbylljes së fletës; pasi dërgohet, fusha del bosh (V225i)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    let sheet = await openSheet(user)
+    await user.click(within(sheet).getByRole('button', { name: 'Problem' }))
+    await user.type(within(sheet).getByRole('textbox'), 'Ora e pushimit ngec te seti i tretë')
+    await closeSheet(user, sheet)
+    sheet = await openSheet(user)
+    expect(within(sheet).getByRole('textbox')).toHaveValue('Ora e pushimit ngec te seti i tretë')
+    expect(within(sheet).getByRole('button', { name: 'Problem' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(sheet).getByRole('button', { name: 'Dërgo' }))
+    const thanks = await screen.findByRole('dialog', { name: 'Faleminderit' })
+    await closeSheet(user, thanks)
+    sheet = await openSheet(user)
+    expect(within(sheet).getByRole('textbox')).toHaveValue('')
+  })
+
+  it('serveri që nuk përgjigjet thuhet para dhe pas prekjes, me tekstin e ruajtur; edhe në anglisht (V225i)', async () => {
+    const user = userEvent.setup()
+    data.send.mockRejectedValue(new Error('unreachable'))
+    await renderPage()
+    const sheet = await openSheet(user)
+    await user.type(within(sheet).getByRole('textbox'), 'Një ide e mirë për ekranin')
+    await user.click(within(sheet).getByRole('button', { name: 'Dërgo' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Serveri nuk përgjigjet tani. Provo përsëri më vonë; pjesa tjetër punon në telefon. Teksti yt u ruajt në telefon.')
+    await closeSheet(user, sheet)
+    act(() => serverDown.set(true))
+    const again = await openSheet(user)
+    expect(within(again).getByRole('status')).toHaveTextContent('Serveri nuk përgjigjet tani.')
+    expect(within(again).getByRole('textbox')).toHaveValue('Një ide e mirë për ekranin')
+    act(() => language.set('en'))
+    expect(within(again).getByRole('status')).toHaveTextContent('The server isn’t answering right now. Try again later; everything else works on your phone. Your text is saved on the phone.')
+  })
+
+  it('pa internet fleta thotë që teksti u ruajt në telefon', async () => {
+    const user = userEvent.setup()
+    online(false)
+    await renderPage()
+    const sheet = await openSheet(user)
+    expect(within(sheet).queryByRole('status')).toBeNull()
+    await user.type(within(sheet).getByRole('textbox'), 'Një ide')
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Pa internet. Teksti yt u ruajt në telefon.')
   })
 
   it('në anglisht', async () => {

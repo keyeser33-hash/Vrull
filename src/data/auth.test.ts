@@ -99,6 +99,15 @@ describe('hyrja në llogari', () => {
     expect(auth.getState().status).toBe('signed_out')
   })
 
+  it('dalja fshin tekstin e padërguar të sugjerimit (V225i)', async () => {
+    const storage = withSession(ME, OWNER)
+    storage.setItem('vrull.feedback.draft', '{"kind":"idea","body":"diçka"}')
+    const auth = authOf(storage)
+    await auth.start()
+    await auth.signOut()
+    expect(storage.getItem('vrull.feedback.draft')).toBeNull()
+  })
+
   it('dalja punon edhe pa internet (vetëm në telefon)', async () => {
     const storage = withSession(ME)
     const client = fakeClient(storage)

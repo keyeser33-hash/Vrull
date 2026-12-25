@@ -1,12 +1,9 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Capacitor } from '@capacitor/core'
+import { appPlugin as Music } from './app-info-native'
 import type { MusicBridge } from './music'
 
 // Plugin-i lokal i app-it: android/app/src/main/java/al/traininghub/app/MusicPlugin.java. I disponueshëm
 // vetëm kur ura native e shpall (app-i në Android); në shfletues muzika nuk ofrohet.
-
-type NativeMusic = Omit<MusicBridge, 'available'>
-
-const Music = registerPlugin<NativeMusic>('Music')
 
 export const nativeMusicBridge: MusicBridge = {
   available: () => Capacitor.isPluginAvailable('Music'),
