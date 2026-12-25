@@ -97,6 +97,11 @@ export const sq = {
   'foodday.sheet.add': 'Shto ushqim',
   'foodday.sheet.yesterday': 'Si dje',
   'foodday.sheet.barcode': 'Barkodi',
+  // Ushqimi i shënuar (V201) dhe lista e ndryshuar vetëm për sot (V202).
+  'foodday.entry.edit': 'Ndrysho sasinë e {food}: {detail}',
+  'foodday.entry.changed': '{food}: sasia u ndryshua',
+  'foodday.entry.removed': '{food} u hoq',
+  'foodday.sheet.logChanged': 'Regjistro listën',
   // Njoftimi pas veprimit dhe fusha "Çfarë hëngre?".
   'foodday.added': 'U shtua te {meal} · {kcal} kcal',
   // Nisja e Ushqimit (V68, V69): sa vakte ha përdoruesi dhe kur i shënon.
@@ -265,6 +270,10 @@ export const en: TranslationOf<typeof sq> = {
   'foodday.sheet.add': 'Add food',
   'foodday.sheet.yesterday': 'Like yesterday',
   'foodday.sheet.barcode': 'Barcode',
+  'foodday.entry.edit': 'Change the amount of {food}: {detail}',
+  'foodday.entry.changed': '{food}: amount changed',
+  'foodday.entry.removed': '{food} removed',
+  'foodday.sheet.logChanged': 'Log this list',
   'foodday.added': 'Added to {meal} · {kcal} kcal',
   'foodday.setup.title': 'How you eat',
   'foodday.setup.intro': 'Two questions. Food adjusts to them and the plan becomes yours.',

@@ -66,8 +66,7 @@ describe('kalimi i bazës', () => {
   it('heq ndryshimet e të dy llojeve të ditës dhe ruan bazën', async () => {
     const store = await setup()
     for (const dayType of ['training', 'rest'] as const) {
-      const plan = await myPlan(store, dayType, MEALS, TARGETS)
-      await saveMyPlanMeal(store, dayType, plan.meals, 'lunch', [])
+      await saveMyPlanMeal(store, dayType, 'lunch', [])
     }
     expect(await hasCustomPlan(store)).toBe(true)
     await switchPlanBase(store, 'vrull')
