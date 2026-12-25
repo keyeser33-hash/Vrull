@@ -113,7 +113,8 @@ export function NutritionPage() {
   // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye nga ora 19:00; të tjerët poshtë ditës.
   // Sot para orës 19:00 "Mbyll ditën" është rresht i ngjeshur pas vakteve (V160).
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
-  const early = day.isToday && now.getHours() < CLOSE_DAY_HOUR
+  // Pas mesnate, sa dita e ushqimit është ende e djeshmja (V207), nuk është "herët".
+  const early = day.isToday && !lateUntil && now.getHours() < CLOSE_DAY_HOUR
   const closeLink = day.isToday || (day.date === shiftDate(today, -1) && day.meals.some((meal) => meal.status !== 'done' && meal.status !== 'skipped')) ? <CloseDayLink day={day} compact={early} /> : null
   const closeOnTop = logging === 'evening' && !early
   const nextMeal = hoistedNext(day)
@@ -123,7 +124,7 @@ export function NutritionPage() {
   return (
     <div className="flex flex-col gap-5">
       <FoodHeader day={day} today={today} lateUntil={lateUntil} onGo={(date) => go(date, today)} />
-      <DayHero day={day} onToast={show} />
+      <DayHero day={day} late={day.isToday && !!lateUntil} onToast={show} />
       {/* Mbyll ditën para kartës për kë shënon në mbrëmje (V69); pastaj karta e vaktit të radhës (V149). */}
       {closeOnTop ? closeLink : null}
       {nextMeal ? <NextMealCard day={day} meal={nextMeal} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} /> : null}

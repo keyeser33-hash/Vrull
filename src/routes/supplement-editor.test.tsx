@@ -112,4 +112,11 @@ describe('Shto suplement', () => {
     expect(within(screen.getByRole('radiogroup', { name: 'Type' })).getByRole('radio', { name: 'Protein powder' })).toBeChecked()
     expect(screen.getByRole('button', { name: 'Save supplement' })).toBeDisabled()
   })
+  it('me një mëngjes te plani çipi thotë "Mëngjesi", pa numër (V145)', async () => {
+    const { saveFoodSetup } = await import('@/data/schedule-settings')
+    await saveFoodSetup(data.store, { meals: 4, logging: 'day' }, '2026-01-01')
+    await renderPage()
+    expect(await screen.findByRole('button', { name: 'Mëngjesi' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mëngjesi 1' })).not.toBeInTheDocument()
+  })
 })

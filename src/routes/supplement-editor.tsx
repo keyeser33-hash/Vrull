@@ -8,6 +8,8 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { aiMonth } from '@/data/ai-usage'
 import { store, supplementLabelRemote, useLocalQuery } from '@/data/app-data'
+import { currentFoodDate } from '@/data/nutrition'
+import { mealPlanOn, readSchedule } from '@/data/schedule-settings'
 import { type LabelFields, type LabelResult } from '@/data/supplement-label'
 import { removeSupplement, saveSupplement, type Supplement, supplementList } from '@/data/supplements'
 import type { I18n } from '@/i18n'
@@ -130,6 +132,12 @@ function SupplementEditor({ id, initial }: { id: string | undefined; initial: Dr
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  // Emri i mëngjesit sipas planit të ditës: "Mëngjesi" pa numër kur është vetëm një (V145).
+  const dayMeals = useLocalQuery(async () => {
+    const { plan } = await readSchedule(store)
+    const { removed } = mealPlanOn(plan, await currentFoodDate(store, store.now()))
+    return (['breakfast_1', 'breakfast_2'] as const).filter((meal) => !removed.includes(meal))
+  }, [])
   const [otherMeals, setOtherMeals] = useState(() => initial.timing.some((meal) => OTHER_MEALS.includes(meal)))
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }))
   const title = t(id ? 'food.supplement.edit' : 'food.supplement.add')
@@ -267,7 +275,7 @@ function SupplementEditor({ id, initial }: { id: string | undefined; initial: Dr
         <div className="flex flex-wrap gap-2">
           {[...MAIN_MEALS, ...(otherMeals ? OTHER_MEALS : [])].map((meal) => (
             <ChoiceChip key={meal} role="button" selected={draft.timing.includes(meal)} onClick={() => toggleMeal(meal)}>
-              {mealName(t, meal)}
+              {mealName(t, meal, dayMeals)}
             </ChoiceChip>
           ))}
           {otherMeals ? null : (

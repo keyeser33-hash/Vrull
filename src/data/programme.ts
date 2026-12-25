@@ -7,6 +7,7 @@ import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
 import { upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
+import { currentFoodDate } from './nutrition'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programView, type TrainingHistory, trainingHistory, trainingSnapshot } from './training'
@@ -111,6 +112,8 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const counted = overview.weeks.filter((entry) => !isTechniqueBlock(entry.blockName))
   const today = localDate(now)
   const trainedToday = trainedOn(sessions, today)
+  // Dita e humbur ndjek ditën e ushqimit si te Sot (V46, V207); pas një stërvitjeje me datën e sotme, kalendarin.
+  const missedUntil = trainedToday ? today : await currentFoodDate(store, now)
   const trainingDays = (settings?.training_days as number[] | undefined) ?? []
 
   const blocks = [...new Map(overview.weeks.map((entry) => [entry.blockId, entry])).values()].map((first) => {
@@ -157,7 +160,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     next = {
       dayId: pointer.dayId,
       inProgress: snapshot.session !== null,
-      missedOn: snapshot.session ? null : firstMissedSinceLastSession(missed, today),
+      missedOn: snapshot.session ? null : firstMissedSinceLastSession(missed, missedUntil),
       first: lines[0] ?? null,
       exercises: lines,
     }

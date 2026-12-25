@@ -450,6 +450,40 @@ describe('Sot', () => {
     expect(screen.getByRole('button', { name: /^Nesër · e enjte, 12 nëntor · Stërvitja 3/ })).toBeInTheDocument()
   })
 
+  it('dita e humbur pas orës së stërvitjes: "Po, tani" nis stërvitjen; pas orës së gjumit nuk pyetet (V207)', async () => {
+    const { train } = await boardWeek()
+    await train(at(8, 11, 17, 15), [{ weightKg: 62.5, reps: 12 }])
+    await train(at(9, 11, 17, 15), [{ weightKg: 40, reps: 10 }])
+    // Fleta e njoftimeve është përgjigjur më parë.
+    await data.store.writeDevice('rest-notify-choice', 'declined')
+    data.clock = at(11, 11, 23, 40)
+    await renderToday()
+    expect(await screen.findByRole('region', { name: /^Ritmi i ditës/ })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Dje nuk u stërvite' })).not.toBeInTheDocument()
+    cleanup()
+    data.clock = at(11, 11, 21, 30)
+    const router = await renderToday()
+    act(() => language.set('en'))
+    expect(await screen.findByRole('button', { name: 'Yes, now' })).toBeInTheDocument()
+    act(() => language.set('sq'))
+    expect(screen.queryByRole('button', { name: /^Po, sot në/ })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Po, tani' }))
+    const { trainingSnapshot } = await import('@/data/training')
+    await waitFor(async () => expect((await trainingSnapshot(data.store))!.session).not.toBeNull())
+    const { nutritionDay } = await import('@/data/nutrition')
+    await waitFor(async () => expect((await nutritionDay(data.store, '2026-11-11', data.clock)).dayType).toBe('training'))
+    expect(router).toBeDefined()
+  })
+
+  it('pas mesnate kreu thotë të cilës ditë janë kaloritë (V207), në të dyja gjuhët', async () => {
+    await onboarded()
+    data.clock = at(14, 11, 0, 30)
+    await renderToday()
+    expect(await screen.findByText(/ushqimi i së premtes$/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText(/Friday’s food$/)).toBeInTheDocument()
+  })
+
   it('pas mbylljes së sotme: stërvitja e sotme e bërë te ritmi dhe java, e radhës e hëna si rresht', async () => {
     const { train } = await boardWeek()
     await train(at(8, 11, 17, 15), [{ weightKg: 62.5, reps: 12 }])

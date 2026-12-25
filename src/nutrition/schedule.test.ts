@@ -1,4 +1,4 @@
-import { mealSchedule } from './schedule'
+import { mealSchedule, packTimes, timesOn, withTime } from './schedule'
 
 // Vakti pas stërvitjes (V62, PDF faqja 13: "POSTWORKOUT (WITHIN 30 MINUTES AFTER WORKOUTS)"):
 // fillimi + kohëzgjatja e vlerësuar + 15 min; pa vlerësim, 60 + 15.
@@ -42,5 +42,26 @@ describe('vakti pas stërvitjes', () => {
 
   it('ditë pushimi: asnjë vakt para ose pas stërvitjes', () => {
     expect(lines({ ...base, trainingTime: null, workoutMinutes: 45 }).some((line) => line.includes('workout'))).toBe(false)
+  })
+})
+
+describe('orët sipas llojit të ditës (V208)', () => {
+  it('forma e vjetër vlen për të dyja llojet; `byDay` vetëm për të vetin', () => {
+    const plan = { removed: [], times: { lunch: '14:00' }, byDay: { rest: { dinner: '21:00' } } }
+    expect(time({ ...base, trainingTime: null, plan }, 'lunch')).toBe('14:00')
+    expect(time({ ...base, trainingTime: '18:00', plan }, 'lunch')).toBe('14:00')
+    expect(time({ ...base, trainingTime: null, plan }, 'dinner')).toBe('21:00')
+    expect(time({ ...base, trainingTime: '18:00', plan }, 'dinner')).toBe(time({ ...base, trainingTime: '18:00' }, 'dinner'))
+  })
+
+  it('një ndryshim për një lloj e lë tjetrin siç ishte', () => {
+    const old = { removed: [], times: { dinner: '20:00' } }
+    const next = withTime(old, 'dinner', ['training'], '21:00')
+    expect(next).toEqual({ removed: [], times: {}, byDay: { training: { dinner: '21:00' }, rest: { dinner: '20:00' } } })
+    expect(timesOn(next, 'rest')).toEqual({ dinner: '20:00' })
+    // Kthimi i orës te njëri lloj.
+    expect(withTime(next, 'dinner', ['rest'], undefined)).toEqual({ removed: [], times: {}, byDay: { training: { dinner: '21:00' } } })
+    // Të njëjta në të dy: përsëri te `times`, që versioni i vjetër t'i lexojë.
+    expect(packTimes({ dinner: '21:00' }, { dinner: '21:00' })).toEqual({ times: { dinner: '21:00' } })
   })
 })

@@ -1,5 +1,6 @@
 import type { MealKey } from '@/nutrition/meals'
-import type { MealPlan } from '@/nutrition/schedule'
+import { type MealPlan, type MealTimes, packTimes, timesOn } from '@/nutrition/schedule'
+import { sameValue } from './field-merge'
 import { DEFAULT_PROFILE } from './profile'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
@@ -52,15 +53,21 @@ export const EMPTY_MEAL_PLAN: MealPlan = { removed: [], times: {} }
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const MEALS: readonly MealKey[] = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime', 'pre_workout', 'post_workout']
 
+function cleanTimes(value: unknown): MealTimes {
+  const times: MealTimes = {}
+  if (typeof value !== 'object' || value === null) return times
+  for (const [meal, time] of Object.entries(value)) if (MEALS.includes(meal as MealKey) && typeof time === 'string' && TIME.test(time)) times[meal as MealKey] = time
+  return times
+}
+
 function cleanPlan(value: unknown): MealPlan | null {
   if (typeof value !== 'object' || value === null) return null
-  const raw = value as { removed?: unknown; times?: unknown }
+  const raw = value as { removed?: unknown; times?: unknown; byDay?: { training?: unknown; rest?: unknown } | null }
   const removed = Array.isArray(raw.removed) ? raw.removed.filter((meal): meal is MealKey => MEALS.includes(meal as MealKey)) : []
-  const times: Partial<Record<MealKey, string>> = {}
-  if (typeof raw.times === 'object' && raw.times !== null) {
-    for (const [meal, time] of Object.entries(raw.times)) if (MEALS.includes(meal as MealKey) && typeof time === 'string' && TIME.test(time)) times[meal as MealKey] = time
-  }
-  return { removed, times }
+  const times = cleanTimes(raw.times)
+  const training = cleanTimes(raw.byDay?.training)
+  const rest = cleanTimes(raw.byDay?.rest)
+  return { removed, ...packTimes({ ...times, ...training }, { ...times, ...rest }) }
 }
 
 function cleanDay(value: unknown): MealDay | null {
@@ -127,9 +134,11 @@ export function trainingTimeOn(schedule: Pick<ScheduleSettings, 'trainingDays' |
 
 /** Plani i vakteve që vlen për një datë. */
 export function mealPlanOn(plan: StoredMealPlan, date: string): MealPlan {
-  const base = plan.from !== null && date < plan.from ? (plan.previous ?? EMPTY_MEAL_PLAN) : { removed: plan.removed, times: plan.times }
-  // Lëvizja e Sot-it (V64) vlen vetëm për datën e saj, mbi planin e asaj dite.
-  return plan.day?.date === date ? { removed: base.removed, times: { ...base.times, ...plan.day.times } } : base
+  const base: MealPlan = plan.from !== null && date < plan.from ? (plan.previous ?? EMPTY_MEAL_PLAN) : { removed: plan.removed, times: plan.times, ...(plan.byDay ? { byDay: plan.byDay } : {}) }
+  if (plan.day?.date !== date) return base
+  // Lëvizja e Sot-it (V64) vlen vetëm për datën e saj, mbi planin e asaj dite (cilido lloj të jetë ajo).
+  const moved = plan.day.times
+  return { removed: base.removed, ...packTimes({ ...timesOn(base, 'training'), ...moved }, { ...timesOn(base, 'rest'), ...moved }) }
 }
 
 /**
@@ -144,8 +153,8 @@ export async function saveSchedule(
   const row = await settingsRow(store)
   if (!row) return
   const current = await readSchedule(store)
-  const wanted: MealPlan = { removed: [...next.plan.removed], times: { ...next.plan.times } }
-  const unchanged = JSON.stringify(mealPlanOn(current.plan, nextDate(today))) === JSON.stringify(wanted)
+  const wanted = cleanPlan(next.plan) ?? EMPTY_MEAL_PLAN
+  const unchanged = sameValue(mealPlanOn(current.plan, nextDate(today)), wanted)
   const plan: StoredMealPlan = unchanged ? current.plan : { ...wanted, from: nextDate(today), previous: mealPlanOn({ ...current.plan, day: null }, today), day: current.plan.day, skipped: current.plan.skipped, logging: current.plan.logging, training: current.plan.training }
   const times: Record<string, string> = {}
   for (const day of current.trainingDays) times[String(day)] = next.trainingTimes[day] ?? current.trainingTimes[day]
@@ -210,9 +219,9 @@ export async function saveFoodSetup(store: LocalStore, setup: { meals: 3 | 4 | 5
   const current = await readSchedule(store)
   const kept = MEAL_SETS[setup.meals]
   const future = mealPlanOn(current.plan, nextDate(today))
-  const times: Partial<Record<MealKey, string>> = {}
-  for (const meal of kept) if (future.times[meal]) times[meal] = future.times[meal]
-  await saveSchedule(store, { wakeTime: current.wakeTime, sleepTime: current.sleepTime, trainingTimes: current.trainingTimes, plan: { removed: MEALS.filter((meal) => !kept.includes(meal)), times } }, today)
+  const keep = (times: MealTimes): MealTimes => Object.fromEntries(Object.entries(times).filter(([meal]) => kept.includes(meal as MealKey)))
+  const plan = { removed: MEALS.filter((meal) => !kept.includes(meal)), ...packTimes(keep(timesOn(future, 'training')), keep(timesOn(future, 'rest'))) }
+  await saveSchedule(store, { wakeTime: current.wakeTime, sleepTime: current.sleepTime, trainingTimes: current.trainingTimes, plan }, today)
   const saved = await readSchedule(store)
   await store.put('user_settings', { id: row.id, meal_plan: { ...saved.plan, logging: setup.logging } })
 }

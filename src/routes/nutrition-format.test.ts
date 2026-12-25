@@ -29,17 +29,22 @@ describe('tekstet e ushqimit', () => {
   })
 
   it('koha relative e vaktit', () => {
-    const now = new Date('2026-12-07T12:40:00')
-    expect(relativeTime(sq, '13:00', now)).toBe(`pas 20${NBSP}min`)
-    expect(relativeTime(sq, '12:40', now)).toBe('tani')
-    expect(relativeTime(sq, '15:30', now)).toBe('pas 2 orë 50 min')
-    expect(relativeTime(sq, '14:40', now)).toBe('pas 2 orë')
-    expect(relativeTime(sq, '12:10', now)).toBe(`para 30${NBSP}min`)
-    expect(relativeTime(en, '13:00', now)).toBe(`in 20${NBSP}min`)
-    expect(relativeTime(en, '13:40', now)).toBe('in 1 hr')
-    expect(relativeTime(en, '15:30', now)).toBe('in 2 hr 50 min')
-    expect(relativeTime(en, '12:10', now)).toBe(`30${NBSP}min ago`)
-    expect(relativeTime(en, '12:40', now)).toBe('now')
+    const now = 12 * 60 + 40
+    const at = (hours: number, minutes: number) => hours * 60 + minutes
+    expect(relativeTime(sq, at(13, 0), now)).toBe(`pas 20${NBSP}min`)
+    expect(relativeTime(sq, at(12, 40), now)).toBe('tani')
+    expect(relativeTime(sq, at(15, 30), now)).toBe('pas 2 orë 50 min')
+    expect(relativeTime(sq, at(14, 40), now)).toBe('pas 2 orë')
+    expect(relativeTime(sq, at(12, 10), now)).toBe(`para 30${NBSP}min`)
+    expect(relativeTime(en, at(13, 0), now)).toBe(`in 20${NBSP}min`)
+    expect(relativeTime(en, at(13, 40), now)).toBe('in 1 hr')
+    expect(relativeTime(en, at(15, 30), now)).toBe('in 2 hr 50 min')
+    expect(relativeTime(en, at(12, 10), now)).toBe(`30${NBSP}min ago`)
+    expect(relativeTime(en, at(12, 40), now)).toBe('now')
+    // Brenda ditës së ushqimit (V207): vakti i 00:30 është minuta 1470, edhe kur ora është 23:45 ose 00:20.
+    expect(relativeTime(sq, 1470, at(23, 45))).toBe(`pas 45${NBSP}min`)
+    expect(relativeTime(sq, 1470, 1440 + 20)).toBe(`pas 10${NBSP}min`)
+    expect(relativeTime(en, 1470, at(22, 30))).toBe('in 2 hr')
   })
 
   it('gramët e shkruar: presje ose pikë dhjetore, mijëshet e të dyja gjuhëve', () => {
