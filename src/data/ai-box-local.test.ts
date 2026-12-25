@@ -4,6 +4,7 @@ import type { CatalogFile } from '@/catalog/types'
 import { i18nFor } from '@/i18n'
 import { boxContext, boxedText, boxedToast, hasRows, isUnderstood, localDraft, logBoxDraft, undoBox } from './ai-box'
 import { createDatabase } from './db'
+import { createCustomFood, removeFood } from './foods'
 import { logFood, nutritionDay, planFoodId } from './nutrition'
 import { mealPortions, saveOwnMeal } from './own-meals'
 import { completeOnboarding } from './profile'
@@ -224,5 +225,24 @@ describe('gjetjet e rishikimit të Valës 23', () => {
     await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: await planFoodId(store, 'vrull:banana'), grams: 118 })
     const [row] = (await read(store, '1 small banana', en)).foods
     expect(row).toMatchObject({ grams: 101, target: { kind: 'food' } })
+  })
+})
+
+describe('të gjitha ushqimet e tua te leximi (V206)', () => {
+  const values = { kcal: 200, proteinG: 5, carbsG: 30, fatG: 7, servingG: 150, servingLabel: '1 copë' }
+
+  it('një ushqim jashtë të fundit njihet, i hequri jo, dhe kërkesa e AI-së nuk rritet', async () => {
+    const store = await setup()
+    const before = (await boxContext(store, NOON, sq)).request.context.foods
+    const id = await createCustomFood(store, { name: 'Byrek me kungull', ...values })
+    await removeFood(store, await createCustomFood(store, { name: 'Lakror me kungull', ...values }))
+    const box = await boxContext(store, NOON, sq)
+    expect(box.request.context.foods).toEqual(before)
+    const draft = await localDraft(store, 'byrek me kungull', box, catalog, NOON, sq)
+    expect(draft.foods).toEqual([expect.objectContaining({ name: 'Byrek me kungull', isNew: false, target: { kind: 'food', id }, grams: 150 })])
+    expect(isUnderstood(draft)).toBe(true)
+    await logBoxDraft(store, draft)
+    expect((await store.all('diary_entries')).map((row) => row.food_id)).toEqual([id])
+    expect((await localDraft(store, 'lakror me kungull', await boxContext(store, NOON, sq), catalog, NOON, sq)).foods.map((row) => row.name)).not.toContain('Lakror me kungull')
   })
 })

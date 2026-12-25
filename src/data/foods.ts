@@ -132,6 +132,9 @@ export async function ownFoodNamed(store: LocalStore, name: string, exceptId?: s
 /** Ushqimet që përdoruesi i ndryshon dhe i heq (V204): të krijuarat prej tij, jo pluhuri i një suplementi. */
 export const isEditableFood = (food: Pick<Food, 'source' | 'sourceId'>) => food.source === 'custom' && !isSupplementSource(food.sourceId) && !isRemovedFood(food.sourceId)
 
+/** Të gjitha ushqimet e tua, pa të hequrat: kutia i njeh edhe ato që s'janë ndër të fundit (V206). */
+export const keptFoods = async (store: LocalStore): Promise<Food[]> => (await store.all('foods')).map(toFood).filter((food) => !isRemovedFood(food.sourceId))
+
 /** Ushqimet sipas përdorimit të fundit në ditar, pa përsëritje. */
 export async function recentFoods(store: LocalStore, limit = 20): Promise<Food[]> {
   const [entries, foods] = await Promise.all([store.all('diary_entries'), store.all('foods')])

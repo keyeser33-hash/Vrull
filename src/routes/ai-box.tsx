@@ -21,6 +21,7 @@ import {
   chooseOption,
   draftRows,
   draftTotals,
+  findsFood,
   hasRows,
   isUnderstood,
   localDraft,
@@ -50,7 +51,7 @@ import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
 import { useServerDown } from '@/data/server-state'
 import { ServerNote } from '@/components/layout/server-note'
-import { answerGrams, foodQuery, waitsForServer } from '@/nutrition/free-text'
+import { answerGrams, foodQueries, waitsForServer } from '@/nutrition/free-text'
 import { addFoodPath, mealNow } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
 
@@ -229,7 +230,17 @@ export function AiBoxPage() {
   async function searchFoods() {
     const now = new Date()
     const day = await nutritionDay(store, askedDate ?? (await currentFoodDate(store, now)), now)
-    void navigate(addFoodPath(mealNow(day) ?? 'lunch', day, { q: foodQuery(text) }), { replace: true })
+    // Emri i plotë, ana e parë, fjala e parë: i pari që gjen diçka, që ekrani të mos dalë bosh.
+    const queries = foodQueries(text)
+    const list = await commonFoods()
+    let query = queries[0] ?? text.trim()
+    for (const candidate of queries) {
+      if (await findsFood(store, candidate, list, t)) {
+        query = candidate
+        break
+      }
+    }
+    void navigate(addFoodPath(mealNow(day) ?? 'lunch', day, { q: query }), { replace: true })
   }
 
   return (

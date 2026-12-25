@@ -1,11 +1,14 @@
-import { type FormEvent, useId, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { commonFoods } from '@/catalog/use-catalog'
 import { Icon } from '@/components/ui/icons'
+import { findsFood } from '@/data/ai-box'
+import { store } from '@/data/app-data'
 import type { NutritionDay } from '@/data/nutrition'
 import { supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { addFoodPath, foodDayPath, mealNow } from '@/nutrition/food-route'
-import { readsInBox } from '@/nutrition/free-text'
+import { joinedOnly, readsInBox } from '@/nutrition/free-text'
 import { FoodToastBar } from './food-toast'
 import type { FoodToast } from './use-food-toast'
 import { useMealPhoto } from './use-meal-photo'
@@ -15,6 +18,10 @@ import { useMealPhoto } from './use-meal-photo'
 // radhës (`?q=`). Barkodi dhe fotoja punojnë për vaktin e radhës.
 // Të gjitha e mbajnë ditën që tregon Ushqimi (V167a).
 // Njoftimi me "Zhbëj" del mbi të.
+// Kur vetëm "me"/"with" e çon te kutia dhe ushqimet e tua ose Lista e kanë atë emër, shkon te kërkimi (V206).
+
+/** Sa e pret Enter përgjigjen e kërkimit para se të shkojë te kutia. */
+const LOOKUP_MS = 1000
 
 export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast: FoodToast | null; onClearToast: () => void }) {
   const { t } = useI18n()
@@ -25,18 +32,60 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
   const photo = useMealPhoto(day.date, meal, day.meals)
   const value = text.trim()
   const supplements = [...day.meals, ...day.supplementHours].flatMap((slot) => slot.supplements.map((item) => supplementName(t, item.name)))
-  const box = readsInBox(value, supplements)
-  const submit = (event: FormEvent) => {
+  const joined = joinedOnly(value, supplements)
+  const [answer, setAnswer] = useState<{ text: string; found: boolean }>()
+  const box = readsInBox(value, supplements) && !(joined && answer?.text === value && answer.found)
+  // Lista ngarkohet vetëm kur teksti ka "me"/"with", jo kur hapet Ushqimi.
+  const lookup = useCallback(
+    async (query: string) => {
+      try {
+        return await findsFood(store, query, await commonFoods(), t)
+      } catch {
+        return false
+      }
+    },
+    [t],
+  )
+  const asked = useRef<{ text: string; found: Promise<boolean> } | null>(null)
+  const ask = useCallback(
+    (query: string) => {
+      if (asked.current?.text !== query) asked.current = { text: query, found: lookup(query) }
+      return asked.current.found
+    },
+    [lookup],
+  )
+  useEffect(() => {
+    if (!joined) return
+    void ask(value).then((found) => setAnswer({ text: value, found }))
+  }, [joined, value, ask])
+  /** Teksti i tanishëm te fusha, dhe null kur ekrani u mbyll: një Enter që pret nuk hap asgjë për një tekst të vjetër. */
+  const current = useRef<string | null>(value)
+  useEffect(() => {
+    current.current = value
+    return () => {
+      current.current = null
+    }
+  }, [value])
+  const waiting = useRef(false)
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!value) return
-    if (box) navigate('/kutia', { state: { text: value, send: true, from: foodDayPath(day), ...(day.isToday ? {} : { date: day.date }) } })
+    if (!value || waiting.current) return
+    let inBox = box
+    if (joined && answer?.text !== value) {
+      waiting.current = true
+      const found = await Promise.race([ask(value), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), LOOKUP_MS))])
+      waiting.current = false
+      if (current.current !== value) return
+      inBox = !found
+    }
+    if (inBox) navigate('/kutia', { state: { text: value, send: true, from: foodDayPath(day), ...(day.isToday ? {} : { date: day.date }) } })
     else navigate(addFoodPath(meal, day, { q: value }))
   }
   const icon = 'flex size-touch shrink-0 items-center justify-center rounded-md text-muted-foreground disabled:opacity-50'
   return (
     <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-20 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
       <FoodToastBar toast={toast} onClear={onClearToast} />
-      <form aria-label={t('box.dock.label')} onSubmit={submit} className="mx-auto flex w-full max-w-[448px] items-center gap-2">
+      <form aria-label={t('box.dock.label')} onSubmit={(event) => void submit(event)} className="mx-auto flex w-full max-w-[448px] items-center gap-2">
         <span className="relative flex min-h-[52px] min-w-0 flex-1 items-center rounded-lg border border-subtle bg-surface py-1 pr-0.5 pl-10.5">
           <Icon name="shkendija" size={18} className="absolute top-4 left-3.5 text-data" />
           <label htmlFor={id} className="sr-only">
