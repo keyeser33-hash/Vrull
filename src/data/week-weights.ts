@@ -2,6 +2,7 @@ import { localDate } from '@/lib/calendar'
 import { lightTarget } from '@/program/adapt'
 import { planSession } from '@/program/engine'
 import { lastWeight, weightFor, weightStep } from '@/program/loads'
+import { type StartBody, type StartWeight, startWeight, strengthSources } from '@/program/start-weight'
 import type { ProgramWeek } from '@/program/types'
 import { lighterWeight } from '@/progress/weekly-goals'
 import {
@@ -21,6 +22,8 @@ import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
 import { lighterFirstSession } from './welcome-back'
 import { adaptedSessions, lightFor, sessionAdapt } from './session-adapt'
 import { sessionSwaps } from './session-swap'
+import { settingsRow } from './settings-row'
+import { readTrainingProfile } from './training-profile'
 
 // Peshat e javës (V23) mbi bazën lokale: propozimi i §7 për javën që shqyrtohet dhe vendimi i
 // përdoruesit (pranoi, ndryshoi, la për më vonë), i ruajtur te `week_weights`. Pesha e javës e një
@@ -159,6 +162,49 @@ export interface WorkoutWeight extends WeekWeightRow {
    * vetë pesha e javës. Sot e thotë "55 × 12–15 në vend të 62,5".
    */
   weekKg: number | null
+  /**
+   * Pesha e nisjes (V212) kur app-i s'njeh asnjë peshë për ushtrimin (`weightKg` null). E lexojnë vetëm seanca dhe
+   * njoftimi i saj: Sot, Programi dhe "Peshat e javës" nuk e tregojnë si peshë të dëshmuar.
+   */
+  start: StartWeight | null
+}
+
+/** Pesha e trupit e fundit, gjinia dhe niveli; null pa peshë trupi. */
+async function startBody(store: LocalStore): Promise<StartBody | null> {
+  const [measurements, settings, profile] = await Promise.all([store.all('body_measurements'), settingsRow(store), readTrainingProfile(store)])
+  const latest = measurements
+    .filter((row) => row.weight_kg !== null && row.weight_kg !== undefined)
+    .reduce<(typeof measurements)[number] | null>((last, row) => (!last || String(row.date) > String(last.date) ? row : last), null)
+  if (!latest) return null
+  const sex = settings?.sex === 'male' || settings?.sex === 'female' ? settings.sex : null
+  return { weightKg: Number(latest.weight_kg), sex, level: profile?.level ?? null }
+}
+
+/** Shton peshat e nisjes te rreshtat pa asnjë peshë të njohur. */
+async function withStartWeights(store: LocalStore, read: WeekRead, rows: Map<string, WorkoutWeight>): Promise<Map<string, WorkoutWeight>> {
+  const { history, loaded, open } = read
+  // Një set me peshë jashtë seancës së hapur (edhe i një seance më të lehtë) është peshë e njohur.
+  const known = (exerciseId: string) => history.sets.some((set) => set.exerciseId === exerciseId && set.sessionId !== open?.id && !set.isWarmup && (set.weightKg ?? 0) > 0)
+  const unknown = [...rows.values()].filter(
+    (row) => row.weightKg === null && row.proposal.basis?.kind === 'choose' && row.target.kind === 'reps' && loaded.exercises[row.exerciseId] && !known(row.exerciseId),
+  )
+  if (unknown.length === 0) return rows
+  const sources = strengthSources(history.sets, loaded.exercises, store.now())
+  const body = await startBody(store)
+  for (const row of unknown) {
+    const { target } = row
+    if (target.kind !== 'reps') continue
+    const exercise = loaded.exercises[row.exerciseId]
+    const start = startWeight({
+      exercise,
+      target: { min: target.min, max: target.max, rir: target.rir?.min ?? 0 },
+      stepKg: weightStep(exercise.equipment, history.weightSteps),
+      sources,
+      body,
+    })
+    rows.set(row.slotId, { ...row, start })
+  }
+  return rows
 }
 
 /**
@@ -181,10 +227,11 @@ export async function workoutWeights(store: LocalStore, plan: WeekRef & { dayId:
   const steps = read?.history.weightSteps ?? {}
   const weights = rows.map((row): WorkoutWeight => {
     const equipment = read?.loaded.exercises[row.exerciseId]?.equipment
-    if (!lighter || row.weightKg === null || !equipment) return { ...row, weekKg: null }
+    if (!lighter || row.weightKg === null || !equipment) return { ...row, weekKg: null, start: null }
     const weightKg = lighterWeight(row.weightKg, weightStep(equipment, steps))
-    return { ...row, weightKg, weekKg: weightKg === row.weightKg ? null : row.weightKg }
+    return { ...row, weightKg, weekKg: weightKg === row.weightKg ? null : row.weightKg, start: null }
   })
+  const started = (map: Map<string, WorkoutWeight>) => (read ? withStartWeights(store, read, map) : map)
   // "Seanca më e lehtë" (V50): pesha × 0,9 pa RIR, e njëjta rregull si setet (`lighterSlots`); me "Mirë se u ktheve"
   // pesha është ulur tashmë dhe nuk ulet përsëri. Vlen për stërvitjen e ditës, jo për ditë të tjera të planit.
   if (next && weights.length > 0 && (await lighterDay(store, workoutKey(read.loaded.pointer), read.open ? { startedAt: read.open.started_at as string | null, date: read.open.date as string } : null))) {
@@ -197,14 +244,16 @@ export async function workoutWeights(store: LocalStore, plan: WeekRef & { dayId:
       })),
       { keepWeight: lighter },
     )
-    return new Map(
-      weights.map((row, index): [string, WorkoutWeight] => {
-        const weightKg = lightened[index]
-        return [row.slotId, { ...row, weightKg, weekKg: weightKg !== row.weightKg && row.weightKg !== null ? (row.weekKg ?? row.weightKg) : row.weekKg }]
-      }),
+    return started(
+      new Map(
+        weights.map((row, index): [string, WorkoutWeight] => {
+          const weightKg = lightened[index]
+          return [row.slotId, { ...row, weightKg, weekKg: weightKg !== row.weightKg && row.weightKg !== null ? (row.weekKg ?? row.weightKg) : row.weekKg }]
+        }),
+      ),
     )
   }
-  return new Map(weights.map((row): [string, WorkoutWeight] => [row.slotId, row]))
+  return started(new Map(weights.map((row): [string, WorkoutWeight] => [row.slotId, row])))
 }
 
 /** Vendimet e ruajtura për një javë të programit, në këtë xhiro. */

@@ -2,7 +2,8 @@ import type { PlannedSlot, SessionPlan, Technique } from './types'
 
 // Seti i radhës i seancës dhe vlerat e tij të propozuara (V2-E1-07): pesha, përsëritjet ose sekondat
 // dhe RIR-i. Ekrani i seancës dhe njoftimi i seancës (V2-E1-08) i marrin nga këtu, që të propozojnë
-// gjithnjë të njëjtën gjë. Pesha e setit të parë është pesha e javës (`workoutWeights`), që e jep thirrësi.
+// gjithnjë të njëjtën gjë. Pesha e setit të parë është pesha e javës (`workoutWeights`), ose pesha e nisjes kur
+// s'ka asnjë (V212); të dyja i jep thirrësi.
 
 /** Një set i ruajtur i seancës, me fushat që i duhen propozimit. */
 export interface LoggedSet {
@@ -51,11 +52,19 @@ export function pendingSegment<S extends LoggedSet>(plan: Pick<SessionPlan, 'slo
  * të intervalit; setet e tjera mbajnë peshën, përsëritjet, sekondat dhe RIR-in e setit të mëparshëm
  * të slotit në këtë seancë. Pa peshë jave pesha mbetet 0, që përdoruesi ta zgjedhë.
  */
-export function setDefaults(slot: PlannedSlot, lastInSlot: LoggedSet | undefined, weekWeightKg: number | null): SetValues {
+export function setDefaults(
+  slot: PlannedSlot,
+  lastInSlot: LoggedSet | undefined,
+  weekWeightKg: number | null,
+  /** Pesha e ndrequr e setit të dytë të një ushtrimi pa histori (`adjustedWeight`, V212). */
+  adjusted: { weightKg: number } | null = null,
+): SetValues {
   const { target } = slot
+  // Me peshë të re përsëritjet nisin përsëri nga kufiri i poshtëm, jo nga ato të setit që doli larg.
+  const kept = adjusted ? undefined : lastInSlot
   return {
-    weightKg: lastInSlot ? (lastInSlot.weightKg ?? 0) : (weekWeightKg ?? 0),
-    reps: lastInSlot?.reps ?? (target.kind === 'reps' ? Math.max(target.min, 1) : target.kind === 'timed' ? null : target.reps),
+    weightKg: adjusted ? adjusted.weightKg : lastInSlot ? (lastInSlot.weightKg ?? 0) : (weekWeightKg ?? 0),
+    reps: kept?.reps ?? (target.kind === 'reps' ? Math.max(target.min, 1) : target.kind === 'timed' ? null : target.reps),
     seconds: target.kind === 'timed' ? (lastInSlot?.seconds ?? target.seconds) : null,
     rir: target.kind === 'reps' && target.rir ? (lastInSlot?.rir ?? target.rir.min) : null,
   }

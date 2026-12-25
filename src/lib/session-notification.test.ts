@@ -219,12 +219,12 @@ describe('njoftimi i seancës: çfarë tregon', () => {
       // Seti i fundit me rest-pause: 15 s pushim, pastaj segmenti me një të tretën e përsëritjeve.
       [4, null, 'rest_pause', 62.5, 9, 15],
       [4, 'rest_pause', 'rest_pause', 62.5, 3, 90],
-      // Incline Bench Press s'ka histori: pesha zgjidhet te app-i.
-      [1, null, 'none', 0, 9, 90],
+      // Incline Bench Press s'ka histori: pesha e nisjes nga Bench Press (V212).
+      [1, null, 'none', 45, 9, 90],
     ])
     expect(steps[1].inherit).toEqual({ key: steps[0].key, divisor: 1 })
     expect(steps[4]).toMatchObject({ inherit: { key: steps[3].key, divisor: 3 }, title: 'Bench Press · Seti 4 · rest-pause', target: 'Deri në dështim' })
-    expect(steps[5]).toMatchObject({ canSave: false, weight: null, target: 'Zgjidh peshën ku mbyll 9–11 përsëritje' })
+    expect(steps[5]).toMatchObject({ canSave: true, weight: '45', target: 'Synimi 9–11' })
   })
 
   it('setet e ruajtura te app-i nuk dalin më; seti i radhës mban përsëritjet e setit të fundit', async () => {

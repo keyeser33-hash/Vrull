@@ -84,7 +84,7 @@ const TOO_LIGHT_REPS = 2
  * ose më shumë mbi intervalin, vlen hapi tjetër lart, nëse edhe me të pritet të paktën mesi i intervalit. Pa këtë,
  * një kabllo me hap 5 kg mban të njëjtën peshë te 9–11 dhe te 6–8.
  */
-function roundToRange(oneRmKg: number, range: { min: number; top: number; rir: number }, stepKg: number): number {
+export function roundToRange(oneRmKg: number, range: { min: number; top: number; rir: number }, stepKg: number): number {
   const below = roundDown(exactWeight(oneRmKg, range.top, range.rir), stepKg)
   if (below > 0 && expectedReps(oneRmKg, below, range.rir) < range.top + TOO_LIGHT_REPS - 1e-9) return below
   const above = Math.round((below + stepKg) * 100) / 100

@@ -23,6 +23,7 @@ import { formatWeight, formatWeightNumber, roundToStep, stepKg, stepWeight, useW
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
 import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues } from '@/program/next-set'
+import { type Adjusted, adjustedWeight, firstTime, perDumbbell, type StartWeight } from '@/program/start-weight'
 import { platesPerSide } from '@/program/plates'
 import { warmupDue, warmupSets } from '@/program/warmup'
 import { type SetRow, setTable } from '@/program/set-table'
@@ -42,6 +43,7 @@ import { FormVideoScreen, type FormVideoTarget } from './form-video'
 import { type BeatContext, BodyBeatScreen, MusicButton, MusicConnectScreen, TapSheet } from './music'
 import { useSessionBeat } from './music-beat'
 import { editable, elapsedText, loadText, previousText, rangeText, referenceLabel, setValue, spokenDuration, targetShort, targetText } from './session-format'
+import { startNote } from './session-start'
 import { type BannerRecord, RecordBanner } from './session-banner'
 import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
 import { SessionGuide } from './session-guide'
@@ -514,11 +516,17 @@ function ActiveSession({
   const week = slot ? weekOf(slot) : undefined
   const drop = (base: number) =>
     slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg) : null
+  // Ushtrimi pa histori (V212): pesha e nisjes para setit të parë, dhe ndreqja e setit të dytë prej të parit.
+  const adjusted =
+    slot && exercise && !segment
+      ? adjustedWeight({ last: lastSaved, target: slot.target, exercise, stepKg: dropStepKg, fresh: firstTime(history.sets, slot.exerciseId, session.id) })
+      : null
+  const start = week && !lastSaved ? week.start : null
   const proposed: SetValues | null = !slot
     ? null
     : segment
       ? segmentDefaults(segment.set, segment.set.technique === 'drop_set' ? drop(segment.set.weightKg ?? 0) : null)
-      : setDefaults(slot, lastSaved, week?.weightKg ?? null)
+      : setDefaults(slot, lastSaved, week?.weightKg ?? week?.start?.weightKg ?? null, adjusted)
   // "Ndrysho" te njoftimi hap këtë set me përsëritjet ose sekondat e zgjedhura atje (V2-E1-08).
   const fromNotification = opened !== null && slot !== null && !segment && opened.slotId === slot.slotId && opened.setNumber === setNumber
   const stepKey = slot ? `${setKey({ slotId: slot.slotId, setNumber })}${segment ? ':segment' : ''}` : ''
@@ -533,7 +541,8 @@ function ActiveSession({
       sets,
       active: activeSet,
       segment: Boolean(segment),
-      weekWeightKg: weekOf(at)?.weightKg ?? null,
+      weekWeightKg: weekOf(at)?.weightKg ?? weekOf(at)?.start?.weightKg ?? null,
+      adjustedKg: at.slotId === slot?.slotId ? adjusted?.weightKg : null,
       history: live,
       at: { exerciseId: at.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[at.exerciseId], sessionId: session.id },
     })
@@ -571,7 +580,11 @@ function ActiveSession({
     } else if (current && slot) {
       next = {
         exercise: lastSet.slotId === slot.slotId ? null : (exercise?.name ?? null),
-        text: t('session.setOf', { set: current.done + 1, sets: slot.sets, target: loadText(weightOf(slot), slot.target, texts) }),
+        text: t('session.setOf', {
+          set: current.done + 1,
+          sets: slot.sets,
+          target: loadText(adjusted?.weightKg ?? weightOf(slot) ?? week?.start?.weightKg ?? null, slot.target, texts),
+        }),
       }
     }
     // Pushimi para setit që vjen (bordet "Pushimi · Zhbëj" dhe "Pushimi · ushtrimi i ri"): tabela e
@@ -591,6 +604,7 @@ function ActiveSession({
             rows: rowsFor(slot, setNumber),
             dropTo,
             restPauseSeconds,
+            note: segment ? null : startNote(texts, weightUnit, { start, adjusted, weightKg: defaults.weightKg }),
             canSave: !(tracking === 'weight_reps' && defaults.weightKg <= 0) && (tracking === 'timed' ? (defaults.seconds ?? 0) > 0 : (defaults.reps ?? 0) > 0),
           }
         : null
@@ -644,7 +658,7 @@ function ActiveSession({
 
   return frame(
     <SetView
-      key={`${slot.slotId}:${setNumber}:${active ? '' : 'view:'}${segment ? 'segment' : 'set'}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}${lastSaved ? '' : `:${week?.weightKg ?? ''}:${slot.sets}`}${restored?.key === stepKey ? ':zhbere' : ''}`}
+      key={`${slot.slotId}:${setNumber}:${active ? '' : 'view:'}${segment ? 'segment' : 'set'}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}${lastSaved ? '' : `:${week?.weightKg ?? week?.start?.weightKg ?? ''}:${slot.sets}`}${restored?.key === stepKey ? ':zhbere' : ''}`}
       mode={active ? 'set' : 'view'}
       sessionId={session.id}
       slotId={slot.slotId}
@@ -666,6 +680,8 @@ function ActiveSession({
       step={step}
       previous={previous}
       basis={week?.proposal.basis ?? null}
+      start={start}
+      adjusted={adjusted}
       weekKg={week?.weekKg ?? null}
       weekWeightKg={week?.weightKg ?? null}
       history={live}
@@ -820,6 +836,8 @@ function SetView({
   step,
   previous,
   basis,
+  start: startWith,
+  adjusted,
   weekKg,
   weekWeightKg,
   history,
@@ -872,6 +890,9 @@ function SetView({
   step: number
   previous: Reference | null
   basis: WeightBasis | null
+  /** Pesha e nisjes dhe ndreqja e setit të dytë (V212), për rreshtin poshtë numrit. */
+  start: StartWeight | null
+  adjusted: Adjusted | null
   /** Pesha e javës kur e ka ulur "Mirë se u ktheve" ose seanca më e lehtë: "ishte 25 kg". */
   weekKg: number | null
   /** Pesha e javës e slotit, për çipin te tastiera. */
@@ -945,6 +966,8 @@ function SetView({
   const warmup = warmupShown ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null }) : []
   const warmupMarks = useWarmupMarks(sessionId, slotId)
 
+  const oneDumbbell = tracking === 'weight_reps' && exercise !== undefined && perDumbbell(exercise)
+  const note = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg })
   const subtitle = segment
     ? t(segment === 'drop_set' ? 'session.segment.dropSet' : 'session.segment.restPause', { set: setNumber, sets })
     : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts) })
@@ -985,10 +1008,11 @@ function SetView({
       {!timed && weekKg !== null && weekKg !== weightKg ? (
         <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: formatWeight(fmt, weekKg, weightUnit) })}</p>
       ) : null}
+      {oneDumbbell ? <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground">{t('session.oneDumbbell', { unit: weightUnit })}</p> : null}
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
       <ActiveNote row={rows.find((row) => row.state === 'active')} dropTo={dropTo} restPauseSeconds={restPauseSeconds} />
-      {segment ? null : <SetHints previous={previous} basis={basis} range={range} hint={hint} weightKg={weightKg} />}
+      {segment ? null : <SetHints previous={previous} basis={basis} note={note} range={range} hint={hint} weightKg={weightKg} />}
     </div>
   )
 
@@ -1099,7 +1123,7 @@ function SetView({
       {editing === 'pesha' || editing === 'perseritjet' || editing === 'sekondat' ? (
         <KeypadSheet
           kind={editing === 'pesha' ? 'weight' : editing === 'sekondat' ? 'seconds' : 'reps'}
-          description={keypadFor}
+          description={editing === 'pesha' && oneDumbbell ? `${keypadFor} · ${t('session.oneDumbbell', { unit: weightUnit })}` : keypadFor}
           value={editing === 'pesha' ? weightKg : editing === 'sekondat' ? seconds : reps}
           step={editing === 'pesha' ? step : editing === 'sekondat' ? 5 : 1}
           plates={editing === 'pesha' && exercise?.equipment === 'barbell'}
@@ -1215,18 +1239,19 @@ function ActiveHeader({
  * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; kur hapi i pajisjes është i madh, përsëritjet që sjellin
  * shtesën (V168g); pastaj pragu i rekordit (`recordHint`) me kupën (0.23, §0.3c).
  */
-function SetHints({ previous, basis, range, hint, weightKg }: { previous: Reference | null; basis: WeightBasis | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
+function SetHints({ previous, basis, note, range, hint, weightKg }: { previous: Reference | null; basis: WeightBasis | null; note: string | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
-  const choose = !previous ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
+  const choose = !previous && !note ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
   const goal =
     (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
       ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
       : null
-  if (!choose && !goal && !hint) return null
+  if (!choose && !goal && !hint && !note) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
+      {note ? <p className="text-muted-foreground tabular-nums">{note}</p> : null}
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
       {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
       {hint ? (
@@ -1408,6 +1433,8 @@ interface RestNext {
   restPauseSeconds: number | null
   /** Pa peshë (ushtrim pa histori) seti shkruhet te ekrani i setit, jo nga pushimi. */
   canSave: boolean
+  /** Nga vjen pesha e setit që vjen, kur është vlerësim (V212). */
+  note: string | null
 }
 
 /**
@@ -1550,6 +1577,8 @@ function RestView({
             </section>
           </>
         ) : null}
+
+        {next?.note ? <p className="type-caption text-muted-foreground tabular-nums">{next.note}</p> : null}
 
         {/* "A e dije?" (§0.3e, V170): një fakt i ushtrimit aktual, i fundit, pas setit që vjen. */}
         <RestFactCard exercise={exercise} />

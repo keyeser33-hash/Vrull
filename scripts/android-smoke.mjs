@@ -1390,7 +1390,14 @@ try {
 
     // D3. Seanca: "Ruaj setin" te app-i (Incline Bench Press seti 1, 40 kg) dhe pushimi me ekran të kyçur.
     check('pas Bench Press seanca kalon te Incline Bench Press', await atStep(page, { exercise: 'Incline Bench Press', set: 'Seti 1 nga 2' }))
-    for (let i = 0; i < 16; i++) await clickButton(page, 'Rrit peshën me 2,5 kg')
+    // Incline Bench Press s'ka histori: vjen me peshën e nisjes (V212); sillet te 40 kg me hapat.
+    const weightNow = () =>
+      page.evaluate(`Number(([...document.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') ?? '').match(/^Shkruaj peshën, ([0-9,]+)/)).find(Boolean)?.[1] ?? '').replace(',', '.'))`)
+    for (let i = 0; i < 40; i++) {
+      const weight = await weightNow()
+      if (weight === 40) break
+      await clickButton(page, weight < 40 ? 'Rrit peshën me 2,5 kg' : 'Ul peshën me 2,5 kg')
+    }
     await waitFor(() => hasButton(page, 'Shkruaj peshën, 40 kg'), 'pesha 40 kg')
     await clickButton(page, 'Ruaj setin')
     await waitFor(() => hasButton(page, 'Hiq 15 sekonda nga pushimi'), 'pushimi te seanca')
