@@ -156,10 +156,10 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
           <span className="type-caption text-muted-foreground tabular-nums">{`${t('history.sessions', { count: sessions })} · ${t('history.records', { count: records })}`}</span>
         </div>
         <div className="flex shrink-0">
-          <Button variant="ghost" size="icon" className="rounded-pill" aria-label={t('history.previousMonth', { month: name(shiftMonth(month, -1)) })} disabled={month <= first} onClick={() => go(shiftMonth(month, -1))}>
+          <Button variant="ghost" size="icon" className="rounded-pill" data-repeat="month-previous" aria-label={t('history.previousMonth', { month: name(shiftMonth(month, -1)) })} disabled={month <= first} onClick={() => go(shiftMonth(month, -1))}>
             <Icon name="mbrapa" size={20} />
           </Button>
-          <Button variant="ghost" size="icon" className="rounded-pill" aria-label={t('history.nextMonth', { month: name(shiftMonth(month, 1)) })} disabled={month >= current} onClick={() => go(shiftMonth(month, 1))}>
+          <Button variant="ghost" size="icon" className="rounded-pill" data-repeat="month-next" aria-label={t('history.nextMonth', { month: name(shiftMonth(month, 1)) })} disabled={month >= current} onClick={() => go(shiftMonth(month, 1))}>
             <Icon name="hap" size={20} />
           </Button>
         </div>

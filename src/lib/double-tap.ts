@@ -1,29 +1,39 @@
 // Roja e prekjes së dyfishtë (Vala 24). E dyta e një prekjeje të dyfishtë bie shpesh mbi diçka tjetër që sapo
 // zuri të njëjtin vend (butoni i ri, fleta e konfirmimit, tab-i poshtë). Një dëgjues te `document`, para atyre
 // të React-it te rrënja, e ndal klikimin që vjen brenda 350 ms e deri 24 px larg, mbi një element tjetër ose mbi
-// të njëjtin me emër tjetër. E njëjta gjë me të njëjtin emër kalon: hapësit −/+, "+250".
+// të njëjtin me emër tjetër. E njëjta gjë me të njëjtin emër kalon: hapësit −/+.
+// Kur emri ose elementi ndryshon nga vetë prekja dhe butoni preket me radhë me qëllim ("+250" me totalin,
+// shigjetat e muajit, "+" që bëhet − N +), butoni mban `data-repeat="<veprimi>"`: dy prekje me të njëjtën vlerë
+// kalojnë. Anasjelltas, një buton që pas prekjes vepron mbi diçka tjetër me të njëjtin emër ("Si në plan" i vaktit
+// të radhës) merr `key` sipas asaj gjëje, që të jetë element tjetër.
+// Një mbulesë me `onClick` pa qenë buton (sfondi i fletës, faqja e story-t) mban `data-tap`, që prekja të mbahet mend.
+// Ajo që del vetë mbi vendin e prekur (rripi i shportës) mban `data-settle`: pret më gjatë, që edhe prekja e tretë
+// e një serie të mos veprojë mbi të.
 // Instalohet vetëm te `main.tsx`; provat që e duan e instalojnë vetë.
 
-export const DOUBLE_TAP = { ms: 350, px: 24 }
+export const DOUBLE_TAP = { ms: 350, settleMs: 600, px: 24 }
 
 export interface Tap {
   element: object
   /** Emri që sheh njeriu (aria-label ose teksti), siç ishte para se të vepronte prekja. */
   name: string
+  /** Vlera e `data-repeat`. */
+  repeat?: string
   x: number
   y: number
   at: number
 }
 
 /** A është `tap` e dyta e një prekjeje të dyfishtë, mbi diçka që njeriu nuk e preku të parën herë. */
-export function isStrayTap(last: Tap | null, tap: Tap): boolean {
-  if (!last || tap.at - last.at > DOUBLE_TAP.ms) return false
+export function isStrayTap(last: Tap | null, tap: Tap, ms: number = DOUBLE_TAP.ms): boolean {
+  if (!last || tap.at - last.at > ms) return false
   if (Math.hypot(tap.x - last.x, tap.y - last.y) > DOUBLE_TAP.px) return false
+  if (tap.repeat && tap.repeat === last.repeat) return false
   return tap.element !== last.element || tap.name !== last.name
 }
 
 const ACTIVATABLE =
-  'button, a[href], input, label, select, summary, [role="button"], [role="tab"], [role="radio"], [role="checkbox"], [role="switch"], [role="menuitem"], [role="option"]'
+  'button, a[href], input, label, select, summary, [role="button"], [role="tab"], [role="radio"], [role="checkbox"], [role="switch"], [role="menuitem"], [role="option"], [data-tap]'
 
 /**
  * Kujtesa e rojës. `accept` thotë a kalon klikimi. Vetëm prekja mbi diçka që vepron mbahet mend; një klikim i
@@ -42,9 +52,10 @@ export function createTapMemory() {
       const control = target.closest(ACTIVATABLE)
       const element = control ?? target
       // Sfondi i fletës dhe të tjerat pa veprim të vet s'kanë emër: mjafton që janë tjetër element.
-      const name = control ? (control.getAttribute('aria-label') ?? control.textContent ?? '').trim() : ''
-      const tap = { element, name, x, y, at }
-      if (isStrayTap(last, tap)) return false
+      // `data-tap` po ashtu: teksti i tij është gjithë faqja, jo emri i një veprimi.
+      const name = control && !control.hasAttribute('data-tap') ? (control.getAttribute('aria-label') ?? control.textContent ?? '').trim() : ''
+      const tap = { element, name, repeat: control?.getAttribute('data-repeat') ?? undefined, x, y, at }
+      if (isStrayTap(last, tap, target.closest('[data-settle]') ? DOUBLE_TAP.settleMs : DOUBLE_TAP.ms)) return false
       if (control) {
         last = tap
         pressed = false

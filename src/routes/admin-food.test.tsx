@@ -6,6 +6,9 @@ import { buildIndex } from '@/catalog/search'
 import type { CatalogDraftRow, CatalogServerData } from '@/catalog/server-row'
 import type { CatalogFood } from '@/catalog/types'
 import { language } from '@/i18n'
+import { installDoubleTapGuard } from '@/lib/double-tap'
+import { tap } from '@/test/tap'
+import { onTestFinished } from 'vitest'
 
 // Redaktori i ushqimit dhe i pjatës (V135, V136): fushat, kontrolli i makrove, kufijtë e SQL-it, përbërësit, fotografimi
 // me udhëzuesin, licenca dhe veprimet.
@@ -117,6 +120,19 @@ describe('Redaktori i ushqimit', () => {
     const [id, data, status] = state.saveDraft.mock.calls[0]
     expect([id, status]).toEqual(['usda-fdc-1', 'draft'])
     expect(data).toMatchObject({ source: 'usda_foundation', source_id: '1', name_sq: 'Vezë e freskët', name_sq_checked: true, kcal: 143, license: 'CC0-1.0' })
+  })
+
+  it('dy prekje të shpejta te "Hiq porcionin 1" heqin vetëm një porcion', async () => {
+    const user = userEvent.setup()
+    await renderPage('/cilesimet/admin/ushqimet/usda-fdc-1')
+    await screen.findByDisplayValue('Vezë')
+    await user.click(screen.getByRole('button', { name: 'Shto porcion' }))
+    await user.click(screen.getByRole('button', { name: 'Shto porcion' }))
+    onTestFinished(installDoubleTapGuard())
+    const first = () => screen.getByRole('button', { name: 'Hiq porcionin 1' })
+    await tap(first(), 1000)
+    await tap(first(), 1120)
+    expect(screen.getAllByRole('button', { name: /^Hiq porcionin / })).toHaveLength(2)
   })
 
   it('kontrolli i makrove paralajmëron mbi 10% dhe nuk e ndalon ruajtjen', async () => {

@@ -77,7 +77,8 @@ function WeekTable<Row>({
         <div key={index} className={grid}>
           <span className="type-caption text-muted-foreground tabular-nums">{t('builder.recipe.week', { number: index + 1 })}</span>
           {render(row, index)}
-          <Button variant="ghost" size="icon" aria-label={t('builder.recipe.removeWeek', { number: index + 1 })} disabled={rows.length === 1} onClick={() => onRemove(index)}>
+          {/* `key`: pas fshirjes rreshtat ngjiten; prekja e dytë s'duhet të fshijë javën që zuri vendin. */}
+          <Button key={rows.length} variant="ghost" size="icon" aria-label={t('builder.recipe.removeWeek', { number: index + 1 })} disabled={rows.length === 1} onClick={() => onRemove(index)}>
             <Icon name="fshi" size={20} />
           </Button>
         </div>

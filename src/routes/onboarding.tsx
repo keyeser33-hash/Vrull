@@ -321,7 +321,8 @@ export function OnboardingPage() {
               {t(problem)}
             </p>
           ) : null}
-          <Button variant="primary" size="xl" disabled={busy} onClick={() => void next()}>
+          {/* `key`: "Vazhdo" i hapit tjetër është buton tjetër, që një prekje e dyfishtë të mos kapërcejë një hap. */}
+          <Button key={screen} variant="primary" size="xl" disabled={busy} onClick={() => void next()}>
             {screen !== 'programi' ? t('entry.continue') : t(busy ? 'entry.programme.saving' : 'entry.programme.start')}
           </Button>
         </footer>

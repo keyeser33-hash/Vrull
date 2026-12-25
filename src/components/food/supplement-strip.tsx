@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -96,7 +96,8 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
         </p>
       ) : null}
       {openMeal ? (
-        <>
+        // `key`: i njëjti suplement te grupi i radhës është buton tjetër, që prekja e dytë të mos e marrë edhe atë.
+        <Fragment key={openMeal.meal}>
           <div className="flex min-h-touch items-center justify-between gap-2">
             <span className="text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: slotName(t, openMeal, day), time: openMeal.time })}</span>
             {remaining(openMeal).length > 1 ? (
@@ -127,7 +128,7 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
             ))}
           </div>
           {openMeal.supplements.some((item) => item.powder && !item.taken) ? <p className="m-0 text-[13px] leading-[1.35] text-muted-foreground">{t('foodday.supp.powderHint')}</p> : null}
-        </>
+        </Fragment>
       ) : null}
     </section>
   )

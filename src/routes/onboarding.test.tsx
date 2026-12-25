@@ -5,6 +5,9 @@ import { language } from '@/i18n/language'
 import { weightUnit } from '@/lib/weight-unit'
 import { OnboardingPage } from './onboarding'
 import { BuildStartPage, ProgramEditorPage } from './program-editor'
+import { installDoubleTapGuard } from '@/lib/double-tap'
+import { tap } from '@/test/tap'
+import { onTestFinished } from 'vitest'
 
 // Një store i vërtetë (IndexedDB në memorie) me një përdorues të hyrë.
 const data = vi.hoisted(() => ({ store: null as unknown }))
@@ -247,6 +250,19 @@ describe('hapat e parë', () => {
     const { readTrainingProfile } = await import('@/data/training-profile')
     await vi.waitFor(async () => expect(await readTrainingProfile(store)).toEqual({ level: 'advanced', goal: 'mass', place: 'gym' }))
     expect((await store.all('user_settings'))[0]?.sex).toBe('male')
+  })
+
+  it('dy prekje të shpejta te "Vazhdo" nuk kapërcejnë një hap', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user)
+    // Roja pas `userEvent`, që i ka të gjitha klikimet te e njëjta pikë.
+    onTestFinished(installDoubleTapGuard())
+    const forward = () => screen.getByRole('button', { name: 'Vazhdo' })
+    await tap(forward(), 1000)
+    await tap(forward(), 1120)
+    expect(screen.getByRole('heading', { level: 1, name: 'Stërvitja jote' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('gjinia kërkohet para "Vazhdo", me gabim të qartë poshtë', async () => {
