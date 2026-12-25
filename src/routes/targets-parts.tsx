@@ -66,9 +66,10 @@ export function TargetsCard({ result, children }: { result: Pick<TargetsResult, 
   ]
   return (
     <section aria-label={t('food.targets.title')} className="flex flex-col gap-3.5 rounded-xl border border-border bg-surface p-4">
-      <div className="grid grid-cols-2 gap-3">
+      {/* Me shkronja të mëdha të telefonit dy numrat nuk hyjnë pranë njëri-tjetrit: kalojnë njëri poshtë tjetrit (V225b). */}
+      <div className="flex flex-wrap gap-3">
         {days.map((day, index) => (
-          <div key={day.key} className={cn('flex flex-col gap-1', index > 0 && 'border-l border-border pl-3')}>
+          <div key={day.key} className={cn('flex flex-1 basis-0 flex-col gap-1', index > 0 && 'border-l border-border pl-3')}>
             <span className="text-[13px] text-muted-foreground">{day.label}</span>
             <span className="font-display text-[56px] leading-[0.9] font-extrabold whitespace-nowrap tabular-nums">{fmt.number(day.macros.kcal)}</span>
             <span className="text-sm text-muted-foreground">kcal</span>

@@ -15,7 +15,7 @@ describe('tekstet e raportit', () => {
   afterEach(() => weightUnit.set('kg'))
 
   it('titulli, emri i muajit dhe periudha', () => {
-    expect(monthTitle(sq, '2026-11')).toBe('Nëntori 2026')
+    expect(monthTitle(sq, '2026-11')).toBe('Nëntor 2026')
     expect(monthTitle(en, '2026-11')).toBe('November 2026')
     expect(monthName(sq, '2026-01')).toBe('Janari')
     expect(monthRangeText(sq, NOVEMBER)).toBe('1–30 nëntor 2026')

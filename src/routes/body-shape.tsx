@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link } from 'react-router'
 import { baselineKind, SHAPE_MEASURES, type ShapeChange, type ShapeComparison, type ShapeScales } from '@/body/body-shape'
@@ -199,7 +199,13 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
   }, [scaleKey])
 
   const rightX = width - IMAGE.width
-  const labels = stills ? placeLabels(comparison.changes, stills, rightX) : []
+  // Me ekran të ngushtë ose shkronja të mëdha etiketa thyhet në dy rreshta (V225b): hapësira mes tyre ndjek lartësinë.
+  const [labelHeight, setLabelHeight] = useState(0)
+  const labels = stills ? placeLabels(comparison.changes, stills, rightX, Math.max(LABEL_GAP, labelHeight + 2)) : []
+  useLayoutEffect(() => {
+    const spans = stage.current?.querySelectorAll<HTMLElement>('[data-shape-label]') ?? []
+    setLabelHeight(Math.max(0, ...[...spans].map((span) => span.offsetHeight)))
+  }, [stills, width, i18n.lang])
 
   return (
     <div ref={stage} className="relative h-[300px] w-full">
@@ -226,10 +232,12 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
             <span
               key={item.change.id}
               aria-hidden
-              className="absolute flex h-[22px] items-center justify-center gap-1"
-              style={{ left: IMAGE.width, right: IMAGE.width, top: item.y - 11 }}
+              data-shape-label
+              className="absolute flex min-h-[22px] -translate-y-1/2 flex-wrap content-center items-center justify-center gap-x-1 leading-tight"
+              // 6 px mbi secilën pamje: aty figura ka vetëm sfond.
+              style={{ left: IMAGE.width - 6, right: IMAGE.width - 6, top: item.y }}
             >
-              <span className="truncate text-[13px] text-muted-foreground">{measureName(i18n, item.change.id)}</span>
+              <span className="min-w-0 text-center text-[13px] wrap-anywhere text-muted-foreground">{measureName(i18n, item.change.id)}</span>
               <span className="font-display text-[17px] font-bold text-data tabular-nums">{signedDecimal(i18n, item.change.delta)}</span>
             </span>
           ))}
@@ -240,7 +248,7 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
 }
 
 /** Pikat e çdo zone te të dy pamjet (ana nga mesi) dhe lartësia e etiketës, pa mbivendosje. */
-function placeLabels(changes: ShapeChange[], stills: Still[], rightX: number) {
+function placeLabels(changes: ShapeChange[], stills: Still[], rightX: number, gap: number) {
   const items = changes.flatMap((change) => {
     const anchor = SHAPE_MEASURES.find((measure) => measure.id === change.id)!.anchor
     const left = stills[0].points[change.id]
@@ -254,7 +262,7 @@ function placeLabels(changes: ShapeChange[], stills: Still[], rightX: number) {
   items.sort((a, b) => a.y - b.y)
   for (let index = 0; index < items.length; index++) {
     const previous = items[index - 1]
-    items[index].y = Math.min(Math.max(items[index].y, previous ? previous.y + LABEL_GAP : 11), IMAGE.height - 11)
+    items[index].y = Math.min(Math.max(items[index].y, previous ? previous.y + gap : 11), IMAGE.height - 11)
   }
   return items
 }

@@ -58,6 +58,12 @@ describe('roja e dizajnit të Vrullit', () => {
     expect(rules(NEW, "'bg-ember/30 text-foreground'")).toEqual([])
   })
 
+  it('e zgjedhura nuk është griza e butonit dytësor (V225a)', () => {
+    expect(rules(NEW, "<Button variant={scope === option ? 'secondary' : 'outline'} />")).toEqual(['zgjedhje me butonin dytësor'])
+    expect(rules(NEW, "variant={on ? 'outline' : 'secondary'}")).toEqual(['zgjedhje me butonin dytësor'])
+    expect(rules(NEW, "<Button variant={quiet ? 'secondary' : 'primary'} />")).toEqual([])
+  })
+
   it('pa variante teme: ngjyra ndryshon vetëm përmes tokenave', () => {
     expect(rules(NEW, 'className="bg-surface dark:bg-surface-2"')).toEqual(['variant teme'])
     expect(rules(NEW, 'className="oled:border"')).toEqual(['variant teme'])

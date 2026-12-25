@@ -3,6 +3,7 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { cite } from '@/program/cite'
 import type { ExerciseGuide, GuideList } from '@/program/exercise-guides'
 
 // Udhëzuesi i ushtrimit te faqja e ushtrimit (SPEC §0.3g, bordi "Ushtrimi · Udhëzuesi"): Përgatitja, Lëvizja
@@ -13,7 +14,7 @@ import type { ExerciseGuide, GuideList } from '@/program/exercise-guides'
 
 /** Rreshti "Burimi: A · B"; çdo burim një lidhje (zona e prekjes mbi 44 px me vendosje negative, që rreshti të mos zgjatet). */
 export function SourceLine({ guide, keys }: { guide: ExerciseGuide; keys: string[] }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const unique = [...new Set(keys)].flatMap((key) => (guide.sources[key] ? [guide.sources[key]] : []))
   if (unique.length === 0) return null
   return (
@@ -26,10 +27,10 @@ export function SourceLine({ guide, keys }: { guide: ExerciseGuide; keys: string
             href={source.url}
             target="_blank"
             rel="noreferrer"
-            aria-label={t('programme.guide.sourceOpen', { label: source.label })}
+            aria-label={t('programme.guide.sourceOpen', { label: cite(source.label, lang) })}
             className="-my-3.5 inline py-3.5 underline decoration-border underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
-            {source.label}
+            {cite(source.label, lang)}
           </a>
         </span>
       ))}
@@ -147,7 +148,7 @@ export function GuideSections({ guide }: { guide: ExerciseGuide }) {
           <ul className="flex flex-col gap-3">
             {guide.tips.map((tip) => (
               <li key={tip.who + tip.text.sq} className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-lg p-3.5')}>
-                <span className="text-[13px] leading-[1.35] font-bold">{tip.who}</span>
+                <span className="text-[13px] leading-[1.35] font-bold">{cite(tip.who, lang)}</span>
                 <span className="type-body">{tip.text[lang]}</span>
               </li>
             ))}

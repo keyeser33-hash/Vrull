@@ -225,7 +225,7 @@ export function FriendsPage() {
                     </span>
                   </span>
                   {own || view.source !== 'live' ? null : (
-                    <Button variant={cheers.mine ? 'secondary' : 'outline'} aria-pressed={cheers.mine} aria-label={t('friends.cheerFor', { name: event.name, what })} className="shrink-0 normal-case" onClick={() => void cheer(event, cheers.mine)}>
+                    <Button variant="outline" aria-pressed={cheers.mine} aria-label={t('friends.cheerFor', { name: event.name, what })} className={cn('shrink-0 normal-case', cheers.mine && 'border-foreground bg-foreground text-background')} onClick={() => void cheer(event, cheers.mine)}>
                       {t('friends.cheer')}
                     </Button>
                   )}

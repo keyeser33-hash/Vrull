@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import type { MealKey } from '@/nutrition/meals'
 import { untilText } from './until-text'
-import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, type RhythmPoint, rhythmOf } from '@/today/rhythm'
+import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, nowLabelPlace, type RhythmPoint, rhythmOf } from '@/today/rhythm'
 
 // Ritmi i ditës te Sot (V57, SPEC §0.3f; bordet "Sot", "Sot · Rreshqit", "Sot · Lëviz"): vija nga zgjimi te gjumi me vaktet
 // e orarit (të ngrënat të mbushura), stërvitjen dhe "Tani". Një prekje hap vaktin ose stërvitjen; rrëshqitja jep një
@@ -23,8 +23,6 @@ const LONG_PRESS_MS = 400
 const SLOP = 8
 const BUBBLE_MS = 4000
 const BUBBLE_WIDTH = 280
-/** Hapësira më e vogël mes orës së tanishme dhe "Gjumi". */
-const LABEL_GAP = 6
 
 const WORKOUT_DOT = 'absolute top-[11px] flex size-[22px] -translate-x-1/2 items-center justify-center rounded-pill border-[1.5px] border-ember-text'
 const WORKOUT_DONE = 'bg-ember text-on-ember'
@@ -54,16 +52,20 @@ export function DayRhythm({ view }: { view: TodayView }) {
     return () => clearTimeout(timer)
   }, [bubble])
   useEffect(() => () => clearTimeout(gesture.current?.timer), [])
-  // Ora e tanishme nuk shkruhet mbi "Gjumi": maten gjerësitë e vërteta (gjuha dhe shkronjat i ndryshojnë). Kur
-  // preken, "Gjumi" fshihet nga pamja; lexuesi i ekranit e ka rreshtin e vet.
+  // Vendi i orës së tanishme nga gjerësitë e vërteta (gjuha dhe shkronjat i ndryshojnë): as mbi "Gjumi", as mbi ikonën
+  // e stërvitjes (V225e). Kur "Gjumi" nuk ka vend, fshihet nga pamja; lexuesi i ekranit e ka rreshtin e vet.
   const nowLabel = useRef<HTMLSpanElement>(null)
   const sleepLabel = useRef<HTMLSpanElement>(null)
-  const [crowded, setCrowded] = useState(false)
+  const [place, setPlace] = useState<{ center: number; hideSleep: boolean } | null>(null)
+  const workoutFraction = rhythm.points.find((point) => point.kind === 'workout')?.fraction ?? null
   useLayoutEffect(() => {
-    const current = nowLabel.current?.getBoundingClientRect()
-    const sleep = sleepLabel.current?.getBoundingClientRect()
-    if (current && sleep) setCrowded(current.width > 0 && current.right + LABEL_GAP > sleep.left)
-  }, [rhythm.nowFraction, rhythm.nowTime, rhythm.sleepTime, lang])
+    const width = area.current?.getBoundingClientRect().width ?? 0
+    const nowWidth = nowLabel.current?.getBoundingClientRect().width ?? 0
+    const sleepWidth = sleepLabel.current?.getBoundingClientRect().width ?? 0
+    if (!width || !nowWidth) return setPlace(null)
+    const x = (fraction: number) => PAD + (width - PAD * 2) * fraction
+    setPlace(nowLabelPlace({ width, inset: PAD, now: x(rhythm.nowFraction), workout: workoutFraction === null ? null : x(workoutFraction), nowWidth, sleepWidth }))
+  }, [rhythm.nowFraction, rhythm.nowTime, rhythm.sleepTime, workoutFraction, lang])
 
   const fractionOf = (minutes: number) => Math.min(1, Math.max(0, (minutes - rhythm.startMinutes) / span))
   const shown = (point: RhythmPoint): RhythmPoint => {
@@ -201,10 +203,10 @@ export function DayRhythm({ view }: { view: TodayView }) {
         <span aria-hidden className="absolute top-[42px] right-3 left-3 h-0.5 rounded-pill bg-track" />
         <span aria-hidden className="absolute top-[42px] left-3 h-0.5 rounded-pill bg-foreground" style={{ width: `calc((100% - ${PAD * 2}px) * ${rhythm.nowFraction})` }} />
         <span aria-hidden className="absolute top-3.5 bottom-0 w-px -translate-x-1/2 bg-ember-text" style={{ left: leftOf(rhythm.nowFraction) }} />
-        <span ref={nowLabel} aria-hidden className="absolute top-0 -translate-x-1/2 text-[11px] leading-[1.2] font-semibold whitespace-nowrap text-ember-text tabular-nums" style={{ left: leftOf(rhythm.nowFraction) }}>
+        <span ref={nowLabel} aria-hidden className="absolute top-0 -translate-x-1/2 text-[11px] leading-[1.2] font-semibold whitespace-nowrap text-ember-text tabular-nums" style={{ left: place ? place.center : leftOf(rhythm.nowFraction) }}>
           {rhythm.nowTime}
         </span>
-        <span ref={sleepLabel} aria-hidden className={cn('absolute top-0 right-3 text-[11px] leading-[1.2] whitespace-nowrap text-muted-foreground tabular-nums', crowded && 'invisible')}>
+        <span ref={sleepLabel} aria-hidden className={cn('absolute top-0 right-3 text-[11px] leading-[1.2] whitespace-nowrap text-muted-foreground tabular-nums', place?.hideSleep && 'invisible')}>
           {t('sot.rhythm.sleep', { time: rhythm.sleepTime })}
         </span>
         {dragged && drag ? <span aria-hidden className="absolute top-[36px] h-3.5 w-0 -translate-x-1/2 border-l border-dashed border-muted-foreground" style={{ left: leftOf(fractionOf(drag.from)) }} /> : null}

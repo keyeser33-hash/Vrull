@@ -1,4 +1,5 @@
 import { EXPLAIN_ERRORS, type ExplainErrorCode, type ExplainLanguage, type ExplainMonth, type ExplainRequest, GUIDE_SECTIONS } from '../../supabase/functions/exercise-explain/shared'
+import { cite } from '@/program/cite'
 import type { ExerciseGuide } from '@/program/exercise-guides'
 import { aiMonth } from './ai-usage'
 import type { LocalStore } from './store'
@@ -50,7 +51,7 @@ export function explainRequest(subject: ExplainSubject, language: ExplainLanguag
   const { guide } = subject
   const section = (key: (typeof GUIDE_SECTIONS)[number]): string[] => {
     if (!guide) return []
-    if (key === 'tips') return guide.tips.map((tip) => `${tip.who}: ${tip.text[language]}`)
+    if (key === 'tips') return guide.tips.map((tip) => `${cite(tip.who, language)}: ${tip.text[language]}`)
     return guide[key].items.map((item) => item[language])
   }
   const sections = Object.fromEntries(GUIDE_SECTIONS.map((key) => [key, section(key)] as const).filter(([, items]) => items.length > 0))

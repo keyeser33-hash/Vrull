@@ -10,6 +10,7 @@ import { Ring } from '@/components/ui/ring'
 import { QuickAdd } from '@/components/ui/quick-add'
 import { RirPicker } from '@/components/ui/rir-picker'
 import { RollingNumber } from '@/components/ui/rolling-number'
+import { Segmented } from '@/components/ui/segmented'
 import { StatTile } from '@/components/ui/stat-tile'
 import { Stepper } from '@/components/ui/stepper'
 import { surfaceClass } from '@/components/ui/surface'
@@ -101,6 +102,7 @@ function ThemeShowcase({ theme }: { theme: Theme }) {
   const [reps, setReps] = useState(9)
   const [rir, setRir] = useState<number | null>(2)
   const [food, setFood] = useState('')
+  const [choice, setChoice] = useState<'sot' | 'dje'>('sot')
   const [kcal, setKcal] = useState(1380)
   const tabs: TabBarItem[] = TABS.map((tab) => ({ ...tab, label: t(tab.label), to: '/dev/ds' }))
 
@@ -248,10 +250,14 @@ function ThemeShowcase({ theme }: { theme: Theme }) {
         />
       </Group>
 
+      <Group title="Zgjedhja">
+        <Segmented label="Dita e stërvitjes" options={[{ value: 'sot', label: 'Sot' }, { value: 'dje', label: 'Dje' }]} value={choice} onChange={setChoice} />
+      </Group>
+
       <Group title="Listat">
         <ul className={cn(surfaceClass, 'm-0 list-none rounded-xl px-4 py-1')}>
-          <ListRow name="Mëngjesi" detail="Tërshërë, qumësht, banane" value="520" onSelect={() => {}} />
-          <ListRow name="Dreka" detail="Byrek me spinaq, kos" value="720" onSelect={() => {}} />
+          <ListRow name="Mëngjesi" detail="Tërshërë, qumësht, banane" value="520" onSelect={() => {}} opensPage />
+          <ListRow name="Dreka" detail="Byrek me spinaq, kos" value="720" onSelect={() => {}} opensPage />
           <ListRow name="Para stërvitjes" detail="17:00" onSelect={() => {}} action={<Button variant="outline">Si zakonisht</Button>} />
         </ul>
       </Group>

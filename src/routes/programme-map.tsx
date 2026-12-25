@@ -155,7 +155,7 @@ function Week({ phase, week, open, onToggle }: { phase: MapPhase; week: MapWeek;
             <DayDot key={day.dayId} day={day} />
           ))}
         </span>
-        <Icon name="hap" size={18} className={cn('shrink-0 text-muted-foreground transition-transform duration-150 ease-out', open && 'rotate-90')} />
+        <Icon name="poshte" size={18} className={cn('shrink-0 text-muted-foreground transition-transform duration-150 ease-out', open && 'rotate-180')} />
       </button>
       <Expand open={open}>
         <div id={id} className="flex flex-col pb-2">

@@ -230,6 +230,9 @@ describe('Miqtë', () => {
       { ...friend('d', 'Dea', ['2026-12-07'], 0), payload: { ...friend('d', 'Dea', ['2026-12-07'], 0).payload, week: { monday: '2026-12-07', foodDays: 3, proteinDays: 3, waterDays: 1, records: 0 } } },
     ]
     const router = await renderAt('/miqte/sfida')
+    // E zgjedhura është e errët mbi të çelët, jo griza e butonit dytësor (V225a).
+    const chosen = within(await screen.findByRole('group', { name: 'Sa herë në javë' })).getByRole('button', { pressed: true })
+    expect(chosen).toHaveClass('bg-foreground', 'text-background')
     expect(await screen.findByRole('heading', { level: 1, name: 'Sfidat javore' })).toBeInTheDocument()
     const ready = await screen.findByRole('region', { name: 'Të gatshme' })
     expect(within(ready).getAllByRole('listitem').map((item) => item.querySelector('span span')?.textContent)).toEqual(['4 stërvitje këtë javë', 'Ushqimi 5 nga 7', 'Proteina 5 nga 7', 'Uji 7 nga 7', 'Një rekord secili'])

@@ -1,5 +1,5 @@
 import { mealSchedule } from '@/nutrition/schedule'
-import { canMoveMeal, clockText, MIN_GAP_MINUTES, moveMeals, nearestPoint, type RhythmMeal, rhythmOf, untilParts } from './rhythm'
+import { canMoveMeal, clockText, MIN_GAP_MINUTES, moveMeals, nearestPoint, nowLabelPlace, type RhythmMeal, rhythmOf, untilParts } from './rhythm'
 
 // Ritmi i ditës (V57, SPEC §0.3f): pozicionet e pikave nga zgjimi te gjumi, vakti i radhës, pika më e afërt
 // me gishtin dhe lëvizja e një vakti që vjen (V35). Pa UI, pa bazë, me orë të fiksuar.
@@ -227,5 +227,41 @@ describe('clockText dhe untilParts', () => {
     expect(untilParts(0)).toEqual({ hours: 0, minutes: 0 })
     // Rrumbullakohet te minuta e plotë.
     expect(untilParts(59.6)).toEqual({ hours: 1, minutes: 0 })
+  })
+})
+
+describe('vendi i orës së tanishme (V225e)', () => {
+  // Gjerësitë e matura te telefoni: "20:20" 27,6 px, "Gjumi 23:00" 56,4 px; vija 358 px (ekran 390) dhe 328 px (360).
+  const NOW = 27.6
+  const SLEEP = 56.4
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+  const days = [
+    { wake: '07:00', sleep: minutes('23:00'), workout: '18:00' },
+    { wake: '09:00', sleep: minutes('01:00') + 1440, workout: '18:00' },
+  ]
+  const times = ['17:45', '18:30', '19:55', '20:20', '20:40', '22:50', '00:40']
+
+  it('ora nuk bie as mbi ikonën e stërvitjes, as mbi "Gjumi" që duket, në 390 dhe 360 px', () => {
+    for (const width of [358, 328]) {
+      for (const day of days) {
+        for (const time of times) {
+          const x = (value: number) => 12 + (width - 24) * Math.min(1, Math.max(0, (value - minutes(day.wake)) / (day.sleep - minutes(day.wake))))
+          const now = minutes(time) + (time < day.wake ? 1440 : 0)
+          const workout = x(minutes(day.workout))
+          const { center, hideSleep } = nowLabelPlace({ width, inset: 12, now: x(now), workout, nowWidth: NOW, sleepWidth: SLEEP })
+          const at = `${width} ${day.wake} ${time}`
+          expect(Math.abs(center - workout), at).toBeGreaterThanOrEqual(NOW / 2 + 11)
+          expect(center - NOW / 2, at).toBeGreaterThanOrEqual(0)
+          expect(center + NOW / 2, at).toBeLessThanOrEqual(width)
+          if (!hideSleep) expect(center + NOW / 2, at).toBeLessThanOrEqual(width - 12 - SLEEP)
+        }
+      }
+    }
+  })
+
+  it('larg ikonës dhe "Gjumit" ora rri mbi vijën e vet; 20:20 në 390 px fsheh "Gjumi"', () => {
+    expect(nowLabelPlace({ width: 358, inset: 12, now: 100, workout: 250, nowWidth: NOW, sleepWidth: SLEEP })).toEqual({ center: 100, hideSleep: false })
+    const at2020 = 12 + 334 * (800 / 960)
+    expect(nowLabelPlace({ width: 358, inset: 12, now: at2020, workout: null, nowWidth: NOW, sleepWidth: SLEEP }).hideSleep).toBe(true)
   })
 })

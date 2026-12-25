@@ -46,6 +46,8 @@ const RULES = [
       /(?<![\w-])bg-(?:ember|sand)(?![\w/-])/.test(line) &&
       /(?<![\w-])text-(?:foreground|background|muted-foreground|white|black|ember-text|data|on-ink|surface)(?![\w-])/.test(line),
   },
+  // V225a: griza e butonit dytësor nuk do të thotë "e zgjedhur" (`Segmented`, ose çip me `bg-foreground`).
+  { name: 'zgjedhje me butonin dytësor', re: /\?\s*(['"])(?:secondary\1\s*:\s*(['"])outline|outline\1\s*:\s*(['"])secondary)/ },
   { name: 'variant teme', re: /(?<![\w-])(?:dark|oled|light):(?=[a-z[!-])/ },
   {
     name: 'alias i v1',

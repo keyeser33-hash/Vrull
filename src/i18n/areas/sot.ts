@@ -224,7 +224,7 @@ export const en: TranslationOf<typeof sq> = {
   'sot.rhythm.moveHint': 'Hold an upcoming meal to move it',
   'sot.rhythm.moved': '{meal} moved to {time} for today',
   'sot.rhythm.moveFailed': 'Not saved. Try again.',
-  'sot.until.hours': { one: '{count} hour', other: '{count} hours' },
+  'sot.until.hours': { one: '{count} hr', other: '{count} hr' },
   'sot.until.minutes': '{count} min',
 
   'sot.workout.in': 'In {until}',
