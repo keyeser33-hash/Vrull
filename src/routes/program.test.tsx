@@ -185,14 +185,15 @@ describe('Programi', () => {
   it('stërvitja e një jave: ushtrimet me setet dhe teknikën e setit të fundit', async () => {
     const { programView } = await import('@/data/training')
     const view = (await programView(data.store))!
-    const week = view.overview.weeks[1]
-    await renderAt(`/programi/${week.blockId}/1/${week.days[0].dayId}`)
+    // Java 2, stërvitja e radhës: e bëra tregon setet e veta (V210), jo planin.
+    const week = view.overview.weeks[2]
+    await renderAt(`/programi/${week.blockId}/2/${week.days[0].dayId}`)
     expect(await screen.findByRole('heading', { level: 1, name: 'Stërvitja 1' })).toBeInTheDocument()
-    expect(screen.getByText('Faza 1 · Java 1 · Gjoks, triceps, pulpa')).toBeInTheDocument()
+    expect(screen.getByText('Faza 1 · Java 2 · Gjoks, triceps, pulpa')).toBeInTheDocument()
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(9)
     expect(rows[0]).toHaveTextContent('Bench Press')
-    expect(rows[0]).toHaveTextContent('4 × 12–15 · seti i fundit rest-pause')
+    expect(rows[0]).toHaveTextContent('4 × 9–11 · seti i fundit rest-pause')
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', expect.stringMatching(/^\/ushtrimi\/.+\?blloku=/))
   })
 
@@ -200,11 +201,40 @@ describe('Programi', () => {
     act(() => language.set('en'))
     const { programView } = await import('@/data/training')
     const view = (await programView(data.store))!
-    const week = view.overview.weeks[1]
-    await renderAt(`/programi/${week.blockId}/1/${week.days[0].dayId}`)
+    const week = view.overview.weeks[2]
+    await renderAt(`/programi/${week.blockId}/2/${week.days[0].dayId}`)
     expect(await screen.findByRole('heading', { level: 1, name: 'Workout 1' })).toBeInTheDocument()
-    expect(screen.getByText('Phase 1 · Week 1 · Chest, triceps, calves')).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('4 × 12–15 · last set rest-pause')
+    expect(screen.getByText('Phase 1 · Week 2 · Chest, triceps, calves')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('4 × 9–11 · last set rest-pause')
     expect(screen.getByRole('button', { name: 'Back to programme' })).toBeInTheDocument()
+  })
+
+  it('stërvitja e bërë: data, setet që u bënë dhe seanca, jo plani i sotëm (V210)', async () => {
+    const { programView } = await import('@/data/training')
+    const done = (await programView(data.store))!.overview.weeks[1]
+    await renderAt(`/programi/${done.blockId}/1/${done.days[0].dayId}`)
+    expect(await screen.findByText('Bërë më e diel, 1 nëntor')).toBeInTheDocument()
+    const [only, ...others] = screen.getAllByRole('listitem')
+    expect(others).toEqual([])
+    expect(only).toHaveTextContent('Bench Press60 kg · 13')
+    expect(screen.getByRole('link', { name: 'Hap seancën' })).toHaveAttribute('href', expect.stringMatching(/^\/progresi\/historiku\//))
+    act(() => language.set('en'))
+    expect(screen.getByText('Done on Sunday, 1 November')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open session' })).toBeInTheDocument()
+  })
+
+  it('stërvitja e kapërcyer: "Kapërcyer më", plani dhe "Ktheje te radha" (V210)', async () => {
+    const user = userEvent.setup()
+    const { programView } = await import('@/data/training')
+    const done = (await programView(data.store))!.overview.weeks[1]
+    await renderAt(`/programi/${done.blockId}/1/${done.days[1].dayId}`)
+    expect(await screen.findByText(/^Kapërcyer më /)).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(1)
+    act(() => language.set('en'))
+    expect(screen.getByRole('button', { name: 'Put back as next' })).toBeEnabled()
+    act(() => language.set('sq'))
+    await user.click(screen.getByRole('button', { name: 'Ktheje te radha' }))
+    expect(await screen.findByRole('button', { name: 'Fillo stërvitjen' })).toBeEnabled()
+    expect((await programView(data.store))!.pointer).toMatchObject({ week: 1, dayId: done.days[1].dayId })
   })
 })

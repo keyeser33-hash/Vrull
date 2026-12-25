@@ -4,7 +4,7 @@ import type { DayStatus } from '@/program/overview'
 import type { HistorySet } from '@/program/loads'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
-import { upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
 import { currentFoodDate } from './nutrition'
@@ -83,9 +83,12 @@ export interface ActiveProgramHome {
 
 export const isFinished = (status: DayStatus) => status === 'done' || status === 'skipped'
 
-/** Një stërvitje e datës së sotme e mbyllur: e radhës pritet ditën tjetër. Ajo e nisur dje dhe e mbyllur pas mesnate është e djeshme. */
+/**
+ * Sot u mbyll: një stërvitje e datës së sotme e bërë ose e kapërcyer (V210), dhe e radhës pritet ditën tjetër. Ajo e
+ * nisur dje dhe e mbyllur pas mesnate është e djeshme.
+ */
 export const trainedOn = (sessions: readonly LocalRow[], today: string) =>
-  sessions.some((session) => session.status === 'completed' && String(session.date ?? '').slice(0, 10) === today)
+  sessions.some((session) => closesDay(session.status) && String(session.date ?? '').slice(0, 10) === today)
 
 export async function activeProgramHome(store: LocalStore, now: Date): Promise<ActiveProgramHome | null> {
   const view = await programView(store)

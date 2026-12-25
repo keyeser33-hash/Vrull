@@ -1,7 +1,7 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import type { ProgramWeek, SessionPlan } from '@/program/types'
-import { upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
 import {
   average,
@@ -221,7 +221,7 @@ function blockEndsOn(context: TrainingContext, key: string, now: Date): string |
   if (!block || dayIndex < 0) return null
   const remaining = (block.weeks - loaded.pointer.week) * days.length + (days.length - dayIndex)
   const today = localDate(now)
-  const trainedToday = input.sessions.some((entry) => entry.status === 'completed' && entry.date === today)
+  const trainedToday = input.sessions.some((entry) => closesDay(entry.status) && entry.date === today)
   const last = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes }).at(-1)
   return last ? shiftDate(mondayOf(localDate(last)), 6) : null
 }
@@ -267,7 +267,7 @@ async function nextWorkout(store: LocalStore, context: TrainingContext, from: st
   const { loaded } = context
   if (!loaded || loaded.pointer.completed) return null
   const plan = planSession(loaded.engine, loaded.pointer)
-  const trainedToday = from === today && context.input.sessions.some((entry) => entry.status === 'completed' && entry.date === today)
+  const trainedToday = from === today && context.input.sessions.some((entry) => closesDay(entry.status) && entry.date === today)
   const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes })
   const date = first ? localDate(first) : null
   return { date, time: date ? trainingTimeOn(await readSchedule(store), date) : null, plan, minutes: workoutMinutes(plan.slots) }

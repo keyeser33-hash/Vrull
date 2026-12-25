@@ -14,7 +14,7 @@ import { currentFoodDate, dayTargets, nutritionDay } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import type { LocalStore } from './store'
-import { trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
+import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
 import { pendingWeights } from '@/progress/week-weights'
 import { weekWeightsView, workoutWeights } from './week-weights'
 import { type WelcomeBack, welcomeBack } from './welcome-back'
@@ -107,9 +107,9 @@ export function mainGroup(slots: { exerciseId: string }[], exercises: Record<str
 
 /**
  * train: ditë stërvitjeje; session: seanca e nisur; rest: ditë pushimi; done: stërvitja e sotme u mbyll;
- * completed: programi u përfundua; none: pa program aktiv.
+ * skipped: stërvitja u kapërcye sot (V210), deri në fund të ditës; completed: programi u përfundua; none: pa program aktiv.
  */
-export type TodayMode = 'train' | 'session' | 'rest' | 'done' | 'completed' | 'none'
+export type TodayMode = 'train' | 'session' | 'rest' | 'done' | 'skipped' | 'completed' | 'none'
 
 export interface TodayExercise {
   name: string
@@ -151,6 +151,8 @@ export interface TodayView {
   programWeek: (ProgramWeek & { blockId: string }) | null
   /** Dita e radhës e stërvitjes pas sotme (dita e pushimit, pas mbylljes). */
   nextDate: string | null
+  /** Stërvitja e kapërcyer sot, me "Ktheje" (V210), edhe kur kapërcimi mbylli programin; null kur nuk ka. */
+  skipped: Awaited<ReturnType<typeof skippedToday>>
   /** Asnjë set i ruajtur ende: stërvitja e parë. */
   firstEver: boolean
   workout: TodayWorkout | null
@@ -288,6 +290,8 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const back = programmeOpen ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
   // Pa seancë të nisur dhe pa stërvitje të bërë sot, "Shtyje për nesër" vlen; stërvitja e radhës është nesër.
   const postponed = postponedHere && programmeOpen && !snapshot.session && !completed.some((session) => session.date === today)
+  // Me seancë të hapur ose pas një stërvitjeje të bërë sot, kapërcimi nuk është më lajmi i ditës.
+  const skipped = !snapshot || snapshot.session || completed.some((session) => session.date === today) ? null : await skippedToday(store)
   // Pas shtyrjes nga e nesërmja e ditës së ushqimit, që pas mesnate është sot.
   const nextDate = nextTrainingDate(postponed ? atNoon(eatingDate) : now, profile.trainingDays, missedInput.dayTypes)
   // Vetëm seancat e xhiros së tanishme të programit aktiv.
@@ -304,14 +308,16 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ended_at).localeCompare(String(b.ended_at)))
     .at(-1)
   const doneBlock = lastDone ? await store.get('program_blocks', String(lastDone.block_id)) : undefined
-  // Programi i mbaruar nuk ka javë.
-  const programWeek: TodayView['programWeek'] =
-    !snapshot || snapshot.completed
+  // Programi i mbaruar nuk ka javë; pas kapërcimit kreu mban javën e sotme, jo atë të stërvitjes që vjen (V210).
+  const programWeek: TodayView['programWeek'] = skipped
+    ? skipped.plan
+    : !snapshot || snapshot.completed
       ? null
       : doneBlock
         ? { blockId: doneBlock.id, blockName: String(doneBlock.name), blockWeeks: Number(doneBlock.weeks), week: Number(lastDone!.week ?? 1), run: snapshot.pointer.run }
         : snapshot.plan
   const base = {
+    skipped,
     now,
     snapshot,
     programWeek,
@@ -348,7 +354,9 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
       ? 'session'
       : completed.some((session) => session.date === today)
         ? 'done'
-        : trainingToday
+        : skipped
+          ? 'skipped'
+          : trainingToday
           ? 'train'
           : 'rest'
   if (mode === 'completed') return { ...base, pendingWeights: 0, mode, workout: null }
@@ -371,7 +379,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     }
   }
   // Stërvitja e radhës me peshat e javës së vet që presin vendimin: vetëm kur Sot e tregon si rresht (pushim, e bërë).
-  const review = mode === 'rest' || mode === 'done' ? await weekWeightsView(store) : null
+  const review = mode === 'rest' || mode === 'done' || mode === 'skipped' ? await weekWeightsView(store) : null
   const awaiting = review && review.week.blockId === plan.blockId && review.week.week === plan.week ? pendingWeights(review.rows) : 0
   return {
     ...base,

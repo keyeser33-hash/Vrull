@@ -1,4 +1,5 @@
-import { advance, planSession } from '@/program/engine'
+import { workoutKey } from './lighter-day'
+import { advanceOpen, planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import type { SessionPlan } from '@/program/types'
 import { type Readiness } from '@/readiness/readiness'
@@ -85,7 +86,13 @@ export async function plannedWorkout(store: LocalStore, ahead: number): Promise<
   const loaded = await activeProgram(store)
   if (!loaded || loaded.pointer.completed) return null
   let pointer = loaded.pointer
-  for (let step = 0; step < ahead; step += 1) pointer = advance(loaded.engine, pointer)
+  // Ato që janë bërë ose kapërcyer përpara (pas një "Ktheje", V210) nuk vijnë sërish.
+  const closed = new Set(
+    (await store.where('workout_sessions', 'program_id', loaded.row.id))
+      .filter((row) => Number(row.run ?? 1) === pointer.run && (row.status === 'completed' || row.status === 'skipped'))
+      .map((row) => workoutKey({ blockId: String(row.block_id), week: Number(row.week), dayId: String(row.day_id) })),
+  )
+  for (let step = 0; step < ahead; step += 1) pointer = advanceOpen(loaded.engine, pointer, (at) => closed.has(workoutKey(at)))
   if (pointer.completed) return null
   const plan = planSession(loaded.engine, pointer)
   return {

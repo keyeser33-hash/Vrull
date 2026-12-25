@@ -6,7 +6,7 @@ import { dayDetail, plannedWorkout } from '@/data/day-detail'
 import type { TodayView } from '@/data/today'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { levelLabel } from './readiness-format'
 import { trainingsAhead } from './sheet-params'
@@ -35,7 +35,8 @@ export function DaySheet({ view, date, onClose }: { view: TodayView; date: strin
 
 function Future({ view, date, planned }: { view: TodayView; date: string; planned: boolean }) {
   const { t } = useI18n()
-  const ahead = trainingsAhead(view.week, localDate(view.now), date)
+  // Stërvitja e sotme u kapërcye (V210): treguesi është tashmë te ajo që vjen.
+  const ahead = trainingsAhead(view.week, view.skipped ? shiftDate(localDate(view.now), 1) : localDate(view.now), date)
   const workout = useLocalQuery(() => (planned ? plannedWorkout(store, ahead) : Promise.resolve(null)), [planned, ahead, date])
   return (
     <>

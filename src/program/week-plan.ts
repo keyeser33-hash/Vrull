@@ -41,6 +41,9 @@ export function workoutMinutes(slots: { sets: number; restSeconds: number; posit
 /** Dita ISO e javës: 1 = e hënë … 7 = e diel. */
 const isoWeekday = (date: Date) => ((date.getDay() + 6) % 7) + 1
 
+/** Dita e një seance të bërë ose të kapërcyer me dorë (V210) u mbyll: stërvitja e radhës pritet pas saj. */
+export const closesDay = (status: unknown) => status === 'completed' || status === 'skipped'
+
 /**
  * Datat e `count` stërvitjeve që vijnë, me radhë: e para sot kur sot është ditë stërvitjeje dhe
  * s'është bërë ende një stërvitje sot, përndryshe dita e parë e stërvitjes që vjen. `dayTypes`: llojet e ditëve të

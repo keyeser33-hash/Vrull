@@ -1,6 +1,6 @@
 import { localDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
-import { upcomingDates } from '@/program/week-plan'
+import { closesDay, upcomingDates } from '@/program/week-plan'
 import { readMissedInput } from './missed-day'
 import type { LocalStore } from './store'
 import { activeProgram } from './training'
@@ -50,7 +50,7 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
     const plan = planSession(loaded.engine, loaded.pointer)
     const now = store.now()
     const today = localDate(now)
-    const trainedToday = rows.some((row) => row.status === 'completed' && day(row.date) === today)
+    const trainedToday = rows.some((row) => closesDay(row.status) && day(row.date) === today)
     const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday, dayTypes: days.dayTypes })
     next = { date: first ? localDate(first) : null, dayNumber: plan.dayNumber, dayName: plan.dayName }
   }
