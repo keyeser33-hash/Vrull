@@ -19,7 +19,7 @@ const data = vi.hoisted(() => ({
   rest: [] as CatalogFood[],
 }))
 // Leximi në telefon (V177) sheh vetëm ushqimet që i jep prova; bosh, mesazhi shkon te AI-ja.
-vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog, allFoods: async () => [...data.catalog, ...data.rest] }))
+vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog, fullIndex: async () => (await import('@/catalog/search')).buildIndex([...data.catalog, ...data.rest]) }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')

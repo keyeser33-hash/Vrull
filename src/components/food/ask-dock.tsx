@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { buildIndex, type CatalogIndex } from '@/catalog/search'
 import { commonFoods } from '@/catalog/use-catalog'
 import { Icon } from '@/components/ui/icons'
 import { findsDish } from '@/data/ai-box'
@@ -36,10 +37,14 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
   const [answer, setAnswer] = useState<{ text: string; found: boolean }>()
   const box = readsInBox(value, supplements) && !(joined && answer?.text === value && answer.found)
   // Lista ngarkohet vetëm kur teksti ka "me"/"with", jo kur hapet Ushqimi.
+  const dishes = useRef<CatalogIndex | null>(null)
   const lookup = useCallback(
     async (query: string) => {
       try {
-        return await findsDish(store, query, await commonFoods(), { lang, t })
+        const index = dishes.current ?? buildIndex(await commonFoods())
+        // Pa Listë (ngarkimi dështoi) mbahet e hapur, që shkronja tjetër ta provojë përsëri.
+        if (index.foods.length > 0) dishes.current = index
+        return await findsDish(store, query, index, { lang, t })
       } catch {
         return false
       }

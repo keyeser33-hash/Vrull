@@ -1,5 +1,6 @@
 import commonFile from '@/catalog/data/foods-common.json'
 import { decodeFile } from '@/catalog/decode'
+import { buildIndex } from '@/catalog/search'
 import type { CatalogFile } from '@/catalog/types'
 import { i18nFor } from '@/i18n'
 import { boxContext, boxedText, boxedToast, findsDish, hasRows, isUnderstood, localDraft, logBoxDraft, undoBox } from './ai-box'
@@ -260,7 +261,7 @@ describe('pjata dhe ushqimet jashtë atyre të AI-së (V206)', () => {
   it('kërkimi nga fusha vetëm kur emri është pjata e thënë, jo copa fjalësh', async () => {
     const store = await setup()
     await createCustomFood(store, { name: 'Byrek me kungull', ...values })
-    for (const text of ['byrek me kungull', 'lakror me hithra', 'mish me patate']) expect(await findsDish(store, text, catalog, sq), text).toBe(true)
-    for (const text of ['vezë me bukë', 'kos me çokollatë', 'qumësht me kos', 'bukë me djathë']) expect(await findsDish(store, text, catalog, sq), text).toBe(false)
+    for (const text of ['byrek me kungull', 'lakror me hithra', 'mish me patate']) expect(await findsDish(store, text, buildIndex(catalog), sq), text).toBe(true)
+    for (const text of ['vezë me bukë', 'kos me çokollatë', 'qumësht me kos', 'bukë me djathë']) expect(await findsDish(store, text, buildIndex(catalog), sq), text).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ import type { LocalStore } from './store'
 import { setSupplementTaken, type Supplement, supplementList } from './supplements'
 import { addWater } from './water'
 import type { CatalogLanguage } from '@/catalog/names'
-import { buildIndex, searchCatalog } from '@/catalog/search'
+import { type CatalogIndex, searchCatalog } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { foodName, mealName, portionText, supplementDose, supplementName } from '@/i18n/domain'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -88,17 +88,17 @@ function knownFood(food: Food, t: I18n['t']): KnownFood {
  * A e ka këtë emër si një ushqim të vetëm kërkimi, dhe e lexon kutia si një (V206): "lakror me hithra" po, "kos me
  * çokollatë" jo, edhe pse kërkimi gjen një çokollatë me kokos.
  */
-export async function findsDish(store: LocalStore, text: string, catalog: readonly CatalogFood[], { lang, t }: Pick<I18n, 'lang' | 't'>): Promise<boolean> {
+export async function findsDish(store: LocalStore, text: string, catalog: CatalogIndex, { lang, t }: Pick<I18n, 'lang' | 't'>): Promise<boolean> {
   if (!(await findsFood(store, text, catalog, t))) return false
   const own = await searchFoods(store, text, (food) => foodName(t, food))
   const known = own.map((food) => ({ ref: food.id, name: foodName(t, food), per100: food, portion: null }))
-  return readFreeText(text, { language: lang, known, catalog, supplements: [], meals: [] }).foods.length === 1
+  return readFreeText(text, { language: lang, known, catalog: catalog.foods, supplements: [], meals: [] }).foods.length === 1
 }
 
 /** A jep kërkimi i ushqimeve diçka për këtë emër, te ushqimet e tua ose te Lista (V206). */
-export async function findsFood(store: LocalStore, query: string, catalog: readonly CatalogFood[], t: I18n['t']): Promise<boolean> {
+export async function findsFood(store: LocalStore, query: string, catalog: CatalogIndex, t: I18n['t']): Promise<boolean> {
   const own = await searchFoods(store, query, (food) => foodName(t, food))
-  return own.length > 0 || searchCatalog(buildIndex(catalog), query, { limit: 1 }).length > 0
+  return own.length > 0 || searchCatalog(catalog, query, { limit: 1 }).length > 0
 }
 
 /** Konteksti i kutisë për ditën e ushqimit të tanishme (V46): vaktet, ushqimet dhe suplementet e përdoruesit. */
