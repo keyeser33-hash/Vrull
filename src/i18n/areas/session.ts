@@ -32,6 +32,7 @@ export const sq = {
   'session.start.light': 'Seti i parë doli i lehtë, prandaj {weight}',
   'session.start.heavy': 'Seti i parë doli i rëndë, prandaj {weight}',
   'session.oneDumbbell': '{unit} · një dumbbell',
+  'session.oneDumbbellShort': 'një dumbbell',
   // Rreshtat poshtë stepper-it (0.23, bordi "Seanca"): herën e kaluar dhe pragu i rekordit.
   'session.rows': 'Herën e kaluar dhe pragu i rekordit',
   'session.record.label': 'Rekord i ri me',
@@ -259,6 +260,7 @@ export const en: TranslationOf<typeof sq> = {
   'session.start.light': 'Your first set was light, so {weight}',
   'session.start.heavy': 'Your first set was heavy, so {weight}',
   'session.oneDumbbell': '{unit} · one dumbbell',
+  'session.oneDumbbellShort': 'one dumbbell',
   'session.rows': 'Last time and personal best',
   'session.record.label': 'Personal best with',
   'session.record.reps': { one: '{count} rep · e1RM {e1rm}', other: '{count} reps · e1RM {e1rm}' },

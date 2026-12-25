@@ -36,3 +36,29 @@ describe('fjalët e përditshme te kërkimi', () => {
     expect(names('ohp').slice(0, 2)).toEqual(['Barbell Shoulder Press', 'Standing Military Press'])
   })
 })
+
+describe('emri i pari, zona pas', () => {
+  // Parakrahët e kanë "arm" te emri i muskulit (Forearms), ndaj ata nuk janë vetëm nga zona.
+  const zoneOnly = (name: string, query: string) =>
+    query.split(' ').some((word) => !name.toLowerCase().includes(word.replace(/s$/, ''))) && !groupsOf(catalog.find((item) => item.name === name)!.primary).includes('parakrahet')
+
+  it.each(['leg raise', 'leg raises', 'leg lift', 'arm curl', 'arm extension'])('"%s": ushtrimet me fjalët në emër dalin para atyre të zonës', (query) => {
+    const found = names(query)
+    const words = query.split(' ').map((word) => word.replace(/s$/, ''))
+    const lastNamed = found.findLastIndex((name) => words.every((word) => name.toLowerCase().includes(word)))
+    const firstZone = found.findIndex((name) => zoneOnly(name, query))
+    expect(lastNamed).toBeGreaterThanOrEqual(0)
+    if (firstZone >= 0) expect(lastNamed).toBeLessThan(firstZone)
+  })
+
+  it.each(['leg raise', 'leg raises'])('"%s": emrat me "Leg Raise" njëra pas tjetrës janë në krye', (query) => {
+    expect(names(query)[0]).toMatch(/leg raise/i)
+    expect(names(query).indexOf('Hanging Leg Raise')).toBeLessThan(names(query).indexOf('Dumbbell Seated One-Leg Calf Raise'))
+  })
+
+  it('zona vjen pas emrit edhe për ushtrimet e programit', () => {
+    const active = catalog.map((item) => (item.name === 'Standing Calf Raises' ? { ...item, active: true } : item))
+    const found = filterCatalog(active, { query: 'leg raise' }).map((item) => item.name)
+    expect(found.indexOf('Hanging Leg Raise')).toBeLessThan(found.indexOf('Standing Calf Raises'))
+  })
+})

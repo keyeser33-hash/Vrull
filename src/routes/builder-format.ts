@@ -2,6 +2,7 @@ import type { TemplateNames } from '@/data/program-editor'
 import { formatWeight, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
+import { repRangeText } from '@/program/rep-range'
 import type { Scope } from '@/program/rules'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { PROGRAM_TEMPLATES, type ProgramTemplate, TEMPLATE_BLOCKS, TEMPLATE_DAYS, type TemplateId, templateSummary } from '@/program/templates'
@@ -14,10 +15,9 @@ import { clock } from './training-format'
 type T = I18n['t']
 type Fmt = I18n['fmt']
 
-/** "6–8", "8+", "20–30+" (deri në dështim nëse mund më shumë). */
+/** "6–8", "10", "8+", "20–30+" (deri në dështim nëse mund më shumë). */
 export function repsRange(fmt: Fmt, range: RepRange): string {
-  if (range.max === null) return `${fmt.number(range.min)}+`
-  return `${fmt.number(range.min)}–${fmt.number(range.max)}${range.beyond ? '+' : ''}`
+  return repRangeText(range, fmt.number)
 }
 
 /** Vlera e recetës te butoni dhe te lista: "6–8", "12–15 → 3–5", "60 s", "85% × 5+ → 95% × 1". */

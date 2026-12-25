@@ -298,7 +298,8 @@ function ActiveSession({
   useEffect(() => () => sessionView.set(null), [])
   // Rrëshqitja dhe lista hapin edhe një ushtrim të bërë: setet e tij shihen dhe ndryshohen (V58).
   const selectedIndex = selected ? plan.slots.findIndex((entry) => entry.slotId === selected) : -1
-  const viewing = selectedIndex >= 0 && progress.slots[selectedIndex].done >= progress.slots[selectedIndex].slot.sets ? selectedIndex : null
+  // Segmenti që pret nuk është "i bërë", edhe kur ushtrimi i tij zgjidhet nga lista.
+  const viewing = !segment && selectedIndex >= 0 && progress.slots[selectedIndex].done >= progress.slots[selectedIndex].slot.sets ? selectedIndex : null
   const shownIndex = segment ? plan.slots.findIndex((entry) => entry.slotId === segment.slot.slotId) : (viewing ?? progress.current)
   const current = shownIndex === null ? null : progress.slots[shownIndex]
   const slot = current?.slot ?? null
@@ -1118,6 +1119,8 @@ function SetView({
         <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: formatWeight(fmt, weekKg, weightUnit) })}</p>
       ) : null}
       {oneDumbbell ? <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground">{t('session.oneDumbbell', { unit: weightUnit })}</p> : null}
+      {/* Nga vjen pesha (V212), ngjitur me numrat: poshtë RIR-it e priste butoni i ngjitur. */}
+      {note ? <p className="type-caption text-muted-foreground tabular-nums">{note}</p> : null}
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
       <ActiveNote row={rows.find((row) => row.state === 'active')} dropTo={dropTo} restPauseSeconds={restPauseSeconds} />
@@ -1374,11 +1377,10 @@ function SetHints({ previous, basis, note, range, hint, weightKg }: { previous: 
     (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
       ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
       : null
-  if (!choose && !goal && !hint && !note) return null
+  if (!choose && !goal && !hint) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
-      {note ? <p className="text-muted-foreground tabular-nums">{note}</p> : null}
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
       {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
       {hint ? (
@@ -1595,6 +1597,7 @@ function RestView({
   // Tri sekondat e fundit: numri pulson dhe telefoni dridhet lehtë (V141).
   const countdown = useRestCountdown<HTMLSpanElement>(countdownBeat(rest.remaining, rest.running))
   const target = next ? (next.segment ? null : targetShort(next.slot.target, fmt)) : null
+  const oneDumbbell = next !== null && next.tracking === 'weight_reps' && next.exercise !== null && perDumbbell(next.exercise)
   const thenLabel = next
     ? next.segment
       ? t('session.review.setTag', { set: next.setNumber, technique: t(next.segment === 'drop_set' ? 'session.chip.dropSet' : 'session.chip.restPause') })
@@ -1654,9 +1657,6 @@ function RestView({
         </div>
 
         {/* Nga vjen pesha (V212), para kartës: poshtë saj mbetej nën butonat e ngjitur. */}
-        {next?.weightKg && next.tracking === 'weight_reps' && next.exercise && perDumbbell(next.exercise) ? (
-          <p className="type-caption text-muted-foreground">{t('session.oneDumbbell', { unit: weightUnit })}</p>
-        ) : null}
         {next?.note ? <p className="type-caption text-muted-foreground tabular-nums">{next.note}</p> : null}
 
         {next && next.newExercise ? (
@@ -1674,6 +1674,7 @@ function RestView({
                 <span className="font-display text-xl font-bold tabular-nums">{target}</span>
               ) : null}
             </p>
+            {oneDumbbell && next.weightKg && target ? <p className="-mt-2 text-right type-caption text-muted-foreground">{t('session.oneDumbbellShort')}</p> : null}
             <section aria-labelledby="rest-table-title" className={cn(surfaceClass, 'flex flex-col gap-2 rounded-lg p-2.5')}>
               <div className="flex items-baseline justify-between gap-2 px-1">
                 <h2 id="rest-table-title" className="type-title">
@@ -1785,6 +1786,7 @@ function NewExerciseCard({ next, target, onNote }: { next: RestNext; target: str
         </h2>
         <span className="type-caption text-muted-foreground tabular-nums">
           {t('session.setOf', { set: next.setNumber, sets: next.slot.sets, target: load ?? '' })}
+          {next.weightKg && next.tracking === 'weight_reps' && exercise && perDumbbell(exercise) ? ` · ${t('session.oneDumbbellShort')}` : null}
         </span>
       </div>
       {/* Shënimi i tij (V182) duhet tani, kur karrigia vendoset para setit të parë. */}

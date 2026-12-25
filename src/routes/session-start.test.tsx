@@ -83,6 +83,10 @@ describe('pesha e nisjes (V212)', () => {
     expect(screen.queryByText(/^Zgjidh peshën/)).not.toBeInTheDocument()
     expect(screen.queryByText('kg · një dumbbell')).not.toBeInTheDocument()
     expect(save()).toBeEnabled()
+    // Nga vjen pesha rri menjëherë poshtë numrave, para RIR-it, që butoni i ngjitur të mos e presë; një herë.
+    const source = screen.getByText(/^Pesha e nisjes, /)
+    expect(source.compareDocumentPosition(screen.getByRole('group', { name: /RIR/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getAllByText(/^Pesha e nisjes, /)).toHaveLength(1)
 
     act(() => language.set('en'))
     expect(await screen.findByText('Starting weight, from your body weight. Change it if you need to.')).toBeInTheDocument()
@@ -132,7 +136,8 @@ describe('pesha e nisjes (V212)', () => {
 
     await renderApp()
     expect(await screen.findByRole('group', { name: /^Seti 2: 18 kg/ })).toBeInTheDocument()
-    expect(screen.getByText('Seti i parë doli i lehtë, prandaj 18 kg')).toBeInTheDocument()
+    const reason = screen.getByText('Seti i parë doli i lehtë, prandaj 18 kg')
+    expect(reason.compareDocumentPosition(screen.getByRole('group', { name: /RIR/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     act(() => language.set('en'))
     expect(await screen.findByText('Your first set was light, so 18 kg')).toBeInTheDocument()
   })

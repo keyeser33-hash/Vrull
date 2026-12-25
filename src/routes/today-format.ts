@@ -1,6 +1,7 @@
 import type { TodayExercise } from '@/data/today'
 import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import type { I18n } from '@/i18n'
+import { repRangeText } from '@/program/rep-range'
 import type { Target } from '@/program/types'
 
 // Rreshti i ushtrimit të parë te karta e Sot (V2-E1-06), sipas gjuhës. Emrat e domenit (blloqet,
@@ -13,7 +14,7 @@ const DASH = '–\u2060'
 export function repsText(target: Target): string {
   switch (target.kind) {
     case 'reps':
-      return target.max === null ? `${target.min}+` : `${target.min}${DASH}${target.max}`
+      return repRangeText({ min: target.min, max: target.max }, String, DASH)
     case 'percent_1rm':
       return `${target.reps}${target.amrap ? '+' : ''}`
     case 'linear':

@@ -11,6 +11,7 @@ import { programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
+import { repRangeText } from '@/program/rep-range'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { summaryText } from './history-format'
 import { dayShort, dotted, periodText, weekShort } from './programme-format'
@@ -134,7 +135,7 @@ function Week({ phase, week, open, onToggle }: { phase: MapPhase; week: MapWeek;
   const { t, fmt, lang } = useI18n()
   const name = isTechniqueBlock(phase.name) ? t('stage.map.techniqueWeek') : weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week })
   const range = week.target.main
-  const reps = range ? t('stage.map.reps', { range: range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}` }) : null
+  const reps = range ? t('stage.map.reps', { range: repRangeText(range, fmt.number) }) : null
   // Viti është te titulli i fazës; te çdo javë do të ishte vetëm zhurmë.
   const detail = dotted([reps, periodText(fmt, week.from, week.to, null)])
   const done = week.days.filter((day) => day.status === 'done').length
