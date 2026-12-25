@@ -2,7 +2,7 @@ import { type FillFood, type FillProposal, type PlanAhead } from '@/nutrition/fi
 import { askedFoodDate } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
 import { type BasketItem, basketItemFromFood } from './basket'
-import { type Food, foodById, foodsById } from './foods'
+import { type Food, foldedName, foodById, foodsById, sameFoodValues } from './foods'
 import { currentFoodDate, nutritionDay, planFoodId } from './nutrition'
 import { favoriteFoods, isQuickFood, recentPortions } from './quick-food'
 import type { LocalStore } from './store'
@@ -82,6 +82,8 @@ export async function fillView(store: LocalStore, now: Date, asked: string | nul
   for (const portion of [...favorites, ...recent]) {
     const food = foods.get(portion.foodId)
     if (!food || isQuickFood(food.sourceId) || isSupplementSource(food.sourceId)) continue
+    // I njëjti ushqim nga plani dhe nga Lista (V204) do të dilte si dy propozime të njëjta.
+    if (list.some((entry) => entry.foodId !== food.id && foldedName(entry.name) === foldedName(food.name) && sameFoodValues(entry.per100.kcal, food.kcal))) continue
     list.push(asFill(food, 'own'))
   }
 
