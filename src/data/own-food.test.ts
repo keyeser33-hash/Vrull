@@ -8,7 +8,7 @@ import { planServing } from '@/nutrition/plan-serving'
 import { VRULL_FOODS } from '@/nutrition/vrull-plan'
 import { basketItemFromFood } from './basket'
 import { createDatabase } from './db'
-import { createCustomFood, foodById, foodsById, ownFoodNamed, recentFoods, removeFood, searchFoods, updateCustomFood } from './foods'
+import { createCustomFood, foodById, foodsById, isRemovedFood, ownFoodNamed, recentFoods, removeFood, searchFoods, updateCustomFood } from './foods'
 import { userFoodItem, userFoodOptions } from './my-plan'
 import { logFood, logTemplateMeal, nutritionDay, planFoodId } from './nutrition'
 import { catalogPlanOptions, pickPlanOption, uniqueByName } from './plan-search'
@@ -128,5 +128,46 @@ describe('Lista e Vrullit te Plani im (V204)', () => {
     const own = userFoodItem({ id: 'c', name: 'Djathë i bardhë', sourceId: null, per100 }, 100)
     const groups = uniqueByName([[plan], [copy, own]], (option) => option.name)
     expect(groups.map((group) => group.map((option) => option.food))).toEqual([['food:a'], ['food:c']])
+  })
+})
+
+describe('gjetjet e rishikimit të Valës 23', () => {
+  // 150 g gjoks pule: 46,5 g proteinë.
+  const chicken = userFoodItem({ id: 'p', name: 'Gjoks pule', sourceId: null, per100: { kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 } }, 150)
+
+  it('"Ndërro" nuk propozon kilogramë: mbi kufirin merret porcioni i zakonshëm (deri 600 g te pjatat)', async () => {
+    for (const query of ['kos', 'mollë', 'domate', 'gjellë me fasule']) {
+      const options = catalogPlanOptions(index, chicken, query, 'sq')
+      expect(options.length, query).toBeGreaterThan(0)
+      for (const option of options) expect(option.grams, `${query}: ${option.name}`).toBeLessThanOrEqual(600)
+    }
+    const store = await setup()
+    await createCustomFood(store, { name: 'Mollë ime', kcal: 52, proteinG: 0.3, carbsG: 14, fatG: 0.2, servingG: 180 })
+    await createCustomFood(store, { name: 'Lëng', kcal: 45, proteinG: 0.5, carbsG: 10, fatG: 0 })
+    const own = await userFoodOptions(store, chicken)
+    expect(own.map((option) => [option.name, option.grams]).sort()).toEqual([['Lëng', 100], ['Mollë ime', 180]])
+  })
+
+  it('një ushqim i hequr nuk del te të preferuarat, edhe kur ylli erdhi nga telefoni tjetër', async () => {
+    const store = await setup()
+    const id = await createCustomFood(store, BAR)
+    await removeFood(store, id)
+    await setFavorite(store, id, 50)
+    expect(await favoriteFoods(store)).toEqual([])
+  })
+
+  it('shenja e heqjes është unike për rresht, dhe e vjetra njihet ende', async () => {
+    const store = await setup()
+    const label = async () => {
+      const id = await createCustomFood(store, BAR)
+      await store.put('foods', { id, source_id: 'label:123' })
+      await removeFood(store, id)
+      return String((await store.get('foods', id))!.source_id)
+    }
+    const [first, second] = [await label(), await label()]
+    expect(first).not.toBe(second)
+    expect([first, second, 'label:123#removed'].map(isRemovedFood)).toEqual([true, true, true])
+    expect(first.startsWith('label:123')).toBe(true)
+    expect(isRemovedFood('label:123')).toBe(false)
   })
 })

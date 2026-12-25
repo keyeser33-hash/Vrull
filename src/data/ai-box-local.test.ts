@@ -205,3 +205,24 @@ describe('"Zhbëj" pas kutisë (V201)', () => {
     expect(await boxedToast(store, nothing, (await logBoxDraft(store, nothing)).written)).toBeNull()
   })
 })
+
+describe('gjetjet e rishikimit të Valës 23', () => {
+  const en = i18nFor('en')
+
+  it('"2 scoops whey" me dozë prej 2 lugësh shkruan 60 g dhe 240 kcal', async () => {
+    const store = await setup()
+    await saveSupplement(store, { name: 'Whey Gold', kind: 'protein', doseAmount: 2, doseUnit: 'scoop', scoopG: 30, timing: ['bedtime'], macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1 }, countsAsFood: true })
+    const draft = await read(store, '2 scoops whey', en)
+    expect(draft.supplements.map((row) => row.amount)).toEqual([1])
+    await logBoxDraft(store, draft)
+    const entries = (await nutritionDay(store, WEDNESDAY, NOON)).meals.flatMap((meal) => meal.entries)
+    expect(entries.map((entry) => [entry.grams, entry.kcal])).toEqual([[60, 240]])
+  })
+
+  it('"1 small banana" me bananen e planit (emri "Banana") merr 101 g të Listës', async () => {
+    const store = await setup()
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: await planFoodId(store, 'vrull:banana'), grams: 118 })
+    const [row] = (await read(store, '1 small banana', en)).foods
+    expect(row).toMatchObject({ grams: 101, target: { kind: 'food' } })
+  })
+})

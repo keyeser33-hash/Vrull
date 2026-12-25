@@ -110,7 +110,7 @@ export async function recentPortions(store: LocalStore, limit = 5): Promise<Port
 /** Të preferuarat: ushqimet me `favorite_g`; makrot e shpejta (`source_id` "quick") janë një porcion. */
 export async function favoriteFoods(store: LocalStore): Promise<Portion[]> {
   return (await store.all('foods'))
-    .filter((food) => food.favorite_g !== null && food.favorite_g !== undefined && Number(food.favorite_g) > 0)
+    .filter((food) => food.favorite_g !== null && food.favorite_g !== undefined && Number(food.favorite_g) > 0 && !isRemovedFood(food.source_id))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)))
     .map((food) => {
       const quick = isQuickFood(food.source_id)

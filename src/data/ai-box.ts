@@ -17,6 +17,7 @@ import type { I18n } from '@/i18n'
 import { type FreeTextContext, readFreeText, type TextLog } from '@/nutrition/free-text'
 import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
+import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import type { Macros } from '@/nutrition/targets'
 
 // Kutia e AI-së në telefon (V40, V2-E2-13; SPEC §9 "Kutia e AI-së"): konteksti që dërgohet te funksioni
@@ -44,7 +45,7 @@ interface KnownFood {
 export interface BoxRefs {
   foods: Map<string, KnownFood>
   /** `doseGrams`: sa gramë ka një dozë, kur dihet, që "10 g kreatinë" të lexohet si dy doza (V177). */
-  supplements: Map<string, { id: string; name: string; timing: MealKey[]; doseGrams: number | null }>
+  supplements: Map<string, { id: string; name: string; timing: MealKey[]; doseGrams: number | null; scoopsPerDose: number | null }>
 }
 
 export interface BoxContext {
@@ -140,6 +141,7 @@ export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Prom
         name,
         timing: supplement.timing,
         doseGrams: gramsPerDose(supplement),
+        scoopsPerDose: supplement.doseUnit === 'scoop' ? supplement.doseAmount : null,
       })
       const amount = supplementDose(t, supplement.name, supplement.doseText, {
         amount: supplement.doseAmount,
@@ -371,6 +373,12 @@ function withoutOwnMeals(text: string, context: FreeTextContext, log: TextLog): 
   return left.water.length + left.notUnderstood.length > 0 ? rest : null
 }
 
+/** ID e Listës nga `foods.source_id`: te kopjet është vetë ai, te Plani i Vrullit ai i ushqimit. */
+function catalogIdOf(sourceId: string | null): string | null {
+  const key = vrullKey(sourceId)
+  return key ? VRULL_FOODS[key].catalogId : sourceId
+}
+
 /** Drafti i telefonit, dhe teksti që i mbetet AI-së kur ai ka vakte të ruajtura (`withoutOwnMeals`). */
 export type LocalDraft = BoxDraft & { forAi: string | null }
 
@@ -387,9 +395,9 @@ export async function localDraft(store: LocalStore, text: string, box: BoxContex
   const lastGrams = ({ target, sourceId }: KnownFood) => last.get(target.kind === 'food' ? target.id : (templateIds.get(sourceId ?? '') ?? '')) ?? null
   const context: FreeTextContext = {
     language: lang,
-    known: [...box.refs.foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: lastGrams(food) })),
+    known: [...box.refs.foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: lastGrams(food), catalogId: catalogIdOf(food.sourceId) })),
     catalog,
-    supplements: [...box.refs.supplements].map(([ref, supplement]) => ({ ref, name: supplement.name, doseGrams: supplement.doseGrams })),
+    supplements: [...box.refs.supplements].map(([ref, supplement]) => ({ ref, name: supplement.name, doseGrams: supplement.doseGrams, scoopsPerDose: supplement.scoopsPerDose })),
     ownMeals: own.map((meal) => ({ ref: meal.id, name: meal.name })),
     meals: box.request.context.meals.map((meal) => ({ key: meal.key, name: meal.name })),
     supplementHours: box.supplementHours,

@@ -50,7 +50,7 @@ import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
 import { useServerDown } from '@/data/server-state'
 import { ServerNote } from '@/components/layout/server-note'
-import { answerGrams, waitsForServer } from '@/nutrition/free-text'
+import { answerGrams, foodQuery, waitsForServer } from '@/nutrition/free-text'
 import { addFoodPath, mealNow } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
 
@@ -225,11 +225,11 @@ export function AiBoxPage() {
     }
   }
 
-  /** "Kërko te ushqimet" kur kutia nuk e lexoi: kërkimi i vaktit të radhës me të njëjtin tekst, te dita e hapur (V167a). */
+  /** "Kërko te ushqimet" kur kutia nuk e lexoi: kërkimi i vaktit të radhës me emrin nga i njëjti tekst, te dita e hapur (V167a). */
   async function searchFoods() {
     const now = new Date()
     const day = await nutritionDay(store, askedDate ?? (await currentFoodDate(store, now)), now)
-    void navigate(addFoodPath(mealNow(day) ?? 'lunch', day, { q: text.trim() }), { replace: true })
+    void navigate(addFoodPath(mealNow(day) ?? 'lunch', day, { q: foodQuery(text) }), { replace: true })
   }
 
   return (

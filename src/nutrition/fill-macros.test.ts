@@ -250,3 +250,12 @@ describe('porcionet që hahen (V205)', () => {
     expect(itemCapG(food('s', 'own', 142, 20, null, 'Salmon'))).toBe(MAX_MEAT_G)
   })
 })
+
+describe('kufiri i djathit (rishikimi i Valës 23)', () => {
+  const cap = (name: string) => itemCapG({ name, sourceId: null, per100: { kcal: 100, proteinG: 10, carbsG: 0, fatG: 0 } })
+  it('"në feta" është mish i prerë, dhe "me djathë" nuk është djathë', () => {
+    for (const name of ['Gjeldeti në feta', 'Proshutë e gatuar në feta', 'Gjoks pule në feta (deli)']) expect(cap(name), name).toBe(MAX_MEAT_G)
+    for (const name of ['Omletë me djathë', 'Pica me djathë', 'Byrek me djathë', 'Omelette with cheese', 'Sallatë me feta']) expect(cap(name), name).toBe(350)
+    for (const name of ['Djathë i bardhë (feta)', 'Cream cheese', 'Feta']) expect(cap(name), name).toBe(MAX_CHEESE_G)
+  })
+})

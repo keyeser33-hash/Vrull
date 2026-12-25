@@ -66,16 +66,17 @@ const plain = (value: string) =>
 export const foldedName = (name: string) => plain(name.replace(/\([^)]*\)/g, ' ')).replace(/\s+/g, ' ').trim()
 
 // "Hiqe" (V204) nuk e fshin rreshtin: ditari, vaktet e mia dhe plani e lexojnë emrin prej tij. Shenja te `source_id`
-// e nxjerr nga kërkimi, të fundit, të preferuarat dhe propozimet; prefikset ("quick:", "ai:") mbeten.
+// e nxjerr nga kërkimi, të fundit, të preferuarat dhe propozimet; prefikset ("quick:", "ai:") mbeten. Shenja ka id-në e
+// rreshtit, që dy rreshta të hequr me të njëjtin burim të mos përplasen te `foods_source_unique`.
 const REMOVED = '#removed'
-export const isRemovedFood = (sourceId: unknown) => typeof sourceId === 'string' && sourceId.endsWith(REMOVED)
+export const isRemovedFood = (sourceId: unknown) => typeof sourceId === 'string' && sourceId.includes(REMOVED)
 
 /** Heq ushqimin e përdoruesit nga listat; kthen "Zhbëj". */
 export async function removeFood(store: LocalStore, id: string): Promise<() => Promise<void>> {
   const row = await store.get('foods', id)
   if (!row) return async () => undefined
   const before = { source_id: (row.source_id as string | null | undefined) ?? null, favorite_g: (row.favorite_g as number | null | undefined) ?? null }
-  await store.put('foods', { id, source_id: `${before.source_id ?? id}${REMOVED}`, favorite_g: null })
+  await store.put('foods', { id, source_id: `${before.source_id ?? id}${REMOVED}:${id}`, favorite_g: null })
   return async () => {
     await store.put('foods', { id, ...before })
   }

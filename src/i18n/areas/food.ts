@@ -76,7 +76,6 @@ export const sq = {
   'food.portion.can': { one: '{count} kanoçe', other: '{count} kanoçe' },
   'food.portion.large': { one: '{count} e madhe', other: '{count} të mëdha' },
 
-  // Suplementet e planit (`SupplementKey`, SPEC §10): emri, doza e PDF-së dhe evidenca me fjalë.
   // Porcioni i një ushqimi të planit te kërkimi, ditari dhe kutia (V204).
   'food.serving.scoop': { one: '{count} lugë matëse', other: '{count} lugë matëse' },
   'food.serving.halfMelon': { one: '{count} gjysmë pjepri', other: '{count} gjysma pjepri' },
@@ -92,6 +91,7 @@ export const sq = {
   'food.serving.tomato': { one: '{count} domate', other: '{count} domate' },
   'food.serving.potato': { one: '{count} patate', other: '{count} patate' },
 
+  // Suplementet e planit (`SupplementKey`, SPEC §10): emri, doza e PDF-së dhe evidenca me fjalë.
   'food.supplementName.protein': 'Pluhur proteine',
   'food.supplementName.creatine': 'Kreatinë',
   'food.supplementName.beta_alanine': 'Beta-alaninë',
