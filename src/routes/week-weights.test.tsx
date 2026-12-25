@@ -76,9 +76,9 @@ describe('Peshat e javës', () => {
     expect(screen.getByText(/Faza 1 · Java 2, nga 8 nëntor\./).parentElement).toHaveTextContent(
       'Faza 1 · Java 2, nga 8 nëntor. 9–11 përsëritje, rest-pause te seti i fundit.',
     )
-    expect(screen.getByText('Java 1 u mbyll. Peshat e propozuara për Javën 2: asgjë nuk ndryshon pa ty.')).toBeInTheDocument()
+    expect(screen.getByText('Java 1 u mbyll. Këto pesha vlejnë për Javën 2, nëse nuk i ndryshon.')).toBeInTheDocument()
     expect(
-      screen.getByText('Pesha = 1RM aktuale (më e larta e 28 ditëve) ÷ (1 + 11/30), poshtë te hapi: shufër 2,5 kg.'),
+      screen.getByText('Pesha = 1RM aktuale (më e larta e 28 ditëve) ÷ (1 + 11/30), te hapi i pajisjes: shufër 2,5 kg.'),
     ).toBeInTheDocument()
 
     const day = screen.getByRole('region', { name: 'Stërvitja 1 · Gjoks, triceps, pulpa' })
@@ -92,7 +92,8 @@ describe('Peshat e javës', () => {
 
     // Ditët e tjera mbyllur, me numrin e peshave.
     expect(screen.getByRole('button', { name: 'Stërvitja 2, Shpinë, biceps, bark: 9 pesha' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText('Më vonë: intervali ndryshon, ndaj seancat nisin me peshat e propozuara.')).toBeInTheDocument()
+    // Intervali ndryshon (12–15 → 9–11): "Më vonë" do të mbante po këto pesha, ndaj nuk del (V196).
+    expect(screen.queryByRole('button', { name: 'Më vonë' })).not.toBeInTheDocument()
   })
 
   it('"Ndrysho" vendos peshën me hapin e pajisjes dhe e thotë', async () => {
@@ -108,30 +109,32 @@ describe('Peshat e javës', () => {
     expect(await decisions()).toEqual([['changed', 65]])
   })
 
-  it('"Prano peshat" i ruan dhe kthehet te programi; "Më vonë" me interval tjetër mban propozimin', async () => {
+  it('"Prano peshat" i ruan dhe kthehet te programi; faqja thotë pastaj që janë pranuar, në të dyja gjuhët', async () => {
     const user = userEvent.setup()
     await renderWeights()
     await user.click(screen.getByRole('button', { name: 'Prano peshat' }))
     expect(await screen.findByRole('heading', { name: 'Programi' })).toBeInTheDocument()
     expect(await decisions()).toEqual([['accepted', 62.5]])
 
-    for (const row of await data.store.all('week_weights')) await data.store.remove('week_weights', row.id)
+    cleanup()
     await renderWeights()
-    await user.click(screen.getAllByRole('button', { name: 'Më vonë' }).at(-1)!)
-    await waitFor(async () => expect(await decisions()).toEqual([['postponed', 62.5]]))
+    expect(screen.getByText('Pranuar. Seancat e kësaj jave nisin me këto pesha.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prano peshat' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ndrysho peshën e Bench Press' })).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('Accepted. This week’s sessions start with these weights.')).toBeInTheDocument()
   })
 
   it('anglisht', async () => {
     act(() => language.set('en'))
     await renderWeights()
     expect(screen.getByRole('heading', { level: 1, name: 'Week weights' })).toBeInTheDocument()
-    expect(screen.getByText('Week 1 is done. Proposed weights for Week 2: nothing changes without you.')).toBeInTheDocument()
+    expect(screen.getByText('Week 1 is done. These weights apply to Week 2 unless you change them.')).toBeInTheDocument()
     const day = screen.getByRole('region', { name: 'Workout 1 · Chest, triceps, calves' })
     expect(within(day).getByRole('heading', { name: 'Workout 1 · Sunday' })).toBeInTheDocument()
     expect(day).toHaveTextContent('1 goes up · 8 without a suggestion')
     expect(within(day).getByRole('listitem', { name: 'Bench Press: from 60 to 62.5 kg' })).toHaveTextContent('86.0 ÷ 1.367 = 62.9 → 62.5 · 1RM on 1 November')
     expect(screen.getByRole('button', { name: 'Accept weights' })).toBeInTheDocument()
-    expect(screen.getByText('Later: the rep range changes, so sessions start with the proposed weights.')).toBeInTheDocument()
   })
 
   // I fundit: e çon programin te Faza 2.

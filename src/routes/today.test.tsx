@@ -323,7 +323,7 @@ describe('Sot', () => {
     expect(router.state.location.search).toBe('')
   })
 
-  it('e diela pushim: java e re pret vendimin, rreshti "N pesha të reja presin vendimin" hap peshat e javës; pas vendimit del rreshti i zakonshëm; edhe në anglisht', async () => {
+  it('e diela pushim: java e re pret vendimin, rreshti "N pesha të reja" hap peshat e javës; pas vendimit del rreshti i zakonshëm; edhe në anglisht', async () => {
     const user = userEvent.setup()
     const store = await freshStore()
     const { completeOnboarding } = await import('@/data/profile')
@@ -343,10 +343,10 @@ describe('Sot', () => {
     const row = await screen.findByRole('link', { name: /^Nesër · e hënë, 2 nëntor · Java 1 · Stërvitja 1/ })
     expect(row).toHaveAttribute('href', '/programi/peshat')
     expect(row).toHaveTextContent('Gjoks, triceps, pulpa')
-    expect(row).toHaveTextContent(/12–\u206015 përsëritje · 4 pesha të reja presin vendimin/)
+    expect(row).toHaveTextContent(/12–\u206015 përsëritje · 4 pesha të reja$/)
     expect(row).not.toHaveTextContent('ushtrime')
     act(() => language.set('en'))
-    expect(row).toHaveTextContent(/12–\u206015 reps · 4 new weights are waiting for your decision/)
+    expect(row).toHaveTextContent(/12–\u206015 reps · 4 new weights$/)
     act(() => language.set('sq'))
     await user.click(row)
     expect(await screen.findByRole('heading', { name: 'Peshat e javës' })).toBeInTheDocument()
@@ -360,7 +360,7 @@ describe('Sot', () => {
     await renderToday()
     const plain = await screen.findByRole('button', { name: /^Nesër · e hënë, 2 nëntor · Java 1 · Stërvitja 1/ })
     expect(plain).toHaveTextContent('9 ushtrime')
-    expect(plain).not.toHaveTextContent('presin vendimin')
+    expect(plain).not.toHaveTextContent('pesha të reja')
   })
 
   it('seanca e hapur: "Vazhdo stërvitjen" me setet e ruajtura, pa "Kapërce" dhe pa pilulën', async () => {

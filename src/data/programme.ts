@@ -258,7 +258,8 @@ export async function weekReview(store: LocalStore, now: Date): Promise<WeekRevi
   return {
     week: weights.week,
     block: review.block,
-    previous: before ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
+    // Java para kësaj vlen vetëm kur u bë në këtë xhiro: pas rinisjes nga Faza 1, "Java 0 u mbyll" nuk është e vërtetë (V196).
+    previous: before?.days.some((day) => day.status === 'done') ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
     closed: weights.week.blockId === view.pointer.blockId && weights.week.week === view.pointer.week,
     days: entry.days.map((day) => ({ dayId: day.dayId, dayNumber: day.dayNumber, name: day.name, date: review.dates[day.dayId] ?? null })),
     rows: weights.rows,
