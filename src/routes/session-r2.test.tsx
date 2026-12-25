@@ -348,6 +348,38 @@ describe('segmenti te superset-i (13)', () => {
     expect(screen.queryByRole('button', { name: /^Ruaj segmentin/ })).not.toBeInTheDocument()
   })
 
+  it('"Tani" i listës hap ushtrimin e radhës, dhe "Vazhdo te" thotë ushtrimin e segmentit që pret', async () => {
+    const { saveSet, skipWorkout, startWorkout, trainingSnapshot } = await import('@/data/training')
+    for (let day = 0; day < 4; day++) await skipWorkout(data.store)
+    const sessionId = await startWorkout(data.store)
+    const [bench, incline] = (await trainingSnapshot(data.store))!.plan.slots
+    for (let setNumber = 1; setNumber <= bench.sets; setNumber++) await saveSet(data.store, { sessionId, slot: bench, setNumber, weightKg: 60, reps: 12 })
+    for (let setNumber = 1; setNumber < incline.sets; setNumber++) await saveSet(data.store, { sessionId, slot: incline, setNumber, weightKg: 40, reps: 12 })
+    const user = userEvent.setup()
+    await renderApp()
+    await heading('Incline Bench Press')
+    await user.click(button('Ruaj setin'))
+    await screen.findByRole('button', { name: /^Ruaj segmentin( · |$)/ })
+    await user.click(button('Kapërce'))
+    await screen.findByRole('button', { name: /^Ruaj segmentin( · |$)/ })
+    const pick = async (name: RegExp) => {
+      pass(1)
+      await user.click(button(/^Ushtrimet e seancës/))
+      pass(1)
+      const list = await screen.findByRole('dialog')
+      await user.click(within(list).getByRole('button', { name }))
+      await waitFor(() => expect(list).not.toBeInTheDocument())
+    }
+    await pick(/^\d*Incline Dumbbell Flye/)
+    await heading('Incline Dumbbell Flye')
+    await pick(/^(E bërë)?Bench Press/)
+    await heading('Bench Press')
+    pass(1)
+    await user.click(button('Vazhdo te Incline Bench Press'))
+    await heading('Incline Bench Press')
+    expect(button(/^Ruaj segmentin( · |$)/)).toBeInTheDocument()
+  })
+
   it('njoftimi ndjek të njëjtën radhë edhe kur ekrani e ka mbajtur ushtrimin e zgjedhur', async () => {
     const { sessionId, bench, incline } = await superset()
     const { saveSet, trainingHistory, trainingSnapshot } = await import('@/data/training')

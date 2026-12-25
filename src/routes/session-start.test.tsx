@@ -79,17 +79,21 @@ describe('pesha e nisjes (V212)', () => {
 
     await renderApp()
     expect(await screen.findByRole('group', { name: /^Seti 1: 25 kg/ })).toBeInTheDocument()
-    expect(screen.getByText('Pesha e nisjes, nga pesha e trupit. Ndryshoje po të duhet.')).toBeInTheDocument()
+    expect(screen.getByText('Pesha e nisjes, nga pesha e trupit')).toBeInTheDocument()
     expect(screen.queryByText(/^Zgjidh peshën/)).not.toBeInTheDocument()
     expect(screen.queryByText('kg · një dumbbell')).not.toBeInTheDocument()
     expect(save()).toBeEnabled()
-    // Nga vjen pesha rri menjëherë poshtë numrave, para RIR-it, që butoni i ngjitur të mos e presë; një herë.
+    // Nga vjen pesha rri te kreu i kartës, mbi numrat: asnjë rresht i ri mbi RIR-in, dhe vendi mbetet kur pesha ndryshon.
     const source = screen.getByText(/^Pesha e nisjes, /)
-    expect(source.compareDocumentPosition(screen.getByRole('group', { name: /RIR/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(source.compareDocumentPosition(screen.getByRole('button', { name: /^Rrit peshën/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getAllByText(/^Pesha e nisjes, /)).toHaveLength(1)
+    expect(source).toBeVisible()
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Rrit peshën/ }))
+    expect(source).toBeInTheDocument()
+    expect(source).toHaveClass('invisible')
 
     act(() => language.set('en'))
-    expect(await screen.findByText('Starting weight, from your body weight. Change it if you need to.')).toBeInTheDocument()
+    expect(await screen.findByText('Starting weight, from your body weight')).toBeInTheDocument()
   })
 
   it('kur shufra bosh do të ishte e rëndë: asnjë propozim, "Zgjidh peshën"', async () => {
@@ -111,7 +115,7 @@ describe('pesha e nisjes (V212)', () => {
     const start = (await weights(at)).get(at.second.slotId)!.start!
     expect(start.from).toEqual({ kind: 'exercise', name: 'Incline Bench Press' })
     expect(await screen.findByRole('group', { name: new RegExp(`^Seti 1: ${start.weightKg} kg`) })).toBeInTheDocument()
-    expect(screen.getByText('Pesha e nisjes, nga Incline Bench Press. Ndryshoje po të duhet.')).toBeInTheDocument()
+    expect(screen.getByText('Pesha e nisjes, nga Incline Bench Press')).toBeInTheDocument()
     expect(screen.getByText('kg · një dumbbell')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^Shkruaj peshën/ }))
@@ -120,7 +124,7 @@ describe('pesha e nisjes (V212)', () => {
 
     act(() => language.set('en'))
     expect(await within(keypad).findByText(`${exercise} · set 1 · kg · one dumbbell`)).toBeInTheDocument()
-    expect(screen.getByText('Starting weight, from Incline Bench Press. Change it if you need to.')).toBeInTheDocument()
+    expect(screen.getByText('Starting weight, from Incline Bench Press')).toBeInTheDocument()
   })
 
   it('seti 1 doli i lehtë: seti 2 propozon më shumë dhe e thotë, te seti, te tabela dhe te njoftimi', async () => {

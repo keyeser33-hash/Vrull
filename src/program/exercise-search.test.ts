@@ -1,5 +1,6 @@
 import { buildCatalog, type CatalogItem, filterCatalog, groupsOf, LIBRARY_AREAS, type LibraryArea } from './exercise-catalog'
 import { loadLibrary } from './library'
+import { SHORTCUT_TO_SIZE } from './shortcut-to-size'
 
 // Fjalët e përditshme (V216, rishikimi i Valës 24): zonat me emrat që përdor app-i, me dhe pa shenja, shqip dhe anglisht.
 
@@ -60,5 +61,23 @@ describe('emri i pari, zona pas', () => {
     const active = catalog.map((item) => (item.name === 'Standing Calf Raises' ? { ...item, active: true } : item))
     const found = filterCatalog(active, { query: 'leg raise' }).map((item) => item.name)
     expect(found.indexOf('Hanging Leg Raise')).toBeLessThan(found.indexOf('Standing Calf Raises'))
+  })
+})
+
+describe('një fjalë, dhe fjalët te muskuli', () => {
+  const mine = new Set(SHORTCUT_TO_SIZE.exercises.map((entry) => entry.name))
+  const withProgram = () => catalog.map((item) => (mine.has(item.name) ? { ...item, active: true } : item))
+
+  it.each(['krahët', 'krah', 'arms', 'legs', 'shpatullat', 'shoulders'])('"%s": ushtrimet e programit mbeten në krye', (query) => {
+    const found = filterCatalog(withProgram(), { query })
+    const active = found.filter((item) => item.active)
+    expect(active.length).toBeGreaterThan(0)
+    expect(found.slice(0, active.length)).toEqual(active)
+  })
+
+  it('"arm curl": "arm" brenda "Forearms" nuk është përputhje te muskuli', () => {
+    const found = names('arm curl')
+    expect(found.indexOf('One Arm Dumbbell Preacher Curl')).toBeLessThan(found.indexOf('Cable Wrist Curl'))
+    expect(found.indexOf('One Arm Dumbbell Preacher Curl')).toBeLessThan(found.indexOf('Finger Curls'))
   })
 })
