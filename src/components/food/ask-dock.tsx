@@ -2,7 +2,7 @@ import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 
 import { useNavigate } from 'react-router'
 import { commonFoods } from '@/catalog/use-catalog'
 import { Icon } from '@/components/ui/icons'
-import { findsFood } from '@/data/ai-box'
+import { findsDish } from '@/data/ai-box'
 import { store } from '@/data/app-data'
 import type { NutritionDay } from '@/data/nutrition'
 import { supplementName } from '@/i18n/domain'
@@ -18,13 +18,13 @@ import { useMealPhoto } from './use-meal-photo'
 // radhës (`?q=`). Barkodi dhe fotoja punojnë për vaktin e radhës.
 // Të gjitha e mbajnë ditën që tregon Ushqimi (V167a).
 // Njoftimi me "Zhbëj" del mbi të.
-// Kur vetëm "me"/"with" e çon te kutia dhe ushqimet e tua ose Lista e kanë atë emër, shkon te kërkimi (V206).
+// Kur vetëm "me"/"with" e çon te kutia dhe ushqimet e tua ose Lista e kanë si një ushqim, shkon te kërkimi (V206).
 
 /** Sa e pret Enter përgjigjen e kërkimit para se të shkojë te kutia. */
 const LOOKUP_MS = 1000
 
 export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast: FoodToast | null; onClearToast: () => void }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const navigate = useNavigate()
   const id = useId()
   const [text, setText] = useState('')
@@ -39,12 +39,12 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
   const lookup = useCallback(
     async (query: string) => {
       try {
-        return await findsFood(store, query, await commonFoods(), t)
+        return await findsDish(store, query, await commonFoods(), { lang, t })
       } catch {
         return false
       }
     },
-    [t],
+    [lang, t],
   )
   const asked = useRef<{ text: string; found: Promise<boolean> } | null>(null)
   const ask = useCallback(

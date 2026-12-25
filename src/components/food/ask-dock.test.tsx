@@ -8,7 +8,7 @@ import { AskDock } from './ask-dock'
 const data = vi.hoisted(() => ({ finds: (() => new Promise<boolean>(() => undefined)) as () => Promise<boolean> }))
 vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => [] }))
 vi.mock('@/data/app-data', () => ({ store: {} }))
-vi.mock('@/data/ai-box', () => ({ findsFood: () => data.finds() }))
+vi.mock('@/data/ai-box', () => ({ findsDish: () => data.finds() }))
 vi.mock('./use-meal-photo', () => ({ useMealPhoto: () => ({ disabled: false, open: () => undefined, input: null }) }))
 
 const day = { date: '2026-12-09', isToday: true, meals: [], supplementHours: [], next: null } as unknown as NutritionDay

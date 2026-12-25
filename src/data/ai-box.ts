@@ -84,6 +84,17 @@ function knownFood(food: Food, t: I18n['t']): KnownFood {
   }
 }
 
+/**
+ * A e ka këtë emër si një ushqim të vetëm kërkimi, dhe e lexon kutia si një (V206): "lakror me hithra" po, "kos me
+ * çokollatë" jo, edhe pse kërkimi gjen një çokollatë me kokos.
+ */
+export async function findsDish(store: LocalStore, text: string, catalog: readonly CatalogFood[], { lang, t }: Pick<I18n, 'lang' | 't'>): Promise<boolean> {
+  if (!(await findsFood(store, text, catalog, t))) return false
+  const own = await searchFoods(store, text, (food) => foodName(t, food))
+  const known = own.map((food) => ({ ref: food.id, name: foodName(t, food), per100: food, portion: null }))
+  return readFreeText(text, { language: lang, known, catalog, supplements: [], meals: [] }).foods.length === 1
+}
+
 /** A jep kërkimi i ushqimeve diçka për këtë emër, te ushqimet e tua ose te Lista (V206). */
 export async function findsFood(store: LocalStore, query: string, catalog: readonly CatalogFood[], t: I18n['t']): Promise<boolean> {
   const own = await searchFoods(store, query, (food) => foodName(t, food))
@@ -401,15 +412,17 @@ export async function localDraft(store: LocalStore, text: string, box: BoxContex
   // më parë se ato pa asnjë regjistrim.
   const foods = new Map(box.refs.foods)
   const seen = new Set([...foods.values()].map((food) => plain(food.name)))
+  const older = new Set<string>()
   for (const food of [...used, ...kept]) {
     const known = knownFood(food, t)
     if (food.sourceId?.startsWith('supplement:') || seen.has(plain(known.name))) continue
     seen.add(plain(known.name))
+    older.add(`x${foods.size + 1}`)
     foods.set(`x${foods.size + 1}`, known)
   }
   const context: FreeTextContext = {
     language: lang,
-    known: [...foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: lastGrams(food), catalogId: catalogIdOf(food.sourceId) })),
+    known: [...foods].map(([ref, food]) => ({ ref, name: food.name, per100: food.per100, portion: food.portion, lastGrams: lastGrams(food), catalogId: catalogIdOf(food.sourceId), whole: older.has(ref) })),
     catalog,
     supplements: [...box.refs.supplements].map(([ref, supplement]) => ({ ref, name: supplement.name, doseGrams: supplement.doseGrams, scoopsPerDose: supplement.scoopsPerDose })),
     ownMeals: own.map((meal) => ({ ref: meal.id, name: meal.name })),

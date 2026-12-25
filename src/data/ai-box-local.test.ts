@@ -2,7 +2,7 @@ import commonFile from '@/catalog/data/foods-common.json'
 import { decodeFile } from '@/catalog/decode'
 import type { CatalogFile } from '@/catalog/types'
 import { i18nFor } from '@/i18n'
-import { boxContext, boxedText, boxedToast, hasRows, isUnderstood, localDraft, logBoxDraft, undoBox } from './ai-box'
+import { boxContext, boxedText, boxedToast, findsDish, hasRows, isUnderstood, localDraft, logBoxDraft, undoBox } from './ai-box'
 import { createDatabase } from './db'
 import { createCustomFood, removeFood } from './foods'
 import { logFood, nutritionDay, planFoodId } from './nutrition'
@@ -244,5 +244,23 @@ describe('të gjitha ushqimet e tua te leximi (V206)', () => {
     await logBoxDraft(store, draft)
     expect((await store.all('diary_entries')).map((row) => row.food_id)).toEqual([id])
     expect((await localDraft(store, 'lakror me kungull', await boxContext(store, NOON, sq), catalog, NOON, sq)).foods.map((row) => row.name)).not.toContain('Lakror me kungull')
+  })
+})
+
+describe('pjata dhe ushqimet jashtë atyre të AI-së (V206)', () => {
+  const values = { kcal: 168, proteinG: 9, carbsG: 20, fatG: 6, servingG: 200, servingLabel: '1 pjatë' }
+
+  it('një ushqim i paregjistruar njihet me emrin e plotë, por nuk zë vendin e "pulë" a "oriz"', async () => {
+    const store = await setup()
+    const id = await createCustomFood(store, { name: 'Pulë me oriz', ...values })
+    for (const text of ['200 g pulë', '150 g oriz']) expect((await read(store, text)).foods.map((row) => row.name), text).not.toContain('Pulë me oriz')
+    expect((await read(store, '200 g pulë me oriz')).foods.map((row) => row.target)).toEqual([{ kind: 'food', id }])
+  })
+
+  it('kërkimi nga fusha vetëm kur emri është pjata e thënë, jo copa fjalësh', async () => {
+    const store = await setup()
+    await createCustomFood(store, { name: 'Byrek me kungull', ...values })
+    for (const text of ['byrek me kungull', 'lakror me hithra', 'mish me patate']) expect(await findsDish(store, text, catalog, sq), text).toBe(true)
+    for (const text of ['vezë me bukë', 'kos me çokollatë', 'qumësht me kos', 'bukë me djathë']) expect(await findsDish(store, text, catalog, sq), text).toBe(false)
   })
 })

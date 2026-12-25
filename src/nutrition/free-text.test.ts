@@ -621,3 +621,59 @@ describe('pjata me "me": raste që nuk lexohen më keq se më parë', () => {
     expect(names('çokollatë me qumësht')).toEqual(['Çokollatë me qumësht'])
   })
 })
+
+describe('rishikimi i pjatave me "me"', () => {
+  const bare = { known: [], supplements: [] }
+  const en = { ...bare, language: 'en' } as const
+  const names = (text: string, change: Partial<FreeTextContext> = bare) => read(text, change).foods.map((row) => row.name)
+
+  it.each([
+    ['tost me proshutë dhe djathë', 'Tost me proshutë dhe djathë'],
+    ['sarma me mish dhe oriz', 'Sarma me mish dhe oriz'],
+    ['lakror me miell misri dhe hithra', 'Lakror me miell misri dhe hithra'],
+    ['sallatë me ton dhe majonezë', 'Sallatë me ton dhe majonezë'],
+    ['2 tost me proshutë dhe djathë në mëngjes', 'Tost me proshutë dhe djathë'],
+  ])('"%s": "dhe" brenda emrit të pjatës nuk e numëron dy herë', (said, name) => {
+    const log = read(said, bare)
+    expect(log.foods.map((row) => row.name)).toEqual([name])
+    expect(log.notUnderstood).toEqual([])
+  })
+
+  it('"dhe" para një sasie tjetër mbetet ndarës', () => {
+    expect(names('tost me proshutë dhe 2 vezë')).toHaveLength(3)
+    expect(names('byrek me spinaq dhe djathë')).toHaveLength(2)
+  })
+
+  it.each(['sallatë me domate', '1 sallatë me domate', '2 tost me djathë', 'tost me djathë në mëngjes'])('"%s" nuk shton ushqime që nuk u thanë', (said) => {
+    const found = names(said)
+    expect(found).toHaveLength(2)
+    expect(found.join(' ')).not.toMatch(/shqiptare|proshutë/)
+  })
+
+  it('një fjalë që saktëson atë që u tha, ose kllapat, nuk janë ushqim i shtuar', () => {
+    expect(names('bamje me mish')).toEqual(['Bamje me mish qengji'])
+    expect(names('patate me djathë')).toEqual(['Patate me djathë në furrë (au gratin)'])
+  })
+
+  it('anglisht koka është para "with": pula me vezë nuk është supë', () => {
+    for (const text of ['200 g chicken with eggs', '150 g chicken with lemon', 'chicken with eggs', '1 cereal with fruit']) {
+      const found = names(text, en)
+      expect(found, text).toHaveLength(2)
+      expect(found.join(' '), text).not.toMatch(/soup|bar/i)
+    }
+  })
+
+  it('"buk" pa ë mbetet bukë', () => {
+    for (const text of ['1 fetë buk me vez', '2 feta buk me vezë', 'hëngra buk me vez']) expect(names(text), text).toHaveLength(2)
+  })
+
+  it('ushqimi "vetëm me emrin e plotë" nuk zë vendin e ushqimit bazë', () => {
+    const known = [
+      { ref: 'a', name: 'Pulë me oriz', per100: MACROS, portion: null, whole: true },
+      { ref: 'b', name: 'Kafe latte', per100: MACROS, portion: null, whole: true },
+      { ref: 'c', name: 'Pulë me perime', per100: MACROS, portion: null, whole: true },
+    ]
+    for (const text of ['200 g pulë', '150 g oriz', '1 kafe']) expect(read(text, { ...bare, known }).foods[0].food.kind, text).toBe('catalog')
+    for (const text of ['200 g pulë me oriz', '1 kafe latte']) expect(read(text, { ...bare, known }).foods.map((row) => row.food.kind), text).toEqual(['known'])
+  })
+})

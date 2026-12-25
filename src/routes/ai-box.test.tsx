@@ -15,9 +15,11 @@ const data = vi.hoisted(() => ({
   requests: [] as ParseRequest[],
   reply: null as null | ((request: ParseRequest) => BoxResult),
   catalog: [] as CatalogFood[],
+  /** Pjesa e Listës që nuk është te të zakonshmet. */
+  rest: [] as CatalogFood[],
 }))
 // Leximi në telefon (V177) sheh vetëm ushqimet që i jep prova; bosh, mesazhi shkon te AI-ja.
-vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog }))
+vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog, allFoods: async () => [...data.catalog, ...data.rest] }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
@@ -262,6 +264,26 @@ describe('Kutia e AI-së', () => {
         cleanup()
       }
     } finally {
+      serverDown.set(false)
+    }
+  })
+
+  it('"Search foods" e kërkon emrin te e gjithë Lista, jo vetëm te të zakonshmet (V206)', async () => {
+    const user = userEvent.setup()
+    const { serverDown } = await import('@/data/server-state')
+    language.set('en')
+    serverDown.set(true)
+    data.rest = [{ id: 'duck', nameEn: 'Duck breast raw', nameSq: null, group: 'Poultry', source: 'usda', kcal: 123, proteinG: 20, carbsG: 0, fatG: 4, portions: [], commonRank: null } as unknown as CatalogFood]
+    try {
+      data.reply = () => ({ ok: false, error: 'offline' })
+      const router = await renderPage()
+      await user.type(await screen.findByLabelText('Type or say what you did'), '150 g duck breast')
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+      await user.click(await screen.findByRole('button', { name: 'Search foods' }))
+      await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('duck breast')
+    } finally {
+      data.rest = []
       serverDown.set(false)
     }
   })

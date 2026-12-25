@@ -18,6 +18,8 @@ export interface KnownText {
   lastGrams?: number | null
   /** Ushqimi i Listës që ky është (kopje ose plan), edhe me emër tjetër: porcionet për madhësinë merren prej tij. */
   catalogId?: string | null
+  /** Vlen vetëm me emrin e plotë: një ushqim jashtë atyre që i shkojnë AI-së nuk zë vendin e "pulë" a "kafe" (V206). */
+  whole?: boolean
 }
 
 export interface FreeTextContext {
@@ -261,7 +263,7 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
   const usual = everyday(words)
   if (usual) {
     const spare = usual.exact ? 0 : 1
-    const own = list.find((item) => item.known && item.head.length <= words.length + spare && words.every((word) => item.head.some((other) => sameWord(word, other))))
+    const own = list.find((item) => item.known && item.head.length <= words.length + (item.known.whole ? 0 : spare) && words.every((word) => item.head.some((other) => sameWord(word, other))))
     return own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === usual.id) ?? null
   }
   let best: { item: Candidate; outside: number; missing: number } | null = null
@@ -271,6 +273,7 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
       const outside = words.filter((word) => !head.some((own) => sameWord(word, own))).length
       if (outside === words.length) continue
       const left = head.filter((own) => !words.some((word) => sameWord(word, own))).length
+      if (item.known?.whole && left > 0) continue
       // Ushqimit të përdoruesit i falet një fjalë e pathënë kur u tha koka e tij: "bukë integrale" është "Bukë e thekur
       // integrale", por "butter" nuk është "Peanut butter".
       const missing = Math.max(0, left - (item.known && words.some((word) => sameWord(word, head[0])) ? 1 : 0))
@@ -281,7 +284,29 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
 }
 
 const WITH = /\s(me|with)\s/i
-const BREAD = new Set(['buke', 'buken', 'buka', 'bread'])
+const isBread = (word: string) => sameWord(word, 'buke') || word === 'bread'
+const JOINER = new Set(['dhe', 'and'])
+const ingredients = (name: string) => headOf(name).filter((word) => !JOINER.has(word))
+
+/**
+ * A shton emri një ushqim pas "me": një pjesë e listës ("…, qepë, djathë dhe ullinj") pa asnjë fjalë të thënë. "Mish
+ * qengji" te "bamje me mish" e saktëson mishin, dhe kllapat ("(au gratin)") e përshkruajnë pjatën.
+ */
+const addsFood = (name: string, said: readonly string[]) =>
+  name
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/\s(?:me|with)\s/i)
+    .slice(1)
+    .flatMap((part) => part.split(/,|\s(?:dhe|and)\s/i))
+    .map(headOf)
+    .some((group) => group.length > 0 && !group.some((own) => said.some((word) => sameWord(word, own))))
+
+/** Emri anglisht "Chicken soup with egg" flet për supën: fjala para "with" duhet të jetë ajo që u tha e fundit. */
+const englishHead = (segment: string, said: string) =>
+  segment
+    .split(/\swith\s/i)[0]
+    .split(/\sor\s/i)
+    .some((name) => sameWord(said, headOf(name).at(-1) ?? ''))
 
 /**
  * Pjata me një emër të vetëm për "X me Y" (V206), para se anët të lexohen veç. Emri i saj i ka të gjitha fjalët e thëna dhe
@@ -290,17 +315,22 @@ const BREAD = new Set(['buke', 'buken', 'buka', 'bread'])
  * fundit ("Vegetable soup"). Vetëm emri para presjes: "Bread, cornbread, made with milk" nuk është "bread with milk".
  * Pa fjalë të pathëna vlen edhe radha tjetër ("oriz me pulë" është "Pulë me oriz"), pas asaj me radhën e thënë. Buka me
  * diçka është dy ushqime kur emri thotë më shumë se ç'u tha ("Bukë e skuqur me vezë" nuk është "bukë me vezë").
+ * Po ashtu kur emri shton ushqime pas "me" dhe ana e parë është vetë një ushqim i thjeshtë: "tost me djathë" nuk sjell
+ * proshutë, "sandviç me proshutë" sjell djathin, sepse edhe "sandviç" i vetëm është sanduiç i mbushur.
  * `spare`: emrit i mbeten fjalë pa u thënë.
  */
 function plate(said: readonly string[], first: readonly string[], english: boolean, list: readonly Candidate[]): { item: Candidate; spare: boolean } | null {
+  said = said.filter((word) => !JOINER.has(word))
   if (first.length === 0 || said.length <= first.length) return null
-  const bread = first.some((word) => BREAD.has(word))
+  const bread = first.some(isBread)
+  const alone = bestFood(first, list)
+  const plainSide = alone !== null && !alone.names.some((name) => WITH.test(name))
   let best: { item: Candidate; spare: boolean; reversed: boolean; missing: number } | null = null
   for (const item of list) {
     if (!said.every((word) => item.words.some((own) => sameWord(word, own)))) continue
     for (const name of item.names) {
       const segment = name.split(/[,(]/)[0]
-      const head = headOf(segment)
+      const head = ingredients(segment)
       if (!said.every((word) => head.some((own) => sameWord(word, own)))) continue
       const left = head.filter((own) => !said.some((word) => sameWord(word, own))).length
       if (bread && left > 0) continue
@@ -309,9 +339,11 @@ function plate(said: readonly string[], first: readonly string[], english: boole
       const exact = left === 0 && head.length === said.length
       const fits = joined ? starts || exact : exact && (english ? sameWord(first[first.length - 1], head[head.length - 1]) : sameWord(first[0], head[0]))
       if (!fits) continue
+      if (joined && !exact && /\swith\s/i.test(segment) && !englishHead(segment, first[first.length - 1])) continue
+      if (joined && plainSide && addsFood(name, said)) continue
       const reversed = joined && !starts
       // Ushqimit të përdoruesit i falet një fjalë e pathënë, si te `bestFood`.
-      const missing = Math.max(0, left - (item.known ? 1 : 0))
+      const missing = Math.max(0, left - (item.known && !item.known.whole ? 1 : 0))
       const better = !best || Number(reversed) - Number(best.reversed) || missing - best.missing || item.rank - best.item.rank
       if (better === true || better < 0) best = { item, spare: left > 0, reversed, missing }
     }
@@ -685,6 +717,43 @@ function once(rows: readonly TextFood[]): TextFood[] {
   return rows.filter((row, at) => !rows.some((other, index) => index !== at && key(other) === key(row) && (other.estimated === row.estimated ? index < at : row.estimated)))
 }
 
+/** Pjesa e "me" si pjatë e vetme; null kur anët lexohen veç. */
+function dishOf(part: string, list: readonly Candidate[]) {
+  const sides = part.split(/\s(?:me|with)\s/i).map((side) => side.trim()).filter(Boolean)
+  // Një anë e dytë me sasinë e vet ("byrek me dy vezë") është gjithnjë një ushqim tjetër.
+  if (sides.length < 2 || !sides.slice(1).every((side) => isBare(readQuantity(side)))) return null
+  const named = (text: string) => readQuantity(text).rest.filter((word) => !sizeOf(word))
+  return plate(named(part), named(sides[0]), /\swith\s/i.test(part), list)
+}
+
+interface Read {
+  text: string
+  meal: MealKey | null
+  day: 0 | -1
+  /** "dhe" ose "and" që e ndau nga pjesa para saj; bosh kur e ndau diçka tjetër. */
+  joiner: string
+}
+
+/** "Tost me proshutë dhe djathë" është një emër: pjesët që "dhe" i ndau bashkohen kur bashkë janë pjatë. */
+function wholeDishes(read: readonly Read[], list: readonly Candidate[]): Read[] {
+  const out: Read[] = []
+  for (let at = 0; at < read.length; at++) {
+    let row = read[at]
+    let text = row.text
+    for (let next = at + 1; next < read.length; next++) {
+      const other = read[next]
+      if (!other.joiner || other.meal !== row.meal || other.day !== row.day) break
+      text = `${text} ${other.joiner} ${other.text}`
+      if (WITH.test(text) && dishOf(text, list)) {
+        row = { ...row, text }
+        at = next
+      }
+    }
+    out.push(row)
+  }
+  return out
+}
+
 export function readFreeText(text: string, context: FreeTextContext): TextLog {
   const log: TextLog = { foods: [], water: [], supplements: [], ownMeals: [], notUnderstood: [] }
   // Një pyetje i takon AI-së ("sa proteina më kanë mbetur?").
@@ -757,17 +826,21 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
 
   // Vakti dhe dita: një shenjë para ushqimit vlen që aty e tutje ("në mëngjes 2 vezë, bukë"); një shenjë pas tij vlen edhe
   // për pjesët para saj në fjali, deri te shenja e mëparshme ("2 vezë dhe një fetë bukë në mëngjes").
-  const read: { text: string; meal: MealKey | null; day: 0 | -1 }[] = []
+  const read: Read[] = []
   let meal: MealKey | null = null
   let day: 0 | -1 = 0
   for (const sentence of sentencesOf(own.text)) {
     let mealFrom = read.length
     let dayFrom = read.length
     const parts = partsOf(sentence)
+    let from = 0
     parts.forEach((part, index) => {
+      const at = sentence.indexOf(part, from)
+      const joiner = index > 0 ? (/^\s+(dhe|and)\s+$/i.exec(sentence.slice(from, at))?.[1] ?? '') : ''
+      from = at + part.length
       // "Dreka e punës" është emri i një vakti të ruajtur, jo dreka.
       const clauses = ownMeal(readQuantity(part)) ? [{ text: part, meal: null, day: null, evening: false }] : clausesOf(part, context, index === parts.length - 1 && index > 0)
-      for (const clause of clauses) {
+      for (const [order, clause] of clauses.entries()) {
         if (clause.day) {
           day = clause.day.value
           if (clause.day.after) for (const earlier of read.slice(dayFrom)) earlier.day = day
@@ -778,7 +851,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
           meal = said
           if (after) for (const earlier of read.slice(mealFrom)) earlier.meal = meal
         }
-        read.push({ text: clause.text, meal, day })
+        read.push({ text: clause.text, meal, day, joiner: order === 0 ? joiner : '' })
         // Një shenjë para ushqimit i mban pjesët e veta; një shenjë pas tij i mbylli ato.
         if (said) mealFrom = after ? read.length : Number.MAX_SAFE_INTEGER
         if (clause.day) dayFrom = clause.day.after ? read.length : Number.MAX_SAFE_INTEGER
@@ -786,7 +859,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     })
   }
 
-  for (const clause of read) {
+  for (const clause of wholeDishes(read, list)) {
     const plain = clause.text.replace(/^[\s:,-]+|[\s:,-]+$/g, '')
     if (!plain) continue
     if (SETS.test(plain)) {
@@ -797,12 +870,10 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     for (const part of splitAtWith(plain).flatMap(splitAtQuantities)) {
       const said = readQuantity(part)
       if (said.rest.length === 0 && said.count === null) continue
-      // "2 feta bukë me gjalpë": pa një pjatë me këtë emër, secila anë e "me" lexohet vetëm. Një anë e dytë me sasinë e vet
-      // ("byrek me dy vezë") është gjithnjë një ushqim tjetër.
+      // "2 feta bukë me gjalpë": pa një pjatë me këtë emër, secila anë e "me" lexohet vetëm.
       const sides = part.split(/\s(?:me|with)\s/i).map((side) => side.trim()).filter(Boolean)
       const named = (text: string) => readQuantity(text).rest.filter((word) => !sizeOf(word))
-      const plain = sides.length > 1 && sides.slice(1).every((side) => isBare(readQuantity(side)))
-      const dish = plain ? plate(named(part), named(sides[0]), /\swith\s/i.test(part), list) : null
+      const dish = dishOf(part, list)
       if (sides.length < 2 || ownMeal(said) !== null || dish) {
         if (add(part, clause.meal, clause.day, dish ?? undefined)) continue
         const drink = part.replace(PLAIN_DRINK, '')

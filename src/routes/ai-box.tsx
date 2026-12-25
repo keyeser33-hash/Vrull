@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate } from 'react-router'
-import { commonFoods } from '@/catalog/use-catalog'
+import { allFoods, commonFoods } from '@/catalog/use-catalog'
 import { portionLabel } from '@/components/food/food-labels'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -232,7 +232,7 @@ export function AiBoxPage() {
     const day = await nutritionDay(store, askedDate ?? (await currentFoodDate(store, now)), now)
     // Emri i plotë, ana e parë, fjala e parë: i pari që gjen diçka, që ekrani të mos dalë bosh.
     const queries = foodQueries(text)
-    const list = await commonFoods()
+    const list = await allFoods()
     let query = queries[0] ?? text.trim()
     for (const candidate of queries) {
       if (await findsFood(store, candidate, list, t)) {

@@ -36,3 +36,9 @@ export function commonFoods(): Promise<readonly CatalogFood[]> {
     })
   })
 }
+
+/** E gjithë Lista, si te ekrani i kërkimit; kur pjesa tjetër nuk ngarkohet, ajo që ka. */
+export async function allFoods(): Promise<readonly CatalogFood[]> {
+  await catalogLoader.start()
+  return catalogLoader.getState().index?.foods ?? []
+}
