@@ -101,6 +101,9 @@ const UNITS: Unit[] = [
   TABLESPOON,
   SPOON,
   { words: ['gote', 'gota', 'glass', 'glasses'], labels: ['glass', 'cup'], grams: 250 },
+  // Uji dhe birra e madhe; Lista i ka kanaçet, jo shishet.
+  { words: ['shishe', 'shishja', 'bottle', 'bottles'], labels: ['bottle'], grams: 500 },
+  { words: ['pint', 'pints'], labels: ['pint'], grams: 568 },
   { words: ['filxhan', 'filxhane', 'filxhana', 'cup', 'cups', 'mug', 'mugs'], labels: ['cup'], grams: 200 },
   { words: ['fete', 'feta', 'slice', 'slices'], labels: ['slice'], grams: null },
   { words: ['grusht', 'grushte', 'grushta', 'dore', 'duar', 'handful', 'handfuls'], labels: ['handful'], grams: 30 },
@@ -135,6 +138,11 @@ const MINE = new Set(['im', 'ime', 'tim', 'time', 'mi', 'mia', 'my'])
 /** Fjala e tekstit është e njëjta me atë të emrit, me mbaresat e shqipes ("vezët", "bukën", "mollës"). */
 export function sameWord(said: string, name: string): boolean {
   if (said === name) return true
+  // "Sanduiç" dhe "sandviç" shkruhen të dyja.
+  if (said.startsWith('sanduic') || name.startsWith('sanduic')) {
+    const [one, other] = [said, name].map((word) => word.replace(/^sanduic/, 'sandvic'))
+    return sameWord(one, other)
+  }
   if (said.length < 3 || name.length < 3) return false
   // Shumësi anglisht me një "s" pas fjalës së plotë ("banana" / "bananas").
   if (`${said}s` === name || `${name}s` === said) return true
@@ -161,13 +169,14 @@ const WHEY = ['whey', 'whey protein', 'whey proteine', 'proteine whey', 'pluhur 
 /**
  * Si i thonë njerëzit ushqimet e përditshme kur Lista i ka me një emër tjetër ose me disa: fjalët → ID e Listës.
  * null: fjala është tepër e përgjithshme ("peshk"), ndaj nuk zgjidhet një ushqim me hamendje. Prova kontrollon që
- * çdo ID gjendet te të zakonshmet. `exact`: një ushqim i përdoruesit vlen vetëm me po këtë emër ("gjalpë" nuk është
- * "Gjalpë kikiriku").
+ * çdo ID gjendet te të zakonshmet. `own`: kur vlen një ushqim i përdoruesit në vend të ID-së. Pa të, me më së shumti një
+ * fjalë më tepër; `exact`, vetëm me po këtë emër ("gjalpë" nuk është "Gjalpë kikiriku"); `kind`, çdo ushqim i tij i këtij
+ * lloji ("djathë" është djathi i planit, sado i gjatë ta ketë emrin).
  */
-export const EVERYDAY: [phrases: string[], id: string | null, exact?: true][] = [
+export const EVERYDAY: [phrases: string[], id: string | null, own?: 'exact' | 'kind'][] = [
   [WHEY, WHEY_ID],
   [['sufllaqe', 'suflaqe', 'sufllaqja', 'suflaqja'], 'usda-fdc-2706962'],
-  [['pule', 'mish pule', 'gjoks pule', 'pule e pjekur', 'chicken', 'chicken breast'], 'usda-fdc-171477'],
+  [['pule', 'mish pule', 'gjoks pule', 'pule e pjekur', 'fileto pule', 'chicken', 'chicken breast', 'chicken fillet'], 'usda-fdc-171477'],
   [['mish i bluar', 'mish i grire', 'mish vici i bluar', 'mish vici i grire', 'mish gjedhi i bluar', 'ground beef', 'minced beef', 'mince'], 'usda-fdc-171793'],
   [['ton', 'ton i konservuar', 'tuna'], 'usda-fdc-334194'],
   [['makarona', 'makaronat', 'spageti', 'pasta', 'spaghetti'], 'usda-fdc-169737'],
@@ -182,10 +191,35 @@ export const EVERYDAY: [phrases: string[], id: string | null, exact?: true][] = 
   [['yoghurt', 'yogurt', 'natural yoghurt', 'plain yoghurt'], 'usda-fdc-2259793'],
   [['burger', 'hamburger'], 'usda-fdc-170693'],
   [['potato'], 'usda-fdc-170093'],
-  [['gjalpe', 'butter'], 'usda-fdc-173430', true],
-  [['kikirike', 'peanuts'], 'usda-fdc-2515376', true],
-  [['bajame', 'almonds'], 'usda-fdc-2346393', true],
-  [['peshk', 'fish', 'mish', 'meat', 'salce', 'sauce', 'lenge', 'supe', 'soup', 'gjelle', 'stew'], null],
+  [['tranguj', 'trangull', 'trangulli', 'cucumber'], 'usda-fdc-2346406'],
+  [['perime', 'perimet', 'perime te ziera', 'vegetables', 'mixed vegetables'], 'usda-fdc-170472'],
+  [['salad', 'green salad', 'side salad'], 'usda-fdc-2709822'],
+  [['tuna salad'], 'usda-fdc-175160'],
+  [['fries', 'french fries', 'chips'], 'usda-fdc-2709456'],
+  [['crisps'], 'usda-fdc-169677'],
+  [['steak', 'beef steak', 'sirloin steak'], 'usda-fdc-173050'],
+  [['shrimp', 'prawns', 'karkaleca', 'karkaleca deti'], 'usda-fdc-175180'],
+  [['scrambled eggs', 'veze te trazuara'], 'usda-fdc-172187'],
+  // Djathi i zakonshëm: i bardhë në shqip, çedar në anglisht. Kaçkavalli nuk është te Lista; gauda ka vlerat më të afërta.
+  [['djathe'], 'usda-fdc-173420', 'kind'],
+  [['cheese'], 'usda-fdc-328637', 'kind'],
+  [['kackavall', 'djathe kackavall'], 'usda-fdc-171241'],
+  [['salce kosi', 'krem kosi', 'sour cream'], 'usda-fdc-2346387'],
+  [['kos frutash', 'fruit yoghurt', 'fruit yogurt'], 'usda-fdc-2705426'],
+  [['ajran', 'dhalle', 'ayran'], 'livsmedelsverket-6959'],
+  [['buke e zeze', 'buke integrale', 'brown bread'], 'usda-fdc-335240'],
+  [['gjevrek', 'bagel'], 'usda-fdc-174899'],
+  [['kornfleks', 'kornfleiks', 'korn fleiks', 'corn flakes', 'cornflakes'], 'usda-fdc-2708453'],
+  [['nutella', 'krem lajthie', 'hazelnut spread'], 'usda-fdc-168000'],
+  [['rrush i thate', 'stafidhe', 'raisins'], 'usda-fdc-168165'],
+  [['birre', 'beer'], 'usda-fdc-168746'],
+  [['kapucino', 'cappuccino'], 'usda-fdc-2710472'],
+  [['kafe latte', 'latte'], 'usda-fdc-2710386'],
+  [['pije energjike', 'energjike', 'energy drink'], 'usda-fdc-2710756'],
+  [['gjalpe', 'butter'], 'usda-fdc-173430', 'exact'],
+  [['kikirike', 'peanuts'], 'usda-fdc-2515376', 'exact'],
+  [['bajame', 'almonds'], 'usda-fdc-2346393', 'exact'],
+  [['peshk', 'fish', 'mish', 'meat', 'salce', 'sauce', 'lenge', 'supe', 'soup', 'gjelle', 'stew', 'sandvic', 'sandwich'], null],
 ]
 
 interface Candidate {
@@ -207,7 +241,7 @@ interface Candidate {
 }
 
 const words = (phrase: string) => normalize(phrase).split(' ').filter((word) => word && !FILLER.has(word))
-const EVERYDAY_WORDS = EVERYDAY.flatMap(([phrases, id, exact]) => phrases.map((phrase) => ({ words: words(phrase), id, exact: exact === true })))
+const EVERYDAY_WORDS = EVERYDAY.flatMap(([phrases, id, own]) => phrases.map((phrase) => ({ words: words(phrase), id, own })))
 
 /** Emri i përditshëm që ka po këto fjalë, në çfarëdo radhe; undefined kur nuk është te lista. */
 const everyday = (said: readonly string[]) => EVERYDAY_WORDS.find((entry) => entry.words.length === said.length && said.every((word) => entry.words.some((own) => sameWord(word, own))))
@@ -262,8 +296,12 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
   // Emri i përditshëm para kërkimit, por pas ushqimit të përdoruesit me po këto fjalë.
   const usual = everyday(words)
   if (usual) {
-    const spare = usual.exact ? 0 : 1
-    const own = list.find((item) => item.known && item.head.length <= words.length + (item.known.whole ? 0 : spare) && words.every((word) => item.head.some((other) => sameWord(word, other))))
+    const ofKind = ({ head, name }: Candidate) => sameWord(words[0], head[0] ?? '') || (!WITH.test(name) && sameWord(words[0], head.at(-1) ?? ''))
+    const fits = (item: Candidate) => {
+      if (usual.own === 'kind' && !item.known?.whole) return ofKind(item)
+      return item.head.length <= words.length + (item.known?.whole || usual.own === 'exact' ? 0 : 1)
+    }
+    const own = list.find((item) => item.known && fits(item) && words.every((word) => item.head.some((other) => sameWord(word, other))))
     return own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === usual.id) ?? null
   }
   let best: { item: Candidate; outside: number; missing: number } | null = null
@@ -336,7 +374,13 @@ function plate(said: readonly string[], first: readonly string[], english: boole
       if (bread && left > 0) continue
       const joined = WITH.test(segment)
       const starts = first.every((word, at) => head[at] !== undefined && sameWord(word, head[at]))
-      const exact = left === 0 && head.length === said.length
+      // Radha tjetër vlen kur anët ndërrojnë vend të plota: "vezë të skuqura me bukë" nuk është "Bukë e skuqur me vezë".
+      const swapped = () => {
+        const [before, after] = segment.split(/\s(?:me|with)\s/i).map(ingredients)
+        const within = (words: readonly string[], part: readonly string[] = []) => words.every((word) => part.some((own) => sameWord(word, own)))
+        return within(first, after) && within(said.filter((word) => !first.includes(word)), before)
+      }
+      const exact = left === 0 && head.length === said.length && (!joined || starts || swapped())
       const fits = joined ? starts || exact : exact && (english ? sameWord(first[first.length - 1], head[head.length - 1]) : sameWord(first[0], head[0]))
       if (!fits) continue
       if (joined && !exact && /\swith\s/i.test(segment) && !englishHead(segment, first[first.length - 1])) continue

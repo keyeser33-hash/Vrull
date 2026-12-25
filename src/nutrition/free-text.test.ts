@@ -420,6 +420,57 @@ describe('si flet njeriu (V206)', () => {
     expect(EVERYDAY.flatMap(([, id]) => (id && !ids.has(id) ? [id] : []))).toEqual([])
   })
 
+  it.each([
+    ['tranguj', 'Kastravec'], ['1 trangull', 'Kastravec'], ['1 birrë', 'Birrë'], ['30 g kaçkavall', 'Djathë gauda'], ['nutella', 'Krem lajthie me çokollatë'],
+    ['30 g rrush i thatë', 'Stafidhe'], ['200 g fileto pule', 'Gjoks pule pa lëkurë, i pjekur'], ['100 g perime', 'Perime të përziera, të ngrira, të ziera'],
+    ['sanduiç me pulë', 'Sandviç me pulë'], ['1 sanduiç me proshutë', 'Sandviç me proshutë dhe djathë'], ['sanduiç me vezë', 'Sandviç me vezë, në bukë të bardhë'],
+    ['1 gjevrek', 'Bagel'], ['50 g salcë kosi', 'Krem kosi'], ['1 kos frutash', 'Kos me fruta'], ['1 gotë ajran', 'Dhallë (ajran)'], ['30 g kornfleiks', 'Kornfleks'],
+    ['50 g djathë', 'Djathë i bardhë (feta)'], ['1 fetë bukë e zezë', 'Bukë integrale'],
+  ])('fjala e përditshme "%s" është %s', (said, name) => {
+    const log = read(said, bare)
+    expect(log.notUnderstood).toEqual([])
+    expect(log.foods.map((row) => row.name)).toEqual([name])
+  })
+
+  it.each([
+    ['1 steak', 'usda-fdc-173050'], ['fries', 'usda-fdc-2709456'], ['chips', 'usda-fdc-2709456'], ['30 g crisps', 'usda-fdc-169677'], ['50 g cheese', 'usda-fdc-328637'], ['1 beer', 'usda-fdc-168746'],
+    ['chicken fillet', 'usda-fdc-171477'], ['tuna salad', 'usda-fdc-175160'], ['1 cappuccino', 'usda-fdc-2710472'], ['1 latte', 'usda-fdc-2710386'], ['scrambled eggs', 'usda-fdc-172187'], ['100 g shrimp', 'usda-fdc-175180'],
+    ['salad', 'usda-fdc-2709822'], ['ham sandwich', 'usda-fdc-2706965'], ['cornflakes', 'usda-fdc-2708453'],
+  ])('fjala e përditshme anglisht "%s"', (said, id) => {
+    const log = read(said, { ...bare, language: 'en' })
+    expect(log.notUnderstood).toEqual([])
+    expect(log.foods.map((row) => (row.food.kind === 'catalog' ? row.food.food.id : row.name))).toEqual([id])
+  })
+
+  it('djathi i përdoruesit mbetet i pari kur ka këtë emër', () => {
+    const cheese = (ref: string, name: string) => ({ ref, name, per100: MACROS, portion: { label: '1 fetë', grams: 21 } })
+    const pick = (text: string, name: string) => read(text, { ...bare, known: [cheese('d', name)] }).foods.map((row) => (row.food.kind === 'known' ? row.food.ref : row.name))
+    expect(pick('50 g djathë', 'Djathë i bardhë')).toEqual(['d'])
+    expect(pick('2 feta djathë', 'Djathë amerikan me pak yndyrë')).toEqual(['d'])
+    expect(pick('50 g cheese', 'American cheese')).toEqual(['d'])
+    // Një pjatë me djathë nuk është djathë.
+    expect(pick('50 g djathë', 'Byrek me djathë')).toEqual(['Djathë i bardhë (feta)'])
+  })
+
+  it('"sanduiç" pa thënë me çfarë nuk hamendësohet', () => {
+    expect(read('sanduiç', bare)).toMatchObject({ foods: [], notUnderstood: ['sanduiç'] })
+    expect(read('sanduiç me ton', bare).foods.map((row) => row.name)).toEqual(['Ton i konservuar në ujë'])
+    const known = [{ ref: 's', name: 'Sanduiç', per100: MACROS, portion: { label: '1 copë', grams: 180 } }]
+    expect(read('1 sandviç', { ...bare, known }).foods.map((row) => row.food)).toEqual([{ kind: 'known', ref: 's' }])
+  })
+
+  it('një shishe dhe një pint kanë një masë të zakonshme, si vlerësim', () => {
+    expect(read('1 shishe ujë', bare).water).toEqual([{ ml: 500, day: 0 }])
+    expect(read('1 shishe birrë', bare).foods).toEqual([expect.objectContaining({ name: 'Birrë', grams: 500, estimated: true })])
+    expect(read('1 pint of beer', { ...bare, language: 'en' }).foods).toEqual([expect.objectContaining({ grams: 568, estimated: true })])
+  })
+
+  it('vezët e skuqura me bukë nuk janë bukë e skuqur me vezë', () => {
+    expect(short('2 vezë të skuqura me bukë', bare).map((row) => row.split(' · ')[0])).toEqual(['Vezë e skuqur', expect.stringMatching(/^Bukë/)])
+    expect(short('bukë e skuqur me vezë', bare).map((row) => row.split(' · ')[0])).toEqual(['Bukë e skuqur me vezë (french toast)'])
+    expect(short('oriz me pulë', bare).map((row) => row.split(' · ')[0])).toEqual(['Pulë me oriz'])
+  })
+
   it('sufllaqe', () => {
     expect(short('1 suflaqe', bare)).toEqual(['Sufllaqe me gjiro · 200'])
     expect(short('2 sufllaqe', bare)).toEqual(['Sufllaqe me gjiro · 400'])
