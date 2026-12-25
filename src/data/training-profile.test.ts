@@ -1,5 +1,6 @@
 import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
+import { startTemplate } from './program-start'
 import { templateById } from '@/program/templates'
 import { setReminderToggle } from './reminders'
 import { createLocalStore } from './store'
@@ -70,5 +71,16 @@ describe('profili i stërvitjes', () => {
     // Edhe xhiroja e mbyllur e mban nivelin.
     await store.put('program_state', { id: state.id, completed_at: null, run: 2 })
     expect(templateById((await recommendationFor(store))!.id).level).not.toBe('beginner')
+  })
+
+  it('programi që sapo mbaroi nuk propozohet as pasi nis tjetrin', async () => {
+    const store = await setup()
+    await saveTrainingProfile(store, { level: 'intermediate', goal: 'mass', place: 'gym' })
+    await saveSex(store, 'male')
+    const [state] = await store.all('program_state')
+    await store.put('program_state', { id: state.id, completed_at: '2026-12-06T10:00:00Z' })
+    const next = (await recommendationFor(store))!.id
+    await startTemplate(store, next, { program: {}, block: {}, day: {} } as never)
+    expect((await recommendationFor(store))!.id).not.toBe('shortcut_to_size')
   })
 })

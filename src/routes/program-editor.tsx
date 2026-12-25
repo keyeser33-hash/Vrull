@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
+import { openBeforeSwitch } from '@/data/training'
 import {
   addBlock,
   addDay,
@@ -51,7 +52,7 @@ import { progressionIncrement } from '@/program/loads'
 import { slotRules } from '@/program/rules'
 import { isTemplateId } from '@/program/templates'
 import type { Equipment, ProgressionRule, Tracking } from '@/program/types'
-import { prescriptionValue, rirText, slotSummary, useTemplateNames } from './builder-format'
+import { prescriptionValue, rirText, secondsRange, slotSummary, useTemplateNames } from './builder-format'
 import {
   ConfirmSheet,
   EditorFooter,
@@ -66,8 +67,9 @@ import {
   TemplateSheet,
 } from './builder-parts'
 import { ProgramLibrary } from './program-library'
+import { stopsAt } from './programme-format'
 import { SwitchSheet } from './program-switch'
-import { HOLD_SECONDS } from '@/program/engine'
+import { fitPrescription, heldRange, HOLD_SECONDS } from '@/program/engine'
 import { DEFAULT_PRESCRIPTION, recipeForTracking } from './prescription-form'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { clock } from './training-format'
@@ -295,8 +297,14 @@ export function ProgramEditorPage() {
   // "Fillo programin" (V215): programi i tanishëm, ditët dhe ku vazhdon ky.
   const [picked, setPicked] = useState<number[] | null>(null)
   const switching = useLocalQuery(async () => {
-    const [programs, profile, saved, resume] = await Promise.all([programList(store), readProfile(store), savedDays(store, programId), resumePoint(store, programId)])
-    return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume }
+    const [programs, profile, saved, resume, leaving] = await Promise.all([
+      programList(store),
+      readProfile(store),
+      savedDays(store, programId),
+      resumePoint(store, programId),
+      openBeforeSwitch(store, programId),
+    ])
+    return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume, leaving }
   }, [programId])
   if (view === undefined) return <h1 className="sr-only">{t('builder.structure.title')}</h1>
   if (view === null) return <NotFound text={t('builder.notFound.programme')} back={t('builder.structure.back')} fallback={paths.programmes} />
@@ -483,7 +491,8 @@ export function ProgramEditorPage() {
           key={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
           step={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
           activeName={switching.active.name}
-          week={switching.active.pointer ? programWeekLabel(t, switching.active.pointer) : null}
+          week={stopsAt(t, switching.leaving, switching.active.pointer)}
+          open={switching.leaving}
           currentDays={switching.days}
           days={nextDays}
           programDays={view.days.length}
@@ -800,25 +809,31 @@ export function DayEditorPage() {
   const base = { blockId: null, week: null }
   const places = daySupersetPlaces(day.slots)
   const items: SlotItem[] = day.slots.map((slot, position) => {
+    const engineSlot = view.engine.slots.find((candidate) => candidate.id === slot.id)!
+    // Receta dhe sekondat sipas rregullit të motorit (V211): ajo që del te programi dhe te seanca.
     const at = (blockId: string | null) => {
       const rules = slotRules(view.engine, slot.id, blockId ? { blockId, week: null } : base)
-      const info = view.exercises[rules.exerciseId.value]
+      const exerciseId = rules.exerciseId.value
+      const info = view.exercises[exerciseId]
       const exercise = info?.name ?? ''
-      // Receta e ruajtur gabim për një ushtrim me kohë (V211) lexohet si sekonda, si te seanca; me sekonda diku, mbetet si është.
-      const timedSomewhere = view.engine.overrides.some((row) => row.slotId === slot.id && row.prescription?.type === 'timed')
-      const prescription = timedSomewhere ? rules.prescription.value : recipeForTracking(info?.tracking, rules.prescription.value)
-      return { exercise, rest: rules.restSeconds.value, text: slotSummary(t, fmt, { sets: rules.sets.value, restSeconds: rules.restSeconds.value, prescription }) }
+      const raw = rules.prescription.value
+      const shown = fitPrescription(view.engine, engineSlot, exerciseId, { run: 1, blockId: blockId ?? view.blocks[0].id, week: 1, dayId: day.id, completed: false }, raw ?? undefined)
+      const held = info?.tracking === 'timed' ? heldRange(view.engine, slot.id, exerciseId, { blockId, week: null }) : null
+      const summary = { sets: rules.sets.value, restSeconds: rules.restSeconds.value, prescription: shown }
+      const value = held ? secondsRange(fmt, held) : undefined
+      // Blloku del te shënimet kur e ndryshon vetë diçka, jo vetëm sepse javët e tij kanë sekonda të tjera.
+      const own = slotSummary(t, fmt, { ...summary, prescription: info?.tracking === 'timed' ? raw : shown })
+      return { exercise, shown, value, own, sets: rules.sets.value, rest: rules.restSeconds.value, text: slotSummary(t, fmt, { ...summary, value }) }
     }
     const program = at(null)
     // Blloqet që e ndryshojnë ushtrimin (bordi: "Te blloku Forca: 4 × 4–6 · RIR 1").
     const notes = view.blocks.flatMap((block) => {
-      const own = at(block.id)
-      if (own.text === program.text && own.exercise === program.exercise) return []
-      const rules = slotRules(view.engine, slot.id, { blockId: block.id, week: null })
-      const short = [`${fmt.number(rules.sets.value)} × ${prescriptionValue(t, fmt, rules.prescription.value)}`]
-      if (rules.prescription.value?.type === 'rir') short.push(rirText(t, fmt, rules.prescription.value.rir))
-      if (own.rest !== program.rest) short.push(t('builder.summary.rest', { time: clock(own.rest) }))
-      const summary = [own.exercise !== program.exercise ? own.exercise : null, short.join(' · ')].filter(Boolean).join(' · ')
+      const { sets, shown, value, own, rest, exercise } = at(block.id)
+      if (own === program.own && exercise === program.exercise) return []
+      const short = [`${fmt.number(sets)} × ${value ?? prescriptionValue(t, fmt, shown)}`]
+      if (shown?.type === 'rir') short.push(rirText(t, fmt, shown.rir))
+      if (rest !== program.rest) short.push(t('builder.summary.rest', { time: clock(rest) }))
+      const summary = [exercise !== program.exercise ? exercise : null, short.join(' · ')].filter(Boolean).join(' · ')
       return [t('builder.day.inBlock', { block: programBlockName(t, block.name), summary })]
     })
     const place = places.get(slot.id)

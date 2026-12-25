@@ -49,7 +49,11 @@ export function LibraryPage() {
   }
   const items = useMemo(() => (catalog ? filterCatalog(catalog.items, { query, area, equipment }) : []), [catalog, query, area, equipment])
   const filters = [area ? t(`programme.area.${area}`) : null, equipment ? equipmentName(t, equipment) : null]
-  const title = filters.some(Boolean) ? t('programme.listFiltered', { filters: dotted(filters) }) : t('programme.listAll')
+  // Me kërkim renditja është sipas përputhjes (V216), jo A–Z.
+  const searching = query.trim() !== ''
+  const title = filters.some(Boolean)
+    ? t(searching ? 'programme.listFoundFiltered' : 'programme.listFiltered', { filters: dotted(filters) })
+    : t(searching ? 'programme.listFound' : 'programme.listAll')
 
   return (
     <div className="flex flex-col gap-3">

@@ -8,7 +8,7 @@ import {
   normalName,
   takenNames,
 } from '@/program/exercise-catalog'
-import { type LibraryExercise, loadLibrary } from '@/program/library'
+import { type LibraryExercise, libraryTracking, loadLibrary } from '@/program/library'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import type { Equipment, Tracking } from '@/program/types'
 import { settingsRow } from './settings-row'
@@ -99,7 +99,7 @@ export async function exerciseDetail(store: LocalStore, key: string): Promise<Ex
     null
   if (!item) return null
   const row = item.exerciseId ? await store.get('exercises', item.exerciseId) : undefined
-  const tracking = (row?.tracking as Tracking | undefined) ?? (item.equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps')
+  const tracking = (row?.tracking as Tracking | undefined) ?? libraryTracking({ id: item.libraryId ?? undefined, equipment: item.equipment })
   let programSets: ExerciseDetail['programSets'] = null
   if (item.exerciseId) {
     const program = await activeProgram(store)

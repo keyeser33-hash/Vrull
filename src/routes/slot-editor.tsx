@@ -8,20 +8,22 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
+import { sameValue } from '@/data/field-merge'
 import { daySupersetPlaces, editSlot, linkSlotToPrevious, programEditor, type ProgramEditorView, removeSlot, type RuleFields, setRule, setSlotExercise, unlinkSlot } from '@/data/program-editor'
 import { muscleName, programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { useExercisePhoto } from '@/lib/exercise-photo'
 import { groupsOf } from '@/program/exercise-catalog'
+import { fitPrescription, heldRange } from '@/program/engine'
 import { resolveRow, type RuleField, sameScope, type Scope } from '@/program/rules'
-import type { Prescription, ProgressionRule, Technique } from '@/program/types'
-import { levelName, levelTitle, prescriptionLabel, prescriptionValue, rirText, saveLabel } from './builder-format'
+import type { Pointer, Prescription, ProgressionRule, Technique } from '@/program/types'
+import { levelName, levelTitle, prescriptionLabel, prescriptionValue, rirText, saveLabel, secondsRange } from './builder-format'
 import { BackHeader } from '@/components/layout/page'
 import { ChoiceChip, ConfirmSheet, EditorFooter, MoreButton, NotFound, Segmented, SelectButton, SheetAction, StepButton } from './builder-parts'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { PrescriptionSheet } from './prescription-sheet'
-import { DEFAULT_PRESCRIPTION, recipeForTracking } from './prescription-form'
+import { DEFAULT_PRESCRIPTION } from './prescription-form'
 import { setsText, techniqueName } from './programme-format'
 import { clock } from './training-format'
 
@@ -324,8 +326,24 @@ function RecipeForm({
   const [rest, setRest] = useState(rules.restSeconds.value)
   const [prescription, setPrescription] = useState<Prescription | null | undefined>(rules.prescription.value)
   const [technique, setTechnique] = useState<Technique['type']>(rules.technique.value?.type ?? 'none')
-  // Një ushtrim me kohë tregon sekondat edhe kur receta u ruajt me përsëritje (V211), si seanca.
-  const shownPrescription = timed ? recipeForTracking('timed', prescription) : prescription
+  // Receta sipas ushtrimit që del në këtë nivel (V211), me rregullin e motorit: ajo që shohin programi dhe seanca.
+  const engineSlot = view.engine.slots.find((candidate) => candidate.id === slotId)!
+  const pointer: Pointer = {
+    run: 1,
+    blockId: scope.blockId ?? (view.blocks.find((entry) => entry.weeks >= (scope.week ?? 1)) ?? view.blocks[0]).id,
+    week: scope.week ?? 1,
+    dayId,
+    completed: false,
+  }
+  const fit = (value: Prescription | null | undefined) => fitPrescription(view.engine, engineSlot, rules.exerciseId.value, pointer, value ?? undefined)
+  const shownPrescription = fit(prescription)
+  const held = (at: Scope) => (timed ? heldRange(view.engine, slotId, rules.exerciseId.value, at) : null)
+  // Sekondat ndryshojnë sipas javës: sa kohë receta s'u prek, tregohet intervali që del vërtet.
+  const range = sameValue(prescription ?? null, rules.prescription.value ?? null) ? held(scope) : null
+  const valueText = range ? secondsRange(fmt, range) : prescriptionValue(t, fmt, shownPrescription)
+  /** Sekondat e ruajtura të rreshtit mbeten kur ndryshojnë përsëritjet ose RIR-i. */
+  const keepHeld = (next: Prescription): Prescription =>
+    next.type === 'rir' && shownPrescription?.type === 'rir' && shownPrescription.holdSeconds ? { ...next, holdSeconds: shownPrescription.holdSeconds } : next
   // Rregulli i progresit: "Si programi" = pa rregull në këtë nivel; "Rregull më vete" = rregulli këtu.
   const ownRule = sameScope(rules.progression.from, scope) ? (rules.progression.value ?? null) : null
   const inherited = inheritedRule(view, slotId, scope)
@@ -375,9 +393,11 @@ function RecipeForm({
   }
 
   const rirOf = (value: Prescription | null | undefined) => (value?.type === 'rir' ? value.rir : null)
-  const rir = rirOf(prescription)
-  const showRir = !timed && (!prescription || prescription.type === 'rir')
-  const repsSource = source('prescription', program.prescription.value ? prescriptionValue(t, fmt, program.prescription.value) : null)
+  const rir = rirOf(shownPrescription)
+  const showRir = !timed && (!shownPrescription || shownPrescription.type === 'rir')
+  const programRange = held({ blockId: null, week: null })
+  const programText = programRange ? secondsRange(fmt, programRange) : program.prescription.value ? prescriptionValue(t, fmt, fit(program.prescription.value)) : null
+  const repsSource = source('prescription', programText)
   const rirSource = source('prescription', rirOf(program.prescription.value) ? fmt.number(rirOf(program.prescription.value)!.min) : null)
   const techniqueLabel = (type: Technique['type']) => (type === 'to_failure' ? techniqueName(t, { type }) : t(`builder.slot.technique.${type}`))
   const techniqueSource = source('technique', techniqueLabel(program.technique.value?.type ?? 'none'))
@@ -396,11 +416,11 @@ function RecipeForm({
         <Row label={prescriptionLabel(t, shownPrescription)} source={repsSource}>
           <button
             type="button"
-            aria-label={t('builder.slot.repsValue', { label: prescriptionLabel(t, shownPrescription), value: prescriptionValue(t, fmt, shownPrescription) })}
+            aria-label={t('builder.slot.repsValue', { label: prescriptionLabel(t, shownPrescription), value: valueText })}
             onClick={onRecipe}
             className="flex h-touch max-w-[190px] min-w-0 items-center gap-1.5 rounded-sm border border-subtle bg-surface-2 pr-2.5 pl-3.5 font-display text-[28px] leading-none font-extrabold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
-            <span className="truncate">{prescriptionValue(t, fmt, shownPrescription)}</span>
+            <span className="truncate">{valueText}</span>
             <Icon name="chevron-poshte" size={16} className="shrink-0 text-muted-foreground" />
           </button>
         </Row>
@@ -426,8 +446,8 @@ function RecipeForm({
                     selected={selected}
                     label={value === 4 ? t('ui.rir.orMore', { value: 4 }) : String(value)}
                     onClick={() => {
-                      const reps = prescription?.type === 'rir' ? prescription.reps : (DEFAULT_PRESCRIPTION as Extract<Prescription, { type: 'rir' }>).reps
-                      setPrescription({ type: 'rir', reps, rir: value === 4 ? { min: 4, max: 5 } : { min: value, max: value } })
+                      const reps = shownPrescription?.type === 'rir' ? shownPrescription.reps : (DEFAULT_PRESCRIPTION as Extract<Prescription, { type: 'rir' }>).reps
+                      setPrescription(keepHeld({ type: 'rir', reps, rir: value === 4 ? { min: 4, max: 5 } : { min: value, max: value } }))
                     }}
                     className="min-w-0 px-0 text-xl"
                   >
@@ -456,7 +476,7 @@ function RecipeForm({
             </span>
             {techniqueSource ? <SourceText source={techniqueSource} /> : null}
           </div>
-          {timed || prescription?.type === 'timed' ? (
+          {timed || shownPrescription?.type === 'timed' ? (
             <span className="type-caption text-muted-foreground">{t('builder.slot.techniqueTimed')}</span>
           ) : (
             <>
@@ -523,10 +543,12 @@ function RecipeForm({
       {recipeOpen ? (
         <PrescriptionSheet
           levelText={levelName(t, scope, blockNames)}
-          initial={prescription}
+          initial={shownPrescription}
           timed={timed}
           onApply={(next) => {
-            setPrescription(next.type === 'rir' && prescription?.type === 'rir' ? { ...next, rir: prescription.rir } : next)
+            const applied = keepHeld(next.type === 'rir' && shownPrescription?.type === 'rir' ? { ...next, rir: shownPrescription.rir } : next)
+            // "Vendos" pa ndryshim nuk e mbishkruan recetën e ruajtur me atë që u tregua.
+            if (!sameValue(applied, shownPrescription ?? null)) setPrescription(applied)
             onCloseRecipe()
           }}
           onClose={onCloseRecipe}
@@ -554,7 +576,20 @@ function UnsavedGuard({
   onSave: (changes: RuleFields) => Promise<void>
 }) {
   const { t } = useI18n()
-  const blocker = useBlocker(useCallback(({ currentLocation, nextLocation }) => !leaving.current && draft.current !== null && currentLocation.pathname !== nextLocation.pathname, [draft, leaving]))
+  // Edhe niveli (Gjithë programi / Ky bllok / Një javë) e rimonton formën, pra drafti humbet si te dalja.
+  const blocker = useBlocker(
+    useCallback(
+      ({ currentLocation, nextLocation }) => {
+        const level = (search: string) => {
+          const query = new URLSearchParams(search)
+          return `${query.get('blloku')}/${query.get('java')}`
+        }
+        return !leaving.current && draft.current !== null && (currentLocation.pathname !== nextLocation.pathname || level(currentLocation.search) !== level(nextLocation.search))
+      },
+      [draft, leaving],
+    ),
+  )
+  const { pathname: here } = useLocation()
   const [busy, setBusy] = useState(false)
   const asked = useRef<{ blocker: typeof blocker; at: number } | null>(null)
   useEffect(() => {
@@ -573,8 +608,10 @@ function UnsavedGuard({
     if (blocker.state !== 'blocked') return
     setBusy(true)
     try {
+      const leavesPage = blocker.location.pathname !== here
       if (changes) await onSave(changes)
-      onLeave()
+      // Te ndërrimi i nivelit faqja mbetet: rojes i duhet të pyesë edhe herën tjetër.
+      if (leavesPage) onLeave()
       blocker.proceed()
     } finally {
       setBusy(false)

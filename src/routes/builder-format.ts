@@ -44,6 +44,11 @@ export function prescriptionValue(t: T, fmt: Fmt, prescription: Prescription | n
   }
 }
 
+/** "45 s", ose "60–105 s" kur javët kanë sekonda të ndryshme. */
+export function secondsRange(fmt: Fmt, { min, max }: { min: number; max: number }): string {
+  return min === max ? fmt.unit(min, 's') : `${fmt.number(min)}–${fmt.unit(max, 's')}`
+}
+
 /** Emri i rreshtit të recetës: "Përsëritjet" për intervalin, përndryshe lloji ("Koha"). */
 export function prescriptionLabel(t: T, prescription: Prescription | null | undefined): string {
   if (!prescription || prescription.type === 'rir') return t('builder.slot.reps')
@@ -57,9 +62,12 @@ export function rirText(t: T, fmt: Fmt, rir: { min: number; max: number }): stri
 }
 
 /** Rreshti i një ushtrimi te dita (bordi "Dita"): "4 × 6–8 · RIR 2 · pushim 2:30". */
-export function slotSummary(t: T, fmt: Fmt, slot: { sets: number; restSeconds: number; prescription: Prescription | null | undefined }): string {
-  const { sets, restSeconds, prescription } = slot
-  const parts = [prescription ? `${fmt.number(sets)} × ${prescriptionValue(t, fmt, prescription)}` : t('builder.count.sets', { count: sets })]
+export function slotSummary(t: T, fmt: Fmt, slot: { sets: number; restSeconds: number; prescription: Prescription | null | undefined; value?: string }): string {
+  const { sets, restSeconds } = slot
+  // `value` (sekondat që dalin vërtet) zë vendin e vlerës së recetës.
+  const prescription = slot.value === undefined ? slot.prescription : null
+  const value = slot.value ?? (prescription ? prescriptionValue(t, fmt, prescription) : null)
+  const parts = [value !== null ? `${fmt.number(sets)} × ${value}` : t('builder.count.sets', { count: sets })]
   if (prescription?.type === 'rir') parts.push(rirText(t, fmt, prescription.rir))
   if (prescription?.type === 'rpe') parts.push(t('builder.summary.rpe', { rpe: prescription.rpe }))
   parts.push(t('builder.summary.rest', { time: clock(restSeconds) }))

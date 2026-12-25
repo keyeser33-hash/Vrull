@@ -48,7 +48,7 @@ import { addFormVideo, type FormVideoRef, formVideoData, type NewFormVideo, remo
 import { ensureSupplements } from './supplements'
 import { usdaFromJson } from '@/nutrition/usda'
 import type { ExternalFood } from '@/nutrition/off'
-import { upgradeShortcutToSize } from './training'
+import { upgradeHeldExercises, upgradeShortcutToSize } from './training'
 import { type CachedCheck, createUpdater, type UpdateState } from '@/update/updater'
 import { watchUpdates } from '@/update/watch'
 import { createGithubReleases } from '@/update/github-releases'
@@ -768,6 +768,7 @@ export function useDataUpgrades(ready: boolean) {
   useEffect(() => {
     if (!ready || !userId) return
     void upgradeShortcutToSize(store).catch(() => {})
+    void upgradeHeldExercises(store).catch(() => {})
     void ensureSupplements(store).catch(() => {})
     // Porcionet e reja (V174) te ushqimet e Listës që përdoruesi i ka përdorur më parë: një herë pas përditësimit.
     void upgradeCatalogPortions(store, async (ids) => (await import('@/catalog/state')).catalogFoods(db, catalogFiles, ids), language.get()).catch(() => {})

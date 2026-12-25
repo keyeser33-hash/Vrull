@@ -2,7 +2,7 @@ import { localDate, localDay, shiftDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
-import { type LibraryExercise, loadLibrary, muscleKeys } from '@/program/library'
+import { type LibraryExercise, libraryTracking, loadLibrary, muscleKeys } from '@/program/library'
 import { type Scope, slotRules, type SlotRules } from '@/program/rules'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supersets'
@@ -11,7 +11,7 @@ import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, Sessio
 import { forgetDays } from './program-days'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
-import { exerciseFromLibrary, type ExerciseRecord, programModel } from './training'
+import { exerciseFromLibrary, type ExerciseRecord, holdByTime, programModel } from './training'
 
 // Editori i programeve (SPEC §4, TH-11): krijo, kopjo dhe ndrysho programe, blloqe, ditë,
 // slote dhe rregullat e tyre sipas bllokut dhe javës. Çdo veprim shkruan përmes store-it; motori
@@ -441,15 +441,23 @@ export async function editSlot(store: LocalStore, slotId: string, scope: RuleSco
   if (Object.keys(rest).length > 0) await setRule(store, slotId, scope, rest)
 }
 
-/** Kur një ushtrim me përsëritje zë vendin e një me kohë për gjithë programin, sekondat e slotit bëhen 8–12 (V211). */
+/**
+ * Kur një ushtrim me përsëritje zë vendin e një me kohë për gjithë programin (V211). Kur sloti ka ende javë me ushtrim
+ * me kohë, recetat nuk preken: motori (`fitPrescription`) u jep përsëritje javëve të ushtrimit të ri. Përndryshe
+ * rreshtat me kohë bëhen 8–12 dhe mbajnë sekondat, që të kthehen kur ushtrimi me kohë kthehet.
+ */
 async function dropSeconds(store: LocalStore, slotId: string, exerciseId: string) {
   const slot = await store.get('program_slots', slotId)
   if (!slot || slot.exercise_id === exerciseId) return
   const [before, after] = await Promise.all([store.get('exercises', String(slot.exercise_id)), store.get('exercises', exerciseId)])
   if (before?.tracking !== 'timed' || !after || after.tracking === 'timed') return
-  for (const rule of await store.where('slot_prescriptions', 'slot_id', slotId)) {
-    if ((rule.prescription as Prescription | null | undefined)?.type !== 'timed') continue
-    await store.put('slot_prescriptions', { id: rule.id, prescription: { type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 } } })
+  const rules = await store.where('slot_prescriptions', 'slot_id', slotId)
+  const others = rules.filter((rule) => rule.exercise_id && (rule.block_id || rule.week))
+  for (const rule of others) if ((await store.get('exercises', String(rule.exercise_id)))?.tracking === 'timed') return
+  for (const rule of rules) {
+    const held = rule.prescription as Prescription | null | undefined
+    if (held?.type !== 'timed') continue
+    await store.put('slot_prescriptions', { id: rule.id, prescription: { type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 }, holdSeconds: held.seconds } })
   }
 }
 
@@ -492,7 +500,7 @@ async function templateExerciseValues(template: ProgramTemplate): Promise<(id: s
       library_id: entry.id,
       name: entry.name,
       equipment: entry.equipment,
-      tracking: source.tracking[id] ?? (entry.equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps'),
+      tracking: source.tracking[id] ?? libraryTracking(entry),
       primary_muscles: primary,
       secondary_muscles: muscleKeys(entry.secondary).filter((key) => !primary.includes(key)),
     }
@@ -517,6 +525,8 @@ async function templateExercises(store: LocalStore, template: ProgramTemplate): 
     const values = valuesOf(id)
     // Shortcut to Size i gjen ushtrimet sipas emrit (si ensureShortcutToSize); biblioteka sipas ID-së, pastaj emrit.
     const existing = (template.source.kind === 'library' ? byLibrary.get(id) : undefined) ?? byName.get(values.name.toLowerCase())
+    const row = existing ? rows.find((candidate) => candidate.id === existing) : undefined
+    if (row && values.tracking === 'timed') await holdByTime(store, row)
     const rowId = existing ?? (await store.put('exercises', values)).id
     byName.set(values.name.toLowerCase(), rowId)
     if (values.library_id) byLibrary.set(values.library_id, rowId)

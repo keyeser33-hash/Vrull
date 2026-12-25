@@ -4,10 +4,11 @@ import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { store, useLocalQuery } from '@/data/app-data'
+import { openBeforeSwitch } from '@/data/training'
 import { createFromTemplate, programList } from '@/data/program-editor'
 import { daysForTemplate, startTemplate } from '@/data/program-start'
 import { readProfile } from '@/data/profile'
-import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
+import { muscleName, programBlockName, programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { MUSCLE_GROUPS } from '@/program/muscles'
@@ -17,6 +18,7 @@ import { isTemplateId, type ProgramTemplate, templateById, templateSummary } fro
 import { repsRange, useTemplateNames } from './builder-format'
 import { NotFound } from './builder-parts'
 import { useSheet } from './editor-nav'
+import { stopsAt } from './programme-format'
 import { SwitchSheet } from './program-switch'
 
 // Faqja e programit (V103, bordi "Faqja e programit"): për kë është, si ecën, java tipike, setet në javë,
@@ -43,7 +45,7 @@ function Detail({ template }: { template: ProgramTemplate }) {
   useEffect(() => {
     void loadLibrary().then(setLibrary)
   }, [])
-  const info = useLocalQuery(async () => ({ programs: await programList(store), days: (await readProfile(store)).trainingDays }), [])
+  const info = useLocalQuery(async () => ({ programs: await programList(store), days: (await readProfile(store)).trainingDays, leaving: await openBeforeSwitch(store, null) }), [])
 
   const { id } = template
   const { weeks, days } = templateSummary(template)
@@ -199,7 +201,8 @@ function Detail({ template }: { template: ProgramTemplate }) {
           key={sheet}
           step={sheet}
           activeName={active.name}
-          week={active.pointer ? programWeekLabel(t, active.pointer) : null}
+          week={stopsAt(t, info?.leaving ?? null, active.pointer)}
+          open={info?.leaving ?? null}
           currentDays={currentDays}
           days={nextDays}
           programDays={days}

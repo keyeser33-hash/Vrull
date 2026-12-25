@@ -25,7 +25,11 @@ export type Prescription =
       deloadPercent: number
     }
   | { type: 'rpe'; reps: RepRange; rpe: number }
-  | { type: 'rir'; reps: RepRange; rir: { min: number; max: number } }
+  /**
+   * `holdSeconds`: sekondat që kishte rreshti para se një ushtrim me përsëritje të zinte vendin e atij me kohë (V211),
+   * që të kthehen kur ushtrimi kthehet. Nuk shihet askund tjetër; recetën e re të përdoruesit e zëvendëson.
+   */
+  | { type: 'rir'; reps: RepRange; rir: { min: number; max: number }; holdSeconds?: number }
 
 export type Technique =
   | { type: 'none' }

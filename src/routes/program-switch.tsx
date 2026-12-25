@@ -23,6 +23,8 @@ export interface SwitchSheetProps {
   programDays: number
   /** "Faza 2 · Java 2" kur programi që nis ishte nisur; null = nisje si e re. */
   resume: string | null
+  /** Seanca e hapur që mbyll ndërrimi, me numrin e seteve; null pa të. */
+  open: { sets: number } | null
   busy: boolean
   onDays: (days: number[]) => void
   onEditDays: () => void
@@ -91,13 +93,19 @@ export function SwitchSheet(props: SwitchSheetProps) {
         <Item icon="zgjedhur">{t('programs.switch.keep.sessions')}</Item>
         <Item icon="zgjedhur">{t('programs.switch.keep.e1rm')}</Item>
         <Item icon="zgjedhur">{t('programs.switch.keep.rest')}</Item>
+        {!changed && days.length > 0 ? <Item icon="zgjedhur">{t('programs.switch.keep.days', { days: dayNames })}</Item> : null}
       </ul>
-      {changed ? (
+      {changed || props.open ? (
         <>
           <h3 className="type-label text-muted-foreground">{t('programs.switch.change')}</h3>
           <ul className="flex flex-col gap-2">
-            <Item icon="dergo">{t('programs.switch.change.days', { count: days.length, days: dayNames })}</Item>
-            <Item icon="dergo">{t('programs.switch.change.reminders')}</Item>
+            {props.open ? <Item icon="dergo">{props.open.sets > 0 ? t('programs.switch.open', { count: props.open.sets }) : t('programs.switch.openEmpty')}</Item> : null}
+            {changed ? (
+              <>
+                <Item icon="dergo">{t('programs.switch.change.days', { count: days.length, days: dayNames })}</Item>
+                <Item icon="dergo">{t('programs.switch.change.reminders')}</Item>
+              </>
+            ) : null}
           </ul>
         </>
       ) : null}
