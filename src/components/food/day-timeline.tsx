@@ -308,6 +308,8 @@ interface DayWorkout {
   missable: boolean
   /** Seanca e asaj date (e mbyllur e fundit, ose e hapura); null kur s'ka. */
   session: { id: string; done: boolean; dayNumber: number | null; dayName: string | null } | null
+  /** Stërvitja e kapërcyer atë ditë (V210): numri i saj; null kur s'ka. */
+  skipped: number | null
   /** Stërvitja e radhës së programit; vlen vetëm për sot pa seancë. */
   next: (Parameters<typeof programWeekLabel>[1] & { dayNumber: number }) | null
 }
@@ -329,8 +331,11 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
     .at(-1)
   const row = done ?? sessions.find((entry) => entry.status === 'in_progress')
   if (!trainingDay && !done) return null
-  const days = row?.program_id ? [...(await store.where('program_days', 'program_id', String(row.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
-  const index = days.findIndex((entry) => entry.id === row?.day_id)
+  // E kapërcyer atë ditë (V210): Sot s'ofron tjetrën për të njëjtën mbrëmje, ndaj as ky rresht.
+  const skipped = row ? undefined : sessions.filter((entry) => entry.status === 'skipped').sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at))).at(-1)
+  const of = row ?? skipped
+  const days = of?.program_id ? [...(await store.where('program_days', 'program_id', String(of.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
+  const index = days.findIndex((entry) => entry.id === of?.day_id)
   const at = row?.started_at ? new Date(String(row.started_at)) : null
   const ended = done?.ended_at ? new Date(String(done.ended_at)) : null
   // Nisja e barabartë me mbylljen: e shënuar pas palestrës ("E bëra, po e shënoj").
@@ -347,7 +352,7 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
   const started = real && (!noted || minutesInFoodDay(at, date) < planMinutes) ? at : null
   const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : planTime
   const minutes = started ? minutesInFoodDay(started, date) : planMinutes
-  const snapshot = row ? null : await trainingSnapshot(store)
+  const snapshot = of ? null : await trainingSnapshot(store)
   const open = !!snapshot && !snapshot.completed
   return {
     time,
@@ -355,6 +360,7 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
     // `date` e ka mbaruar apo jo e vendos rreshti; këtu pyetet si e shihte dita pas saj.
     missable: open && isMissed(await readMissedInput(store), date, shiftDate(date, 1)) && (await readDailyChoice(store, date))?.choice !== 'tomorrow',
     session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null } : null,
+    skipped: skipped ? index + 1 : null,
     next: open ? snapshot.plan : null,
   }
 }
@@ -362,15 +368,23 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
 function WorkoutRow({ day, now, workout }: { day: NutritionDay; now: Date; workout: DayWorkout }) {
   const i18n = useI18n()
   const { t } = i18n
-  const { time, minutes, session } = workout
+  const { time, minutes, session, skipped } = workout
   const nowMinutes = minutesInFoodDay(now, day.date)
   // Një ditë e humbur (V38) e mbaruar: stërvitja nuk u bë. Një ditë që vjen nuk e merr stërvitjen e radhës.
   const missed = workout.missable && !day.isToday && nowMinutes >= 1440
-  const plan = !session && day.isToday ? workout.next : null
+  const plan = !session && skipped === null && day.isToday ? workout.next : null
   const number = session ? session.dayNumber : (plan?.dayNumber ?? null)
-  const title = missed ? t('foodday.workout.missed') : number === null ? t('foodday.workout') : t('today.workoutTitle', { day: number })
+  const title = skipped
+    ? t('today.skippedTitle', { day: skipped })
+    : missed
+      ? t('foodday.workout.missed')
+      : number === null
+        ? t('foodday.workout')
+        : t('today.workoutTitle', { day: number })
   const detail = (
-    session
+    skipped !== null
+      ? []
+      : session
       ? [programDayName(t, session.dayName), t(session.done ? 'foodday.workout.done' : 'foodday.workout.open')]
       : [plan ? programWeekLabel(t, plan) : null, day.isToday && minutes > nowMinutes ? relativeTime(i18n, minutes, nowMinutes) : null]
   )

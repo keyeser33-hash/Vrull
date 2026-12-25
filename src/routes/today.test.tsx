@@ -604,7 +604,7 @@ describe('Sot', () => {
     await user.click(await screen.findByRole('button', { name: 'Kapërce këtë stërvitje' }))
     const dialog = screen.getByRole('dialog', { name: 'Kapërce këtë stërvitje' })
     expect(within(dialog).getByRole('button', { name: 'Shtyje për nesër' })).toHaveAccessibleDescription('Mbetet stërvitja e radhës. E bën nesër, e martë, 10 nëntor, dhe sot bëhet ditë pushimi.')
-    expect(within(dialog).getByRole('button', { name: 'Kapërce' })).toHaveAccessibleDescription('Kalon te stërvitja tjetër. Këtë e kthen me "Ktheje", sot nga ky ekran ose më vonë nga Programi.')
+    expect(within(dialog).getByRole('button', { name: 'Kapërce' })).toHaveAccessibleDescription('Kalon te stërvitja tjetër. Këtë e kthen sot me "Ktheje" nga ky ekran, ose më vonë me "Ktheje te radha" nga Programi.')
     await user.click(within(dialog).getByRole('button', { name: 'Anulo' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const { todayView } = await import('@/data/today')
@@ -688,6 +688,42 @@ describe('Sot', () => {
     await waitFor(async () => expect((await stateOf()).completed_at).toBeNull())
     const restarted = await stateOf()
     expect((await store.get('program_blocks', String(restarted.block_id)))?.position).toBe(0)
+  })
+
+  it('"Ktheje" kur një seancë tjetër e hapur ka sete: butoni i ndalur me arsyen; anglisht', async () => {
+    const store = await onboarded()
+    const { skipWorkout } = await import('@/data/training')
+    await skipWorkout(store)
+    const [skipped] = await store.all('workout_sessions')
+    const other = await store.put('workout_sessions', { program_id: skipped.program_id, run: 1, block_id: skipped.block_id, week: 3, day_id: skipped.day_id, date: skipped.date, status: 'in_progress', started_at: data.clock.toISOString() })
+    const [exercise] = await store.all('exercises')
+    await store.put('set_logs', { session_id: other.id, exercise_id: exercise.id, set_number: 1, weight_kg: 50, reps: 10, logged_at: data.clock.toISOString() })
+    // Seanca e hapur nuk është ajo e treguesit: Sot mban kartën e kapërcimit.
+    await renderToday()
+    const card = await screen.findByRole('region', { name: 'Stërvitja 1 u kapërcye' })
+    expect(await within(card).findByText('Ke një seancë të hapur me sete. Mbylle atë, pastaj ktheje këtë.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Ktheje' })).toBeDisabled()
+    act(() => language.set('en'))
+    expect(within(card).getByText('You have an open session with sets. Finish it, then bring this one back.')).toBeInTheDocument()
+    act(() => language.set('sq'))
+  })
+
+  it('"Mirë se u ktheve" pas një rinisjeje: pa "Programi të pret aty ku e le"; anglisht', async () => {
+    const store = await onboarded()
+    const { restartProgram, finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    data.clock = at(1, 11, 17)
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    await finishWorkout(store, sessionId)
+    data.clock = at(20, 11, 10)
+    await restartProgram(store, (await trainingSnapshot(store))!.blocks[1].id)
+    await renderToday()
+    expect(await screen.findByText('19 ditë pa stërvitje. Ndodh. Fillo me qetësi.')).toBeInTheDocument()
+    expect(screen.queryByText(/Programi të pret/)).not.toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('19 days without training. It happens. Ease back in.')).toBeInTheDocument()
+    act(() => language.set('sq'))
   })
 
   it('pa program aktiv: hap programet', async () => {

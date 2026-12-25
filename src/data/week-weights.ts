@@ -15,7 +15,7 @@ import {
   weekWeights,
 } from '@/progress/week-weights'
 import type { LocalStore } from './store'
-import { activeProgram, openSession, trainingHistory } from './training'
+import { activeProgram, openSession, trainingHistory, closedWorkouts } from './training'
 import { naturalId } from './natural-id'
 import { lightenWeights } from '@/readiness/lighter-session'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
@@ -47,15 +47,15 @@ export async function weekWeightsView(store: LocalStore, week?: WeekRef): Promis
 async function readWeek(store: LocalStore, week?: WeekRef) {
   const loaded = await activeProgram(store)
   if (!loaded) return null
-  const target = week ?? weekToReview(loaded.engine, loaded.pointer)
+  const sessions = await store.where('workout_sessions', 'program_id', loaded.row.id)
+  const target = week ?? weekToReview(loaded.engine, loaded.pointer, closedWorkouts(sessions, loaded.pointer.run))
   const block = loaded.engine.blocks.find((candidate) => candidate.id === target?.blockId)
   if (!target || !block) return null
   const run = loaded.pointer.run
-  const [history, saved, open, sessions] = await Promise.all([
+  const [history, saved, open] = await Promise.all([
     trainingHistory(store),
     decisionRows(store, loaded.row.id, run, target),
     openSession(store, loaded.row.id, loaded.pointer),
-    store.where('workout_sessions', 'program_id', loaded.row.id),
   ])
   // Seanca më e lehtë (V50) nuk është dështim: pesha e saj e ulur dhe setet më pak nuk e ulin propozimin e
   // peshës së radhës, ndaj setet e saj nuk hyjnë te propozimet (rekordet dhe e1RM-ja e historikut mbeten).

@@ -1,5 +1,6 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { waterTargetMl } from '@/nutrition/water'
+import { closesDay } from '@/program/week-plan'
 import { ignoredStreaks, MUTE_AFTER_DAYS, type ReminderLogEntry } from '@/reminders/ignored'
 import type { MutableKind, ReminderInput, ReminderToggles, SmartInput, WaterMode } from '@/reminders/plan'
 import type { DayType } from '@/nutrition/targets'
@@ -9,6 +10,7 @@ import { type NutritionDay, planDay, targetsWeight } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule } from './schedule-settings'
 import type { LocalStore } from './store'
+import type { LocalRow } from './tables'
 import { settingsRow } from './settings-row'
 import { supplementFoodIds, supplementList } from './supplements'
 import { plannedWorkoutMinutes, trainingSnapshot } from './training'
@@ -152,10 +154,19 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     startedOn: missed.startedOn,
     programmeFrom: missed.programmeFrom,
     sessionDates: missed.sessionDates,
+    closedDates: await closedDates(store),
     checkedIn,
     comeback: true,
     smart: await smartInput(store, now, settings, profile.trainingDays, dayTypes, schedule.plan.skipped, schedule.plan.logging === 'evening'),
   }
+}
+
+/** Datat (kalendari) me një stërvitje të bërë ose të kapërcyer dhe pa seancë të hapur (V210). */
+async function closedDates(store: LocalStore): Promise<string[]> {
+  const sessions = await store.all('workout_sessions')
+  const dateOf = (row: LocalRow) => String(row.date).slice(0, 10)
+  const open = new Set(sessions.filter((row) => row.status === 'in_progress').map(dateOf))
+  return sessions.filter((row) => closesDay(row.status) && !open.has(dateOf(row))).map(dateOf)
 }
 
 /**

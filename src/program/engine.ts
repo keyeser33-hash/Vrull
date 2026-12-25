@@ -175,6 +175,26 @@ export function advanceOpen(program: Program, pointer: Pointer, isClosed: (at: P
   return next
 }
 
+/**
+ * Treguesi dhe çdo stërvitje e hapur pas tij, me radhë: i vetmi rregull për "javën e parë me stërvitje të hapur" (peshat
+ * e javës) dhe për fundin e fazës, që një stërvitje e kthyer të mos i numërojë prapë ato që janë mbyllur.
+ */
+export function openWorkouts(program: Program, pointer: Pointer, isClosed: (at: Pointer) => boolean): Pointer[] {
+  const list: Pointer[] = []
+  for (let at = pointer; !at.completed; at = advanceOpen(program, at, isClosed)) list.push(at)
+  return list
+}
+
+/** A vjen `at` pas `than` sipas radhës së programit (blloku, java, dita). */
+export function isLater(program: Program, at: Pick<Pointer, 'blockId' | 'week' | 'dayId'>, than: Pick<Pointer, 'blockId' | 'week' | 'dayId'>): boolean {
+  const blocks = [...program.blocks].sort(byPosition)
+  const days = [...program.days].sort(byPosition)
+  const order = (place: typeof at) => [blocks.findIndex((block) => block.id === place.blockId), place.week, days.findIndex((day) => day.id === place.dayId)]
+  const [mine, theirs] = [order(at), order(than)]
+  const differs = mine.findIndex((value, index) => value !== theirs[index])
+  return differs >= 0 && mine[differs] > theirs[differs]
+}
+
 /** Rinisja e programit nga një bllok (Shortcut to Size: nga Faza 1), si xhiro e re. */
 export function restart(program: Program, pointer: Pointer, blockId: string): Pointer {
   const [firstDay] = [...program.days].sort(byPosition)

@@ -120,10 +120,11 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     }
   })
 
+  // Çdo stërvitje e hapur me radhë, si te harta: e para janë ato që mbeten këtë javë, pastaj java e peshave.
+  const keyOf = (blockId: string, week: number, dayId: string) => `${blockId}|${week}|${dayId}`
+  const open = overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
   const ahead = current.days.filter((day) => !isFinished(day.status))
-  // Ditët që mbeten dhe java pas saj, për peshat e javës.
-  const count = ahead.length + current.days.length
-  const dates = pointer.completed ? [] : upcomingDates({ count, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes })
+  const dates = pointer.completed ? [] : upcomingDates({ count: open.length, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes })
   const days: ProgrammeDay[] = current.days.map((day) => {
     const plan = view.plan(current.blockId, current.week, day.dayId)
     const names = plan.slots.map((slot) => exercises[slot.exerciseId]?.name ?? '')
@@ -190,15 +191,12 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     const block = blocks.find((candidate) => candidate.id === weights?.week.blockId)
     if (!weights || weights.programId !== programId || !block || weights.rows.length === 0) return null
     const status = weights.rows.some((row) => row.decision?.status === 'postponed') ? 'postponed' : weekAccepted(weights.rows) ? 'accepted' : 'pending'
-    const sameWeek = weights.week.blockId === pointer.blockId && weights.week.week === pointer.week
-    const reviewDates = Object.fromEntries(
-      current.days.map((day, index) => [day.dayId, sameWeek ? (days[index].date ?? null) : (dates[ahead.length + index] ?? null)]),
-    )
+    const reviewDates = Object.fromEntries(current.days.map((day) => [day.dayId, dates[open.indexOf(keyOf(weights.week.blockId, weights.week.week, day.dayId))] ?? null]))
     return {
       week: weights.week,
       block: { blockName: block.name, blockWeeks: block.weeks, week: weights.week.week, run: pointer.run },
       status,
-      startsOn: reviewDates[current.days[0].dayId] ?? null,
+      startsOn: current.days.map((day) => reviewDates[day.dayId]).find(Boolean) ?? null,
       dates: reviewDates,
     }
   }

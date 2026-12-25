@@ -1,3 +1,4 @@
+import { localDate } from '@/lib/calendar'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { surfaceClass } from '@/components/ui/surface'
@@ -72,7 +73,7 @@ export function SuggestionCard({ suggestion, className }: { suggestion: Suggesti
         <span>{t('lighter.title')}</span>
         {cost ? <span className="font-sans text-[13px] leading-[1.2] font-semibold tracking-normal normal-case tabular-nums">{cost}</span> : null}
       </Button>
-      <Button variant="secondary" size="lg" className="w-full" disabled={busy} onClick={() => void run(() => postponeWorkout(store, date))}>
+      <Button variant="secondary" size="lg" className="w-full" disabled={busy} onClick={() => void run(() => postponeWorkout(store))}>
         {t('lighter.postpone')}
       </Button>
       <div className="flex flex-col items-center">
@@ -86,13 +87,13 @@ export function SuggestionCard({ suggestion, className }: { suggestion: Suggesti
 }
 
 /** "Ditë pushimi sot": stërvitja kalon nesër; "Ktheje për sot" vlen deri në setin e parë. */
-function PostponedCard({ view, suggestion }: { view: TodayView; suggestion: Suggestion }) {
+function PostponedCard({ view }: { view: TodayView }) {
   const i18n = useI18n()
   const { t, fmt, lang } = i18n
   const { busy, failed, run } = useAction()
   const plan = view.snapshot?.plan
   if (!plan) return null
-  const tomorrow = atNoon(view.nextDate ?? view.date)
+  const tomorrow = atNoon(view.nextDate ?? localDate(view.now))
   const date = `${fmt.weekday(tomorrow)} ${fmt.date(tomorrow, { weekday: false })}`
   return (
     <section aria-labelledby="lighter-postponed" className={cn(surfaceClass, 'flex shrink-0 flex-col gap-2 rounded-xl p-4')}>
@@ -101,14 +102,15 @@ function PostponedCard({ view, suggestion }: { view: TodayView; suggestion: Sugg
         {t('lighter.postponed.title')}
       </h2>
       <p className="type-body">{t('lighter.postponed.text', { number: plan.dayNumber, day: capitalize(programDayName(t, plan.dayName), lang), date })}</p>
-      {view.food.targetKcal !== null ? <p className="type-body">{t('lighter.postponed.food', { kcal: kcalText(i18n, view.food.targetKcal) })}</p> : null}
+      {/* Pas mesnate ushqimi është ende i ditës së djeshme: objektivat e saj nuk janë "të sotmet". */}
+      {view.food.targetKcal !== null && view.date === localDate(view.now) ? <p className="type-body">{t('lighter.postponed.food', { kcal: kcalText(i18n, view.food.targetKcal) })}</p> : null}
       <span className="type-caption text-muted-foreground">{t('lighter.postponed.pace')}</span>
       {failed ? (
         <p role="alert" className="text-sm text-danger">
           {t('lighter.failed')}
         </p>
       ) : null}
-      <Button variant="outline" size="lg" className="mt-2 w-full border-ember-text text-ember-text" disabled={busy} onClick={() => void run(() => undoPostpone(store, suggestion.date))}>
+      <Button variant="outline" size="lg" className="mt-2 w-full border-ember-text text-ember-text" disabled={busy} onClick={() => void run(() => undoPostpone(store, localDate(view.now)))}>
         {t('lighter.postponed.undo')}
       </Button>
       <span className="text-center type-caption text-muted-foreground">{t('lighter.postponed.until')}</span>
@@ -120,6 +122,6 @@ function PostponedCard({ view, suggestion }: { view: TodayView; suggestion: Sugg
 export function ReadinessSuggestion({ view }: { view: TodayView }) {
   const suggestion = useSuggestion(view)
   if (suggestion?.kind === 'suggest') return <SuggestionCard suggestion={suggestion} />
-  if (suggestion?.kind === 'postponed') return <PostponedCard view={view} suggestion={suggestion} />
+  if (suggestion?.kind === 'postponed') return <PostponedCard view={view} />
   return null
 }

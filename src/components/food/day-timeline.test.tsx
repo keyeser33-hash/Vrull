@@ -187,6 +187,17 @@ describe('rreshti i stërvitjes te "Dita"', () => {
     expect((await workoutRow('2026-11-12'))!).toHaveTextContent('Stërvitja nuk u bë')
   })
 
+  it('stërvitja e kapërcyer thotë "u kapërcye", jo tjetrën për atë mbrëmje (V210); anglisht', async () => {
+    await onboard(8)
+    const { skipWorkout } = await import('@/data/training')
+    data.clock = at(9, 17, 30)
+    await skipWorkout(data.store)
+    const row = (await workoutRow('2026-11-09'))!
+    expect(row).toHaveTextContent(/^18:00Stërvitja 1 u kapërcye$/)
+    language.set('en')
+    expect((await workoutRow('2026-11-09'))!).toHaveTextContent(/^18:00Workout 1 skipped$/)
+  })
+
   it('pa program aktiv asnjë ditë nuk quhet e humbur (V38)', async () => {
     await onboard(8)
     for (const row of await data.store.all('programs')) await data.store.remove('programs', row.id)

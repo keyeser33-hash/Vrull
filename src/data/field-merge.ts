@@ -15,7 +15,11 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_settings: ['reminders', 'meal_plan'] }
 
 /** Fushat që kanë kuptim vetëm bashkë: orët e vakteve ndahen te `times` dhe `byDay` (V208) dhe merren nga e njëjta anë. */
-const JOINT: Partial<Record<TableName, readonly (readonly string[])[]>> = { user_settings: [['meal_plan.times', 'meal_plan.byDay']] }
+const JOINT: Partial<Record<TableName, readonly (readonly string[])[]>> = {
+  user_settings: [['meal_plan.times', 'meal_plan.byDay']],
+  // Treguesi i programit: blloku nga njëra anë dhe dita nga tjetra do të jepnin një stërvitje që s'e zgjodhi askush.
+  program_state: [['run', 'block_id', 'week', 'day_id', 'completed_at']],
+}
 
 /** Kolonat që një fshirje i pastron te rreshti (`store.remove` me `scrub`); `cycle.test.ts` e krahason me `SCRUBBED` te `cycle.ts`. */
 export const SCRUBBED_ON_DELETE: Partial<Record<TableName, readonly string[]>> = { cycle_logs: ['start_date', 'end_date'] }
@@ -157,7 +161,10 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
   // Seanca u mbyll në njërin telefon ndërsa tjetri, me seancën ende të hapur, ia rinisi orën (`startWorkout`, V97a): vlejnë dita
   // dhe ora e mbylljes. Përndryshe stërvitja e djeshme do të kalonte te sot, ose serveri do ta refuzonte (`ended_at >= started_at`).
   const session = table === 'workout_sessions'
-  const closedThere = session && local.status === 'in_progress' && server.status !== 'in_progress'
+  // Një seancë që ky telefon e rihapi ("Ktheje"), ndërsa serveri ka ende atë që ishte para rihapjes, nuk u mbyll gjetkë:
+  // data dhe ora e re mbeten.
+  const reopenedHere = !!local._changed?.includes('status') && base.status !== undefined && base.status !== 'in_progress' && server.status === base.status
+  const closedThere = session && local.status === 'in_progress' && server.status !== 'in_progress' && !reopenedHere
   const closedHere = session && local.status !== 'in_progress' && server.status === 'in_progress'
   const changed = local._changed ?? []
   const jointOf = (key: string) => (table && JOINT[table]?.find((keys) => keys.includes(key))) || [key]

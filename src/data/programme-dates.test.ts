@@ -92,11 +92,11 @@ describe('një burim për datat (e5)', () => {
     expect((await activeProgramHome(store, clock))!.days.map((day) => iso(day.date)).filter(Boolean)[0]).toBe('2026-11-13')
   })
 
-  it('pas mesnate shtyrja e ditës së ushqimit vlen ende: e shtuna, që është sot', async () => {
+  it('pas mesnate e shtuna është sot: stërvitja e shtyrë bëhet sot, e hëna është e radhës pas saj', async () => {
     await postponeWorkout(store, '2026-11-13')
     clock = at(14, 0, 30)
     const [today, home] = [await todayView(store), await activeProgramHome(store, clock)]
-    expect(today.nextDate).toBe('2026-11-14')
+    expect([today.mode, today.postponed, today.nextDate]).toEqual(['train', false, '2026-11-16'])
     expect(iso(home!.days.find((day) => day.status === 'next')?.date)).toBe('2026-11-14')
   })
 
@@ -115,13 +115,13 @@ describe('ditët para nisjes së xhiros (e8)', () => {
     await restartProgram(store, snapshot.plan.blockId)
   }
 
-  it('pas rinisjes asnjë ditë e humbur, pa "Mirë se u ktheve" dhe pa njoftim', async () => {
+  it('pas rinisjes asnjë ditë e humbur dhe pa njoftim; "Mirë se u ktheve" matet nga seanca e fundit', async () => {
     await restart()
     const [today, home, goals] = [await todayView(store), await activeProgramHome(store, clock), await weekGoalsView(store)]
     expect(today.week.map((day) => day.state)).toEqual(['rest', 'rest', 'rest', 'rest', 'planned', 'rest', 'rest'])
     expect(goals.training.days.filter((day) => day.state === 'missed')).toEqual([])
     expect(home!.next!.missedOn).toBeNull()
-    expect(today.welcomeBack).toBeNull()
+    expect(today.welcomeBack).toMatchObject({ days: 11, restarted: true })
     expect(planReminders(await reminderInput(store, clock), currentI18n()).filter((item) => item.kind === 'missed' && item.at < at(17))).toEqual([])
   })
 

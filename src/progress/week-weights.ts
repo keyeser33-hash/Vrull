@@ -1,4 +1,4 @@
-import { planSession } from '@/program/engine'
+import { planSession, openWorkouts } from '@/program/engine'
 import { compareSince, type HistorySet, inBlock, type LastRun, lastRunSets, lastSessionSets, lastWeight, weightFor, type WeightProposal } from '@/program/loads'
 import type { Equipment, PlannedSlot, Pointer, Program, SessionPlan, Target } from '@/program/types'
 
@@ -56,18 +56,15 @@ export interface WeekWeightRow {
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 
 /**
- * Java që shqyrton ekrani: e treguesit kur ai është te dita e parë (java e kaluar u mbyll), ose
- * java pas saj kur java e treguesit ka nisur.
+ * Java që shqyrton ekrani: e treguesit kur ai është te dita e parë dhe java s'ka asgjë të mbyllur (java e kaluar u
+ * mbyll), ose java e parë pas saj me një stërvitje të hapur (`openWorkouts`): pas një kthimi, javët e bëra kapërcehen.
  */
-export function weekToReview(program: Program, pointer: Pointer): WeekRef | null {
+export function weekToReview(program: Program, pointer: Pointer, isClosed: (at: Pointer) => boolean = () => false): WeekRef | null {
   if (pointer.completed) return null
-  const [firstDay] = [...program.days].sort(byPosition)
-  if (pointer.dayId === firstDay?.id) return { blockId: pointer.blockId, week: pointer.week }
-  const blocks = [...program.blocks].sort(byPosition)
-  const index = blocks.findIndex((block) => block.id === pointer.blockId)
-  if (pointer.week < blocks[index].weeks) return { blockId: pointer.blockId, week: pointer.week + 1 }
-  const next = blocks[index + 1]
-  return next ? { blockId: next.id, week: 1 } : null
+  const days = [...program.days].sort(byPosition)
+  if (pointer.dayId === days[0]?.id && !days.some((day) => isClosed({ ...pointer, dayId: day.id }))) return { blockId: pointer.blockId, week: pointer.week }
+  const next = openWorkouts(program, pointer, isClosed).find((at) => at.blockId !== pointer.blockId || at.week !== pointer.week)
+  return next ? { blockId: next.blockId, week: next.week } : null
 }
 
 const changed = (row: WeekWeightRow) => row.decision?.status === 'changed'

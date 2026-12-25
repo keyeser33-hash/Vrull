@@ -2,6 +2,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import type { ProgramWeek, SessionPlan } from '@/program/types'
 import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { openWorkouts } from '@/program/engine'
 import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
 import {
   average,
@@ -29,7 +30,7 @@ import { currentFoodDate, dayTargets } from './nutrition'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
-import { activeProgram, trainingHistory } from './training'
+import { activeProgram, trainingHistory, closedWorkouts } from './training'
 import { waterDay } from './water'
 
 // Qëllimet e javës në bazë (V43, SPEC §0.3c, V2-E2-20): java e tanishme për Sot dhe faqen Qëllimet e
@@ -139,8 +140,6 @@ export interface WeekSummary {
   /** Stërvitja e radhës, për javën e tanishme (e diela) ose të fundit të mbyllur; null për javët e tjera. */
   next: NextWorkout | null
 }
-
-const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position
 const isoWeekday = (date: string) => new Date(`${date}T12:00:00`).getDay() || 7
 const noon = (date: string) => new Date(`${date}T12:00:00`)
 
@@ -162,7 +161,8 @@ async function readTraining(store: LocalStore) {
     sessions: rows.map(toGoalSession),
     pointerBlock: loaded ? blockKey(loaded.pointer.run, loaded.pointer.blockId) : null,
   }
-  return { input, rows, blocks: new Map(blocks.map((row) => [row.id, row])), loaded, programmeOpen: !!loaded && !loaded.pointer.completed }
+  const closed = closedWorkouts(rows.filter((row) => loaded && row.program_id === loaded.row.id), loaded?.pointer.run ?? 1)
+  return { input, rows, closed, blocks: new Map(blocks.map((row) => [row.id, row])), loaded, programmeOpen: !!loaded && !loaded.pointer.completed }
 }
 
 type TrainingContext = Awaited<ReturnType<typeof readTraining>>
@@ -215,11 +215,9 @@ const trainingGoal = (week: TrainingWeek): TrainingGoal => ({ done: week.done, t
 function blockEndsOn(context: TrainingContext, key: string, now: Date): string | null {
   const { loaded, input } = context
   if (!loaded || loaded.pointer.completed || blockKey(loaded.pointer.run, loaded.pointer.blockId) !== key) return null
-  const days = [...loaded.engine.days].sort(byPosition)
-  const block = loaded.engine.blocks.find((candidate) => candidate.id === loaded.pointer.blockId)
-  const dayIndex = days.findIndex((day) => day.id === loaded.pointer.dayId)
-  if (!block || dayIndex < 0) return null
-  const remaining = (block.weeks - loaded.pointer.week) * days.length + (days.length - dayIndex)
+  if (!loaded.engine.blocks.some((block) => block.id === loaded.pointer.blockId) || !loaded.engine.days.some((day) => day.id === loaded.pointer.dayId)) return null
+  // Vetëm stërvitjet e hapura të fazës: pas një kthimi, të mbyllurat pas treguesit nuk numërohen prapë.
+  const remaining = openWorkouts(loaded.engine, loaded.pointer, context.closed).filter((at) => at.blockId === loaded.pointer.blockId).length
   const today = localDate(now)
   const trainedToday = input.sessions.some((entry) => closesDay(entry.status) && entry.date === today)
   const last = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes }).at(-1)

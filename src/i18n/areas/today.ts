@@ -64,6 +64,10 @@ export const sq = {
     one: '{count} ditë pa stërvitje. Ndodh. Programi të pret aty ku e le.',
     other: '{count} ditë pa stërvitje. Ndodh. Programi të pret aty ku e le.',
   },
+  'today.back.textRestarted': {
+    one: '{count} ditë pa stërvitje. Ndodh. Fillo me qetësi.',
+    other: '{count} ditë pa stërvitje. Ndodh. Fillo me qetësi.',
+  },
   'today.back.lighter': 'Seanca e parë më e lehtë',
   'today.back.lighterExample': 'Peshat 90%. {exercise} {weight}\u00A0×\u00A0{reps} në vend të {week}.',
   'today.back.lighterOn': 'Peshat 90% e peshës së javës.',
@@ -88,7 +92,7 @@ export const sq = {
 
   // Kapërce (SPEC §4: vetëm me dorë).
   'today.skip': 'Kapërce këtë stërvitje',
-  'today.skipText': 'Kalon te stërvitja tjetër. Këtë e kthen me "Ktheje", sot nga ky ekran ose më vonë nga Programi.',
+  'today.skipText': 'Kalon te stërvitja tjetër. Këtë e kthen sot me "Ktheje" nga ky ekran, ose më vonë me "Ktheje te radha" nga Programi.',
   'today.skipConfirm': 'Kapërce',
   'today.skip.postpone': 'Shtyje për nesër',
   'today.skip.postponeText': 'Mbetet stërvitja e radhës. E bën nesër, {date}, dhe sot bëhet ditë pushimi.',
@@ -203,6 +207,10 @@ export const en: TranslationOf<typeof sq> = {
     one: '{count} day without training. It happens. Your programme is waiting where you left it.',
     other: '{count} days without training. It happens. Your programme is waiting where you left it.',
   },
+  'today.back.textRestarted': {
+    one: '{count} day without training. It happens. Ease back in.',
+    other: '{count} days without training. It happens. Ease back in.',
+  },
   'today.back.lighter': 'Lighter first session',
   'today.back.lighterExample': 'Weights at 90%. {exercise} {weight}\u00A0×\u00A0{reps} instead of {week}.',
   'today.back.lighterOn': 'Weights at 90% of the week’s weight.',
@@ -225,7 +233,7 @@ export const en: TranslationOf<typeof sq> = {
   'today.food.spokenNoTarget': 'Food: {kcal} kcal, protein {protein} grams',
 
   'today.skip': 'Skip this workout',
-  'today.skipText': 'You move on to the next workout. You can bring this one back with “Undo”, here today or later from Programme.',
+  'today.skipText': 'You move on to the next workout. You can bring this one back with “Undo” here today, or with “Put back as next” from Programme later.',
   'today.skipConfirm': 'Skip',
   'today.skip.postpone': 'Move to tomorrow',
   'today.skip.postponeText': 'It stays your next workout. You do it tomorrow, {date}, and today becomes a rest day.',

@@ -258,7 +258,8 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
     .map((row) => ({ date: String(row.date), id: row.id }))
   // Dita e humbur ndjek ditën e ushqimit (V46): dita e stërvitjes nuk ka mbaruar para ndërrimit të saj.
-  const [choice, missedInput] = await Promise.all([readDailyChoice(store, eatingDate), readMissedInput(store)])
+  // Shtyrja lexohet me datën e kalendarit, atë që tregon karta.
+  const [choice, missedInput] = await Promise.all([readDailyChoice(store, today), readMissedInput(store)])
   // Stërvitja e shtyrë (V50): sot pushim dhe nesër stërvitje; llojet e ditëve i ka `readMissedInput` (V214).
   const postponedHere = choice?.choice === 'tomorrow'
   // Pa program me stërvitje (asnjë, ose i mbaruar) nuk ka ditë të humbura.
@@ -269,7 +270,8 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     completed,
     (date) => programmeOpen && isMissed(missedInput, date, eatingDate),
     missedInput.dayTypes,
-    (date) => !!missedInput.programmeFrom && date < missedInput.programmeFrom && date < eatingDate,
+    // Para nisjes së programit, ose para hapave të parë të një përdoruesi të ri, s'kishte stërvitje.
+    (date) => date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from),
   )
   const question = programmeOpen && !snapshot.session ? missedYesterday(missedInput, eatingDate) : null
   // Orët brenda ditës së ushqimit: pas orës së gjumit nuk pyetet; pas orës së stërvitjes "Po" do të thotë tani.
@@ -292,8 +294,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const postponed = postponedHere && programmeOpen && !snapshot.session && !completed.some((session) => session.date === today)
   // Me seancë të hapur ose pas një stërvitjeje të bërë sot, kapërcimi nuk është më lajmi i ditës.
   const skipped = !snapshot || snapshot.session || completed.some((session) => session.date === today) ? null : await skippedToday(store)
-  // Pas shtyrjes nga e nesërmja e ditës së ushqimit, që pas mesnate është sot.
-  const nextDate = nextTrainingDate(postponed ? atNoon(eatingDate) : now, profile.trainingDays, missedInput.dayTypes)
+  const nextDate = nextTrainingDate(now, profile.trainingDays, missedInput.dayTypes)
   // Vetëm seancat e xhiros së tanishme të programit aktiv.
   const lastDone = sessions
     .filter(

@@ -120,7 +120,7 @@ describe('Programi', () => {
     expect(screen.getByRole('link', { name: 'See all programmes' })).toBeInTheDocument()
   })
 
-  it('dita e programit: "Fillo stërvitjen" vetëm te stërvitja e radhës, me kur vjen; te të tjerat "Vjen pas Stërvitjes 1" pa buton (V2-E3-30)', async () => {
+  it('dita e programit: "Fillo stërvitjen" vetëm te stërvitja e radhës, me kur vjen; te të tjerat pa buton (V2-E3-30)', async () => {
     const { programView } = await import('@/data/training')
     const view = (await programView(data.store))!
     const current = view.overview.weeks[2]
@@ -133,18 +133,18 @@ describe('Programi', () => {
     expect(screen.getByRole('button', { name: 'Fillo stërvitjen' }).parentElement).toHaveClass('sticky', 'bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))]')
   })
 
-  it('dita e programit që nuk është e radhës: rreshti "Vjen pas Stërvitjes 1", pa buton; e bërë: asgjë', async () => {
+  it('dita e programit që nuk është e radhës: data e planifikuar pa "Vjen pas" (V214), pa buton; e bërë: asgjë', async () => {
     const { programView } = await import('@/data/training')
     const view = (await programView(data.store))!
     const current = view.overview.weeks[2]
     await renderAt(`/programi/${current.blockId}/${current.week}/${current.days[1].dayId}`)
-    expect(await screen.findByText('Vjen pas Stërvitjes 1')).toBeInTheDocument()
     // Data e parashikuar e hartës (V214).
-    expect(screen.getByText('E planifikuar: e hënë, 9 nëntor')).toBeInTheDocument()
+    expect(await screen.findByText('E planifikuar: e hënë, 9 nëntor')).toBeInTheDocument()
+    expect(screen.queryByText(/^Vjen pas/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /stërvitjen/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/^E radhës/)).not.toBeInTheDocument()
     cleanup()
-    // Një javë tjetër: vetëm data, pa "Vjen pas".
+    // Një javë tjetër: njësoj.
     const later = view.overview.weeks[3]
     await renderAt(`/programi/${later.blockId}/${later.week}/${later.days[3].dayId}`)
     expect(await screen.findByText('E planifikuar: e enjte, 19 nëntor')).toBeInTheDocument()
@@ -168,8 +168,22 @@ describe('Programi', () => {
     expect(screen.getByRole('button', { name: 'Start workout' })).toBeInTheDocument()
     cleanup()
     await renderAt(`/programi/${current.blockId}/${current.week}/${current.days[2].dayId}`)
-    expect(await screen.findByText('Comes after Workout 1')).toBeInTheDocument()
-    expect(screen.getByText(/^Planned: Tuesday,? 10 November$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Planned: Tuesday,? 10 November$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Comes after/)).not.toBeInTheDocument()
+  })
+
+  it('"Ktheje te radha" te një stërvitje pas asaj të radhës: thotë që vjen në vendin e saj; anglisht', async () => {
+    const { programView, restoreSkipped, skipWorkout, workoutRecord } = await import('@/data/training')
+    const before = (await programView(data.store))!
+    const current = before.overview.weeks[2]
+    const place = (index: number) => ({ blockId: current.blockId, week: current.week, dayId: current.days[index].dayId })
+    await skipWorkout(data.store)
+    await skipWorkout(data.store)
+    await restoreSkipped(data.store, (await workoutRecord(data.store, place(0)))!.sessionId)
+    await renderAt(`/programi/${current.blockId}/${current.week}/${current.days[1].dayId}`)
+    expect(await screen.findByText('Kthehet te radha e saj: bëhet pas stërvitjeve para saj.')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('It goes back to its place: you do it after the workouts before it.')).toBeInTheDocument()
   })
 
   it('"Fillo stërvitjen" nis seancën e radhës', async () => {

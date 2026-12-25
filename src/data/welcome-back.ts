@@ -17,6 +17,8 @@ export interface WelcomeBack {
   /** Ditët pa stërvitje: nga data e seancës së fundit të mbyllur deri sot ("10 ditë pa stërvitje"). */
   days: number
   lastSessionOn: string
+  /** Programi u nis ose u rinis pas asaj seance: karta nuk thotë që ai pret aty ku u la. */
+  restarted?: true
   /** "Seanca e parë më e lehtë": çelësi i sotëm. */
   lighter: boolean
 }
@@ -55,11 +57,12 @@ async function lighterOn(store: LocalStore, date: string): Promise<boolean> {
 export async function welcomeBack(store: LocalStore, date?: string): Promise<WelcomeBack | null> {
   const today = date ?? (await referenceDate(store))
   const [last, settings] = await Promise.all([lastCompletedOn(store, today), settingsRow(store)])
-  // Ditët para nisjes ose rinisjes së programit nuk janë pushim nga ai (V214).
-  const started = programmeStart(settings)
-  const days = welcomeBackDays(last !== null && started !== null && started > last && started <= today ? started : last, today)
+  // Trupi pushoi nga seanca e fundit, edhe kur programi u rinis pas saj: ulja 90% mbetet (V43).
+  const days = welcomeBackDays(last, today)
   if (days === null || last === null) return null
-  return { days, lastSessionOn: last, lighter: await lighterOn(store, today) }
+  const started = programmeStart(settings)
+  const restarted = started !== null && started > last && started <= today ? ({ restarted: true } as const) : {}
+  return { days, lastSessionOn: last, ...restarted, lighter: await lighterOn(store, today) }
 }
 
 /** Peshat e seancës së parë pas pushimit janë 90% e peshës së javës: "Mirë se u ktheve" me çelësin të ndezur. */

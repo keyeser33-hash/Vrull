@@ -1,6 +1,6 @@
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
-import { advanceOpen, blockWeekLabel, fitSlot, planSession, restart } from '@/program/engine'
+import { advanceOpen, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { type LibraryExercise, muscleKeys } from '@/program/library'
@@ -25,7 +25,7 @@ import type {
   Technique,
   Tracking,
 } from '@/program/types'
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { markProgrammeStart } from './programme-start'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -690,12 +690,7 @@ export async function undoSet(store: LocalStore, id: string, { segment = false }
  */
 async function moveForward(store: LocalStore, loaded: LoadedProgram, at: Date) {
   const sessions = await store.where('workout_sessions', 'program_id', loaded.row.id)
-  const closed = new Set(
-    sessions
-      .filter((row) => Number(row.run ?? 1) === loaded.pointer.run && (row.status === 'completed' || row.status === 'skipped'))
-      .map((row) => workoutKey(placeOf(row))),
-  )
-  const next = advanceOpen(loaded.engine, loaded.pointer, (pointer) => closed.has(workoutKey(pointer)))
+  const next = advanceOpen(loaded.engine, loaded.pointer, closedWorkouts(sessions, loaded.pointer.run))
   await store.put('program_state', {
     id: loaded.state.id,
     run: next.run,
@@ -704,6 +699,14 @@ async function moveForward(store: LocalStore, loaded: LoadedProgram, at: Date) {
     day_id: next.dayId,
     completed_at: next.completed ? at.toISOString() : null,
   })
+}
+
+/** A është mbyllur (bërë a kapërcyer) stërvitja në këtë xhiro. */
+export function closedWorkouts(sessions: readonly LocalRow[], run: number): (at: Pick<Pointer, 'blockId' | 'week' | 'dayId'>) => boolean {
+  const closed = new Set(
+    sessions.filter((row) => Number(row.run ?? 1) === run && (row.status === 'completed' || row.status === 'skipped')).map((row) => workoutKey(placeOf(row))),
+  )
+  return (at) => closed.has(workoutKey(at))
 }
 
 /** Mbyll stërvitjen dhe e çon treguesin te e radha. */
@@ -766,11 +769,28 @@ async function skip(store: LocalStore) {
   await moveForward(store, loaded, at)
 }
 
-/** Një seancë tjetër e hapur me sete e programit: deri sa të mbyllet, asnjë kapërcim nuk kthehet. */
-export async function openSessionWithSets(store: LocalStore, programId: string): Promise<boolean> {
+/**
+ * Një seancë e hapur me sete e një stërvitjeje tjetër: deri sa të mbyllet, kjo nuk kthehet. Ajo e së njëjtës stërvitje
+ * (e nisur nga një telefon tjetër) nuk e ndalon: kthimi e vazhdon.
+ */
+async function openSessionWithSets(store: LocalStore, programId: string, restoring: { run: number; key: string }): Promise<boolean> {
   for (const row of await store.where('workout_sessions', 'program_id', programId)) {
-    if (row.status === 'in_progress' && (await store.where('set_logs', 'session_id', row.id)).length > 0) return true
+    if (row.status !== 'in_progress' || (Number(row.run ?? 1) === restoring.run && workoutKey(placeOf(row)) === restoring.key)) continue
+    if ((await store.where('set_logs', 'session_id', row.id)).length > 0) return true
   }
+  return false
+}
+
+/** "Ktheje" e kësaj seance të kapërcyer nuk mundet tani, sepse një seancë tjetër e hapur ka sete. */
+export async function restoreBlocked(store: LocalStore, sessionId: string): Promise<boolean> {
+  const session = await store.get('workout_sessions', sessionId)
+  if (!session) return false
+  return openSessionWithSets(store, String(session.program_id), { run: Number(session.run ?? 1), key: workoutKey(placeOf(session)) })
+}
+
+/** A kanë sete seancat e hapura ose të kapërcyera të një stërvitjeje. */
+async function hasSets(store: LocalStore, sessions: readonly LocalRow[]): Promise<boolean> {
+  for (const session of sessions) if ((await store.where('set_logs', 'session_id', session.id)).length > 0) return true
   return false
 }
 
@@ -807,7 +827,9 @@ async function reopenAtPointer(store: LocalStore, programId: string, pointer: Po
 /**
  * "Ktheje" (V210): stërvitja e kapërcyer e xhiros së tanishme bëhet sërish e radhës (edhe kur kapërcimi e mbylli
  * programin). Seanca e saj me sete hapet përsëri, pa sete fshihet; një seancë e hapur pa sete e stërvitjes që ishte e
- * radhës hiqet. Kthen false kur nuk kthehet: një seancë tjetër e hapur ka sete, ose seanca s'është më e kapërcyer.
+ * radhës hiqet. Kur ajo vjen pas treguesit (një më e hershme është kthyer tashmë) dhe s'ka sete, treguesi nuk lëviz:
+ * stërvitja hapet dhe bëhet kur t'i vijë radha. Kthen false kur nuk kthehet: një seancë tjetër e hapur ka sete, ose
+ * seanca s'është më e kapërcyer.
  */
 export function restoreSkipped(store: LocalStore, sessionId: string): Promise<boolean> {
   return shared(restoring, store, () => restore(store, sessionId))
@@ -824,16 +846,38 @@ async function restore(store: LocalStore, sessionId: string): Promise<boolean> {
   if (!engine.blocks.some((block) => block.id === at.blockId && at.week <= block.weeks) || !engine.days.some((day) => day.id === at.dayId)) return false
   const sessions = (await store.where('workout_sessions', 'program_id', row.id)).filter((other) => Number(other.run ?? 1) === pointer.run)
   if (sessions.some((other) => other.status === 'completed' && workoutKey(placeOf(other)) === key)) return false
-  if (await openSessionWithSets(store, row.id)) return false
+  if (await openSessionWithSets(store, row.id, { run: pointer.run, key })) return false
+  const skippedRows = sessions.filter((candidate) => candidate.status === 'skipped' && workoutKey(placeOf(candidate)) === key)
+  if (!pointer.completed && isLater(engine, at, pointer)) {
+    if (!(await hasSets(store, sessions.filter((other) => workoutKey(placeOf(other)) === key)))) {
+      for (const other of skippedRows) await store.remove('workout_sessions', other.id)
+      return true
+    }
+    // Me sete bëhet e radhës tani. Stërvitjet që mbeten pas saj shënohen të kapërcyera, që asnjëra të mos humbë: kthehen
+    // si çdo tjetër. Data e djeshme, që kapërcimi i tyre të mos dalë si lajmi i sotëm.
+    const passed = openWorkouts(engine, pointer, closedWorkouts(sessions, pointer.run)).filter((open) => isLater(engine, at, open))
+    for (const open of passed) {
+      await store.put('workout_sessions', {
+        program_id: row.id,
+        run: open.run,
+        block_id: open.blockId,
+        week: open.week,
+        day_id: open.dayId,
+        date: shiftDate(localDate(store.now()), -1),
+        status: 'skipped',
+        ended_at: store.now().toISOString(),
+      })
+    }
+  }
   // Radha e shkrimeve e lë bazën të saktë edhe kur app-i mbyllet në mes: seanca bosh, pastaj treguesi, pastaj e kapërcyera
   // (një rresht "i kapërcyer" te stërvitja e radhës nuk numërohet, dhe me sete hapet te `startWorkout`).
   if (!pointer.completed) {
-    const empty = await openSession(store, row.id, pointer)
+    const empty = workoutKey(pointer) === key ? undefined : await openSession(store, row.id, pointer)
     if (empty) await store.remove('workout_sessions', empty.id)
   }
   await store.put('program_state', { id: state.id, block_id: at.blockId, week: at.week, day_id: at.dayId, completed_at: null })
   // Edhe dyfishi nga një telefon tjetër: asnjë rresht i kapërcyer i kësaj stërvitjeje nuk mbetet.
-  for (const other of sessions.filter((candidate) => candidate.status === 'skipped' && workoutKey(placeOf(candidate)) === key)) {
+  for (const other of skippedRows) {
     const lastSet = await lastSetAt(store, other.id)
     if (lastSet) await reopen(store, other, lastSet)
     else await store.remove('workout_sessions', other.id)
@@ -854,19 +898,38 @@ export async function workoutRecord(store: LocalStore, at: { blockId: string; we
     .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
   const session = mine.filter((row) => row.status === 'completed').at(-1) ?? mine.filter((row) => row.status === 'skipped').at(-1)
   if (!session) return null
+  const { engine, pointer } = loaded
   return {
     sessionId: session.id,
     status: session.status as 'completed' | 'skipped',
     date: String(session.date).slice(0, 10),
-    canRestore: session.status === 'skipped' && !(await openSessionWithSets(store, loaded.row.id)),
+    canRestore: session.status === 'skipped' && !(await restoreBlocked(store, session.id)),
+    // Kthimi nuk e bën të radhës, por e kthen te vendi i saj pas asaj të tanishmes (`restore`).
+    later: session.status === 'skipped' && !pointer.completed && isLater(engine, at, pointer) && !(await hasSets(store, mine)),
   }
 }
 
+const restarting = new WeakMap<LocalStore, Promise<void>>()
+/** Sa kohë një rinisje e dytë, me xhiron e re ende bosh, merret si prekje e dyfishtë. */
+const RESTART_REPEAT_MS = 10_000
+
 /** Rinis programin e përfunduar nga një bllok (Shortcut to Size: Faza 1), si xhiro e re. */
-export async function restartProgram(store: LocalStore, blockId: string) {
+export function restartProgram(store: LocalStore, blockId: string): Promise<void> {
+  return shared(restarting, store, () => restartRun(store, blockId))
+}
+
+/** Xhiroja e sapohapur nga ky bllok: asnjë seancë dhe treguesi i shkruar pak sekonda më parë. */
+async function justRestarted(store: LocalStore, { row, state, pointer }: LoadedProgram, next: Pointer): Promise<boolean> {
+  if (pointer.completed || pointer.run === 1 || workoutKey(pointer) !== workoutKey(next)) return false
+  if (store.now().getTime() - Date.parse(String(state.updated_at)) > RESTART_REPEAT_MS) return false
+  return !(await store.where('workout_sessions', 'program_id', row.id)).some((session) => Number(session.run ?? 1) === pointer.run)
+}
+
+async function restartRun(store: LocalStore, blockId: string) {
   const loaded = await activeProgram(store)
   if (!loaded) return
   const next = restart(loaded.engine, loaded.pointer, blockId)
+  if (await justRestarted(store, loaded, next)) return
   await store.put('program_state', {
     id: loaded.state.id,
     run: next.run,

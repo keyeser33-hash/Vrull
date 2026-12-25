@@ -149,16 +149,15 @@ describe('P2-A2: nisja e stërvitjes e anulon shtyrjen', () => {
   })
 })
 
-describe('P3-A6: nextDate e shtyrjes ndjek ditën e ushqimit', () => {
-  it('në 00:30 të nesërmes kalendarike stërvitja kalon "nesër" = e premtja', async () => {
+describe('P3-A6: shtyrja ndjek datën e kalendarit', () => {
+  it('në 00:30 të së premtes stërvitja e shtyrë është e sotmja', async () => {
     const context = await lastTrainedThursday()
     context.setClock(at(12, 11, 10))
     await checkIn(context, '2026-11-12')
     expect(await postponeWorkout(context.store, '2026-11-12')).toBe(true)
     context.setClock(at(13, 11, 0, 30))
     const view = await todayView(context.store)
-    expect(view.postponed).toBe(true)
-    expect(view.nextDate).toBe('2026-11-13')
+    expect([view.mode, view.postponed]).toEqual(['train', false])
   })
 })
 

@@ -339,7 +339,6 @@ export function WorkoutPage() {
     <WorkoutTurn
       dayStatus={day.status}
       date={forecast?.days.find((candidate) => candidate.dayId === dayId)?.date ?? null}
-      sameWeek={home?.week.blockId === blockId && home.week.week === Number(week)}
       home={home ?? null}
       schedule={upcoming.schedule}
       starter={starter}
@@ -403,7 +402,7 @@ export function WorkoutPage() {
         })}
       </ol>
       {turn}
-      {skipped?.found?.status === 'skipped' ? <RestoreTurn sessionId={skipped.found.sessionId} canRestore={skipped.found.canRestore} /> : null}
+      {skipped?.found?.status === 'skipped' ? <RestoreTurn sessionId={skipped.found.sessionId} canRestore={skipped.found.canRestore} later={skipped.found.later} /> : null}
     </div>
   )
 }
@@ -439,12 +438,12 @@ function DoneWorkout({ session }: { session: NonNullable<Awaited<ReturnType<type
 }
 
 /** "Ktheje te radha" (V210): te çdo stërvitje e kapërcyer e xhiros së tanishme; kur nuk mundet, me arsyen. */
-function RestoreTurn({ sessionId, canRestore }: { sessionId: string; canRestore: boolean }) {
+function RestoreTurn({ sessionId, canRestore, later }: { sessionId: string; canRestore: boolean; later: boolean }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   return (
     <WorkoutFooter>
-      <p className="type-caption text-muted-foreground">{t(canRestore ? 'programme.restoreText' : 'programme.restoreBlocked')}</p>
+      <p className="type-caption text-muted-foreground">{t(!canRestore ? 'programme.restoreBlocked' : later ? 'programme.restoreLaterText' : 'programme.restoreText')}</p>
       <Button
         variant="secondary"
         ground="page"
@@ -476,13 +475,12 @@ function WorkoutFooter({ children }: { children: ReactNode }) {
 
 /**
  * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1"):
- * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë data e parashikuar e hartës (V214), dhe
- * brenda javës së tanishme "Vjen pas Stërvitjes N", pa buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
+ * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë vetëm data e parashikuar e hartës (V214), pa
+ * buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
  */
 function WorkoutTurn({
   dayStatus,
   date: planned,
-  sameWeek,
   home,
   schedule,
   starter,
@@ -490,7 +488,6 @@ function WorkoutTurn({
   dayStatus: DayStatus
   /** Data e parashikuar e kësaj stërvitjeje te harta. */
   date: string | null
-  sameWeek: boolean
   home: ActiveProgramHome | null
   schedule: ScheduleSettings
   starter: ReturnType<typeof useStartWorkout>
@@ -514,13 +511,6 @@ function WorkoutTurn({
       </WorkoutFooter>
     )
   }
-  if (dayStatus !== 'upcoming') return null
-  const after = home.days.find((candidate) => candidate.dayId === next.dayId)
-  if (!after) return null
-  return (
-    <div className="flex flex-col gap-1 type-body text-muted-foreground tabular-nums">
-      {planned ? <p>{t('programme.planned', { date: fmt.date(atNoon(planned)) })}</p> : null}
-      {sameWeek ? <p>{t('programme.after', { number: after.dayNumber })}</p> : null}
-    </div>
-  )
+  if (dayStatus !== 'upcoming' || !planned) return null
+  return <p className="type-body text-muted-foreground tabular-nums">{t('programme.planned', { date: fmt.date(atNoon(planned)) })}</p>
 }

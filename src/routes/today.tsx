@@ -14,7 +14,6 @@ import { isTrainingMode, type TodayView, todayView } from '@/data/today'
 import { weekGoalsView } from '@/data/weekly-goals'
 import { mondayOf } from '@/progress/weekly-goals'
 import { postponeWorkout } from '@/data/day-choice'
-import { decisionDate } from '@/data/lighter-day'
 import { setLighterFirstSession } from '@/data/welcome-back'
 import { FirstWeekCard, useWelcomeStarts } from './today-first-week'
 import { DayLine } from './day-line'
@@ -24,7 +23,7 @@ import { useStrengths, useSuggestionPending } from './readiness-suggestion-state
 import { strengthLine } from './readiness-suggestion-text'
 import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
-import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
+import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, restoreBlocked, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { weekShort } from './programme-format'
@@ -347,7 +346,7 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
         <h2 id="today-back" className="type-display-m">
           {t('today.back.title')}
         </h2>
-        <p className="type-body-l text-foreground">{t('today.back.text', { count: back.days })}</p>
+        <p className="type-body-l text-foreground">{t(back.restarted ? 'today.back.textRestarted' : 'today.back.text', { count: back.days })}</p>
         <div className="flex flex-col gap-1">
           <span className="type-caption text-muted-foreground tabular-nums">{whenLine(view, i18n)}</span>
           <span className="type-title">{programDayName(t, plan.dayName)}</span>
@@ -415,19 +414,23 @@ function WorkoutRowBody({ caption, title, detail, done }: { caption: string; tit
 function RestoreButton({ sessionId }: { sessionId: string }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
+  const blocked = useLocalQuery(() => restoreBlocked(store, sessionId), [sessionId])
   return (
-    <Button
-      variant="secondary"
-      size="lg"
-      className="w-full"
-      disabled={busy}
-      onClick={() => {
-        setBusy(true)
-        void restoreSkipped(store, sessionId).finally(() => setBusy(false))
-      }}
-    >
-      {t('today.undoSkip')}
-    </Button>
+    <>
+      {blocked ? <p className="type-caption text-muted-foreground">{t('programme.restoreBlocked')}</p> : null}
+      <Button
+        variant="secondary"
+        size="lg"
+        className="w-full"
+        disabled={busy || blocked}
+        onClick={() => {
+          setBusy(true)
+          void restoreSkipped(store, sessionId).finally(() => setBusy(false))
+        }}
+      >
+        {t('today.undoSkip')}
+      </Button>
+    </>
   )
 }
 
@@ -595,9 +598,9 @@ function SkipWorkout({ view }: { view: TodayView }) {
             {canPostpone ? (
               <SkipChoice
                 label={t('today.skip.postpone')}
-                text={t('today.skip.postponeText', { date: fmt.date(atNoon(shiftDate(view.date, 1))) })}
+                text={t('today.skip.postponeText', { date: fmt.date(atNoon(shiftDate(localDate(view.now), 1))) })}
                 disabled={busy}
-                onClick={() => run(async () => postponeWorkout(store, await decisionDate(store)))}
+                onClick={() => run(() => postponeWorkout(store, localDate(view.now)))}
               />
             ) : null}
             <SkipChoice label={t('today.skipConfirm')} text={t('today.skipText')} disabled={busy} onClick={() => run(() => skipWorkout(store))} />
@@ -656,7 +659,8 @@ function ProgrammeCompleted({ snapshot, skipped }: { snapshot: TrainingSnapshot;
         disabled={busy}
         onClick={() => {
           setBusy(true)
-          void restartProgram(store, restartFrom.id).finally(() => setBusy(false))
+          // Butoni lirohet vetëm kur dështon: pas suksesit karta ikën, dhe një prekje e dytë s'ka ç'të bëjë.
+          void restartProgram(store, restartFrom.id).catch(() => setBusy(false))
         }}
       >
         {t('today.restart', { block })}

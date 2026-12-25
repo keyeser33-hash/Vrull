@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
 import { store, useLocalQuery } from '@/data/app-data'
 import { postponeWorkout } from '@/data/day-choice'
-import { decisionDate } from '@/data/lighter-day'
 import { readSchedule, setTrainingTime, trainingTimeOn } from '@/data/schedule-settings'
 import { trainingSnapshot } from '@/data/training'
 import { useI18n } from '@/i18n/use-i18n'
@@ -81,7 +80,7 @@ function TrainingTimeSheet({ date, time, weekly, started, onClose }: { date: str
             {t('trainTime.save')}
           </Button>
           {started ? null : (
-            <Button variant="ghost" size="lg" className="w-full normal-case" disabled={busy} onClick={() => run(async () => postponeWorkout(store, await decisionDate(store)))}>
+            <Button variant="ghost" size="lg" className="w-full normal-case" disabled={busy} onClick={() => run(() => postponeWorkout(store, date))}>
               {t('trainTime.postpone')}
             </Button>
           )}

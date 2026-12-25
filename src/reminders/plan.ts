@@ -90,6 +90,8 @@ export interface ReminderInput {
   /** E nesërmja e nisjes së programit (V214): para saj asnjë ditë e humbur. */
   programmeFrom?: string | null
   sessionDates?: readonly string[]
+  /** Datat ku stërvitja u mbyll (u bë ose u kapërcye) pa një seancë tjetër të hapur: atë ditë s'ka njoftim stërvitjeje. */
+  closedDates?: readonly string[]
   /**
    * Datat që kanë check-in (V50): rikujtuesi i stërvitjes shton "Si ndihesh?" në ditët pa të. Pa këtë fushë
    * (thirrës të vjetër) teksti nuk ndryshon.
@@ -169,6 +171,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   let labelUsed = false
   const isTraining = (date: string, weekday: number) => (input.dayTypes[date] ?? (input.trainingDays.includes(weekday) ? 'training' : 'rest')) === 'training'
   const done = new Set(input.sessionDates ?? [])
+  const closed = new Set(input.closedDates ?? [])
   const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes }
   const loggedMeals = new Set(smart?.logged.meals ?? [])
   const loggedSupplements = new Set(smart?.logged.supplements ?? [])
@@ -269,7 +272,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       })
     }
     if (training && !done.has(date) && !late) pending += 1
-    if (input.toggles.training && training && !late) {
+    if (input.toggles.training && training && !late && !closed.has(date)) {
       const title = !labelUsed && workoutLabel ? t('reminders.notify.workout', { label: workoutLabel }) : t('reminders.notify.workoutToday')
       labelUsed = true
       // Ora e stërvitjes me formatin e gjuhës (24 orë në të dyja).
