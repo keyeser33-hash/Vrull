@@ -194,6 +194,13 @@ describe('Ushqimi', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('"Plotëso makrot" nga një ditë tjetër e mban datën te lidhja (V205)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Dita tjetër' }))
+    await waitFor(() => expect(screen.getByRole('link', { name: /^Plotëso makrot/ })).toHaveAttribute('href', '/ushqimi/plotesomakrot?data=2026-12-10'))
+  })
+
   it('‹ › ndërrojnë ditën: deri te nesër, jo më tej; data te kreu kthen te sot', async () => {
     const user = userEvent.setup()
     await renderPage()

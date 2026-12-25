@@ -3,6 +3,7 @@ import { isQuickFood } from '@/data/quick-food'
 import { isSupplementSource } from '@/data/supplements'
 import type { BasketItem } from '@/data/basket'
 import type { I18n, MessageKey } from '@/i18n'
+import { planServing } from '@/nutrition/plan-serving'
 import { gramsText } from '@/routes/nutrition-format'
 
 // Etiketat e rreshtave të kërkimit dhe të shportës (V59, SPEC §0.3h): burimi i shkurtër ("USDA", "Plani im"),
@@ -49,12 +50,28 @@ export function servingCount(grams: number, servingG: number | null): number | n
   return halves > 0 && Math.abs(count * 2 - halves) < 0.001 ? halves / 2 : null
 }
 
-/** Porcioni si tekst: "2 vezë e madhe" kur ushqimi ka njësi, "1 porcion" për makrot e shpejta, përndryshe gramët. */
-export function portionLabel(i18n: Texts, portion: { grams: number | null; servings: number | null; servingG: number | null; servingLabel: string | null }): string {
+/**
+ * Porcioni si tekst: "2 vezë e madhe" kur ushqimi ka njësi, "1 porcion" për makrot e shpejta, përndryshe gramët.
+ * Ushqimet e planit (`sourceId`) e thonë njësinë me shumësin e gjuhës ("2 eggs").
+ */
+export function portionLabel(i18n: Texts, portion: { grams: number | null; servings: number | null; servingG: number | null; servingLabel: string | null; sourceId?: string | null }): string {
   if (portion.grams === null) return i18n.t('foodsearch.unit.quick', { count: portion.servings ?? 1 })
+  const plan = planServing(portion.sourceId)
+  if (plan) {
+    const count = servingCount(portion.grams, plan.grams)
+    return count !== null ? i18n.t(`food.serving.${plan.name}`, { count }) : gramsText(i18n, portion.grams)
+  }
   const noun = unitNoun(portion.servingLabel)
   const count = noun ? servingCount(portion.grams, portion.servingG) : null
   return noun && count !== null ? `${i18n.fmt.number(count)} ${noun}` : gramsText(i18n, portion.grams)
+}
+
+/**
+ * Teksti i sasisë së një regjistrimi ose një artikulli që ka vetëm gramë (fleta e vaktit, ditari), me porcionin e
+ * ushqimit të tij (`foodsById`): "2 vezë", "1 fetë", ndryshe "150 g".
+ */
+export function amountText(i18n: Texts, grams: number, food: { sourceId: string | null; servingG: number | null; servingLabel: string | null } | null | undefined): string {
+  return portionLabel(i18n, { grams, servings: null, servingG: food?.servingG ?? null, servingLabel: food?.servingLabel ?? null, sourceId: food?.sourceId ?? null })
 }
 
 /** Sasia te çipi: numri i porcioneve kur ushqimi ka njësi ("2"), përndryshe gramët ose "1" për makrot e shpejta. */

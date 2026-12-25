@@ -25,7 +25,7 @@ function Where() {
   return <p data-testid="where">{`${location.pathname}${location.search}`}</p>
 }
 
-async function renderPage() {
+async function renderPage(entry = '/ushqimi/plotesomakrot') {
   const { FillMacrosPage } = await import('./fill-macros')
   const router = createMemoryRouter(
     [
@@ -34,7 +34,7 @@ async function renderPage() {
       { path: '/ushqimi', element: <Where /> },
       { path: '/ushqimi/objektivat', element: <Where /> },
     ],
-    { initialEntries: ['/ushqimi', '/ushqimi/plotesomakrot'], initialIndex: 1 },
+    { initialEntries: ['/ushqimi', entry], initialIndex: 1 },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -115,12 +115,12 @@ describe('Plotëso makrot', () => {
     const list = await cards()
     expect(list).toHaveLength(3)
     // Të gjitha mbushin proteinën; renditen sipas kalorive, nga më pak. Toni (1 kanoçe) mbushet me 40 g fileto.
-    expect(list.map((card) => head(card))).toEqual(['213 kcal · 46 g proteinë', '240 kcal · 48 g proteinë', '252 kcal · 47 g proteinë'])
+    expect(list.map((card) => head(card))).toEqual(['213 kcal · 46 g proteinë', '240 kcal · 48 g proteinë', '252 kcal · 49 g proteinë'])
     expect(list[0]).toHaveTextContent('Ushqimet e tuaTon albacore1 kanoçe · 142 gFileto gjeli40 gMbush proteinën · mbeten 307 kcal')
     // Pluhuri: 2 lugë = 48 g proteinë, 240 kcal.
     expect(bySource(list, 'Suplementet e tua')).toHaveTextContent('240 kcal · 48 g proteinëSuplementet e tuaPluhur proteine2 lugë matëse · 60 gMbush proteinën · mbeten 280 kcal')
-    // Plani im: 210 g fileto = 252 kcal dhe 47 g proteinë.
-    expect(bySource(list, 'Plani im')).toHaveTextContent('252 kcal · 47 g proteinëPlani imFileto gjeli210 gMbush proteinën · mbeten 268 kcal')
+    // Plani im: fileto ndalet te 200 g (V205), ndaj 110 g me një lugë pluhur.
+    expect(bySource(list, 'Plani im')).toHaveTextContent('252 kcal · 49 g proteinëPlani imFileto gjeli110 gPluhur proteine1 lugë matëse · 30 gMbush proteinën · mbeten 268 kcal')
     for (const card of list) expect(within(card).getByRole('button', { name: /^Shto në shportë: / })).toHaveTextContent('Shto në shportë')
     expect(screen.getByText(/^Llogaritur në telefon nga ushqimet e tua, Plani im dhe suplementet, pa AI\./)).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
@@ -304,11 +304,36 @@ describe('Plotëso makrot', () => {
     const list = await cards('Suggestions')
     const powder = bySource(list, 'Your supplements')
     expect(powder).toHaveTextContent('240 kcal · 48 g proteinYour supplementsProtein powder2 scoops · 60 gCovers your protein · 280 kcal left')
-    expect(bySource(list, 'My plan')).toHaveTextContent('252 kcal · 47 g proteinMy planFileto gjeli210 gCovers your protein · 268 kcal left')
+    expect(bySource(list, 'My plan')).toHaveTextContent('252 kcal · 49 g proteinMy planFileto gjeli110 gProtein powder1 scoop · 30 gCovers your protein · 268 kcal left')
     expect(bySource(list, 'Your foods')).toHaveTextContent('Ton albacore1 kanoçe · 142 g')
     expect(within(powder).getByRole('button', { name: 'Add to basket: Protein powder' })).toHaveTextContent('Add to basket')
     expect(screen.getByText(/^Worked out on your phone from your foods, My plan and your supplements, without AI\./)).toBeInTheDocument()
     await user.click(within(powder).getByRole('button', { name: /^Add to basket/ }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/ushqimi/shto/lunch?ndrysho=shporta'))
+  })
+
+  it('ditë e shkuar (V205): llogaritet ajo ditë, e thotë datën dhe shporta mbetet te ajo', async () => {
+    const user = userEvent.setup()
+    await seedFoods()
+    await data.store.put('body_measurements', { date: '2026-11-16', weight_kg: 80 })
+    const { logQuickMacros } = await import('@/data/quick-food')
+    await logQuickMacros(data.store, { date: '2026-11-16', meal: 'breakfast_1', name: 'Jashtë', kcal: 2000, proteinG: 200, carbsG: 0, fatG: 0, favorite: false })
+    await renderPage('/ushqimi/plotesomakrot?data=2026-11-16')
+    expect(await screen.findByText('Për e hënë, 16 nëntor')).toBeInTheDocument()
+    expect(await screen.findByText(/^Mbetën [\d ]+kcal dhe \d+ g proteinë$/)).toBeInTheDocument()
+    const list = await cards()
+    await user.click(within(list[0]).getByRole('button', { name: /^Shto në shportë/ }))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/\/ushqimi\/shto\/\w+\?data=2026-11-16&ndrysho=shporta/))
+  })
+
+  it('kur kufijtë nuk e mbushin, thuhet sa mbetet (V205)', async () => {
+    const { createCustomFood } = await import('@/data/foods')
+    const { setFavorite } = await import('@/data/quick-food')
+    await eaten(1000, 100)
+    const id = await createCustomFood(data.store, { name: 'Gjoks pule', kcal: 120, proteinG: 22.5, carbsG: 0, fatG: 2 })
+    await setFavorite(data.store, id, 100)
+    await plan()
+    await renderPage()
+    expect(await screen.findByText('Një vakt nuk e mbush: mbeten 115 g proteinë edhe me propozimin e parë.')).toBeInTheDocument()
   })
 })

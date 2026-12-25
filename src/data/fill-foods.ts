@@ -1,4 +1,5 @@
 import { type FillFood, type FillProposal, type PlanAhead } from '@/nutrition/fill-macros'
+import { askedFoodDate } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
 import { type BasketItem, basketItemFromFood } from './basket'
 import { type Food, foodById, foodsById } from './foods'
@@ -14,7 +15,8 @@ import { isSupplementSource, mealPowder, supplementList } from './supplements'
 
 export interface FillView {
   date: string
-  /** Vakti i radhës: aty shkon shporta. */
+  isToday: boolean
+  /** Vakti i radhës (ose i fundit i ditës): aty shkon shporta. */
   meal: MealKey
   /** Sa mbetet nga objektivat e ditës; null pa objektiva (pa peshë). */
   left: { kcal: number; proteinG: number } | null
@@ -38,8 +40,9 @@ const asFill = (food: Food, source: FillFood['source']): FillFood => ({
   unit: null,
 })
 
-export async function fillView(store: LocalStore, now: Date): Promise<FillView> {
-  const date = await currentFoodDate(store, now)
+/** `asked` është `?data=` e Ushqimit (V205): pa të, dita e ushqimit e sotme. */
+export async function fillView(store: LocalStore, now: Date, asked: string | null = null): Promise<FillView> {
+  const date = askedFoodDate(asked, await currentFoodDate(store, now))
   const day = await nutritionDay(store, date, now)
   const meal = day.next ?? day.meals[day.meals.length - 1]
   const powder = await mealPowder(store, date, meal.meal)
@@ -97,7 +100,7 @@ export async function fillView(store: LocalStore, now: Date): Promise<FillView> 
       ahead.proteinG += line.proteinG
     }
   }
-  return { date, meal: meal.meal, left, ahead, foods: list }
+  return { date, isToday: day.isToday, meal: meal.meal, left, ahead, foods: list }
 }
 
 /** Artikujt e një propozimi si artikuj të shportës; ushqimet e planit që s'janë ruajtur ende ruhen tani (veprim i përdoruesit). */

@@ -8,6 +8,8 @@ import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
+import { catalogPlanOptions, isCatalogOption, pickPlanOption, uniqueByName } from '@/data/plan-search'
+import { useCatalog } from '@/catalog/use-catalog'
 import { hasCustomPlan, jimFoodOptions, type MyPlanItem, myPlanTotals, pdfFoodOptions, resetMyPlan, saveMyPlanMeal, switchPlanBase, userFoodOptions, vrullFoodOptions } from '@/data/my-plan'
 import { type PlanBase, readPlanBase } from '@/data/plan-base'
 import { type MealSlot, type NutritionDay, planDay } from '@/data/nutrition'
@@ -460,13 +462,29 @@ function SwapSheet({ item, onPick, onClose }: { item: MyPlanItem | null; onPick:
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<MyPlanItem | null>(null)
   const yours = useLocalQuery(() => userFoodOptions(store, item, query), [item, query])
+  const catalog = useCatalog()
+  const vrullBase = useLocalQuery(() => readPlanBase(store), []) === 'vrull'
   const fold = (text: string) => text.toLocaleLowerCase(lang).normalize('NFD').replace(/\p{M}/gu, '')
   const matches = (option: MyPlanItem) => !query.trim() || fold(foodName(t, option)).includes(fold(query.trim()))
-  // Zëvendësimet e PDF-së së pari (V34), pastaj ushqimet e shabllonit dhe ato të përdoruesit.
-  const pdf = pdfFoodOptions(item, matches, query.trim() !== '')
-  const jim = jimFoodOptions(item).filter((option) => matches(option) && !pdf.some((entry) => entry.food === option.food))
+  // Zëvendësimet e PDF-së së pari (V34), pastaj ushqimet e shabllonit, ato të përdoruesit dhe Lista e Vrullit (V204).
+  const pdfAll = pdfFoodOptions(item, matches, query.trim() !== '')
+  const jimAll = jimFoodOptions(item).filter(matches)
   // Artikulli i Vrullit ndërrohet me ushqime të tjera të Vrullit; pa artikull, ato dalin vetëm me kërkim (si të PDF-së).
-  const vrull = (item ? (vrullKey(item.food) ? vrullFoodOptions(item) : []) : query.trim() ? vrullFoodOptions(null) : []).filter(matches)
+  const vrullAll = (item ? (vrullKey(item.food) ? vrullFoodOptions(item) : []) : query.trim() ? vrullFoodOptions(null) : []).filter(matches)
+  const listedAll = catalogPlanOptions(catalog.index, item, query, lang)
+  const shownName = (option: MyPlanItem) => foodName(t, option)
+  // Me bazën e Vrullit lista e Jimit vjen e fundit.
+  const [pdf, vrull, jimFirst, mine, listed, jimLast] = uniqueByName(
+    [pdfAll, vrullAll, vrullBase ? [] : jimAll, yours ?? [], listedAll, vrullBase ? jimAll : []],
+    shownName,
+    item ? [shownName(item)] : [],
+  )
+  // Vetëm një rresht i Listës pret ruajtjen; të tjerat hyjnë menjëherë.
+  function pick() {
+    if (!selected) return
+    if (isCatalogOption(selected)) void pickPlanOption(store, selected, catalog.index, lang).then(onPick)
+    else onPick(selected)
+  }
   const base = item ? macrosOf(item) : null
   const name = item ? nameInSentence(foodName(t, item), lang) : ''
   const hint = !item || !base ? t('food.plan.addHint') : isProteinFood(item) ? t('food.plan.swapHintProtein', { grams: fmt.unit(Math.round(base.proteinG), 'g') }) : t('food.plan.swapHintKcal', { kcal: kcalText(i18n, base.kcal) })
@@ -507,7 +525,7 @@ function SwapSheet({ item, onPick, onClose }: { item: MyPlanItem | null; onPick:
       description={hint}
       onClose={onClose}
       footer={
-        <Button variant="primary" size="xl" disabled={!selected} onClick={() => selected && onPick(selected)}>
+        <Button variant="primary" size="xl" disabled={!selected} onClick={pick}>
           {selected ? t(item ? 'food.plan.swapWith' : 'food.plan.addFood', { food: chosen }) : t(item ? 'food.plan.swap' : 'food.plan.add')}
         </Button>
       }
@@ -529,20 +547,36 @@ function SwapSheet({ item, onPick, onClose }: { item: MyPlanItem | null; onPick:
           <ul className="m-0 flex list-none flex-col gap-2 p-0">{vrull.map(row)}</ul>
         </section>
       ) : null}
-      {jim.length > 0 ? (
+      {jimFirst.length > 0 ? (
         <section aria-labelledby="swap-jim" className="flex flex-col gap-2">
           <h3 id="swap-jim" className="type-label text-muted-foreground">
             {t('food.plan.fromJim')}
           </h3>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">{jim.map(row)}</ul>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">{jimFirst.map(row)}</ul>
         </section>
       ) : null}
       <section aria-labelledby="swap-yours" className="flex flex-col gap-2">
         <h3 id="swap-yours" className="type-label text-muted-foreground">
           {t('food.plan.fromYours')}
         </h3>
-        {yours && yours.length > 0 ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{yours.map(row)}</ul> : <p className="text-sm text-muted-foreground">{t('food.plan.noFoods')}</p>}
+        {mine.length > 0 ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{mine.map(row)}</ul> : <p className="text-sm text-muted-foreground">{t('food.plan.noFoods')}</p>}
       </section>
+      {listed.length > 0 ? (
+        <section aria-labelledby="swap-list" className="flex flex-col gap-2">
+          <h3 id="swap-list" className="type-label text-muted-foreground">
+            {t('foodsearch.catalog')}
+          </h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">{listed.map(row)}</ul>
+        </section>
+      ) : null}
+      {jimLast.length > 0 ? (
+        <section aria-labelledby="swap-jim-last" className="flex flex-col gap-2">
+          <h3 id="swap-jim-last" className="type-label text-muted-foreground">
+            {t('food.plan.fromJim')}
+          </h3>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">{jimLast.map(row)}</ul>
+        </section>
+      ) : null}
     </Sheet>
   )
 }
