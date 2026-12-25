@@ -2092,6 +2092,9 @@ try {
     await clickButton(page, 'Ruaj te Darka')
     await waitFor(async () => (await readDb(page, ['diary_entries'])).diary_entries.some((row) => Number(row.kcal) === 650 && row.meal === 'dinner' && !row.deleted_at), 'makrot te Darka')
     check('makrot e shpejta: 650 kcal te Darka, pa AI', true)
+    // Fleta e vaktit mbyllet me njoftimin "Zhbëj"; pritet, që kthimi mbrapa të mos përplaset me hapjen tjetër.
+    await waitFor(() => page.evaluate(`!document.querySelector('[role="dialog"]')`), 'fleta mbyllet pas makrove')
+    await sleep(1500)
 
     // "Foto" do të hapte zgjedhësin e kamerës; skedari i jepet drejt input-it, si pas fotos.
     await page.evaluate(`location.assign('/ushqimi?vakti=dinner')`)

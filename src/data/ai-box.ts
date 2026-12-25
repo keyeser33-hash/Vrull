@@ -609,9 +609,75 @@ export function waterPortions(ml: number): number[] {
 
 const atClock = (date: string, clock: string) => new Date(`${date}T${clock}:00`)
 
+/** Çfarë shkroi "Regjistro të gjitha", sipas tabelës: këto i heq "Zhbëj" (V201). */
+export interface BoxWritten {
+  diary_entries: string[]
+  water_logs: string[]
+  supplement_logs: string[]
+  set_logs: string[]
+  workout_sessions: string[]
+  /** `program_state` që mori datën e nisjes nga seanca e re. */
+  program_state: string[]
+  /** Kutia mbylli një stërvitje të ditës së kaluar dhe programi eci përpara: setet e saj nuk zhbëhen. */
+  setsKept: boolean
+}
+
+/** Store-i që mban shënim çfarë shkruhet. Rreshtat ekzistues nuk ndryshohen nga kutia, veç seancës që ajo mbyll. */
+function recording(store: LocalStore): { store: LocalStore; written: BoxWritten } {
+  const written: BoxWritten = { diary_entries: [], water_logs: [], supplement_logs: [], set_logs: [], workout_sessions: [], program_state: [], setsKept: false }
+  const put: LocalStore['put'] = async (table, values, options) => {
+    const row = await store.put(table, values, options)
+    if (table === 'diary_entries' || table === 'water_logs' || table === 'supplement_logs' || table === 'set_logs') written[table].push(row.id)
+    else if (table === 'workout_sessions') {
+      if (values.status === 'completed') written.setsKept = true
+      else if (values.id === undefined) written.workout_sessions.push(row.id)
+    } else if (table === 'program_state' && values.started_at) written.program_state.push(row.id)
+    return row
+  }
+  return { store: { ...store, put }, written }
+}
+
+/** "Zhbëj" pas kutisë: heq çfarë u shkrua; ushqimet e reja mbeten te biblioteka. */
+export async function undoBox(store: LocalStore, written: BoxWritten) {
+  for (const table of ['diary_entries', 'water_logs', 'supplement_logs'] as const) for (const id of written[table]) await store.remove(table, id)
+  if (written.setsKept) return
+  for (const table of ['set_logs', 'workout_sessions'] as const) for (const id of written[table]) await store.remove(table, id)
+  for (const id of written.program_state) await store.put('program_state', { id, started_at: null })
+}
+
+/** Njoftimi që kutia ia kalon faqes ku kthehet (`location.state.boxed`). */
+export interface Boxed {
+  written: BoxWritten
+  rows: number
+  kcal: number
+  /** Kur gjithçka është ushqim te një vakt i vetëm: "U shtua te Darka". */
+  meal?: MealKey
+  plan?: MealKey[]
+}
+
+/** null: asgjë që "Zhbëj" mund ta heqë. */
+export async function boxedToast(store: LocalStore, draft: BoxDraft, written: BoxWritten): Promise<Boxed | null> {
+  const sets = written.setsKept ? 0 : written.set_logs.length
+  const foods = draft.foods.filter((row) => row.grams !== null)
+  const rows = foods.length + draft.water.length + written.supplement_logs.length + sets
+  if (written.diary_entries.length + written.water_logs.length + written.supplement_logs.length + sets === 0) return null
+  const oneMeal = rows === foods.length && foods.every((row) => row.meal === foods[0].meal)
+  return {
+    written,
+    rows,
+    kcal: Math.round(foods.reduce((sum, row) => sum + row.macros.kcal, 0)),
+    ...(oneMeal && foods.length > 0 ? { meal: foods[0].meal, plan: (await nutritionDay(store, foods[0].date, store.now())).meals.map((slot) => slot.meal) } : {}),
+  }
+}
+
+export function boxedText(t: I18n['t'], boxed: Boxed): string {
+  if (boxed.meal) return t('foodday.added', { meal: mealName(t, boxed.meal, boxed.plan), kcal: boxed.kcal })
+  return t(boxed.written.setsKept && boxed.written.set_logs.length > 0 ? 'box.logged.setsKept' : 'box.logged', { count: boxed.rows })
+}
+
 /** "Regjistro të gjitha": çdo rresht me sasi shkon te ditari; ai që pret përgjigjen mbetet jashtë. */
 export async function logBoxDraft(
-  store: LocalStore,
+  target: LocalStore,
   draft: BoxDraft,
 ): Promise<{
   foods: number
@@ -619,7 +685,9 @@ export async function logBoxDraft(
   supplements: number
   sets: number
   skipped: number
+  written: BoxWritten
 }> {
+  const { store, written } = recording(target)
   let foods = 0
   for (const row of draft.foods) {
     if (row.grams === null) continue
@@ -638,6 +706,7 @@ export async function logBoxDraft(
     supplements: draft.supplements.length,
     sets,
     skipped: draft.foods.length - foods,
+    written,
   }
 }
 

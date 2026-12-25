@@ -1,3 +1,4 @@
+import { boxedToast, logBoxDraft, undoBox } from './ai-box'
 import { closestName, logSets, resolveSets, workoutContext } from './ai-box-training'
 import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
@@ -112,5 +113,36 @@ describe('setet', () => {
       [1, null],
     ]))
     expect(extras).toHaveLength(2)
+  })
+})
+
+describe('"Zhbëj" i seteve të kutisë (V201)', () => {
+  const dayOf = async (date: string, day: 0 | -1) => {
+    const { store, setNow } = await setup()
+    setNow(new Date(`${date}T09:00:00`))
+    const before = (await trainingSnapshot(store))!.pointer
+    const training = await workoutContext(store, date, sq)
+    const next = training.workouts.find((workout) => workout.status === 'next')!
+    const { exercises } = await resolveSets(store, [{ said: 'set', workoutRef: next.ref, exerciseRef: next.exercises[0].ref, exerciseName: next.exercises[0].name, sets: [{ reps: 8, weightKg: 40, rir: 2 }], day }], training.refs, date)
+    const draft = { foods: [], water: [], supplements: [], exercises, answer: null, notUnderstood: [], training: training.refs }
+    const counts = { sets: (await store.all('set_logs')).length, sessions: (await store.all('workout_sessions')).length }
+    const { written } = await logBoxDraft(store, draft)
+    return { store, written, draft, before, counts }
+  }
+
+  it('seanca e re e sotme dhe setet e saj hiqen', async () => {
+    const { store, written, counts } = await dayOf('2026-11-19', 0)
+    expect(written).toMatchObject({ setsKept: false, set_logs: [expect.any(String)], workout_sessions: [expect.any(String)] })
+    await undoBox(store, written)
+    expect({ sets: (await store.all('set_logs')).length, sessions: (await store.all('workout_sessions')).length }).toEqual(counts)
+  })
+
+  it('stërvitja e djeshme u mbyll dhe programi eci: setet mbeten dhe njoftimi e thotë', async () => {
+    const { store, written, draft, counts } = await dayOf('2026-11-19', -1)
+    expect(written.setsKept).toBe(true)
+    // Vetëm sete: "Zhbëj" s'ka çfarë të heqë, ndaj pa njoftim.
+    expect(await boxedToast(store, draft, written)).toBeNull()
+    await undoBox(store, written)
+    expect((await store.all('set_logs')).length).toBe(counts.sets + 1)
   })
 })

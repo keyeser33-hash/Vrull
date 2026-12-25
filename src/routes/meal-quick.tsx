@@ -16,8 +16,15 @@ const parse = (value: string) => {
   return value.trim() && Number.isFinite(number) && number >= 0 ? number : null
 }
 
+/** Çfarë u ruajt: njoftimi "U shtua te <vakti>" me "Zhbëj" (V201), si te shporta. */
+export interface QuickSaved {
+  meal: MealSlot['meal']
+  kcal: number
+  ids: string[]
+}
+
 /** Makrot e shpejta (bordi V22-Makrot): emri, kaloritë dhe makrot; kaloritë e shkruara ruhen. */
-export function QuickMacrosSheet({ date, meal, plan, onClose, onSaved }: { date: string; meal: MealSlot; plan?: readonly MealSlot[]; onClose: () => void; onSaved: () => void }) {
+export function QuickMacrosSheet({ date, meal, plan, onClose, onSaved }: { date: string; meal: MealSlot; plan?: readonly MealSlot[]; onClose: () => void; onSaved: (saved: QuickSaved) => void }) {
   const { t, fmt } = useI18n()
   const ids = { name: useId(), kcal: useId(), protein: useId(), carbs: useId(), fat: useId() }
   const [fields, setFields] = useState({ name: '', kcal: '', protein: '', carbs: '', fat: '' })
@@ -34,8 +41,9 @@ export function QuickMacrosSheet({ date, meal, plan, onClose, onSaved }: { date:
     event?.preventDefault()
     if (!valid) return
     setSaving(true)
-    await logQuickMacros(store, { date, meal: meal.meal, name: fields.name.trim() || t('food.macros.defaultName'), ...values, favorite })
-    onSaved()
+    const foodId = await logQuickMacros(store, { date, meal: meal.meal, name: fields.name.trim() || t('food.macros.defaultName'), ...values, favorite })
+    const ids = (await store.where('diary_entries', 'date', date)).filter((row) => row.food_id === foodId).map((row) => row.id)
+    onSaved({ meal: meal.meal, kcal: Math.round(quickMacrosKcal(values).kcal), ids })
   }
   const field = 'h-[52px] w-full shrink-0 rounded-md border border-subtle bg-background px-3 font-display text-2xl font-extrabold tabular-nums text-foreground'
   return (

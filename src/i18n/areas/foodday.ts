@@ -173,6 +173,7 @@ export const sq = {
   'foodday.ask.barcode': 'Skano barkodin',
   'foodday.ask.photo': 'Foto e pjatës',
   'foodday.ask.send': 'Dërgo',
+  'foodday.ask.search': 'Kërko',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -332,4 +333,5 @@ export const en: TranslationOf<typeof sq> = {
   'foodday.ask.barcode': 'Scan a barcode',
   'foodday.ask.photo': 'Photo of the plate',
   'foodday.ask.send': 'Send',
+  'foodday.ask.search': 'Search',
 }

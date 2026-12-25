@@ -59,7 +59,12 @@ export function MealSheet({ day, meal, onClose, onToast }: { day: NutritionDay; 
         }}
       />
     )
-  if (macros) return <QuickMacrosSheet date={day.date} meal={meal} plan={day.meals} onClose={() => setMacros(false)} onSaved={() => setMacros(false)} />
+  if (macros) return <QuickMacrosSheet date={day.date} meal={meal} plan={day.meals} onClose={() => setMacros(false)} onSaved={({ kcal, ids }) => {
+    onClose()
+    onToast(t('foodday.added', { meal: mealName(t, meal.meal, day.meals), kcal }), async () => {
+      for (const id of ids) await removeDiaryEntry(store, id)
+    })
+  }} />
 
   const label = mealName(t, meal.meal, day.meals)
   const planLink = (extra = '') => `/ushqimi/plani?vakti=${meal.meal}${day.dayType === 'rest' ? '&dita=pushimi' : ''}${extra}`

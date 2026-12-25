@@ -130,7 +130,11 @@ describe('Vakti i shpejtë', () => {
     expect(within(macros).getByRole('status')).toHaveTextContent('Nga makrot dalin 625 kcal (4 × 40 + 4 × 60 + 9 × 25); ti shkrove 650. Ruhet 650.')
     await user.click(save)
     await waitFor(async () => expect((await lunchEntries()).map((row) => [Number(row.kcal), row.grams ?? null, Number(row.servings)])).toEqual([[650, null, 1]]))
-    expect(await within(await screen.findByRole('dialog', { name: /^Dreka · / })).findByText('Drekë jashtë')).toBeInTheDocument()
+    // Fleta mbyllet dhe njoftimi jep "Zhbëj" (V201).
+    const toast = await screen.findByText('U shtua te Dreka · 650 kcal')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Zhbëj' }))
+    await waitFor(async () => expect(await lunchEntries()).toEqual([]))
   })
 
   it('kufiri i AI-së i arritur: Foto e çaktivizuar te vakti, kutia te Sot e thotë; makrot mbeten', async () => {

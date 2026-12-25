@@ -2,14 +2,17 @@ import { type FormEvent, useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Icon } from '@/components/ui/icons'
 import type { NutritionDay } from '@/data/nutrition'
+import { supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
-import { addFoodPath, mealNow } from '@/nutrition/food-route'
+import { addFoodPath, foodDayPath, mealNow } from '@/nutrition/food-route'
+import { readsInBox } from '@/nutrition/free-text'
 import { FoodToastBar } from './food-toast'
 import type { FoodToast } from './use-food-toast'
 import { useMealPhoto } from './use-meal-photo'
 
-// Fusha "Çfarë hëngre?" poshtë, mbi tab-bar-in (SPEC §0.3h, Q2; bordi "Ushqimi · Dita"): Enter te tastiera çon te kërkimi i
-// vaktit të radhës (`?q=`); "Dërgo" hap Kutinë e AI-së me tekstin; barkodi dhe fotoja punojnë për vaktin e radhës.
+// Fusha "Çfarë hëngre?" poshtë, mbi tab-bar-in (SPEC §0.3h, Q2; bordi "Ushqimi · Dita"): Enter dhe butoni bëjnë të njëjtën
+// gjë (V206): një sasi ose disa ushqime lexohen menjëherë te Kutia e AI-së, një emër i vetëm shkon te kërkimi i vaktit të
+// radhës (`?q=`). Barkodi dhe fotoja punojnë për vaktin e radhës.
 // Të gjitha e mbajnë ditën që tregon Ushqimi (V167a).
 // Njoftimi me "Zhbëj" del mbi të.
 
@@ -21,15 +24,19 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
   const meal = mealNow(day) ?? 'lunch'
   const photo = useMealPhoto(day.date, meal, day.meals)
   const value = text.trim()
-  const search = (event: FormEvent) => {
+  const supplements = [...day.meals, ...day.supplementHours].flatMap((slot) => slot.supplements.map((item) => supplementName(t, item.name)))
+  const box = readsInBox(value, supplements)
+  const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (value) navigate(addFoodPath(meal, day, { q: value }))
+    if (!value) return
+    if (box) navigate('/kutia', { state: { text: value, send: true, from: foodDayPath(day), ...(day.isToday ? {} : { date: day.date }) } })
+    else navigate(addFoodPath(meal, day, { q: value }))
   }
   const icon = 'flex size-touch shrink-0 items-center justify-center rounded-md text-muted-foreground disabled:opacity-50'
   return (
     <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-20 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
       <FoodToastBar toast={toast} onClear={onClearToast} />
-      <form aria-label={t('box.dock.label')} onSubmit={search} className="mx-auto flex w-full max-w-[448px] items-center gap-2">
+      <form aria-label={t('box.dock.label')} onSubmit={submit} className="mx-auto flex w-full max-w-[448px] items-center gap-2">
         <span className="relative flex min-h-[52px] min-w-0 flex-1 items-center rounded-lg border border-subtle bg-surface py-1 pr-0.5 pl-10.5">
           <Icon name="shkendija" size={18} className="absolute top-4 left-3.5 text-data" />
           <label htmlFor={id} className="sr-only">
@@ -38,7 +45,7 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
           <input
             id={id}
             type="text"
-            enterKeyHint="search"
+            enterKeyHint={value && !box ? 'search' : 'send'}
             autoComplete="off"
             value={text}
             placeholder={t('foodday.ask.label')}
@@ -53,10 +60,9 @@ export function AskDock({ day, toast, onClearToast }: { day: NutritionDay; toast
           </button>
         </span>
         <button
-          type="button"
-          aria-label={t('foodday.ask.send')}
+          type="submit"
+          aria-label={t(value && !box ? 'foodday.ask.search' : 'foodday.ask.send')}
           disabled={!value}
-          onClick={() => navigate('/kutia', { state: { text: value, ...(day.isToday ? {} : { date: day.date }) } })}
           className="flex size-[52px] shrink-0 items-center justify-center rounded-lg border border-surface-border bg-surface text-muted-foreground disabled:opacity-50"
         >
           <Icon name="dergo" size={22} />

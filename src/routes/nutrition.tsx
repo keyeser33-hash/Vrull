@@ -6,6 +6,7 @@ import { NextMealCard } from '@/components/food/next-meal-card'
 import { hoistedNext } from '@/components/food/plan-names'
 import { DayHero, FoodHeader } from '@/components/food/day-summary'
 import { useFoodToast } from '@/components/food/use-food-toast'
+import { type Boxed, boxedText, undoBox } from '@/data/ai-box'
 import { MealSheet } from '@/components/food/meal-sheet'
 import { SupplementsSheet, SupplementStrip } from '@/components/food/supplement-strip'
 import { Button } from '@/components/ui/button'
@@ -72,6 +73,13 @@ export function NutritionPage() {
     show(t('foodday.added', { meal: mealName(t, added.meal, added.plan), kcal: added.kcal }), async () => {
       for (const id of added.ids) await removeDiaryEntry(store, id)
     })
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location, navigate, show, t])
+  // Pas "Regjistro të gjitha" te kutia vjen `location.state.boxed`: njoftimi me "Zhbëj", që heq çfarë u shkrua (V201).
+  useEffect(() => {
+    const boxed = (location.state as { boxed?: Boxed } | null)?.boxed
+    if (!boxed) return
+    show(boxedText(t, boxed), () => undoBox(store, boxed.written))
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
   }, [location, navigate, show, t])
   // Pas "U krye" te Mbyll ditën (V96a) vjen `location.state.skippedAll`: vaktet e mbetura u kapërcyen, "Zhbëj" i kthen.
