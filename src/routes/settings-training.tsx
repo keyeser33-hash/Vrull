@@ -1,3 +1,4 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { useState } from 'react'
 import { Group, LinkRow, ChoiceRow, Row } from '@/components/layout/list-group'
 import { Sheet } from '@/components/layout/sheet'
@@ -25,7 +26,7 @@ const sexOf = async () => {
 /** Rreshti "Gjinia" te Profili. */
 export function SexRow({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n()
-  const sex = useLocalQuery(sexOf, [])
+  const sex = useGatedQuery(sexOf, [])
   if (sex === undefined) return null
   const value = sex ? t(`mytraining.sex.${sex}`) : t('mytraining.sex.unset')
   return <Row label={t('mytraining.sex')} value={value} onClick={onOpen} />
@@ -34,8 +35,8 @@ export function SexRow({ onOpen }: { onOpen: () => void }) {
 /** Seksioni "Stërvitja ime": programi, java, niveli, qëllimi, vendi dhe shënimi. */
 export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => void }) {
   const { t } = useI18n()
-  const state = useLocalQuery(async () => ({ home: await activeProgramHome(store, store.now()), profile: await readTrainingProfile(store) }), [])
-  if (!state) return <div aria-hidden className="h-64 rounded-lg bg-surface" />
+  const state = useGatedQuery(async () => ({ home: await activeProgramHome(store, store.now()), profile: await readTrainingProfile(store) }), [])
+  if (!state) return null
   const { home, profile } = state
   const chosen = (key: 'level' | 'goal' | 'place') => (profile ? t(`programs.${key}.${profile[key]}` as 'programs.level.beginner') : t('mytraining.choose'))
   return (

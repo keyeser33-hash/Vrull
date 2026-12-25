@@ -1,6 +1,7 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { useState } from 'react'
 import { surfaceClass } from '@/components/ui/surface'
-import { store, useLocalQuery } from '@/data/app-data'
+import { store } from '@/data/app-data'
 import { strengthAgainstNorms } from '@/data/strength-norms'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
@@ -54,7 +55,7 @@ export function StrengthNormsSection() {
   const { t, fmt } = i18n
   const unit = useWeightUnit()
   const [now] = useState(() => new Date())
-  const norms = useLocalQuery(() => strengthAgainstNorms(store, now), [])
+  const norms = useGatedQuery(() => strengthAgainstNorms(store, now), [])
   if (!norms) return null
   const assumed = groupLine(i18n, norms.group)
   return (

@@ -1,3 +1,4 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { useId } from 'react'
 import { Link } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
@@ -130,7 +131,7 @@ export function AiSettingsPage() {
 /** Grupi "AI" te Cilësimet (bordi "Cilësimet"): përdorimi i muajit me shiritin, që hap Cilësimet › AI. */
 export function AiUsageGroup() {
   const { t, fmt } = useI18n()
-  const month = useLocalQuery(() => aiMonth(store), [])
+  const month = useGatedQuery(() => aiMonth(store), [])
   const titleId = useId()
   if (!month) return null
   const spent = euro(fmt, month.spentEur)

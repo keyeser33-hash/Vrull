@@ -1,3 +1,4 @@
+import { PageGate, useGatedQuery, useSettledQuery } from '@/components/layout/page-gate'
 import { useState } from 'react'
 import { formatWeight, formatWeightNumber, fromKg, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
@@ -77,7 +78,7 @@ const changeText = (i18n: I18n, metric: Metric, change: { delta: number; from: {
 /** Pesha e synuar (V189d) kur vlen: pa një, ose kur bie ndesh me qëllimin, Progresi nuk e përmend. */
 function useGoalWeight(enabled = true) {
   const [today] = useState(() => localDate(new Date()))
-  const view = useLocalQuery(() => (enabled ? weightGoalView(store, today) : Promise.resolve(null)), [enabled, today])
+  const view = useGatedQuery(() => (enabled ? weightGoalView(store, today) : Promise.resolve(null)), [enabled, today])
   return view && view.state !== 'inactive' ? view : null
 }
 /** Vija e peshës së synuar te grafiku, deri 3 kg larg të dhënave (ose sa zënë ato vetë). */
@@ -113,35 +114,37 @@ const weekLabel = (t: I18n['t'], snapshot: Snapshot | undefined) => (snapshot &&
 export function ProgressPage() {
   const i18n = useI18n()
   const { t } = i18n
-  const start = useLocalQuery(() => progressStart(store), [])
-  const view = useLocalQuery(() => progressView(store), [])
-  const snapshot = useLocalQuery(() => trainingSnapshot(store), [])
+  const { value: start, settled: startSettled } = useSettledQuery(() => progressStart(store), [])
+  const { value: snapshot, settled: snapshotSettled } = useSettledQuery(() => trainingSnapshot(store), [])
   const label = weekLabel(t, snapshot)
-  if (!start || !view) {
+  const skeleton = <div aria-hidden className="h-80 rounded-xl bg-surface" />
+  if (!startSettled || (start?.empty && !snapshotSettled)) {
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3.5">
         <ProgressHeader active="summary" />
-        <div aria-hidden className="h-80 rounded-xl bg-surface" />
+        {skeleton}
       </div>
     )
   }
-  if (start.empty) return <ProgressEmpty weightKg={start.weightKg} snapshot={snapshot} label={label} />
+  if (start?.empty) return <ProgressEmpty weightKg={start.weightKg} snapshot={snapshot} label={label} />
   return (
     <div className="flex flex-col gap-3.5">
       <ProgressHeader active="summary" />
-      <ThisWeek />
-      <WeekLink />
-      <YearReviewRow />
-      <TrainingSections />
-      <WeightSection view={view} />
-      <TrainingExtras />
-      <StrengthNormsSection />
-      <HealthSection />
-      <Group>
-        <MonthReportRow />
-        <HabitsRow />
-        <LinkRow to="/progresi/meso" label={t('learn.link')} detail={t('learn.linkDetail')} />
-      </Group>
+      <PageGate className="flex flex-col gap-3.5" skeleton={skeleton}>
+        <ThisWeek />
+        <WeekLink />
+        <YearReviewRow />
+        <TrainingSections />
+        <WeightSection />
+        <TrainingExtras />
+        <StrengthNormsSection />
+        <HealthSection />
+        <Group>
+          <MonthReportRow />
+          <HabitsRow />
+          <LinkRow to="/progresi/meso" label={t('learn.link')} detail={t('learn.linkDetail')} />
+        </Group>
+      </PageGate>
     </div>
   )
 }
@@ -152,7 +155,7 @@ export function ProgressPage() {
  */
 function ThisWeek() {
   const { t } = useI18n()
-  const week = useLocalQuery(() => weekNow(store), [])
+  const week = useGatedQuery(() => weekNow(store), [])
   if (!week) return null
   const rows: [string, number, number][] = []
   // Programi i nisur në fund të javës nuk ka stërvitje këtë javë: "0 nga 0" s'thotë gjë.
@@ -203,9 +206,9 @@ function WeekLink() {
   const { t } = i18n
   const [now] = useState(() => new Date())
   const monday = weekCardMonday(now) ?? shiftDate(mondayOf(localDate(now)), -7)
-  const summary = useLocalQuery(() => weekSummary(store, monday), [monday])
+  const summary = useGatedQuery(() => weekSummary(store, monday), [monday])
   // Vargu nga i njëjti burim si karta e mikut (V175e), jo nga java që përmbledh karta.
-  const current = useLocalQuery(() => weekGoalsView(store), [])
+  const current = useGatedQuery(() => weekGoalsView(store), [])
   if (!summary || !current) return null
   const { goals } = summary
   const short = (goal: typeof goals.food) => (goal ? `${goal.counted}/${goal.met ? 7 : goal.goal}` : '–')
@@ -234,13 +237,15 @@ function WeekLink() {
 }
 
 /** Pesha (bordi "Progresi"): mesatarja 7-ditore me ndryshimin, grafiku, matjet, fotot dhe "Shto matjen". */
-function WeightSection({ view }: { view: Awaited<ReturnType<typeof progressView>> }) {
+function WeightSection() {
   const i18n = useI18n()
   const weightUnit = useWeightUnit()
   const { t } = i18n
+  const view = useGatedQuery(() => progressView(store), [])
   const timeline = useLocalQuery(() => photos.timeline(), [])
-  const { weight } = view
   const goalWeight = useGoalWeight()
+  if (!view) return null
+  const { weight } = view
   const measured = view.metrics.filter((entry) => entry.latest)
   const photoCount = timeline?.reduce((total, day) => total + Object.values(day.photos).filter(Boolean).length, 0) ?? 0
   return (
@@ -405,7 +410,7 @@ export function MetricPage() {
 
 function useTrainingProgress() {
   const [now] = useState(() => new Date())
-  return useLocalQuery(() => trainingProgress(store, now), [])
+  return useGatedQuery(() => trainingProgress(store, now), [])
 }
 
 const STRENGTH_ROWS = 8
@@ -413,7 +418,7 @@ const STRENGTH_ROWS = 8
 /** Forca (bordi "Progresi"): ushtrimi i parë me e1RM-në e madhe dhe ndryshimin, pastaj të tjerët si lista. */
 function TrainingSections() {
   const progress = useTrainingProgress()
-  const outlooks = useLocalQuery(() => liftOutlooks(store), [])
+  const outlooks = useGatedQuery(() => liftOutlooks(store), [])
   if (!progress || !outlooks) return null
   const ids = (match: (outlook: LiftOutlook) => boolean) => new Set([...outlooks].flatMap(([id, outlook]) => (match(outlook) ? [id] : [])))
   const pinned = { goals: ids((outlook) => outlook.goal !== null), stalled: ids((outlook) => outlook.stall !== null) }
