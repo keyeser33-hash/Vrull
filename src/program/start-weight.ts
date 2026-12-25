@@ -45,14 +45,15 @@ export interface StartWeight {
  * trupi me peshë shtesë) ose ku një peshë e hamendësuar nuk ka vend (ngritjet olimpike, qafa, rrotullimet).
  */
 const NOT_COMPARABLE =
-  /leg press|calf|shrug|hip thrust|glute bridge|hip raise|assist|\bbands?\b|\bchains?\b|\bneck\b|clean|snatch|jerk|thruster|overhead squat|weighted|pull[- ]?ups?\b|chin[- ]?ups?\b|\bdips?\b|push[- ]?ups?\b|muscle[- ]?up|sled|trap bar|hyperextension|rotation|twist|side bend|turkish|windmill|woodchop|carry|\bboard\b|\bpins?\b|rack pull|rack delivery|jump|swing|halo|figure 8|\bpass\b|landmine|jammer|sissy|pistol|one leg barbell|glute ham|push press|renegade|bent press|spell caster|judo|\blift\b|\bchop\b|pallof|balance|box squat|guillotine|bodyweight/i
+  /leg press|calf|shrug|hip thrust|glute bridge|hip raise|assist|\bbands?\b|\bchains?\b|\bneck\b|clean|snatch|jerk|thruster|overhead.*squat|weighted|pull[- ]?ups?\b|chin[- ]?ups?\b|\bdips?\b|push[- ]?ups?\b|muscle[- ]?up|sled|trap bar|hyperextension|rotation|twist|side bend|turkish|windmill|woodchop|carry|\bboard\b|\bpins?\b|rack pull|rack delivery|jump|swing|halo|figure 8|\bpass\b|landmine|jammer|sissy|pistol|one leg barbell|glute ham|push press|renegade|bent press|spell caster|judo|\blift\b|\bchop\b|pallof|balance|box squat|guillotine|bodyweight/i
 
 /** Një muskul, një bashkim: lëvizje me një nyje, edhe kur biblioteka i shënon muskuj dytësorë. */
-const ISOLATION = /\b(curls?|fly|flye|flyes|flys|butterfly|raises?|extensions?|kickback|pushdown|cross-?over|pullover|crunch|laterals?|tate|skull\w*|face pull|rear delt|scaption)\b|iron cross|triceps.*press|straight[- ]arm|around the world|car drivers|cuban/i
+const ISOLATION = /\b(curls?|fly|flye|flyes|flys|butterfly|raises?|extensions?|kickback|pushdown|cross-?over|pullover|crunch|laterals?|tate|skull\w*|face pull|rear[- ]delt|scaption)\b|jm press|iron cross|triceps.*press|straight[- ]arm|around the world|car drivers|cuban/i
 const COMPOUND = /press|row|squat|deadlift|lunge|pulldown|step[- ]?up|good morning/i
 
 export function isCompound(exercise: Pick<StartExercise, 'name' | 'secondary'>): boolean {
-  if (/close-grip.*(bench|dumbbell press)/i.test(exercise.name)) return true
+  // "Close-Grip Bench To Skull Crusher" është skull crusher, jo bench.
+  if (/close-grip.*(bench|dumbbell press)/i.test(exercise.name) && !/skull/i.test(exercise.name)) return true
   if (/upright.*row/i.test(exercise.name)) return true
   if (ISOLATION.test(exercise.name)) return false
   return COMPOUND.test(exercise.name) || exercise.secondary.length > 0
@@ -111,7 +112,18 @@ const VARIANTS: readonly [RegExp, number][] = [
   [/deficit|speed/i, 0.8],
   [/kneeling squat/i, 0.5],
   [/rear delt|reverse fly|reverse machine fly|external|internal/i, 0.8],
+  // Tërheqjet për pjesën e pasme të supit mbajnë shumë më tepër se një ngritje anësore.
+  [/face pull|rear[- ]delt rows?/i, 2.5],
+  // JM press është mes bench-it me kapje të ngushtë dhe skull crusher-it.
+  [/jm press/i, 1.25],
 ]
+
+/**
+ * Një peshë e vetme e mbajtur me dy duar (goblet, pullover, triceps mbi kokë): pesha e saj është sa dy "një
+ * dorë". "Bent-Over Two-Arm" mban dy dumbbell, dhe "Around the World" po ashtu.
+ */
+const TWO_HANDS = /goblet|pullover|sumo|pli[eé]|single dumbbell|^(?!.*bent[- ]over).*two[- ]arm dumbbell tricep|seated triceps press|standing dumbbell triceps extension|kettlebell overhead triceps/i
+const HANDHELD: readonly Equipment[] = ['dumbbell', 'kettlebell']
 
 /** Me kabllo, makinë ose shufër, një krah a një këmbë mban gjysmën. Dumbbell-i është gjithnjë për një dorë. */
 const ONE_SIDE = /one[- ]arm|single[- ]arm|one[- ]legged|single[- ]leg/i
@@ -140,8 +152,8 @@ export function loadFactor(exercise: StartExercise): number | null {
   let factor = table[exercise.equipment]
   if (!factor) return null
   for (const [pattern, value] of VARIANTS) if (pattern.test(exercise.name)) factor *= value
-  if (exercise.equipment !== 'dumbbell' && exercise.equipment !== 'kettlebell' && ONE_SIDE.test(exercise.name)) factor *= 0.5
-  return factor
+  if (HANDHELD.includes(exercise.equipment)) return TWO_HANDS.test(exercise.name) ? factor * 2 : factor
+  return ONE_SIDE.test(exercise.name) ? factor * 0.5 : factor
 }
 
 const LEVEL_FACTORS: Record<Level, number> = { beginner: 1, intermediate: 1.35, advanced: 1.65 }
@@ -163,7 +175,36 @@ const CEILING_KG: Partial<Record<Equipment, [number, number]>> = {
   kettlebell: [24, 16],
 }
 
+/** Shufra bosh sipas hapit, e rrumbullakosur lart: në funte 45 lb (20,41 kg), jo 20 kg. 0 pa shufër. */
+function barWeight(equipment: Equipment, stepKg: number): number {
+  return Math.round(Math.ceil((BAR_KG[equipment] ?? 0) / stepKg - 1e-9) * stepKg * 100) / 100
+}
+
 const FREE: readonly Equipment[] = ['barbell', 'ez_bar', 'dumbbell', 'kettlebell']
+
+/** Sa herë vlerësimi nga trupi (pa uljen e sigurisë) mund të japë një ushtrim tjetër. */
+const BODY_CAP = 1.3
+/** Pjesëtuesi më i vogël i një burimi që e mban peshën vetë, kur objektivi është me peshë të lirë. */
+const SUPPORTED_MIN = 1.15
+
+/**
+ * Faktori me të cilin pjesëtohet forca e burimit. Makina, Smith-i dhe kablloja e përbërë e mbajnë drejtimin vetë:
+ * prej tyre vlerësimi për një peshë të lirë nuk rritet kurrë.
+ */
+function sourceFactor(source: StartExercise, target: StartExercise): number {
+  const factor = loadFactor(source)!
+  const supported = source.equipment === 'machine' || (source.equipment === 'cable' && isCompound(source)) || /smith|leverage/i.test(source.name)
+  return supported && FREE.includes(target.equipment) && !/smith|leverage/i.test(target.name) ? Math.max(factor, SUPPORTED_MIN) : factor
+}
+
+const MOVEMENTS = [/squat/i, /good morning/i, /deadlift/i, /lunge|step[- ]?up/i, /pulldown/i, /face pull|rear[- ]delt rows?/i, /row/i, /skull|jm press/i, /press/i, /curl/i, /raise|lateral|scaption/i, /fly|flye|crossover|butterfly/i, /extension|pushdown|kickback/i, /pullover/i, /crunch/i]
+
+/** E njëjta lëvizje me të njëjtën pajisje, e njëanshme ose jo: vetëm atëherë forca kalon pa tavanin e trupit. */
+function sameMovement(a: StartExercise, b: StartExercise): boolean {
+  const movement = (name: string) => MOVEMENTS.findIndex((pattern) => pattern.test(name))
+  const found = movement(a.name)
+  return a.equipment === b.equipment && found >= 0 && found === movement(b.name) && ONE_SIDE.test(a.name) === ONE_SIDE.test(b.name)
+}
 const closeness = (a: Equipment, b: Equipment) => (a === b ? 0 : FREE.includes(a) && FREE.includes(b) ? 1 : 2)
 
 /**
@@ -196,21 +237,27 @@ export function startWeight(input: {
   if (factor === null) return null
   const muscle = MUSCLES[muscleGroup(exercise.primary)!]
   const source = sourceFor(exercise, input.sources)
+  // 1RM-ja që pritet nga trupi, pa uljen e sigurisë; null pa peshë trupi.
+  const expected =
+    body && body.weightKg > 0
+      ? body.weightKg * muscle.body * (body.sex === 'male' ? 1 : muscle.lower ? 0.7 : 0.5) * LEVEL_FACTORS[body.level ?? 'beginner'] * factor
+      : null
   let oneRmKg: number
   let from: StartFrom
   if (source) {
-    oneRmKg = (source.e1rmKg / loadFactor(source.exercise)!) * factor * FROM_EXERCISE
+    oneRmKg = (source.e1rmKg / sourceFactor(source.exercise, exercise)) * factor * FROM_EXERCISE
+    // Tavani i trupit mban edhe çiftet që faktorët nuk i parashikojnë.
+    if (expected !== null && !sameMovement(source.exercise, exercise)) oneRmKg = Math.min(oneRmKg, expected * BODY_CAP)
     from = { kind: 'exercise', name: source.exercise.name }
   } else {
-    if (!body || !(body.weightKg > 0)) return null
-    const sex = body.sex === 'male' ? 1 : muscle.lower ? 0.7 : 0.5
-    oneRmKg = body.weightKg * muscle.body * sex * LEVEL_FACTORS[body.level ?? 'beginner'] * factor * FROM_BODY
+    if (expected === null) return null
+    oneRmKg = expected * FROM_BODY
     from = { kind: 'body' }
   }
   const reps = (target.max ?? target.min) + target.rir
   const ceiling = CEILING_KG[exercise.equipment]?.[isCompound(exercise) ? 0 : 1] ?? Infinity
   const weightKg = roundDown(Math.min(oneRmKg / (1 + reps / 30), ceiling), stepKg)
-  return weightKg > 0 && weightKg >= (BAR_KG[exercise.equipment] ?? 0) ? { weightKg, from } : null
+  return weightKg > 0 && weightKg >= barWeight(exercise.equipment, stepKg) ? { weightKg, from } : null
 }
 
 const COMPARE_DAYS = 84
@@ -252,7 +299,10 @@ export interface Adjusted {
  * sipërm, ose nën të poshtmin, pesha që i bën intervalit. Null kur pesha e setit të parë mbetet.
  */
 export function adjustedWeight(input: {
-  /** Seti i fundit i slotit në këtë seancë. */
+  /**
+   * Seti i fundit i slotit, vetëm kur është i vetmi set i këtij ushtrimi në seancë (përndryshe undefined: këtë e
+   * sheh thirrësi). Numri i tij në slot nuk ka rëndësi: pas "Vetëm sot" seti i parë i ushtrimit mund të jetë i dyti.
+   */
   last: LoggedSet | undefined
   target: Target
   exercise: { equipment: Equipment; tracking: Tracking }
@@ -261,7 +311,7 @@ export function adjustedWeight(input: {
   fresh: boolean
 }): Adjusted | null {
   const { last, target, exercise, stepKg, fresh } = input
-  if (!fresh || !last || last.setNumber !== 1 || target.kind !== 'reps' || exercise.tracking !== 'weight_reps') return null
+  if (!fresh || !last || target.kind !== 'reps' || exercise.tracking !== 'weight_reps') return null
   const weightKg = last.weightKg ?? 0
   const reps = last.reps ?? 0
   if (weightKg <= 0 || reps < 1) return null
@@ -273,8 +323,8 @@ export function adjustedWeight(input: {
     const next = Math.min(fits, roundDown(weightKg * (1 + MAX_UP), stepKg))
     return next > weightKg ? { weightKg: next, was: 'light' } : null
   }
-  const floor = weightKg >= (BAR_KG[exercise.equipment] ?? Infinity) ? BAR_KG[exercise.equipment]! : stepKg
-  const next = Math.max(fits, floor)
+  const bar = BAR_KG[exercise.equipment]
+  const next = Math.max(fits, bar !== undefined && weightKg >= bar ? barWeight(exercise.equipment, stepKg) : stepKg)
   return next < weightKg ? { weightKg: next, was: 'heavy' } : null
 }
 
@@ -284,7 +334,7 @@ export function firstTime(history: readonly HistorySet[], exerciseId: string, se
 }
 
 /** Ushtrimet ku mbahet një dumbbell i vetëm me dy duar: aty "një dumbbell" nuk ka çfarë të sqarojë. */
-const ONE_DUMBBELL = /goblet|pullover|sumo|pli[eé]|single dumbbell|two[- ]arm dumbbell tricep|seated triceps press|standing dumbbell triceps extension|around the world|swing/i
+const ONE_DUMBBELL = new RegExp(`${TWO_HANDS.source}|around the world|swing`, 'i')
 
 /** A shkruhet "një dumbbell" pranë peshës (§6): ushtrimet me dy dumbbell ose me një dorë. */
 export function perDumbbell(exercise: { name: string; equipment: Equipment }): boolean {
