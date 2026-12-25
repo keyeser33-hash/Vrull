@@ -127,3 +127,12 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Progresi › Shto matjen: vlerat e vjetra janë të zbehta. Ndrysho vetëm peshën; rreshti thotë "Ruhen: pesha". Pas ruajtjes, historia e belit nuk ka vlerë të re.
 - [ ] Shkruaj një peshë 5 kg më të madhe: faqja pyet "E saktë?" para se ta ruajë.
 - [ ] Ushqimi › Suplementet › Shto suplement, "Pas stërvitjes": te "Dita" e një dite stërvitjeje del me orën e vet, dhe njoftimi vjen në atë orë.
+
+## 15. Ushqimi që korrigjohet (0.62.0, 4 min)
+
+- [ ] Ushqimi: prek një vakt të shënuar, pastaj një ushqim të tij: hapet "Sasia" me sasinë që ke shënuar. Ndryshoje, pastaj prek "Zhbëj" te njoftimi: kthehet si ishte.
+- [ ] Te vakti i radhës prek "Ndrysho", rrite një sasi dhe regjistroje. Nesër plani ka sasinë e vjetër.
+- [ ] Prek pllakën e ujit (jo "+250"): dalin gotat e ditës me orën. Hiq një; totali ulet, dhe "Zhbëj" e kthen.
+- [ ] Pa internet, te "Çfarë hëngre?" shkruaj "një mollë e madhe dhe 2 vezë": kutia i lexon të dyja, dhe pas regjistrimit njoftimi ka "Zhbëj".
+- [ ] Cilësimet › Rikujtuesit, me ushqimin që e shënon në mbrëmje: rreshti i ujit thotë si vepron, dhe asnjë njoftim vakti nuk vjen para orës së zgjimit.
+- [ ] Hape Ushqimin pas mesnate: "Mbyll ditën" është ende lart, dhe Sot thotë se kaloritë janë të ditës që shkoi.
