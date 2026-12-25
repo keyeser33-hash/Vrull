@@ -36,10 +36,11 @@ export function useMealPhoto(date: string, meal: MealKey, plan?: readonly { meal
     event.target.value = ''
     if (!file) return
     const { data } = await compressPhoto(file, PHOTO_MAX_PX, 0.85)
-    // Kutia kthehet te Ushqimi me njoftimin "Zhbëj" (V201), me fletën e vaktit të mbyllur.
+    // Kutia kthehet te Ushqimi ose te "Shto ushqim" me njoftimin "Zhbëj" (V201), me fletën e vaktit të mbyllur.
     const params = new URLSearchParams(search)
     params.delete('vakti')
-    const from = pathname === '/ushqimi' ? `/ushqimi${params.size ? `?${params}` : ''}` : undefined
+    const takesToast = pathname === '/ushqimi' || pathname.startsWith('/ushqimi/shto/')
+    const from = takesToast ? `${pathname}${params.size ? `?${params}` : ''}` : undefined
     navigate('/kutia', { state: { from, photo: { mediaType: 'image/jpeg', data: toBase64(data) }, text: t('food.photo.message', { meal: nameInSentence(mealName(t, meal, plan), lang) }), target: { date, meal } } })
   }
   return {

@@ -320,7 +320,7 @@ describe('Plotëso makrot', () => {
     await logQuickMacros(data.store, { date: '2026-11-16', meal: 'breakfast_1', name: 'Jashtë', kcal: 2000, proteinG: 200, carbsG: 0, fatG: 0, favorite: false })
     await renderPage('/ushqimi/plotesomakrot?data=2026-11-16')
     expect(await screen.findByText('Për e hënë, 16 nëntor')).toBeInTheDocument()
-    expect(await screen.findByText(/^Mbetën [\d ]+kcal dhe \d+ g proteinë$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Për këtë ditë mbeten [\d ]+kcal dhe \d+ g proteinë$/)).toBeInTheDocument()
     const list = await cards()
     await user.click(within(list[0]).getByRole('button', { name: /^Shto në shportë/ }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/\/ushqimi\/shto\/\w+\?data=2026-11-16&ndrysho=shporta/))

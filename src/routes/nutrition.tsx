@@ -152,6 +152,8 @@ export function NutritionPage() {
       <AskDock day={day} toast={inSheet ? null : toast} onClearToast={clear} />
       {meal ? (
         <MealSheet
+          // Një vakt ose ditë tjetër (njoftimi me fletën hapur) nis nga plani i vet, jo nga lista e ndryshuar e të parit.
+          key={`${day.date}|${meal.meal}`}
           day={day}
           meal={meal}
           onClose={() => {
