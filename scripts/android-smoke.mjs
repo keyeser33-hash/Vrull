@@ -1127,12 +1127,12 @@ async function choosePhoto(page, selector) {
   })()`)
 }
 
-/** Gjuha zgjidhet te Cilësimet › Pamja (faqja hapet drejt, si pas një rifreskimi). */
+/** Gjuha zgjidhet te Cilësimet › Pamja dhe gjuha (faqja hapet drejt, si pas një rifreskimi). */
 async function chooseLanguage(page, language) {
   await page.evaluate(`location.assign('/cilesimet/pamja')`)
-  await waitFor(async () => ['Pamja', 'Appearance'].includes(await heading(page)), 'Pamja')
+  await waitFor(async () => ['Pamja dhe gjuha', 'Appearance and language'].includes(await heading(page)), 'Pamja dhe gjuha')
   await clickButton(page, language === 'en' ? 'English' : 'Shqip')
-  await waitForHeading(page, language === 'en' ? 'Appearance' : 'Pamja')
+  await waitForHeading(page, language === 'en' ? 'Appearance and language' : 'Pamja dhe gjuha')
 }
 
 async function goHome(page) {
@@ -1158,6 +1158,27 @@ const ignoredError = (text) =>
   /status of 540/.test(text) ||
   // Kopja e parë (V165): dosja Vrull ende nuk ekziston, app-i e kap dhe e krijon.
   /code: OS-PLUG-FILE-0008\b/.test(text)
+
+const COPY_FOLDER = '/sdcard/Documents/Vrull'
+/** Kopjet e ditës te Documents/Vrull; bosh kur dosja nuk ekziston. */
+function copies() {
+  const listing = adb('shell', `ls ${COPY_FOLDER} 2>/dev/null || true`)
+  return listing.split(/\s+/).filter((name) => /^vrull-kopja-\d{4}-\d{2}-\d{2}-\d{4,6}\.json$/.test(name)).sort()
+}
+
+/**
+ * Kopjet që mbeten pas një çinstalimi. Instalimi i ri nuk i sheh dhe nuk i shkruan dot: brenda së njëjtës minutë provon emrin e tyre,
+ * Android-i e refuzon, dhe app-i e ruan kopjen me sekondat (auto-copy.ts, me provë). Refuzimi nuk është gabim, por vetëm për këta emra.
+ */
+const leftoverCopies = new Set()
+const uninstallApp = () => {
+  for (const name of copies()) leftoverCopies.add(name)
+  adb('uninstall', PKG)
+}
+const refusedLeftover = (text = '') => leftoverCopies.has(/^\{message: 'writeFile' failed with: \S*\/(vrull-kopja-[\d-]+\.json): .*\bEACCES\b/.exec(text)?.[1])
+/** Gabimet e vërteta; `deleteFile` hiqet vetëm kur vjen menjëherë pas një refuzimi të tillë (pastrimi i copy-files.ts). */
+const realErrors = (errors) =>
+  errors.filter((text, index) => !ignoredError(text) && !refusedLeftover(text) && !(/^\{message: 'deleteFile' failed with/.test(text) && refusedLeftover(errors[index - 1])))
 
 try {
   // Nis nga një pajisje pa app-in; çinstalimi dështon kur s'ka çfarë të heqë.
@@ -2211,7 +2232,6 @@ try {
   // E4. Kopja automatike (V165) dhe rikthimi nga hyrja (V166): skedari te Documents/Vrull shkruhet pa leje, mbetet pas çinstalimit
   // dhe e hap një instalim të ri me serverin e ndalur. Zgjedhësi i skedarëve i Android-it nuk preket nga CDP: skedari i jepet fushës.
   await section('kopja', 'Kopja te Documents dhe rikthimi nga hyrja pa server', async () => {
-    const FOLDER = '/sdcard/Documents/Vrull'
     page?.close()
     adb('shell', 'am', 'force-stop', PKG)
     page = await open()
@@ -2221,16 +2241,15 @@ try {
     await clickButton(page, 'Ruaj një kopje tani')
     await waitForText(page, 'U ruajt', 30_000)
     screenshot('kopja-llogaria')
-    const copies = () => adb('shell', 'ls', FOLDER).split(/\s+/).filter((name) => /^vrull-kopja-\d{4}-\d{2}-\d{2}-\d{4,6}\.json$/.test(name)).sort()
     const written = copies()
     check('kopja: skedari i ditës është te Documents/Vrull', written.length > 0, written.join(', '))
-    const text = adb('shell', 'cat', `${FOLDER}/${written.at(-1)}`)
+    const text = adb('shell', 'cat', `${COPY_FOLDER}/${written.at(-1)}`)
     const copy = JSON.parse(text)
     const sessions = copy.tables.workout_sessions.filter((row) => !row.deleted_at).length
     check('kopja: ka llogarinë dhe stërvitjet', copy.user_id === USER_ID && sessions > 0, `${sessions} stërvitje, ${Math.round(text.length / 1024)} kB`)
     page.close()
 
-    adb('uninstall', PKG)
+    uninstallApp()
     check('kopja: mbetet pas çinstalimit', copies().length === written.length)
     adb('install', apkV2)
     adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
@@ -2269,7 +2288,7 @@ try {
 
   await section('instalimi', 'Instalim i ri, hapat e parë dhe përditësimi v2 → v3', async () => {
     page?.close()
-    adb('uninstall', PKG)
+    uninstallApp()
     adb('install', apkV2)
     // Instalimi i ri nuk ka lejen e njoftimeve (Android 13+); app-i e kërkon në stërvitjen e parë, këtu jepet si nga përdoruesi.
     adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
@@ -2373,7 +2392,7 @@ try {
   })
 
   report.errors.push(...(await Promise.all(errorDetails)))
-  const errors = report.errors.filter((text) => !ignoredError(text))
+  const errors = realErrors(report.errors)
   report.sections = sections
   console.log('---- Pjesët')
   for (const entry of sections) console.log(`${entry.result.padEnd(7)} ${entry.id}${entry.detail ? ` (${entry.detail})` : ''}`)
