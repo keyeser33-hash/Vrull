@@ -70,6 +70,12 @@ export function recommend(input: RecommendInput): Recommendation {
   return { id, alternatives: [first.id, second.id] }
 }
 
+/** Programi i vetëm për në shtëpi është nën nivelin e përdoruesit: faqja e thotë dhe nuk ofron programe palestre (V224c). */
+export function onlyHomeBelow(level: Level): boolean {
+  const home = PROGRAM_TEMPLATES.filter((template) => template.place === 'home')
+  return home.length === 1 && LEVELS.indexOf(home[0].level) < LEVELS.indexOf(level)
+}
+
 /**
  * Deri në dy programe pas atij që mbaroi (V185): kurrë vetë ai dhe kurrë nën nivelin e tij. Kush u regjistrua si
  * fillestar dhe mbaroi një program mesatar vlen si mesatar. Një program me theks poshtë propozohet vetëm për gratë.
@@ -97,14 +103,36 @@ const PATTERNS: Record<number, number[]> = {
   7: [1, 2, 3, 4, 5, 6, 7],
 }
 
+/** Hapësirat mes ditëve në javë, që nga njëra te tjetra, edhe nga e fundit te e para e javës tjetër. */
+const gaps = (days: readonly number[]) => days.map((day, index) => (index + 1 < days.length ? days[index + 1] : days[0] + 7) - day)
+
+/** Nënbashkësitë me `count` ditë, të renditura nga ditët më të hershme. */
+const subsets = (days: readonly number[], count: number): number[][] =>
+  count === 0 ? [[]] : days.flatMap((day, index) => subsets(days.slice(index + 1), count - 1).map((rest) => [day, ...rest]))
+
 /**
- * Ditët e stërvitjes për një program me `count` ditë (V102, V103): të zgjedhurat kur numri përputhet;
- * kur janë më shumë, ato më të shpërndara; kur janë më pak, shtohen ditët e modelit.
+ * Nga ditët e zgjedhura, ato me hapësirën më të vogël sa më të madhe; pastaj hapësirat më të njëtrajtshme (shuma e
+ * katrorëve më e vogël, sepse shuma e vetë hapësirave është gjithnjë 7); pastaj ditët më të hershme (V224a).
  */
-export function fitDays(chosen: readonly number[], count: number): number[] {
+function spread(days: readonly number[], count: number): number[] {
+  const scored = subsets(days, count).map((set) => ({ set, min: Math.min(...gaps(set)), uneven: gaps(set).reduce((sum, gap) => sum + gap * gap, 0) }))
+  return scored.sort((a, b) => b.min - a.min || a.uneven - b.uneven)[0].set
+}
+
+/**
+ * Ditët e stërvitjes për një program me `count` ditë (V102, V103, V224a): të zgjedhurat kur numri përputhet;
+ * kur janë më shumë, ato më të shpërndara; kur janë më pak, shtohen ditët e modelit. `sameMuscles` (full body):
+ * kur çdo zgjedhje lë dy ditë rresht dhe modeli jo, merren ditët e modelit.
+ */
+export function fitDays(chosen: readonly number[], count: number, sameMuscles = false): number[] {
   const sorted = [...new Set(chosen)].sort((a, b) => a - b)
   if (sorted.length === count) return sorted
-  if (sorted.length > count) return Array.from({ length: count }, (_, index) => sorted[Math.floor((index * sorted.length) / count)])
+  if (sorted.length > count) {
+    const best = spread(sorted, count)
+    const pattern = PATTERNS[count]
+    const rested = (days: readonly number[]) => Math.min(...gaps(days)) > 1
+    return sameMuscles && !rested(best) && pattern && rested(pattern) ? [...pattern] : best
+  }
   const result = new Set(sorted)
   for (const day of [...(PATTERNS[count] ?? []), 1, 2, 3, 4, 5, 6, 7]) {
     if (result.size >= count) break

@@ -15,7 +15,7 @@ import { completeOnboarding, DEFAULT_PROFILE, isTime, parseWeight } from '@/data
 import { type FoodLogging, saveFoodLogging, saveFoodSetup } from '@/data/schedule-settings'
 import { savePlanBase } from '@/data/plan-base'
 import { ensureSupplements } from '@/data/supplements'
-import { EMPTY_TARGETS_PROFILE, isComplete, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsInput, type TargetsSource } from '@/data/targets-profile'
+import { birthYearRange, EMPTY_TARGETS_PROFILE, isComplete, parseBirthYear, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetsInput, type TargetsSource } from '@/data/targets-profile'
 import { saveSex, saveTrainingProfile } from '@/data/training-profile'
 import type { MessageKey } from '@/i18n'
 import { weekdayInSentence } from '@/i18n/domain'
@@ -24,10 +24,10 @@ import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { bodyWeightRange, shownWeight, stepWeight, toKg, useWeightUnit, WEIGHT_UNITS } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
-import type { Sex } from '@/nutrition/calculator'
+import { DEFAULT_AGE, type Sex } from '@/nutrition/calculator'
 import { JIM_TOTALS, jimRange } from '@/nutrition/targets'
 import { addMinutes, parseTimeInput } from '@/lib/time'
-import { LEVELS, nutritionGoal, PLACES, recommend, TRAINING_GOALS, type TrainingGoal } from '@/program/recommend'
+import { LEVELS, nutritionGoal, onlyHomeBelow, PLACES, recommend, TRAINING_GOALS, type TrainingGoal } from '@/program/recommend'
 import { type Level, type Place, PROGRAM_TEMPLATES, templateById, templateSummary, type TemplateId } from '@/program/templates'
 import { Segmented } from './builder-parts'
 import { useTemplateNames, useTemplateText } from './builder-format'
@@ -78,6 +78,9 @@ const OWN_STARTS: readonly { to: string; icon: IconName; title: MessageKey; text
   { to: '/fillimi/importo', icon: 'skedari', title: 'ai.entry.import', text: 'ai.entry.importText' },
 ]
 
+/** Viti i sotëm, për kufijtë e vitit të lindjes. */
+const thisYear = () => Number(localDate(new Date()).slice(0, 4))
+
 export function OnboardingPage() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
@@ -100,6 +103,9 @@ export function OnboardingPage() {
   const [chosenTargets, setTargets] = useState<TargetsInput>(EMPTY_TARGETS_PROFILE)
   const targets: TargetsInput = { ...chosenTargets, sex, goal: chosenTargets.goal ?? nutritionGoal(trainingGoal) }
   const [source, setSource] = useState<TargetsSource>('personal')
+  // Viti i shkruar mbahet këtu, që gabimi të mos humbë me "Mbrapa" (V224b). Gabimi del kur lihet fusha ose me "Vazhdo".
+  const [yearText, setYearText] = useState('')
+  const [yearChecked, setYearChecked] = useState(false)
   const [meals, setMeals] = useState<MealCount>(DEFAULT_MEALS)
   const [logging, setLogging] = useState<FoodLogging>(DEFAULT_LOGGING)
   const [problem, setProblem] = useState<MessageKey | null>(null)
@@ -200,6 +206,11 @@ export function OnboardingPage() {
       return go('objektivat')
     }
     if (screen === 'objektivat') {
+      if (source === 'personal' && parseBirthYear(yearText, thisYear()).invalid) {
+        setYearChecked(true)
+        setProblem(null)
+        return
+      }
       if (source === 'personal' && !isComplete(targets)) return setProblem('entry.targets.required')
       return go('ushqimi')
     }
@@ -215,6 +226,7 @@ export function OnboardingPage() {
     }
   }
 
+  const daySheet = screen === 'programi' && params.get('ditet') === '1'
   const stepText = steps.length === 1 ? t('entry.steps.one', { step: steps[0], total: STEPS }) : t('entry.steps.two', { first: steps[0], second: steps[1], total: STEPS })
   const last = steps[steps.length - 1]
 
@@ -288,6 +300,15 @@ export function OnboardingPage() {
               targets={targets}
               weightKg={weight!}
               sessionsPerWeek={days.length}
+              yearText={yearText}
+              yearChecked={yearChecked}
+              onYear={(text) => {
+                setYearText(text)
+                setYearChecked(false)
+                setTargets((current) => ({ ...current, birthYear: parseBirthYear(text, thisYear()).value }))
+                setProblem(null)
+              }}
+              onYearBlur={() => setYearChecked(true)}
               onChange={(patch) => (setTargets((current) => ({ ...current, ...patch })), setProblem(null))}
             />
           ) : null}
@@ -310,6 +331,7 @@ export function OnboardingPage() {
               place={place}
               goal={trainingGoal}
               days={days}
+              onEditDays={() => setParams({ hapi: 'programi', ditet: '1' })}
             />
           ) : null}
         </main>
@@ -328,6 +350,19 @@ export function OnboardingPage() {
         </footer>
       </div>
 
+      {daySheet ? (
+        <DaysSheet
+          count={templateSummary(templateById(selected)).days}
+          days={daysForTemplate(selected, days)}
+          onClose={() => navigate(-1)}
+          onSave={(next) => {
+            // Programi i zgjedhur mbetet, edhe kur numri i ri i ditëve do të rekomandonte tjetër.
+            setPicked(selected)
+            setDays(next)
+            navigate(-1)
+          }}
+        />
+      ) : null}
       {sheet ? (
         <TimeSheet
           title={t(TIME_LABELS[sheet])}
@@ -652,6 +687,30 @@ function TimeSheet({
   )
 }
 
+/** "Ndrysho ditët" te hapi 7 (V224a): nga ditët që do të kishe; ruhen me "Gati". */
+function DaysSheet({ count, days, onClose, onSave }: { count: number; days: number[]; onClose: () => void; onSave: (days: number[]) => void }) {
+  const { t } = useI18n()
+  const labelId = useId()
+  const [draft, setDraft] = useState(days)
+  return (
+    <Sheet
+      title={t('programs.switch.pickDays')}
+      description={t('programs.switch.pickHint', { count, chosen: draft.length })}
+      onClose={onClose}
+      footer={
+        <Button variant="primary" size="xl" disabled={draft.length === 0} onClick={() => onSave(draft)}>
+          {t('programs.switch.pickDone')}
+        </Button>
+      }
+    >
+      <span id={labelId} className="sr-only">
+        {t('programs.switch.pickDays')}
+      </span>
+      <DayPicker value={draft} onChange={setDraft} labelledBy={labelId} />
+    </Sheet>
+  )
+}
+
 /** Zgjedhja e një opsioni (gjuha, gjinia, qëllimi, vendi): i zgjedhuri në bojë, 44 px prekja. */
 function OptionButton({ pressed, onClick, className, children }: { pressed: boolean; onClick: () => void; className?: string; children: React.ReactNode }) {
   return (
@@ -779,6 +838,7 @@ function ChooseProgramme({
   place,
   goal,
   days,
+  onEditDays,
 }: {
   recommendation: ReturnType<typeof recommend>
   selected: TemplateId
@@ -788,6 +848,7 @@ function ChooseProgramme({
   place: Place
   goal: TrainingGoal
   days: number[]
+  onEditDays: () => void
 }) {
   const { t, lang } = useI18n()
   const levelName = useLevelName()
@@ -808,7 +869,11 @@ function ChooseProgramme({
   const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: days.length }), t(`programs.goal.${goal}`)]
   const [allOpen, setAllOpen] = useState(false)
   // Një program i zgjedhur te "Të gjitha" del i zgjedhur te lista, mbi dy alternativat.
-  const others = [selected, ...recommendation.alternatives].filter((id, index, list) => id !== recommendation.id && list.indexOf(id) === index)
+  // Kur për në shtëpi s'ka program për nivelin, alternativat e palestrës zëvendësohen me "Ndërto vetë" (V224c).
+  const homeOnly = place === 'home' && onlyHomeBelow(level)
+  const others = [selected, ...(homeOnly ? [] : recommendation.alternatives)].filter((id, index, list) => id !== recommendation.id && list.indexOf(id) === index)
+  // Ditët e marra nga modeli, jo nga të zgjedhurat (full body): rreshti thotë pse.
+  const moved = fitted.some((day) => !sorted.includes(day)) && sorted.length > fitted.length
 
   return (
     <>
@@ -839,15 +904,21 @@ function ChooseProgramme({
           </span>
           <span className="type-display-s">{text.name(recommendation.id)}</span>
           <span className="type-caption text-muted-foreground tabular-nums">
-            {t('entry.programme.meta', { weeks: main.weeks, days: t('builder.count.days', { count: main.count }), place: main.place })}
+            {`${levelName(templateById(recommendation.id).level, sex)} · ${t('entry.programme.meta', { weeks: main.weeks, days: t('builder.count.days', { count: main.count }), place: main.place })}`}
           </span>
           <span className="type-body">{t(`programs.for.${recommendation.id}`)}</span>
         </button>
 
+        {homeOnly ? <p className="type-body">{t('entry.programme.onlyHome')}</p> : null}
+
         <div className="mt-2 flex items-center justify-between gap-3">
-          <h2 id={alsoTitle} className="type-label text-muted-foreground">
-            {t('entry.programme.alsoTitle')}
-          </h2>
+          {homeOnly && others.length === 0 ? (
+            <span />
+          ) : (
+            <h2 id={alsoTitle} className="type-label text-muted-foreground">
+              {t('entry.programme.alsoTitle')}
+            </h2>
+          )}
           <button
             type="button"
             onClick={() => setAllOpen(true)}
@@ -873,7 +944,7 @@ function ChooseProgramme({
             >
               <span className="flex min-w-0 flex-col">
                 <span className="type-body-strong">{text.name(id)}</span>
-                <span className="type-caption text-muted-foreground tabular-nums">{[item.weeks, item.days, item.place].join(' · ')}</span>
+                <span className="type-caption text-muted-foreground tabular-nums">{[levelName(templateById(id).level, sex), item.weeks, item.days, item.place].join(' · ')}</span>
               </span>
               {checked ? <Icon name="zgjedhur" size={20} /> : null}
             </button>
@@ -917,9 +988,33 @@ function ChooseProgramme({
       ) : null}
 
       {changed ? (
-        <p role="status" className="type-caption text-muted-foreground tabular-nums">
-          {t('entry.programme.days', { count: fitted.length, days: fitted.map((day) => weekdayInSentence(t, lang, day)).join(', ') })}
-        </p>
+        <div className="flex flex-col items-start">
+          <p role="status" className="type-caption text-muted-foreground tabular-nums">
+            {[
+              t('entry.programme.days', { count: fitted.length, days: fitted.map((day) => weekdayInSentence(t, lang, day)).join(', ') }) + '.',
+              t('entry.programme.daysWhy', { count: fitted.length }),
+              moved ? t('entry.programme.daysRest') : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
+          <button
+            type="button"
+            onClick={onEditDays}
+            className="flex min-h-touch items-center type-body-strong text-ember-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            {t('programs.switch.editDays')}
+          </button>
+        </div>
+      ) : null}
+
+      {homeOnly && OWN_STARTS.length > 0 ? (
+        <section aria-labelledby={ownTitle} className="flex flex-col gap-2.5">
+          <h2 id={ownTitle} className="type-label text-muted-foreground">
+            {t('entry.programme.buildOwn')}
+          </h2>
+          <OwnStarts />
+        </section>
       ) : null}
 
       <p className="flex items-start gap-2 type-caption text-muted-foreground">
@@ -927,7 +1022,7 @@ function ChooseProgramme({
         <span>{t('programs.health')}</span>
       </p>
 
-      {OWN_STARTS.length > 0 ? (
+      {!homeOnly && OWN_STARTS.length > 0 ? (
         <section aria-labelledby={ownTitle} className="flex flex-col gap-2.5">
           <h2 id={ownTitle} className="type-label text-muted-foreground">
             {t('entry.programme.orStartOwn')}
@@ -973,6 +1068,10 @@ function TargetsStep({
   targets,
   weightKg,
   sessionsPerWeek,
+  yearText,
+  yearChecked,
+  onYear,
+  onYearBlur,
   onChange,
 }: {
   source: TargetsSource
@@ -980,19 +1079,24 @@ function TargetsStep({
   targets: TargetsInput
   weightKg: number
   sessionsPerWeek: number
+  yearText: string
+  yearChecked: boolean
+  onYear: (text: string) => void
+  onYearBlur: () => void
   onChange: (patch: Partial<TargetsInput>) => void
 }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const yearId = useId()
   const heightId = useId()
-  const [yearText, setYearText] = useState(targets.birthYear === null ? '' : String(targets.birthYear))
+  const yearErrorId = useId()
   const [heightText, setHeightText] = useState(targets.heightCm === null ? '' : String(targets.heightCm))
   const [today] = useState(() => localDate(new Date()))
   const year = Number(today.slice(0, 4))
   const set = onChange
+  const yearError = yearChecked && parseBirthYear(yearText, year).invalid
   const result = personalTargets(targets, { weightKg, sessionsPerWeek, date: today })
-  const fieldClass = 'h-[50px] w-full rounded-md border border-border bg-surface-2 px-3 font-display text-[22px] font-extrabold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
+  const fieldClass = 'h-[50px] w-full rounded-md border border-border bg-surface-2 px-3 font-display text-[22px] font-extrabold text-foreground tabular-nums placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
 
   return (
     <div className="flex flex-col gap-4">
@@ -1023,15 +1127,13 @@ function TargetsStep({
                 id={yearId}
                 inputMode="numeric"
                 maxLength={4}
-                placeholder={String(year - 30)}
+                placeholder={t('entry.targets.example', { value: String(year - DEFAULT_AGE) })}
                 value={yearText}
-                onChange={(event) => {
-                  const next = event.target.value.replace(/\D/g, '')
-                  setYearText(next)
-                  const parsed = Number(next)
-                  set({ birthYear: next.length === 4 && parsed >= year - 100 && parsed <= year - 14 ? parsed : null })
-                }}
-                className={fieldClass}
+                aria-invalid={yearError ? true : undefined}
+                aria-describedby={yearError || yearText === '' ? yearErrorId : undefined}
+                onChange={(event) => onYear(event.target.value.replace(/\D/g, ''))}
+                onBlur={onYearBlur}
+                className={cn(fieldClass, yearError && 'border-danger')}
               />
             </label>
             <label htmlFor={heightId} className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
@@ -1040,7 +1142,7 @@ function TargetsStep({
                 id={heightId}
                 inputMode="numeric"
                 maxLength={3}
-                placeholder="175"
+                placeholder={t('entry.targets.example', { value: '175' })}
                 value={heightText}
                 onChange={(event) => {
                   const next = event.target.value.replace(/\D/g, '')
@@ -1052,6 +1154,15 @@ function TargetsStep({
               />
             </label>
           </div>
+          {yearError ? (
+            <p id={yearErrorId} role="alert" className="-mt-2 type-caption text-danger">
+              {t('entry.targets.yearError', { min: String(birthYearRange(year).min), max: String(birthYearRange(year).max) })}
+            </p>
+          ) : yearText === '' ? (
+            <p id={yearErrorId} className="-mt-2 type-caption text-muted-foreground">
+              {t('entry.targets.noYear', { age: DEFAULT_AGE })}
+            </p>
+          ) : null}
           <ActivityPicker
             columns={2}
             legend={<span className="text-[13px] text-muted-foreground">{t('entry.targets.activity')}</span>}

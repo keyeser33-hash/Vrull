@@ -50,6 +50,18 @@ export interface TargetAdjustment {
 
 export type TargetsInput = Omit<TargetsProfile, 'from' | 'adjustments' | 'choice'>
 
+/** Kufijtë e vitit të lindjes që pranon llogaritja: nga 100 deri në 14 vjeç. */
+export const birthYearRange = (year: number) => ({ min: year - 100, max: year - 14 })
+
+/** Teksti i fushës së vitit: bosh = pa vit; i paplotë ose jashtë kufijve = gabim (V224b). */
+export function parseBirthYear(text: string, year: number): { value: number | null; invalid: boolean } {
+  if (text === '') return { value: null, invalid: false }
+  const parsed = Number(text)
+  const { min, max } = birthYearRange(year)
+  const valid = text.length === 4 && parsed >= min && parsed <= max
+  return { value: valid ? parsed : null, invalid: !valid }
+}
+
 export const EMPTY_TARGETS_PROFILE: TargetsProfile = {
   sex: null,
   birthYear: null,

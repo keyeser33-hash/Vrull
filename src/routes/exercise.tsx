@@ -17,7 +17,7 @@ import { type LiftOutlook, liftOutlook, losingFat } from '@/data/exercise-goals'
 import { type ExerciseDetail, exerciseDetail, exerciseRowFor } from '@/data/exercises'
 import { programView, setExerciseVideo, trainingHistory } from '@/data/training'
 import type { I18n } from '@/i18n'
-import { equipmentName, muscleName, programBlockName } from '@/i18n/domain'
+import { equipmentName, muscleName, programBlockName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
@@ -177,7 +177,7 @@ function eyebrow(detail: ExerciseDetail, { t, fmt }: I18n) {
   const text = dotted([
     group ? muscleName(t, group) : null,
     equipmentName(t, detail.equipment).toLocaleLowerCase(fmt.locale),
-    detail.programSets ? t('programme.setsIn', { count: detail.programSets.sets, programme: detail.programSets.programName }) : null,
+    detail.programSets ? t('programme.setsIn', { count: detail.programSets.sets, programme: programName(t, detail.programSets.programName) }) : null,
   ])
   return capitalize(text, fmt.locale)
 }

@@ -7,7 +7,7 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type MapDay, type MapPhase, type MapWeek, programmeMap, type ProgrammeMap } from '@/data/programme-map'
-import { programBlockName, programDayName } from '@/i18n/domain'
+import { programBlockName, programDayName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
@@ -54,7 +54,7 @@ export function ProgrammeMapPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        {header(map.programName)}
+        {header(programName(t, map.programName))}
         <Status map={map} now={now} />
       </div>
       {map.completed ? <ResultLink /> : null}
@@ -74,7 +74,7 @@ export function ProgrammeMapPage() {
             <LinkRow
               key={`${past.programId}.${past.run}`}
               to={`/programi/rezultati?programi=${past.programId}&xhiro=${past.run}`}
-              label={past.programName}
+              label={programName(t, past.programName)}
               detail={dotted([past.run > 1 ? t('stage.map.round', { run: past.run }) : null, periodText(fmt, past.from, past.to, now)])}
             />
           ))}

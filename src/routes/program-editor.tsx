@@ -45,7 +45,7 @@ import {
 import { readProfile } from '@/data/profile'
 import { savedDays } from '@/data/program-days'
 import { proposedDays, resumePoint, startProgramme } from '@/data/program-start'
-import { programBlockName, programDayName, programProgress, programWeekLabel } from '@/i18n/domain'
+import { programBlockName, programDayName, programName, programProgress, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { progressionIncrement } from '@/program/loads'
@@ -156,7 +156,7 @@ export function ProgramsPage() {
                   <li key={program.id} className={cn(index > 0 && 'border-t border-border')}>
                     <Link to={`/programi/editori/${program.id}`} className={cn('flex min-h-row items-center justify-between gap-2.5 px-3.5 py-1.5', focusRing)}>
                       <span className="flex min-w-0 flex-col">
-                        <span className="type-body-strong">{program.name}</span>
+                        <span className="type-body-strong">{programName(t, program.name)}</span>
                         <span className="type-caption text-muted-foreground tabular-nums">
                           {[
                             program.draft ? t('builder.programmes.draft') : null,
@@ -196,7 +196,7 @@ function ActiveCard({ program }: { program: ProgramSummary }) {
     <Link to={`/programi/editori/${program.id}`} className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-xl p-3.5', focusRing)}>
       <span className="flex items-start justify-between gap-2.5">
         <span className="flex min-w-0 flex-col">
-          <span className="font-display text-[28px] leading-none font-extrabold break-words">{program.name}</span>
+          <span className="font-display text-[28px] leading-none font-extrabold break-words">{programName(t, program.name)}</span>
           {week ? <span className="mt-1 type-caption text-muted-foreground tabular-nums">{t('builder.programmes.activeMeta', { week, count: program.days })}</span> : null}
         </span>
         <span className="flex h-[26px] shrink-0 items-center rounded-pill border border-subtle px-2.5 text-[13px] font-semibold">{t('builder.programmes.activeBadge')}</span>
@@ -351,7 +351,7 @@ export function ProgramEditorPage() {
 
   const resume = switching?.resume ? programWeekLabel(t, switching.resume) : null
   const startText = resume ? t('programs.switch.resume', { week: resume }) : t('builder.start')
-  const nextDays = picked ?? (switching ? proposedDays(switching.days, switching.saved, view.days.length) : [])
+  const nextDays = picked ?? (switching ? proposedDays(switching.days, switching.saved, view.days.length, view.template) : [])
 
   async function begin(current: ProgramEditorView) {
     setBusy(true)
@@ -377,7 +377,7 @@ export function ProgramEditorPage() {
     <div className="flex flex-col gap-4">
       <BackHeader
         title={view.draft ? t('builder.structure.newTitle') : t('builder.structure.title')}
-        subtitle={`${view.name} · ${t('builder.structure.totalWeeks', { count: totalWeeks })}`}
+        subtitle={`${programName(t, view.name)} · ${t('builder.structure.totalWeeks', { count: totalWeeks })}`}
         back={t('builder.structure.back')}
         fallback={paths.programmes}
         actions={paths.onboarding ? undefined : <MoreButton label={t('builder.structure.more')} onClick={() => open('me-shume')} />}
@@ -490,7 +490,7 @@ export function ProgramEditorPage() {
           // Çdo hap është fletë e re: roja e prekjes së saj nis nga e para.
           key={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
           step={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
-          activeName={switching.active.name}
+          activeName={programName(t, switching.active.name)}
           week={stopsAt(t, switching.leaving, switching.active.pointer)}
           open={switching.leaving}
           currentDays={switching.days}
@@ -507,7 +507,7 @@ export function ProgramEditorPage() {
       {sheet === 'blloku' && block ? <BlockSheet view={view} blockId={block.id} onClose={close} /> : null}
       {sheet === 'kopjo-javen' ? <CopyWeekSheet view={view} onClose={close} /> : null}
       {sheet === 'me-shume' ? (
-        <Sheet title={view.name} onClose={close}>
+        <Sheet title={programName(t, view.name)} onClose={close}>
           <SheetAction label={t('builder.more.copyWeek')} detail={t('builder.more.copyWeekText')} onClick={() => swap('kopjo-javen')} />
           <SheetAction
             label={t('builder.more.copyProgramme')}
@@ -515,7 +515,7 @@ export function ProgramEditorPage() {
             disabled={busy}
             onClick={() => {
               setBusy(true)
-              void duplicateProgram(store, view.id, t('builder.copyName', { name: view.name }))
+              void duplicateProgram(store, view.id, t('builder.copyName', { name: programName(t, view.name) }))
                 .then((copyId) => navigate(paths.program(copyId), { replace: true }))
                 .finally(() => setBusy(false))
             }}
@@ -532,7 +532,7 @@ export function ProgramEditorPage() {
       {sheet === 'fshi' && !view.active ? (
         <ConfirmSheet
           title={t('builder.more.delete')}
-          text={t('builder.more.deleteConfirm', { name: view.name })}
+          text={t('builder.more.deleteConfirm', { name: programName(t, view.name) })}
           action={t('builder.more.delete')}
           onClose={close}
           onConfirm={async () => {
@@ -544,7 +544,7 @@ export function ProgramEditorPage() {
       {sheet === 'ruajtur' ? (
         <Sheet
           title={t('builder.saved.title')}
-          description={t('builder.saved.text', { name: view.name })}
+          description={t('builder.saved.text', { name: programName(t, view.name) })}
           onClose={() => navigate(paths.programmes, { replace: true })}
           footer={
             <div className="flex flex-col gap-2">
@@ -565,13 +565,15 @@ export function ProgramEditorPage() {
 /** Emri i programit: ruhet kur del nga fusha ose me Enter; bosh kthehet te i mëparshmi. */
 function ProgramName({ view, hint }: { view: ProgramEditorView; hint: string | null }) {
   const { t } = useI18n()
-  const [name, setName] = useState(view.name)
+  // Emri i shabllonit del në gjuhën e app-it (V224f); ruhet vetëm kur përdoruesi e ndryshon.
+  const shown = programName(t, view.name)
+  const [name, setName] = useState(shown)
   const inputId = useId()
   const hintId = useId()
   const commit = () => {
     const clean = name.trim()
-    if (!clean) setName(view.name)
-    else if (clean !== view.name) void renameProgram(store, view.id, clean)
+    if (!clean) setName(shown)
+    else if (clean !== shown) void renameProgram(store, view.id, clean)
   }
   return (
     <div className="flex flex-col gap-1.5">
@@ -898,7 +900,7 @@ export function DayEditorPage() {
           initial={dayName}
           onClose={close}
           onSave={async (name) => {
-            await renameDay(store, day.id, name)
+            if (name !== dayName) await renameDay(store, day.id, name)
             close()
           }}
         />

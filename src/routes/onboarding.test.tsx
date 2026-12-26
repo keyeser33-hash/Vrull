@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { language } from '@/i18n/language'
@@ -324,6 +324,117 @@ describe('hapat e parë', () => {
     // Me "Plani i Jimit" hapat nuk ruajnë asnjë bazë (V106).
     expect(await readPlanBase(store)).toBe(baseBefore)
     expect(router.state.location.pathname).toBe('/fillimi')
+  })
+
+  it('full body me ditët e parazgjedhura: e hënë, e mërkurë, e premte, pse, dhe "Ndrysho ditët" (V224a); edhe në anglisht', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user, '64', 'Grua')
+    await toTargets(user, 'Fillestare')
+    await jimToProgramme(user)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Ditët e stërvitjes bëhen 3: e hënë, e mërkurë, e premte. Ky program ka 3 ditë në javë. Mes tyre lihet pushim.')
+    act(() => language.set('en'))
+    expect(screen.getByRole('status')).toHaveTextContent('Your training days become 3: Monday, Wednesday, Friday. This programme has 3 days a week. There is rest between them.')
+    act(() => language.set('sq'))
+
+    const [main] = within(screen.getByRole('radiogroup', { name: 'Programi' })).getAllByRole('radio')
+    const picked = main.textContent
+    await user.click(screen.getByRole('button', { name: 'Ndrysho ditët' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Ditët e stërvitjes' })
+    expect(within(sheet).getByRole('button', { name: 'E mërkurë' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(sheet).getByRole('button', { name: 'E premte' }))
+    await user.click(within(sheet).getByRole('button', { name: 'E shtunë' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Gati' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // Tri ditë të zgjedhura vetë: mbeten siç janë, dhe programi mbetet ai që ishte.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('radiogroup', { name: 'Programi' })).getAllByRole('radio')[0].textContent).toBe(picked)
+  })
+
+  it('niveli te çdo kartë; në shtëpi mbi fillestar: fjalia e ndershme dhe "ndërto vetë", pa programe palestre (V224c); edhe në anglisht', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user, '64', 'Grua')
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    await user.click(screen.getByRole('button', { name: 'Mesatare' }))
+    await user.click(screen.getByRole('button', { name: 'Shtëpi, me dumbbell' }))
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    await jimToProgramme(user)
+
+    const programmes = screen.getByRole('radiogroup', { name: 'Programi' })
+    const cards = within(programmes).getAllByRole('radio')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toHaveTextContent('Fillestare · 8 javë · 3 ditë në javë · shtëpi')
+    expect(programmes).toHaveTextContent('I vetmi program për në shtëpi, për fillestarë. Shto përsëritje dhe ngadalëso uljen.')
+    expect(screen.queryByText('Ose një nga këto')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Ose ndërto vetë' })).toHaveTextContent('Ndërto timin')
+    act(() => language.set('en'))
+    expect(screen.getByRole('radiogroup', { name: 'Programme' })).toHaveTextContent('The only home programme is for beginners. Add reps and lower the weight more slowly.')
+    expect(screen.getByRole('region', { name: 'Or build your own' })).toBeInTheDocument()
+  })
+
+  it('niveli del edhe te alternativat e palestrës', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user)
+    await toTargets(user, 'Fillestar')
+    await jimToProgramme(user)
+    const [main, first, second] = within(screen.getByRole('radiogroup', { name: 'Programi' })).getAllByRole('radio')
+    expect(main).toHaveTextContent('Fillestar · 8 javë')
+    for (const card of [first, second]) expect(card).toHaveTextContent(/(Fillestar|Mesatar|I avancuar) · \d+ javë/)
+  })
+
+  it('viti i lindjes: bosh thotë 30 vjeç; i paplotë ose jashtë kufijve tregon gabimin dhe nuk kalon (V224b); edhe në anglisht', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user)
+    await toTargets(user)
+    const field = screen.getByLabelText('Viti i lindjes')
+    // Shembulli është "p.sh. {viti i sotëm − 30}": viti i sotëm lexohet prej tij, pa orën e provës.
+    const year = Number(field.getAttribute('placeholder')!.replace(/\D/g, '')) + 30
+    expect(field).toHaveAttribute('placeholder', `p.sh. ${year - 30}`)
+    expect(field).toHaveClass('text-foreground', 'placeholder:text-muted-foreground')
+    expect(screen.getByText('Pa vitin, llogaritja merr 30 vjeç.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Gjatësia, cm'), '180')
+    await user.click(screen.getByRole('radio', { name: /Ulur/ }))
+
+    await user.type(field, '70')
+    // Gjatë shkrimit pa gabim; del kur lihet fusha.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.tab()
+    const error = `Shkruaj vitin me katër shifra, nga ${year - 100} deri në ${year - 14}.`
+    expect(screen.getByRole('alert')).toHaveTextContent(error)
+    expect(field).toHaveAccessibleDescription(error)
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Objektivat e tua' })).toBeInTheDocument()
+
+    await user.clear(field)
+    await user.type(field, String(year - 10))
+    await user.keyboard('{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Objektivat e tua' })).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByRole('alert')).toHaveTextContent(`Enter the year with four digits, from ${year - 100} to ${year - 14}.`)
+    act(() => language.set('sq'))
+    // "Mbrapa" dhe kthimi e mbajnë shkrimin e gabuar.
+    await user.click(screen.getByRole('button', { name: 'Mbrapa' }))
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    expect(screen.getByLabelText('Viti i lindjes')).toHaveValue(String(year - 10))
+
+    await user.clear(screen.getByLabelText('Viti i lindjes'))
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    expect(screen.queryByRole('heading', { level: 1, name: 'Objektivat e tua' })).not.toBeInTheDocument()
+  })
+
+  it('fjalia e objektivave ndjek qëllimin, jo "për të shtuar muskul" (V224d); edhe në anglisht', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user)
+    await toTargets(user)
+    expect(screen.getByText('Sa të hash për qëllimin tënd. I ndryshon kur të duash te Ushqimi.')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('How much to eat for your goal. Change them any time in Food.')).toBeInTheDocument()
   })
 
   it('qëllimi i stërvitjes parazgjedh qëllimin e ushqimit, deri sa e ndryshon vetë', async () => {

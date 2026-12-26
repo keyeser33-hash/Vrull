@@ -19,7 +19,7 @@ import { atNoon } from './week-format'
 import { clock } from './training-format'
 import type { DayStatus } from '@/program/overview'
 import { localDate, shiftDate } from '@/lib/calendar'
-import { programBlockName, programDayName } from '@/i18n/domain'
+import { programBlockName, programDayName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
@@ -84,7 +84,7 @@ export function ProgramPage() {
             <ProfileButton />
           </div>
         </div>
-        <h1 className="type-display-m">{home.programName}</h1>
+        <h1 className="type-display-m">{programName(t, home.programName)}</h1>
       </header>
       <Blocks home={home} />
       {home.completed ? (

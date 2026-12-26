@@ -108,7 +108,8 @@ describe('nisja e programit dhe ditët e tij', () => {
   it('një orë e ndryshuar ndërkohë mbetet; vetëm ditët që shtohen marrin orën e ruajtur', async () => {
     const { store, old } = await setup()
     await store.put('user_settings', { id: (await settings(store)).id, training_times: { '1': '18:30', '2': '18:30', '4': '18:30', '5': '07:15' } })
-    await startTemplate(store, 'full_body_3', NAMES)
+    // Ditët e dhëna: full body pa to do të merrte të hënën, të mërkurën dhe të premten (V224a).
+    await startTemplate(store, 'full_body_3', NAMES, [1, 2, 4])
     await store.put('user_settings', { id: (await settings(store)).id, training_times: { '1': '06:00', '2': '06:00', '4': '06:00' } })
     await startProgramme(store, old)
     expect((await settings(store)).training_times).toEqual({ '1': '06:00', '2': '06:00', '4': '06:00', '5': '07:15' })

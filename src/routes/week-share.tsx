@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
 import { trainingSnapshot } from '@/data/training'
 import { weekSummary } from '@/data/weekly-goals'
+import { programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { APP_NAME } from '@/lib/app-name'
 import { saveImageToGallery, shareImage } from '@/lib/gallery-native'
@@ -27,7 +28,7 @@ export function WeekSharePage() {
     const [summary, snapshot] = await Promise.all([weekSummary(store, monday), trainingSnapshot(store)])
     return { summary, programme: snapshot?.programName ?? null }
   }, [monday])
-  const content = data?.summary ? weekCardContent(data.summary, i18n, { brand: APP_NAME, programme: data.programme }) : null
+  const content = data?.summary ? weekCardContent(data.summary, i18n, { brand: APP_NAME, programme: data.programme === null ? null : programName(i18n.t, data.programme) }) : null
   const [image, setImage] = useState<{ key: string; url: string; base64: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>(null)

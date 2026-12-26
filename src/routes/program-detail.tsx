@@ -8,7 +8,7 @@ import { openBeforeSwitch } from '@/data/training'
 import { createFromTemplate, programList } from '@/data/program-editor'
 import { daysForTemplate, startTemplate } from '@/data/program-start'
 import { readProfile } from '@/data/profile'
-import { muscleName, programBlockName, programDayName } from '@/i18n/domain'
+import { muscleName, programBlockName, programDayName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { MUSCLE_GROUPS } from '@/program/muscles'
@@ -200,7 +200,7 @@ function Detail({ template }: { template: ProgramTemplate }) {
           // Çdo hap është fletë e re: roja e prekjes së saj nis nga e para.
           key={sheet}
           step={sheet}
-          activeName={active.name}
+          activeName={programName(t, active.name)}
           week={stopsAt(t, info?.leaving ?? null, active.pointer)}
           open={info?.leaving ?? null}
           currentDays={currentDays}

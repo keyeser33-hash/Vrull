@@ -661,6 +661,9 @@ export function templateById(id: TemplateId): ProgramTemplate {
   return template
 }
 
+/** Çdo ditë stërvit të njëjtët muskuj (full body): e thonë ditët e shabllonit, jo emri i programit (V224a). */
+export const trainsSameMuscles = (template: ProgramTemplate) => template.program.days.every((day) => day.name.startsWith('full'))
+
 /** Javët gjithsej dhe ditët në javë, për rreshtin e shabllonit ("8 javë · 4 ditë"). */
 export function templateSummary(template: ProgramTemplate): { weeks: number; days: number } {
   return { weeks: template.program.blocks.reduce((sum, block) => sum + block.weeks, 0), days: template.program.days.length }

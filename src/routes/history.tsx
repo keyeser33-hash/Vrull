@@ -41,7 +41,7 @@ import {
   summaryText,
   weekLabel,
 } from './history-format'
-import { muscleName } from '@/i18n/domain'
+import { muscleName, programName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
 import { cardioLine } from './cardio-format'
 import type { CardioEntry } from '@/data/cardio'
@@ -91,7 +91,7 @@ export function HistoryPage() {
   }
   const since = overview.first ? fmt.date(dayDate(overview.first), { weekday: false }) : ''
   const subtitle = overview.programName
-    ? t('history.subtitle', { programme: overview.programName, count: overview.total, date: since })
+    ? t('history.subtitle', { programme: programName(t, overview.programName), count: overview.total, date: since })
     : t('history.subtitleNoProgramme', { count: overview.total, date: since })
   return (
     <div className="flex flex-col gap-3.5">
@@ -210,7 +210,7 @@ function WeekSection({ week, today, activeProgram }: { week: HistoryWeek; today:
   const { t } = useI18n()
   const id = useId()
   const label = weekLabel(t, week)
-  const title = week.programName && week.programName !== activeProgram ? `${week.programName} · ${label}` : label
+  const title = week.programName && week.programName !== activeProgram ? `${programName(t, week.programName)} · ${label}` : label
   return (
     <section aria-labelledby={id} className="flex flex-col">
       <div className="flex items-baseline justify-between gap-3 pb-0.5">

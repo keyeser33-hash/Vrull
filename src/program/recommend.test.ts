@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fitDays, LEVELS, nextAfter, nutritionGoal, recommend, type RecommendInput } from './recommend'
-import { PROGRAM_TEMPLATES, templateById, templateSummary } from './templates'
+import { fitDays, LEVELS, nextAfter, nutritionGoal, onlyHomeBelow, recommend, type RecommendInput } from './recommend'
+import { PROGRAM_TEMPLATES, templateById, templateSummary, trainsSameMuscles, type TemplateId } from './templates'
 
 // Rekomandimi i programit (V102, hapi 7 i hapave të parë; rregullat e kanavacës së Valës 1 pas V101):
 // niveli, vendi, ditët e hapit 2, gjinia dhe qëllimi zgjedhin një shabllon dhe dy alternativa.
@@ -76,6 +76,12 @@ describe('rekomandimi i programit', () => {
   })
 })
 
+describe('programi i vetëm për në shtëpi (V224c)', () => {
+  it('është nën nivelin për mesatarët dhe të avancuarit, jo për fillestarët', () => {
+    expect(LEVELS.map(onlyHomeBelow)).toEqual([false, true, true])
+  })
+})
+
 describe('ditët e stërvitjes sipas programit (V102, V103)', () => {
   it('mbeten kur numri përputhet', () => {
     expect(fitDays([1, 2, 4, 5], 4)).toEqual([1, 2, 4, 5])
@@ -83,7 +89,29 @@ describe('ditët e stërvitjes sipas programit (V102, V103)', () => {
 
   it('kur ka më shumë, mbahen ditët e zgjedhura sa më të shpërndara', () => {
     expect(fitDays([1, 2, 3, 4, 5, 6], 3)).toEqual([1, 3, 5])
-    expect(fitDays([1, 2, 4, 5], 3)).toEqual([1, 2, 4])
+    expect(fitDays([1, 2, 4, 5], 3)).toEqual([1, 2, 5])
+  })
+
+  it('java është rrethore, me hapësirën më të madhe, pastaj më të njëtrajtshme, pastaj ditët më të hershme (V224a)', () => {
+    expect(fitDays([1, 2, 4, 5], 2)).toEqual([1, 4])
+    // E diela dhe e hëna janë rresht: nga e hënë, e mërkurë, e diel merren e mërkurë dhe e diel.
+    expect(fitDays([1, 3, 7], 2)).toEqual([3, 7])
+    expect(fitDays([1, 2, 3, 6], 3)).toEqual([1, 3, 6])
+  })
+
+  it('full body: kur çdo zgjedhje lë dy ditë rresht, merren ditët e modelit (V224a)', () => {
+    expect(fitDays([1, 2, 4, 5], 3, true)).toEqual([1, 3, 5])
+    expect(fitDays([6, 7], 1, true)).toEqual([6])
+    // Kur një zgjedhje ka pushim mes ditëve, mbeten ditët e zgjedhura.
+    expect(fitDays([2, 4, 6, 7], 3, true)).toEqual([2, 4, 6])
+    // Me numrin e saktë, ditët e zgjedhura nuk preken.
+    expect(fitDays([1, 2, 3], 3, true)).toEqual([1, 2, 3])
+    // Kur edhe modeli ka ditë rresht (4 ditë), nuk ka ç'fitohet: mbeten ditët e zgjedhura.
+    expect(fitDays([1, 2, 3, 4, 5], 4, true)).toEqual([1, 2, 3, 5])
+  })
+
+  it('full body njihet nga ditët e shabllonit, jo nga emri i programit', () => {
+    expect(['full_body_3', 'full_body_glutes_3', 'home_basics_3', 'upper_lower_4', 'ppl_6', 'shortcut_to_size'].map((id) => trainsSameMuscles(templateById(id as TemplateId)))).toEqual([true, true, true, false, false, false])
   })
 
   it('kur ka më pak, shtohen ditët e modelit të programit pa hequr të zgjedhurat', () => {
