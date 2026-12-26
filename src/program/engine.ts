@@ -201,8 +201,14 @@ export function planSession(program: Program, pointer: Pointer): SessionPlan {
   }
 }
 
+/** Vetëm radha e programit: blloqet me javët e tyre dhe ditët (treguesi lexohet edhe pa modelin e plotë). */
+export interface ProgramOrder {
+  blocks: readonly { id: string; position: number; weeks: number }[]
+  days: readonly { id: string; position: number }[]
+}
+
 /** Treguesi pas mbylljes (ose kapërcimit) të stërvitjes së radhës. Pas të fundit: "Përfunduar". */
-export function advance(program: Program, pointer: Pointer): Pointer {
+export function advance(program: ProgramOrder, pointer: Pointer): Pointer {
   if (pointer.completed) return pointer
   const days = [...program.days].sort(byPosition)
   const blocks = [...program.blocks].sort(byPosition)
@@ -218,7 +224,7 @@ export function advance(program: Program, pointer: Pointer): Pointer {
  * Treguesi pas mbylljes kur disa stërvitje përpara janë mbyllur tashmë (V210): e para pas asaj që nuk është as e bërë,
  * as e kapërcyer (`isClosed`), që një stërvitje e kthyer të mos i përsërisë ato pas saj. Pa asnjë të mbetur: "Përfunduar".
  */
-export function advanceOpen(program: Program, pointer: Pointer, isClosed: (at: Pointer) => boolean): Pointer {
+export function advanceOpen(program: ProgramOrder, pointer: Pointer, isClosed: (at: Pointer) => boolean): Pointer {
   let next = advance(program, pointer)
   while (!next.completed && isClosed(next)) next = advance(program, next)
   return next

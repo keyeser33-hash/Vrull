@@ -151,13 +151,13 @@ async function repairState(store: LocalStore, programId: string, removing?: stri
   )
   // Pa asnjë ditë ose bllok (program që po ndërtohet) shkruhet ajo që ka.
   const next = pointer
-    ? { block_id: pointer.blockId, week: pointer.week, day_id: pointer.dayId }
+    ? { block_id: pointer.blockId, week: pointer.week, day_id: pointer.dayId, ...(pointer.completed && !state.completed_at ? { completed_at: store.now().toISOString() } : {}) }
     : {
         block_id: blocks.find((block) => block.id === state.block_id)?.id ?? blocks[0]?.id ?? null,
         week: blocks.some((block) => block.id === state.block_id) ? state.week : 1,
         day_id: days.find((day) => day.id === state.day_id)?.id ?? days[0]?.id ?? null,
       }
-  if (next.block_id === state.block_id && next.week === state.week && next.day_id === state.day_id) return
+  if (next.block_id === state.block_id && next.week === state.week && next.day_id === state.day_id && !('completed_at' in next)) return
   await store.put('program_state', { id: state.id, ...next })
 }
 
@@ -232,7 +232,7 @@ export async function addBlock(store: LocalStore, programId: string, block: { na
   return id
 }
 
-/** Emri ose javët e bllokut. Kur blloku shkurtohet, treguesi brenda tij kalon te java e fundit. */
+/** Emri ose javët e bllokut. Kur blloku shkurtohet, treguesi kalon te java e fundit, ose pas saj kur ajo është bërë. */
 export async function updateBlock(store: LocalStore, blockId: string, changes: { name?: string; weeks?: number }) {
   const current = changes.name ? await store.get('program_blocks', blockId) : undefined
   const block = await store.put('program_blocks', {
@@ -240,9 +240,7 @@ export async function updateBlock(store: LocalStore, blockId: string, changes: {
     ...(changes.name ? { name: typedName('block', changes.name, await templateOfProgram(store, current?.program_id)) } : {}),
     ...(changes.weeks ? { weeks: changes.weeks } : {}),
   })
-  if (!changes.weeks) return
-  const [state] = await store.where('program_state', 'program_id', String(block.program_id))
-  if (state?.block_id === blockId && Number(state.week) > changes.weeks) await store.put('program_state', { id: state.id, week: changes.weeks })
+  if (changes.weeks) await repairState(store, String(block.program_id))
 }
 
 /** Kopje e bllokut menjëherë pas tij, me rregullat që vlejnë vetëm për të. */

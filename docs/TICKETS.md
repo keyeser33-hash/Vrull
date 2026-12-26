@@ -314,7 +314,7 @@ Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa
 
 Rishikimi: tre provues në app-in e ndërtuar dhe tre lexues të kodit gjetën 44 gjëra të konfirmuara, dy të rënda (numri i madh i Forcës lëvizte ±9% nga shkalla e përsëritjeve; një fshirje e ndalur në mes humbte sete). U ndreqën të gjitha në pesë pjesë (R1–R5), pastaj një kontroll i dytë.
 
-Kontrolli i dytë (26.12.2026): dy provues dhe dy lexues mbi ndreqjet gjetën 34 gjëra të konfirmuara, një të rëndë: kur dy telefona ndryshonin të njëjtin program, treguesi mbetej te një ditë e hequr dhe Sot nuk hapej (më e vjetër se vala; V226). U ndreqën në pesë pjesë (F1–F5).
+Kontrolli i dytë (26.12.2026): dy provues dhe dy lexues mbi ndreqjet gjetën 34 gjëra të konfirmuara, një të rëndë: kur dy telefona ndryshonin të njëjtin program, treguesi mbetej te një ditë e hequr dhe Sot nuk hapej (më e vjetër se vala; V226). U ndreqën në pesë pjesë (F1–F5). Kontrolli i tretë mbi ndreqjet gjeti edhe shtatë, asnjë të rëndë, të ndrequra me provat e tyre.
 
 **Lëshimi:** 0.62 dhe 0.63 dalin bashkë me 0.64, si një përditësim i vetëm ("Po, një përditësim i vetëm", 26.12.2026). `docs/whats-new/0.64.0.txt` i përmbledh të tria.
 

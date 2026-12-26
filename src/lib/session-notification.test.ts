@@ -470,8 +470,8 @@ describe('"Ndrysho" dhe ekrani i seancës', () => {
 
   it('"Ndrysho" hap setin me përsëritjet e zgjedhura te njoftimi', () => {
     const state = openState(request)
-    expect(state).toEqual({ notificationSet: { slotId: 'bench', setNumber: 3, values: { reps: 8 } } })
-    expect(openedSet(state)).toEqual({ slotId: 'bench', setNumber: 3, values: { reps: 8 } })
+    expect(state).toEqual({ notificationSet: { id: expect.any(String), slotId: 'bench', setNumber: 3, values: { reps: 8 } } })
+    expect(openedSet(state)).toEqual({ id: state?.notificationSet.id, slotId: 'bench', setNumber: 3, values: { reps: 8 } })
     expect(openState({ ...request, reps: null, seconds: 45 })?.notificationSet.values).toEqual({ seconds: 45 })
   })
 

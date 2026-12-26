@@ -183,6 +183,8 @@ export interface OpenRequest {
 
 /** Seti që hapet te seanca nga njoftimi (`location.state`), me përsëritjet ose sekondat e zgjedhura me −/+. */
 export interface OpenedSet {
+  /** Hapja, një për çdo "Ndrysho": fletët te adresa e mbajnë gjendjen, dhe hapja e njëjtë nuk zbatohet dy herë. */
+  id: string
   slotId: string
   setNumber: number
   values: { reps?: number; seconds?: number }
@@ -194,13 +196,13 @@ export function openState(request: OpenRequest): { notificationSet: OpenedSet } 
   const values: OpenedSet['values'] = {}
   if (request.reps !== null) values.reps = request.reps
   if (request.seconds !== null) values.seconds = request.seconds
-  return { notificationSet: { slotId: request.slotId, setNumber: request.setNumber, values } }
+  return { notificationSet: { id: crypto.randomUUID(), slotId: request.slotId, setNumber: request.setNumber, values } }
 }
 
 export function openedSet(state: unknown): OpenedSet | null {
   const value = (state as { notificationSet?: Partial<OpenedSet> } | null | undefined)?.notificationSet
   if (!value || typeof value.slotId !== 'string' || typeof value.setNumber !== 'number') return null
-  return { slotId: value.slotId, setNumber: value.setNumber, values: value.values ?? {} }
+  return { id: value.id ?? '', slotId: value.slotId, setNumber: value.setNumber, values: value.values ?? {} }
 }
 
 // Çfarë tregon ekrani i seancës (ushtrimi i zgjedhur, segmenti i kapërcyer), për njoftimin. Ekrani e

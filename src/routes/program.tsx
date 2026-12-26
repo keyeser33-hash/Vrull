@@ -366,7 +366,8 @@ export function WorkoutPage() {
   }
   const skipped = day.status === 'skipped' ? record : null
   return (
-    <div className="flex flex-col gap-3">
+    // Lartësia e plotë: rripi i veprimit rri në fund edhe me pak ushtrime, që "Zhbëj" të dalë mbi të (`pageFoot`).
+    <div className="flex min-h-[calc(100dvh-var(--spacing-tab-bar)-var(--session-strip,0px)-var(--safe-top)-var(--safe-bottom)-44px)] flex-col gap-3">
       {header}
       {day.status === 'skipped' ? (
         <p className="type-body-strong">
@@ -472,7 +473,7 @@ function RestoreTurn({ target, canRestore, later }: { target: string | WorkoutPl
  */
 function WorkoutFooter({ children }: { children: ReactNode }) {
   return (
-    <div ref={pageFoot} className="sticky bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-10 -mx-4 -mb-6 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-3">
+    <div ref={pageFoot} className="sticky bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-10 -mx-4 mt-auto -mb-6 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-3">
       {children}
     </div>
   )

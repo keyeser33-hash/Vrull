@@ -172,6 +172,45 @@ describe('23: treguesi riparohet në lexim', () => {
     )
   })
 
+  it('kur gjithë java është bërë, treguesi vazhdon pas saj: dita e hequr, blloku i hequr, blloku i shkurtuar, fundi', async () => {
+    // Java 1 e bllokut 1: A dhe B të bëra, C e hequr te editori ose nga telefoni tjetër.
+    for (const remove of [(store: LocalStore, id: string) => removeDay(store, id), (store: LocalStore, id: string) => store.remove('program_days', id)]) {
+      const { store } = await setup()
+      const { blockIds, dayIds } = await program(store)
+      await train(store)
+      await train(store)
+      await remove(store, dayIds[2])
+      expect((await trainingSnapshot(store))!.pointer).toMatchObject({ blockId: blockIds[0], week: 2, dayId: dayIds[0], completed: false })
+    }
+    // Blloku 1 i bërë i tëri, blloku 2 i nisur dhe pastaj i hequr: vazhdon te blloku 3, jo nga fillimi.
+    for (const remove of [(store: LocalStore, id: string) => removeBlock(store, id), (store: LocalStore, id: string) => store.remove('program_blocks', id)]) {
+      const { store } = await setup()
+      const { blockIds, dayIds } = await program(store, 3)
+      for (let index = 0; index < 7; index++) await train(store)
+      expect((await trainingSnapshot(store))!.pointer).toMatchObject({ blockId: blockIds[1], week: 1, dayId: dayIds[1] })
+      await remove(store, blockIds[1])
+      expect((await trainingSnapshot(store))!.pointer).toMatchObject({ blockId: blockIds[2], week: 1, dayId: dayIds[0] })
+    }
+    // Java 1 e bërë, blloku shkurtohet nga dy javë në një.
+    {
+      const { store } = await setup()
+      const { programId, blockIds, dayIds } = await program(store)
+      for (let index = 0; index < 4; index++) await train(store)
+      await updateBlock(store, blockIds[0], { weeks: 1 })
+      expect(await state(store, programId)).toMatchObject({ block_id: blockIds[1], week: 1, day_id: dayIds[0] })
+    }
+    // Dita e fundit e programit hiqet kur çdo gjë tjetër është bërë: programi është i mbaruar, edhe te baza.
+    {
+      const { store } = await setup()
+      const { programId, dayIds } = await program(store, 1)
+      for (let index = 0; index < 5; index++) await train(store)
+      await removeDay(store, dayIds[2])
+      expect((await trainingSnapshot(store))!.pointer.completed).toBe(true)
+      expect((await state(store, programId)).completed_at).toEqual(expect.any(String))
+      await expect(todayView(store)).resolves.toBeTruthy()
+    }
+  })
+
   it('blloku i shkurtuar te ky telefon mbetet si ishte', async () => {
     const { store } = await setup()
     const { programId, blockIds } = await program(store)

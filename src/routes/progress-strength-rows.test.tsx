@@ -100,19 +100,19 @@ describe('rreshtat e Forcës', () => {
     for (const name of [...main, ...stalled]) expect(within(region).getByRole('link', { name: new RegExp(`^${name}`) })).toBeInTheDocument()
   })
 
-  it('pa dy herë të krahasueshme del 1RM-ja, dhe me më pak se katër javë thuhet kur del ndryshimi', async () => {
+  it('pa dy herë të krahasueshme del 1RM-ja, dhe thuhet kur del ndryshimi', async () => {
     await seed(['Squat'], [['2026-12-17', 1, [['Squat', 100, 5]]], ['2026-12-24', 2, [['Squat', 100, 5]]]])
     await renderAt('/progresi')
     const region = await strength()
-    expect(region).toHaveTextContent('Ndryshimi del kur e bën sërish me të njëjtat përsëritje.')
+    expect(region).toHaveTextContent('Ndryshimi del kur ke dy herë me të njëjtat përsëritje, të paktën 3 javë larg.')
     act(() => language.set('en'))
-    expect(region).toHaveTextContent('The change shows once you repeat it with the same reps.')
+    expect(region).toHaveTextContent('The change shows once you have two sessions with the same reps, at least 3 weeks apart.')
   })
 
   it('pas katër javësh pa asnjë çift fjalia mbetet (java e parë ka interval tjetër)', async () => {
     await seed(['Squat'], [['2026-11-20', 1, [['Squat', 100, 5]]], ['2026-11-27', 2, [['Squat', 100, 5]]]])
     await renderAt('/progresi')
-    expect(await strength()).toHaveTextContent('Ndryshimi del kur e bën sërish me të njëjtat përsëritje.')
+    expect(await strength()).toHaveTextContent('Ndryshimi del kur ke dy herë me të njëjtat përsëritje, të paktën 3 javë larg.')
   })
 
   it.each(['kg', 'lb'] as const)('rreshti, ngjyra dhe numëruesi thonë të njëjtën gjë (%s), me dhe pa synim', async (unit) => {

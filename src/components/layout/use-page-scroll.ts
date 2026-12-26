@@ -10,6 +10,8 @@ import { GATE_LIMIT_MS } from './page-gate'
 export const RESTORE_LIMIT_MS = 1000
 /** Sa rri lartësia e pandryshuar para se një faqe pak më e shkurtër se më parë të quhet e mbushur. */
 const SETTLED_MS = 150
+/** Në një telefon të ngadaltë 150 ms janë vetëm dy a tri korniza, sa faqja ende po mbushet. */
+const SETTLED_FRAMES = 8
 
 /** `location.key` → vendi i fundit; jeton përtej kornizës, që edhe kthimi nga seanca ta gjejë. */
 const positions = new Map<string, number>()
@@ -62,6 +64,7 @@ function restore(target: number, done: () => void): () => void {
   let frame = 0
   let height = -1
   let since = start
+  let still = 0
   const stop = () => {
     cancelAnimationFrame(frame)
     OWN_MOVES.forEach((type) => window.removeEventListener(type, stop, true))
@@ -75,8 +78,9 @@ function restore(target: number, done: () => void): () => void {
     if (waiting || document.documentElement.scrollHeight !== height) {
       height = document.documentElement.scrollHeight
       since = now
-    }
-    const settled = now - since >= SETTLED_MS && reach > 0 && target - reach <= window.innerHeight
+      still = 0
+    } else still++
+    const settled = still >= SETTLED_FRAMES && now - since >= SETTLED_MS && reach > 0 && target - reach <= window.innerHeight
     if (late || (!waiting && (reach >= target || settled))) {
       stop()
       window.scrollTo(0, target)

@@ -1,7 +1,7 @@
 import { templateOf } from './program-template'
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
-import { advanceOpen, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
+import { advance, advanceOpen, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { HELD_LIBRARY_IDS, type LibraryExercise, libraryTracking, muscleKeys } from '@/program/library'
@@ -321,8 +321,18 @@ export async function livePointer(
   if (own && week === Number(state.week) && days.some((day) => day.id === state.day_id)) return { ...at, dayId: String(state.day_id) }
   const closed = closedWorkouts(await store.where('workout_sessions', 'program_id', state.program_id), run)
   const ordered = [...days].sort((a, b) => a.position - b.position)
-  const day = ordered.find((candidate) => !closed({ ...at, dayId: candidate.id })) ?? ordered[0]
-  return { ...at, dayId: day.id }
+  const first: Pointer = { ...at, dayId: ordered[0].id }
+  if (completed) return first
+  const program = { blocks, days }
+  if (own) {
+    const open = ordered.find((candidate) => !closed({ ...at, dayId: candidate.id }))
+    // Gjithë java u bë ose u kapërcye: vazhdohet pas saj, jo sërish nga dita e parë.
+    return open ? { ...at, dayId: open.id } : advanceOpen(program, first, closed)
+  }
+  // Blloku nuk ekziston më: vazhdohet pas stërvitjes më të largët të mbyllur në këtë xhiro.
+  let last: Pointer | null = null
+  for (let step = first; !step.completed; step = advance(program, step)) if (closed(step)) last = step
+  return last ? advanceOpen(program, last, closed) : first
 }
 
 async function loadProgram(store: LocalStore, programId: string) {

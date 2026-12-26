@@ -235,12 +235,14 @@ function ActiveSession({
   const [banner, setBanner] = useState<BannerRecord | null>(null)
   const rest = useRestTimer(session.id, () => void restFinishedInApp())
   // "Ndrysho" te njoftimi i seancës (V2-E1-08): ushtrimi i setit dhe vlerat e zgjedhura atje.
-  const opened = openedSet(location.state)
-  useEffect(() => {
-    if (opened) setSelected(opened.slotId)
-    // Vetëm kur vjen një hapje e re nga njoftimi.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key])
+  // Vlen vetëm hapja e re: një fletë te adresa ose zgjedhja nga lista e lënë gjendjen e njoftimit te historia, dhe
+  // "mbrapa" e kthen, por seti i nisur nuk rifillon.
+  const incoming = openedSet(location.state)
+  const [opened, setOpened] = useState<typeof incoming>(null)
+  if (incoming && incoming.id !== opened?.id) {
+    setOpened(incoming)
+    setSelected(incoming.slotId)
+  }
   // "Ruaj setin" dhe "Zhbëj" duken në prekje, para bazës (V58; docs/MESIMET.md): ndryshimet lokale mbi
   // leximin largohen kur shkrimi mbaron dhe leximi i tregon. Shkrimet shkojnë një nga një, që "Zhbëj" të
   // heqë setin pasi është shkruar dhe një set i ri me të njëjtin numër të vijë pas heqjes.
@@ -715,11 +717,11 @@ function ActiveSession({
 
   return frame(
     <SetView
-      key={`${slot.slotId}:${setNumber}:${active ? '' : 'view:'}${segment ? 'segment' : 'set'}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}${lastSaved ? '' : `:${slot.sets}`}${restored?.key === stepKey ? ':zhbere' : ''}`}
+      key={`${slot.slotId}:${setNumber}:${active ? '' : 'view:'}${segment ? 'segment' : 'set'}:${slot.exerciseId}${fromNotification ? `:${opened.id}` : ''}${lastSaved ? '' : `:${slot.sets}`}${restored?.key === stepKey ? ':zhbere' : ''}`}
       mode={active ? 'set' : 'view'}
       sessionId={session.id}
       slotId={slot.slotId}
-      draftKey={`${session.id}:${stepKey}:${slot.exerciseId}${fromNotification ? `:${location.key}` : ''}`}
+      draftKey={`${session.id}:${stepKey}:${slot.exerciseId}${fromNotification ? `:${opened.id}` : ''}`}
       saved={saved}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
