@@ -158,9 +158,10 @@ function toGoalSession(row: LocalRow): GoalSession {
 
 /** Seancat, ditët e stërvitjes, blloqet dhe programi aktiv: gjithçka që i duhet qëllimit të stërvitjes. */
 async function readTraining(store: LocalStore) {
-  const [days, rows, blocks, loaded] = await Promise.all([readMissedInput(store), daySessions(store), store.all('program_blocks'), activeProgram(store)])
+  const [days, rows, blocks, loaded, firstDay] = await Promise.all([readMissedInput(store), daySessions(store), store.all('program_blocks'), activeProgram(store), firstFoodDay(store)])
   const input: TrainingInput = {
     days,
+    firstDay,
     sessions: rows.map(toGoalSession),
     pointerBlock: loaded ? blockKey(loaded.pointer.run, loaded.pointer.blockId) : null,
   }
@@ -269,7 +270,8 @@ export async function weekGoalsView(store: LocalStore): Promise<WeekGoalsView> {
       run,
       blockName: String(context.blocks.get(blockId)?.name ?? ''),
       used: usedWeek ? { monday: usedWeek.monday, date: usedWeek.spare?.date ?? null } : null,
-      wouldCover: !usedWeek && week.target > 0 && week.done === week.target - 1,
+      // Si `trainingLedger`: një javë pa asnjë stërvitje nuk mbulohet.
+      wouldCover: !usedWeek && week.done > 0 && week.done === week.target - 1,
       endsOn: blockEndsOn(context, week.block, now),
     }
   }
@@ -314,6 +316,8 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
   const ledger = trainingLedger(context.input, today > sunday ? today : shiftDate(sunday, 1))
   const week = ledger.weeks.find((candidate) => candidate.monday === start)
   if (!week) return null
+  // Java e nisjes pa asnjë të dhënë (hapat e parë pas mesnate të së dielës) nuk ka përmbledhje, si rrethi te Sot (V220d).
+  if (context.input.firstDay && start === mondayOf(context.input.firstDay) && !(await weekWithData(store, start))) return null
 
   const completed = context.rows
     .filter((row) => row.status === 'completed' && String(row.date).slice(0, 10) >= start && String(row.date).slice(0, 10) <= sunday)

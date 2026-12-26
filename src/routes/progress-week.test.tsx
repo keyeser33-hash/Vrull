@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -72,6 +72,33 @@ describe('Progresi, Vala 25', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
     await waitFor(() => expect(router.state.location.search).toBe(''))
     expect((await data.store.where('body_measurements', 'date', '2026-12-21'))[0]).toMatchObject({ weight_kg: 80.9 })
+  })
+
+  it('"Ruaj" pa e prekur peshën e vjetër nuk e mbyll fletën: e thotë dhe ofron "Njësoj"; edhe në anglisht', async () => {
+    at(23, 12)
+    const user = userEvent.setup()
+    const router = await renderPage()
+    const section = await screen.findByRole('region', { name: 'Pesha' })
+    await user.click(within(section).getByRole('button', { name: 'Shto peshën' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Pesha sot' })
+    // Te Progresi fleta nuk thotë ku është historia.
+    expect(sheet).not.toHaveTextContent('te Progresi')
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+    expect(router.state.location.search).not.toBe('')
+    expect(within(sheet).getByRole('alert')).toHaveTextContent(/Sot s’është ruajtur ende asgjë\. Njësoj si herën e fundit, 80,9\skg\?/)
+    act(() => language.set('en'))
+    expect(within(sheet).getByRole('alert')).toHaveTextContent(/Nothing is saved for today yet\. Same as last time, 80\.9\skg\?/)
+    act(() => language.set('sq'))
+    expect(await data.store.where('body_measurements', 'date', '2026-12-23')).toEqual([])
+    // Roja e prekjes së dyfishtë: butonat e pyetjes presin gjysmë sekonde.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await user.click(within(sheet).getByRole('button', { name: 'Njësoj' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    expect((await data.store.where('body_measurements', 'date', '2026-12-23'))[0]).toMatchObject({ weight_kg: 80.9 })
+    // Me peshën e sotme të ruajtur, "Ruaj" pa ndryshim e mbyll fletën si më parë.
+    await user.click(within(section).getByRole('button', { name: 'Shto peshën' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Pesha sot' })).getByRole('button', { name: 'Ruaj' }))
+    await waitFor(() => expect(router.state.location.search).toBe(''))
   })
 
   it('"Kjo javë" kërkon vetëm çfarë arrihet ende, në të dyja gjuhët', async () => {

@@ -8,7 +8,8 @@ import { nextAfter } from '@/program/recommend'
 import { isTemplateId, type TemplateId } from '@/program/templates'
 import type { SessionPlan } from '@/program/types'
 import { targetSummary, type TargetSummary } from '@/progress/history'
-import { type MetricKey, movingAverage, type Point } from '@/progress/metrics'
+import { dayWeight } from '@/nutrition/targets'
+import { type MetricKey, type Point } from '@/progress/metrics'
 import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSession } from '@/progress/stage-review'
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
@@ -195,9 +196,22 @@ export interface BodyLine {
   to: number
   /** 2 kur vlera është mesatarja e të dyja anëve; një anë e matur vetëm një herë nuk krahasohet. */
   sides: number
+  /** Vetëm pesha: të dy skajet janë mesatare 7-ditore me të paktën 3 matje (V221c); përndryshe janë matjet vetë. */
+  averaged?: boolean
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10
+
+/** Pesha e dy skajeve: mesatarja e Progresit kur të dy e kanë (V221c), përndryshe matjet vetë. */
+function weightEnds(points: Point[], first: string, last: string) {
+  const found = bodyChange(points, first, last)
+  if (!found) return null
+  const rows = points.map((point) => ({ date: point.date, weightKg: point.value }))
+  const from = dayWeight(rows, found.from.date)!
+  const to = dayWeight(rows, found.to.date)!
+  const averaged = from.averaged && to.averaged
+  return averaged ? { from: { ...found.from, value: from.kg }, to: { ...found.to, value: to.kg }, averaged } : { ...found, averaged }
+}
 
 async function bodyLines(store: LocalStore, first: string, last: string): Promise<BodyLine[]> {
   const rows = await store.all('body_measurements')
@@ -207,11 +221,12 @@ async function bodyLines(store: LocalStore, first: string, last: string): Promis
         .flatMap((row) => (row[metric] === null || row[metric] === undefined ? [] : [{ date: dateOf(row), value: Number(row[metric]) }]))
         .sort((a, b) => a.date.localeCompare(b.date))
       // Pesha lëkundet nga dita në ditë: krahasohet mesatarja 7-ditore, si te Progresi.
-      return bodyChange(key === 'weight' ? movingAverage(points as Point[]) : points, first, last) ?? []
+      return (key === 'weight' ? weightEnds(points as Point[], first, last) : bodyChange(points, first, last)) ?? []
     })
     if (changes.length === 0) return []
     const mean = (values: number[]) => round1(values.reduce((sum, value) => sum + value, 0) / values.length)
-    return [{ key, from: mean(changes.map((change) => change.from.value)), to: mean(changes.map((change) => change.to.value)), sides: changes.length }]
+    const averaged = changes.some((change) => 'averaged' in change && change.averaged)
+    return [{ key, from: mean(changes.map((change) => change.from.value)), to: mean(changes.map((change) => change.to.value)), sides: changes.length, ...(averaged ? { averaged } : {}) }]
   })
 }
 

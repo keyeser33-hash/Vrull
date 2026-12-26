@@ -60,6 +60,23 @@ describe('Progresi bosh', () => {
     expect(screen.getByText(/^80\.0\skg today\./)).toBeInTheDocument()
   })
 
+  it('një peshë e një dite tjetër nuk quhet "sot": thuhet data; edhe në anglisht', async () => {
+    const [weighed] = await data.store.all('body_measurements')
+    const later = new Date(`${weighed.date}T12:00:00`)
+    later.setDate(later.getDate() + 3)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(later)
+    try {
+      await renderProgress()
+      expect(await screen.findByText(/^80,0\skg më \d+ .+\. Perimetrat dhe fotot i shton kur të duash\.$/)).toBeInTheDocument()
+      expect(screen.queryByText(/kg sot/)).toBeNull()
+      act(() => language.set('en'))
+      expect(screen.getByText(/^80\.0\skg on \d+ .+\. Add measurements/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('"Fillo stërvitjen e parë" nis seancën', async () => {
     const user = userEvent.setup()
     const router = await renderProgress()

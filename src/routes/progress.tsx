@@ -1,5 +1,5 @@
 import { GateSkeleton, PageGate, useGatedQuery, useSettledQuery } from '@/components/layout/page-gate'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { formatWeight, fromKg, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TrendChart, type TrendGoal } from '@/components/charts/trend-chart'
@@ -11,7 +11,9 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { photos, store, useLocalQuery } from '@/data/app-data'
+import { onAppResume } from '@/lib/app-visibility'
 import { localDate, shiftDate } from '@/lib/calendar'
+import { useToday } from '@/lib/use-today'
 import { weightGoalView } from '@/data/goal-weight'
 import { metricHistory, type MetricSummary, progressStart, progressView } from '@/data/progress'
 import { trainingSnapshot } from '@/data/training'
@@ -25,7 +27,7 @@ import { cn } from '@/lib/cn'
 import { weekNow } from '@/data/week-now'
 import { weekGoalsView, weekSummary } from '@/data/weekly-goals'
 import { readProfile } from '@/data/profile'
-import { intakeTarget, mondayOf, weekCardMonday } from '@/progress/weekly-goals'
+import { intakeTarget, mondayOf, nextWeekBoundary, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { goalWeightLeft, goalWeightText } from './goal-weight-format'
 import { weekShort } from './programme-format'
@@ -108,7 +110,7 @@ export function ProgressPage() {
       </div>
     )
   }
-  if (start?.empty) return <ProgressEmpty weightKg={start.weightKg} snapshot={snapshot} label={label} />
+  if (start?.empty) return <ProgressEmpty weightKg={start.weightKg} weightDate={start.weightDate} snapshot={snapshot} label={label} />
   return (
     <div className="flex flex-col gap-3.5">
       <ProgressHeader active="summary" />
@@ -132,19 +134,40 @@ export function ProgressPage() {
 }
 
 /**
+ * Ora e pamjes së javës: rifreskohet kur app-i kthehet nga sfondi dhe një herë te kufiri tjetër (e diela 20:00 ose
+ * mesnata), që një Progres i lënë hapur të mos mbetet te java e djeshme.
+ */
+function useWeekClock(): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const tick = () => setNow(new Date())
+    const stop = onAppResume(tick)
+    const timer = setTimeout(tick, nextWeekBoundary(now).getTime() - Date.now())
+    return () => {
+      stop()
+      clearTimeout(timer)
+    }
+  }, [now])
+  return now
+}
+
+/**
  * "Kjo javë" në krye dhe java e mbyllur pas Forcës (V218a). Nga e diela 20:00 java e tanishme quhet e
  * mbyllur: karta e saj zë vendin e "Kjo javë", që e njëjta javë të mos dalë dy herë (V220b).
  */
 function Weeks({ children }: { children: ReactNode }) {
-  const [now] = useState(() => new Date())
+  const now = useWeekClock()
   const current = mondayOf(localDate(now))
   const card = weekCardMonday(now)
   const closing = card === current
+  // Leximet e javës bëhen sërish kur ndërron dita ose bien 20:00, edhe pa asnjë shkrim në bazë.
+  const stamp = `${localDate(now)}|${card}`
+  const thisWeek = <ThisWeek stamp={stamp} />
   return (
     <>
-      {closing ? <WeekLink monday={current} fallback={<ThisWeek />} /> : <ThisWeek />}
+      {closing ? <WeekLink monday={current} stamp={stamp} fallback={thisWeek} /> : thisWeek}
       {children}
-      {closing ? null : <WeekLink monday={card ?? shiftDate(current, -7)} />}
+      {closing ? null : <WeekLink monday={card ?? shiftDate(current, -7)} stamp={stamp} />}
     </>
   )
 }
@@ -153,9 +176,9 @@ function Weeks({ children }: { children: ReactNode }) {
  * "Kjo javë" (V83; bordi "15 · Progresi" te kanavaca "Vrull - Propozimi UX"): java e tanishme në tre rreshta dhe
  * hapi i radhës drejt "Javës së plotë". Prekja hap faqen e javës me qëllimet e plota.
  */
-function ThisWeek() {
+function ThisWeek({ stamp }: { stamp: string }) {
   const { t } = useI18n()
-  const week = useGatedQuery(() => weekNow(store), [])
+  const week = useGatedQuery(() => weekNow(store), [stamp])
   if (!week) return null
   const rows: [string, number, number][] = []
   // Programi i nisur në fund të javës nuk ka stërvitje këtë javë: "0 nga 0" s'thotë gjë.
@@ -209,17 +232,20 @@ function ThisWeek() {
  * Karta e javës (bordi "Progresi"): java e fundit e mbyllur, ose nga e diela 20:00 java e tanishme si
  * do të mbyllej; hap përmbledhjen e saj. `fallback`: çfarë del kur java s'ka përmbledhje.
  */
-function WeekLink({ monday, fallback = null }: { monday: string; fallback?: ReactNode }) {
+function WeekLink({ monday, stamp, fallback = null }: { monday: string; stamp: string; fallback?: ReactNode }) {
   const i18n = useI18n()
   const { t } = i18n
-  const summary = useGatedQuery(() => weekSummary(store, monday), [monday])
+  const summary = useGatedQuery(() => weekSummary(store, monday), [monday, stamp])
   // Vargu nga i njëjti burim si karta e mikut (V175e), jo nga java që përmbledh karta.
-  const current = useGatedQuery(() => weekGoalsView(store), [])
+  const current = useGatedQuery(() => weekGoalsView(store), [stamp])
   if (summary === null) return fallback
   if (!summary || !current) return null
   const { goals } = summary
   const short = (goal: typeof goals.food) => (goal ? `${goal.counted}/${intakeTarget(goal)}` : '–')
-  const training = summary.spare ? `${goals.training.done}+1` : `${goals.training.done}/${goals.training.target}`
+  // Java pa ditë stërvitjeje (nisja në fund të saj) nuk thotë "0/0".
+  const training = summary.spare ? `${goals.training.done}+1` : goals.training.target === 0 ? String(goals.training.done) : `${goals.training.done}/${goals.training.target}`
+  // Java e tanishme e quajtur "u mbyll" (e diela 20:00) thotë vargun e vet, si karta që ndahet.
+  const streak = summary.closed ? current.streak : summary.streak
   const range = weekRangeText(i18n, summary.monday)
   return (
     <Link
@@ -235,7 +261,7 @@ function WeekLink({ monday, fallback = null }: { monday: string; fallback?: Reac
           <span>{t('progress.week.water', { value: short(goals.water) })}</span>
         </span>
         <span className="text-sm tabular-nums">
-          {t('progress.week.streak', { count: current.streak })} · {t('week.summary.records.count', { count: summary.training.records.count })}
+          {t('progress.week.streak', { count: streak })} · {t('week.summary.records.count', { count: summary.training.records.count })}
         </span>
       </span>
       <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
@@ -374,16 +400,17 @@ function WeightSection() {
         </Link>
       </div>
       {measured.length === 0 ? <p className="type-caption text-muted-foreground">{t('progress.noPerimeters')}</p> : null}
-      {profile && params.get(SHEET) === 'pesha' ? <WeightSheet title={t('settings.weightToday')} profile={profile} onClose={() => navigate(-1)} /> : null}
+      {profile && params.get(SHEET) === 'pesha' ? <WeightSheet title={t('settings.weightToday')} inProgress profile={profile} onClose={() => navigate(-1)} /> : null}
     </section>
   )
 }
 
 /** Bordi "Gjendje · Bosh": grafikët nisin me setin e parë; Trupi dhe matjet hapen që tani. */
-function ProgressEmpty({ weightKg, snapshot, label }: { weightKg: number | null; snapshot: Snapshot | undefined; label?: string }) {
+function ProgressEmpty({ weightKg, weightDate, snapshot, label }: { weightKg: number | null; weightDate: string | null; snapshot: Snapshot | undefined; label?: string }) {
   const { t, fmt, lang } = useI18n()
   const weightUnit = useWeightUnit()
   const starter = useStartWorkout()
+  const today = useToday()
   const plan = snapshot && !snapshot.completed ? snapshot.plan : null
 
   return (
@@ -398,7 +425,13 @@ function ProgressEmpty({ weightKg, snapshot, label }: { weightKg: number | null;
           { title: t('progress.body'), text: t('progress.bodyText'), to: '/progresi/trupi' },
           {
             title: t('progress.measurements'),
-            text: weightKg === null ? t('progress.measurementsText') : t('progress.measurementsWeight', { weight: formatWeight(fmt, weightKg, weightUnit, { minDigits: 1, maxDigits: 1 }) }),
+            text:
+              weightKg === null
+                ? t('progress.measurementsText')
+                : t(weightDate === today ? 'progress.measurementsWeight' : 'progress.measurementsWeightOn', {
+                    weight: formatWeight(fmt, weightKg, weightUnit, { minDigits: 1, maxDigits: 1 }),
+                    date: fmt.date(new Date(`${weightDate}T12:00:00`), { weekday: false }),
+                  }),
             to: '/progresi/matja',
           },
         ]}

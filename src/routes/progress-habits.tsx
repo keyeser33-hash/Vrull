@@ -53,7 +53,7 @@ export function HabitsPage() {
   return (
     <div className="flex flex-col gap-[18px]">
       <BackHeader title={t('habits.title')} back={t('body.backToProgress')} fallback="/progresi" />
-      {data && data.logs.length === 0 ? <p className="type-caption text-muted-foreground">{t('habits.mark.hint')}</p> : null}
+      {habits.length > 0 && data?.logs.length === 0 ? <p className="type-caption text-muted-foreground">{t('habits.mark.hint')}</p> : null}
       {data && habits.length === 0 ? (
         <div className="flex flex-col gap-[18px]">
           <div className="flex flex-col gap-3">

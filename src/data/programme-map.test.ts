@@ -129,6 +129,23 @@ describe('phaseReview', () => {
     expect((await phaseReview(store, block.blockId))!.body).toEqual([{ key: 'arm', from: 36, to: 36, sides: 1 }])
   })
 
+  it('pesha është mesatare vetëm kur të dy skajet kanë 3 matje në 7 ditë; përndryshe matjet vetë (V221c)', async () => {
+    const block = (await programmeMap(store, TODAY))!.phases[1]
+    clock.date = new Date(2026, 10, 22, 18, 0)
+    await train(66, 11)
+    const weigh = (date: string, weight_kg: number) => store.put('body_measurements', { date, weight_kg })
+    await weigh('2026-11-01', 80)
+    await weigh('2026-11-22', 83)
+    const weight = async () => (await phaseReview(store, block.blockId))!.body.find((line) => line.key === 'weight')
+    // Dy matje pranë fundit: 81 e 83 do të jepnin 82, që s'është "mesatarja 7-ditore".
+    await weigh('2026-11-20', 81)
+    expect(await weight()).toEqual({ key: 'weight', from: 80, to: 83, sides: 1 })
+    await weigh('2026-10-30', 79)
+    await weigh('2026-10-31', 81)
+    await weigh('2026-11-21', 82)
+    expect(await weight()).toEqual({ key: 'weight', from: 80, to: 82, sides: 1, averaged: true })
+  })
+
   it('një fazë e pabërë ose që nuk është në program nuk ka pasqyrë', async () => {
     const map = (await programmeMap(store, TODAY))!
     expect(await phaseReview(store, map.phases[2].blockId)).toBeNull()

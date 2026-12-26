@@ -57,6 +57,13 @@ describe('zakonet te Progresi', () => {
     await act(() => language.set('sq'))
   })
 
+  it('pa asnjë zakon nuk del udhëzimi për rrathët (V222e)', async () => {
+    await setup()
+    await renderAt('/progresi/zakonet')
+    expect(await screen.findByRole('button', { name: 'Shto zakon' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Rrethin e sotëm/)).toBeNull()
+  })
+
   it('rreshti pa zakone thotë "Shto zakonin e parë", me zakone numrin dhe vargun', async () => {
     await setup()
     const first = await renderAt('/progresi')

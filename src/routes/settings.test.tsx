@@ -345,8 +345,11 @@ describe('cilësimet', () => {
     expect(input).toHaveAttribute('placeholder', '89,4')
     await user.click(input)
     await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // Fleta nuk mbyllet pa fjalë: e thotë dhe ofron "Njësoj".
+    expect(within(sheet).getByRole('alert')).toHaveTextContent(/Sot s’është ruajtur ende asgjë/)
     expect(await todayRows()).toEqual([])
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     await user.click(row(/^Pesha/))
     sheet = screen.getByRole('dialog', { name: 'Pesha' })
