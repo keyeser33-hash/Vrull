@@ -4,13 +4,11 @@ import { dayWeight, type DayWeight } from '@/nutrition/targets'
 import { change, METRICS, type Metric, type MetricKey, movingAverage, type Point } from '@/progress/metrics'
 import { type LiftCandidate, mainLifts, type StrengthAverage, strengthAverage } from '@/progress/main-lifts'
 import { e1rmSeries, type StrengthRow, strengthSummary } from '@/progress/strength'
-import { countedSessions } from '@/progress/strength-trend'
 import type { HistorySet } from '@/program/loads'
 import type { Equipment, Tracking } from '@/program/types'
 import { type RecordRow, recordBoard } from '@/progress/record-board'
-import { localDate } from '@/lib/calendar'
-import { lighterSessions } from './lighter-day'
-import { adaptedSessions } from './session-adapt'
+import { localDate, localDay } from '@/lib/calendar'
+import { type LiftData, liftChanges, liftData } from './exercise-goals'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { trainingHistory } from './training'
@@ -145,6 +143,19 @@ export interface TrainingProgress {
 
 /** Ushtrimet si kandidatë për listën kryesore, me ditët që dhanë një e1RM. */
 export function liftCandidates(exercises: readonly LocalRow[], sets: HistorySet[]): LiftCandidate[] {
+  // Radha e ushtrimeve brenda çdo seance, nga setet e punës (sipas kohës).
+  const orders = new Map<string, string[]>()
+  const places = new Map<string, Map<string, number>>()
+  for (const set of sets) {
+    if (set.isWarmup) continue
+    const order = orders.get(set.sessionId) ?? []
+    orders.set(set.sessionId, order)
+    if (!order.includes(set.exerciseId)) order.push(set.exerciseId)
+    const days = places.get(set.exerciseId) ?? new Map<string, number>()
+    places.set(set.exerciseId, days)
+    const date = localDay(set.loggedAt)
+    days.set(date, Math.min(days.get(date) ?? Infinity, order.indexOf(set.exerciseId)))
+  }
   return exercises.map((row) => ({
     exerciseId: row.id,
     name: String(row.name ?? ''),
@@ -152,6 +163,7 @@ export function liftCandidates(exercises: readonly LocalRow[], sets: HistorySet[
     equipment: row.equipment as Equipment,
     tracking: (row.tracking as Tracking | undefined) ?? 'weight_reps',
     dates: e1rmSeries(sets, row.id).map((point) => point.date),
+    places: places.get(row.id),
   }))
 }
 
@@ -160,11 +172,8 @@ export function liftCandidates(exercises: readonly LocalRow[], sets: HistorySet[
  * ushtrimet e përshtatura të një dite (V181), që numri të mos bjerë nga një ditë e lehtë (si te ritmi, V187b). Një ushtrim
  * që s'ka asnjë set tjetër i mban të gjitha.
  */
-async function strengthSets(store: LocalStore, sets: HistorySet[]): Promise<HistorySet[]> {
-  const [sessions, lighter, adapted] = await Promise.all([store.all('workout_sessions'), lighterSessions(store), adaptedSessions(store)])
-  const completed = sessions.filter((row) => row.status === 'completed').map((row) => ({ id: row.id, date: String(row.date).slice(0, 10) }))
-  const counted = countedSessions(completed, lighter)
-  const light = new Set([...lighter, ...completed.filter(({ id }) => !counted.has(id)).map(({ id }) => id)])
+function strengthSets({ history: { sets }, dates, counted, lighter, adapted }: LiftData): HistorySet[] {
+  const light = new Set([...lighter, ...[...dates.keys()].filter((id) => !counted.has(id))])
   const kept = sets.filter((set) => !light.has(set.sessionId) && !adapted.get(set.sessionId)?.has(set.exerciseId))
   const found = new Set(kept.map((set) => set.exerciseId))
   return [...kept, ...sets.filter((set) => !found.has(set.exerciseId))]
@@ -172,12 +181,13 @@ async function strengthSets(store: LocalStore, sets: HistorySet[]): Promise<Hist
 
 /** Forca, volumi javor dhe përputhja me objektivat e ushqimit në 7 ditët e fundit (TH-13). */
 export async function trainingProgress(store: LocalStore, now: Date): Promise<TrainingProgress> {
-  const [history, exercises, entries, targets] = await Promise.all([
-    trainingHistory(store),
+  const [lifts, exercises, entries, targets] = await Promise.all([
+    liftData(store),
     store.all('exercises'),
     store.all('diary_entries'),
     store.all('nutrition_targets'),
   ])
+  const { history } = lifts
   const names = Object.fromEntries(exercises.map((row) => [row.id, String(row.name)]))
   const primary = Object.fromEntries(exercises.map((row) => [row.id, (row.primary_muscles as string[] | undefined) ?? []]))
   const secondary = Object.fromEntries(exercises.map((row) => [row.id, (row.secondary_muscles as string[] | undefined) ?? []]))
@@ -185,8 +195,8 @@ export async function trainingProgress(store: LocalStore, now: Date): Promise<Tr
   const thisWeek = load(now)
   const lastWeek = load(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7, 12))
   const days = Array.from({ length: 7 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index)))
-  const strength = strengthSummary(await strengthSets(store, history.sets), names)
   const today = localDate(now)
+  const strength = strengthSummary(strengthSets(lifts), names, liftChanges(lifts, today))
   const main = mainLifts(liftCandidates(exercises, history.sets), today)
   return {
     strength,

@@ -23,10 +23,12 @@ vi.mock('@/data/app-data', async () => {
 
 const id = async (name: string) => (await data.store.all('exercises')).find((row) => row.name === name)!.id
 
+let plan: { program_id: string; block_id: string; day_id: string }
+
 /** Një seancë e mbyllur me nga një set [ushtrimi, kg, përsëritjet] në ditën `date`. */
 async function session(date: string, sets: [string, number, number][]) {
   const at = new Date(`${date}T17:30:00`)
-  const row = await data.store.put('workout_sessions', { date, status: 'completed', run: 1, week: 1, started_at: at.toISOString(), ended_at: at.toISOString() })
+  const row = await data.store.put('workout_sessions', { ...plan, date, status: 'completed', run: 1, week: 1, started_at: at.toISOString(), ended_at: at.toISOString() })
   for (const [index, [name, kg, reps]] of sets.entries()) {
     await data.store.put('set_logs', { session_id: row.id, exercise_id: await id(name), set_number: index + 1, weight_kg: kg, reps, rir: 0, is_warmup: false, logged_at: new Date(at.getTime() + index * 60_000).toISOString() })
   }
@@ -52,6 +54,8 @@ describe('Forca (V218) dhe ushtrimi nga Progresi (V219)', () => {
     await import('@/data/app-data')
     const { completeOnboarding } = await import('@/data/profile')
     await completeOnboarding(data.store, SAMPLE_PROFILE, () => data.clock)
+    const { rangeProgram } = await import('@/test/range-program')
+    plan = await rangeProgram(data.store, await Promise.all(['Bench Press', 'Squat'].map(id)))
     // Javë pas jave: Bench +10%, Squat pa ndryshim; pulpat me më shumë sete dhe shrug-u si ushtrimi i fundit.
     for (const [date, bench] of [['2026-11-26', 60], ['2026-12-03', 61], ['2026-12-10', 62], ['2026-12-17', 64], ['2026-12-24', 66]] as const) {
       await session(date, [['Bench Press', bench, 10], ['Squat', 100, 5], ['Seated Calf Raise', 40, 15], ['Barbell Shrug', 80, 12]])
@@ -71,7 +75,7 @@ describe('Forca (V218) dhe ushtrimi nga Progresi (V219)', () => {
       `/progresi/ushtrimi/${await id('Squat')}?ndrysho=synimi`,
       '/progresi/rekordet',
     ])
-    expect(links[0]).toHaveTextContent(/Pa ndryshim nga/)
+    expect(links[0]).toHaveTextContent(/Pa rritje që më/)
     expect(links[1]).toHaveTextContent(/\+8\s?kg nga 26 nëntor/)
     expect(region).not.toHaveTextContent('Barbell Shrug')
     act(() => language.set('en'))
@@ -82,7 +86,7 @@ describe('Forca (V218) dhe ushtrimi nga Progresi (V219)', () => {
   it('një stërvitje më e lehtë nuk e ul numrin', async () => {
     await session('2026-12-25', [['Bench Press', 40, 5], ['Squat', 60, 5]])
     const { setReadinessChoice } = await import('@/data/daily-state')
-    await setReadinessChoice(data.store, '2026-12-25', 'lighter', { workout: '|1|' })
+    await setReadinessChoice(data.store, '2026-12-25', 'lighter', { workout: `${plan.block_id}|1|${plan.day_id}` })
     await renderAt('/progresi')
     expect(await strength()).toHaveTextContent('+5%')
     // Pa vendimin, ajo ditë numërohet dhe numri bie.

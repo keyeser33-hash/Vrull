@@ -1,4 +1,5 @@
 import { e1rm, type HistorySet } from '@/program/loads'
+import type { Point } from './metrics'
 import { WELCOME_BACK_DAYS } from './weekly-goals'
 
 // Ritmi i forcës (V187) dhe ngecja (V188), SPEC §0.3ab, pa UI dhe pa bazë. Intervali i përsëritjeve e lëviz vetë 1RM-në e
@@ -47,6 +48,37 @@ export function exposures({ sets, exerciseId, rangeOf, sessions, light = () => f
     found.set(key, entry)
   }
   return [...found.values()].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** "Forca në 28 ditë" (V218b): hera e re nga 28 ditët e fundit, e vjetra 21–42 ditë para saj, më afër 28. */
+const CHANGE = { window: 28, min: 21, max: 42, ideal: 28 }
+
+export interface StrengthPair {
+  from: Point
+  to: Point
+}
+
+/**
+ * Ndryshimi i 1RM-së së një ushtrimi: hera më e re e dritares që ka një herë me të njëjtin interval dhe RIR mjaft larg
+ * para saj. Pa një çift të tillë nuk ka ndryshim: shkalla e përsëritjeve do ta lëvizte numrin pa ndryshim force.
+ */
+export function pairedChange(list: readonly Exposure[], today: string): StrengthPair | null {
+  const recent = list
+    .filter((entry) => entry.rangeKey && entry.date <= today && daysBetween(entry.date, today) < CHANGE.window)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.e1rmKg - a.e1rmKg)
+  const point = ({ date, e1rmKg }: Exposure): Point => ({ date, value: Math.round(e1rmKg * 10) / 10 })
+  const distance = (from: Exposure, to: Exposure) => Math.abs(daysBetween(from.date, to.date) - CHANGE.ideal)
+  for (const to of recent) {
+    const [from] = list
+      .filter((entry) => {
+        const gap = daysBetween(entry.date, to.date)
+        return entry.rangeKey === to.rangeKey && gap >= CHANGE.min && gap <= CHANGE.max
+      })
+      // Barazim: e vjetra; në të njëjtën ditë, seti më i mirë.
+      .sort((a, b) => distance(a, to) - distance(b, to) || a.date.localeCompare(b.date) || b.e1rmKg - a.e1rmKg)
+    if (from) return { from: point(from), to: point(to) }
+  }
+  return null
 }
 
 /** Pushimi krahasohet me ritmin e fundit: mediana e kaq pushimeve para tij, dhe sa më i gjatë duhet të jetë. */

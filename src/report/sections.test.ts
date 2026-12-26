@@ -35,7 +35,7 @@ describe('tekstet e raportit', () => {
       { value: `11${_}880`, label: 'vëllimi, kg' },
       { value: '5', label: 'rekorde' },
     ])
-    expect(training.rowsTitle).toBe('e1RM në fillim dhe në fund të muajit')
+    expect(training.rowsTitle).toBe('e1RM dhe ndryshimi në 28 ditë')
     expect(training.rows).toEqual([
       { name: 'Bench Press', value: `84 → 86,7${_}kg`, detail: `7 sete · +2,7${_}kg` },
       { name: 'Squat', value: `106,7 → 114${_}kg`, detail: `5 sete · +7,3${_}kg` },

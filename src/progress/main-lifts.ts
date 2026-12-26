@@ -3,6 +3,7 @@ import type { Equipment, Tracking } from '@/program/types'
 import { shiftDate } from '@/lib/calendar'
 import { liftPercent } from './stage-review'
 import type { StrengthRow } from './strength'
+import { mondayOf } from './weekly-goals'
 
 // Ushtrimet kryesore (V218b–c), pa UI dhe pa bazë: nga një ushtrim i përbërë me peshë për çdo lëvizje, dhe mesatarja e
 // ndryshimit të 1RM-së së tyre. E njëjta listë përdoret te Progresi › Forca dhe te raporti mujor (V120).
@@ -20,12 +21,15 @@ const GROUPS: Record<LiftPattern, readonly string[]> = {
   pull: ['lats', 'middle back', 'biceps'],
 }
 
-/** Emra që përmbajnë fjalën e një lëvizjeje, por s'janë ajo: izolime, ndihmë, hedhje dhe ngritjet olimpike. */
+/**
+ * Emra që përmbajnë fjalën e një lëvizjeje, por s'janë ajo (izolime, ndihmë, hedhje, ngritjet olimpike), dhe ushtrimet ku
+ * matet vetëm pesha shtesë: tërheqjet në hekur dhe ato të pezulluara, ku 2,5 kg më shumë do të dilnin "+50%".
+ */
 const NOT_A_MAIN_LIFT =
-  /upright|rear[- ]delt|face pull|straight[- ]arm|assist|shrug|calf|jump|\bhops?\b|jerk|\bclean\b(?! (grip|deadlift))|snatch(?! deadlift)|thruster|turkish|get-up|throw|push[- ]?ups?\b|\bdips?\b|pallof/i
+  /pull[- ]?ups?\b|chin[- ]?ups?\b|\bchins?\b|inverted|suspended|sissy|upright|rear[- ]delt|face pull|straight[- ]arm|assist|shrug|calf|jump|\bhops?\b|jerk|\bclean\b(?! (grip|deadlift))|snatch(?! deadlift)|thruster|turkish|get-up|throw|push[- ]?ups?\b|\bdips?\b|pallof/i
 
 function patternOfName(name: string, group: string | null): LiftPattern | null {
-  if (/pull[- ]?downs?\b|pull[- ]?ups?\b|chin[- ]?ups?\b|\bchins?\b/i.test(name)) return 'pull'
+  if (/pull[- ]?downs?\b/i.test(name)) return 'pull'
   if (/\brows?\b/i.test(name)) return 'row'
   if (/deadlift|good mornings?|hip thrust|\brdl\b/i.test(name)) return 'hinge'
   if (/squat|leg press|hack/i.test(name)) return 'squat'
@@ -52,25 +56,46 @@ export interface LiftCandidate {
   tracking: Tracking
   /** Ditët me e1RM (YYYY-MM-DD). */
   dates: readonly string[]
+  /** Vendi i ushtrimit në stërvitjen e asaj dite (0: i pari). */
+  places?: ReadonlyMap<string, number>
 }
 
 /** 8 javë. */
 const RECENT_DAYS = 56
 
+const ONE_SIDE = /(one|single)[- ]?(arm|leg)/i
+const BARBELL: readonly Equipment[] = ['barbell', 'ez_bar']
+
 /**
  * Deri në gjashtë ushtrime kryesore, me radhën e lëvizjeve: brenda një lëvizjeje fiton ai me më shumë ditë në 8 javët e
- * fundit, pastaj më i riu, pastaj emri. Një lëvizje pa asnjë ditë në to nuk ka ushtrim.
+ * fundit të plota, pastaj ai me shufër, pastaj ai me të dy krahët ose këmbët, pastaj ai që bëhet më herët në stërvitje,
+ * pastaj emri. Java e hapur vlen vetëm kur lëvizja s'ka asgjë tjetër: lista nuk ndryshon brenda javës.
  */
 export function mainLifts(list: readonly LiftCandidate[], today: string): string[] {
-  const since = shiftDate(today, -RECENT_DAYS)
-  const ranked = list.flatMap((exercise) => {
+  const monday = mondayOf(today)
+  const since = shiftDate(monday, -RECENT_DAYS)
+  const candidates = list.flatMap((exercise) => {
     const pattern = exercise.tracking === 'weight_reps' ? liftPattern(exercise) : null
-    const recent = exercise.dates.filter((date) => date > since && date <= today)
-    return pattern && recent.length > 0 ? [{ ...exercise, pattern, days: new Set(recent).size, last: recent.reduce((a, b) => (a > b ? a : b)) }] : []
+    return pattern ? [{ ...exercise, pattern }] : []
   })
-  ranked.sort((a, b) => b.days - a.days || b.last.localeCompare(a.last) || a.name.localeCompare(b.name))
   return PATTERNS.flatMap((pattern) => {
-    const best = ranked.find((exercise) => exercise.pattern === pattern)
+    const own = candidates.filter((exercise) => exercise.pattern === pattern)
+    const within = (from: string, to: string) =>
+      own.flatMap((exercise) => {
+        const dates = [...new Set(exercise.dates.filter((date) => date >= from && date <= to))]
+        if (dates.length === 0) return []
+        const places = dates.map((date) => exercise.places?.get(date) ?? 0)
+        return [{ ...exercise, days: dates.length, place: places.reduce((total, place) => total + place, 0) / places.length }]
+      })
+    const full = within(since, shiftDate(monday, -1))
+    const [best] = (full.length > 0 ? full : within(monday, today)).sort(
+      (a, b) =>
+        b.days - a.days ||
+        Number(BARBELL.includes(b.equipment)) - Number(BARBELL.includes(a.equipment)) ||
+        Number(ONE_SIDE.test(a.name)) - Number(ONE_SIDE.test(b.name)) ||
+        a.place - b.place ||
+        a.name.localeCompare(b.name),
+    )
     return best ? [best.exerciseId] : []
   })
 }

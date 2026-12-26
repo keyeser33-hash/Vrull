@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { formatWeight, formatWeightNumber, useWeightUnit, weightStep, type WeightUnit } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, useWeightUnit, weightStep, type WeightUnit, shownChangeKg } from '@/lib/weight-unit'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { BodyFigure } from '@/components/body/body-figure'
@@ -349,6 +349,8 @@ function Records({
   if (tracking !== 'weight_reps') return null
   const records = exerciseId ? exerciseRecords(sets, exerciseId) : null
   const weeks = exerciseId ? e1rmByWeek(sets, exerciseId) : []
+  // Diferenca e dy numrave që shihen te grafiku (V221e), edhe në funte.
+  const gain = records?.since && records.bestE1rmKg !== null ? shownChangeKg(records.since.e1rmKg, records.bestE1rmKg, weightUnit) : null
   return (
     <section aria-labelledby="exercise-records" className="flex flex-col gap-2 rounded-lg border border-insight-border bg-insight p-3.5">
       <h2 id="exercise-records" className="type-label text-muted-foreground">
@@ -365,9 +367,9 @@ function Records({
                 <span>{weightUnit}</span>
                 <span>e1RM</span>
               </span>
-              {records.gainKg !== null && records.since ? (
+              {gain !== null && records.since ? (
                 <span className="ml-auto pb-0.5 text-[15px] font-semibold text-data tabular-nums">
-                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, records.gainKg, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: programWeekLabel(t, records.since) })}
+                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, gain, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: programWeekLabel(t, records.since) })}
                 </span>
               ) : null}
             </div>
@@ -478,13 +480,18 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
 /** "62,5 kg × 12, 10, 9" kur pesha është e njëjtë; përndryshe "60 × 13, 62,5 × 10". */
 function setsLine(session: SessionSets, fmt: I18n['fmt'], weightUnit: WeightUnit) {
   const weights = new Set(session.sets.map((set) => set.weightKg ?? 0))
-  const reps = (value: number | null) => fmt.number(value ?? 0)
+  const held = (set: SessionSets['sets'][number]) => set.reps === null && set.seconds !== null
+  const amount = (set: SessionSets['sets'][number]) => (held(set) ? fmt.unit(set.seconds!, 's') : fmt.number(set.reps ?? 0))
   if (weights.size === 1) {
     const [weight] = weights
-    const list = session.sets.map((set) => reps(set.reps)).join(', ')
-    return weight > 0 ? `${formatWeight(fmt, weight, weightUnit)} × ${list}` : `× ${list}`
+    // Me kohë kudo: "45, 45, 40 s", me njësinë një herë.
+    const list = session.sets.every(held)
+      ? [...session.sets.slice(0, -1).map((set) => fmt.number(set.seconds!)), amount(session.sets.at(-1)!)].join(', ')
+      : session.sets.map(amount).join(', ')
+    if (weight > 0) return `${formatWeight(fmt, weight, weightUnit)} × ${list}`
+    return session.sets.every(held) ? list : `× ${list}`
   }
-  return session.sets.map((set) => `${formatWeightNumber(fmt, set.weightKg ?? 0, weightUnit)} × ${reps(set.reps)}`).join(', ')
+  return session.sets.map((set) => `${formatWeightNumber(fmt, set.weightKg ?? 0, weightUnit)} × ${amount(set)}`).join(', ')
 }
 
 /** Lidhja e YouTube e përdoruesit (SPEC §12): shtimi, ndryshimi, dhe luajtja te ekrani i videos. */

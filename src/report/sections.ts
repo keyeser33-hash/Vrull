@@ -85,11 +85,12 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       ],
       rowsTitle: training.lifts.length > 0 ? t('report.lifts') : undefined,
       rows: training.lifts.map((lift) => {
-        const delta = fromKg(shownChangeKg(lift.startKg, lift.endKg, unit), unit)
+        // Pa një krahasim (V218b) del vetëm 1RM-ja.
+        const delta = lift.startKg === null ? 0 : fromKg(shownChangeKg(lift.startKg, lift.endKg, unit), unit)
         const same = Math.round(delta * 10) === 0
         return {
           name: lift.name,
-          value: same ? weight(lift.endKg) : `${weightNumber(lift.startKg)} → ${weight(lift.endKg)}`,
+          value: lift.startKg === null || same ? weight(lift.endKg) : `${weightNumber(lift.startKg)} → ${weight(lift.endKg)}`,
           detail: same ? t('report.liftSets', { count: lift.sets }) : t('report.liftChange', { count: lift.sets, change: signed(delta, shown) }),
         }
       }),

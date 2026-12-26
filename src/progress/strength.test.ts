@@ -39,11 +39,18 @@ describe('forca', () => {
     ])
   })
 
-  it('çdo ushtrim me e1RM-në e fundit dhe ndryshimin në 4 javë; më i fundit i pari', () => {
+  it('çdo ushtrim me e1RM-në e fundit, pa ndryshim kur s’ka dy herë të krahasueshme; më i fundit i pari', () => {
     expect(strengthSummary(SETS, { bench: 'Bench Press', squat: 'Squat' })).toEqual([
-      { exerciseId: 'bench', name: 'Bench Press', latest: { date: '2026-12-07', value: 90 }, change: { from: { date: '2026-11-02', value: 84 }, delta: 6 }, points: 3 },
-      { exerciseId: 'squat', name: 'Squat', latest: { date: '2026-12-03', value: 114 }, change: null, points: 1 },
+      { exerciseId: 'bench', name: 'Bench Press', latest: { date: '2026-12-07', value: 90 }, change: null, points: 3, first: '2026-11-02' },
+      { exerciseId: 'squat', name: 'Squat', latest: { date: '2026-12-03', value: 114 }, change: null, points: 1, first: '2026-12-03' },
     ])
+  })
+
+  it('me një çift, vlera dhe ndryshimi janë të tij; radha mbetet ajo e stërvitjes (V218b)', () => {
+    const changes = new Map([['bench', { from: { date: '2026-11-02', value: 84 }, to: { date: '2026-11-30', value: 88.7 } }]])
+    const [bench, squat] = strengthSummary(SETS, { bench: 'Bench Press', squat: 'Squat' }, changes)
+    expect(bench).toMatchObject({ exerciseId: 'bench', latest: { date: '2026-11-30', value: 88.7 }, change: { from: { date: '2026-11-02', value: 84 }, delta: 4.7 } })
+    expect(squat.change).toBeNull()
   })
 })
 

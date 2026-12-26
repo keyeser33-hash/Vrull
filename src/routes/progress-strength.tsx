@@ -8,20 +8,19 @@ import { store } from '@/data/app-data'
 import { type LiftOutlook, liftOutlooks } from '@/data/exercise-goals'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
-import { weightUnit as phoneUnit } from '@/lib/weight-unit'
+import { shownChangeKg, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import type { StrengthAverage } from '@/progress/main-lifts'
+import { liftPercent } from '@/progress/stage-review'
 import { type StrengthRow, strengthShown } from '@/progress/strength'
 import { outlookDetail } from './goal-format'
-import { changeText, dayText, deltaText, numberText, round1, valueText, WEIGHT } from './progress-text'
+import { changeText, dayText, deltaText, numberText, valueText, WEIGHT } from './progress-text'
 import { useTrainingProgress } from './progress-training'
 
 // Progresi › Forca (bordi "Progresi"; V186d, V188).
 
 const STRENGTH_ROWS = 8
-/** Vendet që u mbeten ushtrimeve të ngecura jashtë listës kryesore, edhe kur ajo është plot. */
-const STALLED_ROWS = 2
 
 type Outlooks = ReadonlyMap<string, LiftOutlook>
 type Pinned = { goals: ReadonlySet<string>; stalled: ReadonlySet<string> }
@@ -42,12 +41,11 @@ export function StrengthSection() {
  */
 function listed(rows: StrengthRow[], main: readonly string[], pinned: Pinned): StrengthRow[] {
   const lifts = main.flatMap((id) => rows.find((row) => row.exerciseId === id) ?? [])
-  if (lifts.length === 0) return strengthShown(rows, pinned, STRENGTH_ROWS)
+  // Ata me synim dhe të ngecurit nuk mbeten jashtë (V218d).
+  if (lifts.length === 0) return strengthShown(rows, pinned, Math.max(STRENGTH_ROWS, rows.filter((row) => pinned.goals.has(row.exerciseId) || pinned.stalled.has(row.exerciseId)).length))
   const others = rows.filter((row) => !main.includes(row.exerciseId))
   const goals = others.filter((row) => pinned.goals.has(row.exerciseId))
-  const stalled = others
-    .filter((row) => pinned.stalled.has(row.exerciseId) && !pinned.goals.has(row.exerciseId))
-    .slice(0, Math.max(STALLED_ROWS, STRENGTH_ROWS - lifts.length - goals.length))
+  const stalled = others.filter((row) => pinned.stalled.has(row.exerciseId) && !pinned.goals.has(row.exerciseId))
   const shown = [...lifts, ...stalled, ...goals]
   return strengthShown(shown, pinned, shown.length)
 }
@@ -59,12 +57,14 @@ function listed(rows: StrengthRow[], main: readonly string[], pinned: Pinned): S
 function strengthDetail(i18n: I18n, row: StrengthRow, outlooks: Outlooks): ReactNode {
   const outlook = outlooks.get(row.exerciseId)
   const today = localDate(store.now())
-  const delta = row.change ? round1(row.change.delta) : 0
-  const grew = (text: string) => (delta > 0 ? <span className="font-semibold text-data tabular-nums">{text}</span> : text)
+  // I njëjti prag dhe të njëjtët numra si te "{count} nga {total} u rritën".
+  const delta = row.change ? shownChangeKg(row.change.from.value, row.latest.value, phoneUnit.get()) : 0
+  const up = row.change !== null && liftPercent({ fromKg: row.change.from.value, toKg: row.latest.value }) >= 1
+  const grew = (text: string) => (up ? <span className="font-semibold text-data tabular-nums">{text}</span> : text)
   if (outlook?.goal && row.change) {
     return (
       <>
-        {grew(delta === 0 ? i18n.t('progress.strength.noChange') : deltaText(i18n, WEIGHT, row.change.delta))}
+        {grew(delta === 0 ? i18n.t('progress.strength.noChange') : deltaText(i18n, WEIGHT, delta))}
         {' · '}
         {outlookDetail(i18n, outlook, phoneUnit.get(), today, { after: true })}
       </>
@@ -73,6 +73,13 @@ function strengthDetail(i18n: I18n, row: StrengthRow, outlooks: Outlooks): React
   const own = outlookDetail(i18n, outlook, phoneUnit.get(), today)
   if (own) return own
   return row.change ? grew(changeText(i18n, WEIGHT, row.change)) : dayText(i18n, row.latest.date)
+}
+
+/** Ushtrimi i parë kur s'ka mesatare: me më pak se katër javë data nuk thotë gjë, thuhet kur del ndryshimi (V218b). */
+function leadDetail(i18n: I18n, row: StrengthRow, outlooks: Outlooks): ReactNode {
+  const outlook = outlooks.get(row.exerciseId)
+  const young = !row.change && !outlook?.goal && !outlook?.stall && row.first > shiftDate(localDate(store.now()), -28)
+  return young ? i18n.t('progress.strength.later') : strengthDetail(i18n, row, outlooks)
 }
 
 /** "+6%", "−3%", "0%". */
@@ -117,7 +124,7 @@ function Strength({ rows, average, outlooks, hasGoal }: { rows: StrengthRow[]; a
           <span className={bigClass}>{numberText(i18n, lead.latest.value)}</span>
           <span className="flex min-w-0 flex-col gap-px pb-0.5 text-[15px]">
             <span className="text-muted-foreground">{phoneUnit.get()}</span>
-            <span className="text-muted-foreground tabular-nums">{strengthDetail(i18n, lead, outlooks)}</span>
+            <span className="text-muted-foreground tabular-nums">{leadDetail(i18n, lead, outlooks)}</span>
           </span>
         </div>
       )}
