@@ -43,17 +43,37 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ADB_OPTIONS = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120_000 }
 // Në nisjet e gjata (0.53.1, dy herë te "instalimi", pas ~14 min prove) adb e humbi emulatorin për një çast ("no devices/
 // emulators found") ndërsa qemu jetonte; e njëjta pjesë kaloi e vetme dhe pas widget-it. Një herë: `adb reconnect`, pritja
-// e pajisjes (60 s) dhe e njëjta komandë sërish; shënohet te raporti, që të mos fshihet.
+// e pajisjes (60 s) dhe e njëjta komandë sërish; shënohet te raporti, që të mos fshihet. Te lëshimi i 0.61.0 `wait-for-device`
+// u kthye, por komanda tjetër gjeti ende "device offline": tani pritet edhe derisa një komandë të përgjigjet vërtet, dhe në
+// mes serveri i adb-së rindizet. Një pjesë gjatë së cilës u rilidh pajisja dhe që ra, provohet edhe një herë (`section`).
 const lostDevice = (error) => /no devices\/emulators found|device offline|device '[^']*' not found/.test(String(error?.stderr ?? error?.message ?? error))
+const MAX_RECONNECTS = 8
 let reconnects = 0
+/** Përgjigjet vërtet: `wait-for-device` kthehet edhe kur komanda tjetër e gjen pajisjen "offline". */
+function deviceAnswers(attempts) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      if (execFileSync('adb', ['shell', 'echo', 'gati'], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim() === 'gati') return true
+    } catch {
+      // Ende jo; pritja më poshtë.
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000)
+  }
+  return false
+}
 function regainDevice(error) {
-  if (!lostDevice(error) || reconnects >= 3) return false
+  if (!lostDevice(error) || reconnects >= MAX_RECONNECTS) return false
   reconnects++
-  try { execFileSync('adb', ['reconnect'], { encoding: 'utf8', timeout: 30_000 }) } catch { /* pritja më poshtë vendos */ }
-  try {
-    execFileSync('adb', ['wait-for-device'], { encoding: 'utf8', timeout: 60_000 })
-  } catch {
-    return false
+  const quiet = (args, timeout) => {
+    try { execFileSync('adb', args, { encoding: 'utf8', timeout }) } catch { /* `deviceAnswers` vendos */ }
+  }
+  quiet(['reconnect'], 30_000)
+  quiet(['wait-for-device'], 60_000)
+  if (!deviceAnswers(10)) {
+    quiet(['kill-server'], 30_000)
+    quiet(['start-server'], 30_000)
+    quiet(['wait-for-device'], 60_000)
+    if (!deviceAnswers(20)) return false
   }
   report.info.push({ name: 'adb', detail: `pajisja u rilidh pas "${String(error?.stderr ?? error?.message ?? error).trim().split('\n')[0]}" (${reconnects})` })
   console.log(`INFO adb: pajisja u rilidh (${reconnects})`)
@@ -138,7 +158,7 @@ async function recover() {
  * Një pjesë e provës: kapërcehet me SMOKE_SKIP ose kur pjesa nga e cila varet nuk kaloi; gabimi shënohet,
  * app-i kthehet te Sot dhe prova vazhdon me pjesën tjetër.
  */
-async function section(id, title, run, { after } = {}) {
+async function section(id, title, run, { after, retried = false } = {}) {
   if (SKIP.has(id)) {
     sections.push({ id, result: 'skipped', detail: 'SMOKE_SKIP' })
     console.log(`---- ${id} · ${title}: kapërcehet (SMOKE_SKIP)`)
@@ -152,11 +172,20 @@ async function section(id, title, run, { after } = {}) {
   }
   console.log(`---- ${id} · ${title}`)
   const start = Date.now()
+  const reconnectsBefore = reconnects
   try {
     await run()
     sections.push({ id, result: 'ok', seconds: Math.round((Date.now() - start) / 1000) })
   } catch (error) {
     const message = String(error?.message ?? error)
+    // Pajisja u rilidh gjatë kësaj pjese: dështimi mund të jetë i lidhjes, jo i app-it. Pjesa niset edhe një herë nga fillimi;
+    // kalon vetëm kur çdo kontroll i saj kalon pa u ndërprerë, dhe përsëritja shkruhet te raporti.
+    if (reconnects > reconnectsBefore && !retried) {
+      info(`pjesa ${id}`, `ra pasi adb e humbi emulatorin (${message}); niset edhe një herë`)
+      await recover()
+      await section(id, title, run, { after, retried: true })
+      return
+    }
     sections.push({ id, result: 'failed', detail: message, stack: String(error?.stack ?? '') })
     console.error(`GABIM te pjesa ${id}: ${message}`)
     try {
@@ -187,7 +216,7 @@ async function waitFor(fn, label, timeout = 60_000) {
 let shot = 0
 function screenshot(name) {
   shot += 1
-  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })
+  const png = withDevice(() => execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }))
   writeFileSync(join(outDir, `${String(shot).padStart(2, '0')}-${name}.png`), png)
 }
 
@@ -1589,7 +1618,7 @@ try {
       } else {
         info('njoftimi i muzikës', 'uiautomator nuk e kapi panelin (kronometri); butonat gjenden nga butoni prush')
         const dp = Number(adb('shell', 'wm', 'density').match(/(\d+)\s*$/)[1]) / 160
-        const ember = emberButton()
+        const ember = await waitFor(() => emberButton(), 'butoni prush te njoftimi i muzikës', 15_000)
         const right = ember.x + ember.w / 2
         const y = Math.round(ember.y + ember.h / 2 + 32 * dp)
         const at = (index) => [String(Math.round(right - 24 * dp - index * 54 * dp)), String(y)]
