@@ -101,7 +101,7 @@ export const sq = {
   'history.delete.setDone': 'Seti u fshi',
   'history.delete.session': 'Fshi stërvitjen',
   'history.delete.sets': { '=0': 'Stërvitja hiqet nga historiku.', one: 'Fshihet {count} set.', other: 'Fshihen {count} sete.' },
-  'history.delete.reopens': 'Te programi e bën sërish me "Ktheje".',
+  'history.delete.reopens': 'Te Programi e bën sërish me "Ktheje te radha".',
   'history.delete.sessionYes': 'Po, fshi stërvitjen',
   'history.delete.sessionDone': 'Stërvitja u fshi',
 } as const satisfies Messages

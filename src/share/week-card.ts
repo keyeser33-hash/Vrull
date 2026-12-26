@@ -44,7 +44,8 @@ export function weekCardContent(summary: WeekCardSummary, i18n: Pick<I18n, 't' |
   const { t, fmt } = i18n
   const [training] = goalCells(i18n, { training: summary.goals.training, food: null, water: null }, !!summary.spare)
   const { done, target } = summary.goals.training
-  const big = training.spare || target === 0 ? training.value : `${done}/${target}`
+  // Karta thotë "0 stërvitje": numri i madh nuk mbetet bosh si te matësi.
+  const big = target === 0 ? String(done) : training.spare ? training.value : `${done}/${target}`
   const bigLabel = training.spare ? t('week.card.workoutsSpare') : t('week.card.workouts', { count: target })
   const records = summary.training.records
   const top = records.top[0]

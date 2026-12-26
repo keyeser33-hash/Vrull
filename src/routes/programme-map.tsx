@@ -8,6 +8,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type MapDay, type MapPhase, type MapWeek, programmeMap, type ProgrammeMap } from '@/data/programme-map'
 import { programBlockName, programDayName, programName } from '@/i18n/domain'
+import { NBSP } from '@/i18n/format'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
@@ -89,7 +90,7 @@ export function ProgrammeMapPage() {
 function Status({ map, now }: { map: ProgrammeMap; now: Date }) {
   const { t, fmt } = useI18n()
   const date = map.endsOn ? new Date(`${map.endsOn}T12:00:00`) : null
-  const ends = date ? t(map.completed ? 'stage.map.ended' : 'stage.map.ends', { date: fmt.date(date, { weekday: false, year: date.getFullYear() !== now.getFullYear() }) }) : null
+  const ends = date ? t(map.completed ? 'stage.map.ended' : 'stage.map.ends', { date: fmt.date(date, { weekday: false, year: date.getFullYear() !== now.getFullYear() }).replaceAll(' ', NBSP) }) : null
   return (
     <div className="flex flex-col gap-0.5">
       <p className="type-title font-extrabold tabular-nums">
@@ -142,7 +143,7 @@ function Week({ phase, template, week, open, onToggle }: { template: string | nu
   const spoken = [name, detail, t('stage.map.weekSpoken', { done, total: week.days.length })].filter(Boolean).join(', ')
   const id = `week-${phase.blockId}-${week.week}`
   // Pulpat dhe teknika e setit të fundit thuhen vetëm kur ka çfarë t'i shtohet rreshtit.
-  const full = week.target.others.length || week.target.techniques.length ? summaryText(t, fmt, lang, week.target) : null
+  const full = week.target.others.length || week.target.techniques.length ? summaryText(t, fmt, lang, week.target).replaceAll('–', '–\u2060') : null
   return (
     <div className="border-b border-border last:border-b-0">
       <button type="button" aria-expanded={open} aria-controls={id} aria-label={spoken} onClick={onToggle} className={cn('flex min-h-row w-full items-center gap-3 py-2 pr-3 pl-4 text-left', focusRing)}>

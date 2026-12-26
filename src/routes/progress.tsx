@@ -212,7 +212,7 @@ function ThisWeek({ stamp }: { stamp: string }) {
         {rows.map(([label, value, total]) => (
           <span key={label} className="flex items-baseline justify-between gap-3 border-b border-subtle py-1.5">
             <span className="type-body">{label}</span>
-            <span className="type-body-strong tabular-nums">{t('progress.now.of', { value, total })}</span>
+            <span className="type-body-strong whitespace-nowrap tabular-nums">{t('progress.now.of', { value, total })}</span>
           </span>
         ))}
         {/* Kardio (V112): minutat kundrejt 150, minuta e fortë vlen dy; nuk hyn te "Java e plotë". */}
@@ -223,7 +223,7 @@ function ThisWeek({ stamp }: { stamp: string }) {
         {/* Pa këtë rresht, 30 min vrapim që dalin "60" duken si gabim. */}
         {week.cardio.minutes > week.cardio.done ? <span className="type-caption text-muted-foreground tabular-nums">{t('cardio.week.vigorous', { minutes: week.cardio.done })}</span> : null}
       </span>
-      <span className="type-body text-muted-foreground">{next}</span>
+      <span className="type-body text-pretty text-muted-foreground">{next}</span>
     </Link>
   )
 }

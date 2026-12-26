@@ -55,7 +55,7 @@ export function WeekGoalsPage() {
         ))}
       </div>
       <GoalSection id="goal-training" cell={cells[0]}>
-        <DayRow label={trainingSpoken(i18n, goals.training.days)} rule={t('week.goals.trainingRule', { count: goals.training.target })}>
+        <DayRow label={trainingSpoken(i18n, goals.training.days)} rule={goals.training.target === 0 ? '' : t('week.goals.trainingRule', { count: goals.training.target })}>
           {goals.training.days.map((day) => (
             <TrainingCell key={day.date} day={day} />
           ))}

@@ -92,6 +92,7 @@ describe('Qëllimet e javës', () => {
       await completeOnboarding(context.store, { weightKg: 80, trainingDays: [1, 2, 5], trainingTime: '17:15', wakeTime: '07:00', sleepTime: '23:00' }, () => at(day, 12, 21))
       await renderGoals()
       expect(await screen.findByRole('region', { name: 'Stërvitja' })).toHaveTextContent(target === 0 ? 'pa stërvitje' : '0 nga 1')
+      if (target === 0) expect(screen.getByRole('region', { name: 'Stërvitja' })).not.toHaveTextContent(/0/)
       const spare = screen.getByRole('complementary', { name: 'Dita rezervë · e lirë' })
       expect(spare).toHaveTextContent(/^Dita rezervë · e lirëNjë për fazë\./)
       expect(spare).not.toHaveTextContent(/0 nga|do ta plotësonte/)

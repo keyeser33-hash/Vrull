@@ -1,3 +1,4 @@
+import { NBSP } from '@/i18n/format'
 import { formatWeight, formatWeightNumber, fromKg, roundDisplay, shownChangeKg, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import type { I18n } from '@/i18n'
 import { METRICS, type Metric } from '@/progress/metrics'
@@ -28,7 +29,8 @@ export const changeText = (i18n: I18n, metric: Metric, change: { delta: number; 
   const { from, delta } = change
   const to = from.value + delta
   const shown = metric.unit === 'kg' ? shownChangeKg(from.value, to, phoneUnit.get()) : roundDisplay(roundDisplay(to) - roundDisplay(from.value))
-  const date = dayText(i18n, from.date)
+  // Data rri në një rresht: "23 nëntor" nuk ndahet.
+  const date = dayText(i18n, from.date).replaceAll(' ', NBSP)
   const unchanged = metric.unit === 'kg' ? roundDisplay(fromKg(shown, phoneUnit.get())) === 0 : shown === 0
   return unchanged ? i18n.t('progress.noChangeFrom', { date }) : i18n.t('progress.changeFrom', { delta: deltaText(i18n, metric, shown), date })
 }

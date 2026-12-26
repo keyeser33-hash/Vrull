@@ -258,7 +258,7 @@ describe('Shto matjen', () => {
     language.set('en')
     await renderAt('/progresi/matja?data=2026-11-07')
     expect(await screen.findByText('Saturday 7 November 2026')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Add measurement' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Add measure\u00ADment' })).toBeInTheDocument()
     expect(screen.getByLabelText('Body weight')).toHaveValue('80.0')
     expect(nbsp(screen.getByText(/^Yesterday /).textContent)).toBe('Yesterday 79.8 kg')
     expect(nbsp(screen.getByText(/since yesterday/).textContent)).toBe('+0.2 kg since yesterday')
@@ -425,6 +425,6 @@ describe('Shto matjen', () => {
   it('një fjalë e gjatë e titullit thyhet në vend që ta nxjerrë faqen anash (V225b)', async () => {
     language.set('en')
     await renderAt()
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Add measurement' })).toHaveClass('wrap-break-word'))
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Add measure\u00ADment' })).toHaveClass('wrap-break-word'))
   })
 })

@@ -94,6 +94,9 @@ describe('Progresi › Muaji', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Nëntor 2026', 'Stërvitja', 'Trupi', 'Kardio'])
     const training = screen.getByRole('region', { name: 'Stërvitja' })
     expect(within(training).getByRole('group', { name: '3 stërvitje' })).toBeInTheDocument()
+    // V225b: me shkronja të mëdha pllaka kalon poshtë, numri nuk del jashtë saj.
+    expect(within(training).getByRole('group', { name: '3 stërvitje' })).toHaveClass('min-w-min', 'basis-[calc(50%-5px)]')
+    expect(within(training).getByRole('group', { name: '3 stërvitje' }).parentElement).toHaveClass('flex-wrap')
     expect(within(training).getByRole('group', { name: '1 rekord' })).toBeInTheDocument()
     expect(within(training).getByText('Bench Press')).toBeInTheDocument()
     expect(within(training).getByText('84 → 86,7 kg')).toBeInTheDocument()

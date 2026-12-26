@@ -102,10 +102,11 @@ function Section({ section }: { section: ReportSection }) {
       <h2 id={id} className="type-label text-muted-foreground">
         {section.title}
       </h2>
+      {/* Gjerësia vjen nga numri: me shkronja të mëdha pllaka kalon në rreshtin tjetër (V225b). */}
       {section.stats.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           {section.stats.map((stat) => (
-            <StatTile key={stat.label} label={stat.label} value={stat.value} ariaLabel={`${stat.value} ${stat.label}`} />
+            <StatTile className="min-w-min basis-[calc(50%-5px)]" key={stat.label} label={stat.label} value={stat.value} ariaLabel={`${stat.value} ${stat.label}`} />
           ))}
         </div>
       ) : null}

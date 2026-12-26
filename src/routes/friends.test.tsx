@@ -230,7 +230,8 @@ describe('Miqtë', () => {
     await renderAt('/miqte')
     const recent = await screen.findByRole('region', { name: 'Së fundi' })
     const lines = within(recent).getAllByRole('listitem').map((item) => item.textContent)
-    expect(lines[0]).toContain('Arbri bëri rekord: Bench Press 60 × 10')
+    // "60 × 10" mban hapësirë që nuk thyhet; krahasimi e lexon si hapësirë.
+    expect(lines[0]?.replace(/\u00A0/g, ' ')).toContain('Arbri bëri rekord: Bench Press 60 × 10')
     expect(lines[1]).toContain('Arbri mbylli Shpinë, biceps, bark')
     const bravo = within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]
     expect(bravo).toHaveAttribute('aria-pressed', 'false')
