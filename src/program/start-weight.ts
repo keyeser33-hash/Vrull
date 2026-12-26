@@ -51,6 +51,9 @@ const NOT_COMPARABLE =
 const ISOLATION = /\b(curls?|fly|flye|flyes|flys|butterfly|raises?|extensions?|kickback|pushdown|cross-?over|pullover|crunch|laterals?|tate|skull\w*|face pull|rear[- ]delt|scaption)\b|jm press|iron cross|triceps.*press|straight[- ]arm|around the world|car drivers|cuban/i
 const COMPOUND = /press|row|squat|deadlift|lunge|pulldown|step[- ]?up|good morning/i
 
+/** Lëvizje me një nyje sipas emrit. */
+export const isIsolation = (name: string) => ISOLATION.test(name)
+
 export function isCompound(exercise: Pick<StartExercise, 'name' | 'secondary'>): boolean {
   // "Close-Grip Bench To Skull Crusher" është skull crusher, jo bench.
   if (/close-grip.*(bench|dumbbell press)/i.test(exercise.name) && !/skull/i.test(exercise.name)) return true

@@ -52,7 +52,7 @@ describe('RecordsPage', () => {
     expect(screen.getByRole('heading', { name: 'Rekordet personale' })).toBeInTheDocument()
     expect(screen.getByText('2 ushtrime')).toBeInTheDocument()
     const [first, second] = screen.getAllByRole('link')
-    expect(first).toHaveAttribute('href', '/ushtrimi/squat')
+    expect(first).toHaveAttribute('href', '/progresi/ushtrimi/squat')
     expect(within(first).getByText('120')).toBeInTheDocument()
     expect(first).toHaveTextContent(/e1RM më e lartë · 5 dhjetor/)
     expect(first).toHaveTextContent(/Më e rënda: 110 kg × 2 · 3 dhjetor/)

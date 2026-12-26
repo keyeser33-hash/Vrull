@@ -50,7 +50,7 @@ function RecordCard({ row }: { row: RecordRow }) {
   const setText = (mark: RecordMark) => `${formatWeight(fmt, mark.weightKg, unit)} × ${fmt.number(mark.reps)}`
   return (
     <Link
-      to={`/ushtrimi/${row.exerciseId}`}
+      to={`/progresi/ushtrimi/${row.exerciseId}`}
       className={cn(surfaceClass, 'flex items-center gap-3 rounded-xl px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">

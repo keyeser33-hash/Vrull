@@ -65,6 +65,7 @@ export interface SessionSets {
   sessionId: string
   /** Koha e setit të parë të seancës. */
   at: string
+  run: number
   blockName: string
   blockWeeks: number
   week: number
@@ -82,6 +83,7 @@ export function recentSessions(history: HistorySet[], exerciseId: string, limit:
       return {
         sessionId: first.sessionId,
         at: first.loggedAt,
+        run: first.run,
         blockName: first.blockName,
         blockWeeks: first.blockWeeks,
         week: first.week,

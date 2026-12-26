@@ -152,13 +152,23 @@ describe('raporti i muajit (V120)', () => {
     // 4 seanca × 66 min; 15 sete pune (pa ngrohjen, pa seancën e hapur); vëllimi 4 405 + 3 935 + 1 740 + 1 800 kg.
     // Rekordet: Bench Press 2 nëntor dhe 30 nëntor, Squat 9 dhe 30 nëntor, Romanian Deadlift 30 nëntor.
     expect(report!.training).toMatchObject({ sessions: 4, workSets: 15, minutes: 264, volumeKg: 11880, records: 5 })
-    // Bench Press 7 sete (84 → 86,67), Squat 5 (106,67 → 114), Romanian Deadlift 2 (98 → 105); Leg Press 1 set mbetet jashtë.
+    // Ushtrimet kryesore me radhën e lëvizjeve (V218c), jo sipas seteve. Bench Press 7 sete (84 → 86,67), Squat 5 (106,67 → 114), Romanian Deadlift 2 (98 → 105); Leg Press 1 set mbetet jashtë.
     expect(report!.training!.lifts).toEqual([
-      { exerciseId: await exerciseId(store, BENCH), name: BENCH, sets: 7, startKg: 84, endKg: 86.67 },
       { exerciseId: await exerciseId(store, SQUAT), name: SQUAT, sets: 5, startKg: 106.67, endKg: 114 },
       { exerciseId: await exerciseId(store, RDL), name: RDL, sets: 2, startKg: 98, endKg: 105 },
+      { exerciseId: await exerciseId(store, BENCH), name: BENCH, sets: 7, startKg: 84, endKg: 86.67 },
     ])
     expect(await monthWorkouts(store, '2026-11')).toBe(4)
+  })
+
+  it('pulpat me më shumë sete nuk dalin para ushtrimeve kryesore; pa tri kryesore plotësohet sipas seteve (V218c)', async () => {
+    const { store, setClock } = await setup()
+    const calf = 'Seated Calf Raise'
+    const curl = 'Barbell Curl'
+    await session(store, '2026-11-02', [[calf, 40, 12], [calf, 40, 12], [calf, 40, 12], [curl, 30, 10], [curl, 30, 10], ['Leg Extension', 40, 10], [SQUAT, 80, 10]])
+    setClock(NOW)
+    const report = await monthReport(store, '2026-11', { now: NOW })
+    expect(report!.training!.lifts.map((lift) => lift.name)).toEqual([SQUAT, calf, curl])
   })
 
   it('trupi: pesha mesatare e javës së parë dhe të fundit, matjet që ndryshuan', async () => {

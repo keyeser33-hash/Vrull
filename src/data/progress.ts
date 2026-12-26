@@ -1,9 +1,16 @@
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { change, METRICS, type Metric, type MetricKey, movingAverage, type Point } from '@/progress/metrics'
-import { type StrengthRow, strengthSummary, type VolumeRow, weeklyVolume } from '@/progress/strength'
+import { type LiftCandidate, mainLifts, type StrengthAverage, strengthAverage } from '@/progress/main-lifts'
+import { e1rmSeries, type StrengthRow, strengthSummary, type VolumeRow, weeklyVolume } from '@/progress/strength'
+import { countedSessions } from '@/progress/strength-trend'
+import type { HistorySet } from '@/program/loads'
+import type { Equipment, Tracking } from '@/program/types'
 import { type RecordRow, recordBoard } from '@/progress/record-board'
 import { localDate } from '@/lib/calendar'
+import { lighterSessions } from './lighter-day'
+import { adaptedSessions } from './session-adapt'
 import type { LocalStore } from './store'
+import type { LocalRow } from './tables'
 import { trainingHistory } from './training'
 
 // Matjet e trupit (SPEC §8, TH-12): një rresht për datë te `body_measurements`. Pesha shfaqet me
@@ -75,9 +82,40 @@ export interface ComplianceDay {
 
 export interface TrainingProgress {
   strength: StrengthRow[]
+  /** Ushtrimet kryesore (V218c), me radhën e lëvizjeve. */
+  main: string[]
+  /** Ndryshimi i tyre në 28 ditë (V218b); null me më pak se dy. */
+  average: StrengthAverage | null
   /** Vetëm grupet me sete këtë javë ose javën e kaluar. */
   volume: VolumeRow[]
   compliance: ComplianceDay[]
+}
+
+/** Ushtrimet si kandidatë për listën kryesore, me ditët që dhanë një e1RM. */
+export function liftCandidates(exercises: readonly LocalRow[], sets: HistorySet[]): LiftCandidate[] {
+  return exercises.map((row) => ({
+    exerciseId: row.id,
+    name: String(row.name ?? ''),
+    primary: (row.primary_muscles as string[] | undefined) ?? [],
+    equipment: row.equipment as Equipment,
+    tracking: (row.tracking as Tracking | undefined) ?? 'weight_reps',
+    dates: e1rmSeries(sets, row.id).map((point) => point.date),
+  }))
+}
+
+/**
+ * Setet nga lexohet 1RM-ja te Forca: pa stërvitjet e lehtësuara (V50), pa të parën pas një pushimi (90% e peshës) dhe pa
+ * ushtrimet e përshtatura të një dite (V181), që numri të mos bjerë nga një ditë e lehtë (si te ritmi, V187b). Një ushtrim
+ * që s'ka asnjë set tjetër i mban të gjitha.
+ */
+async function strengthSets(store: LocalStore, sets: HistorySet[]): Promise<HistorySet[]> {
+  const [sessions, lighter, adapted] = await Promise.all([store.all('workout_sessions'), lighterSessions(store), adaptedSessions(store)])
+  const completed = sessions.filter((row) => row.status === 'completed').map((row) => ({ id: row.id, date: String(row.date).slice(0, 10) }))
+  const counted = countedSessions(completed, lighter)
+  const light = new Set([...lighter, ...completed.filter(({ id }) => !counted.has(id)).map(({ id }) => id)])
+  const kept = sets.filter((set) => !light.has(set.sessionId) && !adapted.get(set.sessionId)?.has(set.exerciseId))
+  const found = new Set(kept.map((set) => set.exerciseId))
+  return [...kept, ...sets.filter((set) => !found.has(set.exerciseId))]
 }
 
 /** Forca, volumi javor dhe përputhja me objektivat e ushqimit në 7 ditët e fundit (TH-13). */
@@ -91,8 +129,13 @@ export async function trainingProgress(store: LocalStore, now: Date): Promise<Tr
   const names = Object.fromEntries(exercises.map((row) => [row.id, String(row.name)]))
   const primary = Object.fromEntries(exercises.map((row) => [row.id, (row.primary_muscles as string[] | undefined) ?? []]))
   const days = Array.from({ length: 7 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index)))
+  const strength = strengthSummary(await strengthSets(store, history.sets), names)
+  const today = localDate(now)
+  const main = mainLifts(liftCandidates(exercises, history.sets), today)
   return {
-    strength: strengthSummary(history.sets, names),
+    strength,
+    main,
+    average: strengthAverage(strength, main, today),
     volume: weeklyVolume(history.sets, primary, MUSCLE_GROUPS, now).filter((row) => row.thisWeek > 0 || row.lastWeek > 0),
     compliance: days.map((date) => {
       const target = targets.find((row) => row.date === date)

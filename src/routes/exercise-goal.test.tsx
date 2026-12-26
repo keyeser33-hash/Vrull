@@ -205,7 +205,7 @@ describe('Progresi, mbyllja dhe java', () => {
     const strength = await screen.findByRole('region', { name: /^Forca/ })
     expect(strength).toHaveTextContent('Pa rritje që më 11 tetor')
     await act(() => saveGoal(exerciseId, 100))
-    await waitFor(() => expect(strength).toHaveTextContent('Synimi 100 kg × 5, pa rritje'))
+    await waitFor(() => expect(strength).toHaveTextContent('· synimi 100 kg × 5, pa rritje'))
     expect(strength).not.toHaveTextContent('Pa rritje që më')
   })
 

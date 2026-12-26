@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { formatWeight, formatWeightNumber, useWeightUnit, weightStep, type WeightUnit } from '@/lib/weight-unit'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { BodyFigure } from '@/components/body/body-figure'
 import { BackButton } from '@/components/layout/page'
@@ -17,7 +17,7 @@ import { type LiftOutlook, liftOutlook, losingFat } from '@/data/exercise-goals'
 import { type ExerciseDetail, exerciseDetail, exerciseRowFor } from '@/data/exercises'
 import { programView, setExerciseVideo, trainingHistory } from '@/data/training'
 import type { I18n } from '@/i18n'
-import { equipmentName, muscleName, programBlockName } from '@/i18n/domain'
+import { equipmentName, muscleName, programBlockName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
@@ -37,6 +37,7 @@ import { CueList, GuideHistory, GuideSections, SESSION_CUES } from './exercise-g
 import { FormVideosSection } from './form-video'
 import { goalDate } from './goal-format'
 import { capitalize, dotted, groupList, weekShort } from './programme-format'
+import { fitted, phaseSpans } from './exercise-phases'
 import { ChangeExerciseSheet } from './session-sheets'
 
 // Faqja e ushtrimit (bordet "Ushtrimi", V2-E1-09, dhe "Ushtrimi · Udhëzuesi", V58): lëvizja e ushtrimit
@@ -53,6 +54,8 @@ export function ExercisePage() {
   const { exerciseId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  // Nga Progresi (V219) faqja nis me rekordet dhe historinë; lëvizja dhe udhëzuesi vijnë pas tyre.
+  const fromProgress = useLocation().pathname.startsWith('/progresi/')
   const detail = useLocalQuery(() => exerciseDetail(store, exerciseId), [exerciseId])
   const history = useLocalQuery(() => trainingHistory(store), [])
   const view = useLocalQuery(() => programView(store), [])
@@ -64,7 +67,7 @@ export function ExercisePage() {
     return (
       <div className="flex flex-col gap-3">
         <header className="flex min-h-14 items-center">
-          <BackButton label={t('common.back')} fallback="/programi/biblioteka" />
+          <BackButton label={t('common.back')} fallback={fromProgress ? '/progresi' : '/programi/biblioteka'} />
         </header>
         <p className="type-body text-muted-foreground">{t('programme.notFound')}</p>
       </div>
@@ -87,31 +90,53 @@ export function ExercisePage() {
   const now = store.now()
   const today = localDate(now)
 
-  return (
-    <div className="flex flex-col gap-4">
-      <Top
-        detail={detail}
-        tempo={tempo}
-        showTempo={showTempo}
-        chosen={chosen}
-        onExpand={() => open('levizja')}
-        onVideo={() => open('videoja')}
-      />
-      <div className="-mt-1 flex flex-col gap-0.5">
-        <span className="type-caption text-muted-foreground">{eyebrow(detail, i18n)}</span>
-        <h1 className="type-display-l">{detail.name}</h1>
-      </div>
-      {detail.note ? (
-        <NoteLine note={detail.note} onOpen={() => open('shenimi')} className="-mt-2" />
-      ) : (
-        <Button variant="outline" className="-mt-1 self-start" onClick={() => open('shenimi')}>
-          <Icon name="shenimi" size={18} />
-          {t('note.add')}
-        </Button>
-      )}
-      <Muscles detail={detail} onRotate={() => open('muskujt')} />
+  const top = (
+    <Top detail={detail} tempo={tempo} showTempo={showTempo} chosen={chosen} inPage={fromProgress} onExpand={() => open('levizja')} onVideo={() => open('videoja')} />
+  )
+  const title = (
+    <div className="-mt-1 flex flex-col gap-0.5">
+      <span className="type-caption text-muted-foreground">{eyebrow(detail, i18n)}</span>
+      <h1 className="type-display-l">{detail.name}</h1>
+    </div>
+  )
+  const note = detail.note ? (
+    <NoteLine note={detail.note} onOpen={() => open('shenimi')} className="-mt-2" />
+  ) : (
+    <Button variant="outline" className="-mt-1 self-start" onClick={() => open('shenimi')}>
+      <Icon name="shenimi" size={18} />
+      {t('note.add')}
+    </Button>
+  )
+  const muscles = <Muscles detail={detail} onRotate={() => open('muskujt')} />
+  const progress = (
+    <>
       <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} lift={lift ?? null} today={today} onGoal={() => open('synimi')} />
       <History sets={sets} exerciseId={detail.exerciseId} />
+    </>
+  )
+
+  return (
+    <div className="flex flex-col gap-4">
+      {fromProgress ? (
+        <>
+          <header className="-mb-2 flex min-h-14 items-center">
+            <BackButton label={t('common.back')} fallback="/progresi" />
+          </header>
+          {title}
+          {progress}
+          {note}
+          {top}
+          {muscles}
+        </>
+      ) : (
+        <>
+          {top}
+          {title}
+          {note}
+          {muscles}
+          {progress}
+        </>
+      )}
       <FormVideosSection exerciseId={detail.exerciseId} />
       {guide ? <GuideSections guide={guide} /> : null}
       <MoreVideos videos={more} />
@@ -191,9 +216,12 @@ function Top({
   tempo,
   showTempo,
   chosen,
+  inPage,
   onExpand,
   onVideo,
 }: {
+  /** Brenda faqes, jo në krye (V219): pa shigjetën mbrapa dhe pa dalë mbi kufijtë e sipërm. */
+  inPage: boolean
   detail: ExerciseDetail
   tempo: ReturnType<typeof tempoOf>
   showTempo: boolean
@@ -203,7 +231,7 @@ function Top({
 }) {
   const { t } = useI18n()
   const photo = useExercisePhoto(detail.libraryId)
-  const back = (
+  const back = inPage ? undefined : (
     <BackButton
       label={t('common.back')}
       fallback="/programi/biblioteka"
@@ -214,7 +242,7 @@ function Top({
   if (photo.status === 'missing') {
     return (
       <>
-        <div className="relative -mx-4 -mt-5">
+        <div className={cn('relative -mx-4', !inPage && '-mt-5')}>
           <div className="flex h-[120px] items-end justify-center gap-1.5 bg-surface-2 pb-4 text-muted-foreground">
             <Icon name="programi" size={18} />
             <span className="type-caption">{t('exercise.noPhoto')}</span>
@@ -226,7 +254,7 @@ function Top({
     )
   }
   return (
-    <div className="-mx-4 -mt-5">
+    <div className={cn('-mx-4', !inPage && '-mt-5')}>
       <ExerciseMotion
         libraryId={detail.libraryId}
         name={detail.name}
@@ -339,7 +367,7 @@ function Records({
               </span>
               {records.gainKg !== null && records.since ? (
                 <span className="ml-auto pb-0.5 text-[15px] font-semibold text-data tabular-nums">
-                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, records.gainKg, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: weekShort(t, records.since) })}
+                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, records.gainKg, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: programWeekLabel(t, records.since) })}
                 </span>
               ) : null}
             </div>
@@ -373,10 +401,26 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
   const x = (index: number) => 30 + (index * (width - 60)) / (weeks.length - 1)
   const y = (value: number) => (max === min ? 40 : 66 - ((value - min) / (max - min)) * 44)
   const value = (entry: WeekE1rm) => formatWeightNumber(fmt, entry.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 })
-  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${weekShort(t, entry)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
+  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${programWeekLabel(t, entry)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
+  const phases = phaseSpans(
+    weeks.map((entry, index) => ({ ...entry, x: x(index), name: programBlockName(t, entry.blockName) })),
+    width,
+    t('programme.phaseShort'),
+  )
+  const height = phases.some((phase) => phase.label) ? 112 : 96
   return (
-    <svg viewBox={`0 0 ${width} 96`} className="h-auto w-full" role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={label}>
       <path d={`M0 76H${width}M0 46H${width}M0 16H${width}`} className="stroke-border" strokeWidth={1} />
+      {phases.map((phase, index) => (
+        <g key={phase.from}>
+          {index > 0 ? <line data-phase-line x1={phase.from} y1={4} x2={phase.from} y2={height - 4} className="stroke-muted-foreground" strokeWidth={1} /> : null}
+          {phase.label ? (
+            <text x={phase.center} y={109} textAnchor="middle" className="fill-muted-foreground font-sans text-xs">
+              {phase.label}
+            </text>
+          ) : null}
+        </g>
+      ))}
       <path
         d={weeks.map((entry, index) => `${index === 0 ? 'M' : 'L'}${x(index)} ${y(entry.e1rmKg)}`).join('')}
         fill="none"
@@ -399,7 +443,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
               {value(entry)}
             </text>
             <text x={x(index)} y={93} textAnchor="middle" className="fill-muted-foreground font-sans text-xs">
-              {weekShort(t, entry)}
+              {entry.blockWeeks === 1 ? fitted(weekShort(t, entry), 52) : weekShort(t, entry)}
             </text>
           </g>
         )
@@ -423,15 +467,13 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
         {sessions.map((session) => (
           <li key={session.sessionId} className="flex min-h-row flex-col justify-center border-b border-border py-2 last:border-b-0">
             <span className="type-body-strong tabular-nums">{setsLine(session, fmt, weightUnit)}</span>
-            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at)), fmt.locale), weekShortOf(session, t)])}</span>
+            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at)), fmt.locale), programWeekLabel(t, session)])}</span>
           </li>
         ))}
       </ul>
     </section>
   )
 }
-
-const weekShortOf = (session: SessionSets, t: I18n['t']) => weekShort(t, session)
 
 /** "62,5 kg × 12, 10, 9" kur pesha është e njëjtë; përndryshe "60 × 13, 62,5 × 10". */
 function setsLine(session: SessionSets, fmt: I18n['fmt'], weightUnit: WeightUnit) {
