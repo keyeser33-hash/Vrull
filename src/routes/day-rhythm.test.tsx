@@ -235,19 +235,18 @@ describe('ritmi i ditës te Sot', () => {
   })
 
   it('ora e tanishme nuk shkruhet mbi "Gjumi": kur preken, "Gjumi" fshihet nga pamja', async () => {
-    // jsdom s'ka paraqitje: gjerësitë jepen sipas tekstit, me "Gjumi" në të djathtë dhe orën pas tij.
-    let nowRight = 100
-    const rect = (left: number, right: number) => ({ left, right, width: right - left, top: 0, bottom: 12, height: 12, x: left, y: 0, toJSON: () => ({}) })
+    // jsdom s'ka paraqitje: gjerësitë jepen sipas elementit (vija 358, "Gjumi" 66, ora 30).
+    const rect = (width: number) => ({ left: 0, right: width, width, top: 0, bottom: 12, height: 12, x: 0, y: 0, toJSON: () => ({}) })
     const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.textContent?.startsWith('Gjumi ')) return rect(270, 346)
-      return /^\d\d:\d\d$/.test(this.textContent ?? '') ? rect(nowRight - 30, nowRight) : rect(0, 0)
+      if (this.classList.contains('touch-pan-y')) return rect(WIDTH)
+      if (this.textContent?.startsWith('Gjumi ')) return rect(66)
+      return rect(/^\d\d:\d\d$/.test(this.textContent ?? '') ? 30 : 0)
     })
     try {
       await setup(at(8, 11, 10, 0))
       await renderRhythm()
       expect(screen.getByText('Gjumi 23:00', { selector: 'span[aria-hidden]' })).not.toHaveClass('invisible')
       cleanup()
-      nowRight = 280
       await setup(at(8, 11, 20, 26))
       await renderRhythm()
       await waitFor(() => expect(screen.getByText('Gjumi 23:00', { selector: 'span[aria-hidden]' })).toHaveClass('invisible'))

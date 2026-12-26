@@ -37,7 +37,7 @@ export function FoodHeader({ day, today, lateUntil, onGo }: { day?: NutritionDay
     <header className="flex flex-col gap-1.5">
       <ScreenHeader title={t('tab.food')} />
       {day && today && onGo ? (
-        <div className="-mt-3 -mb-1 -ml-3 flex items-center justify-between gap-2">
+        <div className="-mt-3 -mb-1 -ml-3 flex flex-wrap items-center justify-between gap-x-2">
           <span className="flex items-center">
             <button type="button" aria-label={t('foodday.prevDay')} onClick={() => onGo(shift(day.date, -1))} className={arrow}>
               <Icon name="poshte" size={20} className="rotate-90" />
@@ -182,8 +182,8 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
             className={cn(surfaceClass, 'flex min-h-14 items-center gap-2.5 rounded-lg py-2 pr-2 pl-3')}
           >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm leading-5 font-semibold whitespace-nowrap text-ember-text">{t('foodday.fill.title')}</span>
-              <span className="text-[13px] leading-[1.35] whitespace-nowrap text-muted-foreground tabular-nums">{proteinLeft > 0 ? t('foodday.fill.left', { protein: proteinLeft }) : t('foodday.fill.done')}</span>
+              <span className="text-sm leading-5 font-semibold text-ember-text">{t('foodday.fill.title')}</span>
+              <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{proteinLeft > 0 ? t('foodday.fill.left', { protein: proteinLeft }) : t('foodday.fill.done')}</span>
             </span>
             <Icon name="poshte" size={18} className="-rotate-90 text-muted-foreground" />
           </Link>
@@ -223,8 +223,8 @@ function WaterTile({ date, onToast }: { date: string; onToast: ShowToast }) {
             <Icon name="gota" size={16} className="shrink-0 text-muted-foreground" />
             {t('today.water.title')}
           </span>
-          <span className="text-[13px] leading-[1.35] whitespace-nowrap text-muted-foreground tabular-nums">
-            <span className="font-semibold text-foreground">{total}</span> {target === null ? t('today.water.ofNoTarget') : t('today.water.of', { target })}
+          <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
+            <span className="font-semibold whitespace-nowrap text-foreground">{total}</span> {target === null ? t('today.water.ofNoTarget') : t('today.water.of', { target })}
           </span>
           {water.targetMl ? <ProgressTrack ratio={water.totalMl / water.targetMl} ground="card" className="mt-1" /> : null}
         </button>

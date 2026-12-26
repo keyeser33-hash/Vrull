@@ -104,11 +104,12 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
   const hours = review.minutes >= 60
   const time = hours ? Math.round(review.minutes / 60) : review.minutes
   const lifts = review.stronger.length + review.same.length
+  const dropped = review.same.filter((lift) => liftPercent(lift) < 0)
   const has = (...keys: BodyLine['key'][]) => body.some((line) => keys.includes(line.key))
   const notes = [has('weight') && t('stage.bodyWeight'), body.some((line) => line.sides === 2) && t('stage.bodySides')].filter(Boolean)
   return (
     <>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.4em),1fr))] gap-2">
         <StatTile label={t('stage.workouts')} value={`${fmt.number(review.done)}/${fmt.number(review.planned)}`} ariaLabel={t('stage.workoutsSpoken', { done: review.done, planned: review.planned })} />
         <StatTile label={t(hours ? 'stage.hours' : 'stage.minutes')} value={fmt.number(time)} ariaLabel={`${t(hours ? 'stage.hours' : 'stage.minutes')}: ${fmt.number(time)}`} />
         <StatTile label={t('stage.records')} value={fmt.number(review.records)} ariaLabel={t('stage.recordsSpoken', { count: review.records })} />
@@ -129,7 +130,13 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
       {review.same.length ? (
         <Section title={t('stage.same')}>
           <p className="type-caption text-muted-foreground">{t('stage.sameText')}</p>
-          <Lifts lifts={review.same} />
+          <Lifts lifts={review.same.filter((lift) => liftPercent(lift) >= 0)} />
+          {dropped.length ? (
+            <>
+              <h3 className="type-caption font-semibold text-foreground">{t('stage.dropped')}</h3>
+              <Lifts lifts={dropped} />
+            </>
+          ) : null}
         </Section>
       ) : null}
       <Section title={t('stage.body')}>
@@ -177,6 +184,7 @@ function Lifts({ lifts }: { lifts: StageLift[] }) {
               detail={<Change {...values} />}
               value={percent === 0 ? '0%' : `${percent > 0 ? '+' : '−'}${fmt.number(Math.abs(percent))}%`}
               onSelect={() => navigate(`/ushtrimi/${lift.exerciseId}`)}
+              opensPage
             />
           )
         })}

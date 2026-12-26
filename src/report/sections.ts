@@ -2,6 +2,7 @@ import type { I18n } from '@/i18n'
 import { formatWeight, formatWeightNumber, fromKg, weightUnit, roundDisplay, shownChangeKg } from '@/lib/weight-unit'
 import { percentOf } from '@/progress/weekly-goals'
 import { metricByKey } from '@/progress/metrics'
+import { monthTitle as historyMonthTitle } from '@/routes/history-format'
 import type { MonthReport } from './month'
 
 // Tekstet e raportit mujor (V120), të njëjta te faqja Progresi › Muaji dhe te faqet e PDF-së: çdo pjesë me titullin,
@@ -45,9 +46,9 @@ export function monthName({ t }: Pick<I18n, 't'>, month: string): string {
   return t(`report.month.${Number(month.slice(5, 7))}` as 'report.month.1')
 }
 
-/** "Nëntori 2026" / "November 2026". */
-export function monthTitle(i18n: Pick<I18n, 't'>, month: string): string {
-  return i18n.t('report.monthYear', { month: monthName(i18n, month), year: month.slice(0, 4) })
+/** "Nëntor 2026" / "November 2026": i njëjti titull si te Historiku. */
+export function monthTitle({ fmt, lang }: Pick<I18n, 'fmt' | 'lang'>, month: string): string {
+  return historyMonthTitle(fmt, lang, Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1)
 }
 
 /** "1–30 nëntor 2026"; muaji që vazhdon: "1–3 dhjetor 2026, deri sot". */

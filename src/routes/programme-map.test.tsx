@@ -90,6 +90,9 @@ describe('Harta e programit (V183)', () => {
     // Java e parë është e mbyllur: vetëm një e bërë nga katër.
     const done = within(first).getByRole('button', { name: /^Java 1, 12–15 përsëritje/ })
     expect(done).toHaveAttribute('aria-expanded', 'false')
+    // Java hapet në vend, ndaj shigjeta shikon poshtë dhe kthehet lart (V225d).
+    expect(done.querySelector('svg')).not.toHaveClass('rotate-180', 'rotate-90')
+    expect(current.querySelector('svg')).toHaveClass('rotate-180')
     expect(within(first).queryByRole('link', { name: /Kapërcyer/ })).not.toBeInTheDocument()
     await user.click(done)
     expect(within(first).getAllByRole('link', { name: /Kapërcyer/ })).toHaveLength(3)
@@ -132,6 +135,31 @@ describe('Pasqyra e fazës (V184)', () => {
     expect(within(next).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Java 112–1512–15 përsëritje', 'Java 29–119–11 përsëritje', 'Java 36–86–8 përsëritje', 'Java 43–53–5 përsëritje'])
     expect(next).toHaveTextContent(/Ushtrime të reja: .* dhe \d+ të tjera\./)
     expect(within(next).getByRole('link', { name: 'Peshat e javës së parë' })).toHaveAttribute('href', '/programi/peshat')
+  })
+
+  it('ushtrimet që nuk u rritën: "Nuk u rritën", me rëniet veç, dhe rreshtat me shigjetë (V225f, V225d)', async () => {
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    /** Një set te secili nga dy ushtrimet e para. */
+    const both = async (first: number, second: number) => {
+      const sessionId = await startWorkout(data.store)
+      const slots = (await trainingSnapshot(data.store))!.plan.slots.slice(0, 2)
+      for (const [index, slot] of slots.entries()) await saveSet(data.store, { sessionId, slot, setNumber: 1, weightKg: index ? second : first, reps: 8, rir: null })
+      await finishWorkout(data.store, sessionId)
+    }
+    clock.date = new Date(2026, 10, 9, 18, 0)
+    await skip(3)
+    await both(60, 60)
+    await skip(3)
+    await both(60, 50)
+    await open(`/programi/faza/${await phaseId(1)}`)
+    const same = await screen.findByRole('region', { name: 'Nuk u rritën' })
+    expect(within(same).getByRole('heading', { level: 3, name: 'Ranë' })).toBeInTheDocument()
+    const rows = within(same).getAllByRole('listitem')
+    expect(rows.length).toBeGreaterThanOrEqual(1)
+    expect(rows.at(-1)).toHaveTextContent('−')
+    for (const row of rows) expect(row.querySelector('svg')).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(await screen.findByRole('region', { name: 'Did not go up' })).toHaveTextContent('Went down')
   })
 
   it('një fazë pa stërvitje të bëra e thotë', async () => {

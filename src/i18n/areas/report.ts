@@ -5,7 +5,6 @@ import type { Messages, TranslationOf } from '../translate'
 export const sq = {
   'report.title': 'Muaji',
   'report.heading': 'Raporti i muajit',
-  'report.monthYear': '{month} {year}',
   'report.month.1': 'Janari',
   'report.month.2': 'Shkurti',
   'report.month.3': 'Marsi',
@@ -65,7 +64,6 @@ export const sq = {
 export const en: TranslationOf<typeof sq> = {
   'report.title': 'Month',
   'report.heading': 'Monthly report',
-  'report.monthYear': '{month} {year}',
   'report.month.1': 'January',
   'report.month.2': 'February',
   'report.month.3': 'March',

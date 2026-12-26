@@ -44,7 +44,7 @@ describe('faqet e raportit', () => {
       inside(ops)
     }
     const first = texts(pages[0])
-    expect(first.slice(0, 4)).toEqual(['VRULL', '1–30 nëntor 2026', 'RAPORTI I MUAJIT', 'NËNTORI 2026'])
+    expect(first.slice(0, 4)).toEqual(['VRULL', '1–30 nëntor 2026', 'RAPORTI I MUAJIT', 'NËNTOR 2026'])
     expect(pages.map((ops) => texts(ops).at(-1))).toEqual(pages.map((_, index) => `Faqja ${index + 1} nga ${pages.length}`))
   })
 
@@ -92,7 +92,7 @@ describe('faqet e raportit', () => {
   it('muaji pa të dhëna: një faqe me fjalinë; në anglisht', () => {
     const [only, ...rest] = reportPages(EMPTY, i18nFor('sq'), measure)
     expect(rest).toEqual([])
-    expect(texts(only)).toEqual(['VRULL', '1–30 shtator 2026', 'RAPORTI I MUAJIT', 'SHTATORI 2026', 'Asnjë e dhënë për këtë muaj.', 'Faqja 1 nga 1'])
+    expect(texts(only)).toEqual(['VRULL', '1–30 shtator 2026', 'RAPORTI I MUAJIT', 'SHTATOR 2026', 'Asnjë e dhënë për këtë muaj.', 'Faqja 1 nga 1'])
     const english = reportPages(NOVEMBER, i18nFor('en'), measure)
     expect(texts(english[0]).slice(0, 4)).toEqual(['VRULL', '1–30 November 2026', 'MONTHLY REPORT', 'NOVEMBER 2026'])
     expect(english.flatMap(texts)).toContain('TRAINING')

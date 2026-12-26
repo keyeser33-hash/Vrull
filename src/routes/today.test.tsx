@@ -228,7 +228,7 @@ describe('Sot', () => {
     expect(screen.getByText('Dots: workout · food · water')).toBeInTheDocument()
     const english = screen.getByRole('region', { name: "Today's workout" })
     expect(within(english).getByText('Today · 17:15 · Week 2 · Workout 1')).toBeInTheDocument()
-    expect(within(english).getByText('In 7 hours 15 min')).toBeInTheDocument()
+    expect(within(english).getByText('In 7 hr 15 min')).toBeInTheDocument()
     expect(within(english).getByText('9 exercises · ~65 min')).toBeInTheDocument()
     expect(within(english).getByRole('heading', { level: 2, name: 'Chest, triceps, calves' })).toBeInTheDocument()
     expect(within(english).getByText(paragraph('Bench Press: target 62.5 × 9–⁠11.'))).toBeInTheDocument()

@@ -310,8 +310,8 @@ function WorkoutCard({ view, starter }: { view: TodayView; starter: WorkoutStart
       ) : null}
       {strength && !upcoming ? <p className="relative type-caption text-muted-foreground tabular-nums">{strengthLine(i18n, strength.percent, strength.strengths)}</p> : null}
       {/* Ora e sotme ndryshohet nga karta (V76), vetëm para se të nisë stërvitja; në rresht me butonin (V143). */}
-      <div className="relative mt-auto flex items-center gap-2">
-        <Button variant={upcoming || quiet || welcome ? 'secondary' : 'primary'} size="lg" className="min-w-0 flex-1" disabled={workout.exercises === 0} {...starter.buttonProps}>
+      <div className="relative mt-auto flex flex-wrap items-center gap-2">
+        <Button variant={upcoming || quiet || welcome ? 'secondary' : 'primary'} size="lg" className="h-auto min-h-button flex-auto py-2 leading-tight whitespace-normal" disabled={workout.exercises === 0} {...starter.buttonProps}>
           {starter.label(action)}
         </Button>
         {mode === 'train' ? <TrainingTimeButton time={view.trainingTime} className="shrink-0 px-1" /> : null}

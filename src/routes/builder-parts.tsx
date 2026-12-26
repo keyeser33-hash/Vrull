@@ -14,6 +14,8 @@ import { useTemplateNames, useTemplateText } from './builder-format'
 // veprimi kryesor poshtë, çipat dhe segmentet 44 px, zgjedhja si buton,
 // çelësi, fletët e emrit, të konfirmimit dhe të veprimeve, dhe shabllonet.
 
+export { Segmented } from '@/components/ui/segmented'
+
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
 
 /** Butoni ⋯ i shiritit, që hap fletën e veprimeve. */
@@ -50,52 +52,6 @@ export function StepButton({ label, sign, onClick, disabled, className }: { labe
     >
       {sign}
     </button>
-  )
-}
-
-/** Segmenti: radio 44 px, i zgjedhuri në bojë (DESIGN.md › segmenti i zgjedhur). */
-export function Segmented<V extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  ground = 'page',
-  className,
-}: {
-  label: string
-  options: { value: V; label: string }[]
-  value: V
-  onChange: (value: V) => void
-  ground?: 'page' | 'card'
-  className?: string
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className={cn('grid gap-1 rounded-[14px] p-1', ground === 'page' ? surfaceClass : 'border border-border bg-background', className)}
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      {options.map((option) => {
-        const checked = option.value === value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'min-h-touch rounded-sm px-1.5 text-[15px] leading-[1.15]',
-              checked ? 'bg-foreground font-bold text-background' : 'font-semibold text-muted-foreground',
-              focusRing,
-            )}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
   )
 }
 

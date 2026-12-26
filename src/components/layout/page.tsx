@@ -45,7 +45,8 @@ export function BackHeader({
     <header className="flex flex-col">
       <div className="flex min-h-14 items-center gap-1">
         <BackButton label={back} fallback={fallback} />
-        <h1 className="min-w-0 flex-1 type-display-m">{title}</h1>
+        {/* `py-2`: një titull me një rresht zë po aq vend; me dy rreshta nuk bie mbi nëntitullin. */}
+        <h1 className="min-w-0 flex-1 py-2 type-display-m">{title}</h1>
         {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
       </div>
       {subtitle ? <p className="-mt-1 pl-10 type-body text-muted-foreground tabular-nums">{subtitle}</p> : null}

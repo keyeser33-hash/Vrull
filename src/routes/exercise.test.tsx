@@ -193,6 +193,10 @@ describe('Ushtrimi', () => {
     expect(screen.getByRole('region', { name: 'Set history' })).toHaveTextContent('Sunday, 1 November · Phase 1 · Week 1')
     expect(screen.getByRole('button', { name: 'Rotate in 3D' })).toBeInTheDocument()
     expect(screen.getByText('Down 2 s · up 1 s')).toBeInTheDocument()
+    // Burimet dhe emrat e ekspertëve janë në gjuhën e app-it (V225g).
+    const guide = screen.getByRole('heading', { name: 'Advanced tips' }).closest('section')!
+    expect(guide).toHaveTextContent('author of Shortcut to Size')
+    expect(guide.textContent).not.toMatch(/dhe kolegët|autori i| dhe /)
     expect(screen.getByRole('img', { name: 'Bench Press, start of the movement' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Watch the video/ })).toHaveTextContent('NASM · 0:25')
     for (const name of ['Setup', 'Step by step', 'Tempo and breathing', 'Form cues', 'Common mistakes', 'Advanced tips', 'Safety', 'More videos', 'A bit of history']) {

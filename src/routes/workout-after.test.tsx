@@ -38,8 +38,8 @@ describe('vala 2 · Stërvitja', () => {
     const router = createMemoryRouter([{ path: '/programi', element: <TrainingTimeButton /> }], { initialEntries: ['/programi', '/programi?ora=1'], initialIndex: 1 })
     render(<RouterProvider router={router} />)
     const sheet = await screen.findByRole('dialog', { name: 'Ora e stërvitjes' })
-    expect(within(sheet).getByRole('button', { name: 'Vetëm sot' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(sheet).getByRole('button', { name: 'Çdo javë, e hënë' })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(sheet).getByRole('radio', { name: 'Vetëm sot' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(sheet).getByRole('radio', { name: 'Çdo javë, e hënë' })).toHaveAttribute('aria-checked', 'false')
     expect(within(sheet).getByRole('button', { name: 'Nuk shkoj sot, shtyje për nesër' })).toBeInTheDocument()
     // Fusha e orës është zgjedhësi i telefonit: ora vendoset nga të dhënat, ruajtja provohet me butonin.
     await setTrainingTime(data.store, '2026-12-07', '20:30', 'day')
@@ -89,6 +89,12 @@ describe('vala 2 · Stërvitja', () => {
     const rows = await screen.findAllByRole('listitem')
     expect(rows).toHaveLength(9)
     expect(screen.getByText('Stërvitja 1 · Gjoks, triceps, pulpa')).toBeInTheDocument()
+    // "Sot | Dje" është segment (V225a); "Setet veç e veç" rri te rreshti i emrit (V225h).
+    expect(within(screen.getByRole('radiogroup', { name: 'Kur u stërvite' })).getByRole('radio', { name: 'Sot' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(rows[0]).getByRole('button', { name: 'Setet veç e veç' }).parentElement).toBe(within(rows[0]).getByRole('checkbox').parentElement)
+    act(() => language.set('en'))
+    expect(screen.getByRole('radio', { name: 'Yesterday' })).toHaveAttribute('aria-checked', 'false')
+    act(() => language.set('sq'))
     const save = screen.getByRole('button', { name: 'Ruaj dhe mbyll stërvitjen' })
     expect(save).toBeDisabled()
     expect(screen.getByText('Shkruaj peshën dhe përsëritjet te 9 ushtrime')).toBeInTheDocument()

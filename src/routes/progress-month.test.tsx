@@ -85,11 +85,11 @@ describe('Progresi › Muaji', () => {
     await freshStore()
     const user = userEvent.setup()
     const router = await renderAt('/progresi/muaji/2026-11')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Nëntori 2026' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nëntor 2026' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Muaji' })).toBeInTheDocument()
     expect(screen.getByText('1–30 nëntor 2026')).toBeInTheDocument()
     // Pa ushqim, zakone dhe gatishmëri: ato pjesë nuk dalin.
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Nëntori 2026', 'Stërvitja', 'Trupi', 'Kardio'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Nëntor 2026', 'Stërvitja', 'Trupi', 'Kardio'])
     const training = screen.getByRole('region', { name: 'Stërvitja' })
     expect(within(training).getByRole('group', { name: '2 stërvitje' })).toBeInTheDocument()
     expect(within(training).getByRole('group', { name: '1 rekord' })).toBeInTheDocument()
@@ -105,7 +105,7 @@ describe('Progresi › Muaji', () => {
     expect(screen.getByRole('button', { name: 'Muaji tjetër' })).toBeDisabled()
     expect(screen.getByRole('group', { name: '1 stërvitje' })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Muaji i kaluar' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Nëntori 2026' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nëntor 2026' })).toBeInTheDocument()
   })
 
   it('"Ndaj si PDF": PDF-ja me emrin e muajit; në shfletues shkarkohet', async () => {

@@ -20,6 +20,9 @@ import { useFriends } from './use-friends'
 
 const same = (a: Challenge | null, b: Challenge) => a !== null && a.kind === b.kind && a.target === b.target && a.title === b.title
 
+/** Çipi i zgjedhur (V225a): i errët mbi të çelët. */
+const chosenChip = 'border-foreground bg-foreground text-background'
+
 export function FriendChallengesPage() {
   const { t } = useI18n()
   const { userId } = useAuth()
@@ -122,7 +125,7 @@ export function FriendChallengesPage() {
           <span className="type-label text-muted-foreground">{t('friends.pick.ownKind')}</span>
           <div className="grid grid-cols-2 gap-2">
             {CHALLENGE_KINDS.map((value) => (
-              <Button key={value} variant={kind === value ? 'secondary' : 'outline'} aria-pressed={kind === value} className="h-auto min-h-touch px-2 py-2 text-[13px] leading-tight whitespace-normal normal-case" onClick={() => setKind(value)}>
+              <Button key={value} variant="outline" aria-pressed={kind === value} className={cn('h-auto min-h-touch px-2 py-2 text-[13px] leading-tight whitespace-normal normal-case', kind === value && chosenChip)} onClick={() => setKind(value)}>
                 {t(`friends.pick.kind.${value}`)}
               </Button>
             ))}
@@ -132,7 +135,7 @@ export function FriendChallengesPage() {
           <span className="type-label text-muted-foreground">{t('friends.pick.ownTarget')}</span>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1.5">
             {[1, 2, 3, 4, 5, 6, 7].map((value) => (
-              <Button key={value} variant={target === value ? 'secondary' : 'outline'} aria-pressed={target === value} className="min-h-touch min-w-touch px-0 tabular-nums" onClick={() => setTarget(value)}>
+              <Button key={value} variant="outline" aria-pressed={target === value} className={cn('min-h-touch min-w-touch px-0 tabular-nums', target === value && chosenChip)} onClick={() => setTarget(value)}>
                 {value}
               </Button>
             ))}
