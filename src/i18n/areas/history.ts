@@ -93,6 +93,17 @@ export const sq = {
   'history.edit.loseRecord': 'Seti nuk është më rekord.',
   'history.edit.save': 'Ruaj ndryshimin',
   'history.edit.failed': 'Ndryshimi nuk u ruajt. Provo përsëri.',
+
+  // Fshirja (V222).
+  'history.delete.set': 'Fshi setin',
+  'history.delete.setText': 'Seti {n} hiqet nga historiku.',
+  'history.delete.setYes': 'Po, fshi setin',
+  'history.delete.setDone': 'Seti u fshi',
+  'history.delete.session': 'Fshi stërvitjen',
+  'history.delete.sets': { '=0': 'Stërvitja hiqet nga historiku.', one: 'Fshihet {count} set.', other: 'Fshihen {count} sete.' },
+  'history.delete.reopens': 'Te programi e bën sërish me "Ktheje".',
+  'history.delete.sessionYes': 'Po, fshi stërvitjen',
+  'history.delete.sessionDone': 'Stërvitja u fshi',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -180,4 +191,14 @@ export const en: TranslationOf<typeof sq> = {
   'history.edit.loseRecord': 'The set is no longer a record.',
   'history.edit.save': 'Save change',
   'history.edit.failed': 'The change wasn’t saved. Try again.',
+
+  'history.delete.set': 'Delete set',
+  'history.delete.setText': 'Set {n} is removed from history.',
+  'history.delete.setYes': 'Yes, delete the set',
+  'history.delete.setDone': 'Set deleted',
+  'history.delete.session': 'Delete workout',
+  'history.delete.sets': { '=0': 'The workout is removed from history.', one: '{count} set will be deleted.', other: '{count} sets will be deleted.' },
+  'history.delete.reopens': 'You can do it again from the programme with “Put back as next”.',
+  'history.delete.sessionYes': 'Yes, delete the workout',
+  'history.delete.sessionDone': 'Workout deleted',
 }

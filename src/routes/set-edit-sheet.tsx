@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { type DeleteChoice, DeleteInSheet } from '@/components/layout/delete-confirm'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { RirPicker } from '@/components/ui/rir-picker'
@@ -36,7 +37,7 @@ export function EditSetSheet(props: Parameters<typeof RepsSetSheet>[0]) {
 }
 
 /** Një set me kohë ndreqet vetëm me sekondat: pa peshë, e1RM dhe rekord. */
-function TimedSetSheet({ set, description, onClose }: { set: EditableSet; description: string; onClose: () => void }) {
+function TimedSetSheet({ set, description, remove, onClose }: { set: EditableSet; description: string; remove?: DeleteChoice; onClose: () => void }) {
   const { t, fmt } = useI18n()
   const [seconds, setSeconds] = useState(set.seconds!)
   const [typing, setTyping] = useState(false)
@@ -104,6 +105,7 @@ function TimedSetSheet({ set, description, onClose }: { set: EditableSet; descri
           {t('history.edit.failed')}
         </p>
       ) : null}
+      {remove ? <DeleteInSheet {...remove} /> : null}
     </Sheet>
   )
 }
@@ -114,6 +116,7 @@ function RepsSetSheet({
   step,
   showRir,
   history,
+  remove,
   onClose,
 }: {
   set: EditableSet
@@ -125,6 +128,8 @@ function RepsSetSheet({
   showRir: boolean
   /** Historia e të gjitha seteve, për parapamjen e ndryshimit. */
   history: HistorySet[]
+  /** "Fshi setin" (V222): vetëm te historiku, për një stërvitje të mbyllur. */
+  remove?: DeleteChoice
   onClose: () => void
 }) {
   const { t, fmt } = useI18n()
@@ -213,6 +218,7 @@ function RepsSetSheet({
           {t('history.edit.failed')}
         </p>
       ) : null}
+      {remove ? <DeleteInSheet {...remove} /> : null}
     </Sheet>
   )
 }

@@ -25,6 +25,18 @@ export async function saveMeasurement(store: LocalStore, date: string, values: M
   await store.put('body_measurements', { id: existing?.id, date, ...values })
 }
 
+/**
+ * "Fshi matjen" (V222): pesha dhe perimetrat e asaj date; fotot mbeten. Kthen "Zhbëj". Lexuesit marrin vetë matjen e
+ * fundit që mbetet.
+ */
+export async function deleteMeasurement(store: LocalStore, date: string): Promise<() => Promise<void>> {
+  const rows = await store.where('body_measurements', 'date', date)
+  for (const row of rows) await store.remove('body_measurements', row.id)
+  return async () => {
+    for (const row of rows) await store.put('body_measurements', { id: row.id }, { revive: true })
+  }
+}
+
 /** Vlerat e një matjeje sipas datës, nga e vjetra te e reja. */
 export async function metricHistory(store: LocalStore, key: MetricKey): Promise<Point[]> {
   const rows = await store.all('body_measurements')
@@ -43,7 +55,15 @@ export interface ProgressStart {
 
 /** Gjendja bosh e Progresit (bordi "Gjendje · Bosh"): grafikët nisin me setin e parë. */
 export async function progressStart(store: LocalStore): Promise<ProgressStart> {
-  const [sets, photos, measurements] = await Promise.all([store.all('set_logs'), store.all('progress_photos'), store.all('body_measurements')])
+  const [logged, sessions, photos, measurements] = await Promise.all([
+    store.all('set_logs'),
+    store.all('workout_sessions'),
+    store.all('progress_photos'),
+    store.all('body_measurements'),
+  ])
+  // Një set pa seancë (seanca u fshi, seti erdhi më vonë nga një telefon tjetër) nuk numërohet (V222).
+  const known = new Set(sessions.map((row) => row.id))
+  const sets = logged.filter((row) => known.has(String(row.session_id)))
   const has = (row: Record<string, unknown>, key: MetricKey) => row[key] !== null && row[key] !== undefined
   const weights = measurements.filter((row) => has(row, 'weight_kg')).sort((a, b) => String(a.date).localeCompare(String(b.date)))
   const otherMetrics = measurements.some((row) => METRICS.some((metric) => metric.key !== 'weight_kg' && has(row, metric.key)))

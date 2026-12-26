@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { formatWeight, fromKg, shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Tone } from '@/body/model-math'
+import { DeleteSheet } from '@/components/layout/delete-confirm'
 import { BackHeader } from '@/components/layout/page'
 import { DateRow } from '@/components/forms/date-row'
 import { Button } from '@/components/ui/button'
@@ -9,11 +10,12 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type MeasureContext, measureContext } from '@/data/body'
-import { saveMeasurement, type MeasurementValues } from '@/data/progress'
+import { deleteMeasurement, saveMeasurement, type MeasurementValues } from '@/data/progress'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
+import { undoNotice } from '@/lib/undo-notice'
 import { useToday } from '@/lib/use-today'
 import { type Jump, measureJumps } from '@/progress/measure-check'
 import { isDayBefore, stepValue } from '@/progress/measure-form'
@@ -62,6 +64,9 @@ const inputId = (key: MetricKey) => `measure-${key}`
 export function MeasurePage() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  // A u hap faqja drejt (nga rikujtuesi ose widget-i): ndërrimi i datës e ndryshon `location.key`, ndaj mbahet mend.
+  const [direct] = useState(() => location.key === 'default')
   const today = useToday()
   const chosen = params.get('data')
   const date = chosen ?? today
@@ -76,6 +81,7 @@ export function MeasurePage() {
       key={date}
       date={date}
       today={today}
+      direct={direct}
       context={context}
       typed={chosen ? undefined : typed}
       onType={(key, value) => {
@@ -99,18 +105,21 @@ interface MeasureFormProps {
   date: string
   today: string
   context: MeasureContext
+  /** Faqja u hap drejt, pa asgjë para saj te historiku. */
+  direct: boolean
   /** Fushat e prekura para se forma të rinisej, mbi vlerat e datës. */
   typed: Texts | undefined
   onType: (key: MetricKey, value: string | undefined) => void
   onDate: (date: string) => void
 }
 
-function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFormProps) {
+function MeasureForm({ date, today, direct, context, typed, onType, onDate }: MeasureFormProps) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
   const navigate = useNavigate()
   const location = useLocation()
+  const [params, setParams] = useSearchParams()
   const { saved, previous } = context
   // Pesha e trupit shkruhet në njësinë e zgjedhur (V115) dhe ruhet në kg; perimetrat mbeten cm.
   const shown = (key: MetricKey, value: number) => (key === 'weight_kg' ? shownWeight(value, weightUnit) : value)
@@ -195,6 +204,15 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
     await saveMeasurement(store, date, values)
     if (location.key === 'default') navigate('/progresi', { replace: true })
     else navigate(-1)
+  }
+
+  // "Fshi matjen" (V222): një pyetje, pastaj kthehesh nga erdhe me "Zhbëj". Çfarë u shkrua pa u ruajtur humbet.
+  async function remove() {
+    const undo = await deleteMeasurement(store, date)
+    undoNotice.show(t('measure.deleteDone'), undo)
+    // −2: hyrja e fletës dhe ajo e faqes.
+    if (direct) navigate('/progresi', { replace: true })
+    else navigate(-2)
   }
 
   async function save() {
@@ -365,6 +383,21 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
           <span className="type-caption text-muted-foreground">{t('measure.modelText')}</span>
         </span>
       </div>
+
+      {saved ? (
+        <Button variant="ghost" size="lg" className="mb-2 w-full text-danger" onClick={() => setParams((current) => (current.set('fshi', '1'), current))}>
+          {t('measure.delete')}
+        </Button>
+      ) : null}
+      {saved && params.get('fshi') === '1' ? (
+        <DeleteSheet
+          title={t('measure.delete')}
+          lines={[t('measure.deleteText', { date: fmt.date(day(date), { weekday: false }) })]}
+          confirm={t('measure.deleteYes')}
+          onConfirm={remove}
+          onClose={() => (location.key === 'default' ? setParams((current) => (current.delete('fshi'), current), { replace: true }) : navigate(-1))}
+        />
+      ) : null}
 
       <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
         {question ? (

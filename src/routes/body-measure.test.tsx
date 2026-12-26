@@ -110,6 +110,25 @@ describe('Shto matjen', () => {
     for (const key of ['arm_right_cm', 'chest_cm', 'thigh_right_cm', 'neck_cm']) expect(saved[key] ?? null).toBeNull()
   })
 
+  it('"Fshi matjen" (V222): një pyetje, kthehesh nga erdhe, dhe "Zhbëj" e kthen', async () => {
+    const user = userEvent.setup()
+    const { undoNotice } = await import('@/lib/undo-notice')
+    const router = await renderAt('/progresi/matja?data=2026-11-07')
+    // Një datë pa matje nuk ka çfarë të fshijë.
+    const [row] = await data.store.where('body_measurements', 'date', '2026-11-07')
+    expect(row).toBeDefined()
+    await user.click(await screen.findByRole('button', { name: 'Fshi matjen' }))
+    const sheet = screen.getByRole('dialog', { name: 'Fshi matjen' })
+    expect(sheet).toHaveTextContent('7 nëntor')
+    await user.click(within(sheet).getByRole('button', { name: 'Po, fshi matjen' }))
+    expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/progresi')
+    expect(await data.store.where('body_measurements', 'date', '2026-11-07')).toEqual([])
+    await act(() => undoNotice.current()!.undo())
+    expect(await data.store.where('body_measurements', 'date', '2026-11-07')).toHaveLength(1)
+    undoNotice.clear()
+  })
+
   it('faqja e mbetur hapur gjatë natës: kur app-i kthehet, matja është e ditës së re (V193)', async () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get')
     const show = (state: DocumentVisibilityState) => {
