@@ -5,6 +5,7 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon, type IconName } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
+import { usePageScroll } from '@/components/layout/use-page-scroll'
 import { store } from '@/data/app-data'
 import { chooseLanguage } from '@/data/language'
 import { chooseWeightUnit } from '@/data/weight-unit'
@@ -83,6 +84,8 @@ const thisYear = () => Number(localDate(new Date()).slice(0, 4))
 
 export function OnboardingPage() {
   const { t } = useI18n()
+  // Hapat janë jashtë kornizës: edhe këtu një faqe e re ("Ndërto timin") nis nga kreu (V225d).
+  usePageScroll()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [weight, setWeight] = useState<number | null>(null)

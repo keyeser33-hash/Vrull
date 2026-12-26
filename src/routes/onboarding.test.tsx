@@ -221,7 +221,11 @@ describe('hapat e parë', () => {
     expect(screen.queryByRole('button', { name: '4 vakte' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Programi për ty' })).toBeInTheDocument()
+    const scrolled = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     await user.click(screen.getByRole('button', { name: /^Ndërto timin/ }))
+    // Një faqe e re nis nga kreu (V225d).
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith(0, 0))
+    scrolled.mockRestore()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Ndërto programin tënd' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/fillimi/programi')

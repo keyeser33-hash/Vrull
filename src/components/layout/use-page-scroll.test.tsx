@@ -158,4 +158,33 @@ describe('usePageScroll', () => {
     expect(page.y).toBe(1100)
     expect(window.history.scrollRestoration).toBe('manual')
   })
+
+  it('"mbrapa" dhe menjëherë një `replace` i së njëjtës faqe: kthimi vazhdon (kutia e AI-së)', async () => {
+    const router = renderApp()
+    scrollWindow(274)
+    await act(() => router.navigate('/matja'))
+    page.height = 300
+    await act(() => router.navigate(-1))
+    await act(() => router.navigate('/progresi', { replace: true, state: { boxed: 1 } }))
+    page.height = 4000
+    await frames()
+    expect(page.y).toBe(274)
+  })
+
+  it('një `replace` te një faqe tjetër nis nga kreu', async () => {
+    const router = renderApp()
+    scrollWindow(616)
+    await act(() => router.navigate('/matja', { replace: true }))
+    expect(page.y).toBe(0)
+  })
+
+  it('kur lista u shkurtua pak, nuk pritet kufiri: shkon te fundi i ri', async () => {
+    const router = renderApp()
+    scrollWindow(2802)
+    await act(() => router.navigate('/matja'))
+    page.height = 2781 + window.innerHeight
+    await act(() => router.navigate(-1))
+    await frames(250)
+    expect(page.y).toBe(2781)
+  })
 })

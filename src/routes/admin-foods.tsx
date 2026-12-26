@@ -12,6 +12,7 @@ import { Field } from '@/components/ui/field'
 import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { catalogAdmin, searchUsda, useAuth } from '@/data/app-data'
 import { type AdminError, culpritOf, type ListVersion } from '@/data/catalog-admin'
 import { useI18n } from '@/i18n/use-i18n'
@@ -25,7 +26,6 @@ import type { ExternalFood } from '@/nutrition/off'
 
 type Tab = 'draft' | 'ready' | 'published'
 type State = { kind: 'loading' } | { kind: 'error'; error: AdminError } | { kind: 'ready'; drafts: CatalogDraftRow[]; published: CatalogServerRow[]; latest: ListVersion | null }
-type Sheets = null | 'usda' | 'publish'
 
 const TABS: { id: Tab; label: 'adminFoods.tab.draft' | 'adminFoods.tab.ready' | 'adminFoods.tab.published' }[] = [
   { id: 'draft', label: 'adminFoods.tab.draft' },
@@ -45,7 +45,7 @@ export function AdminFoodsPage() {
   const catalog = useCatalog()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [tab, setTab] = useState<Tab>('draft')
-  const [sheet, setSheet] = useState<Sheets>(null)
+  const [sheet, openSheet, closeSheet] = useSheetParam('fleta')
   const [query, setQuery] = useState('')
   const [done, setDone] = useState<number | null>(null)
 
@@ -122,7 +122,7 @@ export function AdminFoodsPage() {
 
           <div className="grid grid-cols-2 gap-2">
             <NewDishButton label={t('adminFoods.newDish')} />
-            <Button variant="secondary" ground="page" onClick={() => setSheet('usda')}>
+            <Button variant="secondary" ground="page" onClick={() => openSheet('usda')}>
               {t('adminFoods.addUsda')}
             </Button>
           </div>
@@ -172,26 +172,26 @@ export function AdminFoodsPage() {
           </div>
 
           {ready.length > 0 ? (
-            <Button variant="primary" size="xl" onClick={() => setSheet('publish')}>
+            <Button variant="primary" size="xl" onClick={() => openSheet('publish')}>
               {t('adminFoods.publish', { count: ready.length })}
             </Button>
           ) : null}
         </>
       ) : null}
 
-      {sheet === 'usda' && state.kind === 'ready' ? <UsdaSheet drafts={state.drafts} knownIds={catalog.index?.foods} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'usda' && state.kind === 'ready' ? <UsdaSheet drafts={state.drafts} knownIds={catalog.index?.foods} onClose={() => void closeSheet()} /> : null}
       {sheet === 'publish' && state.kind === 'ready' ? (
         <PublishSheet
           ready={ready}
           nextVersion={(latest?.version ?? 1) + 1}
-          onClose={() => setSheet(null)}
+          onClose={() => void closeSheet()}
           onDone={(version) => {
-            setSheet(null)
+            void closeSheet()
             setDone(version)
             void load()
           }}
           onRefresh={() => {
-            setSheet(null)
+            void closeSheet()
             void load()
           }}
         />

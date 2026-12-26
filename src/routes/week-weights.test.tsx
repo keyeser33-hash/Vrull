@@ -125,6 +125,11 @@ describe('Peshat e javës', () => {
     expect(screen.getByText('Accepted for Week 2: its sessions start with these weights.')).toBeInTheDocument()
   })
 
+  it('rripi i butonit i thotë njoftimit sa vend zë (V222d)', async () => {
+    await renderWeights()
+    expect(document.documentElement.style.getPropertyValue('--page-foot')).not.toBe('')
+  })
+
   it('anglisht', async () => {
     act(() => language.set('en'))
     await renderWeights()

@@ -59,6 +59,7 @@ async function renderAccount() {
   )
   render(<RouterProvider router={router} />)
   await screen.findByRole('heading', { level: 1 })
+  return router
 }
 
 async function exportText() {
@@ -282,5 +283,14 @@ describe('Llogaria', () => {
     act(() => window.dispatchEvent(new Event('offline')))
     expect(within(del).getByRole('button', { name: 'Needs internet' })).toBeDisabled()
   })
-})
 
+  it('"mbrapa" mbyll fletën e fshirjes së llogarisë, jo faqen', async () => {
+    const user = userEvent.setup()
+    const router = await renderAccount()
+    await user.click(screen.getByRole('button', { name: /^Fshi llogarinë/ }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await act(() => router.navigate(-1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/cilesimet/llogaria')
+  })
+})
