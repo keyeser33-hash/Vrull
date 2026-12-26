@@ -34,7 +34,7 @@ describe('Progresi › Pesha e synuar', () => {
   async function open(path: string, goalWeight: GoalWeight | null, goal: 'lose' | 'gain' = 'lose') {
     const { saveMeasurement } = await import('@/data/progress')
     const { EMPTY_TARGETS_PROFILE, saveTargetsProfile } = await import('@/data/targets-profile')
-    for (const [date, kg] of [['2026-12-10', 87.2], ['2026-12-19', 86.5], ['2026-12-21', 86.1]] as const) await saveMeasurement(data.store, date, { weight_kg: kg, waist_cm: 90 })
+    for (const [date, kg] of [['2026-12-10', 87.2], ['2026-12-17', 86.3], ['2026-12-19', 86.5], ['2026-12-21', 86.1]] as const) await saveMeasurement(data.store, date, { weight_kg: kg, waist_cm: 90 })
     await saveTargetsProfile(data.store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal, goalWeight }, '2026-12-01')
     const { MetricPage, ProgressPage } = await import('./progress')
     const router = createMemoryRouter(
@@ -59,7 +59,7 @@ describe('Progresi › Pesha e synuar', () => {
   it('historia e peshës ka të njëjtin rresht; matjet e tjera jo', async () => {
     await open('/progresi/weight_kg', TARGET)
     expect(await screen.findByRole('link', { name: /^Pesha e synuar/ })).toHaveTextContent('edhe 2,3 kg, rreth 29 janar')
-    expect(screen.getByRole('img', { name: /^Pesha në kohë, 4 matje\. Pesha e synuar 84\skg$/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Pesha në kohë, 5 matje\. Pesha e synuar 84\skg$/ })).toBeInTheDocument()
     cleanup()
     await open('/progresi/waist_cm', TARGET)
     expect(await screen.findByRole('img', { name: /^Beli në kohë/ })).toBeInTheDocument()

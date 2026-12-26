@@ -7,6 +7,7 @@ import { upcomingDates, workoutMinutes } from '@/program/week-plan'
 import type { ProgramWeek, Target, Tracking } from '@/program/types'
 import type { MealKey } from '@/nutrition/meals'
 import { weekCardMonday } from '@/progress/weekly-goals'
+import { weekWithData } from './weekly-goals'
 import { readDailyChoice } from './daily-state'
 import { readMissedInput } from './missed-day'
 import { minutesInFoodDay } from '@/nutrition/food-day'
@@ -172,7 +173,7 @@ export interface TodayView {
   nextTime: string | null
   /**
    * Karta "Java jote" (V43, SPEC §0.3c): e hëna e javës që përmbledh, nga e diela 20:00 deri në fund të
-   * së hënës (`weekCardMonday`); null jashtë saj.
+   * së hënës (`weekCardMonday`); null jashtë saj, për një javë para nisjes ose pa asnjë të dhënë (V220d).
    */
   weekCard: string | null
   /** Data e ushqimit dhe e ujit, dhe nëse sot është ditë stërvitjeje (objektivi i ujit, V36). */
@@ -342,7 +343,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     nowMinutes,
     trainingTime: trainingTimeOn(schedule, today),
     nextTime: nextDate ? trainingTimeOn(schedule, nextDate) : null,
-    weekCard: weekCardMonday(now),
+    weekCard: await weekWithData(store, weekCardMonday(now)),
     date: eatingDate,
     trainingDay: nutrition.dayType === 'training',
     missed,

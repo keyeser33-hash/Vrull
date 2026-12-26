@@ -30,6 +30,9 @@ const LABEL_GAP = 24
 
 type MeasureKey = Extract<Parameters<I18n['t']>[0], `bodyModel.measure.${string}`>
 const measureName = ({ t }: I18n, id: string) => t(`bodyModel.measure.${id}` as MeasureKey)
+/** Mesatarja e dy anëve e thotë te emri ("Krahët, mesatarja", V221d); te figura mjafton shumësi. */
+const pairName = ({ t }: I18n, change: ShapeChange) => (change.keys.length > 1 ? t(`bodyModel.pair.${change.id}` as PairKey) : null)
+type PairKey = Extract<Parameters<I18n['t']>[0], `bodyModel.pair.${string}`>
 type WhereKey = Extract<Parameters<I18n['t']>[0], `bodyModel.shape.where.${string}`>
 /** Katër perimetrat e matjes së parë, me radhën e formës "Shto matjen". */
 const FIRST_MEASURES = ['arm', 'chest', 'waist', 'thigh'] as const
@@ -109,7 +112,7 @@ export function BodyShapePage() {
                 className="flex min-h-[50px] items-center justify-between gap-2.5 border-b border-border py-1 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
               >
                 <span className="flex min-w-0 flex-col">
-                  <span className="type-body-strong">{measureName(i18n, change.id)}</span>
+                  <span className="type-body-strong">{pairName(i18n, change) ? t('bodyModel.mean', { name: pairName(i18n, change)! }) : measureName(i18n, change.id)}</span>
                   <span className="type-caption text-muted-foreground tabular-nums">
                     {t('bodyModel.shape.values', { from: oneDecimal(i18n, change.from.value), to: i18n.fmt.unit(change.to.value, 'cm', { minDigits: 1, maxDigits: 1 }) })}
                   </span>
@@ -229,7 +232,7 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
               className="absolute flex h-[22px] items-center justify-center gap-1"
               style={{ left: IMAGE.width, right: IMAGE.width, top: item.y - 11 }}
             >
-              <span className="truncate text-[13px] text-muted-foreground">{measureName(i18n, item.change.id)}</span>
+              <span className="truncate text-[13px] text-muted-foreground">{pairName(i18n, item.change) ?? measureName(i18n, item.change.id)}</span>
               <span className="font-display text-[17px] font-bold text-data tabular-nums">{signedDecimal(i18n, item.change.delta)}</span>
             </span>
           ))}

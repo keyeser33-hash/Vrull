@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { DayPicker } from '@/components/forms/day-picker'
 import { TimeStepper } from '@/components/forms/time-stepper'
-import { ValueStepper } from '@/components/forms/value-stepper'
 import { Group, LinkRow, Row, rowClass, SwitchRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
 import { PageGate, useGatedQuery, useGatePart, useSettledQuery } from '@/components/layout/page-gate'
@@ -21,24 +20,20 @@ import {
   useSyncStatus,
 } from '@/data/app-data'
 import { factsEnabled, setFactsEnabled } from '@/data/learn'
-import { measureContext } from '@/data/body'
-import { localDate, parseWeight, type Profile, type ProfileView, readProfile, updateProfile } from '@/data/profile'
+import { type Profile, type ProfileView, readProfile, updateProfile } from '@/data/profile'
 import { reminderSettings } from '@/data/reminders'
 import { shareExport } from '@/data/share-export'
 import { syncSummary } from '@/data/sync-status-text'
 import { LANGUAGE_NAMES } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
 import { useBackground } from '@/lib/background'
-import { bodyWeightRange, formatWeight, fromKg, roundShown, toKg, useWeightUnit } from '@/lib/weight-unit'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
 import { useToday } from '@/lib/use-today'
-import { type Jump, measureJumps } from '@/progress/measure-check'
-import { isDayBefore } from '@/progress/measure-form'
 import { batteryUnrestricted, requestBatteryExemption } from '@/lib/rest-alarm'
 import { readTheme } from '@/lib/theme'
 import type { ReminderToggles } from '@/reminders/plan'
 import { UpdateSheet } from './app-update'
-import { oneDecimal } from './body-format'
 import { AiUsageGroup } from './settings-ai'
 import { CycleRow } from './settings-cycle'
 import { HealthConnectRow } from './settings-health'
@@ -51,6 +46,7 @@ import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
 import { isTrainingEditor, type TrainingEditor } from './settings-training-logic'
 import { SignInFields, useSignIn } from './sign-in-fields'
 import { versionRowDetail } from './update-format'
+import { WeightSheet } from './weight-sheet'
 
 // Cilësimet (bordi "Cilësimet", V2-E1-05): Profili, Pamja, Mëso (§0.3e), Njoftimet, AI (V2-E1-11), Sinkronizimi,
 // Versioni dhe "Dil" në fund. Seksionet e etapave të tjera (ora dhe Health Connect, Admini) mungojnë
@@ -59,7 +55,6 @@ import { versionRowDetail } from './update-format'
 
 type ProfileEditor = 'pesha' | 'dite' | 'oraret'
 /** Sa kohë pas pyetjes prekjet numërohen ende si pjesë e asaj që e hapi (si te "Shto matjen"). */
-const DOUBLE_TAP_MS = 500
 
 type Editor = ProfileEditor | TrainingEditor | 'dil' | 'hyr' | 'burimet' | 'perditesimi'
 const isProfileEditor = (value: Editor | null): value is ProfileEditor => value === 'pesha' || value === 'dite' || value === 'oraret'
@@ -181,7 +176,8 @@ export function SettingsPage() {
       {editor === 'hyr' ? <SignInSheet email={session.email} onClose={close} /> : null}
       {editor === 'burimet' ? <SourcesSheet onClose={close} /> : null}
       {editor === 'perditesimi' ? <UpdateSheet onClose={close} /> : null}
-      {profile && isProfileEditor(editor) ? <ProfileSheet editor={editor} profile={profile} onClose={close} /> : null}
+      {profile && editor === 'pesha' ? <WeightSheet title={t('settings.weight')} profile={profile} onClose={close} /> : null}
+      {profile && isProfileEditor(editor) && editor !== 'pesha' ? <ProfileSheet editor={editor} profile={profile} onClose={close} /> : null}
     </div>
   )
 }
@@ -396,47 +392,17 @@ function SignOutSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-const SHEET_TITLES = { pesha: 'settings.weight', dite: 'settings.trainingDays', oraret: 'settings.schedule' } as const
+const SHEET_TITLES = { dite: 'settings.trainingDays', oraret: 'settings.schedule' } as const
 
 /** Një vlerë e profilit në fletë; ruhet vetëm me "Ruaj", që një prekje e gabuar të mos ndryshojë asgjë. */
-function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; profile: ProfileView; onClose: () => void }) {
-  const i18n = useI18n()
-  const { t, fmt } = i18n
+function ProfileSheet({ editor, profile, onClose }: { editor: Exclude<ProfileEditor, 'pesha'>; profile: ProfileView; onClose: () => void }) {
+  const { t } = useI18n()
   const daysLabel = useId()
   const errorId = useId()
-  const unit = useWeightUnit()
-  const shown = (value: number) => fmt.number(value, { maxDigits: unit === 'lb' ? 1 : 2 })
-  // Pesha në fletë mbahet në njësinë e zgjedhur; te baza hyn si kg (V115).
-  const bodyStep = unit === 'lb' ? 1 : 0.5
   const [days, setDays] = useState(profile.trainingDays)
   const [times, setTimes] = useState({ trainingTime: profile.trainingTime, wakeTime: profile.wakeTime, sleepTime: profile.sleepTime })
-  // Fusha mban vetëm peshën e sotme; një matje e vjetër del e zbehtë dhe − e + nisin prej saj (V209).
-  const last = profile.weightKg === null ? null : roundShown(fromKg(profile.weightKg, unit), unit)
-  const lastText = profile.weightKg === null ? '' : shown(fromKg(profile.weightKg, unit))
-  const [today] = useState(() => localDate(new Date()))
-  const fromToday = profile.weightDate === today
-  const [weight, setWeight] = useState<number | null>(fromToday ? last : null)
-  const [weightText, setWeightText] = useState(fromToday ? lastText : '')
-  const [touched, setTouched] = useState(false)
-  // Një numër larg të fundit pyet një herë, si te "Shto matjen" (V199).
-  const [question, setQuestion] = useState<{ jump: Jump; kg: number } | null>(null)
-  const asked = useRef<number | null>(null)
-  const askedAt = useRef(0)
-  // Një prekje e dyfishtë mbi "Ruaj" bie mbi butonat e pyetjes: ata nuk marrin prekje derisa pyetja të jetë parë.
-  const answer = (action: () => void) => () => {
-    if (performance.now() - askedAt.current >= DOUBLE_TAP_MS) action()
-  }
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  const setWeightValue = (value: number) => {
-    const rounded = roundShown(value, unit)
-    setWeight(rounded)
-    setWeightText(shown(rounded))
-    setProblem(null)
-    setTouched(true)
-    setQuestion(null)
-  }
 
   async function write(patch: Partial<Profile>) {
     setBusy(true)
@@ -451,21 +417,7 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
 
   async function save() {
     let patch: Partial<Profile>
-    if (editor === 'pesha') {
-      // Një vlerë e paprekur nuk ruhet si matje (V209).
-      if (!touched && profile.weightKg !== null) return onClose()
-      const value = weight === null ? null : parseWeight(String(toKg(weight, unit)))
-      if (value === null) return setProblem(t('profile.weightInvalid', bodyWeightRange(unit)))
-      const latest = profile.weightKg !== null && profile.weightDate ? { value: profile.weightKg, date: profile.weightDate } : undefined
-      const before = (await measureContext(store, today)).previous.weight_kg ?? latest
-      const [jump] = measureJumps({ weight_kg: value }, { weight_kg: before }, today)
-      if (jump && asked.current !== value) {
-        asked.current = value
-        askedAt.current = performance.now()
-        return setQuestion({ jump, kg: value })
-      }
-      patch = { weightKg: value }
-    } else if (editor === 'dite') {
+    if (editor === 'dite') {
       if (days.length === 0) return setProblem(t('profile.daysInvalid'))
       patch = { trainingDays: days }
     } else {
@@ -475,59 +427,14 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
     await write(patch)
   }
 
-  const jumpText = ({ value, before }: Jump) => {
-    const delta = Math.abs(fromKg(value, unit) - fromKg(before.value, unit))
-    const params = {
-      value: formatWeight(fmt, value, unit, { minDigits: 1, maxDigits: 1 }),
-      delta: `${oneDecimal(i18n, delta)}\u00a0${unit}`,
-      when: isDayBefore(before.date, today) ? t('measure.jumpYesterday') : t('measure.jumpOn', { date: fmt.date(new Date(`${before.date}T12:00:00`), { weekday: false }) }),
-    }
-    return t(value < before.value ? 'measure.jumpLess' : 'measure.jumpMore', params)
-  }
-
-  const footer = question ? (
-    <div className="flex flex-col gap-2">
-      <p role="alert" className="type-body tabular-nums">
-        {`${jumpText(question.jump)} ${t('measure.jumpAsk')}`}
-      </p>
-      <Button variant="primary" size="xl" disabled={busy} onClick={answer(() => void write({ weightKg: question.kg }))}>
-        {t('measure.jumpYes')}
-      </Button>
-      <Button variant="outline" size="xl" disabled={busy} onClick={answer(() => setQuestion(null))}>
-        {t('measure.jumpEdit')}
-      </Button>
-    </div>
-  ) : (
+  const footer = (
     <Button variant="primary" size="xl" disabled={busy} onClick={() => void save()}>
       {t('common.save')}
     </Button>
   )
   return (
     <Sheet title={t(SHEET_TITLES[editor])} onClose={onClose} footer={footer}>
-      {editor === 'pesha' ? (
-        <>
-          <ValueStepper
-            variant="hero"
-            hideLabel
-            label={t('profile.weight')}
-            text={weightText}
-            unit={unit}
-            placeholder={lastText || shown(unit === 'lb' ? 177.5 : 80.5)}
-            inputMode="decimal"
-            minusLabel={t('ui.stepper.lowerWeight', { step: bodyStep, unit })}
-            plusLabel={t('ui.stepper.raiseWeight', { step: bodyStep, unit })}
-            onMinus={() => setWeightValue((weight ?? last ?? (unit === 'lb' ? 176 : 80)) - bodyStep)}
-            onPlus={() => setWeightValue((weight ?? last ?? (unit === 'lb' ? 176 : 80)) + bodyStep)}
-            onCommit={(text) => {
-              const parsed = Number(text.trim().replace(',', '.'))
-              if (text.trim() && Number.isFinite(parsed)) setWeightValue(parsed)
-            }}
-            invalid={Boolean(problem)}
-            describedBy={problem ? errorId : undefined}
-          />
-          <p className="text-center type-caption text-muted-foreground">{t('profile.weightSaved')}</p>
-        </>
-      ) : editor === 'dite' ? (
+      {editor === 'dite' ? (
         <div className="flex flex-col gap-1.5">
           <p id={daysLabel} className="sr-only">
             {t('settings.trainingDays')}

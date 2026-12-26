@@ -9,7 +9,6 @@ import type { I18n } from '@/i18n'
 import { programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { GOAL_DAYS } from '@/progress/weekly-goals'
 import { waterTargetMl } from '@/nutrition/water'
 import { atNoon, capitalize, type GoalCell, goalCells, weekHeading, weekRangeText } from './week-format'
 import { GoalValue } from './week-parts'
@@ -166,7 +165,7 @@ function IntakeSection({ id, cell, goal, kind, note }: { id: string; cell: GoalC
   const today = goal.days.find((day) => day.state === 'partial')
   return (
     <GoalSection id={id} cell={cell}>
-      <DayRow label={intakeSpoken(i18n, goal.days)} rule={t('week.goals.daysRule', { goal: GOAL_DAYS })}>
+      <DayRow label={intakeSpoken(i18n, goal.days)} rule={t('week.goals.daysRule', { goal: goal.goal, days: goal.window ?? 7 })}>
         {goal.days.map((day) => (
           <IntakeCell key={day.date} day={day} kind={kind} />
         ))}

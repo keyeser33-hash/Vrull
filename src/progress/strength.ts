@@ -1,10 +1,8 @@
-import { localDay, weekRange } from '@/lib/calendar'
+import { localDay } from '@/lib/calendar'
 import { e1rm, type HistorySet } from '@/program/loads'
-import type { MuscleGroup } from '@/program/muscles'
 import { change, type Point } from './metrics'
 
-// Forca dhe volumi (SPEC §8, TH-13): e1RM më i mirë i çdo dite për ushtrim dhe setet e punës në
-// javë për grupin kryesor të muskujve. Setet e ngrohjes nuk numërohen.
+// Forca (SPEC §8, TH-13): e1RM më i mirë i çdo dite për ushtrim. Setet e ngrohjes nuk numërohen.
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 
@@ -51,27 +49,4 @@ export function strengthShown<T extends { exerciseId: string }>(rows: readonly T
   const isStalled = (row: T) => pinned.stalled.has(row.exerciseId)
   const kept = new Set([...others.filter(isStalled), ...others.filter((row) => !isStalled(row))].slice(0, Math.max(0, limit - goals.length)))
   return [...goals.slice(0, limit), ...others.filter((row) => kept.has(row))]
-}
-
-export interface VolumeRow {
-  group: MuscleGroup
-  thisWeek: number
-  lastWeek: number
-}
-
-/** Setet e punës të kësaj jave (nga e hëna) dhe të javës së kaluar, për çdo grup muskujsh. */
-export function weeklyVolume(sets: HistorySet[], primary: Record<string, string[]>, groups: MuscleGroup[], now: Date): VolumeRow[] {
-  const [start, end] = weekRange(now)
-  const [previous] = weekRange(now, -1)
-  return groups.map((group) => {
-    let thisWeek = 0
-    let lastWeek = 0
-    for (const set of sets) {
-      if (set.isWarmup || !(primary[set.exerciseId] ?? []).some((key) => group.keys.includes(key))) continue
-      const date = localDay(set.loggedAt)
-      if (date >= start && date < end) thisWeek++
-      else if (date >= previous && date < start) lastWeek++
-    }
-    return { group, thisWeek, lastWeek }
-  })
 }

@@ -1,9 +1,11 @@
+import { Link } from 'react-router'
+import { WEEKLY_TARGET } from '@/body/body-map'
 import { surfaceClass } from '@/components/ui/surface'
-import type { ComplianceDay } from '@/data/progress'
+import type { ComplianceDay, VolumeRow } from '@/data/progress'
 import { muscleName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import type { VolumeRow } from '@/progress/strength'
+import { percentOf } from '@/progress/weekly-goals'
 import { atNoon } from './progress-text'
 import { useTrainingProgress } from './progress-training'
 
@@ -21,30 +23,45 @@ export function TrainingExtras() {
   )
 }
 
+/**
+ * Volumi javor si te Trupi (V221a): kryesori 1 set, ndihmësi 0,5. Brezi 10–20 është sfondi më i çelët i
+ * shiritit, me dy vijat e kufijve mbi mbushjen. Prekja hap Trupi › Volumi javor.
+ */
 function Volume({ rows }: { rows: VolumeRow[] }) {
   const { t, fmt } = useI18n()
   if (rows.length === 0) return null
-  const max = Math.max(...rows.map((row) => Math.max(row.thisWeek, row.lastWeek)), 1)
+  const { min, max } = WEEKLY_TARGET
+  const scale = Math.max(max, ...rows.map((row) => row.thisWeek))
+  const at = (value: number) => `${(value / scale) * 100}%`
   return (
     <section aria-labelledby="volume-title" className="flex flex-col gap-2">
       <h2 id="volume-title" className="type-label text-muted-foreground">
         {t('progress.volumeTitle')}
       </h2>
-      <dl className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-4 tabular-nums')}>
-        {rows.map((row) => (
-          <div key={row.group.id} className="flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-3 type-caption">
-              <dt>{muscleName(t, row.group.id)}</dt>
-              <dd className="text-muted-foreground">
-                <b className="font-semibold text-foreground">{fmt.number(row.thisWeek)}</b> {t('progress.thisWeek')} · {fmt.number(row.lastWeek)} {t('progress.lastWeek')}
-              </dd>
+      <Link
+        to="/progresi/trupi?pamja=volumi"
+        className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-4 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
+      >
+        <span className="type-caption text-muted-foreground">{t('progress.volumeTarget', { min, max })}</span>
+        <dl className="flex flex-col gap-3">
+          {rows.map((row) => (
+            <div key={row.group.id} className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3 type-caption">
+                <dt>{muscleName(t, row.group.id)}</dt>
+                <dd className="text-muted-foreground">
+                  <b className="font-semibold text-foreground">{fmt.number(row.thisWeek)}</b> {t('progress.thisWeek')} · {fmt.number(row.lastWeek)} {t('progress.lastWeek')}
+                </dd>
+              </div>
+              <div aria-hidden className="relative h-1.5 overflow-hidden rounded-pill bg-surface-2">
+                <div className="absolute inset-y-0 bg-track" style={{ left: at(min), width: at(max - min) }} />
+                <div className="absolute inset-y-0 left-0 rounded-pill bg-data" style={{ width: at(row.thisWeek) }} />
+                <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: at(min) }} />
+                <div className="absolute inset-y-0 w-0.5 -translate-x-full bg-foreground" style={{ left: at(max) }} />
+              </div>
             </div>
-            <div aria-hidden className="h-1.5 overflow-hidden rounded-pill bg-surface-2">
-              <div className="h-full rounded-pill bg-data" style={{ width: `${(row.thisWeek / max) * 100}%` }} />
-            </div>
-          </div>
-        ))}
-      </dl>
+          ))}
+        </dl>
+      </Link>
     </section>
   )
 }
@@ -65,7 +82,7 @@ function Compliance({ days }: { days: ComplianceDay[] }) {
         <ol className="relative grid h-32 grid-cols-7 items-end gap-2 border-b border-border">
           <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-muted-foreground" style={{ bottom: `${(100 / 130) * 100}%` }} />
           {days.map((day) => {
-            const percent = day.target ? Math.round((day.kcal / day.target) * 100) : null
+            const percent = day.target ? percentOf(day.kcal, day.target) : null
             const kcal = fmt.number(Math.round(day.kcal))
             const date = fmt.date(atNoon(day.date), { weekday: true })
             return (
@@ -81,7 +98,7 @@ function Compliance({ days }: { days: ComplianceDay[] }) {
         </ol>
         <div aria-hidden className="grid grid-cols-7 gap-2 text-center text-xs leading-4 text-muted-foreground tabular-nums">
           {days.map((day) => {
-            const percent = day.target ? Math.round((day.kcal / day.target) * 100) : null
+            const percent = day.target ? percentOf(day.kcal, day.target) : null
             return (
               <span key={day.date} className="flex flex-col">
                 <span className="font-medium text-foreground">{percent === null ? '–' : `${fmt.number(percent)}%`}</span>

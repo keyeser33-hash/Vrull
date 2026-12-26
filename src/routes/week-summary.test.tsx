@@ -84,7 +84,7 @@ describe('Përmbledhja e javës', () => {
 
     const food = screen.getByRole('region', { name: 'Ushqimi, uji, pesha' })
     expect(food).toHaveTextContent('Mesatarja e ditës0 ditë me të paktën 60% të kalorive.Pa të dhëna')
-    expect(food).toHaveTextContent(/Pesha, mesatarja 7-ditore80,4\skg · \+0,4\skg$/)
+    expect(food).toHaveTextContent(/Pesha e fundit80,4\skg · \+0,4\skg$/)
     expect(screen.getByRole('link', { name: /^Java tjetër · E diel, 8 nëntor · 17:15Faza 1 · Java 2 · Stërvitja 1: Gjoks, triceps, pulpa9 ushtrime · ~\d+ min$/ })).toHaveAttribute('href', '/programi')
     expect(screen.getByText('Karta tregon vetëm stërvitjen.')).toBeInTheDocument()
 

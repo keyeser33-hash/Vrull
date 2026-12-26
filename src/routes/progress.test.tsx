@@ -85,7 +85,7 @@ describe('Progresi', () => {
     await user.type(screen.getByLabelText('Beli'), '84')
     await user.click(screen.getByRole('button', { name: 'Ruaj matjen' }))
     const updated = await screen.findByRole('region', { name: 'Pesha' })
-    await waitFor(() => expect(updated).toHaveTextContent('80,4kg · mesatarja 7-ditore'))
+    await waitFor(() => expect(updated).toHaveTextContent('80,4kg · pesha e fundit'))
     expect(within(updated).getByRole('link', { name: 'Shto matjen' })).toHaveAttribute('href', '/progresi/matja')
     expect(within(updated).getByRole('link', { name: /^Beli/ })).toHaveTextContent('84 cm')
     expect(await within(updated).findByRole('link', { name: /^Fotot e progresit/ })).toHaveTextContent('Asnjë foto ende')
@@ -121,13 +121,16 @@ describe('Progresi', () => {
     await saveMeasurement(data.store, '2026-10-01', { neck_cm: 39 })
     await saveMeasurement(data.store, '2026-10-08', { neck_cm: 39.02 })
     await renderAt('/progresi')
-    const row = (await screen.findByText('Pa ndryshim nga 1 tetor')).closest('a')!
+    // Qafa është te "Të gjitha matjet" (V223).
+    await userEvent.click(await screen.findByRole('button', { name: 'Të gjitha matjet' }))
+    const row = screen.getByText('Pa ndryshim nga 1 tetor').closest('a')!
     expect(row).toHaveAttribute('href', '/progresi/neck_cm')
     expect(row).not.toHaveTextContent('0 cm nga')
     cleanup()
     language.set('en')
     await renderAt('/progresi')
-    expect(await screen.findByText('No change since 1 October')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'All measurements' }))
+    expect(screen.getByText('No change since 1 October')).toBeInTheDocument()
   })
 
   it('fotot (te faqja e fotove): poza bosh hap kamerën, galeria ruan foton e sotme; foto hapet në fletë dhe fshihet', async () => {
@@ -165,8 +168,8 @@ describe('Progresi', () => {
     const router = await renderAt('/progresi')
     const weight = await screen.findByRole('region', { name: 'Weight' })
     // Numri dhe njësia lidhen me hapësirë që nuk thyhet (\s e kap).
-    expect(await within(weight).findByRole('img', { name: /^Weight over the last 8 weeks, latest average 80\.5\skg$/ })).toBeInTheDocument()
-    expect(within(weight).getByText('kg · 7-day average')).toBeInTheDocument()
+    expect(await within(weight).findByRole('img', { name: /^Weight over the last 8 weeks, latest weight 80\.5\skg$/ })).toBeInTheDocument()
+    expect(within(weight).getByText('kg · latest weight')).toBeInTheDocument()
     expect(within(weight).getByRole('link', { name: 'Add measurement' })).toHaveAttribute('href', '/progresi/matja')
     expect(within(weight).getByRole('link', { name: 'History' })).toHaveAttribute('href', '/progresi/weight_kg')
     expect(within(weight).getByRole('link', { name: /^Waist/ })).toHaveTextContent('84 cm')
@@ -216,8 +219,8 @@ describe('Progresi', () => {
     await renderAt('/progresi')
     const weight = await screen.findByRole('region', { name: 'Pesha' })
     // 80,5 kg = 177,5 lb
-    expect(await within(weight).findByRole('img', { name: /^Pesha në 8 javët e fundit, mesatarja e fundit 177,5\slb$/ })).toBeInTheDocument()
-    expect(within(weight).getByText('lb · mesatarja 7-ditore')).toBeInTheDocument()
+    expect(await within(weight).findByRole('img', { name: /^Pesha në 8 javët e fundit, pesha e fundit 177,5\slb$/ })).toBeInTheDocument()
+    expect(within(weight).getByText('lb · pesha e fundit')).toBeInTheDocument()
     expect(within(weight).getByRole('link', { name: /^Beli/ })).toHaveTextContent('84 cm')
     // Boshti i grafikut është në lb (177,5 ≈ 80,5 kg), jo në kg.
     expect(within(weight).getAllByText('178').length).toBeGreaterThan(0)
@@ -230,13 +233,13 @@ describe('Progresi', () => {
     language.set('en')
     await renderAt('/progresi')
     const english = await screen.findByRole('region', { name: 'Weight' })
-    expect(await within(english).findByRole('img', { name: /^Weight over the last 8 weeks, latest average 177\.5\slb$/ })).toBeInTheDocument()
-    expect(within(english).getByText('lb · 7-day average')).toBeInTheDocument()
+    expect(await within(english).findByRole('img', { name: /^Weight over the last 8 weeks, latest weight 177\.5\slb$/ })).toBeInTheDocument()
+    expect(within(english).getByText('lb · latest weight')).toBeInTheDocument()
   })
 
   it('"Kjo javë": ditët me ushqim kundrejt të njëjtit qëllim si Qëllimet e javës, 5 (V96c), në të dyja gjuhët', async () => {
     const { completeOnboarding } = await import('@/data/profile')
-    if (!(await data.store.all('user_settings')).length) await completeOnboarding(data.store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' })
+    if (!(await data.store.all('user_settings')).length) await completeOnboarding(data.store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-11-01T08:00:00'))
     await renderAt('/progresi')
     const row = (await screen.findByText('Ditë me ushqim të shënuar')).parentElement as HTMLElement
     expect(row).toHaveTextContent('0 nga 5')

@@ -19,8 +19,8 @@ describe('matjet e progresit', () => {
   })
 
   it('pamja: pesha me mesataren 7-ditore dhe ndryshimin në 4 javë; perimetrat me vlerën e fundit', async () => {
-    const store = setup()
-    for (const [date, weight] of [['2026-11-01', 82], ['2026-11-03', 82.4], ['2026-12-01', 80.2], ['2026-12-05', 80.6], ['2026-12-08', 80]] as const) {
+    const store = createLocalStore(createDatabase(`progress-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-12-08T12:00:00') })
+    for (const [date, weight] of [['2026-11-01', 82], ['2026-11-03', 82.4], ['2026-12-01', 80.2], ['2026-12-03', 80.3], ['2026-12-05', 80.6], ['2026-12-08', 80]] as const) {
       await saveMeasurement(store, date, { weight_kg: weight })
     }
     await saveMeasurement(store, '2026-11-03', { waist_cm: 86 })
@@ -28,11 +28,38 @@ describe('matjet e progresit', () => {
     const view = await progressView(store)
     expect(view.weight.latest).toEqual({ date: '2026-12-08', value: 80.3 })
     expect(view.weight.change).toEqual({ from: { date: '2026-11-03', value: 82.2 }, delta: -1.9 })
-    expect(view.weight.points).toHaveLength(5)
+    expect(view.weight.points).toHaveLength(6)
+    expect(view.weight.averaged).toBe(true)
     const waist = view.metrics.find((entry) => entry.metric.key === 'waist_cm')!
     expect(waist).toMatchObject({ latest: { date: '2026-12-08', value: 84.5 }, change: { delta: -1.5 } })
     expect(view.metrics.find((entry) => entry.metric.key === 'neck_cm')).toMatchObject({ latest: null, change: null })
     expect((await metricHistory(store, 'waist_cm')).map((point) => point.value)).toEqual([86, 84.5])
+  })
+
+  it('nën 3 matje në 7 ditë jepet pesha e fundit, me ndryshimin ndërmjet dy matjeve (V221c)', async () => {
+    const store = createLocalStore(createDatabase(`progress-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-12-08T12:00:00') })
+    for (const [date, weight] of [['2026-11-03', 82.4], ['2026-12-05', 80.6], ['2026-12-08', 80]] as const) await saveMeasurement(store, date, { weight_kg: weight })
+    const { weight } = await progressView(store)
+    expect(weight).toMatchObject({ averaged: false, latest: { date: '2026-12-08', value: 80 }, change: { from: { date: '2026-11-03', value: 82.4 }, delta: -2.4 } })
+  })
+
+  it('volumi javor numëron si Trupi: kryesori 1 set, ndihmësi 0,5, kjo javë dhe e kaluara (V221a)', async () => {
+    let clock = Date.parse('2026-12-01T18:00:00')
+    const store = createLocalStore(createDatabase(`progress-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date((clock += 60_000)) })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    const train = async (at: string) => {
+      clock = Date.parse(at)
+      const sessionId = await startWorkout(store)
+      await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 60, reps: 12 })
+      await finishWorkout(store, sessionId)
+    }
+    await train('2026-12-01T18:00:00')
+    await train('2026-12-08T18:00:00')
+    const { volume } = await trainingProgress(store, new Date('2026-12-09T12:00:00'))
+    const rows = Object.fromEntries(volume.map((row) => [row.group.id, [row.thisWeek, row.lastWeek]]))
+    expect(rows.gjoksi).toEqual([1, 1])
+    expect(Object.values(rows)).toContainEqual([0.5, 0.5])
   })
 
   it('forca, volumi dhe ushqimi nga stërvitjet dhe ditari', async () => {
@@ -48,9 +75,10 @@ describe('matjet e progresit', () => {
     await logTemplateMeal(store, '2026-12-07', 'lunch')
     const progress = await trainingProgress(store, new Date('2026-12-08T12:00:00'))
     expect(progress.strength).toEqual([expect.objectContaining({ name: snapshot.exercises[first.exerciseId].name, latest: { date: '2026-12-07', value: 84 }, change: null })])
-    expect(progress.volume.map((row) => [row.group.name, row.thisWeek])).toEqual([['Gjoksi', 2]])
+    // Ndihmësit vlejnë gjysmë seti (V221a).
+    expect(progress.volume.map((row) => [row.group.name, row.thisWeek])).toEqual([['Gjoksi', 2], ['Shpatullat', 1], ['Tricepsi', 1]])
     expect(progress.compliance.map((day) => day.date)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'])
-    expect(progress.compliance[5]).toEqual({ date: '2026-12-07', kcal: 495, target: 3625 })
+    expect(progress.compliance[5]).toEqual({ date: '2026-12-07', kcal: expect.closeTo(494.8, 5), target: 3625 })
     expect(progress.compliance[6]).toEqual({ date: '2026-12-08', kcal: 0, target: null })
   })
 })

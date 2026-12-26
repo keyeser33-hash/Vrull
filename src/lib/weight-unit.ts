@@ -136,6 +136,16 @@ export function shownWeight(kg: number, unit: WeightUnit): number {
 /** Rrumbullakimi i një numri që përdoruesi e ka në njësinë e zgjedhur (fusha e peshës). */
 export const roundShown = (value: number, unit: WeightUnit) => (unit === 'lb' ? Math.round(value * 10) / 10 : Math.round(value * 100) / 100)
 
+const oneDecimalFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, useGrouping: false })
+/** Një shifër pas presjes, me të njëjtin rrumbullakim si numrat që shfaqen (`fmt`). */
+export const roundDisplay = (value: number) => Number(oneDecimalFormat.format(value))
+
+/** Ndryshimi i dy peshave siç shihen: diferenca e numrave të rrumbullakosur në njësinë e zgjedhur (V221e), në kg. */
+export function shownChangeKg(beforeKg: number, afterKg: number, unit: WeightUnit): number {
+  const diff = roundDisplay(roundDisplay(fromKg(afterKg, unit)) - roundDisplay(fromKg(beforeKg, unit)))
+  return unit === 'lb' ? diff * KG_PER_LB : diff
+}
+
 /** Parametrat e "Shkruaj një peshë mes {min} dhe {max} {unit}" për peshën e trupit (30–300 kg). */
 export const bodyWeightRange = (unit: WeightUnit) => ({ min: shownWeight(30, unit), max: shownWeight(300, unit), unit, example: unit === 'lb' ? 177.5 : 80.5 })
 

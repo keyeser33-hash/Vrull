@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
+import { formatWeight, shownChangeKg, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -198,7 +198,7 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
     },
     { label: t('week.summary.waterAverage'), value: water.averageMl === null ? none : `${litres(i18n, water.averageMl)} L` },
     {
-      label: t('week.summary.weightAverage'),
+      label: t(weight.averaged || weight.averageKg === null ? 'week.summary.weightAverage' : 'week.summary.weightLast'),
       detail: summary.closed ? undefined : t('week.summary.checkTomorrow'),
       value:
         weight.averageKg === null ? (
@@ -209,7 +209,7 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
             {weight.changeKg !== null ? (
               <>
                 {' · '}
-                <span className="text-data">{signedWeightText(i18n, weight.changeKg, weightUnit)}</span>
+                <span className="text-data">{signedWeightText(i18n, shownChangeKg(weight.averageKg - weight.changeKg, weight.averageKg, weightUnit), weightUnit)}</span>
               </>
             ) : null}
           </>
