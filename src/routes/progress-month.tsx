@@ -13,6 +13,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { currentFoodDate } from '@/data/nutrition'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { useToday } from '@/lib/use-today'
 import { useWeightUnit } from '@/lib/weight-unit'
 import { defaultReportMonth, isReportMonth, type MonthReport, monthReport, monthWorkouts, shiftMonth } from '@/report/month'
 import { pdfFromJpegs } from '@/report/pdf'
@@ -34,11 +35,12 @@ export function MonthPage() {
   // Peshat në njësinë e zgjedhur (V115): faqja rivizatohet kur ndërrohet.
   useWeightUnit()
   const { month = '' } = useParams()
+  const day = useToday()
   const data = useLocalQuery(async () => {
     const now = store.now()
     const today = await currentFoodDate(store, now)
     return { today, report: await monthReport(store, month, { now }) }
-  }, [month])
+  }, [month, day])
   const header = <BackHeader title={t('report.title')} back={t('body.backToProgress')} fallback="/progresi" />
 
   if (!data) {
@@ -165,10 +167,11 @@ function ShareReport({ report }: { report: MonthReport }) {
 /** Rreshti "Muaji" te Progresi ("Nëntori: 14 stërvitje"): hap muajin e kaluar nga data 1 deri 7, pastaj të tanishmin. */
 export function MonthReportRow() {
   const i18n = useI18n()
+  const day = useToday()
   const row = useGatedQuery(async () => {
     const month = defaultReportMonth(await currentFoodDate(store, store.now()))
     return { month, sessions: await monthWorkouts(store, month) }
-  }, [])
+  }, [day])
   if (!row) return null
   return <LinkRow to={`/progresi/muaji/${row.month}`} label={i18n.t('report.title')} detail={i18n.t('report.row', { month: monthName(i18n, row.month), count: row.sessions })} />
 }

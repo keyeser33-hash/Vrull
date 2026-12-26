@@ -8,8 +8,9 @@ import { store } from '@/data/app-data'
 import { type LiftOutlook, liftOutlooks } from '@/data/exercise-goals'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate, shiftDate } from '@/lib/calendar'
+import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { useToday } from '@/lib/use-today'
 import { shownChangeKg, weightUnit as phoneUnit } from '@/lib/weight-unit'
 import type { StrengthAverage } from '@/progress/main-lifts'
 import { liftPercent } from '@/progress/stage-review'
@@ -28,7 +29,8 @@ type Pinned = { goals: ReadonlySet<string>; stalled: ReadonlySet<string> }
 /** Forca (bordi "Progresi"): ndryshimi i ushtrimeve kryesore në 28 ditë (V218b), pastaj lista e tyre. */
 export function StrengthSection() {
   const progress = useTrainingProgress()
-  const outlooks = useGatedQuery(() => liftOutlooks(store), [])
+  const today = useToday()
+  const outlooks = useGatedQuery(() => liftOutlooks(store), [today])
   if (!progress || !outlooks) return null
   const ids = (match: (outlook: LiftOutlook) => boolean) => new Set([...outlooks].flatMap(([id, outlook]) => (match(outlook) ? [id] : [])))
   const pinned = { goals: ids((outlook) => outlook.goal !== null), stalled: ids((outlook) => outlook.stall !== null) }
@@ -55,12 +57,14 @@ function listed(rows: StrengthRow[], main: readonly string[], pinned: Pinned): S
  * vet. Rritja dallohet nga shenja "+" dhe nga shkronjat më të forta, jo vetëm nga ngjyra.
  */
 function strengthDetail(i18n: I18n, row: StrengthRow, outlooks: Outlooks): ReactNode {
-  const outlook = outlooks.get(row.exerciseId)
   const today = localDate(store.now())
   // I njëjti prag dhe të njëjtët numra si te "{count} nga {total} u rritën".
   const delta = row.change ? shownChangeKg(row.change.from.value, row.latest.value, phoneUnit.get()) : 0
   const up = row.change !== null && liftPercent({ fromKg: row.change.from.value, toKg: row.latest.value }) >= 1
   const grew = (text: string) => (up ? <span className="font-semibold text-data tabular-nums">{text}</span> : text)
+  // Ngecja matet kundrejt më të mirës së muajve: kur rreshti u rrit, nuk thotë njëkohësisht "pa rritje".
+  const found = outlooks.get(row.exerciseId)
+  const outlook = up && found ? { ...found, stall: null } : found
   if (outlook?.goal && row.change) {
     return (
       <>
@@ -75,10 +79,10 @@ function strengthDetail(i18n: I18n, row: StrengthRow, outlooks: Outlooks): React
   return row.change ? grew(changeText(i18n, WEIGHT, row.change)) : dayText(i18n, row.latest.date)
 }
 
-/** Ushtrimi i parë kur s'ka mesatare: me më pak se katër javë data nuk thotë gjë, thuhet kur del ndryshimi (V218b). */
+/** Ushtrimi i parë kur s'ka mesatare: pa asnjë krahasim, synim a ngecje thuhet kur del ndryshimi (V218b). */
 function leadDetail(i18n: I18n, row: StrengthRow, outlooks: Outlooks): ReactNode {
   const outlook = outlooks.get(row.exerciseId)
-  const young = !row.change && !outlook?.goal && !outlook?.stall && row.first > shiftDate(localDate(store.now()), -28)
+  const young = !row.change && !outlook?.goal && !outlook?.stall
   return young ? i18n.t('progress.strength.later') : strengthDetail(i18n, row, outlooks)
 }
 

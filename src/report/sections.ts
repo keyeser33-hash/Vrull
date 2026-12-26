@@ -83,7 +83,8 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
         { value: formatWeightNumber(fmt, training.volumeKg, unit, { maxDigits: 0 }), label: t('report.volume', { unit }) },
         { value: fmt.number(training.records), label: t('report.records', { count: training.records }) },
       ],
-      rowsTitle: training.lifts.length > 0 ? t('report.lifts') : undefined,
+      // Pa asnjë krahasim titulli nuk premton ndryshim.
+      rowsTitle: training.lifts.length > 0 ? t(training.lifts.some((lift) => lift.startKg !== null) ? 'report.lifts' : 'report.liftsOnly') : undefined,
       rows: training.lifts.map((lift) => {
         // Pa një krahasim (V218b) del vetëm 1RM-ja.
         const delta = lift.startKg === null ? 0 : fromKg(shownChangeKg(lift.startKg, lift.endKg, unit), unit)

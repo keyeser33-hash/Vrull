@@ -1,5 +1,4 @@
 import { useGatedQuery } from '@/components/layout/page-gate'
-import { useState } from 'react'
 import { surfaceClass } from '@/components/ui/surface'
 import { store } from '@/data/app-data'
 import { strengthAgainstNorms } from '@/data/strength-norms'
@@ -8,6 +7,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { BAND_EDGES, NORM_SOURCE, type NormBand, type NormGroup } from '@/progress/strength-norms'
+import { useToday } from '@/lib/use-today'
 
 // Progresi › Forca kundrejt garuesve (V121, SPEC §0.3m): pas Forcës, një rresht për Squat, Bench Press dhe
 // Deadlift me e1RM-në e 8 javëve ÷ peshën e trupit dhe brezin kundrejt garuesve pa pajisje (van den Hoek et al.
@@ -54,8 +54,8 @@ export function StrengthNormsSection() {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const unit = useWeightUnit()
-  const [now] = useState(() => new Date())
-  const norms = useGatedQuery(() => strengthAgainstNorms(store, now), [])
+  const today = useToday()
+  const norms = useGatedQuery(() => strengthAgainstNorms(store, new Date()), [today])
   if (!norms) return null
   const assumed = groupLine(i18n, norms.group)
   return (

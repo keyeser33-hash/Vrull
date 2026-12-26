@@ -9,6 +9,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { useToday } from '@/lib/use-today'
 import { nearestAchievement } from '@/progress/achievements'
 import { achievementName, achievementRule, achievementSheetStatus, achievementStatus } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
@@ -22,7 +23,8 @@ const SHEET_PARAM = 'arritja'
 
 export function AchievementsPage() {
   const { t } = useI18n()
-  const view = useLocalQuery(() => achievementsView(store), [])
+  const today = useToday()
+  const view = useLocalQuery(() => achievementsView(store), [today])
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const openKey = params.get(SHEET_PARAM)
