@@ -316,7 +316,7 @@ Rishikimi: tre provues në app-in e ndërtuar dhe tre lexues të kodit gjetën 4
 
 Kontrolli i dytë (26.12.2026): dy provues dhe dy lexues mbi ndreqjet gjetën 34 gjëra të konfirmuara, një të rëndë: kur dy telefona ndryshonin të njëjtin program, treguesi mbetej te një ditë e hequr dhe Sot nuk hapej (më e vjetër se vala; V226). U ndreqën në pesë pjesë (F1–F5). Kontrolli i tretë mbi ndreqjet gjeti edhe shtatë, asnjë të rëndë, të ndrequra me provat e tyre. Prova e parë e plotë në Android: 12 nga 14 pjesë; te dy të tjerat skripti priste titullin e vjetër "Pamja" (app-i ishte në rregull).
 
-**Lëshimi:** 0.62 dhe 0.63 dalin bashkë me 0.64, si një përditësim i vetëm ("Po, një përditësim i vetëm", 26.12.2026). `docs/whats-new/0.64.0.txt` i përmbledh të tria.
+**Lëshimi:** 0.62 dhe 0.63 dalin bashkë me 0.64, si një përditësim i vetëm ("Po, një përditësim i vetëm", 26.12.2026). `docs/whats-new/0.64.0.txt` i përmbledh të tria. Release-i v0.64.0 doli më 26.12.2026, 05:36 UTC, pas të 14 pjesëve të provës në Android (nisja 51900694248). Publikimi brenda app-it ra si pritej (Supabase i ndalur); telefoni e merr nga GitHub Release-i.
 
 **Mbetet:** fleta "Të gjitha programet" te hapat e parë nuk rri te adresa (mbrapa kthen një hap); te "Sipas matjeve" me shkronja 130% në 360 px etiketat e modelit mbivendosen; kopjet e vjetra të Shortcut to Size (pa `template`) i mbajnë emrat shqip edhe në anglisht; receta me kohë te një ushtrim me përsëritje nuk ka kronometër; dy telefona që stërviten pa internet mund ta lënë treguesin te një stërvitje e bërë.
 
