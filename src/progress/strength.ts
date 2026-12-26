@@ -1,6 +1,7 @@
 import { localDay } from '@/lib/calendar'
 import { e1rm, type HistorySet } from '@/program/loads'
-import { change, type Point } from './metrics'
+import type { Point } from './metrics'
+import type { StrengthPair } from './strength-trend'
 
 // Forca (SPEC §8, TH-13): e1RM më i mirë i çdo dite për ushtrim. Setet e ngrohjes nuk numërohen.
 
@@ -21,22 +22,29 @@ export function e1rmSeries(sets: HistorySet[], exerciseId: string): Point[] {
 export interface StrengthRow {
   exerciseId: string
   name: string
+  /** Me një çift të krahasueshëm, hera e re e tij; përndryshe vlera e fundit. */
   latest: Point
   change: { from: Point; delta: number } | null
   points: number
+  /** Dita e parë me e1RM. */
+  first: string
 }
 
-export function strengthSummary(sets: HistorySet[], names: Record<string, string>): StrengthRow[] {
+/** `changes`: herët që krahasohen (V218b), një për ushtrim; pa to rreshti nuk ka ndryshim. */
+export function strengthSummary(sets: HistorySet[], names: Record<string, string>, changes: ReadonlyMap<string, StrengthPair> = new Map()): StrengthRow[] {
   const ids = [...new Set(sets.map((set) => set.exerciseId))]
   return ids
     .flatMap((exerciseId) => {
       const series = e1rmSeries(sets, exerciseId)
       const latest = series.at(-1)
       if (!latest) return []
-      const delta = change(series, 28)
-      return [{ exerciseId, name: names[exerciseId] ?? 'Ushtrim', latest, change: delta ? { ...delta, delta: round1(delta.delta) } : null, points: series.length }]
+      return [{ exerciseId, name: names[exerciseId] ?? 'Ushtrim', latest, change: null as StrengthRow['change'], points: series.length, first: series[0].date }]
     })
     .sort((a, b) => b.latest.date.localeCompare(a.latest.date) || a.name.localeCompare(b.name))
+    .map((row) => {
+      const pair = changes.get(row.exerciseId)
+      return pair ? { ...row, latest: pair.to, change: { from: pair.from, delta: round1(pair.to.value - pair.from.value) } } : row
+    })
 }
 
 /**

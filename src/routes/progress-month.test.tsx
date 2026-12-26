@@ -48,9 +48,11 @@ async function freshStore() {
   data.store = store
   await completeOnboarding(store, { weightKg: 88, trainingDays: [1, 2, 4, 5], trainingTime: '21:00', wakeTime: '08:20', sleepTime: '01:00' }, () => data.clock)
   const bench = (await store.all('exercises')).find((row) => row.name === 'Bench Press')!.id
-  // Dy stërvitje në nëntor (Bench Press 60 × 12 dhe 65 × 10) dhe një më 1 dhjetor.
-  for (const [date, kg, reps] of [['2026-11-02', 60, 12], ['2026-11-30', 65, 10], ['2026-12-01', 70, 10]] as const) {
-    const session = await store.put('workout_sessions', { date, status: 'completed', run: 1, week: 1, started_at: at(date, '21:00').toISOString(), ended_at: at(date, '22:06').toISOString() })
+  // Tri stërvitje në nëntor (Bench Press 60 × 12, 60 × 12 dhe 65 × 10) dhe një më 1 dhjetor.
+  const { rangeProgram } = await import('@/test/range-program')
+  const plan = await rangeProgram(store, [bench])
+  for (const [date, kg, reps] of [['2026-11-02', 60, 12], ['2026-11-16', 60, 12], ['2026-11-30', 65, 10], ['2026-12-01', 70, 10]] as const) {
+    const session = await store.put('workout_sessions', { ...plan, date, status: 'completed', run: 1, week: 1, started_at: at(date, '21:00').toISOString(), ended_at: at(date, '22:06').toISOString() })
     await store.put('set_logs', { session_id: session.id, exercise_id: bench, set_number: 1, weight_kg: kg, reps, rir: 0, is_warmup: false, logged_at: at(date, '21:10').toISOString() })
   }
   await saveMeasurement(store, '2026-11-02', { weight_kg: 88.4 })
@@ -91,7 +93,7 @@ describe('Progresi › Muaji', () => {
     // Pa ushqim, zakone dhe gatishmëri: ato pjesë nuk dalin.
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Nëntor 2026', 'Stërvitja', 'Trupi', 'Kardio'])
     const training = screen.getByRole('region', { name: 'Stërvitja' })
-    expect(within(training).getByRole('group', { name: '2 stërvitje' })).toBeInTheDocument()
+    expect(within(training).getByRole('group', { name: '3 stërvitje' })).toBeInTheDocument()
     expect(within(training).getByRole('group', { name: '1 rekord' })).toBeInTheDocument()
     expect(within(training).getByText('Bench Press')).toBeInTheDocument()
     expect(within(training).getByText('84 → 86,7 kg')).toBeInTheDocument()
@@ -140,8 +142,8 @@ describe('Progresi › Muaji', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Month' })).toBeInTheDocument()
     expect(screen.getByText('1–30 November 2026')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['November 2026', 'Training', 'Body', 'Cardio'])
-    expect(screen.getByRole('group', { name: '2 workouts' })).toBeInTheDocument()
-    expect(screen.getByText('e1RM at the start and end of the month')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '3 workouts' })).toBeInTheDocument()
+    expect(screen.getByText('e1RM and the change over 28 days')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Share as PDF' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Next month' })).toBeInTheDocument()
   })
@@ -164,7 +166,7 @@ describe('Progresi › Muaji', () => {
     const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/progresi'] })} />)
     const row = await screen.findByRole('link', { name: /^Muaji/ })
     expect(row).toHaveAttribute('href', '/progresi/muaji/2026-11')
-    expect(row).toHaveTextContent('Nëntori: 2 stërvitje')
+    expect(row).toHaveTextContent('Nëntori: 3 stërvitje')
     unmount()
 
     data.clock = at('2026-12-08')

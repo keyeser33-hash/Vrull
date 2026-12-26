@@ -70,7 +70,7 @@ export interface SessionSets {
   blockWeeks: number
   week: number
   /** Setet e punës sipas numrit të setit. */
-  sets: { weightKg: number | null; reps: number | null; rir: number | null }[]
+  sets: { weightKg: number | null; reps: number | null; seconds: number | null; rir: number | null }[]
 }
 
 /** Seancat më të reja të ushtrimit, me setet e punës sipas numrit të setit. */
@@ -87,7 +87,7 @@ export function recentSessions(history: HistorySet[], exerciseId: string, limit:
         blockName: first.blockName,
         blockWeeks: first.blockWeeks,
         week: first.week,
-        sets: [...sets].sort((a, b) => a.setNumber - b.setNumber).map((set) => ({ weightKg: set.weightKg, reps: set.reps, rir: set.rir })),
+        sets: [...sets].sort((a, b) => a.setNumber - b.setNumber).map((set) => ({ weightKg: set.weightKg, reps: set.reps, seconds: set.seconds ?? null, rir: set.rir })),
       }
     })
     .sort((a, b) => b.at.localeCompare(a.at))

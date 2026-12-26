@@ -84,8 +84,8 @@ describe('historia e seteve', () => {
     expect(sessions.map((session) => session.sessionId)).toEqual(['s2', 's1'])
     expect(sessions[0]).toMatchObject({ at: '2026-11-08T16:05:00Z', blockName: 'Faza 1', blockWeeks: 4, week: 2 })
     expect(sessions[0].sets).toEqual([
-      { weightKg: 62.5, reps: 12, rir: null },
-      { weightKg: 62.5, reps: 10, rir: null },
+      { weightKg: 62.5, reps: 12, seconds: null, rir: null },
+      { weightKg: 62.5, reps: 10, seconds: null, rir: null },
     ])
     expect(recentSessions(history, 'bench', 5)).toHaveLength(3)
   })

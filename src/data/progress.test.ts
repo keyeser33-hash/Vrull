@@ -132,3 +132,33 @@ describe('Progresi bosh', () => {
     expect((await progressStart(store)).empty).toBe(true)
   })
 })
+
+describe('forca me të njëjtin interval (V218b)', () => {
+  // Shkalla e Shortcut to Size me të njëjtën forcë: 14, 10, 7 dhe 4 përsëritje japin 1RM deri 13% larg njëra-tjetrës.
+  it('e njëjta forcë jep 0% çdo javë, me planin e vetë programit', async () => {
+    let clock = Date.parse('2026-09-07T18:00:00')
+    const store = createLocalStore(createDatabase(`progress-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date(clock) })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date(clock))
+    const ids = Object.fromEntries((await store.all('exercises')).map((row) => [row.id, String(row.name)]))
+    const days = (await store.all('program_days')).sort((a, b) => Number(a.position) - Number(b.position))
+    const blocks = (await store.all('program_blocks')).sort((a, b) => Number(a.position) - Number(b.position))
+    // Bench Press (shtytje e shtrirë) dhe tërheqja nga lart, nga dita ku janë në plan.
+    const slots = await store.all('program_slots')
+    const main = ['Bench Press', 'Wide-Grip Pulldown'].map((name) => slots.find((slot) => ids[String(slot.exercise_id)] === name)!)
+    const day = (slot: (typeof main)[number]) => days.find((row) => row.id === slot.day_id)!
+    const ladder = [[60, 14], [70, 10], [77.5, 7], [85, 4]]
+    for (let week = 0; week < 8; week++) {
+      clock = Date.parse('2026-09-07T18:00:00') + week * 7 * 86_400_000
+      const at = new Date(clock).toISOString()
+      const [kg, reps] = ladder[week % 4]
+      // Blloku 1 është Faza 1 (pas Java 0), me intervalet 12–15, 9–11, 6–8, 3–5.
+      for (const [index, slot] of main.entries()) {
+        const session = await store.put('workout_sessions', { program_id: day(slot).program_id, block_id: blocks[1 + Math.floor(week / 4)].id, day_id: slot.day_id, week: (week % 4) + 1, run: 1, date: at.slice(0, 10), status: 'completed', started_at: at, ended_at: at })
+        await store.put('set_logs', { session_id: session.id, slot_id: slot.id, exercise_id: slot.exercise_id, set_number: index + 1, weight_kg: kg, reps, rir: null, is_warmup: false, logged_at: at })
+      }
+      const { average } = await trainingProgress(store, new Date(clock))
+      if (average) expect([week, average.percent]).toEqual([week, 0])
+    }
+    expect((await trainingProgress(store, new Date(clock))).average).toMatchObject({ percent: 0, up: 0, total: 2 })
+  })
+})
