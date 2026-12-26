@@ -33,7 +33,7 @@ const WEEK: WeekNow = {
   cardio: { minutes: 0, done: 0, goal: 150 },
   complete: false,
 }
-const TRAINING = { strength: [], volume: [], compliance: [] }
+const TRAINING = { strength: [], main: [], average: null, volume: [], compliance: [] }
 
 async function open() {
   const { ProgressPage } = await import('./progress')

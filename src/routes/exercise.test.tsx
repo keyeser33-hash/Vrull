@@ -73,12 +73,12 @@ describe('Ushtrimi', () => {
     const records = screen.getByRole('region', { name: 'Rekordet e tua' })
     expect(records).toHaveTextContent('86kge1RM')
     expect(records).toHaveTextContent('+9,3 kg nga Java 0')
-    expect(within(records).getByRole('img')).toHaveAccessibleName('e1RM sipas javës: Java 0 76,7\u00A0kg, Java 1 86\u00A0kg')
+    expect(within(records).getByRole('img')).toHaveAccessibleName('e1RM sipas javës: Java 0 76,7\u00A0kg, Faza 1 · Java 1 86\u00A0kg')
     expect(records).toHaveTextContent('Pesha më e madhe60 kg × 13')
 
     const history = screen.getByRole('region', { name: 'Historia e seteve' })
     const sessions = within(history).getAllByRole('listitem')
-    expect(sessions[0]).toHaveTextContent('60 kg × 13E diel, 1 nëntor · Java 1')
+    expect(sessions[0]).toHaveTextContent('60 kg × 13E diel, 1 nëntor · Faza 1 · Java 1')
     expect(sessions[1]).toHaveTextContent('50 kg × 14E diel, 25 tetor · Java 0')
 
     await user.click(within(muscles).getByRole('button', { name: 'Rrotullo në 3D' }))
@@ -190,7 +190,7 @@ describe('Ushtrimi', () => {
     const records = screen.getByRole('region', { name: 'Your records' })
     expect(records).toHaveTextContent('+9.3 kg since Week 0')
     expect(records).toHaveTextContent('Heaviest set60 kg × 13')
-    expect(screen.getByRole('region', { name: 'Set history' })).toHaveTextContent('Sunday, 1 November · Week 1')
+    expect(screen.getByRole('region', { name: 'Set history' })).toHaveTextContent('Sunday, 1 November · Phase 1 · Week 1')
     expect(screen.getByRole('button', { name: 'Rotate in 3D' })).toBeInTheDocument()
     expect(screen.getByText('Down 2 s · up 1 s')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Bench Press, start of the movement' })).toBeInTheDocument()

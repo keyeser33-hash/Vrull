@@ -27,8 +27,16 @@ export function statusText(i18n: I18n, status: GoalStatus, today: string): strin
   return t(`goal.${status.kind}`)
 }
 
-/** Rreshti i vogël te Progresi › Forca; null kur ushtrimi nuk ka as synim, as ngecje. */
-export function outlookDetail(i18n: I18n, outlook: LiftOutlook | undefined, unit: WeightUnit, today: string): string | null {
+/**
+ * Rreshti i vogël te Progresi › Forca; null kur ushtrimi nuk ka as synim, as ngecje. Me `after` vazhdon pas ndryshimit
+ * ("+4,7 kg · synimi …", V218d), pa shkronjë të madhe.
+ */
+export function outlookDetail(i18n: I18n, outlook: LiftOutlook | undefined, unit: WeightUnit, today: string, { after = false } = {}): string | null {
+  const text = detailText(i18n, outlook, unit, today)
+  return after && text ? text.charAt(0).toLocaleLowerCase(i18n.fmt.locale) + text.slice(1) : text
+}
+
+function detailText(i18n: I18n, outlook: LiftOutlook | undefined, unit: WeightUnit, today: string): string | null {
   const { t } = i18n
   if (outlook?.goal) {
     const goal = goalText(i18n, outlook.goal, unit)
