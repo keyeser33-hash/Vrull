@@ -22,13 +22,12 @@ import {
 import { factsEnabled, setFactsEnabled } from '@/data/learn'
 import { type Profile, type ProfileView, readProfile, updateProfile } from '@/data/profile'
 import { reminderSettings } from '@/data/reminders'
-import { shareExport } from '@/data/share-export'
 import { syncSummary } from '@/data/sync-status-text'
 import { LANGUAGE_NAMES } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
-import { useBackground } from '@/lib/background'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
+import { useReminderPermission } from '@/lib/use-reminder-permission'
 import { useToday } from '@/lib/use-today'
 import { batteryUnrestricted, requestBatteryExemption } from '@/lib/rest-alarm'
 import { readTheme } from '@/lib/theme'
@@ -51,7 +50,7 @@ import { WeightSheet } from './weight-sheet'
 // Cilësimet (bordi "Cilësimet", V2-E1-05): Profili, Pamja, Mëso (§0.3e), Njoftimet, AI (V2-E1-11), Sinkronizimi,
 // Versioni dhe "Dil" në fund. Seksionet e etapave të tjera (ora dhe Health Connect, Admini) mungojnë
 // deri atëherë. Një rresht hap një fletë (?ndrysho=...), që butoni mbrapa i Android-it e mbyll, ose një
-// ekran (Pamja, Rikujtuesit).
+// ekran (Pamja dhe gjuha, Rikujtuesit).
 
 type ProfileEditor = 'pesha' | 'dite' | 'oraret'
 /** Sa kohë pas pyetjes prekjet numërohen ende si pjesë e asaj që e hapi (si te "Shto matjen"). */
@@ -71,8 +70,8 @@ export function SettingsPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [theme] = useState(readTheme)
-  const background = useBackground()
   const unit = useWeightUnit()
+  const [permission] = useReminderPermission()
   const today = useToday()
   const editor = params.get('ndrysho') as Editor | null
   const open = (name: Editor) => setParams({ ndrysho: name })
@@ -84,14 +83,17 @@ export function SettingsPage() {
     ? t('settings.scheduleDetail', { training: profile.timesVary ? t('settings.byDay') : profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })
     : ''
   const enabled = reminders ? REMINDER_ORDER.filter((key) => reminders.toggles[key]).map((key) => t(`reminders.list.${key}`)) : []
-  const remindersDetail = enabled.length ? capitalize(enabled.join(', ')) : t('settings.remindersOff')
+  // Me të paktën një rikujtues ndezur dhe pa lejen e telefonit, rreshti e thotë (V225j); në shfletues leja s'ka kuptim.
+  const blocked = (permission === 'denied' || permission === 'prompt') && reminders && Object.values(reminders.toggles).some(Boolean)
+  const remindersDetail = blocked ? t('settings.remindersBlocked') : enabled.length ? capitalize(enabled.join(', ')) : t('settings.remindersOff')
+  const appearance = [t(`settings.theme.${theme}`), unit, LANGUAGE_NAMES[lang]].join(' · ')
 
   return (
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('settings.title')} back={t('common.back')} />
 
       <PageGate className="flex flex-col gap-3.5" skeleton={<div aria-hidden className="h-80 rounded-lg bg-surface" />}>
-        <GatePart settled={profileRead.settled && remindersRead.settled} />
+        <GatePart settled={profileRead.settled && remindersRead.settled && permission !== null} />
 
         <ProfileCard />
 
@@ -125,16 +127,8 @@ export function SettingsPage() {
           <MusicRow />
         </Group>
 
-        <Group title={t('settings.appearance')}>
-          <LinkRow to="/cilesimet/pamja" label={t('settings.theme')} value={t(`settings.theme.${theme}`)} ariaLabel={`${t('settings.theme')}, ${t(`settings.theme.${theme}`)}`} />
-          <LinkRow
-            to="/cilesimet/pamja"
-            label={t('settings.background')}
-            value={t(`settings.background.${background}`)}
-            ariaLabel={`${t('settings.background')}, ${t(`settings.background.${background}`)}`}
-          />
-          <LinkRow to="/cilesimet/pamja" label={t('units.weight')} value={unit} ariaLabel={`${t('units.weight')}, ${unit}`} />
-          <LinkRow to="/cilesimet/pamja" label={t('settings.language')} value={LANGUAGE_NAMES[lang]} ariaLabel={`${t('settings.language')}, ${LANGUAGE_NAMES[lang]}`} />
+        <Group>
+          <LinkRow to="/cilesimet/pamja" label={t('settings.appearanceRow')} detail={appearance} ariaLabel={`${t('settings.appearanceRow')}, ${appearance}`} />
         </Group>
 
         <LearnGroup />
@@ -248,26 +242,12 @@ function SyncGroup({ onSignIn }: { onSignIn: () => void }) {
   const status = useSyncStatus()
   const pending = usePendingChanges()
   const [now, setNow] = useState(() => new Date())
-  const [exporting, setExporting] = useState(false)
-  const [problem, setProblem] = useState(false)
   // Koha relative ("para 5 min") rifreskohet vetë.
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(timer)
   }, [])
   const summary = syncSummary(status, now, i18n)
-
-  async function exportData() {
-    setExporting(true)
-    setProblem(false)
-    try {
-      await shareExport()
-    } catch {
-      setProblem(true)
-    } finally {
-      setExporting(false)
-    }
-  }
 
   return (
     <Group title={t('settings.sync')}>
@@ -291,19 +271,8 @@ function SyncGroup({ onSignIn }: { onSignIn: () => void }) {
           </Button>
         )}
       </div>
-      <Row
-        label={exporting ? t('settings.exporting') : t('settings.export')}
-        ariaLabel={exporting ? t('settings.exporting') : t('settings.export')}
-        detail={t('settings.exportHint')}
-        value="JSON"
-        disabled={exporting}
-        onClick={() => void exportData()}
-      />
-      {problem ? (
-        <p role="alert" className="border-t border-border px-4 py-3 type-caption text-danger">
-          {t('settings.exportFailed')}
-        </p>
-      ) : null}
+      {/* Eksporti dhe rikthimi rrinë bashkë te Llogaria (V225l). */}
+      <LinkRow to="/cilesimet/llogaria" label={t('settings.exportRow')} detail={t('settings.exportRowDetail')} />
     </Group>
   )
 }

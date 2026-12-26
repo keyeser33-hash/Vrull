@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ChoiceRow, Group, Row, SwitchRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
@@ -27,7 +27,8 @@ import { inputClass } from '@/components/ui/field-styles'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { useI18n } from '@/i18n/use-i18n'
-import { reminderPermission, type ReminderPermission, requestReminderPermission } from '@/lib/reminders-native'
+import { allowReminders } from '@/lib/reminders-native'
+import { useReminderPermission } from '@/lib/use-reminder-permission'
 import { CLOSE_BEFORE_SLEEP, type MutableKind } from '@/reminders/plan'
 
 // Rikujtuesit (SPEC §13), nga Cilësimet › Njoftimet: leja e njoftimeve kur mungon, çfarë njofton
@@ -46,15 +47,9 @@ export function RemindersPage() {
   // "Në mbrëmje" (V69): vaktet nuk njoftohen dhe uji "me çdo vakt" vjen si "kur jam prapa" (V209); faqja e thotë.
   const schedule = useLocalQuery(() => readSchedule(store), [])
   const evening = schedule?.plan.logging === 'evening'
-  const [permission, setPermission] = useState<ReminderPermission | null>(null)
+  const [permission, setPermission] = useReminderPermission()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  useEffect(() => {
-    const check = () => void reminderPermission().then(setPermission)
-    check()
-    document.addEventListener('visibilitychange', check)
-    return () => document.removeEventListener('visibilitychange', check)
-  }, [])
   const day = settings ? t(`day.${settings.measurementDay}` as 'day.7') : ''
   const leadText = (lead: ReminderLead) => (lead === 0 ? t('reminders.lead.none') : lead === 60 ? t('reminders.lead.hour') : t('reminders.lead.minutes', { minutes: lead }))
   // "Mbyll ditën" (V82) vjen para gjumit; ora del nga gjumi i profilit.
@@ -79,9 +74,9 @@ export function RemindersPage() {
                 label={t('reminders.allow')}
                 detail={t(permission === 'denied' ? 'reminders.allowDenied' : 'reminders.allowPrompt')}
                 onClick={() =>
-                  void requestReminderPermission().then(async (granted) => {
-                    setPermission(granted ? 'granted' : await reminderPermission())
-                    if (granted) await planRemindersNow()
+                  void allowReminders(permission).then(async (after) => {
+                    setPermission(after)
+                    if (after === 'granted') await planRemindersNow()
                   })
                 }
                 action

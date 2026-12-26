@@ -5,6 +5,7 @@
 // biblioteka e fik vetëm `live`; app-i del nga llogaria vetëm me "Dil" ose me fshirjen e llogarisë.
 
 import { currentI18n, type I18n } from '@/i18n'
+import { FEEDBACK_DRAFT_KEY } from './feedback'
 import { safeStorage } from '@/lib/safe-storage'
 
 export type AuthStatus = 'loading' | 'signed_out' | 'signed_in'
@@ -230,6 +231,8 @@ export function createAuth(client: AuthClient, options: AuthOptions = {}) {
         await within(left, SIGN_OUT_WAIT_MS)
       }
       forgetSession()
+      // Teksti i një sugjerimi të padërguar (V225i) i përket llogarisë që doli.
+      storage.removeItem(FEEDBACK_DRAFT_KEY)
       setState(SIGNED_OUT)
     },
 

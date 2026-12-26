@@ -200,6 +200,19 @@ describe('Miqtë', () => {
     expect(data.invites).toHaveLength(0)
   })
 
+  it('V225i: ftesa që nuk u lexua pa internet lexohet vetë kur rrjeti kthehet', async () => {
+    const { friendsRemote } = await import('@/data/app-data')
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const read = vi.spyOn(friendsRemote, 'invites').mockRejectedValueOnce(new Error('unreachable'))
+    await renderAt('/miqte/fto')
+    expect(await screen.findByText('Nuk u krye. Kontrollo internetin dhe provo sërish.')).toBeInTheDocument()
+    online.mockRestore()
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(screen.queryByText('Nuk u krye. Kontrollo internetin dhe provo sërish.')).toBeNull())
+    expect(read).toHaveBeenCalledTimes(2)
+    read.mockRestore()
+  })
+
   it('ftesat i sheh vetëm pronari', async () => {
     data.admin = false
     await renderAt('/miqte/fto')

@@ -1,6 +1,8 @@
 // Sugjerimet dhe problemet (V117): përdoruesi dërgon nga "Ndihmë dhe sugjerime", admini i lexon te Admini ›
 // "Sugjerimet". Tabela `feedback` nuk sinkronizohet me telefonin: dërgimi është një insert direkt, vetëm me internet.
-// Versioni i app-it dhe gjendja e fundit e sinkronizimit shtohen vetë si `diagnostics`.
+// Versioni i app-it dhe gjendja e fundit e sinkronizimit shtohen vetë si `diagnostics`. Teksti që po shkruhet ruhet në
+// telefon (V225i), derisa të dërgohet; dalja nga llogaria e fshin.
+import { safeStorage } from '@/lib/safe-storage'
 
 export type FeedbackKind = 'idea' | 'problem'
 
@@ -23,7 +25,39 @@ export interface FeedbackEnv {
   lastSync: { status: string; at: string } | null
 }
 
-export type SendProblem = 'offline' | 'too_short' | 'too_long' | 'failed'
+type DraftStorage = typeof safeStorage
+
+export const FEEDBACK_DRAFT_KEY = 'vrull.feedback.draft'
+
+export interface FeedbackDraft {
+  kind: FeedbackKind
+  body: string
+}
+
+export function readDraft(storage: DraftStorage = safeStorage): FeedbackDraft {
+  try {
+    const raw = JSON.parse(storage.getItem(FEEDBACK_DRAFT_KEY) ?? 'null') as Partial<FeedbackDraft> | null
+    return { kind: raw?.kind === 'problem' ? 'problem' : 'idea', body: typeof raw?.body === 'string' ? raw.body.slice(0, FEEDBACK_MAX) : '' }
+  } catch {
+    return { kind: 'idea', body: '' }
+  }
+}
+
+export function saveDraft(draft: FeedbackDraft, storage: DraftStorage = safeStorage) {
+  try {
+    if (draft.body === '') storage.removeItem(FEEDBACK_DRAFT_KEY)
+    else storage.setItem(FEEDBACK_DRAFT_KEY, JSON.stringify(draft))
+  } catch {
+    // Pa vend në telefon: teksti mbetet te fleta sa është e hapur.
+  }
+}
+
+/** Pas dërgimit: hiqet vetëm teksti që shkoi, jo një tjetër i shkruar ndërkohë. */
+export function clearSentDraft(body: string, storage: DraftStorage = safeStorage) {
+  if (readDraft(storage).body === body) storage.removeItem(FEEDBACK_DRAFT_KEY)
+}
+
+export type SendProblem = 'offline' | 'unreachable' | 'signed_out' | 'too_short' | 'too_long' | 'failed'
 export type SendResult = { ok: true } | { ok: false; problem: SendProblem }
 
 /** Teksti i pastruar: pa hapësira anash (si kontrolli i serverit, `btrim`). */
@@ -42,8 +76,9 @@ export async function sendFeedback(remote: FeedbackRemote, input: { kind: Feedba
       diagnostics: { sync: env.lastSync ? { status: env.lastSync.status, at: env.lastSync.at } : null },
     })
     return { ok: true }
-  } catch {
-    return { ok: false, problem: 'failed' }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : ''
+    return { ok: false, problem: reason === 'unreachable' || reason === 'signed_out' ? reason : 'failed' }
   }
 }
 

@@ -1930,7 +1930,7 @@ try {
     check('rifreskimi te /cilesimet mban faqen', true)
     await waitFor(() => hasButton(page, 'Dil'), 'butoni "Dil"')
     check('"Dil" te fundi i Cilësimeve', await page.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Dil'); b.scrollIntoView(); return b.getBoundingClientRect().bottom <= innerHeight })()`))
-    await page.evaluate(`[...document.querySelectorAll('a')].find((a) => (a.getAttribute('aria-label') ?? '').startsWith('Tema')).click()`)
+    await page.evaluate(`[...document.querySelectorAll('a')].find((a) => (a.getAttribute('aria-label') ?? '').startsWith('Pamja dhe gjuha')).click()`)
     await waitFor(() => page.evaluate(`!!document.querySelector('input[type="radio"][value="light"]')`), 'Pamja')
     await page.evaluate(`document.querySelector('input[type="radio"][value="light"]').click()`)
     await waitFor(async () => (await page.evaluate(`localStorage.getItem('th-theme')`)) === 'light', 'ruajtja e temës')

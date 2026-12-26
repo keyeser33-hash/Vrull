@@ -31,7 +31,7 @@ export function AppearancePage() {
 
   return (
     <div className="flex flex-col gap-[18px]">
-      <BackHeader title={t('settings.appearance')} back={t('settings.backToSettings')} fallback="/cilesimet" />
+      <BackHeader title={t('settings.appearanceRow')} back={t('settings.backToSettings')} fallback="/cilesimet" />
 
       <section aria-labelledby={themeTitle} className="flex flex-col gap-2.5">
         <h2 id={themeTitle} className="type-label text-muted-foreground">

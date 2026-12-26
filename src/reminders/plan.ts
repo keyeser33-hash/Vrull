@@ -273,8 +273,11 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     }
     if (training && !done.has(date) && !late) pending += 1
     if (input.toggles.training && training && !late && !closed.has(date)) {
-      const title = !labelUsed && workoutLabel ? t('reminders.notify.workout', { label: workoutLabel }) : t('reminders.notify.workoutToday')
-      labelUsed = true
+      // Emri shkon te njoftimi i parë që tregohet vërtet (V225k): jo te ai që ka kaluar dhe jo te një ditë e bërë.
+      const morning = at(day, addMinutes(input.wakeTime, 30))
+      const named: boolean = !labelUsed && !done.has(date) && afterQuiet(morning) > input.from
+      const title = named && workoutLabel ? t('reminders.notify.workout', { label: workoutLabel }) : t('reminders.notify.workoutToday')
+      labelUsed ||= named
       // Ora e stërvitjes me formatin e gjuhës (24 orë në të dyja).
       const trainingAt = fmt.time(at(day, trainingTime))
       const workoutAt = t('reminders.notify.workoutAt', { time: trainingAt })
@@ -282,7 +285,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       // Prekja e tij hap story-n e parë pa përgjigje të gjendjes së ditës (V57, `reminderRoute`), jo vetëm Sot.
       const asks = !!input.checkedIn && !input.checkedIn.includes(date)
       const body = asks ? `${workoutAt}. ${t('checkin.reminder')}` : workoutAt
-      dayItems.push({ at: at(day, addMinutes(input.wakeTime, 30)), title, body, kind: 'training', ...(asks ? { key: `checkin|${date}|` } : {}) })
+      dayItems.push({ at: morning, title, body, kind: 'training', ...(asks ? { key: `checkin|${date}|` } : {}) })
       // I dyti, pak para orës së ditës (V80): vetëm kur dita s'ka ende seancë. Ora "vetëm sot" (V76) e lëviz bashkë me vete.
       const lead = smart?.lead ?? 0
       if (lead > 0 && !done.has(date)) {

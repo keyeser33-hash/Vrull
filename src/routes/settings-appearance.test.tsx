@@ -103,14 +103,14 @@ describe('Pamja', () => {
     expect(screen.getByRole('button', { name: 'Shqip', pressed: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('lang', 'en-GB')
     await user.click(screen.getByRole('button', { name: 'English' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Appearance and language' })).toBeInTheDocument()
     expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Speed lines' })).toBeInTheDocument()
     expect(screen.getByText('Exercise names stay in English.')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en-GB')
     expect((await data.store.all('user_settings'))[0].language).toBe('en')
     await user.click(screen.getByRole('button', { name: 'Shqip' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pamja' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pamja dhe gjuha' })).toBeInTheDocument()
   })
 
   it('"Pamja ndjek gjendjen": çelës i ndezur si parazgjedhje, shpjegimi dhe mostra me dy butona që s\'preken; fikja ruhet vetëm në telefon', async () => {
