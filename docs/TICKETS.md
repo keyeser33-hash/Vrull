@@ -365,6 +365,8 @@ Dega `claude/project-thread-hgmf1d`, si PR, version 0.61.0 (SPEC §0.3ad), pa SQ
 
 Për më vonë: "Pesha sot" te Cilësimet nuk pyet për një numër të gabuar dhe ruan edhe vlerën e paprekur (vala 0.62); "1 scoop whey" lexohet ende vetëm nga AI-ja.
 
+**Lëshimi 0.61.0 (26.12.2026, 03:41 UTC):** nisja 51885352395 nga `main` 950ed0a (PR #48), pas "Po, nxirre" të përdoruesit. Herën e parë prova e Android-it ra te "muzika" dhe "instalimi" vetëm sepse adb e humbi emulatorin tri herë; e njëjta nisje, e përsëritur një herë, kaloi. Release-i `v0.61.0` ka APK-në e telefonit dhe të orës; "Publiko përditësimin brenda app-it" del i kuq sa Supabase është i ndalur.
+
 ## Vala 21 · Shtrirja, fotoja me hijen dhe shkurtoret (V191–V194)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQL dhe pa varësi të reja. Zonat `stretch` dhe `photoCamera` te `src/i18n/areas/`; ekrani i ndezur: `lib/keep-awake.ts` dhe `KeepAwakePlugin.java`.
