@@ -29,7 +29,7 @@ describe('pamja e widget-it nga baza', () => {
     const { store } = await setup()
     const snapshot = await widgetSnapshot(store, currentI18n())
     const plan = (await trainingSnapshot(store))!.plan
-    const day = programDayName(currentI18n().t, plan.dayName)
+    const day = programDayName(currentI18n().t, plan.dayName, null)
     expect(snapshot.frames.map((frame) => [frame.from, frame.until])).toEqual([
       [at(20, 10).getTime(), at(21, 0).getTime()],
       [at(21, 0).getTime(), at(21, 4).getTime()],
@@ -55,7 +55,7 @@ describe('pamja e widget-it nga baza', () => {
     await finishWorkout(store, sessionId)
     await store.put('diary_entries', { date: '2026-12-20', meal: 'lunch', food_id: null, grams: 100, kcal: 500, protein_g: 60, carbs_g: 30, fat_g: 10, logged_at: at(20, 13).toISOString() })
     setClock(at(20, 20))
-    const next = programDayName(currentI18n().t, (await trainingSnapshot(store))!.plan.dayName)
+    const next = programDayName(currentI18n().t, (await trainingSnapshot(store))!.plan.dayName, null)
     const { frames } = await widgetSnapshot(store, currentI18n())
     expect(frames[0]).toMatchObject({ title: 'U krye për sot', action: 'open', actionLabel: 'Hap' })
     expect(frames[1]).toMatchObject({ title: `${next} · 17:15`, action: 'start' })

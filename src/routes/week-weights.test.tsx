@@ -87,8 +87,8 @@ describe('Peshat e javës', () => {
     const bench = within(day).getByRole('listitem', { name: 'Bench Press: nga 60 në 62,5 kg' })
     expect(bench).toHaveTextContent('60→62,5kg+2,5 kg')
     expect(bench).toHaveTextContent('86,0 ÷ 1,367 = 62,9 → 62,5 · 1RM më 1 nëntor')
-    expect(day).toHaveTextContent('Pa sugjerim: ende pa sete. Te seanca: zgjidh peshën ku mbyll 9–11.')
-    expect(day).toHaveTextContent('Pa sugjerim: ende pa sete. Te seanca: zgjidh peshën ku mbyll 15–20.')
+    expect(day).toHaveTextContent('Pa sugjerim: ende pa sete. Te seanca nis me një peshë ku mbyll 9–11.')
+    expect(day).toHaveTextContent('Pa sugjerim: ende pa sete. Te seanca nis me një peshë ku mbyll 15–20.')
 
     // Ditët e tjera mbyllur, me numrin e peshave.
     expect(screen.getByRole('button', { name: 'Stërvitja 2, Shpinë, biceps, bark: 9 pesha' })).toHaveAttribute('aria-expanded', 'false')
@@ -123,6 +123,11 @@ describe('Peshat e javës', () => {
     expect(screen.getByRole('button', { name: 'Ndrysho peshën e Bench Press' })).toBeInTheDocument()
     act(() => language.set('en'))
     expect(screen.getByText('Accepted for Week 2: its sessions start with these weights.')).toBeInTheDocument()
+  })
+
+  it('rripi i butonit i thotë njoftimit sa vend zë (V222d)', async () => {
+    await renderWeights()
+    expect(document.documentElement.style.getPropertyValue('--page-foot')).not.toBe('')
   })
 
   it('anglisht', async () => {

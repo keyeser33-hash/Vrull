@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { type Draft, NO_FOOD_IN_PHOTO, type ParseRequest } from '../../supabase/functions/log-parse/shared'
@@ -8,6 +8,9 @@ import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
 import { shiftDate } from '@/lib/calendar'
 import { boxText } from '@/lib/box-text'
+import { installDoubleTapGuard } from '@/lib/double-tap'
+import { tap } from '@/test/tap'
+import { onTestFinished } from 'vitest'
 
 // Kutia e AI-së (V40, V2-E2-13; bordet V22-Kutia-*): dërgimi, pyetja, përmbledhja, regjistrimi dhe pa internet.
 const data = vi.hoisted(() => ({
@@ -15,9 +18,11 @@ const data = vi.hoisted(() => ({
   requests: [] as ParseRequest[],
   reply: null as null | ((request: ParseRequest) => BoxResult),
   catalog: [] as CatalogFood[],
+  /** Pjesa e Listës që nuk është te të zakonshmet. */
+  rest: [] as CatalogFood[],
 }))
 // Leximi në telefon (V177) sheh vetëm ushqimet që i jep prova; bosh, mesazhi shkon te AI-ja.
-vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog }))
+vi.mock('@/catalog/use-catalog', () => ({ commonFoods: async () => data.catalog, fullIndex: async () => (await import('@/catalog/search')).buildIndex([...data.catalog, ...data.rest]) }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
@@ -144,20 +149,21 @@ describe('Kutia e AI-së', () => {
     data.requests = []
     data.catalog = []
     boxText.set('')
-    // Çdo provë nis pa regjistrimet e tjetrës (MESIMET, "Provat"): edhe setet dhe seancat.
-    for (const table of ['diary_entries', 'supplement_logs', 'water_logs', 'set_logs', 'workout_sessions'] as const) for (const row of await data.store.all(table)) await data.store.remove(table, row.id)
+    // Çdo provë nis pa regjistrimet e tjetrës (MESIMET, "Provat"): edhe setet, seancat dhe ushqimet (kutia i njeh të gjitha, V206).
+    for (const table of ['diary_entries', 'foods', 'supplement_logs', 'water_logs', 'set_logs', 'workout_sessions'] as const) for (const row of await data.store.all(table)) await data.store.remove(table, row.id)
   })
   afterEach(() => {
     language.set('sq')
     vi.restoreAllMocks()
   })
 
-  async function renderPage(state?: { photo?: NonNullable<ParseRequest['image']>; text: string; date?: string; target?: { date: string; meal: string } }) {
+  async function renderPage(state?: { photo?: NonNullable<ParseRequest['image']>; text: string; send?: boolean; from?: string; date?: string; target?: { date: string; meal: string } }) {
     const { AiBoxPage } = await import('./ai-box')
     const router = createMemoryRouter(
       [
         { path: '/', element: <p>Sot</p> },
         { path: '/kutia', element: <AiBoxPage /> },
+        { path: '/ushqimi/shto/:meal', element: <p>Kërkimi</p> },
       ],
       { initialEntries: ['/', state ? { pathname: '/kutia', state } : '/kutia'], initialIndex: 1 },
     )
@@ -165,6 +171,20 @@ describe('Kutia e AI-së', () => {
     await screen.findByRole('heading', { level: 1 })
     return router
   }
+
+  it('dy prekje te masa e pyetjes nuk i përgjigjen edhe pyetjes tjetër me të njëjtat masa', async () => {
+    const user = userEvent.setup()
+    data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [panetone(null), { ...panetone(null), said: 'kulaç', name: 'Kulaç' }] } })
+    await renderPage()
+    await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), 'panetone dhe kulaç')
+    await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+    expect(await screen.findByRole('heading', { name: 'Sa panetone hëngre?' })).toBeInTheDocument()
+    onTestFinished(installDoubleTapGuard())
+    const option = () => screen.getByRole('button', { name: /^1 fetë · 80\sg$/ })
+    await tap(option(), 1000)
+    await tap(option(), 1120)
+    expect(screen.getByRole('heading', { name: 'Sa kulaç hëngre?' })).toBeInTheDocument()
+  })
 
   it('mesazhi shembull: pyetja për panetonen, përmbledhja dhe regjistrimi me një prekje', async () => {
     const user = userEvent.setup()
@@ -209,6 +229,114 @@ describe('Kutia e AI-së', () => {
     await waitFor(() => expect(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre')).toHaveValue('dy vezë dhe një mollë'))
     expect(boxText.get()).toBe('dy vezë dhe një mollë')
     expect(data.requests).toHaveLength(0)
+  })
+
+  it('teksti me `send` lexohet menjëherë dhe një herë (V206)', async () => {
+    data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, foods: [panetone(80)] } })
+    const router = await renderPage({ text: 'panetone 80 g', send: true })
+    expect(await screen.findByRole('heading', { name: 'Kontrollo dhe regjistro' })).toBeInTheDocument()
+    expect(data.requests).toHaveLength(1)
+    // `state` u fshi: kthimi te kutia nuk e dërgon përsëri.
+    expect(router.state.location.state).toBeNull()
+  })
+
+  it('pa serverin shembujt lexohen në telefon dhe gabimi i ushqimit jep kërkimin (V206)', async () => {
+    const user = userEvent.setup()
+    const { serverDown } = await import('@/data/server-state')
+    serverDown.set(true)
+    try {
+      data.reply = () => ({ ok: false, error: 'offline' })
+      const router = await renderPage()
+      const examples = screen.getByRole('list', { name: 'Shembuj, prekja i mbush fushën' })
+      expect(examples).not.toHaveTextContent('Bench')
+      expect(examples).not.toHaveTextContent('më mbetet')
+      expect(within(examples).getAllByRole('button')).toHaveLength(4)
+      await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), '2 zgjurla')
+      await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Shkruaj ushqimin me sasinë')
+      await user.click(screen.getByRole('button', { name: 'Kërko te ushqimet' }))
+      await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('zgjurla')
+    } finally {
+      serverDown.set(false)
+    }
+  })
+
+  it('"Kërko te ushqimet" merr të parin emër që gjen diçka: i ploti, ana e parë, fjala e parë (V206)', async () => {
+    const user = userEvent.setup()
+    const { serverDown } = await import('@/data/server-state')
+    const { createCustomFood } = await import('@/data/foods')
+    await createCustomFood(data.store, { name: 'Peshk i freskët', kcal: 120, proteinG: 20, carbsG: 0, fatG: 4 })
+    serverDown.set(true)
+    try {
+      data.reply = () => ({ ok: false, error: 'offline' })
+      for (const [said, query] of [['2 peshk zgjurla', 'peshk'], ['2 zgjurla me mish', 'zgjurla me mish']]) {
+        boxText.set('')
+        const router = await renderPage()
+        await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), said)
+        await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+        await user.click(await screen.findByRole('button', { name: 'Kërko te ushqimet' }))
+        await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+        expect(new URLSearchParams(router.state.location.search).get('q')).toBe(query)
+        cleanup()
+      }
+    } finally {
+      serverDown.set(false)
+    }
+  })
+
+  it('"Search foods" e kërkon emrin te e gjithë Lista, jo vetëm te të zakonshmet (V206)', async () => {
+    const user = userEvent.setup()
+    const { serverDown } = await import('@/data/server-state')
+    language.set('en')
+    serverDown.set(true)
+    data.rest = [{ id: 'duck', nameEn: 'Duck breast raw', nameSq: null, group: 'Poultry', source: 'usda', kcal: 123, proteinG: 20, carbsG: 0, fatG: 4, portions: [], commonRank: null } as unknown as CatalogFood]
+    try {
+      data.reply = () => ({ ok: false, error: 'offline' })
+      const router = await renderPage()
+      await user.type(await screen.findByLabelText('Type or say what you did'), '150 g duck breast')
+      await user.click(screen.getByRole('button', { name: 'Send' }))
+      await user.click(await screen.findByRole('button', { name: 'Search foods' }))
+      await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ushqimi\/shto\//))
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('duck breast')
+    } finally {
+      data.rest = []
+      serverDown.set(false)
+    }
+  })
+
+  it('serveri poshtë, një set: gabimi thotë se pret serverin, edhe anglisht', async () => {
+    const user = userEvent.setup()
+    language.set('en')
+    data.reply = () => ({ ok: false, error: 'offline' })
+    await renderPage()
+    await user.type(await screen.findByLabelText('Type or say what you did'), 'Bench 60 kg x 10')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sets and questions wait for the server')
+    expect(screen.queryByRole('button', { name: 'Search foods' })).toBeNull()
+  })
+
+  it('pas regjistrimit faqja merr njoftimin me "Zhbëj" (V201)', async () => {
+    const user = userEvent.setup()
+    data.reply = () => ({ ok: true, costEur: 0.001, month: MONTH, draft: { ...empty, water: [{ ml: 500, time: null, day: 0 }] } })
+    const router = await renderPage({ text: 'ujë 500 ml', send: true, from: '/' })
+    await user.click(await screen.findByRole('button', { name: 'Regjistro të gjitha' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.state).toMatchObject({ boxed: { rows: 1, written: { water_logs: [expect.any(String)] } } }))
+  })
+
+  it('te Sot kutia tregon njoftimin me "Zhbëj", edhe anglisht (V201)', async () => {
+    const user = userEvent.setup()
+    language.set('en')
+    const water = await data.store.put('water_logs', { date: '2026-11-10', ml: 500, logged_at: '2026-11-10T10:00:00.000Z' })
+    const written = { diary_entries: [], water_logs: [water.id], supplement_logs: [], set_logs: [], workout_sessions: [], program_state: [], setsKept: false }
+    const { AiBoxDock } = await import('./ai-box-dock')
+    const router = createMemoryRouter([{ path: '/', element: <AiBoxDock /> }], { initialEntries: [{ pathname: '/', state: { boxed: { written, rows: 1, kcal: 0 } } }] })
+    render(<RouterProvider router={router} />)
+    const toast = await screen.findByText('1 row logged')
+    await user.click(within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Undo' }))
+    await waitFor(async () => expect(await data.store.all('water_logs')).toEqual([]))
+    expect(router.state.location.state).toBeNull()
   })
 
   it('përgjigja e lirë dërgohet me bisedën dhe plotëson rreshtin', async () => {
@@ -274,6 +402,18 @@ describe('Kutia e AI-së', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Kreatinë' })).getByRole('button', { name: 'Hiqe nga lista' }))
     expect(screen.getByText(/Nuk gjeta asgjë për të regjistruar/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Regjistro të gjitha' })).toBeDisabled()
+  })
+
+  it('"mbrapa" mbyll vetëm fletën e rreshtit: përmbledhja nuk humbet', async () => {
+    const user = userEvent.setup()
+    data.reply = () => ({ ok: true, costEur: 0.0002, month: MONTH, draft: { ...empty, foods: [panetone(80)] } })
+    const router = await renderPage()
+    await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), 'një fetë panetone')
+    await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+    await user.click(await screen.findByRole('button', { name: 'Ndrysho Panetone' }))
+    await act(() => router.navigate(-1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ndrysho Panetone' })).toBeInTheDocument()
   })
 
   it('setet te stërvitja e radhës: tabela, pyetja për ushtrimin shtesë dhe regjistrimi', async () => {
@@ -612,7 +752,8 @@ describe('Kutia e AI-së', () => {
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
       await renderPage()
       await write('Sa proteinë më mbetet sot?')
-      expect(await screen.findByRole('alert')).toHaveTextContent('Këtë nuk e lexoj dot pa internet.')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Setet dhe pyetjet presin rrjetin. Teksti mbetet këtu.')
+      expect(screen.queryByRole('button', { name: 'Kërko te ushqimet' })).toBeNull()
       expect(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre')).toHaveValue('Sa proteinë më mbetet sot?')
       expect(boxText.get()).toBe('Sa proteinë më mbetet sot?')
       expect(data.requests).toHaveLength(0)

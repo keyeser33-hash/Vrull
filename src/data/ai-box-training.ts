@@ -1,4 +1,6 @@
+import { templateOf } from './program-template'
 import type { ContextWorkout, DraftExercise } from '../../supabase/functions/log-parse/shared'
+import { liveSessions } from './session-days'
 import type { LocalStore } from './store'
 import { activeProgram, exerciseFromLibrary, finishWorkout, saveSet, sessionForNext, trainingHistory } from './training'
 import type { I18n } from '@/i18n'
@@ -51,7 +53,7 @@ export async function workoutContext(store: LocalStore, today: string, { t }: I1
   if (!loaded) return { workouts, refs }
   const { row, engine, pointer, exercises } = loaded
   const from = daysBefore(today, DAYS_BACK)
-  const sessions = (await store.where('workout_sessions', 'program_id', row.id))
+  const sessions = (await liveSessions(store, await store.where('workout_sessions', 'program_id', row.id)))
     .filter((session) => (session.status === 'completed' || session.status === 'in_progress') && String(session.date) >= from && String(session.date) <= today)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
   const add = (sessionId: string | null, date: string | null, status: ContextWorkout['status'], at: Pointer) => {
@@ -62,7 +64,7 @@ export async function workoutContext(store: LocalStore, today: string, { t }: I1
       return
     }
     const ref = `w${workouts.length + 1}`
-    const label = `${t('history.workout', { n: plan.dayNumber })} · ${programDayName(t, plan.dayName)}`
+    const label = `${t('history.workout', { n: plan.dayNumber })} · ${programDayName(t, plan.dayName, templateOf(row))}`
     const slots = plan.slots.map((slot) => ({
       slotId: slot.slotId,
       exerciseId: slot.exerciseId,

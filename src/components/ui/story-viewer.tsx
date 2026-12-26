@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef } from 'react'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { keepTabInside } from '@/lib/focus-trap'
 import { Button } from './button'
 import { Icon } from './icons'
 
@@ -22,7 +23,6 @@ export interface StoryPage {
 
 const SWIPE_PX = 48
 const INTERACTIVE = 'button, a, input, select, textarea, [role="button"], [role="slider"]'
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function StoryViewer({
   title,
@@ -70,17 +70,7 @@ export function StoryViewer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Tab') {
-      const items = [...(root.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
-      if (items.length === 0) return event.preventDefault()
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === root.current)) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
+      if (root.current) keepTabInside(event, root.current)
       return
     }
     if ((event.target as HTMLElement).closest('input, select, textarea')) return
@@ -153,6 +143,10 @@ export function StoryViewer({
         </header>
         <div
           key={page.key}
+          // Faqet kalohen me prekje me radhë; prekja mbahet mend, që ajo që e mbyll story-n të mos veprojë poshtë tij.
+          // Te një faqe me zgjedhje të hapur prekja pranë opsionit s'bën asgjë, ndaj as mbahet mend.
+          data-tap={free ? '' : undefined}
+          data-repeat={free ? 'story' : undefined}
           onPointerDown={onDown}
           onPointerUp={onUp}
           onPointerCancel={() => (start.current = null)}

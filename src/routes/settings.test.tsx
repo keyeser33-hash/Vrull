@@ -46,6 +46,13 @@ vi.mock('@/data/app-data', async () => {
 
 const share = vi.hoisted(() => ({ shareExport: vi.fn(async () => true) }))
 vi.mock('@/data/share-export', () => share)
+const notifications = vi.hoisted(() => ({ permission: 'unavailable' }))
+vi.mock('@/lib/reminders-native', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/reminders-native')>()), reminderPermission: async () => notifications.permission }))
+const setVisibility = (value: 'hidden' | 'visible') =>
+  act(() => {
+    Object.defineProperty(document, 'visibilityState', { value, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
 
 const release: Release = {
   version: '0.30.0',
@@ -102,14 +109,13 @@ describe('cilësimet', () => {
     // AI (V2-E1-11): përdorimi i muajit, që hap Cilësimet › AI.
     expect(await screen.findByRole('link', { name: 'Përdorimi këtë muaj, 0,00\u00a0€ nga 10\u00a0€' })).toHaveAttribute('href', '/cilesimet/ai')
     expect(await screen.findByRole('switch', { name: /^A e dije\?/ })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profili', 'Stërvitja ime', 'Lidhjet', 'Pamja', 'Mëso', 'Njoftimet', 'AI', 'Sinkronizimi', 'Llogaria dhe ndihma', 'Versioni'])
-    expect(row(/^Pesha sot/)).toHaveTextContent('80,5 kg')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profili', 'Stërvitja ime', 'Lidhjet', 'Mëso', 'Njoftimet', 'AI', 'Sinkronizimi', 'Llogaria dhe ndihma', 'Versioni'])
+    expect(row(/^Pesha/)).toHaveTextContent('80,5 kg')
     expect(row(/^Ditët e stërvitjes/)).toHaveTextContent('Hën, Mar, Enj, Pre')
     expect(row(/^Oraret/)).toHaveTextContent('18:00 · zgjimi 07:00 · gjumi 23:00')
-    const appearance = group('Pamja')
-    expect(within(appearance).getByRole('link', { name: 'Tema, OLED' })).toHaveAttribute('href', '/cilesimet/pamja')
-    expect(within(appearance).getByRole('link', { name: 'Sfondi, I plotë' })).toHaveAttribute('href', '/cilesimet/pamja')
-    expect(within(appearance).getByRole('link', { name: 'Gjuha, Shqip' })).toHaveAttribute('href', '/cilesimet/pamja')
+    // V225l: tema, sfondi, njësia dhe gjuha janë një rresht me vlerat poshtë.
+    expect(screen.getByRole('link', { name: 'Pamja dhe gjuha, OLED · kg · Shqip' })).toHaveAttribute('href', '/cilesimet/pamja')
+    expect(document.querySelectorAll('a[href="/cilesimet/pamja"]')).toHaveLength(1)
     expect(within(group('Njoftimet')).getByRole('link', { name: /^Rikujtuesit/ })).toHaveTextContent('Stërvitja, vaktet, suplementet, uji, matjet')
     for (const later of ['Admini', 'Ora']) expect(screen.queryByRole('region', { name: later })).toBeNull()
   })
@@ -309,8 +315,8 @@ describe('cilësimet', () => {
     const { readProfile } = await import('@/data/profile')
     const user = userEvent.setup()
     await renderSettings()
-    await user.click(row(/^Pesha sot/))
-    const sheet = screen.getByRole('dialog', { name: 'Pesha sot' })
+    await user.click(row(/^Pesha/))
+    const sheet = screen.getByRole('dialog', { name: 'Pesha' })
     const input = within(sheet).getByLabelText('Pesha')
     await user.clear(input)
     await user.type(input, '3{enter}')
@@ -320,6 +326,63 @@ describe('cilësimet', () => {
     await user.type(input, '79,8{enter}')
     await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
     await vi.waitFor(async () => expect((await readProfile(data.store)).weightKg).toBe(79.8))
+  })
+
+  it('pesha (V209): matja e vjetër ka datën, fleta nis bosh dhe "Ruaj" pa prekje nuk ruan; larg të fundit pyet', async () => {
+    const { localDate } = await import('@/data/profile')
+    const user = userEvent.setup()
+    const today = localDate(data.store.now())
+    const rows = await data.store.all('body_measurements')
+    for (const measurement of rows) await data.store.remove('body_measurements', measurement.id)
+    await data.store.put('body_measurements', { date: '2026-01-22', weight_kg: 89.4 })
+    const todayRows = async () => (await data.store.where('body_measurements', 'date', today)).map((measurement) => measurement.weight_kg)
+    await renderSettings()
+    await waitFor(() => expect(row(/^Pesha/)).toHaveTextContent('Pesha22 janar89,4 kg'))
+    await user.click(row(/^Pesha/))
+    let sheet = screen.getByRole('dialog', { name: 'Pesha' })
+    const input = within(sheet).getByLabelText('Pesha')
+    expect(input).toHaveValue('')
+    expect(input).toHaveAttribute('placeholder', '89,4')
+    await user.click(input)
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+    // Fleta nuk mbyllet pa fjalë: e thotë dhe ofron "Njësoj".
+    expect(within(sheet).getByRole('alert')).toHaveTextContent(/Sot s’është ruajtur ende asgjë/)
+    expect(await todayRows()).toEqual([])
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(row(/^Pesha/))
+    sheet = screen.getByRole('dialog', { name: 'Pesha' })
+    await user.type(within(sheet).getByLabelText('Pesha'), '48,9{enter}')
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(/48,9 kg, 40,5 kg më pak se më 22 janar\./)
+    // Prekja e dytë e një prekjeje të dyfishtë nuk e konfirmon.
+    await user.click(within(sheet).getByRole('button', { name: 'Po, ruaje' }))
+    expect(await todayRows()).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 550))
+    await user.click(within(sheet).getByRole('button', { name: 'Po, ruaje' }))
+    await waitFor(async () => expect(await todayRows()).toEqual([48.9]))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await data.store.put('body_measurements', { date: today, weight_kg: 80.5, id: (await data.store.where('body_measurements', 'date', today))[0].id })
+  })
+
+  it('oraret (V209): me orë sipas ditës rreshti e thotë, fleta s\'ka orën e stërvitjes por lidhjen, dhe ato mbeten', async () => {
+    const user = userEvent.setup()
+    const [settings] = await data.store.all('user_settings')
+    const times = { 1: '18:00', 2: '18:00', 4: '18:00', 5: '10:00' }
+    const before = settings.training_times
+    await data.store.put('user_settings', { id: settings.id, training_days: [1, 2, 4, 5], training_times: times })
+    await renderSettings()
+    await waitFor(() => expect(row(/^Oraret/)).toHaveTextContent('sipas ditës · zgjimi'))
+    await user.click(row(/^Oraret/))
+    const sheet = screen.getByRole('dialog', { name: 'Oraret' })
+    expect(within(sheet).queryByLabelText('Ora e stërvitjes')).not.toBeInTheDocument()
+    expect(within(sheet).getByRole('link', { name: /^Ora e stërvitjes/ })).toHaveAttribute('href', '/ushqimi/oraret')
+    await user.click(within(sheet).getByRole('button', { name: 'Zgjimi 15 minuta më herët' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect((await data.store.all('user_settings'))[0].training_times).toEqual(times)
+    await data.store.put('user_settings', { id: settings.id, training_times: before })
   })
 
   it('ditët: pa asnjë ditë nuk ruhet; me një ditë më shumë ruhet', async () => {
@@ -336,7 +399,7 @@ describe('cilësimet', () => {
     await vi.waitFor(async () => expect((await readProfile(data.store)).trainingDays).toEqual([1, 2, 4, 5, 6]))
   })
 
-  it('sinkronizimi: gjendja me fjalë dhe "Sinkronizo tani"; eksporti, i dështuar thuhet me fjalë', async () => {
+  it('sinkronizimi: gjendja me fjalë dhe "Sinkronizo tani"; eksporti është te Llogaria, këtu vetëm lidhja', async () => {
     const user = userEvent.setup()
     data.sync = { syncing: false, last: { status: 'ok', at: new Date(Date.now() - 2 * 60_000).toISOString(), pushed: 0, pulled: 0, rejected: 0 } }
     await renderSettings()
@@ -344,11 +407,23 @@ describe('cilësimet', () => {
     expect(within(sync).getByRole('status')).toHaveTextContent('I sinkronizuarpara 2 min')
     await user.click(within(sync).getByRole('button', { name: 'Sinkronizo tani' }))
     expect(data.syncNow).toHaveBeenCalled()
-    await user.click(within(sync).getByRole('button', { name: 'Eksporto të dhënat' }))
-    expect(share.shareExport).toHaveBeenCalledOnce()
-    share.shareExport.mockRejectedValueOnce(new Error('disk'))
-    await user.click(await within(sync).findByRole('button', { name: 'Eksporto të dhënat' }))
-    expect(await within(sync).findByRole('alert')).toHaveTextContent('Eksporti nuk u krye. Provo përsëri.')
+    expect(screen.queryByRole('button', { name: 'Eksporto të dhënat' })).toBeNull()
+    expect(within(sync).getByRole('link', { name: /^Eksporti dhe rikthimi/ })).toHaveAttribute('href', '/cilesimet/llogaria')
+  })
+
+  it('njoftimet e ndaluara thuhen te rreshti i rikujtuesve, edhe në anglisht; leja e kthyer lexohet sërish (V225j)', async () => {
+    notifications.permission = 'denied'
+    await renderSettings()
+    const reminders = () => within(group('Njoftimet')).getByRole('link', { name: /^Rikujtuesit/ })
+    expect(reminders()).toHaveTextContent('Njoftimet janë të ndaluara te telefoni')
+    act(() => language.set('en'))
+    expect(screen.getByRole('link', { name: /^Reminders/ })).toHaveTextContent('Notifications are blocked on the phone')
+    act(() => language.set('sq'))
+    notifications.permission = 'granted'
+    setVisibility('hidden')
+    setVisibility('visible')
+    await waitFor(() => expect(reminders()).toHaveTextContent('Stërvitja, vaktet, suplementet, uji, matjet'))
+    notifications.permission = 'unavailable'
   })
 
   it('burimet dhe licencat: modeli 3D, ushtrimet, ushqimet dhe shkronjat me atribuimin e tyre', async () => {
@@ -439,13 +514,12 @@ describe('cilësimet', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Use this month, €0.00 of €10' })).toBeInTheDocument()
     expect(await screen.findByRole('switch', { name: /^Did you know\?/ })).toBeChecked()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profile', 'My training', 'Connections', 'Appearance', 'Learn', 'Notifications', 'AI', 'Sync', 'Account and help', 'Version'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Profile', 'My training', 'Connections', 'Learn', 'Notifications', 'AI', 'Sync', 'Account and help', 'Version'])
     // Provat e mësipërme kanë ndryshuar peshën, ditët dhe oraret: formatet britanike kontrollohen këtu.
-    expect(row(/^Weight today/)).toHaveTextContent(/^Weight today\d+\.\d\skg$/)
+    expect(row(/^Weight/)).toHaveTextContent(/^Weight\d+\.\d\skg$/)
     expect(row(/^Training days/)).toHaveTextContent(/^Training daysMon, Tue, Thu, Fri/)
     expect(row(/^Times/)).toHaveTextContent(/\d\d:\d\d · wake \d\d:\d\d · sleep \d\d:\d\d/)
-    expect(screen.getByRole('link', { name: 'Theme, OLED' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Background, Solid' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Appearance and language, OLED · kg · English' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Reminders/ })).toHaveTextContent('Workouts, meals, supplements, water, measurements')
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })

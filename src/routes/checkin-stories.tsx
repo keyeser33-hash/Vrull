@@ -517,7 +517,7 @@ function Ready({
               <span>{t('lighter.title')}</span>
               {cost ? <span className="font-sans text-[13px] leading-[1.2] font-semibold tracking-normal normal-case tabular-nums">{cost}</span> : null}
             </Button>
-            <Button variant="secondary" ground="page" size="lg" className="w-full" disabled={busy} onClick={() => void act(() => postponeWorkout(store, date))}>
+            <Button variant="secondary" ground="page" size="lg" className="w-full" disabled={busy} onClick={() => void act(() => postponeWorkout(store))}>
               {t('lighter.postpone')}
             </Button>
             <Button variant="ghost" className="self-center font-sans text-[15px] font-semibold tracking-normal normal-case underline underline-offset-[3px]" disabled={busy} onClick={() => void act(() => keepUsual(store, date))}>
@@ -528,7 +528,7 @@ function Ready({
       </div>
       {plan ? (
         <p className="m-0 shrink-0 px-4 pb-7 text-center text-[13px] text-muted-foreground">
-          {t('sot.q.workout', { name: capitalize(programDayName(t, plan.dayName), lang), count: view.workout?.exercises ?? 0 })}
+          {t('sot.q.workout', { name: capitalize(programDayName(t, plan.dayName, view.snapshot?.template ?? null), lang), count: view.workout?.exercises ?? 0 })}
         </p>
       ) : (
         <div className="h-7 shrink-0" />

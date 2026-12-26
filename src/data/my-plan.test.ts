@@ -37,20 +37,23 @@ describe('Plani im', () => {
     expect(Math.abs(kcal - day.targets!.kcal) / day.targets!.kcal).toBeLessThanOrEqual(0.05)
   })
 
-  it('ndryshimi i drekës ruan edhe vaktet e tjera; "Kthe planin e Jimit" e rikthen', async () => {
+  it('ndryshimi i drekës ruan vetëm drekën: vaktet e tjera ndjekin objektivat (V202)', async () => {
     const store = await setup()
-    const day = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))
-    const current = day.meals.map((meal) => ({ meal: meal.meal, items: meal.template.map((line) => line.item) }))
     const chicken = userFoodItem({ id: 'f-chicken', name: 'Gjoks pule', sourceId: null, per100: { kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 } }, 64)
-    // Plani i ri shkruhet në një hap: një ekran që lexon ndërkohë nuk gjen vakte "Pa ushqime".
-    const counts: number[] = []
-    const stop = store.subscribe(() => void store.all('meal_templates').then((rows) => counts.push(rows.length)))
-    await saveMyPlanMeal(store, 'rest', current, 'lunch', [chicken])
-    stop()
-    await store.all('meal_templates')
-    expect(counts).toEqual([day.meals.length])
+    const before = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))
+    await saveMyPlanMeal(store, 'rest', 'lunch', [chicken])
     expect((await lunch(store)).template).toMatchObject([{ food: 'food:f-chicken', name: 'Gjoks pule', grams: 60, portion: { count: 60, unit: 'gram' } }])
-    expect((await store.all('meal_templates')).filter((row) => row.day_type === 'rest')).toHaveLength(day.meals.length)
+    expect(await store.all('meal_templates')).toMatchObject([{ day_type: 'rest', meal: 'lunch' }])
+    const others = (day: typeof before) => day.meals.filter((meal) => meal.meal !== 'lunch').map((meal) => meal.template.map((line) => line.item))
+    const after = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))
+    expect(others(after)).toEqual(others(before))
+    expect(after.planCustom).toBe(true)
+
+    // Me objektiva të reja vaktet pa rresht shkallëzohen përsëri; dreka e ruajtur mbetet.
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'lose' }, '2026-12-01')
+    const leaner = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))
+    expect(others(leaner)).not.toEqual(others(before))
+    expect((await lunch(store)).template).toMatchObject([{ grams: 60 }])
     // Dita e stërvitjes nuk preket.
     expect((await nutritionDay(store, '2026-12-07', at('2026-12-07', '09:00'))).meals.find((meal) => meal.meal === 'lunch')?.template[0].food).toBe('tuna')
 
@@ -58,14 +61,25 @@ describe('Plani im', () => {
     expect((await lunch(store)).template[0].food).toBe('tuna')
   })
 
+  it('një vakt i zbrazur mbetet bosh, dhe zhbërja kthen rreshtat siç ishin', async () => {
+    const store = await setup()
+    const undoNew = await saveMyPlanMeal(store, 'rest', 'lunch', [])
+    expect((await lunch(store)).template).toEqual([])
+    const chicken = userFoodItem({ id: 'f-chicken', name: 'Gjoks pule', sourceId: null, per100: { kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 } }, 100)
+    const undoChange = await saveMyPlanMeal(store, 'rest', 'lunch', [chicken])
+    await undoChange()
+    expect((await lunch(store)).template).toEqual([])
+    await undoNew()
+    expect(await store.all('meal_templates')).toEqual([])
+    expect((await lunch(store)).template[0].food).toBe('tuna')
+  })
+
   it('një zëvendësim i PDF-së ruhet, regjistrohet me ushqimin e tij dhe sinkronizohet si artikull', async () => {
     const store = await setup()
-    const day = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))
-    const current = day.meals.map((meal) => ({ meal: meal.meal, items: meal.template.map((line) => line.item) }))
     const tuna = (await lunch(store)).template.find((line) => line.food === 'tuna')!.item
     const [chicken] = pdfFoodOptions(tuna, () => true, false)
     expect(chicken).toMatchObject({ food: 'pdf:chicken_breast', name: 'Gjoks pule', sourceId: 'pdf:chicken_breast' })
-    await saveMyPlanMeal(store, 'rest', current, 'lunch', [chicken])
+    await saveMyPlanMeal(store, 'rest', 'lunch', [chicken])
     expect((await lunch(store)).template).toMatchObject([{ food: 'pdf:chicken_breast', name: 'Gjoks pule', sourceId: 'pdf:chicken_breast' }])
     await logTemplateMeal(store, WEDNESDAY, 'lunch')
     const entries = (await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))).meals.find((meal) => meal.meal === 'lunch')!.entries
@@ -79,9 +93,7 @@ describe('Plani im', () => {
   it('"Regjistro" shkruan artikujt e planit, edhe ushqimin e përdoruesit', async () => {
     const store = await setup()
     const food = await store.put('foods', { source: 'custom', name: 'Gjoks pule', kcal: 165, protein_g: 31, carbs_g: 0, fat_g: 3.6 })
-    const day = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))
-    const current = day.meals.map((meal) => ({ meal: meal.meal, items: meal.template.map((line) => line.item) }))
-    await saveMyPlanMeal(store, 'rest', current, 'lunch', [userFoodItem({ id: food.id, name: 'Gjoks pule', sourceId: null, per100: { kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 } }, 150)])
+    await saveMyPlanMeal(store, 'rest', 'lunch', [userFoodItem({ id: food.id, name: 'Gjoks pule', sourceId: null, per100: { kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 } }, 150)])
     await logTemplateMeal(store, WEDNESDAY, 'lunch')
     const entries = await store.where('diary_entries', 'date', WEDNESDAY)
     expect(entries).toHaveLength(1)

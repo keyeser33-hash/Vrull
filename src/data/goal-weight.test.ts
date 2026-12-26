@@ -11,7 +11,7 @@ const TODAY = '2026-12-22'
 const goalWeight = { kg: 82, startKg: 88, setOn: '2026-12-01' }
 const losing: TargetsInput = { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'lose', goalWeight }
 
-async function setup(input: TargetsInput = losing, weights: [string, number][] = [['2026-12-19', 86.5], ['2026-12-21', 86.1]], startKg = 88) {
+async function setup(input: TargetsInput = losing, weights: [string, number][] = [['2026-12-17', 86.3], ['2026-12-19', 86.5], ['2026-12-21', 86.1]], startKg = 88) {
   const store = createLocalStore(createDatabase(`goal-weight-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date(`${TODAY}T09:00:00`) })
   await completeOnboarding(store, { weightKg: startKg, trainingDays: [1, 2, 4, 5], trainingTime: '21:00', wakeTime: '08:20', sleepTime: '01:00' }, () => new Date('2026-12-01T08:00:00'))
   await saveTargetsProfile(store, input, '2026-12-01')
@@ -21,7 +21,12 @@ async function setup(input: TargetsInput = losing, weights: [string, number][] =
 
 describe('pesha e synuar nga baza', () => {
   it('pesha e tanishme është mesatarja 7-ditore, me numrin e peshimeve', async () => {
-    expect(await weightNow(await setup())).toEqual({ kg: 86.3, date: '2026-12-21', weighIns: 2 })
+    expect(await weightNow(await setup())).toEqual({ kg: 86.3, date: '2026-12-21', weighIns: 3, averaged: true })
+  })
+
+  it('me 2 matje është pesha e fundit, jo mesatare (V221c)', async () => {
+    const two = await setup(losing, [['2026-12-19', 86.5], ['2026-12-21', 86.1]])
+    expect(await weightNow(two)).toEqual({ kg: 86.1, date: '2026-12-21', weighIns: 2, averaged: false })
   })
 
   it('sa mbeten dhe data nga ritmi i objektivave', async () => {

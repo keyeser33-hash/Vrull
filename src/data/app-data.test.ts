@@ -89,3 +89,20 @@ it('trainingSaved (session) ruan përmbledhjen e zemrës te _session_hr dhe past
   expect(await db._session_hr.get('s2')).toBeUndefined()
   watchMock.plugin = null
 })
+
+// V225i (f4): pa internet thirrjet me seancë dështojnë menjëherë, pa pyetur sesionin dhe pa asnjë kërkesë
+// (postgrest-js do ta provonte çdo kërkesë tri herë me pritje).
+it('pa internet thirrjet me seancë dështojnë menjëherë, me "unreachable"', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch')
+  fetchSpy.mockClear()
+  const { friendsRemote, feedbackRemote } = await import('./app-data')
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    await expect(friendsRemote.cards()).rejects.toThrow('unreachable')
+    await expect(friendsRemote.removed()).rejects.toThrow('unreachable')
+    await expect(feedbackRemote.list()).rejects.toThrow('unreachable')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  } finally {
+    online.mockRestore()
+  }
+})

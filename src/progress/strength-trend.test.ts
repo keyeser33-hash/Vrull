@@ -1,5 +1,5 @@
 import type { HistorySet } from '@/program/loads'
-import { countedSessions, exposures, goalOutlook, type SetRange, stall, strengthRate } from './strength-trend'
+import { countedSessions, exposures, goalOutlook, pairedChange, type SetRange, stall, strengthRate } from './strength-trend'
 
 // Ritmi i forcës me të njëjtin interval (V187) dhe ngecja (V188).
 
@@ -219,5 +219,83 @@ describe('countedSessions', () => {
     // Pushimi i parë i historisë, dhe dy stërvitje në të njëjtën ditë çdo javë.
     expect([...countedSessions(dates(['2026-11-02', '2026-11-23', '2026-11-25', '2026-11-27']), new Set()).keys()]).toEqual(['s-0', 's-2', 's-3'])
     expect(countedSessions(dates(['2026-11-02', '2026-11-02', '2026-11-09', '2026-11-09', '2026-11-16', '2026-11-16']), new Set()).size).toBe(6)
+  })
+})
+
+// Numri i madh i Forcës (V218b): vetëm herë me të njëjtin interval dhe RIR, 21–42 ditë larg.
+describe('pairedChange (V218b)', () => {
+  const percent = (list: ReturnType<typeof build>, today: string) => {
+    const pair = pairedChange(list, today)
+    return pair ? Math.round((pair.to.value / pair.from.value - 1) * 100) || 0 : null
+  }
+  /** Dymbëdhjetë javë të shkallës, me ditën që lëviz brenda javës. */
+  const twelve = (shift: (week: number) => number, grow = 0) =>
+    Array.from({ length: 12 }, (_, week): Session => {
+      const [kg, reps] = SAME[week % 4]
+      return { date: day(START, week * 7 + shift(week)), kg: kg * (1 + grow) ** week, reps, range: LADDER[week % 4] }
+    })
+
+  it.each([
+    ['pa lëvizje', () => 0],
+    ['±3 ditë', (week: number) => [0, 3, -3, 1, -2, 2][week % 6]],
+    ['një javë e humbur', (week: number) => (week >= 6 ? 7 : 0)],
+  ])('e njëjta forcë me shkallën e Shortcut to Size jep 0% çdo ditë, %s', (_, shift) => {
+    const list = build(twelve(shift))
+    for (let offset = 0; offset < 95; offset++) {
+      const today = day(START, offset)
+      const found = percent(list.filter((entry) => entry.date <= today), today)
+      if (found !== null) expect([today, found]).toEqual([today, 0])
+    }
+    expect(percent(list, day(START, 80))).toBe(0)
+  })
+
+  it('rritja 1% në javë jep rreth 4%', () => {
+    expect(percent(build(twelve(() => 0, 0.01)), day(START, 77))).toBe(4)
+  })
+
+  it('një program me të njëjtin interval çdo javë: krahasohet hera katër javë më parë', () => {
+    const list = build(Array.from({ length: 8 }, (_, week): Session => ({ date: day(START, week * 7), kg: 60 + week, reps: 10, range: LADDER[1] })))
+    expect(pairedChange(list, day(START, 49))).toEqual({ from: { date: day(START, 21), value: 84 }, to: { date: day(START, 49), value: 89.3 } })
+  })
+
+  it('Java 0 (me RIR) nuk krahasohet me javën 1', () => {
+    const list = build([
+      { date: START, kg: 40, reps: 12, range: { key: '12-15@3-4', min: 12 } },
+      { date: day(START, 28), kg: 60, reps: 12, range: LADDER[0] },
+    ])
+    expect(pairedChange(list, day(START, 28))).toBeNull()
+  })
+
+  it('pa interval, më afër se 21 ose më larg se 42 ditë: asgjë', () => {
+    const at = (gap: number, range: SetRange | null = LADDER[1]) => pairedChange(build([{ date: START, kg: 60, reps: 10, range }, { date: day(START, gap), kg: 70, reps: 10, range }]), day(START, gap))
+    expect(at(28, null)).toBeNull()
+    expect(at(20)).toBeNull()
+    expect(at(21)).not.toBeNull()
+    expect(at(42)).not.toBeNull()
+    expect(at(43)).toBeNull()
+    // Hera e fundit para 28 ditësh ose më shumë nuk është "forca në 28 ditë".
+    expect(pairedChange(build(twelve(() => 0)), day(START, 77 + 28))).toBeNull()
+  })
+
+  it('pas 18 ditësh pushim krahasohet hera e fundit me atë para saj, jo me një periudhë tjetër', () => {
+    const list = build(twelve(() => 0))
+    expect(percent(list, day(START, 77 + 18))).toBe(0)
+  })
+
+  it('program i ndërruar: intervalet e reja nuk krahasohen me të vjetrat, derisa kanë dy herë', () => {
+    const old = [0, 7, 14, 21].map((offset): Session => ({ date: day(START, offset), kg: 100, reps: 5, range: LADDER[3] }))
+    const next = [28, 35, 42].map((offset): Session => ({ date: day(START, offset), kg: 60, reps: 10, range: { key: '8-12@2-2', min: 8 } }))
+    expect(pairedChange(build([...old, ...next]), day(START, 42))).toEqual({ from: { date: day(START, 0), value: 116.7 }, to: { date: day(START, 21), value: 116.7 } })
+    expect(pairedChange(build([...old, ...next]), day(START, 56))).toBeNull()
+  })
+
+  it('dy herë në javë, ditë e rëndë dhe e lehtë: secila krahasohet me të vetën', () => {
+    const list = build(
+      Array.from({ length: 8 }, (_, week): Session[] => [
+        { date: day(START, week * 7), kg: 90, reps: 5, range: LADDER[3] },
+        { date: day(START, week * 7 + 3), kg: 60, reps: 12, range: LADDER[0] },
+      ]).flat(),
+    )
+    for (let offset = 28; offset < 56; offset++) expect(percent(list.filter((entry) => entry.date <= day(START, offset)), day(START, offset))).toBe(0)
   })
 })

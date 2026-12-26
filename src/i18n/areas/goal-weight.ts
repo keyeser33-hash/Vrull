@@ -19,6 +19,7 @@ export const sq = {
   'goalWeight.underweight': 'Për gjatësinë tënde nuk vendoset një peshë më e ulët se e tanishmja.',
   // Fleta.
   'goalWeight.now': 'Tani {weight}, mesatarja e 7 ditëve.',
+  'goalWeight.nowLast': 'Tani {weight}, pesha e fundit.',
   'goalWeight.weightLabel': 'Pesha, {unit}',
   'goalWeight.date': 'Data',
   'goalWeight.dateChoose': 'Zgjidh',
@@ -56,6 +57,7 @@ export const en: TranslationOf<typeof sq> = {
   'goalWeight.underage': 'For weight loss, you can set one from the age of 18.',
   'goalWeight.underweight': 'For your height, a goal below your current weight can’t be set.',
   'goalWeight.now': 'Now {weight}, your 7-day average.',
+  'goalWeight.nowLast': 'Now {weight}, your latest weight.',
   'goalWeight.weightLabel': 'Weight, {unit}',
   'goalWeight.date': 'Date',
   'goalWeight.dateChoose': 'Choose',

@@ -167,6 +167,24 @@ describe('Objektivat', () => {
     expect(await screen.findByLabelText(/^Year of birth/)).toHaveAttribute('placeholder', 'e.g. 1996')
   })
 
+  it('viti i paplotë ose jashtë kufijve tregon gabimin dhe "Ruaj" nuk ruan (V224b); edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    await savedOwner()
+    await renderPage()
+    const field = await screen.findByLabelText(/^Viti i lindjes/)
+    const { readTargetsProfile } = await import('@/data/targets-profile')
+    const before = (await readTargetsProfile(data.store)).birthYear
+    await user.clear(field)
+    await user.type(field, '70')
+    await user.tab()
+    expect(screen.getByRole('alert')).toHaveTextContent(/Shkruaj vitin me katër shifra/)
+    await user.click(screen.getByRole('button', { name: 'Ruaj objektivat' }))
+    expect((await readTargetsProfile(data.store)).birthYear).toBe(before)
+    expect(field).toHaveValue('70')
+    act(() => language.set('en'))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Enter the year with four digits/)
+  })
+
   it('"Plani i Jimit": totalet e PDF-së me burimin, pa kalkulator; "Të miat" rikthen të dhënat', async () => {
     const user = userEvent.setup()
     await savedOwner()
@@ -270,7 +288,7 @@ describe('Objektivat › Pesha e synuar', () => {
     const user = await setup()
     await user.click(await screen.findByRole('button', { name: /^Pesha e synuar.*Vendose$/ }))
     const sheet = await screen.findByRole('dialog', { name: 'Pesha e synuar' })
-    expect(within(sheet).getByText('Tani 88 kg, mesatarja e 7 ditëve.')).toBeInTheDocument()
+    expect(within(sheet).getByText('Tani 88 kg, pesha e fundit.')).toBeInTheDocument()
     const field = within(sheet).getByLabelText('Pesha, kg')
     await user.clear(field)
     expect(within(sheet).getByRole('button', { name: 'Vendos peshën' })).toBeDisabled()
@@ -398,7 +416,7 @@ describe('Objektivat › Pesha e synuar', () => {
       const user = await setup({ sex: 'female', heightCm: 165 }, [['2026-12-09', 60]])
       await user.click(await screen.findByRole('button', { name: /^Goal weight.*Set it$/ }))
       const sheet = await screen.findByRole('dialog', { name: 'Goal weight' })
-      expect(within(sheet).getByText('Now 132.3 lb, your 7-day average.')).toBeInTheDocument()
+      expect(within(sheet).getByText('Now 132.3 lb, your latest weight.')).toBeInTheDocument()
       const field = within(sheet).getByLabelText('Weight, lb')
       await user.clear(field)
       await user.type(field, '100')

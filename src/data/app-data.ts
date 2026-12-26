@@ -48,7 +48,7 @@ import { addFormVideo, type FormVideoRef, formVideoData, type NewFormVideo, remo
 import { ensureSupplements } from './supplements'
 import { usdaFromJson } from '@/nutrition/usda'
 import type { ExternalFood } from '@/nutrition/off'
-import { upgradeShortcutToSize } from './training'
+import { upgradeHeldExercises, upgradeShortcutToSize } from './training'
 import { type CachedCheck, createUpdater, type UpdateState } from '@/update/updater'
 import { watchUpdates } from '@/update/watch'
 import { createGithubReleases } from '@/update/github-releases'
@@ -122,7 +122,8 @@ function withSession<Remote extends object>(remote: Remote, open: readonly (keyo
     open.includes(name as keyof Remote)
       ? call
       : async (...args: unknown[]) => {
-          if (navigator.onLine && !(await serverAnswers())) throw new Error('unreachable')
+          // Pa internet porta kthen "jo" menjëherë (V225i): pa të, postgrest-js e provon kërkesën tri herë me pritje.
+          if (!(await serverAnswers())) throw new Error('unreachable')
           const session = await auth.session()
           // Një rifreskim i sesionit pa përgjigje është server që hesht, jo sesion i mbaruar.
           if (session === 'unreachable' && navigator.onLine) serverDown.set(true)
@@ -768,6 +769,7 @@ export function useDataUpgrades(ready: boolean) {
   useEffect(() => {
     if (!ready || !userId) return
     void upgradeShortcutToSize(store).catch(() => {})
+    void upgradeHeldExercises(store).catch(() => {})
     void ensureSupplements(store).catch(() => {})
     // Porcionet e reja (V174) te ushqimet e Listës që përdoruesi i ka përdorur më parë: një herë pas përditësimit.
     void upgradeCatalogPortions(store, async (ids) => (await import('@/catalog/state')).catalogFoods(db, catalogFiles, ids), language.get()).catch(() => {})
@@ -993,8 +995,9 @@ export const copyReplacesPhone = async (file: ExportFile) => otherOwner(await sy
  */
 export const feedbackRemote: FeedbackRemote = withSession<FeedbackRemote>({
   async send(entry) {
-    const { error } = await supabase.from('feedback').insert(entry)
-    if (error) throw new Error(error.code ?? 'feedback')
+    const { error, status } = await supabase.from('feedback').insert(entry)
+    // Pa përgjigje (status 0) ose me gabim të serverit (5xx): fleta thotë se serveri nuk përgjigjet (V225i).
+    if (error) throw new Error(status === 0 || status >= 500 ? 'unreachable' : (error.code ?? 'feedback'))
   },
   async list() {
     const { data, error } = await supabase.from('feedback').select('id, kind, body, app_version, diagnostics, created_at, read_at').order('created_at', { ascending: false }).limit(200)

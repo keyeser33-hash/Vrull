@@ -202,3 +202,27 @@ export function moveMeals(points: readonly RhythmPoint[], meal: MealKey, wanted:
     clamped: delta !== wantedDelta,
   }
 }
+
+/** Gjysma e rrethit të stërvitjes (22 px) dhe hapësirat rreth etiketës së orës, në px. */
+const WORKOUT_HALF = 11
+const WORKOUT_GAP = 3
+const SLEEP_GAP = 6
+
+/**
+ * Vendi i orës së tanishme mbi vijë (V225e), nga gjerësitë e vërteta të etiketave: `now` dhe `workout` janë qendrat në px
+ * nga majtas, `inset` anash vijës. Pranë ikonës së stërvitjes ora shmanget anash, nga ana e vet kur ka vend; kur nuk
+ * ka vend pa prekur "Gjumi", "Gjumi" fshihet.
+ */
+export function nowLabelPlace({ width, inset, now, workout, nowWidth, sleepWidth }: { width: number; inset: number; now: number; workout: number | null; nowWidth: number; sleepWidth: number }): { center: number; hideSleep: boolean } {
+  const half = nowWidth / 2
+  const inside = (center: number) => Math.min(Math.max(center, half), width - half)
+  const meetsSleep = (center: number) => center + half + SLEEP_GAP > width - inset - sleepWidth
+  const reach = half + WORKOUT_HALF + WORKOUT_GAP
+  let center = inside(now)
+  if (workout !== null && Math.abs(center - workout) < reach) {
+    const sides = now < workout ? [workout - reach, workout + reach] : [workout + reach, workout - reach]
+    const fits = sides.filter((side) => inside(side) === side)
+    center = fits.find((side) => !meetsSleep(side)) ?? fits[0] ?? center
+  }
+  return { center, hideSleep: meetsSleep(center) }
+}

@@ -46,7 +46,7 @@ async function renderLibrary(path = '/programi/biblioteka') {
   return router
 }
 
-const rows = () => within(screen.getByRole('region', { name: /A–Z/ })).queryAllByRole('link')
+const rows = () => within(screen.getByRole('region', { name: /A–Z|[Rr]ezultatet|[Rr]esults/ })).queryAllByRole('link')
 
 describe('Biblioteka', () => {
   beforeAll(async () => {
@@ -110,7 +110,7 @@ describe('Biblioteka', () => {
 
   it('filtrat mbeten në adresë, që kthimi nga ushtrimi t’i gjejë', async () => {
     await renderLibrary('/programi/biblioteka?muskujt=legs&pajisja=barbell&kerko=squat')
-    expect(await screen.findByRole('heading', { name: 'Këmbët · Shufër · A–Z' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Këmbët · Shufër · rezultatet' })).toBeInTheDocument()
     const squats = await screen.findAllByRole('link', { name: /^Squat/ })
     expect(squats.some((link) => /^\/ushtrimi\/[0-9a-f-]{36}$/.test(link.getAttribute('href') ?? ''))).toBe(true)
     expect(screen.getByLabelText('Kërko ushtrim')).toHaveValue('squat')
@@ -126,5 +126,15 @@ describe('Biblioteka', () => {
     await user.click(within(screen.getByRole('group', { name: 'Muscle group' })).getByRole('button', { name: 'Legs' }))
     expect(screen.getByRole('heading', { name: 'Legs · A–Z' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+  })
+
+  it('gjatë kërkimit titulli nuk thotë A–Z, shqip dhe anglisht', async () => {
+    const user = userEvent.setup()
+    await renderLibrary('/programi/biblioteka?kerko=squat')
+    expect(await screen.findByRole('heading', { name: 'Rezultatet' })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('group', { name: 'Grupi i muskujve' })).getByRole('button', { name: 'Këmbët' }))
+    expect(screen.getByRole('heading', { name: 'Këmbët · rezultatet' })).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByRole('heading', { name: 'Legs · results' })).toBeInTheDocument()
   })
 })

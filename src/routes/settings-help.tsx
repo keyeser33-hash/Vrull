@@ -8,14 +8,16 @@ import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { feedbackRemote, useSyncStatus } from '@/data/app-data'
-import { FEEDBACK_KINDS, FEEDBACK_MAX, FEEDBACK_MIN, type FeedbackKind, feedbackText, sendFeedback } from '@/data/feedback'
+import { clearSentDraft, FEEDBACK_KINDS, FEEDBACK_MAX, FEEDBACK_MIN, type FeedbackKind, feedbackText, readDraft, saveDraft, type SendProblem, sendFeedback } from '@/data/feedback'
+import { useServerDown } from '@/data/server-state'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
 
 // Cilësimet › Ndihmë dhe sugjerime (V117, SPEC §0.3l): pyetjet e shpeshta (lista që hapet) dhe fleta "Dërgo një
 // sugjerim ose problem" (`?ndrysho=sugjerim`, që butoni mbrapa i Android-it ta mbyllë). Dërgimi do internet: pa të,
-// butoni është i çaktivizuar dhe thotë "Duhet internet". Versioni dhe sinkronizimi i fundit shtohen vetë.
+// butoni është i çaktivizuar dhe thotë "Duhet internet". Versioni dhe sinkronizimi i fundit shtohen vetë. Teksti ruhet në
+// telefon ndërsa shkruhet dhe hiqet vetëm kur dërgohet (V225i).
 
 const FAQ = ['sync', 'export', 'delete', 'ai', 'reminders', 'friends', 'weight', 'update'] as const
 const SHEET = 'sugjerim'
@@ -48,7 +50,7 @@ function Question({ id, open, onToggle }: { id: (typeof FAQ)[number]; open: bool
     <div className="border-b border-border last:border-b-0">
       <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-[52px] w-full items-center gap-3 py-1.5 pr-3 pl-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
         <span className="min-w-0 flex-1 type-body-strong">{t(`help.faq.${id}.q`)}</span>
-        <Icon name="hap" size={18} className={cn('shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+        <Icon name="poshte" size={18} className={cn('shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
       {open ? (
         <p id={panel} className="m-0 px-4 pb-3 type-body text-muted-foreground">
@@ -69,9 +71,13 @@ function SendSheet({ onClose }: { onClose: () => void }) {
   const { t } = useI18n()
   const online = useOnline()
   const sync = useSyncStatus()
-  const [kind, setKind] = useState<FeedbackKind>('idea')
-  const [body, setBody] = useState('')
-  const [state, setState] = useState<'editing' | 'sending' | 'failed' | 'sent'>('editing')
+  const down = useServerDown()
+  const [{ kind, body }, setDraft] = useState(() => readDraft())
+  const [state, setState] = useState<'editing' | 'sending' | 'sent' | SendProblem>('editing')
+  const write = (next: { kind: FeedbackKind; body: string }) => {
+    setDraft(next)
+    saveDraft(next)
+  }
   const length = feedbackText(body).length
   const ready = length >= FEEDBACK_MIN && length <= FEEDBACK_MAX
 
@@ -79,8 +85,14 @@ function SendSheet({ onClose }: { onClose: () => void }) {
     setState('sending')
     const last = sync.last ? { status: sync.last.status, at: sync.last.at } : null
     const result = await sendFeedback(feedbackRemote, { kind, body }, { online: navigator.onLine, version: __APP_VERSION__, lastSync: last })
-    setState(result.ok ? 'sent' : 'failed')
+    if (result.ok) clearSentDraft(body)
+    setState(result.ok ? 'sent' : result.problem)
   }
+
+  const problem = state === 'editing' || state === 'sending' || state === 'sent' ? null : state
+  // Arsyeja thuhet me tekstet e faqeve të tjera, edhe para prekjes; "u ruajt" vetëm kur ka çfarë të ruhet.
+  const reason = !online ? null : problem === 'signed_out' ? t('server.signedOut') : problem === 'unreachable' || down ? t('server.noAnswer') : null
+  const note = !online ? (body ? t('help.send.offline') : null) : reason && body ? `${reason} ${t('help.send.saved')}` : reason
 
   if (state === 'sent') {
     return (
@@ -103,7 +115,7 @@ function SendSheet({ onClose }: { onClose: () => void }) {
     >
       <div role="group" aria-label={t('help.send.kind')} className="flex shrink-0 gap-2">
         {FEEDBACK_KINDS.map((item) => (
-          <button key={item} type="button" aria-pressed={kind === item} onClick={() => setKind(item)} className={chipClass(kind === item)}>
+          <button key={item} type="button" aria-pressed={kind === item} onClick={() => write({ kind: item, body })} className={chipClass(kind === item)}>
             {t(`help.kind.${item}`)}
           </button>
         ))}
@@ -115,8 +127,8 @@ function SendSheet({ onClose }: { onClose: () => void }) {
           rows={5}
           maxLength={FEEDBACK_MAX}
           onChange={(event) => {
-            setBody(event.target.value)
-            if (state === 'failed') setState('editing')
+            write({ kind, body: event.target.value })
+            if (problem) setState('editing')
           }}
           className={cn(inputClass, surfaceClass, 'h-auto min-h-32 resize-none py-3')}
         />
@@ -124,7 +136,11 @@ function SendSheet({ onClose }: { onClose: () => void }) {
       <p className="m-0 type-caption text-muted-foreground tabular-nums">
         {t('help.send.count', { count: length, max: FEEDBACK_MAX })} · {t('help.send.hint')}
       </p>
-      {state === 'failed' ? (
+      {note ? (
+        <p role={problem ? 'alert' : 'status'} className={cn('m-0 type-body', problem ? 'text-danger' : 'text-muted-foreground')}>
+          {note}
+        </p>
+      ) : problem && online ? (
         <p role="alert" className="m-0 type-body text-danger">
           {t('help.send.failed')}
         </p>

@@ -29,11 +29,11 @@ const WEEK: WeekNow = {
   food: null,
   water: null,
   proteinDays: null,
-  left: { training: 3, food: 0, water: 0 },
+  outlook: { kind: 'next', training: 3, food: 0, water: 0 },
   cardio: { minutes: 0, done: 0, goal: 150 },
   complete: false,
 }
-const TRAINING = { strength: [], volume: [], compliance: [] }
+const TRAINING = { strength: [], main: [], average: null, volume: [], compliance: [] }
 
 async function open() {
   const { ProgressPage } = await import('./progress')

@@ -1,9 +1,11 @@
+import { foodDate } from '@/nutrition/food-day'
 import { GLASS_ML, waterTargetMl } from '@/nutrition/water'
 import { dayBasics } from './nutrition'
+import { readProfile } from './profile'
 import type { LocalStore } from './store'
 import { weatherExtraOn } from './weather-days'
 
-// Uji i ditës (V36, V2-E2-07): një gotë me një prekje te Sot, "Kthe mbrapsht" heq të fundit.
+// Uji i ditës (V36, V2-E2-07): një gotë me një prekje te Sot dhe te Ushqimi; fleta e ujit heq secilën gotë (V203).
 // Rreshtat: `water_logs` (ml dhe ora), të sinkronizuar.
 
 export interface WaterDay {
@@ -38,4 +40,35 @@ export async function addWater(store: LocalStore, date: string, at: Date = new D
 
 export async function undoWater(store: LocalStore, id: string) {
   await store.remove('water_logs', id)
+}
+
+export interface WaterLog {
+  id: string
+  ml: number
+  /** Kur u pi, ISO. */
+  at: string
+}
+
+/** Gotat e ditës, më të rejat lart (fleta e ujit, V203). */
+export async function waterLogs(store: LocalStore, date: string): Promise<WaterLog[]> {
+  const rows = await store.where('water_logs', 'date', date)
+  return rows.map((row) => ({ id: row.id, ml: Number(row.ml ?? 0), at: String(row.logged_at) })).sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/**
+ * Ora e një gote të shtuar për `date`: tani, kur dita e ushqimit është ajo; për një ditë tjetër, ora e tanishme brenda
+ * asaj dite të ushqimit (V46): para ndërrimit të ditës, bie pas mesnatës së nesërme.
+ */
+export async function waterTime(store: LocalStore, date: string, now: Date = store.now()): Promise<Date> {
+  const { wakeTime } = await readProfile(store)
+  if (foodDate(now, wakeTime) === date) return now
+  const at = new Date(`${date}T00:00:00`)
+  at.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds())
+  if (foodDate(at, wakeTime) !== date) at.setDate(at.getDate() + 1)
+  return at
+}
+
+/** "Zhbëj" pas heqjes së një gote: kthehet i njëjti rresht. */
+export async function restoreWater(store: LocalStore, id: string) {
+  await store.put('water_logs', { id }, { revive: true })
 }

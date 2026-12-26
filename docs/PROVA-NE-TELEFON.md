@@ -127,3 +127,29 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Progresi › Shto matjen: vlerat e vjetra janë të zbehta. Ndrysho vetëm peshën; rreshti thotë "Ruhen: pesha". Pas ruajtjes, historia e belit nuk ka vlerë të re.
 - [ ] Shkruaj një peshë 5 kg më të madhe: faqja pyet "E saktë?" para se ta ruajë.
 - [ ] Ushqimi › Suplementet › Shto suplement, "Pas stërvitjes": te "Dita" e një dite stërvitjeje del me orën e vet, dhe njoftimi vjen në atë orë.
+
+## 15. Ushqimi që korrigjohet (0.62.0, 4 min)
+
+- [ ] Ushqimi: prek një vakt të shënuar, pastaj një ushqim të tij: hapet "Sasia" me sasinë që ke shënuar. Ndryshoje, pastaj prek "Zhbëj" te njoftimi: kthehet si ishte.
+- [ ] Te vakti i radhës prek "Ndrysho", rrite një sasi dhe regjistroje. Nesër plani ka sasinë e vjetër.
+- [ ] Prek pllakën e ujit (jo "+250"): dalin gotat e ditës me orën. Hiq një; totali ulet, dhe "Zhbëj" e kthen.
+- [ ] Pa internet, te "Çfarë hëngre?" shkruaj "një mollë e madhe dhe 2 vezë": kutia i lexon të dyja, dhe pas regjistrimit njoftimi ka "Zhbëj".
+- [ ] Cilësimet › Rikujtuesit, me ushqimin që e shënon në mbrëmje: rreshti i ujit thotë si vepron, dhe asnjë njoftim vakti nuk vjen para orës së zgjimit.
+- [ ] Hape Ushqimin pas mesnate: "Mbyll ditën" është ende lart, dhe Sot thotë se kaloritë janë të ditës që shkoi.
+
+## 16. Stërvitja pa surpriza (0.63.0, 3 min)
+
+- [ ] Te Sot prek "Kapërce", pastaj "Ktheje": stërvitja është prapë e radhës, dhe asnjë njoftim stërvitjeje nuk vjen sa ajo është e kapërcyer.
+- [ ] Te Plank: "Nis", vendose telefonin në dysheme dhe mbaj. Telefoni dridhet te synimi, ekrani rri ndezur, dhe koha vazhdon edhe pasi e kyç dhe e hap.
+- [ ] Një ushtrim që nuk e ke bërë kurrë: pesha e propozuar duket e lehtë, por jo qesharake. Shkruaj sa ishte e vërteta: kjo e rregullon tabelën.
+- [ ] Prek dy herë shpejt "Ruaj setin" te seti i fundit: "Kontrollo setet" mbetet hapur.
+- [ ] Prek shpejt "+" te pesha disa herë: çdo prekje numërohet.
+
+## 17. Progresi që përgjigjet (0.64.0, 4 min)
+
+- [ ] Hap Progresin: numri i madh i Forcës duket pa rrëshqitur, dhe rreshtat poshtë tij thonë të njëjtën gjë.
+- [ ] Prek një ushtrim te fundi i faqes, pastaj butonin mbrapa të telefonit: faqja kthehet te rreshti ku ishe.
+- [ ] Te Historiku hap një stërvitje, "Fshi setin", pastaj "Zhbëj": seti kthehet, dhe njoftimi nuk mbulon asnjë buton.
+- [ ] Vendos shkronjat e telefonit te madhësia më e madhe dhe shiko Sot, Objektivat dhe "Sipas matjeve": asnjë numër nuk pritet.
+- [ ] Ndalo njoftimet e Vrullit te cilësimet e telefonit: Cilësimet › Rikujtuesit e thotë, dhe prekja hap cilësimet e app-it.
+- [ ] Pa internet, hap Miqtë: thuhet menjëherë, pa pritje.

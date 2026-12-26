@@ -86,12 +86,24 @@ export const sq = {
   'history.edit.apply': 'Vendos',
   'history.edit.invalidWeight': 'Shkruaj një peshë nga 0 deri në {max} {unit}, p.sh. {example}.',
   'history.edit.invalidReps': 'Shkruaj përsëritjet nga 1 deri në {max}.',
+  'history.edit.invalidSeconds': 'Shkruaj sekondat nga 1 deri në {max}.',
   'history.edit.preview': 'e1RM {value}',
   'history.edit.previewRecord': 'e1RM {value} · rekord {gain}',
   'history.edit.noE1rm': 'Pa e1RM: mbi 15 përsëritje ose pa peshë.',
   'history.edit.loseRecord': 'Seti nuk është më rekord.',
   'history.edit.save': 'Ruaj ndryshimin',
   'history.edit.failed': 'Ndryshimi nuk u ruajt. Provo përsëri.',
+
+  // Fshirja (V222).
+  'history.delete.set': 'Fshi setin',
+  'history.delete.setText': 'Seti {n} hiqet nga historiku.',
+  'history.delete.setYes': 'Po, fshi setin',
+  'history.delete.setDone': 'Seti u fshi',
+  'history.delete.session': 'Fshi stërvitjen',
+  'history.delete.sets': { '=0': 'Stërvitja hiqet nga historiku.', one: 'Fshihet {count} set.', other: 'Fshihen {count} sete.' },
+  'history.delete.reopens': 'Te Programi e bën sërish me "Ktheje te radha".',
+  'history.delete.sessionYes': 'Po, fshi stërvitjen',
+  'history.delete.sessionDone': 'Stërvitja u fshi',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -172,10 +184,21 @@ export const en: TranslationOf<typeof sq> = {
   'history.edit.apply': 'Apply',
   'history.edit.invalidWeight': 'Enter a weight from 0 to {max} {unit}, e.g. {example}.',
   'history.edit.invalidReps': 'Enter reps from 1 to {max}.',
+  'history.edit.invalidSeconds': 'Enter seconds from 1 to {max}.',
   'history.edit.preview': 'e1RM {value}',
   'history.edit.previewRecord': 'e1RM {value} · record {gain}',
   'history.edit.noE1rm': 'No e1RM: over 15 reps or no weight.',
   'history.edit.loseRecord': 'The set is no longer a record.',
   'history.edit.save': 'Save change',
   'history.edit.failed': 'The change wasn’t saved. Try again.',
+
+  'history.delete.set': 'Delete set',
+  'history.delete.setText': 'Set {n} is removed from history.',
+  'history.delete.setYes': 'Yes, delete the set',
+  'history.delete.setDone': 'Set deleted',
+  'history.delete.session': 'Delete workout',
+  'history.delete.sets': { '=0': 'The workout is removed from history.', one: '{count} set will be deleted.', other: '{count} sets will be deleted.' },
+  'history.delete.reopens': 'You can do it again from the programme with “Put back as next”.',
+  'history.delete.sessionYes': 'Yes, delete the workout',
+  'history.delete.sessionDone': 'Workout deleted',
 }

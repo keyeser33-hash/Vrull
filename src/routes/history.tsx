@@ -1,8 +1,9 @@
-import { useId, useState } from 'react'
+import { type RefObject, useId, useLayoutEffect, useRef } from 'react'
 import { formatWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, type Location, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
 import { BackHeader } from '@/components/layout/page'
+import { type DeleteChoice, DeleteSheet } from '@/components/layout/delete-confirm'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { Button } from '@/components/ui/button'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
@@ -18,9 +19,11 @@ import {
   type PastSession,
   pastSession,
   type PastSet,
+  deleteSession,
+  deleteSet,
 } from '@/data/history'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate } from '@/lib/calendar'
+import { useToday } from '@/lib/use-today'
 import { cn } from '@/lib/cn'
 import { monthMarks } from '@/progress/history'
 import {
@@ -41,8 +44,9 @@ import {
   summaryText,
   weekLabel,
 } from './history-format'
-import { muscleName } from '@/i18n/domain'
+import { muscleName, programDayNameInSentence, programName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
+import { undoNotice } from '@/lib/undo-notice'
 import { cardioLine } from './cardio-format'
 import type { CardioEntry } from '@/data/cardio'
 import { HeartSummaryLine } from '@/watch/heart-line'
@@ -68,7 +72,7 @@ const shiftMonth = (key: string, by: number) => {
 export function HistoryPage() {
   const { t, fmt } = useI18n()
   const overview = useLocalQuery(() => historyOverview(store), [])
-  const [today] = useState(() => localDate(new Date()))
+  const today = useToday()
   const header = <ProgressHeader active="history" />
   if (!overview) {
     return (
@@ -90,8 +94,10 @@ export function HistoryPage() {
     )
   }
   const since = overview.first ? fmt.date(dayDate(overview.first), { weekday: false }) : ''
-  const subtitle = overview.programName
-    ? t('history.subtitle', { programme: overview.programName, count: overview.total, date: since })
+  // Emri i programit aktiv thuhet vetëm kur të gjitha stërvitjet e numëruara janë të tij.
+  const allActive = overview.weeks.every((week) => week.sessions.every((session) => session.programId === overview.programId))
+  const subtitle = overview.programName && allActive
+    ? t('history.subtitle', { programme: programName(t, overview.programName, overview.template), count: overview.total, date: since })
     : t('history.subtitleNoProgramme', { count: overview.total, date: since })
   return (
     <div className="flex flex-col gap-3.5">
@@ -156,10 +162,10 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
           <span className="type-caption text-muted-foreground tabular-nums">{`${t('history.sessions', { count: sessions })} · ${t('history.records', { count: records })}`}</span>
         </div>
         <div className="flex shrink-0">
-          <Button variant="ghost" size="icon" className="rounded-pill" aria-label={t('history.previousMonth', { month: name(shiftMonth(month, -1)) })} disabled={month <= first} onClick={() => go(shiftMonth(month, -1))}>
+          <Button variant="ghost" size="icon" className="rounded-pill" data-repeat="month-previous" aria-label={t('history.previousMonth', { month: name(shiftMonth(month, -1)) })} disabled={month <= first} onClick={() => go(shiftMonth(month, -1))}>
             <Icon name="mbrapa" size={20} />
           </Button>
-          <Button variant="ghost" size="icon" className="rounded-pill" aria-label={t('history.nextMonth', { month: name(shiftMonth(month, 1)) })} disabled={month >= current} onClick={() => go(shiftMonth(month, 1))}>
+          <Button variant="ghost" size="icon" className="rounded-pill" data-repeat="month-next" aria-label={t('history.nextMonth', { month: name(shiftMonth(month, 1)) })} disabled={month >= current} onClick={() => go(shiftMonth(month, 1))}>
             <Icon name="hap" size={20} />
           </Button>
         </div>
@@ -209,8 +215,8 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
 function WeekSection({ week, today, activeProgram }: { week: HistoryWeek; today: string; activeProgram: string | null }) {
   const { t } = useI18n()
   const id = useId()
-  const label = weekLabel(t, week)
-  const title = week.programName && week.programName !== activeProgram ? `${week.programName} · ${label}` : label
+  const label = weekLabel(t, week, week.template)
+  const title = week.programName && week.programName !== activeProgram ? `${programName(t, week.programName, week.template)} · ${label}` : label
   return (
     <section aria-labelledby={id} className="flex flex-col">
       <div className="flex items-baseline justify-between gap-3 pb-0.5">
@@ -273,12 +279,13 @@ function SessionLink({ session, today }: { session: HistorySession; today: strin
   const { t, fmt, lang } = useI18n()
   const weightUnit = useWeightUnit()
   const date = sessionDateText(t, fmt, lang, session.date, today)
-  const name = dayNameText(t, session.dayName)
+  const name = programDayNameInSentence(t, session.dayName, session.template, lang)
+  const shownName = dayNameText(t, session.dayName, session.template)
   const lines = session.records.map((record) => t('history.recordLine', { name: record.name, value: formatWeight(fmt, record.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 }) }))
   const spoken = [
     date,
     session.dayNumber ? t('history.workout', { n: session.dayNumber }) : null,
-    name ? name.toLocaleLowerCase(lang) : null,
+    name || null,
     session.minutes === null ? null : spokenDuration(t, session.minutes),
     t('history.setsCount', { count: session.workSets }),
     session.lighter ? t('lighter.history') : null,
@@ -297,7 +304,7 @@ function SessionLink({ session, today }: { session: HistorySession; today: strin
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline justify-between gap-2">
           <span className="min-w-0 type-body-strong">
-            {name || t('history.workout', { n: session.dayNumber ?? 1 })}
+            {shownName || t('history.workout', { n: session.dayNumber ?? 1 })}
             {session.lighter ? <LighterTag /> : null}
           </span>
           {session.minutes === null ? null : <span className="shrink-0 type-caption text-muted-foreground tabular-nums">{durationText(t, session.minutes)}</span>}
@@ -325,6 +332,16 @@ export function PastSessionPage() {
   const { sessionId = '' } = useParams()
   const { t } = useI18n()
   const session = useLocalQuery(() => pastSession(store, sessionId), [sessionId])
+  // Adresa e tanishme për veprimet që mbarojnë më vonë; null kur faqja është lënë. Rri këtu, sepse pamja poshtë zhduket
+  // bashkë me stërvitjen e fshirë.
+  const location = useLocation()
+  const here = useRef<Location | null>(location)
+  useLayoutEffect(() => {
+    here.current = location
+    return () => {
+      here.current = null
+    }
+  }, [location])
   if (session === undefined) {
     return (
       <div className="flex flex-col gap-3">
@@ -341,10 +358,10 @@ export function PastSessionPage() {
       </div>
     )
   }
-  return <PastSessionView session={session} />
+  return <PastSessionView session={session} here={here} />
 }
 
-function PastSessionView({ session }: { session: PastSession }) {
+function PastSessionView({ session, here }: { session: PastSession; here: RefObject<Location | null> }) {
   const { t, fmt, lang } = useI18n()
   const weightUnit = useWeightUnit()
   const [params, setParams] = useSearchParams()
@@ -354,29 +371,65 @@ function PastSessionView({ session }: { session: PastSession }) {
   const openSetId = params.get('seti')
   const exercisesId = useId()
 
-  const name = dayNameText(t, session.dayName)
-  const label = weekLabel(t, session)
+  const name = programDayNameInSentence(t, session.dayName, session.template, lang)
+  const label = weekLabel(t, session, session.template)
   // V145 (22): emri si kudo tjetër ("Stërvitja 1: gjoks, triceps, pulpa"), jo tema e ditës.
-  const title = session.dayNumber && name ? t('history.sessionTitle', { n: session.dayNumber, name: name.toLocaleLowerCase(lang) }) : t('history.workout', { n: session.dayNumber ?? 1 })
+  const title = session.dayNumber && name ? t('history.sessionTitle', { n: session.dayNumber, name }) : t('history.workout', { n: session.dayNumber ?? 1 })
   const planLine = label
   const duration = session.minutes === null ? null : durationParts(t, session.minutes)
 
   // Ushtrimi me rekordin më të madh hapet si kartë "Rekord i ri" (një në ekran); të tjerët me radhë.
   const featured = session.exercises
     .filter((exercise) => exercise.record)
-    .reduce<PastExercise | null>((top, exercise) => (top && top.record!.gainKg >= exercise.record!.gainKg ? top : exercise), null)
+    .reduce<PastExercise | null>((top, exercise) => (top && comparable(top) >= comparable(exercise) ? top : exercise), null)
   const others = session.exercises.filter((exercise) => exercise !== featured)
 
   const openSet = openSetId ? session.exercises.flatMap((exercise) => exercise.sets.map((set) => ({ exercise, set }))).find((entry) => entry.set.id === openSetId) : undefined
   // Mënyra e ndryshimit dhe fleta hyjnë në histori, që butoni mbrapa i Android-it t'i mbyllë një nga një;
-  // "Mbaro" dhe "Mbyll" kthehen mbrapa, përveç kur faqja u hap drejt me parametrin.
+  // "Mbaro" dhe "Mbyll" kthehen mbrapa, përveç kur faqja u hap drejt me parametrin. `depth` numëron ato hyrje, që pas
+  // "Fshi stërvitjen" të kthehesh nga erdhe.
+  const entry = location.state as { depth?: number; direct?: boolean } | null
+  const depth = entry?.depth ?? 0
+  const direct = entry?.direct ?? location.key === 'default'
+  const child = { state: { depth: depth + 1, direct } }
   const closeSheet = () => (location.key === 'default' ? setParams({ ndrysho: '1' }, { replace: true }) : navigate(-1))
   const toggleEditing = () => {
-    if (!editing) setParams({ ndrysho: '1' })
+    if (!editing) setParams({ ndrysho: '1' }, child)
     else if (location.key === 'default') setParams({}, { replace: true })
     else navigate(-1)
   }
-  const pick = (set: PastSet) => setParams({ ndrysho: '1', seti: set.id })
+  const pick = (set: PastSet) => setParams({ ndrysho: '1', seti: set.id }, child)
+
+  /** A është adresa ende ajo e fletës nga u prek fshirja. */
+  const sheetOpen = () => {
+    const search = new URLSearchParams(here.current?.search)
+    return search.has('fshi') || search.has('seti')
+  }
+  // "Fshi stërvitjen" (V222): çfarë thotë pyetja dhe çfarë ndodh pas saj.
+  const deleteLines = [t('history.delete.sets', { count: session.workSets }), ...(session.reopens ? [t('history.delete.reopens')] : [])]
+  const removeSession = async () => {
+    const undo = await deleteSession(store, session.id)
+    undoNotice.show(t('history.delete.sessionDone'), undo)
+    // "Mbrapa" gjatë fshirjes: thellësia e vjetër do të nxirrte një hap tepër larg.
+    if (!here.current) return
+    if (direct || !sheetOpen()) navigate('/progresi/historiku', { replace: true })
+    else navigate(-(depth + 1))
+  }
+  const onlySet = session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0) === 1
+  const deleteChoice = (set: PastSet): DeleteChoice | undefined => {
+    if (!session.completed) return undefined
+    if (onlySet) return { label: t('history.delete.session'), lines: deleteLines, confirm: t('history.delete.sessionYes'), onConfirm: removeSession }
+    return {
+      label: t('history.delete.set'),
+      lines: [t('history.delete.setText', { n: set.setNumber })],
+      confirm: t('history.delete.setYes'),
+      onConfirm: async () => {
+        const undo = await deleteSet(store, set.id)
+        undoNotice.show(t('history.delete.setDone'), undo)
+        if (sheetOpen()) closeSheet()
+      },
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -444,12 +497,31 @@ function PastSessionView({ session }: { session: PastSession }) {
           step={weightStep(openSet.exercise.equipment, weightUnit, session.weightSteps)}
           showRir={openSet.set.rir !== null || (openSet.exercise.target?.kind === 'reps' && openSet.exercise.target.rir !== undefined)}
           history={session.history}
+          remove={deleteChoice(openSet.set)}
           onClose={closeSheet}
+        />
+      ) : null}
+
+      {session.completed && !editing ? (
+        <Button variant="ghost" size="lg" className="mt-4 w-full text-danger" onClick={() => setParams({ fshi: '1' }, child)}>
+          {t('history.delete.session')}
+        </Button>
+      ) : null}
+      {params.get('fshi') === '1' && session.completed ? (
+        <DeleteSheet
+          title={t('history.delete.session')}
+          lines={deleteLines}
+          confirm={t('history.delete.sessionYes')}
+          onConfirm={removeSession}
+          onClose={() => (location.key === 'default' ? setParams({}, { replace: true }) : navigate(-1))}
         />
       ) : null}
     </div>
   )
 }
+
+/** Sa peshon rekordi për kartën: pa më të mirë para seancës, "shtesa" s'krahasohet me të tjerat. */
+const comparable = (exercise: PastExercise) => (exercise.record!.previousBestKg > 0 ? exercise.record!.gainKg : 0)
 
 /** Pllaka e numrit: etiketa sipër, numri 36 px me njësinë e vogël anash. */
 function Tile({ label, value, unit, spoken }: { label: string; value: string; unit?: string; spoken: string }) {
@@ -569,7 +641,7 @@ function RecordCard({ exercise, editing, onPick }: { exercise: PastExercise; edi
           <span className="text-muted-foreground">
             {t('history.recordFrom', {
               previous: kg1(fmt, record.previousBestKg),
-              label: weekLabel(t, previous),
+              label: weekLabel(t, previous, previous.template ?? null),
               set: previous.rir === null ? setText(fmt, { ...previous, seconds: null }) : t('history.setWithRir', { set: setText(fmt, { ...previous, seconds: null }), rir: previous.rir }),
             })}
           </span>
@@ -585,7 +657,7 @@ function SetList({ exercise, editing, onPick, divider }: { exercise: PastExercis
     <ol aria-label={exercise.name} className="flex flex-col">
       {exercise.sets.map((set) => {
         const row = <SetRow exercise={exercise} set={set} editing={editing} />
-        const editable = editing && set.reps !== null
+        const editable = editing && (set.reps !== null || set.seconds !== null)
         return (
           <li key={set.id} className={cn('border-t', divider)}>
             {editable ? (
@@ -632,7 +704,7 @@ function SetRow({ exercise, set, editing }: { exercise: PastExercise; set: PastS
       ) : (
         <span className="font-display text-[22px] leading-none font-bold text-muted-foreground tabular-nums">{set.e1rmKg === null ? '' : kg1(fmt, set.e1rmKg)}</span>
       )}
-      {editing ? set.reps === null ? <span /> : <Icon name="edito" size={18} className="text-muted-foreground" /> : null}
+      {editing ? set.reps === null && set.seconds === null ? <span /> : <Icon name="edito" size={18} className="text-muted-foreground" /> : null}
       {note ? <span className={cn('type-caption text-muted-foreground', editing ? 'col-span-3 col-start-2' : 'col-span-2 col-start-2')}>{note}</span> : null}
     </div>
   )

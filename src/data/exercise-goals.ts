@@ -1,9 +1,10 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import type { HistorySet } from '@/program/loads'
 import { type ExerciseGoal, goalReached, type GoalStatus, goalStatus, normalGoal } from '@/progress/exercise-goal'
-import { countedSessions, exposures, type Stall, stall, type StrengthRate, strengthRate } from '@/progress/strength-trend'
+import { countedSessions, exposures, pairedChange, type Stall, stall, type StrengthPair, type StrengthRate, strengthRate } from '@/progress/strength-trend'
 import { lighterSessions } from './lighter-day'
 import { adaptedSessions } from './session-adapt'
+import { daySessions } from './session-days'
 import { setRanges } from './set-ranges'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
@@ -65,7 +66,7 @@ async function trainingDay(store: LocalStore): Promise<string> {
   const today = localDate(store.now())
   const yesterday = shiftDate(today, -1)
   // Një seancë bosh e harruar e një dite tjetër mbetet e hapur dhe nuk është kjo.
-  const open = (await store.all('workout_sessions')).some((row) => row.status === 'in_progress' && String(row.date).slice(0, 10) === yesterday)
+  const open = (await daySessions(store)).some((row) => row.status === 'in_progress' && String(row.date).slice(0, 10) === yesterday)
   return open ? yesterday : today
 }
 
@@ -84,11 +85,54 @@ export interface LiftOutlook {
   recent: { kg: number; reps: number; on: string }[]
 }
 
+async function readLiftData(store: LocalStore) {
+  const [history, { rows, dates }, lighter, adapted] = await Promise.all([trainingHistory(store), completedSessions(store), lighterSessions(store), adaptedSessions(store)])
+  const rangeOf = await setRanges(store, rows)
+  return { history, rows, dates, lighter, adapted, rangeOf, counted: countedSessions([...dates].map(([id, date]) => ({ id, date })), lighter) }
+}
+
+export type LiftData = Awaited<ReturnType<typeof readLiftData>>
+
+const reading = new WeakMap<LocalStore, Promise<LiftData>>()
+
+/**
+ * Historia, seancat që numërohen dhe intervalet e planit, për herët e çdo ushtrimi. Progresi i kërkon disa herë në të
+ * njëjtin çast (Forca, synimet, vëllimi): lexohen një herë. Kopja hiqet menjëherë pas tij, që një shkrim të mos gjejë të vjetrën.
+ */
+export function liftData(store: LocalStore): Promise<LiftData> {
+  let pending = reading.get(store)
+  if (!pending) {
+    pending = readLiftData(store)
+    reading.set(store, pending)
+    queueMicrotask(() => reading.delete(store))
+  }
+  return pending
+}
+
+/** Herët e ushtrimit (V187) nga setet e tij. */
+const exposuresOf = ({ rangeOf, counted, adapted }: LiftData, exerciseId: string, sets: readonly HistorySet[]) =>
+  exposures({ sets, exerciseId, rangeOf, sessions: counted, light: (set) => adapted.get(set.sessionId)?.has(exerciseId) ?? false })
+
+/** Ndryshimi i 1RM-së në 28 ditë i çdo ushtrimi që ka dy herë të krahasueshme (V218b): Forca dhe raporti mujor. */
+export function liftChanges(data: LiftData, today: string): Map<string, StrengthPair> {
+  const byExercise = new Map<string, HistorySet[]>()
+  for (const set of data.history.sets) {
+    const sets = byExercise.get(set.exerciseId)
+    if (sets) sets.push(set)
+    else byExercise.set(set.exerciseId, [set])
+  }
+  return new Map(
+    [...byExercise].flatMap(([exerciseId, sets]) => {
+      const pair = pairedChange(exposuresOf(data, exerciseId, sets), today)
+      return pair ? [[exerciseId, pair] as const] : []
+    }),
+  )
+}
+
 /** Synimi, ritmi dhe ngecja e çdo ushtrimi me sete ose me synim; me `only`, vetëm e atij ushtrimi. */
 export async function liftOutlooks(store: LocalStore, only?: string): Promise<Map<string, LiftOutlook>> {
-  const [history, { rows, dates }, lighter, adapted, goals] = await Promise.all([trainingHistory(store), completedSessions(store), lighterSessions(store), adaptedSessions(store), storedGoals(store)])
-  const rangeOf = await setRanges(store, rows)
-  const counted = countedSessions([...dates].map(([id, date]) => ({ id, date })), lighter)
+  const [data, goals] = await Promise.all([liftData(store), storedGoals(store)])
+  const { history, dates } = data
   const today = localDate(store.now())
   const since = shiftDate(today, -28)
   const byExercise = new Map<string, HistorySet[]>([...goals.keys()].map((id) => [id, []]))
@@ -100,7 +144,7 @@ export async function liftOutlooks(store: LocalStore, only?: string): Promise<Ma
   }
   return new Map(
     [...byExercise].map(([exerciseId, sets]): [string, LiftOutlook] => {
-      const list = exposures({ sets, exerciseId, rangeOf, sessions: counted, light: (set) => adapted.get(set.sessionId)?.has(exerciseId) ?? false })
+      const list = exposuresOf(data, exerciseId, sets)
       const rate = strengthRate(list, today)
       const goal = goals.get(exerciseId)?.goal ?? null
       return [

@@ -1,6 +1,7 @@
 import { type ChangeEvent, type ReactNode, useRef, useState } from 'react'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import type { ExportFile } from '@/data/export'
 import { parseExport, RESTORE_MAX_BYTES, type RestoreProblem, type RestoreResult, restorePreview } from '@/data/restore'
 import { useI18n } from '@/i18n/use-i18n'
@@ -17,6 +18,8 @@ export function useRestoreFile() {
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState<RestoreProblem | null>(null)
   const [file, setFile] = useState<ExportFile | null>(null)
+  // Fleta rri te adresa (`kopja`): "mbrapa" e mbyll atë, jo faqen.
+  const [shown, show, hide] = useSheetParam('kopja')
   const input = useRef<HTMLInputElement>(null)
 
   async function pick(event: ChangeEvent<HTMLInputElement>) {
@@ -31,8 +34,10 @@ export function useRestoreFile() {
     setReading(true)
     try {
       const parsed = parseExport(await chosen.text())
-      if (parsed.ok) setFile(parsed.file)
-      else setProblem(parsed.problem)
+      if (parsed.ok) {
+        setFile(parsed.file)
+        show()
+      } else setProblem(parsed.problem)
     } catch {
       setProblem('not_json')
     } finally {
@@ -41,11 +46,11 @@ export function useRestoreFile() {
   }
 
   return {
-    file,
+    file: shown ? file : null,
     reading,
     problem,
     choose: () => input.current?.click(),
-    close: () => setFile(null),
+    close: () => void hide(),
     inputProps: {
       ref: input,
       type: 'file',

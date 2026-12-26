@@ -1,5 +1,7 @@
 import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
+import { startTemplate } from './program-start'
+import { templateById } from '@/program/templates'
 import { setReminderToggle } from './reminders'
 import { createLocalStore } from './store'
 import { readTargetsProfile } from './targets-profile'
@@ -54,5 +56,31 @@ describe('profili i stërvitjes', () => {
     await saveSex(store, 'female')
     await saveTrainingProfile(store, { level: 'beginner', goal: 'mass', place: 'gym' })
     expect(await recommendationFor(store)).toEqual({ id: 'full_body_glutes_3', alternatives: ['full_body_3', 'upper_lower_glutes_4'] })
+  })
+
+  it('pas një programi të mbaruar "Për ty" nuk bie nën nivelin e tij dhe nuk është ai vetë (V215)', async () => {
+    const store = await setup()
+    await saveTrainingProfile(store, { level: 'beginner', goal: 'mass', place: 'gym' })
+    await saveSex(store, 'male')
+    expect((await recommendationFor(store))!.id).toBe('full_body_3')
+    const [state] = await store.all('program_state')
+    await store.put('program_state', { id: state.id, completed_at: '2026-12-06T10:00:00Z' })
+    const recommended = (await recommendationFor(store))!.id
+    expect(templateById(recommended).level).not.toBe('beginner')
+    expect(recommended).not.toBe('shortcut_to_size')
+    // Edhe xhiroja e mbyllur e mban nivelin.
+    await store.put('program_state', { id: state.id, completed_at: null, run: 2 })
+    expect(templateById((await recommendationFor(store))!.id).level).not.toBe('beginner')
+  })
+
+  it('programi që sapo mbaroi nuk propozohet as pasi nis tjetrin', async () => {
+    const store = await setup()
+    await saveTrainingProfile(store, { level: 'intermediate', goal: 'mass', place: 'gym' })
+    await saveSex(store, 'male')
+    const [state] = await store.all('program_state')
+    await store.put('program_state', { id: state.id, completed_at: '2026-12-06T10:00:00Z' })
+    const next = (await recommendationFor(store))!.id
+    await startTemplate(store, next, { program: {}, block: {}, day: {} } as never)
+    expect((await recommendationFor(store))!.id).not.toBe('shortcut_to_size')
   })
 })

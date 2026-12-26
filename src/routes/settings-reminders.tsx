@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ChoiceRow, Group, Row, SwitchRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
@@ -7,6 +7,7 @@ import { TimeField } from '@/components/forms/time-field'
 import { WEEK_DAYS } from '@/components/forms/week-days'
 import { planRemindersNow, store, useLocalQuery } from '@/data/app-data'
 import { readProfile } from '@/data/profile'
+import { readSchedule } from '@/data/schedule-settings'
 import {
   MAX_DAILY_REMINDERS,
   REMINDER_LEADS,
@@ -26,7 +27,8 @@ import { inputClass } from '@/components/ui/field-styles'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { useI18n } from '@/i18n/use-i18n'
-import { reminderPermission, type ReminderPermission, requestReminderPermission } from '@/lib/reminders-native'
+import { allowReminders } from '@/lib/reminders-native'
+import { useReminderPermission } from '@/lib/use-reminder-permission'
 import { CLOSE_BEFORE_SLEEP, type MutableKind } from '@/reminders/plan'
 
 // Rikujtuesit (SPEC §13), nga Cilësimet › Njoftimet: leja e njoftimeve kur mungon, çfarë njofton
@@ -42,19 +44,24 @@ export function RemindersPage() {
   const { t } = useI18n()
   const settings = useLocalQuery(() => reminderSettings(store), [])
   const profile = useLocalQuery(() => readProfile(store), [])
-  const [permission, setPermission] = useState<ReminderPermission | null>(null)
+  // "Në mbrëmje" (V69): vaktet nuk njoftohen dhe uji "me çdo vakt" vjen si "kur jam prapa" (V209); faqja e thotë.
+  const schedule = useLocalQuery(() => readSchedule(store), [])
+  const evening = schedule?.plan.logging === 'evening'
+  const [permission, setPermission] = useReminderPermission()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  useEffect(() => {
-    const check = () => void reminderPermission().then(setPermission)
-    check()
-    document.addEventListener('visibilitychange', check)
-    return () => document.removeEventListener('visibilitychange', check)
-  }, [])
   const day = settings ? t(`day.${settings.measurementDay}` as 'day.7') : ''
   const leadText = (lead: ReminderLead) => (lead === 0 ? t('reminders.lead.none') : lead === 60 ? t('reminders.lead.hour') : t('reminders.lead.minutes', { minutes: lead }))
   // "Mbyll ditën" (V82) vjen para gjumit; ora del nga gjumi i profilit.
   const closeAt = profile ? minutesBefore(profile.sleepTime, CLOSE_BEFORE_SLEEP) : ''
+
+  const leadHint = t(evening ? 'reminders.leadHintEvening' : 'reminders.leadHint')
+  const waterDetail = settings ? t(evening && settings.water === 'meals' ? 'reminders.waterMode.eveningDetail' : `reminders.waterMode.${settings.water}Detail`) : ''
+  const mealsDetail = !closeAt
+    ? t('reminders.mealsDetail')
+    : evening
+      ? t('reminders.mealsEvening', { time: closeAt })
+      : `${t('reminders.mealsDetail')}. ${t('reminders.closeDay')}: ${t('reminders.closeDayDetail', { time: closeAt })}`
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -67,9 +74,9 @@ export function RemindersPage() {
                 label={t('reminders.allow')}
                 detail={t(permission === 'denied' ? 'reminders.allowDenied' : 'reminders.allowPrompt')}
                 onClick={() =>
-                  void requestReminderPermission().then(async (granted) => {
-                    setPermission(granted ? 'granted' : await reminderPermission())
-                    if (granted) await planRemindersNow()
+                  void allowReminders(permission).then(async (after) => {
+                    setPermission(after)
+                    if (after === 'granted') await planRemindersNow()
                   })
                 }
                 action
@@ -79,7 +86,7 @@ export function RemindersPage() {
               <SwitchRow
                 key={key}
                 label={t(`reminders.${key}`)}
-                detail={key === 'meals' && closeAt ? `${t('reminders.mealsDetail')}. ${t('reminders.closeDay')}: ${t('reminders.closeDayDetail', { time: closeAt })}` : t(`reminders.${key}Detail`)}
+                detail={key === 'meals' ? mealsDetail : t(`reminders.${key}Detail`)}
                 checked={settings.toggles[key]}
                 onChange={(on) => void setReminderToggle(store, key, on)}
               />
@@ -101,8 +108,8 @@ export function RemindersPage() {
             </Group>
           ) : null}
           <Group>
-            <Row label={t('reminders.lead')} detail={t('reminders.leadHint')} value={leadText(settings.lead)} onClick={() => setParams({ ndrysho: 'para' })} />
-            <Row label={t('reminders.waterMode')} detail={t(`reminders.waterMode.${settings.water}Detail`)} value={t(`reminders.waterMode.${settings.water}`)} onClick={() => setParams({ ndrysho: 'uji' })} />
+            <Row label={t('reminders.lead')} detail={leadHint} value={leadText(settings.lead)} onClick={() => setParams({ ndrysho: 'para' })} />
+            <Row label={t('reminders.waterMode')} detail={waterDetail} value={t(`reminders.waterMode.${settings.water}`)} onClick={() => setParams({ ndrysho: 'uji' })} />
           </Group>
           <Group>
             <Row
@@ -138,7 +145,7 @@ export function RemindersPage() {
         </Sheet>
       ) : null}
       {params.get('ndrysho') === 'para' && settings ? (
-        <Sheet title={t('reminders.lead')} description={t('reminders.leadHint')} onClose={() => navigate(-1)}>
+        <Sheet title={t('reminders.lead')} description={leadHint} onClose={() => navigate(-1)}>
           <fieldset className="flex flex-col overflow-hidden rounded-lg border border-border">
             <legend className="sr-only">{t('reminders.lead')}</legend>
             {REMINDER_LEADS.map((lead) => (
@@ -148,7 +155,7 @@ export function RemindersPage() {
         </Sheet>
       ) : null}
       {params.get('ndrysho') === 'uji' && settings ? (
-        <Sheet title={t('reminders.waterMode')} description={t(`reminders.waterMode.${settings.water}Detail`)} onClose={() => navigate(-1)}>
+        <Sheet title={t('reminders.waterMode')} description={waterDetail} onClose={() => navigate(-1)}>
           <fieldset className="flex flex-col overflow-hidden rounded-lg border border-border">
             <legend className="sr-only">{t('reminders.waterMode')}</legend>
             {WATER_MODES.map((mode) => (

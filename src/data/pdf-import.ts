@@ -1,8 +1,10 @@
 import { type Draft, IMPORT_ERRORS, type ImportErrorCode, type Language } from '../../supabase/functions/program-import/shared'
-import { type LibraryExercise, muscleKeys } from '@/program/library'
+import { HELD_LIBRARY_IDS, type LibraryExercise, muscleKeys } from '@/program/library'
 import { type Choice, choiceKey, type ImportedProgram, type OwnExercise } from '@/program/pdf-import'
-import type { Equipment, Tracking } from '@/program/types'
+import { repsKeeping } from '@/program/engine'
+import type { Equipment, Program, Tracking } from '@/program/types'
 import { insertProgramParts } from './program-editor'
+import { holdByTime } from './training'
 import type { LocalStore } from './store'
 
 // Importi nga PDF (V2-E1-11) te baza lokale: ushtrimet që njeh app-i për AI-në, përgjigjet e funksionit
@@ -97,6 +99,8 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
       (choice.kind === 'library' ? rows.find((row) => row.library_id === choice.exercise.id) : undefined) ??
       rows.find((row) => String(row.name).toLowerCase() === name.toLowerCase())
     if (existing) {
+      // Vetëm mbajtjet statike kalojnë te koha; sekondat e një PDF-je për një ushtrim me përsëritje i mban receta.
+      if (tracking === 'timed' && HELD_LIBRARY_IDS.has(String(existing.library_id))) await holdByTime(store, existing)
       id = existing.id
     } else if (choice.kind === 'library') {
       const primary = muscleKeys(choice.exercise.primary)
@@ -128,6 +132,26 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
 }
 
 /**
+ * Sekondat e PDF-së regjistrohen vetëm te një ushtrim me kohë (V211): te një slot pa asnjë të tillë receta bëhet me
+ * përsëritje dhe i mban sekondat.
+ */
+async function recordable(store: LocalStore, program: Program, exerciseIds: Map<string, string>): Promise<Program> {
+  const timed = new Set<string>()
+  for (const [local, id] of exerciseIds) if ((await store.get('exercises', id))?.tracking === 'timed') timed.add(local)
+  const held = new Set(
+    [...program.slots.map((slot) => [slot.id, slot.exerciseId]), ...program.overrides.map((row) => [row.slotId, row.exerciseId])].flatMap(([slotId, id]) =>
+      id && timed.has(id) ? [slotId!] : [],
+    ),
+  )
+  return {
+    ...program,
+    overrides: program.overrides.map((row) =>
+      row.prescription?.type === 'timed' && !held.has(row.slotId) ? { ...row, prescription: repsKeeping(row.prescription.seconds) } : row,
+    ),
+  }
+}
+
+/**
  * "Krijo programin": programi i importuar si draft i ndërtuesit (V2-E1-10), pa shabllon dhe pa progres
  * të zgjuar (PDF-ja thotë si rritet pesha; përdoruesi e ndez te struktura kur do).
  */
@@ -138,6 +162,6 @@ export async function saveImportedDraft(store: LocalStore, imported: ImportedPro
     exerciseIds.set(id, await exerciseRow(store, exercise.choice, exercise.tracking, cache))
   }
   const program = await store.put('programs', { name: imported.name.slice(0, 120) || 'PDF', source: 'custom', template: null, draft: true, progression: null })
-  await insertProgramParts(store, program.id, imported.program, exerciseIds)
+  await insertProgramParts(store, program.id, await recordable(store, imported.program, exerciseIds), exerciseIds)
   return program.id
 }

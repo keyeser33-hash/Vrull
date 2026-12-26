@@ -7,12 +7,15 @@ import { surfaceClass } from '@/components/ui/surface'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { pageFoot } from '@/lib/page-foot'
 import { PROGRAM_TEMPLATES, type TemplateId } from '@/program/templates'
 import { useTemplateNames, useTemplateText } from './builder-format'
 
 // Pjesët e përbashkëta të ndërtuesit (V2-E1-10; bordet "Ndërto", "Dita", "Sloti"):
 // veprimi kryesor poshtë, çipat dhe segmentet 44 px, zgjedhja si buton,
 // çelësi, fletët e emrit, të konfirmimit dhe të veprimeve, dhe shabllonet.
+
+export { Segmented } from '@/components/ui/segmented'
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'
 
@@ -28,7 +31,7 @@ export function MoreButton({ label, onClick }: { label: string; onClick: () => v
 /** Veprimi kryesor në fund të ekranit, gjithnjë i dukshëm (si te "Krijo ushtrim"). */
 export function EditorFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+    <div ref={pageFoot} className="sticky bottom-0 z-10 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
       {children}
     </div>
   )
@@ -50,52 +53,6 @@ export function StepButton({ label, sign, onClick, disabled, className }: { labe
     >
       {sign}
     </button>
-  )
-}
-
-/** Segmenti: radio 44 px, i zgjedhuri në bojë (DESIGN.md › segmenti i zgjedhur). */
-export function Segmented<V extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  ground = 'page',
-  className,
-}: {
-  label: string
-  options: { value: V; label: string }[]
-  value: V
-  onChange: (value: V) => void
-  ground?: 'page' | 'card'
-  className?: string
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className={cn('grid gap-1 rounded-[14px] p-1', ground === 'page' ? surfaceClass : 'border border-border bg-background', className)}
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      {options.map((option) => {
-        const checked = option.value === value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              'min-h-touch rounded-sm px-1.5 text-[15px] leading-[1.15]',
-              checked ? 'bg-foreground font-bold text-background' : 'font-semibold text-muted-foreground',
-              focusRing,
-            )}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
   )
 }
 
@@ -337,7 +294,7 @@ export function TemplateSheet({ id, onUse, onClose }: { id: TemplateId; onUse: (
       <ul className="flex flex-col overflow-hidden rounded-lg bg-surface-2">
         {days.map((day, index) => {
           const count = template.program.slots.filter((slot) => slot.dayId === day.id).length
-          const name = template.localized ? (names.day[day.name] ?? day.name) : programDayName(t, day.name)
+          const name = template.localized ? (names.day[day.name] ?? day.name) : programDayName(t, day.name, template.id)
           return (
             <li key={day.id} className={cn('flex min-h-12 items-center gap-3 px-3.5 py-1.5', index > 0 && 'border-t border-border')}>
               <span aria-hidden className="w-5 text-center font-display text-xl font-extrabold text-muted-foreground">

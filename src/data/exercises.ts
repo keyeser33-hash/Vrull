@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import {
   buildCatalog,
   type CatalogItem,
@@ -8,9 +9,10 @@ import {
   normalName,
   takenNames,
 } from '@/program/exercise-catalog'
-import { type LibraryExercise, loadLibrary } from '@/program/library'
+import { type LibraryExercise, libraryTracking, loadLibrary } from '@/program/library'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import type { Equipment, Tracking } from '@/program/types'
+import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import { activeProgram, exerciseFromLibrary } from './training'
 
@@ -39,27 +41,45 @@ export interface ExerciseCatalog {
   taken: Set<string>
 }
 
+/** ID-të e ushtrimeve të programit aktiv, me ato që hyjnë vetëm në disa blloqe ose javë. */
+async function activeExerciseIds(store: LocalStore): Promise<Set<string>> {
+  const programId = (await settingsRow(store))?.active_program_id as string | undefined
+  if (!programId) return new Set()
+  const [slots, rules] = await Promise.all([store.where('program_slots', 'program_id', programId), store.where('slot_prescriptions', 'program_id', programId)])
+  return new Set([...slots, ...rules].flatMap((row) => (row.exercise_id ? [String(row.exercise_id)] : [])))
+}
+
 export async function exerciseCatalog(store: LocalStore): Promise<ExerciseCatalog> {
-  const [library, rows] = await Promise.all([loadLibrary(), catalogRows(store)])
-  return { items: buildCatalog(library, rows, PROGRAM_NAMES), libraryCount: library.length, taken: takenNames(library, rows) }
+  const [library, rows, active] = await Promise.all([loadLibrary(), catalogRows(store), activeExerciseIds(store)])
+  return { items: buildCatalog(library, rows, PROGRAM_NAMES, active), libraryCount: library.length, taken: takenNames(library, rows) }
+}
+
+/** Një ushtrim i zgjedhshëm: çka i duhet editorit (`LibraryExercise`) dhe rreshti i katalogut për kërkimin. */
+export interface ExerciseChoice extends LibraryExercise {
+  item: CatalogItem
 }
 
 /**
- * Zgjedhja e ushtrimit te editori dhe te seanca (LibraryPicker): biblioteka plus ushtrimet që krijoi
- * përdoruesi. Ushtrimi i përdoruesit gjendet nga editori me emër (exerciseFromLibrary), që është unik.
+ * Zgjedhja e ushtrimit te editori dhe te seanca (LibraryPicker): e njëjta listë si Biblioteka (V216), me ushtrimet e tua
+ * të parat. Ushtrimi në telefon mban emrin e tij dhe `exerciseId`, që `exerciseFromLibrary` të marrë pikërisht atë rresht.
  */
-export async function exerciseChoices(store: LocalStore): Promise<LibraryExercise[]> {
+export async function exerciseChoices(store: LocalStore): Promise<ExerciseChoice[]> {
   const [library, { items }] = await Promise.all([loadLibrary(), exerciseCatalog(store)])
-  const own: LibraryExercise[] = items
-    .filter((item) => item.own)
-    .map((item) => ({
-      id: item.key,
-      name: item.name,
-      equipment: item.equipment,
-      primary: libraryGroupsOf(item.primary),
-      secondary: libraryGroupsOf(item.secondary),
-    }))
-  return [...own, ...library]
+  const byId = new Map(library.map((entry) => [entry.id, entry]))
+  return [...items]
+    .sort((a, b) => Number(b.own) - Number(a.own))
+    .map((item) => {
+      const entry = item.libraryId ? byId.get(item.libraryId) : undefined
+      return {
+        id: entry?.id ?? item.key,
+        exerciseId: item.exerciseId ?? undefined,
+        name: item.name,
+        equipment: item.equipment,
+        primary: entry?.primary ?? libraryGroupsOf(item.primary),
+        secondary: entry?.secondary ?? libraryGroupsOf(item.secondary),
+        item,
+      }
+    })
 }
 
 export interface ExerciseDetail extends CatalogItem {
@@ -68,7 +88,7 @@ export interface ExerciseDetail extends CatalogItem {
   /** Shënimi i përdoruesit (V182). */
   note: string | null
   /** Setet e ushtrimit te programi aktiv ("4 sete te Shortcut to Size"), kur është aty. */
-  programSets: { programName: string; sets: number } | null
+  programSets: { programName: string; template: string | null; sets: number } | null
 }
 
 /** Ushtrimi sipas ID-së në telefon ose ID-së së bibliotekës; null kur nuk gjendet. */
@@ -80,12 +100,12 @@ export async function exerciseDetail(store: LocalStore, key: string): Promise<Ex
     null
   if (!item) return null
   const row = item.exerciseId ? await store.get('exercises', item.exerciseId) : undefined
-  const tracking = (row?.tracking as Tracking | undefined) ?? (item.equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps')
+  const tracking = (row?.tracking as Tracking | undefined) ?? libraryTracking({ id: item.libraryId ?? undefined, equipment: item.equipment })
   let programSets: ExerciseDetail['programSets'] = null
   if (item.exerciseId) {
     const program = await activeProgram(store)
     const sets = program?.engine.slots.filter((slot) => slot.exerciseId === item.exerciseId).map((slot) => slot.sets) ?? []
-    if (program && sets.length) programSets = { programName: String(program.row.name), sets: Math.max(...sets) }
+    if (program && sets.length) programSets = { programName: String(program.row.name), template: templateOf(program.row), sets: Math.max(...sets) }
   }
   return { ...item, tracking, videoUrl: (row?.video_url as string | null | undefined) ?? null, note: (row?.notes as string | null | undefined) || null, programSets }
 }

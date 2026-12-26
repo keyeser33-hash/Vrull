@@ -146,11 +146,16 @@ describe('Miqtë', () => {
 
   it('pronari heq një mik nga profili (me konfirmim), ai zhduket nga renditja dhe kthehet nga lista e të hequrve (V99a)', async () => {
     const user = userEvent.setup()
-    await renderAt('/miqte/a')
+    const router = await renderAt('/miqte/a')
     await user.click(await screen.findByRole('button', { name: 'Hiq nga grupi' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Ta heqim Arbri nga grupi?')
     await user.click(screen.getByRole('button', { name: 'Anulo' }))
     expect(data.removed).toEqual([])
+    // "Mbrapa" mbyll pyetjen, jo profilin.
+    await user.click(screen.getByRole('button', { name: 'Hiq nga grupi' }))
+    await act(() => router.navigate(-1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/miqte/a')
     await user.click(screen.getByRole('button', { name: 'Hiq nga grupi' }))
     await user.click(screen.getByRole('button', { name: 'Hiq Arbri' }))
     await waitFor(() => expect(data.removed).toEqual(['a']))
@@ -200,6 +205,19 @@ describe('Miqtë', () => {
     expect(data.invites).toHaveLength(0)
   })
 
+  it('V225i: ftesa që nuk u lexua pa internet lexohet vetë kur rrjeti kthehet', async () => {
+    const { friendsRemote } = await import('@/data/app-data')
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const read = vi.spyOn(friendsRemote, 'invites').mockRejectedValueOnce(new Error('unreachable'))
+    await renderAt('/miqte/fto')
+    expect(await screen.findByText('Nuk u krye. Kontrollo internetin dhe provo sërish.')).toBeInTheDocument()
+    online.mockRestore()
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(screen.queryByText('Nuk u krye. Kontrollo internetin dhe provo sërish.')).toBeNull())
+    expect(read).toHaveBeenCalledTimes(2)
+    read.mockRestore()
+  })
+
   it('ftesat i sheh vetëm pronari', async () => {
     data.admin = false
     await renderAt('/miqte/fto')
@@ -212,7 +230,8 @@ describe('Miqtë', () => {
     await renderAt('/miqte')
     const recent = await screen.findByRole('region', { name: 'Së fundi' })
     const lines = within(recent).getAllByRole('listitem').map((item) => item.textContent)
-    expect(lines[0]).toContain('Arbri bëri rekord: Bench Press 60 × 10')
+    // "60 × 10" mban hapësirë që nuk thyhet; krahasimi e lexon si hapësirë.
+    expect(lines[0]?.replace(/\u00A0/g, ' ')).toContain('Arbri bëri rekord: Bench Press 60 × 10')
     expect(lines[1]).toContain('Arbri mbylli Shpinë, biceps, bark')
     const bravo = within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]
     expect(bravo).toHaveAttribute('aria-pressed', 'false')
@@ -230,6 +249,9 @@ describe('Miqtë', () => {
       { ...friend('d', 'Dea', ['2026-12-07'], 0), payload: { ...friend('d', 'Dea', ['2026-12-07'], 0).payload, week: { monday: '2026-12-07', foodDays: 3, proteinDays: 3, waterDays: 1, records: 0 } } },
     ]
     const router = await renderAt('/miqte/sfida')
+    // E zgjedhura është e errët mbi të çelët, jo griza e butonit dytësor (V225a).
+    const chosen = within(await screen.findByRole('group', { name: 'Sa herë në javë' })).getByRole('button', { pressed: true })
+    expect(chosen).toHaveClass('bg-foreground', 'text-background')
     expect(await screen.findByRole('heading', { level: 1, name: 'Sfidat javore' })).toBeInTheDocument()
     const ready = await screen.findByRole('region', { name: 'Të gatshme' })
     expect(within(ready).getAllByRole('listitem').map((item) => item.querySelector('span span')?.textContent)).toEqual(['4 stërvitje këtë javë', 'Ushqimi 5 nga 7', 'Proteina 5 nga 7', 'Uji 7 nga 7', 'Një rekord secili'])
@@ -274,6 +296,41 @@ describe('Miqtë', () => {
     expect(await screen.findByText(/^Serveri nuk përgjigjet tani/)).toBeInTheDocument()
     expect(screen.queryByText('Aktive')).not.toBeInTheDocument()
     for (const button of screen.getAllByRole('button', { name: /^Zgjidh:/ })) expect(button).toBeDisabled()
+  })
+
+  it('V225i: rrjeti bie me Sfidat hapur: faqja e thotë menjëherë; te Miqtë butonat presin', async () => {
+    data.rows.push({ user_id: ME, name: 'Andi', payload: {}, updated_at: '2026-12-09T08:00:00Z' })
+    await renderAt('/miqte/sfida')
+    const choose = await screen.findByRole('button', { name: 'Zgjidh: Proteina 5 nga 7' })
+    await waitFor(() => expect(choose).toBeEnabled())
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => void window.dispatchEvent(new Event('offline')))
+    expect(screen.getByRole('status')).toHaveTextContent('Java e miqve lexohet nga serveri. Lidhu dhe provo sërish.')
+    for (const button of screen.getAllByRole('button', { name: /^Zgjidh:/ })) expect(button).toBeDisabled()
+    cleanup()
+    online.mockReturnValue(true)
+    await renderAt('/miqte')
+    const bravo = (await screen.findAllByRole('button', { name: /^Bravo për Arbri/ }))[0]
+    online.mockReturnValue(false)
+    act(() => void window.dispatchEvent(new Event('offline')))
+    expect(await screen.findByText('Pa internet. Kjo është java siç ishte më 9 dhjetor.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /^Bravo për Arbri/ })).not.toContain(bravo)
+    online.mockRestore()
+  })
+
+  it('zgjedhja që dështon e thotë gabimin te rreshti i prekur, jo në fund të faqes', async () => {
+    const user = userEvent.setup()
+    const { friendsRemote } = await import('@/data/app-data')
+    await renderAt('/miqte/sfida')
+    const choose = await screen.findByRole('button', { name: 'Zgjidh: Proteina 5 nga 7' })
+    await waitFor(() => expect(choose).toBeEnabled())
+    const fail = vi.spyOn(friendsRemote, 'setChallenge').mockRejectedValue(new Error('unreachable'))
+    await user.click(choose)
+    expect(await within(choose.closest('li')!).findByRole('alert')).toHaveTextContent('Nuk u ruajt')
+    act(() => language.set('en'))
+    await user.click(screen.getByRole('button', { name: /^Choose: Protein/ }))
+    await waitFor(() => expect(screen.getByRole('alert')).not.toHaveTextContent('Nuk u ruajt'))
+    fail.mockRestore()
   })
 
   it('V180: kopja e një jave të kaluar mbetet ajo javë: kreu, renditja dhe sfida, pa ditë të mbetura', async () => {
@@ -424,5 +481,24 @@ describe('Miqtë', () => {
     expect(await screen.findByRole('heading', { level: 2, name: '4 stërvitje këtë javë' })).toBeInTheDocument()
     expect(data.rows.find((item) => item.user_id === ME)).toMatchObject({ name: 'Andi', payload: { avatar: photo } })
     await data.store.put('user_settings', { id: row.id, display_name: null, avatar: null })
+  })
+
+  it('programi dhe dita e shabllonit të mikut dalin në gjuhën e app-it; karta e vjetër mbetet me vargun e saj', async () => {
+    const card = friend('99999999-9999-4999-8999-999999999999', 'Blerta', ['2026-12-07'], 1)
+    data.rows = [
+      {
+        ...card,
+        payload: {
+          ...card.payload,
+          program: 'Full body 3 ditë · Bazat · Java 2',
+          programme: { name: 'Full body 3 ditë', template: 'full_body_3', blockName: 'Bazat', blockWeeks: 4, week: 2, run: 1 },
+          sessions: [{ date: '2026-12-07', dayName: 'Dita B', template: 'full_body_3', minutes: 52, sets: 27 }],
+        } as unknown as typeof card.payload,
+      },
+    ]
+    language.set('en')
+    await renderAt(`/miqte/${card.user_id}`)
+    expect(await screen.findByText('Full body 3 days · Foundations · Week 2')).toBeInTheDocument()
+    expect(screen.getByText('Day B')).toBeInTheDocument()
   })
 })

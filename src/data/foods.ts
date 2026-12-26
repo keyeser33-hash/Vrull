@@ -4,7 +4,12 @@ import type { LocalRow } from './tables'
 import { catalogSavedName, type CatalogLanguage } from '@/catalog/names'
 import { commonPortion } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
+import { currentI18n } from '@/i18n'
 import { numberOrNull } from '@/lib/number'
+import { isQuickFood } from './quick-food'
+import { isSupplementSource } from './supplements'
+import { planServing } from '@/nutrition/plan-serving'
+import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 
 // Ushqimet e përdoruesit (SPEC §9, TH-15): të krijuara me dorë, nga Open Food Facts ose USDA, dhe
 // ato të shabllonit të Jimit. Makrot janë për 100 g. Çdo produkt i jashtëm ruhet lokalisht, që
@@ -26,7 +31,15 @@ export interface Food {
 }
 
 
+/** Etiketa e porcionit të një ushqimi të planit ("1 vezë"), në gjuhën e tanishme; null për ushqimet e tjera. */
+export function planServingText(sourceId: string | null | undefined): { grams: number; label: string } | null {
+  const serving = planServing(sourceId)
+  return serving ? { grams: serving.grams, label: currentI18n().t(`food.serving.${serving.name}`, { count: 1 }) } : null
+}
+
 function toFood(row: LocalRow): Food {
+  // Ushqimet e planit të ruajtura pa porcion (para V204) e marrin kur lexohen: pa asnjë shkrim dhe pa sinkronizim.
+  const plan = row.source === 'template' ? planServingText(row.source_id as string | null) : null
   return {
     id: row.id,
     source: row.source as Food['source'],
@@ -37,8 +50,8 @@ function toFood(row: LocalRow): Food {
     proteinG: Number(row.protein_g),
     carbsG: Number(row.carbs_g),
     fatG: Number(row.fat_g),
-    servingG: numberOrNull(row.serving_g),
-    servingLabel: (row.serving_label as string | null | undefined) ?? null,
+    servingG: plan?.grams ?? numberOrNull(row.serving_g),
+    servingLabel: plan?.label ?? (row.serving_label as string | null | undefined) ?? null,
   }
 }
 
@@ -49,22 +62,78 @@ const plain = (value: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
 
+/** Emri për krahasim: pa theksa, pa shkronja të mëdha dhe pa kllapat ("Djathë i bardhë (feta)" = "djathe i bardhe"). */
+export const foldedName = (name: string) => plain(name.replace(/\([^)]*\)/g, ' ')).replace(/\s+/g, ' ').trim()
+
+// "Hiqe" (V204) nuk e fshin rreshtin: ditari, vaktet e mia dhe plani e lexojnë emrin prej tij. Shenja te `source_id`
+// e nxjerr nga kërkimi, të fundit, të preferuarat dhe propozimet; prefikset ("quick:", "ai:") mbeten. Shenja ka id-në e
+// rreshtit, që dy rreshta të hequr me të njëjtin burim të mos përplasen te `foods_source_unique`.
+const REMOVED = '#removed'
+export const isRemovedFood = (sourceId: unknown) => typeof sourceId === 'string' && sourceId.includes(REMOVED)
+
+/** Heq ushqimin e përdoruesit nga listat; kthen "Zhbëj". */
+export async function removeFood(store: LocalStore, id: string): Promise<() => Promise<void>> {
+  const row = await store.get('foods', id)
+  if (!row) return async () => undefined
+  const before = { source_id: (row.source_id as string | null | undefined) ?? null, favorite_g: (row.favorite_g as number | null | undefined) ?? null }
+  await store.put('foods', { id, source_id: `${before.source_id ?? id}${REMOVED}:${id}`, favorite_g: null })
+  return async () => {
+    await store.put('foods', { id, ...before })
+  }
+}
+
+/** Sa larg mund të jenë kaloritë që dy rreshta me të njëjtin emër të quhen i njëjti ushqim. */
+const SAME_KCAL = 0.15
+export const sameFoodValues = (a: number, b: number) => Math.abs(a - b) <= Math.max(a, b) * SAME_KCAL
+
 /**
  * Kërkimi lokal: çdo fjalë e kërkesës duhet të jetë në emër ose në markë; fillimi i emrit del i pari.
- * `shown` jep emrin që sheh përdoruesi (ushqimet e shabllonit në anglisht), që të gjendet edhe ai.
+ * `shown` jep emrin që sheh përdoruesi (ushqimet e shabllonit në anglisht), që të gjendet edhe ai. Ushqimet e planit dhe
+ * kopjet e Listës me të njëjtin emër dhe vlera dalin një herë (V204), me atë që ka porcion; të tuat dalin të gjitha.
  */
 export async function searchFoods(store: LocalStore, query: string, shown: (food: Food) => string = (food) => food.name): Promise<Food[]> {
   const words = plain(query).split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
-  const foods = (await store.all('foods')).map(toFood)
+  const foods = (await store.all('foods')).map(toFood).filter((food) => !isRemovedFood(food.sourceId))
   const names = (food: Food) => (shown(food) === food.name ? food.name : `${shown(food)} ${food.name}`)
   const haystack = (food: Food) => plain(`${names(food)} ${food.brand ?? ''}`)
   const starts = (food: Food) => (plain(shown(food)).startsWith(words[0]) || plain(food.name).startsWith(words[0]) ? 0 : 1)
-  return foods
-    .filter((food) => words.every((word) => haystack(food).includes(word)))
-    .sort((a, b) => starts(a) - starts(b) || shown(a).localeCompare(shown(b), 'sq'))
-    .slice(0, 30)
+  const found = foods.filter((food) => words.every((word) => haystack(food).includes(word)))
+  // Kush mbetet kur dy janë i njëjti: me porcion, pastaj ushqimi i planit, me Planin e Vrullit para Jimit.
+  const worth = (food: Food) => (food.servingG !== null ? 4 : 0) + (food.source === 'template' ? 2 : 0) + (vrullKey(food.sourceId) ? 1 : 0)
+  const kept: Food[] = []
+  for (const food of [...found].sort((a, b) => worth(b) - worth(a))) {
+    const mergeable = food.source === 'template' || food.source === 'catalog'
+    const twin = mergeable && kept.some((other) => (other.source === 'template' || other.source === 'catalog') && foldedName(shown(other)) === foldedName(shown(food)) && sameFoodValues(other.kcal, food.kcal))
+    if (!twin) kept.push(food)
+  }
+  return kept.sort((a, b) => starts(a) - starts(b) || shown(a).localeCompare(shown(b), 'sq')).slice(0, 30)
 }
+
+/** ID-të e Listës që ushqimet e tua i mbulojnë tashmë: kopjet dhe ushqimet e Planit të Vrullit. */
+export function coveredCatalogIds(foods: readonly Food[]): Set<string> {
+  return new Set(
+    foods.flatMap((food) => {
+      if (food.source === 'catalog') return [food.sourceId ?? '']
+      const key = vrullKey(food.sourceId)
+      return key ? [VRULL_FOODS[key].catalogId] : []
+    }),
+  )
+}
+
+/** Ushqimi i përdoruesit me këtë emër (pa dallim shkronjash dhe theksash) që mund të ndryshohet (V204). */
+export async function ownFoodNamed(store: LocalStore, name: string, exceptId?: string): Promise<Food | null> {
+  const wanted = foldedName(name)
+  const rows = await store.all('foods')
+  const found = rows.map(toFood).find((food) => food.id !== exceptId && isEditableFood(food) && !isQuickFood(food.sourceId) && foldedName(food.name) === wanted)
+  return found ?? null
+}
+
+/** Ushqimet që përdoruesi i ndryshon dhe i heq (V204): të krijuarat prej tij, jo pluhuri i një suplementi. */
+export const isEditableFood = (food: Pick<Food, 'source' | 'sourceId'>) => food.source === 'custom' && !isSupplementSource(food.sourceId) && !isRemovedFood(food.sourceId)
+
+/** Të gjitha ushqimet e tua, pa të hequrat: kutia i njeh edhe ato që s'janë ndër të fundit (V206). */
+export const keptFoods = async (store: LocalStore): Promise<Food[]> => (await store.all('foods')).map(toFood).filter((food) => !isRemovedFood(food.sourceId))
 
 /** Ushqimet sipas përdorimit të fundit në ditar, pa përsëritje. */
 export async function recentFoods(store: LocalStore, limit = 20): Promise<Food[]> {
@@ -75,7 +144,7 @@ export async function recentFoods(store: LocalStore, limit = 20): Promise<Food[]
   for (const entry of [...entries].sort((a, b) => String(b.logged_at).localeCompare(String(a.logged_at)))) {
     const id = String(entry.food_id)
     const row = byId.get(id)
-    if (!row || seen.has(id)) continue
+    if (!row || seen.has(id) || isRemovedFood(row.source_id)) continue
     seen.add(id)
     result.push(toFood(row))
     if (result.length === limit) break
@@ -108,6 +177,24 @@ export async function createCustomFood(store: LocalStore, input: CustomFoodInput
     serving_label: input.servingLabel ?? null,
   })
   return row.id
+}
+
+/** "Ndrysho" (V204): vlerat e reja vlejnë për regjistrimet që vijnë; ditari ka makrot e veta. */
+export async function updateCustomFood(store: LocalStore, id: string, input: CustomFoodInput): Promise<void> {
+  const row = await store.get('foods', id)
+  if (!row) return
+  const servingG = input.servingG ?? null
+  await store.put('foods', {
+    id,
+    name: input.name.trim(),
+    kcal: input.kcal,
+    protein_g: input.proteinG,
+    carbs_g: input.carbsG,
+    fat_g: input.fatG,
+    serving_g: servingG,
+    // Etiketa ("1 gotë") vlen vetëm për gramët e saj.
+    serving_label: servingG !== null && servingG === numberOrNull(row.serving_g) ? ((row.serving_label as string | null | undefined) ?? null) : null,
+  })
 }
 
 /** Produkti i jashtëm ruhet një herë sipas burimit dhe kodit; vlerat e reja e përditësojnë. */

@@ -1,18 +1,23 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { waterTargetMl } from '@/nutrition/water'
+import { closesDay } from '@/program/week-plan'
+import { mondayOf } from '@/progress/weekly-goals'
 import { ignoredStreaks, MUTE_AFTER_DAYS, type ReminderLogEntry } from '@/reminders/ignored'
 import type { MutableKind, ReminderInput, ReminderToggles, SmartInput, WaterMode } from '@/reminders/plan'
 import type { DayType } from '@/nutrition/targets'
 import { dailyStates } from './daily-state'
 import { readMissedInput } from './missed-day'
+import { daySessions } from './session-days'
 import { type NutritionDay, planDay, targetsWeight } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule } from './schedule-settings'
 import type { LocalStore } from './store'
+import type { LocalRow } from './tables'
 import { settingsRow } from './settings-row'
 import { supplementFoodIds, supplementList } from './supplements'
 import { plannedWorkoutMinutes, trainingSnapshot } from './training'
 import { weatherExtraOn } from './weather-days'
+import { weekWithData } from './weekly-goals'
 
 // Cilësimet e rikujtuesve (SPEC §13) dhe të dhënat që u duhen për t'u planifikuar. Të gjitha
 // cilësimet rrinë te `user_settings.reminders` (jsonb): çelësat, orët e qeta, llojet e heshtura
@@ -111,12 +116,11 @@ export async function setMeasurementDay(store: LocalStore, day: number) {
 
 /** Gjithçka që i duhet planit të rikujtuesve për 7 ditët nga `now`, me rikujtuesit e zgjuar (V37). */
 export async function reminderInput(store: LocalStore, now: Date): Promise<ReminderInput> {
-  const [profile, settings, supplements, snapshot, targets, schedule, missed, workoutMinutes] = await Promise.all([
+  const [profile, settings, supplements, snapshot, schedule, missed, workoutMinutes] = await Promise.all([
     readProfile(store),
     reminderSettings(store),
     supplementList(store),
     trainingSnapshot(store),
-    store.all('nutrition_targets'),
     readSchedule(store),
     readMissedInput(store),
     plannedWorkoutMinutes(store),
@@ -124,7 +128,11 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
   // Ditët me check-in (V50): rikujtuesi i stërvitjes shton "Si ndihesh?" vetëm në ditët pa të.
   const today = localDate(now)
   const checkedIn = [...(await dailyStates(store, Array.from({ length: 9 }, (_, index) => shiftDate(today, index - 1)))).keys()]
-  const dayTypes = Object.fromEntries(targets.filter((row) => row.is_manual).map((row) => [String(row.date), row.day_type as DayType]))
+  const dayTypes: Record<string, DayType> = { ...missed.dayTypes }
+  // E diela e vetme e planit është e kësaj jave. Pa asgjë për t'u përmbledhur (kushti i rrethit te Sot) nuk
+  // njoftohet; çdo shkrim i ri e rinovon planin.
+  const monday = mondayOf(today)
+  const withData = await weekWithData(store, monday)
   return {
     from: now,
     days: 7,
@@ -144,6 +152,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
             run: snapshot.plan.run,
             dayNumber: snapshot.plan.dayNumber,
             dayName: snapshot.plan.dayName,
+            template: snapshot.template,
           }
         : null,
     supplements,
@@ -151,11 +160,22 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     trainingTimes: schedule.trainingTimes,
     mealPlan: schedule.plan,
     startedOn: missed.startedOn,
+    programmeFrom: missed.programmeFrom,
     sessionDates: missed.sessionDates,
+    closedDates: await closedDates(store),
     checkedIn,
     comeback: true,
+    emptyWeeks: withData ? [] : [monday],
     smart: await smartInput(store, now, settings, profile.trainingDays, dayTypes, schedule.plan.skipped, schedule.plan.logging === 'evening'),
   }
+}
+
+/** Datat (kalendari) me një stërvitje të bërë ose të kapërcyer dhe pa seancë të hapur (V210). */
+async function closedDates(store: LocalStore): Promise<string[]> {
+  const sessions = await daySessions(store)
+  const dateOf = (row: LocalRow) => String(row.date).slice(0, 10)
+  const open = new Set(sessions.filter((row) => row.status === 'in_progress').map(dateOf))
+  return sessions.filter((row) => closesDay(row.status) && !open.has(dateOf(row))).map(dateOf)
 }
 
 /**

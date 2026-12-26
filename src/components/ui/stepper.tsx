@@ -32,6 +32,8 @@ export interface StepperProps {
   size?: 'hero' | 'card'
   /** Teksti poshtë përsëritjeve në vend të "përsëritje" ("përsëritje · synimi 6–8"). */
   repsCaption?: string
+  /** Pesha ende po lexohet: vendi i saj tregon "–" dhe nuk preket. */
+  weightPending?: boolean
   className?: string
 }
 
@@ -49,6 +51,7 @@ export function Stepper({
   canLowerReps = true,
   size = 'hero',
   repsCaption,
+  weightPending = false,
   className,
 }: StepperProps) {
   const { t, fmt } = useI18n()
@@ -68,11 +71,11 @@ export function Stepper({
     <div role="group" aria-label={label ? t('ui.stepper.labelled', { label, summary }) : summary} className={cn('flex flex-col gap-3.5', className)}>
       <div className={cn('flex items-end justify-center', size === 'card' ? 'gap-3' : 'gap-4')}>
         <BigNumber
-          text={fmt.number(shown)}
+          text={weightPending ? '–' : fmt.number(shown)}
           unit={unit}
           size={size}
           live={current === 'weight'}
-          onEdit={onEditWeight}
+          onEdit={weightPending ? undefined : onEditWeight}
           editLabel={t('ui.stepper.editWeight', { weight: shown, unit })}
         />
         <span aria-hidden className={cn('font-display leading-none font-bold text-subtle', size === 'card' ? 'pb-[30px] text-[36px]' : 'pb-[26px] text-[56px]')}>
@@ -88,10 +91,10 @@ export function Stepper({
         />
       </div>
       <div className="grid grid-cols-4 gap-2">
-        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.lowerWeight', { step: weightStep, unit })} disabled={!canLowerWeight} onClick={() => press('weight', -1)}>
+        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.lowerWeight', { step: weightStep, unit })} disabled={weightPending || !canLowerWeight} onClick={() => press('weight', -1)}>
           −{step}
         </StepKey>
-        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.raiseWeight', { step: weightStep, unit })} onClick={() => press('weight', 1)}>
+        <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.raiseWeight', { step: weightStep, unit })} disabled={weightPending} onClick={() => press('weight', 1)}>
           +{step}
         </StepKey>
         <StepKey ground={size === 'card' ? 'card' : 'page'} label={t('ui.stepper.lowerReps')} disabled={!canLowerReps} onClick={() => press('reps', -1)}>

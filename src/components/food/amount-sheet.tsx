@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { CatalogDish, CatalogFoodPhoto } from '@/catalog/types'
 import { ValueStepper } from '@/components/forms/value-stepper'
 import { Sheet } from '@/components/layout/sheet'
@@ -11,6 +11,7 @@ import { favoriteFoods, setFavorite } from '@/data/quick-food'
 import { foodName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { percentOf } from '@/progress/weekly-goals'
 import { kcalText, parseGrams } from '@/routes/nutrition-format'
 import { DishRecipe } from './dish-recipe'
 import { FoodPhoto } from './food-photo'
@@ -46,7 +47,7 @@ function startOf(item: BasketItem): { unit: Unit; count: number } {
   return count !== null ? { unit: 'serving', count } : { unit: 'gram', count: grams }
 }
 
-export function AmountSheet({ item, mode, left, dish, photo, onClose, onSubmit }: { item: BasketItem; mode: 'add' | 'edit'; left: LeftToday | null; /** Receta kur ushqimi është pjatë shqiptare (V65). */ dish?: CatalogDish | null; /** Fotoja e pjatës nga Admini (V136), sipër recetës. */ photo?: CatalogFoodPhoto | null; onClose: () => void; onSubmit: (item: BasketItem) => void }) {
+export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, onSubmit }: { /** "Ndrysho" dhe "Hiqe" te ushqimet e përdoruesit (V204). */ actions?: ReactNode; item: BasketItem; mode: 'add' | 'edit'; left: LeftToday | null; /** Receta kur ushqimi është pjatë shqiptare (V65). */ dish?: CatalogDish | null; /** Fotoja e pjatës nga Admini (V136), sipër recetës. */ photo?: CatalogFoodPhoto | null; onClose: () => void; onSubmit: (item: BasketItem) => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const quick = item.servings !== null
@@ -163,6 +164,7 @@ export function AmountSheet({ item, mode, left, dish, photo, onClose, onSubmit }
           </div>
         </section>
       ) : null}
+      {actions}
       {photo ? <FoodPhoto photo={photo} name={name} /> : null}
       {dish ? <DishRecipe dish={dish} /> : null}
       {item.source === 'off' ? <p className="shrink-0 type-caption text-muted-foreground">{t('foodsearch.attribution')}</p> : null}
@@ -171,14 +173,14 @@ export function AmountSheet({ item, mode, left, dish, photo, onClose, onSubmit }
 }
 
 /** Sa e mbush ky ushqim nga ajo që mbetet sot: përqindja, vlera kundrejt asaj që mbetet dhe shiriti; pa të mbetur, një fjali. */
-function LeftBar({ value, left, digits = 0, text, full }: { value: number; left: number; digits?: number; text: (value: string, left: string) => string; full: string }) {
+export function LeftBar({ value, left, digits = 0, text, full }: { value: number; left: number; digits?: number; text: (value: string, left: string) => string; full: string }) {
   const { fmt } = useI18n()
   if (left <= 0) return <p className="type-caption text-muted-foreground">{full}</p>
   const format = (number: number) => fmt.number(number, { maxDigits: digits })
   return (
     <span className="flex min-w-0 flex-col gap-1.5">
       <span className="text-sm tabular-nums">
-        <b className="text-base font-semibold">{fmt.number(Math.round((value / left) * 100))}%</b> <span className="text-muted-foreground">· {text(format(value), format(left))}</span>
+        <b className="text-base font-semibold">{fmt.number(percentOf(value, left))}%</b> <span className="text-muted-foreground">· {text(format(value), format(left))}</span>
       </span>
       <ProgressTrack ratio={value / left} />
     </span>

@@ -44,8 +44,49 @@ const toTime = (minutes: number) => {
  */
 export interface MealPlan {
   removed: MealKey[]
+  /** Orët që vlejnë për të dy llojet e ditës (edhe forma e vjetër, para V208). */
   times: Partial<Record<MealKey, string>>
+  /**
+   * Orët e një lloji dite (V208), vetëm ato që ndryshojnë mes dy llojeve. Fushë më vete: versioni i vjetër i
+   * app-it lexon vetëm `times`, dhe kur shkruan `meal_plan` (p.sh. "E kapërceva") e heq `byDay`, që sinkronizimi e
+   * fshin edhe këtu. Prandaj orët sipas llojit mbeten vetëm kur të dy telefonat janë përditësuar.
+   */
+  byDay?: Partial<Record<DayKind, MealTimes>>
 }
+
+export type DayKind = 'training' | 'rest'
+export type MealTimes = Partial<Record<MealKey, string>>
+
+/** Orët e lëvizura që vlejnë për një lloj dite. */
+export const timesOn = (plan: MealPlan, kind: DayKind): MealTimes => ({ ...plan.times, ...plan.byDay?.[kind] })
+
+/** Orët e dy llojeve në formën e ruajtur: te `times` ato të njëjta, te `byDay` pjesa tjetër. */
+export function packTimes(training: MealTimes, rest: MealTimes): Pick<MealPlan, 'times' | 'byDay'> {
+  const times: MealTimes = {}
+  const byDay: Record<DayKind, MealTimes> = { training: {}, rest: {} }
+  for (const meal of new Set([...Object.keys(training), ...Object.keys(rest)]) as Set<MealKey>) {
+    if (training[meal] === rest[meal]) times[meal] = training[meal]
+    else {
+      if (training[meal]) byDay.training[meal] = training[meal]
+      if (rest[meal]) byDay.rest[meal] = rest[meal]
+    }
+  }
+  const kinds = (['training', 'rest'] as const).filter((kind) => Object.keys(byDay[kind]).length > 0)
+  return kinds.length > 0 ? { times, byDay: Object.fromEntries(kinds.map((kind) => [kind, byDay[kind]])) } : { times }
+}
+
+/** Plani me orën e një vakti të ndryshuar (ose të kthyer, me `undefined`) vetëm te llojet e dhëna. */
+export function withTime(plan: MealPlan, meal: MealKey, kinds: readonly DayKind[], time: string | undefined): MealPlan {
+  const next = { training: timesOn(plan, 'training'), rest: timesOn(plan, 'rest') }
+  for (const kind of kinds) {
+    if (time) next[kind][meal] = time
+    else delete next[kind][meal]
+  }
+  return { removed: plan.removed, ...packTimes(next.training, next.rest) }
+}
+
+/** Radha e vakteve gjatë ditës, pa ato që ndjekin stërvitjen. */
+export const MEAL_ORDER: readonly MealKey[] = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime']
 
 /** Radha kur ulet numri i vakteve; mëngjesi 1, dreka dhe darka mbeten. */
 export const MEAL_REMOVAL_ORDER: readonly MealKey[] = ['snack_am', 'snack_pm', 'breakfast_2', 'bedtime', 'post_workout', 'pre_workout']
@@ -102,9 +143,10 @@ export function mealSchedule({
 
   // Asnjë vakt pas vaktit para gjumit: ato që shtyhen përtej tij mblidhen para tij.
   meals = meals.map((entry) => ({ ...entry, minutes: Math.min(entry.minutes, bedtime - 30) }))
-  // Orët e lëvizura me dorë (V35): ora para zgjimit − 1 orë kalon pas mesnate, në fund të ditës.
+  // Orët e lëvizura me dorë (V35), të llojit të kësaj dite (V208): ora para zgjimit − 1 orë kalon pas mesnate, në fund të ditës.
+  const times = plan ? timesOn(plan, trainingTime ? 'training' : 'rest') : {}
   const moved = (entry: { meal: MealKey; minutes: number }) => {
-    const time = WORKOUT_MEALS.includes(entry.meal) ? undefined : plan?.times[entry.meal]
+    const time = WORKOUT_MEALS.includes(entry.meal) ? undefined : times[entry.meal]
     if (!time) return entry
     let minutes = toMinutes(time)
     if (minutes < wake - 60) minutes += 1440

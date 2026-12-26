@@ -10,6 +10,8 @@ import { KEEP_EMBER_ATTRIBUTE, keepsEmber } from '@/lib/day-mode'
 import { activeTab, NAV_PLACES } from './nav-places'
 import { OfflineBanner } from './offline-banner'
 import { SESSION_STRIP_HEIGHT, SessionStrip } from './session-strip'
+import { UndoNotice } from './undo-notice'
+import { usePageScroll } from './use-page-scroll'
 
 // Korniza e Vrullit (V2-E1-05): rripi "Pa internet" sipër, ekrani, dhe tab-bar-i 72 px poshtë me
 // pesë vendet. `data-day` nuk vendoset këtu por te `DayModeRoot`, që vlen edhe për ekranet jashtë kornizës. Çdo rrugë e thotë te `handle` (router.tsx) cili tab është aktiv; cilësimet dhe
@@ -18,6 +20,7 @@ export function AppShell() {
   const { t } = useI18n()
   const tab = activeTab(useMatches())
   const background = useBackground()
+  usePageScroll()
   const { pathname } = useLocation()
   // Seanca e hapur (V148): rripi del vetëm ku del tab-bar-i, dhe zhduket sapo seanca mbyllet ose fshihet (lexim live).
   const open = useLocalQuery(() => openSessionStrip(store), [])
@@ -45,6 +48,7 @@ export function AppShell() {
         <Outlet />
       </main>
       {strip ? <SessionStrip session={strip} /> : null}
+      <UndoNotice tabBar={Boolean(tab)} />
       {tab ? <TabBar items={items} active={tab} className="fixed inset-x-0 bottom-0 z-20" /> : null}
     </div>
   )

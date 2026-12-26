@@ -40,6 +40,7 @@ async function frameInput(store: LocalStore, from: number, until: number, wakeTi
     until,
     mode: view.mode,
     dayName: plan?.dayName ?? null,
+    template: view.snapshot?.template ?? null,
     dayNumber: plan?.dayNumber ?? null,
     trainingTime: view.trainingTime,
     loggedSets: view.workout?.loggedSets ?? 0,

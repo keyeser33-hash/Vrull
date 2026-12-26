@@ -16,7 +16,7 @@ export function BasketBar({ items, meal, plan, busy, onOpen, onRemove, onSubmit 
   const { t, fmt } = i18n
   const totals = basketTotals(items)
   return (
-    <section aria-label={t('foodsearch.basket.title')} className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+16px)]">
+    <section aria-label={t('foodsearch.basket.title')} data-settle className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+16px)]">
       <div className="mx-auto flex w-full max-w-[448px] flex-col gap-2.5">
         <div className="flex items-center gap-2">
           <button type="button" aria-label={t('foodsearch.basket.open')} onClick={onOpen} className="flex min-h-11 shrink-0 items-center type-label text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">

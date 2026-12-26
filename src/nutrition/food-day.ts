@@ -23,9 +23,23 @@ export function foodDayChange(wakeTime: string): string {
   return `${pad(Math.floor(start / 60))}:${pad(start % 60)}`
 }
 
-/** Minutat e një çasti nga mesnata e datës së dhënë (pas mesnate kalojnë 1440). */
+/**
+ * Minutat e një çasti nga mesnata e datës së dhënë (pas mesnate kalojnë 1440). Sipas orës së murit, si oraret: ditën
+ * kur ndërron ora, 12:00 mbetet 720 (V207).
+ */
 export function minutesInFoodDay(now: Date, date: string): number {
   const [year, month, day] = date.split('-').map(Number)
-  const midnight = new Date(year, month - 1, day)
-  return Math.round((now.getTime() - midnight.getTime()) / 60_000)
+  const days = (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(year, month - 1, day)) / 86_400_000
+  return days * 1440 + now.getHours() * 60 + now.getMinutes()
+}
+
+/**
+ * Dita të cilës i përket një seancë: kur nisi pas mesnate, sa dita e ushqimit ishte ende e mëparshmja (V46), ajo ditë.
+ * Një seancë e shkruar për një datë tjetër nga ajo e nisjes (kutia e AI-së) mban datën e vet.
+ */
+export function sessionFoodDate(session: Readonly<Record<string, unknown>>, wakeTime: string): string {
+  const date = String(session.date).slice(0, 10)
+  if (!session.started_at) return date
+  const started = new Date(String(session.started_at))
+  return isoDate(started) === date ? foodDate(started, wakeTime) : date
 }

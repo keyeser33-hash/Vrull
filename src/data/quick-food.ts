@@ -1,4 +1,4 @@
-import { createCustomFood } from './foods'
+import { createCustomFood, isRemovedFood } from './foods'
 import { logFood, logServing } from './nutrition'
 import type { LocalStore } from './store'
 import { isSupplementSource } from './supplements'
@@ -99,7 +99,7 @@ export async function recentPortions(store: LocalStore, limit = 5): Promise<Port
   const result: Portion[] = []
   for (const entry of [...entries].sort(byLogged).reverse()) {
     const food = byId.get(String(entry.food_id))
-    if (!isFoodRow(food) || seen.has(food.id)) continue
+    if (!isFoodRow(food) || seen.has(food.id) || isRemovedFood(food.source_id)) continue
     seen.add(food.id)
     result.push(portionOf(entry, food))
     if (result.length === limit) break
@@ -110,7 +110,7 @@ export async function recentPortions(store: LocalStore, limit = 5): Promise<Port
 /** Të preferuarat: ushqimet me `favorite_g`; makrot e shpejta (`source_id` "quick") janë një porcion. */
 export async function favoriteFoods(store: LocalStore): Promise<Portion[]> {
   return (await store.all('foods'))
-    .filter((food) => food.favorite_g !== null && food.favorite_g !== undefined && Number(food.favorite_g) > 0)
+    .filter((food) => food.favorite_g !== null && food.favorite_g !== undefined && Number(food.favorite_g) > 0 && !isRemovedFood(food.source_id))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)))
     .map((food) => {
       const quick = isQuickFood(food.source_id)

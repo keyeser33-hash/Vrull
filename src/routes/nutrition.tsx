@@ -6,6 +6,7 @@ import { NextMealCard } from '@/components/food/next-meal-card'
 import { hoistedNext } from '@/components/food/plan-names'
 import { DayHero, FoodHeader } from '@/components/food/day-summary'
 import { useFoodToast } from '@/components/food/use-food-toast'
+import { type Boxed, boxedText, undoBox } from '@/data/ai-box'
 import { MealSheet } from '@/components/food/meal-sheet'
 import { SupplementsSheet, SupplementStrip } from '@/components/food/supplement-strip'
 import { Button } from '@/components/ui/button'
@@ -51,6 +52,8 @@ export function NutritionPage() {
   const { toast, show, clear } = useFoodToast()
   const { t } = useI18n()
   const location = useLocation()
+  // Hyrja e historikut ku fleta e vaktit sapo u mbyll: njoftimi i saj del menjëherë mbi fushën poshtë, jo një çast brenda fletës që ikën.
+  const [closedAt, setClosedAt] = useState<string | null>(null)
   const asked = params.get('data')
   // Dita e ushqimit (V46): pas mesnate, deri 3 orë para zgjimit, mbetet dita e djeshme. Jo përtej sot + 1.
   const view = useLocalQuery(async () => {
@@ -72,6 +75,13 @@ export function NutritionPage() {
     show(t('foodday.added', { meal: mealName(t, added.meal, added.plan), kcal: added.kcal }), async () => {
       for (const id of added.ids) await removeDiaryEntry(store, id)
     })
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location, navigate, show, t])
+  // Pas "Regjistro të gjitha" te kutia vjen `location.state.boxed`: njoftimi me "Zhbëj", që heq çfarë u shkrua (V201).
+  useEffect(() => {
+    const boxed = (location.state as { boxed?: Boxed } | null)?.boxed
+    if (!boxed) return
+    show(boxedText(t, boxed), () => undoBox(store, boxed.written))
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
   }, [location, navigate, show, t])
   // Pas "U krye" te Mbyll ditën (V96a) vjen `location.state.skippedAll`: vaktet e mbetura u kapërcyen, "Zhbëj" i kthen.
@@ -113,20 +123,22 @@ export function NutritionPage() {
   // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye nga ora 19:00; të tjerët poshtë ditës.
   // Sot para orës 19:00 "Mbyll ditën" është rresht i ngjeshur pas vakteve (V160).
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
-  const early = day.isToday && now.getHours() < CLOSE_DAY_HOUR
+  // Pas mesnate, sa dita e ushqimit është ende e djeshmja (V207), nuk është "herët".
+  const early = day.isToday && !lateUntil && now.getHours() < CLOSE_DAY_HOUR
   const closeLink = day.isToday || (day.date === shiftDate(today, -1) && day.meals.some((meal) => meal.status !== 'done' && meal.status !== 'skipped')) ? <CloseDayLink day={day} compact={early} /> : null
   const closeOnTop = logging === 'evening' && !early
   const nextMeal = hoistedNext(day)
   const meal = day.meals.find((entry) => entry.meal === opened)
+  const inSheet = !!meal && closedAt !== location.key
   const factMeal = fact ? day.meals.filter((entry) => entry.entries.some((line) => line.sourceId === `jim:${fact.food}`)).at(-1)?.meal : undefined
 
   return (
     <div className="flex flex-col gap-5">
       <FoodHeader day={day} today={today} lateUntil={lateUntil} onGo={(date) => go(date, today)} />
-      <DayHero day={day} onToast={show} />
+      <DayHero day={day} late={day.isToday && !!lateUntil} onToast={show} />
       {/* Mbyll ditën para kartës për kë shënon në mbrëmje (V69); pastaj karta e vaktit të radhës (V149). */}
       {closeOnTop ? closeLink : null}
-      {nextMeal ? <NextMealCard day={day} meal={nextMeal} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} /> : null}
+      {nextMeal ? <NextMealCard key={`karta|${day.date}|${nextMeal.meal}`} day={day} meal={nextMeal} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} /> : null}
       {logging === null && day.isToday ? <SetupCard /> : null}
       {/* "Plani yt është ende ai i Jimit" nuk vlen kur Plani im nis nga Plani i Vrullit (V106). */}
       {logging !== null && day.isToday && !day.planCustom && !jimChosen && !(vrullBase && day.targetsSource === 'personal' && day.targets) ? <PlanCard /> : null}
@@ -136,8 +148,23 @@ export function NutritionPage() {
       <PlanLinks day={day} />
       {/* Vendi i fushës "Çfarë hëngre?" mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}
       <div aria-hidden className="h-[76px] shrink-0" />
-      <AskDock day={day} toast={toast} onClearToast={clear} />
-      {meal ? <MealSheet day={day} meal={meal} onClose={() => navigate(-1)} onToast={show} /> : null}
+      {/* Me fletën e vaktit hapur njoftimi del brenda saj (V201): ajo e mbulon fushën poshtë. */}
+      <AskDock day={day} toast={inSheet ? null : toast} onClearToast={clear} />
+      {meal ? (
+        <MealSheet
+          // Një vakt ose ditë tjetër (njoftimi me fletën hapur) nis nga plani i vet, jo nga lista e ndryshuar e të parit.
+          key={`${day.date}|${meal.meal}`}
+          day={day}
+          meal={meal}
+          onClose={() => {
+            setClosedAt(location.key)
+            void navigate(-1)
+          }}
+          onToast={show}
+          toast={inSheet ? toast : null}
+          onClearToast={clear}
+        />
+      ) : null}
       {(hour && !meal) || params.get('suplementet') === '1' ? <SupplementsSheet day={day} at={hour ?? undefined} onClose={() => navigate(-1)} /> : null}
     </div>
   )

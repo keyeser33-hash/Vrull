@@ -11,7 +11,7 @@ import { weightNow } from '@/data/goal-weight'
 import { targetsPageData } from '@/data/nutrition'
 import { adoptVrullBase, pinPlanBase } from '@/data/my-plan'
 import { ensureSupplements } from '@/data/supplements'
-import { correctedTargets, EMPTY_TARGETS_PROFILE, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetAdjustment, type TargetsChoice, type TargetsInput } from '@/data/targets-profile'
+import { correctedTargets, EMPTY_TARGETS_PROFILE, personalTargets, saveTargetsProfile, setTargetsChoice, type TargetAdjustment, type TargetsChoice, type TargetsInput, birthYearRange, parseBirthYear } from '@/data/targets-profile'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { JIM_TOTALS } from '@/nutrition/targets'
@@ -29,6 +29,7 @@ import {
   type TargetsResult,
 } from '@/nutrition/calculator'
 import { goalWeightBlock, goalWeightFits, goalWeightView, type WeightNow } from '@/nutrition/goal-weight'
+import { AVERAGE_WEIGH_INS } from '@/nutrition/targets'
 import { EditorFooter, Segmented, StepButton } from './builder-parts'
 import { GoalWeightRow, GoalWeightSheet } from './goal-weight-parts'
 import { DEFAULT_GOAL, GOAL_ORDER, goalSummary, rateText } from './targets-format'
@@ -98,7 +99,7 @@ function TargetsEditor({
   adjustments: readonly TargetAdjustment[]
   /** Pesha e objektivave (V32). */
   weightKg: number | null
-  /** Mesatarja 7-ditore, si te Progresi: pesha e tanishme e peshës së synuar (V189d). */
+  /** Pesha e tanishme, si te Progresi (V221c): edhe ajo e peshës së synuar (V189d). */
   now: WeightNow | null
   sessionsPerWeek: number
 }) {
@@ -112,6 +113,10 @@ function TargetsEditor({
   const [failed, setFailed] = useState(false)
   const [source, setSource] = useState<'jim' | 'personal'>(choice === 'jim' ? 'jim' : 'personal')
   const set = (patch: Partial<TargetsInput>) => setDraft((current) => ({ ...current, ...patch }))
+  // Viti i shkruar: gabimi del kur lihet fusha ose me "Ruaj", dhe me gabim nuk ruhet (V224b).
+  const thisYear = Number(date.slice(0, 4))
+  const [yearText, setYearText] = useState(draft.birthYear === null ? '' : String(draft.birthYear))
+  const [yearChecked, setYearChecked] = useState(false)
   const resultWith = (patch: Partial<TargetsInput>) => {
     const calculated = weightKg === null ? null : personalTargets({ ...draft, ...patch }, { weightKg, sessionsPerWeek, date })
     return calculated && correctedTargets(calculated, adjustments, date)
@@ -128,6 +133,11 @@ function TargetsEditor({
   const activeGoalWeight = weightGoal?.view && weightGoal.view.state !== 'inactive' ? weightGoal.view : null
 
   async function save() {
+    if (parseBirthYear(yearText, thisYear).invalid) {
+      setYearChecked(true)
+      document.getElementById(YEAR_ID)?.focus()
+      return
+    }
     setBusy(true)
     setFailed(false)
     try {
@@ -239,7 +249,19 @@ function TargetsEditor({
             className="w-44"
           />
         </Row>
-        <BirthYearRow value={draft.birthYear} year={Number(date.slice(0, 4))} onChange={(birthYear) => set({ birthYear })} />
+        <BirthYearRow
+          text={yearText}
+          year={thisYear}
+          invalid={yearChecked && parseBirthYear(yearText, thisYear).invalid}
+          onBlur={() => setYearChecked(true)}
+          onChange={(text) => {
+            setYearText(text)
+            setYearChecked(false)
+            // Një vit i paplotë mban të mëparshmin, që objektivat të mos kërcejnë gjatë shkrimit.
+            const parsed = parseBirthYear(text, thisYear)
+            if (!parsed.invalid) set({ birthYear: parsed.value })
+          }}
+        />
         <Row name={t('food.targets.height')}>
           {draft.heightCm === null ? (
             <Button variant="outline" onClick={() => set({ heightCm: HEIGHT_DEFAULT })}>
@@ -255,7 +277,7 @@ function TargetsEditor({
             />
           )}
         </Row>
-        <Row name={t('food.targets.weight')} detail={weightKg === null ? t('food.targets.noWeight') : t('food.targets.weightHint')}>
+        <Row name={t('food.targets.weight')} detail={weightKg === null ? t('food.targets.noWeight') : t(now && now.weighIns >= AVERAGE_WEIGH_INS ? 'food.targets.weightHint' : 'food.targets.weightHintLast')}>
           <Link to="/progresi/matja" className="flex min-h-touch items-center gap-1.5 font-display text-2xl font-extrabold tabular-nums">
             {weightKg === null ? '–' : formatWeight(fmt, weightKg, weightUnit, { minDigits: 1, maxDigits: 1 })}
             <Icon name="hap" size={18} className="text-muted-foreground" />
@@ -517,31 +539,37 @@ function LinkRow({ name, value, onClick, last }: { name: string; value: string; 
   )
 }
 
-function BirthYearRow({ value, year, onChange }: { value: number | null; year: number; onChange: (value: number | null) => void }) {
+const YEAR_ID = 'targets-birth-year'
+
+function BirthYearRow({ text, year, invalid, onChange, onBlur }: { text: string; year: number; invalid: boolean; onChange: (text: string) => void; onBlur: () => void }) {
   const { t } = useI18n()
-  const id = useId()
-  const [text, setText] = useState(value === null ? '' : String(value))
+  const errorId = useId()
+  const { min, max } = birthYearRange(year)
   return (
-    <div className="flex min-h-[60px] items-center justify-between gap-3 border-b border-border py-1.5">
-      <label htmlFor={id} className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-base">{t('food.targets.birthYear')}</span>
-        <span className="text-[13px] leading-[1.35] text-muted-foreground">{t('food.targets.birthYearHint', { age: DEFAULT_AGE })}</span>
-      </label>
-      <input
-        id={id}
-        inputMode="numeric"
-        maxLength={4}
-        placeholder={t('food.targets.birthYearExample', { year: String(year - DEFAULT_AGE) })}
-        value={text}
-        onChange={(event) => {
-          const next = event.target.value.replace(/\D/g, '')
-          setText(next)
-          const parsed = Number(next)
-          if (next === '') onChange(null)
-          else if (next.length === 4 && parsed >= year - 100 && parsed <= year - 14) onChange(parsed)
-        }}
-        className={cn(inputClass, 'w-28 px-2 text-center font-display text-xl font-extrabold placeholder:font-sans placeholder:text-sm placeholder:font-normal')}
-      />
+    <div className="flex flex-col gap-1 border-b border-border py-1.5">
+      <div className="flex min-h-12 items-center justify-between gap-3">
+        <label htmlFor={YEAR_ID} className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-base">{t('food.targets.birthYear')}</span>
+          <span className="text-[13px] leading-[1.35] text-muted-foreground">{t('food.targets.birthYearHint', { age: DEFAULT_AGE })}</span>
+        </label>
+        <input
+          id={YEAR_ID}
+          inputMode="numeric"
+          maxLength={4}
+          placeholder={t('food.targets.birthYearExample', { year: String(year - DEFAULT_AGE) })}
+          value={text}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, ''))}
+          onBlur={onBlur}
+          className={cn(inputClass, 'w-28 px-2 text-center font-display text-xl font-extrabold text-foreground placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:text-muted-foreground', invalid && 'border-danger')}
+        />
+      </div>
+      {invalid ? (
+        <p id={errorId} role="alert" className="type-caption text-danger">
+          {t('entry.targets.yearError', { min: String(min), max: String(max) })}
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -7,10 +7,12 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type MapDay, type MapPhase, type MapWeek, programmeMap, type ProgrammeMap } from '@/data/programme-map'
-import { programBlockName, programDayName } from '@/i18n/domain'
+import { programBlockName, programDayName, programName } from '@/i18n/domain'
+import { NBSP } from '@/i18n/format'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
+import { repRangeText } from '@/program/rep-range'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { summaryText } from './history-format'
 import { dayShort, dotted, periodText, weekShort } from './programme-format'
@@ -53,12 +55,12 @@ export function ProgrammeMapPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        {header(map.programName)}
+        {header(programName(t, map.programName, map.template))}
         <Status map={map} now={now} />
       </div>
       {map.completed ? <ResultLink /> : null}
       {map.phases.map((phase) => (
-        <Phase key={phase.blockId} phase={phase} now={now} open={open} onToggle={toggle} />
+        <Phase key={phase.blockId} template={map.template} phase={phase} now={now} open={open} onToggle={toggle} />
       ))}
       {map.pastRuns.length ? (
         <Group title={t('stage.map.runs')}>
@@ -73,7 +75,7 @@ export function ProgrammeMapPage() {
             <LinkRow
               key={`${past.programId}.${past.run}`}
               to={`/programi/rezultati?programi=${past.programId}&xhiro=${past.run}`}
-              label={past.programName}
+              label={programName(t, past.programName, past.template)}
               detail={dotted([past.run > 1 ? t('stage.map.round', { run: past.run }) : null, periodText(fmt, past.from, past.to, now)])}
             />
           ))}
@@ -88,7 +90,7 @@ export function ProgrammeMapPage() {
 function Status({ map, now }: { map: ProgrammeMap; now: Date }) {
   const { t, fmt } = useI18n()
   const date = map.endsOn ? new Date(`${map.endsOn}T12:00:00`) : null
-  const ends = date ? t(map.completed ? 'stage.map.ended' : 'stage.map.ends', { date: fmt.date(date, { weekday: false, year: date.getFullYear() !== now.getFullYear() }) }) : null
+  const ends = date ? t(map.completed ? 'stage.map.ended' : 'stage.map.ends', { date: fmt.date(date, { weekday: false, year: date.getFullYear() !== now.getFullYear() }).replaceAll(' ', NBSP) }) : null
   return (
     <div className="flex flex-col gap-0.5">
       <p className="type-title font-extrabold tabular-nums">
@@ -108,7 +110,7 @@ function ResultLink() {
   )
 }
 
-function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; open: string[]; onToggle: (key: string) => void }) {
+function Phase({ phase, template, now, open, onToggle }: { template: string | null; phase: MapPhase; now: Date; open: string[]; onToggle: (key: string) => void }) {
   const { t, fmt } = useI18n()
   const id = `phase-${phase.blockId}`
   const period = periodText(fmt, phase.from, phase.to, now)
@@ -116,13 +118,13 @@ function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; ope
     <section aria-labelledby={id} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 id={id} className="type-title font-extrabold">
-          {programBlockName(t, phase.name)}
+          {programBlockName(t, phase.name, template)}
         </h2>
         {period ? <span className="type-caption text-muted-foreground tabular-nums">{period}</span> : null}
       </div>
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
         {phase.weeks.map((week) => (
-          <Week key={week.week} phase={phase} week={week} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
+          <Week key={week.week} template={template} phase={phase} week={week} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
         ))}
         {phase.hasReview ? <LinkRow to={`/programi/faza/${phase.blockId}`} label={t(phase.state === 'done' ? 'stage.review' : 'stage.reviewSoFar')} detail={t('stage.reviewText')} /> : null}
       </div>
@@ -130,18 +132,18 @@ function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; ope
   )
 }
 
-function Week({ phase, week, open, onToggle }: { phase: MapPhase; week: MapWeek; open: boolean; onToggle: () => void }) {
+function Week({ phase, template, week, open, onToggle }: { template: string | null; phase: MapPhase; week: MapWeek; open: boolean; onToggle: () => void }) {
   const { t, fmt, lang } = useI18n()
-  const name = isTechniqueBlock(phase.name) ? t('stage.map.techniqueWeek') : weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week })
+  const name = isTechniqueBlock(phase.name) ? t('stage.map.techniqueWeek') : weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week }, template)
   const range = week.target.main
-  const reps = range ? t('stage.map.reps', { range: range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}` }) : null
+  const reps = range ? t('stage.map.reps', { range: repRangeText(range, fmt.number) }) : null
   // Viti është te titulli i fazës; te çdo javë do të ishte vetëm zhurmë.
   const detail = dotted([reps, periodText(fmt, week.from, week.to, null)])
   const done = week.days.filter((day) => day.status === 'done').length
   const spoken = [name, detail, t('stage.map.weekSpoken', { done, total: week.days.length })].filter(Boolean).join(', ')
   const id = `week-${phase.blockId}-${week.week}`
   // Pulpat dhe teknika e setit të fundit thuhen vetëm kur ka çfarë t'i shtohet rreshtit.
-  const full = week.target.others.length || week.target.techniques.length ? summaryText(t, fmt, lang, week.target) : null
+  const full = week.target.others.length || week.target.techniques.length ? summaryText(t, fmt, lang, week.target).replaceAll('–', '–\u2060') : null
   return (
     <div className="border-b border-border last:border-b-0">
       <button type="button" aria-expanded={open} aria-controls={id} aria-label={spoken} onClick={onToggle} className={cn('flex min-h-row w-full items-center gap-3 py-2 pr-3 pl-4 text-left', focusRing)}>
@@ -154,14 +156,14 @@ function Week({ phase, week, open, onToggle }: { phase: MapPhase; week: MapWeek;
             <DayDot key={day.dayId} day={day} />
           ))}
         </span>
-        <Icon name="hap" size={18} className={cn('shrink-0 text-muted-foreground transition-transform duration-150 ease-out', open && 'rotate-90')} />
+        <Icon name="poshte" size={18} className={cn('shrink-0 text-muted-foreground transition-transform duration-150 ease-out', open && 'rotate-180')} />
       </button>
       <Expand open={open}>
         <div id={id} className="flex flex-col pb-2">
           {full ? <p className="px-4 pb-1 type-caption text-muted-foreground tabular-nums">{full}</p> : null}
           <ol>
             {week.days.map((day) => (
-              <DayLine key={day.dayId} phase={phase} week={week} day={day} />
+              <DayLine key={day.dayId} template={template} phase={phase} week={week} day={day} />
             ))}
           </ol>
         </div>
@@ -187,12 +189,12 @@ function DayDot({ day }: { day: MapDay }) {
   )
 }
 
-function DayLine({ phase, week, day }: { phase: MapPhase; week: MapWeek; day: MapDay }) {
+function DayLine({ phase, template, week, day }: { template: string | null; phase: MapPhase; week: MapWeek; day: MapDay }) {
   const { t, fmt } = useI18n()
   const date = day.date ? dayShort(fmt, new Date(`${day.date}T12:00:00`)) : null
   const state = day.status === 'done' ? t('programme.dayDone') : day.status === 'skipped' ? t('programme.daySkipped') : day.status === 'next' ? t('stage.map.next') : null
   const when = dotted([state, date])
-  const name = programDayName(t, day.name)
+  const name = programDayName(t, day.name, template)
   return (
     <li>
       <Link

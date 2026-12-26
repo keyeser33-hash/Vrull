@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link } from 'react-router'
 import { baselineKind, SHAPE_MEASURES, type ShapeChange, type ShapeComparison, type ShapeScales } from '@/body/body-shape'
@@ -26,10 +26,15 @@ import { oneDecimal, signedDecimal } from './body-format'
 const IMAGE = { width: 118, height: 300 }
 /** Muskujt gri, që pamjet të lexohen si formë, pa ngjyrat e volumit ose të rikuperimit. */
 const NEUTRAL: Tone = { token: '--muted-foreground', alpha: 0.45 }
+/** Etiketa me një rresht (`min-h-[22px]`) dhe hapi më i vogël mes dy qendrave. */
+const LABEL_HEIGHT = 22
 const LABEL_GAP = 24
 
 type MeasureKey = Extract<Parameters<I18n['t']>[0], `bodyModel.measure.${string}`>
 const measureName = ({ t }: I18n, id: string) => t(`bodyModel.measure.${id}` as MeasureKey)
+/** Mesatarja e dy anëve e thotë te emri ("Krahët, mesatarja", V221d); te figura mjafton shumësi. */
+const pairName = ({ t }: I18n, change: ShapeChange) => (change.keys.length > 1 ? t(`bodyModel.pair.${change.id}` as PairKey) : null)
+type PairKey = Extract<Parameters<I18n['t']>[0], `bodyModel.pair.${string}`>
 type WhereKey = Extract<Parameters<I18n['t']>[0], `bodyModel.shape.where.${string}`>
 /** Katër perimetrat e matjes së parë, me radhën e formës "Shto matjen". */
 const FIRST_MEASURES = ['arm', 'chest', 'waist', 'thigh'] as const
@@ -79,7 +84,7 @@ export function BodyShapePage() {
       </div>
     )
   }
-  const label = baselineKind(comparison.from, view.start) === 'start' && view.startLabel ? programBlockName(t, view.startLabel) : t('bodyModel.shape.first')
+  const label = baselineKind(comparison.from, view.start) === 'start' && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : t('bodyModel.shape.first')
   const from = dayText(i18n, comparison.from)
   const to = dayText(i18n, comparison.to)
 
@@ -109,7 +114,7 @@ export function BodyShapePage() {
                 className="flex min-h-[50px] items-center justify-between gap-2.5 border-b border-border py-1 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
               >
                 <span className="flex min-w-0 flex-col">
-                  <span className="type-body-strong">{measureName(i18n, change.id)}</span>
+                  <span className="type-body-strong">{pairName(i18n, change) ? t('bodyModel.mean', { name: pairName(i18n, change)! }) : measureName(i18n, change.id)}</span>
                   <span className="type-caption text-muted-foreground tabular-nums">
                     {t('bodyModel.shape.values', { from: oneDecimal(i18n, change.from.value), to: i18n.fmt.unit(change.to.value, 'cm', { minDigits: 1, maxDigits: 1 }) })}
                   </span>
@@ -199,15 +204,21 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
   }, [scaleKey])
 
   const rightX = width - IMAGE.width
-  const labels = stills ? placeLabels(comparison.changes, stills, rightX) : []
+  // Me ekran të ngushtë ose shkronja të mëdha etiketa thyhet në dy rreshta (V225b): hapësira ndjek lartësinë e secilës.
+  const [heights, setHeights] = useState<Record<string, number>>({})
+  const { labels, height } = placeLabels(stills ? comparison.changes : [], stills ?? [], rightX, heights)
+  useLayoutEffect(() => {
+    const spans = stage.current?.querySelectorAll<HTMLElement>('[data-shape-label]') ?? []
+    setHeights(Object.fromEntries([...spans].map((span) => [span.dataset.shapeLabel!, span.offsetHeight])))
+  }, [stills, width, i18n.lang])
 
   return (
-    <div ref={stage} className="relative h-[300px] w-full">
+    <div ref={stage} className="relative w-full" style={{ height }}>
       {stills ? (
         <>
           <img src={stills[0].url} alt={fromAlt} width={IMAGE.width} height={IMAGE.height} className="absolute top-0 left-0 opacity-60" />
           <img src={stills[1].url} alt={t('bodyModel.shape.todayAlt')} width={IMAGE.width} height={IMAGE.height} className="absolute top-0 right-0" />
-          <svg aria-hidden width={width} height={IMAGE.height} className="absolute inset-0 text-muted-foreground">
+          <svg aria-hidden width={width} height={height} className="absolute inset-0 text-muted-foreground">
             {labels.map((item) => (
               <g key={item.change.id}>
                 <path
@@ -226,10 +237,12 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
             <span
               key={item.change.id}
               aria-hidden
-              className="absolute flex h-[22px] items-center justify-center gap-1"
-              style={{ left: IMAGE.width, right: IMAGE.width, top: item.y - 11 }}
+              data-shape-label={item.change.id}
+              className="absolute flex min-h-[22px] -translate-y-1/2 flex-wrap content-center items-center justify-center gap-x-1 leading-tight"
+              // 6 px mbi secilën pamje: aty figura ka vetëm sfond.
+              style={{ left: IMAGE.width - 6, right: IMAGE.width - 6, top: item.y }}
             >
-              <span className="truncate text-[13px] text-muted-foreground">{measureName(i18n, item.change.id)}</span>
+              <span className="min-w-0 text-center text-[13px] wrap-anywhere text-muted-foreground">{pairName(i18n, item.change) ?? measureName(i18n, item.change.id)}</span>
               <span className="font-display text-[17px] font-bold text-data tabular-nums">{signedDecimal(i18n, item.change.delta)}</span>
             </span>
           ))}
@@ -239,9 +252,12 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
   )
 }
 
-/** Pikat e çdo zone te të dy pamjet (ana nga mesi) dhe lartësia e etiketës, pa mbivendosje. */
-function placeLabels(changes: ShapeChange[], stills: Still[], rightX: number) {
-  const items = changes.flatMap((change) => {
+/**
+ * Pikat e çdo zone te të dy pamjet (ana nga mesi) dhe lartësia e etiketës, pa mbivendosje: një kalim poshtë
+ * i shtyn të ngjeshurat, një kalim lart i ngre kur fundi mbushet. `height` rritet kur etiketat s'nxënë te figura.
+ */
+function placeLabels(changes: ShapeChange[], stills: Still[], rightX: number, heights: Record<string, number>) {
+  const labels = changes.flatMap((change) => {
     const anchor = SHAPE_MEASURES.find((measure) => measure.id === change.id)!.anchor
     const left = stills[0].points[change.id]
     const right = stills[1].points[change.id]
@@ -249,12 +265,20 @@ function placeLabels(changes: ShapeChange[], stills: Still[], rightX: number) {
     // Te pamja majtas, ana më afër mesit është ajo djathtas; te pamja djathtas, ajo majtas.
     const a = anchor === 'mid' ? left.mid : (left.sides.at(-1) ?? left.mid)
     const b = anchor === 'mid' ? right.mid : (right.sides[0] ?? right.mid)
-    return [{ change, left: a, right: [b[0] + rightX, b[1]] as [number, number], y: (a[1] + b[1]) / 2 }]
+    const tall = Math.max(LABEL_HEIGHT, heights[change.id] ?? 0)
+    return [{ change, tall, left: a, right: [b[0] + rightX, b[1]] as [number, number], y: (a[1] + b[1]) / 2 }]
   })
-  items.sort((a, b) => a.y - b.y)
-  for (let index = 0; index < items.length; index++) {
-    const previous = items[index - 1]
-    items[index].y = Math.min(Math.max(items[index].y, previous ? previous.y + LABEL_GAP : 11), IMAGE.height - 11)
+  labels.sort((a, b) => a.y - b.y)
+  const step = (a: { tall: number }, b: { tall: number }) => Math.max(LABEL_GAP, (a.tall + b.tall) / 2 + 2)
+  labels.forEach((label, index) => {
+    const previous = labels[index - 1]
+    label.y = Math.max(label.y, previous ? previous.y + step(previous, label) : label.tall / 2)
+  })
+  const needed = labels.reduce((sum, label, index) => sum + (index ? step(labels[index - 1], label) : label.tall / 2), 0) + (labels.at(-1)?.tall ?? 0) / 2
+  const height = Math.max(IMAGE.height, needed)
+  for (let index = labels.length - 1; index >= 0; index--) {
+    const next = labels[index + 1]
+    labels[index].y = Math.min(labels[index].y, next ? next.y - step(labels[index], next) : height - labels[index].tall / 2)
   }
-  return items
+  return { labels, height }
 }

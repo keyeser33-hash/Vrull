@@ -6,6 +6,7 @@ import {
   type GoalSession,
   lighterWeight,
   mondayOf,
+  nextWeekBoundary,
   streakAt,
   type TrainingInput,
   trainingDays,
@@ -326,6 +327,15 @@ describe('përmbledhja e javës', () => {
       ['bench', 88.7, 1.2],
     ])
     expect(weekRecords([])).toEqual({ count: 0, top: [] })
+    // Ushtrimi i ri (pa më të mirë para javës) s'ka shtesë dhe vjen i fundit.
+    const fresh = weekRecords([
+      { exerciseId: 'new', e1rmKg: 40, previousBestKg: 0 },
+      { exerciseId: 'bench', e1rmKg: 88, previousBestKg: 86 },
+    ] as Parameters<typeof weekRecords>[0])
+    expect(fresh.top.map((record) => [record.exerciseId, record.gainKg])).toEqual([
+      ['bench', 2],
+      ['new', 0],
+    ])
   })
 
   it('pesha: mesatarja 7-ditore e së dielës dhe ndryshimi kundrejt së dielës para', () => {
@@ -335,8 +345,35 @@ describe('përmbledhja e javës', () => {
       { date: '2026-11-10', kg: 88.4 },
       { date: '2026-11-14', kg: 88.8 },
     ]
-    expect(weekWeight(weights, '2026-11-15')).toEqual({ averageKg: 88.6, changeKg: 0.5 })
-    expect(weekWeight(weights.slice(2), '2026-11-15')).toEqual({ averageKg: 88.6, changeKg: null })
-    expect(weekWeight([], '2026-11-15')).toEqual({ averageKg: null, changeKg: null })
+    // Nën 3 matje në 7 ditë jepet e fundit (V221c).
+    expect(weekWeight(weights, '2026-11-15')).toEqual({ averageKg: 88.8, averaged: false, changeKg: 0.6 })
+    expect(weekWeight([...weights, { date: '2026-11-12', kg: 88.6 }], '2026-11-15')).toEqual({ averageKg: 88.6, averaged: true, changeKg: 0.4 })
+    expect(weekWeight(weights.slice(2), '2026-11-15')).toEqual({ averageKg: 88.8, averaged: false, changeKg: null })
+    expect(weekWeight([], '2026-11-15')).toEqual({ averageKg: null, averaged: false, changeKg: null })
+  })
+})
+
+describe('java e nisjes dhe kufiri tjetër (Vala 25)', () => {
+  const input = (startedOn: string | null, firstDay?: string) => ({
+    days: { trainingDays: [1, 3, 5], startedOn, sessionDates: [], dayTypes: {} },
+    sessions: [],
+    pointerBlock: null,
+    firstDay,
+  })
+
+  it('java e hapave të parë hyn te ledger-i edhe kur nisja është e diel, me 0 stërvitje', () => {
+    // Hapat e parë të dielën 27.12: `startedOn` është e hëna 28.12.
+    const { weeks } = trainingLedger(input('2026-12-28', '2026-12-27'), '2026-12-28')
+    expect(weeks.map((week) => [week.monday, week.target, week.met])).toEqual([
+      ['2026-12-21', 0, null],
+      ['2026-12-28', 3, false],
+    ])
+  })
+
+  it('kufiri tjetër: e diela 20:00, përndryshe mesnata', () => {
+    const next = (date: string) => nextWeekBoundary(new Date(date))
+    expect(next('2026-12-27T10:00:00')).toEqual(new Date('2026-12-27T20:00:00'))
+    expect(next('2026-12-27T20:00:00')).toEqual(new Date('2026-12-28T00:00:00'))
+    expect(next('2026-12-28T09:00:00')).toEqual(new Date('2026-12-29T00:00:00'))
   })
 })

@@ -10,9 +10,10 @@ const data = vi.hoisted(() => ({ store: null as unknown as LocalStore }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
-  const store = createLocalStore(createDatabase(`plan-ui-${crypto.randomUUID()}`), { userId: () => '11111111-1111-4111-8111-111111111111' })
+  const db = createDatabase(`plan-ui-${crypto.randomUUID()}`)
+  const store = createLocalStore(db, { userId: () => '11111111-1111-4111-8111-111111111111' })
   data.store = store
-  return { store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
+  return { store, db, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
 
 // Fleta mbyllet pasi ruhet shkrimi; me makinën e ngarkuar një sekondë nuk mjafton.
@@ -78,7 +79,8 @@ describe('Plani im', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
     expect(await screen.findByText(/^Plani yt\./)).toBeInTheDocument()
     const rows = await data.store.all('meal_templates')
-    expect(rows.filter((row) => row.day_type === 'training')).toHaveLength(9)
+    // Ruhet vetëm vakti i ndryshuar; të tjerët vazhdojnë të ndjekin objektivat (V202).
+    expect(rows.filter((row) => row.day_type === 'training')).toMatchObject([{ meal: 'lunch' }])
     expect(rows.filter((row) => row.day_type === 'rest')).toHaveLength(0)
 
     await user.click(screen.getByRole('button', { name: 'Kthe planin e Jimit' }))
@@ -119,6 +121,20 @@ describe('Plani im', () => {
     expect(within(updated).getByRole('group', { name: 'Porcioni: gjoks pule' })).toBeInTheDocument()
     await user.click(within(updated).getByRole('button', { name: 'Ruaj vaktin' }))
     expect(await within(meals()).findByText(/^Salmon \d+\s?g, bukë integrale .*, gjoks pule 100\s?g$/)).toBeInTheDocument()
+  })
+
+  it('"Shto ushqim" kërkon edhe te Lista e Vrullit dhe e ruan zgjedhjen (V204)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(await screen.findByRole('button', { name: /Dreka/ }))
+    await user.click(screen.getByRole('button', { name: 'Shto ushqim' }))
+    const add = screen.getByRole('dialog', { name: 'Shto ushqim' })
+    await user.type(within(add).getByRole('searchbox', { name: 'Kërko ushqim tjetër' }), 'spinaq')
+    const list = await within(add).findByRole('region', { name: 'Lista e Vrullit' }, CLOSES)
+    await user.click(within(list).getAllByRole('button')[0])
+    await user.click(within(add).getByRole('button', { name: /^Shto spinaq/ }))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Dreka' })).toHaveTextContent(/spinaq/i), CLOSES)
+    expect((await data.store.all('foods')).filter((row) => row.source === 'catalog')).toHaveLength(1)
   })
 
   it('me "Plani i Jimit" (V62): sasitë e PDF-së pa shkallëzim dhe "Si te PDF-ja", jo "Larg objektivave"', async () => {
@@ -190,11 +206,9 @@ describe('Plani im', () => {
   it('me ndryshime: i njëjti buton hap konfirmimin; "Kalo" heq ndryshimet e të dy llojeve të ditës', async () => {
     const user = userEvent.setup()
     await renderPage()
-    const { saveMyPlanMeal, myPlan } = await import('@/data/my-plan')
-    const keys = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime', 'pre_workout', 'post_workout'] as const
+    const { saveMyPlanMeal } = await import('@/data/my-plan')
     for (const dayType of ['training', 'rest'] as const) {
-      const plan = await myPlan(data.store, dayType, keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
-      await saveMyPlanMeal(data.store, dayType, plan.meals, 'lunch', [])
+      await saveMyPlanMeal(data.store, dayType, 'lunch', [])
     }
     const switchButton = await screen.findByRole('button', { name: 'Kalo te Plani i Vrullit' }, { timeout: 3000 })
     await user.click(switchButton)
@@ -232,11 +246,9 @@ describe('Plani im', () => {
   it('në anglisht: karta, konfirmimi dhe "Back to the base plan" me bazë të Vrullit', async () => {
     language.set('en')
     const user = userEvent.setup()
-    const { saveMyPlanMeal, myPlan } = await import('@/data/my-plan')
-    const keys = ['breakfast_1', 'breakfast_2', 'snack_am', 'lunch', 'snack_pm', 'dinner', 'bedtime', 'pre_workout', 'post_workout'] as const
-    const plan = await myPlan(data.store, 'training', keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
+    const { saveMyPlanMeal } = await import('@/data/my-plan')
     // Ndryshimi para hapjes, që karta të dalë me ndryshimet që në vizatimin e parë (pa garë me rivizatimin).
-    await saveMyPlanMeal(data.store, 'training', plan.meals, 'lunch', [])
+    await saveMyPlanMeal(data.store, 'training', 'lunch', [])
     await renderPage()
     const card = await screen.findByRole('region', { name: 'Vrull plan' })
     expect(card).toHaveTextContent('Common local foods, in the amounts for your targets')
@@ -247,8 +259,7 @@ describe('Plani im', () => {
     expect(await screen.findByRole('button', { name: 'Back to Jim’s plan' })).toBeInTheDocument()
     expect(screen.getByText(/^From the Vrull plan, with common local foods/)).toBeInTheDocument()
     // Pas një ndryshimi të ri me bazë 'vrull': "Back to the base plan".
-    const next = await myPlan(data.store, 'training', keys, { kcal: 2900, proteinG: 176, carbsG: 300, fatG: 80 })
-    await saveMyPlanMeal(data.store, 'training', next.meals, 'lunch', [])
+    await saveMyPlanMeal(data.store, 'training', 'lunch', [])
     expect(await screen.findByRole('button', { name: 'Back to the base plan' })).toBeInTheDocument()
   })
 })

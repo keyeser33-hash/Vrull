@@ -110,6 +110,49 @@ describe('Shto matjen', () => {
     for (const key of ['arm_right_cm', 'chest_cm', 'thigh_right_cm', 'neck_cm']) expect(saved[key] ?? null).toBeNull()
   })
 
+  it('"Fshi matjen" (V222): një pyetje, kthehesh nga erdhe, dhe "Zhbëj" e kthen', async () => {
+    const user = userEvent.setup()
+    const { undoNotice } = await import('@/lib/undo-notice')
+    const router = await renderAt('/progresi/matja?data=2026-11-07')
+    // Një datë pa matje nuk ka çfarë të fshijë.
+    const [row] = await data.store.where('body_measurements', 'date', '2026-11-07')
+    expect(row).toBeDefined()
+    await user.click(await screen.findByRole('button', { name: 'Fshi matjen' }))
+    const sheet = screen.getByRole('dialog', { name: 'Fshi matjen' })
+    expect(sheet).toHaveTextContent('7 nëntor')
+    await user.click(within(sheet).getByRole('button', { name: 'Po, fshi matjen' }))
+    expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/progresi')
+    expect(await data.store.where('body_measurements', 'date', '2026-11-07')).toEqual([])
+    await act(() => undoNotice.current()!.undo())
+    expect(await data.store.where('body_measurements', 'date', '2026-11-07')).toHaveLength(1)
+    undoNotice.clear()
+  })
+
+  it('"mbrapa" gjatë fshirjes nuk e kalon Progresin', async () => {
+    const user = userEvent.setup()
+    const { saveMeasurement } = await import('@/data/progress')
+    const { undoNotice } = await import('@/lib/undo-notice')
+    await saveMeasurement(data.store, '2026-11-05', { weight_kg: 80 })
+    const { MeasurePage } = await import('./body-measure')
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <h1>Sot</h1> },
+        { path: '/progresi', element: <h1>Progresi</h1> },
+        { path: '/progresi/matja', element: <MeasurePage /> },
+      ],
+      { initialEntries: ['/', '/progresi', '/progresi/matja?data=2026-11-05'], initialIndex: 2 },
+    )
+    render(<RouterProvider router={router} />)
+    await user.click(await screen.findByRole('button', { name: 'Fshi matjen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Po, fshi matjen' }))
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(undoNotice.current()).toBeTruthy())
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    expect(router.state.location.pathname).toBe('/progresi')
+    undoNotice.clear()
+  })
+
   it('faqja e mbetur hapur gjatë natës: kur app-i kthehet, matja është e ditës së re (V193)', async () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get')
     const show = (state: DocumentVisibilityState) => {
@@ -215,10 +258,10 @@ describe('Shto matjen', () => {
     language.set('en')
     await renderAt('/progresi/matja?data=2026-11-07')
     expect(await screen.findByText('Saturday 7 November 2026')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Add measurement' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Add measure\u00ADment' })).toBeInTheDocument()
     expect(screen.getByLabelText('Body weight')).toHaveValue('80.0')
     expect(nbsp(screen.getByText(/^Yesterday /).textContent)).toBe('Yesterday 79.8 kg')
-    expect(nbsp(screen.getByText(/since yesterday/).textContent)).toBe('+0.2 kg since yesterday · 7-day average before today 79.7 kg')
+    expect(nbsp(screen.getByText(/since yesterday/).textContent)).toBe('+0.2 kg since yesterday')
     expect(screen.getByRole('button', { name: 'Waist: down 0.1 cm' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How to measure' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save measurement' })).toBeInTheDocument()
@@ -236,7 +279,7 @@ describe('Shto matjen', () => {
     await user.type(screen.getByLabelText('Pesha e trupit'), '176,4')
     await user.click(screen.getByRole('button', { name: 'Rrit peshën me 0,1 lb' }))
     expect(screen.getByLabelText('Pesha e trupit')).toHaveValue('176,5')
-    expect(nbsp(screen.getByText(/^\+1,0 lb nga 1 nëntor/).textContent)).toBe('+1,0 lb nga 1 nëntor · mesatarja e 7 ditëve para sot 175,5 lb')
+    expect(nbsp(screen.getByText(/^\+1,0 lb nga 1 nëntor/).textContent)).toBe('+1,0 lb nga 1 nëntor')
     await user.click(screen.getByRole('button', { name: 'Ruaj matjen' }))
     expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
     const [saved] = await data.store.where('body_measurements', 'date', '2026-11-05')
@@ -352,5 +395,36 @@ describe('Shto matjen', () => {
     await user.click(screen.getByRole('button', { name: 'Change it' }))
     await user.click(save())
     expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
+  })
+
+  it('shkronja të mëdha (V225b): fusha merr gjerësinë e numrit, dhe pesha kalon mbi butonat kur nuk nxë', async () => {
+    // Fusha e peshës ka 290 px bashkë me butonat (64 + 64 + 16): numri 150 px s'nxë pranë tyre.
+    const space = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(290)
+    const needed = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(150)
+    const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(94)
+    await renderAt()
+    const weight = await screen.findByRole('textbox', { name: 'Pesha e trupit' })
+    expect(weight.closest('[data-stacked]')).not.toBeNull()
+    expect(weight.style.height).toBe('94px')
+    const chest = screen.getByRole('textbox', { name: 'Gjoksi' })
+    expect(chest.className).toContain('[field-sizing:content]')
+    expect(chest).toHaveClass('w-[76px]')
+    space.mockRestore()
+    needed.mockRestore()
+    tall.mockRestore()
+  })
+
+  it('numri që nxë mbetet mes dy butonave', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(330)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(150)
+    await renderAt()
+    const weight = await screen.findByRole('textbox', { name: 'Pesha e trupit' })
+    expect(weight.closest('[data-stacked]')).toBeNull()
+  })
+
+  it('një fjalë e gjatë e titullit thyhet në vend që ta nxjerrë faqen anash (V225b)', async () => {
+    language.set('en')
+    await renderAt()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Add measure\u00ADment' })).toHaveClass('wrap-break-word'))
   })
 })

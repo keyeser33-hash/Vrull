@@ -4,9 +4,9 @@ import { TimeField } from '@/components/forms/time-field'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
+import { Segmented } from '@/components/ui/segmented'
 import { store, useLocalQuery } from '@/data/app-data'
 import { postponeWorkout } from '@/data/day-choice'
-import { decisionDate } from '@/data/lighter-day'
 import { readSchedule, setTrainingTime, trainingTimeOn } from '@/data/schedule-settings'
 import { trainingSnapshot } from '@/data/training'
 import { useI18n } from '@/i18n/use-i18n'
@@ -81,7 +81,7 @@ function TrainingTimeSheet({ date, time, weekly, started, onClose }: { date: str
             {t('trainTime.save')}
           </Button>
           {started ? null : (
-            <Button variant="ghost" size="lg" className="w-full normal-case" disabled={busy} onClick={() => run(async () => postponeWorkout(store, await decisionDate(store)))}>
+            <Button variant="ghost" size="lg" className="w-full normal-case" disabled={busy} onClick={() => run(() => postponeWorkout(store, date))}>
               {t('trainTime.postpone')}
             </Button>
           )}
@@ -93,15 +93,18 @@ function TrainingTimeSheet({ date, time, weekly, started, onClose }: { date: str
         <TimeField value={value} onChange={setValue} label={t('trainTime.time')} className={cn(inputClass, 'w-[112px] shrink-0 px-2 font-display text-2xl font-extrabold')} />
       </label>
       {weekly ? (
-        <div role="group" aria-label={t('trainTime.scope')} className="flex shrink-0 flex-col gap-2">
-          <span className="type-label text-muted-foreground">{t('trainTime.scope')}</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(['day', 'weekday'] as const).map((option) => (
-              <Button key={option} variant={scope === option ? 'secondary' : 'outline'} aria-pressed={scope === option} className="normal-case" onClick={() => setScope(option)}>
-                {option === 'day' ? t('trainTime.onlyToday') : t('trainTime.everyWeek', { weekday })}
-              </Button>
-            ))}
-          </div>
+        <div className="flex shrink-0 flex-col gap-2">
+          <span aria-hidden className="type-label text-muted-foreground">{t('trainTime.scope')}</span>
+          <Segmented
+            label={t('trainTime.scope')}
+            ground="card"
+            options={[
+              { value: 'day', label: t('trainTime.onlyToday') },
+              { value: 'weekday', label: t('trainTime.everyWeek', { weekday }) },
+            ]}
+            value={scope}
+            onChange={setScope}
+          />
         </div>
       ) : null}
     </Sheet>

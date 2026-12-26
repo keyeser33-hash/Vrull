@@ -1,11 +1,13 @@
 import type { LocalStore } from '@/data/store'
+import { skippedSegments } from '@/data/session-skips'
 import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { workoutWeights } from '@/data/week-weights'
+import { adjustedWeight, firstTime } from '@/program/start-weight'
 import type { I18n } from '@/i18n'
 import { language, type Language } from '@/i18n/language'
 import { dropWeight, weightStep } from '@/program/loads'
 import { formatWeightNumber, type WeightUnit, weightUnit } from '@/lib/weight-unit'
-import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults } from '@/program/next-set'
+import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults, soleSet } from '@/program/next-set'
 import { restAfterSet, sessionProgress } from '@/program/session-progress'
 import type { PlannedSlot, SessionPlan, Technique, Tracking } from '@/program/types'
 // Intervali i recetës ("9–11") është i njëjtë me atë të ekranit të seancës.
@@ -181,6 +183,8 @@ export interface OpenRequest {
 
 /** Seti që hapet te seanca nga njoftimi (`location.state`), me përsëritjet ose sekondat e zgjedhura me −/+. */
 export interface OpenedSet {
+  /** Hapja, një për çdo "Ndrysho": fletët te adresa e mbajnë gjendjen, dhe hapja e njëjtë nuk zbatohet dy herë. */
+  id: string
   slotId: string
   setNumber: number
   values: { reps?: number; seconds?: number }
@@ -192,13 +196,13 @@ export function openState(request: OpenRequest): { notificationSet: OpenedSet } 
   const values: OpenedSet['values'] = {}
   if (request.reps !== null) values.reps = request.reps
   if (request.seconds !== null) values.seconds = request.seconds
-  return { notificationSet: { slotId: request.slotId, setNumber: request.setNumber, values } }
+  return { notificationSet: { id: crypto.randomUUID(), slotId: request.slotId, setNumber: request.setNumber, values } }
 }
 
 export function openedSet(state: unknown): OpenedSet | null {
   const value = (state as { notificationSet?: Partial<OpenedSet> } | null | undefined)?.notificationSet
   if (!value || typeof value.slotId !== 'string' || typeof value.setNumber !== 'number') return null
-  return { slotId: value.slotId, setNumber: value.setNumber, values: value.values ?? {} }
+  return { id: value.id ?? '', slotId: value.slotId, setNumber: value.setNumber, values: value.values ?? {} }
 }
 
 // Çfarë tregon ekrani i seancës (ushtrimi i zgjedhur, segmenti i kapërcyer), për njoftimin. Ekrani e
@@ -232,8 +236,10 @@ const MAX_STEPS = 40
 export function notificationSteps(input: {
   snapshot: SessionSnapshot
   history: Pick<TrainingHistory, 'sets' | 'weightSteps'>
-  weights: ReadonlyMap<string, { weightKg: number | null }>
+  weights: ReadonlyMap<string, { weightKg: number | null; start?: { weightKg: number } | null }>
   view?: SessionView | null
+  /** Setet me segment të kapërcyer (V217, `data/session-skips.ts`), edhe pa ekran të hapur. */
+  skipped?: readonly string[]
 }): { steps: NotificationStep[]; complete: boolean } {
   const { snapshot, history, weights } = input
   const { plan, exercises, session } = snapshot
@@ -247,8 +253,10 @@ export function notificationSteps(input: {
   for (let index = 0; steps.length < MAX_STEPS; index++) {
     const first = index === 0
     const selected = first ? (view?.selected ?? null) : null
-    const due = selected ? null : pendingSegment(plan, sets)
-    if (due && !(first && view?.dismissedSegment === due.set.id)) {
+    // Si te ekrani: segmenti pret edhe kur i zgjedhuri është ushtrimi i tij.
+    const waiting = pendingSegment(plan, sets)
+    const due = waiting && (!selected || selected === waiting.slot.slotId) ? waiting : null
+    if (due && !(first && view?.dismissedSegment === due.set.id) && !input.skipped?.includes(due.set.id)) {
       const { set, slot } = due
       const exercise = exercises[slot.exerciseId]
       const tracking = exercise?.tracking ?? 'weight_reps'
@@ -294,7 +302,20 @@ export function notificationSteps(input: {
     const { slot, done } = progress.slots[progress.current]
     const setNumber = done + 1
     const tracking = exercises[slot.exerciseId]?.tracking ?? 'weight_reps'
-    const values = setDefaults(slot, lastInSlot(sets, slot), weights.get(slot.slotId)?.weightKg ?? null)
+    const row = weights.get(slot.slotId)
+    const last = lastInSlot(sets, slot)
+    const info = exercises[slot.exerciseId]
+    // Seti i dytë i një ushtrimi pa histori (V212), me po atë rregull si ekrani i seancës.
+    const adjusted = info
+      ? adjustedWeight({
+          last: soleSet(sets, slot),
+          target: slot.target,
+          exercise: info,
+          stepKg: weightStep(info.equipment, history.weightSteps),
+          fresh: firstTime(history.sets, slot.exerciseId, session.id),
+        })
+      : null
+    const values = setDefaults(slot, last, row?.weightKg ?? row?.start?.weightKg ?? null, adjusted)
     const technique: Technique = setNumber === slot.sets ? slot.technique : { type: 'none' }
     const timed = tracking === 'timed'
     const key = keyOf(slot.slotId, setNumber)
@@ -502,7 +523,8 @@ export function createSessionNotifier(deps: {
     if (!snapshot?.session) return null
     const [history, weights] = await Promise.all([trainingHistory(store), workoutWeights(store, snapshot.plan)])
     const session = { ...snapshot, session: snapshot.session }
-    return notificationState(session, notificationSteps({ snapshot: session, history, weights, view }), deps.i18n())
+    const skipped = await skippedSegments(store, session.session.id)
+    return notificationState(session, notificationSteps({ snapshot: session, history, weights, view, skipped }), deps.i18n())
   }
 
   async function syncNow() {

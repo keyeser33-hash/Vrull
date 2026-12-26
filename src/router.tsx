@@ -83,6 +83,8 @@ const appScreens: RouteObject[] = [
       // Përmbledhja e javës dhe karta për ndarje (V43, SPEC §0.3c): pa tab-bar, me "Ndaj javën" poshtë.
       { path: 'progresi/java/:monday', ...screen(() => import('@/routes/week-summary'), (m) => m.WeekSummaryPage), ...tab(null) },
       { path: 'progresi/java/:monday/karta', ...screen(() => import('@/routes/week-share'), (m) => m.WeekSharePage), ...tab(null) },
+      // Ushtrimi i hapur nga Forca dhe Rekordet (V219): e njëjta faqe, me Progresin si tab dhe rekordet të parat.
+      { path: 'progresi/ushtrimi/:exerciseId', ...screen(exercise, (m) => m.ExercisePage), ...tab('progress') },
       { path: 'progresi/:metric', ...screen(progress, (m) => m.MetricPage), ...tab('progress') },
       { path: 'trupi', element: <Moved to="/progresi/trupi" />, ...tab('progress') },
       { path: 'miqte', ...screen(() => import('@/routes/friends'), (m) => m.FriendsPage), ...tab('friends') },

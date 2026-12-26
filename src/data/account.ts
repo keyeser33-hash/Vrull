@@ -6,6 +6,7 @@ import type { WatchPlugin } from '@/watch/plugin'
 import { watchPlugin } from '@/watch/native'
 import type { LocalDatabase } from './db'
 import { NetworkError } from './sync'
+import { FEEDBACK_DRAFT_KEY } from './feedback'
 import { TABLES } from './tables'
 
 // Fshirja e llogarisë (V113, SPEC §0.3l). Rendi: kontrolli i funksionit SQL (`check_only`), skedarët e Storage-it, pastaj
@@ -167,7 +168,7 @@ export async function adoptAccount(
  * teksti i kutisë së AI-së, njësia e peshës dhe pëlqimi për Health Connect (`health/consent.ts`: i përket llogarisë që shtypi "Lidhe"). Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
  * Parapëlqimet e telefonit (tema, gjuha, sfondi) mbeten.
  */
-export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.friends.readAt', 'vrull.friends.challenge', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', HEALTH_CONSENT_KEY] as const
+export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.friends.readAt', 'vrull.friends.challenge', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', FEEDBACK_DRAFT_KEY, HEALTH_CONSENT_KEY] as const
 
 export function clearAccountPhoneKeys(storage: Pick<Storage, 'removeItem'> = safeStorage) {
   for (const key of ACCOUNT_PHONE_KEYS) storage.removeItem(key)

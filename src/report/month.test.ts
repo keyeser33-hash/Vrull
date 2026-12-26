@@ -5,6 +5,7 @@ import { completeOnboarding } from '@/data/profile'
 import { saveMeasurement } from '@/data/progress'
 import { createLocalStore, type LocalStore } from '@/data/store'
 import { waterDay } from '@/data/water'
+import { rangeProgram } from '@/test/range-program'
 import { defaultReportMonth, isReportMonth, monthReport, monthWorkouts, shiftMonth } from './month'
 
 // Raporti mujor (V120, SPEC §0.3m): nëntori 2026, ora e enjtja 3 dhjetor 10:00 (dita e ushqimit 3 dhjetor; zgjimi
@@ -31,10 +32,22 @@ async function exerciseId(store: LocalStore, name: string) {
   return row.id
 }
 
+const programs = new WeakMap<LocalStore, ReturnType<typeof rangeProgram>>()
+/** Ushtrimet e matura te një program, që herët e tyre të kenë interval. */
+function planned(store: LocalStore) {
+  let found = programs.get(store)
+  if (!found) {
+    found = Promise.all(['Bench Press', 'Squat', 'Romanian Deadlift'].map((name) => exerciseId(store, name))).then((ids) => rangeProgram(store, ids))
+    programs.set(store, found)
+  }
+  return found
+}
+
 /** Seanca 21:00–22:06 me setet [ushtrimi, kg, përsëritjet] (RIR 0); `warmup` shton një ngrohje para tyre. */
 async function session(store: LocalStore, date: string, sets: [string, number, number][], options: { status?: string; warmup?: [string, number, number] } = {}) {
   const status = options.status ?? 'completed'
   const row = await store.put('workout_sessions', {
+    ...(await planned(store)),
     date,
     status,
     run: 1,
@@ -152,13 +165,36 @@ describe('raporti i muajit (V120)', () => {
     // 4 seanca × 66 min; 15 sete pune (pa ngrohjen, pa seancën e hapur); vëllimi 4 405 + 3 935 + 1 740 + 1 800 kg.
     // Rekordet: Bench Press 2 nëntor dhe 30 nëntor, Squat 9 dhe 30 nëntor, Romanian Deadlift 30 nëntor.
     expect(report!.training).toMatchObject({ sessions: 4, workSets: 15, minutes: 264, volumeKg: 11880, records: 5 })
-    // Bench Press 7 sete (84 → 86,67), Squat 5 (106,67 → 114), Romanian Deadlift 2 (98 → 105); Leg Press 1 set mbetet jashtë.
+    // Ushtrimet kryesore me radhën e lëvizjeve (V218c), jo sipas seteve; Leg Press 1 set mbetet jashtë. 30 nëntori është
+    // e para pas tri javësh pushim (V187b): pa çift të krahasueshëm del vetëm 1RM-ja e seancës së fundit që numërohet.
     expect(report!.training!.lifts).toEqual([
-      { exerciseId: await exerciseId(store, BENCH), name: BENCH, sets: 7, startKg: 84, endKg: 86.67 },
-      { exerciseId: await exerciseId(store, SQUAT), name: SQUAT, sets: 5, startKg: 106.67, endKg: 114 },
-      { exerciseId: await exerciseId(store, RDL), name: RDL, sets: 2, startKg: 98, endKg: 105 },
+      { exerciseId: await exerciseId(store, SQUAT), name: SQUAT, sets: 5, startKg: null, endKg: 113.33 },
+      { exerciseId: await exerciseId(store, RDL), name: RDL, sets: 2, startKg: null, endKg: 98 },
+      { exerciseId: await exerciseId(store, BENCH), name: BENCH, sets: 7, startKg: null, endKg: 83.33 },
     ])
     expect(await monthWorkouts(store, '2026-11')).toBe(4)
+  })
+
+  it('1RM-ja nga → te: i njëjti krahasim si te Progresi, me fund muajin (V218b)', async () => {
+    const { store, setClock } = await setup()
+    for (const [date, kg] of [['2026-11-02', 60], ['2026-11-09', 61], ['2026-11-16', 62], ['2026-11-23', 63], ['2026-11-30', 65]] as const) await session(store, date, [[BENCH, kg, 10]])
+    setClock(NOW)
+    const [bench] = (await monthReport(store, '2026-11', { now: NOW }))!.training!.lifts
+    expect(bench).toMatchObject({ startKg: 80, endKg: 86.7 })
+    // Muaji tjetër: hera e re është e tija, ajo e vjetër mund të jetë e muajit para.
+    await session(store, '2026-12-01', [[BENCH, 66, 10]])
+    const december = (await monthReport(store, '2026-12', { now: NOW }))!.training!.lifts[0]
+    expect(december).toMatchObject({ startKg: 80, endKg: 88 })
+  })
+
+  it('pulpat me më shumë sete nuk dalin para ushtrimeve kryesore; pa tri kryesore plotësohet sipas seteve (V218c)', async () => {
+    const { store, setClock } = await setup()
+    const calf = 'Seated Calf Raise'
+    const curl = 'Barbell Curl'
+    await session(store, '2026-11-02', [[calf, 40, 12], [calf, 40, 12], [calf, 40, 12], [curl, 30, 10], [curl, 30, 10], ['Leg Extension', 40, 10], [SQUAT, 80, 10]])
+    setClock(NOW)
+    const report = await monthReport(store, '2026-11', { now: NOW })
+    expect(report!.training!.lifts.map((lift) => lift.name)).toEqual([SQUAT, calf, curl])
   })
 
   it('trupi: pesha mesatare e javës së parë dhe të fundit, matjet që ndryshuan', async () => {
@@ -238,6 +274,13 @@ describe('raporti i muajit (V120)', () => {
       'nutrition_targets',
       'program_blocks',
       'one_rm_overrides',
+      // Intervalet e planit dhe seancat më të lehta, për krahasimin e forcës (V218b).
+      'programs',
+      'program_days',
+      'program_slots',
+      'slot_prescriptions',
+      'program_state',
+      'daily_choices',
     ])
     const read = new Set<string>()
     const spy = new Proxy(store, {

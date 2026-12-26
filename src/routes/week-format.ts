@@ -1,9 +1,10 @@
 import type { IntakeGoal, TrainingGoal, WeekSummary } from '@/data/weekly-goals'
 import type { I18n } from '@/i18n'
 import { programWeekLabel } from '@/i18n/domain'
-import { mondayOf } from '@/progress/weekly-goals'
+import { intakeTarget, mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
 import { fromKg, type WeightUnit } from '@/lib/weight-unit'
+import { weekShort } from './programme-format'
 
 // Tekstet e javës (V43, SPEC §0.3c): data e javës, vlerat e qëllimeve dhe titulli i përmbledhjes, të
 // njëjta te Sot, te Qëllimet e javës, te përmbledhja dhe te karta për ndarje.
@@ -54,8 +55,8 @@ export interface GoalCell {
 function intakeCell({ t }: Pick<I18n, 't'>, key: 'food' | 'water', goal: IntakeGoal | null): GoalCell {
   const label = t(key === 'food' ? 'week.goal.food' : 'week.goal.water')
   if (!goal) return { key, label, value: '–', short: '–', unit: t('week.goal.none'), segments: 5, filled: 0, spare: false, met: false, spoken: t('week.goal.none') }
-  // Kur arrihet, numri thotë sa ditë nga 7; deri atëherë sa nga 5 (bordet "Java" dhe "Java · Rezerva").
-  const target = goal.met ? 7 : goal.goal
+  // Kur arrihet, numri thotë sa ditë nga 7; deri atëherë sa nga 5 (bordet "Java" dhe "Java · Rezerva"). Java e parë ka më pak (V220c).
+  const target = intakeTarget(goal)
   return {
     key,
     label,
@@ -77,7 +78,7 @@ export function goalCells(i18n: Pick<I18n, 't'>, goals: { training: TrainingGoal
   const spare = spareUsed && met === true && done < target
   const training: GoalCell =
     target === 0
-      ? { key: 'training', label: t('week.goal.training'), value: String(done), short: String(done), unit: t('week.goal.noTraining'), segments: 0, filled: 0, spare: false, met: false, spoken: t('week.goal.noTraining') }
+      ? { key: 'training', label: t('week.goal.training'), value: done ? String(done) : '', short: done ? String(done) : '–', unit: t('week.goal.noTraining'), segments: 0, filled: 0, spare: false, met: false, spoken: t('week.goal.noTraining') }
       : {
           key: 'training',
           label: t('week.goal.training'),
@@ -103,13 +104,14 @@ export function goalsSpoken({ t }: Pick<I18n, 't'>, cells: GoalCell[], complete:
 /** Titulli i përmbledhjes: "Java e plotë", ose pa faj "Java 4 u mbyll". */
 export function summaryTitle({ t }: Pick<I18n, 't'>, summary: Pick<WeekSummary, 'goals' | 'programWeek'>): string {
   if (summary.goals.complete) return t('week.summary.complete')
-  return summary.programWeek ? t('week.summary.closed', { week: summary.programWeek.week }) : t('week.summary.closedPlain')
+  const week = summary.programWeek
+  return week && !week.open ? t('week.summary.closed', { name: weekShort(t, week, week.template) }) : t('week.summary.closedPlain')
 }
 
 /** Java e programit dhe data: "Faza 1 · Java 3 · 16–22 nëntor". */
 export function summaryCaption(i18n: Pick<I18n, 't' | 'fmt'>, summary: Pick<WeekSummary, 'programWeek' | 'monday'>): string {
   const range = weekRangeText(i18n, summary.monday)
-  return summary.programWeek ? `${programWeekLabel(i18n.t, summary.programWeek)} · ${range}` : range
+  return summary.programWeek ? `${programWeekLabel(i18n.t, summary.programWeek, summary.programWeek.template)} · ${range}` : range
 }
 
 /** Qëllimet e arritura nga tre (stërvitja me ditën rezervë numërohet e arritur). */

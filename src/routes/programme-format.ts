@@ -1,6 +1,7 @@
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programWeekLabel } from '@/i18n/domain'
-import type { Target, Technique } from '@/program/types'
+import { repRangeText } from '@/program/rep-range'
+import type { ProgramWeek, Target, Technique } from '@/program/types'
 
 // Tekstet e programit (V2-E1-09) në të dyja gjuhët: javët, setet, intervalet dhe pajisjet. Emrat e
 // domenit (grupet e muskujve, blloqet dhe ditët e Shortcut to Size) vijnë nga `@/i18n/domain`.
@@ -9,21 +10,29 @@ type T = I18n['t']
 type Fmt = I18n['fmt']
 
 /** "Faza 1 · Java 2", ose emri i bllokut kur ka një javë ("Java 0"); xhiro e dytë e thotë. */
-export function weekLabel(t: T, block: { blockName: string; blockWeeks: number; week: number; run?: number }): string {
-  return programWeekLabel(t, { ...block, run: block.run ?? 1 })
+export function weekLabel(t: T, block: { blockName: string; blockWeeks: number; week: number; run?: number }, template: string | null): string {
+  return programWeekLabel(t, { ...block, run: block.run ?? 1 }, template)
 }
 
+type Place = Omit<ProgramWeek, 'blockName'> & { blockName: string | null }
+
+/** Te fleta "Ndërro programin?": ku ndalon programi aktiv, pasi të mbyllet seanca e hapur; null kur mbaron ose s'ka tregues. */
+export function stopsAt(t: T, leaving: { stops?: Place | null } | null, pointer: (Place & { completed?: boolean }) | null, template: string | null): string | null {
+  const place = leaving?.stops !== undefined ? leaving.stops : pointer?.completed ? null : pointer
+  return place ? programWeekLabel(t, place, template) : null
+}
+
+
 /** "Java 2" (pa fazën), ose emri i bllokut kur ka një javë. */
-export function weekShort(t: T, block: { blockName: string; blockWeeks: number; week: number }): string {
-  return block.blockWeeks === 1 ? programBlockName(t, block.blockName) : t('plan.week', { week: block.week })
+export function weekShort(t: T, block: { blockName: string; blockWeeks: number; week: number }, template: string | null): string {
+  return block.blockWeeks === 1 ? programBlockName(t, block.blockName, template) : t('plan.week', { week: block.week })
 }
 
 /** Intervali i përsëritjeve ose koha: "9–11", "20–30+", "60 s", "5". */
 export function rangeText(fmt: Fmt, target: Target): string {
   switch (target.kind) {
     case 'reps':
-      if (target.max === null) return `${fmt.number(target.min)}+`
-      return `${fmt.number(target.min)}–${fmt.number(target.max)}${target.beyond ? '+' : ''}`
+      return repRangeText(target, fmt.number)
     case 'timed':
       return fmt.unit(target.seconds, 's')
     case 'percent_1rm':

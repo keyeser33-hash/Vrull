@@ -1,7 +1,7 @@
 import { POSES, type PhotoDay, type PhotoRef, type Pose } from '@/data/photos'
 import { shiftDate } from '@/lib/calendar'
-import type { Weight } from '@/nutrition/weekly-check'
-import { mondayOf, weekWeight } from './weekly-goals'
+import { trendWeight, type Weight } from '@/nutrition/weekly-check'
+import { mondayOf } from './weekly-goals'
 
 // Fotot krah për krah (V123, SPEC §0.3m) dhe kamera me hijen (V192), pa UI: pozat me të paktën dy data, çifti Para · Pas (parazgjedhja
 // data e parë dhe e fundit e pozës) dhe pesha e javës së secilës foto. Fotot nuk dalin nga telefoni.
@@ -91,7 +91,8 @@ export function centerCrop(videoWidth: number, videoHeight: number, aspect: numb
   return { x: Math.floor((videoWidth - width) / 2), y: Math.floor((videoHeight - height) / 2), width, height }
 }
 
-/** Pesha e javës kalendarike të fotos (mesatarja e peshimeve e hënë–e diel, `weekWeight`); null pa peshim. */
+/** Pesha e javës kalendarike të fotos (mesatarja e peshimeve e hënë–e diel); null pa peshim. */
 export function photoWeekWeight(weights: readonly Weight[], date: string): number | null {
-  return weekWeight(weights, shiftDate(mondayOf(date), 6)).averageKg
+  const mean = trendWeight(weights, shiftDate(mondayOf(date), 6))
+  return mean === null ? null : Math.round(mean * 100) / 100
 }

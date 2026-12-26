@@ -10,13 +10,14 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BodyLine, nextProgrammes, phaseReview, type PhaseReview, programmeResult } from '@/data/programme-map'
 import { programView, restartProgram, trainingSnapshot } from '@/data/training'
-import { programBlockName } from '@/i18n/domain'
+import { programBlockName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
+import { repRangeText } from '@/program/rep-range'
 import { restartBlock } from '@/program/engine'
 import { templateById } from '@/program/templates'
-import type { RepRange, TargetSummary } from '@/progress/history'
+import type { TargetSummary } from '@/progress/history'
 import { liftPercent, type StageLift, type StageReview } from '@/progress/stage-review'
 import { useTemplateNames, useTemplateText } from './builder-format'
 import { dotted, periodText } from './programme-format'
@@ -36,7 +37,7 @@ export function PhaseReviewPage() {
   const period = periodText(fmt, review.first, review.last, now)
   return (
     <div className="flex flex-col gap-5">
-      <BackHeader title={programBlockName(t, review.name)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('common.back')} fallback="/programi/harta" />
+      <BackHeader title={programBlockName(t, review.name, review.template)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('common.back')} fallback="/programi/harta" />
       <Body review={review} body={review.body} />
       {review.next ? <Next review={review} next={review.next} /> : null}
     </div>
@@ -64,7 +65,7 @@ export function ProgrammeResultPage() {
     <div className="flex flex-col gap-5">
       <BackHeader
         title={run && !programId ? t('stage.run', { run }) : t('stage.result')}
-        subtitle={dotted([result.programName, period, result.completed ? null : t('stage.soFar')])}
+        subtitle={dotted([programName(t, result.programName, result.template), period, result.completed ? null : t('stage.soFar')])}
         back={t('common.back')}
         fallback="/programi/harta"
       />
@@ -103,14 +104,15 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
   const hours = review.minutes >= 60
   const time = hours ? Math.round(review.minutes / 60) : review.minutes
   const lifts = review.stronger.length + review.same.length
-  const has = (...keys: BodyLine['key'][]) => body.some((line) => keys.includes(line.key))
-  const notes = [has('weight') && t('stage.bodyWeight'), body.some((line) => line.sides === 2) && t('stage.bodySides')].filter(Boolean)
+  const dropped = review.same.filter((lift) => liftPercent(lift) < 0)
+  const notes = [body.some((line) => line.averaged) && t('stage.bodyWeight'), body.some((line) => line.sides === 2) && t('stage.bodySides')].filter(Boolean)
   return (
     <>
-      <div className="grid grid-cols-3 gap-2">
-        <StatTile label={t('stage.workouts')} value={`${fmt.number(review.done)}/${fmt.number(review.planned)}`} ariaLabel={t('stage.workoutsSpoken', { done: review.done, planned: review.planned })} />
-        <StatTile label={t(hours ? 'stage.hours' : 'stage.minutes')} value={fmt.number(time)} ariaLabel={`${t(hours ? 'stage.hours' : 'stage.minutes')}: ${fmt.number(time)}`} />
-        <StatTile label={t('stage.records')} value={fmt.number(review.records)} ariaLabel={t('stage.recordsSpoken', { count: review.records })} />
+      {/* Gjerësia vjen nga numri: me shkronja të mëdha pllaka kalon në rreshtin tjetër, jo mbi fqinjën (V225b). */}
+      <div className="flex flex-wrap gap-2">
+        <StatTile className="min-w-min flex-1" label={t('stage.workouts')} value={`${fmt.number(review.done)}/${fmt.number(review.planned)}`} ariaLabel={t('stage.workoutsSpoken', { done: review.done, planned: review.planned })} />
+        <StatTile className="min-w-min flex-1" label={t(hours ? 'stage.hours' : 'stage.minutes')} value={fmt.number(time)} ariaLabel={`${t(hours ? 'stage.hours' : 'stage.minutes')}: ${fmt.number(time)}`} />
+        <StatTile className="min-w-min flex-1" label={t('stage.records')} value={fmt.number(review.records)} ariaLabel={t('stage.recordsSpoken', { count: review.records })} />
       </div>
       <Section title={t('stage.strength')}>
         {lifts === 0 ? (
@@ -128,7 +130,13 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
       {review.same.length ? (
         <Section title={t('stage.same')}>
           <p className="type-caption text-muted-foreground">{t('stage.sameText')}</p>
-          <Lifts lifts={review.same} />
+          <Lifts lifts={review.same.filter((lift) => liftPercent(lift) >= 0)} />
+          {dropped.length ? (
+            <>
+              <h3 className="type-caption font-semibold text-foreground">{t('stage.dropped')}</h3>
+              <Lifts lifts={dropped} />
+            </>
+          ) : null}
         </Section>
       ) : null}
       <Section title={t('stage.body')}>
@@ -176,6 +184,7 @@ function Lifts({ lifts }: { lifts: StageLift[] }) {
               detail={<Change {...values} />}
               value={percent === 0 ? '0%' : `${percent > 0 ? '+' : '−'}${fmt.number(Math.abs(percent))}%`}
               onSelect={() => navigate(`/ushtrimi/${lift.exerciseId}`)}
+              opensPage
             />
           )
         })}
@@ -217,20 +226,18 @@ function BodyRow({ line }: { line: BodyLine }) {
   )
 }
 
-const rangeOf = (fmt: ReturnType<typeof useI18n>['fmt'], range: RepRange) => (range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}`)
-
 /** Sa emra ushtrimesh dalin para "dhe 5 të tjera". */
 const NEW_SHOWN = 3
 
 /** Faza tjetër: përsëritjet e çdo jave, ushtrimet e reja, dhe peshat e javës së parë kur janë gati. */
 function Next({ review, next }: { review: PhaseReview; next: NonNullable<PhaseReview['next']> }) {
   const { t, fmt } = useI18n()
-  const ranges = next.targets.map((target: TargetSummary) => (target.main ? rangeOf(fmt, target.main) : null))
+  const ranges = next.targets.map((target: TargetSummary) => (target.main ? repRangeText(target.main, fmt.number) : null))
   const same = new Set(ranges).size === 1
   const rest = next.newExercises.length - NEW_SHOWN
   const listed = next.newExercises.slice(0, rest > 1 ? NEW_SHOWN : undefined).join(', ')
   return (
-    <Section title={t('stage.next', { phase: programBlockName(t, next.name) })}>
+    <Section title={t('stage.next', { phase: programBlockName(t, next.name, review.template) })}>
       {same ? (
         ranges[0] ? <p className="type-body">{t('stage.nextSame', { range: ranges[0], count: next.weeks })}</p> : null
       ) : (
@@ -267,11 +274,11 @@ function After() {
   const [busy, setBusy] = useState(false)
   const data = useLocalQuery(async () => {
     const [snapshot, templates] = await Promise.all([trainingSnapshot(store), nextProgrammes(store)])
-    return { blocks: snapshot?.blocks ?? [], templates }
+    return { blocks: snapshot?.blocks ?? [], template: snapshot?.template ?? null, templates }
   }, [])
   if (!data || data.blocks.length === 0) return null
   const from = restartBlock(data.blocks)
-  const block = programBlockName(t, from.name)
+  const block = programBlockName(t, from.name, data.template)
   return (
     <>
       <Section title={t('stage.after')}>

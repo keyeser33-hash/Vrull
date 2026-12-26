@@ -14,7 +14,7 @@ describe('kjo javë', () => {
     await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date(2026, 11, 1, 8, 0))
     const week = await weekNow(store)
     expect(week).toMatchObject({ monday: '2026-12-07', training: { done: 0, target: 4 }, proteinDays: 0, complete: false })
-    expect(week.left).toEqual({ training: 4, food: 5, water: 5 })
+    expect(week.outlook).toEqual({ kind: 'next', training: 4, food: 5, water: 5 })
   })
 
   it('një ditë me 90% të proteinës numërohet; një ditë me pak jo', async () => {

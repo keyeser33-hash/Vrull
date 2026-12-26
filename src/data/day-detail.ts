@@ -1,4 +1,6 @@
-import { advance, planSession } from '@/program/engine'
+import { templateOf } from './program-template'
+import { workoutKey } from './lighter-day'
+import { advanceOpen, planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import type { SessionPlan } from '@/program/types'
 import { type Readiness } from '@/readiness/readiness'
@@ -20,6 +22,7 @@ export interface DaySession {
   /** "Stërvitja 2" nga numri i ditës së programit; null kur programi s'e njeh më. */
   dayNumber: number | null
   dayName: string | null
+  template: string | null
   exercises: number
   minutes: number | null
   workSets: number
@@ -52,6 +55,7 @@ export async function dayDetail(store: LocalStore, date: string): Promise<DayDet
           id: past.id,
           dayNumber: past.dayNumber,
           dayName: past.dayName,
+          template: past.template,
           exercises: past.exercises.length,
           minutes: past.minutes,
           workSets: past.workSets,
@@ -72,7 +76,7 @@ export async function dayDetail(store: LocalStore, date: string): Promise<DayDet
 }
 
 export interface PlannedWorkout {
-  plan: Pick<SessionPlan, 'run' | 'blockName' | 'blockWeeks' | 'week' | 'dayName' | 'dayNumber'>
+  plan: Pick<SessionPlan, 'run' | 'blockName' | 'blockWeeks' | 'week' | 'dayName' | 'dayNumber'> & { template: string | null }
   minutes: number
   exercises: { name: string; sets: number }[]
 }
@@ -85,11 +89,17 @@ export async function plannedWorkout(store: LocalStore, ahead: number): Promise<
   const loaded = await activeProgram(store)
   if (!loaded || loaded.pointer.completed) return null
   let pointer = loaded.pointer
-  for (let step = 0; step < ahead; step += 1) pointer = advance(loaded.engine, pointer)
+  // Ato që janë bërë ose kapërcyer përpara (pas një "Ktheje", V210) nuk vijnë sërish.
+  const closed = new Set(
+    (await store.where('workout_sessions', 'program_id', loaded.row.id))
+      .filter((row) => Number(row.run ?? 1) === pointer.run && (row.status === 'completed' || row.status === 'skipped'))
+      .map((row) => workoutKey({ blockId: String(row.block_id), week: Number(row.week), dayId: String(row.day_id) })),
+  )
+  for (let step = 0; step < ahead; step += 1) pointer = advanceOpen(loaded.engine, pointer, (at) => closed.has(workoutKey(at)))
   if (pointer.completed) return null
   const plan = planSession(loaded.engine, pointer)
   return {
-    plan: { run: plan.run, blockName: plan.blockName, blockWeeks: plan.blockWeeks, week: plan.week, dayName: plan.dayName, dayNumber: plan.dayNumber },
+    plan: { run: plan.run, blockName: plan.blockName, blockWeeks: plan.blockWeeks, week: plan.week, dayName: plan.dayName, dayNumber: plan.dayNumber, template: templateOf(loaded.row) },
     minutes: workoutMinutes(plan.slots),
     exercises: plan.slots.map((slot) => ({ name: loaded.exercises[slot.exerciseId]?.name ?? '', sets: slot.sets })),
   }

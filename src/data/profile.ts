@@ -15,6 +15,14 @@ export interface Profile {
   sleepTime: string
 }
 
+/** Profili siç lexohet: edhe data e peshës së fundit dhe nëse orët e stërvitjes ndryshojnë sipas ditës (V209). */
+export interface ProfileView extends Profile {
+  /** Data e matjes nga vjen `weightKg`; null pa peshë. */
+  weightDate: string | null
+  /** Ditët e stërvitjes kanë orë të ndryshme (V35, V76): `trainingTime` është vetëm e ditës së parë. */
+  timesVary: boolean
+}
+
 export const DEFAULT_PROFILE: Profile = {
   weightKg: null,
   trainingDays: [1, 2, 4, 5],
@@ -75,25 +83,29 @@ export async function completeOnboarding(
   if (!existing?.onboarded_at) await store.put('user_settings', { id: saved.id, onboarded_at: now().toISOString() })
 }
 
-export async function readProfile(store: LocalStore): Promise<Profile> {
+export async function readProfile(store: LocalStore): Promise<ProfileView> {
   const settings = await settingsRow(store)
   const measurements = (await store.all('body_measurements'))
     .filter((row) => row.weight_kg !== null && row.weight_kg !== undefined)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
   const days = (settings?.training_days as number[] | undefined) ?? DEFAULT_PROFILE.trainingDays
   const times = (settings?.training_times as Record<string, string> | undefined) ?? {}
+  const trainingTime = times[String(days[0])] ?? DEFAULT_PROFILE.trainingTime
   return {
     weightKg: measurements[0] ? Number(measurements[0].weight_kg) : null,
+    weightDate: measurements[0] ? String(measurements[0].date).slice(0, 10) : null,
     trainingDays: days,
-    trainingTime: times[String(days[0])] ?? DEFAULT_PROFILE.trainingTime,
+    trainingTime,
+    timesVary: days.some((day) => isTime(times[String(day)] ?? '') && times[String(day)] !== trainingTime),
     wakeTime: (settings?.wake_time as string | undefined)?.slice(0, 5) ?? DEFAULT_PROFILE.wakeTime,
     sleepTime: (settings?.sleep_time as string | undefined)?.slice(0, 5) ?? DEFAULT_PROFILE.sleepTime,
   }
 }
 
 /**
- * Ndryshon një ose më shumë vlera. Një orë stërvitjeje e ndryshuar vlen për çdo ditë; përndryshe çdo
- * ditë mban orën e saj (Oraret e vakteve, V35) dhe një ditë e re merr orën e ditës së parë.
+ * Ndryshon një ose më shumë vlera. Një orë stërvitjeje e ndryshuar vlen për çdo ditë, vetëm sa kohë të gjitha
+ * ditët kanë një orë: orët që ndryshojnë sipas ditës nuk mbishkruhen kurrë këtu (V209), ato ndryshohen te Oraret e
+ * vakteve (V35). Përndryshe çdo ditë mban orën e saj dhe një ditë e re merr orën e ditës së parë.
  */
 export async function updateProfile(store: LocalStore, patch: Partial<Profile>, now: () => Date = () => new Date()) {
   if (patch.weightKg !== undefined && patch.weightKg !== null) await saveTodayWeight(store, patch.weightKg, now)
@@ -105,7 +117,7 @@ export async function updateProfile(store: LocalStore, patch: Partial<Profile>, 
   const kept = (day: number) => (isTime(saved[String(day)] ?? '') ? saved[String(day)] : undefined)
   const first = kept(days[0]) ?? current.trainingTime
   const times =
-    patch.trainingTime !== undefined && patch.trainingTime !== current.trainingTime
+    patch.trainingTime !== undefined && patch.trainingTime !== current.trainingTime && !current.timesVary
       ? timesFor(days, patch.trainingTime)
       : Object.fromEntries(days.map((day) => [String(day), kept(day) ?? first]))
   await store.put('user_settings', {

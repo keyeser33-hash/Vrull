@@ -100,6 +100,19 @@ describe('Shto ushqim', () => {
   })
   afterEach(() => language.set('sq'))
 
+  it('pas fotos nga kjo faqe kutia kthehet me `state.boxed`: njoftimi me "Zhbëj" heq çfarë u shkrua (V201)', async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await screen.findByRole('group', { name: 'Mjetet' })
+    const water = await data.store.put('water_logs', { date: TODAY, ml: 500, logged_at: '2026-11-18T10:00:00.000Z' })
+    const written = { diary_entries: [], water_logs: [water.id], supplement_logs: [], set_logs: [], workout_sessions: [], program_state: [], setsKept: false }
+    await act(() => router.navigate('/ushqimi/shto/lunch', { replace: true, state: { boxed: { written, rows: 1, kcal: 0 } } }))
+    const toast = await screen.findByText('U regjistrua 1 rresht')
+    await waitFor(() => expect(router.state.location.state).toBeNull())
+    await user.click(within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Zhbëj' }))
+    await waitFor(async () => expect(await data.store.get('water_logs', water.id)).toBeUndefined())
+  })
+
   it('pa shkrim: mjetet, Si dje, Plani im, të preferuarat dhe të fundit; "+" e shton në shportë dhe bëhet − N +', async () => {
     const user = userEvent.setup()
     await seed()
@@ -125,12 +138,12 @@ describe('Shto ushqim', () => {
 
     await user.click(within(plan).getByRole('button', { name: 'Shto Ton albacore në ujë në shportë' }))
     const basket = await basketRegion()
-    expect(basket).toHaveTextContent('Ton albacore në ujë · 142 g')
+    expect(basket).toHaveTextContent('Ton albacore në ujë · 1')
     expect(within(basket).getByRole('button', { name: /^Shto te Dreka/ })).toHaveTextContent('1 ushqim')
     const counter = await within(plan).findByRole('group', { name: 'Ton albacore në ujë: 1 në shportë' })
     await user.click(within(counter).getByRole('button', { name: 'Një porcion më shumë: Ton albacore në ujë' }))
     expect(await within(plan).findByRole('group', { name: 'Ton albacore në ujë: 2 në shportë' })).toBeInTheDocument()
-    expect(basket).toHaveTextContent('Ton albacore në ujë · 284 g')
+    expect(basket).toHaveTextContent('Ton albacore në ujë · 2')
     await user.click(within(plan).getByRole('button', { name: 'Një porcion më pak: Ton albacore në ujë' }))
     await user.click(within(plan).getByRole('button', { name: 'Një porcion më pak: Ton albacore në ujë' }))
     expect(screen.queryByRole('region', { name: 'Shporta' })).not.toBeInTheDocument()
@@ -215,8 +228,8 @@ describe('Shto ushqim', () => {
     await user.click(await screen.findByRole('button', { name: 'Shto të gjitha në shportë: Plani im · Dreka' }))
     const basket = await basketRegion()
     await waitFor(() => expect(within(basket).getAllByRole('listitem')).toHaveLength(4))
-    expect(basket).toHaveTextContent('Ton albacore në ujë · 142 g')
-    expect(basket).toHaveTextContent('Mollë · 223 g')
+    expect(basket).toHaveTextContent('Ton albacore në ujë · 1')
+    expect(basket).toHaveTextContent('Mollë · 1')
     expect(within(basket).getByRole('button', { name: /^Shto te Dreka/ })).toHaveTextContent('4 ushqime')
   })
 
@@ -245,6 +258,12 @@ describe('Shto ushqim', () => {
       await data.db.supplement_logs.clear()
       await data.db.supplements.clear()
     }
+  })
+
+  it('përqindja e asaj që mbetet rrumbullakoset poshtë: 199 nga 200 nuk bëhet "100%" (V221b)', async () => {
+    const { LeftBar } = await import('@/components/food/amount-sheet')
+    render(<LeftBar value={199} left={200} text={(value, left) => `${value} nga ${left} kcal`} full="" />)
+    expect(screen.getByText('99%')).toBeInTheDocument()
   })
 
   it('sasia: njësitë, çipat ½ · 1 · 2 · 3 · 4, ± , makrot, "Nga sa mbetet sot", ylli dhe shtimi në shportë', async () => {
@@ -684,7 +703,7 @@ describe('Shto ushqim', () => {
     await user.click(within(sheet).getByRole('button', { name: /^Change the amount: Albacore tuna in water/ }))
     const amount = await screen.findByRole('dialog', { name: 'Albacore tuna in water' })
     expect(within(amount).getByRole('button', { name: /^Save amount/ })).toBeInTheDocument()
-    expect(within(amount).getByRole('button', { name: '10 g less' })).toBeInTheDocument()
+    expect(within(amount).getByRole('button', { name: /can.*142\s?g/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(amount).getByText('Out of what is left today')).toBeInTheDocument()
     await user.click(within(amount).getByRole('button', { name: 'Close' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Basket' })).getByRole('button', { name: 'Close' }))
@@ -706,6 +725,47 @@ describe('Shto ushqim', () => {
     await act(async () => undefined)
     await user.click(within(basket).getByRole('button', { name: 'Hiq Kos' }))
     expect(screen.queryByRole('region', { name: 'Shporta' })).not.toBeInTheDocument()
+  })
+
+  describe('ushqimi yt (V204)', () => {
+    const bar = async () => (await import('@/data/foods')).createCustomFood(data.store, { name: 'Bari Fit', kcal: 500, proteinG: 20, carbsG: 40, fatG: 20 })
+    const bars = async () => (await data.store.all('foods')).filter((row) => row.name === 'Bari Fit')
+
+    it('"Ndrysho" ruan vlerat e reja; "Hiqe" e nxjerr nga kërkimi dhe "Zhbëj" e kthen', async () => {
+      const user = userEvent.setup()
+      const id = await bar()
+      await renderPage('/ushqimi/shto/lunch?q=bari')
+      await user.click(await screen.findByRole('button', { name: /^Bari Fit/ }))
+      await user.click(within(await screen.findByRole('dialog', { name: 'Bari Fit' })).getByRole('button', { name: 'Ndrysho' }))
+      const edit = await screen.findByRole('dialog', { name: 'Ndrysho ushqimin' })
+      const kcal = within(edit).getByLabelText(/kcal/i)
+      expect(kcal).toHaveValue('500')
+      await user.clear(kcal)
+      await user.type(kcal, '380')
+      await user.click(within(edit).getByRole('button', { name: 'Ruaj ndryshimet' }))
+      const amount = await screen.findByRole('dialog', { name: 'Bari Fit' })
+      expect((await data.store.get('foods', id))?.kcal).toBe(380)
+      await user.click(within(amount).getByRole('button', { name: 'Hiqe' }))
+      expect(await screen.findByText('U hoq Bari Fit')).toBeInTheDocument()
+      expect(await screen.findByText('Asnjë ushqim i yti për “bari”.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Zhbëj' }))
+      expect(await screen.findByRole('button', { name: /^Bari Fit/ })).toBeInTheDocument()
+    })
+
+    it('një emër që ekziston pyet para se të krijohet i dyti', async () => {
+      const user = userEvent.setup()
+      const id = await bar()
+      await renderPage('/ushqimi/shto/lunch?ndrysho=i-ri')
+      const sheet = await screen.findByRole('dialog', { name: 'Ushqim i ri' })
+      await user.type(within(sheet).getByLabelText('Emri'), 'bari fit')
+      for (const [label, value] of [[/kcal/i, '380'], [/protein/i, '20'], [/karbo/i, '40'], [/yndyr/i, '10']] as const) await user.type(within(sheet).getByLabelText(label), value)
+      await user.click(within(sheet).getByRole('button', { name: 'Ruaj ushqimin' }))
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent('Ke tashmë "Bari Fit"')
+      expect(await bars()).toHaveLength(1)
+      await user.click(within(sheet).getByRole('button', { name: 'Ndrysho atë me këto vlera' }))
+      await waitFor(async () => expect((await data.store.get('foods', id))?.kcal).toBe(380))
+      expect((await data.store.all('foods')).filter((row) => String(row.name).toLowerCase() === 'bari fit')).toHaveLength(1)
+    })
   })
 
   describe('nga një ditë tjetër (V167a)', () => {

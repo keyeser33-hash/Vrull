@@ -37,8 +37,9 @@ export interface LocalStore {
   /**
    * Shumë rreshta të rinj në një transaksion, me një njoftim të vetëm (p.sh. një program i plotë). Rreshtat me të njëjtin çelës
    * natyror bëhen një (vlera e parë jo-null e çdo fushe); një çelës që ekziston ndryshohet ose ringjallet, si te `put`.
+   * `replacing`: rreshta të së njëjtës tabelë që fshihen (butë) në të njëjtin transaksion, para shtimit.
    */
-  insertMany(table: TableName, rows: Values[]): Promise<LocalRow[]>
+  insertMany(table: TableName, rows: Values[], options?: { replacing?: readonly string[] }): Promise<LocalRow[]>
   /**
    * Ndryshon (pjesërisht) disa rreshta që ekzistojnë, në një transaksion dhe me një njoftim të vetëm: një radhë e re lexohet
    * e tëra ose aspak, kurrë me dy rreshta në të njëjtin vend. Një id që mungon ose është fshirë kapërcehet.
@@ -50,6 +51,11 @@ export interface LocalStore {
    * rreshti të fshirë; kolonat që vendos store-i nuk preken.
    */
   remove(table: TableName, id: string, options?: { scrub?: Values }): Promise<void>
+  /**
+   * Fshin ose kthen bashkë rreshta nga një a disa tabela (V222d): një transaksion 'rw' i vetëm, që mbyllja e app-it ose një
+   * gabim në mes të mos lërë gjysmën, dhe një njoftim për tabelë pasi të jetë shkruar. Një id që mungon kapërcehet.
+   */
+  setDeleted(rows: readonly { table: TableName; id: string }[], deleted: boolean): Promise<void>
   /**
    * Ndryshon vetëm disa çelësa të një kolone jsonb (p.sh. `user_settings.reminders`): leximi dhe shkrimi janë në një
    * transaksion, që një shkrim tjetër ndërkohë të mos humbë. `undefined` e heq çelësin; pa ndryshim, ose pa rreshtin,
@@ -157,7 +163,7 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
       return row
     },
 
-    async insertMany(table, values) {
+    async insertMany(table, values, { replacing = [] } = {}) {
       const userId = requireUser()
       const timestamp = now()
       const prepared = await Promise.all(
@@ -172,6 +178,10 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
         const entries: { row: LocalRow; existed: boolean }[] = []
         const byNaturalId = new Map<string, number>()
         const result: LocalRow[] = []
+        const replaced = (await db[table].bulkGet([...replacing])).flatMap((existing) =>
+          existing ? [compose(table, existing, { deleted_at: timestamp }, { id: existing.id, userId, timestamp, natural: false, revive: false })] : [],
+        )
+        await db[table].bulkPut(replaced)
         for (const { changes, id, natural } of prepared) {
           const index = natural ? byNaturalId.get(id) : undefined
           const earlier = index === undefined ? undefined : entries[index]
@@ -223,6 +233,31 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
         await db[table].put(trackChanges(table, existing, next))
       })
       notify(table)
+    },
+
+    async setDeleted(rows, deleted) {
+      const userId = requireUser()
+      if (rows.length === 0) return
+      const timestamp = now()
+      const tables = [...new Set(rows.map((row) => row.table))]
+      const written = await db.transaction(
+        'rw',
+        tables.map((table) => db[table]),
+        async () => {
+          const done: TableName[] = []
+          for (const table of tables) {
+            const found = await db[table].bulkGet(rows.filter((row) => row.table === table).map((row) => row.id))
+            const next = found.flatMap((existing) =>
+              existing ? [compose(table, existing, deleted ? { deleted_at: timestamp } : {}, { id: existing.id, userId, timestamp, natural: false, revive: !deleted })] : [],
+            )
+            if (next.length === 0) continue
+            await db[table].bulkPut(next)
+            done.push(table)
+          }
+          return done
+        },
+      )
+      written.forEach(notify)
     },
 
     async patchKeys(table, id, column, patch) {

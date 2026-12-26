@@ -3,6 +3,7 @@ import type { SetRecord } from '@/data/training'
 import type { Format, I18n, T } from '@/i18n'
 import { programWeekLabel } from '@/i18n/domain'
 import type { Reference } from '@/program/loads'
+import { repRangeText } from '@/program/rep-range'
 import type { Target, Tracking } from '@/program/types'
 
 // Tekstet e seancës sipas gjuhës (V2-E1-07): intervali, receta, vlera e setit dhe kohët. Numrat
@@ -14,7 +15,8 @@ type Texts = Pick<I18n, 't' | 'fmt'>
 export function rangeText(target: Target, fmt: Format): string | null {
   switch (target.kind) {
     case 'reps':
-      return target.max === null ? `${fmt.number(target.min)}+` : `${fmt.number(target.min)}–${fmt.number(target.max)}`
+      // "Deri në dështim" e thotë receta (`targetText`), jo shenja "+".
+      return repRangeText({ min: target.min, max: target.max }, fmt.number)
     case 'percent_1rm':
       return `${fmt.number(target.reps)}${target.amrap ? '+' : ''}`
     case 'linear':
@@ -58,11 +60,11 @@ export function setValue(set: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds' | 
   return `${unit ? formatWeight(fmt, set.weightKg, weightUnit.get()) : formatWeightNumber(fmt, set.weightKg, weightUnit.get())} × ${fmt.number(reps)}${segmentsText(set, fmt)}`
 }
 
-/** Vetëm setet me përsëritje ndryshohen te fleta "Ndrysho setin" (pesha, përsëritjet, RIR-i), si te historiku. */
-export const editable = (set: Pick<SetRecord, 'reps'>) => set.reps !== null
+/** Setet që ndryshohen te fleta "Ndrysho setin": me përsëritje (pesha, RIR-i) ose me kohë (sekondat), si te historiku. */
+export const editable = (set: Pick<SetRecord, 'reps' | 'seconds'>) => set.reps !== null || set.seconds !== null
 
 /** Setet e një ushtrimi te lista: "62,5 kg · 12, 10, 9, 9 + 3"; me pesha të ndryshme "12 × 11, 14 × 9". */
-export function setsDetail(sets: SetRecord[], texts: Texts): string {
+export function setsDetail(sets: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds' | 'segments'>[], texts: Texts): string {
   const { fmt } = texts
   if (sets.every((set) => set.seconds !== null && set.reps === null)) return sets.map((set) => fmt.unit(set.seconds!, 's')).join(', ')
   const weights = new Set(sets.map((set) => set.weightKg ?? 0))
@@ -102,13 +104,13 @@ export function spokenDuration(totalSeconds: number, t: T): string {
  * fundit; përndryshe "Herën e kaluar".
  */
 export function referenceLabel(previous: Reference | null, t: T): string {
-  return previous?.kind === 'previous_block' ? programWeekLabel(t, { ...previous, run: 1 }) : t('session.table.previous')
+  return previous?.kind === 'previous_block' ? programWeekLabel(t, { ...previous, run: 1 }, previous.template ?? null) : t('session.table.previous')
 }
 
-/** "62,5 × 9", "9" pa peshë, "60 s"; null pa referencë. */
+/** "62,5 × 9", "9" pa peshë, "60 s" (sekondat e mbajtura); null pa referencë. */
 export function previousText(previous: Reference | null, tracking: Tracking, fmt: Format): string | null {
   if (!previous) return null
-  if (tracking === 'timed') return previous.reps === null ? null : fmt.number(previous.reps)
+  if (tracking === 'timed') return previous.seconds ? fmt.unit(previous.seconds, 's') : null
   if (previous.reps === null) return null
   return previous.weightKg ? `${formatWeightNumber(fmt, previous.weightKg, weightUnit.get())} × ${fmt.number(previous.reps)}` : fmt.number(previous.reps)
 }

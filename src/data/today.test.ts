@@ -3,6 +3,8 @@ import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { calendarWeek, mainGroup, nextTrainingDate, todayView } from './today'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
+import { saveSex } from './training-profile'
+import { workoutWeights } from './week-weights'
 
 const USER = '11111111-1111-4111-8111-111111111111'
 
@@ -255,6 +257,17 @@ describe('pamja e Sot nga baza lokale', () => {
     expect(view.snapshot?.label).toBe('Java 0')
     expect(view.workout).toMatchObject({ exercises: 9, first: { name: 'Bench Press', weightKg: null, target: expect.objectContaining({ min: 12, max: 15 }) } })
     expect(view.week.every((day) => day.state !== 'done')).toBe(true)
+  })
+
+  it('para setit të parë, Sot thotë të njëjtën peshë nisjeje që hap seanca (V212)', async () => {
+    const context = setup()
+    await completeOnboarding(context.store, PROFILE, () => SUNDAY)
+    await saveSex(context.store, 'male')
+    const view = await todayView(context.store)
+    const { plan } = view.snapshot!
+    const start = (await workoutWeights(context.store, plan)).get(plan.slots[0].slotId)?.start
+    expect(start?.weightKg).toBeGreaterThan(20)
+    expect(view.workout?.first).toMatchObject({ name: 'Bench Press', weightKg: null, startKg: start!.weightKg })
   })
 
   it('programi i përfunduar dhe pa program aktiv', async () => {

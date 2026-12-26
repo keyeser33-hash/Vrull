@@ -43,17 +43,37 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const ADB_OPTIONS = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120_000 }
 // Në nisjet e gjata (0.53.1, dy herë te "instalimi", pas ~14 min prove) adb e humbi emulatorin për një çast ("no devices/
 // emulators found") ndërsa qemu jetonte; e njëjta pjesë kaloi e vetme dhe pas widget-it. Një herë: `adb reconnect`, pritja
-// e pajisjes (60 s) dhe e njëjta komandë sërish; shënohet te raporti, që të mos fshihet.
+// e pajisjes (60 s) dhe e njëjta komandë sërish; shënohet te raporti, që të mos fshihet. Te lëshimi i 0.61.0 `wait-for-device`
+// u kthye, por komanda tjetër gjeti ende "device offline": tani pritet edhe derisa një komandë të përgjigjet vërtet, dhe në
+// mes serveri i adb-së rindizet. Një pjesë gjatë së cilës u rilidh pajisja dhe që ra, provohet edhe një herë (`section`).
 const lostDevice = (error) => /no devices\/emulators found|device offline|device '[^']*' not found/.test(String(error?.stderr ?? error?.message ?? error))
+const MAX_RECONNECTS = 8
 let reconnects = 0
+/** Përgjigjet vërtet: `wait-for-device` kthehet edhe kur komanda tjetër e gjen pajisjen "offline". */
+function deviceAnswers(attempts) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      if (execFileSync('adb', ['shell', 'echo', 'gati'], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim() === 'gati') return true
+    } catch {
+      // Ende jo; pritja më poshtë.
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000)
+  }
+  return false
+}
 function regainDevice(error) {
-  if (!lostDevice(error) || reconnects >= 3) return false
+  if (!lostDevice(error) || reconnects >= MAX_RECONNECTS) return false
   reconnects++
-  try { execFileSync('adb', ['reconnect'], { encoding: 'utf8', timeout: 30_000 }) } catch { /* pritja më poshtë vendos */ }
-  try {
-    execFileSync('adb', ['wait-for-device'], { encoding: 'utf8', timeout: 60_000 })
-  } catch {
-    return false
+  const quiet = (args, timeout) => {
+    try { execFileSync('adb', args, { encoding: 'utf8', timeout }) } catch { /* `deviceAnswers` vendos */ }
+  }
+  quiet(['reconnect'], 30_000)
+  quiet(['wait-for-device'], 60_000)
+  if (!deviceAnswers(10)) {
+    quiet(['kill-server'], 30_000)
+    quiet(['start-server'], 30_000)
+    quiet(['wait-for-device'], 60_000)
+    if (!deviceAnswers(20)) return false
   }
   report.info.push({ name: 'adb', detail: `pajisja u rilidh pas "${String(error?.stderr ?? error?.message ?? error).trim().split('\n')[0]}" (${reconnects})` })
   console.log(`INFO adb: pajisja u rilidh (${reconnects})`)
@@ -138,7 +158,7 @@ async function recover() {
  * Një pjesë e provës: kapërcehet me SMOKE_SKIP ose kur pjesa nga e cila varet nuk kaloi; gabimi shënohet,
  * app-i kthehet te Sot dhe prova vazhdon me pjesën tjetër.
  */
-async function section(id, title, run, { after } = {}) {
+async function section(id, title, run, { after, retried = false } = {}) {
   if (SKIP.has(id)) {
     sections.push({ id, result: 'skipped', detail: 'SMOKE_SKIP' })
     console.log(`---- ${id} · ${title}: kapërcehet (SMOKE_SKIP)`)
@@ -152,11 +172,20 @@ async function section(id, title, run, { after } = {}) {
   }
   console.log(`---- ${id} · ${title}`)
   const start = Date.now()
+  const reconnectsBefore = reconnects
   try {
     await run()
     sections.push({ id, result: 'ok', seconds: Math.round((Date.now() - start) / 1000) })
   } catch (error) {
     const message = String(error?.message ?? error)
+    // Pajisja u rilidh gjatë kësaj pjese: dështimi mund të jetë i lidhjes, jo i app-it. Pjesa niset edhe një herë nga fillimi;
+    // kalon vetëm kur çdo kontroll i saj kalon pa u ndërprerë, dhe përsëritja shkruhet te raporti.
+    if (reconnects > reconnectsBefore && !retried) {
+      info(`pjesa ${id}`, `ra pasi adb e humbi emulatorin (${message}); niset edhe një herë`)
+      await recover()
+      await section(id, title, run, { after, retried: true })
+      return
+    }
     sections.push({ id, result: 'failed', detail: message, stack: String(error?.stack ?? '') })
     console.error(`GABIM te pjesa ${id}: ${message}`)
     try {
@@ -187,7 +216,7 @@ async function waitFor(fn, label, timeout = 60_000) {
 let shot = 0
 function screenshot(name) {
   shot += 1
-  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 })
+  const png = withDevice(() => execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }))
   writeFileSync(join(outDir, `${String(shot).padStart(2, '0')}-${name}.png`), png)
 }
 
@@ -1098,12 +1127,12 @@ async function choosePhoto(page, selector) {
   })()`)
 }
 
-/** Gjuha zgjidhet te Cilësimet › Pamja (faqja hapet drejt, si pas një rifreskimi). */
+/** Gjuha zgjidhet te Cilësimet › Pamja dhe gjuha (faqja hapet drejt, si pas një rifreskimi). */
 async function chooseLanguage(page, language) {
   await page.evaluate(`location.assign('/cilesimet/pamja')`)
-  await waitFor(async () => ['Pamja', 'Appearance'].includes(await heading(page)), 'Pamja')
+  await waitFor(async () => ['Pamja dhe gjuha', 'Appearance and language'].includes(await heading(page)), 'Pamja dhe gjuha')
   await clickButton(page, language === 'en' ? 'English' : 'Shqip')
-  await waitForHeading(page, language === 'en' ? 'Appearance' : 'Pamja')
+  await waitForHeading(page, language === 'en' ? 'Appearance and language' : 'Pamja dhe gjuha')
 }
 
 async function goHome(page) {
@@ -1129,6 +1158,27 @@ const ignoredError = (text) =>
   /status of 540/.test(text) ||
   // Kopja e parë (V165): dosja Vrull ende nuk ekziston, app-i e kap dhe e krijon.
   /code: OS-PLUG-FILE-0008\b/.test(text)
+
+const COPY_FOLDER = '/sdcard/Documents/Vrull'
+/** Kopjet e ditës te Documents/Vrull; bosh kur dosja nuk ekziston. */
+function copies() {
+  const listing = adb('shell', `ls ${COPY_FOLDER} 2>/dev/null || true`)
+  return listing.split(/\s+/).filter((name) => /^vrull-kopja-\d{4}-\d{2}-\d{2}-\d{4,6}\.json$/.test(name)).sort()
+}
+
+/**
+ * Kopjet që mbeten pas një çinstalimi. Instalimi i ri nuk i sheh dhe nuk i shkruan dot: brenda së njëjtës minutë provon emrin e tyre,
+ * Android-i e refuzon, dhe app-i e ruan kopjen me sekondat (auto-copy.ts, me provë). Refuzimi nuk është gabim, por vetëm për këta emra.
+ */
+const leftoverCopies = new Set()
+const uninstallApp = () => {
+  for (const name of copies()) leftoverCopies.add(name)
+  adb('uninstall', PKG)
+}
+const refusedLeftover = (text = '') => leftoverCopies.has(/^\{message: 'writeFile' failed with: \S*\/(vrull-kopja-[\d-]+\.json): .*\bEACCES\b/.exec(text)?.[1])
+/** Gabimet e vërteta; `deleteFile` hiqet vetëm kur vjen menjëherë pas një refuzimi të tillë (pastrimi i copy-files.ts). */
+const realErrors = (errors) =>
+  errors.filter((text, index) => !ignoredError(text) && !refusedLeftover(text) && !(/^\{message: 'deleteFile' failed with/.test(text) && refusedLeftover(errors[index - 1])))
 
 try {
   // Nis nga një pajisje pa app-in; çinstalimi dështon kur s'ka çfarë të heqë.
@@ -1390,7 +1440,14 @@ try {
 
     // D3. Seanca: "Ruaj setin" te app-i (Incline Bench Press seti 1, 40 kg) dhe pushimi me ekran të kyçur.
     check('pas Bench Press seanca kalon te Incline Bench Press', await atStep(page, { exercise: 'Incline Bench Press', set: 'Seti 1 nga 2' }))
-    for (let i = 0; i < 16; i++) await clickButton(page, 'Rrit peshën me 2,5 kg')
+    // Incline Bench Press s'ka histori: vjen me peshën e nisjes (V212); sillet te 40 kg me hapat.
+    const weightNow = () =>
+      page.evaluate(`Number(([...document.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') ?? '').match(/^Shkruaj peshën, ([0-9,]+)/)).find(Boolean)?.[1] ?? '').replace(',', '.'))`)
+    for (let i = 0; i < 40; i++) {
+      const weight = await weightNow()
+      if (weight === 40) break
+      await clickButton(page, weight < 40 ? 'Rrit peshën me 2,5 kg' : 'Ul peshën me 2,5 kg')
+    }
     await waitFor(() => hasButton(page, 'Shkruaj peshën, 40 kg'), 'pesha 40 kg')
     await clickButton(page, 'Ruaj setin')
     await waitFor(() => hasButton(page, 'Hiq 15 sekonda nga pushimi'), 'pushimi te seanca')
@@ -1582,7 +1639,7 @@ try {
       } else {
         info('njoftimi i muzikës', 'uiautomator nuk e kapi panelin (kronometri); butonat gjenden nga butoni prush')
         const dp = Number(adb('shell', 'wm', 'density').match(/(\d+)\s*$/)[1]) / 160
-        const ember = emberButton()
+        const ember = await waitFor(() => emberButton(), 'butoni prush te njoftimi i muzikës', 15_000)
         const right = ember.x + ember.w / 2
         const y = Math.round(ember.y + ember.h / 2 + 32 * dp)
         const at = (index) => [String(Math.round(right - 24 * dp - index * 54 * dp)), String(y)]
@@ -1923,7 +1980,7 @@ try {
     check('rifreskimi te /cilesimet mban faqen', true)
     await waitFor(() => hasButton(page, 'Dil'), 'butoni "Dil"')
     check('"Dil" te fundi i Cilësimeve', await page.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Dil'); b.scrollIntoView(); return b.getBoundingClientRect().bottom <= innerHeight })()`))
-    await page.evaluate(`[...document.querySelectorAll('a')].find((a) => (a.getAttribute('aria-label') ?? '').startsWith('Tema')).click()`)
+    await page.evaluate(`[...document.querySelectorAll('a')].find((a) => (a.getAttribute('aria-label') ?? '').startsWith('Pamja dhe gjuha')).click()`)
     await waitFor(() => page.evaluate(`!!document.querySelector('input[type="radio"][value="light"]')`), 'Pamja')
     await page.evaluate(`document.querySelector('input[type="radio"][value="light"]').click()`)
     await waitFor(async () => (await page.evaluate(`localStorage.getItem('th-theme')`)) === 'light', 'ruajtja e temës')
@@ -2103,6 +2160,9 @@ try {
     await clickButton(page, 'Ruaj te Darka')
     await waitFor(async () => (await readDb(page, ['diary_entries'])).diary_entries.some((row) => Number(row.kcal) === 650 && row.meal === 'dinner' && !row.deleted_at), 'makrot te Darka')
     check('makrot e shpejta: 650 kcal te Darka, pa AI', true)
+    // Fleta e vaktit mbetet hapur dhe njoftimi "Zhbëj" del brenda saj.
+    await waitFor(() => page.evaluate(`!!document.querySelector('[role="dialog"] [role="status"]')`), 'njoftimi brenda fletës pas makrove')
+    await sleep(1500)
 
     // "Foto" do të hapte zgjedhësin e kamerës; skedari i jepet drejt input-it, si pas fotos.
     await page.evaluate(`location.assign('/ushqimi?vakti=dinner')`)
@@ -2172,7 +2232,6 @@ try {
   // E4. Kopja automatike (V165) dhe rikthimi nga hyrja (V166): skedari te Documents/Vrull shkruhet pa leje, mbetet pas çinstalimit
   // dhe e hap një instalim të ri me serverin e ndalur. Zgjedhësi i skedarëve i Android-it nuk preket nga CDP: skedari i jepet fushës.
   await section('kopja', 'Kopja te Documents dhe rikthimi nga hyrja pa server', async () => {
-    const FOLDER = '/sdcard/Documents/Vrull'
     page?.close()
     adb('shell', 'am', 'force-stop', PKG)
     page = await open()
@@ -2182,16 +2241,15 @@ try {
     await clickButton(page, 'Ruaj një kopje tani')
     await waitForText(page, 'U ruajt', 30_000)
     screenshot('kopja-llogaria')
-    const copies = () => adb('shell', 'ls', FOLDER).split(/\s+/).filter((name) => /^vrull-kopja-\d{4}-\d{2}-\d{2}-\d{4,6}\.json$/.test(name)).sort()
     const written = copies()
     check('kopja: skedari i ditës është te Documents/Vrull', written.length > 0, written.join(', '))
-    const text = adb('shell', 'cat', `${FOLDER}/${written.at(-1)}`)
+    const text = adb('shell', 'cat', `${COPY_FOLDER}/${written.at(-1)}`)
     const copy = JSON.parse(text)
     const sessions = copy.tables.workout_sessions.filter((row) => !row.deleted_at).length
     check('kopja: ka llogarinë dhe stërvitjet', copy.user_id === USER_ID && sessions > 0, `${sessions} stërvitje, ${Math.round(text.length / 1024)} kB`)
     page.close()
 
-    adb('uninstall', PKG)
+    uninstallApp()
     check('kopja: mbetet pas çinstalimit', copies().length === written.length)
     adb('install', apkV2)
     adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
@@ -2230,7 +2288,7 @@ try {
 
   await section('instalimi', 'Instalim i ri, hapat e parë dhe përditësimi v2 → v3', async () => {
     page?.close()
-    adb('uninstall', PKG)
+    uninstallApp()
     adb('install', apkV2)
     // Instalimi i ri nuk ka lejen e njoftimeve (Android 13+); app-i e kërkon në stërvitjen e parë, këtu jepet si nga përdoruesi.
     adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
@@ -2334,7 +2392,7 @@ try {
   })
 
   report.errors.push(...(await Promise.all(errorDetails)))
-  const errors = report.errors.filter((text) => !ignoredError(text))
+  const errors = realErrors(report.errors)
   report.sections = sections
   console.log('---- Pjesët')
   for (const entry of sections) console.log(`${entry.result.padEnd(7)} ${entry.id}${entry.detail ? ` (${entry.detail})` : ''}`)

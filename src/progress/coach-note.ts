@@ -11,7 +11,7 @@ import type { Pointer, Program, ProgramWeek, Target } from '@/program/types'
  * Çfarë thotë rreshti i parë: emri i ushtrimit dhe numrat; teksti vjen nga katalogu (`coach.*`, `phase.coach.*`).
  * `reference` është java e seancës me të njëjtin interval kur ajo s'është hera e fundit (V169a).
  */
-export type CoachProgress = { reference?: ProgramWeek } & (
+export type CoachProgress = { reference?: ProgramWeek & { template?: string | null } } & (
   /** "Squat: +2,5 kg nga herën e kaluar": pesha më e rëndë e ushtrimit u rrit. */
   | { kind: 'weight'; exerciseId: string; deltaKg: number }
   /** "Squat: +2 përsëritje me 60 kg": e njëjta peshë më e rëndë, më shumë përsëritje. */
@@ -49,7 +49,7 @@ interface Comparison {
   exerciseId: string
   /** Ka seancë të mëparshme me të njëjtin interval; pa të vlen vetëm e1RM-ja (V169c). */
   sameRange: boolean
-  reference?: ProgramWeek
+  reference?: ProgramWeek & { template?: string | null }
   weightGain: number
   /** Vetëm me të njëjtën peshë më të rëndë; 0 ndryshe. */
   repsGain: number
@@ -86,7 +86,7 @@ function comparisons(history: readonly HistorySet[], sessionId: string, rangeOf:
         exerciseId,
         sameRange: Boolean(same),
         // Xhiroja thuhet vetëm kur referenca është e një xhiroje tjetër.
-        ...(reference.sessionId === earlier[0].sessionId ? {} : { reference: { blockName, blockWeeks, week, run: run === today[0].run ? 1 : run } }),
+        ...(reference.sessionId === earlier[0].sessionId ? {} : { reference: { blockName, blockWeeks, week, run: run === today[0].run ? 1 : run, ...(reference.template ? { template: reference.template } : {}) } }),
         weightGain,
         repsGain: same && Math.abs(weightGain) < EPSILON ? now.repsAtTop - before.repsAtTop : 0,
         e1rmGain: now.e1rmKg !== null && before.e1rmKg !== null ? now.e1rmKg - before.e1rmKg : null,

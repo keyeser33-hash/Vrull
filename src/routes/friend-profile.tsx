@@ -6,10 +6,11 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { surfaceClass } from '@/components/ui/surface'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { friendsRemote, useAuth } from '@/data/app-data'
 import { forgetFriend } from '@/data/friends'
-import { weekCount } from '@/friends/card'
-import { programDayName } from '@/i18n/domain'
+import { cardTemplate, weekCount } from '@/friends/card'
+import { programDayName, programName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
@@ -28,12 +29,15 @@ export function FriendProfilePage() {
   const { friendId } = useParams()
   const { view, read, reload } = useFriends(userId)
   const online = useOnline()
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, confirm, dismiss] = useSheetParam('hiq')
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const card = view?.cards.find((entry) => entry.userId === friendId) ?? null
-  const back = <BackHeader title={card?.name ?? t('tab.friends')} subtitle={card?.program || undefined} fallback="/miqte" back={t('friends.profile.back')} />
+  const parts = card?.programme
+  // Kartat e vjetra kanë vetëm vargun `program`, siç e shkroi telefoni i mikut.
+  const programme = parts ? `${programName(t, parts.name, parts.template)} · ${programWeekLabel(t, parts, cardTemplate(parts.template))}` : card?.program
+  const back = <BackHeader title={card?.name ?? t('tab.friends')} subtitle={programme || undefined} fallback="/miqte" back={t('friends.profile.back')} />
   // Karta që s'është te kopja pret leximin: "nuk u gjet" thuhet vetëm pasi serveri u përgjigj (V180).
   if (!view || (!card && !read)) {
     return (
@@ -60,6 +64,8 @@ export function FriendProfilePage() {
     try {
       await friendsRemote.removeFriend(card.userId)
       forgetFriend(card.userId)
+      // Hyrja e pyetjes hiqet e para, që "mbrapa" nga Miqtë të mos kthejë te profili i hequr.
+      await dismiss()
       navigate('/miqte', { replace: true })
     } catch {
       setFailed(true)
@@ -102,7 +108,7 @@ export function FriendProfilePage() {
           <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
             {card.sessions.slice(0, 5).map((session, index) => (
               <li key={`${session.date}-${index}`} className="flex flex-col border-b border-subtle px-3.5 py-2.5 last:border-b-0">
-                <span className="type-body-strong">{programDayName(t, session.dayName)}</span>
+                <span className="type-body-strong">{programDayName(t, session.dayName, cardTemplate(session.template))}</span>
                 <span className="type-caption text-muted-foreground tabular-nums">
                   {day(session.date)} · {session.minutes === null ? t('friends.profile.sessionNoTime', { sets: session.sets }) : t('friends.profile.session', { minutes: session.minutes, sets: session.sets })}
                 </span>
@@ -139,7 +145,7 @@ export function FriendProfilePage() {
       </section>
 
       {admin && !mine ? (
-        <Button variant="outline" size="lg" className="w-full text-danger" onClick={() => setConfirming(true)}>
+        <Button variant="outline" size="lg" className="w-full text-danger" onClick={() => confirm()}>
           {t('friends.remove.button')}
         </Button>
       ) : null}
@@ -147,7 +153,7 @@ export function FriendProfilePage() {
         <Sheet
           title={t('friends.remove.title', { name: card.name })}
           description={t('friends.remove.text', { name: card.name })}
-          onClose={() => setConfirming(false)}
+          onClose={() => void dismiss()}
           footer={
             <div className="flex flex-col gap-2">
               {failed ? (
@@ -158,7 +164,7 @@ export function FriendProfilePage() {
               <Button variant="outline" size="lg" className="w-full border-transparent bg-danger text-background" disabled={busy} onClick={() => void remove()}>
                 {t('friends.remove.confirm', { name: card.name })}
               </Button>
-              <Button variant="ghost" size="lg" className="w-full" onClick={() => setConfirming(false)}>
+              <Button variant="ghost" size="lg" className="w-full" onClick={() => void dismiss()}>
                 {t('friends.remove.cancel')}
               </Button>
             </div>

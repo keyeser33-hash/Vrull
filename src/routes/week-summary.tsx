@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
+import { formatWeight, shownChangeKg, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -139,7 +139,8 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
               <li key={record.exerciseId} className="flex min-h-11 items-center justify-between gap-3 border-t border-border">
                 <span className="min-w-0 truncate text-[15px] font-semibold">{record.name}</span>
                 <span className="shrink-0 type-caption text-muted-foreground tabular-nums">
-                  {t('week.summary.recordLine', { kg: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })} · <span className="text-ember-text">{signedWeightText(i18n, record.gainKg, weightUnit)}</span>
+                  {t('week.summary.recordLine', { kg: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }) })}
+                  {record.gainKg > 0 ? <> · <span className="text-ember-text">{signedWeightText(i18n, record.gainKg, weightUnit)}</span></> : null}
                 </span>
               </li>
             ))}
@@ -197,7 +198,7 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
     },
     { label: t('week.summary.waterAverage'), value: water.averageMl === null ? none : `${litres(i18n, water.averageMl)} L` },
     {
-      label: t('week.summary.weightAverage'),
+      label: t(weight.averaged || weight.averageKg === null ? 'week.summary.weightAverage' : 'week.summary.weightLast'),
       detail: summary.closed ? undefined : t('week.summary.checkTomorrow'),
       value:
         weight.averageKg === null ? (
@@ -208,7 +209,7 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
             {weight.changeKg !== null ? (
               <>
                 {' · '}
-                <span className="text-data">{signedWeightText(i18n, weight.changeKg, weightUnit)}</span>
+                <span className="text-data">{signedWeightText(i18n, shownChangeKg(weight.averageKg - weight.changeKg, weight.averageKg, weightUnit), weightUnit)}</span>
               </>
             ) : null}
           </>
@@ -241,7 +242,7 @@ function NextWeek({ summary }: { summary: WeekSummary }) {
   if (!next) return null
   const when = next.date ? [capitalize(fmt.date(atNoon(next.date))), next.time].filter(Boolean).join(' · ') : null
   const lastWeek = next.plan.blockName && next.plan.week === next.plan.blockWeeks && next.plan.blockWeeks > 1
-  const caption = [t('week.summary.next'), lastWeek ? t('week.summary.lastBlockWeek', { block: programBlockName(t, next.plan.blockName) }) : null, when].filter(Boolean).join(' · ')
+  const caption = [t('week.summary.next'), lastWeek ? t('week.summary.lastBlockWeek', { block: programBlockName(t, next.plan.blockName, next.template) }) : null, when].filter(Boolean).join(' · ')
   return (
     <Link
       to="/programi"
@@ -250,7 +251,7 @@ function NextWeek({ summary }: { summary: WeekSummary }) {
       <span className={cn('flex min-w-0 flex-1 flex-col gap-1')}>
         <span className="type-caption text-muted-foreground tabular-nums">{caption}</span>
         <span className="type-body-strong">
-          {t('week.summary.nextWorkout', { week: programWeekLabel(t, next.plan), day: next.plan.dayNumber, name: programDayName(t, next.plan.dayName) })}
+          {t('week.summary.nextWorkout', { week: programWeekLabel(t, next.plan, next.template), day: next.plan.dayNumber, name: programDayName(t, next.plan.dayName, next.template) })}
         </span>
         <span className="type-caption text-muted-foreground tabular-nums">
           {t('week.summary.nextDetail', { exercises: t('today.exercises', { count: next.plan.slots.length }), minutes: next.minutes })}

@@ -1,13 +1,16 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { useI18n } from '@/i18n/use-i18n'
+import { keepTabInside } from '@/lib/focus-trap'
+import { focusOpener, openerOf, rememberOpener } from '@/lib/sheet-focus'
 
 // Fleta nga poshtë e Vrullit (bordi "Përditësimi"): `surface` me cepat 20 px sipër, doreza, titulli
 // `display-s` me një rresht poshtë dhe "Mbyll" 44 px; veprimi kryesor (opsional) rri në fund, jashtë
 // pjesës që lëviz. Hapet me një parametër në adresë, që butoni mbrapa i Android-it ta mbyllë pa dalë
 // nga ekrani; onClose zakonisht bën navigate(-1). Me `hero` (bordi "Arritja"): shenja e madhe në qendër,
-// titulli dhe rreshti poshtë saj, të qendërzuar; "Mbyll" mbetet lart djathtas.
+// titulli dhe rreshti poshtë saj, të qendërzuar; "Mbyll" mbetet lart djathtas. Tab-i rri brenda fletës së sipërme dhe
+// pas mbylljes fokusi kthehet te elementi nga u hap (V225c).
 export function Sheet({
   title,
   description,
@@ -30,14 +33,27 @@ export function Sheet({
   const titleId = useId()
   const descriptionId = useId()
   const panel = useRef<HTMLDivElement>(null)
+  // Lexohet gjatë vizatimit të parë: pas tij një fushë me `autoFocus` e ka marrë fokusin.
+  const [opener] = useState(openerOf)
   // Fokusi merret vetëm kur hapet: `onClose` vjen i ri me çdo vizatim të prindit, dhe po ta merrte përsëri, do ta nxirrte
-  // njeriun nga fusha ku po shkruan.
+  // njeriun nga fusha ku po shkruan. Një fushë brenda që e ka marrë vetë e mban.
   useEffect(() => {
-    panel.current?.focus()
-  }, [])
+    const sheet = panel.current
+    if (!sheet) return
+    rememberOpener(sheet, opener)
+    if (!sheet.contains(document.activeElement)) sheet.focus({ preventScroll: true })
+    return () => focusOpener(sheet, opener)
+  }, [opener])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      // Me fletë mbi fletë, Escape-n dhe Tab-in i merr vetëm ajo sipër (e fundit te faqja). `defaultPrevented`: e sipërmja
+      // mund të jetë hequr tashmë kur ky dëgjues thirret për të njëjtën prekje.
+      const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+      if (!panel.current || open[open.length - 1] !== panel.current || event.defaultPrevented) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      } else keepTabInside(event, panel.current)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -49,7 +65,7 @@ export function Sheet({
   )
   return (
     <div className="fixed inset-0 z-40 flex flex-col justify-end">
-      <div aria-hidden className="absolute inset-0 bg-scrim" onClick={onClose} />
+      <div aria-hidden data-tap className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div
         ref={panel}
         role="dialog"

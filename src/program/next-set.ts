@@ -2,7 +2,8 @@ import type { PlannedSlot, SessionPlan, Technique } from './types'
 
 // Seti i radhës i seancës dhe vlerat e tij të propozuara (V2-E1-07): pesha, përsëritjet ose sekondat
 // dhe RIR-i. Ekrani i seancës dhe njoftimi i seancës (V2-E1-08) i marrin nga këtu, që të propozojnë
-// gjithnjë të njëjtën gjë. Pesha e setit të parë është pesha e javës (`workoutWeights`), që e jep thirrësi.
+// gjithnjë të njëjtën gjë. Pesha e setit të parë është pesha e javës (`workoutWeights`), ose pesha e nisjes kur
+// s'ka asnjë (V212); të dyja i jep thirrësi.
 
 /** Një set i ruajtur i seancës, me fushat që i duhen propozimit. */
 export interface LoggedSet {
@@ -27,6 +28,15 @@ export function lastInSlot<S extends LoggedSet>(sets: readonly S[], slot: Pick<P
   return sets.filter((set) => set.slotId === slot.slotId && (set.exerciseId === undefined || set.exerciseId === slot.exerciseId)).at(-1)
 }
 
+/**
+ * Seti i parë i ushtrimit te sloti, kur është i vetmi set i atij ushtrimi në seancë: vetëm prej tij ndreqet pesha e
+ * setit tjetër (`adjustedWeight`, V212). Numri i tij nuk ka rëndësi: pas "Vetëm sot" ushtrimi i ri mund të nisë te seti 2.
+ */
+export function soleSet<S extends LoggedSet>(sets: readonly S[], slot: Pick<PlannedSlot, 'slotId' | 'exerciseId'>): S | undefined {
+  const mine = sets.filter((set) => (set.exerciseId === undefined ? set.slotId === slot.slotId : set.exerciseId === slot.exerciseId))
+  return mine.length === 1 && mine[0].slotId === slot.slotId ? mine[0] : undefined
+}
+
 export interface SetValues {
   weightKg: number
   reps: number | null
@@ -48,15 +58,24 @@ export function pendingSegment<S extends LoggedSet>(plan: Pick<SessionPlan, 'slo
 
 /**
  * Vlerat e propozuara të një seti: seti i parë i ushtrimit merr peshën e javës dhe kufirin e poshtëm
- * të intervalit; setet e tjera mbajnë peshën, përsëritjet, sekondat dhe RIR-in e setit të mëparshëm
- * të slotit në këtë seancë. Pa peshë jave pesha mbetet 0, që përdoruesi ta zgjedhë.
+ * të intervalit; setet e tjera mbajnë peshën, përsëritjet dhe RIR-in e setit të mëparshëm
+ * të slotit në këtë seancë. Sekondat janë gjithnjë ato të recetës (V211): janë synimi i kronometrit, edhe pas
+ * një mbajtjeje më të shkurtër. Pa peshë jave pesha mbetet 0, që përdoruesi ta zgjedhë.
  */
-export function setDefaults(slot: PlannedSlot, lastInSlot: LoggedSet | undefined, weekWeightKg: number | null): SetValues {
+export function setDefaults(
+  slot: PlannedSlot,
+  lastInSlot: LoggedSet | undefined,
+  weekWeightKg: number | null,
+  /** Pesha e ndrequr e setit të dytë të një ushtrimi pa histori (`adjustedWeight`, V212). */
+  adjusted: { weightKg: number } | null = null,
+): SetValues {
   const { target } = slot
+  // Me peshë të re përsëritjet nisin përsëri nga kufiri i poshtëm, jo nga ato të setit që doli larg.
+  const kept = adjusted ? undefined : lastInSlot
   return {
-    weightKg: lastInSlot ? (lastInSlot.weightKg ?? 0) : (weekWeightKg ?? 0),
-    reps: lastInSlot?.reps ?? (target.kind === 'reps' ? Math.max(target.min, 1) : target.kind === 'timed' ? null : target.reps),
-    seconds: target.kind === 'timed' ? (lastInSlot?.seconds ?? target.seconds) : null,
+    weightKg: adjusted ? adjusted.weightKg : lastInSlot ? (lastInSlot.weightKg ?? 0) : (weekWeightKg ?? 0),
+    reps: kept?.reps ?? (target.kind === 'reps' ? Math.max(target.min, 1) : target.kind === 'timed' ? null : target.reps),
+    seconds: target.kind === 'timed' ? target.seconds : null,
     rir: target.kind === 'reps' && target.rir ? (lastInSlot?.rir ?? target.rir.min) : null,
   }
 }

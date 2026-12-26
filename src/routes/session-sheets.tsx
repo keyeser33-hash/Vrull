@@ -38,6 +38,7 @@ export function ExerciseListSheet({
   sessionId,
   elapsed,
   busy,
+  shownSlotId,
   onSelect,
   onClose,
   onChange,
@@ -56,6 +57,8 @@ export function ExerciseListSheet({
   /** "24:10" */
   elapsed: string
   busy: boolean
+  /** Sloti që është në ekran poshtë fletës. */
+  shownSlotId: string | null
   onSelect: (slotId: string) => void
   onClose: () => void
   onChange: (slotId: string) => void
@@ -102,7 +105,7 @@ export function ExerciseListSheet({
             libraryId={libraryId}
             entry={entry}
             last={slotSets.at(-1) ?? null}
-            onSelect={onClose}
+            onSelect={entry.slot.slotId === shownSlotId ? onClose : select}
             onChange={() => onChange(entry.slot.slotId)}
             onLater={() => onLater(entry.slot.slotId)}
             onDrop={() => onDrop(entry.slot.slotId)}
@@ -349,6 +352,7 @@ export function ChangeExerciseSheet({
   plan,
   slot,
   exercises,
+  template,
   snapshot = null,
   onClose,
 }: {
@@ -356,6 +360,8 @@ export function ChangeExerciseSheet({
   plan: SessionPlan
   slot: PlannedSlot
   exercises: Record<string, ExerciseRecord>
+  /** `programs.template` i programit të planit. */
+  template: string | null
   /** Seanca e hapur: "Vetëm sot" dhe "Kthe". Pa të, vetëm "Për gjithë fazën". */
   snapshot?: TrainingSnapshot | null
   onClose: () => void
@@ -387,7 +393,7 @@ export function ChangeExerciseSheet({
       // Pas "Për gjithë fazën" ushtrimi i sotëm është ai i programit: ndërrimi i mëparshëm i sotëm largohet.
       if (today) await swapToday(store, { ...today, exerciseId })
     })
-  const block = programBlockName(t, plan.blockName)
+  const block = programBlockName(t, plan.blockName, template)
   const name = current?.name ?? ''
   const description = scope === 'today' ? t('swap.todayText', { exercise: name }) : t('session.change.text', { exercise: programExercise?.name ?? name, block })
 

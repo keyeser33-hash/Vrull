@@ -127,4 +127,42 @@ describe('bashkimi në nivel fushe', () => {
     expect(sameValue([1, 2], [2, 1])).toBe(false)
     expect(sameValue('07:30', '07:00')).toBe(false)
   })
+
+  it('`meal_plan.times` dhe `meal_plan.byDay` bashkohen si një njësi: asnjë orë vakti nuk humbet (V208)', () => {
+    // Telefoni tjetër (i pari): dreka e stërvitjes 14:00, ajo e pushimit mbetet 13:00.
+    const theirs = { removed: [], times: {}, byDay: { training: { lunch: '14:00' }, rest: { lunch: '13:00' } } }
+    // Ky telefon (më i ri): vetëm darka e stërvitjes; `times` nuk u prek.
+    const mine = { removed: [], times: { lunch: '13:00' }, byDay: { training: { dinner: '20:30' } } }
+    const merged = mergeServerRow(local({ meal_plan: mine }, ['meal_plan.byDay'], { 'meal_plan.byDay': undefined }), server({ meal_plan: theirs }), NOW, 'user_settings')
+    expect(merged.meal_plan).toEqual(mine)
+    expect([...merged._changed!].sort()).toEqual(['meal_plan.byDay', 'meal_plan.times'])
+    // Kur telefoni është më i vjetër, të dyja janë të serverit.
+    const older = mergeServerRow(local({ meal_plan: mine }, ['meal_plan.byDay'], { 'meal_plan.byDay': undefined }, '2026-12-01T08:00:00.000Z'), server({ meal_plan: theirs }), NOW, 'user_settings')
+    expect(older.meal_plan).toEqual(theirs)
+    // Serveri s'i preku orët: mbeten të telefonit, edhe kur `byDay` hiqet.
+    const flat = { removed: [], times: { lunch: '12:00' } }
+    const kept = mergeServerRow(local({ meal_plan: flat }, ['meal_plan.times', 'meal_plan.byDay'], { 'meal_plan.times': {}, 'meal_plan.byDay': theirs.byDay }, '2026-12-01T08:00:00.000Z'), server({ meal_plan: theirs }), NOW, 'user_settings')
+    expect(kept.meal_plan).toEqual(flat)
+  })
+})
+
+describe('treguesi i programit dhe seanca e rihapur (rishikimi i Valës 24)', () => {
+  it('treguesi vjen i tëri nga njëra anë, jo blloku nga njëra dhe dita nga tjetra (V210)', () => {
+    const base = { run: 1, block_id: 'faza1', week: 1, day_id: 'd1', completed_at: null }
+    // Ky telefon ktheu Java 0 · 4 (08:00); tjetri mbylli Faza 1 · 1 më vonë.
+    const phone = local({ ...base, block_id: 'java0', day_id: 'd4' }, ['block_id', 'day_id'], { block_id: 'faza1', day_id: 'd1' }, '2026-12-01T08:00:00.000Z')
+    expect(mergeServerRow(phone, server({ ...base, day_id: 'd2' }), NOW, 'program_state')).toMatchObject({ block_id: 'faza1', day_id: 'd2', _dirty: CLEAN })
+    const newer = local({ ...base, block_id: 'java0', day_id: 'd4' }, ['block_id', 'day_id'], { block_id: 'faza1', day_id: 'd1' })
+    expect(mergeServerRow(newer, server({ ...base, day_id: 'd2' }), NOW, 'program_state')).toMatchObject({ block_id: 'java0', day_id: 'd4', _dirty: PENDING })
+  })
+
+  it('"Ktheje" i një seance me sete mban datën dhe orën e re kur serveri ka ende të kapërcyerën', () => {
+    const before = { status: 'skipped', date: '2026-11-28', started_at: '2026-11-28T17:00:00.000Z', ended_at: '2026-11-28T18:00:00.000Z' }
+    const after = { status: 'in_progress', date: '2026-12-01', started_at: '2026-12-01T08:20:00.000Z', ended_at: null }
+    const phone = local(after, ['status', 'date', 'started_at', 'ended_at'], before)
+    expect(mergeServerRow(phone, server(before), NOW, 'workout_sessions')).toMatchObject({ ...after, _dirty: PENDING })
+    // E mbyllur gjetkë (një telefon tjetër e bëri): vlejnë dita dhe ora e tij.
+    const closed = { ...before, status: 'completed' }
+    expect(mergeServerRow(phone, server(closed), NOW, 'workout_sessions')).toMatchObject({ date: '2026-11-28', started_at: before.started_at })
+  })
 })

@@ -151,7 +151,7 @@ describe('editori i programeve (TH-11)', () => {
     await setRule(store, slot, { blockId: first, week: null }, { exerciseId: incline.id })
     await setRule(store, slot, { blockId: first, week: 2 }, { sets: 5 })
 
-    const copy = await copyBlock(store, first)
+    const copy = await copyBlock(store, first, 'Kopje e bllokut')
     await updateBlock(store, copy, { name: 'Faza 2' })
     const model = (await programModel(store, programId))!
     expect([...model.engine.blocks].sort((a, b) => a.position - b.position).map((block) => block.name)).toEqual(['Faza 1', 'Faza 2', 'Faza 3'])
@@ -324,6 +324,14 @@ describe('editori i programeve (TH-11)', () => {
     const copy = await duplicateProgram(store, programId, 'Kopje')
     const view = (await programEditor(store, copy))!
     expect(view.plan(view.blocks[0].id, 1, view.days[0].id).slots[0]).toMatchObject({ sets: 4, progression: { minRir: 2, incrementKg: 2.5 } })
+  })
+
+  it('kopja e një programi shablloni mban shabllonin, që emrat të përkthehen; e një programi vetjak jo', async () => {
+    const store = setup()
+    const own = await createProgram(store, 'Push')
+    expect((await store.get('programs', await duplicateProgram(store, own, 'Kopje')))!.template ?? null).toBeNull()
+    await store.put('programs', { id: own, template: 'ppl_6' })
+    expect((await store.get('programs', await duplicateProgram(store, own, 'Kopje 2')))!.template).toBe('ppl_6')
   })
 
   it('programi i ri ka një bllok dhe një ditë; lista tregon cili është aktiv', async () => {
@@ -604,5 +612,22 @@ describe('superset-et dhe qarqet te editori (V110)', () => {
     expect(view.days[0].slots[0].supersetGroup).toBe(view.days[0].slots[1].supersetGroup)
     const copy = await copyDay(store, day, 'B')
     expect(await groups(store, copy)).toEqual(await groups(store, day))
+  })
+})
+
+describe('sekondat dhe përsëritjet kur ndërrohet ushtrimi (V211)', () => {
+  const library = (id: string, name: string) => ({ id, name, equipment: 'bodyweight' as const, primary: ['abdominals'], secondary: [] })
+
+  it('një ushtrim me përsëritje që zë vendin e Plank-ut për gjithë programin merr 8–12, jo sekonda', async () => {
+    const store = setup()
+    const plank = await store.put('exercises', { name: 'Plank', equipment: 'bodyweight', tracking: 'timed', primary_muscles: ['rectus_abdominis'], secondary_muscles: [] })
+    const programId = await startProgram(store, 'Imi')
+    const view = (await programEditor(store, programId))!
+    const slotId = await addSlot(store, view.days[0].id, { exerciseId: plank.id, sets: 3, restSeconds: 60 })
+    await editSlot(store, slotId, { blockId: null, week: null }, { prescription: { type: 'timed', seconds: 45 } })
+    await setSlotExercise(store, slotId, { blockId: null, week: null }, library('Crunches', 'Crunches'))
+    const after = (await programEditor(store, programId))!
+    const slot = planSession(after.engine, { run: 1, blockId: after.blocks[0].id, week: 1, dayId: after.days[0].id, completed: false }).slots[0]
+    expect(slot.target).toMatchObject({ kind: 'reps', min: 8, max: 12 })
   })
 })

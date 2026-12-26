@@ -5,8 +5,8 @@ import { weightUnit } from '@/lib/weight-unit'
 import type { RecordRow } from '@/progress/record-board'
 
 // Rekordet personale (V153): radha, tri rekordet me ditën, lidhja te ushtrimi, gjendja bosh, lb dhe anglishtja.
-const data = vi.hoisted(() => ({ rows: [] as RecordRow[] }))
-vi.mock('@/data/app-data', () => ({ store: {}, useLocalQuery: () => data.rows }))
+const data = vi.hoisted(() => ({ rows: [] as RecordRow[], loading: false }))
+vi.mock('@/data/app-data', () => ({ store: {}, useLocalQuery: () => (data.loading ? undefined : data.rows) }))
 vi.mock('@/data/progress', () => ({ personalRecordBoard: async () => data.rows }))
 
 const squat: RecordRow = {
@@ -41,6 +41,7 @@ async function renderRecords() {
 
 afterEach(() => {
   cleanup()
+  data.loading = false
   language.set('sq')
   weightUnit.set('kg')
 })
@@ -52,12 +53,18 @@ describe('RecordsPage', () => {
     expect(screen.getByRole('heading', { name: 'Rekordet personale' })).toBeInTheDocument()
     expect(screen.getByText('2 ushtrime')).toBeInTheDocument()
     const [first, second] = screen.getAllByRole('link')
-    expect(first).toHaveAttribute('href', '/ushtrimi/squat')
+    expect(first).toHaveAttribute('href', '/progresi/ushtrimi/squat')
     expect(within(first).getByText('120')).toBeInTheDocument()
     expect(first).toHaveTextContent(/e1RM më e lartë · 5 dhjetor/)
     expect(first).toHaveTextContent(/Më e rënda: 110 kg × 2 · 3 dhjetor/)
     expect(first).toHaveTextContent(/Seti më i madh: 90 kg × 10 = 900 kg · 5 dhjetor/)
     expect(second).toHaveTextContent('Pa e1RM (mbi 15 përsëritje)')
+  })
+
+  it('sa lexohet rri skeleti i portës, që "mbrapa" të presë faqen e mbushur (V225d)', async () => {
+    data.loading = true
+    await renderRecords()
+    expect(document.querySelector('[data-gate-waiting]')).not.toBeNull()
   })
 
   it('pa sete me peshë: teksti i gjendjes bosh', async () => {

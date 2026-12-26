@@ -1,6 +1,7 @@
 import { Capacitor, type PluginListenerHandle, registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { currentI18n, type Language } from '@/i18n'
+import { openAppInfo } from './app-info-native'
 import type { QueuedReminderAction } from '@/data/reminder-actions'
 import type { ReminderLogEntry } from '@/reminders/ignored'
 import { type Reminder, REMINDER_IDS, SNOOZE_MINUTES } from '@/reminders/plan'
@@ -49,6 +50,17 @@ export async function requestReminderPermission(): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * "Lejo njoftimet" (V225j): kërkon lejen një herë. Kur ishte tashmë e ndaluar dhe mbetet ashtu, Android-i nuk pyet më,
+ * ndaj hapen cilësimet e app-it te telefoni. Kthen gjendjen pas prekjes.
+ */
+export async function allowReminders(before: ReminderPermission): Promise<ReminderPermission> {
+  if (await requestReminderPermission()) return 'granted'
+  const after = await reminderPermission()
+  if (before === 'denied' && after === 'denied') await openAppInfo().catch(() => {})
+  return after
 }
 
 /** Plugin-i native i rikujtuesve të zgjuar (RemindersPlugin.java, V2-E2-08). */

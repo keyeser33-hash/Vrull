@@ -4,6 +4,7 @@ import { createLocalStore, type LocalStore } from '@/data/store'
 import { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } from '@/data/training'
 import { workoutKey } from '@/data/lighter-day'
 import { dropToday, moveLater, restoreToday } from '@/data/session-order'
+import { skipSegment } from '@/data/session-skips'
 import { changeWeekWeight, weekWeightsView, workoutWeights } from '@/data/week-weights'
 import { currentI18n, language } from '@/i18n'
 import { weightUnit } from '@/lib/weight-unit'
@@ -219,12 +220,12 @@ describe('njoftimi i seancës: çfarë tregon', () => {
       // Seti i fundit me rest-pause: 15 s pushim, pastaj segmenti me një të tretën e përsëritjeve.
       [4, null, 'rest_pause', 62.5, 9, 15],
       [4, 'rest_pause', 'rest_pause', 62.5, 3, 90],
-      // Incline Bench Press s'ka histori: pesha zgjidhet te app-i.
-      [1, null, 'none', 0, 9, 90],
+      // Incline Bench Press s'ka histori: pesha e nisjes nga Bench Press (V212).
+      [1, null, 'none', 45, 9, 90],
     ])
     expect(steps[1].inherit).toEqual({ key: steps[0].key, divisor: 1 })
     expect(steps[4]).toMatchObject({ inherit: { key: steps[3].key, divisor: 3 }, title: 'Bench Press · Seti 4 · rest-pause', target: 'Deri në dështim' })
-    expect(steps[5]).toMatchObject({ canSave: false, weight: null, target: 'Zgjidh peshën ku mbyll 9–11 përsëritje' })
+    expect(steps[5]).toMatchObject({ canSave: true, weight: '45', target: 'Synimi 9–11' })
   })
 
   it('setet e ruajtura te app-i nuk dalin më; seti i radhës mban përsëritjet e setit të fundit', async () => {
@@ -233,6 +234,19 @@ describe('njoftimi i seancës: çfarë tregon', () => {
     const fake = fakePort()
     await notifier(store, fake.port).sync()
     expect(fake.last()!.steps[0]).toMatchObject({ setNumber: 2, weightKg: 62.5, reps: 11 })
+  })
+
+  it('segmenti i kapërcyer nuk del te njoftimi, edhe pa ekran të hapur (V217)', async () => {
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
+    for (const setNumber of [1, 2, 3]) await saveSet(store, { sessionId, slot: bench, setNumber, weightKg: 62.5, reps: 10 })
+    const last = await saveSet(store, { sessionId, slot: bench, setNumber: 4, weightKg: 62.5, reps: 10, technique: 'rest_pause' })
+    const fake = fakePort()
+    const notify = notifier(store, fake.port)
+    await notify.sync()
+    expect(fake.last()!.steps[0]).toMatchObject({ segment: 'rest_pause' })
+    await skipSegment(store, sessionId, last.id)
+    await notify.sync()
+    expect(fake.last()!.steps[0]).toMatchObject({ segment: null, setNumber: 1 })
   })
 
   it('ushtrimi i zgjedhur te seanca del i pari te njoftimi', async () => {
@@ -456,8 +470,8 @@ describe('"Ndrysho" dhe ekrani i seancës', () => {
 
   it('"Ndrysho" hap setin me përsëritjet e zgjedhura te njoftimi', () => {
     const state = openState(request)
-    expect(state).toEqual({ notificationSet: { slotId: 'bench', setNumber: 3, values: { reps: 8 } } })
-    expect(openedSet(state)).toEqual({ slotId: 'bench', setNumber: 3, values: { reps: 8 } })
+    expect(state).toEqual({ notificationSet: { id: expect.any(String), slotId: 'bench', setNumber: 3, values: { reps: 8 } } })
+    expect(openedSet(state)).toEqual({ id: state?.notificationSet.id, slotId: 'bench', setNumber: 3, values: { reps: 8 } })
     expect(openState({ ...request, reps: null, seconds: 45 })?.notificationSet.values).toEqual({ seconds: 45 })
   })
 

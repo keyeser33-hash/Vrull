@@ -137,7 +137,8 @@ describe('përmbledhja e javës', () => {
     expect(summary.food.averageProteinG).toBe(150)
     expect(summary.food.averageKcal).toBeGreaterThan(1500)
     expect(summary.water.averageMl).toBe(Math.round((3 * 3500 + 3000 + 1000) / 5))
-    expect(summary.weight).toEqual({ averageKg: 88.6, changeKg: 0.6 })
+    // Vetëm dy matje në javë: pesha e fundit, jo mesatarja (V221c).
+    expect(summary.weight).toEqual({ averageKg: 88.8, averaged: false, changeKg: 0.8 })
     expect(summary.next).toMatchObject({ date: '2026-11-16', time: '21:00', plan: { blockName: 'Faza 1', week: 1, dayNumber: 4 } })
     expect(summary.next?.minutes).toBeGreaterThan(0)
   })

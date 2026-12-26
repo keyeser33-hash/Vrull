@@ -1,5 +1,8 @@
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { createDatabase } from './db'
+import { i18nFor } from '@/i18n'
+import { widgetSnapshot } from '@/widget/widget-data'
+import { plannedWorkout } from './day-detail'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import {
@@ -10,8 +13,10 @@ import {
   finishWorkout,
   replaceExerciseForBlock,
   restartProgram,
+  restoreSkipped,
   saveSet,
   sessionSummary,
+  skippedToday,
   skipWorkout,
   startWorkout,
   switchProgram,
@@ -20,6 +25,8 @@ import {
   setExerciseVideo,
   trainingHistory,
   trainingSnapshot,
+  plannedWorkoutMinutes,
+  workoutRecord,
 } from './training'
 import { workoutKey } from './lighter-day'
 import { swapToday } from './session-swap'
@@ -191,6 +198,109 @@ describe('një stërvitje', () => {
     await skipWorkout(store)
     expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(2)
     expect((await db.workout_sessions.toArray()).map((session) => session.status)).toEqual(['skipped'])
+  })
+})
+
+describe('kapërcimi që kthehet (V210)', () => {
+  const rows = async (db: ReturnType<typeof setup>['db']) => (await db.workout_sessions.toArray()).filter((row) => !row.deleted_at)
+  const skippedId = async (db: ReturnType<typeof setup>['db']) => (await rows(db)).find((row) => row.status === 'skipped')!.id
+
+  it('"Ktheje" e bën sërish të radhës; e hapura bosh e tjetrës mbetet për setet e një telefoni tjetër', async () => {
+    const { store, db } = await onboarded()
+    const minutes = await plannedWorkoutMinutes(store)
+    await skipWorkout(store)
+    // Orët e vakteve të sotme mbeten siç ishin: vlen ende stërvitja e kapërcyer.
+    expect(await plannedWorkoutMinutes(store)).toBe(minutes)
+    expect((await skippedToday(store))?.plan.dayNumber).toBe(1)
+    const id = await startWorkout(store)
+    expect(await restoreSkipped(store, await skippedId(db))).toBe(true)
+    expect((await trainingSnapshot(store))).toMatchObject({ plan: { dayNumber: 1 }, session: null })
+    expect(await skippedToday(store)).toBeNull()
+    expect(await rows(db)).toMatchObject([{ id, status: 'in_progress' }])
+    expect(await startWorkout(store)).not.toBe(id)
+  })
+
+  it('kur kishte sete, seanca hapet sërish me to, dhe ditë më vonë nuk mbyllet vetë', async () => {
+    const { store, db, advanceMinutes } = await onboarded()
+    const sessionId = await startWorkout(store)
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 40, reps: 10 })
+    await skipWorkout(store)
+    advanceMinutes(3 * 24 * 60)
+    expect(await skippedToday(store)).toBeNull()
+    expect(await restoreSkipped(store, sessionId)).toBe(true)
+    await closeForgottenSessions(store)
+    const snapshot = await trainingSnapshot(store)
+    expect(snapshot?.session).toMatchObject({ id: sessionId, sets: [{ reps: 10 }] })
+    expect((await rows(db))[0]).toMatchObject({ status: 'in_progress', ended_at: null, date: '2026-12-10' })
+  })
+
+  it('nuk kthehet kur një seancë tjetër e hapur ka sete', async () => {
+    const { store, db } = await onboarded()
+    await skipWorkout(store)
+    const sessionId = await startWorkout(store)
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 40, reps: 10 })
+    const id = await skippedId(db)
+    const [block] = (await programView(store))!.overview.weeks
+    expect(await workoutRecord(store, { blockId: block.blockId, week: 1, dayId: block.days[0].dayId })).toMatchObject({ sessionId: id, status: 'skipped', canRestore: false })
+    expect(await restoreSkipped(store, id)).toBe(false)
+    expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(2)
+  })
+
+  it('pas kthimit dhe mbylljes, treguesi kalon mbi ato që janë bërë; dy prekje bëjnë një kthim', async () => {
+    const { store, db } = await onboarded()
+    await skipWorkout(store)
+    const first = await skippedId(db)
+    for (let day = 0; day < 2; day++) await finishWorkout(store, await startWorkout(store))
+    expect(await Promise.all([restoreSkipped(store, first), restoreSkipped(store, first)])).toEqual([true, true])
+    expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(1)
+    await finishWorkout(store, await startWorkout(store))
+    expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(4)
+    expect(await restoreSkipped(store, first)).toBe(false)
+  })
+
+  it('widget-i nuk ofron "Fillo" pas kapërcimit; uji dhe proteina mbeten; fleta e ditës nuk përsërit një të bërë', async () => {
+    const { store, db } = await onboarded()
+    const before = (await widgetSnapshot(store, i18nFor('sq'))).frames[0]
+    expect(before.action).toBe('start')
+    await skipWorkout(store)
+    const after = (await widgetSnapshot(store, i18nFor('sq'))).frames[0]
+    expect(after).toMatchObject({ title: 'Stërvitja u kapërcye', action: 'open', protein: before.protein, water: before.water })
+    // 2 dhe 3 bëhen, 1 kthehet: pas saj vjen 4.
+    const id = (await rows(db)).find((row) => row.status === 'skipped')!.id
+    for (let day = 0; day < 2; day++) await finishWorkout(store, await startWorkout(store))
+    await restoreSkipped(store, id)
+    expect((await plannedWorkout(store, 1))?.plan.dayNumber).toBe(4)
+  })
+
+  it('dy kapërcime njëherësh kapërcejnë një stërvitje', async () => {
+    const { store } = await onboarded()
+    await Promise.all([skipWorkout(store), skipWorkout(store)])
+    expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(2)
+  })
+
+  it('kapërcimi që mbylli programin kthehet', async () => {
+    const { store } = await onboarded()
+    for (let workout = 0; workout < 13 * 4; workout++) await skipWorkout(store)
+    const last = await skippedToday(store)
+    expect((await trainingSnapshot(store))?.completed).toBe(true)
+    // Të gjitha janë të sotme; e fundit sipas orës është njëra prej tyre, edhe kur treguesi mbeti te e fundit.
+    expect(await restoreSkipped(store, last!.sessionId)).toBe(true)
+    expect((await trainingSnapshot(store))?.completed).toBe(false)
+  })
+
+  it('app-i u mbyll në mes të kthimit: "Fillo" hap seancën me sete, jo një të re', async () => {
+    const { store } = await onboarded()
+    const sessionId = await startWorkout(store)
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 40, reps: 10 })
+    const [state] = await store.all('program_state')
+    const before = { id: state.id, block_id: state.block_id, week: state.week, day_id: state.day_id }
+    await skipWorkout(store)
+    await store.put('program_state', before)
+    expect(await startWorkout(store)).toBe(sessionId)
+    expect((await trainingSnapshot(store))?.session?.sets).toHaveLength(1)
   })
 })
 

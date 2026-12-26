@@ -1,8 +1,7 @@
 import { useEffect, useId, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { DayPicker } from '@/components/forms/day-picker'
 import { TimeStepper } from '@/components/forms/time-stepper'
-import { ValueStepper } from '@/components/forms/value-stepper'
 import { Group, LinkRow, Row, rowClass, SwitchRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
 import { PageGate, useGatedQuery, useGatePart, useSettledQuery } from '@/components/layout/page-gate'
@@ -21,15 +20,15 @@ import {
   useSyncStatus,
 } from '@/data/app-data'
 import { factsEnabled, setFactsEnabled } from '@/data/learn'
-import { parseWeight, type Profile, readProfile, updateProfile } from '@/data/profile'
+import { type Profile, type ProfileView, readProfile, updateProfile } from '@/data/profile'
 import { reminderSettings } from '@/data/reminders'
-import { shareExport } from '@/data/share-export'
 import { syncSummary } from '@/data/sync-status-text'
 import { LANGUAGE_NAMES } from '@/i18n/language'
 import { useI18n } from '@/i18n/use-i18n'
-import { useBackground } from '@/lib/background'
-import { bodyWeightRange, formatWeight, fromKg, roundShown, toKg, useWeightUnit } from '@/lib/weight-unit'
+import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { cn } from '@/lib/cn'
+import { useReminderPermission } from '@/lib/use-reminder-permission'
+import { useToday } from '@/lib/use-today'
 import { batteryUnrestricted, requestBatteryExemption } from '@/lib/rest-alarm'
 import { readTheme } from '@/lib/theme'
 import type { ReminderToggles } from '@/reminders/plan'
@@ -46,13 +45,16 @@ import { SexRow, TrainingGroup, TrainingSheet } from './settings-training'
 import { isTrainingEditor, type TrainingEditor } from './settings-training-logic'
 import { SignInFields, useSignIn } from './sign-in-fields'
 import { versionRowDetail } from './update-format'
+import { WeightSheet } from './weight-sheet'
 
 // Cilësimet (bordi "Cilësimet", V2-E1-05): Profili, Pamja, Mëso (§0.3e), Njoftimet, AI (V2-E1-11), Sinkronizimi,
 // Versioni dhe "Dil" në fund. Seksionet e etapave të tjera (ora dhe Health Connect, Admini) mungojnë
 // deri atëherë. Një rresht hap një fletë (?ndrysho=...), që butoni mbrapa i Android-it e mbyll, ose një
-// ekran (Pamja, Rikujtuesit).
+// ekran (Pamja dhe gjuha, Rikujtuesit).
 
 type ProfileEditor = 'pesha' | 'dite' | 'oraret'
+/** Sa kohë pas pyetjes prekjet numërohen ende si pjesë e asaj që e hapi (si te "Shto matjen"). */
+
 type Editor = ProfileEditor | TrainingEditor | 'dil' | 'hyr' | 'burimet' | 'perditesimi'
 const isProfileEditor = (value: Editor | null): value is ProfileEditor => value === 'pesha' || value === 'dite' || value === 'oraret'
 
@@ -68,29 +70,38 @@ export function SettingsPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [theme] = useState(readTheme)
-  const background = useBackground()
   const unit = useWeightUnit()
+  const [permission] = useReminderPermission()
+  const today = useToday()
   const editor = params.get('ndrysho') as Editor | null
   const open = (name: Editor) => setParams({ ndrysho: name })
   const close = () => navigate(-1)
 
   const days = profile ? [...profile.trainingDays].sort((a, b) => a - b).map((day) => t(`day.short.${day}` as 'day.short.1')).join(', ') : ''
+  // Orët që ndryshojnë sipas ditës nuk thuhen si një orë e vetme (V209).
+  const scheduleDetail = profile
+    ? t('settings.scheduleDetail', { training: profile.timesVary ? t('settings.byDay') : profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })
+    : ''
   const enabled = reminders ? REMINDER_ORDER.filter((key) => reminders.toggles[key]).map((key) => t(`reminders.list.${key}`)) : []
-  const remindersDetail = enabled.length ? capitalize(enabled.join(', ')) : t('settings.remindersOff')
+  // Me të paktën një rikujtues ndezur dhe pa lejen e telefonit, rreshti e thotë (V225j); në shfletues leja s'ka kuptim.
+  const blocked = (permission === 'denied' || permission === 'prompt') && reminders && Object.values(reminders.toggles).some(Boolean)
+  const remindersDetail = blocked ? t('settings.remindersBlocked') : enabled.length ? capitalize(enabled.join(', ')) : t('settings.remindersOff')
+  const appearance = [t(`settings.theme.${theme}`), unit, LANGUAGE_NAMES[lang]].join(' · ')
 
   return (
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('settings.title')} back={t('common.back')} />
 
       <PageGate className="flex flex-col gap-3.5" skeleton={<div aria-hidden className="h-80 rounded-lg bg-surface" />}>
-        <GatePart settled={profileRead.settled && remindersRead.settled} />
+        <GatePart settled={profileRead.settled && remindersRead.settled && permission !== null} />
 
         <ProfileCard />
 
         {profile ? (
           <Group title={t('settings.profile')}>
             <Row
-              label={t('settings.weightToday')}
+              label={t('settings.weight')}
+              detail={profile.weightDate && profile.weightDate !== today ? fmt.date(new Date(`${profile.weightDate}T12:00:00`), { weekday: false }) : undefined}
               value={profile.weightKg === null ? t('settings.noWeight') : formatWeight(fmt, profile.weightKg, unit, { minDigits: 1, maxDigits: 1 })}
               onClick={() => open('pesha')}
             />
@@ -98,8 +109,8 @@ export function SettingsPage() {
             <Row label={t('settings.trainingDays')} value={days} onClick={() => open('dite')} />
             <Row
               label={t('settings.schedule')}
-              detail={t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}
-              ariaLabel={`${t('settings.schedule')}, ${t('settings.scheduleDetail', { training: profile.trainingTime, wake: profile.wakeTime, sleep: profile.sleepTime })}`}
+              detail={scheduleDetail}
+              ariaLabel={`${t('settings.schedule')}, ${scheduleDetail}`}
               onClick={() => open('oraret')}
             />
           </Group>
@@ -116,16 +127,8 @@ export function SettingsPage() {
           <MusicRow />
         </Group>
 
-        <Group title={t('settings.appearance')}>
-          <LinkRow to="/cilesimet/pamja" label={t('settings.theme')} value={t(`settings.theme.${theme}`)} ariaLabel={`${t('settings.theme')}, ${t(`settings.theme.${theme}`)}`} />
-          <LinkRow
-            to="/cilesimet/pamja"
-            label={t('settings.background')}
-            value={t(`settings.background.${background}`)}
-            ariaLabel={`${t('settings.background')}, ${t(`settings.background.${background}`)}`}
-          />
-          <LinkRow to="/cilesimet/pamja" label={t('units.weight')} value={unit} ariaLabel={`${t('units.weight')}, ${unit}`} />
-          <LinkRow to="/cilesimet/pamja" label={t('settings.language')} value={LANGUAGE_NAMES[lang]} ariaLabel={`${t('settings.language')}, ${LANGUAGE_NAMES[lang]}`} />
+        <Group>
+          <LinkRow to="/cilesimet/pamja" label={t('settings.appearanceRow')} detail={appearance} ariaLabel={`${t('settings.appearanceRow')}, ${appearance}`} />
         </Group>
 
         <LearnGroup />
@@ -167,7 +170,8 @@ export function SettingsPage() {
       {editor === 'hyr' ? <SignInSheet email={session.email} onClose={close} /> : null}
       {editor === 'burimet' ? <SourcesSheet onClose={close} /> : null}
       {editor === 'perditesimi' ? <UpdateSheet onClose={close} /> : null}
-      {profile && isProfileEditor(editor) ? <ProfileSheet editor={editor} profile={profile} onClose={close} /> : null}
+      {profile && editor === 'pesha' ? <WeightSheet title={t('settings.weight')} profile={profile} onClose={close} /> : null}
+      {profile && isProfileEditor(editor) && editor !== 'pesha' ? <ProfileSheet editor={editor} profile={profile} onClose={close} /> : null}
     </div>
   )
 }
@@ -238,26 +242,12 @@ function SyncGroup({ onSignIn }: { onSignIn: () => void }) {
   const status = useSyncStatus()
   const pending = usePendingChanges()
   const [now, setNow] = useState(() => new Date())
-  const [exporting, setExporting] = useState(false)
-  const [problem, setProblem] = useState(false)
   // Koha relative ("para 5 min") rifreskohet vetë.
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(timer)
   }, [])
   const summary = syncSummary(status, now, i18n)
-
-  async function exportData() {
-    setExporting(true)
-    setProblem(false)
-    try {
-      await shareExport()
-    } catch {
-      setProblem(true)
-    } finally {
-      setExporting(false)
-    }
-  }
 
   return (
     <Group title={t('settings.sync')}>
@@ -281,19 +271,8 @@ function SyncGroup({ onSignIn }: { onSignIn: () => void }) {
           </Button>
         )}
       </div>
-      <Row
-        label={exporting ? t('settings.exporting') : t('settings.export')}
-        ariaLabel={exporting ? t('settings.exporting') : t('settings.export')}
-        detail={t('settings.exportHint')}
-        value="JSON"
-        disabled={exporting}
-        onClick={() => void exportData()}
-      />
-      {problem ? (
-        <p role="alert" className="border-t border-border px-4 py-3 type-caption text-danger">
-          {t('settings.exportFailed')}
-        </p>
-      ) : null}
+      {/* Eksporti dhe rikthimi rrinë bashkë te Llogaria (V225l). */}
+      <LinkRow to="/cilesimet/llogaria" label={t('settings.exportRow')} detail={t('settings.exportRowDetail')} />
     </Group>
   )
 }
@@ -382,43 +361,19 @@ function SignOutSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-const SHEET_TITLES = { pesha: 'settings.weightToday', dite: 'settings.trainingDays', oraret: 'settings.schedule' } as const
+const SHEET_TITLES = { dite: 'settings.trainingDays', oraret: 'settings.schedule' } as const
 
 /** Një vlerë e profilit në fletë; ruhet vetëm me "Ruaj", që një prekje e gabuar të mos ndryshojë asgjë. */
-function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; profile: Profile; onClose: () => void }) {
-  const { t, fmt } = useI18n()
+function ProfileSheet({ editor, profile, onClose }: { editor: Exclude<ProfileEditor, 'pesha'>; profile: ProfileView; onClose: () => void }) {
+  const { t } = useI18n()
   const daysLabel = useId()
   const errorId = useId()
-  const unit = useWeightUnit()
-  const shown = (value: number) => fmt.number(value, { maxDigits: unit === 'lb' ? 1 : 2 })
-  // Pesha në fletë mbahet në njësinë e zgjedhur; te baza hyn si kg (V115).
-  const bodyStep = unit === 'lb' ? 1 : 0.5
   const [days, setDays] = useState(profile.trainingDays)
   const [times, setTimes] = useState({ trainingTime: profile.trainingTime, wakeTime: profile.wakeTime, sleepTime: profile.sleepTime })
-  const [weight, setWeight] = useState<number | null>(profile.weightKg === null ? null : roundShown(fromKg(profile.weightKg, unit), unit))
-  const [weightText, setWeightText] = useState(profile.weightKg === null ? '' : shown(fromKg(profile.weightKg, unit)))
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const setWeightValue = (value: number) => {
-    const rounded = roundShown(value, unit)
-    setWeight(rounded)
-    setWeightText(shown(rounded))
-    setProblem(null)
-  }
-
-  async function save() {
-    let patch: Partial<Profile>
-    if (editor === 'pesha') {
-      const value = weight === null ? null : parseWeight(String(toKg(weight, unit)))
-      if (value === null) return setProblem(t('profile.weightInvalid', bodyWeightRange(unit)))
-      patch = { weightKg: value }
-    } else if (editor === 'dite') {
-      if (days.length === 0) return setProblem(t('profile.daysInvalid'))
-      patch = { trainingDays: days }
-    } else {
-      patch = times
-    }
+  async function write(patch: Partial<Profile>) {
     setBusy(true)
     try {
       await updateProfile(store, patch)
@@ -429,6 +384,18 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
     }
   }
 
+  async function save() {
+    let patch: Partial<Profile>
+    if (editor === 'dite') {
+      if (days.length === 0) return setProblem(t('profile.daysInvalid'))
+      patch = { trainingDays: days }
+    } else {
+      // Me orë që ndryshojnë sipas ditës, fleta ruan vetëm zgjimin dhe gjumin.
+      patch = profile.timesVary ? { wakeTime: times.wakeTime, sleepTime: times.sleepTime } : times
+    }
+    await write(patch)
+  }
+
   const footer = (
     <Button variant="primary" size="xl" disabled={busy} onClick={() => void save()}>
       {t('common.save')}
@@ -436,30 +403,7 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
   )
   return (
     <Sheet title={t(SHEET_TITLES[editor])} onClose={onClose} footer={footer}>
-      {editor === 'pesha' ? (
-        <>
-          <ValueStepper
-            variant="hero"
-            hideLabel
-            label={t('profile.weight')}
-            text={weightText}
-            unit={unit}
-            placeholder={shown(unit === 'lb' ? 177.5 : 80.5)}
-            inputMode="decimal"
-            minusLabel={t('ui.stepper.lowerWeight', { step: bodyStep, unit })}
-            plusLabel={t('ui.stepper.raiseWeight', { step: bodyStep, unit })}
-            onMinus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) - bodyStep)}
-            onPlus={() => setWeightValue((weight ?? (unit === 'lb' ? 176 : 80)) + bodyStep)}
-            onCommit={(text) => {
-              const parsed = Number(text.trim().replace(',', '.'))
-              if (text.trim() && Number.isFinite(parsed)) setWeightValue(parsed)
-            }}
-            invalid={Boolean(problem)}
-            describedBy={problem ? errorId : undefined}
-          />
-          <p className="text-center type-caption text-muted-foreground">{t('profile.weightSaved')}</p>
-        </>
-      ) : editor === 'dite' ? (
+      {editor === 'dite' ? (
         <div className="flex flex-col gap-1.5">
           <p id={daysLabel} className="sr-only">
             {t('settings.trainingDays')}
@@ -469,13 +413,23 @@ function ProfileSheet({ editor, profile, onClose }: { editor: ProfileEditor; pro
         </div>
       ) : (
         <div className="flex flex-col gap-2">
+          {profile.timesVary ? (
+            // `replace`: mbrapa nga Oraret e vakteve kthehet te Cilësimet, jo te kjo fletë me vlerat e vjetra.
+            <Link to="/ushqimi/oraret" replace className={cn(rowClass, 'rounded-lg border border-border py-2.5')}>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="type-body-strong">{t('profile.trainingTime')}</span>
+                <span className="type-caption text-muted-foreground">{t('settings.byDayLink')}</span>
+              </span>
+              <Icon name="poshte" size={18} className="shrink-0 -rotate-90 text-muted-foreground" />
+            </Link>
+          ) : null}
           {(
             [
               ['trainingTime', 'profile.trainingTime'],
               ['wakeTime', 'profile.wake'],
               ['sleepTime', 'profile.sleep'],
             ] as const
-          ).map(([key, label]) => (
+          ).filter(([key]) => key !== 'trainingTime' || !profile.timesVary).map(([key, label]) => (
             <TimeStepper
               key={key}
               variant="row"

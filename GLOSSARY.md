@@ -125,6 +125,18 @@ _Avoid_: grup (në UI), circuit
 Një set i çdo ushtrimi të superset-it ose qarkut; pushimi vjen pas raundit.
 _Avoid_: xhiro (xhiro është përsëritja e gjithë programit)
 
+**Pesha e nisjes**:
+Pesha që app-i propozon për një ushtrim që s'e njeh ende: nga forca te një ushtrim tjetër për të njëjtin muskul ose nga pesha e trupit, me qëllim e ulët (V212).
+_Avoid_: pesha fillestare, pesha e parë
+
+**Kronometri**:
+Numërimi i një seti me kohë: 5 sekonda për t'u vendosur, pastaj sekondat e mbajtura drejt synimit (V211).
+_Avoid_: timer-i (ky është i pushimit)
+
+**Banderola**:
+Shiriti që del mbi pushimin kur një set thyen rekordin e e1RM-së ose peshën më të madhe për ato përsëritje.
+_Avoid_: njoftimi (ai është i telefonit)
+
 **Vetëm sot**:
 Ndërrimi i ushtrimit të një sloti vetëm për seancën e hapur (V111); programi nuk ndryshon. Kundër tij: "Për gjithë fazën".
 _Avoid_: zëvendësim i përkohshëm
@@ -215,6 +227,14 @@ _Avoid_: max, PR
 
 **1RM aktuale**:
 e1RM-ja më e lartë e 28 ditëve të fundit për një ushtrim (ose e fundit e njohur, ose ajo e vendosur me dorë); prej saj dalin peshat e sugjeruara.
+
+**Ushtrimet kryesore**:
+Deri në gjashtë ushtrime të përbëra me peshë, nga një për çdo lëvizje (squat, tërheqje nga toka, shtytje e shtrirë, shtytje mbi kokë, tërheqje horizontale, tërheqje nga lart): ai që bëhet më shpesh. Prej tyre del **Forca në 28 ditë** dhe raporti mujor.
+_Avoid_: ushtrimet e mëdha, big lifts
+
+**Forca në 28 ditë**:
+Mesatarja e ndryshimit të e1RM-së te **Ushtrimet kryesore**, me përqindje. Krahason vetëm dy herë me të njëjtin interval përsëritjesh dhe të njëjtin RIR, rreth katër javë larg; pa një çift të tillë ushtrimi nuk hyn.
+_Avoid_: progresi, përmirësimi
 
 **Pesha e sugjeruar**:
 Pesha që del nga 1RM aktuale për kufirin e sipërm të intervalit, e rrumbullakosur poshtë sipas pajisjes.

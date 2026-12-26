@@ -6,7 +6,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { readTrainingProfile, recommendationFor } from '@/data/training-profile'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { LEVELS, PLACES } from '@/program/recommend'
+import { LEVELS, onlyHomeBelow, PLACES } from '@/program/recommend'
 import { type Level, PROGRAM_TEMPLATES, type Place, type ProgramTemplate, type TemplateId, templateById, templateSummary } from '@/program/templates'
 import { useTemplateNames } from './builder-format'
 
@@ -183,6 +183,8 @@ export function ProgramLibrary() {
           })}
         </ul>
       )}
+
+      {filters.place === 'home' && info.profile && onlyHomeBelow(info.profile.level) ? <p className="type-body">{t('entry.programme.onlyHome')}</p> : null}
 
       <p className="type-caption text-muted-foreground">{t('programs.boardNote', { name: names.program[homeTemplate], place: placeName('home') })}</p>
     </section>

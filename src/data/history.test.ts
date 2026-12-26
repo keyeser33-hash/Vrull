@@ -230,6 +230,16 @@ describe('ndryshimi i një seti', () => {
     })
   })
 
+  it('një set me kohë ndreqet me sekondat, pa përsëritje', async () => {
+    const { store, chest } = await trained()
+    const { id } = (await pastSession(store, chest))!.exercises[0].sets[0]
+    await store.put('set_logs', { id, weight_kg: null, reps: null, rir: null, seconds: 3 })
+    await editSet(store, id, { weightKg: null, reps: null, seconds: 45, rir: null })
+    expect(await store.get('set_logs', id)).toMatchObject({ reps: null, seconds: 45 })
+    await expect(editSet(store, id, { weightKg: null, reps: null, seconds: 0, rir: null })).rejects.toThrow()
+    await expect(editSet(store, id, { weightKg: null, reps: null, rir: null })).rejects.toThrow()
+  })
+
   it('refuzon vlerat që baza nuk i pranon', async () => {
     const { store, chest } = await trained()
     const { id } = (await pastSession(store, chest))!.exercises[0].sets[0]

@@ -5,17 +5,23 @@ import type { Equipment, ProgressionRule, Target, Tracking } from './types'
 export interface HistorySet {
   id: string
   exerciseId: string
+  /** Vendi i ditës ku u bë; null te ushtrimi shtesë. */
+  slotId?: string | null
   sessionId: string
   run: number
   /** Blloku i programit: dy programe kanë blloqe me të njëjtin pozicion (V168a). */
   blockId?: string
   blockPosition: number
   blockName: string
+  /** `programs.template` i programit të seancës. */
+  template?: string | null
   blockWeeks: number
   week: number
   setNumber: number
   weightKg: number | null
   reps: number | null
+  /** Sekondat e mbajtura te setet me kohë. */
+  seconds?: number | null
   rir: number | null
   isWarmup: boolean
   loggedAt: string
@@ -84,7 +90,7 @@ const TOO_LIGHT_REPS = 2
  * ose më shumë mbi intervalin, vlen hapi tjetër lart, nëse edhe me të pritet të paktën mesi i intervalit. Pa këtë,
  * një kabllo me hap 5 kg mban të njëjtën peshë te 9–11 dhe te 6–8.
  */
-function roundToRange(oneRmKg: number, range: { min: number; top: number; rir: number }, stepKg: number): number {
+export function roundToRange(oneRmKg: number, range: { min: number; top: number; rir: number }, stepKg: number): number {
   const below = roundDown(exactWeight(oneRmKg, range.top, range.rir), stepKg)
   if (below > 0 && expectedReps(oneRmKg, below, range.rir) < range.top + TOO_LIGHT_REPS - 1e-9) return below
   const above = Math.round((below + stepKg) * 100) / 100
@@ -109,24 +115,35 @@ export interface Reference {
   /** "Java 0" ose "Faza 1 · Java 2" ("previous_block"); "Herën e fundit" ("last_time"). */
   kind: 'previous_block' | 'last_time'
   blockName: string
+  /** `programs.template` i programit të setit: emrat e bllokut përkthehen vetëm me të. */
+  template?: string | null
   blockWeeks: number
   week: number
   setNumber: number
   weightKg: number | null
   reps: number | null
+  /** Vetëm te setet me kohë. */
+  seconds?: number
 }
 
 const latestFirst = (a: HistorySet, b: HistorySet) => b.loggedAt.localeCompare(a.loggedAt)
 
-/** Seti me numrin e kërkuar nga seanca, ose i fundit i saj kur ka më pak sete. */
-function setOf(sets: HistorySet[], setNumber: number) {
-  const working = sets.filter((set) => !set.isWarmup).sort((a, b) => a.setNumber - b.setNumber)
-  return working.find((set) => set.setNumber === setNumber) ?? working.at(-1)
+/**
+ * Seti i `setNumber`-t i seancës sipas radhës, si te Historiku (V222a: pas "Fshi setin" numrat e ruajtur kanë vrima),
+ * ose i fundit i saj kur ka më pak sete. I njëjti ushtrim mund të jetë në dy vende të ditës: radha numërohet brenda
+ * `slotId`; kur ai vend s'ka sete në këtë seancë (program tjetër, "Vetëm sot"), brenda vendit të parë të saj.
+ */
+function setOf(sets: HistorySet[], setNumber: number, slotId?: string) {
+  const all = sets.filter((set) => !set.isWarmup)
+  const first = [...all].sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))[0]
+  const own = all.filter((set) => set.slotId === slotId)
+  const working = (own.length ? own : all.filter((set) => set.slotId === first?.slotId)).sort((a, b) => a.setNumber - b.setNumber || a.loggedAt.localeCompare(b.loggedAt))
+  return working[setNumber - 1] ?? working.at(-1)
 }
 
 function asReference(kind: Reference['kind'], set: HistorySet): Reference {
-  const { blockName, blockWeeks, week, setNumber, weightKg, reps } = set
-  return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps }
+  const { blockName, blockWeeks, week, setNumber, weightKg, reps, seconds } = set
+  return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps, ...(seconds ? { seconds } : {}), ...(set.template ? { template: set.template } : {}) }
 }
 
 type BlockRef = { id: string; position: number }
@@ -147,6 +164,9 @@ export interface LastRun {
   since: string
 }
 
+/** Një set me përsëritje ose me sekonda. */
+const measured = (set: HistorySet) => set.reps !== null || (set.seconds ?? null) !== null
+
 /**
  * Setet e punës së një ushtrimi te e njëjta javë e xhiros së kaluar (V196): seanca e fundit e bllokut të parë te
  * `blocks` që ka të tilla. Bosh kur ushtrimi është bërë më pas te një program tjetër: atëherë forca lexohet prej tij.
@@ -155,8 +175,8 @@ export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run
   const mine = history.filter((set) => set.exerciseId === at.exerciseId && !set.isWarmup).sort(latestFirst)
   const elsewhere = mine.find((set) => !lastRun.program.some((block) => inBlock(set, block)))
   for (const block of lastRun.blocks) {
-    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && set.reps !== null && set.loggedAt >= lastRun.since)
-    if (last) return elsewhere && elsewhere.loggedAt > last.loggedAt ? [] : mine.filter((set) => set.sessionId === last.sessionId && set.reps !== null)
+    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && measured(set) && set.loggedAt >= lastRun.since)
+    if (last) return elsewhere && elsewhere.loggedAt > last.loggedAt ? [] : mine.filter((set) => set.sessionId === last.sessionId && measured(set))
   }
   return []
 }
@@ -168,7 +188,7 @@ export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run
  */
 export function reference(
   history: HistorySet[],
-  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; lastRun?: LastRun },
+  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; lastRun?: LastRun; slotId?: string },
 ): Reference | null {
   const mine = history.filter((set) => set.exerciseId === at.exerciseId && set.sessionId !== at.sessionId).sort(latestFirst)
   const { run, lastRun } = at
@@ -177,18 +197,19 @@ export function reference(
     mine.find((set) => set.blockPosition === at.blockPosition - 1 && set.week === at.week && (run === undefined || set.run === run) && (!before || inBlock(set, before))) ??
     (run === undefined || !lastRun ? undefined : lastRunSets(mine, { exerciseId: at.exerciseId, run, week: at.week }, lastRun)[0])
   if (previous) {
-    const match = setOf(mine.filter((set) => set.sessionId === previous.sessionId), at.setNumber)
+    const match = setOf(mine.filter((set) => set.sessionId === previous.sessionId), at.setNumber, at.slotId)
     if (match) return asReference('previous_block', match)
   }
   const [last] = mine
   if (!last) return null
-  const match = setOf(mine.filter((set) => set.sessionId === last.sessionId), at.setNumber)
+  const match = setOf(mine.filter((set) => set.sessionId === last.sessionId), at.setNumber, at.slotId)
   return match ? asReference('last_time', match) : null
 }
 
 /**
  * Pesha e drop set-it (§4): ajo e javës 1 të bllokut për këtë ushtrim, në të njëjtën xhiro; ose
- * një përqindje e peshës së setit kur receta e jep.
+ * një përqindje e peshës së setit kur receta e jep. Pa sugjerim kur ajo e javës 1 s'është nën peshën e setit:
+ * një drop set nuk është kurrë më i rëndë se seti (pesha e ndrequr, V212).
  */
 export function dropWeight(
   history: HistorySet[],
@@ -209,7 +230,8 @@ export function dropWeight(
         set.weightKg !== null,
     )
     .sort((a, b) => a.setNumber - b.setNumber)
-  return weekOne[0]?.weightKg ?? null
+  const weightKg = weekOne[0]?.weightKg ?? null
+  return weightKg !== null && weightKg < setWeightKg ? weightKg : null
 }
 
 /**
@@ -309,6 +331,7 @@ export type WeightBasis =
   | {
       kind: 'phase'
       blockName: string
+      template?: string | null
       blockWeeks: number
       week: number
       lastKg: number
@@ -461,7 +484,7 @@ export function phaseWeight(input: PhaseInput): WeightProposal | null {
   if (recentOneRmKg && recentOneRmKg < thenKg * STRENGTH_KEPT) return null
   const { weightKg: lastKg, atWeight } = work
   const least = progressionIncrement(increaseKg.min, stepKg)
-  const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false }
+  const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false, ...(working[0].template ? { template: working[0].template } : {}) }
   const plus = (kg: number) => Math.round((lastKg + kg) * 100) / 100
   if (mean(atWeight.map((set) => set.reps!)) < min) return { weightKg: lastKg, basis: { ...basis, held: true } }
   const top = max ?? min

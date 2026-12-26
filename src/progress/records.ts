@@ -46,27 +46,63 @@ export const isRecord = (set: HistorySet, history: HistorySet[]) => setRecord(se
 
 const chronological = (a: HistorySet, b: HistorySet) => a.loggedAt.localeCompare(b.loggedAt) || a.id.localeCompare(b.id)
 
+/** Çdo set i seancës me rekordin e tij në kohën kur u bë: krahasuar vetëm me setet para tij. */
+function atTheirTime(history: HistorySet[], sessionId: string): { set: HistorySet; record: SetRecordResult }[] {
+  const sorted = [...history].sort(chronological)
+  return sorted.flatMap((set, index) => {
+    if (set.sessionId !== sessionId || set.isWarmup) return []
+    const record = setRecord(set, sorted.slice(0, index))
+    return record ? [{ set, record }] : []
+  })
+}
+
 /**
- * Rekordi i çdo seti të seancës në kohën kur u bë (`setRecord`, si seti i sapo ruajtur): e1RM-ja, ose
- * pesha më e madhe për ato përsëritje (pulpat me 30 përsëritje, pa e1RM). Secili krahasohet vetëm me
- * setet para tij, ndaj seti 1 mbetet rekord edhe kur seti 2 e kalon. Çipat dhe rreshtat e pushimit e
- * lexojnë nga këtu (0.23); historiku mbetet me rekordin e e1RM-së (`recordsAtTheTime`).
+ * "Rekord" (V217): vetëm e1RM-ja. Setet e seancës që ishin rekord në kohën e vet, për kupën te tabela,
+ * pushimi dhe fleta e ndryshimit; seti 1 mbetet rekord edhe kur seti 2 e kalon.
  */
 export function sessionSetRecords(history: HistorySet[], sessionId: string): Map<string, SetRecordResult> {
-  const sorted = [...history].sort(chronological)
-  const records = new Map<string, SetRecordResult>()
-  sorted.forEach((entry, index) => {
-    if (entry.sessionId !== sessionId || entry.isWarmup) return
-    const record = setRecord(entry, sorted.slice(0, index))
-    if (record) records.set(entry.id, record)
-  })
-  return records
+  return new Map(atTheirTime(history, sessionId).flatMap(({ set, record }) => (record.kind === 'e1rm' ? [[set.id, record] as const] : [])))
+}
+
+export interface WeightRecord {
+  exerciseId: string
+  setNumber: number
+  weightKg: number
+  reps: number
+}
+
+/**
+ * Lloji tjetër i §6, "Pesha më e madhe për N përsëritje" (pa kupë, V217): setet e seancës që e arritën pa
+ * rekord të e1RM-së. Te pushimi, "Kontrollo setet" dhe mbyllja, me të njëjtin emër.
+ */
+export function sessionWeightRecords(history: HistorySet[], sessionId: string): Map<string, WeightRecord> {
+  return new Map(
+    atTheirTime(history, sessionId).flatMap(({ set, record }) =>
+      record.kind === 'weight' ? [[set.id, { exerciseId: set.exerciseId, setNumber: set.setNumber, weightKg: record.weightKg, reps: record.reps }] as const] : [],
+    ),
+  )
+}
+
+/**
+ * Ato që mbeten të vërteta në fund të seancës: një set tjetër i të njëjtit ushtrim me po aq ose më shumë
+ * peshë dhe përsëritje e mbulon të parin.
+ */
+export function standingWeightRecords(records: ReadonlyMap<string, WeightRecord>): WeightRecord[] {
+  const all = [...records.values()]
+  return all.filter(
+    (record, index) =>
+      !all.some((other, at) => {
+        if (at === index || other.exerciseId !== record.exerciseId || other.weightKg < record.weightKg || other.reps < record.reps) return false
+        return other.weightKg > record.weightKg || other.reps > record.reps || at > index
+      }),
+  )
 }
 
 /**
  * Rekordet e seancës (`sessionRecords` i historikut: seti më i mirë që theu rekord, kundrejt më të
- * mirit para seancës); më i madhi i pari.
+ * mirit para seancës); më i madhi i pari. Ushtrimet pa më të mirë para seancës vijnë të fundit: "shtesa" e tyre
+ * është e gjithë e1RM-ja dhe s'ka me çfarë të krahasohet.
  */
 export function sessionBests(history: HistorySet[], sessionId: string): ExerciseRecord[] {
-  return sessionRecords(history, sessionId).sort((a, b) => b.gainKg - a.gainKg)
+  return sessionRecords(history, sessionId).sort((a, b) => Number(b.previousBestKg > 0) - Number(a.previousBestKg > 0) || b.gainKg - a.gainKg)
 }

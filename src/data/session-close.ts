@@ -1,7 +1,9 @@
+import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
-import { upcomingDates } from '@/program/week-plan'
+import { closesDay, upcomingDates } from '@/program/week-plan'
 import { readMissedInput } from './missed-day'
+import { daySessions } from './session-days'
 import type { LocalStore } from './store'
 import { activeProgram } from './training'
 import { weekGoalsView } from './weekly-goals'
@@ -24,7 +26,7 @@ export interface CloseWeek {
   food: { counted: number; goal: number } | null
   water: { counted: number; goal: number } | null
   /** Stërvitja e radhës (treguesi) dhe dita kur pritet; null kur programi mbaroi ose mungon. */
-  next: { date: string | null; dayNumber: number; dayName: string } | null
+  next: { date: string | null; dayNumber: number; dayName: string; template: string | null } | null
 }
 
 const day = (value: unknown) => String(value ?? '').slice(0, 10)
@@ -34,7 +36,7 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
   const [session, view, rows, loaded, days] = await Promise.all([
     store.get('workout_sessions', sessionId),
     weekGoalsView(store),
-    store.all('workout_sessions'),
+    daySessions(store),
     activeProgram(store),
     readMissedInput(store),
   ])
@@ -50,9 +52,9 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
     const plan = planSession(loaded.engine, loaded.pointer)
     const now = store.now()
     const today = localDate(now)
-    const trainedToday = rows.some((row) => row.status === 'completed' && day(row.date) === today)
-    const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday })
-    next = { date: first ? localDate(first) : null, dayNumber: plan.dayNumber, dayName: plan.dayName }
+    const trainedToday = rows.some((row) => closesDay(row.status) && day(row.date) === today)
+    const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday, dayTypes: days.dayTypes })
+    next = { date: first ? localDate(first) : null, dayNumber: plan.dayNumber, dayName: plan.dayName, template: templateOf(loaded.row) }
   }
   return {
     today: view.today,

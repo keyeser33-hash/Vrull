@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
@@ -9,16 +10,21 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type ProgrammeBlock, type ProgrammeDay, type ActiveProgramHome, activeProgramHome } from '@/data/programme'
+import { programmeMap } from '@/data/programme-map'
 import { readSchedule, trainingTimeOn, type ScheduleSettings } from '@/data/schedule-settings'
-import { programView } from '@/data/training'
+import { pastSession } from '@/data/history'
+import { programView, restoreSkipped, type WorkoutPlace, workoutRecord } from '@/data/training'
 import { supersetPlaces } from '@/program/supersets'
+import { setsDetail } from './session-format'
+import { atNoon } from './week-format'
 import { clock } from './training-format'
 import type { DayStatus } from '@/program/overview'
 import { localDate, shiftDate } from '@/lib/calendar'
-import { programBlockName, programDayName } from '@/i18n/domain'
+import { programBlockName, programDayName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
+import { undoNotice } from '@/lib/undo-notice'
 import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
@@ -80,7 +86,7 @@ export function ProgramPage() {
             <ProfileButton />
           </div>
         </div>
-        <h1 className="type-display-m">{home.programName}</h1>
+        <h1 className="type-display-m">{programName(t, home.programName, home.template)}</h1>
       </header>
       <Blocks home={home} />
       {home.completed ? (
@@ -119,9 +125,9 @@ function LibraryButton() {
 /** Blloqet si shirita javësh: e bëra me prush, java e tanishme me vijë prushi, të tjerat gjurmë. */
 function Blocks({ home }: { home: ActiveProgramHome }) {
   const { t } = useI18n()
-  const label = home.completed ? t('programme.completed') : weekLabel(t, home.week)
+  const label = home.completed ? t('programme.completed') : weekLabel(t, home.week, home.template)
   const spoken = [
-    ...home.blocks.map((block) => t('programme.blockDone', { count: block.doneWeeks, block: programBlockName(t, block.name), total: block.weeks })),
+    ...home.blocks.map((block) => t('programme.blockDone', { count: block.doneWeeks, block: programBlockName(t, block.name, home.template), total: block.weeks })),
     home.completed ? null : t('programme.now', { label }),
   ]
   const position = home.weekNumber === 0 ? t('programme.techniqueThen', { total: home.totalWeeks }) : t('programme.weekOf', { current: home.weekNumber, total: home.totalWeeks })
@@ -146,14 +152,14 @@ function Blocks({ home }: { home: ActiveProgramHome }) {
         style={{ gridTemplateColumns: `repeat(${home.blocks.length}, minmax(0, 1fr))` }}
       >
         {home.blocks.map((block) => (
-          <BlockBar key={block.id} block={block} />
+          <BlockBar key={block.id} block={block} template={home.template} />
         ))}
       </div>
     </section>
   )
 }
 
-function BlockBar({ block }: { block: ProgrammeBlock }) {
+function BlockBar({ block, template }: { block: ProgrammeBlock; template: string | null }) {
   const { t } = useI18n()
   const current = block.currentWeek !== null
   return (
@@ -174,7 +180,7 @@ function BlockBar({ block }: { block: ProgrammeBlock }) {
           )
         })}
       </div>
-      <span className={cn('truncate text-xs leading-4', current ? 'font-bold text-foreground' : 'text-muted-foreground')}>{programBlockName(t, block.name)}</span>
+      <span className={cn('truncate text-xs leading-4', current ? 'font-bold text-foreground' : 'text-muted-foreground')}>{programBlockName(t, block.name, template)}</span>
     </div>
   )
 }
@@ -185,7 +191,7 @@ function WeekDays({ home, now }: { home: ActiveProgramHome; now: Date }) {
     <section aria-labelledby="program-week" className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2 pb-0.5">
         <h2 id="program-week" className="type-label text-muted-foreground">
-          {t('programme.weekDays', { week: weekShort(t, home.week) })}
+          {t('programme.weekDays', { week: weekShort(t, home.week, home.template) })}
         </h2>
         <span className="type-caption text-muted-foreground tabular-nums">{t('programme.doneOf', { done: home.doneDays, total: home.days.length })}</span>
       </div>
@@ -211,13 +217,13 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
 
   return (
     <article
-      aria-label={`${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name)}`}
+      aria-label={`${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name, home.template)}`}
       className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-xl p-3.5')}
     >
       <Link
         to={dayPath(home, day.dayId)}
         onClick={(event) => morphFrom(event.currentTarget.closest('article'))}
-        aria-label={t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name), when: dotted([missed, when, t('programme.minutes', { minutes: day.minutes })]) })}
+        aria-label={t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name, home.template), when: dotted([missed, when, t('programme.minutes', { minutes: day.minutes })]) })}
         className="flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center rounded-pill border-2 border-ember-text text-sm font-bold tabular-nums">
@@ -226,7 +232,7 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
         <span className="flex min-w-0 flex-col">
           {missed ? <span className="type-caption text-muted-foreground">{missed}</span> : null}
           <span className="type-caption text-muted-foreground tabular-nums">{dotted([when, t('programme.minutes', { minutes: day.minutes })])}</span>
-          <span className="font-display text-[26px] leading-none font-extrabold">{programDayName(t, day.name)}</span>
+          <span className="font-display text-[26px] leading-none font-extrabold">{programDayName(t, day.name, home.template)}</span>
         </span>
       </Link>
       {/* Çdo ushtrim me setet × përsëritjet dhe peshën e javës (V160); i pari më i theksuar. */}
@@ -266,8 +272,8 @@ function DayRow({ home, day }: { home: ActiveProgramHome; day: ProgrammeDay }) {
       onClick={(event) => morphFrom(event.currentTarget)}
       aria-label={
         when
-          ? t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name), when })
-          : `${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name)}`
+          ? t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name, home.template), when })
+          : `${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name, home.template)}`
       }
       className={cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
     >
@@ -276,7 +282,7 @@ function DayRow({ home, day }: { home: ActiveProgramHome; day: ProgrammeDay }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex justify-between gap-2">
-          <span className="type-body-strong">{programDayName(t, day.name)}</span>
+          <span className="type-body-strong">{programDayName(t, day.name, home.template)}</span>
           {when ? <span className="text-[13px] leading-5 whitespace-nowrap text-muted-foreground">{when}</span> : null}
         </span>
         <span className="truncate text-sm leading-5 text-muted-foreground">{dotted(day.lead)}</span>
@@ -295,7 +301,7 @@ function WeightsLink({ review }: { review: NonNullable<ActiveProgramHome['review
       <Icon name="rritje" size={22} className="text-ember-text" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="type-body-strong">{t('programme.weights.title')}</span>
-        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block), t(`programme.weights.${review.status}`)])}</span>
+        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block, review.template), t(`programme.weights.${review.status}`)])}</span>
       </span>
       <Icon name="hap" size={20} className="text-muted-foreground" />
     </Link>
@@ -308,10 +314,15 @@ export function WorkoutPage() {
   const { blockId = '', week = '1', dayId = '' } = useParams()
   const view = useLocalQuery(() => programView(store), [])
   const upcoming = useLocalQuery(async () => {
-    const [home, schedule] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store)])
-    return { home, schedule }
+    const [home, schedule, map] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store), programmeMap(store, store.now())])
+    return { home, schedule, map }
   }, [])
   const starter = useStartWorkout()
+  // E bëra dhe e kapërcyera (V210): seanca e vet, jo plani i sotëm.
+  const record = useLocalQuery(async () => {
+    const found = await workoutRecord(store, { blockId, week: Number(week), dayId })
+    return { found, past: found?.status === 'completed' ? await pastSession(store, found.sessionId!) : null }
+  }, [blockId, week, dayId])
   if (view === undefined) return <h1 className="sr-only">{t('term.workout')}</h1>
   const entry = view?.overview.weeks.find((candidate) => candidate.blockId === blockId && candidate.week === Number(week))
   const day = entry?.days.find((candidate) => candidate.dayId === dayId)
@@ -325,17 +336,44 @@ export function WorkoutPage() {
   }
   const plan = view.plan(blockId, Number(week), dayId)
   const home = upcoming?.home
-  const turn = upcoming ? <WorkoutTurn dayStatus={day.status} home={home ?? null} schedule={upcoming.schedule} starter={starter} /> : null
+  const forecast = upcoming?.map?.phases.find((phase) => phase.blockId === blockId)?.weeks.find((candidate) => candidate.week === Number(week))
+  const turn = upcoming ? (
+    <WorkoutTurn
+      dayStatus={day.status}
+      date={forecast?.days.find((candidate) => candidate.dayId === dayId)?.date ?? null}
+      home={home ?? null}
+      schedule={upcoming.schedule}
+      starter={starter}
+    />
+  ) : null
   const places = supersetPlaces(plan.slots, (slot) => slot.slotId)
   const blockWeeks = view.overview.weeks.filter((candidate) => candidate.blockId === blockId).length
+  const header = (
+    <BackHeader
+      title={t('programme.workout', { number: day.dayNumber })}
+      subtitle={dotted([weekLabel(t, { blockName: entry.blockName, blockWeeks, week: entry.week }, view.template), programDayName(t, day.name, view.template)])}
+      back={t('programme.backToProgramme')}
+      fallback="/programi"
+    />
+  )
+  if (day.status === 'done') {
+    return (
+      <div className="flex flex-col gap-3">
+        {header}
+        {record?.past ? <DoneWorkout session={record.past} /> : null}
+      </div>
+    )
+  }
+  const skipped = day.status === 'skipped' ? record : null
   return (
-    <div className="flex flex-col gap-3">
-      <BackHeader
-        title={t('programme.workout', { number: day.dayNumber })}
-        subtitle={dotted([weekLabel(t, { blockName: entry.blockName, blockWeeks, week: entry.week }), programDayName(t, day.name)])}
-        back={t('programme.backToProgramme')}
-        fallback="/programi"
-      />
+    // Lartësia e plotë: rripi i veprimit rri në fund edhe me pak ushtrime, që "Zhbëj" të dalë mbi të (`pageFoot`).
+    <div className="flex min-h-[calc(100dvh-var(--spacing-tab-bar)-var(--session-strip,0px)-var(--safe-top)-var(--safe-bottom)-44px)] flex-col gap-3">
+      {header}
+      {day.status === 'skipped' ? (
+        <p className="type-body-strong">
+          {skipped?.found?.status === 'skipped' && skipped.found.date ? t('programme.skippedOn', { date: fmt.date(atNoon(skipped.found.date)) }) : t('programme.daySkipped')}
+        </p>
+      ) : null}
       <ol className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
         {plan.slots.map((slot, index) => {
           const exercise = view.exercises[slot.exerciseId]
@@ -367,7 +405,65 @@ export function WorkoutPage() {
         })}
       </ol>
       {turn}
+      {skipped?.found?.status === 'skipped' ? <RestoreTurn target={skipped.found.sessionId ?? { blockId, week: Number(week), dayId }} canRestore={skipped.found.canRestore} later={skipped.found.later} /> : null}
     </div>
+  )
+}
+
+/** Stërvitja e bërë (V210): data, ushtrimet që u bënë vërtet me setet e tyre, dhe seanca te historiku. */
+function DoneWorkout({ session }: { session: NonNullable<Awaited<ReturnType<typeof pastSession>>> }) {
+  const i18n = useI18n()
+  const { t, fmt } = i18n
+  return (
+    <>
+      <p className="type-body-strong">{t('programme.doneOn', { date: fmt.date(atNoon(session.date)) })}</p>
+      {session.exercises.length > 0 ? (
+        <ol className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
+          {session.exercises.map((exercise, index) => (
+            <li key={exercise.exerciseId} className="flex min-h-row items-center gap-3 border-b border-border py-2 tabular-nums last:border-b-0">
+              <span className="w-5 type-caption text-muted-foreground">{index + 1}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="type-body-strong">{exercise.name}</span>
+                <span className="type-caption text-muted-foreground">{setsDetail(exercise.sets, i18n)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="type-body text-muted-foreground">{t('programme.doneNoSets')}</p>
+      )}
+      <Link to={`/progresi/historiku/${session.id}`} className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
+        {t('programme.openSession')}
+        <Icon name="hap" size={20} />
+      </Link>
+    </>
+  )
+}
+
+/** "Ktheje te radha" (V210): te çdo stërvitje e kapërcyer e xhiros së tanishme; kur nuk mundet, me arsyen. */
+function RestoreTurn({ target, canRestore, later }: { target: string | WorkoutPlace; canRestore: boolean; later: boolean }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <WorkoutFooter>
+      <p className="type-caption text-muted-foreground">{t(!canRestore ? 'programme.restoreBlocked' : later ? 'programme.restoreLaterText' : 'programme.restoreText')}</p>
+      <Button
+        variant="secondary"
+        ground="page"
+        size="lg"
+        className="w-full"
+        disabled={busy || !canRestore}
+        onClick={() => {
+          setBusy(true)
+          void restoreSkipped(store, target)
+            // Vendi u kthye te radha: "Zhbëj" i një fshirjeje do ta mbyllte sërish (V222).
+            .then((restored) => restored && undoNotice.clear())
+            .finally(() => setBusy(false))
+        }}
+      >
+        {t('programme.restore')}
+      </Button>
+    </WorkoutFooter>
   )
 }
 
@@ -377,7 +473,7 @@ export function WorkoutPage() {
  */
 function WorkoutFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-10 -mx-4 -mb-6 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-3">
+    <div ref={pageFoot} className="sticky bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-10 -mx-4 mt-auto -mb-6 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-3">
       {children}
     </div>
   )
@@ -385,10 +481,23 @@ function WorkoutFooter({ children }: { children: ReactNode }) {
 
 /**
  * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1"):
- * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë një rresht "Vjen pas Stërvitjes N",
- * pa buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
+ * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë vetëm data e parashikuar e hartës (V214), pa
+ * buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
  */
-function WorkoutTurn({ dayStatus, home, schedule, starter }: { dayStatus: DayStatus; home: ActiveProgramHome | null; schedule: ScheduleSettings; starter: ReturnType<typeof useStartWorkout> }) {
+function WorkoutTurn({
+  dayStatus,
+  date: planned,
+  home,
+  schedule,
+  starter,
+}: {
+  dayStatus: DayStatus
+  /** Data e parashikuar e kësaj stërvitjeje te harta. */
+  date: string | null
+  home: ActiveProgramHome | null
+  schedule: ScheduleSettings
+  starter: ReturnType<typeof useStartWorkout>
+}) {
   const { t, fmt } = useI18n()
   const next = home?.next
   if (!home || !next) return null
@@ -408,8 +517,6 @@ function WorkoutTurn({ dayStatus, home, schedule, starter }: { dayStatus: DaySta
       </WorkoutFooter>
     )
   }
-  if (dayStatus !== 'upcoming') return null
-  const after = home.days.find((candidate) => candidate.dayId === next.dayId)
-  if (!after) return null
-  return <p className="type-body text-muted-foreground">{t('programme.after', { number: after.dayNumber })}</p>
+  if (dayStatus !== 'upcoming' || !planned) return null
+  return <p className="type-body text-muted-foreground tabular-nums">{t('programme.planned', { date: fmt.date(atNoon(planned)) })}</p>
 }

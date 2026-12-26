@@ -24,9 +24,19 @@ describe('forma e matjes', () => {
   it('mesatarja 7-ditore e peshës para datës (një shifër pas presjes)', () => {
     // 7 ditët deri më 7 nëntor (1–7 nëntor): 79,6, 79,8 dhe 80; pesha e 8 nëntorit nuk hyn.
     expect(weightAverageBefore(rows, '2026-11-08')).toBe(79.8)
-    // Deri më 1 nëntor: 25 tetor del nga dritarja.
-    expect(weightAverageBefore(rows, '2026-11-02')).toBe(79.6)
+    // Deri më 1 nëntor: 25 tetor del nga dritarja dhe mbetet një matje, që s'është mesatare (V221c).
+    expect(weightAverageBefore(rows, '2026-11-02')).toBeNull()
     expect(weightAverageBefore(rows, '2026-10-25')).toBeNull()
+  })
+
+  it('me më pak se 3 matje në 7 ditët para datës nuk ka mesatare (V221c)', () => {
+    const weigh = (date: string, weight_kg: number) => ({ date, values: { weight_kg } })
+    expect(weightAverageBefore([weigh('2026-10-25', 80)], '2026-12-25')).toBeNull()
+    // Tri matje, por tri javë para datës: dritarja mbyllet ditën para datës, jo te matja e fundit.
+    const old = [weigh('2026-12-20', 80), weigh('2026-12-21', 81), weigh('2026-12-22', 82)]
+    expect(weightAverageBefore(old, '2026-12-23')).toBe(81)
+    expect(weightAverageBefore(old, '2027-01-12')).toBeNull()
+    expect(weightAverageBefore(old.slice(1), '2026-12-23')).toBeNull()
   })
 
   it('dita para: "Dje"', () => {

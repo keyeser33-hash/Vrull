@@ -191,6 +191,32 @@ describe('seanca dhe njoftimi i seancës (V2-E1-08)', () => {
     expect(await setGroup('Set 1: 0 kg, 18 reps')).toBeInTheDocument()
   })
 
+  it('pas "Ndrysho" te njoftimi: "Çfarë është RIR?" hapet dhe vlerat mbeten; një ushtrim tjetër i zgjedhur mbetet', async () => {
+    const { startWorkout, trainingSnapshot } = await import('@/data/training')
+    const sessionId = await startWorkout(data.store)
+    const { plan } = (await trainingSnapshot(data.store))!
+    const [bench, second] = plan.slots
+    expect(sessionId).toBeTruthy()
+    const user = userEvent.setup()
+    const router = await renderSession({ notificationSet: { id: 'hapja-1', slotId: bench.slotId, setNumber: 1, values: { reps: 8 } } })
+    const group = await screen.findByRole('group', { name: /^Seti 1: .* 8 përsëritje/ })
+    expect(group).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rrit përsëritjet' }))
+    await user.click(screen.getByRole('button', { name: 'Rrit përsëritjet' }))
+    await user.click(screen.getByRole('button', { name: 'Çfarë është RIR?' }))
+    expect(await screen.findByRole('dialog', { name: /RIR/ })).toBeInTheDocument()
+    await act(async () => void (await router.navigate(-1)))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /RIR/ })).not.toBeInTheDocument())
+    expect(await screen.findByRole('group', { name: /^Seti 1: .* 10 përsëritje/ })).toBeInTheDocument()
+    // Një ushtrim i zgjedhur nga lista nuk kthehet te ai i njoftimit.
+    const name = (await data.store.get('exercises', second.exerciseId))!.name as string
+    await user.click(screen.getByRole('button', { name: /^Ushtrimet e seancës/ }))
+    await user.click(await screen.findByRole('button', { name: new RegExp(name) }))
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument()
+  })
+
   it('ekrani i thotë njoftimit cilin ushtrim tregon; pa ekran, asnjë', async () => {
     const { sessionView } = await import('@/lib/session-notification')
     const { sessionId, plan } = await atPhaseOneWeekTwo()

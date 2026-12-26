@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { cva } from 'class-variance-authority'
 import { cn } from '@/lib/cn'
 
@@ -12,15 +12,27 @@ const fill = cva('transition-[stroke-dashoffset] duration-320 ease-out motion-re
   variants: { tone: { ember: 'stroke-ember-text', data: 'stroke-data', sand: 'stroke-sand-text' } },
 })
 
+/** Sa i zmadhon telefoni shkronjat: lartësia e një rreshti 100 px. `px` dhe `em` e CSS-së nuk e tregojnë. */
+function useTextScale(measure: boolean) {
+  const probe = useRef<HTMLSpanElement>(null)
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const height = probe.current?.offsetHeight
+    if (height) setScale(Math.max(1, height / 100))
+  }, [measure])
+  return [probe, scale] as const
+}
+
 export function Ring({
   ratio,
-  size = 80,
+  size: base = 80,
   stroke = 7,
   tone = 'ember',
   ground = 'card',
   className,
   badge,
   inner,
+  followText = false,
   children,
 }: {
   ratio: number
@@ -33,13 +45,22 @@ export function Ring({
   badge?: ReactNode
   /** Dekor brenda rrethit, pas numrit dhe i prerë sipas tij (gota e ujit, V141). */
   inner?: ReactNode
+  /** Unaza rritet bashkë me shkronjat e telefonit, që numri dhe shenja të mos përplasen me vijën (V225b). */
+  followText?: boolean
   children?: ReactNode
 }) {
+  const [probe, scale] = useTextScale(followText)
+  const size = Math.round(base * scale)
   const radius = (size - stroke) / 2
   const length = 2 * Math.PI * radius
   const shown = Math.max(0, Math.min(Number.isFinite(ratio) ? ratio : 0, 1))
   return (
     <span className={cn('relative inline-flex shrink-0 items-center justify-center', className)} style={{ width: size, height: size }}>
+      {followText ? (
+        <span ref={probe} aria-hidden className="invisible absolute w-0 overflow-hidden text-[100px] leading-none">
+          {'\u00a0'}
+        </span>
+      ) : null}
       <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90" fill="none" strokeWidth={stroke} strokeLinecap="round">
         <circle cx={size / 2} cy={size / 2} r={radius} className={ground === 'page' ? 'stroke-track' : 'stroke-surface-2'} />
         {shown > 0 ? <circle cx={size / 2} cy={size / 2} r={radius} className={fill({ tone })} strokeDasharray={length} strokeDashoffset={length * (1 - shown)} /> : null}

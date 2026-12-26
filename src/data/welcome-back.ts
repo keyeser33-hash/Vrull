@@ -1,5 +1,7 @@
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { welcomeBackDays } from '@/progress/weekly-goals'
+import { programmeStart } from './programme-start'
+import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import { activeProgram, openSession } from './training'
 
@@ -15,6 +17,8 @@ export interface WelcomeBack {
   /** Ditët pa stërvitje: nga data e seancës së fundit të mbyllur deri sot ("10 ditë pa stërvitje"). */
   days: number
   lastSessionOn: string
+  /** Programi u nis ose u rinis pas asaj seance: karta nuk thotë që ai pret aty ku u la. */
+  restarted?: true
   /** "Seanca e parë më e lehtë": çelësi i sotëm. */
   lighter: boolean
 }
@@ -30,13 +34,23 @@ async function lastCompletedOn(store: LocalStore, today: string): Promise<string
 }
 
 /**
+ * A e cakton seanca e hapur ditën e matjes: me sete po; pa sete vetëm kur është e sotme ose e djeshme. Një seancë bosh
+ * e mbetur nga para javësh (ndërrimi i programit dhe kthimi) nuk e zhvendos matjen mbrapa.
+ */
+export async function measuresOn(store: LocalStore, open: { id: string; date?: unknown }): Promise<boolean> {
+  if (!open.date) return false
+  if (String(open.date).slice(0, 10) >= shiftDate(localDate(store.now()), -1)) return true
+  return (await store.where('set_logs', 'session_id', open.id)).length > 0
+}
+
+/**
  * Data nga e cila matet "Mirë se u ktheve": e seancës së hapur, që peshat e saj të mos ndryshojnë pas
  * mesnatës (rishikimi i 0.23); pa seancë, sot.
  */
 async function referenceDate(store: LocalStore): Promise<string> {
   const loaded = await activeProgram(store)
   const open = loaded && !loaded.pointer.completed ? await openSession(store, loaded.row.id, loaded.pointer) : undefined
-  return open?.date ? String(open.date).slice(0, 10) : localDate(store.now())
+  return open && (await measuresOn(store, open)) ? String(open.date).slice(0, 10) : localDate(store.now())
 }
 
 async function lighterOn(store: LocalStore, date: string): Promise<boolean> {
@@ -52,10 +66,13 @@ async function lighterOn(store: LocalStore, date: string): Promise<boolean> {
  */
 export async function welcomeBack(store: LocalStore, date?: string): Promise<WelcomeBack | null> {
   const today = date ?? (await referenceDate(store))
-  const last = await lastCompletedOn(store, today)
+  const [last, settings] = await Promise.all([lastCompletedOn(store, today), settingsRow(store)])
+  // Trupi pushoi nga seanca e fundit, edhe kur programi u rinis pas saj: ulja 90% mbetet (V43).
   const days = welcomeBackDays(last, today)
   if (days === null || last === null) return null
-  return { days, lastSessionOn: last, lighter: await lighterOn(store, today) }
+  const started = programmeStart(settings)
+  const restarted = started !== null && started > last && started <= today ? ({ restarted: true } as const) : {}
+  return { days, lastSessionOn: last, ...restarted, lighter: await lighterOn(store, today) }
 }
 
 /** Peshat e seancës së parë pas pushimit janë 90% e peshës së javës: "Mirë se u ktheve" me çelësin të ndezur. */

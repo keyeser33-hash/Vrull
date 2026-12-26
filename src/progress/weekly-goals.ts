@@ -1,5 +1,6 @@
 import { localDate, shiftDate } from '@/lib/calendar'
-import { trendWeight, type Weight } from '@/nutrition/weekly-check'
+import { dayWeight } from '@/nutrition/targets'
+import type { Weight } from '@/nutrition/weekly-check'
 import { roundDown } from '@/program/loads'
 import { isMissed, isTrainingDay, type MissedInput } from '@/program/missed-day'
 
@@ -65,6 +66,8 @@ export interface TrainingInput {
   sessions: readonly GoalSession[]
   /** Blloku i treguesit së programit; null pa program. */
   pointerBlock: string | null
+  /** Dita e ushqimit e hapave të parë: pas mesnate ajo i takon ende javës së djeshme. */
+  firstDay?: string | null
 }
 
 export interface TrainingWeek {
@@ -121,7 +124,8 @@ function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: stri
 export function trainingLedger(input: TrainingInput, today: string): TrainingLedger {
   const ordered = [...input.sessions].sort(chronological)
   const current = mondayOf(today)
-  const first = [input.days.startedOn, ordered[0]?.date].filter((date): date is string => !!date).sort()[0]
+  // Java e hapave të parë hyn gjithnjë, edhe kur ata u bënë të dielën (`startedOn` është dita pas tyre): ka përmbledhje.
+  const first = [input.firstDay, input.days.startedOn, ordered[0]?.date].filter((date): date is string => !!date).sort()[0]
   const start = first && mondayOf(first) < current ? mondayOf(first) : current
   const spareUsed = new Map<string, string>()
   const weeks: TrainingWeek[] = []
@@ -199,7 +203,9 @@ export function trainingDays(input: TrainingInput, week: TrainingWeek, options: 
                 : 'planned'
               : isMissed(input.days, date, options.foodToday)
                 ? 'missed'
-                : 'planned'
+                : input.days.programmeFrom && date < input.days.programmeFrom && date < options.foodToday
+                  ? 'rest'
+                  : 'planned'
     return { date, training, state, sessionId: done?.id ?? null }
   })
 }
@@ -229,26 +235,79 @@ export interface IntakeGoal {
   counted: number
   met: boolean
   days: IntakeDayView[]
+  /** Sa ditë të javës ka nga nisja e app-it; vetëm te java e parë (V220c), përndryshe 7. */
+  window?: number
 }
+
+/** Sa për qind e objektivit, gjithmonë poshtë (V143, V221b). */
+export const percentOf = (amount: number, target: number) => Math.floor((amount / target) * 100 + 1e-9)
+
+/** "nga N": sa ditë kërkohen, ose pas arritjes sa ditë kishte java (7, te java e parë më pak). */
+export const intakeTarget = (goal: Pick<IntakeGoal, 'goal' | 'counted' | 'met' | 'window'>) => (goal.met ? Math.max(goal.window ?? 7, goal.counted) : goal.goal)
 
 /**
  * Qëllimi i ushqimit ose i ujit për shtatë ditët e javës (sipas ditës së ushqimit, V46): një ditë
  * numërohet kur arrin `share` të objektivit të vet. Null kur asnjë ditë s'ka objektiv (pa profil).
+ * `start`: dita e ushqimit e hapave të parë; java ku bie ajo kërkon 5 nga 7 vetëm të ditëve që nga ajo (V220c).
  */
-export function intakeGoal(days: readonly IntakeDay[], share: number, today: string): IntakeGoal | null {
+export function intakeGoal(days: readonly IntakeDay[], share: number, today: string, start: string | null = null): IntakeGoal | null {
   if (days.every((day) => day.target === null || day.target <= 0)) return null
   const views = days.map((day): IntakeDayView => {
     const target = day.target !== null && day.target > 0 ? day.target : null
     const state: IntakeDayState =
       target !== null && day.amount >= target * share - 1e-9 ? 'counted' : target === null ? 'none' : day.date < today ? 'missed' : day.date === today ? 'partial' : 'upcoming'
-    return { ...day, percent: target === null ? null : Math.floor((day.amount / target) * 100 + 1e-9), state }
+    return { ...day, percent: target === null ? null : percentOf(day.amount, target), state }
   })
   const counted = views.filter((day) => day.state === 'counted').length
-  return { goal: GOAL_DAYS, counted, met: counted >= GOAL_DAYS, days: views }
+  const window = start === null ? 0 : days.filter((day) => day.date >= start).length
+  const first = window > 0 && window < days.length
+  const goal = first ? Math.max(1, Math.round((GOAL_DAYS / 7) * window)) : GOAL_DAYS
+  return { goal, counted, met: counted >= goal, days: views, ...(first ? { window } : {}) }
 }
 
-export const foodGoal = (days: readonly IntakeDay[], today: string) => intakeGoal(days, FOOD_SHARE, today)
-export const waterGoal = (days: readonly IntakeDay[], today: string) => intakeGoal(days, WATER_SHARE, today)
+export const foodGoal = (days: readonly IntakeDay[], today: string, start: string | null = null) => intakeGoal(days, FOOD_SHARE, today, start)
+export const waterGoal = (days: readonly IntakeDay[], today: string, start: string | null = null) => intakeGoal(days, WATER_SHARE, today, start)
+
+// --- Çfarë arrihet ende (V220a) ---
+
+/** done: u arrit; open: edhe `need` brenda javës; lost: s'mjaftojnë ditët; none: java s'e ka këtë qëllim. */
+export type GoalReach = { kind: 'done' } | { kind: 'open'; need: number } | { kind: 'lost' } | { kind: 'none' }
+
+/** Ushqimi ose uji: ditët që mbeten janë ato nga dita e ushqimit e sotme që s'janë numëruar ende. */
+export function intakeReach(goal: IntakeGoal | null, foodToday: string): GoalReach {
+  if (!goal) return { kind: 'none' }
+  if (goal.met) return { kind: 'done' }
+  const need = goal.goal - goal.counted
+  const left = goal.days.filter((day) => day.date >= foodToday && (day.state === 'partial' || day.state === 'upcoming')).length
+  return need <= left ? { kind: 'open', need } : { kind: 'lost' }
+}
+
+/**
+ * Stërvitja: `daysLeft` janë ditët kalendarike deri të dielën, me sotin kur sot s'është mbyllur stërvitje.
+ * Kur s'mjaftojnë, dita rezervë mbulon një (si `trainingLedger`: vetëm një, dhe jo një javë pa asnjë seancë).
+ */
+export function trainingReach({ done, target, daysLeft, spareFree }: { done: number; target: number; daysLeft: number; spareFree: boolean }): GoalReach {
+  if (target <= 0) return { kind: 'none' }
+  let need = Math.max(0, target - done)
+  if (need > daysLeft && spareFree && need - 1 <= daysLeft && done + need - 1 > 0) need -= 1
+  if (need > daysLeft) return { kind: 'lost' }
+  return need === 0 ? { kind: 'done' } : { kind: 'open', need }
+}
+
+/**
+ * Hapi i radhës: `next` kur "Java e plotë" arrihet ende, `still` kur jo por diçka arrihet, `over` kur s'ka
+ * më asgjë për të kërkuar këtë javë.
+ */
+export type WeekOutlook = { kind: 'complete' } | { kind: 'over' } | { kind: 'next' | 'still'; training: number; food: number; water: number }
+
+export function weekOutlook(training: GoalReach, food: GoalReach, water: GoalReach): WeekOutlook {
+  const all = [training, food, water]
+  if (all.every((goal) => goal.kind === 'done')) return { kind: 'complete' }
+  if (!all.some((goal) => goal.kind === 'open')) return { kind: 'over' }
+  const need = (goal: GoalReach) => (goal.kind === 'open' ? goal.need : 0)
+  const reachable = all.every((goal) => goal.kind === 'done' || goal.kind === 'open')
+  return { kind: reachable ? 'next' : 'still', training: need(training), food: need(food), water: need(water) }
+}
 
 /** Java e plotë: të tre qëllimet; një javë pa objektiva ushqimi dhe uji nuk është e plotë. */
 export function completeWeek(training: boolean | null, food: IntakeGoal | null, water: IntakeGoal | null): boolean {
@@ -274,6 +333,12 @@ export function lighterWeight(weightKg: number, stepKg: number): number {
 
 /** Ora e së dielës kur vjen përmbledhja ("Java jote është gati"). */
 export const WEEK_CARD_HOUR = 20
+
+/** Çasti tjetër kur pamja e javës mund të ndryshojë: e diela në 20:00, përndryshe mesnata. */
+export function nextWeekBoundary(now: Date): Date {
+  const at = (days: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour)
+  return now.getDay() === 0 && now.getHours() < WEEK_CARD_HOUR ? at(0, WEEK_CARD_HOUR) : at(1, 0)
+}
 
 /**
  * Karta "Java jote" te Sot (V43): nga e diela 20:00 deri në fund të së hënës, sipas kalendarit. Kthen të
@@ -314,19 +379,28 @@ export function weekRecords(records: readonly WeekRecordInput[], limit = 3): { c
     else byExercise.set(record.exerciseId, { e1rmKg: record.e1rmKg, baseKg: record.previousBestKg })
   }
   const top = [...byExercise.entries()]
-    .map(([exerciseId, entry]) => ({ exerciseId, e1rmKg: entry.e1rmKg, gainKg: entry.e1rmKg - entry.baseKg }))
-    .sort((a, b) => b.gainKg - a.gainKg)
+    // Pa më të mirë para javës s'ka shtesë (0), dhe ushtrimi vjen i fundit.
+    .map(([exerciseId, entry]) => ({ exerciseId, e1rmKg: entry.e1rmKg, gainKg: entry.baseKg > 0 ? entry.e1rmKg - entry.baseKg : 0 }))
+    .sort((a, b) => b.gainKg - a.gainKg || b.e1rmKg - a.e1rmKg)
     .slice(0, limit)
   return { count: records.length, top }
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 
-/** Pesha e javës: mesatarja 7-ditore e së dielës (`trendWeight`, si kontrolli javor) dhe ndryshimi kundrejt së dielës para. */
-export function weekWeight(weights: readonly Weight[], sunday: string): { averageKg: number | null; changeKg: number | null } {
-  const now = trendWeight(weights, sunday)
-  const before = trendWeight(weights, shiftDate(sunday, -7))
-  return { averageKg: now === null ? null : round2(now), changeKg: now === null || before === null ? null : round2(now - before) }
+/**
+ * Pesha e javës te dritarja 7-ditore që mbyllet te `end` (e diela, ose sot te java e hapur): mesatarja kur
+ * ka të paktën 3 matje, përndryshe e fundit e dritares (V221c). Ndryshimi kundrejt dritares 7 ditë më parë.
+ */
+export function weekWeight(weights: readonly Weight[], end: string): { averageKg: number | null; averaged: boolean; changeKg: number | null } {
+  const rows = weights.map((weight) => ({ date: weight.date, weightKg: weight.kg }))
+  const at = (date: string) => {
+    const found = dayWeight(rows, date)
+    return found && found.weighIns > 0 ? found : null
+  }
+  const now = at(end)
+  const before = at(shiftDate(end, -7))
+  return { averageKg: now?.kg ?? null, averaged: now?.averaged ?? false, changeKg: now && before ? round2(now.kg - before.kg) : null }
 }
 
 /** Mesatarja; null pa vlera. */

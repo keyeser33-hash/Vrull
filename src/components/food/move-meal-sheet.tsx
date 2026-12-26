@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { store } from '@/data/app-data'
@@ -14,7 +15,11 @@ import type { ShowToast } from './meal-sheet'
 export function MoveMealSheet({ day, meal, onClose, onMoved, onToast }: { day: NutritionDay; meal: MealSlot; onClose: () => void; onMoved: () => void; onToast: ShowToast }) {
   const { t } = useI18n()
   const label = mealName(t, meal.meal, day.meals)
+  // Prekja e dytë do t'i lëvizte sërish ushqimet nga vakti i ri, dhe "Zhbëj" i saj nuk do të kthente asgjë.
+  const busy = useRef(false)
   const move = (to: { date: string; meal: MealSlot['meal'] }, target: string) => {
+    if (busy.current) return
+    busy.current = true
     void (async () => {
       const { undo } = await moveDiaryEntries(store, meal.entries.map((entry) => entry.id), to)
       onMoved()
@@ -23,6 +28,8 @@ export function MoveMealSheet({ day, meal, onClose, onMoved, onToast }: { day: N
   }
   // Dje: i njëjti vakt, ose vakti i planit të djeshëm më afër në kohë kur dita e djeshme nuk e ka.
   const moveToYesterday = () => {
+    if (busy.current) return
+    busy.current = true
     void (async () => {
       const date = shiftDate(day.date, -1)
       const target = await sameMealOn(store, date, meal)

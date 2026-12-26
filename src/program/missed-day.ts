@@ -9,6 +9,11 @@ export interface MissedInput {
   trainingDays: readonly number[]
   /** Dita e parë që numërohet (hapat e para); null = asnjë ditë e humbur. */
   startedOn: string | null
+  /**
+   * E nesërmja e nisjes ose e rinisjes së programit aktiv (V214): para saj asnjë ditë nuk është e humbur. Vlen
+   * vetëm për ditën e humbur, jo për javët e qëllimeve (`startedOn`).
+   */
+  programmeFrom?: string | null
   /** Datat me një seancë (e bërë, e kapërcyer ose e hapur). */
   sessionDates: readonly string[]
   /** Llojet e ditëve të zgjedhura me dorë, sipas datës ("Po" e bën sot stërvitje, "Jo" pushim). */
@@ -29,6 +34,7 @@ export function isTrainingDay(input: MissedInput, date: string): boolean {
 /** Një ditë stërvitjeje para sotme, nga fillimi, pa seancë. */
 export function isMissed(input: MissedInput, date: string, today: string): boolean {
   if (input.startedOn === null || date < input.startedOn || date >= today) return false
+  if (input.programmeFrom && date < input.programmeFrom) return false
   return isTrainingDay(input, date) && !input.sessionDates.includes(date)
 }
 

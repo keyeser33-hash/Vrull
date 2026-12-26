@@ -1,10 +1,9 @@
-import { localDay, weekRange } from '@/lib/calendar'
+import { localDay } from '@/lib/calendar'
 import { e1rm, type HistorySet } from '@/program/loads'
-import type { MuscleGroup } from '@/program/muscles'
-import { change, type Point } from './metrics'
+import type { Point } from './metrics'
+import type { StrengthPair } from './strength-trend'
 
-// Forca dhe volumi (SPEC §8, TH-13): e1RM më i mirë i çdo dite për ushtrim dhe setet e punës në
-// javë për grupin kryesor të muskujve. Setet e ngrohjes nuk numërohen.
+// Forca (SPEC §8, TH-13): e1RM më i mirë i çdo dite për ushtrim. Setet e ngrohjes nuk numërohen.
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 
@@ -23,22 +22,29 @@ export function e1rmSeries(sets: HistorySet[], exerciseId: string): Point[] {
 export interface StrengthRow {
   exerciseId: string
   name: string
+  /** Me një çift të krahasueshëm, hera e re e tij; përndryshe vlera e fundit. */
   latest: Point
   change: { from: Point; delta: number } | null
   points: number
+  /** Dita e parë me e1RM. */
+  first: string
 }
 
-export function strengthSummary(sets: HistorySet[], names: Record<string, string>): StrengthRow[] {
+/** `changes`: herët që krahasohen (V218b), një për ushtrim; pa to rreshti nuk ka ndryshim. */
+export function strengthSummary(sets: HistorySet[], names: Record<string, string>, changes: ReadonlyMap<string, StrengthPair> = new Map()): StrengthRow[] {
   const ids = [...new Set(sets.map((set) => set.exerciseId))]
   return ids
     .flatMap((exerciseId) => {
       const series = e1rmSeries(sets, exerciseId)
       const latest = series.at(-1)
       if (!latest) return []
-      const delta = change(series, 28)
-      return [{ exerciseId, name: names[exerciseId] ?? 'Ushtrim', latest, change: delta ? { ...delta, delta: round1(delta.delta) } : null, points: series.length }]
+      return [{ exerciseId, name: names[exerciseId] ?? 'Ushtrim', latest, change: null as StrengthRow['change'], points: series.length, first: series[0].date }]
     })
     .sort((a, b) => b.latest.date.localeCompare(a.latest.date) || a.name.localeCompare(b.name))
+    .map((row) => {
+      const pair = changes.get(row.exerciseId)
+      return pair ? { ...row, latest: pair.to, change: { from: pair.from, delta: round1(pair.to.value - pair.from.value) } } : row
+    })
 }
 
 /**
@@ -51,27 +57,4 @@ export function strengthShown<T extends { exerciseId: string }>(rows: readonly T
   const isStalled = (row: T) => pinned.stalled.has(row.exerciseId)
   const kept = new Set([...others.filter(isStalled), ...others.filter((row) => !isStalled(row))].slice(0, Math.max(0, limit - goals.length)))
   return [...goals.slice(0, limit), ...others.filter((row) => kept.has(row))]
-}
-
-export interface VolumeRow {
-  group: MuscleGroup
-  thisWeek: number
-  lastWeek: number
-}
-
-/** Setet e punës të kësaj jave (nga e hëna) dhe të javës së kaluar, për çdo grup muskujsh. */
-export function weeklyVolume(sets: HistorySet[], primary: Record<string, string[]>, groups: MuscleGroup[], now: Date): VolumeRow[] {
-  const [start, end] = weekRange(now)
-  const [previous] = weekRange(now, -1)
-  return groups.map((group) => {
-    let thisWeek = 0
-    let lastWeek = 0
-    for (const set of sets) {
-      if (set.isWarmup || !(primary[set.exerciseId] ?? []).some((key) => group.keys.includes(key))) continue
-      const date = localDay(set.loggedAt)
-      if (date >= start && date < end) thisWeek++
-      else if (date >= previous && date < start) lastWeek++
-    }
-    return { group, thisWeek, lastWeek }
-  })
 }

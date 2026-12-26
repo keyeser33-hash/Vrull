@@ -1,5 +1,6 @@
 import type { Draft, Target } from '../../supabase/functions/program-import/shared'
-import type { LibraryExercise } from './library'
+import { repsKeeping } from './engine'
+import { HELD_LIBRARY_IDS, type LibraryExercise } from './library'
 import type { Equipment, Prescription, Program, RepRange, SlotOverride, Technique, Tracking } from './types'
 
 // Importi i programit nga PDF me AI (V2-E1-11; bordi "Importo nga PDF"), pa UI dhe pa bazë. Drafti vjen
@@ -165,9 +166,20 @@ export interface ImportedProgram {
 function exerciseInfo(choice: Choice, timed: boolean): Omit<ImportedExercise, 'choice'> {
   if (choice.kind === 'own') return { name: choice.name, tracking: choice.tracking, equipment: choice.equipment }
   const equipment = choice.kind === 'library' ? choice.exercise.equipment : choice.equipment
-  const tracking: Tracking = timed ? 'timed' : equipment === 'bodyweight' || equipment === 'band' ? 'bodyweight_reps' : 'weight_reps'
+  // Për një ushtrim të bibliotekës mënyrën e thotë biblioteka, jo PDF-ja (V211): mbajtjet me kohë, të tjerat me përsëritje.
+  const byTime = choice.kind === 'library' ? HELD_LIBRARY_IDS.has(choice.exercise.id) : timed
+  const tracking: Tracking = byTime ? 'timed' : equipment === 'bodyweight' || equipment === 'band' ? 'bodyweight_reps' : 'weight_reps'
   return { name: choiceName(choice), tracking, equipment }
 }
+
+/** Indekset e ushtrimeve që del te sloti, në çfarëdo blloku ose jave. */
+const slotExercises = (slot: Draft['days'][number]['slots'][number]) => [
+  slot.exercise,
+  ...slot.blocks.map((change) => change.exercise).filter((index) => index >= 0),
+  ...slot.weeks.map((change) => change.exercise),
+]
+
+const repsOnly = (prescription: Prescription): Prescription => (prescription.type === 'timed' ? repsKeeping(prescription.seconds) : prescription)
 
 /** Drafti si program i motorit, me çdo ushtrim të zgjedhur (`choices` pa null). */
 export function buildProgram(draft: Draft, choices: Choice[]): ImportedProgram {
@@ -247,16 +259,22 @@ export interface PreviewDay {
 export function previewDays(draft: Draft, choices: (Choice | null)[]): PreviewDay[] {
   return draft.days.map((day) => {
     const slots = day.slots.map((slot): PreviewSlot => {
-      const used = [slot.exercise, ...slot.blocks.map((change) => change.exercise).filter((index) => index >= 0), ...slot.weeks.map((change) => change.exercise)]
+      const used = slotExercises(slot)
       const open = used.find((index) => !choices[index])
       const plan = draft.plans[slot.plan].weeks
       const base = choices[slot.exercise]
+      const prescription: Prescription = plan.every(plainReps) && plan.length > 1 ? { type: 'rep_ladder', ladder: plan.map(range) } : prescriptionOf(plan[0])
+      // Parapamja thotë atë që do të ruhet (`buildProgram`).
+      const timed = used.some((index) => {
+        const choice = choices[index]
+        return choice ? exerciseInfo(choice, draft.exercises[index].timed).tracking === 'timed' : draft.exercises[index].timed
+      })
       return {
         name: open !== undefined ? draft.exercises[open].pdf_name : base ? choiceName(base) : draft.exercises[slot.exercise].pdf_name,
         pdfName: open !== undefined,
         check: open !== undefined,
         sets: clamp(slot.sets, 1, 20),
-        prescription: plan.every(plainReps) && plan.length > 1 ? { type: 'rep_ladder', ladder: plan.map(range) } : prescriptionOf(plan[0]),
+        prescription: timed ? prescription : repsOnly(prescription),
       }
     })
     return { name: day.name, slots, toCheck: slots.filter((slot) => slot.check).length }

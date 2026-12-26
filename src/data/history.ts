@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import { planSession } from '@/program/engine'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
 import { e1rm, type HistorySet } from '@/program/loads'
@@ -24,7 +25,8 @@ import { goalDate, toCardioEntry } from './cardio'
 import { readProfile } from './profile'
 import { mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
-import { programModel, trainingHistory } from './training'
+import { programModel, reopensAfterDelete, trainingHistory } from './training'
+import { trainingSaved } from './training-saved'
 import { numberOrNull } from '@/lib/number'
 
 // Historiku i seancave (V2-E1-15; bordet "Hist-Seancat" dhe "Hist-Seanca"): seancat e mbyllura sipas
@@ -42,6 +44,7 @@ export interface HistorySession {
   id: string
   programId: string | null
   run: number
+  template: string | null
   blockId: string | null
   week: number
   /** Data lokale e seancës (YYYY-MM-DD). */
@@ -65,6 +68,7 @@ export interface HistoryWeek {
   key: string
   programName: string | null
   run: number
+  template: string | null
   blockName: string | null
   blockWeeks: number
   week: number
@@ -79,6 +83,9 @@ export interface HistoryWeek {
 export interface HistoryOverview {
   /** Programi aktiv ("Shortcut to Size"). */
   programName: string | null
+  /** Programi aktiv. */
+  programId: string | null
+  template: string | null
   total: number
   /** Data e seancës së parë. */
   first: string | null
@@ -106,6 +113,8 @@ interface Context {
   days: Map<string, LocalRow[]>
   /** Seancat e ndërmarra si më të lehta (V50). */
   lighter: Set<string>
+  /** `programs.template` për çdo program. */
+  templates: Map<string, string | null>
 }
 
 async function context(store: LocalStore): Promise<Context & { sessions: LocalRow[]; programs: LocalRow[] }> {
@@ -129,6 +138,7 @@ async function context(store: LocalStore): Promise<Context & { sessions: LocalRo
     blocks: new Map(blocks.map((row) => [row.id, row])),
     days,
     lighter,
+    templates: new Map(programs.map((row) => [row.id, templateOf(row)])),
   }
 }
 
@@ -141,6 +151,7 @@ function toSession(row: LocalRow, data: Context): HistorySession {
     id: row.id,
     programId: (row.program_id as string | null) ?? null,
     run: Number(row.run ?? 1),
+    template: data.templates.get(String(row.program_id)) ?? null,
     blockId: (row.block_id as string | null) ?? null,
     week: Number(row.week ?? 1),
     date: String(row.date),
@@ -198,6 +209,7 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
       key,
       programName: newest.programId ? (programs.get(newest.programId) ?? null) : null,
       run: newest.run,
+      template: newest.template,
       blockName: newest.blockName,
       blockWeeks: newest.blockWeeks,
       week: newest.week,
@@ -221,6 +233,8 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
   const cardioWeeks = attachCardio(weeks, (await store.all('cardio_logs')).map(toCardioEntry), weekStart, (await readProfile(store)).wakeTime)
   return {
     programName: activeId ? (programs.get(activeId) ?? null) : null,
+    programId: activeId,
+    template: activeId ? (data.templates.get(activeId) ?? null) : null,
     total: sessions.length,
     first: dates[0] ?? null,
     weekStart,
@@ -266,6 +280,10 @@ export interface PastSession extends HistorySession {
   exercises: PastExercise[]
   volume: { groupId: string; sets: number }[]
   summary: TargetSummary | null
+  /** E bërë: vetëm ajo fshihet, edhe setet e saj (V222). */
+  completed: boolean
+  /** Pas fshirjes, Programi e bën sërish me "Ktheje". */
+  reopens: boolean
   /** Historia e të gjitha seteve, për parapamjen e një ndryshimi. */
   history: HistorySet[]
   weightSteps: Partial<Record<Equipment, number>>
@@ -309,13 +327,14 @@ export async function pastSession(store: LocalStore, id: string): Promise<PastSe
     const sets = working
       .filter((set) => set.exercise_id === exerciseId)
       .sort((a, b) => Number(a.set_number) - Number(b.set_number) || String(a.logged_at).localeCompare(String(b.logged_at)))
-      .map((set): PastSet => {
+      .map((set, index): PastSet => {
         const weightKg = numberOrNull(set.weight_kg)
         const reps = numberOrNull(set.reps)
         const rir = numberOrNull(set.rir)
         return {
           id: set.id,
-          setNumber: Number(set.set_number),
+          // Numri sipas radhës (V222): një set i fshirë nuk lë vrimë; rreshtat në bazë nuk rinumërohen.
+          setNumber: index + 1,
           weightKg,
           reps,
           seconds: numberOrNull(set.seconds),
@@ -350,8 +369,11 @@ export async function pastSession(store: LocalStore, id: string): Promise<PastSe
     ]),
   )
   const planned = list.filter((exercise) => exercise.target && exercise.technique)
+  const done = completed(row)
   return {
     ...toSession(row, data),
+    completed: done,
+    reopens: done && (await reopensAfterDelete(store, id)),
     theme: dayTheme(list[0]?.primary ?? []),
     recordsCount: records.length,
     exercises: list,
@@ -376,26 +398,79 @@ export async function historyGlance(store: LocalStore): Promise<{ total: number;
 
 export interface SetChange {
   weightKg: number | null
-  reps: number
+  /** Null vetëm te një set me kohë, që ka `seconds`. */
+  reps: number | null
+  /** Sekondat e mbajtura; pa to kolona mbetet si është. */
+  seconds?: number | null
   rir: number | null
 }
 
 /** Kufijtë e kolonave të `set_logs` (numeric(6,2), smallint 0–200, RIR 0–10). */
-function validChange({ weightKg, reps, rir }: SetChange): boolean {
+function validChange({ weightKg, reps, seconds, rir }: SetChange): boolean {
   const weightOk = weightKg === null || (Number.isFinite(weightKg) && weightKg >= 0 && weightKg <= 9999.99)
-  const repsOk = Number.isInteger(reps) && reps >= 1 && reps <= 200
+  const repsOk = reps === null ? typeof seconds === 'number' : Number.isInteger(reps) && reps >= 1 && reps <= 200
+  const secondsOk = seconds === undefined || seconds === null || (Number.isInteger(seconds) && seconds >= 1 && seconds <= 3600)
   const rirOk = rir === null || (Number.isInteger(rir) && rir >= 0 && rir <= 10)
-  return weightOk && repsOk && rirOk
+  return weightOk && repsOk && secondsOk && rirOk
 }
 
 /**
- * "Ndrysho një set": pesha, përsëritjet dhe RIR-i i një seti të ruajtur, në telefon së pari dhe pastaj
- * në Supabase me sinkronizimin. Numri, koha, teknika dhe segmentet mbeten; e1RM-ja, rekordet dhe
+ * "Ndrysho një set": pesha, përsëritjet (ose sekondat) dhe RIR-i i një seti të ruajtur, në telefon së pari dhe pastaj
+ * në Supabase me sinkronizimin. Numri, teknika dhe segmentet mbeten; e1RM-ja, rekordet dhe
  * peshat e sugjeruara rillogariten nga setet.
  */
 export async function editSet(store: LocalStore, id: string, change: SetChange) {
   if (!validChange(change)) throw new Error('Vlerat e setit nuk vlejnë.')
   const row = await store.get('set_logs', id)
   if (!row) throw new Error('Seti nuk ekziston.')
-  await store.put('set_logs', { id, weight_kg: change.weightKg, reps: change.reps, rir: change.rir })
+  await store.put('set_logs', { id, weight_kg: change.weightKg, reps: change.reps, rir: change.rir, ...(change.seconds === undefined ? {} : { seconds: change.seconds }) })
+}
+
+/** "Zhbëj" i një fshirjeje. */
+export type Undo = () => Promise<void>
+
+/** Stërvitja e bërë e një seti ose seance; vetëm ajo fshihet te historiku. */
+async function doneSession(store: LocalStore, id: string): Promise<LocalRow> {
+  const session = await store.get('workout_sessions', id)
+  if (!session || !completed(session)) throw new Error('Fshihet vetëm një stërvitje e mbyllur.')
+  return session
+}
+
+const setRowsOf = (sets: readonly LocalRow[]) => sets.map((set) => ({ table: 'set_logs' as const, id: set.id }))
+
+/**
+ * "Fshi setin" (V222): fshirje e butë; segmentet janë te i njëjti rresht. Kur ishte seti i fundit i punës i ushtrimit,
+ * hiqen edhe ngrohjet e tij, që ushtrimi të dalë nga stërvitja.
+ */
+export async function deleteSet(store: LocalStore, id: string): Promise<Undo> {
+  const row = await store.get('set_logs', id)
+  if (!row) throw new Error('Seti nuk ekziston.')
+  await doneSession(store, String(row.session_id))
+  const mine = (await store.where('set_logs', 'session_id', row.session_id)).filter((set) => set.exercise_id === row.exercise_id)
+  const removed = mine.some((set) => set.id !== id && !set.is_warmup) ? [row] : mine
+  await store.setDeleted(setRowsOf(removed), true)
+  return () => store.setDeleted(setRowsOf(removed), false)
+}
+
+/**
+ * "Fshi stërvitjen" (V222): seanca dhe setet fshihen, dhe "Zhbëj" i kthen, me një shkrim të vetëm (gjithçka ose asgjë).
+ * Treguesi i programit nuk lëviz. Setet që një telefon tjetër i dërgon më vonë nuk
+ * lexohen, sepse seanca mungon. Te Health Connect stërvitja hiqet dhe shkruhet sërish.
+ */
+export async function deleteSession(store: LocalStore, id: string): Promise<Undo> {
+  const session = await doneSession(store, id)
+  const sets = await store.where('set_logs', 'session_id', id)
+  const rows = [...setRowsOf(sets), { table: 'workout_sessions' as const, id }]
+  await store.setDeleted(rows, true)
+  trainingSaved({ kind: 'removed', id })
+  return async () => {
+    await store.setDeleted(rows, false)
+    trainingSaved({
+      kind: 'session',
+      sessionId: id,
+      dayId: session.day_id ? String(session.day_id) : null,
+      startedAt: session.started_at ? String(session.started_at) : null,
+      endedAt: String(session.ended_at),
+    })
+  }
 }

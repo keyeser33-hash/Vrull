@@ -1,3 +1,5 @@
+import { en as domainEn, sq as domainSq } from '@/i18n/areas/domain'
+import { en as programmeEn, sq as programmeSq } from '@/i18n/areas/programme'
 import { GROUP_KEYS, type LibraryExercise, muscleKeys } from './library'
 import { MUSCLE_GROUPS } from './muscles'
 import type { Equipment } from './types'
@@ -23,6 +25,10 @@ export interface CatalogItem {
   /** ID-ja te free-exercise-db (për foton), edhe kur ushtrimi në telefon e ka gjetur me emër. */
   libraryId: string | null
   name: string
+  /** Emri te biblioteka, kur ushtrimi në telefon quhet ndryshe ("Squat" / "Barbell Squat"); kërkohet edhe me të. */
+  alias: string | null
+  /** Te programi aktiv. */
+  active: boolean
   equipment: Equipment
   primary: string[]
   secondary: string[]
@@ -40,7 +46,7 @@ const byName = (a: CatalogItem, b: CatalogItem) => a.name.localeCompare(b.name, 
  * bibliotekës me të njëjtën ID ose me të njëjtin emër (historia mbetet bashkë, si te editori).
  * `programNames`: emrat e ushtrimeve të programeve të gatshme, që nuk janë "të tuat".
  */
-export function buildCatalog(library: LibraryExercise[], rows: CatalogRow[], programNames: Set<string>): CatalogItem[] {
+export function buildCatalog(library: LibraryExercise[], rows: CatalogRow[], programNames: Set<string>, activeIds: ReadonlySet<string> = new Set()): CatalogItem[] {
   const byId = new Map(library.map((entry) => [entry.id, entry]))
   const byLibraryName = new Map(library.map((entry) => [normalName(entry.name), entry]))
   const merged = new Set<string>()
@@ -52,6 +58,8 @@ export function buildCatalog(library: LibraryExercise[], rows: CatalogRow[], pro
       exerciseId: row.id,
       libraryId: entry?.id ?? row.libraryId,
       name: row.name,
+      alias: entry && normalName(entry.name) !== normalName(row.name) ? entry.name : null,
+      active: activeIds.has(row.id),
       equipment: row.equipment,
       primary: row.primary,
       secondary: row.secondary,
@@ -66,6 +74,8 @@ export function buildCatalog(library: LibraryExercise[], rows: CatalogRow[], pro
       exerciseId: null,
       libraryId: entry.id,
       name: entry.name,
+      alias: null,
+      active: false,
       equipment: entry.equipment,
       primary,
       secondary: muscleKeys(entry.secondary).filter((key) => !primary.includes(key)),
@@ -108,17 +118,95 @@ export interface CatalogFilter {
   equipment?: EquipmentFilter | null
 }
 
-/** Ushtrimet sipas kërkimit (çdo fjalë në emër), zonës (muskujt kryesorë) dhe pajisjes. */
+/** Shkronjat e vogla pa shenja (ë, ç, vizat, kllapat): "Bent-Over" = "bent over". */
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** Shkurtimet e palestrës (V216); fjala e shkurtër nuk kërkohet vetë ("rdl" nuk është "hurdle"). */
+const SHORTCUTS: Record<string, string[]> = {
+  rdl: ['romanian deadlift'],
+  // Dy emrat e saktë dalin si "emri i saktë", pra në krye.
+  ohp: ['barbell shoulder press', 'standing military press', 'overhead press', 'shoulder press', 'military press'],
+  bb: ['barbell'],
+  db: ['dumbbell'],
+}
+
+/** Trajtat e tjera të emrave të zonave, përveç emrit te filtri ("Këmbët"): kërkimi i gjen edhe me to. */
+const AREA_FORMS: Record<LibraryArea, string> = {
+  chest: 'gjoks gjoksi',
+  back: 'shpine shpina',
+  shoulders: 'shpatulla',
+  legs: 'kembe kemba',
+  arms: 'krahe krahu',
+  abs: 'bark core',
+}
+
+/** Zonat e muskujve kryesorë, me emrat e tyre në të dyja gjuhët. */
+const areaWords = (groups: string[]) =>
+  LIBRARY_AREAS.filter((area) => groups.some((group) => (area.groups as readonly string[]).includes(group))).flatMap((area) => [
+    fold(programmeSq[`programme.area.${area.id}`]),
+    fold(programmeEn[`programme.area.${area.id}`]),
+    AREA_FORMS[area.id],
+  ])
+
+const indexed = new WeakMap<CatalogItem, { names: string[]; muscles: string; text: string }>()
+
+/** Emrat dhe muskujt kryesorë (shqip dhe anglisht) të ushtrimit, të palosur një herë për kërkimin. */
+function searchable(item: CatalogItem) {
+  let entry = indexed.get(item)
+  if (!entry) {
+    const names = [item.name, item.alias].filter((name): name is string => name !== null).map(fold)
+    const groups = groupsOf(item.primary)
+    const muscles = groups.flatMap((group) => [domainSq[`muscle.${group}` as 'muscle.gjoksi'], domainEn[`muscle.${group}` as 'muscle.gjoksi']]).map((muscle) => fold(String(muscle)))
+    entry = { names, muscles: ` ${muscles.join(' ')}`, text: [...names, ...muscles, ...areaWords(groups)].join(' | ') }
+    indexed.set(item, entry)
+  }
+  return entry
+}
+
+/**
+ * Ushtrimet sipas kërkimit, zonës (muskujt kryesorë) dhe pajisjes. Me kërkim (çdo fjalë te emri, emri i bibliotekës ose
+ * muskuli, në çdo radhë) renditja është: emri i saktë, ato të programit aktiv dhe të tuat, ato që nisin me kërkimin, ato
+ * që i kanë fjalët njëra pas tjetrës, të tjerat; me disa fjalë, në fund ato që plotësohen vetëm nga emri i zonës. Brenda secilës, radha e listës. Pa kërkim, radha e listës.
+ */
 export function filterCatalog(items: CatalogItem[], { query = '', area = null, equipment = null }: CatalogFilter): CatalogItem[] {
-  const words = normalName(query).split(' ').filter(Boolean)
+  const words = fold(query).split(' ').filter(Boolean)
+  // "db press" → ["dumbbell press"]; "ohp" jep disa variante.
+  const variants = words.reduce<string[]>((all, word) => all.flatMap((head) => (SHORTCUTS[word] ?? [word]).map((next) => (head ? `${head} ${next}` : next))), [''])
+  const terms = variants.map((variant) => variant.split(' ').filter(Boolean))
   const areaKeys = area ? new Set(keysOf([...(LIBRARY_AREAS.find((entry) => entry.id === area)?.groups ?? [])])) : null
   const kinds = equipment ? EQUIPMENT_OF[equipment] : null
-  return items.filter((item) => {
-    if (kinds && !kinds.includes(item.equipment)) return false
-    if (areaKeys && !item.primary.some((key) => areaKeys.has(key))) return false
-    const name = normalName(item.name)
-    return words.every((word) => name.includes(word))
-  })
+  const found: { item: CatalogItem; rank: number }[] = []
+  for (const item of items) {
+    if (kinds && !kinds.includes(item.equipment)) continue
+    if (areaKeys && !item.primary.some((key) => areaKeys.has(key))) continue
+    if (!words.length) {
+      found.push({ item, rank: 0 })
+      continue
+    }
+    const { names, muscles, text } = searchable(item)
+    // Në një kërkim me disa fjalë shumësi anglisht gjen edhe njëjësin ("leg raises" = "Leg Raise"), jo "press".
+    const singular = (word: string) => (words.length > 1 && word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word)
+    if (!terms.some((term) => term.every((word) => text.includes(singular(word))))) continue
+    // Me disa fjalë, ato që plotësohen vetëm nga zona ("leg" te "Legs") vijnë pas atyre me fjalët te emri ose muskuli.
+    // Te muskuli vlen fillimi i fjalës: "arm" nuk është te "forearms". Një fjalë e vetme kërkon zonën: renditja e zakonshme.
+    const direct = (word: string) => names.some((name) => name.includes(word)) || muscles.includes(` ${word}`)
+    if (words.length > 1 && !terms.some((term) => term.every((word) => direct(singular(word))))) {
+      found.push({ item, rank: item.active || item.own ? 4 : 5 })
+      continue
+    }
+    const exact = variants.some((variant) => names.includes(variant))
+    const starts = () => variants.some((variant) => names.some((name) => name.startsWith(variant)))
+    // Disa fjalë njëra pas tjetrës te emri ("Hanging Leg Raise") para atyre të shpërndara ("One-Leg Calf Raise").
+    const phrase = () => words.length > 1 && terms.some((term) => names.some((name) => name.includes(term.map(singular).join(' '))))
+    found.push({ item, rank: exact ? 0 : item.active || item.own ? 1 : starts() ? 2 : phrase() ? 2.5 : 3 })
+  }
+  return found.sort((a, b) => a.rank - b.rank).map((entry) => entry.item)
 }
 
 /** Emrat që një ushtrim i ri nuk mund t'i marrë: çdo emër i bibliotekës dhe i telefonit. */

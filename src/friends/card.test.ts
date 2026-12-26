@@ -1,4 +1,4 @@
-import { cleanName, newInviteCode, normalizeInviteCode, parseCard, rankWeek, showInviteCode, weekCount } from './card'
+import { cardTemplate, cleanName, newInviteCode, normalizeInviteCode, parseCard, rankWeek, showInviteCode, weekCount } from './card'
 
 const card = (userId: string, name: string, dates: string[], streakWeeks = 0) =>
   parseCard({ user_id: userId, name, payload: { program: 'Shortcut to Size · Java 3', streakWeeks, recordsTotal: 2, sessions: dates.map((date) => ({ date, dayName: 'Gjoks', minutes: 50, sets: 27 })), records: [] }, updated_at: '2026-12-09T10:00:00Z' })!
@@ -58,5 +58,14 @@ describe('kodi i ftesës', () => {
     expect(normalizeInviteCode('abcd efg')).toBeNull()
     expect(normalizeInviteCode('ABCD0FGH')).toBeNull()
     expect(normalizeInviteCode(12345678)).toBeNull()
+  })
+})
+
+describe('emrat e programit te karta', () => {
+  it('hapësira në fund (emër i shkruar nga miku) mbetet; pa shabllon, emrat e Shortcut to Size përkthehen si më parë', () => {
+    const parsed = parseCard({ user_id: 'u1', name: 'Arbri', payload: { programme: { name: 'Mass ', blockName: 'Deload ' }, sessions: [{ date: '2026-12-07', dayName: 'Glutes ', sets: 3 }] } })!
+    expect([parsed.programme!.name, parsed.programme!.blockName, parsed.sessions[0].dayName]).toEqual(['Mass ', 'Deload ', 'Glutes '])
+    expect(cardTemplate(parsed.sessions[0].template)).toBe('shortcut_to_size')
+    expect(cardTemplate('ppl_6')).toBe('ppl_6')
   })
 })

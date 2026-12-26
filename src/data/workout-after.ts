@@ -31,6 +31,7 @@ export interface WorkoutAfter {
   label: string
   dayNumber: number
   dayName: string
+  template: string | null
   rows: AfterRow[]
 }
 
@@ -69,7 +70,7 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
     }
     rows.push({ slot, exercise, sets, source })
   }
-  return { label: snapshot.label, dayNumber: plan.dayNumber, dayName: plan.dayName, rows }
+  return { label: snapshot.label, dayNumber: plan.dayNumber, dayName: plan.dayName, template: snapshot.template, rows }
 }
 
 /** A mund të ruhet seti: përsëritje (ose sekonda) mbi zero, dhe peshë kur ushtrimi matet me peshë. */

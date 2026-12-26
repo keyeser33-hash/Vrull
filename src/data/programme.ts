@@ -4,9 +4,11 @@ import type { DayStatus } from '@/program/overview'
 import type { HistorySet } from '@/program/loads'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
-import { upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
+import { daySessions } from './session-days'
+import { currentFoodDate } from './nutrition'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programView, type TrainingHistory, trainingHistory, trainingSnapshot } from './training'
@@ -51,6 +53,7 @@ export interface NextExercise {
 export interface ActiveProgramHome {
   programId: string
   programName: string
+  template: string | null
   source: 'shortcut_to_size' | 'custom'
   completed: boolean
   blocks: ProgrammeBlock[]
@@ -73,6 +76,7 @@ export interface ActiveProgramHome {
   review: {
     week: WeekRef
     block: ProgramWeek
+    template: string | null
     startsOn: Date | null
     /** Datat e parashikuara të ditëve të asaj jave. */
     dates: Record<string, Date | null>
@@ -83,18 +87,11 @@ export interface ActiveProgramHome {
 export const isFinished = (status: DayStatus) => status === 'done' || status === 'skipped'
 
 /**
- * Datat e parashikuara të `count` stërvitjeve që vijnë (Q3). Një ditë pushimi e bërë stërvitje me dorë ("Po" te dita
- * e humbur, V38) është data e parë.
+ * Sot u mbyll: një stërvitje e datës së sotme e bërë ose e kapërcyer (V210), dhe e radhës pritet ditën tjetër. Ajo e
+ * nisur dje dhe e mbyllur pas mesnate është e djeshme.
  */
-export function forecastDates({ count, now, trainingDays, dayTypes, trainedToday }: { count: number; now: Date; trainingDays: number[]; dayTypes: Record<string, string | undefined>; trainedToday: boolean }): Date[] {
-  const upcoming = upcomingDates({ count, trainingDays, today: now, trainedToday })
-  const movedToday = dayTypes[localDate(now)] === 'training' && !trainingDays.includes(now.getDay() || 7) && !trainedToday
-  return movedToday ? [new Date(now.getFullYear(), now.getMonth(), now.getDate()), ...upcoming].slice(0, count) : upcoming
-}
-
-/** Një stërvitje e datës së sotme e mbyllur: e radhës pritet ditën tjetër. Ajo e nisur dje dhe e mbyllur pas mesnate është e djeshme. */
 export const trainedOn = (sessions: readonly LocalRow[], today: string) =>
-  sessions.some((session) => session.status === 'completed' && String(session.date ?? '').slice(0, 10) === today)
+  sessions.some((session) => closesDay(session.status) && String(session.date ?? '').slice(0, 10) === today)
 
 export async function activeProgramHome(store: LocalStore, now: Date): Promise<ActiveProgramHome | null> {
   const view = await programView(store)
@@ -102,7 +99,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const [snapshot, [settings], sessions, program, missed] = await Promise.all([
     trainingSnapshot(store),
     store.all('user_settings'),
-    store.where('workout_sessions', 'program_id', view.programId),
+    daySessions(store),
     store.get('programs', view.programId),
     readMissedInput(store),
   ])
@@ -111,6 +108,8 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const counted = overview.weeks.filter((entry) => !isTechniqueBlock(entry.blockName))
   const today = localDate(now)
   const trainedToday = trainedOn(sessions, today)
+  // Dita e humbur ndjek ditën e ushqimit si te Sot (V46, V207); pas një stërvitjeje me datën e sotme, kalendarin.
+  const missedUntil = trainedToday ? today : await currentFoodDate(store, now)
   const trainingDays = (settings?.training_days as number[] | undefined) ?? []
 
   const blocks = [...new Map(overview.weeks.map((entry) => [entry.blockId, entry])).values()].map((first) => {
@@ -124,10 +123,11 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     }
   })
 
+  // Çdo stërvitje e hapur me radhë, si te harta: e para janë ato që mbeten këtë javë, pastaj java e peshave.
+  const keyOf = (blockId: string, week: number, dayId: string) => `${blockId}|${week}|${dayId}`
+  const open = overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
   const ahead = current.days.filter((day) => !isFinished(day.status))
-  // Ditët që mbeten dhe java pas saj, për peshat e javës.
-  const count = ahead.length + current.days.length
-  const dates = pointer.completed ? [] : forecastDates({ count, now, trainingDays, dayTypes: missed.dayTypes, trainedToday })
+  const dates = pointer.completed ? [] : upcomingDates({ count: open.length, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes })
   const days: ProgrammeDay[] = current.days.map((day) => {
     const plan = view.plan(current.blockId, current.week, day.dayId)
     const names = plan.slots.map((slot) => exercises[slot.exerciseId]?.name ?? '')
@@ -157,7 +157,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     next = {
       dayId: pointer.dayId,
       inProgress: snapshot.session !== null,
-      missedOn: snapshot.session ? null : firstMissedSinceLastSession(missed, today),
+      missedOn: snapshot.session ? null : firstMissedSinceLastSession(missed, missedUntil),
       first: lines[0] ?? null,
       exercises: lines,
     }
@@ -166,6 +166,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   return {
     programId: view.programId,
     programName: view.programName,
+    template: view.template,
     source: program?.source === 'shortcut_to_size' ? 'shortcut_to_size' : 'custom',
     completed: pointer.completed,
     blocks,
@@ -194,15 +195,13 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     const block = blocks.find((candidate) => candidate.id === weights?.week.blockId)
     if (!weights || weights.programId !== programId || !block || weights.rows.length === 0) return null
     const status = weights.rows.some((row) => row.decision?.status === 'postponed') ? 'postponed' : weekAccepted(weights.rows) ? 'accepted' : 'pending'
-    const sameWeek = weights.week.blockId === pointer.blockId && weights.week.week === pointer.week
-    const reviewDates = Object.fromEntries(
-      current.days.map((day, index) => [day.dayId, sameWeek ? (days[index].date ?? null) : (dates[ahead.length + index] ?? null)]),
-    )
+    const reviewDates = Object.fromEntries(current.days.map((day) => [day.dayId, dates[open.indexOf(keyOf(weights.week.blockId, weights.week.week, day.dayId))] ?? null]))
     return {
       week: weights.week,
       block: { blockName: block.name, blockWeeks: block.weeks, week: weights.week.week, run: pointer.run },
+      template: view!.template,
       status,
-      startsOn: reviewDates[current.days[0].dayId] ?? null,
+      startsOn: current.days.map((day) => reviewDates[day.dayId]).find(Boolean) ?? null,
       dates: reviewDates,
     }
   }
@@ -225,6 +224,8 @@ function leadExercises(list: ({ name: string; primary: string[] } | undefined)[]
 export interface WeekReview {
   week: WeekRef
   block: ProgramWeek
+  /** `programs.template` i programit aktiv. */
+  template: string | null
   /** Java para saj në program, edhe në bllokun e mëparshëm; null te java e parë. */
   previous: Omit<ProgramWeek, 'run'> | null
   /** Treguesi është te dita e parë e kësaj jave: java e kaluar sapo u mbyll. */
@@ -257,6 +258,7 @@ export async function weekReview(store: LocalStore, now: Date): Promise<WeekRevi
   return {
     week: weights.week,
     block: review.block,
+    template: view.template,
     // Java para kësaj vlen vetëm kur u bë në këtë xhiro: pas rinisjes nga Faza 1, "Java 0 u mbyll" nuk është e vërtetë (V196).
     previous: before?.days.some((day) => day.status === 'done') ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
     closed: weights.week.blockId === view.pointer.blockId && weights.week.week === view.pointer.week,

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { language } from '@/i18n'
 import { setDayAttribute } from '@/lib/day-mode'
 import { type BannerRecord, RecordBanner } from './session-banner'
+import { WeightRecordLine } from './session-weight-record'
 
 // Banderola e rekordit (SPEC §0.3c, V2-E2-21, E2-23): teksti në të dyja gjuhët, "Mbyll", 3 s në ekran,
 // zbritja 250 ms dhe, me "lëvizje të reduktuar", vetëm zbehja 120 ms pa rrëshqitje. Web Animations
@@ -56,15 +57,15 @@ describe('banderola e rekordit', () => {
     expect(status).toHaveTextContent('Rekord i ri')
   })
 
-  it('pesha më e madhe për ato përsëritje (pulpat pa e1RM), në shqip dhe në anglisht', () => {
-    const calves: BannerRecord = { id: 'set-2', exercise: 'Standing Calf Raise', record: { kind: 'weight', weightKg: 40, reps: 30 } }
-    const { unmount } = render(<RecordBanner banner={calves} onDone={vi.fn()} />)
-    expect(screen.getByRole('status')).toHaveTextContent('Rekord i riStanding Calf Raise · Pesha më e madhe për 30 përsëritje: 40 kg')
+  it('pesha më e madhe për ato përsëritje (pulpat pa e1RM) del si rresht i qetë pa kupë, në shqip dhe në anglisht (V217)', () => {
+    const calves = { weightKg: 40, reps: 30 }
+    const { container, unmount } = render(<WeightRecordLine record={calves} exercise="Standing Calf Raise" />)
+    expect(container).toHaveTextContent('Standing Calf Raise · Pesha më e madhe për 30 përsëritje: 40 kg')
+    expect(container.querySelector('svg')).toBeNull()
+    expect(container).not.toHaveTextContent('Rekord')
     unmount()
     language.set('en')
-    render(<RecordBanner banner={calves} onDone={vi.fn()} />)
-    expect(screen.getByRole('status')).toHaveTextContent('New personal bestStanding Calf Raise · Heaviest weight for 30 reps: 40 kg')
-    expect(screen.getByRole('button', { name: 'Dismiss personal best' })).toBeInTheDocument()
+    expect(render(<WeightRecordLine record={calves} />).container).toHaveTextContent('Heaviest weight for 30 reps: 40 kg')
   })
 
   it('rekordi (V141): e1RM-ja rrotullohet nga rekordi i vjetër pasi banderola zbret; teksti është i riu', () => {

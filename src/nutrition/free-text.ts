@@ -16,6 +16,10 @@ export interface KnownText {
   /** "1 fetë" · 32 g; null pa porcion. */
   portion: { label: string; grams: number } | null
   lastGrams?: number | null
+  /** Ushqimi i Listës që ky është (kopje ose plan), edhe me emër tjetër: porcionet për madhësinë merren prej tij. */
+  catalogId?: string | null
+  /** Vlen vetëm me emrin e plotë: një ushqim jashtë atyre që i shkojnë AI-së nuk zë vendin e "pulë" a "kafe" (V206). */
+  whole?: boolean
 }
 
 export interface FreeTextContext {
@@ -23,8 +27,8 @@ export interface FreeTextContext {
   known: readonly KnownText[]
   /** Ushqimet e zakonshme të Listës së Vrullit. */
   catalog: readonly CatalogFood[]
-  /** `doseGrams`: doza në gramë kur dihet ("5 g"), që "10 g kreatinë" të jetë dy doza. */
-  supplements: readonly { ref: string; name: string; doseGrams?: number | null }[]
+  /** `doseGrams`: doza në gramë kur dihet ("5 g"), që "10 g kreatinë" të jetë dy doza. `scoopsPerDose`: sa lugë matëse ka doza. */
+  supplements: readonly { ref: string; name: string; doseGrams?: number | null; scoopsPerDose?: number | null }[]
   /** "Vaktet e mia" (V178): vaktet e ruajtura me emër. */
   ownMeals?: readonly { ref: string; name: string }[]
   /** Vaktet e ditës me emrin që sheh përdoruesi. */
@@ -71,7 +75,7 @@ const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '
 /** Njësitë e peshës dhe të vëllimit, në gramë ose mililitra. */
 const MEASURES: Record<string, { factor: number; liquid: boolean }> = {
   mg: { factor: 0.001, liquid: false }, g: { factor: 1, liquid: false }, gr: { factor: 1, liquid: false }, gram: { factor: 1, liquid: false }, grame: { factor: 1, liquid: false }, grams: { factor: 1, liquid: false },
-  kg: { factor: 1000, liquid: false }, kile: { factor: 1000, liquid: false }, kilogram: { factor: 1000, liquid: false },
+  kg: { factor: 1000, liquid: false }, kile: { factor: 1000, liquid: false }, kilo: { factor: 1000, liquid: false }, kila: { factor: 1000, liquid: false }, kilogram: { factor: 1000, liquid: false }, kilograme: { factor: 1000, liquid: false },
   ml: { factor: 1, liquid: true }, mililiter: { factor: 1, liquid: true }, cl: { factor: 10, liquid: true }, dl: { factor: 100, liquid: true },
   l: { factor: 1000, liquid: true }, liter: { factor: 1000, liquid: true }, litra: { factor: 1000, liquid: true }, litri: { factor: 1000, liquid: true }, litre: { factor: 1000, liquid: true }, litres: { factor: 1000, liquid: true }, liters: { factor: 1000, liquid: true },
 }
@@ -85,13 +89,24 @@ interface Unit {
   labels: string[]
   grams: number | null
 }
+/** Luga matëse e pluhurave (V206). */
+const SCOOP: Unit = { words: ['luge matese', 'luge mates', 'scoop', 'scoops', 'mates', 'matese', 'matesa'], labels: ['scoop'], grams: null }
+/** "Lugë" e thatë: lugë gjelle te ushqimet, dhe luga matëse te pluhurat. */
+const SPOON: Unit = { words: ['luge', 'spoon', 'spoons'], labels: ['tbsp', 'tablespoon'], grams: 15 }
+const TABLESPOON: Unit = { words: ['luge gjelle', 'luge supe', 'tablespoon', 'tablespoons', 'tbsp'], labels: ['tbsp', 'tablespoon'], grams: 15 }
+const TEASPOON: Unit = { words: ['luge caji', 'luge kafeje', 'teaspoon', 'teaspoons', 'tsp'], labels: ['tsp', 'teaspoon'], grams: 5 }
 const UNITS: Unit[] = [
-  { words: ['luge caji', 'luge kafeje', 'teaspoon', 'teaspoons', 'tsp'], labels: ['tsp', 'teaspoon'], grams: 5 },
-  { words: ['luge gjelle', 'luge supe', 'luge', 'lugë', 'tablespoon', 'tablespoons', 'tbsp', 'spoon', 'spoons'], labels: ['tbsp', 'tablespoon'], grams: 15 },
+  SCOOP,
+  TEASPOON,
+  TABLESPOON,
+  SPOON,
   { words: ['gote', 'gota', 'glass', 'glasses'], labels: ['glass', 'cup'], grams: 250 },
+  // Uji dhe birra e madhe; Lista i ka kanaçet, jo shishet.
+  { words: ['shishe', 'shishja', 'bottle', 'bottles'], labels: ['bottle'], grams: 500 },
+  { words: ['pint', 'pints'], labels: ['pint'], grams: 568 },
   { words: ['filxhan', 'filxhane', 'filxhana', 'cup', 'cups', 'mug', 'mugs'], labels: ['cup'], grams: 200 },
   { words: ['fete', 'feta', 'slice', 'slices'], labels: ['slice'], grams: null },
-  { words: ['grusht', 'grushte', 'grushta', 'handful', 'handfuls'], labels: ['handful'], grams: 30 },
+  { words: ['grusht', 'grushte', 'grushta', 'dore', 'duar', 'handful', 'handfuls'], labels: ['handful'], grams: 30 },
   { words: ['pjate', 'pjata', 'plate', 'plates'], labels: ['plate'], grams: null },
   { words: ['tas', 'tase', 'bowl', 'bowls'], labels: ['bowl'], grams: null },
   { words: ['porcion', 'porcione', 'racion', 'serving', 'servings', 'portion', 'portions'], labels: ['serving', 'plate', 'bowl'], grams: null },
@@ -101,10 +116,19 @@ const UNITS: Unit[] = [
 
 const LIQUID_GLASS_ML = 250
 const FILLER = new Set(['e', 'i', 'te', 'se', 'ne', 'nga', 'rreth', 'nja', 'afro', 'pak', 'ca', 'disa', 'me', 'of', 'the', 'some', 'about', 'with', 'at', 'in', 'on', 'for'])
-const VERBS = new Set(['hengra', 'hengrem', 'ate', 'piva', 'drank', 'mora', 'pata', 'had', 'kam', 'ngrene', 'pire', 'have', 'eaten', 'une', 'we', 'pastaj', 'then', 'edhe', 'also', 'i', 'just', 'vetem'])
+/**
+ * Foljet e ngrënies dhe të pirjes: me to teksti është fjali për kutinë, jo emër për kërkimin. "Pite", "pate" dhe "pine"
+ * mbeten jashtë: janë ushqime (pite me mollë, pâté, pine nuts).
+ */
+const EATING = new Set([
+  'ha', 'hengra', 'hengre', 'hengri', 'hengrem', 'hengret', 'hengren', 'ngrene', 'pi', 'piva', 'pive', 'piu', 'pime', 'pire', 'mora', 'morem', 'moret', 'moren', 'pata', 'patem', 'patet', 'paten',
+  'ate', 'eaten', 'eating', 'drank', 'drunk', 'drinking', 'had', 'having',
+])
+/** Fjalët rreth ushqimit që nuk janë emri i tij: foljet e mësipërme, ndihmëset dhe lidhëzat. */
+const VERBS = new Set([...EATING, 'kam', 'ke', 'ka', 'kemi', 'keni', 'kane', 'kisha', 'kishe', 'kishte', 'kishim', 'kishit', 'kishin', 'po', 'have', 'has', 'une', 'we', 'pastaj', 'then', 'edhe', 'also', 'i', 'just', 'vetem'])
 /** Një mohim nuk është ushqim: "pa salcë" dhe "no rice" mbeten me fjalët e përdoruesit. */
 const WITHOUT = new Set(['pa', 'jo', 'no', 'without'])
-const SUFFIXES = new Set(['', 'a', 'e', 'i', 'u', 't', 'n', 's', 'et', 'at', 'it', 'ut', 'en', 'in', 'un', 'es', 'ave', 'eve', 've', 'ra', 'rat', 'te', 'ish', 'esh', 'je', 'eje'])
+const SUFFIXES = new Set(['', 'a', 'e', 'i', 'u', 't', 'n', 's', 'et', 'at', 'it', 'ut', 'en', 'in', 'un', 'es', 'ave', 'eve', 've', 'ra', 'rat', 'te', 'ish', 'esh', 'je', 'eje', 'oes'])
 const NEW_MEAL = /^(ne|per|at|for|in)$/
 /** Setet e stërvitjes i lexon AI-ja: "Bench 60 kg × 10", "3x8", "3 sete me 10". */
 const SETS = /\d\s*(kg|lb)?\s*[x×]\s*\d|(^|\s)\d+\s*(sete?|seri|sets?|reps?|përsëritje|perseritje)(\s|$)/i
@@ -114,6 +138,11 @@ const MINE = new Set(['im', 'ime', 'tim', 'time', 'mi', 'mia', 'my'])
 /** Fjala e tekstit është e njëjta me atë të emrit, me mbaresat e shqipes ("vezët", "bukën", "mollës"). */
 export function sameWord(said: string, name: string): boolean {
   if (said === name) return true
+  // "Sanduiç" dhe "sandviç" shkruhen të dyja.
+  if (said.startsWith('sanduic') || name.startsWith('sanduic')) {
+    const [one, other] = [said, name].map((word) => word.replace(/^sanduic/, 'sandvic'))
+    return sameWord(one, other)
+  }
   if (said.length < 3 || name.length < 3) return false
   // Shumësi anglisht me një "s" pas fjalës së plotë ("banana" / "bananas").
   if (`${said}s` === name || `${name}s` === said) return true
@@ -125,14 +154,29 @@ export function sameWord(said: string, name: string): boolean {
   return own.length >= 3 && name.startsWith(own) && SUFFIXES.has(name.slice(own.length))
 }
 
+/** Madhësia e thënë (V206): zgjedh porcionin përkatës të Listës, dhe nuk e prish njohjen e emrit. */
+export type Size = 'large' | 'medium' | 'small'
+const SIZE_WORDS: Record<string, Size> = {
+  madhe: 'large', madh: 'large', medhenj: 'large', medha: 'large', big: 'large', large: 'large',
+  vogel: 'small', vogla: 'small', small: 'small',
+  mesme: 'medium', mesatare: 'medium', mesatar: 'medium', medium: 'medium',
+}
+const sizeOf = (word: string): Size | undefined => SIZE_WORDS[normalize(word)]
+
+const WHEY_ID = 'usda-fdc-173180'
+const WHEY = ['whey', 'whey protein', 'whey proteine', 'proteine whey', 'pluhur whey', 'pluhur proteine', 'proteine pluhur', 'pluhur proteinash', 'protein powder']
+
 /**
  * Si i thonë njerëzit ushqimet e përditshme kur Lista i ka me një emër tjetër ose me disa: fjalët → ID e Listës.
  * null: fjala është tepër e përgjithshme ("peshk"), ndaj nuk zgjidhet një ushqim me hamendje. Prova kontrollon që
- * çdo ID gjendet te të zakonshmet. `exact`: një ushqim i përdoruesit vlen vetëm me po këtë emër ("gjalpë" nuk është
- * "Gjalpë kikiriku").
+ * çdo ID gjendet te të zakonshmet. `own`: kur vlen një ushqim i përdoruesit në vend të ID-së. Pa të, me më së shumti një
+ * fjalë më tepër; `exact`, vetëm me po këtë emër ("gjalpë" nuk është "Gjalpë kikiriku"); `kind`, çdo ushqim i tij i këtij
+ * lloji ("djathë" është djathi i planit, sado i gjatë ta ketë emrin).
  */
-export const EVERYDAY: [phrases: string[], id: string | null, exact?: true][] = [
-  [['pule', 'mish pule', 'gjoks pule', 'pule e pjekur', 'chicken', 'chicken breast'], 'usda-fdc-171477'],
+export const EVERYDAY: [phrases: string[], id: string | null, own?: 'exact' | 'kind'][] = [
+  [WHEY, WHEY_ID],
+  [['sufllaqe', 'suflaqe', 'sufllaqja', 'suflaqja'], 'usda-fdc-2706962'],
+  [['pule', 'mish pule', 'gjoks pule', 'pule e pjekur', 'fileto pule', 'chicken', 'chicken breast', 'chicken fillet'], 'usda-fdc-171477'],
   [['mish i bluar', 'mish i grire', 'mish vici i bluar', 'mish vici i grire', 'mish gjedhi i bluar', 'ground beef', 'minced beef', 'mince'], 'usda-fdc-171793'],
   [['ton', 'ton i konservuar', 'tuna'], 'usda-fdc-334194'],
   [['makarona', 'makaronat', 'spageti', 'pasta', 'spaghetti'], 'usda-fdc-169737'],
@@ -146,10 +190,36 @@ export const EVERYDAY: [phrases: string[], id: string | null, exact?: true][] = 
   [['feta', 'djathe feta', 'feta cheese'], 'usda-fdc-173420'],
   [['yoghurt', 'yogurt', 'natural yoghurt', 'plain yoghurt'], 'usda-fdc-2259793'],
   [['burger', 'hamburger'], 'usda-fdc-170693'],
-  [['gjalpe', 'butter'], 'usda-fdc-173430', true],
-  [['kikirike', 'peanuts'], 'usda-fdc-2515376', true],
-  [['bajame', 'almonds'], 'usda-fdc-2346393', true],
-  [['peshk', 'fish', 'mish', 'meat', 'salce', 'sauce', 'lenge', 'supe', 'soup', 'gjelle', 'stew'], null],
+  [['potato'], 'usda-fdc-170093'],
+  [['tranguj', 'trangull', 'trangulli', 'cucumber'], 'usda-fdc-2346406'],
+  [['perime', 'perimet', 'perime te ziera', 'vegetables', 'mixed vegetables'], 'usda-fdc-170472'],
+  [['salad', 'green salad', 'side salad'], 'usda-fdc-2709822'],
+  [['tuna salad'], 'usda-fdc-175160'],
+  [['fries', 'french fries', 'chips'], 'usda-fdc-2709456'],
+  [['crisps'], 'usda-fdc-169677'],
+  [['steak', 'beef steak', 'sirloin steak'], 'usda-fdc-173050'],
+  [['shrimp', 'prawns', 'karkaleca', 'karkaleca deti'], 'usda-fdc-175180'],
+  [['scrambled eggs', 'veze te trazuara'], 'usda-fdc-172187'],
+  // Djathi i zakonshëm: i bardhë në shqip, çedar në anglisht. Kaçkavalli nuk është te Lista; gauda ka vlerat më të afërta.
+  [['djathe'], 'usda-fdc-173420', 'kind'],
+  [['cheese'], 'usda-fdc-328637', 'kind'],
+  [['kackavall', 'djathe kackavall'], 'usda-fdc-171241'],
+  [['salce kosi', 'krem kosi', 'sour cream'], 'usda-fdc-2346387'],
+  [['kos frutash', 'fruit yoghurt', 'fruit yogurt'], 'usda-fdc-2705426'],
+  [['ajran', 'dhalle', 'ayran'], 'livsmedelsverket-6959'],
+  [['buke e zeze', 'buke integrale', 'brown bread'], 'usda-fdc-335240'],
+  [['gjevrek', 'bagel'], 'usda-fdc-174899'],
+  [['kornfleks', 'kornfleiks', 'korn fleiks', 'corn flakes', 'cornflakes'], 'usda-fdc-2708453'],
+  [['nutella', 'krem lajthie', 'hazelnut spread'], 'usda-fdc-168000'],
+  [['rrush i thate', 'stafidhe', 'raisins'], 'usda-fdc-168165'],
+  [['birre', 'beer'], 'usda-fdc-168746'],
+  [['kapucino', 'cappuccino'], 'usda-fdc-2710472'],
+  [['kafe latte', 'latte'], 'usda-fdc-2710386'],
+  [['pije energjike', 'energjike', 'energy drink'], 'usda-fdc-2710756'],
+  [['gjalpe', 'butter'], 'usda-fdc-173430', 'exact'],
+  [['kikirike', 'peanuts'], 'usda-fdc-2515376', 'exact'],
+  [['bajame', 'almonds'], 'usda-fdc-2346393', 'exact'],
+  [['peshk', 'fish', 'mish', 'meat', 'salce', 'sauce', 'lenge', 'supe', 'soup', 'gjelle', 'stew', 'sandvic', 'sandwich'], null],
 ]
 
 interface Candidate {
@@ -157,6 +227,8 @@ interface Candidate {
   name: string
   per100: Macros
   words: string[]
+  /** Emri si shkruhet, në çdo gjuhë që ka: për pjatat me "me" dhe "with". */
+  names: string[]
   /** Fjalët e kokës së emrit, para presjes ose kllapës: sa më pak mbeten pa u thënë, aq më i saktë. */
   head: string[]
   /** Koka e emrit në gjuhën tjetër: "chicken thighs" lexohet edhe kur app-i është në shqip. */
@@ -169,7 +241,7 @@ interface Candidate {
 }
 
 const words = (phrase: string) => normalize(phrase).split(' ').filter((word) => word && !FILLER.has(word))
-const EVERYDAY_WORDS = EVERYDAY.flatMap(([phrases, id, exact]) => phrases.map((phrase) => ({ words: words(phrase), id, exact: exact === true })))
+const EVERYDAY_WORDS = EVERYDAY.flatMap(([phrases, id, own]) => phrases.map((phrase) => ({ words: words(phrase), id, own })))
 
 /** Emri i përditshëm që ka po këto fjalë, në çfarëdo radhe; undefined kur nuk është te lista. */
 const everyday = (said: readonly string[]) => EVERYDAY_WORDS.find((entry) => entry.words.length === said.length && said.every((word) => entry.words.some((own) => sameWord(word, own))))
@@ -187,6 +259,7 @@ function candidates(context: FreeTextContext): Candidate[] {
     name: item.name,
     per100: item.per100,
     words: normalize(item.name).split(' '),
+    names: [item.name],
     head: headOf(item.name),
     rank: index - 10_000,
     known: item,
@@ -200,6 +273,7 @@ function candidates(context: FreeTextContext): Candidate[] {
       name: own,
       per100: { kcal: food.kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG },
       words: normalize(food.nameSq ? `${food.nameSq} ${food.nameEn}` : food.nameEn).split(' '),
+      names: food.nameSq ? [food.nameSq, food.nameEn] : [food.nameEn],
       head: headOf(own),
       otherHead: other ? headOf(other) : undefined,
       // I pagatuar vetëm kur thuhet: "200 g oriz" në ditar është orizi në pjatë.
@@ -215,16 +289,19 @@ function candidates(context: FreeTextContext): Candidate[] {
 /**
  * Ushqimi që i përmban të gjitha fjalët e thëna; pa një të tillë null. Radha: fjalët e thëna janë te koka e emrit
  * ("oriz" është "Oriz i bardhë, i zier", jo "Sutlliash (puding orizi)") dhe të paktën njëra duhet të jetë aty, pastaj sa
- * pak fjalë të kokës mbeten pa u thënë (në barazim ushqimi i përdoruesit është i pari), pastaj radha. `whole`: vetëm një
- * emër pa fjalë të pathëna, që "bukë me djathë" të mos bëhet "Sanduiç me vezë dhe djathë".
+ * pak fjalë të kokës mbeten pa u thënë (në barazim ushqimi i përdoruesit është i pari), pastaj radha.
  */
-function bestFood(words: readonly string[], list: readonly Candidate[], whole = false): Candidate | null {
+function bestFood(words: readonly string[], list: readonly Candidate[]): Candidate | null {
   if (words.length === 0) return null
   // Emri i përditshëm para kërkimit, por pas ushqimit të përdoruesit me po këto fjalë.
   const usual = everyday(words)
   if (usual) {
-    const spare = usual.exact ? 0 : 1
-    const own = list.find((item) => item.known && item.head.length <= words.length + spare && words.every((word) => item.head.some((other) => sameWord(word, other))))
+    const ofKind = ({ head, name }: Candidate) => sameWord(words[0], head[0] ?? '') || (!WITH.test(name) && sameWord(words[0], head.at(-1) ?? ''))
+    const fits = (item: Candidate) => {
+      if (usual.own === 'kind' && !item.known?.whole) return ofKind(item)
+      return item.head.length <= words.length + (item.known?.whole || usual.own === 'exact' ? 0 : 1)
+    }
+    const own = list.find((item) => item.known && fits(item) && words.every((word) => item.head.some((other) => sameWord(word, other))))
     return own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === usual.id) ?? null
   }
   let best: { item: Candidate; outside: number; missing: number } | null = null
@@ -234,7 +311,7 @@ function bestFood(words: readonly string[], list: readonly Candidate[], whole = 
       const outside = words.filter((word) => !head.some((own) => sameWord(word, own))).length
       if (outside === words.length) continue
       const left = head.filter((own) => !words.some((word) => sameWord(word, own))).length
-      if (whole && (left > 0 || outside > 0)) continue
+      if (item.known?.whole && left > 0) continue
       // Ushqimit të përdoruesit i falet një fjalë e pathënë kur u tha koka e tij: "bukë integrale" është "Bukë e thekur
       // integrale", por "butter" nuk është "Peanut butter".
       const missing = Math.max(0, left - (item.known && words.some((word) => sameWord(word, head[0])) ? 1 : 0))
@@ -242,6 +319,80 @@ function bestFood(words: readonly string[], list: readonly Candidate[], whole = 
     }
   }
   return best?.item ?? null
+}
+
+const WITH = /\s(me|with)\s/i
+const isBread = (word: string) => sameWord(word, 'buke') || word === 'bread'
+const JOINER = new Set(['dhe', 'and'])
+const ingredients = (name: string) => headOf(name).filter((word) => !JOINER.has(word))
+
+/**
+ * A shton emri një ushqim pas "me": një pjesë e listës ("…, qepë, djathë dhe ullinj") pa asnjë fjalë të thënë. "Mish
+ * qengji" te "bamje me mish" e saktëson mishin, dhe kllapat ("(au gratin)") e përshkruajnë pjatën.
+ */
+const addsFood = (name: string, said: readonly string[]) =>
+  name
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/\s(?:me|with)\s/i)
+    .slice(1)
+    .flatMap((part) => part.split(/,|\s(?:dhe|and)\s/i))
+    .map(headOf)
+    .some((group) => group.length > 0 && !group.some((own) => said.some((word) => sameWord(word, own))))
+
+/** Emri anglisht "Chicken soup with egg" flet për supën: fjala para "with" duhet të jetë ajo që u tha e fundit. */
+const englishHead = (segment: string, said: string) =>
+  segment
+    .split(/\swith\s/i)[0]
+    .split(/\sor\s/i)
+    .some((name) => sameWord(said, headOf(name).at(-1) ?? ''))
+
+/**
+ * Pjata me një emër të vetëm për "X me Y" (V206), para se anët të lexohen veç. Emri i saj i ka të gjitha fjalët e thëna dhe
+ * ose ka vetë "me"/"with" e nis me anën e parë ("Lakror me miell misri dhe hithra"), edhe me fjalë të pathëna, ose është
+ * një emër i përbërë me po ato fjalë dhe me kokën e duhur: shqip koka është fjala e parë ("Supë perimesh"), anglisht e
+ * fundit ("Vegetable soup"). Vetëm emri para presjes: "Bread, cornbread, made with milk" nuk është "bread with milk".
+ * Pa fjalë të pathëna vlen edhe radha tjetër ("oriz me pulë" është "Pulë me oriz"), pas asaj me radhën e thënë. Buka me
+ * diçka është dy ushqime kur emri thotë më shumë se ç'u tha ("Bukë e skuqur me vezë" nuk është "bukë me vezë").
+ * Po ashtu kur emri shton ushqime pas "me" dhe ana e parë është vetë një ushqim i thjeshtë: "tost me djathë" nuk sjell
+ * proshutë, "sandviç me proshutë" sjell djathin, sepse edhe "sandviç" i vetëm është sanduiç i mbushur.
+ * `spare`: emrit i mbeten fjalë pa u thënë.
+ */
+function plate(said: readonly string[], first: readonly string[], english: boolean, list: readonly Candidate[]): { item: Candidate; spare: boolean } | null {
+  said = said.filter((word) => !JOINER.has(word))
+  if (first.length === 0 || said.length <= first.length) return null
+  const bread = first.some(isBread)
+  const alone = bestFood(first, list)
+  const plainSide = alone !== null && !alone.names.some((name) => WITH.test(name))
+  let best: { item: Candidate; spare: boolean; reversed: boolean; missing: number } | null = null
+  for (const item of list) {
+    if (!said.every((word) => item.words.some((own) => sameWord(word, own)))) continue
+    for (const name of item.names) {
+      const segment = name.split(/[,(]/)[0]
+      const head = ingredients(segment)
+      if (!said.every((word) => head.some((own) => sameWord(word, own)))) continue
+      const left = head.filter((own) => !said.some((word) => sameWord(word, own))).length
+      if (bread && left > 0) continue
+      const joined = WITH.test(segment)
+      const starts = first.every((word, at) => head[at] !== undefined && sameWord(word, head[at]))
+      // Radha tjetër vlen kur anët ndërrojnë vend të plota: "vezë të skuqura me bukë" nuk është "Bukë e skuqur me vezë".
+      const swapped = () => {
+        const [before, after] = segment.split(/\s(?:me|with)\s/i).map(ingredients)
+        const within = (words: readonly string[], part: readonly string[] = []) => words.every((word) => part.some((own) => sameWord(word, own)))
+        return within(first, after) && within(said.filter((word) => !first.includes(word)), before)
+      }
+      const exact = left === 0 && head.length === said.length && (!joined || starts || swapped())
+      const fits = joined ? starts || exact : exact && (english ? sameWord(first[first.length - 1], head[head.length - 1]) : sameWord(first[0], head[0]))
+      if (!fits) continue
+      if (joined && !exact && /\swith\s/i.test(segment) && !englishHead(segment, first[first.length - 1])) continue
+      if (joined && plainSide && addsFood(name, said)) continue
+      const reversed = joined && !starts
+      // Ushqimit të përdoruesit i falet një fjalë e pathënë, si te `bestFood`.
+      const missing = Math.max(0, left - (item.known && !item.known.whole ? 1 : 0))
+      const better = !best || Number(reversed) - Number(best.reversed) || missing - best.missing || item.rank - best.item.rank
+      if (better === true || better < 0) best = { item, spare: left > 0, reversed, missing }
+    }
+  }
+  return best
 }
 
 interface Quantity {
@@ -291,11 +442,17 @@ function readQuantity(part: string): Quantity {
   const rest: string[] = []
   for (let index = 0; index < words.length; index++) {
     const word = words[index]
-    // "një e gjysmë" dhe "një fetë e gjysmë": gjysma shtohet te sasia.
-    if (normalize(word) === 'e' && count !== null && measure === null && normalize(words[index + 1] ?? '') === 'gjysme') {
+    // "një e gjysmë", "një fetë e gjysmë" dhe "një kile e gjysmë": gjysma shtohet te sasia.
+    if (normalize(word) === 'e' && count !== null && rest.length === 0 && normalize(words[index + 1] ?? '') === 'gjysme') {
       count += 0.5
       said.push(word, words[index + 1])
       index += 1
+      continue
+    }
+    // "një çerek kile", "a quarter": numri i parë është vetëm neni.
+    if (count === 1 && measure === null && unit === null && /^(nje|a)$/.test(normalize(said.at(-1) ?? '')) && ['cerek', 'quarter', 'gjysme', 'gjysem', 'half'].includes(normalize(word))) {
+      count = NUMBERS[normalize(word)]
+      said.push(word)
       continue
     }
     const value: number | null = count === null || (said.length > 0 && word in FRACTIONS) ? number(word) : null
@@ -318,8 +475,21 @@ function readQuantity(part: string): Quantity {
         const alone = count === null && normalize(word) === 'feta'
         if (!alone) {
           unit = found.unit
-          said.push(...words.slice(index, index + found.length))
+          const spoken = words.slice(index, index + found.length)
           index += found.length - 1
+          // "Lugë e vogël" dhe "small spoon" janë luga e çajit.
+          if (found.unit === SPOON) {
+            const before = sizeOf(rest.at(-1) ?? '') === 'small' ? [rest.pop()!] : []
+            const link = /^(e|te)$/.test(normalize(words[index + 1] ?? '')) ? 1 : 0
+            const after = sizeOf(words[index + 1 + link] ?? '') === 'small' ? words.slice(index + 1, index + 2 + link) : []
+            if (before.length || after.length) {
+              unit = TEASPOON
+              spoken.unshift(...before)
+              spoken.push(...after)
+              index += after.length
+            }
+          }
+          said.push(...spoken)
           continue
         }
       }
@@ -337,7 +507,12 @@ function unitGrams(unit: Unit, item: Candidate): { grams: number; estimated: boo
     const own = item.portions.find((portion) => new RegExp(`^1 (${label})s?\\b`, 'i').test(portion.label))
     if (own) return { grams: own.grams, estimated: false }
   }
-  if (item.known?.portion && unit.words.some((word) => normalize(item.known!.portion!.label).split(' ').some((own) => sameWord(word, own)))) return { grams: item.known.portion.grams, estimated: false }
+  if (item.known?.portion) {
+    // "lugë gjelle" krahasohet si frazë: "1 lugë çaji" nuk është lugë gjelle.
+    const label = normalize(item.known.portion.label)
+    const said = (word: string) => (word.includes(' ') ? ` ${label} `.includes(` ${word} `) : label.split(' ').some((own) => sameWord(word, own)))
+    if (unit.words.some(said)) return { grams: item.known.portion.grams, estimated: false }
+  }
   return unit.grams === null ? null : { grams: unit.grams, estimated: true }
 }
 
@@ -354,9 +529,26 @@ const MEASURE_MAX_G = 3000
 
 const round = (grams: number) => Math.max(1, Math.round(grams))
 
-function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en'): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
+const SIZE_NAMES: Record<'sq' | 'en', Record<Size, string>> = {
+  sq: { large: 'e madhe', medium: 'mesatare', small: 'e vogël' },
+  en: { large: 'large', medium: 'medium', small: 'small' },
+}
+
+/** Porcioni i Listës për këtë madhësi ("1 large (3-1/4\" dia)"); "extra small" nuk është "small". */
+const sizePortion = (size: Size, portions: readonly { label: string; grams: number }[]) =>
+  portions.find((portion) => new RegExp(`^1 (\\p{L}+, )?${size}(?![\\p{L}/-])`, 'iu').test(portion.label))
+
+const isWhey = (item: Candidate) => (item.food.kind === 'catalog' && item.food.food.id === WHEY_ID) || /whey|pluhur proteine|proteine pluhur|protein powder/.test(normalize(item.name))
+
+function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en', size?: Size, sizes: readonly { label: string; grams: number }[] = item.portions): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
   const usual = item.food.kind === 'catalog' ? commonPortion(item.food.food, language) : (item.known?.portion ?? { label: null, grams: 100 })
   const count = quantity.count ?? 1
+  // "2 mollë të mëdha": madhësia vlen për copat, jo për gramët dhe jo për enët.
+  const sized = size && !quantity.measure && (quantity.unit === null || quantity.unit.words.includes('cope')) && count < GRAMS_FROM ? sizePortion(size, sizes) : undefined
+  if (sized && count * sized.grams <= ASK_ABOVE_G) return { grams: round(count * sized.grams), portion: count === 1 ? `1 ${SIZE_NAMES[language][size!]}` : `${String(count).replace('.', language === 'sq' ? ',' : '.')} × ${SIZE_NAMES[language][size!]}`, estimated: false, options: [] }
+  // Madhësia e thënë pa porcion përkatës: sasia është vetëm një vlerësim.
+  const unsized = size !== undefined && !quantity.measure && (quantity.unit === null || quantity.unit.words.includes('cope'))
+  if ((quantity.unit === SCOOP || quantity.unit === SPOON) && isWhey(item)) return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: false, options: [] }
   // Porcioni mund të jetë disa copa ose një pjesë ("1 porcion (10 qershi)", "gjysmë avokadoje"): një numër i thënë ka të
   // bëjë me copën, dhe fjala "porcion" me të gjithë.
   const pieces = Number(/\((\d+) /.exec(usual.label ?? '')?.[1] ?? 0)
@@ -370,14 +562,14 @@ function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en'): Pic
     if (found && count * found.grams <= ASK_ABOVE_G) return { grams: round(count * found.grams), portion: quantity.phrase, estimated: found.estimated, options: [] }
     if (quantity.unit.words.includes('porcion') && usual.label) return { grams: round(count * usual.grams), portion: quantity.phrase, estimated: false, options: [] }
     // "3 copë petulla": copa është vetë porcioni i ushqimit, kur ai nuk është një pjatë e tërë.
-    if (quantity.unit.words.includes('cope') && usual.label && !whole) return { grams: round(count * one), portion: quantity.phrase, estimated: false, options: [] }
+    if (quantity.unit.words.includes('cope') && usual.label && !whole) return { grams: round(count * one), portion: quantity.phrase, estimated: unsized, options: [] }
   } else if (quantity.count === null) {
     // Pa sasi: si herën e fundit, ose porcioni i zakonshëm.
     if (item.known?.lastGrams) return { grams: round(item.known.lastGrams), portion: '', estimated: true, options: [] }
     if (usual.label) return { grams: round(usual.grams), portion: usual.label, estimated: true, options: [] }
   } else if (usual.label && (count <= 1 || item.drink || !whole) && (count <= PIECES_MAX || small) && count * one <= ASK_ABOVE_G) {
     // "2 qofte" nuk janë dy pjata: me porcion pjate vlen vetëm një.
-    return { grams: round(count * one), portion: quantity.phrase, estimated: whole, options: [] }
+    return { grams: round(count * one), portion: quantity.phrase, estimated: whole || unsized, options: [] }
   }
   // Sasia nuk kthehet në gramë: pyetet, pa hamendje.
   const choices = [...(usual.label ? [{ label: usual.label, grams: round(usual.grams) }] : []), ...[100, 150, 200].map((grams) => ({ label: '', grams }))]
@@ -561,6 +753,51 @@ function markOwnMeals(text: string, own: readonly { ref: string; name: string }[
 /** Një mohim i zakonshëm që nuk ndryshon ushqimin: kafeja dhe çaji i Listës janë pa sheqer dhe pa qumësht. */
 const PLAIN_DRINK = /\s(pa|without|no)\s(sheqer|qumesht|qumësht|sugar|milk)$/i
 
+const isBare = ({ count, measure, unit }: Quantity) => count === null && measure === null && unit === null
+
+/** I njëjti ushqim nga të dyja anët e "me" shkruhet një herë, me sasinë që u tha kur njëra anë e ka. */
+function once(rows: readonly TextFood[]): TextFood[] {
+  const key = ({ food }: TextFood) => (food.kind === 'known' ? food.ref : food.food.id)
+  return rows.filter((row, at) => !rows.some((other, index) => index !== at && key(other) === key(row) && (other.estimated === row.estimated ? index < at : row.estimated)))
+}
+
+/** Pjesa e "me" si pjatë e vetme; null kur anët lexohen veç. */
+function dishOf(part: string, list: readonly Candidate[]) {
+  const sides = part.split(/\s(?:me|with)\s/i).map((side) => side.trim()).filter(Boolean)
+  // Një anë e dytë me sasinë e vet ("byrek me dy vezë") është gjithnjë një ushqim tjetër.
+  if (sides.length < 2 || !sides.slice(1).every((side) => isBare(readQuantity(side)))) return null
+  const named = (text: string) => readQuantity(text).rest.filter((word) => !sizeOf(word))
+  return plate(named(part), named(sides[0]), /\swith\s/i.test(part), list)
+}
+
+interface Read {
+  text: string
+  meal: MealKey | null
+  day: 0 | -1
+  /** "dhe" ose "and" që e ndau nga pjesa para saj; bosh kur e ndau diçka tjetër. */
+  joiner: string
+}
+
+/** "Tost me proshutë dhe djathë" është një emër: pjesët që "dhe" i ndau bashkohen kur bashkë janë pjatë. */
+function wholeDishes(read: readonly Read[], list: readonly Candidate[]): Read[] {
+  const out: Read[] = []
+  for (let at = 0; at < read.length; at++) {
+    let row = read[at]
+    let text = row.text
+    for (let next = at + 1; next < read.length; next++) {
+      const other = read[next]
+      if (!other.joiner || other.meal !== row.meal || other.day !== row.day) break
+      text = `${text} ${other.joiner} ${other.text}`
+      if (WITH.test(text) && dishOf(text, list)) {
+        row = { ...row, text }
+        at = next
+      }
+    }
+    out.push(row)
+  }
+  return out
+}
+
 export function readFreeText(text: string, context: FreeTextContext): TextLog {
   const log: TextLog = { foods: [], water: [], supplements: [], ownMeals: [], notUnderstood: [] }
   // Një pyetje i takon AI-së ("sa proteina më kanë mbetur?").
@@ -578,7 +815,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     const found = ownNames.find((item) => item.words.length === rest.length && item.words.every((word) => rest.some((other) => sameWord(other, word))) && (mine || !item.words.every(mealWord)))
     return found?.ref ?? null
   }
-  const add = (part: string, meal: MealKey | null, day: 0 | -1): boolean => {
+  const add = (part: string, meal: MealKey | null, day: 0 | -1, dish?: { item: Candidate; spare: boolean }): boolean => {
     const said = readQuantity(part)
     const { rest } = said
     if (rest.length === 0) return false
@@ -587,42 +824,67 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
       log.ownMeals.push({ ref: saved, count: said.count ?? 1, meal, day })
       return true
     }
-    if (isWater(rest)) {
+    // Madhësia ("e madhe", "small") nuk është pjesë e emrit, veç kur një ushqim e ka vërtet te emri.
+    const plainRest = rest.filter((word) => !sizeOf(word))
+    const size = rest.map(sizeOf).find(Boolean)
+    if (plainRest.length === 0) return false
+    if (isWater(plainRest)) {
       const ml = said.measure ? (said.count ?? 1) * said.measure.factor : (said.count ?? 1) * (said.unit?.grams ?? LIQUID_GLASS_ML)
       log.water.push({ ml: Math.round(ml), day })
       return true
     }
-    const supplement = context.supplements.find((item) => rest.every((word) => normalize(item.name).split(' ').some((other) => sameWord(word, other))))
+    // "whey" (V206): pluhuri i përdoruesit kur e ka te suplementet, përndryshe ai i Listës.
+    const whey = everyday(plainRest)?.id === WHEY_ID
+    const supplement =
+      context.supplements.find((item) => plainRest.every((word) => normalize(item.name).split(' ').some((other) => sameWord(word, other)))) ??
+      (whey ? context.supplements.find((item) => /whey|protein/.test(normalize(item.name))) : undefined)
     const dose = (amount: number) => {
       log.supplements.push({ ref: supplement!.ref, amount, meal, day })
       return true
     }
-    if (supplement && !said.measure) return dose(said.count ?? 1)
-    if (WITHOUT.has(rest[0])) return false
+    const inGrams = () => dose(supplement!.doseGrams ? Math.max(0.5, Math.round((((said.count ?? 1) * said.measure!.factor) / supplement!.doseGrams) * 2) / 2) : 1)
+    const scoops = said.unit === SCOOP || said.unit === SPOON ? supplement?.scoopsPerDose : null
+    // Luga e gjellës dhe e çajit e një pluhuri të matur në gramë janë 15 dhe 5 g, jo doza (V206).
+    const spoonG = said.unit === TABLESPOON || said.unit === TEASPOON ? said.unit.grams : null
+    if (supplement && spoonG && (supplement.doseGrams ?? 0) >= 1) return dose(Math.round((((said.count ?? 1) * spoonG) / supplement.doseGrams!) * 100) / 100)
+    if (supplement && !said.measure) return dose((said.count ?? 1) / (scoops || 1))
+    if (supplement && whey && supplement.doseGrams) return inGrams()
+    if (WITHOUT.has(plainRest[0])) return false
     if (said.measure && (said.count ?? 1) * said.measure.factor > MEASURE_MAX_G) return false
-    const item = bestFood(rest, list)
+    const named = dish?.item ?? bestFood(rest, list)
+    const item = named ?? (size ? bestFood(plainRest, list) : null)
     if (item) {
-      log.foods.push({ said: own.restore(part), food: item.food, name: item.name, per100: item.per100, ...amount(said, item, context.language), meal, day })
+      // Kopja e përdoruesit e një ushqimi të Listës ka vetëm një porcion; madhësitë merren nga Lista.
+      const { known } = item
+      const listed = known
+        ? (list.find((other) => other.food.kind === 'catalog' && other.food.food.id === known.catalogId) ?? list.find((other) => other.food.kind === 'catalog' && normalize(other.name) === normalize(item.name)))
+        : undefined
+      const found = amount(said, item, context.language, named && !dish ? undefined : size, listed?.portions)
+      log.foods.push({ said: own.restore(part), food: item.food, name: item.name, per100: item.per100, ...found, estimated: found.estimated || (dish?.spare === true && found.grams !== null), meal, day })
       return true
     }
     // "5 g kreatinë": gramët kthehen në doza; pa dozën në gramë, një dozë.
-    return supplement ? dose(supplement.doseGrams ? Math.max(0.5, Math.round((((said.count ?? 1) * said.measure!.factor) / supplement.doseGrams) * 2) / 2) : 1) : false
+    return supplement ? inGrams() : false
   }
   const unread = (part: string) => log.notUnderstood.push(own.restore(part))
 
   // Vakti dhe dita: një shenjë para ushqimit vlen që aty e tutje ("në mëngjes 2 vezë, bukë"); një shenjë pas tij vlen edhe
   // për pjesët para saj në fjali, deri te shenja e mëparshme ("2 vezë dhe një fetë bukë në mëngjes").
-  const read: { text: string; meal: MealKey | null; day: 0 | -1 }[] = []
+  const read: Read[] = []
   let meal: MealKey | null = null
   let day: 0 | -1 = 0
   for (const sentence of sentencesOf(own.text)) {
     let mealFrom = read.length
     let dayFrom = read.length
     const parts = partsOf(sentence)
+    let from = 0
     parts.forEach((part, index) => {
+      const at = sentence.indexOf(part, from)
+      const joiner = index > 0 ? (/^\s+(dhe|and)\s+$/i.exec(sentence.slice(from, at))?.[1] ?? '') : ''
+      from = at + part.length
       // "Dreka e punës" është emri i një vakti të ruajtur, jo dreka.
       const clauses = ownMeal(readQuantity(part)) ? [{ text: part, meal: null, day: null, evening: false }] : clausesOf(part, context, index === parts.length - 1 && index > 0)
-      for (const clause of clauses) {
+      for (const [order, clause] of clauses.entries()) {
         if (clause.day) {
           day = clause.day.value
           if (clause.day.after) for (const earlier of read.slice(dayFrom)) earlier.day = day
@@ -633,7 +895,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
           meal = said
           if (after) for (const earlier of read.slice(mealFrom)) earlier.meal = meal
         }
-        read.push({ text: clause.text, meal, day })
+        read.push({ text: clause.text, meal, day, joiner: order === 0 ? joiner : '' })
         // Një shenjë para ushqimit i mban pjesët e veta; një shenjë pas tij i mbylli ato.
         if (said) mealFrom = after ? read.length : Number.MAX_SAFE_INTEGER
         if (clause.day) dayFrom = clause.day.after ? read.length : Number.MAX_SAFE_INTEGER
@@ -641,7 +903,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     })
   }
 
-  for (const clause of read) {
+  for (const clause of wholeDishes(read, list)) {
     const plain = clause.text.replace(/^[\s:,-]+|[\s:,-]+$/g, '')
     if (!plain) continue
     if (SETS.test(plain)) {
@@ -652,15 +914,20 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     for (const part of splitAtWith(plain).flatMap(splitAtQuantities)) {
       const said = readQuantity(part)
       if (said.rest.length === 0 && said.count === null) continue
-      // "2 feta bukë me gjalpë": pa një ushqim me pikërisht këto fjalë, secila anë e "me" lexohet vetëm.
+      // "2 feta bukë me gjalpë": pa një pjatë me këtë emër, secila anë e "me" lexohet vetëm.
       const sides = part.split(/\s(?:me|with)\s/i).map((side) => side.trim()).filter(Boolean)
-      const joined = sides.length < 2 || ownMeal(said) !== null || bestFood(said.rest, list, true) !== null
-      if (joined) {
-        if (take(part)) continue
+      const named = (text: string) => readQuantity(text).rest.filter((word) => !sizeOf(word))
+      const dish = dishOf(part, list)
+      if (sides.length < 2 || ownMeal(said) !== null || dish) {
+        if (add(part, clause.meal, clause.day, dish ?? undefined)) continue
         const drink = part.replace(PLAIN_DRINK, '')
-        if (drink !== part && bestFood(readQuantity(drink).rest, list)?.drink && take(drink)) continue
+        if (drink !== part && bestFood(named(drink), list)?.drink && take(drink)) continue
         unread(part)
-      } else for (const side of sides) if (!take(side)) unread(side)
+      } else {
+        const from = log.foods.length
+        for (const side of sides) if (!take(side)) unread(side)
+        log.foods.splice(from, Infinity, ...once(log.foods.slice(from)))
+      }
     }
   }
   return log
@@ -674,11 +941,82 @@ export function answerGrams(answer: string, options: readonly { label: string; g
   const said = readQuantity(answer)
   if (said.rest.length > 0 || said.count === null || said.count <= 0) return null
   if (said.measure) return { grams: round(said.count * said.measure.factor), portion: '' }
+  // "2 lugë" i përgjigjet edhe porcionit "1 lugë gjelle".
+  const spoon = (unit: Unit | null) => (unit === TABLESPOON ? SPOON : unit)
   const own = options.flatMap((option) => {
     const parsed = readQuantity(option.label)
-    return parsed.count && parsed.unit === said.unit && parsed.rest.length === 0 && option.label ? [option.grams / parsed.count] : []
+    return parsed.count && spoon(parsed.unit) === spoon(said.unit) && parsed.rest.length === 0 && option.label ? [option.grams / parsed.count] : []
   })
   if (own.length > 0) return { grams: round(said.count * own[0]), portion: said.phrase }
   // Një numër i thatë është gramë, jo copë: "150". Nën 10 nuk është as njëra, as tjetra.
   return said.unit === null && said.count >= 10 ? { grams: round(said.count), portion: '' } : null
 }
+
+/** Fjalët që thonë një suplement pa e pasur përdoruesi te lista. */
+const SUPPLEMENT_WORDS = ['kreatine', 'creatine', 'whey', 'vitamina', 'vitamin', 'omega', 'magnez', 'magnesium', 'zink', 'zinc']
+
+/**
+ * Fusha "Çfarë hëngre?" (V206): a i takon teksti kutisë? Po kur ka sasi ose madhësi, disa ushqime (edhe me "me"), folje
+ * ngrënieje, ujë, suplement, vakt ose ditë, set ose pyetje. Një emër i vetëm pa sasi shkon te kërkimi. `joins` false: pa
+ * rregullin e "me" (`joinedOnly`).
+ */
+export function readsInBox(text: string, supplements: readonly string[] = [], joins = true): boolean {
+  if (text.includes('?') || SETS.test(text)) return true
+  if (sentencesOf(text).flatMap(partsOf).length > 1) return true
+  // Kërkimi i do të gjitha fjalët te një emër: "kos me mjaltë" dhe "hëngra byrek" do të dilnin bosh.
+  if ((joins && WITH.test(text)) || tokens(text).some((word) => EATING.has(normalize(word)))) return true
+  const { count, measure, unit, rest } = readQuantity(text)
+  if (count !== null || measure || unit) return true
+  if (rest.length === 0) return false
+  if (rest.some(sizeOf) || isWater(rest)) return true
+  if (rest.some((word) => SUPPLEMENT_WORDS.includes(word))) return true
+  if (supplements.some((name) => rest.every((word) => normalize(name).split(' ').some((other) => sameWord(word, other))))) return true
+  const said = ` ${normalize(text)} `
+  const marks = [...MEAL_WORDS, ...DAY_WORDS].flatMap((entry) => entry.words).filter((phrase) => said.includes(` ${phrase} `))
+  // "Zemër pule" është mish, dhe "darka" vetëm është një emër.
+  return marks.some((phrase) => !phrase.startsWith('zem') && said.trim() !== phrase)
+}
+
+/** Teksti shkon te kutia vetëm për shkak të "me"/"with": kur ushqimet e tua ose Lista e kanë atë emër, shkon te kërkimi. */
+export const joinedOnly = (text: string, supplements: readonly string[] = []) => WITH.test(text) && !readsInBox(text, supplements, false)
+
+/** Enët që nuk janë emri i ushqimit: "1 shishe birrë" kërkon "birrë". */
+const CONTAINERS = new Set(['shishe', 'bustine', 'pako', 'pakete', 'qese', 'kanace', 'kanoce', 'kavanoz', 'kuti', 'pint', 'pints', 'bottle', 'bottles', 'can', 'cans', 'pack', 'packs', 'packet', 'packets', 'jar', 'jars', 'sachet', 'sachets'])
+
+/**
+ * Emrat për kërkimin e ushqimeve nga një tekst që kutia nuk e lexoi, nga më i plotit: ushqimi i parë pa sasi, njësi, enë,
+ * madhësi, vakt, ditë dhe folje; pastaj ana para "me"/"with"; pastaj fjala e parë ("supë me mish" → "supë me mish",
+ * "supë"). "Kërko te ushqimet" merr të parin që gjen diçka.
+ */
+export function foodQueries(text: string): string[] {
+  const spoken = tokens(sentencesOf(text).flatMap(partsOf)[0] ?? '')
+  const plain = spoken.map((word) => normalize(word))
+  const marked = new Set<number>()
+  for (const { words: phrases } of [...MEAL_WORDS, ...DAY_WORDS]) {
+    for (const phrase of phrases) {
+      plain.forEach((word, at) => {
+        if (!phraseAt(plain, phrase, at) || (word.startsWith('zem') && HEARTS.has(plain[at + 1] ?? ''))) return
+        const from = at > 0 && NEW_MEAL.test(plain[at - 1]) ? at - 1 : at
+        for (let index = from; index < at + phrase.split(' ').length; index++) marked.add(index)
+      })
+    }
+  }
+  const food = spoken.filter((_, index) => !marked.has(index))
+  const kept = new Set(readQuantity(food.join(' ')).rest.filter((word) => !sizeOf(word)))
+  const named = food.filter((word) => kept.has(normalize(word)) && !CONTAINERS.has(normalize(word)))
+  // "me" dhe "with" mbeten te emri i plotë, vetëm kur kanë ushqim nga të dyja anët.
+  const full = food.filter((word, at) => named.includes(word) || (/^(me|with)$/i.test(word) && food.slice(0, at).some((other) => named.includes(other)) && food.slice(at + 1).some((other) => named.includes(other))))
+  const joint = full.findIndex((word) => /^(me|with)$/i.test(word))
+  const side = joint < 0 ? full : full.slice(0, joint)
+  return [...new Set([full.join(' '), side.join(' '), side[0] ?? ''].filter(Boolean))]
+}
+
+/** Emri pa "me" dhe pa atë që vjen pas saj; pa emër, teksti siç është. */
+export function foodQuery(text: string): string {
+  const [full, side] = foodQueries(text)
+  if (full === undefined) return text.trim()
+  return WITH.test(` ${full} `) ? side : full
+}
+
+/** Setet dhe pyetjet i lexon vetëm serveri (V206): gabimi e thotë këtë, jo këshillën e sasisë. */
+export const waitsForServer = (text: string) => text.includes('?') || SETS.test(text) || /^\s*(sa|[çc]far[eë]|how|what|should)\s/i.test(text)

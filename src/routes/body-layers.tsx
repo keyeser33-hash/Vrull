@@ -12,6 +12,7 @@ import { layersView } from '@/data/body'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { useToday } from '@/lib/use-today'
 import { webglAvailable } from '@/lib/webgl'
 import { joinNames } from './body-format'
 
@@ -31,8 +32,8 @@ const deepText = ({ t }: I18n, id: string, field: 'name' | 'where' | 'cover' | '
 export function BodyLayersPage() {
   const i18n = useI18n()
   const { t } = i18n
-  const [now] = useState(() => new Date())
-  const entries = useLocalQuery(() => layersView(store, now), [])
+  const today = useToday()
+  const entries = useLocalQuery(() => layersView(store, new Date()), [today])
   const [params, setParams] = useSearchParams()
   const entry = deepEntry(params.get('muskuli') ?? '') ?? DEEP_ENTRIES[0]
   const [deep, setDeep] = useState(true)

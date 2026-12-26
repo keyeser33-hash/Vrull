@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import { allRecovery, keyLoad, loadLevel, muscleLoad } from '@/body/body-map'
 import { type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
 import { DEEP_ENTRIES, programRoles } from '@/body/layers'
@@ -100,6 +101,7 @@ export interface ShapeView {
   start: string | null
   /** Emri i bllokut të parë të programit ("Java 0"); null pa program. */
   startLabel: string | null
+  startTemplate: string | null
   /** Shkalla e modelit "Sot" për çdo zonë. */
   scales: ShapeScales
   /** Pesha e fundit e matur (kg), për modelin bazë të gjendjes bosh; null pa peshë. */
@@ -117,7 +119,7 @@ export async function shapeView(store: LocalStore): Promise<ShapeView> {
   const comparison = shapeComparison(measurements, start)
   const weights = measurements.filter((row) => row.values.weight_kg !== null && row.values.weight_kg !== undefined).sort((a, b) => a.date.localeCompare(b.date))
   const hasCircumference = measurements.some((row) => METRICS.some((metric) => metric.key !== 'weight_kg' && row.values[metric.key] !== null && row.values[metric.key] !== undefined))
-  return { comparison, start, startLabel: first?.name ?? null, scales: shapeScales(comparison), weightKg: weights.at(-1)?.values.weight_kg ?? null, hasCircumference }
+  return { comparison, start, startLabel: first?.name ?? null, startTemplate: templateOf(loaded?.row), scales: shapeScales(comparison), weightKg: weights.at(-1)?.values.weight_kg ?? null, hasCircumference }
 }
 
 /** Të gjitha matjet, një rresht për datë, me vlerat si numra (null kur mungojnë). */

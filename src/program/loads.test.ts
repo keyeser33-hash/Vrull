@@ -160,6 +160,19 @@ describe('referenca e fazës së kaluar', () => {
   })
 })
 
+describe('"herën e kaluar" pas "Fshi setin" (V222a)', () => {
+  it('seti krahasohet sipas radhës, si te Historiku, jo sipas numrit të ruajtur', () => {
+    // Seti 1 u fshi: në bazë mbeten numrat 2, 3, 4.
+    const history = [
+      set({ setNumber: 2, weightKg: 60, reps: 12 }),
+      set({ setNumber: 3, weightKg: 55, reps: 10 }),
+      set({ setNumber: 4, weightKg: 50, reps: 8 }),
+    ]
+    const at = (setNumber: number) => reference(history, { exerciseId: 'bench', blockPosition: 0, week: 0, setNumber, sessionId: 'tani' })?.weightKg
+    expect([1, 2, 3, 4].map(at)).toEqual([60, 55, 50, 50])
+  })
+})
+
 describe('pesha e drop set-it', () => {
   const at = { exerciseId: 'bench', run: 1, blockPosition: 1 }
 
@@ -177,6 +190,13 @@ describe('pesha e drop set-it', () => {
 
   it('me përqindje: pjesë e peshës së setit, poshtë sipas hapit', () => {
     expect(dropWeight([], at, 60, { percent: 72 }, 2.5)).toBe(42.5)
+  })
+
+  it('një drop set nuk është kurrë sa seti ose më i rëndë: atëherë pa sugjerim', () => {
+    const history = [set({ week: 1, setNumber: 1, weightKg: 30 })]
+    expect(dropWeight(history, at, 24, {}, 2.5)).toBeNull()
+    expect(dropWeight(history, at, 30, {}, 2.5)).toBeNull()
+    expect(dropWeight(history, at, 32, {}, 2.5)).toBe(30)
   })
 
   it('pa javën 1 në histori: pa sugjerim', () => {
@@ -618,5 +638,23 @@ describe('referenca te një xhiro e dytë (V196)', () => {
     expect(reference([...first, other], { ...at, run: 1 })).toMatchObject({ kind: 'previous_block', blockName: 'Java 0', weightKg: 45 })
     // Një program tjetër para xhiros së kaluar nuk e prek.
     expect(reference([...first, { ...other, loggedAt: daysAgo(200) }], at)).toMatchObject({ kind: 'previous_block', blockName: 'Faza 3' })
+  })
+})
+
+describe('"Herën e kaluar": i njëjti ushtrim në dy vende të ditës', () => {
+  const at = { exerciseId: 'bench', blockPosition: 1, week: 2, sessionId: 'now' }
+  const place = (slotId: string, weightKg: number, reps: number, from: number, sessionId = 'last') =>
+    [1, 2, 3].map((setNumber) => set({ sessionId, slotId, setNumber, weightKg, reps, loggedAt: daysAgo(7 - (from + setNumber) / 1000) }))
+  const history = [...place('heavy', 100, 5, 0), ...place('light', 70, 10, 10)]
+  const loads = (slotId: string | undefined, numbers = [1, 2, 3]) => numbers.map((setNumber) => reference(history, { ...at, setNumber, slotId })?.weightKg)
+
+  it('secili vend merr setet e veta, edhe seti i shtuar', () => {
+    expect(loads('heavy')).toEqual([100, 100, 100])
+    expect(loads('light', [1, 2, 3, 4])).toEqual([70, 70, 70, 70])
+  })
+
+  it('vendi pa histori (program tjetër, "Vetëm sot") merr setet e një vendi të vetëm, të parit', () => {
+    expect(loads('other')).toEqual([100, 100, 100])
+    expect(loads(undefined)).toEqual([100, 100, 100])
   })
 })

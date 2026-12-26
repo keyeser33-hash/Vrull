@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import {
   type AchievementKey,
@@ -21,6 +22,7 @@ import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { trainingHistory } from './training'
 import { waterDay } from './water'
+import { firstFoodDay } from './weekly-goals'
 
 // Arritjet në bazë (V43, SPEC §0.3c, V2-E2-21). Rregullat jetojnë te `progress/achievements.ts`; ky modul
 // lexon historinë, ruan një herë çdo arritje të plotësuar (tabela `achievements`, sinkronizohet) dhe jep
@@ -57,6 +59,8 @@ export interface AchievementsView {
   achievements: Achievement[]
   /** Emri i programit aktiv ("13 javët e Shortcut to Size"); null pa program. */
   programmeName: string | null
+  /** `programs.template` i programit aktiv. */
+  programmeTemplate: string | null
 }
 
 /** Id e rreshtit nga çelësi natyror (përdoruesi, arritja): një rresht për arritje, në çdo telefon. */
@@ -136,6 +140,7 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
       : [],
   ])
   const sessions = sessionRows.map(toSession)
+  const firstDay = await firstFoodDay(store)
   // Rekordet si te Historiku: një për ushtrim në çdo seancë, secili kundrejt seteve para tij.
   const atTheTime = recordsAtTheTime(history.sets)
   const records = sessions
@@ -158,11 +163,13 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
     activeProgrammeId: activeId,
     food,
     water,
+    firstFoodDay: firstDay,
     quizWeeks: quiz.weeks,
     quizOpenMonday: quiz.openMonday,
   })
-  const programmeName = activeId ? (programs.find((program) => program.id === activeId)?.name as string | undefined) ?? null : null
-  return { today, states, programmeName }
+  const active = activeId ? programs.find((program) => program.id === activeId) : undefined
+  const programmeName = (active?.name as string | undefined) ?? null
+  return { today, states, programmeName, programmeTemplate: templateOf(active) }
 }
 
 /**
@@ -231,13 +238,14 @@ export async function awardAchievements(store: LocalStore): Promise<AchievementK
 
 /** Progresi › Arritjet: "N nga 10", pllakat me radhë dhe progresi i të pafituarave. */
 export async function achievementsView(store: LocalStore): Promise<AchievementsView> {
-  const { today, achievements, programmeName } = await evaluate(store)
+  const { today, achievements, programmeName, programmeTemplate } = await evaluate(store)
   return {
     today,
     earned: achievements.filter((entry) => entry.earnedOn !== null).length,
     total: achievements.length,
     achievements: orderAchievements(achievements),
     programmeName,
+    programmeTemplate,
   }
 }
 

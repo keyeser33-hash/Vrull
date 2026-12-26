@@ -23,6 +23,8 @@ export interface RecommendInput extends TrainingProfile {
   sex: Sex | null
   /** Ditët e stërvitjes në javë (hapi 2). */
   days: number
+  /** Niveli i programit më të lartë që përdoruesi ka mbaruar: nën të nuk propozohet asgjë (V185, V215). */
+  floor?: Level
 }
 
 export interface Recommendation {
@@ -68,12 +70,18 @@ export function recommend(input: RecommendInput): Recommendation {
   return { id, alternatives: [first.id, second.id] }
 }
 
+/** Programi i vetëm për në shtëpi është nën nivelin e përdoruesit: faqja e thotë dhe nuk ofron programe palestre (V224c). */
+export function onlyHomeBelow(level: Level): boolean {
+  const home = PROGRAM_TEMPLATES.filter((template) => template.place === 'home')
+  return home.length === 1 && LEVELS.indexOf(home[0].level) < LEVELS.indexOf(level)
+}
+
 /**
  * Deri në dy programe pas atij që mbaroi (V185): kurrë vetë ai dhe kurrë nën nivelin e tij. Kush u regjistrua si
  * fillestar dhe mbaroi një program mesatar vlen si mesatar. Një program me theks poshtë propozohet vetëm për gratë.
  */
 export function nextAfter(input: RecommendInput, finished: TemplateId | null): TemplateId[] {
-  const done = finished ? LEVELS.indexOf(templateById(finished).level) : 0
+  const done = Math.max(finished ? LEVELS.indexOf(templateById(finished).level) : 0, input.floor ? LEVELS.indexOf(input.floor) : 0)
   const raised = { ...input, level: LEVELS[Math.max(LEVELS.indexOf(input.level), done)] }
   const first = pick(raised)
   return [first, ...byDistance(raised, first).map((entry) => entry.id)]
@@ -95,14 +103,48 @@ const PATTERNS: Record<number, number[]> = {
   7: [1, 2, 3, 4, 5, 6, 7],
 }
 
+/** Hapësirat mes ditëve në javë, që nga njëra te tjetra, edhe nga e fundit te e para e javës tjetër. */
+const gaps = (days: readonly number[]) => days.map((day, index) => (index + 1 < days.length ? days[index + 1] : days[0] + 7) - day)
+
+/** Nënbashkësitë me `count` ditë, të renditura nga ditët më të hershme. */
+const subsets = (days: readonly number[], count: number): number[][] =>
+  count === 0 ? [[]] : days.flatMap((day, index) => subsets(days.slice(index + 1), count - 1).map((rest) => [day, ...rest]))
+
 /**
- * Ditët e stërvitjes për një program me `count` ditë (V102, V103): të zgjedhurat kur numri përputhet;
- * kur janë më shumë, ato më të shpërndara; kur janë më pak, shtohen ditët e modelit.
+ * Nga ditët e zgjedhura, ato me hapësirën më të vogël sa më të madhe; pastaj hapësirat më të njëtrajtshme (shuma e
+ * katrorëve më e vogël, sepse shuma e vetë hapësirave është gjithnjë 7); pastaj ditët më të hershme (V224a).
  */
-export function fitDays(chosen: readonly number[], count: number): number[] {
+const spread = (days: readonly number[], count: number): number[] => best(subsets(days, count))
+
+/** E para nga zgjedhjet me hapësirën më të madhe, pastaj me hapësirat më të njëtrajtshme. */
+function best(sets: number[][]): number[] {
+  const scored = sets.map((set) => ({ set, min: Math.min(...gaps(set)), uneven: gaps(set).reduce((sum, gap) => sum + gap * gap, 0) }))
+  return scored.sort((a, b) => b.min - a.min || a.uneven - b.uneven)[0].set
+}
+
+/** Full body me dy ditë rresht kur modeli s'ka: merren ditët e modelit. */
+function rested(days: number[], count: number, sameMuscles: boolean): number[] {
+  const apart = (set: readonly number[]) => Math.min(...gaps(set)) > 1
+  const pattern = PATTERNS[count]
+  return sameMuscles && !apart(days) && pattern && apart(pattern) ? [...pattern] : days
+}
+
+/**
+ * Ditët e stërvitjes për një program me `count` ditë (V102, V103, V224a): të zgjedhurat kur numri përputhet;
+ * kur janë më shumë, ato më të shpërndara; kur janë më pak, shtohen ditët e modelit. `sameMuscles` (full body):
+ * kur janë më pak, shtohen ato që lënë hapësirën më të madhe; kur çdo zgjedhje lë dy ditë rresht dhe modeli jo,
+ * merren ditët e modelit.
+ */
+export function fitDays(chosen: readonly number[], count: number, sameMuscles = false): number[] {
   const sorted = [...new Set(chosen)].sort((a, b) => a - b)
   if (sorted.length === count) return sorted
-  if (sorted.length > count) return Array.from({ length: count }, (_, index) => sorted[Math.floor((index * sorted.length) / count)])
+  if (sorted.length > count) return rested(spread(sorted, count), count, sameMuscles)
+  if (sameMuscles) {
+    // Çdo mënyrë për t'i plotësuar të zgjedhurat; nga njësoj të mirat, ajo me ditët e shtuara më të hershme.
+    const free = PATTERNS[7].filter((day) => !sorted.includes(day))
+    const filled = subsets(free, count - sorted.length).map((added) => [...sorted, ...added].sort((a, b) => a - b))
+    return rested(best(filled), count, true)
+  }
   const result = new Set(sorted)
   for (const day of [...(PATTERNS[count] ?? []), 1, 2, 3, 4, 5, 6, 7]) {
     if (result.size >= count) break

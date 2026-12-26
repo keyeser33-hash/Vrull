@@ -4,6 +4,7 @@ import type { Format, T } from '@/i18n'
 import type { Language } from '@/i18n/language'
 import { muscleName } from '@/i18n/domain'
 import type { RepRange, TargetSummary } from '@/progress/history'
+import { repRangeText } from '@/program/rep-range'
 
 // Tekstet e historikut (V2-E1-15) sipas gjuhës. Emrat e programit dhe të muskujve: `@/i18n/domain`.
 
@@ -93,7 +94,7 @@ export function setsSummary(fmt: Format, sets: PastSet[]): { weight: string | nu
   return { weight: same && weights[0] > 0 ? formatWeight(fmt, weights[0], weightUnit.get()) : null, reps: sets.map(one).join(', ') }
 }
 
-const rangeText = (fmt: Format, range: RepRange) => (range.max === null ? `${fmt.number(range.min)}+` : `${fmt.number(range.min)}–${fmt.number(range.max)}`)
+const rangeText = (fmt: Format, range: RepRange) => repRangeText(range, fmt.number)
 
 /** "12–15 · pulpat 25–30 · + rest-pause". */
 export function summaryText(t: T, fmt: Format, lang: Language, summary: TargetSummary | null): string {

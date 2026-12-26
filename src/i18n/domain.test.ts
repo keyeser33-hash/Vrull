@@ -6,6 +6,8 @@ import {
   portionText,
   programBlockName,
   programDayName,
+  programDayNameInSentence,
+  programName,
   programWeekLabel,
   supplementDose,
   supplementEvidence,
@@ -96,19 +98,68 @@ describe('emrat e domenit', () => {
   })
 
   it('ditët e Shortcut to Size përkthehen; emri i përdoruesit jo', () => {
-    expect(programDayName(sq, 'Gjoks, triceps, pulpa')).toBe('Gjoks, triceps, pulpa')
-    expect(programDayName(en, 'Gjoks, triceps, pulpa')).toBe('Chest, triceps, calves')
-    expect(programDayName(en, 'Këmbë, bark')).toBe('Legs, abs')
-    expect(programDayName(en, 'Dita ime')).toBe('Dita ime')
-    expect(programDayName(en, null)).toBe('')
+    expect(programDayName(sq, 'Gjoks, triceps, pulpa', 'shortcut_to_size')).toBe('Gjoks, triceps, pulpa')
+    expect(programDayName(en, 'Gjoks, triceps, pulpa', 'shortcut_to_size')).toBe('Chest, triceps, calves')
+    expect(programDayName(en, 'Këmbë, bark', 'shortcut_to_size')).toBe('Legs, abs')
+    expect(programDayName(en, 'Dita ime', 'shortcut_to_size')).toBe('Dita ime')
+    expect(programDayName(en, null, null)).toBe('')
   })
 
   it('blloqet, javët dhe xhirot', () => {
-    expect(programBlockName(en, 'Java 0')).toBe('Week 0')
-    expect(programBlockName(en, 'Faza 2')).toBe('Phase 2')
-    expect(programBlockName(en, 'Blloku im')).toBe('Blloku im')
-    expect(programBlockName(sq, null)).toBe('Pa program')
-    expect(programWeekLabel(sq, { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1 })).toBe('Faza 1 · Java 2')
-    expect(programWeekLabel(en, { blockName: 'Java 0', blockWeeks: 1, week: 1, run: 2 })).toBe('Week 0 · Round 2')
+    expect(programBlockName(en, 'Java 0', 'shortcut_to_size')).toBe('Week 0')
+    expect(programBlockName(en, 'Faza 2', 'shortcut_to_size')).toBe('Phase 2')
+    expect(programBlockName(en, 'Blloku im', 'shortcut_to_size')).toBe('Blloku im')
+    expect(programBlockName(sq, null, null)).toBe('Pa program')
+    expect(programWeekLabel(sq, { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1 }, 'shortcut_to_size')).toBe('Faza 1 · Java 2')
+    expect(programWeekLabel(en, { blockName: 'Java 0', blockWeeks: 1, week: 1, run: 2 }, 'shortcut_to_size')).toBe('Week 0 · Round 2')
+  })
+})
+
+describe('emrat e shablloneve (V224f)', () => {
+  it('emri i programit, i ditës dhe i fazës del në gjuhën e app-it, në të dy drejtimet', () => {
+    expect(programName(en, 'Bazat në shtëpi', 'home_basics_3')).toBe('Home basics')
+    expect(programName(sq, 'Home basics', 'home_basics_3')).toBe('Bazat në shtëpi')
+    expect(programName(en, 'Shortcut to Size', 'shortcut_to_size')).toBe('Shortcut to Size')
+    expect(programDayName(en, 'Dita A', 'full_body_3')).toBe('Day A')
+    expect(programDayName(sq, 'Lower B', 'upper_lower_4')).toBe('Poshtë B')
+    expect(programBlockName(en, 'Forca', 'full_body_3')).toBe('Strength')
+    expect(programBlockName(sq, 'Foundations', 'full_body_3')).toBe('Bazat')
+    expect(programWeekLabel(en, { blockName: 'Bazat', blockWeeks: 4, week: 2, run: 1 }, 'upper_lower_4')).toBe('Foundations · Week 2')
+  })
+
+  it('një emër i ndryshuar mbetet siç është', () => {
+    expect(programName(en, 'Bazat në shtëpi (kopje)', 'full_body_3')).toBe('Bazat në shtëpi (kopje)')
+    expect(programDayName(en, 'Dita A e rëndë', 'full_body_3')).toBe('Dita A e rëndë')
+    expect(programBlockName(en, 'Forca ime', 'full_body_3')).toBe('Forca ime')
+  })
+
+  it('pa shabllon (i ndërtuar vetë ose nga PDF-ja) emrat mbeten siç u shkruan, në të dyja gjuhët', () => {
+    for (const t of [sq, en]) {
+      for (const name of ['Push', 'Glutes', 'Deload', 'Mass']) {
+        expect(programDayName(t, name, null)).toBe(name)
+        expect(programBlockName(t, name, null)).toBe(name)
+        expect(programName(t, name, null)).toBe(name)
+      }
+      expect(programWeekLabel(t, { blockName: 'Deload', blockWeeks: 1, week: 1, run: 1 }, null)).toBe('Deload')
+    }
+    expect(programDayName(sq, 'Glutes', 'glutes_legs_5')).toBe('Vithet')
+  })
+
+  it('vetëm emrat e vetë atij shablloni; emrat e Shortcut to Size vetëm te ai', () => {
+    for (const name of ['Glutes', 'Quads', 'Mass', 'Upper A', 'Vithet']) expect(programDayName(sq, name, 'full_body_3')).toBe(name)
+    for (const name of ['Deload', 'Peak', 'Faza 1']) expect(programBlockName(en, name, 'full_body_3')).toBe(name)
+    for (const template of [null, 'full_body_3']) {
+      expect(programDayName(en, 'Këmbë, bark', template)).toBe('Këmbë, bark')
+      expect(programBlockName(en, 'Faza 1', template)).toBe('Faza 1')
+    }
+    expect(programDayName(sq, 'Glutes ', 'glutes_legs_5')).toBe('Glutes')
+  })
+
+  it('brenda fjalisë ulen vetëm emrat e Shortcut to Size; emri i shkruar mbetet', () => {
+    expect(programDayNameInSentence(sq, 'Gjoks, triceps, pulpa', 'shortcut_to_size', 'sq')).toBe('gjoks, triceps, pulpa')
+    expect(programDayNameInSentence(en, 'Gjoks, triceps, pulpa', 'shortcut_to_size', 'en')).toBe('chest, triceps, calves')
+    expect(programDayNameInSentence(sq, 'Kofshët e Andit', 'shortcut_to_size', 'sq')).toBe('Kofshët e Andit')
+    expect(programDayNameInSentence(en, 'Dita B', 'full_body_3', 'en')).toBe('Day B')
+    expect(programDayNameInSentence(sq, null, null, 'sq')).toBe('')
   })
 })

@@ -55,7 +55,7 @@ describe('karta ime', () => {
   it('pa stërvitje: programi dhe java, asgjë tjetër; pesha dhe ushqimi nuk hyjnë', async () => {
     const { store } = await setup()
     const payload = await myCardPayload(store)
-    expect(payload).toEqual({ program: 'Shortcut to Size · Java 0', streakWeeks: 0, recordsTotal: 0, sessions: [], records: [], week: { monday: '2026-12-07', foodDays: 0, proteinDays: 0, waterDays: 0, records: 0 } })
+    expect(payload).toEqual({ program: 'Shortcut to Size · Java 0', programme: { name: 'Shortcut to Size', template: 'shortcut_to_size', blockName: 'Java 0', blockWeeks: 1, week: 1, run: 1 }, streakWeeks: 0, recordsTotal: 0, sessions: [], records: [], week: { monday: '2026-12-07', foodDays: 0, proteinDays: 0, waterDays: 0, records: 0 } })
     expect(JSON.stringify(payload)).not.toMatch(/weight_kg|kcal|proteinG|carbs|grams/i)
   })
 

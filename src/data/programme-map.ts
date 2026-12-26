@@ -1,4 +1,6 @@
+import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
+import { upcomingDates } from '@/program/week-plan'
 import { groupsOf } from '@/program/exercise-catalog'
 import { restartBlock } from '@/program/engine'
 import type { DayStatus } from '@/program/overview'
@@ -7,11 +9,13 @@ import { nextAfter } from '@/program/recommend'
 import { isTemplateId, type TemplateId } from '@/program/templates'
 import type { SessionPlan } from '@/program/types'
 import { targetSummary, type TargetSummary } from '@/progress/history'
-import { type MetricKey, movingAverage, type Point } from '@/progress/metrics'
+import { dayWeight } from '@/nutrition/targets'
+import { type MetricKey, type Point } from '@/progress/metrics'
 import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSession } from '@/progress/stage-review'
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
-import { forecastDates, isFinished, trainedOn } from './programme'
+import { daySessions } from './session-days'
+import { isFinished, trainedOn } from './programme'
 import { adaptedSessions } from './session-adapt'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -55,6 +59,7 @@ export interface MapPhase {
 export interface ProgrammeMap {
   programId: string
   programName: string
+  template: string | null
   completed: boolean
   run: number
   /** Java e treguesit dhe javët gjithsej, pa javën e teknikës (V97b); 0 gjatë saj. */
@@ -72,6 +77,7 @@ export interface ProgrammeMap {
 export interface PastRun {
   programId: string
   programName: string
+  template: string | null
   run: number
   /** Data e stërvitjes së parë dhe e së fundit. */
   from: string
@@ -94,6 +100,7 @@ function weekTarget(plans: SessionPlan[], view: ProgramView): TargetSummary {
 async function finishedRuns(store: LocalStore): Promise<PastRun[]> {
   const [sessions, programs, states] = await Promise.all([store.all('workout_sessions'), store.all('programs'), store.all('program_state')])
   const names = new Map(programs.map((row) => [row.id, String(row.name)]))
+  const templates = new Map(programs.map((row) => [row.id, templateOf(row)]))
   const pointers = new Map(states.map((row) => [String(row.program_id), { run: Number(row.run ?? 1), completed: Boolean(row.completed_at) }]))
   const runs = new Map<string, PastRun>()
   for (const session of sessions) {
@@ -102,7 +109,7 @@ async function finishedRuns(store: LocalStore): Promise<PastRun[]> {
     const [programName, pointer, run, date] = [names.get(programId), pointers.get(programId), Number(session.run ?? 1), dateOf(session)]
     if (!programName || !pointer || !(run < pointer.run || (run === pointer.run && pointer.completed))) continue
     const known = runs.get(`${programId}|${run}`)
-    runs.set(`${programId}|${run}`, { programId, programName, run, from: known && known.from < date ? known.from : date, to: known && known.to > date ? known.to : date })
+    runs.set(`${programId}|${run}`, { programId, programName, template: templates.get(programId) ?? null, run, from: known && known.from < date ? known.from : date, to: known && known.to > date ? known.to : date })
   }
   return [...runs.values()].sort((a, b) => b.to.localeCompare(a.to) || b.run - a.run)
 }
@@ -112,22 +119,23 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
   const view = await programView(store)
   if (!view) return null
   const { overview, pointer } = view
-  const [sessions, [settings], missed, finished] = await Promise.all([
+  const [sessions, [settings], missed, finished, dayRows] = await Promise.all([
     store.where('workout_sessions', 'program_id', view.programId),
     store.all('user_settings'),
     readMissedInput(store),
     finishedRuns(store),
+    daySessions(store),
   ])
   const mine = sessions.filter((session) => Number(session.run ?? 1) === pointer.run)
   const doneOn = new Map(mine.filter((session) => session.status === 'completed').map((session) => [keyOf(String(session.block_id), Number(session.week), String(session.day_id)), dateOf(session)]))
   const ahead = pointer.completed ? [] : overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
   const today = localDate(now)
-  const forecast = forecastDates({
+  const forecast = upcomingDates({
     count: ahead.length,
-    now,
+    today: now,
     trainingDays: (settings?.training_days as number[] | undefined) ?? [],
     dayTypes: missed.dayTypes,
-    trainedToday: trainedOn(sessions, today),
+    trainedToday: trainedOn(dayRows, today),
   }).map(localDate)
   const expected = new Map(ahead.map((key, index) => [key, forecast[index] ?? null]))
 
@@ -166,6 +174,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
   return {
     programId: view.programId,
     programName: view.programName,
+    template: view.template,
     completed: pointer.completed,
     run: pointer.run,
     weekNumber: counted.indexOf(overview.weeks[overview.currentWeek]) + 1,
@@ -192,9 +201,22 @@ export interface BodyLine {
   to: number
   /** 2 kur vlera është mesatarja e të dyja anëve; një anë e matur vetëm një herë nuk krahasohet. */
   sides: number
+  /** Vetëm pesha: të dy skajet janë mesatare 7-ditore me të paktën 3 matje (V221c); përndryshe janë matjet vetë. */
+  averaged?: boolean
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10
+
+/** Pesha e dy skajeve: mesatarja e Progresit kur të dy e kanë (V221c), përndryshe matjet vetë. */
+function weightEnds(points: Point[], first: string, last: string) {
+  const found = bodyChange(points, first, last)
+  if (!found) return null
+  const rows = points.map((point) => ({ date: point.date, weightKg: point.value }))
+  const from = dayWeight(rows, found.from.date)!
+  const to = dayWeight(rows, found.to.date)!
+  const averaged = from.averaged && to.averaged
+  return averaged ? { from: { ...found.from, value: from.kg }, to: { ...found.to, value: to.kg }, averaged } : { ...found, averaged }
+}
 
 async function bodyLines(store: LocalStore, first: string, last: string): Promise<BodyLine[]> {
   const rows = await store.all('body_measurements')
@@ -204,17 +226,19 @@ async function bodyLines(store: LocalStore, first: string, last: string): Promis
         .flatMap((row) => (row[metric] === null || row[metric] === undefined ? [] : [{ date: dateOf(row), value: Number(row[metric]) }]))
         .sort((a, b) => a.date.localeCompare(b.date))
       // Pesha lëkundet nga dita në ditë: krahasohet mesatarja 7-ditore, si te Progresi.
-      return bodyChange(key === 'weight' ? movingAverage(points as Point[]) : points, first, last) ?? []
+      return (key === 'weight' ? weightEnds(points as Point[], first, last) : bodyChange(points, first, last)) ?? []
     })
     if (changes.length === 0) return []
     const mean = (values: number[]) => round1(values.reduce((sum, value) => sum + value, 0) / values.length)
-    return [{ key, from: mean(changes.map((change) => change.from.value)), to: mean(changes.map((change) => change.to.value)), sides: changes.length }]
+    const averaged = changes.some((change) => 'averaged' in change && change.averaged)
+    return [{ key, from: mean(changes.map((change) => change.from.value)), to: mean(changes.map((change) => change.to.value)), sides: changes.length, ...(averaged ? { averaged } : {}) }]
   })
 }
 
 export interface PhaseReview extends StageReview {
   blockId: string
   name: string
+  template: string | null
   weeks: number
   body: BodyLine[]
   /** Faza tjetër: intervalet e çdo jave dhe ushtrimet që kjo fazë nuk i ka; null te e fundit. */
@@ -273,6 +297,7 @@ export async function phaseReview(store: LocalStore, blockId: string): Promise<P
     ...stage,
     blockId,
     name: weeks[0].blockName,
+    template: view.template,
     weeks: weeks.length,
     finished,
     weightsReady: finished && nextWeeks.length > 0 && nextWeeks[0].days[0]?.status === 'next',
@@ -293,6 +318,7 @@ export interface ClosedStage {
   kind: 'phase' | 'programme'
   blockId: string
   name: string
+  template: string | null
 }
 
 /** Faza (ose programi) që mbylli kjo seancë, për ekranin e mbylljes; null kur seanca nuk është e fundit e saj. */
@@ -308,7 +334,7 @@ export async function closedStage(store: LocalStore, sessionId: string): Promise
   // E fundit sipas programit, jo sipas orës: "E bëra" i shënon stërvitjet e një dite të shkuar me të njëjtën orë.
   const closing = weeks[weeks.length - 1]
   if (Number(session.week) !== closing.week || String(session.day_id) !== closing.days.at(-1)?.dayId) return null
-  return programme ? { kind: 'programme', blockId, name: view.programName } : { kind: 'phase', blockId, name: weeks[0].blockName }
+  return programme ? { kind: 'programme', blockId, name: view.programName, template: view.template } : { kind: 'phase', blockId, name: weeks[0].blockName, template: view.template }
 }
 
 /** Blloku hyrës njëjavor që "Rinis programin" e kapërcen (V167b); null kur programi nuk ka një të tillë. */
@@ -320,6 +346,7 @@ function introBlock(view: ProgramView): string | null {
 export interface ProgrammeResult extends StageReview {
   programId: string
   programName: string
+  template: string | null
   run: number
   /** Xhiroja mbaroi (treguesi pas stërvitjes së fundit), ose u ndërpre nga një xhiro e re. */
   completed: boolean
@@ -343,6 +370,7 @@ export async function programmeResult(store: LocalStore, asked: { programId?: st
     ...stage,
     programId: view.programId,
     programName: view.programName,
+    template: view.template,
     run,
     completed: run < view.pointer.run || view.pointer.completed,
     weeks: view.overview.weeks.filter((week) => !isTechniqueBlock(week.blockName)).length,

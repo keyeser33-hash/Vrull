@@ -1,5 +1,5 @@
 import type { HistorySet } from '@/program/loads'
-import { isRecord, recordHint, sessionBests, sessionSetRecords, setRecord } from './records'
+import { isRecord, recordHint, sessionBests, sessionSetRecords, sessionWeightRecords, setRecord } from './records'
 
 // Rekordi te seanca (SPEC §0.3a, §6; V2-E1-07): pragu me peshën e zgjedhur, edhe kur çdo set i
 // intervalit jep rekord, rekordi i setit në moment dhe rekordet e seancës (si te historiku, E1-15).
@@ -112,6 +112,13 @@ describe('rekordet e seancës', () => {
     expect(setRecord(today({ weightKg: 60, reps: 10 }), java1)).toBeNull()
   })
 
+  it('ushtrimi pa rekord të kaluar nuk zë vendin e parë: shtesa e tij s\'ka me çfarë të krahasohet', () => {
+    const incline = [today({ exerciseId: 'incline', weightKg: 20, reps: 15 }), today({ exerciseId: 'incline', setNumber: 2, weightKg: 25, reps: 13 })]
+    const records = sessionBests([...java1, ...incline, today({ reps: 12 })], 'java-2')
+    expect(records.map((record) => record.exerciseId)).toEqual(['bench', 'incline'])
+    expect(records[1].previousBestKg).toBe(0)
+  })
+
   it('disa rekorde: më i madhi i pari', () => {
     const fly = [set({ exerciseId: 'fly', weightKg: 10, reps: 11 }), today({ exerciseId: 'fly', weightKg: 14, reps: 11 })]
     const records = sessionBests([...java1, ...fly, today({ reps: 12 })], 'java-2')
@@ -135,14 +142,23 @@ describe('rekordi i çdo seti të seancës në kohën e vet (çipat, pushimi dhe
     expect(second?.kind === 'e1rm' && second.previousBestKg).toBeCloseTo(87.5, 5)
   })
 
-  it('pulpat me 30 përsëritje (pa e1RM): pesha më e madhe për ato përsëritje, si seti i sapo ruajtur', () => {
+  it('pulpat me 30 përsëritje (pa e1RM): pa kupë; pesha më e madhe për ato përsëritje del veç (V217)', () => {
     const calves = [set({ exerciseId: 'calf', weightKg: 35, reps: 30 })]
     const heavier = today(1, { exerciseId: 'calf', weightKg: 40, reps: 30 })
     const same = today(2, { exerciseId: 'calf', weightKg: 40, reps: 28 })
-    const records = sessionSetRecords([...calves, heavier, same], 'java-2')
-    expect(records.get(heavier.id)).toEqual({ kind: 'weight', weightKg: 40, reps: 30 })
-    expect(records.get(heavier.id)).toEqual(setRecord(heavier, calves))
-    expect(records.has(same.id)).toBe(false)
+    expect(sessionSetRecords([...calves, heavier, same], 'java-2').size).toBe(0)
+    const weights = sessionWeightRecords([...calves, heavier, same], 'java-2')
+    expect([...weights]).toEqual([[heavier.id, { exerciseId: 'calf', setNumber: 1, weightKg: 40, reps: 30 }]])
+    expect(setRecord(heavier, calves)).toEqual({ kind: 'weight', weightKg: 40, reps: 30 })
+  })
+
+  it('seti me rekord e1RM nuk del edhe si "pesha më e madhe"; seti që vetëm e kalon peshën del veç', () => {
+    const heavy = [set({ weightKg: 80, reps: 3 })] // e1RM 88
+    const only = today(1, { reps: 12 }) // 87,5: jo e1RM, por asnjë set s'kishte 12 përsëritje
+    const best = today(2, { weightKg: 70, reps: 12 })
+    const all = [...heavy, only, best]
+    expect([...sessionSetRecords(all, 'java-2').keys()]).toEqual([best.id])
+    expect([...sessionWeightRecords(all, 'java-2').keys()]).toEqual([only.id])
   })
 
   it('vetëm setet e seancës; ngrohja dhe ushtrimi i parë herë nuk janë rekord', () => {

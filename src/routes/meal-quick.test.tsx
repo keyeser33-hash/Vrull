@@ -10,9 +10,10 @@ const data = vi.hoisted(() => ({ store: null as unknown as LocalStore }))
 vi.mock('@/data/app-data', async () => {
   const { createDatabase } = await import('@/data/db')
   const { createLocalStore } = await import('@/data/store')
-  const store = createLocalStore(createDatabase(`meal-quick-${crypto.randomUUID()}`), { userId: () => '11111111-1111-4111-8111-111111111111' })
+  const db = createDatabase(`meal-quick-${crypto.randomUUID()}`)
+  const store = createLocalStore(db, { userId: () => '11111111-1111-4111-8111-111111111111' })
   data.store = store
-  return { store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
+  return { store, db, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
 
 const TODAY = '2026-12-09'
@@ -130,7 +131,20 @@ describe('Vakti i shpejtë', () => {
     expect(within(macros).getByRole('status')).toHaveTextContent('Nga makrot dalin 625 kcal (4 × 40 + 4 × 60 + 9 × 25); ti shkrove 650. Ruhet 650.')
     await user.click(save)
     await waitFor(async () => expect((await lunchEntries()).map((row) => [Number(row.kcal), row.grams ?? null, Number(row.servings)])).toEqual([[650, null, 1]]))
-    expect(await within(await screen.findByRole('dialog', { name: /^Dreka · / })).findByText('Drekë jashtë')).toBeInTheDocument()
+    // Fleta mbyllet dhe njoftimi jep "Zhbëj" (V201).
+    const toast = await screen.findByText('U shtua te Dreka · 650 kcal')
+    // Fleta mbetet hapur dhe njoftimi del brenda saj: edhe kur u hap nga Sot, mbyllja e saj do ta humbte (V201).
+    const sheetAfter = await screen.findByRole('dialog', { name: /^Dreka · / })
+    expect(sheetAfter).toContainElement(toast)
+    // Gjysmë sekonde pa prekje, që "Ruaj" i prekur dy herë të mos zhbëjë.
+    const realNow = performance.now.bind(performance)
+    const zhbej = within(toast.closest('[role="status"]') as HTMLElement).getByRole('button', { name: 'Zhbëj' })
+    await user.click(zhbej)
+    expect(toast).toBeInTheDocument()
+    const later = vi.spyOn(performance, 'now').mockImplementation(() => realNow() + 600)
+    await user.click(zhbej)
+    later.mockRestore()
+    await waitFor(async () => expect(await lunchEntries()).toEqual([]))
   })
 
   it('kufiri i AI-së i arritur: Foto e çaktivizuar te vakti, kutia te Sot e thotë; makrot mbeten', async () => {

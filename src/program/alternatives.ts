@@ -1,6 +1,8 @@
 import bundledPhotos from './exercise-photos.json'
 import { normalName } from './exercise-catalog'
-import { GROUP_KEYS, type LibraryExercise } from './library'
+import { GROUP_KEYS, type LibraryExercise, libraryTracking } from './library'
+
+export { libraryTracking }
 import type { Place } from './templates'
 import type { Equipment, Tracking } from './types'
 
@@ -15,11 +17,6 @@ export const HOME_EQUIPMENT: readonly Equipment[] = ['dumbbell', 'bodyweight', '
 
 const LIMIT = 6
 const BUNDLED = new Set<string>(bundledPhotos.ids)
-
-/** Lloji i regjistrimit të një ushtrimi të bibliotekës, si e krijon `exerciseFromLibrary`. */
-export function libraryTracking(exercise: Pick<LibraryExercise, 'equipment'>): Tracking {
-  return exercise.equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps'
-}
 
 /** Grupi i free-exercise-db i një çelësi muskuli (Shtojca D): i pari që e ka. */
 function groupOfKey(key: string): string | null {

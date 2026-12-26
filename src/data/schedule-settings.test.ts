@@ -231,3 +231,23 @@ describe('nisja e Ushqimit', () => {
     expect((await readSchedule(store)).plan.logging).toBe('day')
   })
 })
+
+describe('orët e vakteve sipas llojit të ditës (V208)', () => {
+  it('ruhen dhe lexohen; lëvizja e Sot vlen për datën; nisja e Ushqimit i mban', async () => {
+    const store = await setup()
+    const schedule = await readSchedule(store)
+    const plan = { removed: [], times: { lunch: '14:00' }, byDay: { rest: { dinner: '21:00' } } }
+    await saveSchedule(store, { wakeTime: '08:20', sleepTime: '01:00', trainingTimes: schedule.trainingTimes, plan }, '2026-12-07')
+    let saved = await readSchedule(store)
+    // Nga nesër; dita e sotme mbetet me planin e vjetër.
+    expect(mealPlanOn(saved.plan, '2026-12-07')).toEqual({ removed: [], times: {} })
+    expect(mealPlanOn(saved.plan, '2026-12-08')).toEqual(plan)
+    await moveMealTimes(store, { dinner: '22:00' }, '2026-12-09')
+    saved = await readSchedule(store)
+    expect(mealPlanOn(saved.plan, '2026-12-09')).toEqual({ removed: [], times: { lunch: '14:00', dinner: '22:00' } })
+    await setMealSkipped(store, '2026-12-09', 'lunch', true)
+    await saveFoodSetup(store, { meals: 4, logging: 'evening' }, '2026-12-09')
+    saved = await readSchedule(store)
+    expect(mealPlanOn(saved.plan, '2026-12-10').byDay).toEqual({ rest: { dinner: '21:00' } })
+  })
+})

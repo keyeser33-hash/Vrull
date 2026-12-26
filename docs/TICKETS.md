@@ -299,6 +299,56 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 25 · Progresi që përgjigjet, dhe dita e parë (V218–V226)
+
+Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (d5, a2…) janë te kontrolli i 0.60; f13 u rrëzua gjatë kontrollit.
+
+| Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
+|---|---|---|---|---|
+| W25-A | Forca: ushtrimet kryesore, ushtrimi nga Progresi, raporti mujor | V218 b–e, V219, V221 f | d5, d10, d12, d13, d14 | Ndërtuar, rishikuar |
+| W25-B | Java, qëllimet, pesha dhe numrat e njëjtë | V218 a, V220, V221 a–e, V223 | d6, d7, d9, d11, a7, a11, g14 | Ndërtuar, rishikuar |
+| W25-C | Fshirja nga historiku dhe zakonet | V222 | d3, d8 | Ndërtuar, rishikuar |
+| W25-D | Hapat e parë dhe programet në dy gjuhë | V224 | a2, a3, a6, a10, a12 | Ndërtuar, rishikuar |
+| W25-E | Cilësimet, Miqtë, njoftimet dhe fleta | V225 c, i–l | f4, f5, f7, f9, f14, g8 | Ndërtuar, rishikuar |
+| W25-F | E njëjta pamje: zgjedhja, shkronjat e mëdha, shigjetat | V225 a, b, d–h | g5, g6, g9, g11, g12, g13, g14 | Ndërtuar, rishikuar |
+
+Rishikimi: tre provues në app-in e ndërtuar dhe tre lexues të kodit gjetën 44 gjëra të konfirmuara, dy të rënda (numri i madh i Forcës lëvizte ±9% nga shkalla e përsëritjeve; një fshirje e ndalur në mes humbte sete). U ndreqën të gjitha në pesë pjesë (R1–R5), pastaj një kontroll i dytë.
+
+Kontrolli i dytë (26.12.2026): dy provues dhe dy lexues mbi ndreqjet gjetën 34 gjëra të konfirmuara, një të rëndë: kur dy telefona ndryshonin të njëjtin program, treguesi mbetej te një ditë e hequr dhe Sot nuk hapej (më e vjetër se vala; V226). U ndreqën në pesë pjesë (F1–F5). Kontrolli i tretë mbi ndreqjet gjeti edhe shtatë, asnjë të rëndë, të ndrequra me provat e tyre. Prova e parë e plotë në Android: 12 nga 14 pjesë; te dy të tjerat skripti priste titullin e vjetër "Pamja" (app-i ishte në rregull).
+
+**Lëshimi:** 0.62 dhe 0.63 dalin bashkë me 0.64, si një përditësim i vetëm ("Po, një përditësim i vetëm", 26.12.2026). `docs/whats-new/0.64.0.txt` i përmbledh të tria.
+
+**Mbetet:** fleta "Të gjitha programet" te hapat e parë nuk rri te adresa (mbrapa kthen një hap); te "Sipas matjeve" me shkronja 130% në 360 px etiketat e modelit mbivendosen; kopjet e vjetra të Shortcut to Size (pa `template`) i mbajnë emrat shqip edhe në anglisht; receta me kohë te një ushtrim me përsëritje nuk ka kronometër; dy telefona që stërviten pa internet mund ta lënë treguesin te një stërvitje e bërë.
+
+## Vala 24 · Stërvitja pa surpriza (V210–V217)
+
+Version 0.63.0 (SPEC §0.3af), mbi Valën 23, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (b5, e3…) janë te kontrolli i 0.60; b2 dhe b6 u mbyllën te Vala 22 (V196, V197).
+
+| Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
+|---|---|---|---|---|
+| W24-A | Kapërcimi që kthehet dhe faqja e stërvitjes së bërë | V210 | b5, e4, e10 | Ndërtuar, rishikuar |
+| W24-B | Kronometri i seteve me kohë | V211 | b9, e6 | Ndërtuar, rishikuar |
+| W24-C | Pesha e nisjes, "një dumbbell", "Peshat e javës" | V212, V213 | a4, a9, e11 | Ndërtuar, rishikuar |
+| W24-D | Datat, java dhe ditët e humbura | V214 | a5, b13, e5, e8, e14 | Ndërtuar, rishikuar |
+| W24-E | Ndërrimi i programit, editori dhe kërkimi i ushtrimeve | V215, V216 | e3, e7, e9, e12, e13 | Ndërtuar, rishikuar |
+| W24-F | Seanca nuk lëviz dhe nuk kundërshton veten | V217 | b3, b4, b7, b8, b10, b11, b12 | Ndërtuar, rishikuar |
+
+**Rishikimi:** tri raunde. I pari (tre provues në app, tre lexues të kodit) gjeti 57 gjetje, i dyti 19 të reja te vetë ndreqjet, i treti 12; të gjitha u mbyllën. Pesë faqe u panë në 390 px, në tri temat.
+
+**Për më vonë:** një recetë "Kohë" e vënë me dorë te një ushtrim me përsëritje nuk ka kronometër; "Shtyje për nesër" ende e fshin një seancë të hapur pa sete (V210 e ruan kudo tjetër); dy telefona që stërviten pa internet mund ta lënë treguesin te një stërvitje e bërë.
+
+## Vala 23 · Ushqimi që korrigjohet (V201–V209)
+
+Version 0.62.0 (SPEC §0.3ae), mbi Valën 22, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (c4, f2…) janë te kontrolli i 0.60.
+
+| Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
+|---|---|---|---|---|
+| W23-A | Fleta e vaktit: sasia, heqja, "vetëm sot" | V201, V202 | c2, c4 | Ndërtuar, rishikuar |
+| W23-B | Uji, rikujtuesit dhe rreshtat e Cilësimeve | V203, V209 | c10, f1, f2, f3, f10, f12 | Ndërtuar, rishikuar |
+| W23-C | Ushqimet e mia, Plani im, Plotëso makrot | V204, V205 | c3, c7, c9, c11, c12 | Ndërtuar, rishikuar |
+| W23-D | Kutia dhe "Çfarë hëngre?" | V201, V206 | c5, c6, c13, f6, f8 | Ndërtuar, rishikuar |
+| W23-E | Dita dhe ora: Ushqimi dhe Sot | V207, V208 | a8, a13, a14, c8, c14, g1, g2, g3, g4, g7, g10 | Ndërtuar, rishikuar |
+
 ## Vala 22 · I shpejtë dhe i saktë (V195–V200)
 
 Dega `claude/project-thread-hgmf1d`, si PR, version 0.61.0 (SPEC §0.3ad), pa SQL dhe pa varësi të reja. Gjetjet e 0.60 dhe valët 0.62–0.64: dokumenti "Vrull 0.60: çfarë gjeta dhe katër valët e radhës".
@@ -314,6 +364,8 @@ Dega `claude/project-thread-hgmf1d`, si PR, version 0.61.0 (SPEC §0.3ad), pa SQ
 **Rishikimi (25.12.2026):** katër lexues me nga një validues: 8 P2 dhe 8 P3; pastaj tre lexues mbi ndreqjet: 2 P2 dhe 5 P3; pastaj dy lexues mbi ndreqjet e fundit: 1 P1, 1 P2 dhe 2 P3. Të gjitha të ndrequra me provë. P1-ja: fleta e suplementeve e hapur nga njoftimi e rrëzonte Ushqimin kur mbyllej (MESIMET). Më të rëndësishmet: kujtesa e tabelave te Chrome e lexonte përsëri tërë tabelën pas çdo shkrimi, gjë që provat nuk e shihnin; "Pranuar" e ngrinte javën edhe kur stërvitja tjetër jepte pesha të reja; një prekje e dyfishtë mbi "Ruaj matjen" e kapërcente pyetjen; njoftimi i një suplementi jashtë vakteve nuk hapte asgjë; "pre workout" si emër suplementi humbiste pa fjalë.
 
 Për më vonë: "Pesha sot" te Cilësimet nuk pyet për një numër të gabuar dhe ruan edhe vlerën e paprekur (vala 0.62); "1 scoop whey" lexohet ende vetëm nga AI-ja.
+
+**Lëshimi 0.61.0 (26.12.2026, 03:41 UTC):** nisja 51885352395 nga `main` 950ed0a (PR #48), pas "Po, nxirre" të përdoruesit. Herën e parë prova e Android-it ra te "muzika" dhe "instalimi" vetëm sepse adb e humbi emulatorin tri herë; e njëjta nisje, e përsëritur një herë, kaloi. Release-i `v0.61.0` ka APK-në e telefonit dhe të orës; "Publiko përditësimin brenda app-it" del i kuq sa Supabase është i ndalur.
 
 ## Vala 21 · Shtrirja, fotoja me hijen dhe shkurtoret (V191–V194)
 

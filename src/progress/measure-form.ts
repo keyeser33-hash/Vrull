@@ -1,5 +1,7 @@
 import type { MeasurementRow, ShapePoint } from '@/body/body-shape'
-import { METRICS, type MetricKey, movingAverage } from './metrics'
+import { shiftDate } from '@/lib/calendar'
+import { dayWeight } from '@/nutrition/targets'
+import { METRICS, type MetricKey } from './metrics'
 
 // "Shto matjen" (bordi "Trupi · Shto matjen", V2-E1-14): çfarë dihet para datës së matjes, që forma
 // ta tregojë pranë çdo fushe ("1 nëntor 34,4 · +0,2 cm", "Dje 80,0 kg", mesatarja 7-ditore), dhe
@@ -20,13 +22,14 @@ export function previousValues(rows: MeasurementRow[], date: string): Partial<Re
   return result
 }
 
-/** Mesatarja 7-ditore e peshës te matja e fundit para `date`, me një shifër pas presjes; null pa peshë. */
+/**
+ * Mesatarja e peshës në 7 ditët para `date`, me një shifër pas presjes; null kur ato ditë kanë më pak se 3 matje
+ * (V221c): një matje e vetme ose e vjetër nuk quhet mesatare.
+ */
 export function weightAverageBefore(rows: MeasurementRow[], date: string): number | null {
-  const points = rows
-    .filter((row) => row.date < date && typeof row.values.weight_kg === 'number')
-    .map((row) => ({ date: row.date, value: row.values.weight_kg as number }))
-  const last = movingAverage(points).at(-1)
-  return last ? Math.round(last.value * 10) / 10 : null
+  const weights = rows.flatMap((row) => (typeof row.values.weight_kg === 'number' ? [{ date: row.date, weightKg: row.values.weight_kg }] : []))
+  const found = dayWeight(weights, shiftDate(date, -1))
+  return found?.averaged ? Math.round(found.kg * 10) / 10 : null
 }
 
 /** A është `previous` dita para `date` ("Dje"). */

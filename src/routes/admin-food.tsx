@@ -11,6 +11,7 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { catalogAdmin, useAuth } from '@/data/app-data'
 import { type AdminError, dataFromRow } from '@/data/catalog-admin'
 import type { CatalogDraftRow, CatalogServerRow } from '@/catalog/server-row'
@@ -126,7 +127,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
   const [pending, setPending] = useState<Pending | null>(null)
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const [photoFailed, setPhotoFailed] = useState(false)
-  const [sheet, setSheet] = useState<null | 'guide' | 'ingredient' | 'delete'>(null)
+  const [sheet, openSheet, closeSheet] = useSheetParam('fleta')
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<FormState>) => setForm((current) => ({ ...current, ...patch }))
@@ -246,9 +247,12 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
     setBusy(true)
     const result = await catalogAdmin.remove(routeId)
     setBusy(false)
-    if (result.ok) navigate(LIST, { replace: true })
-    else {
-      setSheet(null)
+    if (result.ok) {
+      // Hyrja e pyetjes hiqet e para, që "mbrapa" të mos kthejë te pjata e fshirë.
+      await closeSheet()
+      navigate(LIST, { replace: true })
+    } else {
+      void closeSheet()
       setNotice('failed')
     }
   }
@@ -314,7 +318,8 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
             </div>
             <div className="flex items-end gap-2">
               <TextField label={t('adminFoods.portion.grams')} numeric value={portion.grams} error={e[`portions:${index}`]} onChange={(value) => set({ portions: form.portions.map((item, at) => (at === index ? { ...item, grams: value } : item)) })} />
-              <Button variant="ghost" size="icon" aria-label={t('adminFoods.portion.remove', { index: index + 1 })} onClick={() => set({ portions: form.portions.filter((_, at) => at !== index) })}>
+              {/* `key`: rreshti që ngjitet del nën gisht me të njëjtin emër; prekja e dytë s'duhet ta fshijë. */}
+              <Button key={form.portions.length} variant="ghost" size="icon" aria-label={t('adminFoods.portion.remove', { index: index + 1 })} onClick={() => set({ portions: form.portions.filter((_, at) => at !== index) })}>
                 <Icon name="mbyll-vrull" size={20} />
               </Button>
             </div>
@@ -340,7 +345,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
           </p>
         ) : null}
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => setSheet('guide')}>
+          <Button variant="secondary" onClick={() => openSheet('guide')}>
             {t('adminFoods.photo.take')}
           </Button>
           <Button variant="secondary" onClick={() => gallery.current?.click()}>
@@ -392,7 +397,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
                 <TextField label={t('adminFoods.ingredient.text')} value={item.text} error={e[`ingredients:${index}`]} onChange={(value) => patch({ text: value })} />
                 <div className="flex items-end gap-2">
                   <TextField label={t('adminFoods.ingredient.grams')} numeric value={item.grams} error={e[`ingredients:${index}`]} onChange={(value) => patch({ grams: value })} />
-                  <Button variant="ghost" size="icon" aria-label={t('adminFoods.ingredient.remove', { index: index + 1 })} onClick={() => set({ ingredients: form.ingredients.filter((_, at) => at !== index) })}>
+                  <Button key={form.ingredients.length} variant="ghost" size="icon" aria-label={t('adminFoods.ingredient.remove', { index: index + 1 })} onClick={() => set({ ingredients: form.ingredients.filter((_, at) => at !== index) })}>
                     <Icon name="mbyll-vrull" size={20} />
                   </Button>
                 </div>
@@ -400,7 +405,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
             )
           })}
           {e.ingredients ? <p className="m-0 type-caption text-danger">{e.ingredients}</p> : null}
-          <Button variant="secondary" className="self-start" onClick={() => setSheet('ingredient')}>
+          <Button variant="secondary" className="self-start" onClick={() => openSheet('ingredient')}>
             {t('adminFoods.ingredient.add')}
           </Button>
           <TextField label={t('adminFoods.cooked')} numeric hint={t('adminFoods.cookedHint')} value={form.cooked} onChange={(value) => set({ cooked: value })} />
@@ -446,7 +451,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
           </Button>
         )}
         {hasDraft ? (
-          <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => setSheet('delete')}>
+          <Button variant="outline" size="lg" className="w-full" disabled={busy} onClick={() => openSheet('delete')}>
             {t('adminFoods.delete')}
           </Button>
         ) : null}
@@ -454,9 +459,9 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
 
       {sheet === 'guide' ? (
         <GuideSheet
-          onClose={() => setSheet(null)}
+          onClose={() => void closeSheet()}
           onOpen={() => {
-            setSheet(null)
+            void closeSheet()
             camera.current?.click()
           }}
         />
@@ -464,10 +469,10 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
       {sheet === 'ingredient' ? (
         <IngredientSheet
           index={catalog.index}
-          onClose={() => setSheet(null)}
+          onClose={() => void closeSheet()}
           onPick={(food) => {
             set({ ingredients: [...form.ingredients, { text: food.nameSq || food.nameEn, grams: '100', id: food.id }] })
-            setSheet(null)
+            void closeSheet()
           }}
         />
       ) : null}
@@ -475,7 +480,7 @@ function Editor({ routeId, initial, status: initialStatus, taken, knownIds }: { 
         <Sheet
           title={t('adminFoods.delete.title')}
           description={t('adminFoods.delete.description')}
-          onClose={() => setSheet(null)}
+          onClose={() => void closeSheet()}
           footer={
             <Button variant="danger" size="xl" disabled={busy} onClick={() => void removeDraft()}>
               {t('adminFoods.delete.confirm')}

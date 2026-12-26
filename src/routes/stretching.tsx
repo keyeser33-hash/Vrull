@@ -155,6 +155,7 @@ function StretchRow({ stretch, onRemove }: { stretch: Stretch; onRemove: () => v
           <span className="type-body-strong">{stretch.name}</span>
           <span className="type-caption text-muted-foreground">{stretch.sides === 2 ? t('stretch.bothSides', { muscle }) : muscle}</span>
         </button>
+        <Icon name="poshte" size={18} className={cn('shrink-0 text-muted-foreground transition-transform duration-150 ease-out', open && 'rotate-180')} />
         <Button variant="ghost" size="icon" aria-label={t('stretch.remove', { name: stretch.name })} className="relative z-10 -mr-2 rounded-pill text-muted-foreground" onClick={onRemove}>
           <Icon name="mbyll-vrull" size={20} />
         </Button>

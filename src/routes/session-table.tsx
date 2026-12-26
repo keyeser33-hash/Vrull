@@ -131,14 +131,18 @@ function TableRow({
   const { t, fmt } = texts
   const { saved, state } = row
   const timed = tracking === 'timed'
-  const now = state === 'active'
+  // Pushimi i rest-pause-it (ose drop set-i): seti u ruajt dhe mbetet me vlerën dhe shenjën; segmenti është shtesë (V217).
+  const awaiting = state === 'active' && row.segment && saved !== null
+  const now = state === 'active' && !awaiting
   const previous = previousText(row.previous, tracking, fmt)
   const tag = record ? t('session.chip.record') : now ? t('session.chip.now') : techniqueTag(row, t)
   const big = 'font-display text-xl leading-none font-bold tabular-nums'
   const muted = !saved || now
+  const current = now || awaiting
   const weight = row.weightKg ? formatWeightNumber(fmt, row.weightKg, weightUnit) : '–'
   let reps: string
-  if (saved && !now) reps = timed ? fmt.unit(saved.seconds ?? 0, 's') : repsWithSegments(saved, fmt)
+  // Njësia vjen nga vetë seti: pas "Vetëm sot" një set me kohë rri te një ushtrim me përsëritje, dhe anasjelltas.
+  if (saved && !now) reps = saved.reps === null && saved.seconds !== null ? fmt.unit(saved.seconds, 's') : `${repsWithSegments(saved, fmt)}${awaiting ? '+…' : ''}`
   else reps = targetShort(target, fmt)
 
   const grid = (
@@ -146,7 +150,7 @@ function TableRow({
       <span className="flex min-w-0 flex-col">
         <span className={cn('flex items-center gap-1', record ? 'text-ember-text' : muted ? 'text-muted-foreground' : 'text-foreground')}>
           {record ? <Icon name="kupa" size={14} /> : null}
-          <span className={cn(big, now ? 'text-foreground' : null)}>{fmt.number(row.setNumber)}</span>
+          <span className={cn(big, current ? 'text-foreground' : null)}>{fmt.number(row.setNumber)}</span>
         </span>
         {tag ? <span className={cn('truncate text-[11px] leading-tight', record ? 'font-semibold text-ember-text' : 'text-muted-foreground')}>{tag}</span> : null}
       </span>
@@ -169,7 +173,7 @@ function TableRow({
     'flex w-full flex-col justify-center gap-1 rounded-md px-2',
     compact ? 'min-h-11 py-1.5' : 'min-h-12 py-2',
     record && !now ? 'border border-insight-border bg-insight' : null,
-    now ? 'border-2 border-ember-text' : null,
+    current ? 'border-2 border-ember-text' : null,
   )
   const body = (
     <>

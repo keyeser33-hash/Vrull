@@ -116,6 +116,8 @@ describe('profili te cilësimet', () => {
 
     expect(await readProfile(store)).toEqual({
       weightKg: 79.8,
+      weightDate: '2026-12-02',
+      timesVary: false,
       trainingDays: [1, 2, 4, 5],
       trainingTime: '18:00',
       wakeTime: '07:00',
@@ -156,6 +158,18 @@ describe('profili te cilësimet', () => {
     await updateProfile(store, { trainingDays: [2, 4, 6] }, now)
     ;[settings] = await store.all('user_settings')
     expect(settings.training_times).toEqual({ 2: '21:00', 4: '20:30', 6: '21:00' })
+  })
+
+  it('orët që ndryshojnë sipas ditës nuk mbishkruhen as me një orë tjetër (V209)', async () => {
+    const { store, now } = setup()
+    await completeOnboarding(store, input, now)
+    const [row] = await store.all('user_settings')
+    await store.put('user_settings', { id: row.id, training_times: { 1: '18:00', 2: '18:00', 4: '18:00', 5: '10:00' } })
+    expect((await readProfile(store)).timesVary).toBe(true)
+    await updateProfile(store, { trainingTime: '18:15', wakeTime: '06:30' }, now)
+    const [settings] = await store.all('user_settings')
+    expect(settings.training_times).toEqual({ 1: '18:00', 2: '18:00', 4: '18:00', 5: '10:00' })
+    expect(settings.wake_time).toBe('06:30')
   })
 
   it('pesha e ndryshuar te cilësimet shkon te matja e sotme', async () => {

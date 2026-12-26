@@ -54,6 +54,8 @@ export interface FriendEvent {
   date: string
   /** Emri i ditës së programit ose i ushtrimit. */
   what: string
+  /** Vetëm te stërvitja: `programs.template` i programit të mikut. */
+  template?: string | null
   /** Vetëm te rekordi. */
   weightKg?: number
   reps?: number
@@ -62,7 +64,7 @@ export interface FriendEvent {
 /** "Së fundi" (V93): stërvitjet e mbyllura dhe rekordet e grupit, më të rejat të parat; të shumtën `limit`. */
 export function recentEvents(cards: readonly FriendCard[], limit = 8): FriendEvent[] {
   const events = cards.flatMap((card): FriendEvent[] => [
-    ...card.sessions.map((session) => ({ subject: `s|${session.date}|${session.dayName}`, userId: card.userId, name: card.name, kind: 'session' as const, date: session.date, what: session.dayName })),
+    ...card.sessions.map((session) => ({ subject: `s|${session.date}|${session.dayName.trimEnd()}`, userId: card.userId, name: card.name, kind: 'session' as const, date: session.date, what: session.dayName, template: session.template ?? null })),
     ...card.records.map((record) => ({ subject: `r|${record.date}|${record.exercise}`, userId: card.userId, name: card.name, kind: 'record' as const, date: record.date, what: record.exercise, weightKg: record.weightKg, reps: record.reps })),
   ])
   // E njëjta ditë: rekordi para stërvitjes, pastaj sipas emrit, që radha të mos kërcejë mes hapjeve.

@@ -1,16 +1,20 @@
 import { localDate, localDay, shiftDate } from '@/lib/calendar'
+import { templateOf } from './program-template'
+import { typedName } from '@/i18n/domain'
 import { planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
-import { type LibraryExercise, loadLibrary, muscleKeys } from '@/program/library'
+import { type LibraryExercise, libraryTracking, loadLibrary, muscleKeys } from '@/program/library'
 import { type Scope, slotRules, type SlotRules } from '@/program/rules'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supersets'
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
 import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
+import { forgetDays } from './program-days'
+import { keepingSeconds } from './slot-seconds'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
-import { exerciseFromLibrary, type ExerciseRecord, programModel } from './training'
+import { exerciseFromLibrary, type ExerciseRecord, holdByTime, programModel, livePointer } from './training'
 
 // Editori i programeve (SPEC §4, TH-11): krijo, kopjo dhe ndrysho programe, blloqe, ditë,
 // slote dhe rregullat e tyre sipas bllokut dhe javës. Çdo veprim shkruan përmes store-it; motori
@@ -130,34 +134,51 @@ export async function unlinkSlot(store: LocalStore, slotId: string) {
   await normalizeSupersets(store, String(slot.day_id))
 }
 
-/** Treguesi i programit drejt një blloku dhe një dite që ekzistojnë (pas shtimit ose heqjes së tyre). */
-async function repairState(store: LocalStore, programId: string) {
+/**
+ * Treguesi i ruajtur drejt një blloku dhe një dite që ekzistojnë (`livePointer`): pas shtimit, dhe para heqjes së
+ * `removing`, që një fshirje e ndërprerë të mos e lërë mbi rreshtin e fshirë.
+ */
+async function repairState(store: LocalStore, programId: string, removing?: string) {
   const [state] = await store.where('program_state', 'program_id', programId)
   if (!state) return
-  const blocks = await rows(store, 'program_blocks', programId)
-  const days = await rows(store, 'program_days', programId)
-  const blockOk = blocks.some((block) => block.id === state.block_id)
-  const dayOk = days.some((day) => day.id === state.day_id)
-  if (blockOk && dayOk) return
-  await store.put('program_state', {
-    id: state.id,
-    block_id: blockOk ? state.block_id : (blocks[0]?.id ?? null),
-    week: blockOk ? state.week : 1,
-    day_id: dayOk ? state.day_id : (days[0]?.id ?? null),
-  })
+  const blocks = (await rows(store, 'program_blocks', programId)).filter((row) => row.id !== removing)
+  const days = (await rows(store, 'program_days', programId)).filter((row) => row.id !== removing)
+  const pointer = await livePointer(
+    store,
+    state,
+    blocks.map((block) => ({ id: block.id, position: Number(block.position), weeks: Number(block.weeks) })),
+    days.map((day) => ({ id: day.id, position: Number(day.position) })),
+  )
+  // Pa asnjë ditë ose bllok (program që po ndërtohet) shkruhet ajo që ka.
+  const next = pointer
+    ? { block_id: pointer.blockId, week: pointer.week, day_id: pointer.dayId, ...(pointer.completed && !state.completed_at ? { completed_at: store.now().toISOString() } : {}) }
+    : {
+        block_id: blocks.find((block) => block.id === state.block_id)?.id ?? blocks[0]?.id ?? null,
+        week: blocks.some((block) => block.id === state.block_id) ? state.week : 1,
+        day_id: days.find((day) => day.id === state.day_id)?.id ?? days[0]?.id ?? null,
+      }
+  if (next.block_id === state.block_id && next.week === state.week && next.day_id === state.day_id && !('completed_at' in next)) return
+  await store.put('program_state', { id: state.id, ...next })
 }
 
 export async function createProgram(store: LocalStore, name: string): Promise<string> {
   return (await store.put('programs', { name: name.trim(), source: 'custom' })).id
 }
 
+/** Shablloni i programit, për emrin që shkroi përdoruesi (`typedName`). */
+const templateOfProgram = async (store: LocalStore, programId: unknown) => templateOf(await store.get('programs', String(programId)))
+
 export async function renameProgram(store: LocalStore, programId: string, name: string) {
-  await store.put('programs', { id: programId, name: name.trim() })
+  await store.put('programs', { id: programId, name: typedName('name', name, await templateOfProgram(store, programId)) })
 }
 
 /** Kopje e plotë: blloqet, ditët, slotet dhe rregullat, me id të reja; pa historinë. */
 export async function duplicateProgram(store: LocalStore, programId: string, name: string): Promise<string> {
   const copy = await createProgram(store, name)
+  // Emrat e kopjuar janë ata të shabllonit: kopja i përkthen si origjinali (V224f). Bashkë shkojnë "Progresi
+  // i zgjuar" dhe përshkrimi. Jashtë mbeten `source` (vetëm programi i parë Shortcut to Size) dhe `draft`.
+  const original = await store.get('programs', programId)
+  await store.put('programs', { id: copy, template: templateOf(original), progression: original?.progression ?? null, description: original?.description ?? null })
   const blockIds = new Map<string, string>()
   for (const block of await rows(store, 'program_blocks', programId)) {
     blockIds.set(block.id, (await store.put('program_blocks', { program_id: copy, position: block.position, name: block.name, weeks: block.weeks })).id)
@@ -198,10 +219,10 @@ export async function duplicateProgram(store: LocalStore, programId: string, nam
 export async function deleteProgram(store: LocalStore, programId: string) {
   const [settings] = await store.all('user_settings')
   if (settings?.active_program_id === programId) throw new Error('Programi aktiv nuk fshihet. Zgjidh një tjetër më parë.')
-  for (const table of ['slot_prescriptions', 'program_slots', 'program_days', 'program_blocks', 'program_state'] as const) {
-    for (const row of await store.where(table, 'program_id', programId)) await store.remove(table, row.id)
-  }
-  await store.remove('programs', programId)
+  const tables = ['slot_prescriptions', 'program_slots', 'program_days', 'program_blocks', 'program_state'] as const
+  const own = await Promise.all(tables.map(async (table) => (await store.where(table, 'program_id', programId)).map((row) => ({ table, id: row.id }))))
+  await store.setDeleted([...own.flat(), { table: 'programs', id: programId }], true)
+  await forgetDays(store, programId)
 }
 
 export async function addBlock(store: LocalStore, programId: string, block: { name: string; weeks: number }): Promise<string> {
@@ -211,25 +232,24 @@ export async function addBlock(store: LocalStore, programId: string, block: { na
   return id
 }
 
-/** Emri ose javët e bllokut. Kur blloku shkurtohet, treguesi brenda tij kalon te java e fundit. */
+/** Emri ose javët e bllokut. Kur blloku shkurtohet, treguesi kalon te java e fundit, ose pas saj kur ajo është bërë. */
 export async function updateBlock(store: LocalStore, blockId: string, changes: { name?: string; weeks?: number }) {
+  const current = changes.name ? await store.get('program_blocks', blockId) : undefined
   const block = await store.put('program_blocks', {
     id: blockId,
-    ...(changes.name ? { name: changes.name.trim() } : {}),
+    ...(changes.name ? { name: typedName('block', changes.name, await templateOfProgram(store, current?.program_id)) } : {}),
     ...(changes.weeks ? { weeks: changes.weeks } : {}),
   })
-  if (!changes.weeks) return
-  const [state] = await store.where('program_state', 'program_id', String(block.program_id))
-  if (state?.block_id === blockId && Number(state.week) > changes.weeks) await store.put('program_state', { id: state.id, week: changes.weeks })
+  if (changes.weeks) await repairState(store, String(block.program_id))
 }
 
 /** Kopje e bllokut menjëherë pas tij, me rregullat që vlejnë vetëm për të. */
-export async function copyBlock(store: LocalStore, blockId: string): Promise<string> {
+export async function copyBlock(store: LocalStore, blockId: string, name: string): Promise<string> {
   const block = await store.get('program_blocks', blockId)
   if (!block) throw new Error('Blloku nuk gjendet.')
   const programId = String(block.program_id)
   const ordered = await rows(store, 'program_blocks', programId)
-  const created = await store.put('program_blocks', { program_id: programId, position: Number(block.position) + 1, name: `${block.name} (kopje)`, weeks: block.weeks })
+  const created = await store.put('program_blocks', { program_id: programId, position: Number(block.position) + 1, name: name.trim(), weeks: block.weeks })
   const index = ordered.findIndex((row) => row.id === blockId)
   await renumber(store, 'program_blocks', [...ordered.slice(0, index + 1), created, ...ordered.slice(index + 1)])
   const rules = (await store.where('slot_prescriptions', 'program_id', programId)).filter((rule) => rule.block_id === blockId)
@@ -245,12 +265,10 @@ export async function removeBlock(store: LocalStore, blockId: string) {
   if (!block) return
   const programId = String(block.program_id)
   if ((await rows(store, 'program_blocks', programId)).length === 1) throw new Error('Programi duhet të ketë të paktën një bllok.')
-  for (const rule of await store.where('slot_prescriptions', 'program_id', programId)) {
-    if (rule.block_id === blockId) await store.remove('slot_prescriptions', rule.id)
-  }
-  await store.remove('program_blocks', blockId)
+  const rules = (await store.where('slot_prescriptions', 'program_id', programId)).filter((rule) => rule.block_id === blockId)
+  await repairState(store, programId, blockId)
+  await store.setDeleted([...rules.map((rule) => ({ table: 'slot_prescriptions' as const, id: rule.id })), { table: 'program_blocks', id: blockId }], true)
   await renumber(store, 'program_blocks', await rows(store, 'program_blocks', programId))
-  await repairState(store, programId)
 }
 
 async function move(store: LocalStore, table: 'program_blocks' | 'program_days', id: string, direction: -1 | 1) {
@@ -274,7 +292,8 @@ export async function addDay(store: LocalStore, programId: string, name: string)
 }
 
 export async function renameDay(store: LocalStore, dayId: string, name: string) {
-  await store.put('program_days', { id: dayId, name: name.trim() })
+  const day = await store.get('program_days', dayId)
+  await store.put('program_days', { id: dayId, name: typedName('day', name, await templateOfProgram(store, day?.program_id)) })
 }
 
 export const moveDay = (store: LocalStore, dayId: string, direction: -1 | 1) => move(store, 'program_days', dayId, direction)
@@ -283,11 +302,12 @@ export async function removeDay(store: LocalStore, dayId: string) {
   const day = await store.get('program_days', dayId)
   if (!day) return
   if ((await rows(store, 'program_days', String(day.program_id))).length === 1) throw new Error('Programi duhet të ketë të paktën një ditë.')
-  for (const slot of await store.where('program_slots', 'day_id', dayId)) await removeSlot(store, slot.id)
-  await store.remove('program_days', dayId)
   const programId = String(day.program_id)
+  const slots = await store.where('program_slots', 'day_id', dayId)
+  const gone = await Promise.all(slots.map((slot) => slotRows(store, slot.id)))
+  await repairState(store, programId, dayId)
+  await store.setDeleted([...gone.flat(), { table: 'program_days', id: dayId }], true)
   await renumber(store, 'program_days', await rows(store, 'program_days', programId))
-  await repairState(store, programId)
 }
 
 export async function addSlot(
@@ -338,11 +358,16 @@ export async function moveSlot(store: LocalStore, slotId: string, direction: -1 
   await normalizeSupersets(store, String(slot.day_id))
 }
 
+/** Sloti me rregullat e tij, që fshihen bashkë. */
+async function slotRows(store: LocalStore, slotId: string) {
+  const rules = await store.where('slot_prescriptions', 'slot_id', slotId)
+  return [...rules.map((rule) => ({ table: 'slot_prescriptions' as const, id: rule.id })), { table: 'program_slots' as const, id: slotId }]
+}
+
 export async function removeSlot(store: LocalStore, slotId: string) {
   const slot = await store.get('program_slots', slotId)
   if (!slot) return
-  for (const rule of await store.where('slot_prescriptions', 'slot_id', slotId)) await store.remove('slot_prescriptions', rule.id)
-  await store.remove('program_slots', slotId)
+  await store.setDeleted(await slotRows(store, slotId), true)
   const rest = (await store.where('program_slots', 'day_id', String(slot.day_id))).sort(byPosition)
   await renumber(store, 'program_slots', rest)
   await normalizeSupersets(store, String(slot.day_id))
@@ -385,6 +410,11 @@ const sameScope = (rule: LocalRow, scope: RuleScope) => (rule.block_id ?? null) 
  * një javë, ose një javë e një blloku. Rreshti pa asnjë fushë fshihet.
  */
 export async function setRule(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
+  if (fields.exerciseId === undefined) return writeRule(store, slotId, scope, fields)
+  await keepingSeconds(store, slotId, () => writeRule(store, slotId, scope, fields))
+}
+
+async function writeRule(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
   const slot = await store.get('program_slots', slotId)
   if (!slot) throw new Error('Sloti nuk gjendet.')
   const existing = (await store.where('slot_prescriptions', 'slot_id', slotId)).find((rule) => sameScope(rule, scope))
@@ -406,12 +436,20 @@ export async function setRule(store: LocalStore, slotId: string, scope: RuleScop
 
 /** Rregullat e një jave (blloku dhe java) kopjohen te një javë tjetër; ato të javës së synuar zëvendësohen. */
 export async function copyWeek(store: LocalStore, programId: string, from: { blockId: string; week: number }, to: { blockId: string; week: number }) {
+  // Java e kopjuar mund të sjellë ose të heqë ushtrime (V211): çdo slot i prekur provohet veç.
+  const touched = (await store.where('slot_prescriptions', 'program_id', programId)).filter((rule) => sameScope(rule, from) || sameScope(rule, to))
+  const slotIds = [...new Set(touched.map((rule) => String(rule.slot_id)))]
+  const run = slotIds.reduce<() => Promise<unknown>>((inner, slotId) => () => keepingSeconds(store, slotId, inner), () => copyRules(store, programId, from, to))
+  await run()
+}
+
+async function copyRules(store: LocalStore, programId: string, from: { blockId: string; week: number }, to: { blockId: string; week: number }) {
   const rules = await store.where('slot_prescriptions', 'program_id', programId)
-  for (const rule of rules.filter((candidate) => sameScope(candidate, to))) await store.remove('slot_prescriptions', rule.id)
   const source = rules.filter((candidate) => sameScope(candidate, from))
   await store.insertMany(
     'slot_prescriptions',
     source.map((rule) => ({ ...ruleValues(rule), program_id: programId, slot_id: rule.slot_id, block_id: to.blockId, week: to.week })),
+    { replacing: rules.filter((candidate) => sameScope(candidate, to)).map((rule) => rule.id) },
   )
 }
 
@@ -422,20 +460,25 @@ const BASE_FIELDS = ['exerciseId', 'sets', 'restSeconds'] as const
  * (dhe hiqen nga rregulli pa bllok e pa javë, që të mos e mbulojnë); çdo gjë tjetër bëhet rregull.
  */
 export async function editSlot(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
+  if (!fields.exerciseId) return changeSlot(store, slotId, scope, fields)
+  await keepingSeconds(store, slotId, () => changeSlot(store, slotId, scope, fields))
+}
+
+async function changeSlot(store: LocalStore, slotId: string, scope: RuleScope, fields: RuleFields) {
   // Pushimi i një sloti në grup ndryshon gjithë grupin (V110), në të njëjtin nivel.
   if (fields.restSeconds !== undefined && (scope.blockId !== null || scope.week !== null)) {
     const slot = await store.get('program_slots', slotId)
     if (slot) for (const mate of await groupMates(store, slot)) if (mate !== slotId) await setRule(store, mate, scope, { restSeconds: fields.restSeconds })
   }
-  if (scope.blockId !== null || scope.week !== null) return setRule(store, slotId, scope, fields)
+  if (scope.blockId !== null || scope.week !== null) return writeRule(store, slotId, scope, fields)
   const base = Object.fromEntries(BASE_FIELDS.filter((key) => fields[key] !== undefined && fields[key] !== null).map((key) => [key, fields[key]]))
   if (Object.keys(base).length > 0) {
     await updateSlot(store, slotId, base)
     const rule = (await store.where('slot_prescriptions', 'slot_id', slotId)).find((row) => sameScope(row, scope))
-    if (rule) await setRule(store, slotId, scope, Object.fromEntries(Object.keys(base).map((key) => [key, null])))
+    if (rule) await writeRule(store, slotId, scope, Object.fromEntries(Object.keys(base).map((key) => [key, null])))
   }
   const rest = Object.fromEntries(Object.entries(fields).filter(([key]) => !(key in base)))
-  if (Object.keys(rest).length > 0) await setRule(store, slotId, scope, rest)
+  if (Object.keys(rest).length > 0) await writeRule(store, slotId, scope, rest)
 }
 
 /** Program i ri, gati për t'u plotësuar: një bllok me 4 javë dhe një ditë. */
@@ -477,7 +520,7 @@ async function templateExerciseValues(template: ProgramTemplate): Promise<(id: s
       library_id: entry.id,
       name: entry.name,
       equipment: entry.equipment,
-      tracking: source.tracking[id] ?? (entry.equipment === 'bodyweight' ? 'bodyweight_reps' : 'weight_reps'),
+      tracking: source.tracking[id] ?? libraryTracking(entry),
       primary_muscles: primary,
       secondary_muscles: muscleKeys(entry.secondary).filter((key) => !primary.includes(key)),
     }
@@ -502,6 +545,8 @@ async function templateExercises(store: LocalStore, template: ProgramTemplate): 
     const values = valuesOf(id)
     // Shortcut to Size i gjen ushtrimet sipas emrit (si ensureShortcutToSize); biblioteka sipas ID-së, pastaj emrit.
     const existing = (template.source.kind === 'library' ? byLibrary.get(id) : undefined) ?? byName.get(values.name.toLowerCase())
+    const row = existing ? rows.find((candidate) => candidate.id === existing) : undefined
+    if (row && values.tracking === 'timed') await holdByTime(store, row)
     const rowId = existing ?? (await store.put('exercises', values)).id
     byName.set(values.name.toLowerCase(), rowId)
     if (values.library_id) byLibrary.set(values.library_id, rowId)
@@ -676,7 +721,7 @@ export async function addSlotFromLibrary(store: LocalStore, dayId: string, libra
  * Shablloni nga i cili nisi programi. Programi i parë Shortcut to Size (i krijuar para V101 nga `training.ts`)
  * nuk ka `template`, por ka `source`: njihet si i njëjti shabllon, që Programet ta tregojnë si "Aktiv".
  */
-function rowTemplate(row: LocalRow): TemplateId | null {
+export function rowTemplate(row: LocalRow): TemplateId | null {
   if (isTemplateId(row.template)) return row.template
   return row.source === 'shortcut_to_size' ? 'shortcut_to_size' : null
 }
@@ -801,14 +846,14 @@ export async function programEditor(store: LocalStore, programId: string): Promi
   const blocks = order(engine.blocks)
   const [state] = states
   const at = state && !state.completed_at ? blocks.find((block) => block.id === state.block_id) : undefined
-  const current = at ? { blockId: at.id, week: Math.min(Math.max(Number(state.week), 1), at.weeks) } : { blockId: blocks[0].id, week: 1 }
+  const current = at ? { blockId: at.id, week: Math.min(Math.max(Number(state.week), 1), at.weeks) } : { blockId: blocks[0]?.id ?? '', week: 1 }
   const plan = (blockId: string, week: number, dayId: string) => planSession(engine, { run: 1, blockId, week, dayId, completed: false })
   return {
     id: programId,
     name: String(model.row.name),
     active: settings?.active_program_id === programId,
     draft: Boolean(model.row.draft),
-    template: isTemplateId(model.row.template) ? model.row.template : null,
+    template: rowTemplate(model.row),
     progression: engine.progression ?? null,
     engine,
     exercises,
@@ -830,7 +875,7 @@ export async function programEditor(store: LocalStore, programId: string): Promi
     startsOn,
     rules: (slotId, scope) => slotRules(engine, slotId, scope),
     current,
-    dayMinutes: (dayId) => workoutMinutes(plan(current.blockId, current.week, dayId).slots),
+    dayMinutes: (dayId) => (blocks.length ? workoutMinutes(plan(current.blockId, current.week, dayId).slots) : 0),
     plan,
   }
 }

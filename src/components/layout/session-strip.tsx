@@ -11,12 +11,12 @@ import { useNow } from './use-now'
 // seanca dhe njoftimi (`restTimer`), pa kopje. Pa prush si sfond: "Vazhdo" është `ember-text`.
 export const SESSION_STRIP_HEIGHT = 56
 
-export function SessionStrip({ session }: { session: { id: string; startedAt: string | null; dayName: string | null } }) {
+export function SessionStrip({ session }: { session: { id: string; startedAt: string | null; dayName: string | null; template: string | null } }) {
   const { t } = useI18n()
   const rest = useRestTimer(session.id)
   const now = useNow(30_000)
   const state = stripState({ restRunning: rest.running, restRemaining: rest.remaining, restTotal: rest.total, startedAt: session.startedAt, now })
-  const day = programDayName(t, session.dayName)
+  const day = programDayName(t, session.dayName, session.template)
   const time = state.kind === 'rest' ? clockText(state.remaining) : ''
   const detail = state.kind === 'rest' ? t('shell.strip.ariaRest', { time }) : t('shell.strip.ariaMinutes', { count: state.minutes })
   const label = [t('shell.strip.open'), day, detail, t('shell.strip.continue')].filter(Boolean).join('. ')

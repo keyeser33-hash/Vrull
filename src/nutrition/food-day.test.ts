@@ -33,6 +33,18 @@ describe('dita e ushqimit', () => {
     expect(minutesInFoodDay(at('2026-12-07', '14:00'), '2026-12-07')).toBe(840)
     expect(minutesInFoodDay(at('2026-12-08', '00:20'), '2026-12-07')).toBe(1460)
   })
+
+  it('ditën kur ndërron ora, minutat janë të orës së murit, jo të kohës së kaluar (V207)', () => {
+    vi.stubEnv('TZ', 'Europe/Tirane')
+    for (const date of ['2027-03-28', '2027-10-31']) {
+      expect(minutesInFoodDay(at(date, '12:00'), date)).toBe(720)
+      expect(minutesInFoodDay(at(date, '01:00'), date)).toBe(60)
+    }
+    // Pas mesnate, sa dita është ende e mëparshmja: edhe kur ora ndërron atë natë.
+    expect(minutesInFoodDay(at('2027-03-28', '03:30'), '2027-03-27')).toBe(1440 + 210)
+    expect(minutesInFoodDay(at('2027-10-31', '03:30'), '2027-10-30')).toBe(1440 + 210)
+    vi.unstubAllEnvs()
+  })
 })
 
 describe('orari me gjumin pas mesnate', () => {

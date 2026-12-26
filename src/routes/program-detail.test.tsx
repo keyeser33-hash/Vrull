@@ -150,9 +150,16 @@ describe('programet me filtra dhe faqja e programit', () => {
       const button = within(picker).getByRole('button', { name })
       if ((button.getAttribute('aria-pressed') === 'true') !== target.includes(index + 1)) await user.click(button)
     }
+    // Fleta e parë është e vjetër: pa një fletë të re te përmbledhja, roja e saj do të kishte skaduar.
+    await new Promise((resolve) => setTimeout(resolve, 520))
     await user.click(within(picker).getByRole('button', { name: 'Gati' }))
     const back = await screen.findByRole('dialog', { name: 'Ndërro programin?' })
     expect(back).toHaveTextContent('Ditët e stërvitjes bëhen 3: e martë, e mërkurë, e shtunë')
+    // Edhe kalimi nga "Gati" te përmbledhja është fletë e re: prekja e dytë mbi "Anulo" s'e mbyll.
+    await user.click(within(back).getByRole('button', { name: 'Anulo' }))
+    expect(screen.getByRole('dialog', { name: 'Ndërro programin?' })).toBeInTheDocument()
+    // Fleta nuk e merr prekjen e dytë të një prekjeje të dyfishtë (V215): prova pret sa një njeri.
+    await new Promise((resolve) => setTimeout(resolve, 520))
     await user.click(within(back).getByRole('button', { name: 'Ndërro programin' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/programi'))

@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import type { Prescription } from '@/program/types'
-import { type PercentRow, PRESCRIPTION_TYPES, type PrescriptionDraft, prescriptionDraft, prescriptionFromDraft, type RangeRow } from './prescription-form'
+import { type PercentRow, PRESCRIPTION_TYPES, type PrescriptionDraft, prescriptionDraft, prescriptionFromDraft, type RangeRow, recipeForTracking } from './prescription-form'
 
 // Receta e një ushtrimi te ndërtuesi (SPEC §4; bordi "Sloti" › "Përsëritjet"): lloji dhe fushat e tij.
 // Intervali me RIR është i pari (RIR-in e zgjedh karta e recetës); javët e intervaleve dhe të
@@ -77,7 +77,8 @@ function WeekTable<Row>({
         <div key={index} className={grid}>
           <span className="type-caption text-muted-foreground tabular-nums">{t('builder.recipe.week', { number: index + 1 })}</span>
           {render(row, index)}
-          <Button variant="ghost" size="icon" aria-label={t('builder.recipe.removeWeek', { number: index + 1 })} disabled={rows.length === 1} onClick={() => onRemove(index)}>
+          {/* `key`: pas fshirjes rreshtat ngjiten; prekja e dytë s'duhet të fshijë javën që zuri vendin. */}
+          <Button key={rows.length} variant="ghost" size="icon" aria-label={t('builder.recipe.removeWeek', { number: index + 1 })} disabled={rows.length === 1} onClick={() => onRemove(index)}>
             <Icon name="fshi" size={20} />
           </Button>
         </div>
@@ -93,9 +94,12 @@ function WeekTable<Row>({
 export function PrescriptionSheet({
   levelText,
   initial,
+  timed = false,
   onApply,
   onClose,
 }: {
+  /** Ushtrim me kohë (V211): vetëm sekondat. */
+  timed?: boolean
   /** Niveli ku do të ruhet ("blloku Forca"). */
   levelText: string
   initial: Prescription | undefined | null
@@ -105,7 +109,7 @@ export function PrescriptionSheet({
   const { t, fmt } = useI18n()
   const unit = useWeightUnit()
   const [draft, setDraft] = useState<PrescriptionDraft>(() => {
-    const base = prescriptionDraft(initial, (value) => fmt.number(value))
+    const base = prescriptionDraft(timed ? recipeForTracking('timed', initial) : initial, (value) => fmt.number(value))
     if (unit === 'kg') return base
     return convertWeightFields(base, (text) => (text.trim() === '' || Number.isNaN(Number(text.replace(',', '.'))) ? text : fmt.number(shownWeight(Number(text.replace(',', '.')), unit))))
   })
@@ -154,7 +158,7 @@ export function PrescriptionSheet({
           onChange={(event) => change({ type: event.currentTarget.value as PrescriptionDraft['type'] })}
           className={cn(fieldClass, 'h-button appearance-none pr-10 text-lg font-semibold')}
         >
-          {PRESCRIPTION_TYPES.map((type) => (
+          {(timed ? (['timed'] as const) : PRESCRIPTION_TYPES).map((type) => (
             <option key={type} value={type}>
               {t(`builder.recipe.type.${type}`)}
             </option>

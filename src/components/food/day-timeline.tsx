@@ -1,19 +1,27 @@
+import { templateOf } from '@/data/program-template'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { FoodTile } from '@/components/food/food-tile'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal } from '@/data/nutrition'
+import { readDailyChoice } from '@/data/daily-state'
+import { readMissedInput } from '@/data/missed-day'
+import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal, sessionsOfDay } from '@/data/nutrition'
 import { readSchedule, setMealSkipped, trainingTimeOn } from '@/data/schedule-settings'
 import { setSupplementTaken } from '@/data/supplements'
 import { trainingSnapshot } from '@/data/training'
-import { foodName, mealName, nameInSentence, portionText, programWeekLabel, supplementName } from '@/i18n/domain'
+import { foodName, mealName, nameInSentence, portionText, programDayName, programWeekLabel, supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText, relativeTime } from '@/routes/nutrition-format'
+import { shiftDate } from '@/lib/calendar'
+import { foodDate, minutesInFoodDay } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
+import { isMissed } from '@/program/missed-day'
+import { clockText } from '@/today/rhythm'
 import { logWithUndo } from './meal-actions'
 import { planNames } from './plan-names'
 import type { ShowToast } from './meal-sheet'
@@ -72,14 +80,11 @@ export function DayTimeline({
 }) {
   const i18n = useI18n()
   const { t } = i18n
-  const training = useLocalQuery(
-    async () => (day.dayType === 'training' ? { time: trainingTimeOn(await readSchedule(store), day.date), snapshot: await trainingSnapshot(store) } : null),
-    [day.date, day.dayType],
-  )
+  const training = useLocalQuery(() => dayWorkout(day.date, day.dayType === 'training'), [day.date, day.dayType])
   // Vaktet dhe orët e suplementeve jashtë planit (V198), sipas orës.
   const entries = [...day.meals.map((meal) => ({ meal, hour: null })), ...day.supplementHours.map((hour) => ({ meal: null, hour }))].sort((a, b) => (a.meal ?? a.hour).minutes - (b.meal ?? b.hour).minutes)
   // Vendi i stërvitjes në rreshta: para vaktit të parë pas orës së saj (karta "A e dije?" numërohet si rresht).
-  const workoutAt = training ? entries.findIndex((entry) => (entry.meal ?? entry.hour).time > training.time) : -1
+  const workoutAt = training ? entries.findIndex((entry) => (entry.meal ?? entry.hour).minutes > training.minutes) : -1
   const factAt = after ? entries.findIndex((entry) => entry.meal?.meal === after.meal) : -1
   const shift = (index: number) => index + (factAt !== -1 && factAt < index ? 1 : 0)
   const workoutIndex = training ? (workoutAt === -1 ? entries.length + (factAt !== -1 ? 1 : 0) : shift(workoutAt)) : -1
@@ -97,7 +102,7 @@ export function DayTimeline({
         ]
       : [<SupplementRow key={hour.meal} date={day.date} hour={hour} onToast={onToast} />],
   )
-  if (training) rows.splice(workoutIndex, 0, <WorkoutRow key="workout" day={day} now={now} time={training.time} plan={training.snapshot && !training.snapshot.completed ? training.snapshot.plan : null} />)
+  if (training) rows.splice(workoutIndex, 0, <WorkoutRow key="workout" day={day} now={now} workout={training} />)
   return (
     <section aria-labelledby="day-title" className="flex flex-col">
       <h2 id="day-title" className="type-label text-muted-foreground">
@@ -204,22 +209,14 @@ function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal:
             <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{names ? t('foodday.unloggedWith', { items: names }) : t('food.status.missed')}</span>
           </button>
           {meal.template.length > 0 ? (
-            // Drejtimi A (05.12.2026): vaktet e kaluara pa shënuar kanë një buton të qetë (i mbushur, pa shkronja të mëdha),
-            // që prushi i vaktit të radhës të mbetet i vetmi veprim i fortë i ditës.
-            <Button
-              variant="secondary"
-              ground="page"
-              className="px-3 font-text text-sm font-semibold tracking-normal normal-case"
-              aria-label={t('foodday.asPlanFor', { meal: name })}
-              onClick={() => {
-                void (async () => {
-                  const { kcal, undo } = await logWithUndo(store, day.date, meal.meal, () => logTemplateMeal(store, day.date, meal.meal))
-                  onToast(t('foodday.added', { meal: name, kcal: Math.round(kcal) }), undo)
-                })()
+            <AsPlanButton
+              name={name}
+              log={async () => {
+                const { kcal, undo } = await logWithUndo(store, day.date, meal.meal, () => logTemplateMeal(store, day.date, meal.meal))
+                onToast(t('foodday.added', { meal: name, kcal: Math.round(kcal) }), undo)
+                return kcal
               }}
-            >
-              {t('food.quick.plan')}
-            </Button>
+            />
           ) : null}
         </span>
       </Row>
@@ -235,13 +232,43 @@ function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal:
   )
 }
 
+/**
+ * "Si në plan" i një vakti të kaluar pa shënuar. Drejtimi A (05.12.2026): buton i qetë (i mbushur, pa shkronja të mëdha),
+ * që prushi i vaktit të radhës të mbetet i vetmi veprim i fortë i ditës. Mbetet i ndalur derisa rreshti të ndërrohet, që
+ * prekja e dytë të mos e shënojë vaktin dy herë; hapet përsëri vetëm kur s'u shkrua gjë.
+ */
+function AsPlanButton({ name, log }: { name: string; log: () => Promise<number> }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      variant="secondary"
+      ground="page"
+      className="px-3 font-text text-sm font-semibold tracking-normal normal-case"
+      aria-label={t('foodday.asPlanFor', { meal: name })}
+      disabled={busy}
+      onClick={() => {
+        setBusy(true)
+        void log().then(
+          (kcal) => {
+            if (kcal === 0) setBusy(false)
+          },
+          () => setBusy(false),
+        )
+      }}
+    >
+      {t('food.quick.plan')}
+    </Button>
+  )
+}
+
 /** Vakti i radhës i hapur: artikujt e planit me porcionin, suplementet e vaktit, "Si në plan" (prushi) dhe "Ndrysho". */
 function NextMeal({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal: MealSlot; now: Date; onOpen: (meal: MealKey) => void; onToast: ShowToast }) {
   const i18n = useI18n()
   const { t, fmt, lang } = i18n
   const [busy, setBusy] = useState(false)
   const name = mealName(t, meal.meal, day.meals)
-  const heading = day.isToday ? t('foodday.nextIn', { span: relativeTime(i18n, meal.time, now) }) : t('food.status.next')
+  const heading = day.isToday ? t('foodday.nextIn', { span: relativeTime(i18n, meal.minutes, minutesInFoodDay(now, day.date)) }) : t('food.status.next')
   const supplements = [...new Set(meal.supplements.map((item) => supplementName(t, item.name)))]
   return (
     <Row time={meal.time} strong marker={dot.next}>
@@ -296,18 +323,113 @@ function NextMeal({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal
   )
 }
 
-function WorkoutRow({ day, now, time, plan }: { day: NutritionDay; now: Date; time: string; plan: Parameters<typeof programWeekLabel>[1] & { dayNumber: number } | null }) {
+interface DayWorkout {
+  time: string
+  /** Minutat nga mesnata e ditës së ushqimit. */
+  minutes: number
+  /** Pa seancë, ditë stërvitjeje e humbur po të ketë mbaruar (V38, me një program të hapur). */
+  missable: boolean
+  /** Seanca e asaj date (e mbyllur e fundit, ose e hapura); null kur s'ka. */
+  session: { id: string; done: boolean; dayNumber: number | null; dayName: string | null; template: string | null } | null
+  /** Stërvitja e kapërcyer atë ditë (V210): numri i saj; null kur s'ka. */
+  skipped: number | null
+  /** Stërvitja e radhës së programit; vlen vetëm për sot pa seancë. */
+  next: (Parameters<typeof programWeekLabel>[1] & { dayNumber: number; template: string | null }) | null
+}
+
+const toMinutes = (time: string) => {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+/** Sa larg nisjes mund të shkruhet seti i parë që ora e nisjes të jetë e matur. */
+const SET_NEAR_START_MS = 6 * 3_600_000
+
+/** Stërvitja e një date te "Dita" (V207). Në ditë pushimi vetëm kur u bë një seancë atë ditë. */
+async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkout | null> {
+  const [schedule, sessions] = await Promise.all([readSchedule(store), sessionsOfDay(store, date)])
+  const done = sessions
+    .filter((row) => row.status === 'completed')
+    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
+    .at(-1)
+  const row = done ?? sessions.find((entry) => entry.status === 'in_progress')
+  if (!trainingDay && !done) return null
+  // E kapërcyer atë ditë (V210): Sot s'ofron tjetrën për të njëjtën mbrëmje, ndaj as ky rresht.
+  const skipped = row ? undefined : sessions.filter((entry) => entry.status === 'skipped').sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at))).at(-1)
+  const of = row ?? skipped
+  const days = of?.program_id ? [...(await store.where('program_days', 'program_id', String(of.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
+  const index = days.findIndex((entry) => entry.id === of?.day_id)
+  const program = of?.program_id ? await store.get('programs', String(of.program_id)) : undefined
+  const at = row?.started_at ? new Date(String(row.started_at)) : null
+  const ended = done?.ended_at ? new Date(String(done.ended_at)) : null
+  // Nisja e barabartë me mbylljen: e shënuar pas palestrës ("E bëra, po e shënoj").
+  const noted = !!at && !!ended && ended.getTime() === at.getTime()
+  // `started_at` është orë e vërtetë vetëm kur setet u shkruan afër saj. Për një datë tjetër ajo sajohet (12:00) dhe
+  // setet shkruhen orë më vonë; kur mbyllet stërvitja nuk ka rëndësi.
+  const written = at && row ? (await store.where('set_logs', 'session_id', row.id)).map((set) => Date.parse(String(set.created_at))).sort((a, b) => a - b) : []
+  const set = noted ? written.at(-1) : written[0]
+  const real = !!at && foodDate(at, schedule.wakeTime) === date && (set === undefined || Math.abs(set - at.getTime()) < SET_NEAR_START_MS) && (!done || (!!ended && ended >= at))
+  const planTime = trainingTimeOn(schedule, date)
+  let planMinutes = toMinutes(planTime)
+  if (planMinutes < toMinutes(schedule.wakeTime) - 60) planMinutes += 1440
+  // Një stërvitje e shënuar sot ndodhi para shënimit: ora e planit, ose ajo e shënimit kur është më herët.
+  const started = real && (!noted || minutesInFoodDay(at, date) < planMinutes) ? at : null
+  const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : planTime
+  const minutes = started ? minutesInFoodDay(started, date) : planMinutes
+  const snapshot = of ? null : await trainingSnapshot(store)
+  const open = !!snapshot && !snapshot.completed
+  return {
+    time,
+    minutes,
+    // `date` e ka mbaruar apo jo e vendos rreshti; këtu pyetet si e shihte dita pas saj.
+    missable: open && isMissed(await readMissedInput(store), date, shiftDate(date, 1)) && (await readDailyChoice(store, date))?.choice !== 'tomorrow',
+    session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null, template: templateOf(program) } : null,
+    skipped: skipped ? index + 1 : null,
+    next: open ? { ...snapshot.plan, template: snapshot.template } : null,
+  }
+}
+
+function WorkoutRow({ day, now, workout }: { day: NutritionDay; now: Date; workout: DayWorkout }) {
   const i18n = useI18n()
   const { t } = i18n
-  const [hours, minutes] = time.split(':').map(Number)
-  const upcoming = day.isToday && hours * 60 + minutes > now.getHours() * 60 + now.getMinutes()
-  const detail = [plan ? programWeekLabel(t, plan) : null, upcoming ? relativeTime(i18n, time, now) : null].filter(Boolean).join(' · ')
+  const { time, minutes, session, skipped } = workout
+  const nowMinutes = minutesInFoodDay(now, day.date)
+  // Një ditë e humbur (V38) e mbaruar: stërvitja nuk u bë. Një ditë që vjen nuk e merr stërvitjen e radhës.
+  const missed = workout.missable && !day.isToday && nowMinutes >= 1440
+  const plan = !session && skipped === null && day.isToday ? workout.next : null
+  const number = session ? session.dayNumber : (plan?.dayNumber ?? null)
+  const title = skipped
+    ? t('today.skippedTitle', { day: skipped })
+    : missed
+      ? t('foodday.workout.missed')
+      : number === null
+        ? t('foodday.workout')
+        : t('today.workoutTitle', { day: number })
+  const detail = (
+    skipped !== null
+      ? []
+      : session
+      ? [programDayName(t, session.dayName, session.template), t(session.done ? 'foodday.workout.done' : 'foodday.workout.open')]
+      : [plan ? programWeekLabel(t, plan, plan.template) : null, day.isToday && minutes > nowMinutes ? relativeTime(i18n, minutes, nowMinutes) : null]
+  )
+    .filter(Boolean)
+    .join(' · ')
+  const body = (
+    <>
+      <span className="text-[15px] leading-5 font-medium text-muted-foreground">{title}</span>
+      {detail ? <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{detail}</span> : null}
+    </>
+  )
+  const box = 'flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5'
   return (
-    <Row time={time} marker={dot.workout}>
-      <span className="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5">
-        <span className="text-[15px] leading-5 font-medium text-muted-foreground">{plan ? t('today.workoutTitle', { day: plan.dayNumber }) : t('foodday.workout')}</span>
-        {detail ? <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{detail}</span> : null}
-      </span>
+    <Row time={time} marker={session?.done ? dot.done : dot.workout}>
+      {session ? (
+        <Link to={session.done ? `/seanca/mbyllja/${session.id}` : '/seanca'} className={box}>
+          {body}
+        </Link>
+      ) : (
+        <span className={box}>{body}</span>
+      )}
     </Row>
   )
 }

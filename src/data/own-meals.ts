@@ -102,12 +102,9 @@ const namesakes = async (store: LocalStore, name: string) => (await store.all('r
 /** Heq një rresht të `recipes` me ushqimet e tij; kthen rikthimin e të njëjtëve rreshta. */
 async function removeRecipe(store: LocalStore, id: string): Promise<() => Promise<void>> {
   const items = await store.where('recipe_items', 'recipe_id', id)
-  for (const row of items) await store.remove('recipe_items', row.id)
-  await store.remove('recipes', id)
-  return async () => {
-    for (const row of items) await store.put('recipe_items', { id: row.id }, { revive: true })
-    await store.put('recipes', { id }, { revive: true })
-  }
+  const rows = [...items.map((row) => ({ table: 'recipe_items' as const, id: row.id })), { table: 'recipes' as const, id }]
+  await store.setDeleted(rows, true)
+  return () => store.setDeleted(rows, false)
 }
 
 /**

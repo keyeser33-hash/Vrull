@@ -1,12 +1,14 @@
+import { liftChanges, liftData } from '@/data/exercise-goals'
 import { currentFoodDate, dayTargets } from '@/data/nutrition'
+import { liftCandidates } from '@/data/progress'
 import type { LocalStore } from '@/data/store'
 import type { LocalRow } from '@/data/tables'
-import { trainingHistory } from '@/data/training'
 import { waterDay } from '@/data/water'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { isLoggedDay } from '@/nutrition/weekly-check'
 import { e1rm, type HistorySet } from '@/program/loads'
 import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { mainLifts } from '@/progress/main-lifts'
 import { METRICS, type MetricKey } from '@/progress/metrics'
 import { average, mondayOf } from '@/progress/weekly-goals'
 
@@ -26,8 +28,12 @@ export interface MonthTraining {
   volumeKg: number
   /** Rekordet e e1RM-së (një për ushtrim dhe seancë, si te Historiku). */
   records: number
-  /** e1RM i tre ushtrimeve me më shumë sete pune: më i miri i seancës së parë dhe i së fundit të muajit. */
-  lifts: { exerciseId: string; name: string; sets: number; startKg: number; endKg: number }[]
+  /**
+   * e1RM i ushtrimeve kryesore të muajit (e njëjta listë si te Progresi, V218c), të plotësuara deri në tri me ato me më
+   * shumë sete pune. Ndryshimi është i njëjti krahasim si te Progresi (V218b) me fund muajin; pa të, `startKg` është
+   * null dhe `endKg` është 1RM-ja e fundit e muajit.
+   */
+  lifts: { exerciseId: string; name: string; sets: number; startKg: number | null; endKg: number }[]
 }
 
 export interface WeekWeight {
@@ -76,6 +82,9 @@ export interface MonthReport {
   /** Gatishmëria mesatare (0–100) e ditëve me check-in. */
   readiness: { average: number; days: number } | null
 }
+
+/** Sa ushtrime tregon raporti kur programi s'ka kaq kryesore. */
+const MIN_LIFTS = 3
 
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -139,7 +148,9 @@ async function monthTraining(store: LocalStore, first: string, until: string): P
     .filter((row) => row.status === 'completed' && inRange(dateOf(row), first, until))
     .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.ended_at ?? '').localeCompare(String(b.ended_at ?? '')))
   if (sessions.length === 0) return null
-  const [history, exercises] = await Promise.all([trainingHistory(store), store.all('exercises')])
+  const [data, exercises] = await Promise.all([liftData(store), store.all('exercises')])
+  const { history } = data
+  const changes = liftChanges(data, until)
   const order = new Map(sessions.map((row, index) => [row.id, index]))
   const work = history.sets.filter((set) => order.has(set.sessionId) && !set.isWarmup)
   const records = recordsAtTheTime(history.sets)
@@ -155,20 +166,31 @@ async function monthTraining(store: LocalStore, first: string, until: string): P
     byExercise.set(set.exerciseId, entry)
   }
   const names = new Map(exercises.map((row) => [row.id, String(row.name ?? '')]))
-  const lifts = [...byExercise.entries()]
-    .filter(([, entry]) => entry.best.size > 0)
-    .map(([exerciseId, entry]) => {
+  const measured = [...byExercise].filter(([, entry]) => entry.best.size > 0)
+  const inMonth = new Set(measured.map(([exerciseId]) => exerciseId))
+  const main = mainLifts(liftCandidates(exercises.filter((row) => inMonth.has(row.id)), history.sets), until)
+  const rest = measured
+    .filter(([exerciseId]) => !main.includes(exerciseId))
+    .sort(([a, x], [b, y]) => y.sets - x.sets || (names.get(a) ?? '').localeCompare(names.get(b) ?? ''))
+    .slice(0, Math.max(0, MIN_LIFTS - main.length))
+    .map(([exerciseId]) => exerciseId)
+  const lifts = [...main, ...rest]
+    .map((exerciseId) => {
+      const entry = byExercise.get(exerciseId)!
+      // Seanca e fundit që numërohet (jo e lehtësuar), si te Forca; pa asnjë, e fundit e muajit.
       const indices = [...entry.best.keys()].sort((a, b) => a - b)
+      const counted = indices.filter((index) => data.counted.has(sessions[index].id))
+      // Një krahasim që mbaron para muajit nuk thotë asgjë për të.
+      const found = changes.get(exerciseId)
+      const pair = found && found.to.date >= first ? found : null
       return {
         exerciseId,
         name: names.get(exerciseId) ?? '',
         sets: entry.sets,
-        startKg: round2(entry.best.get(indices[0])!),
-        endKg: round2(entry.best.get(indices[indices.length - 1])!),
+        startKg: pair?.from.value ?? null,
+        endKg: pair?.to.value ?? round2(entry.best.get((counted.length > 0 ? counted : indices).at(-1)!)!),
       }
     })
-    .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name))
-    .slice(0, 3)
 
   return {
     sessions: sessions.length,

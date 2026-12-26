@@ -4,6 +4,7 @@ import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import type { DeleteAccountResult } from '@/data/account'
 import { deleteMyAccount, restoreFromExport, store, useAuth, useLocalQuery } from '@/data/app-data'
 import { AUTO_COPY_KEY, type CopyState } from '@/data/auto-copy'
@@ -20,7 +21,7 @@ import { RestoreSheet, useRestoreFile } from './restore-sheet'
 export function AccountPage() {
   const { t } = useI18n()
   const session = useAuth()
-  const [deleting, setDeleting] = useState(false)
+  const [deleting, openDelete, closeDelete] = useSheetParam('llogaria')
   const [exporting, setExporting] = useState(false)
   const [exportProblem, setExportProblem] = useState(false)
   const restore = useRestoreFile()
@@ -78,7 +79,7 @@ export function AccountPage() {
       </Group>
 
       <Group title={t('account.group.danger')}>
-        <button type="button" className={cn(rowClass, 'text-danger')} onClick={() => setDeleting(true)}>
+        <button type="button" className={cn(rowClass, 'text-danger')} onClick={() => openDelete()}>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="type-body-strong">{t('account.delete.row')}</span>
             <span className="type-caption text-muted-foreground">{t('account.delete.hint')}</span>
@@ -87,7 +88,7 @@ export function AccountPage() {
       </Group>
 
       {restore.file ? <RestoreSheet file={restore.file} onRestore={restoreFromExport} onClose={restore.close} /> : null}
-      {deleting ? <DeleteSheet admin={session.admin} onExport={exportData} onClose={() => setDeleting(false)} /> : null}
+      {deleting ? <DeleteSheet admin={session.admin} onExport={exportData} onClose={() => void closeDelete()} /> : null}
     </div>
   )
 }

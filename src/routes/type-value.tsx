@@ -5,10 +5,10 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { shownWeight, toKg, type WeightUnit } from '@/lib/weight-unit'
 
-// Prekja e numrit te stepper-i brenda një flete: pesha ose përsëritjet me tastierën numerike ("Ndrysho setin", "Synimi").
+// Prekja e numrit te stepper-i brenda një flete: pesha, përsëritjet ose sekondat me tastierën numerike ("Ndrysho setin", "Synimi").
 
-/** `max`: pesha në kg, ose përsëritjet. */
-export function TypeValue({ kind, unit, max, initial, onApply }: { kind: 'weight' | 'reps'; unit: WeightUnit; max: number; initial: string; onApply: (value: number) => void }) {
+/** `max`: pesha në kg, përsëritjet ose sekondat. */
+export function TypeValue({ kind, unit, max, initial, onApply }: { kind: 'weight' | 'reps' | 'seconds'; unit: WeightUnit; max: number; initial: string; onApply: (value: number) => void }) {
   const { t, fmt } = useI18n()
   const id = useId()
   const [text, setText] = useState(initial.replace(/\s/g, ''))
@@ -22,9 +22,13 @@ export function TypeValue({ kind, unit, max, initial, onApply }: { kind: 'weight
     const ok =
       kind === 'weight'
         ? /^\d{1,4}(\.\d{1,2})?$/.test(normalized) && value <= shownMax
-        : /^\d{1,3}$/.test(normalized) && value >= 1 && value <= max
+        : /^\d{1,4}$/.test(normalized) && value >= 1 && value <= max
     if (!ok) {
-      setError(kind === 'weight' ? t('history.edit.invalidWeight', { max: shownMax, unit, example: fmt.number(unit === 'lb' ? 137.5 : 62.5) }) : t('history.edit.invalidReps', { max }))
+      setError(
+        kind === 'weight'
+          ? t('history.edit.invalidWeight', { max: shownMax, unit, example: fmt.number(unit === 'lb' ? 137.5 : 62.5) })
+          : t(kind === 'seconds' ? 'history.edit.invalidSeconds' : 'history.edit.invalidReps', { max }),
+      )
       return
     }
     onApply(kind === 'weight' ? toKg(value, unit) : value)
@@ -32,7 +36,7 @@ export function TypeValue({ kind, unit, max, initial, onApply }: { kind: 'weight
   return (
     <form onSubmit={apply} noValidate className="flex flex-col gap-1.5">
       <label htmlFor={id} className="type-caption font-medium">
-        {kind === 'weight' ? t('history.edit.weight', { unit }) : t('history.edit.reps')}
+        {kind === 'weight' ? t('history.edit.weight', { unit }) : t(kind === 'seconds' ? 'session.keypad.seconds' : 'history.edit.reps')}
       </label>
       <div className="flex gap-2">
         <input

@@ -9,8 +9,7 @@ const base: FirstWeekInput = {
   hasFood: false,
   programmeName: 'Full body',
   workout: { date: '2026-12-07', time: '18:00', dayName: 'Dita A', exercises: 6, minutes: 50 },
-  breakfastMinutes: 450,
-  nowMinutes: 20 * 60,
+  nextMeal: null,
 }
 
 describe('firstWeek', () => {
@@ -19,20 +18,20 @@ describe('firstWeek', () => {
     expect(card.steps).toEqual({ programme: true, workout: false, food: false })
     expect(card.programmeName).toBe('Full body')
     expect(card.workout).toEqual({ when: { kind: 'tomorrow' }, time: '18:00', dayName: 'Dita A', exercises: 6, minutes: 50 })
-    expect(card.breakfast).toBe('tomorrow')
+    expect(card.meal).toBeNull()
     expect(card.link).toBe('tomorrow')
   })
 
-  it('stërvitja e sotme dhe mëngjesi para orës së tij thonë "sot"', () => {
-    const card = firstWeek({ ...base, now: at(6, 6), nowMinutes: 6 * 60, workout: { ...base.workout!, date: '2026-12-06' } })!
+  it('stërvitja e sotme dhe vakti i radhës i sotëm', () => {
+    const card = firstWeek({ ...base, now: at(6, 6), nextMeal: 'breakfast_1', workout: { ...base.workout!, date: '2026-12-06' } })!
     expect(card.workout?.when).toEqual({ kind: 'today' })
-    expect(card.breakfast).toBe('today')
+    expect(card.meal).toBe('breakfast_1')
     expect(card.link).toBe('today')
   })
 
   it('stërvitja e sotme me orën e kaluar thotë "kur të mundesh", pa orë (V143)', () => {
     const today = { ...base.workout!, date: '2026-12-06', time: '18:00' }
-    const late = firstWeek({ ...base, now: at(6, 19, 30), nowMinutes: 19 * 60 + 30, workout: today })!
+    const late = firstWeek({ ...base, now: at(6, 19, 30), workout: today })!
     expect(late.workout?.when).toEqual({ kind: 'today', late: true })
     expect(late.link).toBe('today')
     // Në orën e saktë ose para saj mbetet ora.
@@ -53,6 +52,13 @@ describe('firstWeek', () => {
     expect(firstWeek({ ...base, hasFood: true })!.steps).toEqual({ programme: true, workout: false, food: true })
     expect(firstWeek({ ...base, hasClosedWorkout: true })!.link).toBe('programme')
     expect(firstWeek({ ...base, hasClosedWorkout: true, hasFood: true })).toBeNull()
+  })
+
+  it('kur mbetet vetëm ushqimi, lidhja shënon vaktin e radhës; pas vaktit të fundit mbetet programi (V224e)', () => {
+    expect(firstWeek({ ...base, hasClosedWorkout: true, nextMeal: 'lunch' })).toMatchObject({ link: 'food', meal: 'lunch' })
+    expect(firstWeek({ ...base, hasClosedWorkout: true })).toMatchObject({ link: 'programme', meal: null })
+    // Me stërvitjen ende për t'u bërë, butoni mbetet i saj.
+    expect(firstWeek({ ...base, nextMeal: 'lunch' })!.link).toBe('tomorrow')
   })
 
   it('del 7 ditë (6–12 dhjetor kur hapat e parë u bënë më 6) dhe ikën më 13', () => {

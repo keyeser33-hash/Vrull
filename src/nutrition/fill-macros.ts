@@ -1,4 +1,5 @@
 import type { PortionUnit } from './jim'
+import { MAX_PORTION_KCAL } from '@/catalog/portion'
 import { isPowderUnit, PLAN_ITEM_MAX_G, PLAN_POWDER_MAX_SCOOPS } from './my-plan'
 import type { Macros } from './targets'
 
@@ -91,6 +92,39 @@ const MAX_ITEM_G = PLAN_ITEM_MAX_G
 /** Sa mbi proteinën që mbetet lejohet një propozim (bordi: 2 kanoçe ton me 74 g nuk propozohen kur mbeten 46 g). */
 export const OVERSHOOT = 1.25
 const EPS = 1e-9
+/** Sa mund të jetë një artikull i propozimit (V205): kaloritë (si porcioni i gatshëm, V174), djathi, mishi dhe peshku. */
+export const MAX_ITEM_KCAL = MAX_PORTION_KCAL
+export const MAX_CHEESE_G = 60
+export const MAX_MEAT_G = 200
+
+/**
+ * Lloji nga emri (shqip ose anglisht, pa theksa) dhe nga çelësi i planit: ushqimet e përdoruesit, kopjet e Listës dhe
+ * ato të planit nuk kanë një grup të përbashkët. Gjiza hahet me filxhan dhe nuk është djathë për këtë kufi.
+ */
+const CHEESE = /\b(djath\w*|cheese\w*|mocarel\w*|mozzarel\w*|feta|kackavall\w*|parmesan\w*|parmigiano|cheddar|gouda)\b/
+/**
+ * "Në feta" është i prerë, dhe çfarë vjen pas "me/with" është pjesë e një pjate ("Tost me proshutë dhe djathë"):
+ * asnjëra nuk e bën ushqimin djathë. "Djathë i bardhë me pak yndyrë" mbetet djathë, sepse emri vjen para.
+ */
+const CHEESE_ASIDE = /\b(ne|in) feta\b|\b(me|with)\b.*/g
+const NOT_CHEESE = /\b(cottage|gjiz\w*|cheesecake)\b/
+const MEAT = /\b(mish\w*|pule|pula|gjoks\w*|kofshe\w*|gjel|gjeli|gjeldet\w*|vic|vici|derr|derri|qengj\w*|bizon\w*|proshut\w*|sallam\w*|suxhuk\w*|qofte\w*|biftek\w*|peshk\w*|ton|toni|salmon\w*|troft\w*|tilapia|karkalec\w*|gaforr\w*|levrek\w*|koce|sardel\w*|chicken|turkey|beef|veal|pork|ham|lamb|meat|steak|fish|tuna|trout|shrimp|prawns?|crab|cod|bison|sausage)\b/
+const NOT_MEAT = /\b(veze\w*|egg\w*|vaj|oil|supe|soup)\b/
+const MEAT_KEYS = /^(jim:(tuna|salmon)|vrull:(chicken_breast|beef)|pdf:(chicken_breast|chicken_thigh|turkey_breast|ground_turkey|ground_beef|tri_tip|flank_steak|pork_tenderloin|bison|trout|tilapia|shrimp|crab|deli_turkey|deli_ham|deli_roast_beef))$/
+const CHEESE_KEYS = /^(jim:american_cheese|vrull:white_cheese|pdf:light_cheese)$/
+
+/** Gramët më të shumtë të një artikulli: kufiri i vaktit, i llojit dhe i kalorive. */
+export function itemCapG(food: Pick<FillFood, 'name' | 'sourceId' | 'per100'>): number {
+  const name = food.name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+  const key = food.sourceId ?? ''
+  const cheese = CHEESE_KEYS.test(key) || (CHEESE.test(name.replace(CHEESE_ASIDE, ' ')) && !NOT_CHEESE.test(name))
+  const meat = MEAT_KEYS.test(key) || (MEAT.test(name) && !NOT_MEAT.test(name))
+  const byKcal = food.per100.kcal > 0 ? (MAX_ITEM_KCAL * 100) / food.per100.kcal : Number.POSITIVE_INFINITY
+  return Math.min(MAX_ITEM_G, cheese ? MAX_CHEESE_G : meat ? MAX_MEAT_G : MAX_ITEM_G, byKcal)
+}
 
 interface Option {
   food: FillFood
@@ -106,7 +140,7 @@ const isPowder = (food: FillFood) => food.source === 'supplement' || isPowderUni
 
 /** Sa porcione lejohen për këtë ushqim: hapat 10 g sipas `steps`, porcionet sipas `servings`, gjithmonë ≤ 350 g; pluhuri deri në 2 lugë (V145, 18). */
 const capOf = (option: Option, steps: number, servings: number) =>
-  Math.max(1, Math.min(option.serving ? (isPowder(option.food) ? Math.min(servings, PLAN_POWDER_MAX_SCOOPS) : servings) : steps, Math.floor(MAX_ITEM_G / option.unitG + EPS)))
+  Math.max(0, Math.min(option.serving ? (isPowder(option.food) ? Math.min(servings, PLAN_POWDER_MAX_SCOOPS) : servings) : steps, Math.floor(itemCapG(option.food) / option.unitG + EPS)))
 
 const finite = (value: number) => Number.isFinite(value)
 const round2 = (value: number) => Math.round(value * 100) / 100
@@ -114,7 +148,8 @@ const round2 = (value: number) => Math.round(value * 100) / 100
 function optionOf(food: FillFood): Option | null {
   const { kcal, proteinG } = food.per100
   if (!finite(kcal) || !finite(proteinG) || kcal < 0 || proteinG <= 0) return null
-  const serving = food.servingG !== null && finite(food.servingG) && food.servingG > 0
+  // Një porcion mbi kufirin (kanaçe e madhe, 250 g djathë) matet me hapa 10 g.
+  const serving = food.servingG !== null && finite(food.servingG) && food.servingG > 0 && (isPowder(food) || food.servingG <= itemCapG(food) + EPS)
   const unitG = serving && food.servingG !== null ? food.servingG : STEP_GRAMS
   return { food, unitG, unitKcal: (kcal * unitG) / 100, unitProtein: (proteinG * unitG) / 100, serving }
 }
@@ -170,11 +205,12 @@ export function fillMacros(left: { proteinG: number; kcal: number }, foods: read
   if (foods.length === 0) return { status: 'noFoods', proposals: [] }
 
   const proteinLeft = left.proteinG
-  // Më i miri për çdo ushqim kryesor (një propozim për ushqim).
-  const bestByMain = new Map<string, Candidate>()
-  const keep = (main: Option, entry: Candidate) => {
-    const current = bestByMain.get(main.food.foodId)
-    if (!current || better(entry, current)) bestByMain.set(main.food.foodId, entry)
+  // Më i miri për çdo grup ushqimesh: {A, B} dhe {B, A} janë një propozim (V205).
+  const bySet = new Map<string, Candidate>()
+  const keep = (entry: Candidate) => {
+    const key = entry.items.map((item) => item.food.foodId).sort().join('+')
+    const current = bySet.get(key)
+    if (!current || better(entry, current)) bySet.set(key, entry)
   }
 
   for (const main of options) {
@@ -182,7 +218,7 @@ export function fillMacros(left: { proteinG: number; kcal: number }, foods: read
     if (mostMain < 1) continue
     // Vetëm: sa më shumë porcione që futen, por jo më shumë se sa e mbushin proteinën.
     const single = candidate([itemOf(main, mostMain)], proteinLeft)
-    keep(main, single)
+    keep(single)
     if (single.coverage >= 1 - EPS) {
       // Një ushqim që e mbush vetë nuk ka nevojë për të dytin, por një numër më i vogël porcionesh me një shtesë
       // mund të kushtojë më pak kalori; kjo shmanget që propozimi të mos bëhet i çuditshëm.
@@ -202,15 +238,18 @@ export function fillMacros(left: { proteinG: number; kcal: number }, foods: read
           if (pair.kcal > left.kcal + EPS) continue
           // Të dytin e shton vetëm kur e rrit mbulimin me të paktën 1 %.
           if (percent(pair) < percent(single) + 1) continue
-          keep(main, pair)
+          keep(pair)
         }
       }
     }
   }
 
   // Ushqimi i dytë mund të ketë më shumë proteinë se i pari te lista; ushqimi kryesor është gjithmonë `items[0]`.
-  const proposals = [...bestByMain.values()]
+  // Secili propozim ka një ushqim kryesor tjetër.
+  const mains = new Set<string>()
+  const proposals = [...bySet.values()]
     .sort((a, b) => (better(a, b) ? -1 : better(b, a) ? 1 : 0))
+    .filter((entry) => !mains.has(entry.items[0].food.foodId) && !!mains.add(entry.items[0].food.foodId))
     .slice(0, MAX_PROPOSALS)
     .map((entry): FillProposal => ({ items: entry.items, kcal: entry.kcal, proteinG: entry.proteinG, coverage: entry.coverage, kcalLeft: Math.max(0, left.kcal - entry.kcal), source: entry.items[0].food.source }))
   return { status: 'ok', proposals }

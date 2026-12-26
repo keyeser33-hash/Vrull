@@ -1,14 +1,16 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
 import { localDate, shiftDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
-import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay } from '@/nutrition/food-day'
+import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence, supplementHoursOf } from '@/nutrition/supplements'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
+import { planServingText } from './foods'
 import { naturalId } from './natural-id'
 import { readProfile } from './profile'
+import { liveSessions } from './session-days'
 import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
 import { myPlan, type MyPlanItem } from './my-plan'
@@ -28,6 +30,9 @@ export interface DiaryEntry extends Macros {
   /** `jim:<çelësi>` për ushqimet e shabllonit, kodi i produktit për Open Food Facts dhe USDA. */
   sourceId: string | null
   grams: number | null
+  /** Porcioni i ushqimit, që sasia të thuhet me copë ("2 vezë"), jo vetëm me gramë. */
+  servingG: number | null
+  servingLabel: string | null
 }
 
 export interface TemplateLine extends Macros {
@@ -140,9 +145,15 @@ export async function dayTypeFor(store: LocalStore, date: string, trainingDays: 
   return { dayType: auto, manual: false, saved: saved?.day_type === auto ? saved : undefined }
 }
 
+/** Seancat e një dite ushqimi (V46, V207): ato të datës dhe ato të nisura pas mesnate, para ndërrimit të ditës. */
+export async function sessionsOfDay(store: LocalStore, date: string) {
+  const [{ wakeTime }, same, after] = await Promise.all([readProfile(store), store.where('workout_sessions', 'date', date), store.where('workout_sessions', 'date', shiftDate(date, 1))])
+  return (await liveSessions(store, [...same, ...after])).filter((row) => sessionFoodDate(row, wakeTime) === date)
+}
+
 async function autoDayType(store: LocalStore, date: string, trainingDays: number[]): Promise<DayType> {
   if (trainingDays.includes(isoWeekday(date))) return 'training'
-  const sessions = await store.where('workout_sessions', 'date', date)
+  const sessions = await sessionsOfDay(store, date)
   return sessions.some((row) => row.status === 'completed' || row.status === 'in_progress') ? 'training' : 'rest'
 }
 
@@ -239,6 +250,8 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
         name: food ? String(food.name) : null,
         sourceId: (food?.source_id as string | null | undefined) ?? null,
         grams: row.grams === null || row.grams === undefined ? null : Number(row.grams),
+        servingG: food?.serving_g ? Number(food.serving_g) : null,
+        servingLabel: (food?.serving_label as string | null | undefined) ?? null,
         ...entryMacros(row),
       }
     })
@@ -343,6 +356,7 @@ async function templateFood(store: LocalStore, food: string) {
   // Id nga çelësi natyror (përdoruesi, burimi, çelësi): dy telefona që regjistrojnë të njëjtin artikull pa u sinkronizuar
   // shkruajnë të njëjtin rresht, që `foods_source_unique` i serverit të mos refuzojë të dytin (MESIMET › id natyrore).
   const userId = store.userId()
+  const serving = planServingText(sourceId)
   const row = await store.put('foods', {
     ...(userId ? { id: await naturalId(['foods', userId, 'template', sourceId]) } : {}),
     source: 'template',
@@ -352,31 +366,39 @@ async function templateFood(store: LocalStore, food: string) {
     protein_g: values.proteinG,
     carbs_g: values.carbsG,
     fat_g: values.fatG,
+    // Njësia e planit (V204), që "2 vezë" të mbeten dy vezë edhe pas regjistrimit.
+    serving_g: serving?.grams ?? null,
+    serving_label: serving?.label ?? null,
   }, { revive: true })
   return row.id
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 
-/** Vakti i Jimit në ditar me një prekje (Q18); artikujt pastaj ndryshohen një nga një. */
-export async function logTemplateMeal(store: LocalStore, date: string, meal: MealKey) {
+/** Vakti i planit në ditar me një prekje (Q18); artikujt pastaj ndryshohen një nga një. */
+export const logTemplateMeal = (store: LocalStore, date: string, meal: MealKey) => logPlanList(store, date, meal)
+
+/** Si "Si në plan", por me listën e dhënë (V202: artikujt e ndryshuar vetëm për sot); pa të, artikujt e planit. */
+export async function logPlanList(store: LocalStore, date: string, meal: MealKey, list?: readonly MyPlanItem[]) {
   const day = await nutritionDay(store, date, store.now())
   // Proteina e përdoruesit e shënuar "E mora" zë vendin e pluhurit të planit (V39).
   const { supplement: powderTaken } = await mealPowder(store, date, meal)
-  const items = (day.meals.find((entry) => entry.meal === meal)?.template ?? []).filter((item) => !(powderTaken && item.food === 'protein'))
+  const source = list ?? (day.meals.find((entry) => entry.meal === meal)?.template ?? []).map((line) => line.item)
+  const items = source.filter((item) => !(powderTaken && item.food === 'protein'))
   await saveTargets(store, date, day.dayType, false)
   const loggedAt = store.now().getTime()
   const rows = []
   for (const [index, item] of items.entries()) {
+    const macros = macrosFor(item.per100, item.grams)
     rows.push({
       date,
       meal,
       food_id: await planFoodId(store, item.food),
       grams: item.grams,
-      kcal: round1(item.kcal),
-      protein_g: round1(item.proteinG),
-      carbs_g: round1(item.carbsG),
-      fat_g: round1(item.fatG),
+      kcal: round1(macros.kcal),
+      protein_g: round1(macros.proteinG),
+      carbs_g: round1(macros.carbsG),
+      fat_g: round1(macros.fatG),
       // Radha e artikujve ruhet me një milisekondë mes tyre.
       logged_at: new Date(loggedAt + index).toISOString(),
     })
@@ -429,6 +451,60 @@ export async function logServing(store: LocalStore, input: { date: string; meal:
 
 export async function removeDiaryEntry(store: LocalStore, id: string) {
   await store.remove('diary_entries', id)
+}
+
+/**
+ * Sasia e re e një regjistrimi (V201). Makrot shumëzohen nga ato që u regjistruan, jo nga ushqimi siç është sot; vetëm
+ * kur sasia e vjetër ishte 0 merren nga ushqimi. Data, vakti dhe `logged_at` mbeten. Kthen "Zhbëj", që vendos vlerat e
+ * vjetra siç ishin, ose null kur nuk ndryshon asgjë.
+ */
+export async function updateDiaryAmount(store: LocalStore, id: string, amount: { grams: number } | { servings: number }): Promise<(() => Promise<void>) | null> {
+  const row = await store.get('diary_entries', id)
+  if (!row) return null
+  const byServings = 'servings' in amount
+  const value = byServings ? amount.servings : amount.grams
+  const old = toNumber(byServings ? row.servings : row.grams)
+  if (!(value > 0) || value === old) return null
+  let next: Macros
+  if (old > 0) {
+    const logged = entryMacros(row)
+    const factor = value / old
+    next = { kcal: logged.kcal * factor, proteinG: logged.proteinG * factor, carbsG: logged.carbsG * factor, fatG: logged.fatG * factor }
+  } else {
+    const food = await store.get('foods', String(row.food_id))
+    if (!food) return null
+    const factor = byServings ? value : value / 100
+    next = { kcal: toNumber(food.kcal) * factor, proteinG: toNumber(food.protein_g) * factor, carbsG: toNumber(food.carbs_g) * factor, fatG: toNumber(food.fat_g) * factor }
+  }
+  const column = byServings ? 'servings' : 'grams'
+  const before = { id, [column]: row[column] ?? null, kcal: row.kcal ?? null, protein_g: row.protein_g ?? null, carbs_g: row.carbs_g ?? null, fat_g: row.fat_g ?? null }
+  await store.put('diary_entries', { id, [column]: value, kcal: round1(next.kcal), protein_g: round1(next.proteinG), carbs_g: round1(next.carbsG), fat_g: round1(next.fatG) })
+  return async () => {
+    await store.put('diary_entries', before)
+  }
+}
+
+/**
+ * Heq një regjistrim nga fleta e vaktit, me "Zhbëj" që kthen po atë rresht (V201). Te pluhuri i një suplementi ("E mora")
+ * hiqet edhe shenja e atij vakti, që çipi të mos mbetet "i marrë" pa ushqim; zhbërja i kthen të dy.
+ */
+export async function takeOffDiaryEntry(store: LocalStore, id: string): Promise<(() => Promise<void>) | null> {
+  const row = await store.get('diary_entries', id)
+  if (!row) return null
+  const food = await store.get('foods', String(row.food_id))
+  const sourceId = (food?.source_id as string | null | undefined) ?? null
+  const sameMark = async () =>
+    isSupplementSource(sourceId)
+      ? (await store.where('supplement_logs', 'date', String(row.date))).filter((log) => log.timing === row.meal && `supplement:${String(log.supplement_id)}` === sourceId)
+      : []
+  const marks = await sameMark()
+  const rows = [{ table: 'diary_entries' as const, id }, ...marks.map((mark) => ({ table: 'supplement_logs' as const, id: mark.id }))]
+  await store.setDeleted(rows, true)
+  return async () => {
+    // Kur shenja u vu përsëri ndërkohë ("E mora"), ajo ka shkruar rreshtin e vet: i vjetri nuk kthehet si i dyti.
+    if (marks.length > 0 && (await sameMark()).length > 0) return
+    await store.setDeleted(rows, false)
+  }
 }
 
 /** Faqja Objektivat (V2-E2-03): profili, pesha e sotme e objektivave dhe seancat në javë. */

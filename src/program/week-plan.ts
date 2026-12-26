@@ -2,6 +2,7 @@
 // stërvitjeje dhe datat e stërvitjeve që vijnë sipas ditëve të stërvitjes. Radha ecën sipas
 // stërvitjeve (Q3), ndaj datat janë parashikim: një ditë e humbur i shtyn të gjitha.
 
+import { localDate } from '@/lib/calendar'
 import { supersetGroups } from './supersets'
 
 /** Koha e një seti pune, pa pushimin: përsëritjet, vendosja e peshës dhe kalimi te tjetri. */
@@ -40,18 +41,23 @@ export function workoutMinutes(slots: { sets: number; restSeconds: number; posit
 /** Dita ISO e javës: 1 = e hënë … 7 = e diel. */
 const isoWeekday = (date: Date) => ((date.getDay() + 6) % 7) + 1
 
+/** Dita e një seance të bërë ose të kapërcyer me dorë (V210) u mbyll: stërvitja e radhës pritet pas saj. */
+export const closesDay = (status: unknown) => status === 'completed' || status === 'skipped'
+
 /**
  * Datat e `count` stërvitjeve që vijnë, me radhë: e para sot kur sot është ditë stërvitjeje dhe
- * s'është bërë ende një stërvitje sot, përndryshe dita e parë e stërvitjes që vjen.
+ * s'është bërë ende një stërvitje sot, përndryshe dita e parë e stërvitjes që vjen. `dayTypes`: llojet e ditëve të
+ * zgjedhura me dorë (edhe shtyrja), sipas datës, mbi ditët e javës (V214): i vetmi burim i datave për çdo faqe.
  */
-export function upcomingDates(input: { count: number; trainingDays: number[]; today: Date; trainedToday: boolean }): Date[] {
+export function upcomingDates(input: { count: number; trainingDays: number[]; today: Date; trainedToday: boolean; dayTypes?: Readonly<Record<string, string>> }): Date[] {
   const days = new Set(input.trainingDays)
   if (days.size === 0) return []
   const dates: Date[] = []
   const cursor = new Date(input.today.getFullYear(), input.today.getMonth(), input.today.getDate())
   if (input.trainedToday) cursor.setDate(cursor.getDate() + 1)
   while (dates.length < input.count) {
-    if (days.has(isoWeekday(cursor))) dates.push(new Date(cursor))
+    const chosen = input.dayTypes?.[localDate(cursor)]
+    if (chosen ? chosen === 'training' : days.has(isoWeekday(cursor))) dates.push(new Date(cursor))
     cursor.setDate(cursor.getDate() + 1)
   }
   return dates

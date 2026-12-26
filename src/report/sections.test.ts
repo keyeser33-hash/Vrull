@@ -15,7 +15,7 @@ describe('tekstet e raportit', () => {
   afterEach(() => weightUnit.set('kg'))
 
   it('titulli, emri i muajit dhe periudha', () => {
-    expect(monthTitle(sq, '2026-11')).toBe('Nëntori 2026')
+    expect(monthTitle(sq, '2026-11')).toBe('Nëntor 2026')
     expect(monthTitle(en, '2026-11')).toBe('November 2026')
     expect(monthName(sq, '2026-01')).toBe('Janari')
     expect(monthRangeText(sq, NOVEMBER)).toBe('1–30 nëntor 2026')
@@ -35,7 +35,7 @@ describe('tekstet e raportit', () => {
       { value: `11${_}880`, label: 'vëllimi, kg' },
       { value: '5', label: 'rekorde' },
     ])
-    expect(training.rowsTitle).toBe('e1RM në fillim dhe në fund të muajit')
+    expect(training.rowsTitle).toBe('e1RM dhe ndryshimi në 28 ditë')
     expect(training.rows).toEqual([
       { name: 'Bench Press', value: `84 → 86,7${_}kg`, detail: `7 sete · +2,7${_}kg` },
       { name: 'Squat', value: `106,7 → 114${_}kg`, detail: `5 sete · +7,3${_}kg` },
@@ -88,6 +88,12 @@ describe('tekstet e raportit', () => {
     expect(training.rows[0].value).toBe(`185,2 → 191,1${_}lb`)
     expect(body.stats[0].value).toBe(`194,4${_}lb`)
     expect(body.rows[1].value).toBe(`86 → 84,5${_}cm`)
+  })
+
+  it('pa asnjë krahasim titulli i ushtrimeve thotë vetëm "e1RM"', () => {
+    const report = { ...EMPTY, training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg: null, endKg: 94 }] } }
+    expect(reportSections(report, sq)[0].rowsTitle).toBe('e1RM')
+    expect(reportSections(report, en)[0].rowsTitle).toBe('e1RM')
   })
 
   it('ndryshimi i peshës merr shenjën nga vlera e treguar, në kg dhe në lb', () => {

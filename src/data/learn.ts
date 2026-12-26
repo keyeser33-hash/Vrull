@@ -1,3 +1,4 @@
+import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { type Fact, factById, jimFoodKey } from '@/learn/facts'
 import { type FactPlace, foodCandidates, pickFact, restCandidates, todayCandidates } from '@/learn/pick'
 import { QUIZ_SIZE, quizAchievement, quizFacts, quizScore, QUIZ_STREAK_TARGET, quizStreak, type QuizWeek } from '@/learn/quiz'
@@ -177,7 +178,10 @@ async function programWeekOf(store: LocalStore, monday: string): Promise<number 
     .filter((row) => row.status === 'completed' && String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday)
     .sort((a, b) => String(a.ended_at ?? a.date).localeCompare(String(b.ended_at ?? b.date)))
   const last = sessions.at(-1)
-  return last ? Number(last.week ?? 1) : null
+  if (!last) return null
+  // Blloku i teknikës është "Java 0", jo java 1 e bllokut të vet (V214).
+  const block = last.block_id ? await store.get('program_blocks', String(last.block_id)) : undefined
+  return isTechniqueBlock(String(block?.name ?? '')) ? 0 : Number(last.week ?? 1)
 }
 
 /**

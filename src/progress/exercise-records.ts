@@ -7,6 +7,7 @@ export interface WeekE1rm {
   run: number
   blockPosition: number
   blockName: string
+  template?: string | null
   blockWeeks: number
   week: number
   e1rmKg: number
@@ -28,7 +29,7 @@ export function e1rmByWeek(history: HistorySet[], exerciseId: string): WeekE1rm[
     if (entry) entry.e1rmKg = Math.max(entry.e1rmKg, value)
     else {
       const { run, blockPosition, blockName, blockWeeks, week, loggedAt } = set
-      weeks.set(key, { run, blockPosition, blockName, blockWeeks, week, e1rmKg: value, at: loggedAt })
+      weeks.set(key, { run, blockPosition, blockName, blockWeeks, week, e1rmKg: value, at: loggedAt, ...(set.template ? { template: set.template } : {}) })
     }
   }
   return [...weeks.values()].sort((a, b) => a.at.localeCompare(b.at))
@@ -65,11 +66,13 @@ export interface SessionSets {
   sessionId: string
   /** Koha e setit të parë të seancës. */
   at: string
+  run: number
   blockName: string
+  template?: string | null
   blockWeeks: number
   week: number
   /** Setet e punës sipas numrit të setit. */
-  sets: { weightKg: number | null; reps: number | null; rir: number | null }[]
+  sets: { weightKg: number | null; reps: number | null; seconds: number | null; rir: number | null }[]
 }
 
 /** Seancat më të reja të ushtrimit, me setet e punës sipas numrit të setit. */
@@ -82,10 +85,12 @@ export function recentSessions(history: HistorySet[], exerciseId: string, limit:
       return {
         sessionId: first.sessionId,
         at: first.loggedAt,
+        run: first.run,
         blockName: first.blockName,
+        ...(first.template ? { template: first.template } : {}),
         blockWeeks: first.blockWeeks,
         week: first.week,
-        sets: [...sets].sort((a, b) => a.setNumber - b.setNumber).map((set) => ({ weightKg: set.weightKg, reps: set.reps, rir: set.rir })),
+        sets: [...sets].sort((a, b) => a.setNumber - b.setNumber).map((set) => ({ weightKg: set.weightKg, reps: set.reps, seconds: set.seconds ?? null, rir: set.rir })),
       }
     })
     .sort((a, b) => b.at.localeCompare(a.at))

@@ -9,7 +9,6 @@ import type { I18n } from '@/i18n'
 import { programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { GOAL_DAYS } from '@/progress/weekly-goals'
 import { waterTargetMl } from '@/nutrition/water'
 import { atNoon, capitalize, type GoalCell, goalCells, weekHeading, weekRangeText } from './week-format'
 import { GoalValue } from './week-parts'
@@ -21,7 +20,7 @@ import { GoalValue } from './week-parts'
 async function goalsPage() {
   const [goals, snapshot] = await Promise.all([weekGoalsView(store), trainingSnapshot(store)])
   const weightKg = await targetsWeight(store, goals.foodToday)
-  return { goals, plan: snapshot && !snapshot.completed ? snapshot.plan : null, weightKg }
+  return { goals, plan: snapshot && !snapshot.completed ? snapshot.plan : null, template: snapshot?.template ?? null, weightKg }
 }
 
 const GRID = 'grid grid-cols-[92px_repeat(7,minmax(0,1fr))] items-center gap-1'
@@ -38,9 +37,9 @@ export function WeekGoalsPage() {
       </div>
     )
   }
-  const { goals, plan, weightKg } = page
+  const { goals, plan, template, weightKg } = page
   const cells = goalCells(i18n, goals)
-  const caption = [weekHeading(i18n, goals.monday, goals.today), plan?.blockName ? programBlockName(t, plan.blockName) : null]
+  const caption = [weekHeading(i18n, goals.monday, goals.today), plan?.blockName ? programBlockName(t, plan.blockName, template) : null]
     .filter(Boolean)
     .join(' · ')
   const todayIndex = goals.training.days.findIndex((day) => day.today)
@@ -56,7 +55,7 @@ export function WeekGoalsPage() {
         ))}
       </div>
       <GoalSection id="goal-training" cell={cells[0]}>
-        <DayRow label={trainingSpoken(i18n, goals.training.days)} rule={t('week.goals.trainingRule', { count: goals.training.target })}>
+        <DayRow label={trainingSpoken(i18n, goals.training.days)} rule={goals.training.target === 0 ? '' : t('week.goals.trainingRule', { count: goals.training.target })}>
           {goals.training.days.map((day) => (
             <TrainingCell key={day.date} day={day} />
           ))}
@@ -166,7 +165,7 @@ function IntakeSection({ id, cell, goal, kind, note }: { id: string; cell: GoalC
   const today = goal.days.find((day) => day.state === 'partial')
   return (
     <GoalSection id={id} cell={cell}>
-      <DayRow label={intakeSpoken(i18n, goal.days)} rule={t('week.goals.daysRule', { goal: GOAL_DAYS })}>
+      <DayRow label={intakeSpoken(i18n, goal.days)} rule={t('week.goals.daysRule', { goal: goal.goal, days: goal.window ?? 7 })}>
         {goal.days.map((day) => (
           <IntakeCell key={day.date} day={day} kind={kind} />
         ))}
@@ -226,7 +225,7 @@ function SpareSection({ goals }: { goals: WeekGoalsView }) {
   const { t, fmt } = i18n
   const spare = goals.spare
   if (!spare) return null
-  const block = programBlockName(t, spare.blockName)
+  const block = programBlockName(t, spare.blockName, spare.template)
   const target = goals.training.target
   let text: string
   if (spare.used) {
@@ -239,7 +238,8 @@ function SpareSection({ goals }: { goals: WeekGoalsView }) {
       .join(' ')
   } else {
     text = [
-      spare.wouldCover ? t('week.spare.wouldCover') : t('week.spare.free', { almost: Math.max(target - 1, 0), target }),
+      // Me një ose asnjë stërvitje në javë, "mbyllet me 0 nga 1" nuk vlen: dita rezervë do të paktën një të bërë.
+      spare.wouldCover ? t('week.spare.wouldCover') : target > 1 ? t('week.spare.free', { almost: target - 1, target }) : t('week.spare.onePerPhase'),
       spare.endsOn ? t('week.spare.ends', { block, date: fmt.date(atNoon(spare.endsOn), { weekday: false }) }) : null,
     ]
       .filter(Boolean)

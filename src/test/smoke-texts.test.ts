@@ -31,6 +31,9 @@ const HELPERS: Record<string, number[]> = {
   tapSave: [1],
 }
 
+/** Ndihmësit që e krahasojnë tekstin të tërë: një pjesë e një mesazhi ("Pamja" nga "Pamja dhe gjuha") nuk mjafton. */
+const EXACT = new Set(['waitForHeading', 'hasButton', 'clickButton', 'notificationButton', 'tapNotificationButton', 'waitForNotificationTitle', 'tapSave'])
+
 /** Tekste që nuk vijnë nga katalogu, secili me arsyen. */
 const NOT_CATALOG: Record<string, string> = {
   'Prova e ritmit': 'kënga e luajtësit të provës (android-test/)',
@@ -52,7 +55,7 @@ function literals(node: Node): string[] {
 }
 
 /** Tekstet e app-it që skripti pret, me rreshtin. */
-function scriptTexts(): { text: string; line: number }[] {
+function scriptTexts(): { text: string; line: number; exact: boolean }[] {
   const code = readFileSync(`${root}${SCRIPT}`, 'utf8')
   const { program, errors } = parseSync(SCRIPT, code, { lang: 'js' })
   if (errors.length > 0) throw new Error(`${SCRIPT} nuk lexohet: ${errors[0].message}`)
@@ -60,7 +63,7 @@ function scriptTexts(): { text: string; line: number }[] {
   const marker = (prefix: string) => lines.findIndex((line) => line.trimStart().startsWith(prefix)) + 1
   const [v1Start, v1End] = [marker('// ==== A.'), marker('// ==== C.')]
   if (v1Start === 0 || v1End <= v1Start) throw new Error(`${SCRIPT}: shenjat "// ==== A." dhe "// ==== C." mungojnë`)
-  const found: { text: string; line: number }[] = []
+  const found: { text: string; line: number; exact: boolean }[] = []
   const visit = (node: Node) => {
     const callee = node.type === 'CallExpression' ? (node.callee as Node) : null
     const positions = callee?.type === 'Identifier' ? HELPERS[callee.name as string] : undefined
@@ -69,7 +72,7 @@ function scriptTexts(): { text: string; line: number }[] {
       for (const position of positions) {
         const arg = args.at(position)
         const line = code.slice(0, node.start).split('\n').length
-        if (arg && (line < v1Start || line >= v1End)) for (const text of literals(arg)) found.push({ text, line })
+        if (arg && (line < v1Start || line >= v1End)) for (const text of literals(arg)) found.push({ text, line, exact: EXACT.has(callee?.name as string) })
       }
     }
     children(node).forEach(visit)
@@ -104,11 +107,11 @@ const names = new Set([
 // Emri i ushtrimit para tekstit të katalogut, si te njoftimi i seancës ("Bench Press · Seti 3 nga 3").
 const withExercise = (text: string) => [...names].find((name) => text.startsWith(`${name} · `))
 
-function fromCatalog(text: string): boolean {
+function fromCatalog(text: string, exact = false): boolean {
   const exercise = withExercise(text)
-  if (exercise) return fromCatalog(text.slice(exercise.length + 3))
+  if (exercise) return fromCatalog(text.slice(exercise.length + 3), exact)
   const shape = skeleton(text)
-  return UNIT.test(shape) || names.has(text) || messages.some((message) => message.includes(shape)) || patterns.some((pattern) => pattern.test(shape))
+  return UNIT.test(shape) || names.has(text) || messages.some((message) => (exact ? message === shape : message.includes(shape))) || patterns.some((pattern) => pattern.test(shape))
 }
 
 describe('tekstet e provës së Android-it', () => {
@@ -119,7 +122,7 @@ describe('tekstet e provës së Android-it', () => {
   })
 
   it('çdo tekst që pret skripti vjen nga katalogu i18n', () => {
-    const missing = texts.filter(({ text }) => !(text in NOT_CATALOG) && !fromCatalog(text)).map(({ text, line }) => `${SCRIPT}:${line} ${JSON.stringify(text)}`)
+    const missing = texts.filter(({ text, exact }) => !(text in NOT_CATALOG) && !fromCatalog(text, exact)).map(({ text, line }) => `${SCRIPT}:${line} ${JSON.stringify(text)}`)
     expect(missing).toEqual([])
   })
 
@@ -130,6 +133,9 @@ describe('tekstet e provës së Android-it', () => {
 
   it('kap një tekst që app-i nuk e ka, dhe pranon parametrat, njësitë dhe ushtrimet', () => {
     expect(fromCatalog('Ruaj ushtrimin e vjetër që nuk ekziston')).toBe(false)
+    expect(fromCatalog('Pamja')).toBe(true)
+    expect(fromCatalog('Pamja', true)).toBe(false)
+    expect(fromCatalog('Pamja dhe gjuha', true)).toBe(true)
     expect(fromCatalog('Seti 2 nga 3')).toBe(true)
     expect(fromCatalog('Rrit peshën me 2,5 kg')).toBe(true)
     expect(fromCatalog('85 cm')).toBe(true)

@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { CatalogFilters } from '@/components/forms/catalog-filters'
 import { BackHeader } from '@/components/layout/page'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
@@ -13,13 +14,10 @@ import { morphFrom } from '@/lib/page-motion'
 import {
   type CatalogItem,
   EQUIPMENT_FILTERS,
-  type EquipmentFilter,
   filterCatalog,
   groupsOf,
   LIBRARY_AREAS,
-  type LibraryArea,
 } from '@/program/exercise-catalog'
-import { Chip } from './programme-parts'
 import { dotted, musclesLine } from './programme-format'
 
 // Biblioteka (bordi "Biblioteka", V2-E1-09): free-exercise-db (Unlicense) bashkë me ushtrimet në
@@ -51,7 +49,11 @@ export function LibraryPage() {
   }
   const items = useMemo(() => (catalog ? filterCatalog(catalog.items, { query, area, equipment }) : []), [catalog, query, area, equipment])
   const filters = [area ? t(`programme.area.${area}`) : null, equipment ? equipmentName(t, equipment) : null]
-  const title = filters.some(Boolean) ? t('programme.listFiltered', { filters: dotted(filters) }) : t('programme.listAll')
+  // Me kërkim renditja është sipas përputhjes (V216), jo A–Z.
+  const searching = query.trim() !== ''
+  const title = filters.some(Boolean)
+    ? t(searching ? 'programme.listFoundFiltered' : 'programme.listFiltered', { filters: dotted(filters) })
+    : t(searching ? 'programme.listFound' : 'programme.listAll')
 
   return (
     <div className="flex flex-col gap-3">
@@ -87,28 +89,7 @@ export function LibraryPage() {
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <FilterRow label={t('programme.filterMuscles')} group={t('programme.filterMusclesGroup')} selected={area}>
-          <Chip selected={area === null} aria-pressed={area === null} onClick={() => update('muskujt', null)}>
-            {t('programme.allMuscles')}
-          </Chip>
-          {LIBRARY_AREAS.map((entry) => (
-            <Chip key={entry.id} selected={area === entry.id} aria-pressed={area === entry.id} onClick={() => update('muskujt', area === entry.id ? null : entry.id)}>
-              {t(`programme.area.${entry.id}` as `programme.area.${LibraryArea}`)}
-            </Chip>
-          ))}
-        </FilterRow>
-        <FilterRow label={t('programme.filterEquipment')} group={t('programme.filterEquipment')} selected={equipment}>
-          <Chip selected={equipment === null} aria-pressed={equipment === null} onClick={() => update('pajisja', null)}>
-            {t('programme.allEquipment')}
-          </Chip>
-          {EQUIPMENT_FILTERS.map((entry: EquipmentFilter) => (
-            <Chip key={entry} selected={equipment === entry} aria-pressed={equipment === entry} onClick={() => update('pajisja', equipment === entry ? null : entry)}>
-              {equipmentName(t, entry)}
-            </Chip>
-          ))}
-        </FilterRow>
-      </div>
+      <CatalogFilters area={area} equipment={equipment} onArea={(value) => update('muskujt', value)} onEquipment={(value) => update('pajisja', value)} />
 
       <section aria-labelledby="library-list" className="flex flex-col">
         <div className="flex min-h-touch items-center justify-between gap-2">
@@ -146,30 +127,6 @@ export function LibraryPage() {
           </>
         )}
       </section>
-    </div>
-  )
-}
-
-/** Një rresht filtrash: etiketa majtas dhe çipat që lëvizin anash, brenda kufirit të faqes. */
-function FilterRow({ label, group, selected, children }: { label: string; group: string; selected: string | null; children: ReactNode }) {
-  const row = useRef<HTMLDivElement>(null)
-  // Filtri i zgjedhur (edhe kur vjen nga adresa) duket pa lëvizur rreshtin me dorë.
-  useEffect(() => {
-    const scroller = row.current
-    const chip = scroller?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!scroller || !chip) return
-    const [box, target] = [scroller.getBoundingClientRect(), chip.getBoundingClientRect()]
-    // Çipi që del jashtë djathtas vjen në fillim të rreshtit.
-    if (target.right > box.right) scroller.scrollLeft += target.left - box.left
-  }, [selected])
-  return (
-    <div className="flex items-center gap-1.5">
-      <span aria-hidden className="w-[62px] shrink-0 text-[13px] leading-4 text-muted-foreground">
-        {label}
-      </span>
-      <div ref={row} role="group" aria-label={group} className="-mr-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pr-4 [scrollbar-width:none]">
-        {children}
-      </div>
     </div>
   )
 }

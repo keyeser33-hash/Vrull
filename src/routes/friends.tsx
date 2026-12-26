@@ -10,7 +10,7 @@ import { inputClass } from '@/components/ui/field-styles'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, store, useAuth } from '@/data/app-data'
-import { cleanName, NAME_MAX, rankWeek } from '@/friends/card'
+import { cardTemplate, cleanName, NAME_MAX, rankWeek } from '@/friends/card'
 import { challengeScore, cheersFor, type FriendEvent, recentEvents } from '@/friends/challenge'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -209,7 +209,7 @@ export function FriendsPage() {
           <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
             {events.map((event) => {
               const own = event.userId === userId
-              const what = event.kind === 'session' ? programDayName(t, event.what) : event.what
+              const what = event.kind === 'session' ? programDayName(t, event.what, cardTemplate(event.template)) : event.what
               const line =
                 event.kind === 'session'
                   ? t(own ? 'friends.recent.mineSession' : 'friends.recent.session', { name: event.name, what })
@@ -225,7 +225,7 @@ export function FriendsPage() {
                     </span>
                   </span>
                   {own || view.source !== 'live' ? null : (
-                    <Button variant={cheers.mine ? 'secondary' : 'outline'} aria-pressed={cheers.mine} aria-label={t('friends.cheerFor', { name: event.name, what })} className="shrink-0 normal-case" onClick={() => void cheer(event, cheers.mine)}>
+                    <Button variant="outline" aria-pressed={cheers.mine} aria-label={t('friends.cheerFor', { name: event.name, what })} className={cn('shrink-0 normal-case', cheers.mine && 'border-foreground bg-foreground text-background')} onClick={() => void cheer(event, cheers.mine)}>
                       {t('friends.cheer')}
                     </Button>
                   )}

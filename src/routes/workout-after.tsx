@@ -5,6 +5,7 @@ import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
+import { Segmented } from '@/components/ui/segmented'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type AfterRow, type AfterSet, saveWorkoutAfter, validAfterSet, workoutAfter, type WorkoutAfter } from '@/data/workout-after'
@@ -124,16 +125,18 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <BackHeader title={t('after.title')} subtitle={dotted([t('programme.workout', { number: view.dayNumber }), programDayName(t, view.dayName)])} fallback="/programi" back={t('after.back')} />
+      <BackHeader title={t('after.title')} subtitle={dotted([t('programme.workout', { number: view.dayNumber }), programDayName(t, view.dayName, view.template)])} fallback="/programi" back={t('after.back')} />
       <p className="type-body text-muted-foreground">{t('after.intro')}</p>
 
-      <div role="group" aria-label={t('after.when')} className="grid grid-cols-2 gap-2">
-        {[false, true].map((value) => (
-          <Button key={String(value)} variant={yesterday === value ? 'secondary' : 'outline'} aria-pressed={yesterday === value} className="normal-case" onClick={() => setYesterday(value)}>
-            {t(value ? 'after.yesterday' : 'after.today')}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        label={t('after.when')}
+        options={[
+          { value: '0', label: t('after.today') },
+          { value: '1', label: t('after.yesterday') },
+        ]}
+        value={yesterday ? '1' : '0'}
+        onChange={(value) => setYesterday(value === '1')}
+      />
 
       <ul className="flex flex-col gap-2">
         {view.rows.map((row, index) => {
@@ -161,6 +164,17 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
                   <span className="type-body-strong">{name}</span>
                   <span className="type-caption text-muted-foreground tabular-nums">{setsText(fmt, row.slot.sets, row.slot.target)}</span>
                 </div>
+                {/* Te rreshti i emrit (V225h), që karta të mos marrë një rresht vetëm për këtë. */}
+                {state.done && state.sets.length > 1 ? (
+                  <button
+                    type="button"
+                    aria-expanded={state.open}
+                    onClick={() => update(index, (current) => ({ ...current, open: !current.open }))}
+                    className="min-h-touch max-w-24 shrink-0 rounded-md text-right text-[13px] leading-tight font-medium text-muted-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                  >
+                    {t(state.open ? 'after.together' : 'after.perSet')}
+                  </button>
+                ) : null}
               </div>
               {state.done ? (
                 <>
@@ -206,16 +220,6 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
                       </div>
                     )
                   })}
-                  {state.sets.length > 1 ? (
-                    <button
-                      type="button"
-                      aria-expanded={state.open}
-                      onClick={() => update(index, (current) => ({ ...current, open: !current.open }))}
-                      className="min-h-touch self-start rounded-md text-sm font-medium text-muted-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
-                    >
-                      {t(state.open ? 'after.together' : 'after.perSet')}
-                    </button>
-                  ) : null}
                 </>
               ) : null}
             </li>

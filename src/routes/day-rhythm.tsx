@@ -1,5 +1,5 @@
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { Icon } from '@/components/ui/icons'
 import { store } from '@/data/app-data'
 import { moveMealTimes } from '@/data/schedule-settings'
@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import type { MealKey } from '@/nutrition/meals'
 import { untilText } from './until-text'
-import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, type RhythmPoint, rhythmOf } from '@/today/rhythm'
+import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, nowLabelPlace, type RhythmPoint, rhythmOf } from '@/today/rhythm'
 
 // Ritmi i ditës te Sot (V57, SPEC §0.3f; bordet "Sot", "Sot · Rreshqit", "Sot · Lëviz"): vija nga zgjimi te gjumi me vaktet
 // e orarit (të ngrënat të mbushura), stërvitjen dhe "Tani". Një prekje hap vaktin ose stërvitjen; rrëshqitja jep një
@@ -35,7 +35,7 @@ function workoutPoint(view: TodayView) {
 }
 
 export function DayRhythm({ view }: { view: TodayView }) {
-  const { t, fmt } = useI18n()
+  const { t, fmt, lang } = useI18n()
   const navigate = useNavigate()
   const area = useRef<HTMLDivElement>(null)
   const gesture = useRef<{ id: number; x: number; y: number; point: RhythmPoint | null; mode: 'pending' | 'scrub' | 'drag'; timer?: ReturnType<typeof setTimeout> } | null>(null)
@@ -52,6 +52,20 @@ export function DayRhythm({ view }: { view: TodayView }) {
     return () => clearTimeout(timer)
   }, [bubble])
   useEffect(() => () => clearTimeout(gesture.current?.timer), [])
+  // Vendi i orës së tanishme nga gjerësitë e vërteta (gjuha dhe shkronjat i ndryshojnë): as mbi "Gjumi", as mbi ikonën
+  // e stërvitjes (V225e). Kur "Gjumi" nuk ka vend, fshihet nga pamja; lexuesi i ekranit e ka rreshtin e vet.
+  const nowLabel = useRef<HTMLSpanElement>(null)
+  const sleepLabel = useRef<HTMLSpanElement>(null)
+  const [place, setPlace] = useState<{ center: number; hideSleep: boolean } | null>(null)
+  const workoutFraction = rhythm.points.find((point) => point.kind === 'workout')?.fraction ?? null
+  useLayoutEffect(() => {
+    const width = area.current?.getBoundingClientRect().width ?? 0
+    const nowWidth = nowLabel.current?.getBoundingClientRect().width ?? 0
+    const sleepWidth = sleepLabel.current?.getBoundingClientRect().width ?? 0
+    if (!width || !nowWidth) return setPlace(null)
+    const x = (fraction: number) => PAD + (width - PAD * 2) * fraction
+    setPlace(nowLabelPlace({ width, inset: PAD, now: x(rhythm.nowFraction), workout: workoutFraction === null ? null : x(workoutFraction), nowWidth, sleepWidth }))
+  }, [rhythm.nowFraction, rhythm.nowTime, rhythm.sleepTime, workoutFraction, lang])
 
   const fractionOf = (minutes: number) => Math.min(1, Math.max(0, (minutes - rhythm.startMinutes) / span))
   const shown = (point: RhythmPoint): RhythmPoint => {
@@ -152,7 +166,7 @@ export function DayRhythm({ view }: { view: TodayView }) {
     for (const shift of result.shifts) times[shift.meal] = clockText(shift.to)
     try {
       await moveMealTimes(store, times, view.date)
-      setAnnounce(t('sot.rhythm.moved', { meal: mealName(t, result.meal), time: clockText(result.minutes) }))
+      setAnnounce(t('sot.rhythm.moved', { meal: mealName(t, result.meal, dayMeals), time: clockText(result.minutes) }))
     } catch {
       setAnnounce(t('sot.rhythm.moveFailed'))
     }
@@ -165,16 +179,20 @@ export function DayRhythm({ view }: { view: TodayView }) {
   const bubblePoint = drag ? null : points.find((point) => point.id === bubble)
   const dragged = drag ? points.find((point) => point.id === drag.meal) : null
   const next = rhythm.next
+  // Vaktet që kaluan pa u shënuar (të kapërcyerit numërohen si të mbyllur): rreshti i numëron dhe hap "Mbyll ditën" (V207).
+  const unlogged = rhythm.totalMeals - rhythm.eatenMeals
   const nextLine = !next
     ? t('sot.rhythm.nextNone')
     : (rhythm.nextInMinutes ?? 0) > 0
-      ? t('sot.rhythm.next', { meal: mealName(t, next.id as MealKey), time: next.time, until: untilText(t, rhythm.nextInMinutes ?? 0) })
-      : t('sot.rhythm.nextDue', { meal: mealName(t, next.id as MealKey), time: next.time })
+      ? t('sot.rhythm.next', { meal: mealName(t, next.id as MealKey, dayMeals), time: next.time, until: untilText(t, rhythm.nextInMinutes ?? 0) })
+      : t('sot.rhythm.nextDue', { meal: mealName(t, next.id as MealKey, dayMeals), time: next.time })
 
   return (
     <section aria-label={t('sot.rhythm.label', { wake: rhythm.wakeTime, sleep: rhythm.sleepTime })} className="flex flex-col gap-1.5">
       <div
         ref={area}
+        // Pika hapet te `pointerup`; klikimi që vjen pas tij mbahet mend nga roja e prekjes së dyfishtë.
+        data-tap
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={() => void up()}
@@ -185,14 +203,12 @@ export function DayRhythm({ view }: { view: TodayView }) {
         <span aria-hidden className="absolute top-[42px] right-3 left-3 h-0.5 rounded-pill bg-track" />
         <span aria-hidden className="absolute top-[42px] left-3 h-0.5 rounded-pill bg-foreground" style={{ width: `calc((100% - ${PAD * 2}px) * ${rhythm.nowFraction})` }} />
         <span aria-hidden className="absolute top-3.5 bottom-0 w-px -translate-x-1/2 bg-ember-text" style={{ left: leftOf(rhythm.nowFraction) }} />
-        <span aria-hidden className="absolute top-0 -translate-x-1/2 text-[11px] leading-[1.2] font-semibold whitespace-nowrap text-ember-text tabular-nums" style={{ left: leftOf(rhythm.nowFraction) }}>
+        <span ref={nowLabel} aria-hidden className="absolute top-0 -translate-x-1/2 text-[11px] leading-[1.2] font-semibold whitespace-nowrap text-ember-text tabular-nums" style={{ left: place ? place.center : leftOf(rhythm.nowFraction) }}>
           {rhythm.nowTime}
         </span>
-        {rhythm.nowFraction < 0.85 ? (
-          <span aria-hidden className="absolute top-0 right-3 text-[11px] leading-[1.2] whitespace-nowrap text-muted-foreground tabular-nums">
-            {t('sot.rhythm.sleep', { time: rhythm.sleepTime })}
-          </span>
-        ) : null}
+        <span ref={sleepLabel} aria-hidden className={cn('absolute top-0 right-3 text-[11px] leading-[1.2] whitespace-nowrap text-muted-foreground tabular-nums', place?.hideSleep && 'invisible')}>
+          {t('sot.rhythm.sleep', { time: rhythm.sleepTime })}
+        </span>
         {dragged && drag ? <span aria-hidden className="absolute top-[36px] h-3.5 w-0 -translate-x-1/2 border-l border-dashed border-muted-foreground" style={{ left: leftOf(fractionOf(drag.from)) }} /> : null}
         {points.map((point) =>
           point.kind === 'workout' ? (
@@ -224,7 +240,7 @@ export function DayRhythm({ view }: { view: TodayView }) {
         ))}
         {dragged && drag ? (
           <Bubble at={dragged.fraction}>
-            <span className="type-body-strong tabular-nums">{t('sot.rhythm.moving', { meal: mealName(t, drag.meal), from: clockText(drag.from), to: dragged.time })}</span>
+            <span className="type-body-strong tabular-nums">{t('sot.rhythm.moving', { meal: mealName(t, drag.meal, dayMeals), from: clockText(drag.from), to: dragged.time })}</span>
             {drag.move && drag.move.shifts.length > 0 ? <span className="type-caption text-muted-foreground">{t('sot.rhythm.moveTogether')}</span> : null}
             <span className="type-caption text-muted-foreground">{t('sot.rhythm.moveRelease')}</span>
           </Bubble>
@@ -241,7 +257,13 @@ export function DayRhythm({ view }: { view: TodayView }) {
           </Bubble>
         ) : null}
       </div>
-      <p className="m-0 type-caption text-foreground tabular-nums">{nextLine}</p>
+      {!next && unlogged > 0 ? (
+        <Link to="/ushqimi/mbyll" className="-my-2 flex min-h-touch items-center self-start type-caption text-foreground underline underline-offset-[3px] tabular-nums focus-visible:outline-2 focus-visible:outline-foreground">
+          {t('sot.rhythm.unlogged', { count: unlogged })}
+        </Link>
+      ) : (
+        <p className="m-0 type-caption text-foreground tabular-nums">{nextLine}</p>
+      )}
       <span role="status" className="sr-only">
         {announce}
       </span>

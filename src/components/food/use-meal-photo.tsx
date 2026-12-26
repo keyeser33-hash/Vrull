@@ -1,5 +1,5 @@
 import { type ChangeEvent, useRef } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { aiMonth } from '@/data/ai-usage'
 import { store, useLocalQuery } from '@/data/app-data'
 import { mealName, nameInSentence } from '@/i18n/domain'
@@ -26,6 +26,7 @@ function toBase64(buffer: ArrayBuffer): string {
 export function useMealPhoto(date: string, meal: MealKey, plan?: readonly { meal: MealKey }[]) {
   const { t, lang } = useI18n()
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
   const online = useOnline()
   const down = useServerDown()
   const input = useRef<HTMLInputElement>(null)
@@ -35,7 +36,12 @@ export function useMealPhoto(date: string, meal: MealKey, plan?: readonly { meal
     event.target.value = ''
     if (!file) return
     const { data } = await compressPhoto(file, PHOTO_MAX_PX, 0.85)
-    navigate('/kutia', { state: { photo: { mediaType: 'image/jpeg', data: toBase64(data) }, text: t('food.photo.message', { meal: nameInSentence(mealName(t, meal, plan), lang) }), target: { date, meal } } })
+    // Kutia kthehet te Ushqimi ose te "Shto ushqim" me njoftimin "Zhbëj" (V201), me fletën e vaktit të mbyllur.
+    const params = new URLSearchParams(search)
+    params.delete('vakti')
+    const takesToast = pathname === '/ushqimi' || pathname.startsWith('/ushqimi/shto/')
+    const from = takesToast ? `${pathname}${params.size ? `?${params}` : ''}` : undefined
+    navigate('/kutia', { state: { from, photo: { mediaType: 'image/jpeg', data: toBase64(data) }, text: t('food.photo.message', { meal: nameInSentence(mealName(t, meal, plan), lang) }), target: { date, meal } } })
   }
   return {
     // Serveri që nuk u përgjigj herën e fundit nuk e fik butonin (V180): dërgimi e pyet përsëri, brenda 3 s.

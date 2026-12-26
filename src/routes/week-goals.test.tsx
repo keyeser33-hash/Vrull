@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -81,6 +81,26 @@ describe('Qëllimet e javës', () => {
     expect(screen.getByRole('complementary', { name: 'Spare day · free' })).toHaveTextContent('If the week ended today, it would complete your training goal.')
     expect(screen.getByRole('complementary', { name: 'Streak: 2 weeks' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/[ëç]/)
+  })
+
+  it('dita rezervë pa asnjë stërvitje: s\'premton javën dhe nuk thotë "0 nga 0"', async () => {
+    const { completeOnboarding } = await import('@/data/profile')
+    // E enjte 24.12 (hënë, martë, premte: mbetet një ditë) dhe e diel 27.12 (nuk mbetet asnjë).
+    for (const [day, target] of [[24, 1], [27, 0]]) {
+      const context = await freshStore()
+      context.setClock(at(day, 12, 21))
+      await completeOnboarding(context.store, { weightKg: 80, trainingDays: [1, 2, 5], trainingTime: '17:15', wakeTime: '07:00', sleepTime: '23:00' }, () => at(day, 12, 21))
+      await renderGoals()
+      expect(await screen.findByRole('region', { name: 'Stërvitja' })).toHaveTextContent(target === 0 ? 'pa stërvitje' : '0 nga 1')
+      if (target === 0) expect(screen.getByRole('region', { name: 'Stërvitja' })).not.toHaveTextContent(/0/)
+      const spare = screen.getByRole('complementary', { name: 'Dita rezervë · e lirë' })
+      expect(spare).toHaveTextContent(/^Dita rezervë · e lirëNjë për fazë\./)
+      expect(spare).not.toHaveTextContent(/0 nga|do ta plotësonte/)
+      act(() => language.set('en'))
+      expect(screen.getByRole('complementary', { name: 'Spare day · free' })).toHaveTextContent(/^Spare day · freeOne per phase\./)
+      act(() => language.set('sq'))
+      cleanup()
+    }
   })
 
   it('"Sot" kthehet aty nga erdhi përdoruesi', async () => {

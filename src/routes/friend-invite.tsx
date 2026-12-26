@@ -42,18 +42,25 @@ export function FriendInvitePage() {
   useEffect(() => {
     if (!admin) return
     let alive = true
-    friendsRemote
-      .invites()
-      .then((rows) => {
-        if (alive) setInvites(rows)
-      })
-      .catch((error: unknown) => {
-        if (!alive) return
-        setInvites([])
-        setNote(t(failText(error)))
-      })
+    const read = () =>
+      void friendsRemote
+        .invites()
+        .then((rows) => {
+          if (!alive) return
+          setInvites(rows)
+          setNote(null)
+        })
+        .catch((error: unknown) => {
+          if (!alive) return
+          setInvites((current) => current ?? [])
+          setNote(t(failText(error)))
+        })
+    read()
+    // Pa internet kodi nuk lexohet (V225i); kur rrjeti kthehet, faqja e lexon vetë.
+    window.addEventListener('online', read)
     return () => {
       alive = false
+      window.removeEventListener('online', read)
     }
   }, [admin, t])
 

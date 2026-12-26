@@ -180,3 +180,11 @@ describe('importi nga PDF', () => {
     expect(previewDays(draft, answered)[1].slots[6]).toMatchObject({ name: 'High Cable Curls', check: false })
   })
 })
+
+it('Plank i bibliotekës me përsëritje te PDF-ja regjistrohet me kohë (V211)', () => {
+  const value = small([[target({})]])
+  const plank = library.find((exercise) => exercise.id === 'Plank')!
+  const imported = buildProgram(value, value.exercises.map(() => ({ kind: 'library', exercise: plank }) as Choice))
+  expect(imported.exercises.x0.tracking).toBe('timed')
+})
+

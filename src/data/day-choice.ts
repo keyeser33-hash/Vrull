@@ -1,13 +1,14 @@
-import { shiftDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import { type DailyChoice, type DayType, readDailyChoice, setReadinessChoice } from './daily-state'
-import { decisionDate, workoutKey } from './lighter-day'
+import { workoutKey } from './lighter-day'
 import { setDayType } from './nutrition'
 import type { LocalStore } from './store'
 import { activeProgram, openSession } from './training'
 
 // Zgjedhjet e kartës së sugjerimit (V50, V2-E3-06; SPEC §0.3d) mbi gjendjen e ditës: "Seanca më e lehtë", "Jo sot",
 // "Kthe si zakonisht", "Shtyje për nesër" dhe "Ktheje për sot". Programi nuk ndryshon: treguesi mbetet te stërvitja
-// e radhës, kështu që nesër kjo stërvitje është e radhës (Q3). Data është dita e ushqimit e vendimit (V46). Vendimi
+// e radhës, kështu që nesër kjo stërvitje është e radhës (Q3). "Seanca më e lehtë" dhe "Jo sot" marrin ditën e
+// ushqimit (V46); shtyrja merr datën e kalendarit që tregon karta, që pas mesnate të mos prekë ditën e djeshme. Vendimi
 // mban stërvitjen ku vlen dhe llojet e ditëve para shtyrjes (`daily_choices`), kështu që çdo telefon e kthen shtyrjen.
 
 /** Çelësi i stërvitjes së radhës; null pa program aktiv. */
@@ -52,7 +53,7 @@ async function loggedSets(store: LocalStore): Promise<{ sessionId: string | null
  * ta ndjekin, si zgjedhja me dorë e llojit të ditës), dhe vendimi ruhet. Vlen vetëm para setit të parë; një seancë e
  * hapur pa sete hiqet. Kthen false kur seanca ka sete.
  */
-export async function postponeWorkout(store: LocalStore, date: string): Promise<boolean> {
+export async function postponeWorkout(store: LocalStore, date = localDate(store.now())): Promise<boolean> {
   const open = await loggedSets(store)
   if (open.sets > 0) return false
   const tomorrow = shiftDate(date, 1)
@@ -75,7 +76,7 @@ async function revertPostponement(store: LocalStore, choice: DailyChoice) {
  * "Ktheje për sot": llojet e ditëve kthehen siç ishin dhe vendimi hiqet. Vlen deri në setin e parë; pas tij
  * (seancë e nisur me dorë) vendimi s'ndryshon. Kthen false kur nuk ka shtyrje ose seanca ka sete.
  */
-export async function undoPostpone(store: LocalStore, date: string): Promise<boolean> {
+export async function undoPostpone(store: LocalStore, date = localDate(store.now())): Promise<boolean> {
   const choice = await readDailyChoice(store, date)
   if (choice?.choice !== 'tomorrow') return false
   if ((await loggedSets(store)).sets > 0) return false
@@ -88,6 +89,6 @@ export async function undoPostpone(store: LocalStore, date: string): Promise<boo
  * ishte dhe nuk mbetet një stërvitje e dytë atje.
  */
 export async function cancelPostponement(store: LocalStore): Promise<void> {
-  const choice = await readDailyChoice(store, await decisionDate(store))
+  const choice = await readDailyChoice(store, localDate(store.now()))
   if (choice?.choice === 'tomorrow') await revertPostponement(store, choice)
 }

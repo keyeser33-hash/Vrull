@@ -1,6 +1,8 @@
 import type { I18n } from '@/i18n'
-import { formatWeight, formatWeightNumber, fromKg, weightUnit } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, fromKg, weightUnit, roundDisplay, shownChangeKg } from '@/lib/weight-unit'
+import { percentOf } from '@/progress/weekly-goals'
 import { metricByKey } from '@/progress/metrics'
+import { monthTitle as historyMonthTitle } from '@/routes/history-format'
 import type { MonthReport } from './month'
 
 // Tekstet e raportit mujor (V120), të njëjta te faqja Progresi › Muaji dhe te faqet e PDF-së: çdo pjesë me titullin,
@@ -44,9 +46,9 @@ export function monthName({ t }: Pick<I18n, 't'>, month: string): string {
   return t(`report.month.${Number(month.slice(5, 7))}` as 'report.month.1')
 }
 
-/** "Nëntori 2026" / "November 2026". */
-export function monthTitle(i18n: Pick<I18n, 't'>, month: string): string {
-  return i18n.t('report.monthYear', { month: monthName(i18n, month), year: month.slice(0, 4) })
+/** "Nëntor 2026" / "November 2026": i njëjti titull si te Historiku. */
+export function monthTitle({ fmt, lang }: Pick<I18n, 'fmt' | 'lang'>, month: string): string {
+  return historyMonthTitle(fmt, lang, Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1)
 }
 
 /** "1–30 nëntor 2026"; muaji që vazhdon: "1–3 dhjetor 2026, deri sot". */
@@ -81,13 +83,15 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
         { value: formatWeightNumber(fmt, training.volumeKg, unit, { maxDigits: 0 }), label: t('report.volume', { unit }) },
         { value: fmt.number(training.records), label: t('report.records', { count: training.records }) },
       ],
-      rowsTitle: training.lifts.length > 0 ? t('report.lifts') : undefined,
+      // Pa asnjë krahasim titulli nuk premton ndryshim.
+      rowsTitle: training.lifts.length > 0 ? t(training.lifts.some((lift) => lift.startKg !== null) ? 'report.lifts' : 'report.liftsOnly') : undefined,
       rows: training.lifts.map((lift) => {
-        const delta = fromKg(lift.endKg - lift.startKg, unit)
+        // Pa një krahasim (V218b) del vetëm 1RM-ja.
+        const delta = lift.startKg === null ? 0 : fromKg(shownChangeKg(lift.startKg, lift.endKg, unit), unit)
         const same = Math.round(delta * 10) === 0
         return {
           name: lift.name,
-          value: same ? weight(lift.endKg) : `${weightNumber(lift.startKg)} → ${weight(lift.endKg)}`,
+          value: lift.startKg === null || same ? weight(lift.endKg) : `${weightNumber(lift.startKg)} → ${weight(lift.endKg)}`,
           detail: same ? t('report.liftSets', { count: lift.sets }) : t('report.liftChange', { count: lift.sets, change: signed(delta, shown) }),
         }
       }),
@@ -102,7 +106,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
         stats.push(
           { value: weight(first.averageKg), label: t('report.weightFirst') },
           { value: weight(last.averageKg), label: t('report.weightLast') },
-          { value: signed(fromKg(last.averageKg - first.averageKg, unit), shown), label: t('report.weightChange') },
+          { value: signed(fromKg(shownChangeKg(first.averageKg, last.averageKg, unit), unit), shown), label: t('report.weightChange') },
         )
       } else stats.push({ value: weight(first.averageKg), label: t('report.weightWeek') })
     }
@@ -110,7 +114,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       const metric = metricByKey(key)
       if (!metric) return []
       const text = (value: number) => fmt.unit(value, metric.unit, { maxDigits: 1 })
-      return [{ name: t(`progress.metric.${key}` as 'progress.metric.waist_cm'), value: `${fmt.number(from, { maxDigits: 1 })} → ${text(to)}`, detail: signed(to - from, text) }]
+      return [{ name: t(`progress.metric.${key}` as 'progress.metric.waist_cm'), value: `${fmt.number(from, { maxDigits: 1 })} → ${text(to)}`, detail: signed(roundDisplay(roundDisplay(to) - roundDisplay(from)), text) }]
     })
     sections.push({ key: 'body', title: t('report.body'), stats, rowsTitle: rows.length > 0 ? t('report.measurements') : undefined, rows })
   }
@@ -154,7 +158,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       title: t('report.habits'),
       stats: [
         { value: fmt.number(habits.done), label: t('report.habitsDone', { count: habits.done, planned: habits.planned }) },
-        { value: percent(Math.round((habits.done / habits.planned) * 100)), label: t('report.habitsShare') },
+        { value: percent(percentOf(habits.done, habits.planned)), label: t('report.habitsShare') },
       ],
       rows: [],
     })

@@ -1,9 +1,11 @@
 import commonFile from '@/catalog/data/foods-common.json'
 import { decodeFile } from '@/catalog/decode'
+import { buildIndex } from '@/catalog/search'
 import type { CatalogFile } from '@/catalog/types'
 import { i18nFor } from '@/i18n'
-import { boxContext, hasRows, isUnderstood, localDraft, logBoxDraft } from './ai-box'
+import { boxContext, boxedText, boxedToast, findsDish, hasRows, isUnderstood, localDraft, logBoxDraft, undoBox } from './ai-box'
 import { createDatabase } from './db'
+import { createCustomFood, removeFood } from './foods'
 import { logFood, nutritionDay, planFoodId } from './nutrition'
 import { mealPortions, saveOwnMeal } from './own-meals'
 import { completeOnboarding } from './profile'
@@ -169,5 +171,97 @@ describe('leximi pa AI', () => {
       expect((await read(store, '3 vezë dhe zgjurla')).forAi).toBeNull()
       expect((await read(store, 'hëngra sanduiçin tim në darkë')).forAi).toBeNull()
     })
+  })
+})
+
+describe('"Zhbëj" pas kutisë (V201)', () => {
+  const left = async (store: LocalStore) => ({
+    diary: (await store.all('diary_entries')).length,
+    water: (await store.all('water_logs')).length,
+    supplements: (await store.all('supplement_logs')).length,
+  })
+
+  it('heq çdo rresht që shkroi, dhe vetëm ata', async () => {
+    const store = await setup()
+    await logBoxDraft(store, await read(store, 'në drekë 2 gota ujë dhe kreatinë'))
+    const before = await left(store)
+    const draft = await read(store, 'në drekë 200 g oriz, 1 gotë ujë dhe kreatinë')
+    const { written } = await logBoxDraft(store, draft)
+    // Kreatina ishte e shënuar tashmë: nuk u shkrua, ndaj "Zhbëj" nuk e heq.
+    expect(written.supplement_logs).toEqual([])
+    expect(written.diary_entries).toHaveLength(1)
+    expect(written.water_logs).toHaveLength(1)
+    await undoBox(store, written)
+    expect(await left(store)).toEqual(before)
+  })
+
+  it('njoftimi: vakti dhe kaloritë kur është vetëm ushqim, përndryshe numri i rreshtave', async () => {
+    const store = await setup()
+    const food = await read(store, 'në drekë 200 g oriz')
+    const boxed = (await boxedToast(store, food, (await logBoxDraft(store, food)).written))!
+    expect(boxedText(sq.t, boxed)).toBe(`U shtua te Dreka · ${Math.round(food.foods[0].macros.kcal)} kcal`)
+    const mixed = await read(store, 'në darkë 100 g oriz dhe 1 gotë ujë')
+    expect(boxedText(sq.t, (await boxedToast(store, mixed, (await logBoxDraft(store, mixed)).written))!)).toBe('U regjistruan 2 rreshta')
+    const nothing = await read(store, 'kreatinë')
+    await logBoxDraft(store, nothing)
+    expect(await boxedToast(store, nothing, (await logBoxDraft(store, nothing)).written)).toBeNull()
+  })
+})
+
+describe('gjetjet e rishikimit të Valës 23', () => {
+  const en = i18nFor('en')
+
+  it('"2 scoops whey" me dozë prej 2 lugësh shkruan 60 g dhe 240 kcal', async () => {
+    const store = await setup()
+    await saveSupplement(store, { name: 'Whey Gold', kind: 'protein', doseAmount: 2, doseUnit: 'scoop', scoopG: 30, timing: ['bedtime'], macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1 }, countsAsFood: true })
+    const draft = await read(store, '2 scoops whey', en)
+    expect(draft.supplements.map((row) => row.amount)).toEqual([1])
+    await logBoxDraft(store, draft)
+    const entries = (await nutritionDay(store, WEDNESDAY, NOON)).meals.flatMap((meal) => meal.entries)
+    expect(entries.map((entry) => [entry.grams, entry.kcal])).toEqual([[60, 240]])
+  })
+
+  it('"1 small banana" me bananen e planit (emri "Banana") merr 101 g të Listës', async () => {
+    const store = await setup()
+    await logFood(store, { date: '2026-12-08', meal: 'lunch', foodId: await planFoodId(store, 'vrull:banana'), grams: 118 })
+    const [row] = (await read(store, '1 small banana', en)).foods
+    expect(row).toMatchObject({ grams: 101, target: { kind: 'food' } })
+  })
+})
+
+describe('të gjitha ushqimet e tua te leximi (V206)', () => {
+  const values = { kcal: 200, proteinG: 5, carbsG: 30, fatG: 7, servingG: 150, servingLabel: '1 copë' }
+
+  it('një ushqim jashtë të fundit njihet, i hequri jo, dhe kërkesa e AI-së nuk rritet', async () => {
+    const store = await setup()
+    const before = (await boxContext(store, NOON, sq)).request.context.foods
+    const id = await createCustomFood(store, { name: 'Byrek me kungull', ...values })
+    await removeFood(store, await createCustomFood(store, { name: 'Lakror me kungull', ...values }))
+    const box = await boxContext(store, NOON, sq)
+    expect(box.request.context.foods).toEqual(before)
+    const draft = await localDraft(store, 'byrek me kungull', box, catalog, NOON, sq)
+    expect(draft.foods).toEqual([expect.objectContaining({ name: 'Byrek me kungull', isNew: false, target: { kind: 'food', id }, grams: 150 })])
+    expect(isUnderstood(draft)).toBe(true)
+    await logBoxDraft(store, draft)
+    expect((await store.all('diary_entries')).map((row) => row.food_id)).toEqual([id])
+    expect((await localDraft(store, 'lakror me kungull', await boxContext(store, NOON, sq), catalog, NOON, sq)).foods.map((row) => row.name)).not.toContain('Lakror me kungull')
+  })
+})
+
+describe('pjata dhe ushqimet jashtë atyre të AI-së (V206)', () => {
+  const values = { kcal: 168, proteinG: 9, carbsG: 20, fatG: 6, servingG: 200, servingLabel: '1 pjatë' }
+
+  it('një ushqim i paregjistruar njihet me emrin e plotë, por nuk zë vendin e "pulë" a "oriz"', async () => {
+    const store = await setup()
+    const id = await createCustomFood(store, { name: 'Pulë me oriz', ...values })
+    for (const text of ['200 g pulë', '150 g oriz']) expect((await read(store, text)).foods.map((row) => row.name), text).not.toContain('Pulë me oriz')
+    expect((await read(store, '200 g pulë me oriz')).foods.map((row) => row.target)).toEqual([{ kind: 'food', id }])
+  })
+
+  it('kërkimi nga fusha vetëm kur emri është pjata e thënë, jo copa fjalësh', async () => {
+    const store = await setup()
+    await createCustomFood(store, { name: 'Byrek me kungull', ...values })
+    for (const text of ['byrek me kungull', 'lakror me hithra', 'mish me patate']) expect(await findsDish(store, text, buildIndex(catalog), sq), text).toBe(true)
+    for (const text of ['vezë me bukë', 'kos me çokollatë', 'qumësht me kos', 'bukë me djathë']) expect(await findsDish(store, text, buildIndex(catalog), sq), text).toBe(false)
   })
 })

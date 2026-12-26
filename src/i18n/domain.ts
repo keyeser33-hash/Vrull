@@ -1,3 +1,4 @@
+import { en as builderEn, sq as builderSq } from './areas/builder'
 import type { Format } from './format'
 import type { T } from './index'
 import { JIM_FOODS, type JimFoodKey, type Portion } from '@/nutrition/jim'
@@ -7,17 +8,69 @@ import type { MealKey } from '@/nutrition/meals'
 import { type DoseUnit, type Evidence, supplementByName } from '@/nutrition/supplements'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { isTechniqueBlock, SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
+import { PROGRAM_TEMPLATES, type TemplateId } from '@/program/templates'
 import type { Equipment, ProgramWeek } from '@/program/types'
 import type { DayTheme } from '@/progress/history'
 
 // Emrat e domenit sipas gjuhës, për çdo ekran. Emrat e blloqeve dhe të ditëve të Shortcut to Size
-// ruhen shqip në bazë; anglishtja i përkthen kur emri është ende ai i programit. Emrat që përdoruesi
-// ndryshoi te editori dhe emrat e ushtrimeve mbeten siç janë. Njësoj ushqimet e shabllonit të Jimit
-// dhe suplementet e planit; emrat e Open Food Facts, USDA dhe të përdoruesit mbeten siç vijnë.
+// ruhen shqip në bazë; anglishtja i përkthen. Shabllonet e tjera (V224f) ruhen në gjuhën e ditës kur
+// u kopjuan. Te të dyja përkthehet vetëm një emër që është ende saktësisht një emër i VETË atij
+// shablloni (`programs.template`): te një program i ndërtuar vetë ose nga PDF-ja "Push" dhe "Faza 1"
+// mbeten siç u shkruan. Një emër që e shkroi përdoruesi, por përputhet me të shabllonit, ruhet me një
+// hapësirë në fund (`typedName`): nuk përputhet më, dhe këtu hiqet para se të tregohet. Njësoj ushqimet
+// e shabllonit të Jimit dhe suplementet e planit; emrat e Open Food Facts, USDA dhe të përdoruesit
+// mbeten siç vijnë.
 
+const STS: TemplateId = 'shortcut_to_size'
 const STS_DAYS: string[] = SHORTCUT_TO_SIZE.program.days.map((day) => day.name)
 const STS_BLOCKS: string[] = SHORTCUT_TO_SIZE.program.blocks.map((block) => block.name)
 const GROUP_IDS = new Set(MUSCLE_GROUPS.map((group) => group.id))
+
+type NameKind = 'name' | 'block' | 'day'
+
+/** Për çdo shabllon: emrat e tij, në cilëndo gjuhë → çelësi i katalogut (`builder.template.<lloji>.*`). */
+const OWN_NAMES = new Map<string, Record<NameKind, Map<string, string>>>(
+  PROGRAM_TEMPLATES.map(({ id, program }) => {
+    const keys = (kind: NameKind, names: string[]) =>
+      new Map(
+        [builderSq, builderEn].flatMap((catalog) =>
+          names.flatMap((name) => {
+            const key = `builder.template.${kind}.${name}`
+            const value = (catalog as Record<string, unknown>)[key]
+            return typeof value === 'string' ? [[value, key] as const] : []
+          }),
+        ),
+      )
+    return [id, { name: keys('name', [id]), block: keys('block', program.blocks.map((block) => block.name)), day: keys('day', program.days.map((day) => day.name)) }]
+  }),
+)
+
+/** `programs.template` i programit nga vjen emri; null kur programi s'vjen nga një shabllon. */
+export type Template = string | null
+
+/** Çelësat e shablloneve nuk kanë parametra. */
+const fromTemplate = (t: T, kind: NameKind, name: string, template: Template) => {
+  const key = template ? OWN_NAMES.get(template)?.[kind].get(name) : undefined
+  return key ? (t as unknown as (key: string) => string)(key) : name.trimEnd()
+}
+
+/** A do ta përkthenin funksionet më poshtë këtë emër te ky shabllon. */
+function isTemplateName(kind: NameKind, name: string, template: Template): boolean {
+  if (!template) return false
+  if (template === STS && kind !== 'name' && (kind === 'day' ? STS_DAYS : STS_BLOCKS).includes(name)) return true
+  return Boolean(OWN_NAMES.get(template)?.[kind].has(name))
+}
+
+/** Emri që shkroi përdoruesi, siç ruhet: me një hapësirë në fund kur përndryshe do të përkthehej. */
+export function typedName(kind: NameKind, name: string, template: Template): string {
+  const clean = name.trim()
+  return isTemplateName(kind, clean, template) ? `${clean} ` : clean
+}
+
+/** "Bazat në shtëpi" / "Home basics"; një emër i përdoruesit (dhe "Shortcut to Size") mbetet siç është. */
+export function programName(t: T, name: string, template: Template): string {
+  return fromTemplate(t, 'name', name, template)
+}
 
 type MuscleKey = Extract<Parameters<T>[0], `muscle.${string}`>
 
@@ -27,16 +80,25 @@ export function muscleName(t: T, groupId: string): string {
 }
 
 /** "Gjoks, triceps, pulpa" / "Chest, triceps, calves"; një emër i përdoruesit mbetet siç është. */
-export function programDayName(t: T, name: string | null): string {
+export function programDayName(t: T, name: string | null, template: Template): string {
   if (!name) return ''
-  const index = STS_DAYS.indexOf(name)
-  return index >= 0 ? t(`plan.stsDay.${index + 1}` as 'plan.stsDay.1') : name
+  const index = template === STS ? STS_DAYS.indexOf(name) : -1
+  return index >= 0 ? t(`plan.stsDay.${index + 1}` as 'plan.stsDay.1') : fromTemplate(t, 'day', name, template)
+}
+
+/**
+ * Emri i ditës brenda një fjalie: me shkronja të vogla vetëm për ditët e Shortcut to Size, që janë lista
+ * muskujsh; "Dita A" dhe emrat që shkroi përdoruesi ("Kofshët e Andit") mbeten siç janë.
+ */
+export function programDayNameInSentence(t: T, name: string | null, template: Template, lang: string): string {
+  const shown = programDayName(t, name, template)
+  return name && template === STS && STS_DAYS.includes(name) ? shown.toLocaleLowerCase(lang) : shown
 }
 
 /** "Java 0", "Faza 1" / "Week 0", "Phase 1"; pa bllok, "Pa program". */
-export function programBlockName(t: T, name: string | null): string {
+export function programBlockName(t: T, name: string | null, template: Template): string {
   if (!name) return t('plan.none')
-  if (!STS_BLOCKS.includes(name)) return name
+  if (template !== STS || !STS_BLOCKS.includes(name)) return fromTemplate(t, 'block', name, template)
   const week = /^Java (\d+)$/.exec(name)
   if (week) return t('plan.week', { week: Number(week[1]) })
   const phase = /^Faza (\d+)$/.exec(name)
@@ -44,8 +106,8 @@ export function programBlockName(t: T, name: string | null): string {
 }
 
 /** "Faza 1 · Java 2", "Java 0"; xhiro e dytë e thotë ("· Xhiro 2"). */
-export function programWeekLabel(t: T, week: Omit<ProgramWeek, 'blockName'> & { blockName: string | null }): string {
-  const block = programBlockName(t, week.blockName)
+export function programWeekLabel(t: T, week: Omit<ProgramWeek, 'blockName'> & { blockName: string | null }, template: Template): string {
+  const block = programBlockName(t, week.blockName, template)
   const label = week.blockName && week.blockWeeks > 1 ? `${block} · ${t('plan.week', { week: week.week })}` : block
   return week.run > 1 ? `${label} · ${t('plan.run', { run: week.run })}` : label
 }
@@ -59,8 +121,9 @@ export function programProgress(
   t: T,
   pointer: Omit<ProgramWeek, 'blockName'> & { blockName: string | null; weekOfProgram: number },
   total: number,
+  template: Template,
 ): { label: string; text: string; aria: string; current: number; total: number } {
-  const label = programWeekLabel(t, pointer)
+  const label = programWeekLabel(t, pointer, template)
   if (isTechniqueBlock(pointer.blockName)) {
     return { label, text: t('builder.programmes.progressTechnique'), aria: t('builder.programmes.techniqueLabel'), current: 0, total }
   }

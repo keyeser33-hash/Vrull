@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { db } from '@/data/app-data'
 import { catalogFiles } from './files'
+import type { CatalogIndex } from './search'
 import { createCatalogLoader } from './state'
 import type { CatalogFood } from './types'
 import { onCatalogUpdated } from './updated'
@@ -35,4 +36,10 @@ export function commonFoods(): Promise<readonly CatalogFood[]> {
       resolve(foods)
     })
   })
+}
+
+/** Indeksi i gjithë Listës, si te ekrani i kërkimit; kur pjesa tjetër nuk ngarkohet, ajo që ka. */
+export async function fullIndex(): Promise<CatalogIndex> {
+  await catalogLoader.start()
+  return catalogLoader.getState().index ?? { foods: [], haystack: [] }
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ListRow } from '@/components/ui/list-row'
@@ -30,6 +31,7 @@ import { CardioSheetHost } from './cardio-sheet'
 import { ReachedGoals } from './exercise-goal'
 import { PostWorkoutMeal } from './post-workout-meal'
 import { rangeText, spokenDuration } from './session-format'
+import { useWeightRecordText } from './session-weight-record'
 import { recordPulse, useRecordBurst } from './session-motion'
 import { CARDIO_DATE_PARAM, CARDIO_SHEET, useOpenSheet } from './sheet-params'
 
@@ -61,7 +63,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const stage = useLocalQuery(() => closedStage(store, summary.id), [summary.id])
   const medal = closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
-  const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary), day: String(summary.dayNumber) })
+  const weightRecordText = useWeightRecordText()
+  const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary, summary.template), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
   // Rreshti poshtë pllakave (V169b): ndryshimi i volumit kundrejt të njëjtit plan, me emrin e javës kur s'është
   // hera e fundit; pa të njëjtin plan thuhet "me këto përsëritje", pa minus.
@@ -69,7 +72,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
     const load = summary.load
     if (!load || load.deltaKg === null) return t(load?.hasHistory ? 'phase.volume.first' : 'session.summary.volumeFirst')
     const delta = load.deltaKg
-    const week = load.week ? programWeekLabel(t, load.week) : null
+    const week = load.week ? programWeekLabel(t, load.week, summary.template) : null
     if (delta === 0) return week ? t('phase.volume.same', { week }) : t('session.summary.volumeSame')
     const amount = formatWeight(fmt, Math.abs(delta), weightUnit, { maxDigits: 0 })
     if (week) return t(delta > 0 ? 'phase.volume.more' : 'phase.volume.less', { amount, week })
@@ -87,33 +90,35 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
         : t('session.summary.minutes', { minutes: Math.max(1, Math.round(seconds / 60)) })
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background pt-[var(--safe-top)] pb-[var(--safe-bottom)]">
+    <div className="flex min-h-dvh flex-col bg-background pt-[var(--safe-top)]">
       <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[var(--safe-top)] bg-background" />
       <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col">
-        <main className="flex flex-1 flex-col gap-4 px-4 pt-6">
+        <main className="flex flex-1 flex-col gap-4 px-4 pt-6 pb-4">
           <div className="flex flex-col gap-0.5">
             <span className="type-label text-muted-foreground">{t('session.summary.ordinal', { count: summary.ordinal })}</span>
             <span className="type-caption text-muted-foreground">{label}</span>
           </div>
 
-          {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName)} heading={top ? 'h2' : 'h1'} /> : null}
+          {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName, summary.template)} heading={top ? 'h2' : 'h1'} /> : null}
 
           {top ? (
             <RecordHero record={top} />
           ) : medal ? null : (
             <div className="flex flex-col gap-1">
               <h1 className="type-display-l">{t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
-              <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName)}</p>
+              <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName, summary.template)}</p>
             </div>
           )}
 
-          <div className={cn('grid gap-2', summary.load ? 'grid-cols-3' : 'grid-cols-2')}>
+          {/* Pllaka kalon në rresht tjetër kur numri i saj s'zë (shkrim i madh), në vend që të pritet. */}
+          <div className="flex flex-wrap gap-2">
             {duration && seconds !== null ? (
-              <StatTile label={t('session.summary.duration')} value={duration} ariaLabel={t('session.summary.durationSpoken', { duration: spokenDuration(seconds, t) })} />
+              <StatTile className="min-w-fit flex-1" label={t('session.summary.duration')} value={duration} ariaLabel={t('session.summary.durationSpoken', { duration: spokenDuration(seconds, t) })} />
             ) : null}
-            <StatTile label={t('session.summary.workSets')} value={fmt.number(summary.workSets)} ariaLabel={t('session.summary.workSetsSpoken', { count: summary.workSets })} />
+            <StatTile className="min-w-fit flex-1" label={t('session.summary.workSets')} value={fmt.number(summary.workSets)} ariaLabel={t('session.summary.workSetsSpoken', { count: summary.workSets })} />
             {summary.load ? (
               <StatTile
+                className="min-w-fit flex-1"
                 dense
                 label={t('session.summary.volume', { unit: weightUnit })}
                 value={formatWeightNumber(fmt, summary.load.volumeKg, weightUnit, { maxDigits: 0 })}
@@ -145,11 +150,24 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
                   <ListRow
                     key={record.exerciseId}
                     name={record.exerciseName}
-                    detail={t('session.summary.otherRecord', {
+                    detail={t(record.previousBestKg > 0 ? 'session.summary.otherRecord' : 'session.summary.otherRecordFirst', {
                       e1rm: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }),
                       gain: formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 }),
                     })}
                   />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {summary.weightRecords.length ? (
+            <section aria-labelledby="weight-records" className="flex flex-col gap-1">
+              <h2 id="weight-records" className="type-label text-muted-foreground">
+                {t('session.summary.weights')}
+              </h2>
+              <ul>
+                {summary.weightRecords.map((record) => (
+                  <ListRow key={`${record.exerciseId}:${record.setNumber}`} name={record.exerciseName} detail={weightRecordText(record)} />
                 ))}
               </ul>
             </section>
@@ -161,8 +179,9 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {week ? <CloseWeekSection week={week} summary={summary} /> : null}
           {achievements ? <CloseAchievements achievements={achievements} /> : null}
         </main>
-        <div className="flex shrink-0 flex-col gap-2 px-4 pt-2.5 pb-5">
-          {/* Dy veprimet dytësore krah për krah, që butoni kryesor të mos dalë nga ekrani. */}
+        {/* Ngjitur poshtë (V217): kartat që vijnë vonë vetëm e zgjasin faqen, "Mbaro" rri në vend. */}
+        <div ref={pageFoot} className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+          {/* Dy veprimet dytësore krah për krah. */}
           <div className="flex flex-wrap gap-2">
             <AddCardio summary={summary} />
             <StretchLink sessionId={summary.id} />
@@ -172,6 +191,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           </Button>
         </div>
       </div>
+      {/* Jashtë rreshtit të ngjitur, që fleta të mos mbetet nën shtresën e tij. */}
+      <CardioSheetHost />
     </div>
   )
 }
@@ -186,7 +207,7 @@ function StageClosed({ stage }: { stage: ClosedStage }) {
     >
       <Icon name="rritje" size={24} className="shrink-0 text-ember-text" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="type-body-strong">{programme ? t('stage.close.programme') : t('stage.close.phase', { phase: programBlockName(t, stage.name) })}</span>
+        <span className="type-body-strong">{programme ? t('stage.close.programme') : t('stage.close.phase', { phase: programBlockName(t, stage.name, stage.template) })}</span>
         <span className="type-caption text-muted-foreground">{t(programme ? 'stage.resultText' : 'stage.reviewText')}</span>
       </span>
       <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
@@ -243,7 +264,7 @@ function CoachNoteCard({ note }: { note: CoachNote }) {
     const entry = note.progress
     if (!entry) return null
     // Java e referencës kur s'është hera e fundit (V169a).
-    const week = entry.reference ? programWeekLabel(t, entry.reference) : null
+    const week = entry.reference ? programWeekLabel(t, entry.reference, entry.reference.template ?? null) : null
     switch (entry.kind) {
       case 'weight':
         if (week) return t('phase.coach.weight', { exercise: entry.exerciseName ?? '', kg: weight(entry.deltaKg), week })
@@ -283,12 +304,9 @@ function AddCardio({ summary }: { summary: SessionSummary }) {
   const endedAt = summary.endedAt
   const date = useLocalQuery(() => cardioDateAt(store, endedAt ? new Date(endedAt) : store.now()), [endedAt])
   return (
-    <>
-      <Button variant="secondary" size="lg" className="flex-auto px-3 text-lg" disabled={!date} onClick={() => date && open(CARDIO_SHEET, { [CARDIO_DATE_PARAM]: date })}>
-        {t('cardio.add')}
-      </Button>
-      <CardioSheetHost />
-    </>
+    <Button variant="secondary" size="lg" className="flex-auto px-3 text-lg" disabled={!date} onClick={() => date && open(CARDIO_SHEET, { [CARDIO_DATE_PARAM]: date })}>
+      {t('cardio.add')}
+    </Button>
   )
 }
 
@@ -312,7 +330,7 @@ const noon = (date: string) => new Date(`${date}T12:00:00`)
  */
 function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: SessionSummary }) {
   const { t, fmt } = useI18n()
-  const heading = summary.blockWeeks > 1 ? t('plan.week', { week: summary.week }) : programBlockName(t, summary.blockName)
+  const heading = summary.blockWeeks > 1 ? t('plan.week', { week: summary.week }) : programBlockName(t, summary.blockName, summary.template)
   const segments = Math.max(week.target, week.done)
   const sentences: string[] = []
   if (week.next?.date) {
@@ -320,7 +338,7 @@ function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: Session
     const weekday = fmt.weekday(noon(date))
     const day =
       date === week.today ? t('achievements.close.today') : date === shiftDate(week.today, 1) ? t('achievements.close.tomorrow') : weekday.charAt(0).toLocaleUpperCase() + weekday.slice(1)
-    sentences.push(t('achievements.close.next', { day, number: week.next.dayNumber, name: programDayName(t, week.next.dayName) }))
+    sentences.push(t('achievements.close.next', { day, number: week.next.dayNumber, name: programDayName(t, week.next.dayName, week.next.template) }))
   }
   if (week.target > 0) sentences.push(week.met ? t('achievements.close.goalMet') : t('achievements.close.toGo', { count: week.target - week.done }))
   const spoken = t(week.sessionIndex === null ? 'achievements.close.segments' : 'achievements.close.segmentsWithThis', { done: week.done, target: week.target })
@@ -476,8 +494,10 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
   }, [])
   const e1rm = formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 })
   const gain = formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })
+  // Pa më të mirë para seancës (ushtrim i ri) s'ka "rekord të kaluar" për të krahasuar.
+  const beaten = record.previousBestKg > 0
   return (
-    <section aria-label={t('session.summary.recordSpoken', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
+    <section aria-label={t(beaten ? 'session.summary.recordSpoken' : 'session.summary.recordSpokenFirst', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
       <h1 className="type-display-l">{t('session.summary.record')}</h1>
       <div aria-hidden className="relative h-[200px] w-full max-w-[358px]">
         {sparkle ? (
@@ -507,7 +527,7 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
       <span className="type-body-strong tabular-nums">
         {t('session.summary.recordSet', { exercise: record.exerciseName, set: record.setNumber, value: `${formatWeightNumber(fmt, record.weightKg, weightUnit)} × ${fmt.number(record.reps)}` })}
       </span>
-      <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span>
+      {beaten ? <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span> : null}
     </section>
   )
 }
