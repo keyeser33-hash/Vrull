@@ -26,7 +26,8 @@ export function ListRow({
 }) {
   return (
     <li className={cn('relative flex min-h-row items-center justify-between gap-2.5 border-b border-border py-2 last:border-b-0', className)}>
-      <div className="flex min-w-0 flex-col">
+      {/* `flex-1`: vlera rri ngjitur me shigjetën ose veprimin, njësoj në çdo rresht. */}
+      <div className="flex min-w-0 flex-1 flex-col">
         {onSelect ? (
           <button
             type="button"

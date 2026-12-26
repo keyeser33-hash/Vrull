@@ -124,7 +124,11 @@ describe('Pasqyra e fazës (V184)', () => {
     await open(`/seanca/mbyllja/${last}`)
     await user.click(await screen.findByRole('link', { name: /Faza 1 u mbyll/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Faza 1' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '3 nga 16 stërvitje të bëra' })).toBeInTheDocument()
+    const tile = screen.getByRole('group', { name: '3 nga 16 stërvitje të bëra' })
+    expect(tile).toBeInTheDocument()
+    // V225b: me shkronja të mëdha pllaka merr gjerësinë e numrit dhe kalon në rreshtin tjetër.
+    expect(tile.parentElement).toHaveClass('flex', 'flex-wrap')
+    expect(tile).toHaveClass('flex-1', 'min-w-min')
     expect(screen.getByText('Forca u rrit te i vetmi ushtrim që krahasohet')).toBeInTheDocument()
     const strength = screen.getByRole('region', { name: 'Forca' })
     expect(within(strength).getByRole('button', { name: 'Bench Press' })).toBeInTheDocument()

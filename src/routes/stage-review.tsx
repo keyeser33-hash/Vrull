@@ -109,10 +109,11 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
   const notes = [has('weight') && t('stage.bodyWeight'), body.some((line) => line.sides === 2) && t('stage.bodySides')].filter(Boolean)
   return (
     <>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.4em),1fr))] gap-2">
-        <StatTile label={t('stage.workouts')} value={`${fmt.number(review.done)}/${fmt.number(review.planned)}`} ariaLabel={t('stage.workoutsSpoken', { done: review.done, planned: review.planned })} />
-        <StatTile label={t(hours ? 'stage.hours' : 'stage.minutes')} value={fmt.number(time)} ariaLabel={`${t(hours ? 'stage.hours' : 'stage.minutes')}: ${fmt.number(time)}`} />
-        <StatTile label={t('stage.records')} value={fmt.number(review.records)} ariaLabel={t('stage.recordsSpoken', { count: review.records })} />
+      {/* Gjerësia vjen nga numri: me shkronja të mëdha pllaka kalon në rreshtin tjetër, jo mbi fqinjën (V225b). */}
+      <div className="flex flex-wrap gap-2">
+        <StatTile className="min-w-min flex-1" label={t('stage.workouts')} value={`${fmt.number(review.done)}/${fmt.number(review.planned)}`} ariaLabel={t('stage.workoutsSpoken', { done: review.done, planned: review.planned })} />
+        <StatTile className="min-w-min flex-1" label={t(hours ? 'stage.hours' : 'stage.minutes')} value={fmt.number(time)} ariaLabel={`${t(hours ? 'stage.hours' : 'stage.minutes')}: ${fmt.number(time)}`} />
+        <StatTile className="min-w-min flex-1" label={t('stage.records')} value={fmt.number(review.records)} ariaLabel={t('stage.recordsSpoken', { count: review.records })} />
       </div>
       <Section title={t('stage.strength')}>
         {lifts === 0 ? (

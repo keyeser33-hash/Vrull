@@ -22,7 +22,12 @@ const heights = new Map<string, number>()
 /** Skeleti i faqes me lartësinë që kishte ajo; edhe para se faqja të dijë çfarë të montojë brenda `PageGate`. */
 export function GateSkeleton({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
-  return <div style={{ minHeight: heights.get(pathname) }}>{children}</div>
+  // `data-gate-waiting`: rikthimi i vendit (use-page-scroll.ts) pret sa skeleti të ikë.
+  return (
+    <div data-gate-waiting style={{ minHeight: heights.get(pathname) }}>
+      {children}
+    </div>
+  )
 }
 
 export function PageGate({ skeleton, className, children }: { skeleton: ReactNode; className?: string; children: ReactNode }) {

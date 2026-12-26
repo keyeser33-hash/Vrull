@@ -44,7 +44,7 @@ export function TodayMeters({ view }: { view: TodayView }) {
         aria-label={targetKcal === null ? t('sot.cal.spokenNoTarget', { eaten: fmt.number(kcal) }) : t('sot.cal.spoken', { eaten: fmt.number(kcal), target: fmt.number(targetKcal) })}
         className={meterClass}
       >
-        <Ring ratio={targetKcal ? kcal / targetKcal : 0} size={54} stroke={5}>
+        <Ring ratio={targetKcal ? kcal / targetKcal : 0} size={54} stroke={5} followText>
           <span className={numberClass}>
             <RollingNumber value={Math.abs(left)} />
           </span>
@@ -57,7 +57,7 @@ export function TodayMeters({ view }: { view: TodayView }) {
         aria-label={targetProteinG === null ? t('sot.protein.spokenNoTarget', { protein: fmt.number(proteinG) }) : t('sot.protein.spoken', { protein: fmt.number(proteinG), target: fmt.number(targetProteinG) })}
         className={meterClass}
       >
-        <Ring ratio={targetProteinG ? proteinG / targetProteinG : 0} size={54} stroke={5}>
+        <Ring ratio={targetProteinG ? proteinG / targetProteinG : 0} size={54} stroke={5} followText>
           <span className={numberClass}>
             <RollingNumber value={proteinG} />
           </span>
@@ -204,6 +204,7 @@ function WaterTile({ date }: { date: string }) {
           ratio={day.targetMl ? shownMl / day.targetMl : 0}
           size={54}
           stroke={5}
+          followText
           tone="data"
           inner={<WaterGlass ratio={day.targetMl ? shownMl / day.targetMl : 0} ml={shownMl} />}
           badge={

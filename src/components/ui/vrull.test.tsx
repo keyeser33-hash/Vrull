@@ -9,6 +9,7 @@ import { InsightCard } from './insight-card'
 import { ListRow } from './list-row'
 import { ProgressBar } from './progress-bar'
 import { QuickAdd } from './quick-add'
+import { Ring } from './ring'
 import { RirPicker } from './rir-picker'
 import { StatTile } from './stat-tile'
 import { Stepper } from './stepper'
@@ -139,6 +140,36 @@ describe('ListRow', () => {
     await user.click(screen.getByRole('button', { name: 'Para stërvitjes' }))
     expect(open).toHaveBeenCalledOnce()
     expect(screen.getByText('520')).toHaveClass('font-display', 'tabular-nums')
+  })
+
+  it('emri e zë vendin e lirë, që vlera të rrijë pranë shigjetës në çdo rresht (Vala 25)', () => {
+    render(
+      <ul>
+        <ListRow name="Squat" value="+14%" onSelect={() => {}} opensPage />
+      </ul>,
+    )
+    expect(screen.getByRole('button', { name: 'Squat' }).parentElement).toHaveClass('flex-1', 'min-w-0')
+  })
+})
+
+describe('Ring', () => {
+  it('me `followText` unaza rritet bashkë me shkronjat e telefonit (V225b); pa të mbetet siç është', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(130)
+    onTestFinished(() => height.mockRestore())
+    const { container } = render(
+      <>
+        <Ring ratio={0.5} size={54} followText>
+          2 296
+        </Ring>
+        <Ring ratio={0.5} size={54}>
+          38
+        </Ring>
+      </>,
+    )
+    const [grown, fixed] = [...container.querySelectorAll<HTMLElement>('svg.-rotate-90')].map((svg) => svg.parentElement!)
+    expect(grown.style.width).toBe('70px')
+    expect(grown.style.height).toBe('70px')
+    expect(fixed.style.width).toBe('54px')
   })
 })
 

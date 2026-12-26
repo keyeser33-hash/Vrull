@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
+import { PageGate, useGatePart } from '@/components/layout/page-gate'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
@@ -24,22 +25,34 @@ export function RecordsPage() {
         back={t('body.backToProgress')}
         fallback="/progresi"
       />
-      {rows && rows.length === 0 ? (
-        <div className="flex flex-col gap-3">
-          <h2 className="type-display-l">{t('records.emptyTitle')}</h2>
-          <p className="type-body text-muted-foreground">{t('records.empty')}</p>
-        </div>
-      ) : null}
-      {rows && rows.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {rows.map((row) => (
-            <li key={row.exerciseId}>
-              <RecordCard row={row} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {/* Porta mban lartësinë e faqes, që "mbrapa" nga ushtrimi të gjejë vendin (V225d). */}
+      <PageGate skeleton={<div aria-hidden className="h-80 rounded-xl bg-surface" />}>
+        <Records rows={rows} />
+      </PageGate>
     </div>
+  )
+}
+
+function Records({ rows }: { rows: RecordRow[] | undefined }) {
+  const { t } = useI18n()
+  useGatePart(rows !== undefined)
+  if (!rows) return null
+  if (rows.length === 0) {
+    return (
+      <div className="flex flex-col gap-3">
+        <h2 className="type-display-l">{t('records.emptyTitle')}</h2>
+        <p className="type-body text-muted-foreground">{t('records.empty')}</p>
+      </div>
+    )
+  }
+  return (
+    <ul className="flex flex-col gap-2">
+      {rows.map((row) => (
+        <li key={row.exerciseId}>
+          <RecordCard row={row} />
+        </li>
+      ))}
+    </ul>
   )
 }
 
