@@ -90,6 +90,12 @@ describe('tekstet e raportit', () => {
     expect(body.rows[1].value).toBe(`86 → 84,5${_}cm`)
   })
 
+  it('pa asnjë krahasim titulli i ushtrimeve thotë vetëm "e1RM"', () => {
+    const report = { ...EMPTY, training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg: null, endKg: 94 }] } }
+    expect(reportSections(report, sq)[0].rowsTitle).toBe('e1RM')
+    expect(reportSections(report, en)[0].rowsTitle).toBe('e1RM')
+  })
+
   it('ndryshimi i peshës merr shenjën nga vlera e treguar, në kg dhe në lb', () => {
     const withWeights = (startKg: number, endKg: number, firstKg: number, lastKg: number) => ({
       ...EMPTY,

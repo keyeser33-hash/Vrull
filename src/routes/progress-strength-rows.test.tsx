@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n/language'
@@ -45,10 +45,11 @@ async function seed(exercises: string[], sessions: [string, number, [string, num
 }
 
 async function renderAt(path: string) {
-  const [{ ExercisePage }, { ProgressPage }] = await Promise.all([import('./exercise'), import('./progress')])
+  const [{ ExercisePage }, { ProgressPage, MetricPage }] = await Promise.all([import('./exercise'), import('./progress')])
   const router = createMemoryRouter(
     [
       { path: '/progresi', element: <ProgressPage /> },
+      { path: '/progresi/:metric', element: <MetricPage /> },
       { path: '/progresi/ushtrimi/:exerciseId', element: <ExercisePage /> },
     ],
     { initialEntries: [path] },
@@ -103,9 +104,98 @@ describe('rreshtat e Forcës', () => {
     await seed(['Squat'], [['2026-12-17', 1, [['Squat', 100, 5]]], ['2026-12-24', 2, [['Squat', 100, 5]]]])
     await renderAt('/progresi')
     const region = await strength()
-    expect(region).toHaveTextContent('Ndryshimi del pas katër javësh.')
+    expect(region).toHaveTextContent('Ndryshimi del kur e bën sërish me të njëjtat përsëritje.')
     act(() => language.set('en'))
-    expect(region).toHaveTextContent('The change shows after four weeks.')
+    expect(region).toHaveTextContent('The change shows once you repeat it with the same reps.')
+  })
+
+  it('pas katër javësh pa asnjë çift fjalia mbetet (java e parë ka interval tjetër)', async () => {
+    await seed(['Squat'], [['2026-11-20', 1, [['Squat', 100, 5]]], ['2026-11-27', 2, [['Squat', 100, 5]]]])
+    await renderAt('/progresi')
+    expect(await strength()).toHaveTextContent('Ndryshimi del kur e bën sërish me të njëjtat përsëritje.')
+  })
+
+  it.each(['kg', 'lb'] as const)('rreshti, ngjyra dhe numëruesi thonë të njëjtën gjë (%s), me dhe pa synim', async (unit) => {
+    const dates = ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26', '2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24']
+    const names = ['Squat', 'Romanian Deadlift', 'Bench Press', 'Dumbbell Shoulder Press', 'Barbell Curl']
+    await seed(
+      names,
+      dates.map((date, index): [string, number, [string, number, number][]] => {
+        const sets: [string, number, number][] = [
+          // Rritje me ngecje: nën më të mirën e tetorit, por +7% nga 26 nëntori.
+          ['Squat', index === 0 ? 100 : date <= '2026-11-26' ? 90 : 96, 8],
+          // Ngecje pa rritje.
+          ['Romanian Deadlift', index === 0 ? 100 : 96, 8],
+          // Rënie me ngecje.
+          ['Barbell Curl', date <= '2026-11-26' ? 40 : 36, 8],
+        ]
+        // Rritje dhe rënie pa ngecje: vetëm dy herë.
+        if (date === '2026-11-26') sets.push(['Bench Press', 60, 8], ['Dumbbell Shoulder Press', 30, 8])
+        if (date === '2026-12-24') sets.push(['Bench Press', 66, 8], ['Dumbbell Shoulder Press', 27, 8])
+        return [date, index + 1, sets]
+      }),
+    )
+    weightUnit.set(unit)
+    const check = async (goals: boolean) => {
+      const view = await renderAt('/progresi')
+      const region = await strength()
+      expect(region).toHaveTextContent('2 nga 4 ushtrimet kryesore u rritën')
+      const row = (name: string) => within(region).getByRole('link', { name: new RegExp(`^${name}`) })
+      for (const name of ['Squat', 'Bench Press']) {
+        expect(row(name)).not.toHaveTextContent(/pa rritje/i)
+        expect(row(name).querySelector('.text-data')).toHaveTextContent(/^\+/)
+      }
+      for (const name of ['Romanian Deadlift', 'Barbell Curl', 'Dumbbell Shoulder Press']) expect(row(name).querySelector('.text-data')).toBeNull()
+      for (const name of ['Romanian Deadlift', 'Barbell Curl']) expect(row(name)).toHaveTextContent(goals ? /, pa rritje/ : /Pa rritje që më/)
+      expect(row('Dumbbell Shoulder Press')).not.toHaveTextContent(/pa rritje/i)
+      if (goals) expect(row('Squat')).toHaveTextContent(/synimi/)
+      view.unmount()
+    }
+    await check(false)
+    const { saveExerciseGoal } = await import('@/data/exercise-goals')
+    for (const name of names) await saveExerciseGoal(data.store, { exerciseId: await id(name), kg: 150, reps: 5, by: '2027-06-01' })
+    await check(true)
+  })
+
+  it('i lënë hapur natën: kreu dhe volumi javor kalojnë te dita e re', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      data.clock = new Date(2026, 11, 27, 19, 50)
+      vi.setSystemTime(data.clock)
+      await seed(['Bench Press'], [['2026-12-24', 1, [['Bench Press', 60, 8]]]])
+      await renderAt('/progresi')
+      const volume = await screen.findByRole('region', { name: /^Volumi javor/ })
+      expect(screen.getByText(/^E diel, 27 dhjetor/)).toBeInTheDocument()
+      const before = volume.textContent
+      data.clock = new Date(2026, 11, 28, 9, 0)
+      vi.setSystemTime(data.clock)
+      for (const state of ['hidden', 'visible'] as const) {
+        visibility.mockReturnValue(state)
+        act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      }
+      expect(await screen.findByText(/^E hënë, 28 dhjetor/)).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('region', { name: /^Volumi javor/ }).textContent).not.toBe(before))
+    } finally {
+      visibility.mockRestore()
+      vi.useRealTimers()
+      data.clock = new Date(2026, 11, 25, 12, 0)
+    }
+  })
+
+  it('"Mesatarja 7-ditore" te grafiku vetëm me të paktën 3 matje në 7 ditë', async () => {
+    await seed(['Squat'], [['2026-12-24', 1, [['Squat', 100, 5]]]])
+    for (const row of await data.store.all('body_measurements')) await data.store.remove('body_measurements', row.id)
+    for (const [date, weight_kg] of [['2026-12-04', 80], ['2026-12-11', 80.5], ['2026-12-18', 81], ['2026-12-25', 81.5]] as const) await data.store.put('body_measurements', { date, weight_kg })
+    for (const path of ['/progresi', '/progresi/weight_kg']) {
+      const view = await renderAt(path)
+      expect((await screen.findAllByText('Pesha e ditës'))[0]).toBeInTheDocument()
+      expect(screen.queryByText('Mesatarja 7-ditore')).toBeNull()
+      view.unmount()
+    }
+    for (const [date, weight_kg] of [['2026-12-23', 81.2], ['2026-12-24', 81.3]] as const) await data.store.put('body_measurements', { date, weight_kg })
+    await renderAt('/progresi')
+    expect(await screen.findByText('Mesatarja 7-ditore')).toBeInTheDocument()
   })
 
   it('faqja e ushtrimit: shtesa është diferenca e dy vlerave te grafiku', async () => {

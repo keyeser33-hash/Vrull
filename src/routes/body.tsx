@@ -15,6 +15,7 @@ import { MUSCLE_GROUPS } from '@/program/muscles'
 import { equipmentName, muscleName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { useToday } from '@/lib/use-today'
 import { webglAvailable } from '@/lib/webgl'
 import {
   type BodyMode,
@@ -70,8 +71,9 @@ function BodyHeader() {
 export function BodyPage() {
   const i18n = useI18n()
   const { t } = i18n
-  const [now] = useState(() => new Date())
-  const groups = useLocalQuery(() => bodyView(store, now), [])
+  const today = useToday()
+  const now = new Date(`${today}T12:00:00`)
+  const groups = useLocalQuery(() => bodyView(store, new Date()), [today])
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const mode: BodyMode = params.get('pamja') === 'volumi' ? 'volumi' : 'rikuperimi'

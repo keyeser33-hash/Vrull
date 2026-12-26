@@ -1,4 +1,4 @@
-import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useId, useLayoutEffect, useRef } from 'react'
 import { formatWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { Link, type Location, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
@@ -23,7 +23,7 @@ import {
   deleteSet,
 } from '@/data/history'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate } from '@/lib/calendar'
+import { useToday } from '@/lib/use-today'
 import { cn } from '@/lib/cn'
 import { monthMarks } from '@/progress/history'
 import {
@@ -72,7 +72,7 @@ const shiftMonth = (key: string, by: number) => {
 export function HistoryPage() {
   const { t, fmt } = useI18n()
   const overview = useLocalQuery(() => historyOverview(store), [])
-  const [today] = useState(() => localDate(new Date()))
+  const today = useToday()
   const header = <ProgressHeader active="history" />
   if (!overview) {
     return (

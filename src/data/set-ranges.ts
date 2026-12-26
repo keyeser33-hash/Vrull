@@ -5,7 +5,7 @@ import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programModel } from './training'
 
-/** Intervali i planit ku u bë një set: `range` pa RIR-in ("12-15"), `key` me të. */
+/** Intervali i planit ku u bë një set: `range` vetëm përsëritjet ("12-15"), `key` edhe intensiteti. */
 export interface PlannedRange extends SetRange {
   range: string
 }
@@ -33,11 +33,15 @@ export async function setRanges(store: LocalStore, sessions: LocalRow[]): Promis
     const session = bySession.get(String(set.session_id))
     const slots = session ? planOf(session)?.slots : undefined
     const target = (slots?.find((slot) => slot.slotId === set.slot_id) ?? slots?.find((slot) => slot.exerciseId === set.exercise_id))?.target
+    // Çelësi mban intensitetin e recetës (RIR, RPE, përqindjen dhe AMRAP-in): pa të, një javë 60% kundrejt 85% del rënie.
+    // Te "progresion çdo seancë" pesha rritet vetëm kur mbyllen përsëritjet, ndaj ajo është përparimi dhe s'hyn te çelësi.
     if (target?.kind === 'reps') {
       const range = `${target.min}-${target.max}`
-      ranges.set(set.id, { range, key: target.rir ? `${range}@${target.rir.min}-${target.rir.max}` : range, min: target.min })
+      const effort = target.rir ? `@${target.rir.min}-${target.rir.max}` : target.rpe !== undefined ? `@rpe${target.rpe}` : ''
+      ranges.set(set.id, { range, key: range + effort, min: target.min })
     } else if (target && target.kind !== 'timed') {
-      ranges.set(set.id, { range: String(target.reps), key: String(target.reps), min: target.reps })
+      const load = target.kind === 'percent_1rm' ? `@${target.percent}%${target.amrap ? '+' : ''}` : ''
+      ranges.set(set.id, { range: String(target.reps), key: `${target.reps}${load}`, min: target.reps })
     }
   }
   return (set) => ranges.get(set.id) ?? null

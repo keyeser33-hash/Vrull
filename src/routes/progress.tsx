@@ -15,7 +15,7 @@ import { onAppResume } from '@/lib/app-visibility'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { useToday } from '@/lib/use-today'
 import { weightGoalView } from '@/data/goal-weight'
-import { metricHistory, type MetricSummary, progressStart, progressView } from '@/data/progress'
+import { metricHistory, type MetricSummary, progressStart, currentWeight, progressView } from '@/data/progress'
 import { trainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { programDayNameInSentence, programWeekLabel } from '@/i18n/domain'
@@ -61,7 +61,7 @@ const since = <T extends { date: string }>(points: T[], days: number): T[] => {
 
 /** Pesha e synuar (V189d) kur vlen: pa një, ose kur bie ndesh me qëllimin, Progresi nuk e përmend. */
 function useGoalWeight(enabled = true) {
-  const [today] = useState(() => localDate(new Date()))
+  const today = useToday()
   const view = useGatedQuery(() => (enabled ? weightGoalView(store, today) : Promise.resolve(null)), [enabled, today])
   return view && view.state !== 'inactive' ? view : null
 }
@@ -75,7 +75,7 @@ const chartGoal = (i18n: I18n, view: GoalWeightView | null): TrendGoal | undefin
 /** Rreshti "Pesha e synuar 82 kg · edhe 4,3 kg, rreth 31 mars", që çon te Objektivat. */
 function GoalWeightLink({ view, className }: { view: GoalWeightView; className?: string }) {
   const i18n = useI18n()
-  const [today] = useState(() => localDate(new Date()))
+  const today = useToday()
   const weightUnit = useWeightUnit()
   return (
     <Link
@@ -308,7 +308,8 @@ function WeightSection() {
   const i18n = useI18n()
   const weightUnit = useWeightUnit()
   const { t } = i18n
-  const view = useGatedQuery(() => progressView(store), [])
+  const today = useToday()
+  const view = useGatedQuery(() => progressView(store), [today])
   const timeline = useLocalQuery(() => photos.timeline(), [])
   const goalWeight = useGoalWeight()
   const profile = useLocalQuery(() => readProfile(store), [])
@@ -359,7 +360,7 @@ function WeightSection() {
           ground="page"
           line={inUnit(since(weight.averages, 56))}
           points={inUnit(since(weight.points, 56))}
-          lineLabel={t('progress.average')}
+          lineLabel={t(weight.averaged ? 'progress.average' : 'progress.weight')}
           pointsLabel={t('progress.dailyWeight')}
           label={t(weight.averaged ? 'progress.weightChart' : 'progress.weightChartLast', { value: valueText(i18n, WEIGHT, weight.latest!.value) })}
           format={(value) => shownText(i18n, value)}
@@ -458,6 +459,8 @@ export function MetricPage() {
   const metric = metricByKey(key)
   const history = useLocalQuery(() => (metric ? metricHistory(store, metric.key) : Promise.resolve([])), [key])
   const goalWeight = useGoalWeight(metric?.key === 'weight_kg')
+  const today = useToday()
+  const current = useLocalQuery(() => currentWeight(store), [today])
   if (!metric) return <p className="type-body text-muted-foreground">{t('progress.noMetric')}</p>
   const name = metricName(i18n, metric)
   if (!history) return <h1 className="sr-only">{name}</h1>
@@ -477,7 +480,7 @@ export function MetricPage() {
           ground="page"
           line={isWeight ? inUnit(line) : line}
           points={isWeight ? inUnit(history) : []}
-          lineLabel={isWeight ? t('progress.average') : undefined}
+          lineLabel={isWeight ? t(current?.averaged ? 'progress.average' : 'progress.weight') : undefined}
           pointsLabel={isWeight ? t('progress.dailyWeight') : undefined}
           label={t('progress.metricChart', { name, count: history.length })}
           format={(value) => (isWeight ? shownText(i18n, value) : valueText(i18n, metric, value))}

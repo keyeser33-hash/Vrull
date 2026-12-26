@@ -9,6 +9,7 @@ import { activeHabits, habitLogsUpTo, setHabitDone } from '@/data/habits'
 import { currentFoodDate } from '@/data/nutrition'
 import { useI18n } from '@/i18n/use-i18n'
 import { shiftDate } from '@/lib/calendar'
+import { useToday } from '@/lib/use-today'
 import { cn } from '@/lib/cn'
 import { type Habit, type HabitDayState, type HabitLog, habitStreak, habitWeek, MAX_HABITS } from '@/progress/habits'
 import { mondayOf } from '@/progress/weekly-goals'
@@ -44,7 +45,8 @@ export function HabitsPage() {
   const { t, fmt, lang } = useI18n()
   const openSheet = useOpenSheet()
   const openHabit = (id?: string) => openSheet(HABIT_SHEET, id ? { [HABIT_ID_PARAM]: id } : {})
-  const data = useLocalQuery(readHabits, [])
+  const day = useToday()
+  const data = useLocalQuery(readHabits, [day])
   const habits = data?.habits ?? []
   const full = habits.length >= MAX_HABITS
   const yesterday = data ? shiftDate(data.today, -1) : ''
@@ -138,7 +140,8 @@ export function HabitsPage() {
 /** Rreshti te Progresi që hap këtë faqe: "3 zakone · 5 ditë rresht", ose "Shto zakonin e parë". */
 export function HabitsRow() {
   const { t } = useI18n()
-  const data = useGatedQuery(readHabits, [])
+  const day = useToday()
+  const data = useGatedQuery(readHabits, [day])
   if (!data) return null
   if (data.habits.length === 0) return <LinkRow to="/progresi/zakonet" label={t('habits.title')} detail={t('habits.row.first')} />
   const best = Math.max(...data.habits.map((habit) => habitStreak(habit, data.logs, data.today)))
