@@ -39,6 +39,7 @@ export function EditSetSheet(props: Parameters<typeof RepsSetSheet>[0]) {
 /** Një set me kohë ndreqet vetëm me sekondat: pa peshë, e1RM dhe rekord. */
 function TimedSetSheet({ set, description, remove, onClose }: { set: EditableSet; description: string; remove?: DeleteChoice; onClose: () => void }) {
   const { t, fmt } = useI18n()
+  const unit = useWeightUnit()
   const [seconds, setSeconds] = useState(set.seconds!)
   const [typing, setTyping] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -91,7 +92,7 @@ function TimedSetSheet({ set, description, remove, onClose }: { set: EditableSet
       {typing ? (
         <TypeValue
           kind="seconds"
-          unit="kg"
+          unit={unit}
           max={MAX_SECONDS}
           initial={String(seconds)}
           onApply={(next) => {
