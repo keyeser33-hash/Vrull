@@ -1,5 +1,7 @@
+import type { MealKey } from '@/nutrition/meals'
 import { createDatabase } from './db'
-import { logTemplateMeal, nutritionDay } from './nutrition'
+import { logTemplateMeal, nutritionDay, supplementSlots } from './nutrition'
+import { saveFoodSetup, setTrainingTime } from './schedule-settings'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { EMPTY_TARGETS_PROFILE, saveTargetsProfile, setTargetsChoice } from './targets-profile'
@@ -210,5 +212,94 @@ describe('suplementet e mia (V39)', () => {
     expect((await supplementList(store)).find((item) => item.id === id)).toMatchObject({ name: 'Whey izolat', countsAsFood: true })
     await removeSupplement(store, id)
     expect((await supplementList(store)).some((item) => item.id === id)).toBe(false)
+  })
+})
+
+describe('orët e suplementeve jashtë vakteve të ditës (V198)', () => {
+  const MONDAY = '2026-12-07'
+  /** Plani me 4 vakte: Mëngjesi, Dreka, Snack pasdite, Darka. */
+  async function fourMeals() {
+    const store = await setup()
+    await saveFoodSetup(store, { meals: 4, logging: 'day' }, '2026-12-01')
+    return store
+  }
+  const whey = (store: Awaited<ReturnType<typeof setup>>, timing: MealKey[]) =>
+    saveSupplement(store, { name: 'Whey Gold', kind: 'protein', doseAmount: 1, doseUnit: 'scoop', scoopG: 30, timing, macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1 }, countsAsFood: true })
+  const hours = (day: Awaited<ReturnType<typeof nutritionDay>>) => day.supplementHours.map((hour) => `${hour.time} ${hour.meal}: ${hour.supplements.map((item) => item.name).join(', ')}`)
+  const disableList = async (store: Awaited<ReturnType<typeof setup>>) => {
+    for (const item of await supplementList(store)) if (!item.custom) await setSupplementEnabled(store, item.id, false)
+  }
+
+  it('një kohë e hequr nga plani del si orë më vete, pa u bërë vakt', async () => {
+    const store = await fourMeals()
+    await disableList(store)
+    await whey(store, ['post_workout'])
+    const day = await nutritionDay(store, MONDAY, NOON)
+    expect(day.meals.map((slot) => slot.meal)).toEqual(['breakfast_1', 'lunch', 'snack_pm', 'dinner'])
+    expect(hours(day)).toEqual(['19:00 post_workout: Whey Gold'])
+    expect(supplementSlots(day).map((slot) => [slot.meal, slot.offPlan])).toEqual([['post_workout', true]])
+  })
+
+  it('suplementi i përdoruesit del te çdo kohë e zgjedhur, me radhë sipas orës', async () => {
+    const store = await fourMeals()
+    await disableList(store)
+    await whey(store, ['bedtime', 'lunch', 'breakfast_2', 'pre_workout'])
+    const day = await nutritionDay(store, MONDAY, NOON)
+    expect(supplementSlots(day).map((slot) => `${slot.time} ${slot.meal} ${slot.offPlan}`)).toEqual([
+      '07:45 breakfast_2 true',
+      '13:00 lunch false',
+      '17:45 pre_workout true',
+      '22:30 bedtime true',
+    ])
+  })
+
+  it('suplementi i listës del jashtë planit vetëm kur asnjë kohë e tij nuk është vakt i ditës', async () => {
+    const store = await fourMeals()
+    const day = await nutritionDay(store, MONDAY, NOON)
+    // Pluhuri (mëngjesi 1, snack pasdite) mbetet te vaktet; kreatina (para dhe pas) dhe ZMA (gjumi) kanë orët e veta.
+    expect(day.supplementHours.map((hour) => hour.meal)).toEqual(['pre_workout', 'post_workout', 'bedtime'])
+    expect(day.supplementHours.flatMap((hour) => hour.supplements.map((item) => item.name))).not.toContain('Pluhur proteine')
+    expect(day.supplementHours[0].supplements.map((item) => item.name)).toContain('Kreatinë')
+  })
+
+  it('ditë pushimi: kohët para dhe pas stërvitjes nuk vlejnë', async () => {
+    const store = await fourMeals()
+    await disableList(store)
+    await whey(store, ['pre_workout', 'post_workout', 'bedtime'])
+    expect(hours(await nutritionDay(store, WEDNESDAY, NOON))).toEqual(['22:30 bedtime: Whey Gold'])
+  })
+
+  it('ora "vetëm sot" e stërvitjes e lëviz orën, edhe pas mesnate', async () => {
+    const store = await fourMeals()
+    await disableList(store)
+    await whey(store, ['post_workout'])
+    await setTrainingTime(store, MONDAY, '23:30', 'day')
+    const day = await nutritionDay(store, MONDAY, NOON)
+    expect(day.supplementHours.map((hour) => [hour.time, hour.minutes])).toEqual([['00:30', 1470]])
+  })
+
+  it('"E mora" shkruan kohën e orës; proteina hyn te vakti më i afërt dhe te totali i ditës', async () => {
+    const store = await fourMeals()
+    await disableList(store)
+    const id = await whey(store, ['post_workout'])
+    await toggleSupplement(store, { date: MONDAY, supplementId: id, meal: 'post_workout' })
+    const day = await nutritionDay(store, MONDAY, NOON)
+    expect(day.supplementHours[0].supplements[0].taken).toBe(true)
+    expect(await store.where('supplement_logs', 'date', MONDAY)).toEqual([expect.objectContaining({ timing: 'post_workout' })])
+    expect(day.totals.proteinG).toBe(24)
+    expect(day.meals.filter((slot) => slot.entries.length > 0)).toHaveLength(1)
+    expect(day.meals.every((slot) => slot.status !== 'done')).toBe(true)
+  })
+
+  it('pluhuri i orës së gjumit mbetet te darka, edhe kur "E mora" shtypet të nesërmen në mëngjes', async () => {
+    const store = createLocalStore(createDatabase(`supp-late-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-12-08T08:00:00') })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    await ensureSupplements(store)
+    await saveFoodSetup(store, { meals: 4, logging: 'day' }, '2026-12-01')
+    await disableList(store)
+    const id = await whey(store, ['bedtime'])
+    await toggleSupplement(store, { date: MONDAY, supplementId: id, meal: 'bedtime' })
+    const day = await nutritionDay(store, MONDAY, new Date('2026-12-08T08:01:00'))
+    expect(day.meals.filter((slot) => slot.entries.length > 0).map((slot) => slot.meal)).toEqual(['dinner'])
   })
 })

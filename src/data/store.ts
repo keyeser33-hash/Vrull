@@ -2,6 +2,7 @@ import type { LocalDatabase, WeatherDay } from './db'
 import { nextTimestamp, sameValue, trackChanges } from './field-merge'
 import { naturalRowId } from './natural-keys'
 import { tablePulledKey } from './sync'
+import { tableCache } from './table-cache'
 import { type LocalRow, PENDING, type TableName } from './tables'
 
 // Çdo veprim i app-it shkruan këtu, në telefon, dhe përfundon menjëherë. Sinkronizimi
@@ -38,6 +39,11 @@ export interface LocalStore {
    * natyror bëhen një (vlera e parë jo-null e çdo fushe); një çelës që ekziston ndryshohet ose ringjallet, si te `put`.
    */
   insertMany(table: TableName, rows: Values[]): Promise<LocalRow[]>
+  /**
+   * Ndryshon (pjesërisht) disa rreshta që ekzistojnë, në një transaksion dhe me një njoftim të vetëm: një radhë e re lexohet
+   * e tëra ose aspak, kurrë me dy rreshta në të njëjtin vend. Një id që mungon ose është fshirë kapërcehet.
+   */
+  updateMany(table: TableName, rows: (Values & { id: string })[]): Promise<void>
   /**
    * Fshirje e butë: rreshti mbetet me deleted_at, që fshirja të arrijë edhe në Supabase. `scrub`: vlerat që zëvendësojnë
    * fushat e rreshtit në të njëjtin shkrim (p.sh. datat e ciklit, V124), që serveri të mos mbajë vlerën e vërtetë të një
@@ -123,6 +129,7 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
   const clock = options.now ?? (() => new Date())
   const now = () => clock().toISOString()
   const uuid = options.uuid ?? (() => crypto.randomUUID())
+  const cache = tableCache(db)
   const listeners = new Set<(table: StoreChange) => void>()
   const notify = (table: StoreChange) => listeners.forEach((listener) => listener(table))
 
@@ -188,6 +195,22 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
       return rows
     },
 
+    async updateMany(table, values) {
+      const userId = requireUser()
+      if (values.length === 0) return
+      const timestamp = now()
+      const changed = await db.transaction('rw', db[table], async () => {
+        const next: LocalRow[] = []
+        for (const row of values) {
+          const existing = visible(await db[table].get(row.id))
+          if (existing) next.push(compose(table, existing, ownValues(row), { id: row.id, userId, timestamp, natural: false, revive: false }))
+        }
+        await db[table].bulkPut(next)
+        return next.length > 0
+      })
+      if (changed) notify(table)
+    },
+
     async remove(table, id, { scrub = {} } = {}) {
       requireUser()
       const timestamp = now()
@@ -225,15 +248,11 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     },
 
     async all(table) {
-      return db[table].filter((row) => row.deleted_at === null).toArray()
+      return cache.all(table)
     },
 
     async where(table, index, value) {
-      return db[table]
-        .where(index)
-        .equals(value as never)
-        .filter((row) => row.deleted_at === null)
-        .toArray()
+      return cache.where(table, index, value)
     },
 
     now: () => clock(),
@@ -249,7 +268,7 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     },
 
     async weatherDay(date) {
-      return db._weather_days.get(date)
+      return cache.weather(date)
     },
 
     async saveWeatherDay(row) {

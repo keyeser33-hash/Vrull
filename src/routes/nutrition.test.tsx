@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
+import { reminderRoute } from '@/reminders/plan'
 
 // Ushqimi i ri (V59, SPEC §0.3h) me store të vërtetë, të mërkurën 9 dhjetor në 12:40 (ditë pushimi, 80 kg, ngrihet 07:00).
 // Dreka (13:00) është e radhës; Mëngjesi 1 e 2 dhe Snack paradite kanë kaluar pa regjistrim. Testing Library e kthen
@@ -518,4 +519,49 @@ describe('Ushqimi', () => {
       vi.setSystemTime(new Date('2026-12-09T12:40:00'))
     }
   })
+  it('një suplement me kohë që dita s\'e ka si vakt: rreshti te "Dita", rripi, fleta dhe "E mora" (V198)', async () => {
+    const user = userEvent.setup()
+    const { saveFoodSetup } = await import('@/data/schedule-settings')
+    const { saveSupplement, removeSupplement, supplementList } = await import('@/data/supplements')
+    await saveFoodSetup(data.store, { meals: 4, logging: 'day' }, '2026-12-01')
+    const { setSupplementEnabled } = await import('@/data/supplements')
+    const enabled = (await supplementList(data.store)).filter((item) => item.enabled)
+    for (const item of enabled) await setSupplementEnabled(data.store, item.id, false)
+    const id = await saveSupplement(data.store, { name: 'Whey Gold', kind: 'protein', doseAmount: 1, doseUnit: 'scoop', scoopG: 30, timing: ['bedtime'], macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1 }, countsAsFood: true })
+    await renderPage()
+    expect(within(await timeline()).getByRole('group', { name: 'Para gjumit · 22:30' })).toHaveTextContent('Whey Gold')
+    const section = screen.getByRole('region', { name: /^Suplementet/ })
+    expect(section).toHaveTextContent('Suplementet0 nga 1')
+    await user.click(screen.getByRole('button', { name: 'Suplementet e ditës: 0 nga 1. Hap listën' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Suplementet e ditës' })
+    expect(within(sheet).getByRole('region', { name: 'Para gjumit · 22:30' })).toHaveTextContent('Whey Gold')
+    cleanup()
+    // Njoftimi i asaj ore hap po atë fletë; mbyllja kthehet te dita.
+    const router = await renderPage()
+    await timeline()
+    await act(() => router.navigate(reminderRoute(`supplements|${TODAY}|bedtime`, TODAY)!))
+    const fromReminder = await screen.findByRole('dialog', { name: 'Suplementet e ditës' })
+    expect(within(fromReminder).getByRole('checkbox', { name: /Whey Gold/ })).not.toBeChecked()
+    // "Ndrysho listën" e fik suplementin e vetëm të asaj ore: fleta nuk mbyllet nën gisht, dhe ndryshimi kthehet.
+    await user.click(within(fromReminder).getByRole('button', { name: 'Ndrysho listën' }))
+    const toggle = await within(fromReminder).findByRole('switch', { name: /Whey Gold/ })
+    await user.click(toggle)
+    await waitFor(() => expect(within(fromReminder).getByRole('switch', { name: /Whey Gold/ })).not.toBeChecked())
+    expect(screen.getByRole('dialog', { name: 'Suplementet e ditës' })).toBeInTheDocument()
+    await user.click(within(fromReminder).getByRole('switch', { name: /Whey Gold/ }))
+    await waitFor(() => expect(within(fromReminder).getByRole('switch', { name: /Whey Gold/ })).toBeChecked())
+    // Mbyllja kthehet te dita (Chrome kthen një Promise nga `scrollIntoView`: një pastrim i gabuar e rrëzonte ekranin).
+    await user.click(within(fromReminder).getByRole('button', { name: 'Mbyll' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await timeline()).toBeInTheDocument()
+    cleanup()
+    language.set('en')
+    await renderPage()
+    const english = within(await screen.findByRole('region', { name: 'Day' })).getByRole('group', { name: 'Before bed · 22:30' })
+    await user.click(within(english).getByRole('button', { name: 'Took it: Whey Gold' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: /^Supplements/ })).toHaveTextContent('1 of 1'))
+    expect((await data.store.where('supplement_logs', 'date', TODAY)).filter((log) => log.supplement_id === id)).toEqual([expect.objectContaining({ timing: 'bedtime' })])
+    await removeSupplement(data.store, id)
+  })
+
 })

@@ -299,6 +299,22 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 22 · I shpejtë dhe i saktë (V195–V200)
+
+Dega `claude/project-thread-hgmf1d`, si PR, version 0.61.0 (SPEC §0.3ad), pa SQL dhe pa varësi të reja. Gjetjet e 0.60 dhe valët 0.62–0.64: dokumenti "Vrull 0.60: çfarë gjeta dhe katër valët e radhës".
+
+| Tiketi | Pjesa | Vendimi | Skedarët | Gjendja |
+|---|---|---|---|---|
+| W22-0 | Tabelat në kujtesë; "Plani im" i shkruar bashkë | V195 | `data/table-cache.ts`, `data/db.ts`, `data/store.ts`, `data/app-data.ts`, `data/my-plan.ts`, `routes/workout-after.tsx` (+ provat) | Bërë |
+| W22-1 | Peshat e javës dhe referenca e xhiros së dytë | V196 | `program/loads.ts`, `progress/week-weights.ts`, `routes/week-weights.tsx`, `data/programme.ts` (+ provat) | Bërë |
+| W22-A | Suplementet jashtë vakteve | V198 | `nutrition/supplements.ts`, `data/nutrition.ts`, `reminders/plan.ts`, `components/food/{day-timeline,supplement-strip}.tsx`, `routes/ai-box.tsx` (+ provat) | Bërë |
+| W22-B | "Ndrysho" te lista e seancës; matja ruan çfarë u prek | V197, V199 | `routes/session.tsx`, `routes/session-sheets.tsx`, `routes/body-measure.tsx`, `progress/measure-check.ts` (+ provat) | Bërë |
+| W22-C | Progresi dhe Cilësimet pa zhvendosje | V200 | `components/layout/page-gate.tsx`, `routes/progress*.tsx`, `routes/settings*.tsx`, `data/week-now.ts` (+ provat) | Bërë |
+
+**Rishikimi (25.12.2026):** katër lexues me nga një validues: 8 P2 dhe 8 P3; pastaj tre lexues mbi ndreqjet: 2 P2 dhe 5 P3; pastaj dy lexues mbi ndreqjet e fundit: 1 P1, 1 P2 dhe 2 P3. Të gjitha të ndrequra me provë. P1-ja: fleta e suplementeve e hapur nga njoftimi e rrëzonte Ushqimin kur mbyllej (MESIMET). Më të rëndësishmet: kujtesa e tabelave te Chrome e lexonte përsëri tërë tabelën pas çdo shkrimi, gjë që provat nuk e shihnin; "Pranuar" e ngrinte javën edhe kur stërvitja tjetër jepte pesha të reja; një prekje e dyfishtë mbi "Ruaj matjen" e kapërcente pyetjen; njoftimi i një suplementi jashtë vakteve nuk hapte asgjë; "pre workout" si emër suplementi humbiste pa fjalë.
+
+Për më vonë: "Pesha sot" te Cilësimet nuk pyet për një numër të gabuar dhe ruan edhe vlerën e paprekur (vala 0.62); "1 scoop whey" lexohet ende vetëm nga AI-ja.
+
 ## Vala 21 · Shtrirja, fotoja me hijen dhe shkurtoret (V191–V194)
 
 Dega `claude/project-thread-id7ng2`, si PR, version 0.60.0 (SPEC §0.3ac), pa SQL dhe pa varësi të reja. Zonat `stretch` dhe `photoCamera` te `src/i18n/areas/`; ekrani i ndezur: `lib/keep-awake.ts` dhe `KeepAwakePlugin.java`.

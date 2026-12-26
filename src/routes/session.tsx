@@ -288,13 +288,16 @@ function ActiveSession({
       : lastSet
         ? { exercise: exercises[lastSet.exerciseId]?.name ?? '', set: lastSet.setNumber, sets: lastSlot?.sets ?? lastSet.setNumber }
         : null
-  const openSheet = (name: 'lista' | 'ndrysho' | 'muskujt' | 'video' | 'videoja' | 'ritmi' | 'lidh-muziken') => setParams({ [name]: '1' })
+  const openSheet = (name: 'lista' | 'muskujt' | 'video' | 'videoja' | 'ritmi' | 'lidh-muziken') => setParams({ [name]: '1' })
   // Lëvizja dhe sinjalet: të hapura te seti i parë i ushtrimit, të palosura pas tij, derisa përdoruesi të zgjedhë.
   const [foldedSlots, setFoldedSlots] = useState<Record<string, boolean>>({})
   const demo = exercise ? chosenVideo(exercise, exercise.videoUrl) : null
   const closeSheet = () => navigate(-1)
   const openNote = (exerciseId: string) => setParams({ shenimi: exerciseId })
   const noted = exercises[params.get('shenimi') ?? '']
+  // "Ndrysho" (V197): sloti i rreshtit vjen te adresa, jo ushtrimi i ekranit poshtë. Një ushtrim me të
+  // gjitha setet e bëra nuk ndërrohet, që setet e tij të mos marrin emrin e një tjetri.
+  const changing = progress.slots.find((entry) => entry.slot.slotId === params.get('ndrysho') && entry.done < entry.slot.sets)?.slot
   const finish = () => {
     setBusy(true)
     rest.skip()
@@ -308,10 +311,18 @@ function ActiveSession({
     closeSheet()
     void enqueue(task)
   }
+  /**
+   * Pesha e javës e slotit, vetëm kur është e të njëjtit ushtrim: pas një ndërrimi ose "Përshtate" leximi
+   * i peshave vjen më vonë, dhe pesha e ushtrimit të mëparshëm nuk del kurrë për të riun (V197).
+   */
+  const weekOf = (target: PlannedSlot) => {
+    const row = weights.get(target.slotId)
+    return row?.exerciseId === target.exerciseId ? row : undefined
+  }
   /** Pesha e ushtrimit në këtë seancë: e setit të fundit, ose pesha e javës për setin e parë. */
   const weightOf = (target: PlannedSlot) => {
     const inSession = lastInSlot(sets, target)
-    return inSession ? inSession.weightKg : (weights.get(target.slotId)?.weightKg ?? null)
+    return inSession ? inSession.weightKg : (weekOf(target)?.weightKg ?? null)
   }
   // Pushimi pas setit: pushimi i slotit, ose 0 kur raundi i grupit vazhdon pa pushim ose seanca mbaroi (V110).
   const places = supersetPlaces(plan.slots, (entry) => entry.slotId)
@@ -328,7 +339,8 @@ function ActiveSession({
   // "Ndrysho setin": prekja e një seti të ruajtur të çdo ushtrimi te tabela; fleta e historikut.
   const editId = params.get('seti')
   const edited = editId ? sets.find((set) => set.id === editId && editable(set)) : undefined
-  const openEdit = (set: SetRecord) => setParams({ seti: set.id })
+  // "Kontrollo setet" mbetet nën fletë: pa të, ekrani poshtë kalonte te seti dhe kthehej me mbylljen.
+  const openEdit = (set: SetRecord) => setParams(params.has('kontrollo') ? { kontrollo: '1', seti: set.id } : { seti: set.id })
 
   /**
    * "Ruaj setin" (§6, §0.3c): seti del menjëherë te tabela me "Zhbëj", pushimi nis, rekordi del te
@@ -447,7 +459,11 @@ function ActiveSession({
           busy={busy}
           onSelect={setSelected}
           onClose={closeSheet}
-          onChange={() => setParams({ ndrysho: '1' }, { replace: true })}
+          onChange={(slotId) => {
+            // Nga një ushtrim i bërë ekrani kthehet te radha, që ndërrimi të shihet.
+            if (viewing !== null) setSelected(null)
+            setParams({ ndrysho: slotId }, { replace: true })
+          }}
           onLater={(slotId) => reorder(() => moveLater(store, orderChange(slotId)))}
           onDrop={(slotId) => reorder(() => dropToday(store, orderChange(slotId)))}
           onRestore={(slotId) => void enqueue(() => restoreSlot(store, orderChange(slotId)))}
@@ -466,7 +482,7 @@ function ActiveSession({
       ) : null}
       {/* Te korniza dhe me ushtrimin te adresa: një set nga njoftimi e ndërron ekranin poshtë, jo tekstin që po shkruhet. */}
       {noted ? <ExerciseNoteSheet key={noted.id} name={noted.name} note={noted.note} exerciseId={() => noted.id} onClose={closeSheet} /> : null}
-      {params.has('ndrysho') && slot ? <ChangeExerciseSheet plan={plan} slot={slot} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
+      {changing ? <ChangeExerciseSheet plan={plan} slot={changing} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
       {params.has('muskujt') && exercise ? <ExerciseMusclesSheet exercise={exercise} onClose={closeSheet} /> : null}
       {params.has('video') && videoTarget ? <FormVideoScreen target={videoTarget} onClose={closeSheet} /> : null}
       {params.has('videoja') && demo && exercise ? <ExerciseVideoSheet chosen={demo} name={exercise.name} onClose={closeSheet} /> : null}
@@ -495,7 +511,7 @@ function ActiveSession({
   const step = exercise ? weightStep(exercise.equipment, weightUnit, history.weightSteps) : weightUnit === 'lb' ? 5 : 2.5
   const dropStepKg = exercise ? stepKg(exercise.equipment, weightUnit, history.weightSteps) : 2.5
   const lastSaved = slot ? lastInSlot(sets, slot) : undefined
-  const week = slot ? weights.get(slot.slotId) : undefined
+  const week = slot ? weekOf(slot) : undefined
   const drop = (base: number) =>
     slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg) : null
   const proposed: SetValues | null = !slot
@@ -517,9 +533,9 @@ function ActiveSession({
       sets,
       active: activeSet,
       segment: Boolean(segment),
-      weekWeightKg: weights.get(at.slotId)?.weightKg ?? null,
+      weekWeightKg: weekOf(at)?.weightKg ?? null,
       history: live,
-      at: { exerciseId: at.exerciseId, blockPosition: plan.blockPosition, week: plan.week, sessionId: session.id },
+      at: { exerciseId: at.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[at.exerciseId], sessionId: session.id },
     })
 
   // "Kontrollo setet" para "Mbyll stërvitjen" (bordi "Mbyllja · Kontrollo"): nga lista, nga ushtrimi i bërë,
@@ -601,7 +617,9 @@ function ActiveSession({
 
   if (!current || !slot || !defaults) return frame(<main className="flex-1" />)
 
-  const previous = segment ? null : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, week: plan.week, setNumber, sessionId: session.id })
+  const previous = segment
+    ? null
+    : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[slot.exerciseId], setNumber, sessionId: session.id })
   // Setet e ruajtura të seancës me mënyrën e ushtrimit: ngrohja (V156) del vetëm para setit të parë të rëndë.
   const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps' }))
   const rows = rowsFor(slot, active ? setNumber : null)

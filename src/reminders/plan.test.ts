@@ -1,4 +1,5 @@
 import { i18nFor } from '@/i18n'
+import type { MealKey } from '@/nutrition/meals'
 import { SUPPLEMENTS } from '@/nutrition/supplements'
 import { planReminders, type ReminderInput, reminderRoute, staleKeys } from './plan'
 
@@ -476,4 +477,54 @@ describe('rruga e çdo njoftimi (V176a)', () => {
     ['measurement|5000', null],
     ['', null],
   ])('%s → %s', (key, route) => expect(reminderRoute(key, '2026-12-09')).toBe(route))
+})
+
+describe('orët e suplementeve jashtë vakteve (V198)', () => {
+  const removed = { removed: ['breakfast_2', 'snack_am', 'pre_workout', 'post_workout', 'bedtime'] as MealKey[], times: {}, from: null, previous: null }
+  const whey = (timing: MealKey[]) => [{ ...SUPPLEMENTS[0], name: 'Whey Gold', id: 'w', enabled: true, custom: true, timing }]
+  const only = { meals: false, supplements: true, training: false, measurements: false, week: false, month: false }
+  const monday = (overrides: Partial<ReminderInput>) => base({ from: new Date('2026-12-07T06:00:00'), mealPlan: removed, toggles: only, ...overrides })
+
+  it('njoftim në orën e kohës së hequr; prekja hap Ushqimin e asaj dite', () => {
+    const input = monday({ supplements: whey(['post_workout']) })
+    expect(lines(input)).toEqual(['19:15 Suplementet · Pas stërvitjes: Whey Gold'])
+    const smart = { maxDaily: 5, logged: { meals: [], supplements: [], water: {} }, quiet: null, muted: {}, waterTargets: {}, plan: {} }
+    const [item] = planReminders({ ...input, smart }, sq)
+    expect(item.data).toEqual({ date: '2026-12-07', meal: 'post_workout', supplementIds: ['w'] })
+    expect(item.actions?.map((action) => action.id)).toEqual(['took', 'snooze'])
+    expect(reminderRoute(item.key!, '2026-12-07')).toBe('/ushqimi?vakti=post_workout')
+    expect(planReminders({ ...input, smart: { ...smart, logged: { ...smart.logged, supplements: ['2026-12-07|post_workout|w'] } } }, sq)).toEqual([])
+    expect(planReminders({ ...input, smart: { ...smart, muted: { supplements: true as const } } }, sq)).toEqual([])
+    expect(planReminders({ ...input, smart: { ...smart, maxDaily: 0 } }, sq)).toEqual([])
+  })
+
+  it('pa ushqim dhe pa "Mbyll ditën" të re; me vaktet ndezur njoftimet e vakteve mbeten', () => {
+    const items = lines(monday({ supplements: whey(['post_workout']), toggles: { ...only, meals: true } }))
+    expect(items.filter((item) => item.startsWith('19:15'))).toEqual(['19:15 Suplementet · Pas stërvitjes: Whey Gold'])
+  })
+
+  it('ditë pushimi dhe suplement i listës me një kohë te plani: asgjë shtesë', () => {
+    expect(lines(monday({ from: new Date('2026-12-09T06:00:00'), supplements: whey(['post_workout']) }))).toEqual([])
+    const protein = [{ ...SUPPLEMENTS[0], id: 'p', enabled: true }]
+    expect(lines(monday({ supplements: protein })).map((line) => line.slice(0, 5))).toEqual(['07:00', '15:30'])
+  })
+
+  it('kufiri i ditës: orët vetëm me listën e planit vijnë pas vakteve; ora me suplementin e përdoruesit para tyre', () => {
+    const smart = { maxDaily: 5, logged: { meals: [], supplements: [], water: {} }, quiet: null, muted: {}, waterTargets: {}, plan: {} }
+    const list = SUPPLEMENTS.map((supplement) => ({ ...supplement, id: supplement.key, enabled: true }))
+    const toggles = { ...only, meals: true }
+    const without = planReminders(monday({ supplements: [], toggles, smart }), sq).map((item) => item.data?.meal)
+    expect(without).toHaveLength(4)
+    const planned = planReminders(monday({ supplements: list, toggles, smart }), sq).map((item) => item.data?.meal)
+    expect(planned).toHaveLength(5)
+    expect(planned).toEqual(expect.arrayContaining(without))
+    const own = planReminders(monday({ supplements: [...list, ...whey(['bedtime', 'post_workout'])], toggles, smart }), sq).map((item) => item.data?.meal)
+    expect(own).toEqual(expect.arrayContaining(['post_workout', 'bedtime']))
+  })
+
+  it('pas mesnate: ora bie të nesërmen kalendarike; prapashtesa "Sa më parë" vlen njësoj', () => {
+    const smart = { maxDaily: 5, lead: 15, logged: { meals: [], supplements: [], water: {} }, quiet: null, muted: {}, waterTargets: {}, plan: {} }
+    const [item] = planReminders(monday({ trainingTime: '23:30', supplements: whey(['post_workout']), smart }), sq)
+    expect([item.at.getDate(), hhmm(item.at)]).toEqual([8, '00:30'])
+  })
 })

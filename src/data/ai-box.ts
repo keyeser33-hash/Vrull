@@ -49,6 +49,8 @@ export interface BoxRefs {
 
 export interface BoxContext {
   request: Omit<ParseRequest, 'text' | 'history'>
+  /** Orët e suplementeve jashtë vakteve të ditës (V198): telefoni i njeh në tekst; AI-së i shkojnë vetëm vaktet. */
+  supplementHours: MealKey[]
   refs: BoxRefs
   training: TrainingRefs
 }
@@ -166,6 +168,7 @@ export async function boxContext(store: LocalStore, now: Date, i18n: I18n): Prom
       },
       facts,
     },
+    supplementHours: day.supplementHours.map((hour) => hour.meal),
     refs,
     training: training.refs,
   }
@@ -261,9 +264,15 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
     draft.foods.some((row) => row.day === -1) || draft.water.some((row) => row.day === -1) || draft.supplements.some((row) => row.day === -1) ? nutritionDay(store, yesterday, now) : null,
   ])
   const nowClock = clockOf(now)
-  const pick = (day: -1 | 0, meal: MealKey | null, time: string | null, preferred: readonly MealKey[] = []): MealKey => {
-    const slots = (day === -1 ? yesterdayDay! : todayDay).meals
+  // Një suplement ka edhe orët e veta jashtë vakteve të ditës (V198).
+  const pick = (day: -1 | 0, meal: MealKey | null, time: string | null, preferred: readonly MealKey[] = [], supplementId?: string): MealKey => {
+    const asked = day === -1 ? yesterdayDay! : todayDay
+    const slots = [...asked.meals, ...asked.supplementHours.filter((hour) => hour.supplements.some((item) => item.id === supplementId))]
     if (meal && slots.some((slot) => slot.meal === meal)) return meal
+    // "Kos para gjumit" kur para gjumit merret vetëm një suplement: vakti më afër asaj ore. Një suplement tjetër ("whey dhe
+    // kreatinë para gjumit") mbetet te koha e vet, ku e presin rripi dhe rikujtuesi.
+    const hour = supplementId ? undefined : asked.supplementHours.find((slot) => slot.meal === meal)
+    if (hour) return nearestMeal(asked.meals, hour.time) ?? 'lunch'
     if (time) return nearestMeal(slots, time) ?? 'lunch'
     const own = slots.filter((slot) => preferred.includes(slot.meal))
     if (own.length) return nearestMeal(own, nowClock)!
@@ -305,7 +314,7 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
         supplementId: known.id,
         name: known.name,
         amount: row.amount,
-        meal: pick(row.day, row.meal, row.time, known.timing),
+        meal: pick(row.day, row.meal, row.time, known.timing, known.id),
         date: dateOf(row.day),
       },
     ]
@@ -381,6 +390,7 @@ export async function localDraft(store: LocalStore, text: string, box: BoxContex
     supplements: [...box.refs.supplements].map(([ref, supplement]) => ({ ref, name: supplement.name, doseGrams: supplement.doseGrams })),
     ownMeals: own.map((meal) => ({ ref: meal.id, name: meal.name })),
     meals: box.request.context.meals.map((meal) => ({ key: meal.key, name: meal.name })),
+    supplementHours: box.supplementHours,
     // Pas mesnate dita e ushqimit është ende ajo e djeshmja (V46): "mbrëmë" është darka e saj, jo e një dite më parë.
     clock: { hour: now.getHours(), afterMidnight: localDate(now) !== box.request.date },
   }

@@ -23,11 +23,12 @@ async function rows(store: LocalStore, table: 'program_blocks' | 'program_days',
   return (await store.where(table, 'program_id', programId)).sort(byPosition)
 }
 
-/** Pozicionet 0..n-1 pas një heqjeje ose lëvizjeje. */
+/** Pozicionet 0..n-1 pas një heqjeje ose lëvizjeje, të shkruara përnjëherë: një ekran që lexon në mes nuk sheh dy rreshta në një vend. */
 async function renumber(store: LocalStore, table: 'program_blocks' | 'program_days' | 'program_slots', ordered: LocalRow[]) {
-  for (const [position, row] of ordered.entries()) {
-    if (Number(row.position) !== position) await store.put(table, { id: row.id, position })
-  }
+  await store.updateMany(
+    table,
+    ordered.map((row, position) => ({ row, position })).filter(({ row, position }) => Number(row.position) !== position).map(({ row, position }) => ({ id: row.id, position })),
+  )
 }
 
 const MAX_GROUP_NUMBER = 20
@@ -78,10 +79,10 @@ export async function normalizeSupersets(store: LocalStore, dayId: string) {
     if (number !== null) used.add(number)
     for (const slot of run) next.set(slot.id, number)
   }
-  for (const slot of slots) {
-    const value = next.get(slot.id) ?? null
-    if (groupOf(slot) !== value) await store.put('program_slots', { id: slot.id, superset_group: value })
-  }
+  await store.updateMany(
+    'program_slots',
+    slots.map((slot) => ({ slot, value: next.get(slot.id) ?? null })).filter(({ slot, value }) => groupOf(slot) !== value).map(({ slot, value }) => ({ id: slot.id, superset_group: value })),
+  )
 }
 
 /** Slotet e grupit ku bën pjesë sloti (vetë sloti i pari), sipas radhës; vetëm vetë slotin kur nuk është në grup. */

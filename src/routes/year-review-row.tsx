@@ -1,5 +1,6 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { Group, LinkRow } from '@/components/layout/list-group'
-import { store, useLocalQuery } from '@/data/app-data'
+import { store } from '@/data/app-data'
 import { availableReviewYear } from '@/data/year-review'
 import { useI18n } from '@/i18n/use-i18n'
 
@@ -9,7 +10,7 @@ import { useI18n } from '@/i18n/use-i18n'
 
 export function YearReviewRow() {
   const { t } = useI18n()
-  const row = useLocalQuery(() => availableReviewYear(store), [])
+  const row = useGatedQuery(() => availableReviewYear(store), [])
   if (!row) return null
   return (
     <Group>

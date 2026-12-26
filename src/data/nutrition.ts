@@ -5,14 +5,14 @@ import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay } from
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
-import { type DoseUnit, doseForMeal, type Evidence } from '@/nutrition/supplements'
+import { type DoseUnit, doseForMeal, type Evidence, supplementHoursOf } from '@/nutrition/supplements'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
 import { naturalId } from './natural-id'
 import { readProfile } from './profile'
 import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
 import { myPlan, type MyPlanItem } from './my-plan'
-import { isSupplementSource, mealPowder, supplementList } from './supplements'
+import { isSupplementSource, mealPowder, type Supplement, supplementList } from './supplements'
 import { readTargetsProfile, targetsFor, type TargetsSource } from './targets-profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -72,6 +72,17 @@ export interface MealSlot {
   supplements: MealSupplement[]
 }
 
+/** Një orë suplementesh që nuk është vakt i ditës (V198): pa ushqim dhe jashtë numërimit të vakteve. */
+export interface SupplementHour {
+  meal: MealKey
+  time: string
+  minutes: number
+  supplements: MealSupplement[]
+}
+
+/** Një orë me suplemente: vakt i planit, ose orë më vete (`offPlan`). */
+export type SupplementSlot = SupplementHour & { offPlan: boolean }
+
 export interface NutritionDay {
   date: string
   /** Data është dita e ushqimit e tanishme (V46), jo domosdoshmërisht data kalendarike. */
@@ -91,6 +102,15 @@ export interface NutritionDay {
   totals: Macros
   meals: MealSlot[]
   next: MealSlot | null
+  supplementHours: SupplementHour[]
+}
+
+/** Të gjitha orët me suplemente të ditës, sipas orës; çdo ekran i merr prej këtej. */
+export function supplementSlots(day: Pick<NutritionDay, 'meals' | 'supplementHours'>): SupplementSlot[] {
+  return [
+    ...day.meals.filter((slot) => slot.supplements.length > 0).map(({ meal, time, minutes, supplements }) => ({ meal, time, minutes, supplements, offPlan: false })),
+    ...day.supplementHours.map((slot) => ({ ...slot, offPlan: true })),
+  ].sort((a, b) => a.minutes - b.minutes)
 }
 
 const toNumber = (value: unknown) => Number(value ?? 0)
@@ -157,13 +177,14 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
     store.where('supplement_logs', 'date', date),
   ])
   const foodsById = new Map(foods.map((food) => [food.id, food]))
-  const planned = mealSchedule({
+  const scheduleInput = {
     wakeTime: profile.wakeTime,
     sleepTime: profile.sleepTime,
     trainingTime: dayType === 'training' ? trainingTimeOn(schedule, date) : null,
     workoutMinutes: dayType === 'training' ? await plannedWorkoutMinutes(store) : null,
     plan: mealPlanOn(schedule.plan, date),
-  })
+  }
+  const planned = mealSchedule(scheduleInput)
   const byLoggedAt = (a: LocalRow, b: LocalRow) => String(a.logged_at).localeCompare(String(b.logged_at))
   // Pesha e objektivave të ruajtura, që shënimet e ditës të përputhen me to.
   const weightKg = saved?.bodyweight_kg !== null && saved?.bodyweight_kg !== undefined ? Number(saved.bodyweight_kg) : measuredKg
@@ -188,14 +209,27 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
   const wakeMinutes = profile.wakeTime.split(':').reduce((sum, part, index) => sum + Number(part) * (index === 0 ? 60 : 1), 0)
   const dayStart = Math.max(0, wakeMinutes - FOOD_DAY_LEAD_MINUTES)
   const plannedKeys = new Set<string>(planned.map((entry) => entry.meal))
+  const hours = supplementHoursOf(supplements, scheduleInput)
   const slotOf = (row: LocalRow): string => {
     if (plannedKeys.has(String(row.meal)) || planned.length === 0) return String(row.meal)
+    // Pluhuri i një ore suplementesh (V198) shkon te vakti më afër asaj ore: "E mora" i mbrëmjes mund të zbatohet të nesërmen.
+    const hour = hours.find((entry) => entry.meal === row.meal)
+    if (hour) return nearestMeal(planned, hour.minutes)
     const logged = new Date(String(row.logged_at))
     let at = logged.getHours() * 60 + logged.getMinutes()
     if (Number.isNaN(at)) at = 0
     if (at < dayStart) at += 1440
     return nearestMeal(planned, at)
   }
+  const mealSupplement = (supplement: Supplement, meal: MealKey): MealSupplement => ({
+    id: supplement.id,
+    name: supplement.name,
+    ...doseForMeal(supplement, meal),
+    doseUnit: supplement.doseUnit,
+    evidence: supplement.evidence,
+    taken: supplementLogs.some((row) => row.supplement_id === supplement.id && row.timing === meal),
+    powder: supplement.countsAsFood && supplement.macros !== null,
+  })
   const meals: MealSlot[] = planned.map(({ meal, time, minutes }) => {
     const rows = entries.filter((row) => slotOf(row) === meal).sort(byLoggedAt)
     const list = rows.map((row) => {
@@ -228,17 +262,7 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
       totals: sumMacros(list),
       template,
       templateTotals: sumMacros(template),
-      supplements: supplements
-        .filter((supplement) => supplement.enabled && supplement.timing.includes(meal))
-        .map((supplement) => ({
-          id: supplement.id,
-          name: supplement.name,
-          ...doseForMeal(supplement, meal),
-          doseUnit: supplement.doseUnit,
-          evidence: supplement.evidence,
-          taken: supplementLogs.some((row) => row.supplement_id === supplement.id && row.timing === meal),
-          powder: supplement.countsAsFood && supplement.macros !== null,
-        })),
+      supplements: supplements.filter((supplement) => supplement.enabled && supplement.timing.includes(meal)).map((supplement) => mealSupplement(supplement, meal)),
     }
   })
 
@@ -266,6 +290,12 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
     totals: sumMacros(meals.flatMap((meal) => meal.entries)),
     meals,
     next: next ?? null,
+    supplementHours: hours.map(({ meal, time, minutes, supplements: items }) => ({
+      meal,
+      time,
+      minutes,
+      supplements: items.map((supplement) => mealSupplement(supplement, meal)),
+    })),
   }
 }
 

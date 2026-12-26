@@ -185,8 +185,8 @@ export interface TodayView {
   postponed: boolean
   /**
    * Peshat e reja të javës së stërvitjes së radhës që presin vendimin (V23); 0 jashtë ditës së pushimit ose të
-   * bërë, dhe kur java që shqyrtohet nuk është java e stërvitjes së radhës. Rreshti "N pesha të reja presin
-   * vendimin" hap peshat e javës (§0.3f).
+   * bërë, dhe kur java që shqyrtohet nuk është java e stërvitjes së radhës. Rreshti "N pesha të
+   * reja" hap peshat e javës (§0.3f).
    */
   pendingWeights: number
 }

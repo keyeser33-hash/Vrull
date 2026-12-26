@@ -278,9 +278,10 @@ describe('rregulli i progresit i programeve të tua (V9)', () => {
   })
 
   it('pa javë të kaluar ose pa histori: si §7', () => {
-    const history = session([[20, 12, 2]]) // e1RM 28,8 → 28,8 / 1,4 = 20,6 → 20 (hapi 2)
+    // 1RM 29,3 / 1,4 = 21,0 → 20 (hapi 2) do të jepte 14 përsëritje me 8–12, ndaj 22 kg, që jep 10 (V196).
+    const history = session([[20, 12, 2]])
     const firstWeek = weightFor({ exerciseId: 'press', target, exercise: dumbbell, history, now: NOW, progression: { ...progression, topReps: null } })
-    expect(firstWeek).toMatchObject({ weightKg: 20, basis: { kind: 'one_rm' } })
+    expect(firstWeek).toMatchObject({ weightKg: 22, basis: { kind: 'one_rm' } })
     expect(weight([])).toEqual({ weightKg: null, basis: { kind: 'choose', min: 8, max: 12 } })
   })
 })
@@ -511,5 +512,111 @@ describe('pesha e propozuar për slotin (§7)', () => {
 
   it('pa peshë për ushtrimin me kohë', () => {
     expect(weightFor({ exerciseId: 'bench', target: { kind: 'timed', seconds: 60 }, exercise: barbell, history, now: NOW, steps })).toEqual({ weightKg: null, basis: null })
+  })
+})
+
+describe('V196: pesha e rrumbullakosur mbetet brenda intervalit', () => {
+  const reps = (min: number, max: number | null, rir?: { min: number; max: number }) => ({ kind: 'reps' as const, min, max, beyond: false, ...(rir ? { rir } : {}) })
+  const at = (equipment: 'barbell' | 'dumbbell' | 'cable' | 'machine', target: Target, sets: HistorySet[], values: Partial<WeightInput> = {}) =>
+    weightFor({ exerciseId: 'bench', target, exercise: { equipment, tracking: 'weight_reps' }, history: sets, now: NOW, ...values })
+  const session = (weightKg: number, repsDone: number[], values: Partial<HistorySet> = {}) =>
+    repsDone.map((value, index) => set({ weightKg, reps: value, setNumber: index + 1, loggedAt: daysAgo(7), ...values }))
+
+  it('hapi 5 kg: 40 × 16, 15, 16 jep 45 kg për 9–11, jo 40 (rreth 15 përsëritje)', () => {
+    expect(at('machine', reps(9, 11), session(40, [15, 15])).weightKg).toBe(45)
+  })
+
+  it('hapi 2 kg dhe 5 kg te 6–8: pesha nuk mbetet ajo e 9–11', () => {
+    // 1RM 19,6: 14 kg do të jepte 12 përsëritje; 16 kg jep rreth 7.
+    expect(at('dumbbell', reps(6, 8), session(14, [12, 11])).weightKg).toBe(16)
+    // 1RM 68,3: 50 kg do të jepte 11; 55 kg jep rreth 7.
+    expect(at('cable', reps(6, 8), session(50, [11, 10])).weightKg).toBe(55)
+  })
+
+  it('hapi lart nuk merret kur do të binte nën mesin e intervalit, ose kur poshtë është tashmë brenda tij', () => {
+    // 1RM 80 te 12–15: 52,5 kg jep rreth 15,7, ndaj mbetet.
+    expect(at('barbell', reps(12, 15), session(60, [10])).weightKg).toBe(52.5)
+    // Kabllo 10 × 6 te 9–11: 5 kg është e lehtë, por 10 kg jep vetëm 6.
+    expect(at('cable', reps(9, 11), session(10, [6])).weightKg).toBe(5)
+    // RIR i synuar hyn te llogaria: 1RM 100, 3–5 me RIR 1.
+    expect(at('barbell', reps(3, 5, { min: 1, max: 1 }), [], { override: { oneRmKg: 100, setAt: daysAgo(1) } }).weightKg).toBe(82.5)
+  })
+
+  it('pas Javës 0 (12 me RIR 2 te 12–15) pesha mbetet me çdo hap; kur 1RM-ja do ta ulte, e thotë pse', () => {
+    for (const [equipment, weightKg] of [['barbell', 40], ['dumbbell', 8], ['dumbbell', 14], ['cable', 10], ['cable', 20], ['machine', 45]] as const) {
+      expect(at(equipment, reps(12, 15), session(weightKg, [12, 12, 12], { rir: 2 })).weightKg, `${equipment} ${weightKg}`).toBe(weightKg)
+    }
+    expect(at('barbell', reps(12, 15), session(40, [12, 12, 12], { rir: 2 }))).toEqual({ weightKg: 40, basis: { kind: 'held', weightKg: 40, min: 12 } })
+  })
+
+  it('më shumë se intervali e ngre peshën, jo vetëm e mban', () => {
+    expect(at('barbell', reps(12, 15), session(40, [15, 15, 15], { rir: 2 })).weightKg).toBe(42.5)
+  })
+
+  it('nën kufirin e poshtëm pesha ulet si më parë', () => {
+    expect(at('barbell', reps(12, 15), session(40, [10, 9, 8])).weightKg).toBe(35)
+  })
+
+  it('një interval tjetër nuk mban peshën e vjetër: 3–5 te 12–15', () => {
+    expect(at('barbell', reps(12, 15), session(72.5, [4, 4, 3])).weightKg).toBeLessThan(60)
+  })
+
+  it('java e uljes me RIR 4 nuk mbahet nga sete me RIR 2', () => {
+    const proposal = at('barbell', reps(8, 10, { min: 4, max: 4 }), session(60, [10, 10, 10], { rir: 2 }))
+    expect(proposal.basis?.kind).toBe('one_rm')
+    expect(proposal.weightKg).toBeLessThan(60)
+  })
+
+  it('1RM me dorë pas seancës fiton mbi peshën e saj; para saj jo', () => {
+    const done = session(40, [12, 12, 12], { rir: 2 })
+    expect(at('barbell', reps(12, 15), done, { override: { oneRmKg: 45, setAt: daysAgo(1) } }).weightKg).toBe(30)
+    expect(at('barbell', reps(12, 15), done, { override: { oneRmKg: 45, setAt: daysAgo(20) } }).weightKg).toBe(40)
+  })
+
+  it('pesha e punës është seti në mes: një set i vetëm më i rëndë nuk e vendos', () => {
+    const sets = [...session(45, [12]), ...session(40, [13, 13, 12]).map((entry, index) => ({ ...entry, setNumber: index + 2 }))]
+    expect(at('barbell', reps(12, 15), sets).weightKg).toBe(42.5)
+    expect(at('barbell', reps(12, 15), [...session(50, [6]), ...session(40, [12, 12, 12])]).weightKg).toBe(40)
+  })
+})
+
+describe('referenca te një xhiro e dytë (V196)', () => {
+  const first = [
+    set({ run: 1, blockPosition: 0, blockName: 'Java 0', blockWeeks: 1, sessionId: 'j0', weightKg: 45, reps: 15, loggedAt: daysAgo(90) }),
+    set({ run: 1, blockPosition: 1, sessionId: 'f1', weightKg: 50, reps: 14, loggedAt: daysAgo(84) }),
+    set({ run: 1, blockPosition: 3, blockName: 'Faza 3', sessionId: 'f3', weightKg: 60, reps: 13, loggedAt: daysAgo(28) }),
+    set({ run: 1, blockPosition: 3, blockName: 'Faza 3', sessionId: 'f3-4', week: 4, weightKg: 80, reps: 4, loggedAt: daysAgo(7) }),
+  ]
+  const blocks = [0, 1, 2, 3].map((position) => ({ id: `b${position}`, position }))
+  const lastRun = { blocks: [blocks[3], blocks[2], blocks[1]], program: blocks, since: daysAgo(84) }
+  const at = { exerciseId: 'bench', blockPosition: 1, week: 1, setNumber: 1, run: 2, lastRun }
+
+  it('faza e parë krahasohet me të njëjtën javë të fazës së fundit, jo me Javën 0 e as me 3–5', () => {
+    expect(reference(first, at)).toMatchObject({ kind: 'previous_block', blockName: 'Faza 3', week: 1, weightKg: 60 })
+  })
+
+  it('faza e dytë merr fazën e parë të xhiros së vet', () => {
+    const second = [...first, set({ run: 2, blockPosition: 1, sessionId: 'r2', weightKg: 62.5, reps: 14, loggedAt: daysAgo(3) })]
+    expect(reference(second, { ...at, blockPosition: 2 })).toMatchObject({ kind: 'previous_block', blockName: 'Faza 1', weightKg: 62.5 })
+  })
+
+  it('pa sete të së njëjtës javë: herën e fundit', () => {
+    expect(reference(first, { ...at, week: 2 })).toMatchObject({ kind: 'last_time', weightKg: 80 })
+  })
+
+  it('vetëm blloqet me të njëjtin interval, brenda 84 ditëve dhe nga xhiroja e fundit', () => {
+    expect(reference(first, { ...at, lastRun: { ...lastRun, blocks: [blocks[1]] } })).toMatchObject({ kind: 'previous_block', blockName: 'Faza 1', weightKg: 50 })
+    expect(reference(first, { ...at, lastRun: { ...lastRun, blocks: [] } })).toMatchObject({ kind: 'last_time', weightKg: 80 })
+    expect(reference(first, { ...at, lastRun: { ...lastRun, since: daysAgo(20) } })).toMatchObject({ kind: 'last_time' })
+    expect(reference(first, { ...at, run: 3 })).toMatchObject({ kind: 'last_time' })
+  })
+
+  it('pas një programi tjetër: herën e fundit, jo blloku i tij dhe as xhiroja e vjetër', () => {
+    // "Forca" është te pozicioni 0 dhe te java 1, si një bllok i këtij programi.
+    const other = set({ run: 1, blockId: 'forca', blockPosition: 0, blockName: 'Forca', sessionId: 'forca', weightKg: 90, reps: 5, loggedAt: daysAgo(2) })
+    expect(reference([...first, other], at)).toMatchObject({ kind: 'last_time', blockName: 'Forca', weightKg: 90 })
+    expect(reference([...first, other], { ...at, run: 1 })).toMatchObject({ kind: 'previous_block', blockName: 'Java 0', weightKg: 45 })
+    // Një program tjetër para xhiros së kaluar nuk e prek.
+    expect(reference([...first, { ...other, loggedAt: daysAgo(200) }], at)).toMatchObject({ kind: 'previous_block', blockName: 'Faza 3' })
   })
 })

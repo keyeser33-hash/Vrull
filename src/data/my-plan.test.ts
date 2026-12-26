@@ -42,7 +42,13 @@ describe('Plani im', () => {
     const day = await nutritionDay(store, WEDNESDAY, at(WEDNESDAY, '09:00'))
     const current = day.meals.map((meal) => ({ meal: meal.meal, items: meal.template.map((line) => line.item) }))
     const chicken = userFoodItem({ id: 'f-chicken', name: 'Gjoks pule', sourceId: null, per100: { kcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 } }, 64)
+    // Plani i ri shkruhet në një hap: një ekran që lexon ndërkohë nuk gjen vakte "Pa ushqime".
+    const counts: number[] = []
+    const stop = store.subscribe(() => void store.all('meal_templates').then((rows) => counts.push(rows.length)))
     await saveMyPlanMeal(store, 'rest', current, 'lunch', [chicken])
+    stop()
+    await store.all('meal_templates')
+    expect(counts).toEqual([day.meals.length])
     expect((await lunch(store)).template).toMatchObject([{ food: 'food:f-chicken', name: 'Gjoks pule', grams: 60, portion: { count: 60, unit: 'gram' } }])
     expect((await store.all('meal_templates')).filter((row) => row.day_type === 'rest')).toHaveLength(day.meals.length)
     // Dita e stërvitjes nuk preket.

@@ -74,8 +74,8 @@ describe('Progresi', () => {
     await user.click(screen.getByRole('link', { name: /^Pesha dhe matjet/ }))
     // "Shto matjen" (V2-E1-14, bordi "Trupi · Shto matjen"); provat e plota janë te body-measure.test.tsx.
     expect(await screen.findByRole('heading', { level: 1, name: 'Shto matjen' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ruaj matjen' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Shkruaj të paktën një matje.')
+    expect(screen.getByRole('button', { name: 'Ruaj matjen' })).toBeDisabled()
+    expect(screen.getByText('Shkruaj të paktën një matje.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Pesha e trupit'), '15')
     await user.click(screen.getByRole('button', { name: 'Ruaj matjen' }))
     expect(screen.getByLabelText('Pesha e trupit')).toHaveAttribute('aria-invalid', 'true')

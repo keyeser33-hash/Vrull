@@ -1,4 +1,4 @@
-import { type HistorySet, reference, type Reference } from './loads'
+import { type HistorySet, type LastRun, reference, type Reference } from './loads'
 import type { LoggedSet } from './next-set'
 import type { PlannedSlot } from './types'
 
@@ -35,8 +35,8 @@ export function setTable<S extends LoggedSet>(input: {
   segment: boolean
   weekWeightKg: number | null
   history: HistorySet[]
-  /** Koordinatat e referencës së §7: ushtrimi, blloku, java dhe seanca e tanishme (jashtë referencës). */
-  at: { exerciseId: string; blockPosition: number; week: number; sessionId: string }
+  /** Koordinatat e referencës së §7: ushtrimi, blloku, java, xhiroja dhe seanca e tanishme (jashtë referencës). */
+  at: { exerciseId: string; blockPosition: number; week: number; run?: number; lastRun?: LastRun; sessionId: string }
 }): SetRow<S>[] {
   const { slot, active, segment } = input
   const mine = input.sets.filter((set) => set.slotId === slot.slotId)

@@ -1,3 +1,4 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { BackHeader } from '@/components/layout/page'
 import { LinkRow } from '@/components/layout/list-group'
 import { Button } from '@/components/ui/button'
@@ -110,7 +111,7 @@ export function HabitsPage() {
 /** Rreshti te Progresi që hap këtë faqe: "3 zakone · 5 ditë rresht", ose "Shto zakonin e parë". */
 export function HabitsRow() {
   const { t } = useI18n()
-  const data = useLocalQuery(readHabits, [])
+  const data = useGatedQuery(readHabits, [])
   if (!data) return null
   if (data.habits.length === 0) return <LinkRow to="/progresi/zakonet" label={t('habits.title')} detail={t('habits.row.first')} />
   const best = Math.max(...data.habits.map((habit) => habitStreak(habit, data.logs, data.today)))

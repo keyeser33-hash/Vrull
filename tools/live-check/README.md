@@ -7,6 +7,7 @@ Mjetet që orkestratori dhe `vrull-builder` përdorin për të parë ekranet në
 - `cdp.mjs`: `open()` nis Chrome me profil të përhershëm (`LIVE_PROFILE`, parazgjedhja `/tmp/live/profile`) në 390 × 844 dhe kthen `go`, `click`, `evaluate`, `waitFor`, `shot`, `sleep`, `errors`, `close`. `waitFor` do një shprehje boolean (`!!document.querySelector(...)`). `open({ now: '2026-12-22T12:10' })` e nis orën e faqes nga aty në çdo ngarkim (ora e Tiranës), për ekranet që varen nga ora. `open({ fakeCamera: true })` jep kamerën e rreme të Chrome-it, me lejen të dhënë, për videon e formës dhe fotot e progresit.
 - `seed.mjs`: mbush një profil me gjashtë javë të dhëna (më poshtë).
 - `reset.mjs`: pastron gjendjen e ditës (story-t e para, check-in-i).
+- `table-cache.mjs`: kujtesa e tabelave (`src/data/table-cache.ts`, V195) kundrejt IndexedDB-së së vërtetë të Chrome-it: leximet e plota pas shkrimeve, shkrimet njëkohësisht dhe një varg i rastësishëm krahasuar me bazën. Nuk do build dhe as server; del me 1 kur diçka nuk përputhet. Nise pas çdo ndryshimi të kujtesës, sepse `fake-indexeddb` i provave i rendit ndryshe ngjarjet e transaksionit.
 
 Shënime:
 - Një profil i ri ose një portë e re nis nga hyrja dhe hapat e para: mbushe me `seed.mjs`, ose kaloji në një skript të vetëm, sepse çdo origjinë (edhe porta) ka IndexedDB-në e vet.

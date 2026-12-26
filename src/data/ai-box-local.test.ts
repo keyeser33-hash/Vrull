@@ -9,7 +9,8 @@ import { mealPortions, saveOwnMeal } from './own-meals'
 import { completeOnboarding } from './profile'
 import { logQuickMacros } from './quick-food'
 import { createLocalStore, type LocalStore } from './store'
-import { ensureSupplements } from './supplements'
+import { saveFoodSetup } from './schedule-settings'
+import { ensureSupplements, saveSupplement } from './supplements'
 import { setTargetsChoice } from './targets-profile'
 
 // Kutia pa AI (V177): teksti lexohet në telefon, me ushqimet e përdoruesit dhe Listën e Vrullit, dhe regjistrohet si
@@ -43,6 +44,22 @@ describe('leximi pa AI', () => {
     const saved = (await store.all('foods')).filter((food) => food.source === 'catalog')
     expect(new Set(saved.map((food) => food.source_id)).size).toBe(saved.length)
     expect(saved.filter((food) => String(food.name).startsWith('Oriz'))).toHaveLength(1)
+  })
+
+  it('ora e një suplementi jashtë vakteve njihet te teksti; ushqimi me po atë orë shkon te vakti më afër saj (V198)', async () => {
+    const store = await setup()
+    await saveFoodSetup(store, { meals: 4, logging: 'day' }, '2026-12-01')
+    const whey = await saveSupplement(store, { name: 'Whey Gold', kind: 'protein', doseAmount: 1, doseUnit: 'scoop', scoopG: 30, timing: ['bedtime'], macros: { kcal: 120, proteinG: 24, carbsG: 3, fatG: 1 }, countsAsFood: true })
+    for (const [text, i18n, meal] of [['whey gold para gjumit', sq, 'bedtime'], ['whey gold before bed', i18nFor('en'), 'bedtime']] as const) {
+      const draft = await read(store, text, i18n)
+      expect(draft.supplements, text).toEqual([expect.objectContaining({ supplementId: whey, meal })])
+      expect(draft.notUnderstood, text).toEqual([])
+    }
+    // Një suplement tjetër i thënë te ajo orë mbetet te koha e vet, ku e presin rripi dhe rikujtuesi.
+    const lunch = await saveSupplement(store, { name: 'Magnez Forte', kind: 'capsule', doseAmount: 1, doseUnit: 'capsule', scoopG: null, timing: ['lunch'], macros: null, countsAsFood: false })
+    expect((await read(store, 'whey gold dhe magnez forte para gjumit')).supplements.map((row) => [row.supplementId, row.meal])).toEqual([[whey, 'bedtime'], [lunch, 'lunch']])
+    const [rice] = (await read(store, '150 g oriz para gjumit')).foods
+    expect(rice).toMatchObject({ grams: 150, meal: 'dinner' })
   })
 
   it('pa sasi: gramët e herës së fundit të ushqimit', async () => {

@@ -1,10 +1,10 @@
 import { planSession } from '@/program/engine'
-import { type HistorySet, lastWeight, weightFor, type WeightProposal } from '@/program/loads'
+import { compareSince, type HistorySet, inBlock, type LastRun, lastRunSets, lastSessionSets, lastWeight, weightFor, type WeightProposal } from '@/program/loads'
 import type { Equipment, PlannedSlot, Pointer, Program, SessionPlan, Target } from '@/program/types'
 
 // Peshat e javës (V23, SPEC §7): për një javë të programit, pesha e propozuar e çdo sloti me
 // llogarinë që e jep. Përdoruesi i pranon të gjitha, ndryshon njërën ose i lë për më vonë (pesha e
-// javës së kaluar mbetet); pa vendimin e tij asgjë nuk ndryshon.
+// javës së kaluar mbetet); pa vendimin e tij vlen propozimi.
 
 export interface WeekRef {
   blockId: string
@@ -21,7 +21,7 @@ export interface WeekWeightDecision {
 export interface WeekWeightsInput {
   program: Program
   week: WeekRef
-  /** Xhiroja e treguesit: javën e krahasimit (V168) e jep vetëm historia e saj. */
+  /** Xhiroja e treguesit: java e krahasimit (V168) vjen prej saj, ose nga xhiroja e kaluar kur kjo s'ka (V196). */
   run: number
   history: HistorySet[]
   now: Date
@@ -45,7 +45,7 @@ export interface WeekWeightRow {
   target: Target
   /** Pesha e fundit e përdorur për ushtrimin ("Herën e kaluar"). */
   previousKg: number | null
-  /** A ka javë para kësaj të njëjtin interval ("Më vonë", V168g); edhe kur s'ka javë para. */
+  /** A u bë `previousKg` me të njëjtin interval si ai i javës ("Më vonë", V168g, V196); edhe kur s'ka peshë të kaluar. */
   sameRange: boolean
   proposal: WeightProposal
   decision: WeekWeightDecision | null
@@ -70,19 +70,42 @@ export function weekToReview(program: Program, pointer: Pointer): WeekRef | null
   return next ? { blockId: next.id, week: 1 } : null
 }
 
-/**
- * Peshat e reja që presin vendimin (rreshti "N pesha të reja presin vendimin" te Sot): rreshtat pa vendim
- * që kanë një propozim; po ata që "Prano peshat" do t'i pranonte (`acceptAll`), pa ato që ndryshoi përdoruesi.
- */
-export function pendingWeights(rows: WeekWeightRow[]): number {
-  return rows.filter((row) => !row.decision && row.proposal.weightKg !== null).length
-}
-
 const changed = (row: WeekWeightRow) => row.decision?.status === 'changed'
 
-/** Pesha nga e cila niset rreshti: ajo e fazës së kaluar kur propozimi vjen prej saj (V168f), ndryshe e fundit. */
-export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal'>): number | null {
-  return row.proposal.basis?.kind === 'phase' ? row.proposal.basis.lastKg : row.previousKg
+/** A solli një stërvitje pas "Prano peshat" një propozim tjetër (V196e). Pesha e pranuar vlen derisa të pranohet e reja. */
+export const reproposed = (row: Pick<WeekWeightRow, 'proposal' | 'decision'>) =>
+  row.decision?.status === 'accepted' && row.proposal.weightKg !== null && row.decision.weightKg !== row.proposal.weightKg
+
+/** Pesha që tregon rreshti te "Peshat e javës": ajo që ruan "Prano peshat", ose vendimi i përdoruesit. */
+export const shownKg = (row: Pick<WeekWeightRow, 'proposal' | 'decision' | 'weightKg'>) => (reproposed(row) ? row.proposal.weightKg : row.weightKg)
+
+/**
+ * Peshat e reja që presin vendimin (rreshti "N pesha të reja" te Sot): rreshtat me një propozim pa vendim, ose me një
+ * propozim që ndryshoi pas pranimit; po ata që "Prano peshat" do t'i ndryshonte (`acceptAll`).
+ */
+export function pendingWeights(rows: WeekWeightRow[]): number {
+  return rows.filter((row) => (!row.decision && row.proposal.weightKg !== null) || reproposed(row)).length
+}
+
+/**
+ * A është java e pranuar (V196): çdo propozim ka vendim, i ndryshuar me dorë ose i pranuar me po atë peshë. Kur një
+ * stërvitje pas pranimit e ndryshon propozimin, vendimi pyetet përsëri: pesha e pranuar më parë nuk e ngrin javën.
+ */
+export function weekAccepted(rows: WeekWeightRow[]): boolean {
+  return (
+    rows.some((row) => row.decision) &&
+    rows.every((row) => row.proposal.weightKg === null || changed(row) || (row.decision?.status === 'accepted' && !reproposed(row)))
+  )
+}
+
+/**
+ * Pesha nga e cila niset rreshti: ajo e pranuar kur propozimi ndryshoi pas pranimit (V196e), ajo e fazës së kaluar kur propozimi vjen prej saj (V168f), ajo që mbetet kur e thotë
+ * rreshti ("Mbetet 60 kg", V196), ndryshe e setit të fundit.
+ */
+export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal' | 'decision'>): number | null {
+  if (reproposed(row)) return row.decision!.weightKg
+  const { basis } = row.proposal
+  return basis?.kind === 'phase' ? basis.lastKg : basis?.kind === 'held' ? basis.weightKg : row.previousKg
 }
 
 /** "Prano të gjitha": propozimi i çdo rreshti me peshë bëhet pesha e javës; ndryshimet e përdoruesit mbeten. */
@@ -96,12 +119,15 @@ export function acceptAll(rows: WeekWeightRow[]): WeekWeightDecision[] {
 
 /**
  * "Më vonë": mbetet pesha e javës së kaluar kur intervali është i njëjtë; kur ndryshon (V168g), ose kur s'ka
- * peshë të kaluar, mbetet propozimi (12–15 nuk merr peshën e 3–5), që rreshti "N pesha të reja presin vendimin" te Sot të ikë pas "Më vonë".
+ * peshë të kaluar, mbetet propozimi (12–15 nuk merr peshën e 3–5), që rreshti "N pesha të reja" te Sot të ikë pas "Më vonë".
+ * Një vendim i marrë tashmë mbetet; kur propozimi ndryshoi pas pranimit, "Më vonë" lë mënjanë vetëm të renë dhe pesha e
+ * pranuar vlen (V196e).
  */
 export function postpone(rows: WeekWeightRow[]): WeekWeightDecision[] {
   return rows.flatMap((row) => {
-    const weightKg = row.sameRange ? (row.previousKg ?? row.proposal.weightKg) : (row.proposal.weightKg ?? row.previousKg)
-    return weightKg === null || changed(row) ? [] : [{ slotId: row.slotId, exerciseId: row.exerciseId, weightKg, status: 'postponed' as const }]
+    if (row.decision && !reproposed(row)) return []
+    const weightKg = row.decision ? row.decision.weightKg : row.sameRange ? (row.previousKg ?? row.proposal.weightKg) : (row.proposal.weightKg ?? row.previousKg)
+    return weightKg === null ? [] : [{ slotId: row.slotId, exerciseId: row.exerciseId, weightKg, status: 'postponed' as const }]
   })
 }
 
@@ -125,35 +151,83 @@ function rangeKey(target: Target): string | null {
   return target.kind === 'timed' ? null : String(target.reps)
 }
 
-/** Setet e javës së krahasimit vlejnë deri në kaq ditë (V168a). */
-const PHASE_DAYS = 84
+/**
+ * A u bënë setet e fundit me të njëjtin interval si `slot` (V196): sipas planit të javës së tyre; kur ai nuk
+ * njihet (një program tjetër, një ushtrim i ndërruar) ose e ka ushtrimin me dy intervale (dita e rëndë 3–5, dita e
+ * lehtë 10–12), sipas përsëritjeve të bëra. Java para në program nuk e thotë: pas një rinisjeje "java para" është
+ * Java 0, kurse pesha e fundit vjen nga 3–5.
+ */
+function liftedInRange(input: WeekWeightsInput, plans: (week: WeekRef, dayId: string) => SessionPlan, slot: PlannedSlot): boolean {
+  const last = lastSessionSets(input.history, slot.exerciseId)
+  if (last.length === 0) return true
+  const block = input.program.blocks.find((candidate) => inBlock(last[0], candidate))
+  const planned = new Set(
+    block && last[0].week <= block.weeks
+      ? input.program.days
+          .flatMap((day) => plans({ blockId: block.id, week: last[0].week }, day.id).slots)
+          .filter((other) => other.exerciseId === slot.exerciseId)
+          .map((other) => rangeKey(other.target))
+      : [],
+  )
+  if (planned.size === 1) return planned.has(rangeKey(slot.target))
+  const { target } = slot
+  if (target.kind === 'timed') return false
+  const [min, max] = target.kind === 'reps' ? [target.min, target.max ?? Infinity] : [target.reps, target.reps]
+  const reps = Math.round(last.reduce((total, set) => total + (set.reps ?? 0), 0) / last.length)
+  return reps >= min && reps <= max
+}
+
+type Plans = (week: WeekRef, dayId: string) => SessionPlan
+
+/** RIR-i i synuar i një targeti; null pa të. */
+const rirOf = (target: Target) => (target.kind === 'reps' ? (target.rir?.min ?? null) : null)
+
+/** Blloqet ku plani i së njëjtës javë ka ushtrimin e slotit me të njëjtin interval, i fundit i pari. */
+function sameWeekBlocks(program: Program, plans: Plans, week: number, slot: PlannedSlot, accepts: (other: PlannedSlot) => boolean) {
+  return [...program.blocks]
+    .sort(byPosition)
+    .reverse()
+    .filter(
+      (block) =>
+        week <= block.weeks &&
+        program.days.some((day) =>
+          plans({ blockId: block.id, week }, day.id).slots.some(
+            (other) => other.exerciseId === slot.exerciseId && rangeKey(other.target) === rangeKey(slot.target) && accepts(other),
+          ),
+        ),
+    )
+}
+
+/**
+ * Ku e gjen seanca "Herën e kaluar" te xhiroja e kaluar (V196), sipas ushtrimit: po ato javë që krahason edhe
+ * propozimi i peshës. Null te xhiroja e parë.
+ */
+export function lastRunOf(program: Program, at: { run: number; week: number }, slots: readonly PlannedSlot[], now: Date): Record<string, LastRun> | null {
+  if (at.run < 2) return null
+  const plans = plansOf(program)
+  const since = compareSince(now)
+  // 12–15 me RIR 2 (Java 0) nuk krahasohet me 12–15 deri në fund.
+  const blocks = (slot: PlannedSlot) => sameWeekBlocks(program, plans, at.week, slot, (other) => rirOf(other.target) === rirOf(slot.target))
+  return Object.fromEntries(slots.map((slot) => [slot.exerciseId, { blocks: blocks(slot), program: program.blocks, since }]))
+}
 
 /**
  * Javën e krahasimit (V168a): nga blloqet para këtij, më i afërti ku plani i së njëjtës javë ka ushtrimin
- * me të njëjtin interval dhe me shkallë (Java 0 ka RIR, pa shtesë) dhe ku kjo xhiro ka sete të tij.
+ * me të njëjtin interval dhe me shkallë (Java 0 ka RIR, pa shtesë) dhe ku kjo xhiro ka sete të tij. Kur kjo
+ * xhiro s'ka një të tillë (faza e parë e një rinisjeje), blloqet e xhiros së kaluar, nga i fundit (V196).
  * Kthen setet e seancës së fundit të asaj jave; null kur s'ka.
  */
-function comparisonSets(
-  input: WeekWeightsInput,
-  plans: (week: WeekRef, dayId: string) => SessionPlan,
-  slot: PlannedSlot,
-): HistorySet[] | null {
-  const blocks = [...input.program.blocks].sort(byPosition)
-  const current = blocks.findIndex((block) => block.id === input.week.blockId)
-  const since = new Date(input.now.getTime() - PHASE_DAYS * 86_400_000).toISOString()
-  for (const block of blocks.slice(0, current).reverse()) {
-    if (input.week.week > block.weeks) continue
-    const planned = input.program.days.some((day) =>
-      plans({ blockId: block.id, week: input.week.week }, day.id).slots.some(
-        (other) => other.exerciseId === slot.exerciseId && other.blockIncreaseKg && rangeKey(other.target) === rangeKey(slot.target) && !(other.target.kind === 'reps' && other.target.rir),
-      ),
-    )
-    if (!planned) continue
+function comparisonSets(input: WeekWeightsInput, plans: Plans, slot: PlannedSlot): { sets: HistorySet[]; lastRun: boolean } | null {
+  const { program, week, run } = input
+  const since = compareSince(input.now)
+  const position = program.blocks.find((block) => block.id === week.blockId)?.position ?? 0
+  const blocks = sameWeekBlocks(program, plans, week.week, slot, (other) => Boolean(other.blockIncreaseKg) && rirOf(other.target) === null)
+  for (const block of blocks.filter((candidate) => candidate.position < position)) {
     const sets = input.history.filter(
       (set) =>
-        set.run === input.run &&
+        set.run === run &&
         set.exerciseId === slot.exerciseId &&
-        (set.blockId === undefined ? set.blockPosition === block.position : set.blockId === block.id) &&
+        inBlock(set, block) &&
         set.week === input.week.week &&
         !set.isWarmup &&
         (set.weightKg ?? 0) > 0 &&
@@ -162,9 +236,25 @@ function comparisonSets(
     )
     if (sets.length === 0) continue
     const last = sets.reduce((latest, set) => (set.loggedAt > latest.loggedAt ? set : latest))
-    return sets.filter((set) => set.sessionId === last.sessionId)
+    return { sets: sets.filter((set) => set.sessionId === last.sessionId), lastRun: false }
   }
-  return null
+  const sets = lastRunSets(
+    input.history.filter((set) => (set.weightKg ?? 0) > 0),
+    { exerciseId: slot.exerciseId, run, week: week.week },
+    { blocks, program: program.blocks, since },
+  )
+  return sets.length > 0 ? { sets, lastRun: true } : null
+}
+
+/** Plani i një jave lexohet shumë herë (java para, javët e krahasimit): një herë për (bllok, javë, ditë). */
+function plansOf(program: Program): Plans {
+  const cache = new Map<string, SessionPlan>()
+  return (at, dayId) => {
+    const key = `${at.blockId}|${at.week}|${dayId}`
+    const plan = cache.get(key) ?? planOf(program, at, dayId)
+    cache.set(key, plan)
+    return plan
+  }
 }
 
 export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
@@ -172,21 +262,14 @@ export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
   const before = previousWeek(program, week)
   const startedAt = input.weekStartedAt
   const earlier = startedAt ? history.filter((set) => set.loggedAt < startedAt) : history
-  // Plani i një jave lexohet shumë herë (java para, javët e krahasimit): një herë për (bllok, javë, ditë).
-  const cache = new Map<string, SessionPlan>()
-  const plans = (at: WeekRef, dayId: string) => {
-    const key = `${at.blockId}|${at.week}|${dayId}`
-    const plan = cache.get(key) ?? planOf(program, at, dayId)
-    cache.set(key, plan)
-    return plan
-  }
+  const plans = plansOf(program)
   return [...program.days].sort(byPosition).flatMap((day) => {
     const plan = plans(week, day.id)
     const weighted = plan.slots.filter((slot) => program.exercises[slot.exerciseId]?.tracking === 'weight_reps')
     return weighted.map((slot) => {
       const exercise = program.exercises[slot.exerciseId]
       const last = before ? plans(before, day.id).slots.find((other) => other.slotId === slot.slotId) : undefined
-      const sets = slot.blockIncreaseKg ? comparisonSets(input, plans, slot) : null
+      const compared = slot.blockIncreaseKg ? comparisonSets(input, plans, slot) : null
       const proposal = weightFor({
         exerciseId: slot.exerciseId,
         target: slot.target,
@@ -196,7 +279,7 @@ export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
         override: input.overrides[slot.exerciseId] ?? null,
         steps: input.steps,
         progression: slot.progression ? { rule: slot.progression, topReps: topReps(last?.target), history: earlier } : null,
-        phase: sets && slot.blockIncreaseKg ? { sets, increaseKg: slot.blockIncreaseKg } : null,
+        phase: compared && slot.blockIncreaseKg ? { ...compared, increaseKg: slot.blockIncreaseKg } : null,
       })
       // Një vendim vlen vetëm për ushtrimin për të cilin u mor (editori mund ta ketë ndërruar).
       const decision = input.decisions.find((candidate) => candidate.slotId === slot.slotId && candidate.exerciseId === slot.exerciseId) ?? null
@@ -208,7 +291,7 @@ export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
         sets: slot.sets,
         target: slot.target,
         previousKg: lastWeight(history, slot.exerciseId),
-        sameRange: !last || rangeKey(last.target) === rangeKey(slot.target),
+        sameRange: liftedInRange(input, plans, slot),
         proposal,
         decision,
         weightKg: decision ? decision.weightKg : proposal.weightKg,

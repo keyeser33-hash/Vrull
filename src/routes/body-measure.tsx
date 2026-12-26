@@ -15,6 +15,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
 import { useToday } from '@/lib/use-today'
+import { type Jump, measureJumps } from '@/progress/measure-check'
 import { isDayBefore, stepValue } from '@/progress/measure-form'
 import { metricByKey, type MetricKey, type MetricParse, parseMetric } from '@/progress/metrics'
 import { oneDecimal, signedDecimal } from './body-format'
@@ -22,10 +23,11 @@ import { oneDecimal, signedDecimal } from './body-format'
 // Shto matjen (SPEC §8, V2-E1-14; bordi "Trupi · Shto matjen"). Data (sot, ose një ditë tjetër nga
 // historia me ?data=), pesha e trupit me ±0,1 kg dhe katër perimetrat e bordit me ±0,1 cm; "Më
 // shumë matje" hap të tjerat (qafa, shpatullat, vithet, parakrahu, pulpa, ana tjetër, % e yndyrës).
-// Një matje e re mbushet me vlerat e fundit ("Të mbushura nga 1 nëntor"); ruhet ajo që shihet:
-// fushat e dukshme me vlerë, të fshehurat e "Më shumë" vetëm kur seksioni është hapur. Te një datë
-// që ka matje, fushat mbajnë vlerat e saj dhe një fushë e zbrazur e fshin vlerën. Krahu, parakrahu,
-// kofsha dhe pulpa kryesore janë ana e djathtë; "ana tjetër" është e majta.
+// Te një datë e re ruhen vetëm fushat që përdoruesi preku (±, shkrim ose "Njësoj", V199): vlerat e
+// fundit dalin si referencë e zbehtë dhe ± nis prej tyre. Te një datë që ka matje, fushat mbajnë
+// vlerat e saj, ndryshohen vetëm ato të prekurat dhe një fushë e zbrazur e fshin vlerën. Një vlerë
+// shumë larg matjes së fundit pyet një herë para ruajtjes (`progress/measure-check.ts`). Krahu,
+// parakrahu, kofsha dhe pulpa kryesore janë ana e djathtë; "ana tjetër" është e majta.
 
 type FieldKey = Extract<Parameters<I18n['t']>[0], `measure.field.${string}`>
 
@@ -47,11 +49,15 @@ const MORE: { key: MetricKey; label: FieldKey }[] = [
   { key: 'calf_left_cm', label: 'measure.field.calfOther' },
   { key: 'body_fat_pct', label: 'measure.field.bodyFat' },
 ]
+const ALL: MetricKey[] = ['weight_kg', ...MAIN.map((field) => field.key), ...MORE.map((field) => field.key)]
 const STEP = 0.1
+/** Sa kohë pas pyetjes prekjet numërohen ende si pjesë e asaj që e hapi. */
+const DOUBLE_TAP_MS = 500
 type Texts = Partial<Record<MetricKey, string>>
 const THUMB: Tone = { token: '--muted-foreground', alpha: 0.45 }
 
 const day = (date: string) => new Date(`${date}T12:00:00`)
+const inputId = (key: MetricKey) => `measure-${key}`
 
 export function MeasurePage() {
   const { t } = useI18n()
@@ -73,7 +79,7 @@ export function MeasurePage() {
       context={context}
       typed={chosen ? undefined : typed}
       onType={(key, value) => {
-        if (!chosen) setTyped((current) => ({ ...current, [key]: value }))
+        if (!chosen) setTyped((current) => withText(current, key, value))
       }}
       onDate={(next) => {
         setTyped({})
@@ -83,13 +89,19 @@ export function MeasurePage() {
   )
 }
 
+/** `value` undefined: fusha kthehet e paprekur. */
+function withText(texts: Texts, key: MetricKey, value: string | undefined): Texts {
+  const { [key]: _old, ...rest } = texts
+  return value === undefined ? rest : { ...rest, [key]: value }
+}
+
 interface MeasureFormProps {
   date: string
   today: string
   context: MeasureContext
-  /** Fushat e shkruara para se forma të rinisej, mbi vlerat e datës. */
+  /** Fushat e prekura para se forma të rinisej, mbi vlerat e datës. */
   typed: Texts | undefined
-  onType: (key: MetricKey, value: string) => void
+  onType: (key: MetricKey, value: string | undefined) => void
   onDate: (date: string) => void
 }
 
@@ -115,29 +127,34 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
     if (!/^\d+(\.\d+)?$/.test(trimmed) || kg < metric.min || kg > metric.max) return { ok: false, error: '' }
     return { ok: true, value: kg }
   }
-  // Matja e re merr vlerat e fundit; data që ka matje mban vetëm të sajat.
-  const [texts, setTexts] = useState<Texts>(() => ({
-    ...Object.fromEntries(
-      (['weight_kg', ...MAIN.map((field) => field.key), ...MORE.map((field) => field.key)] as MetricKey[]).map((key) => [key, text(key, saved ? saved[key] : previous[key]?.value)]),
-    ),
-    ...typed,
-  }))
+  // Vetëm fushat e prekura; te një datë që ka matje, të tjerat tregojnë vlerat e saj.
+  const [texts, setTexts] = useState<Texts>(() => ({ ...typed }))
   const [more, setMore] = useState(() => MORE.some((field) => typeof saved?.[field.key] === 'number' || typed?.[field.key] !== undefined))
   const [live, setLive] = useState<MetricKey | null>(null)
-  const [errors, setErrors] = useState<Partial<Record<MetricKey | 'form', string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<MetricKey, string>>>({})
+  const [question, setQuestion] = useState<{ jumps: Jump[]; values: MeasurementValues } | null>(null)
+  // Pyetja bëhet një herë për ato vlera: pas "Ndryshoje", e njëjta vlerë ruhet pa pyetur përsëri.
+  const asked = useRef('')
+  // Një prekje e dyfishtë mbi "Ruaj matjen" bie mbi butonat e pyetjes: ata nuk marrin prekje derisa pyetja të jetë parë.
+  const askedAt = useRef(0)
+  const answer = (action: () => void) => () => {
+    if (performance.now() - askedAt.current >= DOUBLE_TAP_MS) action()
+  }
   const [busy, setBusy] = useState(false)
-  const prefilledFrom = saved ? null : MAIN.map((field) => previous[field.key]?.date).filter((value): value is string => Boolean(value)).sort().at(-1)
 
+  const shownText = (key: MetricKey) => texts[key] ?? (saved ? text(key, saved[key]) : '')
+  const referenceText = (key: MetricKey) => text(key, previous[key]?.value)
   const valueOf = (key: MetricKey) => {
-    const parsed = parseKey(key, texts[key] ?? '')
+    const parsed = parseKey(key, shownText(key))
     return parsed.ok ? parsed.value : null
   }
-  const change = (key: MetricKey, next: string) => {
+  const change = (key: MetricKey, next: string | undefined) => {
     onType(key, next)
-    setTexts((current) => ({ ...current, [key]: next }))
-    setLive(key)
+    setTexts((current) => withText(current, key, next))
+    setLive(next === undefined ? null : key)
+    setQuestion(null)
     setErrors((current) => {
-      const { [key]: _field, form: _form, ...rest } = current
+      const { [key]: _field, ...rest } = current
       return rest
     })
   }
@@ -155,30 +172,75 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
     const next = stepValue(metricByKey(key)!, valueOf(key), previous[key]?.value ?? null, direction)
     if (next !== null) change(key, oneDecimal(i18n, next))
   }
+  /** "Njësoj": konfirmon vlerën e fundit; prekja e dytë e heq. Vetëm te një fushë pa vlerë të ruajtur. */
+  const sameFor = (key: MetricKey): Same | null => {
+    if (!previous[key] || typeof saved?.[key] === 'number') return null
+    const pressed = texts[key] === referenceText(key)
+    return { pressed, label: t('measure.sameFor', { name: labelOf(key) }), toggle: () => change(key, pressed ? undefined : referenceText(key)) }
+  }
   const labelOf = (key: MetricKey) => (key === 'weight_kg' ? t('measure.weight') : t([...MAIN, ...MORE].find((field) => field.key === key)!.label))
 
-  async function save() {
-    const visible: MetricKey[] = ['weight_kg', ...MAIN.map((field) => field.key), ...(more ? MORE.map((field) => field.key) : [])]
-    const values: MeasurementValues = {}
-    const problems: typeof errors = {}
-    for (const key of visible) {
-      const metric = metricByKey(key)!
-      const parsed = parseKey(key, texts[key] ?? '')
-      const isWeight = key === 'weight_kg'
-      if (!parsed.ok) problems[key] = t('measure.range', { name: labelOf(key), min: shown(key, metric.min), max: shown(key, metric.max), unit: isWeight ? weightUnit : metric.unit })
-      // Te një matje e re ruhen vetëm fushat me vlerë; te një datë që ka matje, fusha bosh e fshin.
-      else if (parsed.value !== null || saved) values[key] = parsed.value
-    }
-    const hasSaved = saved !== null && Object.values(saved).some((value) => typeof value === 'number')
-    if (Object.keys(problems).length === 0 && Object.values(values).every((value) => value === null) && !hasSaved) problems.form = t('measure.atLeastOne')
-    setErrors(problems)
-    if (Object.keys(problems).length > 0) return
+  // Çfarë ruhet: fushat e prekura me tekst, dhe ato të zbrazura që kishin vlerë (fshihen).
+  const touched = ALL.filter((key) => texts[key] !== undefined && (texts[key].trim() !== '' || typeof saved?.[key] === 'number'))
+  const names = (keys: MetricKey[]) =>
+    keys.map((key) => (key === 'weight_kg' ? t('measure.shortWeight') : labelOf(key).toLocaleLowerCase().replace(/, (.*)$/, ' ($1)'))).join(', ')
+  const written = touched.filter((key) => shownText(key).trim() !== '')
+  const deleted = touched.filter((key) => shownText(key).trim() === '')
+  const summary = [written.length ? t('measure.saving', { names: names(written) }) : null, deleted.length ? t('measure.deleting', { names: names(deleted) }) : null]
+    .filter(Boolean)
+    .join(' · ')
+
+  async function write(values: MeasurementValues) {
     setBusy(true)
     await saveMeasurement(store, date, values)
     if (location.key === 'default') navigate('/progresi', { replace: true })
     else navigate(-1)
   }
 
+  async function save() {
+    const values: MeasurementValues = {}
+    const problems: typeof errors = {}
+    for (const key of touched) {
+      const metric = metricByKey(key)!
+      const parsed = parseKey(key, shownText(key))
+      const isWeight = key === 'weight_kg'
+      if (!parsed.ok) problems[key] = t('measure.range', { name: labelOf(key), min: shown(key, metric.min), max: shown(key, metric.max), unit: isWeight ? weightUnit : metric.unit })
+      else values[key] = parsed.value
+    }
+    setErrors(problems)
+    // Një gabim ose pyetje te "Më shumë" e mbyllur duhet të shihet.
+    const hidden = (key: string) => MORE.some((field) => field.key === key)
+    if (Object.keys(problems).length > 0) {
+      if (Object.keys(problems).some(hidden)) setMore(true)
+      return
+    }
+    const jumps = measureJumps(values, previous, date)
+    const signature = JSON.stringify(jumps.map((jump) => [jump.key, jump.value]))
+    if (jumps.length > 0 && asked.current !== signature) {
+      asked.current = signature
+      askedAt.current = performance.now()
+      if (jumps.some((jump) => hidden(jump.key))) setMore(true)
+      setQuestion({ jumps, values })
+      return
+    }
+    await write(values)
+  }
+
+  /** "48,9 kg, 40,5 kg më pak se më 22 dhjetor." */
+  const jumpText = ({ key, value, before }: Jump) => {
+    const amount = (number: number) =>
+      key === 'weight_kg' ? formatWeight(fmt, number, weightUnit, { minDigits: 1, maxDigits: 1 }) : `${oneDecimal(i18n, number)}\u00a0cm`
+    const delta = Math.abs(shown(key, value) - shown(key, before.value))
+    const params = {
+      value: key === 'weight_kg' ? amount(value) : `${labelOf(key)} ${amount(value)}`,
+      delta: key === 'weight_kg' ? `${oneDecimal(i18n, delta)}\u00a0${weightUnit}` : amount(delta),
+      when: isDayBefore(before.date, date) ? t('measure.jumpYesterday') : t('measure.jumpOn', { date: fmt.date(day(before.date), { weekday: false }) }),
+    }
+    return value < before.value ? t('measure.jumpLess', params) : t('measure.jumpMore', params)
+  }
+
+  // Edhe një ditë me vetëm peshën e ka perimetrat e zbehtë.
+  const fadedShown = MAIN.some((field) => typeof saved?.[field.key] !== 'number' && previous[field.key])
   const deltaLine = (key: MetricKey, unit: string): ReactNode => {
     const before = previous[key]
     if (!before) return t('measure.none')
@@ -209,7 +271,9 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
       <MeasureDate date={date} today={today} onDate={onDate} />
 
       <WeightCard
-        value={texts.weight_kg ?? ''}
+        value={shownText('weight_kg')}
+        placeholder={referenceText('weight_kg')}
+        same={sameFor('weight_kg')}
         live={live === 'weight_kg'}
         error={errors.weight_kg}
         context={context}
@@ -224,7 +288,7 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
           <h2 id="measure-perimeters" className="type-label text-muted-foreground">
             {t('measure.perimeters')}
           </h2>
-          {prefilledFrom ? <span className="type-caption text-muted-foreground">{t('measure.prefilled', { date: fmt.date(day(prefilledFrom), { weekday: false }) })}</span> : null}
+          {fadedShown ? <span className="type-caption text-muted-foreground">{t('measure.faded')}</span> : null}
         </div>
         <div className={cn(surfaceClass, 'flex flex-col rounded-lg pr-2.5 pl-3.5')}>
           {MAIN.map((field) => (
@@ -232,7 +296,10 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
               key={field.key}
               label={t(field.label)}
               unit={metricByKey(field.key)!.unit}
-              value={texts[field.key] ?? ''}
+              id={inputId(field.key)}
+              value={shownText(field.key)}
+              placeholder={referenceText(field.key)}
+              same={sameFor(field.key)}
               live={live === field.key}
               error={errors[field.key]}
               detail={deltaLine(field.key, 'cm')}
@@ -260,7 +327,10 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
                     key={field.key}
                     label={t(field.label)}
                     unit={metric.unit}
-                    value={texts[field.key] ?? ''}
+                    id={inputId(field.key)}
+                    value={shownText(field.key)}
+                    placeholder={referenceText(field.key)}
+                    same={sameFor(field.key)}
                     live={live === field.key}
                     error={errors[field.key]}
                     detail={deltaLine(field.key, metric.unit)}
@@ -296,18 +366,66 @@ function MeasureForm({ date, today, context, typed, onType, onDate }: MeasureFor
         </span>
       </div>
 
-      {errors.form ? (
-        <p role="alert" className="type-caption text-danger">
-          {errors.form}
-        </p>
-      ) : null}
-
-      <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
-        <Button variant="primary" size="xl" disabled={busy} onClick={() => void save()}>
-          {t('measure.save')}
-        </Button>
+      <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+        {question ? (
+          <>
+            <p role="alert" className="type-body tabular-nums">
+              {[...question.jumps.map(jumpText), t('measure.jumpAsk')].join(' ')}
+            </p>
+            {/* "Ndryshoje" rri aty ku ishte "Ruaj matjen": një prekje e dyfishtë nuk e konfirmon vlerën. */}
+            <Button variant="primary" size="xl" disabled={busy} onClick={answer(() => void write(question.values))}>
+              {t('measure.jumpYes')}
+            </Button>
+            <Button
+              variant="outline"
+              size="xl"
+              disabled={busy}
+              onClick={answer(() => {
+                const key = question.jumps[0].key
+                setQuestion(null)
+                document.getElementById(inputId(key))?.focus()
+              })}
+            >
+              {t('measure.jumpEdit')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <p aria-live="polite" className="text-center type-caption text-muted-foreground">
+              {summary || t(saved ? 'measure.nothingChanged' : 'measure.atLeastOne')}
+            </p>
+            <Button variant="primary" size="xl" disabled={busy || touched.length === 0} onClick={() => void save()}>
+              {t('measure.save')}
+            </Button>
+          </>
+        )}
       </div>
     </div>
+  )
+}
+
+interface Same {
+  pressed: boolean
+  label: string
+  toggle: () => void
+}
+
+/** "Njësoj" pranë referencës (V199): konfirmon vlerën e fundit për këtë datë. */
+function SameButton({ pressed, label, toggle }: Same) {
+  const { t } = useI18n()
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-label={label}
+      onClick={toggle}
+      className={cn(
+        'h-touch min-w-touch shrink-0 rounded-md border px-3 type-body font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+        pressed ? 'border-foreground bg-foreground text-background' : 'border-surface-border bg-surface-2 text-foreground',
+      )}
+    >
+      {t('measure.same')}
+    </button>
   )
 }
 
@@ -320,6 +438,8 @@ function MeasureDate({ date, today, onDate }: { date: string; today: string; onD
 
 function WeightCard({
   value,
+  placeholder,
+  same,
   live,
   error,
   context,
@@ -329,6 +449,8 @@ function WeightCard({
   onStep,
 }: {
   value: string
+  placeholder: string
+  same: Same | null
   live: boolean
   error?: string
   context: MeasureContext
@@ -340,7 +462,7 @@ function WeightCard({
   const i18n = useI18n()
   const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
-  const id = useId()
+  const id = inputId('weight_kg')
   const helpId = useId()
   const errorId = useId()
   const before = context.previous.weight_kg
@@ -359,13 +481,16 @@ function WeightCard({
     : t('measure.noWeight')
   return (
     <section className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-xl px-3.5 pt-3.5 pb-3')}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <label htmlFor={id} className="type-title">
           {t('measure.weight')}
         </label>
         {before ? (
-          <span className="type-caption text-muted-foreground tabular-nums">
-            {t('measure.previous', { when: yesterday ? t('measure.yesterday') : when, value: kg(before.value) })}
+          <span className="ml-auto flex items-center gap-2">
+            <span className="type-caption text-muted-foreground tabular-nums">
+              {t('measure.previous', { when: yesterday ? t('measure.yesterday') : when, value: kg(before.value) })}
+            </span>
+            {same ? <SameButton {...same} /> : null}
           </span>
         ) : null}
       </div>
@@ -379,6 +504,7 @@ function WeightCard({
             inputMode="decimal"
             autoComplete="off"
             value={value}
+            placeholder={placeholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${helpId} ${errorId}` : helpId}
             onChange={(event) => onChange(event.currentTarget.value)}
@@ -408,9 +534,12 @@ function WeightCard({
 }
 
 function MetricRow({
+  id,
   label,
   unit,
   value,
+  placeholder,
+  same,
   live,
   error,
   detail,
@@ -418,9 +547,12 @@ function MetricRow({
   onStep,
   top,
 }: {
+  id: string
   label: string
   unit: string
   value: string
+  placeholder: string
+  same: Same | null
   live: boolean
   error?: string
   detail: ReactNode
@@ -430,22 +562,15 @@ function MetricRow({
   top?: boolean
 }) {
   const { t, fmt } = useI18n()
-  const id = useId()
   const detailId = useId()
   const errorId = useId()
   const step = fmt.number(STEP)
   return (
     <div className={cn('flex flex-col justify-center gap-1 py-2.5', top ? 'border-t border-border' : 'border-b border-border')}>
       <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-col">
-          <label htmlFor={id} className="type-body-strong">
-            {label}
-          </label>
-          {/* 13 px si te bordi: "1 nëntor 34,4 · pa ndryshim" rri në një rresht pranë fushës. */}
-          <span id={detailId} className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
-            {detail}
-          </span>
-        </span>
+        <label htmlFor={id} className="min-w-0 type-body-strong">
+          {label}
+        </label>
         <span className="flex shrink-0 items-center gap-1">
           <StepButton label={t('measure.stepDown', { name: label, step, unit })} onClick={() => onStep(-1)}>
             −
@@ -455,6 +580,7 @@ function MetricRow({
             inputMode="decimal"
             autoComplete="off"
             value={value}
+            placeholder={placeholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${detailId} ${errorId}` : detailId}
             onChange={(event) => onChange(event.currentTarget.value)}
@@ -467,6 +593,13 @@ function MetricRow({
             +
           </StepButton>
         </span>
+      </div>
+      {/* Referenca nën fushë; "Njësoj" mbetet edhe pas shkrimit, që rreshti të mos lëvizë nën gisht. */}
+      <div className="flex items-center justify-between gap-2">
+        <span id={detailId} className="min-w-0 text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
+          {detail}
+        </span>
+        {same ? <SameButton {...same} /> : null}
       </div>
       {error ? (
         <p id={errorId} role="alert" className="type-caption text-danger">

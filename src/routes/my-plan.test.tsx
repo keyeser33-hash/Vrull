@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -129,7 +129,7 @@ describe('Plani im', () => {
       expect(await screen.findByText('nga 3 700 kcal')).toBeInTheDocument()
       expect(screen.getByText('Si te PDF-ja')).toBeInTheDocument()
       expect(screen.queryByText('Larg objektivave')).not.toBeInTheDocument()
-      expect(within(meals()).getByRole('button', { name: /Mëngjesi 2/ })).toHaveTextContent('3 vezë')
+      await waitFor(() => expect(within(meals()).getByRole('button', { name: /Mëngjesi 2/ })).toHaveTextContent('3 vezë'))
     } finally {
       await setTargetsChoice(data.store, 'personal', '2026-12-07')
     }

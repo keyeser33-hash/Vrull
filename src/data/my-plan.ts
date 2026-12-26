@@ -74,11 +74,17 @@ export const myPlanTotals = (meals: readonly MyPlanMeal[]): Macros => planTotals
 export async function saveMyPlanMeal(store: LocalStore, dayType: DayType, current: readonly MyPlanMeal[], meal: MealKey, items: MyPlanItem[]) {
   const rows = await rowsFor(store, dayType)
   const byMeal = new Map(rows.map((row) => [row.meal as MealKey, row]))
-  for (const entry of current) {
-    if (entry.meal !== meal && byMeal.has(entry.meal)) continue
-    const next = entry.meal === meal ? items : entry.items
-    await store.put('meal_templates', { id: byMeal.get(entry.meal)?.id, name: MY_PLAN, meal: entry.meal, day_type: dayType, items: next, position: 0 })
+  // Vaktet që mungojnë shkruhen bashkë: një nga një, plani do të dilte për një çast (ose, po të mbyllej app-i, përgjithmonë) me
+  // vakte "Pa ushqime".
+  const missing = current.filter((entry) => !byMeal.has(entry.meal))
+  if (missing.length > 0) {
+    await store.insertMany(
+      'meal_templates',
+      missing.map((entry) => ({ name: MY_PLAN, meal: entry.meal, day_type: dayType, items: entry.meal === meal ? items : entry.items, position: 0 })),
+    )
   }
+  const own = byMeal.get(meal)
+  if (own) await store.put('meal_templates', { id: own.id, name: MY_PLAN, meal, day_type: dayType, items, position: 0 })
 }
 
 export async function resetMyPlan(store: LocalStore, dayType: DayType) {

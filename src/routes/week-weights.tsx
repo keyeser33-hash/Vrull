@@ -19,13 +19,13 @@ import { roundDown } from '@/program/loads'
 import type { Equipment } from '@/program/types'
 import { oneRmSource } from '@/progress/exercise-records'
 import { daySummary, rowChange } from '@/progress/week-review'
-import { fromKg, type WeekWeightRow } from '@/progress/week-weights'
+import { fromKg, postpone, reproposed, shownKg, weekAccepted, type WeekWeightRow } from '@/progress/week-weights'
 import { dotted, rangeText, techniqueName, weekLabel, weekShort } from './programme-format'
 
 // Peshat e javës (bordi "Sugjerimi", V2-E1-09; SPEC §7, V23): për javën që shqyrtohet, çdo ushtrim me
 // peshë merr propozimin me llogarinë që e jep. "Prano peshat" i bën propozimet pesha të javës, "Më
-// vonë" mban peshën e fundit, "Ndrysho" vendos një peshë me dorë që mbetet edhe pas tyre. Asgjë nuk
-// ndryshon pa përdoruesin. Logjika: progress/week-weights.ts; ruajtja: data/week-weights.ts.
+// vonë" mban peshën e fundit, "Ndrysho" vendos një peshë me dorë që mbetet edhe pas tyre. Pa vendim
+// vlejnë propozimet, dhe faqja e thotë. Logjika: progress/week-weights.ts; ruajtja: data/week-weights.ts.
 
 export function WeekWeightsPage() {
   const { t } = useI18n()
@@ -46,6 +46,10 @@ export function WeekWeightsPage() {
     )
   }
 
+  // Të gjitha të pranuara (ose të ndryshuara me dorë): java është e vendosur dhe faqja e thotë (V196).
+  const accepted = weekAccepted(review.rows)
+  // "Më vonë" del vetëm kur ndryshon ndonjë peshë: me intervale të reja ai do të mbante po ato që propozohen (V168g).
+  const later = postpone(review.rows).some((decision) => decision.weightKg !== review.rows.find((row) => row.slotId === decision.slotId)?.proposal.weightKg)
   const editing = review.rows.find((row) => row.slotId === params.get('ndrysho'))
   const decide = async (action: typeof acceptWeekWeights) => {
     setBusy(true)
@@ -73,17 +77,31 @@ export function WeekWeightsPage() {
         />
       ))}
 
-      <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
-        <span className="text-[13px] leading-[1.4] text-muted-foreground">{laterNote(review, t)}</span>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
-          <Button variant="outline" size="xl" className="text-xl" disabled={busy} onClick={() => void decide(postponeWeekWeights)}>
-            {t('programme.weights.later')}
-          </Button>
-          <Button variant="primary" size="xl" disabled={busy || review.rows.length === 0} onClick={() => void decide(acceptWeekWeights)}>
-            {t('programme.weights.accept')}
-          </Button>
+      {/* Pa asnjë propozim (përdorues i ri te Java 0) "Prano peshat" nuk do të ruante gjë. */}
+      {accepted || review.rows.some((row) => row.proposal.weightKg !== null) ? (
+        <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+          {accepted ? (
+            <span className="flex min-h-touch items-center gap-2 text-[15px] leading-[1.4] font-semibold">
+              <Icon name="zgjedhur" size={20} className="shrink-0 text-data" />
+              {t('programme.weights.acceptedNote', { next: accusative(review.block, t) })}
+            </span>
+          ) : (
+            <>
+              {later ? <span className="text-[13px] leading-[1.4] text-muted-foreground">{laterNote(review, t)}</span> : null}
+              <div className={cn('grid gap-2', later && 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)]')}>
+                {later ? (
+                  <Button variant="outline" size="xl" className="text-xl" disabled={busy} onClick={() => void decide(postponeWeekWeights)}>
+                    {t('programme.weights.later')}
+                  </Button>
+                ) : null}
+                <Button variant="primary" size="xl" disabled={busy} onClick={() => void decide(acceptWeekWeights)}>
+                  {t('programme.weights.accept')}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      ) : null}
 
       {editing ? <ChangeSheet review={review} row={editing} onClose={() => navigate(-1)} /> : null}
     </div>
@@ -101,7 +119,14 @@ function Intro({ review }: { review: WeekReview }) {
   const reps = review.headline?.target.kind === 'reps' ? rangeText(fmt, review.headline.target) : null
   const plan = reps ? (technique ? t('programme.weights.plan', { reps, technique }) : t('programme.weights.planPlain', { reps })) : null
   const next = accusative(review.block, t)
-  const lead = review.closed && review.previous ? t('programme.weights.closed', { week: weekShort(t, review.previous), next }) : t('programme.weights.open', { next })
+  const again = review.rows.filter(reproposed).length
+  const lead = review.rows.every((row) => row.weightKg === null)
+    ? t('programme.weights.empty')
+    : again > 0
+      ? t('programme.weights.reproposed', { count: again })
+      : review.closed && review.previous
+        ? t('programme.weights.closed', { week: weekShort(t, review.previous), next })
+        : t('programme.weights.open', { next })
   const formula = formulaText(review, i18n, unit)
   return (
     <>
@@ -111,12 +136,14 @@ function Intro({ review }: { review: WeekReview }) {
         </b>
         {plan ? ` ${plan}` : null}
       </p>
-      <InsightCard icon="rritje">
-        <span className="flex flex-col gap-1.5">
-          <span className="text-[15px] leading-[1.4]">{lead}</span>
-          {formula ? <span className="text-[13px] leading-[1.4] text-muted-foreground">{formula}</span> : null}
-        </span>
-      </InsightCard>
+      {review.rows.length > 0 ? (
+        <InsightCard icon="rritje">
+          <span className="flex flex-col gap-1.5">
+            <span className="text-[15px] leading-[1.4]">{lead}</span>
+            {formula ? <span className="text-[13px] leading-[1.4] text-muted-foreground">{formula}</span> : null}
+          </span>
+        </InsightCard>
+      ) : null}
     </>
   )
 }
@@ -130,17 +157,17 @@ function accusative(block: WeekReview['block'], t: I18n['t']) {
 
 /** Çfarë bën "Më vonë" (V168g): pesha e javës së kaluar mbetet vetëm ku intervali është i njëjtë. */
 function laterNote(review: WeekReview, t: I18n['t']) {
+  if (review.rows.some(reproposed)) return t('programme.weights.laterNoteAccepted')
   const previous = review.previous
   const number = previous ? (previous.blockWeeks > 1 ? String(previous.week) : /^Java (\d+)$/.exec(previous.blockName)?.[1]) : undefined
-  const weighted = review.rows.filter((row) => row.proposal.weightKg !== null || row.previousKg !== null)
-  if (weighted.length > 0 && weighted.every((row) => !row.sameRange)) return t('phase.weights.laterNew')
-  if (number === undefined) return t('programme.weights.laterNoteLast')
+  const mixed = review.rows.some((row) => row.previousKg !== null && !row.sameRange)
+  if (number === undefined) return t(mixed ? 'phase.weights.laterMixedLast' : 'programme.weights.laterNoteLast')
   const week = t('programme.weights.weekGen', { number })
-  return weighted.some((row) => !row.sameRange) ? t('phase.weights.laterMixed', { week }) : t('programme.weights.laterNote', { week })
+  return mixed ? t('phase.weights.laterMixed', { week }) : t('programme.weights.laterNote', { week })
 }
 
 /** Ndryshimi i rreshtit kundrejt peshës nga e cila niset (V168f: faza e kaluar, ose herën e fundit). */
-const changeOf = (row: WeekWeightRow) => rowChange({ previousKg: fromKg(row), weightKg: row.weightKg })
+const changeOf = (row: WeekWeightRow) => rowChange({ previousKg: fromKg(row), weightKg: shownKg(row) })
 
 /** "Pesha = 1RM aktuale … ÷ (1 + 8/30), poshtë te hapi: shufër 2,5 · dumbbell 2 · kabëll 5 kg." */
 function formulaText(review: WeekReview, { t, fmt }: I18n, unit: WeightUnit) {
@@ -174,7 +201,7 @@ function DaySection({
   const { t, fmt } = useI18n()
   const [open, setOpen] = useState(initiallyOpen)
   const [showSame, setShowSame] = useState(false)
-  const summary = daySummary(rows.map((row) => ({ previousKg: fromKg(row), weightKg: row.weightKg })))
+  const summary = daySummary(rows.map((row) => ({ previousKg: fromKg(row), weightKg: shownKg(row) })))
   const name = (row: WeekWeightRow) => review.exercises[row.exerciseId]?.name ?? ''
   const title = t('programme.workout', { number: day.dayNumber })
 
@@ -256,7 +283,7 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
   const unit = useWeightUnit()
   const { t, fmt } = i18n
   const change = changeOf(row)
-  const weight = row.weightKg!
+  const weight = shownKg(row)!
   const from = fromKg(row)
   const delta = from !== null ? weight - from : 0
   const spoken =
@@ -314,6 +341,8 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit:
       return t('programme.weights.percent', { percent: basis.percent, oneRm: one(basis.oneRmKg), exact: one(basis.exactKg), weight: formatWeightNumber(fmt, row.proposal.weightKg ?? 0, unit) })
     case 'last_weight':
       return t('programme.weights.lastWeight')
+    case 'held':
+      return t('programme.weights.held', { last: shownWeight(basis.weightKg, unit), min: basis.min, unit })
     case 'progression':
       if (basis.repsFirst) return t('programme.weights.repsFirst', { last: shownWeight(basis.lastKg, unit), reps: basis.repsTarget ?? basis.topReps, increment: shownWeight(basis.incrementKg, unit), unit })
       return basis.earned
@@ -360,7 +389,7 @@ function ChangeSheet({ review, row, onClose }: { review: WeekReview; row: WeekWe
   const exercise = review.exercises[row.exerciseId]
   const unit = useWeightUnit()
   const step = weightStep(exercise?.equipment ?? 'other', unit, review.steps)
-  const [weight, setWeight] = useState(row.weightKg ?? row.previousKg ?? toKg(step, unit))
+  const [weight, setWeight] = useState(shownKg(row) ?? row.previousKg ?? toKg(step, unit))
   // Hapi te fleta është në njësinë e zgjedhur; pesha ruhet në kg (V115).
   const move = (value: number, direction: 1 | -1) => (unit === 'kg' ? roundDown(Math.max(0, value + direction * step), 0.25) : stepWeight(value, direction, step, unit))
   const [busy, setBusy] = useState(false)

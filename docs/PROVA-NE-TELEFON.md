@@ -75,7 +75,7 @@ Para instalimit: `vrull-0.28-lista.sql` te Supabase › SQL Editor (pa të, ushq
 - [ ] Barkodi: një produkt i skanuar del te kërkimi i radhës.
 - [ ] Faqja e Bench Press: "Shpjegoje më shumë" jep 3–6 paragrafë me "Shpjeguar nga AI"; hapja e dytë punon pa internet; pa internet dhe pa shpjegim të ruajtur butoni thotë pse.
 - [ ] Tastiera e peshës te Bench Press: "Shufra" → 15 kg ndryshon disqet për anë; hape përsëri, mbetet 15 kg.
-- [ ] Të dielën, kur java e re ka pesha të reja: rreshti "N pesha të reja presin vendimin" hap Peshat e javës; pas "Prano" ose "Më vonë" rreshti ikën.
+- [ ] Të dielën, kur java e re ka pesha të reja: rreshti "N pesha të reja" hap Peshat e javës; pas "Prano peshat" rreshti ikën.
 - [ ] Cilësimet › Burimet dhe licencat: USDA, Ciqual, CoFID, Livsmedelsverket dhe Open Food Facts me licencat.
 
 ## 9. Pjatat shqiptare (0.29.0, 2 min)
@@ -120,3 +120,10 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] "Ndërro kamerën": e përparmja tregon si në pasqyrë, por fotoja e ruajtur nuk është e kthyer (një shkrim në mur lexohet drejt).
 - [ ] Shtyp Home gjatë numërimit dhe kthehu: numërimi është anuluar, kamera hapet sërish, dhe drita e saj ishte e fikur sa kohë app-i ishte në sfond.
 - [ ] Hiqe lejen e kamerës te cilësimet e telefonit dhe hape përsëri: ekrani e thotë, "Zgjidh nga galeria" është butoni kryesor, dhe dritarja e lejes nuk hapet pa pushim. Jepe lejen dhe kthehu: kamera hapet vetë.
+
+## 14. I shpejtë dhe i saktë (0.61.0, 3 min)
+
+- [ ] Hap Vrullin nga ikona: Sot mbushet pa pritje të dukshme. Kalo Progresi › Cilësimet › Sot: asgjë nuk lëviz nën gisht pasi hapet faqja.
+- [ ] Progresi › Shto matjen: vlerat e vjetra janë të zbehta. Ndrysho vetëm peshën; rreshti thotë "Ruhen: pesha". Pas ruajtjes, historia e belit nuk ka vlerë të re.
+- [ ] Shkruaj një peshë 5 kg më të madhe: faqja pyet "E saktë?" para se ta ruajë.
+- [ ] Ushqimi › Suplementet › Shto suplement, "Pas stërvitjes": te "Dita" e një dite stërvitjeje del me orën e vet, dhe njoftimi vjen në atë orë.

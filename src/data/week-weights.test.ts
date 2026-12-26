@@ -189,9 +189,10 @@ describe('një peshë e javës për slotin: Sot, seanca, Programi dhe Peshat e j
 describe('"Vetëm sot": pesha e ushtrimit të ri (V111)', () => {
   const library = (id: string, equipment: 'dumbbell' | 'machine' | 'bodyweight') => ({ id, name: id.replace(/_/g, ' '), equipment, primary: ['chest'], secondary: [] })
 
-  it('propozimi i §7 nga e1RM-ja e ushtrimit të ri; Sot dhe seanca e thonë njësoj, Programi mban Bench Press', async () => {
+  it('propozimi i §7 nga historia e ushtrimit të ri; Sot dhe seanca e thonë njësoj, Programi mban Bench Press', async () => {
     const { store, bench } = await atPhaseOneWeekTwo()
-    // Dumbbell Bench Press 26 × 10 te seanca e Javës 1: e1RM 34,7 → 9–11 (deri në 11) → 25,4 → 24 kg (dumbbell 2 kg).
+    // Dumbbell Bench Press 26 × 10 te seanca e Javës 1: e1RM 34,7 për 9–11 jep 25,4; 24 kg do të ishte 13 përsëritje,
+    // ndaj 26 kg, që jep 10 (dumbbell 2 kg, V196).
     const dumbbell = await exerciseFromLibrary(store, library('Dumbbell_Bench_Press', 'dumbbell'))
     const week1 = (await store.all('workout_sessions')).find((row) => row.status === 'completed')!
     const loggedAt = new Date(2026, 10, 2, 18, 30).toISOString()
@@ -204,8 +205,8 @@ describe('"Vetëm sot": pesha e ushtrimit të ri (V111)', () => {
 
     const swapped = (await trainingSnapshot(store))!
     const weight = (await workoutWeights(store, swapped.plan)).get(bench.slotId)
-    expect(weight).toMatchObject({ exerciseId: dumbbell, weightKg: 24, decision: null, proposal: { basis: { kind: 'one_rm' } }, sets: before.sets, target: before.target })
-    expect((await todayView(store)).workout?.first?.weightKg).toBe(24)
+    expect(weight).toMatchObject({ exerciseId: dumbbell, weightKg: 26, decision: null, proposal: { basis: { kind: 'one_rm' } }, sets: before.sets, target: before.target })
+    expect((await todayView(store)).workout?.first?.weightKg).toBe(26)
     // Peshat e javës janë të programit: Bench Press mban peshën e vet.
     const review = await weekWeightsView(store, { blockId: snapshot.plan.blockId, week: snapshot.plan.week })
     expect(review?.rows.find((row) => row.slotId === bench.slotId)).toMatchObject({ exerciseId: bench.exerciseId, weightKg: before.weightKg })

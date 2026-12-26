@@ -176,7 +176,7 @@ describe('Kamera e fotove me hijen (V192)', () => {
 
     await waitFor(() => expect(router.state.location.search).toBe('?kamera=side'))
     expect(await rows()).toContainEqual({ date: TODAY, pose: 'front', width: 1200, bytes: 11 })
-    expect(await within(dialog).findByRole('button', { name: 'Para, e bërë sot' })).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Para, e bërë sot' })).toHaveAttribute('aria-pressed', 'false'))
     expect(within(dialog).queryByRole('img', { name: 'Fotoja e re' })).toBeNull()
 
     // Poza e fundit pa foto: pas saj kamera mbyllet te faqja e fotove, që e tregon.
@@ -186,7 +186,7 @@ describe('Kamera e fotove me hijen (V192)', () => {
     expect(router.state.location.search).toBe('')
     expect((await rows()).map((row) => row.pose).sort()).toEqual(['back', 'front', 'side'])
     expect(within(screen.getByRole('region', { name: 'Fotot e progresit' })).getByRole('button', { name: 'Anash, 22 dhjetor' })).toBeInTheDocument()
-    expect(camera.tracks.every((track) => track.stop.mock.calls.length > 0)).toBe(true)
+    await waitFor(() => expect(camera.tracks.every((track) => track.stop.mock.calls.length > 0)).toBe(true))
   })
 
   it('hija: fotoja e fundit e së njëjtës pozë para sotit, me datën; fiket me një prekje dhe kthehet mbi foton e marrë', async () => {

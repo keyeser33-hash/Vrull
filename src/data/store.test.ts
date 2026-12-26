@@ -143,6 +143,31 @@ describe('shumë rreshta njëherësh', () => {
     expect(rows[1]).toMatchObject({ user_id: USER, deleted_at: null, created_at: '2026-11-30T08:00:00.000Z' })
     expect(notified).toEqual(['program_days'])
   })
+
+  it('updateMany: ndryshon vetëm fushat e dhëna të rreshtave që ekzistojnë, me një njoftim; i fshiri dhe ai që mungon kapërcehen', async () => {
+    const { store, db } = setup()
+    const [a, b, gone] = await store.insertMany('program_days', [
+      { program_id: 'p', position: 0, name: 'A' },
+      { program_id: 'p', position: 1, name: 'B' },
+      { program_id: 'p', position: 2, name: 'C' },
+    ])
+    await store.remove('program_days', gone.id)
+    const notified: string[] = []
+    store.subscribe((table) => notified.push(table))
+    await store.updateMany('program_days', [
+      { id: a.id, position: 1 },
+      { id: b.id, position: 0 },
+      { id: gone.id, position: 5 },
+      { id: '00000000-0000-4000-8000-0000000000ff', position: 6 },
+    ])
+    expect(await store.get('program_days', a.id)).toMatchObject({ position: 1, name: 'A', _dirty: PENDING })
+    expect(await store.get('program_days', b.id)).toMatchObject({ position: 0, name: 'B' })
+    expect(await db.program_days.get(gone.id)).toMatchObject({ position: 2 })
+    expect(await db.program_days.count()).toBe(3)
+    expect(notified).toEqual(['program_days'])
+    await store.updateMany('program_days', [])
+    expect(notified).toHaveLength(1)
+  })
 })
 
 describe('vlerat vetëm të telefonit', () => {

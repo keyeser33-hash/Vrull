@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -6,7 +6,7 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import type { MealSlot, NutritionDay } from '@/data/nutrition'
+import { type NutritionDay, type SupplementSlot, supplementSlots } from '@/data/nutrition'
 import { setSupplementEnabled, setSupplementTaken, supplementList } from '@/data/supplements'
 import { mealName, supplementDose, supplementEvidence, supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -19,24 +19,26 @@ import { SupplementChip } from './supplement-chip'
 // me suplemente (e marra me ✓, e hapura me kornizë prushi, të tjerat me numrin), grupi i hapur me çipat ("E mora" me
 // "Zhbëj" 6 s), "Të N" për të mbeturat e grupit, dhe "N nga M" që hap fletën e plotë të ditës.
 
-const remaining = (meal: MealSlot) => meal.supplements.filter((item) => !item.taken)
+const remaining = (slot: SupplementSlot) => slot.supplements.filter((item) => !item.taken)
 const take = (date: string, meal: MealKey, id: string, taken: boolean) => setSupplementTaken(store, { date, supplementId: id, meal }, taken)
+/** Emri i orës: një orë jashtë planit (V198) mban emrin e plotë ("Mëngjesi 2"). */
+const slotName = (t: Parameters<typeof mealName>[0], slot: SupplementSlot, day: NutritionDay) => mealName(t, slot.meal, slot.offPlan ? undefined : day.meals)
 
 export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDay; onOpenList: () => void; onToast: ShowToast }) {
   const { t } = useI18n()
-  const slots = day.meals.filter((meal) => meal.supplements.length > 0)
+  const slots = supplementSlots(day)
   const [picked, setPicked] = useState<MealKey | 'closed' | null>(null)
   if (slots.length === 0) return null
   const total = slots.reduce((count, meal) => count + meal.supplements.length, 0)
   const taken = slots.reduce((count, meal) => count + meal.supplements.length - remaining(meal).length, 0)
-  const fallback = day.next && remaining(day.next).length > 0 ? day.next : slots.find((meal) => remaining(meal).length > 0)
+  const fallback = slots.find((slot) => slot.meal === day.next?.meal && remaining(slot).length > 0) ?? slots.find((slot) => remaining(slot).length > 0)
   // V145 (19): me një orë të vetme nuk ka kuti; ora është te rreshti i vaktit të hapur.
   const single = slots.length === 1
   // Si me disa orë: kur gjithçka është marrë mbetet vetëm "U morën të gjitha" (lista e plotë hapet nga "x nga y").
   const openMeal = single ? (remaining(slots[0]).length > 0 ? slots[0] : undefined) : picked === 'closed' ? undefined : (slots.find((meal) => meal.meal === picked) ?? fallback)
   const done = taken === total
 
-  const takeGroup = (meal: MealSlot) => {
+  const takeGroup = (meal: SupplementSlot) => {
     const items = remaining(meal)
     void (async () => {
       for (const item of items) await take(day.date, meal.meal, item.id, true)
@@ -96,11 +98,11 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
       {openMeal ? (
         <>
           <div className="flex min-h-touch items-center justify-between gap-2">
-            <span className="text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: mealName(t, openMeal.meal, day.meals), time: openMeal.time })}</span>
+            <span className="text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: slotName(t, openMeal, day), time: openMeal.time })}</span>
             {remaining(openMeal).length > 1 ? (
               <Button
                 variant="secondary"
-                aria-label={t('food.takeGroupLabel', { count: remaining(openMeal).length, name: supplementName(t, remaining(openMeal)[0].name), meal: mealName(t, openMeal.meal, day.meals) })}
+                aria-label={t('food.takeGroupLabel', { count: remaining(openMeal).length, name: supplementName(t, remaining(openMeal)[0].name), meal: slotName(t, openMeal, day) })}
                 className="px-3.5"
                 onClick={() => takeGroup(openMeal)}
               >
@@ -132,11 +134,16 @@ export function SupplementStrip({ day, onOpenList, onToast }: { day: NutritionDa
 }
 
 /** Fleta e plotë e ditës (bordi "Ushqimi · Suplementet"): grupet sipas orës me kutinë, dozën dhe evidencën; "Ndrysho listën" i aktivizon ose çaktivizon. */
-export function SupplementsSheet({ day, onClose }: { day: NutritionDay; onClose: () => void }) {
+export function SupplementsSheet({ day, at, onClose }: { day: NutritionDay; /** Ora ku hapet fleta (njoftimi i saj). */ at?: MealKey; onClose: () => void }) {
   const { t, fmt } = useI18n()
+  const opened = useRef<HTMLElement>(null)
+  // Me kllapa: Chrome i ri kthen një Promise nga `scrollIntoView`, dhe React do ta thërriste si pastrim kur mbyllet fleta.
+  useEffect(() => {
+    opened.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   const [editing, setEditing] = useState(false)
   const list = useLocalQuery(() => supplementList(store), [])
-  const slots = day.meals.filter((meal) => meal.supplements.length > 0)
+  const slots = supplementSlots(day)
   const total = slots.reduce((count, meal) => count + meal.supplements.length, 0)
   const taken = slots.reduce((count, meal) => count + meal.supplements.filter((item) => item.taken).length, 0)
   // Si te bordi: lidhje e vogël me prush djathtas, jo një titull i madh që duket si grup.
@@ -198,14 +205,14 @@ export function SupplementsSheet({ day, onClose }: { day: NutritionDay; onClose:
           {slots.map((meal) => {
             const left = remaining(meal)
             return (
-              <section key={meal.meal} aria-label={t('foodday.supp.group', { meal: mealName(t, meal.meal, day.meals), time: meal.time })} className="flex flex-col">
+              <section key={meal.meal} ref={meal.meal === at ? opened : undefined} aria-label={t('foodday.supp.group', { meal: slotName(t, meal, day), time: meal.time })} className="flex flex-col">
                 <div className="flex min-h-touch items-center justify-between gap-2">
-                  <h3 className="m-0 text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: mealName(t, meal.meal, day.meals), time: meal.time })}</h3>
+                  <h3 className="m-0 text-sm leading-5 font-semibold tabular-nums">{t('foodday.supp.group', { meal: slotName(t, meal, day), time: meal.time })}</h3>
                   {left.length > 1 ? (
                     <Button
                       variant="secondary"
                       className="px-3.5"
-                      aria-label={t('food.takeGroupLabel', { count: left.length, name: supplementName(t, left[0].name), meal: mealName(t, meal.meal, day.meals) })}
+                      aria-label={t('food.takeGroupLabel', { count: left.length, name: supplementName(t, left[0].name), meal: slotName(t, meal, day) })}
                       onClick={() => {
                         void (async () => {
                           for (const item of left) await take(day.date, meal.meal, item.id, true)

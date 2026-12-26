@@ -1,3 +1,4 @@
+import { useGatedQuery } from '@/components/layout/page-gate'
 import { useId, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LinkRow } from '@/components/layout/list-group'
@@ -164,7 +165,7 @@ function ShareReport({ report }: { report: MonthReport }) {
 /** Rreshti "Muaji" te Progresi ("Nëntori: 14 stërvitje"): hap muajin e kaluar nga data 1 deri 7, pastaj të tanishmin. */
 export function MonthReportRow() {
   const i18n = useI18n()
-  const row = useLocalQuery(async () => {
+  const row = useGatedQuery(async () => {
     const month = defaultReportMonth(await currentFoodDate(store, store.now()))
     return { month, sessions: await monthWorkouts(store, month) }
   }, [])

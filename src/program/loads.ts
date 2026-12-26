@@ -73,6 +73,24 @@ export function roundDown(weightKg: number, step: number): number {
 /** 1RM / (1 + (përsëritjet + RIR) / 30): pesha e saktë për një numër përsëritjesh, para rrumbullakimit. */
 const exactWeight = (oneRmKg: number, reps: number, rir = 0) => oneRmKg / (1 + (reps + rir) / 30)
 
+/** Sa përsëritje pritet të dalin me këtë peshë, me aq RIR sa kërkohet: e kundërta e `exactWeight`. */
+const expectedReps = (oneRmKg: number, weightKg: number, rir: number) => (oneRmKg / weightKg - 1) * 30 - rir
+
+/** Kaq përsëritje mbi kufirin e sipërm e bëjnë peshën e rrumbullakosur shumë të lehtë (V196). */
+const TOO_LIGHT_REPS = 2
+
+/**
+ * Pesha e saktë te hapi i pajisjes (V196): poshtë, si te §7; por kur ajo del aq e lehtë sa priten dy përsëritje
+ * ose më shumë mbi intervalin, vlen hapi tjetër lart, nëse edhe me të pritet të paktën mesi i intervalit. Pa këtë,
+ * një kabllo me hap 5 kg mban të njëjtën peshë te 9–11 dhe te 6–8.
+ */
+function roundToRange(oneRmKg: number, range: { min: number; top: number; rir: number }, stepKg: number): number {
+  const below = roundDown(exactWeight(oneRmKg, range.top, range.rir), stepKg)
+  if (below > 0 && expectedReps(oneRmKg, below, range.rir) < range.top + TOO_LIGHT_REPS - 1e-9) return below
+  const above = Math.round((below + stepKg) * 100) / 100
+  return Math.round(expectedReps(oneRmKg, above, range.rir)) >= (range.min + range.top) / 2 ? above : below
+}
+
 /** Pesha për një interval përsëritjesh: 1RM / (1 + kufiri i sipërm / 30), poshtë sipas hapit. */
 export function suggestedWeight(oneRmKg: number, maxReps: number, step: number): number {
   return roundDown(exactWeight(oneRmKg, maxReps), step)
@@ -111,16 +129,53 @@ function asReference(kind: Reference['kind'], set: HistorySet): Reference {
   return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps }
 }
 
+type BlockRef = { id: string; position: number }
+
+/** A janë setet të bllokut: sipas id-së, ose sipas pozicionit te setet pa të. */
+export const inBlock = (set: HistorySet, block: BlockRef) => (set.blockId === undefined ? set.blockPosition === block.position : set.blockId === block.id)
+
+/** Setet e javës së krahasimit vlejnë deri në kaq ditë (V168a). */
+const COMPARE_DAYS = 84
+export const compareSince = (now: Date) => new Date(now.getTime() - COMPARE_DAYS * DAY_MS).toISOString()
+
+/** Ku kërkohet java e krahasimit te xhiroja e kaluar e programit (V196). */
+export interface LastRun {
+  /** Blloqet që planifikojnë ushtrimin me të njëjtin interval në këtë javë, i fundit i pari. */
+  blocks: readonly BlockRef[]
+  /** Të gjitha blloqet e programit. */
+  program: readonly BlockRef[]
+  since: string
+}
+
 /**
- * Referenca e §7: e njëjta javë te blloku i mëparshëm (seanca më e fundit), i njëjti set. Pa të:
- * seti i njëjtë herën e fundit që u bë ushtrimi, jashtë seancës së tanishme.
+ * Setet e punës së një ushtrimi te e njëjta javë e xhiros së kaluar (V196): seanca e fundit e bllokut të parë te
+ * `blocks` që ka të tilla. Bosh kur ushtrimi është bërë më pas te një program tjetër: atëherë forca lexohet prej tij.
+ */
+export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run: number; week: number }, lastRun: LastRun): HistorySet[] {
+  const mine = history.filter((set) => set.exerciseId === at.exerciseId && !set.isWarmup).sort(latestFirst)
+  const elsewhere = mine.find((set) => !lastRun.program.some((block) => inBlock(set, block)))
+  for (const block of lastRun.blocks) {
+    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && set.reps !== null && set.loggedAt >= lastRun.since)
+    if (last) return elsewhere && elsewhere.loggedAt > last.loggedAt ? [] : mine.filter((set) => set.sessionId === last.sessionId && set.reps !== null)
+  }
+  return []
+}
+
+/**
+ * Referenca e §7: e njëjta javë te blloku i mëparshëm (seanca më e fundit), i njëjti set. Me `run`, blloku i
+ * mëparshëm është i së njëjtës xhiro dhe i këtij programi; faza e parë e një xhiroje të re merr javën e krahasimit të
+ * xhiros së kaluar (`lastRunSets`, V196). Pa to: seti i njëjtë herën e fundit që u bë ushtrimi, jashtë seancës së tanishme.
  */
 export function reference(
   history: HistorySet[],
-  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string },
+  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; lastRun?: LastRun },
 ): Reference | null {
   const mine = history.filter((set) => set.exerciseId === at.exerciseId && set.sessionId !== at.sessionId).sort(latestFirst)
-  const previous = mine.find((set) => set.blockPosition === at.blockPosition - 1 && set.week === at.week)
+  const { run, lastRun } = at
+  const before = lastRun?.program.find((block) => block.position === at.blockPosition - 1)
+  const previous =
+    mine.find((set) => set.blockPosition === at.blockPosition - 1 && set.week === at.week && (run === undefined || set.run === run) && (!before || inBlock(set, before))) ??
+    (run === undefined || !lastRun ? undefined : lastRunSets(mine, { exerciseId: at.exerciseId, run, week: at.week }, lastRun)[0])
   if (previous) {
     const match = setOf(mine.filter((set) => set.sessionId === previous.sessionId), at.setNumber)
     if (match) return asReference('previous_block', match)
@@ -228,6 +283,8 @@ export function percentWeight(oneRmKg: number, percent: number, step: number): n
 /** Nga vjen pesha e propozuar: llogaria që i tregohet përdoruesit pranë peshës. */
 export type WeightBasis =
   | { kind: 'one_rm'; oneRmKg: number; reps: number; /** RIR i synuar (0 kur targeti s'ka). */ rir: number; exactKg: number; stepKg: number }
+  /** Pesha e seancës së fundit mbajti intervalin (V196): 1RM-ja do ta ulte, ndaj pesha mbetet. */
+  | { kind: 'held'; weightKg: number; min: number }
   /** Ushtrim me histori, por pa e1RM (setet mbi 15 përsëritje): pesha e fundit e përdorur. */
   | { kind: 'last_weight'; weightKg: number }
   /** Ushtrim pa histori: "Zgjidh peshën ku mbyll X–Y përsëritje". */
@@ -282,11 +339,11 @@ export interface WeightInput {
    */
   progression?: { rule: ProgressionRule; topReps: number | null; history?: HistorySet[] } | null
   /** Setet e javës së krahasimit (V168) dhe `blockIncreaseKg` e slotit; vetëm për slotet me shtesë nga blloku në bllok. */
-  phase?: { sets: HistorySet[]; increaseKg: { min: number; max: number } } | null
+  phase?: { sets: HistorySet[]; increaseKg: { min: number; max: number }; /** Setet vijnë nga xhiroja e kaluar (V196). */ lastRun?: boolean } | null
 }
 
 /** Setet e punës me peshë të seancës më të fundit të ushtrimit, i fundit i pari. */
-function lastSessionSets(history: HistorySet[], exerciseId: string): HistorySet[] {
+export function lastSessionSets(history: HistorySet[], exerciseId: string): HistorySet[] {
   const working = history.filter((set) => set.exerciseId === exerciseId && !set.isWarmup && (set.weightKg ?? 0) > 0).sort(latestFirst)
   return working.filter((set) => set.sessionId === working[0]?.sessionId)
 }
@@ -294,6 +351,30 @@ function lastSessionSets(history: HistorySet[], exerciseId: string): HistorySet[
 /** Pesha e setit të punës më të fundit të ushtrimit; null kur s'ka asnjë set me peshë. */
 export function lastWeight(history: HistorySet[], exerciseId: string): number | null {
   return lastSessionSets(history, exerciseId)[0]?.weightKg ?? null
+}
+
+/**
+ * Pesha e punës e disa seteve: ajo e setit në mes (⌈n/2⌉) kur renditen nga më i rëndi (V168b), që një set i
+ * vetëm më i rëndë ose një ulje në fund të mos vendosë; me setet që e mbajtën atë peshë ose më shumë.
+ */
+function workingWeight(sets: HistorySet[]): { weightKg: number; atWeight: HistorySet[] } | null {
+  const working = sets.filter((set) => !set.isWarmup && (set.weightKg ?? 0) > 0 && set.reps !== null).sort((a, b) => b.weightKg! - a.weightKg!)
+  if (working.length === 0) return null
+  const weightKg = working[Math.ceil(working.length / 2) - 1].weightKg!
+  return { weightKg, atWeight: working.filter((set) => set.weightKg! >= weightKg) }
+}
+
+const mean = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length
+
+/**
+ * Pesha që seanca e fundit e provoi për këtë interval (V196): mesatarisht të paktën kufiri i poshtëm, me RIR-in e
+ * synuar kur targeti e ka (i paregjistruar vlen 0). Null kur s'ka të tillë, ose kur 1RM-ja me dorë erdhi pas saj.
+ */
+function provenWeight(input: WeightInput, min: number, rir: number): number | null {
+  const last = workingWeight(lastSessionSets(input.history, input.exerciseId))
+  if (!last || (input.override && last.atWeight.every((set) => set.loggedAt <= input.override!.setAt))) return null
+  const held = mean(last.atWeight.map((set) => set.reps!)) >= min && mean(last.atWeight.map((set) => set.rir ?? 0)) >= rir
+  return held ? last.weightKg : null
 }
 
 /**
@@ -371,18 +452,18 @@ const STRENGTH_KEPT = 0.9
  * me peshë dhe përsëritje, ose kur setet e 28 ditëve të fundit e japin 1RM-në mbi 10% më të ulët (dëmtim): atëherë vlen §7.
  */
 export function phaseWeight(input: PhaseInput): WeightProposal | null {
-  const working = input.sets.filter((set) => !set.isWarmup && (set.weightKg ?? 0) > 0 && set.reps !== null).sort((a, b) => b.weightKg! - a.weightKg!)
-  if (working.length === 0) return null
+  const working = input.sets.filter((set) => !set.isWarmup && (set.weightKg ?? 0) > 0 && set.reps !== null)
+  const work = workingWeight(working)
+  if (!work) return null
   const { min, max, stepKg, increaseKg, oneRmKg, recentOneRmKg } = input
   const { blockName, blockWeeks, week } = working[0]
   const thenKg = Math.max(0, ...working.map((set) => setE1rm(set) ?? 0))
   if (recentOneRmKg && recentOneRmKg < thenKg * STRENGTH_KEPT) return null
-  const lastKg = working[Math.ceil(working.length / 2) - 1].weightKg!
+  const { weightKg: lastKg, atWeight } = work
   const least = progressionIncrement(increaseKg.min, stepKg)
   const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false }
   const plus = (kg: number) => Math.round((lastKg + kg) * 100) / 100
-  const atWeight = working.filter((set) => set.weightKg! >= lastKg)
-  if (atWeight.reduce((total, set) => total + set.reps!, 0) / atWeight.length < min) return { weightKg: lastKg, basis: { ...basis, held: true } }
+  if (mean(atWeight.map((set) => set.reps!)) < min) return { weightKg: lastKg, basis: { ...basis, held: true } }
   const top = max ?? min
   const topped = working.every((set) => set.reps! >= top)
   const estimate = oneRmKg ? roundDown(exactWeight(oneRmKg, top, input.rir ?? 0), stepKg) : 0
@@ -423,6 +504,9 @@ export function weightFor(input: WeightInput): WeightProposal {
   // Rregulli i progresit (V9) ka përparësi; pastaj faza e kaluar (V168); pa javë krahasimi, §7.
   if (input.phase && target.kind === 'reps') {
     const phased = phaseWeight({ ...input.phase, min: target.min, max: target.max, stepKg, oneRmKg, recentOneRmKg: recentOneRm(input), rir: target.rir?.min })
+    // Xhiroja e kaluar është javë më parë: një peshë më e rëndë që u mbajt pas saj (Java 0 e kësaj xhiroje) fiton (V196).
+    const provenKg = input.phase.lastRun ? provenWeight(input, target.min, target.rir?.min ?? 0) : null
+    if (phased && provenKg !== null && provenKg > phased.weightKg!) return { weightKg: provenKg, basis: { kind: 'held', weightKg: provenKg, min: target.min } }
     if (phased) return phased
   }
   if (target.kind === 'percent_1rm') {
@@ -440,6 +524,9 @@ export function weightFor(input: WeightInput): WeightProposal {
   const rir = target.rir?.min ?? 0
   const exactKg = exactWeight(oneRmKg, reps, rir)
   // Kurrë 0 kg (kabllo 5 kg te 9–11): hapi i pajisjes, ose pesha e fundit kur ishte edhe më e vogël.
-  const weightKg = roundDown(exactKg, stepKg) || Math.min(stepKg, lastWeight(input.history, input.exerciseId) ?? stepKg)
+  const weightKg = roundToRange(oneRmKg, { min: target.min, top: reps, rir }, stepKg) || Math.min(stepKg, lastWeight(input.history, input.exerciseId) ?? stepKg)
+  // Pas Javës 0 (12 me RIR 2 te 12–15) llogaria për 15 përsëritje e ulte peshën që sapo u bë brenda intervalit (V196).
+  const provenKg = provenWeight(input, target.min, rir)
+  if (provenKg !== null && provenKg > weightKg) return { weightKg: provenKg, basis: { kind: 'held', weightKg: provenKg, min: target.min } }
   return { weightKg, basis: { kind: 'one_rm', oneRmKg, reps, rir, exactKg, stepKg } }
 }

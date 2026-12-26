@@ -5,7 +5,7 @@ import type { HistorySet } from '@/program/loads'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
 import { upcomingDates, workoutMinutes } from '@/program/week-plan'
-import type { WeekRef, WeekWeightRow } from '@/progress/week-weights'
+import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -193,8 +193,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     // nuk tregohen; leximi i radhës sjell programin e ri të tërë.
     const block = blocks.find((candidate) => candidate.id === weights?.week.blockId)
     if (!weights || weights.programId !== programId || !block || weights.rows.length === 0) return null
-    const decided = weights.rows.filter((row) => row.decision)
-    const status = decided.length === 0 ? 'pending' : decided.some((row) => row.decision?.status === 'postponed') ? 'postponed' : 'accepted'
+    const status = weights.rows.some((row) => row.decision?.status === 'postponed') ? 'postponed' : weekAccepted(weights.rows) ? 'accepted' : 'pending'
     const sameWeek = weights.week.blockId === pointer.blockId && weights.week.week === pointer.week
     const reviewDates = Object.fromEntries(
       current.days.map((day, index) => [day.dayId, sameWeek ? (days[index].date ?? null) : (dates[ahead.length + index] ?? null)]),
@@ -258,7 +257,8 @@ export async function weekReview(store: LocalStore, now: Date): Promise<WeekRevi
   return {
     week: weights.week,
     block: review.block,
-    previous: before ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
+    // Java para kësaj vlen vetëm kur u bë në këtë xhiro: pas rinisjes nga Faza 1, "Java 0 u mbyll" nuk është e vërtetë (V196).
+    previous: before?.days.some((day) => day.status === 'done') ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
     closed: weights.week.blockId === view.pointer.blockId && weights.week.week === view.pointer.week,
     days: entry.days.map((day) => ({ dayId: day.dayId, dayNumber: day.dayNumber, name: day.name, date: review.dates[day.dayId] ?? null })),
     rows: weights.rows,
