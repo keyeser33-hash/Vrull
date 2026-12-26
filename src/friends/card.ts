@@ -81,6 +81,15 @@ const text = (value: unknown, max: number) => (typeof value === 'string' ? value
 const count = (value: unknown, max: number) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : 0)
 const amount = (value: unknown, max: number) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value * 10) / 10)) : 0)
 
+/** Emri i ditës, bllokut ose programit: hapësira në fund mbetet, se thotë "e shkroi përdoruesi" (`typedName`). */
+const programText = (value: unknown, max: number) => {
+  const clean = text(value, max)
+  return clean && String(value).endsWith(' ') ? `${clean} ` : clean
+}
+
+/** Shablloni për emrat e kartës: telefonat e vjetër s'e dërgojnë, dhe emrat e Shortcut to Size përkthehen si më parë. */
+export const cardTemplate = (template: string | null | undefined) => template ?? 'shortcut_to_size'
+
 /** Emri te miqtë: pa hapësira anash, të shumtën `NAME_MAX` shenja; bosh = pa emër. */
 export const cleanName = (value: unknown) => text(value, NAME_MAX)
 
@@ -96,7 +105,7 @@ export function parseCard(row: unknown): FriendCard | null {
       const entry = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>
       if (typeof entry.date !== 'string' || !DATE.test(entry.date)) return []
       const template = text(entry.template, 40)
-      return [{ date: entry.date, dayName: text(entry.dayName, 60), minutes: entry.minutes === null || entry.minutes === undefined ? null : count(entry.minutes, 600), sets: count(entry.sets, 200), ...(template ? { template } : {}) }]
+      return [{ date: entry.date, dayName: programText(entry.dayName, 60), minutes: entry.minutes === null || entry.minutes === undefined ? null : count(entry.minutes, 600), sets: count(entry.sets, 200), ...(template ? { template } : {}) }]
     })
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_SESSIONS)
@@ -117,9 +126,9 @@ export function parseCard(row: unknown): FriendCard | null {
   const rawProgramme = (typeof payload.programme === 'object' && payload.programme !== null ? payload.programme : {}) as Record<string, unknown>
   const programme: FriendProgramme | null = text(rawProgramme.name, 80)
     ? {
-        name: text(rawProgramme.name, 80),
+        name: programText(rawProgramme.name, 80),
         template: text(rawProgramme.template, 40) || null,
-        blockName: text(rawProgramme.blockName, 60),
+        blockName: programText(rawProgramme.blockName, 60),
         blockWeeks: count(rawProgramme.blockWeeks, 99),
         week: count(rawProgramme.week, 99),
         run: count(rawProgramme.run, 99),

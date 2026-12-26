@@ -352,6 +352,16 @@ describe('hapat e parë', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent('Ky program ka')
     expect(screen.getByRole('button', { name: 'Ndrysho ditët' })).toBeInTheDocument()
     expect(within(screen.getByRole('radiogroup', { name: 'Programi' })).getAllByRole('radio')[0].textContent).toBe(picked)
+
+    // Etiketa sipër thotë po ato ditë si rreshti poshtë: ato të zgjedhura te fleta, jo ato të hapit 2.
+    await user.click(screen.getByRole('button', { name: 'Ndrysho ditët' }))
+    const again = await screen.findByRole('dialog', { name: 'Ditët e stërvitjes' })
+    await user.click(within(again).getByRole('button', { name: 'E diel' }))
+    await user.click(within(again).getByRole('button', { name: 'E enjte' }))
+    await user.click(within(again).getByRole('button', { name: 'Gati' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('status')).toHaveTextContent('Ditët e stërvitjes bëhen 5')
+    expect(screen.getByText('5 ditë', { exact: true })).toBeInTheDocument()
   })
 
   it('niveli te çdo kartë; në shtëpi mbi fillestar: fjalia e ndershme dhe "ndërto vetë", pa programe palestre (V224c); edhe në anglisht', async () => {
