@@ -918,7 +918,8 @@ describe('seanca e re: pushimi me tabelën dhe ushtrimin e ri (V58)', () => {
     await waitFor(async () => expect((await data.store.where('learn_events', 'kind', 'fact')).map((row) => [row.place, row.fact_id])).toEqual([['rest', 'bench-press-1']]))
     await user.click(within(card).getByRole('button', { name: 'Mbyll për sot' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'A e dije?' })).not.toBeInTheDocument())
-    expect((await data.store.where('learn_events', 'kind', 'fact'))[0]).toMatchObject({ dismissed: true })
+    // Karta ikën menjëherë, shkrimi mbaron pak më vonë.
+    await waitFor(async () => expect((await data.store.where('learn_events', 'kind', 'fact'))[0]).toMatchObject({ dismissed: true }))
   })
 
   it('para një ushtrimi tjetër: lëvizja, tempo dhe 3 sinjalet e tij; pesha e nisjes me burimin e vet', async () => {

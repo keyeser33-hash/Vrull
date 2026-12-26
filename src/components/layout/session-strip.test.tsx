@@ -27,6 +27,7 @@ async function openSession(id: string, patch: Record<string, unknown> = {}) {
   await store.put('programs', { id: 'p1', name: 'P' })
   await store.put('user_settings', { id: 'settings', active_program_id: 'p1' })
   await store.put('program_state', { id: 'state', program_id: 'p1', ...at })
+  await store.put('program_blocks', { id: 'b1', program_id: 'p1', name: 'Faza 1', weeks: 4, position: 1 })
   await store.put('program_days', { id: `day-${id}`, program_id: 'p1', name: 'Gjoks, triceps, pulpa', position: 1 })
   await store.put('workout_sessions', { id, status: 'in_progress', started_at: '2026-12-17T10:00:00.000Z', program_id: 'p1', ...at, ...patch })
 }
@@ -37,7 +38,7 @@ describe('rripi i seancës së hapur', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     window.localStorage.clear()
-    for (const table of ['workout_sessions', 'program_days', 'programs', 'program_state', 'user_settings'] as const) await data.db[table].clear()
+    for (const table of ['workout_sessions', 'program_blocks', 'program_days', 'programs', 'program_state', 'user_settings'] as const) await data.db[table].clear()
   })
   afterEach(() => {
     vi.useRealTimers()
