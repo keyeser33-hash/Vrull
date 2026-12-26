@@ -640,3 +640,21 @@ describe('referenca te një xhiro e dytë (V196)', () => {
     expect(reference([...first, { ...other, loggedAt: daysAgo(200) }], at)).toMatchObject({ kind: 'previous_block', blockName: 'Faza 3' })
   })
 })
+
+describe('"Herën e kaluar": i njëjti ushtrim në dy vende të ditës', () => {
+  const at = { exerciseId: 'bench', blockPosition: 1, week: 2, sessionId: 'now' }
+  const place = (slotId: string, weightKg: number, reps: number, from: number, sessionId = 'last') =>
+    [1, 2, 3].map((setNumber) => set({ sessionId, slotId, setNumber, weightKg, reps, loggedAt: daysAgo(7 - (from + setNumber) / 1000) }))
+  const history = [...place('heavy', 100, 5, 0), ...place('light', 70, 10, 10)]
+  const loads = (slotId: string | undefined, numbers = [1, 2, 3]) => numbers.map((setNumber) => reference(history, { ...at, setNumber, slotId })?.weightKg)
+
+  it('secili vend merr setet e veta, edhe seti i shtuar', () => {
+    expect(loads('heavy')).toEqual([100, 100, 100])
+    expect(loads('light', [1, 2, 3, 4])).toEqual([70, 70, 70, 70])
+  })
+
+  it('vendi pa histori (program tjetër, "Vetëm sot") merr setet e një vendi të vetëm, të parit', () => {
+    expect(loads('other')).toEqual([100, 100, 100])
+    expect(loads(undefined)).toEqual([100, 100, 100])
+  })
+})

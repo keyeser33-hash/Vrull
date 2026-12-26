@@ -689,7 +689,7 @@ function ActiveSession({
 
   const previous = segment
     ? null
-    : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[slot.exerciseId], setNumber, sessionId: session.id })
+    : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[slot.exerciseId], setNumber, sessionId: session.id, slotId: slot.slotId })
   // Setet e ruajtura të seancës me mënyrën e ushtrimit: ngrohja (V156) del vetëm para setit të parë të rëndë.
   const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps' }))
   const rows = rowsFor(slot, active ? setNumber : null)

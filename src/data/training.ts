@@ -299,18 +299,38 @@ export async function programModel(store: LocalStore, programId: string) {
   return { row: program, state: state as LocalRow | undefined, engine, exercises }
 }
 
+/**
+ * Treguesi mbi blloqet dhe ditët që ekzistojnë tani: i vetmi vend ku lexohet `block_id`/`week`/`day_id` për planin. Një
+ * telefon tjetër (ose një fshirje e ndërprerë) mund ta lërë te një bllok a ditë e fshirë, ose te një javë jashtë bllokut:
+ * atëherë blloku i parë me javën 1 (ose java e fundit), dhe dita e parë ende pa seancë të mbyllur atë javë. Lexim pa
+ * shkrim; `startWorkout` dhe mbyllja e shkruajnë të saktë. Null kur programi s'ka asnjë bllok ose ditë.
+ */
+export async function livePointer(
+  store: LocalStore,
+  state: LocalRow,
+  blocks: readonly { id: string; position: number; weeks: number }[],
+  days: readonly { id: string; position: number }[],
+): Promise<Pointer | null> {
+  if (blocks.length === 0 || days.length === 0) return null
+  const run = Number(state.run ?? 1)
+  const completed = Boolean(state.completed_at)
+  const own = blocks.find((block) => block.id === state.block_id)
+  const block = own ?? [...blocks].sort((a, b) => a.position - b.position)[0]
+  const week = own ? Math.min(Number(state.week), own.weeks) : 1
+  const at = { run, blockId: block.id, week, completed }
+  if (own && week === Number(state.week) && days.some((day) => day.id === state.day_id)) return { ...at, dayId: String(state.day_id) }
+  const closed = closedWorkouts(await store.where('workout_sessions', 'program_id', state.program_id), run)
+  const ordered = [...days].sort((a, b) => a.position - b.position)
+  const day = ordered.find((candidate) => !closed({ ...at, dayId: candidate.id })) ?? ordered[0]
+  return { ...at, dayId: day.id }
+}
+
 async function loadProgram(store: LocalStore, programId: string) {
   const model = await programModel(store, programId)
   const state = model?.state
-  if (!model || !state?.block_id || !state.day_id || model.engine.blocks.length === 0 || model.engine.days.length === 0) return null
-  const pointer: Pointer = {
-    run: Number(state.run ?? 1),
-    blockId: String(state.block_id),
-    week: Number(state.week),
-    dayId: String(state.day_id),
-    completed: Boolean(state.completed_at),
-  }
-  return { ...model, state, pointer }
+  if (!model || !state) return null
+  const pointer = await livePointer(store, state, model.engine.blocks, model.engine.days)
+  return pointer && { ...model, state, pointer }
 }
 
 /** Programi aktiv si model i motorit, me treguesin; null pa program aktiv. */
@@ -327,16 +347,20 @@ export async function activeProgram(store: LocalStore) {
 async function activePointer(store: LocalStore) {
   const programId = (await settings(store))?.active_program_id as string | undefined
   if (!programId) return null
-  const [row, [state]] = await Promise.all([store.get('programs', programId), store.where('program_state', 'program_id', programId)])
-  if (!row || !state?.block_id || !state.day_id) return null
-  const pointer: Pointer = {
-    run: Number(state.run ?? 1),
-    blockId: String(state.block_id),
-    week: Number(state.week),
-    dayId: String(state.day_id),
-    completed: Boolean(state.completed_at),
-  }
-  return { row, state, pointer }
+  const [row, [state], blocks, days] = await Promise.all([
+    store.get('programs', programId),
+    store.where('program_state', 'program_id', programId),
+    store.where('program_blocks', 'program_id', programId),
+    store.where('program_days', 'program_id', programId),
+  ])
+  if (!row || !state) return null
+  const pointer = await livePointer(
+    store,
+    state,
+    blocks.map((block) => ({ id: block.id, position: Number(block.position), weeks: Number(block.weeks) })),
+    days.map((day) => ({ id: day.id, position: Number(day.position) })),
+  )
+  return pointer && { row, state, pointer }
 }
 
 /** Pas sa orësh pa set një seancë e hapur konsiderohet e harruar (V97a). */
@@ -378,8 +402,9 @@ function endOf(session: LocalRow, lastSet: string) {
  */
 async function closeAsDone(store: LocalStore, session: LocalRow, lastSet: string) {
   const endedAt = endOf(session, lastSet)
-  await store.put('workout_sessions', { id: session.id, status: 'completed', ended_at: endedAt })
+  // Lexohet para mbylljes, që një tregues i riparuar të mos e kalojë vetë këtë seancë.
   const loaded = await loadProgram(store, String(session.program_id))
+  await store.put('workout_sessions', { id: session.id, status: 'completed', ended_at: endedAt })
   if (loaded && !loaded.pointer.completed && isAt(session, loaded.pointer)) await moveForward(store, loaded, new Date(endedAt))
   // Si te `finishWorkout`: përmbledhja e zemrës (V131) dhe Health Connect (V126) nuk duhet të humbin kur seanca mbyllet vetë.
   trainingSaved({
@@ -599,7 +624,7 @@ export async function startWorkout(store: LocalStore): Promise<string> {
     status: 'in_progress',
     started_at: startedAt.toISOString(),
   })
-  if (!state.started_at) await store.put('program_state', { id: state.id, started_at: startedAt.toISOString() })
+  await markStarted(store, state, pointer, startedAt)
   return session.id
 }
 
@@ -635,8 +660,19 @@ export async function sessionForNext(store: LocalStore, date: string): Promise<s
     status: 'in_progress',
     started_at: startedAt.toISOString(),
   })
-  if (!state.started_at) await store.put('program_state', { id: state.id, started_at: startedAt.toISOString() })
+  await markStarted(store, state, pointer, startedAt)
   return session.id
+}
+
+/** Me stërvitjen e re: data e nisjes së programit dhe, kur treguesi i ruajtur s'vlen më, vendi i saktë. */
+async function markStarted(store: LocalStore, state: LocalRow, pointer: Pointer, startedAt: Date) {
+  const stale = state.block_id !== pointer.blockId || Number(state.week) !== pointer.week || state.day_id !== pointer.dayId
+  if (state.started_at && !stale) return
+  await store.put('program_state', {
+    id: state.id,
+    ...(state.started_at ? {} : { started_at: startedAt.toISOString() }),
+    ...(stale ? { block_id: pointer.blockId, week: pointer.week, day_id: pointer.dayId } : {}),
+  })
 }
 
 export interface SetInput {
@@ -1225,6 +1261,7 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
     sets.push({
       id: set.id,
       exerciseId: String(set.exercise_id),
+      slotId: (set.slot_id as string | null | undefined) ?? null,
       sessionId: session.id,
       run: Number(session.run ?? 1),
       blockId: session.block_id ? String(session.block_id) : undefined,
