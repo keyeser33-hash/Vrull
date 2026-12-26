@@ -305,12 +305,14 @@ Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa
 
 | Tiketi | Pjesa | Vendimi | Gjetjet | Gjendja |
 |---|---|---|---|---|
-| W25-A | Forca: ushtrimet kryesore, ushtrimi nga Progresi, raporti mujor | V218 b–e, V219, V221 f | d5, d10, d12, d13, d14 | Në ndërtim |
-| W25-B | Java, qëllimet, pesha dhe numrat e njëjtë | V218 a, V220, V221 a–e, V223 | d6, d7, d9, d11, a7, a11, g14 | Në ndërtim |
-| W25-C | Fshirja nga historiku dhe zakonet | V222 | d3, d8 | Në ndërtim |
-| W25-D | Hapat e parë dhe programet në dy gjuhë | V224 | a2, a3, a6, a10, a12 | Në ndërtim |
-| W25-E | Cilësimet, Miqtë, njoftimet dhe fleta | V225 c, i–l | f4, f5, f7, f9, f14, g8 | Në ndërtim |
-| W25-F | E njëjta pamje: zgjedhja, shkronjat e mëdha, shigjetat | V225 a, b, d–h | g5, g6, g9, g11, g12, g13, g14 | Në ndërtim |
+| W25-A | Forca: ushtrimet kryesore, ushtrimi nga Progresi, raporti mujor | V218 b–e, V219, V221 f | d5, d10, d12, d13, d14 | Ndërtuar, rishikuar |
+| W25-B | Java, qëllimet, pesha dhe numrat e njëjtë | V218 a, V220, V221 a–e, V223 | d6, d7, d9, d11, a7, a11, g14 | Ndërtuar, rishikuar |
+| W25-C | Fshirja nga historiku dhe zakonet | V222 | d3, d8 | Ndërtuar, rishikuar |
+| W25-D | Hapat e parë dhe programet në dy gjuhë | V224 | a2, a3, a6, a10, a12 | Ndërtuar, rishikuar |
+| W25-E | Cilësimet, Miqtë, njoftimet dhe fleta | V225 c, i–l | f4, f5, f7, f9, f14, g8 | Ndërtuar, rishikuar |
+| W25-F | E njëjta pamje: zgjedhja, shkronjat e mëdha, shigjetat | V225 a, b, d–h | g5, g6, g9, g11, g12, g13, g14 | Ndërtuar, rishikuar |
+
+Rishikimi: tre provues në app-in e ndërtuar dhe tre lexues të kodit gjetën 44 gjëra të konfirmuara, dy të rënda (numri i madh i Forcës lëvizte ±9% nga shkalla e përsëritjeve; një fshirje e ndalur në mes humbte sete). U ndreqën të gjitha në pesë pjesë (R1–R5), pastaj një kontroll i dytë.
 
 ## Vala 24 · Stërvitja pa surpriza (V210–V217)
 

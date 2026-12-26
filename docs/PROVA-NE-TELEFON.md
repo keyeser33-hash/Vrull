@@ -144,3 +144,12 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Një ushtrim që nuk e ke bërë kurrë: pesha e propozuar duket e lehtë, por jo qesharake. Shkruaj sa ishte e vërteta: kjo e rregullon tabelën.
 - [ ] Prek dy herë shpejt "Ruaj setin" te seti i fundit: "Kontrollo setet" mbetet hapur.
 - [ ] Prek shpejt "+" te pesha disa herë: çdo prekje numërohet.
+
+## 17. Progresi që përgjigjet (0.64.0, 4 min)
+
+- [ ] Hap Progresin: numri i madh i Forcës duket pa rrëshqitur, dhe rreshtat poshtë tij thonë të njëjtën gjë.
+- [ ] Prek një ushtrim te fundi i faqes, pastaj butonin mbrapa të telefonit: faqja kthehet te rreshti ku ishe.
+- [ ] Te Historiku hap një stërvitje, "Fshi setin", pastaj "Zhbëj": seti kthehet, dhe njoftimi nuk mbulon asnjë buton.
+- [ ] Vendos shkronjat e telefonit te madhësia më e madhe dhe shiko Sot, Objektivat dhe "Sipas matjeve": asnjë numër nuk pritet.
+- [ ] Ndalo njoftimet e Vrullit te cilësimet e telefonit: Cilësimet › Rikujtuesit e thotë, dhe prekja hap cilësimet e app-it.
+- [ ] Pa internet, hap Miqtë: thuhet menjëherë, pa pritje.

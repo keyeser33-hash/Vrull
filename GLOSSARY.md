@@ -228,6 +228,14 @@ _Avoid_: max, PR
 **1RM aktuale**:
 e1RM-ja më e lartë e 28 ditëve të fundit për një ushtrim (ose e fundit e njohur, ose ajo e vendosur me dorë); prej saj dalin peshat e sugjeruara.
 
+**Ushtrimet kryesore**:
+Deri në gjashtë ushtrime të përbëra me peshë, nga një për çdo lëvizje (squat, tërheqje nga toka, shtytje e shtrirë, shtytje mbi kokë, tërheqje horizontale, tërheqje nga lart): ai që bëhet më shpesh. Prej tyre del **Forca në 28 ditë** dhe raporti mujor.
+_Avoid_: ushtrimet e mëdha, big lifts
+
+**Forca në 28 ditë**:
+Mesatarja e ndryshimit të e1RM-së te **Ushtrimet kryesore**, me përqindje. Krahason vetëm dy herë me të njëjtin interval përsëritjesh dhe të njëjtin RIR, rreth katër javë larg; pa një çift të tillë ushtrimi nuk hyn.
+_Avoid_: progresi, përmirësimi
+
 **Pesha e sugjeruar**:
 Pesha që del nga 1RM aktuale për kufirin e sipërm të intervalit, e rrumbullakosur poshtë sipas pajisjes.
 

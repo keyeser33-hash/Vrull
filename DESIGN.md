@@ -106,6 +106,7 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 | `Button` (`button-variants.ts`) | `primary` prush (një për ekran; i çaktivizuar gri `surface-2` me tekst `muted-foreground`, V100), `size="lg"` 52 px në kartë, `size="xl"` 58 px në fund të ekranit, `tired` në ditë të lodhura (rërë); `secondary` i mbushur (`ground="card" | "page"`); `outline` me kufi `border`; `ghost`; `ink` mbi kartën me prush; `danger` (V113) sfond `danger` me tekst `background` (i çaktivizuar gri si `primary`), vetëm për veprimin e pakthyeshëm të një flete ("Fshi llogarinë"), në vend të prushit; `size="icon"` 44 × 44 me `aria-label` |
 | `Stepper` | Pesha × përsëritjet e setit: numrat `display-hero`, i fundit që ndryshoi në `ember-text`, katër butona 52 px |
 | `RirPicker` | Pesë çipa 44 px me `aria-pressed`; i zgjedhuri në bojë, jo prush |
+| `Segmented` (`segmented.tsx`, V225a) | Një zgjedhje mes dy a tri gjërave ("Sot · Dje"): radio 44 px, e zgjedhura mbushje `foreground` me tekst `background`. Për më shumë ose tekste të gjata, çipa me të njëjtën gjendje. Griza e butonit `secondary` nuk do të thotë "e zgjedhur" (`npm run lint` e kap) |
 | `ListRow` | Rreshti 56 px brenda `<ul>`: emri, detaji, vlera djathtas; i gjithë rreshti preket, veprimi brenda ka zonën e vet |
 | `StatTile` | Numri i madh me etiketë; `aria-label` me fjalë të plota; `tone="data"`; `dense` e zvogëlon numrin kur ka më shumë se pesë shenja ("21 334"), që të mos dalë nga kutia |
 | `TrendChart` | Vija e një matjeje me kohën; `goal` shton vijën e synimit me fjalët e saj, vetëm kur është brenda `reach` të të dhënave: më larg, trendi do të shtypej në një vijë të drejtë |
@@ -135,7 +136,10 @@ Tekstet e komponentëve vijnë nga katalogu (`ui.*`); numrat i formatojnë vetë
 | `Group`, `Row`, `LinkRow`, `SwitchRow`, `ChoiceRow` | Grupet e rreshtave (Cilësimet): etiketa `label`, karta `rounded-lg`, rreshta 52 px me vlerën dhe shigjetën; çelësi i ndezur në bojë |
 | `Sheet` | Fleta: `surface`, cepat 20 px, doreza, titulli `display-s` me `description` poshtë, "Mbyll" 44 px; `footer` mban veprimin kryesor jashtë pjesës që lëviz; `hero` vë një shenjë të madhe mbi titull dhe e qendërzon kreun (bordi "Arritjet · detaji") |
 | `ProgressTabs` (`progress-tabs.tsx`) | Tab-et e Progresit: Trupi · Përmbledhja · Historiku · Arritjet, lidhje 44 px në një shirit `surface`; i zgjedhuri mbushje `foreground` me tekst `background` (V44) |
+| `UndoNotice` (V222d) | "Stërvitja u fshi · Zhbëj" për 6 sekonda te korniza, që mbetet edhe kur faqja mbyllet; del mbi rripin e butonit të faqes (`ref={pageFoot}`, `--page-foot`) |
 | `EmptyState` | Gjendja bosh (bordi "Gjendje · Bosh"): fjalia `display-l`, lista me numra (një rresht me `to` hap vendin e vet), veprimi kryesor poshtë |
+
+Rregullat e lundrimit (V225): shigjeta poshtë hap në vend, shigjeta djathtas hap një faqe. "Mbrapa" kthen te vendi ku ishte faqja (`use-page-scroll.ts`), një faqe e re nis nga kreu, dhe një fletë nuk e lëviz faqen. Fleta e mban Tab-in brenda dhe ia kthen fokusin vendit nga u hap; Escape mbyll vetëm fletën e sipërme. Me shkronjat e telefonit deri 130% numrat dhe butonat kryesorë thyhen ose kalojnë në rreshtin tjetër, nuk priten: madhësitë që duhet ta ndjekin tekstin maten nga teksti, jo me px ose `em`.
 
 ## Ikonat
 
