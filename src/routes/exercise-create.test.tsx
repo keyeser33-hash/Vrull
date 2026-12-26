@@ -59,6 +59,11 @@ describe('Krijo ushtrim', () => {
   })
   afterEach(() => act(() => language.set('sq')))
 
+  it('rripi i butonit i thotë njoftimit sa vend zë (V222d)', async () => {
+    await renderCreate()
+    expect(document.documentElement.style.getPropertyValue('--page-foot')).not.toBe('')
+  })
+
   it('emri: i zënë nga biblioteka ose i ri', async () => {
     const user = userEvent.setup()
     await renderCreate()

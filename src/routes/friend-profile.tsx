@@ -6,6 +6,7 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { surfaceClass } from '@/components/ui/surface'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { friendsRemote, useAuth } from '@/data/app-data'
 import { forgetFriend } from '@/data/friends'
 import { weekCount } from '@/friends/card'
@@ -28,7 +29,7 @@ export function FriendProfilePage() {
   const { friendId } = useParams()
   const { view, read, reload } = useFriends(userId)
   const online = useOnline()
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, confirm, dismiss] = useSheetParam('hiq')
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -63,6 +64,8 @@ export function FriendProfilePage() {
     try {
       await friendsRemote.removeFriend(card.userId)
       forgetFriend(card.userId)
+      // Hyrja e pyetjes hiqet e para, që "mbrapa" nga Miqtë të mos kthejë te profili i hequr.
+      await dismiss()
       navigate('/miqte', { replace: true })
     } catch {
       setFailed(true)
@@ -142,7 +145,7 @@ export function FriendProfilePage() {
       </section>
 
       {admin && !mine ? (
-        <Button variant="outline" size="lg" className="w-full text-danger" onClick={() => setConfirming(true)}>
+        <Button variant="outline" size="lg" className="w-full text-danger" onClick={() => confirm()}>
           {t('friends.remove.button')}
         </Button>
       ) : null}
@@ -150,7 +153,7 @@ export function FriendProfilePage() {
         <Sheet
           title={t('friends.remove.title', { name: card.name })}
           description={t('friends.remove.text', { name: card.name })}
-          onClose={() => setConfirming(false)}
+          onClose={() => void dismiss()}
           footer={
             <div className="flex flex-col gap-2">
               {failed ? (
@@ -161,7 +164,7 @@ export function FriendProfilePage() {
               <Button variant="outline" size="lg" className="w-full border-transparent bg-danger text-background" disabled={busy} onClick={() => void remove()}>
                 {t('friends.remove.confirm', { name: card.name })}
               </Button>
-              <Button variant="ghost" size="lg" className="w-full" onClick={() => setConfirming(false)}>
+              <Button variant="ghost" size="lg" className="w-full" onClick={() => void dismiss()}>
                 {t('friends.remove.cancel')}
               </Button>
             </div>

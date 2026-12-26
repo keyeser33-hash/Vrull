@@ -129,6 +129,30 @@ describe('Shto matjen', () => {
     undoNotice.clear()
   })
 
+  it('"mbrapa" gjatë fshirjes nuk e kalon Progresin', async () => {
+    const user = userEvent.setup()
+    const { saveMeasurement } = await import('@/data/progress')
+    const { undoNotice } = await import('@/lib/undo-notice')
+    await saveMeasurement(data.store, '2026-11-05', { weight_kg: 80 })
+    const { MeasurePage } = await import('./body-measure')
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <h1>Sot</h1> },
+        { path: '/progresi', element: <h1>Progresi</h1> },
+        { path: '/progresi/matja', element: <MeasurePage /> },
+      ],
+      { initialEntries: ['/', '/progresi', '/progresi/matja?data=2026-11-05'], initialIndex: 2 },
+    )
+    render(<RouterProvider router={router} />)
+    await user.click(await screen.findByRole('button', { name: 'Fshi matjen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Po, fshi matjen' }))
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(undoNotice.current()).toBeTruthy())
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    expect(router.state.location.pathname).toBe('/progresi')
+    undoNotice.clear()
+  })
+
   it('faqja e mbetur hapur gjatë natës: kur app-i kthehet, matja është e ditës së re (V193)', async () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get')
     const show = (state: DocumentVisibilityState) => {

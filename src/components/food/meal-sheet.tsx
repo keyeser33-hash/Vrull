@@ -4,6 +4,7 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon, type IconName } from '@/components/ui/icons'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { store, useLocalQuery } from '@/data/app-data'
 import { saveMealAsUsual } from '@/data/meal-move'
 import type { BasketItem } from '@/data/basket'
@@ -52,9 +53,9 @@ const sameList = (a: readonly MyPlanItem[], b: readonly MyPlanItem[]) => a.lengt
 export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: { day: NutritionDay; meal: MealSlot; onClose: () => void; onToast: ShowToast; toast: FoodToast | null; onClearToast: () => void }) {
   const i18n = useI18n()
   const { t, fmt, lang } = i18n
-  const [macros, setMacros] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [moving, setMoving] = useState(false)
+  // "Makrot", "Zhvendos" dhe "Ruaje me emër" zënë vendin e fletës dhe rrinë te adresa (`nen`): "mbrapa" kthen te fleta e vaktit.
+  const [sub, openSub, closeSub] = useSheetParam('nen')
   const photo = useMealPhoto(day.date, meal.meal, day.meals)
   const [naming, setNaming] = useState<OwnMealItem[] | null>(null)
   // Lista e ndryshuar për sot (V202); null derisa ndryshohet diçka, që fleta të ndjekë planin.
@@ -79,22 +80,23 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
   const own = useLocalQuery(() => ownMeals(store), [])
   // Dje ky vakt ishte bosh: "Si më parë" merr herën e fundit dhe emri i butonit thotë datën.
   const earlier = !!last && last.date !== shiftDate(day.date, -1)
-  if (moving) return <MoveMealSheet day={day} meal={meal} onClose={() => setMoving(false)} onMoved={onClose} onToast={onToast} />
-  if (naming)
+  // Pas një veprimi mbyllen bashkë: fleta e sipërme dhe ajo e vaktit.
+  if (sub === 'zhvendos') return <MoveMealSheet day={day} meal={meal} onClose={() => void closeSub()} onMoved={() => void closeSub(1)} onToast={onToast} />
+  if (sub === 'emri' && naming)
     return (
       <SaveMealSheet
         items={naming}
-        onClose={() => setNaming(null)}
+        onClose={() => void closeSub()}
         onSaved={(name, undo) => {
-          onClose()
+          void closeSub(1)
           onToast(t('ownmeal.saved', { name }), undo)
         }}
       />
     )
-  if (macros) return <QuickMacrosSheet date={day.date} meal={meal} plan={day.meals} onClose={() => setMacros(false)} onSaved={({ kcal, ids }) => {
+  if (sub === 'makrot') return <QuickMacrosSheet date={day.date} meal={meal} plan={day.meals} onClose={() => void closeSub()} onSaved={({ kcal, ids }) => {
     // Fleta mbetet hapur: e hapur nga Sot ose nga njoftimi, mbyllja do ta humbte njoftimin me "Zhbëj" (V201).
     returnedAt.current = performance.now()
-    setMacros(false)
+    void closeSub()
     onToast(t('foodday.added', { meal: mealName(t, meal.meal, day.meals), kcal }), async () => {
       for (const id of ids) await removeDiaryEntry(store, id)
     })
@@ -211,7 +213,7 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
   const grid: { key: string; icon: IconName; text: string; disabled?: boolean; onClick?: () => void; to?: string }[] = [
     ...(earlier ? [] : [{ key: 'last', icon: 'rrotullo' as const, text: t('foodday.sheet.yesterday'), disabled: busy || !last, onClick: logLast }]),
     { key: 'photo', icon: 'kamera', text: t('food.quick.photo'), disabled: photo.disabled, onClick: photo.open },
-    { key: 'macros', icon: 'laps', text: t('food.quick.macros'), onClick: () => setMacros(true) },
+    { key: 'macros', icon: 'laps', text: t('food.quick.macros'), onClick: () => openSub('makrot') },
     { key: 'barcode', icon: 'barkodi-vija', text: t('foodday.sheet.barcode'), to: addFoodPath(meal.meal, day, { barkod: '1' }) },
   ]
   return (
@@ -405,11 +407,15 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
         {/* Vakti i ngrënë (V73): shkon te një vakt ose ditë tjetër, ose bëhet plani i këtij vakti. */}
         {meal.status === 'done' ? (
           <div className="-mx-2 flex shrink-0 flex-wrap justify-between">
-            <Button variant="ghost" className={doneAction} disabled={busy} onClick={() => setMoving(true)}>
+            <Button variant="ghost" className={doneAction} disabled={busy} onClick={() => openSub('zhvendos')}>
               {t('foodday.move.action')}
             </Button>
             {/* Pa pluhurat e suplementeve, që kanë çipat e tyre: një vakt vetëm me to nuk ka çfarë të ruajë. */}
-            <Button variant="ghost" className={doneAction} disabled={busy} onClick={() => void mealPortions(store, day.date, meal.meal).then((items) => (items.length > 0 ? setNaming(items) : undefined))}>
+            <Button variant="ghost" className={doneAction} disabled={busy} onClick={() => void mealPortions(store, day.date, meal.meal).then((items) => {
+              if (items.length === 0) return
+              setNaming(items)
+              openSub('emri')
+            })}>
               {t('ownmeal.save')}
             </Button>
             <Button

@@ -106,7 +106,7 @@ describe('RirPicker', () => {
       const [value, setValue] = useState<number | null>(2)
       return <RirPicker value={value} onChange={setValue} />
     }
-    render(<Harness />)
+    render(<Harness />, { wrapper: MemoryRouter })
     const group = screen.getByRole('group', { name: 'Sa të kishin mbetur (RIR)' })
     expect(within(group).getByRole('button', { name: '2' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(group).getByRole('button', { name: '4 ose më shumë' }))
@@ -117,7 +117,7 @@ describe('RirPicker', () => {
 
   it('në anglisht', () => {
     language.set('en')
-    render(<RirPicker value={null} onChange={() => {}} />)
+    render(<RirPicker value={null} onChange={() => {}} />, { wrapper: MemoryRouter })
     const group = screen.getByRole('group', { name: 'Reps in reserve (RIR)' })
     expect(within(group).getByRole('button', { name: '4 or more' })).toHaveTextContent('4+')
   })

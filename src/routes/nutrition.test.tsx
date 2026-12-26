@@ -817,4 +817,34 @@ describe('Ushqimi', () => {
     await removeSupplement(data.store, id)
   })
 
+
+  it('"mbrapa" nga "Makrot" e vaktit kthen te fleta e vaktit, dhe "Ruaje me emër" e mbyll atë pa mbetur gjë pas', async () => {
+    const user = userEvent.setup()
+    const router = await renderPage()
+    await act(() => router.navigate('/ushqimi?vakti=lunch'))
+    const sheet = await screen.findByRole('dialog', { name: 'Dreka · 13:00' })
+    await user.click(within(sheet).getByRole('button', { name: 'Makrot' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dreka · 13:00' })).not.toBeInTheDocument())
+    await act(() => router.navigate(-1))
+    expect(await screen.findByRole('dialog', { name: 'Dreka · 13:00' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?vakti=lunch')
+
+    // Pas "Ruaje me emër" mbyllen bashkë fleta e emrit dhe ajo e vaktit.
+    pause()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Si në plan/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await act(() => router.navigate('/ushqimi?vakti=lunch'))
+    pause()
+    await user.click(await screen.findByRole('button', { name: 'Ruaje me emër' }))
+    const naming = await waitFor(() => {
+      const open = screen.getByRole('dialog')
+      expect(within(open).getByRole('textbox')).toBeInTheDocument()
+      return open
+    })
+    await user.clear(within(naming).getByRole('textbox'))
+    await user.type(within(naming).getByRole('textbox'), 'Dreka ime')
+    await user.click(within(naming).getByRole('button', { name: /^Ruaj/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(router.state.location.search).toBe('')
+  })
 })

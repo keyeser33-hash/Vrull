@@ -51,6 +51,7 @@ import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
 import { useServerDown } from '@/data/server-state'
 import { ServerNote } from '@/components/layout/server-note'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { answerGrams, foodQueries, waitsForServer } from '@/nutrition/free-text'
 import { addFoodPath, mealNow } from '@/nutrition/food-route'
 import type { MealKey } from '@/nutrition/meals'
@@ -222,7 +223,11 @@ export function AiBoxPage() {
     else {
       // Kthimi si "Mbyll", pastaj e njëjta faqe merr njoftimin te `state`, pa shtuar hyrje në histori.
       await navigate(-1)
-      if (boxed && from) await navigate(from, { replace: true, state: { boxed } })
+      if (boxed && from) {
+        // Faqja e kthyer vizatohet para zëvendësimit: ndryshe të dyja bashkohen dhe vendi i saj humbet (V225d).
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        await navigate(from, { replace: true, state: { boxed } })
+      }
     }
   }
 
@@ -605,7 +610,7 @@ function SummaryView({ review, askedDate, said, readWithAi, onChange, onLog }: {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const { draft } = review
-  const [editing, setEditing] = useState<string | null>(null)
+  const [editing, setEditing, closeEditing] = useSheetParam('rreshti')
   const [saving, setSaving] = useState(false)
   const date = review.foodDate
   const today = useLocalQuery(() => nutritionDay(store, date, new Date()), [date])
@@ -754,10 +759,10 @@ function SummaryView({ review, askedDate, said, readWithAi, onChange, onLog }: {
         <EditSupplementSheet
           row={editedSupplement}
           meals={supplementMealKeys(today, editedSupplement.supplementId)}
-          onClose={() => setEditing(null)}
+          onClose={() => void closeEditing()}
           onMeal={(meal) => onChange(setMeal(draft, editedSupplement.key, meal))}
           onRemove={() => {
-            setEditing(null)
+            void closeEditing()
             onChange(removeRow(draft, editedSupplement.key))
           }}
         />
@@ -766,11 +771,11 @@ function SummaryView({ review, askedDate, said, readWithAi, onChange, onLog }: {
         <EditFoodSheet
           row={edited}
           meals={mealKeys}
-          onClose={() => setEditing(null)}
+          onClose={() => void closeEditing()}
           onGrams={(grams) => onChange(setGrams(draft, edited.key, grams))}
           onMeal={(meal) => onChange(setMeal(draft, edited.key, meal))}
           onRemove={() => {
-            setEditing(null)
+            void closeEditing()
             onChange(removeRow(draft, edited.key))
           }}
         />

@@ -146,11 +146,16 @@ describe('Miqtë', () => {
 
   it('pronari heq një mik nga profili (me konfirmim), ai zhduket nga renditja dhe kthehet nga lista e të hequrve (V99a)', async () => {
     const user = userEvent.setup()
-    await renderAt('/miqte/a')
+    const router = await renderAt('/miqte/a')
     await user.click(await screen.findByRole('button', { name: 'Hiq nga grupi' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Ta heqim Arbri nga grupi?')
     await user.click(screen.getByRole('button', { name: 'Anulo' }))
     expect(data.removed).toEqual([])
+    // "Mbrapa" mbyll pyetjen, jo profilin.
+    await user.click(screen.getByRole('button', { name: 'Hiq nga grupi' }))
+    await act(() => router.navigate(-1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/miqte/a')
     await user.click(screen.getByRole('button', { name: 'Hiq nga grupi' }))
     await user.click(screen.getByRole('button', { name: 'Hiq Arbri' }))
     await waitFor(() => expect(data.removed).toEqual(['a']))

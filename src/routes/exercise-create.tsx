@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
+import { pageFoot } from '@/lib/page-foot'
 import { store, useLocalQuery } from '@/data/app-data'
 import { createExercise, exerciseCatalog } from '@/data/exercises'
 import { equipmentName, muscleName } from '@/i18n/domain'
@@ -293,7 +294,7 @@ export function CreateExercisePage() {
         </div>
       </section>
 
-      <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+      <div ref={pageFoot} className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
         {failed ? (
           <p role="alert" className="type-caption text-danger">
             {t('programme.saveFailed')}

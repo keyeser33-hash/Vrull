@@ -207,13 +207,24 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
     else navigate(-1)
   }
 
+  // Adresa e tanishme për fshirjen, që mbaron më vonë; null kur faqja është lënë.
+  const here = useRef<string | null>(location.search)
+  useLayoutEffect(() => {
+    here.current = location.search
+    return () => {
+      here.current = null
+    }
+  }, [location])
+
   // "Fshi matjen" (V222): një pyetje, pastaj kthehesh nga erdhe me "Zhbëj". Çfarë u shkrua pa u ruajtur humbet.
   async function remove() {
     const undo = await deleteMeasurement(store, date)
     undoNotice.show(t('measure.deleteDone'), undo)
+    // "Mbrapa" gjatë fshirjes e ka lënë tashmë fletën ose faqen.
+    if (here.current === null) return
     // −2: hyrja e fletës dhe ajo e faqes.
     if (direct) navigate('/progresi', { replace: true })
-    else navigate(-2)
+    else navigate(new URLSearchParams(here.current).has('fshi') ? -2 : -1)
   }
 
   async function save() {

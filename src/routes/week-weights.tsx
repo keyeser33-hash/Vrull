@@ -7,6 +7,7 @@ import { ExercisePhoto } from '@/components/ui/exercise-photo'
 import { Icon } from '@/components/ui/icons'
 import { InsightCard } from '@/components/ui/insight-card'
 import { surfaceClass } from '@/components/ui/surface'
+import { pageFoot } from '@/lib/page-foot'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type WeekReview, weekReview } from '@/data/programme'
 import { acceptWeekWeights, changeWeekWeight, postponeWeekWeights } from '@/data/week-weights'
@@ -79,7 +80,7 @@ export function WeekWeightsPage() {
 
       {/* Pa asnjë propozim (përdorues i ri te Java 0) "Prano peshat" nuk do të ruante gjë. */}
       {accepted || review.rows.some((row) => row.proposal.weightKg !== null) ? (
-        <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+        <div ref={pageFoot} className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
           {accepted ? (
             <span className="flex min-h-touch items-center gap-2 text-[15px] leading-[1.4] font-semibold">
               <Icon name="zgjedhur" size={20} className="shrink-0 text-data" />

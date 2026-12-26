@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { type Draft, NO_FOOD_IN_PHOTO, type ParseRequest } from '../../supabase/functions/log-parse/shared'
@@ -402,6 +402,18 @@ describe('Kutia e AI-së', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Kreatinë' })).getByRole('button', { name: 'Hiqe nga lista' }))
     expect(screen.getByText(/Nuk gjeta asgjë për të regjistruar/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Regjistro të gjitha' })).toBeDisabled()
+  })
+
+  it('"mbrapa" mbyll vetëm fletën e rreshtit: përmbledhja nuk humbet', async () => {
+    const user = userEvent.setup()
+    data.reply = () => ({ ok: true, costEur: 0.0002, month: MONTH, draft: { ...empty, foods: [panetone(80)] } })
+    const router = await renderPage()
+    await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), 'një fetë panetone')
+    await user.click(screen.getByRole('button', { name: 'Dërgo' }))
+    await user.click(await screen.findByRole('button', { name: 'Ndrysho Panetone' }))
+    await act(() => router.navigate(-1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ndrysho Panetone' })).toBeInTheDocument()
   })
 
   it('setet te stërvitja e radhës: tabela, pyetja për ushtrimin shtesë dhe regjistrimi', async () => {
