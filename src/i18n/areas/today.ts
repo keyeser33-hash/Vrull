@@ -56,7 +56,7 @@ export const sq = {
   'today.startFirst': 'Fillo stërvitjen e parë',
   'today.resume': 'Vazhdo stërvitjen',
   // Seanca e harruar mbyllet vetë pas 12 orësh (V97a); Sot e thotë një herë.
-  'today.autoClosed': 'Stërvitja e {date} u mbyll vetë',
+  'today.autoClosed': 'Stërvitja u mbyll vetë: {date}',
   'today.autoClosed.ok': 'Në rregull',
 
   // "Mirë se u ktheve" (V43, bordi "Kthimi"): pa faj, pa fjalë për vargun.

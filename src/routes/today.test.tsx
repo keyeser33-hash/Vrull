@@ -121,7 +121,7 @@ describe('Sot', () => {
     data.clock = at(9, 11, 9)
     data.weeklyCheck = true
     await renderToday()
-    const closed = await screen.findByText(/u mbyll vetë$/)
+    const closed = await screen.findByText(/u mbyll vetë:/)
     const card = screen.getByRole('region', { name: 'Stërvitja e sotme' })
     for (const later of [screen.getByRole('region', { name: 'Kontrolli javor' }), closed]) {
       expect(card.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -158,7 +158,7 @@ describe('Sot', () => {
     await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
     data.clock = at(8, 11)
     await renderToday()
-    expect(await screen.findByText(/^Stërvitja e .*6 nëntor u mbyll vetë$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Stërvitja u mbyll vetë: e premte, 6 nëntor$/)).toBeInTheDocument()
     act(() => language.set('en'))
     expect(await screen.findByText(/^The workout of .*6 November was closed automatically$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'OK' }))
