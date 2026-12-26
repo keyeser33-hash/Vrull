@@ -77,6 +77,9 @@ describe('kuizi i së dielës', () => {
 
   it('me më pak se 5 fakte rrethi i kuizit nuk del; e diela 20:30 me 5 fakte del "Kuizi"', async () => {
     await setup(at(15, 11, 20, 30))
+    // Një javë bosh nuk e nxjerr "Java jote" (V220d).
+    const { addWater } = await import('@/data/water')
+    await addWater(data.store, '2026-11-12', at(12, 11, 12))
     await seen('today', '2026-11-11', 'sleep-1')
     await renderToday()
     expect(await screen.findByRole('button', { name: 'Java jote, e re' })).toBeInTheDocument()

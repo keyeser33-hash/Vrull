@@ -66,6 +66,9 @@ describe('"A e dije?" te Sot si story', () => {
 
   it('rrethi pas "Si ndihesh?"; story me temën, faktin, burimin dhe "Më shumë" që hap shpjegimin dhe lidhjen', async () => {
     await setup()
+    // Java e kaluar ka diçka për të treguar: rrethi i saj nuk del bosh (V220d).
+    const { addWater } = await import('@/data/water')
+    await addWater(data.store, '2026-11-05', at(5, 11, 12))
     const router = await renderToday()
     const ring = await screen.findByRole('button', { name: 'A e dije?, e re' })
     const names = within(screen.getByRole('list', { name: 'Rrathët e ditës' })).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
