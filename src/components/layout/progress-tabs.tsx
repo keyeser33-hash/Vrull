@@ -58,7 +58,7 @@ export function ProgressHeader({ active, actions }: { active: ProgressTab; actio
   const { t, fmt } = useI18n()
   const [now] = useState(() => new Date())
   const snapshot = useLocalQuery(() => trainingSnapshot(store), [])
-  const label = snapshot && !snapshot.completed ? programWeekLabel(t, snapshot.plan) : undefined
+  const label = snapshot && !snapshot.completed ? programWeekLabel(t, snapshot.plan, snapshot.template) : undefined
   const date = fmt.date(now)
   const line = date.charAt(0).toLocaleUpperCase() + date.slice(1) + (label ? ` · ${label}` : '')
   return (

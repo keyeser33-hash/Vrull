@@ -60,7 +60,7 @@ function AchievementTile({ achievement, view, onOpen }: { achievement: Achieveme
   const { t } = i18n
   const earned = achievement.earnedOn !== null
   const status = achievementStatus(i18n, achievement, view.today)
-  const rule = achievementRule(i18n, achievement, view.programmeName === null ? null : programName(i18n.t, view.programmeName))
+  const rule = achievementRule(i18n, achievement, view.programmeName === null ? null : programName(i18n.t, view.programmeName, view.programmeTemplate))
   const { current, target } = achievement.progress
   return (
     <button

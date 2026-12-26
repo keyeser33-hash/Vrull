@@ -16,7 +16,7 @@ import { weightGoalView } from '@/data/goal-weight'
 import { metricHistory, type MetricSummary, progressStart, progressView } from '@/data/progress'
 import { trainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
-import { programDayName, programWeekLabel } from '@/i18n/domain'
+import { programDayNameInSentence, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { useStartWorkout } from './start-workout'
 import type { GoalWeightView } from '@/nutrition/goal-weight'
@@ -91,7 +91,7 @@ function GoalWeightLink({ view, className }: { view: GoalWeightView; className?:
 
 type Snapshot = Awaited<ReturnType<typeof trainingSnapshot>>
 /** Java e programit për stërvitjen e radhës ("Faza 1 · Java 2"), në gjuhën e app-it. */
-const weekLabel = (t: I18n['t'], snapshot: Snapshot | undefined) => (snapshot && !snapshot.completed ? programWeekLabel(t, snapshot.plan) : undefined)
+const weekLabel = (t: I18n['t'], snapshot: Snapshot | undefined) => (snapshot && !snapshot.completed ? programWeekLabel(t, snapshot.plan, snapshot.template) : undefined)
 
 export function ProgressPage() {
   const i18n = useI18n()
@@ -227,7 +227,7 @@ function WeekLink({ monday, fallback = null }: { monday: string; fallback?: Reac
       className={cn(surfaceClass, 'flex items-center gap-3.5 rounded-xl px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="type-caption text-muted-foreground tabular-nums">{summary.programWeek ? `${weekShort(t, summary.programWeek)} · ${range}` : range}</span>
+        <span className="type-caption text-muted-foreground tabular-nums">{summary.programWeek ? `${weekShort(t, summary.programWeek, summary.programWeek.template)} · ${range}` : range}</span>
         <span className="type-display-s">{summaryTitle(i18n, summary)}</span>
         <span className="flex flex-wrap gap-x-3 type-caption text-muted-foreground tabular-nums">
           <span>{t('progress.week.training', { value: training })}</span>
@@ -412,7 +412,7 @@ function ProgressEmpty({ weightKg, snapshot, label }: { weightKg: number | null;
             </>
           ) : undefined
         }
-        caption={plan && label ? t('progress.nextWorkout', { label, day: plan.dayNumber, name: programDayName(t, plan.dayName).toLocaleLowerCase(lang) }) : undefined}
+        caption={plan && label ? t('progress.nextWorkout', { label, day: plan.dayNumber, name: programDayNameInSentence(t, plan.dayName, snapshot?.template ?? null, lang) }) : undefined}
       />
     </div>
   )

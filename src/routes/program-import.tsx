@@ -417,7 +417,7 @@ function Preview({ result, days }: { result: ReadSuccess; days: PreviewDay[] }) 
       else next.add(index)
       return next
     })
-  const blocks = draft.blocks.map((block) => ({ name: programBlockName(t, block.name), weeks: Math.max(1, block.weeks) }))
+  const blocks = draft.blocks.map((block) => ({ name: programBlockName(t, block.name, null), weeks: Math.max(1, block.weeks) }))
   // Ditët e mbyllura me radhë bashkohen në një kartë, si te bordi.
   const groups: { open: boolean; days: number[] }[] = []
   days.forEach((_, index) => {
@@ -485,7 +485,7 @@ function DayToggle({ day, number, expanded, onToggle }: { day: PreviewDay; numbe
   const { t } = useI18n()
   return (
     <button type="button" aria-expanded={expanded} onClick={onToggle} className={cn('flex min-h-touch w-full items-center justify-between gap-2.5 px-3.5 py-1 text-left', focusRing)}>
-      <span className="min-w-0 type-body-strong">{t('ai.preview.day', { number, name: programDayName(t, day.name) })}</span>
+      <span className="min-w-0 type-body-strong">{t('ai.preview.day', { number, name: programDayName(t, day.name, null) })}</span>
       <span className="shrink-0 text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{dayDetail(t, day, true)}</span>
     </button>
   )
@@ -496,7 +496,7 @@ function OpenDay({ day, number, onToggle }: { day: PreviewDay; number: number; o
   return (
     <div className={cn(surfaceClass, 'flex flex-col gap-1 rounded-lg px-3.5 pt-1 pb-3')}>
       <button type="button" aria-expanded onClick={onToggle} className={cn('-mx-3.5 flex min-h-touch flex-col justify-center px-3.5 py-1 text-left', focusRing)}>
-        <span className="type-body-strong">{t('ai.preview.day', { number, name: programDayName(t, day.name) })}</span>
+        <span className="type-body-strong">{t('ai.preview.day', { number, name: programDayName(t, day.name, null) })}</span>
         <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{dayDetail(t, day, false)}</span>
       </button>
       <ul className="flex flex-col">

@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import {
   type AchievementKey,
@@ -58,6 +59,8 @@ export interface AchievementsView {
   achievements: Achievement[]
   /** Emri i programit aktiv ("13 javët e Shortcut to Size"); null pa program. */
   programmeName: string | null
+  /** `programs.template` i programit aktiv. */
+  programmeTemplate: string | null
 }
 
 /** Id e rreshtit nga çelësi natyror (përdoruesi, arritja): një rresht për arritje, në çdo telefon. */
@@ -164,8 +167,9 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
     quizWeeks: quiz.weeks,
     quizOpenMonday: quiz.openMonday,
   })
-  const programmeName = activeId ? (programs.find((program) => program.id === activeId)?.name as string | undefined) ?? null : null
-  return { today, states, programmeName }
+  const active = activeId ? programs.find((program) => program.id === activeId) : undefined
+  const programmeName = (active?.name as string | undefined) ?? null
+  return { today, states, programmeName, programmeTemplate: templateOf(active) }
 }
 
 /**
@@ -234,13 +238,14 @@ export async function awardAchievements(store: LocalStore): Promise<AchievementK
 
 /** Progresi › Arritjet: "N nga 10", pllakat me radhë dhe progresi i të pafituarave. */
 export async function achievementsView(store: LocalStore): Promise<AchievementsView> {
-  const { today, achievements, programmeName } = await evaluate(store)
+  const { today, achievements, programmeName, programmeTemplate } = await evaluate(store)
   return {
     today,
     earned: achievements.filter((entry) => entry.earnedOn !== null).length,
     total: achievements.length,
     achievements: orderAchievements(achievements),
     programmeName,
+    programmeTemplate,
   }
 }
 

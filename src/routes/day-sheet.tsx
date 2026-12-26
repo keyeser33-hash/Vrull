@@ -45,7 +45,7 @@ function Future({ view, date, planned }: { view: TodayView; date: string; planne
           <h3 id="day-planned" className={labelClass}>
             {t('sot.day.planned')}
           </h3>
-          <p className="type-title">{programDayName(t, workout.plan.dayName)}</p>
+          <p className="type-title">{programDayName(t, workout.plan.dayName, workout.plan.template)}</p>
           <p className="type-caption text-muted-foreground tabular-nums">
             {t('today.workoutTitle', { day: workout.plan.dayNumber })} · {t('today.exercises', { count: workout.exercises.length })} · {t('today.minutes', { minutes: workout.minutes })}
           </p>
@@ -89,7 +89,7 @@ function Past({ date, state }: { date: string; state: 'done' | 'rest' | 'planned
           <>
             <p className="type-title">
               {session.dayNumber ? `${t('today.workoutTitle', { day: session.dayNumber })} · ` : ''}
-              {session.dayName ? programDayName(t, session.dayName) : ''}
+              {session.dayName ? programDayName(t, session.dayName, session.template) : ''}
             </p>
             <p className="type-caption text-muted-foreground tabular-nums">
               {[session.minutes ? t('sot.day.sessionMeta', { minutes: session.minutes, sets: session.workSets }) : null, session.records > 0 ? t('sot.day.sessionRecords', { count: session.records }) : null].filter(Boolean).join(' · ')}

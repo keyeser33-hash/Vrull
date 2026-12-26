@@ -45,7 +45,7 @@ export function TodayWeek({ view, goals }: { view: TodayView; goals: WeekGoalsVi
     <section aria-labelledby="today-week" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <h2 id="today-week" className="type-label text-muted-foreground">
-          {view.programWeek?.blockName ? weekShort(t, view.programWeek) : t('week.yours')}
+          {view.programWeek?.blockName ? weekShort(t, view.programWeek, view.programWeek.template) : t('week.yours')}
         </h2>
         <Link to="/sot/java" className="-my-3 -mr-2 flex min-h-12 items-center gap-1 rounded-md px-2 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-foreground">
           {t('today.week.goals')}

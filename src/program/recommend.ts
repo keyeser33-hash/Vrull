@@ -114,24 +114,36 @@ const subsets = (days: readonly number[], count: number): number[][] =>
  * Nga ditët e zgjedhura, ato me hapësirën më të vogël sa më të madhe; pastaj hapësirat më të njëtrajtshme (shuma e
  * katrorëve më e vogël, sepse shuma e vetë hapësirave është gjithnjë 7); pastaj ditët më të hershme (V224a).
  */
-function spread(days: readonly number[], count: number): number[] {
-  const scored = subsets(days, count).map((set) => ({ set, min: Math.min(...gaps(set)), uneven: gaps(set).reduce((sum, gap) => sum + gap * gap, 0) }))
+const spread = (days: readonly number[], count: number): number[] => best(subsets(days, count))
+
+/** E para nga zgjedhjet me hapësirën më të madhe, pastaj me hapësirat më të njëtrajtshme. */
+function best(sets: number[][]): number[] {
+  const scored = sets.map((set) => ({ set, min: Math.min(...gaps(set)), uneven: gaps(set).reduce((sum, gap) => sum + gap * gap, 0) }))
   return scored.sort((a, b) => b.min - a.min || a.uneven - b.uneven)[0].set
+}
+
+/** Full body me dy ditë rresht kur modeli s'ka: merren ditët e modelit. */
+function rested(days: number[], count: number, sameMuscles: boolean): number[] {
+  const apart = (set: readonly number[]) => Math.min(...gaps(set)) > 1
+  const pattern = PATTERNS[count]
+  return sameMuscles && !apart(days) && pattern && apart(pattern) ? [...pattern] : days
 }
 
 /**
  * Ditët e stërvitjes për një program me `count` ditë (V102, V103, V224a): të zgjedhurat kur numri përputhet;
  * kur janë më shumë, ato më të shpërndara; kur janë më pak, shtohen ditët e modelit. `sameMuscles` (full body):
- * kur çdo zgjedhje lë dy ditë rresht dhe modeli jo, merren ditët e modelit.
+ * kur janë më pak, shtohen ato që lënë hapësirën më të madhe; kur çdo zgjedhje lë dy ditë rresht dhe modeli jo,
+ * merren ditët e modelit.
  */
 export function fitDays(chosen: readonly number[], count: number, sameMuscles = false): number[] {
   const sorted = [...new Set(chosen)].sort((a, b) => a - b)
   if (sorted.length === count) return sorted
-  if (sorted.length > count) {
-    const best = spread(sorted, count)
-    const pattern = PATTERNS[count]
-    const rested = (days: readonly number[]) => Math.min(...gaps(days)) > 1
-    return sameMuscles && !rested(best) && pattern && rested(pattern) ? [...pattern] : best
+  if (sorted.length > count) return rested(spread(sorted, count), count, sameMuscles)
+  if (sameMuscles) {
+    // Çdo mënyrë për t'i plotësuar të zgjedhurat; nga njësoj të mirat, ajo me ditët e shtuara më të hershme.
+    const free = PATTERNS[7].filter((day) => !sorted.includes(day))
+    const filled = subsets(free, count - sorted.length).map((added) => [...sorted, ...added].sort((a, b) => a - b))
+    return rested(best(filled), count, true)
   }
   const result = new Set(sorted)
   for (const day of [...(PATTERNS[count] ?? []), 1, 2, 3, 4, 5, 6, 7]) {

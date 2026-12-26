@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import type { ContextWorkout, DraftExercise } from '../../supabase/functions/log-parse/shared'
 import { liveSessions } from './session-days'
 import type { LocalStore } from './store'
@@ -63,7 +64,7 @@ export async function workoutContext(store: LocalStore, today: string, { t }: I1
       return
     }
     const ref = `w${workouts.length + 1}`
-    const label = `${t('history.workout', { n: plan.dayNumber })} · ${programDayName(t, plan.dayName)}`
+    const label = `${t('history.workout', { n: plan.dayNumber })} · ${programDayName(t, plan.dayName, templateOf(row))}`
     const slots = plan.slots.map((slot) => ({
       slotId: slot.slotId,
       exerciseId: slot.exerciseId,

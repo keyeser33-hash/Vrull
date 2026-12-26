@@ -242,7 +242,7 @@ function NextWeek({ summary }: { summary: WeekSummary }) {
   if (!next) return null
   const when = next.date ? [capitalize(fmt.date(atNoon(next.date))), next.time].filter(Boolean).join(' · ') : null
   const lastWeek = next.plan.blockName && next.plan.week === next.plan.blockWeeks && next.plan.blockWeeks > 1
-  const caption = [t('week.summary.next'), lastWeek ? t('week.summary.lastBlockWeek', { block: programBlockName(t, next.plan.blockName) }) : null, when].filter(Boolean).join(' · ')
+  const caption = [t('week.summary.next'), lastWeek ? t('week.summary.lastBlockWeek', { block: programBlockName(t, next.plan.blockName, next.template) }) : null, when].filter(Boolean).join(' · ')
   return (
     <Link
       to="/programi"
@@ -251,7 +251,7 @@ function NextWeek({ summary }: { summary: WeekSummary }) {
       <span className={cn('flex min-w-0 flex-1 flex-col gap-1')}>
         <span className="type-caption text-muted-foreground tabular-nums">{caption}</span>
         <span className="type-body-strong">
-          {t('week.summary.nextWorkout', { week: programWeekLabel(t, next.plan), day: next.plan.dayNumber, name: programDayName(t, next.plan.dayName) })}
+          {t('week.summary.nextWorkout', { week: programWeekLabel(t, next.plan, next.template), day: next.plan.dayNumber, name: programDayName(t, next.plan.dayName, next.template) })}
         </span>
         <span className="type-caption text-muted-foreground tabular-nums">
           {t('week.summary.nextDetail', { exercises: t('today.exercises', { count: next.plan.slots.length }), minutes: next.minutes })}

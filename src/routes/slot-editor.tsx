@@ -78,7 +78,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
   const base = level === 'programme'
   const rules = view.rules(slotId, scope)
   const program = view.rules(slotId, { blockId: null, week: null })
-  const blockNames = Object.fromEntries(view.blocks.map((entry) => [entry.id, programBlockName(t, entry.name)]))
+  const blockNames = Object.fromEntries(view.blocks.map((entry) => [entry.id, programBlockName(t, entry.name, view.template)]))
   const exercise = view.exercises[rules.exerciseId.value]
   const changed = FIELDS.filter((field) => sameScope(rules[field].from, scope)).length
 
@@ -119,7 +119,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
   return (
     <div className="flex flex-col gap-3.5">
       <BackHeader
-        title={t('builder.slot.caption', { day: programDayName(t, day.name), number: index + 1 })}
+        title={t('builder.slot.caption', { day: programDayName(t, day.name, view.template), number: index + 1 })}
         back={t('builder.slot.back')}
         fallback={paths.day(view.id, dayId)}
         actions={<MoreButton label={t('builder.slot.more')} onClick={() => open('hiq')} />}
@@ -219,7 +219,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
       {sheet === 'hiq' ? (
         <ConfirmSheet
           title={t('builder.slot.remove')}
-          text={t('builder.slot.removeConfirm', { name: exercise?.name ?? '', day: programDayName(t, day.name) })}
+          text={t('builder.slot.removeConfirm', { name: exercise?.name ?? '', day: programDayName(t, day.name, view.template) })}
           action={t('builder.slot.remove')}
           onClose={close}
           onConfirm={async () => {

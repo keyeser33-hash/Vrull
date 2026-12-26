@@ -101,6 +101,7 @@ export const sq = {
   'builder.onboarding.blankText': 'Një bllok me 4 javë dhe një ditë; i shton vetë ushtrimet.',
   'builder.onboarding.note': 'Pas "Ruaj programin" nis te stërvitja e parë e programit. E ndryshon më vonë te Programi.',
   'builder.onboarding.failed': 'Programi nuk u ruajt. Provo përsëri.',
+  'builder.onboarding.empty': 'Shto të paktën një ushtrim që ta ruash programin.',
 
   // Struktura (bordi "Ndërto").
   'builder.structure.newTitle': 'Program i ri',
@@ -446,6 +447,7 @@ export const en: TranslationOf<typeof sq> = {
   'builder.onboarding.blankText': 'One 4-week block and one day; you add the exercises.',
   'builder.onboarding.note': 'After "Save programme" you start at its first workout. You can change it later in Programme.',
   'builder.onboarding.failed': 'The programme was not saved. Try again.',
+  'builder.onboarding.empty': 'Add at least one exercise to save the programme.',
 
   'builder.structure.newTitle': 'New programme',
   'builder.structure.title': 'Structure',

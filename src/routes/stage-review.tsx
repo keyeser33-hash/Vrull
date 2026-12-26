@@ -37,7 +37,7 @@ export function PhaseReviewPage() {
   const period = periodText(fmt, review.first, review.last, now)
   return (
     <div className="flex flex-col gap-5">
-      <BackHeader title={programBlockName(t, review.name)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('common.back')} fallback="/programi/harta" />
+      <BackHeader title={programBlockName(t, review.name, review.template)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('common.back')} fallback="/programi/harta" />
       <Body review={review} body={review.body} />
       {review.next ? <Next review={review} next={review.next} /> : null}
     </div>
@@ -65,7 +65,7 @@ export function ProgrammeResultPage() {
     <div className="flex flex-col gap-5">
       <BackHeader
         title={run && !programId ? t('stage.run', { run }) : t('stage.result')}
-        subtitle={dotted([programName(t, result.programName), period, result.completed ? null : t('stage.soFar')])}
+        subtitle={dotted([programName(t, result.programName, result.template), period, result.completed ? null : t('stage.soFar')])}
         back={t('common.back')}
         fallback="/programi/harta"
       />
@@ -237,7 +237,7 @@ function Next({ review, next }: { review: PhaseReview; next: NonNullable<PhaseRe
   const rest = next.newExercises.length - NEW_SHOWN
   const listed = next.newExercises.slice(0, rest > 1 ? NEW_SHOWN : undefined).join(', ')
   return (
-    <Section title={t('stage.next', { phase: programBlockName(t, next.name) })}>
+    <Section title={t('stage.next', { phase: programBlockName(t, next.name, review.template) })}>
       {same ? (
         ranges[0] ? <p className="type-body">{t('stage.nextSame', { range: ranges[0], count: next.weeks })}</p> : null
       ) : (
@@ -274,11 +274,11 @@ function After() {
   const [busy, setBusy] = useState(false)
   const data = useLocalQuery(async () => {
     const [snapshot, templates] = await Promise.all([trainingSnapshot(store), nextProgrammes(store)])
-    return { blocks: snapshot?.blocks ?? [], templates }
+    return { blocks: snapshot?.blocks ?? [], template: snapshot?.template ?? null, templates }
   }, [])
   if (!data || data.blocks.length === 0) return null
   const from = restartBlock(data.blocks)
-  const block = programBlockName(t, from.name)
+  const block = programBlockName(t, from.name, data.template)
   return (
     <>
       <Section title={t('stage.after')}>

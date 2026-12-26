@@ -54,8 +54,8 @@ function Detail({ template }: { template: ProgramTemplate }) {
   const currentDays = info?.days ?? []
   const nextDays = picked ?? daysForTemplate(id, currentDays)
 
-  const blockName = (name: string) => (template.localized ? (names.block[name] ?? name) : programBlockName(t, name))
-  const dayName = (name: string) => (template.localized ? (names.day[name] ?? name) : programDayName(t, name))
+  const blockName = (name: string) => (template.localized ? (names.block[name] ?? name) : programBlockName(t, name, template.id))
+  const dayName = (name: string) => (template.localized ? (names.day[name] ?? name) : programDayName(t, name, template.id))
   const muscles = templateMuscles(template, library)
   const exerciseName = (exerciseId: string) => {
     if (template.source.kind === 'defs') return template.source.exercises.find((exercise) => exercise.id === exerciseId)?.name ?? exerciseId
@@ -200,8 +200,8 @@ function Detail({ template }: { template: ProgramTemplate }) {
           // Çdo hap është fletë e re: roja e prekjes së saj nis nga e para.
           key={sheet}
           step={sheet}
-          activeName={programName(t, active.name)}
-          week={stopsAt(t, info?.leaving ?? null, active.pointer)}
+          activeName={programName(t, active.name, active.template)}
+          week={stopsAt(t, info?.leaving ?? null, active.pointer, active.template)}
           open={info?.leaving ?? null}
           currentDays={currentDays}
           days={nextDays}

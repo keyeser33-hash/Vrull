@@ -11,7 +11,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { type WeekReview, weekReview } from '@/data/programme'
 import { acceptWeekWeights, changeWeekWeight, postponeWeekWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
-import { equipmentName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
+import { equipmentName, programBlockName, programDayName, programDayNameInSentence, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, formatWeightNumber, shownWeight, stepWeight, toKg, useWeightUnit, type WeightUnit, weightStep } from '@/lib/weight-unit'
@@ -83,7 +83,7 @@ export function WeekWeightsPage() {
           {accepted ? (
             <span className="flex min-h-touch items-center gap-2 text-[15px] leading-[1.4] font-semibold">
               <Icon name="zgjedhur" size={20} className="shrink-0 text-data" />
-              {t('programme.weights.acceptedNote', { next: accusative(review.block, t) })}
+              {t('programme.weights.acceptedNote', { next: accusative(review.block, t, review.template) })}
             </span>
           ) : (
             <>
@@ -113,19 +113,19 @@ function Intro({ review }: { review: WeekReview }) {
   const i18n = useI18n()
   const unit = useWeightUnit()
   const { t, fmt } = i18n
-  const label = weekLabel(t, review.block)
+  const label = weekLabel(t, review.block, review.template)
   const start = review.days[0]?.date
   const technique = review.headline ? techniqueName(t, review.headline.technique) : null
   const reps = review.headline?.target.kind === 'reps' ? rangeText(fmt, review.headline.target) : null
   const plan = reps ? (technique ? t('programme.weights.plan', { reps, technique }) : t('programme.weights.planPlain', { reps })) : null
-  const next = accusative(review.block, t)
+  const next = accusative(review.block, t, review.template)
   const again = review.rows.filter(reproposed).length
   const lead = review.rows.every((row) => row.weightKg === null)
     ? t('programme.weights.empty')
     : again > 0
       ? t('programme.weights.reproposed', { count: again })
       : review.closed && review.previous
-        ? t('programme.weights.closed', { week: weekShort(t, review.previous), next })
+        ? t('programme.weights.closed', { week: weekShort(t, review.previous, review.template), next })
         : t('programme.weights.open', { next })
   const formula = formulaText(review, i18n, unit)
   return (
@@ -149,10 +149,10 @@ function Intro({ review }: { review: WeekReview }) {
 }
 
 /** "Javën 3"; për bllokun me një javë, emri i tij ("Javën 0" për Java 0). */
-function accusative(block: WeekReview['block'], t: I18n['t']) {
+function accusative(block: WeekReview['block'], t: I18n['t'], template: string | null) {
   if (block.blockWeeks > 1) return t('programme.weights.weekAcc', { number: String(block.week) })
   const week = /^Java (\d+)$/.exec(block.blockName)
-  return week ? t('programme.weights.weekAcc', { number: week[1] }) : programBlockName(t, block.blockName)
+  return week ? t('programme.weights.weekAcc', { number: week[1] }) : programBlockName(t, block.blockName, template)
 }
 
 /** Çfarë bën "Më vonë" (V168g): pesha e javës së kaluar mbetet vetëm ku intervali është i njëjtë. */
@@ -198,7 +198,7 @@ function DaySection({
   initiallyOpen: boolean
   onChange: (slotId: string) => void
 }) {
-  const { t, fmt } = useI18n()
+  const { t, fmt, lang } = useI18n()
   const [open, setOpen] = useState(initiallyOpen)
   const [showSame, setShowSame] = useState(false)
   const summary = daySummary(rows.map((row) => ({ previousKg: fromKg(row), weightKg: shownKg(row) })))
@@ -212,11 +212,11 @@ function DaySection({
         type="button"
         aria-expanded={false}
         onClick={() => setOpen(true)}
-        aria-label={t('programme.weights.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name), weights: t('programme.weights.count', { count }) })}
+        aria-label={t('programme.weights.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name, review.template), weights: t('programme.weights.count', { count }) })}
         className={cn(surfaceClass, 'flex min-h-12 items-center justify-between gap-2.5 rounded-lg py-0.5 pr-1 pl-3.5 text-left')}
       >
         <span className="min-w-0 truncate text-[15px] font-semibold">
-          {title} · <span className="font-normal text-muted-foreground">{programDayName(t, day.name).toLocaleLowerCase(fmt.locale)}</span>
+          {title} · <span className="font-normal text-muted-foreground">{programDayNameInSentence(t, day.name, review.template, lang)}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1 type-caption text-muted-foreground tabular-nums">
           {t('programme.weights.count', { count })}
@@ -238,7 +238,7 @@ function DaySection({
     summary.none ? t('programme.weights.noneCount', { count: summary.none }) : null,
   ])
   return (
-    <section aria-label={`${title} · ${programDayName(t, day.name)}`} className="flex flex-col">
+    <section aria-label={`${title} · ${programDayName(t, day.name, review.template)}`} className="flex flex-col">
       <div className="flex items-baseline justify-between gap-2 pb-0.5">
         <h2 className="type-title font-extrabold">{dotted([title, day.date ? fmt.weekday(day.date) : null])}</h2>
         <span className="text-[13px] leading-5 text-muted-foreground tabular-nums">{counts}</span>
@@ -349,7 +349,7 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit:
         ? t('programme.weights.earned', { last: shownWeight(basis.lastKg, unit), increment: shownWeight(basis.incrementKg, unit), reps: basis.repsTarget ?? basis.topReps, rir: basis.minRir, unit })
         : t('programme.weights.notEarned', { last: shownWeight(basis.lastKg, unit), reps: basis.topReps, rir: basis.minRir, unit })
     case 'phase': {
-      const week = programWeekLabel(t, { ...basis, run: 1 })
+      const week = programWeekLabel(t, { ...basis, run: 1 }, basis.template ?? null)
       const last = shownWeight(basis.lastKg, unit)
       const increment = shownWeight(basis.incrementKg, unit)
       if (basis.repsFirst) return t('phase.weights.repsFirst', { week, last, increment, reps: basis.repsTarget ?? basis.min, unit })
@@ -405,7 +405,7 @@ function ChangeSheet({ review, row, onClose }: { review: WeekReview; row: WeekWe
   return (
     <Sheet
       title={exercise?.name ?? ''}
-      description={weekLabel(t, review.block)}
+      description={weekLabel(t, review.block, review.template)}
       onClose={onClose}
       footer={
         <Button variant="primary" size="xl" disabled={busy} onClick={() => void save()}>

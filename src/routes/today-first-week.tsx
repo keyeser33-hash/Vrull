@@ -56,7 +56,7 @@ export function FirstWeekCard({ view }: { view: TodayView }) {
   const card = useFirstWeek(view)
   const quiet = useSuggestionPending(view)
   if (!card) return null
-  return <Card card={card} starts={startsToday(card, view, quiet)} firstEver={view.firstEver} />
+  return <Card card={card} starts={startsToday(card, view, quiet)} firstEver={view.firstEver} template={view.snapshot?.template ?? null} lateNight={view.date < localDate(view.now)} />
 }
 
 function Mark({ done, n }: { done: boolean; n: number }) {
@@ -73,15 +73,16 @@ function Mark({ done, n }: { done: boolean; n: number }) {
   )
 }
 
-function Card({ card, starts, firstEver }: { card: FirstWeek; starts: boolean; firstEver: boolean }) {
+function Card({ card, starts, firstEver, template, lateNight }: { card: FirstWeek; starts: boolean; firstEver: boolean; template: string | null; lateNight: boolean }) {
   const { t, fmt, lang } = useI18n()
   const starter = useStartWorkout()
   const when = (value: FirstWeekWhen) => (value.kind === 'weekday' ? weekdayInSentence(t, lang, value.weekday) : t(`mytraining.first.when.${value.kind}`))
   const { workout } = card
-  const foodTitle = card.meal ? t(`mytraining.first.log.${card.meal}`) : t('mytraining.first.foodTomorrow')
+  // Pas mesnate dita e ushqimit është e djeshmja (V46): mëngjesi vjen po sot, ndaj "nesër" nuk thuhet.
+  const foodTitle = card.meal ? t(`mytraining.first.log.${card.meal}`) : lateNight ? t('mytraining.first.log.breakfast_1') : t('mytraining.first.foodTomorrow')
   const foodPath = card.meal ? `/ushqimi?vakti=${card.meal}` : '/ushqimi'
   const rows = [
-    { n: 1, done: true, title: t('mytraining.first.programme'), detail: programName(t, card.programmeName) },
+    { n: 1, done: true, title: t('mytraining.first.programme'), detail: programName(t, card.programmeName, template) },
     {
       n: 2,
       done: card.steps.workout,
@@ -89,7 +90,7 @@ function Card({ card, starts, firstEver }: { card: FirstWeek; starts: boolean; f
       detail:
         workout && !card.steps.workout
           ? t('mytraining.first.workoutMeta', {
-              day: programDayName(t, workout.dayName),
+              day: programDayName(t, workout.dayName, template),
               exercises: t('today.exercises', { count: workout.exercises }),
               minutes: t('today.minutes', { minutes: fmt.number(workout.minutes) }),
             })

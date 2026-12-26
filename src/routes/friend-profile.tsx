@@ -9,7 +9,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { friendsRemote, useAuth } from '@/data/app-data'
 import { forgetFriend } from '@/data/friends'
 import { weekCount } from '@/friends/card'
-import { programDayName } from '@/i18n/domain'
+import { programDayName, programName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { useOnline } from '@/lib/use-online'
@@ -33,7 +33,10 @@ export function FriendProfilePage() {
   const [busy, setBusy] = useState(false)
 
   const card = view?.cards.find((entry) => entry.userId === friendId) ?? null
-  const back = <BackHeader title={card?.name ?? t('tab.friends')} subtitle={card?.program || undefined} fallback="/miqte" back={t('friends.profile.back')} />
+  const parts = card?.programme
+  // Kartat e vjetra kanë vetëm vargun `program`, siç e shkroi telefoni i mikut.
+  const programme = parts ? `${programName(t, parts.name, parts.template)} · ${programWeekLabel(t, parts, parts.template)}` : card?.program
+  const back = <BackHeader title={card?.name ?? t('tab.friends')} subtitle={programme || undefined} fallback="/miqte" back={t('friends.profile.back')} />
   // Karta që s'është te kopja pret leximin: "nuk u gjet" thuhet vetëm pasi serveri u përgjigj (V180).
   if (!view || (!card && !read)) {
     return (
@@ -102,7 +105,7 @@ export function FriendProfilePage() {
           <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
             {card.sessions.slice(0, 5).map((session, index) => (
               <li key={`${session.date}-${index}`} className="flex flex-col border-b border-subtle px-3.5 py-2.5 last:border-b-0">
-                <span className="type-body-strong">{programDayName(t, session.dayName)}</span>
+                <span className="type-body-strong">{programDayName(t, session.dayName, session.template ?? null)}</span>
                 <span className="type-caption text-muted-foreground tabular-nums">
                   {day(session.date)} · {session.minutes === null ? t('friends.profile.sessionNoTime', { sets: session.sets }) : t('friends.profile.session', { minutes: session.minutes, sets: session.sets })}
                 </span>

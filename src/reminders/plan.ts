@@ -1,5 +1,5 @@
 import type { I18n } from '@/i18n'
-import { foodName, mealName, missedNo, nameInSentence, programDayName, programWeekLabel, supplementName } from '@/i18n/domain'
+import { foodName, mealName, missedNo, nameInSentence, programDayName, programDayNameInSentence, programWeekLabel, supplementName } from '@/i18n/domain'
 import { JIM_FOODS, JIM_MEALS } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
 import { foodDayPath } from '@/nutrition/food-route'
@@ -24,6 +24,8 @@ export interface NextWorkout {
   dayNumber: number
   /** Emri i ditës së programit ("Shpinë, biceps, bark"), për njoftimin e ditës së humbur. */
   dayName?: string
+  /** `programs.template` i programit: emrat përkthehen vetëm kur vjen nga një shabllon. */
+  template?: string | null
 }
 
 export interface ReminderToggles {
@@ -164,7 +166,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   const sentence = (names: string[]) => names.map((name, index) => (index === 0 ? name : lower(name))).join(', ')
   const litres = (ml: number) => fmt.number(ml / 1000, { minDigits: 1, maxDigits: 2 })
   const workoutLabel = input.nextWorkout
-    ? t('reminders.notify.workoutLabel', { week: programWeekLabel(t, input.nextWorkout), day: String(input.nextWorkout.dayNumber) })
+    ? t('reminders.notify.workoutLabel', { week: programWeekLabel(t, input.nextWorkout, input.nextWorkout.template ?? null), day: String(input.nextWorkout.dayNumber) })
     : null
   const { smart } = input
   const reminders: Reminder[] = []
@@ -220,7 +222,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
         const next = nextTrainingDay(day, (candidate) => isTraining(isoDate(candidate), candidate.getDay() || 7))
         const ask = known
           ? known.dayName
-            ? t('reminders.notify.missedAsk', { day: String(known.dayNumber), name: lower(programDayName(t, known.dayName)), time })
+            ? t('reminders.notify.missedAsk', { day: String(known.dayNumber), name: programDayNameInSentence(t, known.dayName, known.template ?? null, lang), time })
             : t('reminders.notify.missedAskShort', { day: String(known.dayNumber), time })
           : t('reminders.notify.missedAskNext', { time })
         dayItems.push({
@@ -479,7 +481,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   // "Kur app-i nuk hapet" (V176b): çdo hapje e rillogarit planin dhe i shtyn përpara, ndaj vijnë vetëm te kush s'kthehet.
   const next = input.nextWorkout
   if (input.comeback && input.toggles.training && next) {
-    const workout = next.dayName ? programDayName(t, next.dayName) : t('today.workoutTitle', { day: next.dayNumber })
+    const workout = next.dayName ? programDayName(t, next.dayName, next.template ?? null) : t('today.workoutTitle', { day: next.dayNumber })
     COMEBACK_DAYS.forEach((days, index) => {
       const day = new Date(input.from.getFullYear(), input.from.getMonth(), input.from.getDate() + days)
       const date = isoDate(day)

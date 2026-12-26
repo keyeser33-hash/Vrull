@@ -121,6 +121,29 @@ describe('ditët e stërvitjes sipas programit (V102, V103)', () => {
     expect(fitDays([7], 6)).toEqual([1, 2, 3, 4, 5, 7])
   })
 
+  it('me më pak ditë se programi: full body nuk merr ditë rresht kur mund të shmangen, për çdo zgjedhje dhe çdo shabllon (V224a)', () => {
+    const chosen = Array.from({ length: 127 }, (_, index) => [1, 2, 3, 4, 5, 6, 7].filter((day) => (index + 1) & (1 << (day - 1))))
+    const rested = (days: number[]) => days.every((day, index) => (index + 1 < days.length ? days[index + 1] : days[0] + 7) - day > 1)
+    const bad: string[] = []
+    for (const template of PROGRAM_TEMPLATES) {
+      const count = templateSummary(template).days
+      const same = trainsSameMuscles(template)
+      for (const days of chosen) {
+        const fitted = fitDays(days, count, same)
+        const at = `${template.id} [${days}] → [${fitted}]`
+        if (fitted.length !== count || new Set(fitted).size !== count) bad.push(at)
+        // Tri ditë me pushim ekzistojnë gjithnjë (e hënë, e mërkurë, e premte).
+        if (same && count === 3 && days.length !== 3 && !rested(fitted)) bad.push(at)
+      }
+    }
+    expect(bad).toEqual([])
+    // Kur një ditë tjetër mund të shtohet me pushim, të zgjedhurat mbeten.
+    expect(fitDays([1, 4], 3, true)).toEqual([1, 4, 6])
+    // Kur çdo shtim lë dy ditë rresht, merren ditët e modelit.
+    expect(fitDays([1, 2], 3, true)).toEqual([1, 3, 5])
+    expect(fitDays([6, 7], 3, true)).toEqual([1, 3, 5])
+  })
+
   it('çdo shabllon ka 3 deri 6 ditë, sa i mbulon modeli', () => {
     for (const id of ['full_body_3', 'upper_lower_4', 'powerbuilding_5', 'ppl_6'] as const) {
       const { days } = templateSummary(templateById(id))

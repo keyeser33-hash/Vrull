@@ -44,7 +44,7 @@ import {
   summaryText,
   weekLabel,
 } from './history-format'
-import { muscleName, programName } from '@/i18n/domain'
+import { muscleName, programDayNameInSentence, programName } from '@/i18n/domain'
 import { EditSetSheet } from './set-edit-sheet'
 import { undoNotice } from '@/lib/undo-notice'
 import { cardioLine } from './cardio-format'
@@ -94,8 +94,10 @@ export function HistoryPage() {
     )
   }
   const since = overview.first ? fmt.date(dayDate(overview.first), { weekday: false }) : ''
-  const subtitle = overview.programName
-    ? t('history.subtitle', { programme: programName(t, overview.programName), count: overview.total, date: since })
+  // Emri i programit aktiv thuhet vetëm kur të gjitha stërvitjet e numëruara janë të tij.
+  const allActive = overview.weeks.every((week) => week.sessions.every((session) => session.programId === overview.programId))
+  const subtitle = overview.programName && allActive
+    ? t('history.subtitle', { programme: programName(t, overview.programName, overview.template), count: overview.total, date: since })
     : t('history.subtitleNoProgramme', { count: overview.total, date: since })
   return (
     <div className="flex flex-col gap-3.5">
@@ -213,8 +215,8 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
 function WeekSection({ week, today, activeProgram }: { week: HistoryWeek; today: string; activeProgram: string | null }) {
   const { t } = useI18n()
   const id = useId()
-  const label = weekLabel(t, week)
-  const title = week.programName && week.programName !== activeProgram ? `${programName(t, week.programName)} · ${label}` : label
+  const label = weekLabel(t, week, week.template)
+  const title = week.programName && week.programName !== activeProgram ? `${programName(t, week.programName, week.template)} · ${label}` : label
   return (
     <section aria-labelledby={id} className="flex flex-col">
       <div className="flex items-baseline justify-between gap-3 pb-0.5">
@@ -277,12 +279,13 @@ function SessionLink({ session, today }: { session: HistorySession; today: strin
   const { t, fmt, lang } = useI18n()
   const weightUnit = useWeightUnit()
   const date = sessionDateText(t, fmt, lang, session.date, today)
-  const name = dayNameText(t, session.dayName)
+  const name = programDayNameInSentence(t, session.dayName, session.template, lang)
+  const shownName = dayNameText(t, session.dayName, session.template)
   const lines = session.records.map((record) => t('history.recordLine', { name: record.name, value: formatWeight(fmt, record.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 }) }))
   const spoken = [
     date,
     session.dayNumber ? t('history.workout', { n: session.dayNumber }) : null,
-    name ? name.toLocaleLowerCase(lang) : null,
+    name || null,
     session.minutes === null ? null : spokenDuration(t, session.minutes),
     t('history.setsCount', { count: session.workSets }),
     session.lighter ? t('lighter.history') : null,
@@ -301,7 +304,7 @@ function SessionLink({ session, today }: { session: HistorySession; today: strin
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline justify-between gap-2">
           <span className="min-w-0 type-body-strong">
-            {name || t('history.workout', { n: session.dayNumber ?? 1 })}
+            {shownName || t('history.workout', { n: session.dayNumber ?? 1 })}
             {session.lighter ? <LighterTag /> : null}
           </span>
           {session.minutes === null ? null : <span className="shrink-0 type-caption text-muted-foreground tabular-nums">{durationText(t, session.minutes)}</span>}
@@ -358,10 +361,10 @@ function PastSessionView({ session }: { session: PastSession }) {
   const openSetId = params.get('seti')
   const exercisesId = useId()
 
-  const name = dayNameText(t, session.dayName)
-  const label = weekLabel(t, session)
+  const name = programDayNameInSentence(t, session.dayName, session.template, lang)
+  const label = weekLabel(t, session, session.template)
   // V145 (22): emri si kudo tjetër ("Stërvitja 1: gjoks, triceps, pulpa"), jo tema e ditës.
-  const title = session.dayNumber && name ? t('history.sessionTitle', { n: session.dayNumber, name: name.toLocaleLowerCase(lang) }) : t('history.workout', { n: session.dayNumber ?? 1 })
+  const title = session.dayNumber && name ? t('history.sessionTitle', { n: session.dayNumber, name }) : t('history.workout', { n: session.dayNumber ?? 1 })
   const planLine = label
   const duration = session.minutes === null ? null : durationParts(t, session.minutes)
 
@@ -621,7 +624,7 @@ function RecordCard({ exercise, editing, onPick }: { exercise: PastExercise; edi
           <span className="text-muted-foreground">
             {t('history.recordFrom', {
               previous: kg1(fmt, record.previousBestKg),
-              label: weekLabel(t, previous),
+              label: weekLabel(t, previous, previous.template ?? null),
               set: previous.rir === null ? setText(fmt, { ...previous, seconds: null }) : t('history.setWithRir', { set: setText(fmt, { ...previous, seconds: null }), rir: previous.rir }),
             })}
           </span>

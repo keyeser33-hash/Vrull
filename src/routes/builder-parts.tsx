@@ -293,7 +293,7 @@ export function TemplateSheet({ id, onUse, onClose }: { id: TemplateId; onUse: (
       <ul className="flex flex-col overflow-hidden rounded-lg bg-surface-2">
         {days.map((day, index) => {
           const count = template.program.slots.filter((slot) => slot.dayId === day.id).length
-          const name = template.localized ? (names.day[day.name] ?? day.name) : programDayName(t, day.name)
+          const name = template.localized ? (names.day[day.name] ?? day.name) : programDayName(t, day.name, template.id)
           return (
             <li key={day.id} className={cn('flex min-h-12 items-center gap-3 px-3.5 py-1.5', index > 0 && 'border-t border-border')}>
               <span aria-hidden className="w-5 text-center font-display text-xl font-extrabold text-muted-foreground">

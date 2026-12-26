@@ -104,7 +104,7 @@ export function spokenDuration(totalSeconds: number, t: T): string {
  * fundit; përndryshe "Herën e kaluar".
  */
 export function referenceLabel(previous: Reference | null, t: T): string {
-  return previous?.kind === 'previous_block' ? programWeekLabel(t, { ...previous, run: 1 }) : t('session.table.previous')
+  return previous?.kind === 'previous_block' ? programWeekLabel(t, { ...previous, run: 1 }, previous.template ?? null) : t('session.table.previous')
 }
 
 /** "62,5 × 9", "9" pa peshë, "60 s" (sekondat e mbajtura); null pa referencë. */

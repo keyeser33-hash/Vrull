@@ -43,7 +43,7 @@ export async function coachFacts(store: LocalStore, now: Date, { t, fmt }: I18n)
     const when = view.mode === 'session' ? 'in progress now' : view.mode === 'train' ? `today ${trainingTime}` : `${view.nextDate ?? 'next'} ${trainingTime}`
     const exercises = plan.slots.map((slot) => `${snapshot.exercises[slot.exerciseId]?.name ?? '?'} ${slot.sets} sets`)
     lines.push(
-      `Next workout (${when}): ${t('history.workout', { n: plan.dayNumber })} · ${programDayName(t, plan.dayName)}, ${snapshot.label}. ${exercises.length} exercises: ${exercises.join('; ')}.`,
+      `Next workout (${when}): ${t('history.workout', { n: plan.dayNumber })} · ${programDayName(t, plan.dayName, snapshot.template)}, ${snapshot.label}. ${exercises.length} exercises: ${exercises.join('; ')}.`,
     )
   }
 

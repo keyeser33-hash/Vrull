@@ -105,13 +105,13 @@ export function goalsSpoken({ t }: Pick<I18n, 't'>, cells: GoalCell[], complete:
 export function summaryTitle({ t }: Pick<I18n, 't'>, summary: Pick<WeekSummary, 'goals' | 'programWeek'>): string {
   if (summary.goals.complete) return t('week.summary.complete')
   const week = summary.programWeek
-  return week && !week.open ? t('week.summary.closed', { name: weekShort(t, week) }) : t('week.summary.closedPlain')
+  return week && !week.open ? t('week.summary.closed', { name: weekShort(t, week, week.template) }) : t('week.summary.closedPlain')
 }
 
 /** Java e programit dhe data: "Faza 1 · Java 3 · 16–22 nëntor". */
 export function summaryCaption(i18n: Pick<I18n, 't' | 'fmt'>, summary: Pick<WeekSummary, 'programWeek' | 'monday'>): string {
   const range = weekRangeText(i18n, summary.monday)
-  return summary.programWeek ? `${programWeekLabel(i18n.t, summary.programWeek)} · ${range}` : range
+  return summary.programWeek ? `${programWeekLabel(i18n.t, summary.programWeek, summary.programWeek.template)} · ${range}` : range
 }
 
 /** Qëllimet e arritura nga tre (stërvitja me ditën rezervë numërohet e arritur). */

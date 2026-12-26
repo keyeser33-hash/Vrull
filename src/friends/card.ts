@@ -15,6 +15,18 @@ export interface FriendSession {
   minutes: number | null
   /** Setet e punës. */
   sets: number
+  /** `programs.template` i programit të seancës; mungon te kartat e vjetra. */
+  template?: string
+}
+
+/** Programi i mikut me pjesët veç, që emri dhe java të dalin në gjuhën time; `program` mbetet për telefonat e vjetër. */
+export interface FriendProgramme {
+  name: string
+  template: string | null
+  blockName: string
+  blockWeeks: number
+  week: number
+  run: number
 }
 
 export interface FriendRecord {
@@ -32,6 +44,8 @@ export interface FriendCard {
   avatar: string | null
   /** "Shortcut to Size · Java 3"; bosh pa program aktiv. */
   program: string
+  /** Null te kartat e vjetra dhe pa program aktiv. */
+  programme: FriendProgramme | null
   /** Javë rresht me qëllimin e stërvitjes të arritur. */
   streakWeeks: number
   /** Rekordet gjithsej (një për ushtrim për seancë, vetëm kur thyhet një më i mirë i mëparshëm). */
@@ -81,7 +95,8 @@ export function parseCard(row: unknown): FriendCard | null {
     .flatMap((item): FriendSession[] => {
       const entry = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>
       if (typeof entry.date !== 'string' || !DATE.test(entry.date)) return []
-      return [{ date: entry.date, dayName: text(entry.dayName, 60), minutes: entry.minutes === null || entry.minutes === undefined ? null : count(entry.minutes, 600), sets: count(entry.sets, 200) }]
+      const template = text(entry.template, 40)
+      return [{ date: entry.date, dayName: text(entry.dayName, 60), minutes: entry.minutes === null || entry.minutes === undefined ? null : count(entry.minutes, 600), sets: count(entry.sets, 200), ...(template ? { template } : {}) }]
     })
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_SESSIONS)
@@ -99,11 +114,23 @@ export function parseCard(row: unknown): FriendCard | null {
     rawWeek && typeof rawWeek.monday === 'string' && DATE.test(rawWeek.monday)
       ? { monday: rawWeek.monday, foodDays: count(rawWeek.foodDays, 7), proteinDays: count(rawWeek.proteinDays, 7), waterDays: count(rawWeek.waterDays, 7), records: count(rawWeek.records, 99) }
       : null
+  const rawProgramme = (typeof payload.programme === 'object' && payload.programme !== null ? payload.programme : {}) as Record<string, unknown>
+  const programme: FriendProgramme | null = text(rawProgramme.name, 80)
+    ? {
+        name: text(rawProgramme.name, 80),
+        template: text(rawProgramme.template, 40) || null,
+        blockName: text(rawProgramme.blockName, 60),
+        blockWeeks: count(rawProgramme.blockWeeks, 99),
+        week: count(rawProgramme.week, 99),
+        run: count(rawProgramme.run, 99),
+      }
+    : null
   return {
     userId: raw.user_id,
     name,
     avatar: isAvatar(payload.avatar) ? payload.avatar : null,
     program: text(payload.program, 80),
+    programme,
     streakWeeks: count(payload.streakWeeks, 999),
     recordsTotal: count(payload.recordsTotal, 9999),
     sessions,

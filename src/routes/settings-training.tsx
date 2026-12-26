@@ -42,7 +42,7 @@ export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => 
   return (
     <div id="stervitja" className="flex scroll-mt-4 flex-col gap-2">
       <Group title={t('mytraining.title')}>
-        <LinkRow to="/programet" label={t('mytraining.programme')} value={home ? programName(t, home.programName) : t('mytraining.choose')} />
+        <LinkRow to="/programet" label={t('mytraining.programme')} value={home ? programName(t, home.programName, home.template) : t('mytraining.choose')} />
         {home ? (
           <LinkRow
             to="/programi"
@@ -50,8 +50,8 @@ export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => 
             value={
               // Java 0 nuk numërohet (V97b): "Java 0 · pastaj 12 javë".
               home.weekNumber === 0
-                ? t('mytraining.weekTechnique', { block: programBlockName(t, home.week.blockName), total: home.totalWeeks })
-                : t('mytraining.weekValue', { current: home.weekNumber, total: home.totalWeeks, block: programBlockName(t, home.week.blockName) })
+                ? t('mytraining.weekTechnique', { block: programBlockName(t, home.week.blockName, home.template), total: home.totalWeeks })
+                : t('mytraining.weekValue', { current: home.weekNumber, total: home.totalWeeks, block: programBlockName(t, home.week.blockName, home.template) })
             }
           />
         ) : null}

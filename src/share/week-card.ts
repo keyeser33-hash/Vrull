@@ -54,7 +54,7 @@ export function weekCardContent(summary: WeekCardSummary, i18n: Pick<I18n, 't' |
     { value: fmt.number(summary.streak), label: t('week.card.streak', { count: summary.streak }) },
   ]
   const footer = [options.programme, top ? t('week.card.topRecord', { exercise: top.name, kg: formatWeight(fmt, top.e1rmKg, weightUnit.get(), { maxDigits: 1 }) }) : null].filter(Boolean).join(' · ')
-  const label = summary.programWeek ? programWeekLabel(t, summary.programWeek) : null
+  const label = summary.programWeek ? programWeekLabel(t, summary.programWeek, summary.programWeek.template) : null
   // Titulli pa matësit e ushqimit dhe ujit: "e plotë" mbetet, sepse thotë vetëm që u arritën qëllimet.
   const title = summaryTitle(i18n, { goals: { ...summary.goals, food: null, water: null }, programWeek: summary.programWeek })
   const range = weekRangeText(i18n, summary.monday, { year: true })

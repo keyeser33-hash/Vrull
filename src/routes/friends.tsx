@@ -209,7 +209,7 @@ export function FriendsPage() {
           <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
             {events.map((event) => {
               const own = event.userId === userId
-              const what = event.kind === 'session' ? programDayName(t, event.what) : event.what
+              const what = event.kind === 'session' ? programDayName(t, event.what, event.template ?? null) : event.what
               const line =
                 event.kind === 'session'
                   ? t(own ? 'friends.recent.mineSession' : 'friends.recent.session', { name: event.name, what })

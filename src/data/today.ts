@@ -151,7 +151,7 @@ export interface TodayView {
    * Java e programit e rripit dhe e kreut (V214): e stërvitjes së fundit të bërë në këtë javë kalendarike, edhe kur
    * treguesi ka kaluar; pa të, ajo e stërvitjes së radhës. Null pa program.
    */
-  programWeek: (ProgramWeek & { blockId: string }) | null
+  programWeek: (ProgramWeek & { blockId: string; template: string | null }) | null
   /** Dita e radhës e stërvitjes pas sotme (dita e pushimit, pas mbylljes). */
   nextDate: string | null
   /** Stërvitja e kapërcyer sot, me "Ktheje" (V210), edhe kur kapërcimi mbylli programin; null kur nuk ka. */
@@ -315,12 +315,12 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const doneBlock = lastDone ? await store.get('program_blocks', String(lastDone.block_id)) : undefined
   // Programi i mbaruar nuk ka javë; pas kapërcimit kreu mban javën e sotme, jo atë të stërvitjes që vjen (V210).
   const programWeek: TodayView['programWeek'] = skipped
-    ? skipped.plan
+    ? { ...skipped.plan, template: skipped.template }
     : !snapshot || snapshot.completed
       ? null
       : doneBlock
-        ? { blockId: doneBlock.id, blockName: String(doneBlock.name), blockWeeks: Number(doneBlock.weeks), week: Number(lastDone!.week ?? 1), run: snapshot.pointer.run }
-        : snapshot.plan
+        ? { blockId: doneBlock.id, blockName: String(doneBlock.name), blockWeeks: Number(doneBlock.weeks), week: Number(lastDone!.week ?? 1), run: snapshot.pointer.run, template: snapshot.template }
+        : { ...snapshot.plan, template: snapshot.template }
   const base = {
     skipped,
     now,

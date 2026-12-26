@@ -386,4 +386,17 @@ describe('Historiku', () => {
     await user.click(screen.getByRole('button', { name: 'Mbaro' }))
     expect(router.state.location.search).toBe('')
   })
+
+  // I fundit: ndërron programin aktiv të bazës së përbashkët.
+  it('pas ndërrimit të programit nëntitulli nuk ia vesh stërvitjet e vjetra programit të ri', async () => {
+    await seed()
+    const { createProgram } = await import('@/data/program-editor')
+    const store = data.store as never
+    const programId = await createProgram(store, 'Programi i ri')
+    const [settings] = await (data.store as unknown as import('@/data/store').LocalStore).all('user_settings')
+    await (data.store as unknown as import('@/data/store').LocalStore).put('user_settings', { id: settings.id, active_program_id: programId })
+    await renderAt('/progresi/historiku')
+    expect(await screen.findByText('6 seanca që nga 25 tetor')).toBeInTheDocument()
+    expect(screen.queryByText(/Programi i ri · /)).not.toBeInTheDocument()
+  })
 })

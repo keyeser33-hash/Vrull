@@ -165,7 +165,7 @@ function TodayHeader({ view }: { view: TodayView }) {
   const date = capitalize(fmt.date(view.now))
   // Pas mesnate kaloritë janë ende të djeshmet (V46, V207): kreu e thotë.
   const food = view.date === localDate(view.now) ? null : t(`today.lateFood.${atNoon(view.date).getDay() || 7}` as 'today.lateFood.1')
-  const line = [date, view.programWeek ? programWeekLabel(t, view.programWeek) : null, food].filter(Boolean).join(' · ')
+  const line = [date, view.programWeek ? programWeekLabel(t, view.programWeek, view.programWeek.template) : null, food].filter(Boolean).join(' · ')
   return <ScreenHeader title={t('tab.today')} subtitle={<span className="tabular-nums">{line}</span>} />
 }
 
@@ -173,7 +173,7 @@ function TodayHeader({ view }: { view: TodayView }) {
 function newWeek({ snapshot, programWeek }: TodayView, t: I18n['t']): string | null {
   const plan = snapshot!.plan
   if (programWeek?.blockId === plan.blockId && programWeek.week === plan.week) return null
-  return weekShort(t, { ...plan, blockName: plan.blockName ?? '' })
+  return weekShort(t, { ...plan, blockName: plan.blockName ?? '' }, snapshot!.template)
 }
 
 /** Ora dhe dita e stërvitjes që tregon karta: "Sot · 17:15 · Stërvitja 1", "Nesër · 17:15 · Stërvitja 2". */
@@ -292,7 +292,7 @@ function WorkoutCard({ view, starter }: { view: TodayView; starter: WorkoutStart
         {meta}
         {until ? <span className="rounded-pill border border-subtle bg-surface px-2 py-0.5 text-foreground">{t('sot.workout.in', { until })}</span> : null}
       </span>
-      <h2 className="relative max-w-[216px] type-display-s">{programDayName(t, plan.dayName)}</h2>
+      <h2 className="relative max-w-[216px] type-display-s">{programDayName(t, plan.dayName, view.snapshot!.template)}</h2>
       {mode === 'session' ? null : (
         <span className="relative type-caption text-muted-foreground tabular-nums">
           {t('today.exercises', { count: workout.exercises })} · {t('today.minutes', { minutes: workout.minutes })}
@@ -349,7 +349,7 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
         <p className="type-body-l text-foreground">{t(back.restarted ? 'today.back.textRestarted' : 'today.back.text', { count: back.days })}</p>
         <div className="flex flex-col gap-1">
           <span className="type-caption text-muted-foreground tabular-nums">{whenLine(view, i18n)}</span>
-          <span className="type-title">{programDayName(t, plan.dayName)}</span>
+          <span className="type-title">{programDayName(t, plan.dayName, view.snapshot!.template)}</span>
           {workout ? (
             <span className="type-caption text-muted-foreground tabular-nums">
               {t('today.exercises', { count: workout.exercises })} · {t('today.minutes', { minutes: workout.minutes })}
@@ -447,7 +447,7 @@ function SkippedCard({ view }: { view: TodayView }) {
         <h2 id="today-skipped" className="type-display-s">
           {t('today.skippedTitle', { day: plan.dayNumber })}
         </h2>
-        <p className="type-caption text-muted-foreground">{programDayName(t, plan.dayName)}</p>
+        <p className="type-caption text-muted-foreground">{programDayName(t, plan.dayName, view.skipped!.template)}</p>
       </div>
       <RestoreButton sessionId={sessionId} />
       <NextWorkoutRow view={view} embedded />
@@ -468,7 +468,7 @@ function DoneTodayRow({ view }: { view: TodayView }) {
       <WorkoutRowBody
         done
         caption={t('comeback.done')}
-        title={programDayName(t, summary.dayName) || t('term.workout')}
+        title={programDayName(t, summary.dayName, summary.template) || t('term.workout')}
         detail={[minutes, t('comeback.doneSets', { count: summary.workSets })].filter(Boolean).join(' · ')}
       />
     </Link>
@@ -494,7 +494,7 @@ function NextWorkoutRow({ view, embedded = false }: { view: TodayView; embedded?
     nextDate ? (tomorrow ? t('today.when.tomorrow') : null) : null,
     nextDate ? fmt.date(atNoon(nextDate)) : null,
     // Java e vet, kur java tjetër kalendarike e nis ose kur kreu mban ende javën e stërvitjeve të bëra (V214).
-    newWeek(view, t) ?? (sameWeek ? null : weekShort(t, { ...plan, blockName: plan.blockName ?? '' })),
+    newWeek(view, t) ?? (sameWeek ? null : weekShort(t, { ...plan, blockName: plan.blockName ?? '' }, snapshot.template)),
     t('today.workoutTitle', { day: plan.dayNumber }),
   ]
     .filter(Boolean)
@@ -502,7 +502,7 @@ function NextWorkoutRow({ view, embedded = false }: { view: TodayView; embedded?
   const body = (
     <WorkoutRowBody
       caption={capitalize(line)}
-      title={programDayName(t, plan.dayName)}
+      title={programDayName(t, plan.dayName, snapshot.template)}
       detail={
         pending > 0
           ? [workout.first ? t('today.repsRange', { reps: repsText(workout.first.target) }) : null, t('today.weightsWaiting', { count: pending })].filter(Boolean).join(' · ')
@@ -633,10 +633,10 @@ function ProgrammeCompleted({ snapshot, skipped }: { snapshot: TrainingSnapshot;
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const restartFrom = restartBlock(snapshot.blocks)
-  const block = programBlockName(t, restartFrom.name)
+  const block = programBlockName(t, restartFrom.name, snapshot.template)
   return (
     <section aria-labelledby="today-completed" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
-      <span className="type-caption text-muted-foreground">{programName(t, snapshot.programName)}</span>
+      <span className="type-caption text-muted-foreground">{programName(t, snapshot.programName, snapshot.template)}</span>
       <h2 id="today-completed" className="type-display-s">
         {t('today.completedTitle')}
       </h2>

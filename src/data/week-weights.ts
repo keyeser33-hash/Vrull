@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import { lightTarget } from '@/program/adapt'
 import { fitTarget, planSession } from '@/program/engine'
@@ -35,6 +36,7 @@ export interface WeekWeightsView {
   week: WeekRef
   /** Blloku dhe java; teksti në gjuhën e app-it vjen nga `programWeekLabel`. */
   block: ProgramWeek
+  template: string | null
   rows: WeekWeightRow[]
 }
 
@@ -95,6 +97,7 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
     run,
     week: target,
     block: { blockName: block.name, blockWeeks: block.weeks, week: target.week, run },
+    template: templateOf(loaded.row),
     rows,
   }
   return { view, loaded, history, open, proposalHistory, closedHistory }

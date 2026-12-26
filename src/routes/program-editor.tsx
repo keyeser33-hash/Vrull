@@ -156,11 +156,11 @@ export function ProgramsPage() {
                   <li key={program.id} className={cn(index > 0 && 'border-t border-border')}>
                     <Link to={`/programi/editori/${program.id}`} className={cn('flex min-h-row items-center justify-between gap-2.5 px-3.5 py-1.5', focusRing)}>
                       <span className="flex min-w-0 flex-col">
-                        <span className="type-body-strong">{programName(t, program.name)}</span>
+                        <span className="type-body-strong">{programName(t, program.name, program.template)}</span>
                         <span className="type-caption text-muted-foreground tabular-nums">
                           {[
                             program.draft ? t('builder.programmes.draft') : null,
-                            !program.draft && program.pointer ? programWeekLabel(t, program.pointer) : null,
+                            !program.draft && program.pointer ? programWeekLabel(t, program.pointer, program.template) : null,
                             t('builder.count.blocks', { count: program.blocks }),
                             t('builder.count.days', { count: program.days }),
                             program.description,
@@ -190,13 +190,13 @@ export function ProgramsPage() {
 function ActiveCard({ program }: { program: ProgramSummary }) {
   const { t } = useI18n()
   const { pointer } = program
-  const progress = pointer ? programProgress(t, pointer, program.weeks) : null
+  const progress = pointer ? programProgress(t, pointer, program.weeks, program.template) : null
   const week = progress?.label ?? null
   return (
     <Link to={`/programi/editori/${program.id}`} className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-xl p-3.5', focusRing)}>
       <span className="flex items-start justify-between gap-2.5">
         <span className="flex min-w-0 flex-col">
-          <span className="font-display text-[28px] leading-none font-extrabold break-words">{programName(t, program.name)}</span>
+          <span className="font-display text-[28px] leading-none font-extrabold break-words">{programName(t, program.name, program.template)}</span>
           {week ? <span className="mt-1 type-caption text-muted-foreground tabular-nums">{t('builder.programmes.activeMeta', { week, count: program.days })}</span> : null}
         </span>
         <span className="flex h-[26px] shrink-0 items-center rounded-pill border border-subtle px-2.5 text-[13px] font-semibold">{t('builder.programmes.activeBadge')}</span>
@@ -281,6 +281,7 @@ export function BuildStartPage() {
 // ——— Struktura (bordi "Ndërto") ———
 
 export function ProgramEditorPage() {
+  const emptyId = useId()
   const i18n = useI18n()
   const { t } = i18n
   const { programId = '' } = useParams()
@@ -349,7 +350,7 @@ export function ProgramEditorPage() {
     }
   }
 
-  const resume = switching?.resume ? programWeekLabel(t, switching.resume) : null
+  const resume = switching?.resume ? programWeekLabel(t, switching.resume, view.template) : null
   const startText = resume ? t('programs.switch.resume', { week: resume }) : t('builder.start')
   const nextDays = picked ?? (switching ? proposedDays(switching.days, switching.saved, view.days.length, view.template) : [])
 
@@ -371,13 +372,15 @@ export function ProgramEditorPage() {
   }
 
   const footer = paths.onboarding || view.draft ? 'save' : view.active ? null : 'start'
+  // Hapat e parë nuk mbyllen me një program pa asnjë ushtrim: Sot s'do të kishte çfarë të niste.
+  const empty = Boolean(paths.onboarding) && view.days.every((day) => day.slots.length === 0)
   const templateText = view.template ? t('builder.template.startedFrom', { name: names.program[view.template] }) : null
 
   return (
     <div className="flex flex-col gap-4">
       <BackHeader
         title={view.draft ? t('builder.structure.newTitle') : t('builder.structure.title')}
-        subtitle={`${programName(t, view.name)} · ${t('builder.structure.totalWeeks', { count: totalWeeks })}`}
+        subtitle={`${programName(t, view.name, view.template)} · ${t('builder.structure.totalWeeks', { count: totalWeeks })}`}
         back={t('builder.structure.back')}
         fallback={paths.programmes}
         actions={paths.onboarding ? undefined : <MoreButton label={t('builder.structure.more')} onClick={() => open('me-shume')} />}
@@ -390,7 +393,7 @@ export function ProgramEditorPage() {
           {t('builder.structure.blocks')}
         </h2>
         {view.blocks.map((entry, index) => {
-          const name = programBlockName(t, entry.name)
+          const name = programBlockName(t, entry.name, view.template)
           const span = blockSpan(i18n, view, index)
           return (
             <div key={entry.id} className={cn(surfaceClass, 'flex min-h-row items-center gap-2.5 rounded-lg py-1.5 pr-1.5 pl-3')}>
@@ -441,7 +444,7 @@ export function ProgramEditorPage() {
             const detail = [t('builder.count.exercises', { count: day.slots.length }), day.slots.length ? t('builder.minutes', { minutes: view.dayMinutes(day.id) }) : null]
               .filter(Boolean)
               .join(' · ')
-            const name = programDayName(t, day.name)
+            const name = programDayName(t, day.name, view.template)
             return (
               <li key={day.id} className={cn(index > 0 && 'border-t border-border')}>
                 <Link
@@ -474,9 +477,16 @@ export function ProgramEditorPage() {
             </p>
           ) : null}
           {footer === 'save' ? (
-            <Button variant="primary" size="xl" disabled={busy} onClick={() => void save(view)}>
-              {busy ? t('builder.saving') : t('builder.save')}
-            </Button>
+            <>
+              <Button variant="primary" size="xl" disabled={busy || empty} aria-describedby={empty ? emptyId : undefined} onClick={() => void save(view)}>
+                {busy ? t('builder.saving') : t('builder.save')}
+              </Button>
+              {empty ? (
+                <p id={emptyId} className="type-caption text-muted-foreground">
+                  {t('builder.onboarding.empty')}
+                </p>
+              ) : null}
+            </>
           ) : (
             <Button variant="primary" size="xl" disabled={busy || switching === undefined} onClick={() => void start(view)}>
               {startText}
@@ -490,8 +500,8 @@ export function ProgramEditorPage() {
           // Çdo hap është fletë e re: roja e prekjes së saj nis nga e para.
           key={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
           step={sheet === 'ditet' ? 'ditet' : 'ndrysho'}
-          activeName={programName(t, switching.active.name)}
-          week={stopsAt(t, switching.leaving, switching.active.pointer)}
+          activeName={programName(t, switching.active.name, switching.active.template)}
+          week={stopsAt(t, switching.leaving, switching.active.pointer, switching.active.template)}
           open={switching.leaving}
           currentDays={switching.days}
           days={nextDays}
@@ -507,7 +517,7 @@ export function ProgramEditorPage() {
       {sheet === 'blloku' && block ? <BlockSheet view={view} blockId={block.id} onClose={close} /> : null}
       {sheet === 'kopjo-javen' ? <CopyWeekSheet view={view} onClose={close} /> : null}
       {sheet === 'me-shume' ? (
-        <Sheet title={programName(t, view.name)} onClose={close}>
+        <Sheet title={programName(t, view.name, view.template)} onClose={close}>
           <SheetAction label={t('builder.more.copyWeek')} detail={t('builder.more.copyWeekText')} onClick={() => swap('kopjo-javen')} />
           <SheetAction
             label={t('builder.more.copyProgramme')}
@@ -515,7 +525,7 @@ export function ProgramEditorPage() {
             disabled={busy}
             onClick={() => {
               setBusy(true)
-              void duplicateProgram(store, view.id, t('builder.copyName', { name: programName(t, view.name) }))
+              void duplicateProgram(store, view.id, t('builder.copyName', { name: programName(t, view.name, view.template) }))
                 .then((copyId) => navigate(paths.program(copyId), { replace: true }))
                 .finally(() => setBusy(false))
             }}
@@ -532,7 +542,7 @@ export function ProgramEditorPage() {
       {sheet === 'fshi' && !view.active ? (
         <ConfirmSheet
           title={t('builder.more.delete')}
-          text={t('builder.more.deleteConfirm', { name: programName(t, view.name) })}
+          text={t('builder.more.deleteConfirm', { name: programName(t, view.name, view.template) })}
           action={t('builder.more.delete')}
           onClose={close}
           onConfirm={async () => {
@@ -544,7 +554,7 @@ export function ProgramEditorPage() {
       {sheet === 'ruajtur' ? (
         <Sheet
           title={t('builder.saved.title')}
-          description={t('builder.saved.text', { name: programName(t, view.name) })}
+          description={t('builder.saved.text', { name: programName(t, view.name, view.template) })}
           onClose={() => navigate(paths.programmes, { replace: true })}
           footer={
             <div className="flex flex-col gap-2">
@@ -566,7 +576,7 @@ export function ProgramEditorPage() {
 function ProgramName({ view, hint }: { view: ProgramEditorView; hint: string | null }) {
   const { t } = useI18n()
   // Emri i shabllonit del në gjuhën e app-it (V224f); ruhet vetëm kur përdoruesi e ndryshon.
-  const shown = programName(t, view.name)
+  const shown = programName(t, view.name, view.template)
   const [name, setName] = useState(shown)
   const inputId = useId()
   const hintId = useId()
@@ -653,7 +663,7 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
   const { t } = i18n
   const index = view.blocks.findIndex((candidate) => candidate.id === blockId)
   const block = view.blocks[index]
-  const [name, setName] = useState(programBlockName(t, block.name))
+  const [name, setName] = useState(programBlockName(t, block.name, view.template))
   const [confirm, setConfirm] = useState(false)
   const [copying, setCopying] = useState(false)
   const nameId = useId()
@@ -664,7 +674,7 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
       size="xl"
       onClick={() => {
         const clean = name.trim()
-        if (clean && clean !== programBlockName(t, block.name)) void updateBlock(store, blockId, { name: clean })
+        if (clean && clean !== programBlockName(t, block.name, view.template)) void updateBlock(store, blockId, { name: clean })
         onClose()
       }}
     >
@@ -672,7 +682,7 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
     </Button>
   )
   return (
-    <Sheet title={programBlockName(t, block.name)} description={blockSpan(i18n, view, index)} onClose={onClose} footer={footer}>
+    <Sheet title={programBlockName(t, block.name, view.template)} description={blockSpan(i18n, view, index)} onClose={onClose} footer={footer}>
       <label htmlFor={nameId} className="type-label text-muted-foreground">
         {t('builder.block.name')}
       </label>
@@ -707,7 +717,7 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
       </Button>
       {confirm ? (
         <div role="alert" className="flex flex-col gap-2 rounded-md border border-danger p-3">
-          <p className="type-body">{t('builder.block.deleteConfirm', { name: programBlockName(t, block.name) })}</p>
+          <p className="type-body">{t('builder.block.deleteConfirm', { name: programBlockName(t, block.name, view.template) })}</p>
           <Button variant="secondary" size="lg" className="text-danger" onClick={() => void removeBlock(store, blockId).then(onClose)}>
             {t('builder.block.deleteYes')}
           </Button>
@@ -725,7 +735,7 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
 function CopyWeekSheet({ view, onClose }: { view: ProgramEditorView; onClose: () => void }) {
   const { t } = useI18n()
   const weeks = view.blocks.flatMap((block) =>
-    Array.from({ length: block.weeks }, (_, index) => ({ value: `${block.id}:${index + 1}`, label: t('builder.weekOf', { block: programBlockName(t, block.name), week: index + 1 }) })),
+    Array.from({ length: block.weeks }, (_, index) => ({ value: `${block.id}:${index + 1}`, label: t('builder.weekOf', { block: programBlockName(t, block.name, view.template), week: index + 1 }) })),
   )
   const [from, setFrom] = useState(weeks[0]?.value ?? '')
   const [to, setTo] = useState(weeks[1]?.value ?? weeks[0]?.value ?? '')
@@ -807,7 +817,7 @@ export function DayEditorPage() {
   if (!view || !day) return <NotFound text={t('builder.notFound.day')} back={t('builder.day.back')} fallback={view ? paths.program(view.id) : paths.programmes} />
 
   const only = view.days.length === 1
-  const dayName = programDayName(t, day.name)
+  const dayName = programDayName(t, day.name, view.template)
   const base = { blockId: null, week: null }
   const places = daySupersetPlaces(day.slots)
   const items: SlotItem[] = day.slots.map((slot, position) => {
@@ -836,7 +846,7 @@ export function DayEditorPage() {
       if (shown?.type === 'rir') short.push(rirText(t, fmt, shown.rir))
       if (rest !== program.rest) short.push(t('builder.summary.rest', { time: clock(rest) }))
       const summary = [exercise !== program.exercise ? exercise : null, short.join(' · ')].filter(Boolean).join(' · ')
-      return [t('builder.day.inBlock', { block: programBlockName(t, block.name), summary })]
+      return [t('builder.day.inBlock', { block: programBlockName(t, block.name, view.template), summary })]
     })
     const place = places.get(slot.id)
     const group = place
