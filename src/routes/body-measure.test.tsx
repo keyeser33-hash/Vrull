@@ -372,4 +372,35 @@ describe('Shto matjen', () => {
     await user.click(save())
     expect(await screen.findByRole('heading', { name: 'Progresi' })).toBeInTheDocument()
   })
+
+  it('shkronja të mëdha (V225b): fusha merr gjerësinë e numrit, dhe pesha kalon mbi butonat kur nuk nxë', async () => {
+    // Fusha e peshës ka 290 px bashkë me butonat (64 + 64 + 16): numri 150 px s'nxë pranë tyre.
+    const space = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(290)
+    const needed = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(150)
+    const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(94)
+    await renderAt()
+    const weight = await screen.findByRole('textbox', { name: 'Pesha e trupit' })
+    expect(weight.closest('[data-stacked]')).not.toBeNull()
+    expect(weight.style.height).toBe('94px')
+    const chest = screen.getByRole('textbox', { name: 'Gjoksi' })
+    expect(chest.className).toContain('[field-sizing:content]')
+    expect(chest).toHaveClass('w-[76px]')
+    space.mockRestore()
+    needed.mockRestore()
+    tall.mockRestore()
+  })
+
+  it('numri që nxë mbetet mes dy butonave', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(330)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(150)
+    await renderAt()
+    const weight = await screen.findByRole('textbox', { name: 'Pesha e trupit' })
+    expect(weight.closest('[data-stacked]')).toBeNull()
+  })
+
+  it('një fjalë e gjatë e titullit thyhet në vend që ta nxjerrë faqen anash (V225b)', async () => {
+    language.set('en')
+    await renderAt()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Add measurement' })).toHaveClass('wrap-break-word'))
+  })
 })

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, fromKg, shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
@@ -470,6 +470,8 @@ function MeasureDate({ date, today, onDate }: { date: string; today: string; onD
   return <DateRow label={t('measure.date')} shown={date === today ? t('measure.today', { date: shown }) : shown} date={date} max={today} onDate={onDate} className={surfaceClass} />
 }
 
+const weightClass = 'font-display text-[72px] leading-none font-extrabold tracking-[-0.02em] tabular-nums'
+
 function WeightCard({
   value,
   placeholder,
@@ -499,6 +501,24 @@ function WeightCard({
   const id = inputId('weight_kg')
   const helpId = useId()
   const errorId = useId()
+  const controls = useRef<HTMLDivElement>(null)
+  const needed = useRef<HTMLSpanElement>(null)
+  // `height` 0: fusha mban 72 px.
+  const [{ stacked, height }, setFit] = useState({ stacked: false, height: 0 })
+  useLayoutEffect(() => {
+    const grid = controls.current
+    const number = needed.current
+    if (!grid || !number) return
+    // Dy butonat 64 px dhe dy hapësirat 8 px.
+    // Lartësia lexohet nga numri: `px` dhe `em` nuk e ndjekin zmadhimin e shkronjave.
+    const measure = () => setFit({ stacked: grid.clientWidth > 0 && number.offsetWidth > grid.clientWidth - 144, height: number.offsetHeight })
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    // Edhe kur fonti mbërrin pas vizatimit të parë.
+    const observer = new ResizeObserver(measure)
+    observer.observe(number)
+    return () => observer.disconnect()
+  }, [value, placeholder])
   const before = context.previous.weight_kg
   const yesterday = before ? isDayBefore(before.date, date) : false
   const when = before ? fmt.date(day(before.date), { weekday: false }) : ''
@@ -528,11 +548,15 @@ function WeightCard({
           </span>
         ) : null}
       </div>
-      <div className="grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-2">
+      {/* Kur numri s'nxë mes butonave (shkronja të mëdha, V225b), rri mbi ta. */}
+      <div ref={controls} data-stacked={stacked || undefined} className={cn('grid items-center gap-2', stacked ? 'grid-cols-2' : 'grid-cols-[64px_minmax(0,1fr)_64px]')}>
         <StepButton label={t('ui.stepper.lowerWeight', { step: STEP, unit: weightUnit })} onClick={() => onStep(-1)} large>
           −{fmt.number(STEP)}
         </StepButton>
-        <div className="flex flex-col items-center">
+        <div className={cn('flex min-w-0 flex-col items-center', stacked && 'order-first col-span-2')}>
+          <span ref={needed} aria-hidden className={cn(weightClass, 'invisible absolute whitespace-nowrap')}>
+            {value || placeholder}
+          </span>
           <input
             id={id}
             inputMode="decimal"
@@ -541,9 +565,11 @@ function WeightCard({
             placeholder={placeholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${helpId} ${errorId}` : helpId}
+            style={{ height: Math.max(72, height) }}
             onChange={(event) => onChange(event.currentTarget.value)}
             className={cn(
-              'h-[72px] w-full rounded-sm bg-transparent text-center font-display text-[72px] leading-none font-extrabold tracking-[-0.02em] tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-foreground',
+              weightClass,
+              'w-full rounded-sm bg-transparent text-center outline-none focus-visible:outline-2 focus-visible:outline-foreground',
               live ? 'text-ember-text' : 'text-foreground',
             )}
           />
@@ -601,11 +627,11 @@ function MetricRow({
   const step = fmt.number(STEP)
   return (
     <div className={cn('flex flex-col justify-center gap-1 py-2.5', top ? 'border-t border-border' : 'border-b border-border')}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={id} className="min-w-0 type-body-strong">
           {label}
         </label>
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="ml-auto flex shrink-0 items-center gap-1">
           <StepButton label={t('measure.stepDown', { name: label, step, unit })} onClick={() => onStep(-1)}>
             −
           </StepButton>
@@ -619,7 +645,8 @@ function MetricRow({
             aria-describedby={error ? `${detailId} ${errorId}` : detailId}
             onChange={(event) => onChange(event.currentTarget.value)}
             className={cn(
-              'h-11 w-[76px] rounded-sm border border-border bg-background text-center font-display text-[26px] font-extrabold tabular-nums outline-none focus-visible:border-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground',
+              // Fusha merr gjerësinë e numrit kur telefoni i zmadhon shkronjat; "105,0" nuk pritet (V225b).
+              'h-auto min-h-11 w-[76px] min-w-[76px] px-1.5 supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:[field-sizing:content] rounded-sm border border-border bg-background text-center font-display text-[26px] font-extrabold tabular-nums outline-none focus-visible:border-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground',
               live ? 'text-ember-text' : 'text-foreground',
             )}
           />

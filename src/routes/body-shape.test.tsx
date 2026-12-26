@@ -20,11 +20,11 @@ vi.mock('@/data/app-data', async () => {
 
 vi.mock('@/lib/webgl', () => ({ webglAvailable: () => true }))
 // Renderimi i modelit kërkon WebGL: këtu ruhet forma që mori çdo pamje dhe kthehen pika fikse.
-const renders = vi.hoisted(() => ({ shapes: [] as ShapeScales[][] }))
+const renders = vi.hoisted(() => ({ shapes: [] as ShapeScales[][], y: 120 }))
 vi.mock('@/components/body/body-still', () => ({
   renderBodyStills: async (_element: Element, frames: { shape?: ShapeScales }[]) => {
     renders.shapes.push(frames.map((frame) => frame.shape ?? {}))
-    const points = { mid: [59, 120] as [number, number], sides: [[30, 110] as [number, number], [90, 110] as [number, number]] }
+    const points = { mid: [59, renders.y] as [number, number], sides: [[30, renders.y - 10] as [number, number], [90, renders.y - 10] as [number, number]] }
     return frames.map((_, index) => ({ url: `blob:trupi-${index}`, points: { arm: points, chest: points, waist: points, thigh: points } }))
   },
 }))
@@ -118,5 +118,31 @@ describe('Trupi sipas matjeve', () => {
     expect(within(list).getAllByRole('link')[1]).toHaveTextContent('Chest98.0 → 99.4 cm+1.4 cm')
     expect(screen.getByRole('region', { name: 'Comparison: Week 0 and today' })).toHaveTextContent('Today: from the latest measurement, 8 November.')
     expect(screen.getByRole('link', { name: 'Add today’s measurement' })).toBeInTheDocument()
+  })
+
+  // V225b: etiketat lexohen edhe kur thyhen në dy rreshta (360 px, shkronja deri 130%).
+  it.each([
+    { where: 'lart', y: 0, tall: 49, short: 28, zone: 300 },
+    { where: 'poshtë', y: 299, tall: 49, short: 22, zone: 300 },
+    { where: 'më shumë se zona', y: 150, tall: 90, short: 80, zone: 90 + 3 * 80 + 3 * 2 },
+  ])('etiketat nuk mbivendosen dhe rrinë brenda zonës ($where)', async ({ y, tall, short, zone }) => {
+    const heightOf = (element: HTMLElement) => (!element.hasAttribute('data-shape-label') ? 0 : element.textContent!.startsWith('Chest') || element.textContent!.startsWith('Gjoksi') ? tall : short)
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return heightOf(this)
+    })
+    onTestFinished(() => {
+      height.mockRestore()
+      renders.y = 120
+    })
+    renders.y = y
+    await renderPage()
+    await screen.findByRole('img', { name: 'Trupi sot, sipas matjes së fundit' })
+    const labels = [...document.querySelectorAll<HTMLElement>('[data-shape-label]')]
+    expect(labels).toHaveLength(4)
+    const boxes = labels.map((label) => ({ top: parseFloat(label.style.top) - heightOf(label) / 2, bottom: parseFloat(label.style.top) + heightOf(label) / 2 })).sort((a, b) => a.top - b.top)
+    expect(boxes[0].top).toBeGreaterThanOrEqual(0)
+    boxes.slice(1).forEach((box, index) => expect(box.top).toBeGreaterThanOrEqual(boxes[index].bottom + 2))
+    expect(boxes.at(-1)!.bottom).toBeLessThanOrEqual(zone)
+    expect(labels[0].parentElement!.style.height).toBe(`${zone}px`)
   })
 })
