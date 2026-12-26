@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
@@ -467,7 +468,7 @@ function RestoreTurn({ target, canRestore, later }: { target: string | WorkoutPl
  */
 function WorkoutFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-10 -mx-4 -mb-6 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-3">
+    <div ref={pageFoot} className="sticky bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-10 -mx-4 -mb-6 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-3">
       {children}
     </div>
   )

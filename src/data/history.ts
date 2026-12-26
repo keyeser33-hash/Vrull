@@ -423,13 +423,7 @@ async function doneSession(store: LocalStore, id: string): Promise<LocalRow> {
   return session
 }
 
-async function removeSets(store: LocalStore, sets: readonly LocalRow[]) {
-  for (const set of sets) await store.remove('set_logs', set.id)
-}
-
-async function reviveSets(store: LocalStore, sets: readonly LocalRow[]) {
-  for (const set of sets) await store.put('set_logs', { id: set.id }, { revive: true })
-}
+const setRowsOf = (sets: readonly LocalRow[]) => sets.map((set) => ({ table: 'set_logs' as const, id: set.id }))
 
 /**
  * "Fshi setin" (V222): fshirje e butë; segmentet janë te i njëjti rresht. Kur ishte seti i fundit i punës i ushtrimit,
@@ -441,24 +435,23 @@ export async function deleteSet(store: LocalStore, id: string): Promise<Undo> {
   await doneSession(store, String(row.session_id))
   const mine = (await store.where('set_logs', 'session_id', row.session_id)).filter((set) => set.exercise_id === row.exercise_id)
   const removed = mine.some((set) => set.id !== id && !set.is_warmup) ? [row] : mine
-  await removeSets(store, removed)
-  return () => reviveSets(store, removed)
+  await store.setDeleted(setRowsOf(removed), true)
+  return () => store.setDeleted(setRowsOf(removed), false)
 }
 
 /**
- * "Fshi stërvitjen" (V222): setet së pari, pastaj seanca, që mbyllja e app-it në mes të mos lërë sete pa seancë; "Zhbëj"
- * i kthen me radhën e kundërt. Treguesi i programit nuk lëviz. Setet që një telefon tjetër i dërgon më vonë nuk
+ * "Fshi stërvitjen" (V222): seanca dhe setet fshihen, dhe "Zhbëj" i kthen, me një shkrim të vetëm (gjithçka ose asgjë).
+ * Treguesi i programit nuk lëviz. Setet që një telefon tjetër i dërgon më vonë nuk
  * lexohen, sepse seanca mungon. Te Health Connect stërvitja hiqet dhe shkruhet sërish.
  */
 export async function deleteSession(store: LocalStore, id: string): Promise<Undo> {
   const session = await doneSession(store, id)
   const sets = await store.where('set_logs', 'session_id', id)
-  await removeSets(store, sets)
-  await store.remove('workout_sessions', id)
+  const rows = [...setRowsOf(sets), { table: 'workout_sessions' as const, id }]
+  await store.setDeleted(rows, true)
   trainingSaved({ kind: 'removed', id })
   return async () => {
-    await store.put('workout_sessions', { id }, { revive: true })
-    await reviveSets(store, sets)
+    await store.setDeleted(rows, false)
     trainingSaved({
       kind: 'session',
       sessionId: id,

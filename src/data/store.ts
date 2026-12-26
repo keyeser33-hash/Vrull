@@ -51,6 +51,11 @@ export interface LocalStore {
    */
   remove(table: TableName, id: string, options?: { scrub?: Values }): Promise<void>
   /**
+   * Fshin ose kthen bashkë rreshta nga një a disa tabela (V222d): një transaksion 'rw' i vetëm, që mbyllja e app-it ose një
+   * gabim në mes të mos lërë gjysmën, dhe një njoftim për tabelë pasi të jetë shkruar. Një id që mungon kapërcehet.
+   */
+  setDeleted(rows: readonly { table: TableName; id: string }[], deleted: boolean): Promise<void>
+  /**
    * Ndryshon vetëm disa çelësa të një kolone jsonb (p.sh. `user_settings.reminders`): leximi dhe shkrimi janë në një
    * transaksion, që një shkrim tjetër ndërkohë të mos humbë. `undefined` e heq çelësin; pa ndryshim, ose pa rreshtin,
    * nuk shkruhet asgjë.
@@ -223,6 +228,31 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
         await db[table].put(trackChanges(table, existing, next))
       })
       notify(table)
+    },
+
+    async setDeleted(rows, deleted) {
+      const userId = requireUser()
+      if (rows.length === 0) return
+      const timestamp = now()
+      const tables = [...new Set(rows.map((row) => row.table))]
+      const written = await db.transaction(
+        'rw',
+        tables.map((table) => db[table]),
+        async () => {
+          const done: TableName[] = []
+          for (const table of tables) {
+            const found = await db[table].bulkGet(rows.filter((row) => row.table === table).map((row) => row.id))
+            const next = found.flatMap((existing) =>
+              existing ? [compose(table, existing, deleted ? { deleted_at: timestamp } : {}, { id: existing.id, userId, timestamp, natural: false, revive: !deleted })] : [],
+            )
+            if (next.length === 0) continue
+            await db[table].bulkPut(next)
+            done.push(table)
+          }
+          return done
+        },
+      )
+      written.forEach(notify)
     },
 
     async patchKeys(table, id, column, patch) {

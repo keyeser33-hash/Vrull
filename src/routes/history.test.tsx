@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -385,5 +385,52 @@ describe('Historiku', () => {
     expect(row).toMatchObject({ weight_kg: 57.73, reps: 13 })
     await user.click(screen.getByRole('button', { name: 'Mbaro' }))
     expect(router.state.location.search).toBe('')
+  })
+})
+
+// V222: butoni mbrapa gjatë fshirjes nuk nxjerr një hap tepër larg.
+describe('fshirja dhe butoni mbrapa', () => {
+  it.each([
+    ['stërvitja', '?fshi=1'],
+    ['seti', '?ndrysho=1&seti='],
+  ])('mbrapa ndërsa fshihet %s: mbetesh brenda Historikut', async (kind, search) => {
+    await seed()
+    // Dy sete te ushtrimi i parë i stërvitjes së radhës, cilado që të jetë.
+    const { trainingSnapshot } = await import('@/data/training')
+    const snapshot = (await trainingSnapshot(data.store))!
+    const first = snapshot.exercises[snapshot.plan.slots[0]!.exerciseId]!.name
+    const id = await workout(new Date(2026, 10, 9, 17, 15), 40, { [first]: [{ weightKg: 50, reps: 12 }, { weightKg: 50, reps: 11 }] })
+    expect(await data.store.where('set_logs', 'session_id', id)).toHaveLength(2)
+    const user = userEvent.setup()
+    const router = await renderAt('/progresi/historiku')
+    await router.navigate(`/progresi/historiku/${id}`)
+    await screen.findByRole('heading', { level: 1 })
+    if (kind === 'stërvitja') await user.click(await screen.findByRole('button', { name: 'Fshi stërvitjen' }))
+    else {
+      await user.click(await screen.findByRole('button', { name: 'Ndrysho një set' }))
+      await user.click((await screen.findAllByRole('button', { name: /^Ndrysho setin/ }))[0])
+      await user.click(await screen.findByRole('button', { name: 'Fshi setin' }))
+    }
+    expect(router.state.location.search).toContain(search)
+    // "Mbrapa" bie para se shkrimi të mbarojë.
+    let release = () => {}
+    const waiting = new Promise<void>((resolve) => (release = resolve))
+    const original = data.store.setDeleted
+    const held = vi.spyOn(data.store, 'setDeleted').mockImplementationOnce(async (rows, deleted) => {
+      await waiting
+      await original(rows, deleted)
+    })
+    await user.click(screen.getByRole('button', { name: kind === 'stërvitja' ? 'Po, fshi stërvitjen' : 'Po, fshi setin' }))
+    await act(() => router.navigate(-1))
+    await act(async () => release())
+    await waitFor(async () => expect((await data.store.where('set_logs', 'session_id', id)).length).toBe(kind === 'stërvitja' ? 0 : 1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(router.state.location.pathname).toBe(kind === 'stërvitja' ? '/progresi/historiku' : `/progresi/historiku/${id}`)
+    if (kind === 'seti') expect(router.state.location.search).toBe('?ndrysho=1')
+    held.mockRestore()
+    if (kind === 'seti') {
+      const { deleteSession } = await import('@/data/history')
+      await deleteSession(data.store, id)
+    }
   })
 })

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, fromKg, shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Tone } from '@/body/model-math'
@@ -399,7 +400,7 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
         />
       ) : null}
 
-      <div className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+      <div ref={pageFoot} className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
         {question ? (
           <>
             <p role="alert" className="type-body tabular-nums">

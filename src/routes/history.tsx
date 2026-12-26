@@ -1,6 +1,6 @@
-import { useId, useState } from 'react'
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import { formatWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, type Location, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TermHint } from '@/components/ui/term-hint'
 import { BackHeader } from '@/components/layout/page'
 import { type DeleteChoice, DeleteSheet } from '@/components/layout/delete-confirm'
@@ -329,6 +329,16 @@ export function PastSessionPage() {
   const { sessionId = '' } = useParams()
   const { t } = useI18n()
   const session = useLocalQuery(() => pastSession(store, sessionId), [sessionId])
+  // Adresa e tanishme për veprimet që mbarojnë më vonë; null kur faqja është lënë. Rri këtu, sepse pamja poshtë zhduket
+  // bashkë me stërvitjen e fshirë.
+  const location = useLocation()
+  const here = useRef<Location | null>(location)
+  useLayoutEffect(() => {
+    here.current = location
+    return () => {
+      here.current = null
+    }
+  }, [location])
   if (session === undefined) {
     return (
       <div className="flex flex-col gap-3">
@@ -345,10 +355,10 @@ export function PastSessionPage() {
       </div>
     )
   }
-  return <PastSessionView session={session} />
+  return <PastSessionView session={session} here={here} />
 }
 
-function PastSessionView({ session }: { session: PastSession }) {
+function PastSessionView({ session, here }: { session: PastSession; here: RefObject<Location | null> }) {
   const { t, fmt, lang } = useI18n()
   const weightUnit = useWeightUnit()
   const [params, setParams] = useSearchParams()
@@ -387,12 +397,19 @@ function PastSessionView({ session }: { session: PastSession }) {
   }
   const pick = (set: PastSet) => setParams({ ndrysho: '1', seti: set.id }, child)
 
+  /** A është adresa ende ajo e fletës nga u prek fshirja. */
+  const sheetOpen = () => {
+    const search = new URLSearchParams(here.current?.search)
+    return search.has('fshi') || search.has('seti')
+  }
   // "Fshi stërvitjen" (V222): çfarë thotë pyetja dhe çfarë ndodh pas saj.
   const deleteLines = [t('history.delete.sets', { count: session.workSets }), ...(session.reopens ? [t('history.delete.reopens')] : [])]
   const removeSession = async () => {
     const undo = await deleteSession(store, session.id)
     undoNotice.show(t('history.delete.sessionDone'), undo)
-    if (direct) navigate('/progresi/historiku', { replace: true })
+    // "Mbrapa" gjatë fshirjes: thellësia e vjetër do të nxirrte një hap tepër larg.
+    if (!here.current) return
+    if (direct || !sheetOpen()) navigate('/progresi/historiku', { replace: true })
     else navigate(-(depth + 1))
   }
   const onlySet = session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0) === 1
@@ -406,7 +423,7 @@ function PastSessionView({ session }: { session: PastSession }) {
       onConfirm: async () => {
         const undo = await deleteSet(store, set.id)
         undoNotice.show(t('history.delete.setDone'), undo)
-        closeSheet()
+        if (sheetOpen()) closeSheet()
       },
     }
   }

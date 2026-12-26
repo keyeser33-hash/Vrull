@@ -498,13 +498,12 @@ export async function takeOffDiaryEntry(store: LocalStore, id: string): Promise<
       ? (await store.where('supplement_logs', 'date', String(row.date))).filter((log) => log.timing === row.meal && `supplement:${String(log.supplement_id)}` === sourceId)
       : []
   const marks = await sameMark()
-  await store.remove('diary_entries', id)
-  for (const mark of marks) await store.remove('supplement_logs', mark.id)
+  const rows = [{ table: 'diary_entries' as const, id }, ...marks.map((mark) => ({ table: 'supplement_logs' as const, id: mark.id }))]
+  await store.setDeleted(rows, true)
   return async () => {
     // Kur shenja u vu përsëri ndërkohë ("E mora"), ajo ka shkruar rreshtin e vet: i vjetri nuk kthehet si i dyti.
     if (marks.length > 0 && (await sameMark()).length > 0) return
-    await store.put('diary_entries', { id }, { revive: true })
-    for (const mark of marks) await store.put('supplement_logs', { id: mark.id }, { revive: true })
+    await store.setDeleted(rows, false)
   }
 }
 

@@ -208,3 +208,85 @@ describe('fshirja e një matjeje', () => {
     expect(row.waist_cm ?? null).toBeNull()
   })
 })
+
+// V222d: fshirja dhe kthimi janë një shkrim i vetëm (gjithçka ose asgjë).
+describe('fshirja dhe "Zhbëj" me një transaksion', () => {
+  async function three() {
+    const context = await onboarded()
+    const id = await workout(context, 25, { 'Bench Press': [{ reps: 12 }, { reps: 11 }, { reps: 10 }] })
+    return { ...context, id }
+  }
+  const sets = async (store: LocalStore, id: string) => (await store.where('set_logs', 'session_id', id)).length
+  /** Shkrimi i seancës dështon në mes të veprimit, pasi setet janë shkruar. */
+  function breakSessionWrite(db: Context['db']) {
+    const fail = () => {
+      throw new Error('ndërprerje')
+    }
+    db.workout_sessions.hook('updating', fail)
+    return () => db.workout_sessions.hook('updating').unsubscribe(fail)
+  }
+
+  it('një gabim në mes nuk lë asnjë ndryshim, as te fshirja, as te "Zhbëj"', async () => {
+    const { db, store, id } = await three()
+    const before = await db.set_logs.toArray()
+    const heal = breakSessionWrite(db)
+    await expect(deleteSession(store, id)).rejects.toThrow()
+    heal()
+    expect(await db.set_logs.toArray()).toEqual(before)
+    expect(await sets(store, id)).toBe(3)
+
+    const undo = await deleteSession(store, id)
+    const healed = breakSessionWrite(db)
+    await expect(undo()).rejects.toThrow()
+    healed()
+    expect(await sets(store, id)).toBe(0)
+    await undo()
+    expect(await sets(store, id)).toBe(3)
+  })
+
+  it('një njoftim për tabelë, dhe asnjë lexim nuk e sheh përgjysmë', async () => {
+    const { store, id } = await three()
+    const seen: string[] = []
+    const reads: Promise<number[]>[] = []
+    const stop = store.subscribe((table) => {
+      seen.push(table)
+      reads.push(Promise.all([sets(store, id), store.where('workout_sessions', 'id', id).then((rows) => rows.length)]))
+    })
+    const undo = await deleteSession(store, id)
+    expect([...seen].sort()).toEqual(['set_logs', 'workout_sessions'])
+    expect(await Promise.all(reads)).toEqual([[0, 0], [0, 0]])
+    seen.length = reads.length = 0
+    await undo()
+    expect([...seen].sort()).toEqual(['set_logs', 'workout_sessions'])
+    expect(await Promise.all(reads)).toEqual([[3, 1], [3, 1]])
+    stop()
+  })
+
+  it('dy telefona: "Zhbëj" pasi fshirja ka mbërritur te tjetri e kthen edhe atje', async () => {
+    const { db, store, now, set, id } = await three()
+    const remote = createFakeRemote()
+    const sync = createSync({ db, remote, userId: () => USER, now })
+    const other = createDatabase(`delete-other-${crypto.randomUUID()}`)
+    const second = createLocalStore(other, { userId: () => USER, now })
+    const pull = createSync({ db: other, remote, userId: () => USER, now })
+    await sync.run()
+    await pull.run()
+    expect(await sets(second, id)).toBe(3)
+
+    set(new Date(2026, 9, 26, 9, 0))
+    const undo = await deleteSession(store, id)
+    const [deleted] = (await db.set_logs.toArray()).filter((row) => row.session_id === id)
+    expect(deleted._changed).toEqual(['deleted_at'])
+    await sync.run()
+    await pull.run()
+    expect(await sets(second, id)).toBe(0)
+    expect(await second.get('workout_sessions', id)).toBeUndefined()
+
+    set(new Date(2026, 9, 26, 9, 1))
+    await undo()
+    await sync.run()
+    await pull.run()
+    expect(await sets(second, id)).toBe(3)
+    expect(await second.get('workout_sessions', id)).toMatchObject({ status: 'completed' })
+  })
+})

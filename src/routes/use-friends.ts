@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { friendsRemote, store } from '@/data/app-data'
 import { cachedFriends, type FriendsView, loadFriends } from '@/data/friends'
 import { onSynced } from '@/data/server-state'
 import type { I18n } from '@/i18n'
+import { useOnline } from '@/lib/use-online'
 
 // Java e miqve për të tre ekranet e saj (V180): kopja e fundit e telefonit del menjëherë, leximi nga serveri e zëvendëson
 // sapo vjen. `read` thotë nëse leximi mbaroi, që ekrani të dallojë "po lexoj" nga "serveri nuk përgjigjet". Kopja nuk mbetet
@@ -72,7 +73,13 @@ export function useFriends(userId: string | null | undefined): Friends {
   }, [load, reload])
 
   const change = useCallback((update: (view: FriendsView) => FriendsView) => setView((current) => current && update(current)), [])
-  return { view, read, reload, change }
+  // Rrjeti bie me faqen hapur (V225i): java e lexuar bëhet kopje menjëherë, që butonat të presin.
+  const online = useOnline()
+  const shown = useMemo(
+    () => (view?.source === 'live' && !online && userId ? { ...view, source: 'cached' as const, readAt: cachedFriends(store, userId).readAt } : view),
+    [view, online, userId],
+  )
+  return { view: shown, read, reload, change }
 }
 
 /** Rreshti mbi kopjen e fundit: po lexohet, pa internet, duhet hyrë përsëri, ose serveri nuk përgjigjet, me datën e kopjes kur dihet. */

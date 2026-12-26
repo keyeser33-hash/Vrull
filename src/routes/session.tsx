@@ -20,6 +20,7 @@ import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { dropWeight, type HistorySet, type Reference, reference, type WeightBasis } from '@/program/loads'
+import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, formatWeightNumber, roundToStep, stepKg, stepWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
@@ -878,7 +879,7 @@ function SessionBar({ progress }: { progress: SessionProgress }) {
  * tabela e seteve është e gjatë; `main` sipër ka `flex-1`.
  */
 function SessionFooter({ children }: { children: ReactNode }) {
-  return <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">{children}</div>
+  return <div ref={pageFoot} className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">{children}</div>
 }
 
 function SetView({

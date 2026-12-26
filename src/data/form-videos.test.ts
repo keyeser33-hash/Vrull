@@ -262,6 +262,32 @@ describe('videot e formës', () => {
     expect((await setComparison(store, { exerciseId: 'bench', sessionId: 'session-3', setNumber: 3 })).set).toEqual({ weightKg: 62.5, reps: 10, seconds: null })
   })
 
+  it('videoja e një stërvitjeje të fshirë nuk krahasohet; "Zhbëj" e kthen (V222)', async () => {
+    const { db, store } = phone()
+    await store.put('workout_sessions', { id: 'session-1', date: '2026-11-01', status: 'completed', ended_at: '2026-11-01T18:00:00.000Z' })
+    await addFormVideo(store, db, clip({ sessionId: 'session-1', date: '2026-11-01', setNumber: 1 }))
+    const previous = async () => (await setComparison(store, { exerciseId: 'bench', sessionId: 'session-2', setNumber: 1 })).previous
+    await store.remove('workout_sessions', 'session-1')
+    expect(await previous()).toBeNull()
+    await store.put('workout_sessions', { id: 'session-1' }, { revive: true })
+    expect(await previous()).toMatchObject({ date: '2026-11-01' })
+  })
+
+  it('pas "Fshi setin" videot numërohen dhe krahasohen sipas radhës, si te Historiku (V222a)', async () => {
+    const { db, store } = phone()
+    await store.put('workout_sessions', { id: 'session-1', date: '2026-11-01', status: 'completed', ended_at: '2026-11-01T18:00:00.000Z' })
+    const saved = []
+    for (const [setNumber, weight] of [[1, 5], [2, 60], [3, 55]]) {
+      saved.push(await store.put('set_logs', { session_id: 'session-1', exercise_id: 'bench', position: 0, set_number: setNumber, weight_kg: weight, reps: 10, is_warmup: false }))
+      await addFormVideo(store, db, clip({ sessionId: 'session-1', date: '2026-11-01', setNumber }))
+    }
+    await store.remove('set_logs', saved[0].id)
+    const videos = await exerciseVideos(store, 'bench')
+    expect(videos.map((video) => [video.setNumber, video.set?.weightKg ?? null]).sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual([[null, null], [1, 60], [2, 55]])
+    const { previous } = await setComparison(store, { exerciseId: 'bench', sessionId: 'session-2', setNumber: 1 })
+    expect(previous).toMatchObject({ setNumber: 1, set: { weightKg: 60 } })
+  })
+
   it('hapësira: fotot dhe videot e përdoruesit kundrejt 1 GB të planit falas; mesazhi nga 80%', async () => {
     const { db, store } = phone()
     expect(STORAGE_QUOTA_BYTES).toBe(1_000_000_000)
