@@ -56,7 +56,7 @@ export function setTable<S extends LoggedSet>(input: {
       state: isActive ? 'active' : saved ? 'saved' : 'upcoming',
       technique: setNumber === slot.sets ? technique : null,
       saved,
-      previous: reference(input.history, { ...input.at, setNumber }),
+      previous: reference(input.history, { ...input.at, setNumber, slotId: slot.slotId }),
       weightKg: saved ? saved.weightKg : weight,
       segment: isActive && segment,
     })

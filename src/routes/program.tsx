@@ -24,6 +24,7 @@ import { programBlockName, programDayName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
+import { undoNotice } from '@/lib/undo-notice'
 import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
@@ -453,7 +454,10 @@ function RestoreTurn({ target, canRestore, later }: { target: string | WorkoutPl
         disabled={busy || !canRestore}
         onClick={() => {
           setBusy(true)
-          void restoreSkipped(store, target).finally(() => setBusy(false))
+          void restoreSkipped(store, target)
+            // Vendi u kthye te radha: "Zhbëj" i një fshirjeje do ta mbyllte sërish (V222).
+            .then((restored) => restored && undoNotice.clear())
+            .finally(() => setBusy(false))
         }}
       >
         {t('programme.restore')}

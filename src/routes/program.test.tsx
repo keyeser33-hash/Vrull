@@ -259,6 +259,22 @@ describe('Programi', () => {
     expect((await programView(data.store))!.pointer).toMatchObject({ week: 1, dayId: done.days[1].dayId })
   })
 
+  it('"Ktheje te radha" e mbyll "Zhbëj" e fshirjes, që e njëjta stërvitje të mos mbyllet sërish (V222)', async () => {
+    const user = userEvent.setup()
+    const { programView } = await import('@/data/training')
+    const { undoNotice } = await import('@/lib/undo-notice')
+    const { skipWorkout } = await import('@/data/training')
+    const view = (await programView(data.store))!
+    const current = view.overview.weeks[view.overview.currentWeek]
+    const next = current.days.find((day) => day.status === 'next')!
+    await skipWorkout(data.store)
+    await renderAt(`/programi/${current.blockId}/${current.week}/${next.dayId}`)
+    const restore = await screen.findByRole('button', { name: 'Ktheje te radha' })
+    act(() => undoNotice.show('Stërvitja u fshi', async () => {}))
+    await user.click(restore)
+    await waitFor(() => expect(undoNotice.current()).toBeNull())
+  })
+
   it('e kapërcyer pa rresht (kthimi humbi në bashkim): faqja ofron "Ktheje te radha"', async () => {
     const { programView, skipWorkout } = await import('@/data/training')
     const view = (await programView(data.store))!

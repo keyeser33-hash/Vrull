@@ -5,6 +5,8 @@ import type { Equipment, ProgressionRule, Target, Tracking } from './types'
 export interface HistorySet {
   id: string
   exerciseId: string
+  /** Vendi i ditës ku u bë; null te ushtrimi shtesë. */
+  slotId?: string | null
   sessionId: string
   run: number
   /** Blloku i programit: dy programe kanë blloqe me të njëjtin pozicion (V168a). */
@@ -128,10 +130,14 @@ const latestFirst = (a: HistorySet, b: HistorySet) => b.loggedAt.localeCompare(a
 
 /**
  * Seti i `setNumber`-t i seancës sipas radhës, si te Historiku (V222a: pas "Fshi setin" numrat e ruajtur kanë vrima),
- * ose i fundit i saj kur ka më pak sete.
+ * ose i fundit i saj kur ka më pak sete. I njëjti ushtrim mund të jetë në dy vende të ditës: radha numërohet brenda
+ * `slotId`; kur ai vend s'ka sete në këtë seancë (program tjetër, "Vetëm sot"), brenda vendit të parë të saj.
  */
-function setOf(sets: HistorySet[], setNumber: number) {
-  const working = sets.filter((set) => !set.isWarmup).sort((a, b) => a.setNumber - b.setNumber || a.loggedAt.localeCompare(b.loggedAt))
+function setOf(sets: HistorySet[], setNumber: number, slotId?: string) {
+  const all = sets.filter((set) => !set.isWarmup)
+  const first = [...all].sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))[0]
+  const own = all.filter((set) => set.slotId === slotId)
+  const working = (own.length ? own : all.filter((set) => set.slotId === first?.slotId)).sort((a, b) => a.setNumber - b.setNumber || a.loggedAt.localeCompare(b.loggedAt))
   return working[setNumber - 1] ?? working.at(-1)
 }
 
@@ -182,7 +188,7 @@ export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run
  */
 export function reference(
   history: HistorySet[],
-  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; lastRun?: LastRun },
+  at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; lastRun?: LastRun; slotId?: string },
 ): Reference | null {
   const mine = history.filter((set) => set.exerciseId === at.exerciseId && set.sessionId !== at.sessionId).sort(latestFirst)
   const { run, lastRun } = at
@@ -191,12 +197,12 @@ export function reference(
     mine.find((set) => set.blockPosition === at.blockPosition - 1 && set.week === at.week && (run === undefined || set.run === run) && (!before || inBlock(set, before))) ??
     (run === undefined || !lastRun ? undefined : lastRunSets(mine, { exerciseId: at.exerciseId, run, week: at.week }, lastRun)[0])
   if (previous) {
-    const match = setOf(mine.filter((set) => set.sessionId === previous.sessionId), at.setNumber)
+    const match = setOf(mine.filter((set) => set.sessionId === previous.sessionId), at.setNumber, at.slotId)
     if (match) return asReference('previous_block', match)
   }
   const [last] = mine
   if (!last) return null
-  const match = setOf(mine.filter((set) => set.sessionId === last.sessionId), at.setNumber)
+  const match = setOf(mine.filter((set) => set.sessionId === last.sessionId), at.setNumber, at.slotId)
   return match ? asReference('last_time', match) : null
 }
 

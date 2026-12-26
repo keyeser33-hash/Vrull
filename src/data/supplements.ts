@@ -211,8 +211,8 @@ export async function setSupplementTaken(
   const foodId = serving && supplement ? await supplementFood(store, supplement.id, { name: supplement.name, scoopG: supplement.scoopG!, macros: supplement.macros! }) : null
   const entries = foodId ? (await store.where('diary_entries', 'date', input.date)).filter((row) => row.meal === input.meal && row.food_id === foodId) : []
   if (!taken) {
-    if (existing) await store.remove('supplement_logs', existing.id)
-    for (const row of entries) await store.remove('diary_entries', row.id)
+    const marked = existing ? [{ table: 'supplement_logs' as const, id: existing.id }] : []
+    await store.setDeleted([...marked, ...entries.map((row) => ({ table: 'diary_entries' as const, id: row.id }))], true)
     return { log: null, diary: null }
   }
   const log = existing
