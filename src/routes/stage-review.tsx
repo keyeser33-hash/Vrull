@@ -10,7 +10,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BodyLine, nextProgrammes, phaseReview, type PhaseReview, programmeResult } from '@/data/programme-map'
 import { programView, restartProgram, trainingSnapshot } from '@/data/training'
-import { programBlockName } from '@/i18n/domain'
+import { programBlockName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
@@ -65,7 +65,7 @@ export function ProgrammeResultPage() {
     <div className="flex flex-col gap-5">
       <BackHeader
         title={run && !programId ? t('stage.run', { run }) : t('stage.result')}
-        subtitle={dotted([result.programName, period, result.completed ? null : t('stage.soFar')])}
+        subtitle={dotted([programName(t, result.programName), period, result.completed ? null : t('stage.soFar')])}
         back={t('common.back')}
         fallback="/programi/harta"
       />

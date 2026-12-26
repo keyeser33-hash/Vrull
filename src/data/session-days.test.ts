@@ -257,7 +257,8 @@ describe('gjetja 8: "u stërvit sot" është e njëjta kudo', () => {
     const id = await startWorkout(store)
     await addSet(store, id)
     advance()
-    await startTemplate(store, 'full_body_3', NAMES)
+    // Ditët e dhëna, që "nesër" të jetë ditë stërvitjeje (V224a do të merrte të mërkurën).
+    await startTemplate(store, 'full_body_3', NAMES, [1, 2, 4])
     const found = await dates(store)
     expect([key(found.today), key(found.home), key(found.map)]).toEqual(['2026-11-03', '2026-11-03', '2026-11-03'])
     expect((await reminderInput(store, clock)).closedDates).toContain('2026-11-02')

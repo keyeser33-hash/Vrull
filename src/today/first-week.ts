@@ -1,4 +1,5 @@
 import { localDate } from '@/lib/calendar'
+import type { MealKey } from '@/nutrition/meals'
 
 // Karta "Mirë se erdhe" te Sot (V104; bordi "Sot, dita e parë"): tri hapat e javës së parë pas hapave të parë.
 // Logjikë e pastër: të dhënat i sjell ekrani, ora vjen nga thirrësi (roja e orës).
@@ -25,9 +26,8 @@ export interface FirstWeekInput {
   /** Emri i programit aktiv; pa program karta nuk del. */
   programmeName: string | null
   workout: FirstWeekWorkout | null
-  /** Ora e mëngjesit në minuta nga mesnata e ditës së ushqimit (V46), dhe çasti i tanishëm në po ato minuta. */
-  breakfastMinutes: number | null
-  nowMinutes: number
+  /** Vakti i radhës i sotëm pa regjistrim (dita e ushqimit, V46); null pas vaktit të fundit. */
+  nextMeal: MealKey | null
 }
 
 /** `late`: stërvitja është sot dhe ora e saj ka kaluar; karta thotë "kur të mundesh", pa orë (V143). */
@@ -38,10 +38,13 @@ export interface FirstWeek {
   steps: { programme: true; workout: boolean; food: boolean }
   programmeName: string
   workout: (Omit<FirstWeekWorkout, 'date'> & { when: FirstWeekWhen }) | null
-  /** Mëngjesi i hapit 3: sot kur ora e tij s'ka kaluar, përndryshe nesër. */
-  breakfast: 'today' | 'tomorrow'
-  /** Lidhja poshtë kartës: stërvitja e sotme, e nesërme, e radhës, ose programi kur s'ka më stërvitje për të parë. */
-  link: 'today' | 'tomorrow' | 'next' | 'programme'
+  /** Vakti i hapit 3; null = mëngjesi nesër. */
+  meal: MealKey | null
+  /**
+   * Lidhja poshtë kartës: stërvitja e sotme, e nesërme, e radhës, ose programi kur s'ka më stërvitje për të parë;
+   * `food` kur stërvitja u bë dhe mbetet vetëm vakti i radhës (V224e).
+   */
+  link: 'today' | 'tomorrow' | 'next' | 'programme' | 'food'
 }
 
 const dayNumber = (date: string) => Math.round(new Date(`${date}T12:00:00`).getTime() / 86_400_000)
@@ -74,12 +77,12 @@ export function firstWeek(input: FirstWeekInput): FirstWeek | null {
   const [hours, minutes] = input.workout?.time.split(':').map(Number) ?? [0, 0]
   const late = hours * 60 + minutes <= input.now.getHours() * 60 + input.now.getMinutes()
   const workout = input.workout ? { ...input.workout, when: whenOf(input.workout.date, today, late) } : null
-  const link = input.hasClosedWorkout || !workout ? 'programme' : workout.when.kind === 'today' ? 'today' : workout.when.kind === 'tomorrow' ? 'tomorrow' : 'next'
+  const link = input.hasClosedWorkout && input.nextMeal ? 'food' : input.hasClosedWorkout || !workout ? 'programme' : workout.when.kind === 'today' ? 'today' : workout.when.kind === 'tomorrow' ? 'tomorrow' : 'next'
   return {
     steps: { programme: true, workout: input.hasClosedWorkout, food: input.hasFood },
     programmeName: input.programmeName,
     workout: workout ? { when: workout.when, time: workout.time, dayName: workout.dayName, exercises: workout.exercises, minutes: workout.minutes } : null,
-    breakfast: input.breakfastMinutes !== null && input.nowMinutes >= input.breakfastMinutes ? 'tomorrow' : 'today',
+    meal: input.nextMeal,
     link,
   }
 }

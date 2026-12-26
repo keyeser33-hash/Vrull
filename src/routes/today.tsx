@@ -25,7 +25,7 @@ import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
 import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, restoreBlocked, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
-import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
+import { muscleName, programBlockName, programDayName, programName, programWeekLabel } from '@/i18n/domain'
 import { weekShort } from './programme-format'
 import { restartBlock } from '@/program/engine'
 import { useI18n } from '@/i18n/use-i18n'
@@ -636,7 +636,7 @@ function ProgrammeCompleted({ snapshot, skipped }: { snapshot: TrainingSnapshot;
   const block = programBlockName(t, restartFrom.name)
   return (
     <section aria-labelledby="today-completed" className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
-      <span className="type-caption text-muted-foreground">{snapshot.programName}</span>
+      <span className="type-caption text-muted-foreground">{programName(t, snapshot.programName)}</span>
       <h2 id="today-completed" className="type-display-s">
         {t('today.completedTitle')}
       </h2>

@@ -117,6 +117,36 @@ describe('ndërtuesi i programeve', () => {
     expect(dayChips[0].parentElement).toHaveClass('flex-wrap')
   })
 
+  it('emrat e shabllonit dalin në gjuhën e app-it, pa ndryshuar bazën (V224f)', async () => {
+    const { createFromTemplate } = await import('@/data/program-editor')
+    const names = { block: { base: 'Bazat', strength: 'Forca' }, day: { fullA: 'Dita A', fullB: 'Dita B', fullC: 'Dita C' }, program: { home_basics_3: 'Bazat në shtëpi' } }
+    const id = await createFromTemplate(data.store, 'home_basics_3', names as unknown as Parameters<typeof createFromTemplate>[2])
+    await data.store.put('programs', { id, draft: false })
+    language.set('en')
+    await renderAt(`/programi/editori/${id}`)
+    const name = await screen.findByLabelText('Programme name')
+    expect(name).toHaveValue('Home basics')
+    expect(screen.getByText('Day A')).toBeInTheDocument()
+    // Lënia e fushës pa ndryshim nuk e shkruan anglishten te baza.
+    fireEvent.blur(name)
+    expect((await data.store.get('programs', id))?.name).toBe('Bazat në shtëpi')
+    expect((await data.store.where('program_days', 'program_id', id)).map((day) => day.name)).toContain('Dita A')
+  })
+
+  it('"Për ty" në shtëpi mbi fillestar thotë se programi i vetëm është për fillestarë (V224c); edhe në anglisht', async () => {
+    const { readTrainingProfile, saveTrainingProfile } = await import('@/data/training-profile')
+    const before = await readTrainingProfile(data.store)
+    await saveTrainingProfile(data.store, { level: 'intermediate', goal: 'mass', place: 'home' })
+    try {
+      await renderAt('/programet')
+      expect(await screen.findByText('I vetmi program për në shtëpi, për fillestarë. Shto përsëritje dhe ngadalëso uljen.')).toBeInTheDocument()
+      act(() => language.set('en'))
+      expect(screen.getByText('The only home programme is for beginners. Add reps and lower the weight more slowly.')).toBeInTheDocument()
+    } finally {
+      await saveTrainingProfile(data.store, before ?? { level: 'beginner', goal: 'mass', place: 'gym' })
+    }
+  })
+
   it('Programet: pas Javës 0 numëruesi është 1 nga 12, në shqip dhe anglisht (V97b)', async () => {
     const { skipWorkout } = await import('@/data/training')
     for (let day = 0; day < 4; day++) await skipWorkout(data.store)

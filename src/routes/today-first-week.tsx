@@ -6,7 +6,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { isTrainingMode, type TodayView } from '@/data/today'
 import { settingsRow } from '@/data/settings-row'
-import { programDayName, weekdayInSentence } from '@/i18n/domain'
+import { programDayName, programName, weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
@@ -36,8 +36,7 @@ async function readFirstWeek(view: TodayView): Promise<FirstWeek | null> {
     hasFood: diary.length > 0,
     programmeName: view.snapshot?.programName ?? null,
     workout: plan && view.workout && date && time ? { date, time, dayName: plan.dayName, exercises: view.workout.exercises, minutes: view.workout.minutes } : null,
-    breakfastMinutes: view.meals[0]?.minutes ?? null,
-    nowMinutes: view.nowMinutes,
+    nextMeal: view.food.next?.meal ?? null,
   }
   return firstWeek(input)
 }
@@ -79,8 +78,10 @@ function Card({ card, starts, firstEver }: { card: FirstWeek; starts: boolean; f
   const starter = useStartWorkout()
   const when = (value: FirstWeekWhen) => (value.kind === 'weekday' ? weekdayInSentence(t, lang, value.weekday) : t(`mytraining.first.when.${value.kind}`))
   const { workout } = card
+  const foodTitle = card.meal ? t(`mytraining.first.log.${card.meal}`) : t('mytraining.first.foodTomorrow')
+  const foodPath = card.meal ? `/ushqimi?vakti=${card.meal}` : '/ushqimi'
   const rows = [
-    { n: 1, done: true, title: t('mytraining.first.programme'), detail: card.programmeName },
+    { n: 1, done: true, title: t('mytraining.first.programme'), detail: programName(t, card.programmeName) },
     {
       n: 2,
       done: card.steps.workout,
@@ -97,8 +98,9 @@ function Card({ card, starts, firstEver }: { card: FirstWeek; starts: boolean; f
     {
       n: 3,
       done: card.steps.food,
-      title: card.steps.food ? t('mytraining.first.foodDone') : t('mytraining.first.food', { when: t(`mytraining.first.when.${card.breakfast}`) }),
+      title: card.steps.food ? t('mytraining.first.foodDone') : foodTitle,
       detail: card.steps.food ? null : t('mytraining.first.foodMeta'),
+      to: card.steps.food ? null : foodPath,
     },
   ]
   return (
@@ -108,15 +110,28 @@ function Card({ card, starts, firstEver }: { card: FirstWeek; starts: boolean; f
       </h2>
       <p className="type-body text-muted-foreground">{t('mytraining.first.intro')}</p>
       <ol aria-label={t('mytraining.first.steps')} className="flex flex-col gap-1">
-        {rows.map((row) => (
-          <li key={row.n} className="flex min-h-12 items-center gap-3">
-            <Mark done={row.done} n={row.n} />
-            <span className="flex min-w-0 flex-col">
-              <span className="type-body-strong tabular-nums">{row.title}</span>
-              {row.detail ? <span className="type-caption text-muted-foreground tabular-nums">{row.detail}</span> : null}
-            </span>
-          </li>
-        ))}
+        {rows.map((row) => {
+          const content = (
+            <>
+              <Mark done={row.done} n={row.n} />
+              <span className="flex min-w-0 flex-col">
+                <span className="type-body-strong tabular-nums">{row.title}</span>
+                {row.detail ? <span className="type-caption text-muted-foreground tabular-nums">{row.detail}</span> : null}
+              </span>
+            </>
+          )
+          return (
+            <li key={row.n} className="flex min-h-12 items-center">
+              {'to' in row && row.to ? (
+                <Link to={row.to} className="flex min-h-12 w-full items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+                  {content}
+                </Link>
+              ) : (
+                <span className="flex items-center gap-3">{content}</span>
+              )}
+            </li>
+          )
+        })}
       </ol>
       {starts ? (
         <>
@@ -126,8 +141,8 @@ function Card({ card, starts, firstEver }: { card: FirstWeek; starts: boolean; f
           {starter.sheet}
         </>
       ) : (
-        <Link to="/programi" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}>
-          {t(`mytraining.first.link.${card.link}`)}
+        <Link to={card.link === 'food' ? foodPath : '/programi'} className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'w-full')}>
+          {card.link === 'food' ? foodTitle : t(`mytraining.first.link.${card.link}`)}
         </Link>
       )}
     </section>

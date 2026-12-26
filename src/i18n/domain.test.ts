@@ -6,6 +6,7 @@ import {
   portionText,
   programBlockName,
   programDayName,
+  programName,
   programWeekLabel,
   supplementDose,
   supplementEvidence,
@@ -110,5 +111,24 @@ describe('emrat e domenit', () => {
     expect(programBlockName(sq, null)).toBe('Pa program')
     expect(programWeekLabel(sq, { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1 })).toBe('Faza 1 · Java 2')
     expect(programWeekLabel(en, { blockName: 'Java 0', blockWeeks: 1, week: 1, run: 2 })).toBe('Week 0 · Round 2')
+  })
+})
+
+describe('emrat e shablloneve (V224f)', () => {
+  it('emri i programit, i ditës dhe i fazës del në gjuhën e app-it, në të dy drejtimet', () => {
+    expect(programName(en, 'Bazat në shtëpi')).toBe('Home basics')
+    expect(programName(sq, 'Home basics')).toBe('Bazat në shtëpi')
+    expect(programName(en, 'Shortcut to Size')).toBe('Shortcut to Size')
+    expect(programDayName(en, 'Dita A')).toBe('Day A')
+    expect(programDayName(sq, 'Lower B')).toBe('Poshtë B')
+    expect(programBlockName(en, 'Forca')).toBe('Strength')
+    expect(programBlockName(sq, 'Foundations')).toBe('Bazat')
+    expect(programWeekLabel(en, { blockName: 'Bazat', blockWeeks: 4, week: 2, run: 1 })).toBe('Foundations · Week 2')
+  })
+
+  it('një emër i ndryshuar mbetet siç është', () => {
+    expect(programName(en, 'Bazat në shtëpi (kopje)')).toBe('Bazat në shtëpi (kopje)')
+    expect(programDayName(en, 'Dita A e rëndë')).toBe('Dita A e rëndë')
+    expect(programBlockName(en, 'Forca ime')).toBe('Forca ime')
   })
 })

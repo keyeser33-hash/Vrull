@@ -167,6 +167,24 @@ describe('Objektivat', () => {
     expect(await screen.findByLabelText(/^Year of birth/)).toHaveAttribute('placeholder', 'e.g. 1996')
   })
 
+  it('viti i paplotë ose jashtë kufijve tregon gabimin dhe "Ruaj" nuk ruan (V224b); edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    await savedOwner()
+    await renderPage()
+    const field = await screen.findByLabelText(/^Viti i lindjes/)
+    const { readTargetsProfile } = await import('@/data/targets-profile')
+    const before = (await readTargetsProfile(data.store)).birthYear
+    await user.clear(field)
+    await user.type(field, '70')
+    await user.tab()
+    expect(screen.getByRole('alert')).toHaveTextContent(/Shkruaj vitin me katër shifra/)
+    await user.click(screen.getByRole('button', { name: 'Ruaj objektivat' }))
+    expect((await readTargetsProfile(data.store)).birthYear).toBe(before)
+    expect(field).toHaveValue('70')
+    act(() => language.set('en'))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Enter the year with four digits/)
+  })
+
   it('"Plani i Jimit": totalet e PDF-së me burimin, pa kalkulator; "Të miat" rikthen të dhënat', async () => {
     const user = userEvent.setup()
     await savedOwner()

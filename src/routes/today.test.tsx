@@ -754,7 +754,8 @@ describe('Sot · javën e parë', () => {
   }
 
   it('dita e parë: tri hapat, stërvitja nesër dhe lidhja te programi, pa veprim në prush; edhe në anglisht', async () => {
-    await firstDay(at(7, 11, 20))
+    // Pas vaktit të fundit: mëngjesi nesër (V224e).
+    await firstDay(at(7, 11, 23, 45))
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Mirë se erdhe' })
     expect(card).toHaveTextContent('Tri hapa për javën e parë. Kjo kartë ikën kur i mbaron.')
@@ -818,7 +819,7 @@ describe('Sot · javën e parë', () => {
     expect(screen.queryByRole('region', { name: 'Mirë se erdhe' })).not.toBeInTheDocument()
   })
 
-  it('stërvitja e mbyllur pa ushqim: hapi 2 i kryer dhe lidhja te programi', async () => {
+  it('stërvitja e mbyllur pa ushqim: hapi 2 i kryer dhe butoni shënon vaktin e radhës; edhe në anglisht', async () => {
     const store = await firstDay(at(8, 11, 17, 15))
     const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
     const sessionId = await startWorkout(store)
@@ -829,8 +830,12 @@ describe('Sot · javën e parë', () => {
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Mirë se erdhe' })
     expect(card).toHaveTextContent('Stërvitja e parë u bë')
-    expect(card).toHaveTextContent('Shëno mëngjesin nesër')
-    expect(within(card).getByRole('link', { name: 'Shiko programin' })).toHaveAttribute('href', '/programi')
+    // V224e: mbetet vetëm ushqimi, butoni dhe rreshti shënojnë vaktin e radhës të sotëm.
+    const links = within(card).getAllByRole('link', { name: /Shëno vaktin pas stërvitjes/ })
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/ushqimi?vakti=post_workout', '/ushqimi?vakti=post_workout'])
+    expect(card.querySelector('.bg-ember')).toBeNull()
+    act(() => language.set('en'))
+    expect(within(screen.getByRole('region', { name: 'Welcome' })).getAllByRole('link', { name: /Log the post-workout meal/ })).toHaveLength(2)
   })
 
   it('del 7 ditë: hapat e parë më 7, ende më 13 (dita e 7-të), jo më 14', async () => {

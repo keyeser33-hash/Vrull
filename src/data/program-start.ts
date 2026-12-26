@@ -1,6 +1,6 @@
-import { templateById, templateSummary, type TemplateId } from '@/program/templates'
+import { templateById, templateSummary, trainsSameMuscles, type TemplateId } from '@/program/templates'
 import { sameValue } from './field-merge'
-import { createFromTemplate, type TemplateNames } from './program-editor'
+import { createFromTemplate, rowTemplate, type TemplateNames } from './program-editor'
 import { rememberDays, savedDays } from './program-days'
 import { DEFAULT_PROFILE, isTime, readProfile } from './profile'
 import { fitDays } from '@/program/recommend'
@@ -17,13 +17,14 @@ import { switchProgram } from './training'
 
 /** Ditët e stërvitjes që do të ketë përdoruesi me këtë shabllon (ato të tanishmet kur numri përputhet). */
 export function daysForTemplate(templateId: TemplateId, current: readonly number[]): number[] {
-  return fitDays(current, templateSummary(templateById(templateId)).days)
+  const template = templateById(templateId)
+  return fitDays(current, templateSummary(template).days, trainsSameMuscles(template))
 }
 
 /** Ditët që propozon fleta: ato të ruajtura siç ishin; pa kujtesë, të tanishmet të përshtatura me `count` ditë. */
-export function proposedDays(current: readonly number[], saved: readonly number[] | null, count: number): number[] {
+export function proposedDays(current: readonly number[], saved: readonly number[] | null, count: number, template: TemplateId | null = null): number[] {
   if (saved?.length) return [...saved].sort((a, b) => a - b)
-  return fitDays(current, Math.min(count, 7))
+  return fitDays(current, Math.min(count, 7), template !== null && trainsSameMuscles(templateById(template)))
 }
 
 /**
@@ -64,7 +65,8 @@ export async function startProgramme(store: LocalStore, programId: string, train
   }
   const saved = await savedDays(store, programId)
   const count = (await store.where('program_days', 'program_id', programId)).length
-  const days = [...(trainingDays ?? (count ? proposedDays(current, saved?.days ?? null, count) : current))].sort((a, b) => a - b)
+  const program = await store.get('programs', programId)
+  const days = [...(trainingDays ?? (count ? proposedDays(current, saved?.days ?? null, count, program ? rowTemplate(program) : null) : current))].sort((a, b) => a - b)
   const first = times[String(current[0])] ?? DEFAULT_PROFILE.trainingTime
   const timeOf = (day: number) => {
     const kept = [saved?.times[String(day)], times[String(day)]]

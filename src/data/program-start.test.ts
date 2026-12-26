@@ -50,7 +50,7 @@ describe('nisja e një shablloni', () => {
   it('ditët bëhen sa ditët e programit; ora e stërvitjes mbetet', async () => {
     const store = await setup([1, 2, 4, 5])
     await startTemplate(store, 'full_body_glutes_3', NAMES)
-    expect(await readProfile(store)).toMatchObject({ trainingDays: [1, 2, 4], trainingTime: '18:30' })
+    expect(await readProfile(store)).toMatchObject({ trainingDays: [1, 3, 5], trainingTime: '18:30' })
   })
 
   it('ditët e zgjedhura me dorë fitojnë', async () => {
@@ -80,7 +80,7 @@ describe('ndërrimi i programit ruan ditët e tua (V215)', () => {
     await startProgramme(store, old.id)
     expect((await settings(store)).training_days).toEqual([1, 2, 4, 5])
     expect((await settings(store)).training_times).toEqual({ '1': '18:30', '2': '18:30', '4': '18:30', '5': '07:15' })
-    expect(await savedDays(store, three)).toMatchObject({ days: [1, 2, 4] })
+    expect(await savedDays(store, three)).toMatchObject({ days: [1, 3, 5] })
   })
 
   it('pa kujtesë ditët përshtaten; të ruajturat kthehen siç ishin, edhe me numër tjetër', () => {

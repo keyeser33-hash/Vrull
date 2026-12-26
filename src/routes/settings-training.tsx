@@ -8,7 +8,7 @@ import { activeProgramHome } from '@/data/programme'
 import { store, useLocalQuery } from '@/data/app-data'
 import { settingsRow } from '@/data/settings-row'
 import { readTrainingProfile, saveTrainingProfile } from '@/data/training-profile'
-import { programBlockName } from '@/i18n/domain'
+import { programBlockName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { changeSex, SEXES, type TrainingEditor } from './settings-training-logic'
@@ -42,7 +42,7 @@ export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => 
   return (
     <div id="stervitja" className="flex scroll-mt-4 flex-col gap-2">
       <Group title={t('mytraining.title')}>
-        <LinkRow to="/programet" label={t('mytraining.programme')} value={home?.programName ?? t('mytraining.choose')} />
+        <LinkRow to="/programet" label={t('mytraining.programme')} value={home ? programName(t, home.programName) : t('mytraining.choose')} />
         {home ? (
           <LinkRow
             to="/programi"
