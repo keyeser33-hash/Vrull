@@ -54,12 +54,12 @@ export function ProgrammeMapPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        {header(programName(t, map.programName))}
+        {header(programName(t, map.programName, map.template))}
         <Status map={map} now={now} />
       </div>
       {map.completed ? <ResultLink /> : null}
       {map.phases.map((phase) => (
-        <Phase key={phase.blockId} phase={phase} now={now} open={open} onToggle={toggle} />
+        <Phase key={phase.blockId} template={map.template} phase={phase} now={now} open={open} onToggle={toggle} />
       ))}
       {map.pastRuns.length ? (
         <Group title={t('stage.map.runs')}>
@@ -74,7 +74,7 @@ export function ProgrammeMapPage() {
             <LinkRow
               key={`${past.programId}.${past.run}`}
               to={`/programi/rezultati?programi=${past.programId}&xhiro=${past.run}`}
-              label={programName(t, past.programName)}
+              label={programName(t, past.programName, past.template)}
               detail={dotted([past.run > 1 ? t('stage.map.round', { run: past.run }) : null, periodText(fmt, past.from, past.to, now)])}
             />
           ))}
@@ -109,7 +109,7 @@ function ResultLink() {
   )
 }
 
-function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; open: string[]; onToggle: (key: string) => void }) {
+function Phase({ phase, template, now, open, onToggle }: { template: string | null; phase: MapPhase; now: Date; open: string[]; onToggle: (key: string) => void }) {
   const { t, fmt } = useI18n()
   const id = `phase-${phase.blockId}`
   const period = periodText(fmt, phase.from, phase.to, now)
@@ -117,13 +117,13 @@ function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; ope
     <section aria-labelledby={id} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 id={id} className="type-title font-extrabold">
-          {programBlockName(t, phase.name)}
+          {programBlockName(t, phase.name, template)}
         </h2>
         {period ? <span className="type-caption text-muted-foreground tabular-nums">{period}</span> : null}
       </div>
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
         {phase.weeks.map((week) => (
-          <Week key={week.week} phase={phase} week={week} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
+          <Week key={week.week} template={template} phase={phase} week={week} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
         ))}
         {phase.hasReview ? <LinkRow to={`/programi/faza/${phase.blockId}`} label={t(phase.state === 'done' ? 'stage.review' : 'stage.reviewSoFar')} detail={t('stage.reviewText')} /> : null}
       </div>
@@ -131,9 +131,9 @@ function Phase({ phase, now, open, onToggle }: { phase: MapPhase; now: Date; ope
   )
 }
 
-function Week({ phase, week, open, onToggle }: { phase: MapPhase; week: MapWeek; open: boolean; onToggle: () => void }) {
+function Week({ phase, template, week, open, onToggle }: { template: string | null; phase: MapPhase; week: MapWeek; open: boolean; onToggle: () => void }) {
   const { t, fmt, lang } = useI18n()
-  const name = isTechniqueBlock(phase.name) ? t('stage.map.techniqueWeek') : weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week })
+  const name = isTechniqueBlock(phase.name) ? t('stage.map.techniqueWeek') : weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week }, template)
   const range = week.target.main
   const reps = range ? t('stage.map.reps', { range: repRangeText(range, fmt.number) }) : null
   // Viti është te titulli i fazës; te çdo javë do të ishte vetëm zhurmë.
@@ -162,7 +162,7 @@ function Week({ phase, week, open, onToggle }: { phase: MapPhase; week: MapWeek;
           {full ? <p className="px-4 pb-1 type-caption text-muted-foreground tabular-nums">{full}</p> : null}
           <ol>
             {week.days.map((day) => (
-              <DayLine key={day.dayId} phase={phase} week={week} day={day} />
+              <DayLine key={day.dayId} template={template} phase={phase} week={week} day={day} />
             ))}
           </ol>
         </div>
@@ -188,12 +188,12 @@ function DayDot({ day }: { day: MapDay }) {
   )
 }
 
-function DayLine({ phase, week, day }: { phase: MapPhase; week: MapWeek; day: MapDay }) {
+function DayLine({ phase, template, week, day }: { template: string | null; phase: MapPhase; week: MapWeek; day: MapDay }) {
   const { t, fmt } = useI18n()
   const date = day.date ? dayShort(fmt, new Date(`${day.date}T12:00:00`)) : null
   const state = day.status === 'done' ? t('programme.dayDone') : day.status === 'skipped' ? t('programme.daySkipped') : day.status === 'next' ? t('stage.map.next') : null
   const when = dotted([state, date])
-  const name = programDayName(t, day.name)
+  const name = programDayName(t, day.name, template)
   return (
     <li>
       <Link

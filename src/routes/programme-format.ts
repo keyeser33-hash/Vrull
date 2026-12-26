@@ -10,22 +10,22 @@ type T = I18n['t']
 type Fmt = I18n['fmt']
 
 /** "Faza 1 · Java 2", ose emri i bllokut kur ka një javë ("Java 0"); xhiro e dytë e thotë. */
-export function weekLabel(t: T, block: { blockName: string; blockWeeks: number; week: number; run?: number }): string {
-  return programWeekLabel(t, { ...block, run: block.run ?? 1 })
+export function weekLabel(t: T, block: { blockName: string; blockWeeks: number; week: number; run?: number }, template: string | null): string {
+  return programWeekLabel(t, { ...block, run: block.run ?? 1 }, template)
 }
 
 type Place = Omit<ProgramWeek, 'blockName'> & { blockName: string | null }
 
 /** Te fleta "Ndërro programin?": ku ndalon programi aktiv, pasi të mbyllet seanca e hapur; null kur mbaron ose s'ka tregues. */
-export function stopsAt(t: T, leaving: { stops?: Place | null } | null, pointer: (Place & { completed?: boolean }) | null): string | null {
+export function stopsAt(t: T, leaving: { stops?: Place | null } | null, pointer: (Place & { completed?: boolean }) | null, template: string | null): string | null {
   const place = leaving?.stops !== undefined ? leaving.stops : pointer?.completed ? null : pointer
-  return place ? programWeekLabel(t, place) : null
+  return place ? programWeekLabel(t, place, template) : null
 }
 
 
 /** "Java 2" (pa fazën), ose emri i bllokut kur ka një javë. */
-export function weekShort(t: T, block: { blockName: string; blockWeeks: number; week: number }): string {
-  return block.blockWeeks === 1 ? programBlockName(t, block.blockName) : t('plan.week', { week: block.week })
+export function weekShort(t: T, block: { blockName: string; blockWeeks: number; week: number }, template: string | null): string {
+  return block.blockWeeks === 1 ? programBlockName(t, block.blockName, template) : t('plan.week', { week: block.week })
 }
 
 /** Intervali i përsëritjeve ose koha: "9–11", "20–30+", "60 s", "5". */

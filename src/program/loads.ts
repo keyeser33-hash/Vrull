@@ -11,6 +11,8 @@ export interface HistorySet {
   blockId?: string
   blockPosition: number
   blockName: string
+  /** `programs.template` i programit të seancës. */
+  template?: string | null
   blockWeeks: number
   week: number
   setNumber: number
@@ -111,6 +113,8 @@ export interface Reference {
   /** "Java 0" ose "Faza 1 · Java 2" ("previous_block"); "Herën e fundit" ("last_time"). */
   kind: 'previous_block' | 'last_time'
   blockName: string
+  /** `programs.template` i programit të setit: emrat e bllokut përkthehen vetëm me të. */
+  template?: string | null
   blockWeeks: number
   week: number
   setNumber: number
@@ -133,7 +137,7 @@ function setOf(sets: HistorySet[], setNumber: number) {
 
 function asReference(kind: Reference['kind'], set: HistorySet): Reference {
   const { blockName, blockWeeks, week, setNumber, weightKg, reps, seconds } = set
-  return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps, ...(seconds ? { seconds } : {}) }
+  return { kind, blockName, blockWeeks, week, setNumber, weightKg, reps, ...(seconds ? { seconds } : {}), ...(set.template ? { template: set.template } : {}) }
 }
 
 type BlockRef = { id: string; position: number }
@@ -321,6 +325,7 @@ export type WeightBasis =
   | {
       kind: 'phase'
       blockName: string
+      template?: string | null
       blockWeeks: number
       week: number
       lastKg: number
@@ -473,7 +478,7 @@ export function phaseWeight(input: PhaseInput): WeightProposal | null {
   if (recentOneRmKg && recentOneRmKg < thenKg * STRENGTH_KEPT) return null
   const { weightKg: lastKg, atWeight } = work
   const least = progressionIncrement(increaseKg.min, stepKg)
-  const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false }
+  const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false, ...(working[0].template ? { template: working[0].template } : {}) }
   const plus = (kg: number) => Math.round((lastKg + kg) * 100) / 100
   if (mean(atWeight.map((set) => set.reps!)) < min) return { weightKg: lastKg, basis: { ...basis, held: true } }
   const top = max ?? min

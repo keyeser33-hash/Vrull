@@ -20,7 +20,7 @@ vi.mock('@/data/app-data', async () => {
   return { store: data.store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(data.store as never) }
 })
 
-function renderOnboarding() {
+function renderOnboarding(entry = '/fillimi') {
   const router = createMemoryRouter(
     [
       {
@@ -34,7 +34,7 @@ function renderOnboarding() {
       },
       { path: '/', element: <h1>Sot</h1> },
     ],
-    { initialEntries: ['/fillimi'] },
+    { initialEntries: [entry] },
   )
   render(<RouterProvider router={router} />)
   return router
@@ -347,8 +347,10 @@ describe('hapat e parë', () => {
     await user.click(within(sheet).getByRole('button', { name: 'E shtunë' }))
     await user.click(within(sheet).getByRole('button', { name: 'Gati' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    // Tri ditë të zgjedhura vetë: mbeten siç janë, dhe programi mbetet ai që ishte.
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    // Tri ditë të zgjedhura vetë: mbeten siç janë, të dukshme dhe të ndryshueshme, dhe programi mbetet ai që ishte.
+    expect(screen.getByRole('status')).toHaveTextContent('Ditët e stërvitjes bëhen 3: e hënë, e mërkurë, e shtunë')
+    expect(screen.getByRole('status')).not.toHaveTextContent('Ky program ka')
+    expect(screen.getByRole('button', { name: 'Ndrysho ditët' })).toBeInTheDocument()
     expect(within(screen.getByRole('radiogroup', { name: 'Programi' })).getAllByRole('radio')[0].textContent).toBe(picked)
   })
 
@@ -681,5 +683,50 @@ describe('hapat e parë', () => {
     await user.click(screen.getByRole('button', { name: 'Forcë' }))
     await forward()
     expect(checked()).toBe('Masë muskulore')
+  })
+
+  it('dy ditë te fleta mbeten dy, edhe kur programi ka tri, dhe ruhen ashtu', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user, '64', 'Grua')
+    await toTargets(user, 'Fillestare')
+    await jimToProgramme(user)
+    await user.click(screen.getByRole('button', { name: 'Ndrysho ditët' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Ditët e stërvitjes' })
+    await user.click(within(sheet).getByRole('button', { name: 'E premte' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Gati' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('status')).toHaveTextContent('Ditët e stërvitjes bëhen 2: e hënë, e mërkurë')
+    expect(screen.getByRole('status')).not.toHaveTextContent('Ky program ka')
+    await user.click(screen.getByRole('button', { name: 'Fillo programin' }))
+    const store = data.store as import('@/data/store').LocalStore
+    const { readProfile } = await import('@/data/profile')
+    await vi.waitFor(async () => expect((await readProfile(store)).trainingDays).toEqual([1, 3]))
+  })
+
+  it('pas rifreskimit në mes hapat nisin nga e para dhe në radhë, pa kapërcyer hapa', async () => {
+    const router = renderOnboarding('/fillimi?hapi=programi')
+    const user = userEvent.setup()
+    await waitFor(() => expect(router.state.location.search).not.toContain('programi'))
+    await user.type(screen.getByLabelText('Pesha sot'), '80')
+    await user.click(screen.getByRole('button', { name: 'Grua' }))
+    expect(screen.queryByRole('heading', { level: 1, name: 'Programi për ty' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Vazhdo' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Ditët dhe oraret' })).toBeInTheDocument()
+  })
+
+  it('"Nga e para": pa asnjë ushtrim "Ruaj programin" është i çaktivizuar dhe e thotë pse; edhe në anglisht', async () => {
+    renderOnboarding()
+    const user = userEvent.setup()
+    await toDays(user, '82')
+    await toTargets(user, 'I avancuar')
+    await jimToProgramme(user)
+    await user.click(screen.getByRole('button', { name: /^Ndërto timin/ }))
+    await user.click(await screen.findByRole('button', { name: /^Nga e para/ }))
+    const save = await screen.findByRole('button', { name: 'Ruaj programin' })
+    expect(save).toBeDisabled()
+    expect(save).toHaveAccessibleDescription('Shto të paktën një ushtrim që ta ruash programin.')
+    act(() => language.set('en'))
+    expect(screen.getByRole('button', { name: 'Save programme' })).toHaveAccessibleDescription('Add at least one exercise to save the programme.')
   })
 })

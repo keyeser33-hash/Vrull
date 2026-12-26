@@ -780,6 +780,18 @@ describe('Sot · javën e parë', () => {
     expect(screen.getByRole('link', { name: 'See tomorrow’s workout' })).toBeInTheDocument()
   })
 
+  it('pas mesnate "nesër" nuk thuhet për mëngjesin e së njëjtës ditë; edhe në anglisht', async () => {
+    await firstDay(at(9, 11, 0, 30))
+    await renderToday()
+    const card = await screen.findByRole('region', { name: 'Mirë se erdhe' })
+    expect(card).toHaveTextContent('Stërvitja e parë: sot, 17:15')
+    expect(card).toHaveTextContent('3Shëno mëngjesin')
+    expect(card).not.toHaveTextContent('nesër')
+    act(() => language.set('en'))
+    expect(screen.getByRole('region', { name: 'Welcome' })).toHaveTextContent('3Log breakfast')
+    expect(screen.queryByText('Log breakfast tomorrow')).not.toBeInTheDocument()
+  })
+
   it('stërvitja e parë sot me orën e kaluar thotë "kur të mundesh", pa orë (V143); edhe në anglisht', async () => {
     await firstDay(at(8, 11, 18, 30))
     await renderToday()

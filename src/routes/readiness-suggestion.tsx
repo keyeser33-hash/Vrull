@@ -101,7 +101,7 @@ function PostponedCard({ view }: { view: TodayView }) {
       <h2 id="lighter-postponed" className="type-display-s">
         {t('lighter.postponed.title')}
       </h2>
-      <p className="type-body">{t('lighter.postponed.text', { number: plan.dayNumber, day: capitalize(programDayName(t, plan.dayName), lang), date })}</p>
+      <p className="type-body">{t('lighter.postponed.text', { number: plan.dayNumber, day: capitalize(programDayName(t, plan.dayName, view.snapshot?.template ?? null), lang), date })}</p>
       {/* Pas mesnate ushqimi është ende i ditës së djeshme: objektivat e saj nuk janë "të sotmet". */}
       {view.food.targetKcal !== null && view.date === localDate(view.now) ? <p className="type-body">{t('lighter.postponed.food', { kcal: kcalText(i18n, view.food.targetKcal) })}</p> : null}
       <span className="type-caption text-muted-foreground">{t('lighter.postponed.pace')}</span>

@@ -326,6 +326,14 @@ describe('editori i programeve (TH-11)', () => {
     expect(view.plan(view.blocks[0].id, 1, view.days[0].id).slots[0]).toMatchObject({ sets: 4, progression: { minRir: 2, incrementKg: 2.5 } })
   })
 
+  it('kopja e një programi shablloni mban shabllonin, që emrat të përkthehen; e një programi vetjak jo', async () => {
+    const store = setup()
+    const own = await createProgram(store, 'Push')
+    expect((await store.get('programs', await duplicateProgram(store, own, 'Kopje')))!.template ?? null).toBeNull()
+    await store.put('programs', { id: own, template: 'ppl_6' })
+    expect((await store.get('programs', await duplicateProgram(store, own, 'Kopje 2')))!.template).toBe('ppl_6')
+  })
+
   it('programi i ri ka një bllok dhe një ditë; lista tregon cili është aktiv', async () => {
     const store = setup()
     const first = await startProgram(store, '  Upper lower ')

@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import {
   buildCatalog,
   type CatalogItem,
@@ -87,7 +88,7 @@ export interface ExerciseDetail extends CatalogItem {
   /** Shënimi i përdoruesit (V182). */
   note: string | null
   /** Setet e ushtrimit te programi aktiv ("4 sete te Shortcut to Size"), kur është aty. */
-  programSets: { programName: string; sets: number } | null
+  programSets: { programName: string; template: string | null; sets: number } | null
 }
 
 /** Ushtrimi sipas ID-së në telefon ose ID-së së bibliotekës; null kur nuk gjendet. */
@@ -104,7 +105,7 @@ export async function exerciseDetail(store: LocalStore, key: string): Promise<Ex
   if (item.exerciseId) {
     const program = await activeProgram(store)
     const sets = program?.engine.slots.filter((slot) => slot.exerciseId === item.exerciseId).map((slot) => slot.sets) ?? []
-    if (program && sets.length) programSets = { programName: String(program.row.name), sets: Math.max(...sets) }
+    if (program && sets.length) programSets = { programName: String(program.row.name), template: templateOf(program.row), sets: Math.max(...sets) }
   }
   return { ...item, tracking, videoUrl: (row?.video_url as string | null | undefined) ?? null, note: (row?.notes as string | null | undefined) || null, programSets }
 }

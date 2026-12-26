@@ -1,4 +1,5 @@
 import { localDate, localDay, shiftDate } from '@/lib/calendar'
+import { templateOf } from './program-template'
 import { planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
@@ -160,6 +161,9 @@ export async function renameProgram(store: LocalStore, programId: string, name: 
 /** Kopje e plotë: blloqet, ditët, slotet dhe rregullat, me id të reja; pa historinë. */
 export async function duplicateProgram(store: LocalStore, programId: string, name: string): Promise<string> {
   const copy = await createProgram(store, name)
+  // Emrat e kopjuar janë ata të shabllonit: kopja i përkthen si origjinali (V224f).
+  const template = templateOf(await store.get('programs', programId))
+  if (template) await store.put('programs', { id: copy, template })
   const blockIds = new Map<string, string>()
   for (const block of await rows(store, 'program_blocks', programId)) {
     blockIds.set(block.id, (await store.put('program_blocks', { program_id: copy, position: block.position, name: block.name, weeks: block.weeks })).id)

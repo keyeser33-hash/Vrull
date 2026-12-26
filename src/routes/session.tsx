@@ -534,7 +534,7 @@ function ActiveSession({
       ) : null}
       {/* Te korniza dhe me ushtrimin te adresa: një set nga njoftimi e ndërron ekranin poshtë, jo tekstin që po shkruhet. */}
       {noted ? <ExerciseNoteSheet key={noted.id} name={noted.name} note={noted.note} exerciseId={() => noted.id} onClose={closeSheet} /> : null}
-      {changing ? <ChangeExerciseSheet plan={plan} slot={changing} exercises={exercises} snapshot={snapshot} onClose={closeSheet} /> : null}
+      {changing ? <ChangeExerciseSheet plan={plan} slot={changing} exercises={exercises} template={snapshot.template} snapshot={snapshot} onClose={closeSheet} /> : null}
       {params.has('muskujt') && exercise ? <ExerciseMusclesSheet exercise={exercise} onClose={closeSheet} /> : null}
       {params.has('video') && videoTarget ? <FormVideoScreen target={videoTarget} onClose={closeSheet} /> : null}
       {params.has('videoja') && demo && exercise ? <ExerciseVideoSheet chosen={demo} name={exercise.name} onClose={closeSheet} /> : null}

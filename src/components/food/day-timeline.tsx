@@ -1,3 +1,4 @@
+import { templateOf } from '@/data/program-template'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -329,11 +330,11 @@ interface DayWorkout {
   /** Pa seancë, ditë stërvitjeje e humbur po të ketë mbaruar (V38, me një program të hapur). */
   missable: boolean
   /** Seanca e asaj date (e mbyllur e fundit, ose e hapura); null kur s'ka. */
-  session: { id: string; done: boolean; dayNumber: number | null; dayName: string | null } | null
+  session: { id: string; done: boolean; dayNumber: number | null; dayName: string | null; template: string | null } | null
   /** Stërvitja e kapërcyer atë ditë (V210): numri i saj; null kur s'ka. */
   skipped: number | null
   /** Stërvitja e radhës së programit; vlen vetëm për sot pa seancë. */
-  next: (Parameters<typeof programWeekLabel>[1] & { dayNumber: number }) | null
+  next: (Parameters<typeof programWeekLabel>[1] & { dayNumber: number; template: string | null }) | null
 }
 
 const toMinutes = (time: string) => {
@@ -358,6 +359,7 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
   const of = row ?? skipped
   const days = of?.program_id ? [...(await store.where('program_days', 'program_id', String(of.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
   const index = days.findIndex((entry) => entry.id === of?.day_id)
+  const program = of?.program_id ? await store.get('programs', String(of.program_id)) : undefined
   const at = row?.started_at ? new Date(String(row.started_at)) : null
   const ended = done?.ended_at ? new Date(String(done.ended_at)) : null
   // Nisja e barabartë me mbylljen: e shënuar pas palestrës ("E bëra, po e shënoj").
@@ -381,9 +383,9 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
     minutes,
     // `date` e ka mbaruar apo jo e vendos rreshti; këtu pyetet si e shihte dita pas saj.
     missable: open && isMissed(await readMissedInput(store), date, shiftDate(date, 1)) && (await readDailyChoice(store, date))?.choice !== 'tomorrow',
-    session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null } : null,
+    session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null, template: templateOf(program) } : null,
     skipped: skipped ? index + 1 : null,
-    next: open ? snapshot.plan : null,
+    next: open ? { ...snapshot.plan, template: snapshot.template } : null,
   }
 }
 
@@ -407,8 +409,8 @@ function WorkoutRow({ day, now, workout }: { day: NutritionDay; now: Date; worko
     skipped !== null
       ? []
       : session
-      ? [programDayName(t, session.dayName), t(session.done ? 'foodday.workout.done' : 'foodday.workout.open')]
-      : [plan ? programWeekLabel(t, plan) : null, day.isToday && minutes > nowMinutes ? relativeTime(i18n, minutes, nowMinutes) : null]
+      ? [programDayName(t, session.dayName, session.template), t(session.done ? 'foodday.workout.done' : 'foodday.workout.open')]
+      : [plan ? programWeekLabel(t, plan, plan.template) : null, day.isToday && minutes > nowMinutes ? relativeTime(i18n, minutes, nowMinutes) : null]
   )
     .filter(Boolean)
     .join(' · ')

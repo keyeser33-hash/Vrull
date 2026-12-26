@@ -125,7 +125,7 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <BackHeader title={t('after.title')} subtitle={dotted([t('programme.workout', { number: view.dayNumber }), programDayName(t, view.dayName)])} fallback="/programi" back={t('after.back')} />
+      <BackHeader title={t('after.title')} subtitle={dotted([t('programme.workout', { number: view.dayNumber }), programDayName(t, view.dayName, view.template)])} fallback="/programi" back={t('after.back')} />
       <p className="type-body text-muted-foreground">{t('after.intro')}</p>
 
       <Segmented

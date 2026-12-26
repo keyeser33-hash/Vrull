@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
 import { advanceOpen, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
@@ -81,6 +82,7 @@ export interface SetRecord {
 export interface TrainingSnapshot {
   programId: string
   programName: string
+  template: string | null
   stateId: string
   pointer: Pointer
   completed: boolean
@@ -464,12 +466,12 @@ async function skippedTodayRow(store: LocalStore, { row, engine, pointer }: Load
 }
 
 /** Stërvitja e kapërcyer sot, për kartën e Sot me "Ktheje" (V210); null kur nuk ka. */
-export async function skippedToday(store: LocalStore): Promise<{ sessionId: string; plan: SessionPlan } | null> {
+export async function skippedToday(store: LocalStore): Promise<{ sessionId: string; plan: SessionPlan; template: string | null } | null> {
   const loaded = await activeProgram(store)
   if (!loaded) return null
   const session = await skippedTodayRow(store, loaded)
   if (!session) return null
-  return { sessionId: session.id, plan: planSession(loaded.engine, { ...loaded.pointer, ...placeOf(session), completed: false }) }
+  return { sessionId: session.id, plan: planSession(loaded.engine, { ...loaded.pointer, ...placeOf(session), completed: false }), template: templateOf(loaded.row) }
 }
 
 /**
@@ -549,6 +551,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
   return {
     programId: row.id,
     programName: String(row.name),
+    template: templateOf(row),
     stateId: state.id,
     pointer,
     completed: pointer.completed,
@@ -1201,14 +1204,16 @@ export interface TrainingHistory {
 
 /** Historia e të gjitha stërvitjeve, për 1RM-në, referencat, rekordet dhe rikuperimin. */
 export async function trainingHistory(store: LocalStore): Promise<TrainingHistory> {
-  const [sessions, blocks, setRows, exerciseRows, overrideRows, row] = await Promise.all([
+  const [sessions, blocks, setRows, exerciseRows, overrideRows, row, programs] = await Promise.all([
     store.all('workout_sessions'),
     store.all('program_blocks'),
     store.all('set_logs'),
     store.all('exercises'),
     store.all('one_rm_overrides'),
     settings(store),
+    store.all('programs'),
   ])
+  const templates = new Map(programs.map((program) => [program.id, templateOf(program)]))
   const sessionById = new Map(sessions.map((session) => [session.id, session]))
   const blockById = new Map(blocks.map((block) => [block.id, block]))
   const primary = new Map(exerciseRows.map((exercise) => [exercise.id, (exercise.primary_muscles as string[] | undefined) ?? []]))
@@ -1225,6 +1230,7 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
       blockId: session.block_id ? String(session.block_id) : undefined,
       blockPosition: Number(block?.position ?? 0),
       blockName: String(block?.name ?? ''),
+      template: templates.get(String(session.program_id)) ?? null,
       blockWeeks: Number(block?.weeks ?? 1),
       week: Number(session.week ?? 1),
       setNumber: Number(set.set_number),
@@ -1254,6 +1260,7 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
 export interface ProgramView {
   programId: string
   programName: string
+  template: string | null
   pointer: Pointer
   overview: ProgramOverview
   exercises: Record<string, ExerciseRecord>
@@ -1277,6 +1284,7 @@ export async function programView(store: LocalStore, programId?: string): Promis
   return {
     programId: loaded.row.id,
     programName: String(loaded.row.name),
+    template: templateOf(loaded.row),
     pointer,
     overview: programOverview(engine, pointer, marks),
     exercises: loaded.exercises,
@@ -1318,6 +1326,8 @@ export interface SessionSummary {
   /** "Stërvitja N". */
   dayNumber: number
   dayName: string
+  /** `programs.template` i programit të seancës. */
+  template: string | null
   startedAt: string | null
   endedAt: string | null
   /** Nga fillimi te mbyllja; null kur seanca s'ka të dyja ose u shënua më pas (V74). */
@@ -1438,6 +1448,7 @@ export async function sessionSummary(store: LocalStore, sessionId: string, optio
     week: Number(session.week ?? 1),
     dayNumber: dayIndex + 1,
     dayName: String(ordered[dayIndex]?.name ?? ''),
+    template: templateOf(await store.get('programs', String(session.program_id))),
     startedAt,
     endedAt,
     // Fillim dhe mbyllje në të njëjtën orë: stërvitje e shënuar më pas (V74), pa kohëzgjatje të matur.
@@ -1465,10 +1476,10 @@ export async function sessionSummary(store: LocalStore, sessionId: string, optio
 }
 
 /** Seanca e hapur për rripin mbi tab-bar-in (V148): ajo që hap `/seanca`, me emrin e ditës; null kur nuk ka asnjë. */
-export async function openSessionStrip(store: LocalStore): Promise<{ id: string; startedAt: string | null; dayName: string | null } | null> {
+export async function openSessionStrip(store: LocalStore): Promise<{ id: string; startedAt: string | null; dayName: string | null; template: string | null } | null> {
   const loaded = await activePointer(store)
   const open = loaded ? await openSession(store, loaded.row.id, loaded.pointer) : undefined
   if (!open) return null
   const day = open.day_id ? await store.get('program_days', String(open.day_id)) : undefined
-  return { id: open.id, startedAt: open.started_at ? String(open.started_at) : null, dayName: day?.name ? String(day.name) : null }
+  return { id: open.id, startedAt: open.started_at ? String(open.started_at) : null, dayName: day?.name ? String(day.name) : null, template: templateOf(loaded!.row) }
 }

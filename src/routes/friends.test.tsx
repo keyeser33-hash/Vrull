@@ -476,4 +476,23 @@ describe('Miqtë', () => {
     expect(data.rows.find((item) => item.user_id === ME)).toMatchObject({ name: 'Andi', payload: { avatar: photo } })
     await data.store.put('user_settings', { id: row.id, display_name: null, avatar: null })
   })
+
+  it('programi dhe dita e shabllonit të mikut dalin në gjuhën e app-it; karta e vjetër mbetet me vargun e saj', async () => {
+    const card = friend('99999999-9999-4999-8999-999999999999', 'Blerta', ['2026-12-07'], 1)
+    data.rows = [
+      {
+        ...card,
+        payload: {
+          ...card.payload,
+          program: 'Full body 3 ditë · Bazat · Java 2',
+          programme: { name: 'Full body 3 ditë', template: 'full_body_3', blockName: 'Bazat', blockWeeks: 4, week: 2, run: 1 },
+          sessions: [{ date: '2026-12-07', dayName: 'Dita B', template: 'full_body_3', minutes: 52, sets: 27 }],
+        } as unknown as typeof card.payload,
+      },
+    ]
+    language.set('en')
+    await renderAt(`/miqte/${card.user_id}`)
+    expect(await screen.findByText('Full body 3 days · Foundations · Week 2')).toBeInTheDocument()
+    expect(screen.getByText('Day B')).toBeInTheDocument()
+  })
 })

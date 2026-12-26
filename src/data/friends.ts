@@ -1,4 +1,4 @@
-import { cleanName, type FriendCard, type FriendRecord, type FriendSession, type FriendWeek, MAX_RECORDS, MAX_SESSIONS, parseCard } from '@/friends/card'
+import { cleanName, type FriendCard, type FriendProgramme, type FriendRecord, type FriendSession, type FriendWeek, MAX_RECORDS, MAX_SESSIONS, parseCard } from '@/friends/card'
 import { type Challenge, type Cheer, DEFAULT_CHALLENGE, parseChallenge, parseCheer } from '@/friends/challenge'
 import { isAvatar } from '@/lib/avatar'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -19,6 +19,8 @@ export interface CardPayload {
   /** Fotoja e profilit (V116), kur ka; miqtë shohin vetëm emrin dhe foton. */
   avatar?: string
   program: string
+  /** Shtesë e `program` (V224f): telefonat e vjetër e shpërfillin. */
+  programme?: FriendProgramme
   streakWeeks: number
   recordsTotal: number
   sessions: FriendSession[]
@@ -51,6 +53,9 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
       records: completed.filter((row) => String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday).reduce((sum, row) => sum + beaten(row.id), 0),
     },
     program: snapshot ? `${snapshot.programName} · ${snapshot.label}` : '',
+    ...(snapshot
+      ? { programme: { name: snapshot.programName, template: snapshot.template, blockName: snapshot.plan.blockName, blockWeeks: snapshot.plan.blockWeeks, week: snapshot.plan.week, run: snapshot.plan.run } }
+      : {}),
     // I njëjti varg si te Progresi (V175e): java e tanishme numërohet vetëm kur është arritur, jo e mbyllur para kohe.
     streakWeeks: goals.streak,
     recordsTotal,
@@ -59,6 +64,7 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
       dayName: summary.dayName,
       minutes: summary.durationSeconds === null ? null : Math.max(1, Math.round(summary.durationSeconds / 60)),
       sets: summary.workSets,
+      ...(summary.template ? { template: summary.template } : {}),
     })),
     records: summaries
       .flatMap((summary) =>

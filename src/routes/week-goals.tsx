@@ -20,7 +20,7 @@ import { GoalValue } from './week-parts'
 async function goalsPage() {
   const [goals, snapshot] = await Promise.all([weekGoalsView(store), trainingSnapshot(store)])
   const weightKg = await targetsWeight(store, goals.foodToday)
-  return { goals, plan: snapshot && !snapshot.completed ? snapshot.plan : null, weightKg }
+  return { goals, plan: snapshot && !snapshot.completed ? snapshot.plan : null, template: snapshot?.template ?? null, weightKg }
 }
 
 const GRID = 'grid grid-cols-[92px_repeat(7,minmax(0,1fr))] items-center gap-1'
@@ -37,9 +37,9 @@ export function WeekGoalsPage() {
       </div>
     )
   }
-  const { goals, plan, weightKg } = page
+  const { goals, plan, template, weightKg } = page
   const cells = goalCells(i18n, goals)
-  const caption = [weekHeading(i18n, goals.monday, goals.today), plan?.blockName ? programBlockName(t, plan.blockName) : null]
+  const caption = [weekHeading(i18n, goals.monday, goals.today), plan?.blockName ? programBlockName(t, plan.blockName, template) : null]
     .filter(Boolean)
     .join(' · ')
   const todayIndex = goals.training.days.findIndex((day) => day.today)
@@ -225,7 +225,7 @@ function SpareSection({ goals }: { goals: WeekGoalsView }) {
   const { t, fmt } = i18n
   const spare = goals.spare
   if (!spare) return null
-  const block = programBlockName(t, spare.blockName)
+  const block = programBlockName(t, spare.blockName, spare.template)
   const target = goals.training.target
   let text: string
   if (spare.used) {

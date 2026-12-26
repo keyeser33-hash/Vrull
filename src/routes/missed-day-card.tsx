@@ -4,7 +4,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store } from '@/data/app-data'
 import { answerMissedDay } from '@/data/missed-day'
 import type { TodayView } from '@/data/today'
-import { missedNo, nameInSentence, programDayName } from '@/i18n/domain'
+import { missedNo, programDayNameInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText } from './nutrition-format'
@@ -59,7 +59,7 @@ export function MissedDayCard({ view, className }: { view: TodayView; className?
         <h2 id="missed-day" className="type-display-s">
           {t('today.missed.title')}
         </h2>
-        <p className="text-[15px] leading-[1.45]">{t('today.missed.text', { number: plan.dayNumber, day: nameInSentence(programDayName(t, plan.dayName), lang) })}</p>
+        <p className="text-[15px] leading-[1.45]">{t('today.missed.text', { number: plan.dayNumber, day: programDayNameInSentence(t, plan.dayName, view.snapshot?.template ?? null, lang) })}</p>
         {failed ? (
           <p role="alert" className="text-sm text-danger">
             {t('today.missed.failed')}

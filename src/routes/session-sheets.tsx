@@ -352,6 +352,7 @@ export function ChangeExerciseSheet({
   plan,
   slot,
   exercises,
+  template,
   snapshot = null,
   onClose,
 }: {
@@ -359,6 +360,8 @@ export function ChangeExerciseSheet({
   plan: SessionPlan
   slot: PlannedSlot
   exercises: Record<string, ExerciseRecord>
+  /** `programs.template` i programit të planit. */
+  template: string | null
   /** Seanca e hapur: "Vetëm sot" dhe "Kthe". Pa të, vetëm "Për gjithë fazën". */
   snapshot?: TrainingSnapshot | null
   onClose: () => void
@@ -390,7 +393,7 @@ export function ChangeExerciseSheet({
       // Pas "Për gjithë fazën" ushtrimi i sotëm është ai i programit: ndërrimi i mëparshëm i sotëm largohet.
       if (today) await swapToday(store, { ...today, exerciseId })
     })
-  const block = programBlockName(t, plan.blockName)
+  const block = programBlockName(t, plan.blockName, template)
   const name = current?.name ?? ''
   const description = scope === 'today' ? t('swap.todayText', { exercise: name }) : t('session.change.text', { exercise: programExercise?.name ?? name, block })
 

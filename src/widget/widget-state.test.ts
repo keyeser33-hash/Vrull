@@ -12,6 +12,7 @@ function input(changes: Partial<FrameInput> = {}): FrameInput {
     mode: 'train',
     dayName: 'Gjoks, triceps, pulpa',
     dayNumber: 1,
+    template: null,
     trainingTime: '18:00',
     loggedSets: 0,
     sets: 30,

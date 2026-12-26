@@ -64,7 +64,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const medal = closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const weightRecordText = useWeightRecordText()
-  const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary), day: String(summary.dayNumber) })
+  const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary, summary.template), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
   // Rreshti poshtë pllakave (V169b): ndryshimi i volumit kundrejt të njëjtit plan, me emrin e javës kur s'është
   // hera e fundit; pa të njëjtin plan thuhet "me këto përsëritje", pa minus.
@@ -72,7 +72,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
     const load = summary.load
     if (!load || load.deltaKg === null) return t(load?.hasHistory ? 'phase.volume.first' : 'session.summary.volumeFirst')
     const delta = load.deltaKg
-    const week = load.week ? programWeekLabel(t, load.week) : null
+    const week = load.week ? programWeekLabel(t, load.week, summary.template) : null
     if (delta === 0) return week ? t('phase.volume.same', { week }) : t('session.summary.volumeSame')
     const amount = formatWeight(fmt, Math.abs(delta), weightUnit, { maxDigits: 0 })
     if (week) return t(delta > 0 ? 'phase.volume.more' : 'phase.volume.less', { amount, week })
@@ -99,14 +99,14 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             <span className="type-caption text-muted-foreground">{label}</span>
           </div>
 
-          {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName)} heading={top ? 'h2' : 'h1'} /> : null}
+          {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName, summary.template)} heading={top ? 'h2' : 'h1'} /> : null}
 
           {top ? (
             <RecordHero record={top} />
           ) : medal ? null : (
             <div className="flex flex-col gap-1">
               <h1 className="type-display-l">{t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
-              <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName)}</p>
+              <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName, summary.template)}</p>
             </div>
           )}
 
@@ -207,7 +207,7 @@ function StageClosed({ stage }: { stage: ClosedStage }) {
     >
       <Icon name="rritje" size={24} className="shrink-0 text-ember-text" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="type-body-strong">{programme ? t('stage.close.programme') : t('stage.close.phase', { phase: programBlockName(t, stage.name) })}</span>
+        <span className="type-body-strong">{programme ? t('stage.close.programme') : t('stage.close.phase', { phase: programBlockName(t, stage.name, stage.template) })}</span>
         <span className="type-caption text-muted-foreground">{t(programme ? 'stage.resultText' : 'stage.reviewText')}</span>
       </span>
       <Icon name="hap" size={20} className="shrink-0 text-muted-foreground" />
@@ -264,7 +264,7 @@ function CoachNoteCard({ note }: { note: CoachNote }) {
     const entry = note.progress
     if (!entry) return null
     // Java e referencës kur s'është hera e fundit (V169a).
-    const week = entry.reference ? programWeekLabel(t, entry.reference) : null
+    const week = entry.reference ? programWeekLabel(t, entry.reference, entry.reference.template ?? null) : null
     switch (entry.kind) {
       case 'weight':
         if (week) return t('phase.coach.weight', { exercise: entry.exerciseName ?? '', kg: weight(entry.deltaKg), week })
@@ -330,7 +330,7 @@ const noon = (date: string) => new Date(`${date}T12:00:00`)
  */
 function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: SessionSummary }) {
   const { t, fmt } = useI18n()
-  const heading = summary.blockWeeks > 1 ? t('plan.week', { week: summary.week }) : programBlockName(t, summary.blockName)
+  const heading = summary.blockWeeks > 1 ? t('plan.week', { week: summary.week }) : programBlockName(t, summary.blockName, summary.template)
   const segments = Math.max(week.target, week.done)
   const sentences: string[] = []
   if (week.next?.date) {
@@ -338,7 +338,7 @@ function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: Session
     const weekday = fmt.weekday(noon(date))
     const day =
       date === week.today ? t('achievements.close.today') : date === shiftDate(week.today, 1) ? t('achievements.close.tomorrow') : weekday.charAt(0).toLocaleUpperCase() + weekday.slice(1)
-    sentences.push(t('achievements.close.next', { day, number: week.next.dayNumber, name: programDayName(t, week.next.dayName) }))
+    sentences.push(t('achievements.close.next', { day, number: week.next.dayNumber, name: programDayName(t, week.next.dayName, week.next.template) }))
   }
   if (week.target > 0) sentences.push(week.met ? t('achievements.close.goalMet') : t('achievements.close.toGo', { count: week.target - week.done }))
   const spoken = t(week.sessionIndex === null ? 'achievements.close.segments' : 'achievements.close.segmentsWithThis', { done: week.done, target: week.target })

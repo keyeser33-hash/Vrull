@@ -528,7 +528,7 @@ function Ready({
       </div>
       {plan ? (
         <p className="m-0 shrink-0 px-4 pb-7 text-center text-[13px] text-muted-foreground">
-          {t('sot.q.workout', { name: capitalize(programDayName(t, plan.dayName), lang), count: view.workout?.exercises ?? 0 })}
+          {t('sot.q.workout', { name: capitalize(programDayName(t, plan.dayName, view.snapshot?.template ?? null), lang), count: view.workout?.exercises ?? 0 })}
         </p>
       ) : (
         <div className="h-7 shrink-0" />

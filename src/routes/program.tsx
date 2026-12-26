@@ -85,7 +85,7 @@ export function ProgramPage() {
             <ProfileButton />
           </div>
         </div>
-        <h1 className="type-display-m">{programName(t, home.programName)}</h1>
+        <h1 className="type-display-m">{programName(t, home.programName, home.template)}</h1>
       </header>
       <Blocks home={home} />
       {home.completed ? (
@@ -124,9 +124,9 @@ function LibraryButton() {
 /** Blloqet si shirita javësh: e bëra me prush, java e tanishme me vijë prushi, të tjerat gjurmë. */
 function Blocks({ home }: { home: ActiveProgramHome }) {
   const { t } = useI18n()
-  const label = home.completed ? t('programme.completed') : weekLabel(t, home.week)
+  const label = home.completed ? t('programme.completed') : weekLabel(t, home.week, home.template)
   const spoken = [
-    ...home.blocks.map((block) => t('programme.blockDone', { count: block.doneWeeks, block: programBlockName(t, block.name), total: block.weeks })),
+    ...home.blocks.map((block) => t('programme.blockDone', { count: block.doneWeeks, block: programBlockName(t, block.name, home.template), total: block.weeks })),
     home.completed ? null : t('programme.now', { label }),
   ]
   const position = home.weekNumber === 0 ? t('programme.techniqueThen', { total: home.totalWeeks }) : t('programme.weekOf', { current: home.weekNumber, total: home.totalWeeks })
@@ -151,14 +151,14 @@ function Blocks({ home }: { home: ActiveProgramHome }) {
         style={{ gridTemplateColumns: `repeat(${home.blocks.length}, minmax(0, 1fr))` }}
       >
         {home.blocks.map((block) => (
-          <BlockBar key={block.id} block={block} />
+          <BlockBar key={block.id} block={block} template={home.template} />
         ))}
       </div>
     </section>
   )
 }
 
-function BlockBar({ block }: { block: ProgrammeBlock }) {
+function BlockBar({ block, template }: { block: ProgrammeBlock; template: string | null }) {
   const { t } = useI18n()
   const current = block.currentWeek !== null
   return (
@@ -179,7 +179,7 @@ function BlockBar({ block }: { block: ProgrammeBlock }) {
           )
         })}
       </div>
-      <span className={cn('truncate text-xs leading-4', current ? 'font-bold text-foreground' : 'text-muted-foreground')}>{programBlockName(t, block.name)}</span>
+      <span className={cn('truncate text-xs leading-4', current ? 'font-bold text-foreground' : 'text-muted-foreground')}>{programBlockName(t, block.name, template)}</span>
     </div>
   )
 }
@@ -190,7 +190,7 @@ function WeekDays({ home, now }: { home: ActiveProgramHome; now: Date }) {
     <section aria-labelledby="program-week" className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2 pb-0.5">
         <h2 id="program-week" className="type-label text-muted-foreground">
-          {t('programme.weekDays', { week: weekShort(t, home.week) })}
+          {t('programme.weekDays', { week: weekShort(t, home.week, home.template) })}
         </h2>
         <span className="type-caption text-muted-foreground tabular-nums">{t('programme.doneOf', { done: home.doneDays, total: home.days.length })}</span>
       </div>
@@ -216,13 +216,13 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
 
   return (
     <article
-      aria-label={`${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name)}`}
+      aria-label={`${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name, home.template)}`}
       className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-xl p-3.5')}
     >
       <Link
         to={dayPath(home, day.dayId)}
         onClick={(event) => morphFrom(event.currentTarget.closest('article'))}
-        aria-label={t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name), when: dotted([missed, when, t('programme.minutes', { minutes: day.minutes })]) })}
+        aria-label={t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name, home.template), when: dotted([missed, when, t('programme.minutes', { minutes: day.minutes })]) })}
         className="flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center rounded-pill border-2 border-ember-text text-sm font-bold tabular-nums">
@@ -231,7 +231,7 @@ function NextWorkout({ home, day, now }: { home: ActiveProgramHome; day: Program
         <span className="flex min-w-0 flex-col">
           {missed ? <span className="type-caption text-muted-foreground">{missed}</span> : null}
           <span className="type-caption text-muted-foreground tabular-nums">{dotted([when, t('programme.minutes', { minutes: day.minutes })])}</span>
-          <span className="font-display text-[26px] leading-none font-extrabold">{programDayName(t, day.name)}</span>
+          <span className="font-display text-[26px] leading-none font-extrabold">{programDayName(t, day.name, home.template)}</span>
         </span>
       </Link>
       {/* Çdo ushtrim me setet × përsëritjet dhe peshën e javës (V160); i pari më i theksuar. */}
@@ -271,8 +271,8 @@ function DayRow({ home, day }: { home: ActiveProgramHome; day: ProgrammeDay }) {
       onClick={(event) => morphFrom(event.currentTarget)}
       aria-label={
         when
-          ? t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name), when })
-          : `${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name)}`
+          ? t('programme.dayLabel', { number: day.dayNumber, name: programDayName(t, day.name, home.template), when })
+          : `${t('programme.workout', { number: day.dayNumber })}, ${programDayName(t, day.name, home.template)}`
       }
       className={cn(surfaceClass, 'flex min-h-row items-center gap-3 rounded-lg px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
     >
@@ -281,7 +281,7 @@ function DayRow({ home, day }: { home: ActiveProgramHome; day: ProgrammeDay }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex justify-between gap-2">
-          <span className="type-body-strong">{programDayName(t, day.name)}</span>
+          <span className="type-body-strong">{programDayName(t, day.name, home.template)}</span>
           {when ? <span className="text-[13px] leading-5 whitespace-nowrap text-muted-foreground">{when}</span> : null}
         </span>
         <span className="truncate text-sm leading-5 text-muted-foreground">{dotted(day.lead)}</span>
@@ -300,7 +300,7 @@ function WeightsLink({ review }: { review: NonNullable<ActiveProgramHome['review
       <Icon name="rritje" size={22} className="text-ember-text" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="type-body-strong">{t('programme.weights.title')}</span>
-        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block), t(`programme.weights.${review.status}`)])}</span>
+        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block, review.template), t(`programme.weights.${review.status}`)])}</span>
       </span>
       <Icon name="hap" size={20} className="text-muted-foreground" />
     </Link>
@@ -350,7 +350,7 @@ export function WorkoutPage() {
   const header = (
     <BackHeader
       title={t('programme.workout', { number: day.dayNumber })}
-      subtitle={dotted([weekLabel(t, { blockName: entry.blockName, blockWeeks, week: entry.week }), programDayName(t, day.name)])}
+      subtitle={dotted([weekLabel(t, { blockName: entry.blockName, blockWeeks, week: entry.week }, view.template), programDayName(t, day.name, view.template)])}
       back={t('programme.backToProgramme')}
       fallback="/programi"
     />

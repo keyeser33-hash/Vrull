@@ -53,6 +53,7 @@ export interface NextExercise {
 export interface ActiveProgramHome {
   programId: string
   programName: string
+  template: string | null
   source: 'shortcut_to_size' | 'custom'
   completed: boolean
   blocks: ProgrammeBlock[]
@@ -75,6 +76,7 @@ export interface ActiveProgramHome {
   review: {
     week: WeekRef
     block: ProgramWeek
+    template: string | null
     startsOn: Date | null
     /** Datat e parashikuara të ditëve të asaj jave. */
     dates: Record<string, Date | null>
@@ -164,6 +166,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   return {
     programId: view.programId,
     programName: view.programName,
+    template: view.template,
     source: program?.source === 'shortcut_to_size' ? 'shortcut_to_size' : 'custom',
     completed: pointer.completed,
     blocks,
@@ -196,6 +199,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     return {
       week: weights.week,
       block: { blockName: block.name, blockWeeks: block.weeks, week: weights.week.week, run: pointer.run },
+      template: view!.template,
       status,
       startsOn: current.days.map((day) => reviewDates[day.dayId]).find(Boolean) ?? null,
       dates: reviewDates,
@@ -220,6 +224,8 @@ function leadExercises(list: ({ name: string; primary: string[] } | undefined)[]
 export interface WeekReview {
   week: WeekRef
   block: ProgramWeek
+  /** `programs.template` i programit aktiv. */
+  template: string | null
   /** Java para saj në program, edhe në bllokun e mëparshëm; null te java e parë. */
   previous: Omit<ProgramWeek, 'run'> | null
   /** Treguesi është te dita e parë e kësaj jave: java e kaluar sapo u mbyll. */
@@ -252,6 +258,7 @@ export async function weekReview(store: LocalStore, now: Date): Promise<WeekRevi
   return {
     week: weights.week,
     block: review.block,
+    template: view.template,
     // Java para kësaj vlen vetëm kur u bë në këtë xhiro: pas rinisjes nga Faza 1, "Java 0 u mbyll" nuk është e vërtetë (V196).
     previous: before?.days.some((day) => day.status === 'done') ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
     closed: weights.week.blockId === view.pointer.blockId && weights.week.week === view.pointer.week,

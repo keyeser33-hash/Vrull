@@ -1,3 +1,4 @@
+import { templateOf } from './program-template'
 import { planSession } from '@/program/engine'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
 import { e1rm, type HistorySet } from '@/program/loads'
@@ -43,6 +44,7 @@ export interface HistorySession {
   id: string
   programId: string | null
   run: number
+  template: string | null
   blockId: string | null
   week: number
   /** Data lokale e seancës (YYYY-MM-DD). */
@@ -66,6 +68,7 @@ export interface HistoryWeek {
   key: string
   programName: string | null
   run: number
+  template: string | null
   blockName: string | null
   blockWeeks: number
   week: number
@@ -80,6 +83,9 @@ export interface HistoryWeek {
 export interface HistoryOverview {
   /** Programi aktiv ("Shortcut to Size"). */
   programName: string | null
+  /** Programi aktiv. */
+  programId: string | null
+  template: string | null
   total: number
   /** Data e seancës së parë. */
   first: string | null
@@ -107,6 +113,8 @@ interface Context {
   days: Map<string, LocalRow[]>
   /** Seancat e ndërmarra si më të lehta (V50). */
   lighter: Set<string>
+  /** `programs.template` për çdo program. */
+  templates: Map<string, string | null>
 }
 
 async function context(store: LocalStore): Promise<Context & { sessions: LocalRow[]; programs: LocalRow[] }> {
@@ -130,6 +138,7 @@ async function context(store: LocalStore): Promise<Context & { sessions: LocalRo
     blocks: new Map(blocks.map((row) => [row.id, row])),
     days,
     lighter,
+    templates: new Map(programs.map((row) => [row.id, templateOf(row)])),
   }
 }
 
@@ -142,6 +151,7 @@ function toSession(row: LocalRow, data: Context): HistorySession {
     id: row.id,
     programId: (row.program_id as string | null) ?? null,
     run: Number(row.run ?? 1),
+    template: data.templates.get(String(row.program_id)) ?? null,
     blockId: (row.block_id as string | null) ?? null,
     week: Number(row.week ?? 1),
     date: String(row.date),
@@ -199,6 +209,7 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
       key,
       programName: newest.programId ? (programs.get(newest.programId) ?? null) : null,
       run: newest.run,
+      template: newest.template,
       blockName: newest.blockName,
       blockWeeks: newest.blockWeeks,
       week: newest.week,
@@ -222,6 +233,8 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
   const cardioWeeks = attachCardio(weeks, (await store.all('cardio_logs')).map(toCardioEntry), weekStart, (await readProfile(store)).wakeTime)
   return {
     programName: activeId ? (programs.get(activeId) ?? null) : null,
+    programId: activeId,
+    template: activeId ? (data.templates.get(activeId) ?? null) : null,
     total: sessions.length,
     first: dates[0] ?? null,
     weekStart,

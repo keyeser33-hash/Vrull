@@ -65,6 +65,8 @@ export interface FrameInput {
   mode: WidgetMode
   /** Emri i ditës së programit ("Gjoks, triceps, pulpa") dhe numri i saj, për stërvitjen e radhës. */
   dayName: string | null
+  /** `programs.template` i programit: emri përkthehet vetëm kur vjen nga një shabllon. */
+  template: string | null
   dayNumber: number | null
   /** "17:15": ora e stërvitjes së sotme. */
   trainingTime: string
@@ -79,7 +81,7 @@ export interface FrameInput {
 export const litres = ({ fmt }: Pick<I18n, 'fmt'>, ml: number) => fmt.number(ml / 1000, { minDigits: 1, maxDigits: 2 })
 
 function dayTitle({ t }: I18n, input: FrameInput): string {
-  const name = programDayName(t, input.dayName)
+  const name = programDayName(t, input.dayName, input.template)
   return name || (input.dayNumber === null ? '' : t('today.workoutTitle', { day: input.dayNumber }))
 }
 

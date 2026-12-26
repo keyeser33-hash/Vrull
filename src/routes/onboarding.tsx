@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate, useOutlet, useSearchParams } from 'react-router'
 import { DayPicker } from '@/components/forms/day-picker'
 import { Sheet } from '@/components/layout/sheet'
@@ -99,6 +99,8 @@ export function OnboardingPage() {
   const [trainingGoal, setTrainingGoal] = useState<TrainingGoal>(DEFAULT_TRAINING_GOAL)
   const [place, setPlace] = useState<Place>(DEFAULT_PLACE)
   const [picked, setPicked] = useState<TemplateId | null>(null)
+  // Ditët e zgjedhura te fleta "Ndrysho ditët" mbahen siç janë (V224a), deri sa ndërrohet programi ose hapi 2.
+  const [ownDays, setOwnDays] = useState<{ template: TemplateId; days: number[] } | null>(null)
   // Qëllimi i ushqimit ndjek qëllimin e stërvitjes (V102) derisa përdoruesi e ndryshon vetë te hapi 5.
   const [chosenTargets, setTargets] = useState<TargetsInput>(EMPTY_TARGETS_PROFILE)
   const targets: TargetsInput = { ...chosenTargets, sex, goal: chosenTargets.goal ?? nutritionGoal(trainingGoal) }
@@ -120,6 +122,8 @@ export function OnboardingPage() {
     [sex, level, trainingGoal, place, days.length],
   )
   const selected = picked ?? recommendation.id
+  const own = ownDays?.template === selected ? ownDays.days : null
+  const trainingDays = own ?? daysForTemplate(selected, days)
   const profile = () => ({ weightKg: weight!, trainingDays: days, trainingTime: times.fillimi, wakeTime: times.zgjimi, sleepTime: times.gjumi })
   // "Ndërto timin": ndërtuesi brenda hapave; "Ruaj programin" i mbyll me programin e ndërtuar si aktiv.
   // Pa peshë (p.sh. app-i u rihap në mes të ndërtimit) hapat nisin nga e para; drafti mbetet te Programet.
@@ -161,20 +165,28 @@ export function OnboardingPage() {
     }
     if (programId) {
       // "Ndërto timin": programi i ndërtuar mbetet siç e ndërtoi përdoruesi, me ditët e zgjedhura.
-      await completeOnboarding(store, profile(), undefined, programId, setup)
+      await completeOnboarding(store, { ...profile(), trainingDays: own ?? days }, undefined, programId, setup)
     } else if (selected === 'shortcut_to_size') {
       // Shortcut to Size ka burimin e vet (`completeOnboarding` pa `programId`).
-      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, undefined, setup)
+      await completeOnboarding(store, { ...profile(), trainingDays }, undefined, undefined, setup)
     } else {
       // Një provë e dytë pas një dështimi ripërdor programin e krijuar, pa kopje të dyta.
       const created = createdProgram.current?.template === selected ? createdProgram.current.id : await createFromTemplate(store, selected, names)
       createdProgram.current = { template: selected, id: created }
-      await completeOnboarding(store, { ...profile(), trainingDays: daysForTemplate(selected, days) }, undefined, created, setup)
+      await completeOnboarding(store, { ...profile(), trainingDays }, undefined, created, setup)
     }
   }
   // Pa peshë të vlefshme (p.sh. kur app-i rihapet në mes) hapat nisin nga e para.
   const requested = params.get('hapi')
-  const screen: Screen = weightValid && isScreen(requested) ? requested : 'gjuha'
+  // Përgjigjet rrinë vetëm në kujtesë, ndërsa `?hapi` mbetet në adresë pas një rifreskimi: një ekran pa gjendjen
+  // e hapave para tij kthehet te i pari që mungon.
+  const screen: Screen =
+    !weightValid || sex === null || !isScreen(requested) ? 'gjuha' : level === null && SCREEN_STEPS[requested][0] > SCREEN_STEPS.stervitja[0] ? 'stervitja' : requested
+  const stale = isScreen(requested) && requested !== screen
+  // Adresa ndjek ekranin, që hapi 1 të mos kërcejë përpara sapo plotësohet.
+  useEffect(() => {
+    if (stale) setParams({ hapi: screen }, { replace: true })
+  }, [stale, screen, setParams])
   const sheet = screen === 'ditet' && isTimeKey(params.get('ora')) ? (params.get('ora') as TimeKey) : null
   const steps = SCREEN_STEPS[screen]
 
@@ -280,7 +292,7 @@ export function OnboardingPage() {
             />
           ) : null}
           {screen === 'ditet' ? (
-            <DaysAndTimes days={days} times={times} onDays={(next) => (setDays(next), setProblem(null))} onOpenTime={(key) => setParams({ hapi: 'ditet', ora: key })} />
+            <DaysAndTimes days={days} times={times} onDays={(next) => (setDays(next), setOwnDays(null), setProblem(null))} onOpenTime={(key) => setParams({ hapi: 'ditet', ora: key })} />
           ) : null}
           {screen === 'stervitja' ? (
             <TrainingStep
@@ -325,12 +337,16 @@ export function OnboardingPage() {
             <ChooseProgramme
               recommendation={recommendation}
               selected={selected}
-              onSelect={setPicked}
+              onSelect={(id) => {
+                if (id !== selected) setOwnDays(null)
+                setPicked(id)
+              }}
               sex={sex}
               level={level ?? 'intermediate'}
               place={place}
               goal={trainingGoal}
               days={days}
+              ownDays={own}
               onEditDays={() => setParams({ hapi: 'programi', ditet: '1' })}
             />
           ) : null}
@@ -353,12 +369,12 @@ export function OnboardingPage() {
       {daySheet ? (
         <DaysSheet
           count={templateSummary(templateById(selected)).days}
-          days={daysForTemplate(selected, days)}
+          days={trainingDays}
           onClose={() => navigate(-1)}
           onSave={(next) => {
             // Programi i zgjedhur mbetet, edhe kur numri i ri i ditëve do të rekomandonte tjetër.
             setPicked(selected)
-            setDays(next)
+            setOwnDays({ template: selected, days: next })
             navigate(-1)
           }}
         />
@@ -838,6 +854,7 @@ function ChooseProgramme({
   place,
   goal,
   days,
+  ownDays,
   onEditDays,
 }: {
   recommendation: ReturnType<typeof recommend>
@@ -848,6 +865,8 @@ function ChooseProgramme({
   place: Place
   goal: TrainingGoal
   days: number[]
+  /** Ditët e zgjedhura te fleta për këtë program; null kur s'u prekën. */
+  ownDays: number[] | null
   onEditDays: () => void
 }) {
   const { t, lang } = useI18n()
@@ -864,8 +883,8 @@ function ChooseProgramme({
   const main = summary(recommendation.id)
   // Programi i zgjedhur me tjetër numër ditësh: ditët bëhen ato të programit (V102, `daysForTemplate`).
   const sorted = [...days].sort((a, b) => a - b)
-  const fitted = daysForTemplate(selected, days)
-  const changed = fitted.join() !== sorted.join()
+  const fitted = ownDays ?? daysForTemplate(selected, days)
+  const changed = ownDays !== null || fitted.join() !== sorted.join()
   const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: days.length }), t(`programs.goal.${goal}`)]
   const [allOpen, setAllOpen] = useState(false)
   // Një program i zgjedhur te "Të gjitha" del i zgjedhur te lista, mbi dy alternativat.
@@ -873,7 +892,8 @@ function ChooseProgramme({
   const homeOnly = place === 'home' && onlyHomeBelow(level)
   const others = [selected, ...(homeOnly ? [] : recommendation.alternatives)].filter((id, index, list) => id !== recommendation.id && list.indexOf(id) === index)
   // Ditët e marra nga modeli, jo nga të zgjedhurat (full body): rreshti thotë pse.
-  const moved = fitted.some((day) => !sorted.includes(day)) && sorted.length > fitted.length
+  const moved = !ownDays && fitted.some((day) => !sorted.includes(day)) && (sorted.length > fitted.length || sorted.some((day) => !fitted.includes(day)))
+  const wanted = templateSummary(templateById(selected)).days
 
   return (
     <>
@@ -992,7 +1012,7 @@ function ChooseProgramme({
           <p role="status" className="type-caption text-muted-foreground tabular-nums">
             {[
               t('entry.programme.days', { count: fitted.length, days: fitted.map((day) => weekdayInSentence(t, lang, day)).join(', ') }) + '.',
-              t('entry.programme.daysWhy', { count: fitted.length }),
+              !ownDays && wanted !== sorted.length ? t('entry.programme.daysWhy', { count: wanted }) : null,
               moved ? t('entry.programme.daysRest') : null,
             ]
               .filter(Boolean)

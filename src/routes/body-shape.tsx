@@ -84,7 +84,7 @@ export function BodyShapePage() {
       </div>
     )
   }
-  const label = baselineKind(comparison.from, view.start) === 'start' && view.startLabel ? programBlockName(t, view.startLabel) : t('bodyModel.shape.first')
+  const label = baselineKind(comparison.from, view.start) === 'start' && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : t('bodyModel.shape.first')
   const from = dayText(i18n, comparison.from)
   const to = dayText(i18n, comparison.to)
 

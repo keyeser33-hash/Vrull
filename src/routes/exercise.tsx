@@ -145,7 +145,7 @@ export function ExercisePage() {
       <UserVideo detail={detail} onWatch={() => open('videoja')} onEdit={() => open('video')} />
       {plan && slot ? (
         <Button variant="outline" className="w-full" onClick={() => open('ushtrimi')}>
-          {t('programme.changeForBlock', { block: programBlockName(t, plan.blockName) })}
+          {t('programme.changeForBlock', { block: programBlockName(t, plan.blockName, view!.template) })}
         </Button>
       ) : null}
 
@@ -175,6 +175,7 @@ export function ExercisePage() {
           plan={plan}
           slot={slot}
           exercises={view.exercises}
+          template={view.template}
           onClose={() => navigate(`/programi/${blockId}/${week}/${dayId}`, { replace: true })}
         />
       ) : null}
@@ -202,7 +203,7 @@ function eyebrow(detail: ExerciseDetail, { t, fmt }: I18n) {
   const text = dotted([
     group ? muscleName(t, group) : null,
     equipmentName(t, detail.equipment).toLocaleLowerCase(fmt.locale),
-    detail.programSets ? t('programme.setsIn', { count: detail.programSets.sets, programme: programName(t, detail.programSets.programName) }) : null,
+    detail.programSets ? t('programme.setsIn', { count: detail.programSets.sets, programme: programName(t, detail.programSets.programName, detail.programSets.template) }) : null,
   ])
   return capitalize(text, fmt.locale)
 }
@@ -369,7 +370,7 @@ function Records({
               </span>
               {gain !== null && records.since ? (
                 <span className="ml-auto pb-0.5 text-[15px] font-semibold text-data tabular-nums">
-                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, gain, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: programWeekLabel(t, records.since) })}
+                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, gain, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: programWeekLabel(t, records.since, records.since.template ?? null) })}
                 </span>
               ) : null}
             </div>
@@ -403,9 +404,9 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
   const x = (index: number) => 30 + (index * (width - 60)) / (weeks.length - 1)
   const y = (value: number) => (max === min ? 40 : 66 - ((value - min) / (max - min)) * 44)
   const value = (entry: WeekE1rm) => formatWeightNumber(fmt, entry.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 })
-  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${programWeekLabel(t, entry)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
+  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${programWeekLabel(t, entry, entry.template ?? null)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
   const phases = phaseSpans(
-    weeks.map((entry, index) => ({ ...entry, x: x(index), name: programBlockName(t, entry.blockName) })),
+    weeks.map((entry, index) => ({ ...entry, x: x(index), name: programBlockName(t, entry.blockName, entry.template ?? null) })),
     width,
     t('programme.phaseShort'),
   )
@@ -445,7 +446,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
               {value(entry)}
             </text>
             <text x={x(index)} y={93} textAnchor="middle" className="fill-muted-foreground font-sans text-xs">
-              {entry.blockWeeks === 1 ? fitted(weekShort(t, entry), 52) : weekShort(t, entry)}
+              {entry.blockWeeks === 1 ? fitted(weekShort(t, entry, entry.template ?? null), 52) : weekShort(t, entry, entry.template ?? null)}
             </text>
           </g>
         )
@@ -469,7 +470,7 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
         {sessions.map((session) => (
           <li key={session.sessionId} className="flex min-h-row flex-col justify-center border-b border-border py-2 last:border-b-0">
             <span className="type-body-strong tabular-nums">{setsLine(session, fmt, weightUnit)}</span>
-            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at)), fmt.locale), programWeekLabel(t, session)])}</span>
+            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at)), fmt.locale), programWeekLabel(t, session, session.template ?? null)])}</span>
           </li>
         ))}
       </ul>

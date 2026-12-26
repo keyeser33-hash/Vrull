@@ -152,6 +152,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
             run: snapshot.plan.run,
             dayNumber: snapshot.plan.dayNumber,
             dayName: snapshot.plan.dayName,
+            template: snapshot.template,
           }
         : null,
     supplements,
