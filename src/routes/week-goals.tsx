@@ -238,7 +238,8 @@ function SpareSection({ goals }: { goals: WeekGoalsView }) {
       .join(' ')
   } else {
     text = [
-      spare.wouldCover ? t('week.spare.wouldCover') : t('week.spare.free', { almost: Math.max(target - 1, 0), target }),
+      // Me një ose asnjë stërvitje në javë, "mbyllet me 0 nga 1" nuk vlen: dita rezervë do të paktën një të bërë.
+      spare.wouldCover ? t('week.spare.wouldCover') : target > 1 ? t('week.spare.free', { almost: target - 1, target }) : t('week.spare.onePerPhase'),
       spare.endsOn ? t('week.spare.ends', { block, date: fmt.date(atNoon(spare.endsOn), { weekday: false }) }) : null,
     ]
       .filter(Boolean)

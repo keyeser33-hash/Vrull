@@ -16,7 +16,7 @@ import { oneDecimal } from './body-format'
 
 const DOUBLE_TAP_MS = 500
 
-export function WeightSheet({ title, profile, onClose }: { title: string; profile: ProfileView; onClose: () => void }) {
+export function WeightSheet({ title, profile, onClose, inProgress = false }: { title: string; profile: ProfileView; onClose: () => void; inProgress?: boolean }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const errorId = useId()
@@ -33,7 +33,8 @@ export function WeightSheet({ title, profile, onClose }: { title: string; profil
   const [weightText, setWeightText] = useState(fromToday ? lastText : '')
   const [touched, setTouched] = useState(false)
   // Një numër larg të fundit pyet një herë, si te "Shto matjen" (V199).
-  const [question, setQuestion] = useState<{ jump: Jump; kg: number } | null>(null)
+  // `jump` null: "Ruaj" pa e prekur peshën e një dite tjetër, me "Njësoj".
+  const [question, setQuestion] = useState<{ jump: Jump | null; kg: number } | null>(null)
   const asked = useRef<number | null>(null)
   const askedAt = useRef(0)
   // Një prekje e dyfishtë mbi "Ruaj" bie mbi butonat e pyetjes: ata nuk marrin prekje derisa pyetja të jetë parë.
@@ -64,8 +65,12 @@ export function WeightSheet({ title, profile, onClose }: { title: string; profil
   }
 
   async function save() {
-    // Një vlerë e paprekur nuk ruhet si matje (V209).
-    if (!touched && profile.weightKg !== null) return onClose()
+    // Një vlerë e paprekur nuk ruhet si matje (V209). Kur sot s'ka matje, fleta e thotë dhe nuk mbyllet vetë.
+    if (!touched && profile.weightKg !== null) {
+      if (fromToday) return onClose()
+      askedAt.current = performance.now()
+      return setQuestion({ jump: null, kg: profile.weightKg })
+    }
     const value = weight === null ? null : parseWeight(String(toKg(weight, unit)))
     if (value === null) return setProblem(t('profile.weightInvalid', bodyWeightRange(unit)))
     const latest = profile.weightKg !== null && profile.weightDate ? { value: profile.weightKg, date: profile.weightDate } : undefined
@@ -92,10 +97,10 @@ export function WeightSheet({ title, profile, onClose }: { title: string; profil
   const footer = question ? (
     <div className="flex flex-col gap-2">
       <p role="alert" className="type-body tabular-nums">
-        {`${jumpText(question.jump)} ${t('measure.jumpAsk')}`}
+        {question.jump ? `${jumpText(question.jump)} ${t('measure.jumpAsk')}` : t('measure.sameAsk', { value: formatWeight(fmt, question.kg, unit, { minDigits: 1, maxDigits: 1 }) })}
       </p>
       <Button variant="primary" size="xl" disabled={busy} onClick={answer(() => void write({ weightKg: question.kg }))}>
-        {t('measure.jumpYes')}
+        {t(question.jump ? 'measure.jumpYes' : 'measure.same')}
       </Button>
       <Button variant="outline" size="xl" disabled={busy} onClick={answer(() => setQuestion(null))}>
         {t('measure.jumpEdit')}
@@ -127,7 +132,7 @@ export function WeightSheet({ title, profile, onClose }: { title: string; profil
         invalid={Boolean(problem)}
         describedBy={problem ? errorId : undefined}
       />
-      <p className="text-center type-caption text-muted-foreground">{t('profile.weightSaved')}</p>
+      <p className="text-center type-caption text-muted-foreground">{t(inProgress ? 'profile.weightSavedHere' : 'profile.weightSaved')}</p>
       {problem ? (
         <p id={errorId} role="alert" className="flex items-center gap-2 type-caption text-danger">
           <Icon name="paralajmerim" size={18} />

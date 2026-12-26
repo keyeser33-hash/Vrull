@@ -66,6 +66,8 @@ export interface TrainingInput {
   sessions: readonly GoalSession[]
   /** Blloku i treguesit së programit; null pa program. */
   pointerBlock: string | null
+  /** Dita e ushqimit e hapave të parë: pas mesnate ajo i takon ende javës së djeshme. */
+  firstDay?: string | null
 }
 
 export interface TrainingWeek {
@@ -122,7 +124,8 @@ function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: stri
 export function trainingLedger(input: TrainingInput, today: string): TrainingLedger {
   const ordered = [...input.sessions].sort(chronological)
   const current = mondayOf(today)
-  const first = [input.days.startedOn, ordered[0]?.date].filter((date): date is string => !!date).sort()[0]
+  // Java e hapave të parë hyn gjithnjë, edhe kur ata u bënë të dielën (`startedOn` është dita pas tyre): ka përmbledhje.
+  const first = [input.firstDay, input.days.startedOn, ordered[0]?.date].filter((date): date is string => !!date).sort()[0]
   const start = first && mondayOf(first) < current ? mondayOf(first) : current
   const spareUsed = new Map<string, string>()
   const weeks: TrainingWeek[] = []
@@ -330,6 +333,12 @@ export function lighterWeight(weightKg: number, stepKg: number): number {
 
 /** Ora e së dielës kur vjen përmbledhja ("Java jote është gati"). */
 export const WEEK_CARD_HOUR = 20
+
+/** Çasti tjetër kur pamja e javës mund të ndryshojë: e diela në 20:00, përndryshe mesnata. */
+export function nextWeekBoundary(now: Date): Date {
+  const at = (days: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour)
+  return now.getDay() === 0 && now.getHours() < WEEK_CARD_HOUR ? at(0, WEEK_CARD_HOUR) : at(1, 0)
+}
 
 /**
  * Karta "Java jote" te Sot (V43): nga e diela 20:00 deri në fund të së hënës, sipas kalendarit. Kthen të

@@ -213,6 +213,7 @@ const base: TranslationOf<typeof sqBase> = {
 
   'profile.weight': 'Weight',
   'profile.weightSaved': 'Saved as today’s measurement. Your weight history is in Progress.',
+  'profile.weightSavedHere': 'Saved as today’s measurement.',
   'profile.weightInvalid': 'Enter a weight between {min} and {max} {unit}, e.g. {example}.',
   'profile.daysInvalid': 'Choose at least one training day.',
   'profile.daysHint': 'The programme order does not change: it moves on when you finish a workout.',

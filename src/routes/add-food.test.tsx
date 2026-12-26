@@ -260,6 +260,12 @@ describe('Shto ushqim', () => {
     }
   })
 
+  it('përqindja e asaj që mbetet rrumbullakoset poshtë: 199 nga 200 nuk bëhet "100%" (V221b)', async () => {
+    const { LeftBar } = await import('@/components/food/amount-sheet')
+    render(<LeftBar value={199} left={200} text={(value, left) => `${value} nga ${left} kcal`} full="" />)
+    expect(screen.getByText('99%')).toBeInTheDocument()
+  })
+
   it('sasia: njësitë, çipat ½ · 1 · 2 · 3 · 4, ± , makrot, "Nga sa mbetet sot", ylli dhe shtimi në shportë', async () => {
     const user = userEvent.setup()
     const { yogurt } = await seed()

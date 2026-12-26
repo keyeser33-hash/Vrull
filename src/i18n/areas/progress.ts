@@ -21,6 +21,7 @@ export const sq = {
   'progress.measurements': 'Pesha dhe matjet',
   'progress.measurementsText': 'Perimetrat dhe fotot i shton kur të duash.',
   'progress.measurementsWeight': '{weight} sot. Perimetrat dhe fotot i shton kur të duash.',
+  'progress.measurementsWeightOn': '{weight} më {date}. Perimetrat dhe fotot i shton kur të duash.',
   'progress.startFirst': 'Fillo stërvitjen e parë',
   'progress.nextWorkout': '{label} · Stërvitja {day} · {name}',
 
@@ -127,6 +128,7 @@ export const en: TranslationOf<typeof sq> = {
   'progress.measurements': 'Weight and measurements',
   'progress.measurementsText': 'Add measurements and photos whenever you like.',
   'progress.measurementsWeight': '{weight} today. Add measurements and photos whenever you like.',
+  'progress.measurementsWeightOn': '{weight} on {date}. Add measurements and photos whenever you like.',
   'progress.startFirst': 'Start your first workout',
   'progress.nextWorkout': '{label} · Workout {day} · {name}',
 

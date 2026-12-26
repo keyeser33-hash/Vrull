@@ -225,6 +225,7 @@ export const base = {
   // Profili te Cilësimet: fletët e peshës, ditëve dhe orareve.
   'profile.weight': 'Pesha',
   'profile.weightSaved': 'Ruhet si matja e sotme. Historia e peshës shfaqet te Progresi.',
+  'profile.weightSavedHere': 'Ruhet si matja e sotme.',
   'profile.weightInvalid': 'Shkruaj një peshë mes {min} dhe {max} {unit}, p.sh. {example}.',
   'profile.daysInvalid': 'Zgjidh të paktën një ditë stërvitjeje.',
   'profile.daysHint': 'Radha e programit nuk ndryshon: ecën kur mbyll një stërvitje.',

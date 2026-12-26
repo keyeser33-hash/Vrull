@@ -90,12 +90,12 @@ describe('Progresi bosh', () => {
 
   it('pa të dhëna, ose vetëm me peshën e hapave të parë, është bosh dhe e tregon peshën', async () => {
     const store = setup()
-    expect(await progressStart(store)).toEqual({ empty: true, weightKg: null })
+    expect(await progressStart(store)).toEqual({ empty: true, weightKg: null, weightDate: null })
     await onboard(store)
-    expect(await progressStart(store)).toEqual({ empty: true, weightKg: 80 })
+    expect(await progressStart(store)).toEqual(expect.objectContaining({ empty: true, weightKg: 80 }))
     // Pesha e po asaj dite ndryshon, por mbetet një pikë: ende pa grafik.
     await saveMeasurement(store, '2026-12-01', { weight_kg: 80.4 })
-    expect(await progressStart(store)).toEqual({ empty: true, weightKg: 80.4 })
+    expect(await progressStart(store)).toEqual(expect.objectContaining({ empty: true, weightKg: 80.4 }))
   })
 
   it('një pikë e dytë peshe, një perimetër, një foto ose një set e mbushin', async () => {

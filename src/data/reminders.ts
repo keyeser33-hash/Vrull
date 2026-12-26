@@ -1,6 +1,7 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { waterTargetMl } from '@/nutrition/water'
 import { closesDay } from '@/program/week-plan'
+import { mondayOf } from '@/progress/weekly-goals'
 import { ignoredStreaks, MUTE_AFTER_DAYS, type ReminderLogEntry } from '@/reminders/ignored'
 import type { MutableKind, ReminderInput, ReminderToggles, SmartInput, WaterMode } from '@/reminders/plan'
 import type { DayType } from '@/nutrition/targets'
@@ -16,6 +17,7 @@ import { settingsRow } from './settings-row'
 import { supplementFoodIds, supplementList } from './supplements'
 import { plannedWorkoutMinutes, trainingSnapshot } from './training'
 import { weatherExtraOn } from './weather-days'
+import { weekWithData } from './weekly-goals'
 
 // Cilësimet e rikujtuesve (SPEC §13) dhe të dhënat që u duhen për t'u planifikuar. Të gjitha
 // cilësimet rrinë te `user_settings.reminders` (jsonb): çelësat, orët e qeta, llojet e heshtura
@@ -127,6 +129,10 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
   const today = localDate(now)
   const checkedIn = [...(await dailyStates(store, Array.from({ length: 9 }, (_, index) => shiftDate(today, index - 1)))).keys()]
   const dayTypes: Record<string, DayType> = { ...missed.dayTypes }
+  // E diela e vetme e planit është e kësaj jave. Pa asgjë për t'u përmbledhur (kushti i rrethit te Sot) nuk
+  // njoftohet; çdo shkrim i ri e rinovon planin.
+  const monday = mondayOf(today)
+  const withData = await weekWithData(store, monday)
   return {
     from: now,
     days: 7,
@@ -158,6 +164,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     closedDates: await closedDates(store),
     checkedIn,
     comeback: true,
+    emptyWeeks: withData ? [] : [monday],
     smart: await smartInput(store, now, settings, profile.trainingDays, dayTypes, schedule.plan.skipped, schedule.plan.logging === 'evening'),
   }
 }

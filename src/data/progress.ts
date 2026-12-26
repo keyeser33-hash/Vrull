@@ -49,8 +49,9 @@ export async function metricHistory(store: LocalStore, key: MetricKey): Promise<
 export interface ProgressStart {
   /** Asgjë për grafikë: pa set, pa foto, pa perimetër dhe me të shumtën një peshë (e hapave të parë). */
   empty: boolean
-  /** Pesha e fundit, për gjendjen bosh ("80,0 kg sot"). */
+  /** Pesha e fundit, për gjendjen bosh ("80,0 kg sot"), dhe data e saj. */
   weightKg: number | null
+  weightDate: string | null
 }
 
 /** Gjendja bosh e Progresit (bordi "Gjendje · Bosh"): grafikët nisin me setin e parë. */
@@ -71,6 +72,7 @@ export async function progressStart(store: LocalStore): Promise<ProgressStart> {
   return {
     empty: sets.length === 0 && photos.length === 0 && !otherMetrics && weights.length <= 1,
     weightKg: latest ? Number(latest.weight_kg) : null,
+    weightDate: latest ? String(latest.date).slice(0, 10) : null,
   }
 }
 

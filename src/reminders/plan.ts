@@ -97,6 +97,8 @@ export interface ReminderInput {
    * (thirrës të vjetër) teksti nuk ndryshon.
    */
   checkedIn?: readonly string[]
+  /** Javët (e hëna) që s'kanë ende asgjë për t'u përmbledhur: e diela e tyre nuk njoftohet, se faqja do të ishte bosh. */
+  emptyWeeks?: readonly string[]
   /** Kujtesat e kthimit (V176b): tri njoftime pas fundit të planit, për kur app-i nuk hapet. */
   comeback?: boolean
   smart?: SmartInput
@@ -248,14 +250,16 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     // ditor (si stërvitja dhe matja); orët e qeta e shtyjnë si çdo njoftim. Prekja hap përmbledhjen.
     if (!late && weekday === 7 && input.toggles.week !== false) {
       const monday = isoDate(new Date(day.getFullYear(), day.getMonth(), day.getDate() - 6))
-      dayItems.push({
-        at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), WEEK_CARD_HOUR, 0),
-        title: t('reminders.notify.week'),
-        body: t('reminders.notify.weekText'),
-        kind: 'week',
-        key: `week|${monday}|`,
-        data: { date: monday },
-      })
+      if (!input.emptyWeeks?.includes(monday)) {
+        dayItems.push({
+          at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), WEEK_CARD_HOUR, 0),
+          title: t('reminders.notify.week'),
+          body: t('reminders.notify.weekText'),
+          kind: 'week',
+          key: `week|${monday}|`,
+          data: { date: monday },
+        })
+      }
     }
     // "Raporti i muajit është gati" (V120, SPEC §0.3m): data 1 në 09:00, për muajin e kaluar, jashtë kufirit ditor;
     // orët e qeta e shtyjnë si çdo njoftim. Prekja hap Progresi › Muaji (`reminderRoute`).
