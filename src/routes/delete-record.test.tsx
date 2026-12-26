@@ -98,7 +98,7 @@ describe('fshirja te historiku', () => {
     await user.click(await screen.findByRole('button', { name: 'Fshi stërvitjen' }))
     const sheet = screen.getByRole('dialog', { name: 'Fshi stërvitjen' })
     expect(sheet).toHaveTextContent('Fshihen 2 sete.')
-    expect(sheet).toHaveTextContent('Te programi e bën sërish me "Ktheje".')
+    expect(sheet).toHaveTextContent('Te Programi e bën sërish me "Ktheje te radha".')
     await user.click(within(sheet).getByRole('button', { name: 'Po, fshi stërvitjen' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Ende pa seanca' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/progresi/historiku')

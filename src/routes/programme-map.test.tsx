@@ -153,6 +153,8 @@ describe('Pasqyra e fazës (V184)', () => {
     clock.date = new Date(2026, 10, 9, 18, 0)
     await skip(3)
     await both(60, 60)
+    // Java tjetër: dy stërvitje me të njëjtën orë do të renditeshin sipas ID-së së rastit, dhe prova binte herë pas here.
+    clock.date = new Date(2026, 10, 16, 18, 0)
     await skip(3)
     await both(60, 50)
     await open(`/programi/faza/${await phaseId(1)}`)

@@ -1,5 +1,10 @@
 Progresi nis me përgjigjen: sa është rritur forca në katër javë, te ushtrimet kryesore dhe me të njëjtat përsëritje
-Një set, një stërvitje ose një matje e shënuar gabim fshihet, me "Zhbëj"
-"Kjo javë" kërkon vetëm çfarë arrihet ende, dhe java e parë nuk kërkon më ditë që kanë kaluar
-Pesha shtohet me dy prekje nga Progresi, dhe "mbrapa" të kthen te rreshti ku ishe
-Hapat e parë zgjedhin ditë stërvitjeje me pushim mes tyre dhe thonë nivelin e çdo programi
+Çfarë shënove gabim ndreqet: sasia e një ushqimi me një prekje, një set, një stërvitje ose një matje fshihet, gjithçka me "Zhbëj"
+Një stërvitje e kapërcyer kthehet me "Ktheje", edhe ditë më vonë; ose shtyje për nesër
+"Ndrysho" te një vakt i planit vlen vetëm për sot; Plani im ndryshon vetëm kur e ruan ti
+Plank dhe ushtrimet me kohë kanë kronometër me synim, që nuk humbet kur del nga app-i
+Një ushtrim i ri vjen me një peshë nisjeje, dhe seti i dytë ndreqet nga i pari
+Kur ndërron programin, ditët dhe orët e tua mbeten; Sot, Programi dhe rikujtuesit thonë të njëjtat data
+"Kjo javë" kërkon vetëm çfarë arrihet ende; pesha shtohet me dy prekje nga Progresi, dhe "mbrapa" të kthen te rreshti ku ishe
+Kutia kupton pa internet "mollë e madhe" dhe "një dorë bajame"; ushqimet që ke krijuar ndryshohen ose hiqen
+Ushtrimet gjenden edhe me "këmbë", "RDL" ose "OHP", dhe hapat e parë zgjedhin ditë stërvitjeje me pushim mes tyre

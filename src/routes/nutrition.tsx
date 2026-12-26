@@ -138,7 +138,7 @@ export function NutritionPage() {
       <DayHero day={day} late={day.isToday && !!lateUntil} onToast={show} />
       {/* Mbyll ditën para kartës për kë shënon në mbrëmje (V69); pastaj karta e vaktit të radhës (V149). */}
       {closeOnTop ? closeLink : null}
-      {nextMeal ? <NextMealCard key={`${day.date}|${nextMeal.meal}`} day={day} meal={nextMeal} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} /> : null}
+      {nextMeal ? <NextMealCard key={`karta|${day.date}|${nextMeal.meal}`} day={day} meal={nextMeal} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} /> : null}
       {logging === null && day.isToday ? <SetupCard /> : null}
       {/* "Plani yt është ende ai i Jimit" nuk vlen kur Plani im nis nga Plani i Vrullit (V106). */}
       {logging !== null && day.isToday && !day.planCustom && !jimChosen && !(vrullBase && day.targetsSource === 'personal' && day.targets) ? <PlanCard /> : null}

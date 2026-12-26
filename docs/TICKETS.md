@@ -299,7 +299,7 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
-## Vala 25 · Progresi që përgjigjet, dhe dita e parë (V218–V225)
+## Vala 25 · Progresi që përgjigjet, dhe dita e parë (V218–V226)
 
 Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (d5, a2…) janë te kontrolli i 0.60; f13 u rrëzua gjatë kontrollit.
 
@@ -313,6 +313,12 @@ Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa
 | W25-F | E njëjta pamje: zgjedhja, shkronjat e mëdha, shigjetat | V225 a, b, d–h | g5, g6, g9, g11, g12, g13, g14 | Ndërtuar, rishikuar |
 
 Rishikimi: tre provues në app-in e ndërtuar dhe tre lexues të kodit gjetën 44 gjëra të konfirmuara, dy të rënda (numri i madh i Forcës lëvizte ±9% nga shkalla e përsëritjeve; një fshirje e ndalur në mes humbte sete). U ndreqën të gjitha në pesë pjesë (R1–R5), pastaj një kontroll i dytë.
+
+Kontrolli i dytë (26.12.2026): dy provues dhe dy lexues mbi ndreqjet gjetën 34 gjëra të konfirmuara, një të rëndë: kur dy telefona ndryshonin të njëjtin program, treguesi mbetej te një ditë e hequr dhe Sot nuk hapej (më e vjetër se vala; V226). U ndreqën në pesë pjesë (F1–F5).
+
+**Lëshimi:** 0.62 dhe 0.63 dalin bashkë me 0.64, si një përditësim i vetëm ("Po, një përditësim i vetëm", 26.12.2026). `docs/whats-new/0.64.0.txt` i përmbledh të tria.
+
+**Mbetet:** fleta "Të gjitha programet" te hapat e parë nuk rri te adresa (mbrapa kthen një hap); te "Sipas matjeve" me shkronja 130% në 360 px etiketat e modelit mbivendosen; kopjet e vjetra të Shortcut to Size (pa `template`) i mbajnë emrat shqip edhe në anglisht; receta me kohë te një ushtrim me përsëritje nuk ka kronometër; dy telefona që stërviten pa internet mund ta lënë treguesin te një stërvitje e bërë.
 
 ## Vala 24 · Stërvitja pa surpriza (V210–V217)
 

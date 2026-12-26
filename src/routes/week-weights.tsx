@@ -152,7 +152,8 @@ function Intro({ review }: { review: WeekReview }) {
 /** "Javën 3"; për bllokun me një javë, emri i tij ("Javën 0" për Java 0). */
 function accusative(block: WeekReview['block'], t: I18n['t'], template: string | null) {
   if (block.blockWeeks > 1) return t('programme.weights.weekAcc', { number: String(block.week) })
-  const week = /^Java (\d+)$/.exec(block.blockName)
+  // Vetëm "Java 0" e Shortcut to Size (V224f); blloku "Java 1" i një programi të vetin mbetet siç u shkrua.
+  const week = template === 'shortcut_to_size' ? /^Java (\d+)$/.exec(block.blockName) : null
   return week ? t('programme.weights.weekAcc', { number: week[1] }) : programBlockName(t, block.blockName, template)
 }
 
@@ -160,7 +161,7 @@ function accusative(block: WeekReview['block'], t: I18n['t'], template: string |
 function laterNote(review: WeekReview, t: I18n['t']) {
   if (review.rows.some(reproposed)) return t('programme.weights.laterNoteAccepted')
   const previous = review.previous
-  const number = previous ? (previous.blockWeeks > 1 ? String(previous.week) : /^Java (\d+)$/.exec(previous.blockName)?.[1]) : undefined
+  const number = previous ? (previous.blockWeeks > 1 ? String(previous.week) : review.template === 'shortcut_to_size' ? /^Java (\d+)$/.exec(previous.blockName)?.[1] : undefined) : undefined
   const mixed = review.rows.some((row) => row.previousKg !== null && !row.sameRange)
   if (number === undefined) return t(mixed ? 'phase.weights.laterMixedLast' : 'programme.weights.laterNoteLast')
   const week = t('programme.weights.weekGen', { number })

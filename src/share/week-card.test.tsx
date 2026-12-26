@@ -12,7 +12,7 @@ const measure: Measure = (text, font, spacing = 0) => {
 
 const SUMMARY: WeekCardSummary = {
   monday: '2026-11-16',
-  programWeek: { blockName: 'Faza 1', blockWeeks: 4, week: 3, run: 1, template: null },
+  programWeek: { blockName: 'Faza 1', blockWeeks: 4, week: 3, run: 1, template: 'shortcut_to_size' },
   streak: 3,
   spare: null,
   goals: { training: { done: 4, target: 4, met: true }, complete: true },
@@ -66,7 +66,7 @@ describe('karta e javës', () => {
 
   it('java jo e plotë me ditën rezervë: "Java 4 u mbyll" dhe 3+1', () => {
     const content = weekCardContent(
-      { ...SUMMARY, programWeek: { ...SUMMARY.programWeek!, week: 4 }, goals: { training: { done: 3, target: 4, met: true }, complete: false }, spare: { blockId: 'b', run: 1, blockName: 'Faza 1', template: null, date: '2026-11-27' } },
+      { ...SUMMARY, programWeek: { ...SUMMARY.programWeek!, week: 4 }, goals: { training: { done: 3, target: 4, met: true }, complete: false }, spare: { blockId: 'b', run: 1, blockName: 'Faza 1', template: 'shortcut_to_size', date: '2026-11-27' } },
       i18nFor('sq'),
       { brand: 'Vrull', programme: null },
     )
@@ -102,7 +102,7 @@ describe('karta e javës', () => {
 
   it('një titull i gjatë zvogëlohet që të nxërë në dy rreshta; emri i gjatë pas numrit thyhet', () => {
     const content = weekCardContent(
-      { ...SUMMARY, goals: { training: { done: 3, target: 4, met: true }, complete: false }, spare: { blockId: 'b', run: 1, blockName: 'Faza 1', template: null, date: null } },
+      { ...SUMMARY, goals: { training: { done: 3, target: 4, met: true }, complete: false }, spare: { blockId: 'b', run: 1, blockName: 'Faza 1', template: 'shortcut_to_size', date: null } },
       i18nFor('en'),
       { brand: 'Vrull', programme: 'A very long programme name that keeps going and going beyond the card' },
     )
