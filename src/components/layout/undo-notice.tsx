@@ -4,7 +4,7 @@ import { UNDO_MS } from '@/components/food/use-food-toast'
 import { cn } from '@/lib/cn'
 import { undoNotice } from '@/lib/undo-notice'
 
-/** Njoftimi me "Zhbëj" mbi tab-bar-in (ose në fund të ekranit), për aq sekonda sa te Ushqimi. */
+/** Njoftimi me "Zhbëj" mbi tab-bar-in (ose në fund të ekranit) dhe mbi rripin e faqes (`lib/page-foot.ts`), për aq sekonda sa te Ushqimi. */
 export function UndoNotice({ tabBar }: { tabBar?: boolean }) {
   const notice = useSyncExternalStore(undoNotice.subscribe, undoNotice.current)
   useEffect(() => {
@@ -19,7 +19,9 @@ export function UndoNotice({ tabBar }: { tabBar?: boolean }) {
     <div
       className={cn(
         'fixed inset-x-0 z-30 px-4',
-        tabBar ? 'bottom-[calc(var(--spacing-tab-bar)+var(--session-strip)+var(--safe-bottom)+12px)]' : 'bottom-[calc(var(--safe-bottom)+12px)]',
+        tabBar
+          ? 'bottom-[calc(var(--spacing-tab-bar)+var(--session-strip)+var(--safe-bottom)+var(--page-foot,0px)+12px)]'
+          : 'bottom-[calc(var(--safe-bottom)+var(--page-foot,0px)+12px)]',
       )}
     >
       <FoodToastBar toast={notice} onClear={undoNotice.clear} />

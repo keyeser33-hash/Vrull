@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { Sheet } from './sheet'
@@ -176,6 +176,42 @@ describe('fokusi i fletës', () => {
     expect(screen.getByRole('button', { name: 'Sipër' })).toHaveFocus()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mbyll' }))
     expect(opener).toHaveFocus()
+  })
+
+  it('Escape mbyll vetëm fletën e sipërme', async () => {
+    const user = userEvent.setup()
+    const below = vi.fn()
+    const above = vi.fn()
+    render(
+      <>
+        <Sheet title="Poshtë" onClose={below}>
+          <span />
+        </Sheet>
+        <Sheet title="Lart" onClose={above}>
+          <span />
+        </Sheet>
+      </>,
+    )
+    await user.keyboard('{Escape}')
+    expect(above).toHaveBeenCalledOnce()
+    expect(below).not.toHaveBeenCalled()
+  })
+
+  it('Tab-i arrin videon kur ajo është elementi i fundit', () => {
+    render(
+      <Sheet title="Video" onClose={() => undefined}>
+        <video controls data-testid="video" />
+      </Sheet>,
+    )
+    // jsdom nuk e fokuson `<video controls>` (Chrome po): kontrollohet që cikli e sheh si skaj.
+    const close = screen.getByRole('button', { name: 'Mbyll' })
+    close.focus()
+    // Përpara nga "Mbyll" shfletuesi vazhdon vetë te videoja: Tab-i nuk ndalet.
+    expect(fireEvent.keyDown(close, { key: 'Tab' })).toBe(true)
+    // Mbrapsht nga i pari cikli kalon te videoja.
+    const focus = vi.spyOn(screen.getByTestId('video'), 'focus')
+    expect(fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(focus).toHaveBeenCalledOnce()
   })
 
   it('fleta që zëvendëson një tjetër: mbyllja kthen te butoni i parë', async () => {

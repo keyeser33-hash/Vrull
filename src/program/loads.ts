@@ -122,10 +122,13 @@ export interface Reference {
 
 const latestFirst = (a: HistorySet, b: HistorySet) => b.loggedAt.localeCompare(a.loggedAt)
 
-/** Seti me numrin e kërkuar nga seanca, ose i fundit i saj kur ka më pak sete. */
+/**
+ * Seti i `setNumber`-t i seancës sipas radhës, si te Historiku (V222a: pas "Fshi setin" numrat e ruajtur kanë vrima),
+ * ose i fundit i saj kur ka më pak sete.
+ */
 function setOf(sets: HistorySet[], setNumber: number) {
-  const working = sets.filter((set) => !set.isWarmup).sort((a, b) => a.setNumber - b.setNumber)
-  return working.find((set) => set.setNumber === setNumber) ?? working.at(-1)
+  const working = sets.filter((set) => !set.isWarmup).sort((a, b) => a.setNumber - b.setNumber || a.loggedAt.localeCompare(b.loggedAt))
+  return working[setNumber - 1] ?? working.at(-1)
 }
 
 function asReference(kind: Reference['kind'], set: HistorySet): Reference {

@@ -292,6 +292,41 @@ describe('Miqtë', () => {
     for (const button of screen.getAllByRole('button', { name: /^Zgjidh:/ })) expect(button).toBeDisabled()
   })
 
+  it('V225i: rrjeti bie me Sfidat hapur: faqja e thotë menjëherë; te Miqtë butonat presin', async () => {
+    data.rows.push({ user_id: ME, name: 'Andi', payload: {}, updated_at: '2026-12-09T08:00:00Z' })
+    await renderAt('/miqte/sfida')
+    const choose = await screen.findByRole('button', { name: 'Zgjidh: Proteina 5 nga 7' })
+    await waitFor(() => expect(choose).toBeEnabled())
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    act(() => void window.dispatchEvent(new Event('offline')))
+    expect(screen.getByRole('status')).toHaveTextContent('Java e miqve lexohet nga serveri. Lidhu dhe provo sërish.')
+    for (const button of screen.getAllByRole('button', { name: /^Zgjidh:/ })) expect(button).toBeDisabled()
+    cleanup()
+    online.mockReturnValue(true)
+    await renderAt('/miqte')
+    const bravo = (await screen.findAllByRole('button', { name: /^Bravo për Arbri/ }))[0]
+    online.mockReturnValue(false)
+    act(() => void window.dispatchEvent(new Event('offline')))
+    expect(await screen.findByText('Pa internet. Kjo është java siç ishte më 9 dhjetor.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /^Bravo për Arbri/ })).not.toContain(bravo)
+    online.mockRestore()
+  })
+
+  it('zgjedhja që dështon e thotë gabimin te rreshti i prekur, jo në fund të faqes', async () => {
+    const user = userEvent.setup()
+    const { friendsRemote } = await import('@/data/app-data')
+    await renderAt('/miqte/sfida')
+    const choose = await screen.findByRole('button', { name: 'Zgjidh: Proteina 5 nga 7' })
+    await waitFor(() => expect(choose).toBeEnabled())
+    const fail = vi.spyOn(friendsRemote, 'setChallenge').mockRejectedValue(new Error('unreachable'))
+    await user.click(choose)
+    expect(await within(choose.closest('li')!).findByRole('alert')).toHaveTextContent('Nuk u ruajt')
+    act(() => language.set('en'))
+    await user.click(screen.getByRole('button', { name: /^Choose: Protein/ }))
+    await waitFor(() => expect(screen.getByRole('alert')).not.toHaveTextContent('Nuk u ruajt'))
+    fail.mockRestore()
+  })
+
   it('V180: kopja e një jave të kaluar mbetet ajo javë: kreu, renditja dhe sfida, pa ditë të mbetura', async () => {
     data.rows.push({ user_id: ME, name: 'Andi', payload: {}, updated_at: '2026-12-09T08:00:00Z' })
     data.challenges = [{ monday: '2026-12-07', kind: 'training', target: 2, title: null }]

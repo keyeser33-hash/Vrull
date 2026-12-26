@@ -247,6 +247,13 @@ describe('Programi', () => {
     act(() => language.set('en'))
     expect(screen.getByRole('button', { name: 'Put back as next' })).toBeEnabled()
     act(() => language.set('sq'))
+    // V222d: rripi i fundit i thotë lartësinë njoftimit me "Zhbëj", që ai të mos e mbulojë butonin.
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(96)
+    cleanup()
+    await renderAt(`/programi/${done.blockId}/1/${done.days[1].dayId}`)
+    await screen.findByRole('button', { name: 'Ktheje te radha' })
+    expect(document.documentElement.style.getPropertyValue('--page-foot')).toBe('96px')
+    height.mockRestore()
     await user.click(screen.getByRole('button', { name: 'Ktheje te radha' }))
     expect(await screen.findByRole('button', { name: 'Fillo stërvitjen' })).toBeEnabled()
     expect((await programView(data.store))!.pointer).toMatchObject({ week: 1, dayId: done.days[1].dayId })

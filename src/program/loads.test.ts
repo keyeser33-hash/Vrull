@@ -160,6 +160,19 @@ describe('referenca e fazës së kaluar', () => {
   })
 })
 
+describe('"herën e kaluar" pas "Fshi setin" (V222a)', () => {
+  it('seti krahasohet sipas radhës, si te Historiku, jo sipas numrit të ruajtur', () => {
+    // Seti 1 u fshi: në bazë mbeten numrat 2, 3, 4.
+    const history = [
+      set({ setNumber: 2, weightKg: 60, reps: 12 }),
+      set({ setNumber: 3, weightKg: 55, reps: 10 }),
+      set({ setNumber: 4, weightKg: 50, reps: 8 }),
+    ]
+    const at = (setNumber: number) => reference(history, { exerciseId: 'bench', blockPosition: 0, week: 0, setNumber, sessionId: 'tani' })?.weightKg
+    expect([1, 2, 3, 4].map(at)).toEqual([60, 55, 50, 50])
+  })
+})
+
 describe('pesha e drop set-it', () => {
   const at = { exerciseId: 'bench', run: 1, blockPosition: 1 }
 

@@ -675,9 +675,9 @@ function recording(store: LocalStore): { store: LocalStore; written: BoxWritten 
 
 /** "Zhbëj" pas kutisë: heq çfarë u shkrua; ushqimet e reja mbeten te biblioteka. */
 export async function undoBox(store: LocalStore, written: BoxWritten) {
-  for (const table of ['diary_entries', 'water_logs', 'supplement_logs'] as const) for (const id of written[table]) await store.remove(table, id)
+  const tables = ['diary_entries', 'water_logs', 'supplement_logs', ...(written.setsKept ? [] : (['set_logs', 'workout_sessions'] as const))] as const
+  await store.setDeleted(tables.flatMap((table) => written[table].map((id) => ({ table, id }))), true)
   if (written.setsKept) return
-  for (const table of ['set_logs', 'workout_sessions'] as const) for (const id of written[table]) await store.remove(table, id)
   for (const id of written.program_state) await store.put('program_state', { id, started_at: null })
 }
 

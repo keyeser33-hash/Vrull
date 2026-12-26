@@ -1,6 +1,6 @@
 // Fokusi brenda një dialogu (V225c): fleta dhe shikuesi i story-ve ndajnë të njëjtin cikël të Tab-it.
 
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'button:not([disabled]), a[href], video[controls], audio[controls], iframe, summary, input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /** Ndalesat e Tab-it sipas radhës: një grup radiosh është një ndalesë (e zgjedhura; pa zgjedhje, sipas drejtimit). */
 function tabStops(root: HTMLElement, backwards: boolean): HTMLElement[] {

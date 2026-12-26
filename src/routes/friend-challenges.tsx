@@ -33,7 +33,8 @@ export function FriendChallengesPage() {
   // Sfidat duken menjëherë edhe pa kopje; zgjedhja pret serverin, sepse një sfidë vlen për gjithë grupin (V180).
   const view = friends.view ?? (userId ? cachedFriends(store, userId) : null)
   const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
+  // Përgjigjja e zgjedhjes del pranë prekjes: te rreshti i sfidës, ose te forma ("own").
+  const [note, setNote] = useState<{ at: ChallengeKind | 'own'; text: string } | null>(null)
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<ChallengeKind>('training')
   const [target, setTarget] = useState(3)
@@ -48,29 +49,35 @@ export function FriendChallengesPage() {
     )
   }
 
-  async function choose(challenge: Challenge) {
+  async function choose(challenge: Challenge, at: ChallengeKind | 'own') {
     if (busy || !view || !userId) return
     setBusy(true)
     setNote(null)
     try {
       const monday = await chooseChallenge(friendsRemote, view, challenge)
-      if (monday === null) setNote(t('friends.pick.taken'))
+      if (monday === null) setNote({ at, text: t('friends.pick.taken') })
       else if (monday === view.monday) {
         navigate('/miqte', { replace: true })
         return
-      } else setNote(t('friends.pick.setNext', { title: challengeTitle(t, challenge) }))
+      } else setNote({ at, text: t('friends.pick.setNext', { title: challengeTitle(t, challenge) }) })
       await reload()
     } catch {
-      setNote(t('friends.pick.failed'))
+      setNote({ at, text: t('friends.pick.failed') })
     } finally {
       setBusy(false)
     }
   }
   const live = view.source === 'live'
+  const answer = (at: ChallengeKind | 'own') =>
+    note?.at === at ? (
+      <p role="alert" className="basis-full type-caption text-foreground">
+        {note.text}
+      </p>
+    ) : null
   const custom = (event: FormEvent) => {
     event.preventDefault()
     const name = title.trim().slice(0, TITLE_MAX)
-    if (name !== '') void choose({ kind, target, title: name })
+    if (name !== '') void choose({ kind, target, title: name }, 'own')
   }
 
   return (
@@ -95,7 +102,7 @@ export function FriendChallengesPage() {
             const active = live && (view.chosen ? same(view.challenge, preset) : !view.challengeUnknown && preset === PRESETS[0])
             const next = same(view.next, preset)
             return (
-              <li key={preset.kind} className="flex items-center gap-3 border-b border-subtle px-3.5 py-2.5 last:border-b-0">
+              <li key={preset.kind} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-subtle px-3.5 py-2.5 last:border-b-0">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="type-body-strong">{name}</span>
                   <span className="type-caption text-muted-foreground">{t(`friends.challenge.about.${preset.kind}`)}</span>
@@ -103,10 +110,11 @@ export function FriendChallengesPage() {
                 {active || next ? (
                   <span className="shrink-0 type-caption font-semibold text-data">{t(active ? 'friends.pick.active' : 'friends.pick.nextWeek')}</span>
                 ) : (
-                  <Button variant="outline" aria-label={t('friends.pick.choose', { title: name })} className="shrink-0 normal-case" disabled={busy || !live} onClick={() => void choose(preset)}>
+                  <Button variant="outline" aria-label={t('friends.pick.choose', { title: name })} className="shrink-0 normal-case" disabled={busy || !live} onClick={() => void choose(preset, preset.kind)}>
                     {t('friends.pick.chooseShort')}
                   </Button>
                 )}
+                {answer(preset.kind)}
               </li>
             )
           })}
@@ -144,11 +152,10 @@ export function FriendChallengesPage() {
         <Button type="submit" variant="primary" size="lg" disabled={busy || !live || title.trim() === ''}>
           {t('friends.pick.ownSave')}
         </Button>
+        {answer('own')}
       </form>
 
-      <p aria-live="polite" className="type-caption text-muted-foreground">
-        {note ?? t('friends.pick.rule')}
-      </p>
+      <p className="type-caption text-muted-foreground">{t('friends.pick.rule')}</p>
     </div>
   )
 }

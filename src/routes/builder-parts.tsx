@@ -7,6 +7,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { pageFoot } from '@/lib/page-foot'
 import { PROGRAM_TEMPLATES, type TemplateId } from '@/program/templates'
 import { useTemplateNames, useTemplateText } from './builder-format'
 
@@ -30,7 +31,7 @@ export function MoreButton({ label, onClick }: { label: string; onClick: () => v
 /** Veprimi kryesor në fund të ekranit, gjithnjë i dukshëm (si te "Krijo ushtrim"). */
 export function EditorFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+    <div ref={pageFoot} className="sticky bottom-0 z-10 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
       {children}
     </div>
   )

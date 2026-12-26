@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { Icon } from '@/components/ui/icons'
 import { serverDown } from '@/data/server-state'
 import { language } from '@/i18n/language'
 
@@ -51,6 +52,12 @@ describe('ndihmë dhe sugjerime', () => {
     expect(questions[0]).toHaveAttribute('aria-expanded', 'false')
     await user.click(questions[0])
     expect(questions[0]).toHaveAttribute('aria-expanded', 'true')
+    // V225d: shigjeta poshtë hap në vend (dhe kthehet lart kur është hapur), jo shigjeta e një faqeje.
+    const arrow = (button: HTMLElement) => button.querySelector('svg')!
+    const down = render(<Icon name="poshte" />).container.querySelector('svg')!.innerHTML
+    expect(arrow(questions[0]).innerHTML).toBe(down)
+    expect(arrow(questions[0])).toHaveClass('rotate-180')
+    expect(arrow(questions[1])).not.toHaveClass('rotate-180')
     expect(within(faq).getByText(/app-i punon edhe pa internet/)).toBeInTheDocument()
     await user.click(questions[1])
     expect(questions[0]).toHaveAttribute('aria-expanded', 'false')

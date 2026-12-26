@@ -8,6 +8,7 @@ import { aiMonth } from '@/data/ai-usage'
 import { store, useLocalQuery } from '@/data/app-data'
 import { useI18n } from '@/i18n/use-i18n'
 import { boxText } from '@/lib/box-text'
+import { pageFoot } from '@/lib/page-foot'
 
 // Kutia e AI-së te Sot (V40; bordi V22-Sot-Kutia): poshtë, mbi tab-bar-in, gjithmonë gati. Një prekje
 // hap ekranin e kutisë (`/kutia`); teksti që pret dërgimin del këtu, që të mos harrohet.
@@ -28,7 +29,7 @@ export function AiBoxDock() {
   const month = useLocalQuery(() => aiMonth(store), [])
   const hint = month?.reached ? t('box.dock.reached', { date: fmt.date(month.resetsOn, { weekday: false }) }) : saved ? t('box.dock.saved') : t('box.dock.hint')
   return (
-    <div className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-20 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
+    <div ref={pageFoot} className="fixed inset-x-0 bottom-[calc(var(--spacing-tab-bar)+var(--session-strip,0px)+var(--safe-bottom))] z-20 border-t border-border bg-background px-4 pt-2.5 pb-2.5">
       {toast ? (
         <div className="mb-2">
           <FoodToastBar toast={toast} onClear={clear} />

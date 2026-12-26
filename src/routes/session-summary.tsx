@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ListRow } from '@/components/ui/list-row'
@@ -179,7 +180,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {achievements ? <CloseAchievements achievements={achievements} /> : null}
         </main>
         {/* Ngjitur poshtë (V217): kartat që vijnë vonë vetëm e zgjasin faqen, "Mbaro" rri në vend. */}
-        <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
+        <div ref={pageFoot} className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
           {/* Dy veprimet dytësore krah për krah. */}
           <div className="flex flex-wrap gap-2">
             <AddCardio summary={summary} />

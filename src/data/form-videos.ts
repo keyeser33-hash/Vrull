@@ -152,30 +152,57 @@ function toRef(row: LocalRow, sets: Map<string, VideoSet>): FormVideoRef {
     height: numberOrNull(row.height),
     storagePath: String(row.storage_path),
     createdAt: row.created_at,
-    set: (sessionId && setNumber && sets.get(`${sessionId}:${row.exercise_id}:${setNumber}`)) || null,
+    set: (sessionId && setNumber && sets.get(setKey(sessionId, String(row.exercise_id), setNumber))) || null,
   }
 }
 
-/** Setet e ruajtura (pa ngrohjet) të seancave, sipas "seancë:ushtrim:seti". */
+const setKey = (sessionId: string | null, exerciseId: string, setNumber: number | null) => `${sessionId}:${exerciseId}:${setNumber}`
+
+/**
+ * Setet e ruajtura (pa ngrohjet) të seancave, sipas "seancë:ushtrim:seti". `numbers`: numri që sheh përdoruesi te një
+ * stërvitje e mbyllur, sipas radhës si te Historiku (V222a); null për videon e një seti që u fshi prej saj.
+ */
 async function setsOf(store: LocalStore, sessionIds: unknown[]) {
   const sessions = [...new Set(sessionIds.filter((id): id is string => typeof id === 'string' && id !== ''))]
   const sets = new Map<string, VideoSet>()
+  const places = new Map<string, number>()
+  const closed = new Set<string>()
+  const gone = new Set<string>()
   for (const sessionId of sessions) {
-    for (const set of await store.where('set_logs', 'session_id', sessionId)) {
-      if (set.is_warmup) continue
-      sets.set(`${sessionId}:${set.exercise_id}:${set.set_number}`, { weightKg: numberOrNull(set.weight_kg), reps: numberOrNull(set.reps), seconds: numberOrNull(set.seconds) })
+    const session = await store.get('workout_sessions', sessionId, { deleted: true })
+    if (session?.deleted_at) gone.add(sessionId)
+    if (session?.ended_at) closed.add(sessionId)
+    const counts = new Map<unknown, number>()
+    const rows = (await store.where('set_logs', 'session_id', sessionId)).filter((set) => !set.is_warmup)
+    for (const set of rows.sort((a, b) => Number(a.set_number) - Number(b.set_number) || String(a.logged_at).localeCompare(String(b.logged_at)))) {
+      const key = setKey(sessionId, String(set.exercise_id), Number(set.set_number))
+      const place = (counts.get(set.exercise_id) ?? 0) + 1
+      counts.set(set.exercise_id, place)
+      if (!places.has(key)) places.set(key, place)
+      sets.set(key, { weightKg: numberOrNull(set.weight_kg), reps: numberOrNull(set.reps), seconds: numberOrNull(set.seconds) })
     }
   }
-  return sets
+  const shown = (video: FormVideoRef): FormVideoRef => {
+    if (!video.sessionId || !video.setNumber || !closed.has(video.sessionId)) return video
+    const key = setKey(video.sessionId, video.exerciseId, video.setNumber)
+    return { ...video, setNumber: places.get(key) ?? null }
+  }
+  return { sets, places, gone, shown }
 }
 
 const newestFirst = (a: FormVideoRef, b: FormVideoRef) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
 
+/** Videot me numrin e ruajtur të setit, dhe setet e seancave të tyre (e `target` edhe kur s'ka video). */
+async function videosOf(store: LocalStore, exerciseId: string, target?: string) {
+  const rows = await store.where('form_videos', 'exercise_id', exerciseId)
+  const found = await setsOf(store, [...rows.map((row) => row.session_id), target])
+  return { ...found, videos: rows.map((row) => toRef(row, found.sets)).sort(newestFirst) }
+}
+
 /** Videot e një ushtrimi, më e reja e para (faqja e ushtrimit). */
 export async function exerciseVideos(store: LocalStore, exerciseId: string): Promise<FormVideoRef[]> {
-  const rows = await store.where('form_videos', 'exercise_id', exerciseId)
-  const sets = await setsOf(store, rows.map((row) => row.session_id))
-  return rows.map((row) => toRef(row, sets)).sort(newestFirst)
+  const { videos, shown } = await videosOf(store, exerciseId)
+  return videos.map(shown)
 }
 
 /**
@@ -187,14 +214,16 @@ export async function setComparison(
   store: LocalStore,
   target: { exerciseId: string; sessionId: string; setNumber: number },
 ): Promise<{ current: FormVideoRef | null; previous: FormVideoRef | null; set: VideoSet | null }> {
-  const videos = await exerciseVideos(store, target.exerciseId)
-  const current = videos.find((video) => video.sessionId === target.sessionId && video.setNumber === target.setNumber) ?? null
-  const others = videos.filter((video) => video.sessionId !== target.sessionId)
+  const { videos, sets, places, gone, shown } = await videosOf(store, target.exerciseId, target.sessionId)
+  const key = setKey(target.sessionId, target.exerciseId, target.setNumber)
+  const current = videos.find((video) => video.sessionId === target.sessionId && video.setNumber === target.setNumber)
+  // Një stërvitje e fshirë nuk është "hera e kaluar" (V222); "Zhbëj" e kthen vetë. Videoja mbetet te faqja e ushtrimit.
+  const others = videos.filter((video) => video.sessionId !== target.sessionId && !(video.sessionId && gone.has(video.sessionId))).map(shown)
   const last = others[0]
   const sameSession = last ? others.filter((video) => (video.sessionId ?? video.id) === (last.sessionId ?? last.id)) : []
-  const previous = sameSession.find((video) => video.setNumber === target.setNumber) ?? last ?? null
-  const sets = await setsOf(store, [target.sessionId])
-  return { current, previous, set: sets.get(`${target.sessionId}:${target.exerciseId}:${target.setNumber}`) ?? null }
+  const place = places.get(key) ?? target.setNumber
+  const previous = sameSession.find((video) => video.setNumber === place) ?? last ?? null
+  return { current: current ? shown(current) : null, previous, set: sets.get(key) ?? null }
 }
 
 /** Bajtët e videos: nga telefoni, ose nga bucket-i një herë (dhe ruhen); null kur nuk është ngarkuar ende. */

@@ -46,10 +46,14 @@ export function Sheet({
   }, [opener])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-      // Me fletë mbi fletë, Tab-in e mban vetëm ajo sipër (e fundit te faqja).
+      // Me fletë mbi fletë, Escape-n dhe Tab-in i merr vetëm ajo sipër (e fundit te faqja). `defaultPrevented`: e sipërmja
+      // mund të jetë hequr tashmë kur ky dëgjues thirret për të njëjtën prekje.
       const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]')
-      if (panel.current && open[open.length - 1] === panel.current) keepTabInside(event, panel.current)
+      if (!panel.current || open[open.length - 1] !== panel.current || event.defaultPrevented) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      } else keepTabInside(event, panel.current)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

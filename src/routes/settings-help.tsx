@@ -50,7 +50,7 @@ function Question({ id, open, onToggle }: { id: (typeof FAQ)[number]; open: bool
     <div className="border-b border-border last:border-b-0">
       <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="flex min-h-[52px] w-full items-center gap-3 py-1.5 pr-3 pl-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
         <span className="min-w-0 flex-1 type-body-strong">{t(`help.faq.${id}.q`)}</span>
-        <Icon name="hap" size={18} className={cn('shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
+        <Icon name="poshte" size={18} className={cn('shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
       {open ? (
         <p id={panel} className="m-0 px-4 pb-3 type-body text-muted-foreground">

@@ -31,10 +31,9 @@ export async function saveMeasurement(store: LocalStore, date: string, values: M
  */
 export async function deleteMeasurement(store: LocalStore, date: string): Promise<() => Promise<void>> {
   const rows = await store.where('body_measurements', 'date', date)
-  for (const row of rows) await store.remove('body_measurements', row.id)
-  return async () => {
-    for (const row of rows) await store.put('body_measurements', { id: row.id }, { revive: true })
-  }
+  const marked = rows.map((row) => ({ table: 'body_measurements' as const, id: row.id }))
+  await store.setDeleted(marked, true)
+  return () => store.setDeleted(marked, false)
 }
 
 /** Vlerat e një matjeje sipas datës, nga e vjetra te e reja. */
