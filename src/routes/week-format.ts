@@ -1,7 +1,7 @@
 import type { IntakeGoal, TrainingGoal, WeekSummary } from '@/data/weekly-goals'
 import type { I18n } from '@/i18n'
 import { programWeekLabel } from '@/i18n/domain'
-import { mondayOf } from '@/progress/weekly-goals'
+import { intakeTarget, mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
 import { fromKg, type WeightUnit } from '@/lib/weight-unit'
 import { weekShort } from './programme-format'
@@ -55,8 +55,8 @@ export interface GoalCell {
 function intakeCell({ t }: Pick<I18n, 't'>, key: 'food' | 'water', goal: IntakeGoal | null): GoalCell {
   const label = t(key === 'food' ? 'week.goal.food' : 'week.goal.water')
   if (!goal) return { key, label, value: '–', short: '–', unit: t('week.goal.none'), segments: 5, filled: 0, spare: false, met: false, spoken: t('week.goal.none') }
-  // Kur arrihet, numri thotë sa ditë nga 7; deri atëherë sa nga 5 (bordet "Java" dhe "Java · Rezerva").
-  const target = goal.met ? 7 : goal.goal
+  // Kur arrihet, numri thotë sa ditë nga 7; deri atëherë sa nga 5 (bordet "Java" dhe "Java · Rezerva"). Java e parë ka më pak (V220c).
+  const target = intakeTarget(goal)
   return {
     key,
     label,

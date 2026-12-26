@@ -1,7 +1,7 @@
 import { GateSkeleton, PageGate, useGatedQuery, useSettledQuery } from '@/components/layout/page-gate'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { formatWeight, fromKg, useWeightUnit, weightUnit as phoneUnit } from '@/lib/weight-unit'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { TrendChart, type TrendGoal } from '@/components/charts/trend-chart'
 import { EmptyState } from '@/components/layout/empty-state'
 import { Group, LinkRow } from '@/components/layout/list-group'
@@ -13,18 +13,19 @@ import { surfaceClass } from '@/components/ui/surface'
 import { photos, store, useLocalQuery } from '@/data/app-data'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { weightGoalView } from '@/data/goal-weight'
-import { metricHistory, progressStart, progressView } from '@/data/progress'
+import { metricHistory, type MetricSummary, progressStart, progressView } from '@/data/progress'
 import { trainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { useStartWorkout } from './start-workout'
 import type { GoalWeightView } from '@/nutrition/goal-weight'
-import { metricByKey, movingAverage } from '@/progress/metrics'
+import { metricByKey, type MetricKey, METRICS, movingAverage } from '@/progress/metrics'
 import { cn } from '@/lib/cn'
 import { weekNow } from '@/data/week-now'
 import { weekGoalsView, weekSummary } from '@/data/weekly-goals'
-import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
+import { readProfile } from '@/data/profile'
+import { intakeTarget, mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { goalWeightLeft, goalWeightText } from './goal-weight-format'
 import { weekShort } from './programme-format'
@@ -37,12 +38,14 @@ import { StrengthSection } from './progress-strength'
 import { StrengthNormsSection } from './progress-strength-norms'
 import { changeText, dayText, inUnit, metricName, numberText, shownText, valueText, WEIGHT } from './progress-text'
 import { TrainingExtras } from './progress-volume'
+import { SHEET, useOpenSheet } from './sheet-params'
+import { WeightSheet } from './weight-sheet'
 
 // Progresi (V2-E1-05; pamja e 0.23, SPEC §0.3c, bordi "Progresi"): tab-et Trupi · Përmbledhja ·
 // Historiku · Arritjet, që hapet te Përmbledhja. Para setit të parë gjendja bosh e bordit "Gjendje ·
-// Bosh" me "Fillo stërvitjen e parë"; pastaj karta e javës (hap përmbledhjen), forca (e1RM), pesha me
-// mesataren 7-ditore, matjet, fotot dhe "Shto matjen" (veprimi kryesor), volumi dhe ushqimi i 7 ditëve; në fund
-// lidhja te faqja Mëso (§0.3e).
+// Bosh" me "Fillo stërvitjen e parë"; pastaj radha e V218a: "Kjo javë", Forca, java e mbyllur, Pesha me
+// "Shto matjen" (veprimi kryesor) dhe matjet, volumi dhe ushqimi i 7 ditëve; në fund Viti yt, Muaji,
+// Zakonet dhe Mëso (§0.3e).
 // Tekstet: 'progress.*' (V2-E1-16b).
 
 const DAY_MS = 86_400_000
@@ -110,21 +113,39 @@ export function ProgressPage() {
     <div className="flex flex-col gap-3.5">
       <ProgressHeader active="summary" />
       <PageGate className="flex flex-col gap-3.5" skeleton={skeleton}>
-        <ThisWeek />
-        <WeekLink />
-        <YearReviewRow />
-        <StrengthSection />
+        <Weeks>
+          <StrengthSection />
+        </Weeks>
         <WeightSection />
         <TrainingExtras />
         <StrengthNormsSection />
         <HealthSection />
         <Group>
+          <YearReviewRow />
           <MonthReportRow />
           <HabitsRow />
           <LinkRow to="/progresi/meso" label={t('learn.link')} detail={t('learn.linkDetail')} />
         </Group>
       </PageGate>
     </div>
+  )
+}
+
+/**
+ * "Kjo javë" në krye dhe java e mbyllur pas Forcës (V218a). Nga e diela 20:00 java e tanishme quhet e
+ * mbyllur: karta e saj zë vendin e "Kjo javë", që e njëjta javë të mos dalë dy herë (V220b).
+ */
+function Weeks({ children }: { children: ReactNode }) {
+  const [now] = useState(() => new Date())
+  const current = mondayOf(localDate(now))
+  const card = weekCardMonday(now)
+  const closing = card === current
+  return (
+    <>
+      {closing ? <WeekLink monday={current} fallback={<ThisWeek />} /> : <ThisWeek />}
+      {children}
+      {closing ? null : <WeekLink monday={card ?? shiftDate(current, -7)} />}
+    </>
   )
 }
 
@@ -142,34 +163,42 @@ function ThisWeek() {
   // Ushqimi kundrejt të njëjtit qëllim si te Qëllimet e javës (V96c, `GOAL_DAYS`); mbi qëllimin shfaqet qëllimi i plotë.
   if (week.food) rows.push([t('progress.now.food'), Math.min(week.food.counted, week.food.goal), week.food.goal])
   if (week.proteinDays !== null) rows.push([t('progress.now.protein'), week.proteinDays, 7])
-  const left = [
-    week.left.training > 0 ? t('progress.now.leftTraining', { count: week.left.training }) : null,
-    week.left.food > 0 ? t('progress.now.leftFood', { count: week.left.food }) : null,
-    week.left.water > 0 ? t('progress.now.leftWater', { count: week.left.water }) : null,
-  ].filter((part): part is string => part !== null)
-  const next = week.complete || left.length === 0 ? t('progress.now.complete') : t('progress.now.next', { parts: left.length > 1 ? t('progress.now.and', { first: left.slice(0, -1).join(', '), last: left[left.length - 1] }) : left[0] })
+  const { outlook } = week
+  let next: string
+  if (outlook.kind === 'complete') next = t('progress.now.complete')
+  else if (outlook.kind === 'over') next = t('progress.now.over')
+  else {
+    const still = outlook.kind === 'still'
+    const parts = [
+      outlook.training > 0 ? t(still ? 'progress.now.stillTraining' : 'progress.now.leftTraining', { count: outlook.training }) : null,
+      outlook.food > 0 ? t(still ? 'progress.now.stillFood' : 'progress.now.leftFood', { count: outlook.food }) : null,
+      outlook.water > 0 ? t(still ? 'progress.now.stillWater' : 'progress.now.leftWater', { count: outlook.water }) : null,
+    ].filter((part): part is string => part !== null)
+    next = still
+      ? t('progress.now.still', { parts: parts.join('; ') })
+      : t('progress.now.next', { parts: parts.length > 1 ? t('progress.now.and', { first: parts.slice(0, -1).join(', '), last: parts[parts.length - 1] }) : parts[0] })
+  }
   return (
     <Link
       to="/sot/java"
       aria-label={t('progress.now.open')}
-      className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-xl p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
+      className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground')}
     >
       <span className="type-label text-muted-foreground">{t('progress.now.title')}</span>
       <span className="flex flex-col">
         {rows.map(([label, value, total]) => (
-          <span key={label} className="flex items-baseline justify-between gap-3 border-b border-subtle py-2">
+          <span key={label} className="flex items-baseline justify-between gap-3 border-b border-subtle py-1.5">
             <span className="type-body">{label}</span>
             <span className="type-body-strong tabular-nums">{t('progress.now.of', { value, total })}</span>
           </span>
         ))}
         {/* Kardio (V112): minutat kundrejt 150, minuta e fortë vlen dy; nuk hyn te "Java e plotë". */}
-        <span className="flex items-baseline justify-between gap-3 pt-2">
+        <span className="flex items-baseline justify-between gap-3 pt-1.5">
           <span className="type-body">{t('cardio.title')}</span>
           <span className="type-body-strong tabular-nums">{t('cardio.week.of', { minutes: week.cardio.minutes, goal: week.cardio.goal })}</span>
         </span>
         {/* Pa këtë rresht, 30 min vrapim që dalin "60" duken si gabim. */}
         {week.cardio.minutes > week.cardio.done ? <span className="type-caption text-muted-foreground tabular-nums">{t('cardio.week.vigorous', { minutes: week.cardio.done })}</span> : null}
-        <span className="pb-2" />
       </span>
       <span className="type-body text-muted-foreground">{next}</span>
     </Link>
@@ -178,19 +207,18 @@ function ThisWeek() {
 
 /**
  * Karta e javës (bordi "Progresi"): java e fundit e mbyllur, ose nga e diela 20:00 java e tanishme si
- * do të mbyllej; hap përmbledhjen e saj.
+ * do të mbyllej; hap përmbledhjen e saj. `fallback`: çfarë del kur java s'ka përmbledhje.
  */
-function WeekLink() {
+function WeekLink({ monday, fallback = null }: { monday: string; fallback?: ReactNode }) {
   const i18n = useI18n()
   const { t } = i18n
-  const [now] = useState(() => new Date())
-  const monday = weekCardMonday(now) ?? shiftDate(mondayOf(localDate(now)), -7)
   const summary = useGatedQuery(() => weekSummary(store, monday), [monday])
   // Vargu nga i njëjti burim si karta e mikut (V175e), jo nga java që përmbledh karta.
   const current = useGatedQuery(() => weekGoalsView(store), [])
+  if (summary === null) return fallback
   if (!summary || !current) return null
   const { goals } = summary
-  const short = (goal: typeof goals.food) => (goal ? `${goal.counted}/${goal.met ? 7 : goal.goal}` : '–')
+  const short = (goal: typeof goals.food) => (goal ? `${goal.counted}/${intakeTarget(goal)}` : '–')
   const training = summary.spare ? `${goals.training.done}+1` : `${goals.training.done}/${goals.training.target}`
   const range = weekRangeText(i18n, summary.monday)
   return (
@@ -215,7 +243,41 @@ function WeekLink() {
   )
 }
 
-/** Pesha (bordi "Progresi"): mesatarja 7-ditore me ndryshimin, grafiku, matjet, fotot dhe "Shto matjen". */
+/** Katër rreshtat e matjeve (V223): ana e djathtë është ajo që app-i e quan "Krahu" dhe "Kofsha". */
+const MAIN_METRICS: MetricKey[] = ['waist_cm', 'chest_cm', 'arm_right_cm', 'thigh_right_cm']
+const OTHER_SIDE: Partial<Record<MetricKey, MetricKey>> = { arm_right_cm: 'arm_left_cm', thigh_right_cm: 'thigh_left_cm' }
+/** Vendi te lista e plotë: si te `METRICS`, me anën kryesore (djathtas) para tjetrës. */
+const listOrder = (key: MetricKey) => {
+  const at = (name: string) => METRICS.findIndex((metric) => metric.key === name)
+  return key.includes('_right_') ? at(key.replace('_right_', '_left_')) - 0.5 : at(key)
+}
+
+/** Një matje si rresht: vlera e fundit djathtas; poshtë emrit ana tjetër (kur ka) dhe ndryshimi. */
+function MetricRow({ entry, other }: { entry: MetricSummary; other?: MetricSummary }) {
+  const i18n = useI18n()
+  const { metric, latest, change } = entry
+  const detail = [
+    other?.latest ? i18n.t('progress.otherSide', { value: valueText(i18n, other.metric, other.latest.value) }) : null,
+    change ? changeText(i18n, metric, change) : dayText(i18n, latest!.date),
+  ]
+  return (
+    <Link
+      to={`/progresi/${metric.key}`}
+      className="flex min-h-[56px] items-center gap-3 border-b border-border py-2 pr-3.5 pl-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="type-body-strong">{metricName(i18n, metric)}</span>
+        <span className="type-caption text-muted-foreground tabular-nums">{detail.filter(Boolean).join(' · ')}</span>
+      </span>
+      <span className="font-display text-xl font-bold whitespace-nowrap tabular-nums">{valueText(i18n, metric, latest!.value)}</span>
+    </Link>
+  )
+}
+
+/**
+ * Pesha (bordi "Progresi"; V223): pesha me ndryshimin dhe "Shto peshën", grafiku, "Shto matjen", katër
+ * matje me "Të gjitha matjet" dhe fotot.
+ */
 function WeightSection() {
   const i18n = useI18n()
   const weightUnit = useWeightUnit()
@@ -223,9 +285,17 @@ function WeightSection() {
   const view = useGatedQuery(() => progressView(store), [])
   const timeline = useLocalQuery(() => photos.timeline(), [])
   const goalWeight = useGoalWeight()
+  const profile = useLocalQuery(() => readProfile(store), [])
+  const [all, setAll] = useState(false)
+  const [params] = useSearchParams()
+  const open = useOpenSheet()
+  const navigate = useNavigate()
   if (!view) return null
   const { weight } = view
   const measured = view.metrics.filter((entry) => entry.latest)
+  const byKey = new Map(measured.map((entry) => [entry.metric.key, entry]))
+  const main = MAIN_METRICS.flatMap((key) => byKey.get(key) ?? [])
+  const rest = measured.filter((entry) => !MAIN_METRICS.includes(entry.metric.key)).sort((a, b) => listOrder(a.metric.key) - listOrder(b.metric.key))
   const photoCount = timeline?.reduce((total, day) => total + Object.values(day.photos).filter(Boolean).length, 0) ?? 0
   return (
     <section aria-labelledby="weight-title" className="flex flex-col gap-3 pt-1">
@@ -233,15 +303,25 @@ function WeightSection() {
         <h2 id="weight-title" className="type-label text-muted-foreground">
           {t('progress.weight')}
         </h2>
-        <Link to="/progresi/weight_kg" className="-my-3 -mr-2 flex min-h-12 items-center rounded-md px-2 text-sm font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-          {t('progress.history')}
-        </Link>
+        <div className="-my-3 -mr-2 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => open('pesha')}
+            className="flex min-h-12 items-center gap-1.5 rounded-md px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+          >
+            <Icon name="plus" size={18} />
+            {t('progress.addWeight')}
+          </button>
+          <Link to="/progresi/weight_kg" className="flex min-h-12 items-center rounded-md px-2 text-sm font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+            {t('progress.history')}
+          </Link>
+        </div>
       </div>
       {weight.latest ? (
         <div className="flex items-end gap-3">
           <span className="font-display text-[64px] leading-[0.85] font-extrabold tracking-[-0.02em] tabular-nums">{numberText(i18n, weight.latest.value)}</span>
           <span className="flex flex-col gap-px pb-0.5 text-[15px]">
-            <span className="text-muted-foreground">{t('progress.weightUnit', { unit: weightUnit })}</span>
+            <span className="text-muted-foreground">{t(weight.averaged ? 'progress.weightUnit' : 'progress.weightUnitLast', { unit: weightUnit })}</span>
             <span className="font-semibold text-data tabular-nums">{weight.change ? changeText(i18n, WEIGHT, weight.change) : t('progress.changeLater')}</span>
           </span>
         </div>
@@ -255,26 +335,31 @@ function WeightSection() {
           points={inUnit(since(weight.points, 56))}
           lineLabel={t('progress.average')}
           pointsLabel={t('progress.dailyWeight')}
-          label={t('progress.weightChart', { value: valueText(i18n, WEIGHT, weight.latest!.value) })}
+          label={t(weight.averaged ? 'progress.weightChart' : 'progress.weightChartLast', { value: valueText(i18n, WEIGHT, weight.latest!.value) })}
           format={(value) => shownText(i18n, value)}
           goal={chartGoal(i18n, goalWeight)}
         />
       ) : null}
+      <Link to="/progresi/matja" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'w-full')}>
+        {t('progress.addMeasurement')}
+      </Link>
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
         {goalWeight ? <GoalWeightLink view={goalWeight} className="border-b border-border" /> : null}
-        {measured.map(({ metric, latest, change }) => (
-          <Link
-            key={metric.key}
-            to={`/progresi/${metric.key}`}
-            className="flex min-h-[56px] items-center gap-3 border-b border-border py-2 pr-3.5 pl-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
-          >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="type-body-strong">{metricName(i18n, metric)}</span>
-              <span className="type-caption text-muted-foreground tabular-nums">{change ? changeText(i18n, metric, change) : dayText(i18n, latest!.date)}</span>
-            </span>
-            <span className="font-display text-xl font-bold whitespace-nowrap tabular-nums">{valueText(i18n, metric, latest!.value)}</span>
-          </Link>
+        {main.map((entry) => (
+          <MetricRow key={entry.metric.key} entry={entry} other={byKey.get(OTHER_SIDE[entry.metric.key]!)} />
         ))}
+        {main.length > 0 && rest.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll((open) => !open)}
+            className="flex min-h-[52px] items-center gap-3 border-b border-border py-1.5 pr-3.5 pl-4 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+          >
+            <span className="min-w-0 flex-1 type-body-strong">{t('progress.allMeasures')}</span>
+            <Icon name="poshte" size={18} className={cn('shrink-0 text-muted-foreground', all && 'rotate-180')} />
+          </button>
+        ) : null}
+        {all || main.length === 0 ? rest.map((entry) => <MetricRow key={entry.metric.key} entry={entry} />) : null}
         <Link
           to="/progresi/fotot"
           className="flex min-h-[56px] items-center gap-3 py-2 pr-3.5 pl-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
@@ -289,9 +374,7 @@ function WeightSection() {
         </Link>
       </div>
       {measured.length === 0 ? <p className="type-caption text-muted-foreground">{t('progress.noPerimeters')}</p> : null}
-      <Link to="/progresi/matja" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'w-full')}>
-        {t('progress.addMeasurement')}
-      </Link>
+      {profile && params.get(SHEET) === 'pesha' ? <WeightSheet title={t('settings.weightToday')} profile={profile} onClose={() => navigate(-1)} /> : null}
     </section>
   )
 }

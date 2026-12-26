@@ -344,8 +344,10 @@ describe('përmbledhja e javës', () => {
       { date: '2026-11-10', kg: 88.4 },
       { date: '2026-11-14', kg: 88.8 },
     ]
-    expect(weekWeight(weights, '2026-11-15')).toEqual({ averageKg: 88.6, changeKg: 0.5 })
-    expect(weekWeight(weights.slice(2), '2026-11-15')).toEqual({ averageKg: 88.6, changeKg: null })
-    expect(weekWeight([], '2026-11-15')).toEqual({ averageKg: null, changeKg: null })
+    // Nën 3 matje në 7 ditë jepet e fundit (V221c).
+    expect(weekWeight(weights, '2026-11-15')).toEqual({ averageKg: 88.8, averaged: false, changeKg: 0.6 })
+    expect(weekWeight([...weights, { date: '2026-11-12', kg: 88.6 }], '2026-11-15')).toEqual({ averageKg: 88.6, averaged: true, changeKg: 0.4 })
+    expect(weekWeight(weights.slice(2), '2026-11-15')).toEqual({ averageKg: 88.8, averaged: false, changeKg: null })
+    expect(weekWeight([], '2026-11-15')).toEqual({ averageKg: null, averaged: false, changeKg: null })
   })
 })

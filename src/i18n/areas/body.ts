@@ -242,6 +242,11 @@ export const sq = {
   'bodyModel.measure.neck': 'Qafa',
   'bodyModel.measure.hips': 'Vithet',
   'bodyModel.measure.forearm': 'Parakrahu',
+  'bodyModel.pair.arm': 'Krahët',
+  'bodyModel.pair.forearm': 'Parakrahët',
+  'bodyModel.pair.thigh': 'Kofshët',
+  'bodyModel.pair.calf': 'Pulpat',
+  'bodyModel.mean': '{name}, mesatarja',
   'bodyModel.measure.calf': 'Pulpa',
 
   // Shto matjen (bordi "Trupi · Shto matjen").
@@ -533,6 +538,11 @@ export const en: TranslationOf<typeof sq> = {
   'bodyModel.measure.neck': 'Neck',
   'bodyModel.measure.hips': 'Hips',
   'bodyModel.measure.forearm': 'Forearm',
+  'bodyModel.pair.arm': 'Arms',
+  'bodyModel.pair.forearm': 'Forearms',
+  'bodyModel.pair.thigh': 'Thighs',
+  'bodyModel.pair.calf': 'Calves',
+  'bodyModel.mean': '{name}, average',
   'bodyModel.measure.calf': 'Calf',
 
   'measure.title': 'Add measurement',

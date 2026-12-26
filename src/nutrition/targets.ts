@@ -31,16 +31,36 @@ export function nutritionTargets(weightKg: number, dayType: DayType): Macros {
 const DAY_MS = 86_400_000
 const dayNumber = (date: string) => Math.round(Date.parse(`${date}T00:00:00Z`) / DAY_MS)
 
+/** Kaq matje në 7 ditë që vlera të quhet "Mesatarja e 7 ditëve" (V221c). */
+export const AVERAGE_WEIGH_INS = 3
+
+export interface DayWeight {
+  kg: number
+  /** Data e matjes së fundit deri në atë ditë. */
+  date: string
+  /** Sa matje ka në 7 ditët deri në atë ditë. */
+  weighIns: number
+  /** `kg` është mesatarja e 7 ditëve; përndryshe matja e fundit. */
+  averaged: boolean
+}
+
 /**
- * Pesha për objektivat e një dite: mesatarja e matjeve të 7 ditëve deri në atë ditë kur janë të
+ * Pesha e një dite, e njëjta kudo: mesatarja e matjeve të 7 ditëve deri në atë ditë kur janë të
  * paktën 3, përndryshe matja e fundit deri në atë ditë.
  */
-export function bodyweightForTargets(measurements: { date: string; weightKg: number }[], date: string): number | null {
+export function dayWeight(measurements: readonly { date: string; weightKg: number }[], date: string): DayWeight | null {
   const today = dayNumber(date)
   const upToDate = measurements.filter((entry) => dayNumber(entry.date) <= today).sort((a, b) => b.date.localeCompare(a.date))
+  if (upToDate.length === 0) return null
   const week = upToDate.filter((entry) => today - dayNumber(entry.date) < 7)
-  if (week.length >= 3) return Math.round((week.reduce((total, entry) => total + entry.weightKg, 0) / week.length) * 100) / 100
-  return upToDate[0]?.weightKg ?? null
+  const averaged = week.length >= AVERAGE_WEIGH_INS
+  const kg = averaged ? Math.round((week.reduce((total, entry) => total + entry.weightKg, 0) / week.length) * 100) / 100 : upToDate[0].weightKg
+  return { kg, date: upToDate[0].date, weighIns: week.length, averaged }
+}
+
+/** Pesha për objektivat e një dite (`dayWeight`). */
+export function bodyweightForTargets(measurements: { date: string; weightKg: number }[], date: string): number | null {
+  return dayWeight(measurements, date)?.kg ?? null
 }
 
 /** Pesha e Jimit vlen pa ndryshime për 160–200 lb; jashtë tyre app-i e thotë. */

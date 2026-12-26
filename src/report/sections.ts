@@ -1,5 +1,6 @@
 import type { I18n } from '@/i18n'
-import { formatWeight, formatWeightNumber, fromKg, weightUnit } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, fromKg, weightUnit, roundDisplay, shownChangeKg } from '@/lib/weight-unit'
+import { percentOf } from '@/progress/weekly-goals'
 import { metricByKey } from '@/progress/metrics'
 import type { MonthReport } from './month'
 
@@ -83,7 +84,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       ],
       rowsTitle: training.lifts.length > 0 ? t('report.lifts') : undefined,
       rows: training.lifts.map((lift) => {
-        const delta = fromKg(lift.endKg - lift.startKg, unit)
+        const delta = fromKg(shownChangeKg(lift.startKg, lift.endKg, unit), unit)
         const same = Math.round(delta * 10) === 0
         return {
           name: lift.name,
@@ -102,7 +103,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
         stats.push(
           { value: weight(first.averageKg), label: t('report.weightFirst') },
           { value: weight(last.averageKg), label: t('report.weightLast') },
-          { value: signed(fromKg(last.averageKg - first.averageKg, unit), shown), label: t('report.weightChange') },
+          { value: signed(fromKg(shownChangeKg(first.averageKg, last.averageKg, unit), unit), shown), label: t('report.weightChange') },
         )
       } else stats.push({ value: weight(first.averageKg), label: t('report.weightWeek') })
     }
@@ -110,7 +111,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       const metric = metricByKey(key)
       if (!metric) return []
       const text = (value: number) => fmt.unit(value, metric.unit, { maxDigits: 1 })
-      return [{ name: t(`progress.metric.${key}` as 'progress.metric.waist_cm'), value: `${fmt.number(from, { maxDigits: 1 })} → ${text(to)}`, detail: signed(to - from, text) }]
+      return [{ name: t(`progress.metric.${key}` as 'progress.metric.waist_cm'), value: `${fmt.number(from, { maxDigits: 1 })} → ${text(to)}`, detail: signed(roundDisplay(roundDisplay(to) - roundDisplay(from)), text) }]
     })
     sections.push({ key: 'body', title: t('report.body'), stats, rowsTitle: rows.length > 0 ? t('report.measurements') : undefined, rows })
   }
@@ -154,7 +155,7 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       title: t('report.habits'),
       stats: [
         { value: fmt.number(habits.done), label: t('report.habitsDone', { count: habits.done, planned: habits.planned }) },
-        { value: percent(Math.round((habits.done / habits.planned) * 100)), label: t('report.habitsShare') },
+        { value: percent(percentOf(habits.done, habits.planned)), label: t('report.habitsShare') },
       ],
       rows: [],
     })

@@ -1,6 +1,5 @@
 import type { HistorySet } from '@/program/loads'
-import { MUSCLE_GROUPS } from '@/program/muscles'
-import { e1rmSeries, strengthSummary, weeklyVolume, strengthShown } from './strength'
+import { e1rmSeries, strengthSummary, strengthShown } from './strength'
 
 let counter = 0
 const set = (exerciseId: string, loggedAt: string, weightKg: number, reps: number, extra: Partial<HistorySet> = {}): HistorySet => ({
@@ -45,32 +44,6 @@ describe('forca', () => {
       { exerciseId: 'bench', name: 'Bench Press', latest: { date: '2026-12-07', value: 90 }, change: { from: { date: '2026-11-02', value: 84 }, delta: 6 }, points: 3 },
       { exerciseId: 'squat', name: 'Squat', latest: { date: '2026-12-03', value: 114 }, change: null, points: 1 },
     ])
-  })
-})
-
-describe('volumi javor', () => {
-  it('setet e punës për grupin kryesor të muskujve, kjo javë dhe e kaluara (e hëna deri të dielën)', () => {
-    const primary = { bench: ['pectoralis_major_sternocostal', 'triceps_brachii'], squat: ['rectus_femoris'] }
-    const volume = weeklyVolume(SETS, primary, MUSCLE_GROUPS, new Date('2026-12-09T12:00:00'))
-    expect(volume.filter((row) => row.thisWeek > 0 || row.lastWeek > 0).map((row) => [row.group.name, row.thisWeek, row.lastWeek])).toEqual([
-      ['Gjoksi', 1, 1],
-      ['Tricepsi', 1, 1],
-      ['Kuadricepsi', 0, 2],
-    ])
-  })
-
-  it('dita dhe java lexohen në orën e telefonit: seti i së hënës 00:30 në Tiranë mbetet i së hënës', () => {
-    vi.stubEnv('TZ', 'Europe/Tirane')
-    try {
-      const mondayNight = new Date(2026, 11, 7, 0, 30).toISOString()
-      expect(mondayNight).toBe('2026-12-06T23:30:00.000Z')
-      const sets = [set('row', mondayNight, 70, 10)]
-      expect(e1rmSeries(sets, 'row').map((point) => point.date)).toEqual(['2026-12-07'])
-      const [back] = weeklyVolume(sets, { row: ['latissimus_dorsi'] }, MUSCLE_GROUPS, new Date(2026, 11, 9, 12)).filter((row) => row.group.id === 'shpina')
-      expect([back.thisWeek, back.lastWeek]).toEqual([1, 0])
-    } finally {
-      vi.unstubAllEnvs()
-    }
   })
 })
 

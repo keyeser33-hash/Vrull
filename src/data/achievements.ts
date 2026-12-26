@@ -21,6 +21,7 @@ import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { trainingHistory } from './training'
 import { waterDay } from './water'
+import { firstFoodDay } from './weekly-goals'
 
 // Arritjet në bazë (V43, SPEC §0.3c, V2-E2-21). Rregullat jetojnë te `progress/achievements.ts`; ky modul
 // lexon historinë, ruan një herë çdo arritje të plotësuar (tabela `achievements`, sinkronizohet) dhe jep
@@ -136,6 +137,7 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
       : [],
   ])
   const sessions = sessionRows.map(toSession)
+  const firstDay = await firstFoodDay(store)
   // Rekordet si te Historiku: një për ushtrim në çdo seancë, secili kundrejt seteve para tij.
   const atTheTime = recordsAtTheTime(history.sets)
   const records = sessions
@@ -158,6 +160,7 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
     activeProgrammeId: activeId,
     food,
     water,
+    firstFoodDay: firstDay,
     quizWeeks: quiz.weeks,
     quizOpenMonday: quiz.openMonday,
   })

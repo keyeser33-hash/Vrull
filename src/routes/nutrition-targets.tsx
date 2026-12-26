@@ -29,6 +29,7 @@ import {
   type TargetsResult,
 } from '@/nutrition/calculator'
 import { goalWeightBlock, goalWeightFits, goalWeightView, type WeightNow } from '@/nutrition/goal-weight'
+import { AVERAGE_WEIGH_INS } from '@/nutrition/targets'
 import { EditorFooter, Segmented, StepButton } from './builder-parts'
 import { GoalWeightRow, GoalWeightSheet } from './goal-weight-parts'
 import { DEFAULT_GOAL, GOAL_ORDER, goalSummary, rateText } from './targets-format'
@@ -98,7 +99,7 @@ function TargetsEditor({
   adjustments: readonly TargetAdjustment[]
   /** Pesha e objektivave (V32). */
   weightKg: number | null
-  /** Mesatarja 7-ditore, si te Progresi: pesha e tanishme e peshës së synuar (V189d). */
+  /** Pesha e tanishme, si te Progresi (V221c): edhe ajo e peshës së synuar (V189d). */
   now: WeightNow | null
   sessionsPerWeek: number
 }) {
@@ -255,7 +256,7 @@ function TargetsEditor({
             />
           )}
         </Row>
-        <Row name={t('food.targets.weight')} detail={weightKg === null ? t('food.targets.noWeight') : t('food.targets.weightHint')}>
+        <Row name={t('food.targets.weight')} detail={weightKg === null ? t('food.targets.noWeight') : t(now && now.weighIns >= AVERAGE_WEIGH_INS ? 'food.targets.weightHint' : 'food.targets.weightHintLast')}>
           <Link to="/progresi/matja" className="flex min-h-touch items-center gap-1.5 font-display text-2xl font-extrabold tabular-nums">
             {weightKg === null ? '–' : formatWeight(fmt, weightKg, weightUnit, { minDigits: 1, maxDigits: 1 })}
             <Icon name="hap" size={18} className="text-muted-foreground" />

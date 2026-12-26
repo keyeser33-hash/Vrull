@@ -1,6 +1,8 @@
-import { MUSCLE_GROUPS } from '@/program/muscles'
+import { muscleLoad } from '@/body/body-map'
+import { type MuscleGroup, MUSCLE_GROUPS } from '@/program/muscles'
+import { dayWeight, type DayWeight } from '@/nutrition/targets'
 import { change, METRICS, type Metric, type MetricKey, movingAverage, type Point } from '@/progress/metrics'
-import { type StrengthRow, strengthSummary, type VolumeRow, weeklyVolume } from '@/progress/strength'
+import { type StrengthRow, strengthSummary } from '@/progress/strength'
 import { type RecordRow, recordBoard } from '@/progress/record-board'
 import { localDate } from '@/lib/calendar'
 import type { LocalStore } from './store'
@@ -51,8 +53,22 @@ export interface MetricSummary {
   change: { from: Point; delta: number } | null
 }
 
+/**
+ * Pesha e tanishme, e njëjta te Progresi, Objektivat dhe pesha e synuar (V221c): dritarja 7-ditore që mbyllet
+ * sot (ose te matja e fundit, kur ajo mban një datë më të vonë). `averaged`: ka të paktën 3 matje.
+ */
+export async function currentWeight(store: LocalStore): Promise<DayWeight | null> {
+  const points = await metricHistory(store, 'weight_kg')
+  const today = localDate(store.now())
+  const last = points.at(-1)?.date ?? today
+  return dayWeight(
+    points.map((point) => ({ date: point.date, weightKg: point.value })),
+    last > today ? last : today,
+  )
+}
+
 export interface ProgressView {
-  weight: { points: Point[]; averages: Point[]; latest: Point | null; change: { from: Point; delta: number } | null }
+  weight: { points: Point[]; averages: Point[]; latest: Point | null; averaged: boolean; change: { from: Point; delta: number } | null }
   metrics: MetricSummary[]
 }
 
@@ -60,8 +76,18 @@ export async function progressView(store: LocalStore): Promise<ProgressView> {
   const histories = await Promise.all(METRICS.map(async (metric) => ({ metric, points: await metricHistory(store, metric.key) })))
   const [weight, ...others] = histories
   const averages = movingAverage(weight.points)
+  const now = await currentWeight(store)
+  const latest = now ? { date: now.date, value: now.kg } : null
+  // Ndryshimi krahason të njëjtin lloj numri: mesatare me mesatare, matje me matje.
+  const before = change(now?.averaged ? averages : weight.points, 28)
   return {
-    weight: { points: weight.points, averages, latest: averages.at(-1) ?? null, change: change(averages, 28) },
+    weight: {
+      points: weight.points,
+      averages,
+      latest,
+      averaged: now?.averaged ?? false,
+      change: latest && before ? { from: before.from, delta: Math.round((latest.value - before.from.value) * 100) / 100 } : null,
+    },
     metrics: others.map(({ metric, points }) => ({ metric, latest: points.at(-1) ?? null, change: change(points, 28) })),
   }
 }
@@ -73,9 +99,15 @@ export interface ComplianceDay {
   target: number | null
 }
 
+export interface VolumeRow {
+  group: MuscleGroup
+  thisWeek: number
+  lastWeek: number
+}
+
 export interface TrainingProgress {
   strength: StrengthRow[]
-  /** Vetëm grupet me sete këtë javë ose javën e kaluar. */
+  /** Vetëm grupet me sete këtë javë ose javën e kaluar; kryesori 1, ndihmësi 0,5, si te Trupi (V221a). */
   volume: VolumeRow[]
   compliance: ComplianceDay[]
 }
@@ -90,15 +122,20 @@ export async function trainingProgress(store: LocalStore, now: Date): Promise<Tr
   ])
   const names = Object.fromEntries(exercises.map((row) => [row.id, String(row.name)]))
   const primary = Object.fromEntries(exercises.map((row) => [row.id, (row.primary_muscles as string[] | undefined) ?? []]))
+  const secondary = Object.fromEntries(exercises.map((row) => [row.id, (row.secondary_muscles as string[] | undefined) ?? []]))
+  const load = (at: Date) => muscleLoad(history.sets, primary, secondary, MUSCLE_GROUPS, at)
+  const thisWeek = load(now)
+  const lastWeek = load(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7, 12))
   const days = Array.from({ length: 7 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index)))
   return {
     strength: strengthSummary(history.sets, names),
-    volume: weeklyVolume(history.sets, primary, MUSCLE_GROUPS, now).filter((row) => row.thisWeek > 0 || row.lastWeek > 0),
+    volume: MUSCLE_GROUPS.map((group) => ({ group, thisWeek: thisWeek.get(group.id) ?? 0, lastWeek: lastWeek.get(group.id) ?? 0 })).filter((row) => row.thisWeek > 0 || row.lastWeek > 0),
     compliance: days.map((date) => {
       const target = targets.find((row) => row.date === date)
       return {
         date,
-        kcal: Math.round(entries.filter((row) => row.date === date).reduce((total, row) => total + Number(row.kcal ?? 0), 0)),
+        // Pa rrumbullakim: përqindja llogaritet si te Qëllimet e javës (V221b).
+        kcal: entries.filter((row) => row.date === date).reduce((total, row) => total + Number(row.kcal ?? 0), 0),
         target: target ? Number(target.kcal) : null,
       }
     }),

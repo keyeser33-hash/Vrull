@@ -1,4 +1,5 @@
 import { shiftDate } from '@/lib/calendar'
+import { intakeReach, trainingReach, type WeekOutlook, weekOutlook } from '@/progress/weekly-goals'
 import { CARDIO_WEEK_GOAL, cardioWeek } from './cardio'
 import { nutritionDay } from './nutrition'
 import type { LocalStore } from './store'
@@ -19,8 +20,8 @@ export interface WeekNow {
   water: { counted: number; goal: number } | null
   /** Ditë të javës, deri sot, me proteinën e mbyllur; null pa objektiva. */
   proteinDays: number | null
-  /** Sa mungon për "Javën e plotë"; të gjitha zero kur u arrit. */
-  left: { training: number; food: number; water: number }
+  /** Hapi i radhës: vetëm çfarë arrihet ende në ditët që mbeten (V220a). */
+  outlook: WeekOutlook
   /** Kardio (V112): minutat e javës kundrejt 150, ku minuta e fortë vlen dy. Nuk hyn te "Java e plotë". */
   /** `minutes`: kundrejt qëllimit (e forta vlen dy); `done`: minutat e bëra. */
   cardio: { minutes: number; done: number; goal: number }
@@ -38,14 +39,16 @@ export async function weekNow(store: LocalStore): Promise<WeekNow> {
       ).length
     : null
   const cardio = await cardioWeek(store, goals.monday)
-  const short = (goal: { counted: number; goal: number; met: boolean } | null) => (goal && !goal.met ? Math.max(0, goal.goal - goal.counted) : 0)
+  // Ditët kalendarike deri të dielën; sot numërohet sa kohë s'është mbyllur stërvitje.
+  const daysLeft = goals.training.days.filter((day) => day.date >= goals.today && !(day.date === goals.today && day.state === 'done')).length
+  const training = trainingReach({ done: goals.training.done, target: goals.training.target, daysLeft, spareFree: !!goals.spare && !goals.spare.used })
   return {
     monday: goals.monday,
     training: { done: goals.training.done, target: goals.training.target },
     food: goals.food ? { counted: goals.food.counted, goal: goals.food.goal } : null,
     water: goals.water ? { counted: goals.water.counted, goal: goals.water.goal } : null,
     proteinDays,
-    left: { training: goals.training.met ? 0 : Math.max(0, goals.training.target - goals.training.done), food: short(goals.food), water: short(goals.water) },
+    outlook: weekOutlook(training, intakeReach(goals.food, goals.foodToday), intakeReach(goals.water, goals.foodToday)),
     cardio: { minutes: cardio.weighted, done: cardio.minutes, goal: CARDIO_WEEK_GOAL },
     complete: goals.complete,
   }

@@ -13,6 +13,7 @@ import { StepButton } from './builder-parts'
 import { goalDate } from './goal-format'
 import { goalWeightText, goalWeightWhen } from './goal-weight-format'
 import { rateText } from './targets-format'
+import { AVERAGE_WEIGH_INS } from '@/nutrition/targets'
 
 // Pesha e synuar te Ushqimi › Objektivat (V189): rreshti nën ritmin dhe fleta `?flete=pesha`. Fleta
 // ndryshon vetëm draftin (peshën dhe, kur zgjidhet një datë, ritmin); "Ruaj objektivat" e ruan.
@@ -169,7 +170,7 @@ export function GoalWeightSheet({
   return (
     <Sheet
       title={t('goalWeight.title')}
-      description={t('goalWeight.now', { weight: goalWeightText(i18n, now.kg, unit) })}
+      description={t(now.weighIns >= AVERAGE_WEIGH_INS ? 'goalWeight.now' : 'goalWeight.nowLast', { weight: goalWeightText(i18n, now.kg, unit) })}
       onClose={onClose}
       footer={
         <div className="flex flex-col gap-1.5">

@@ -7,7 +7,7 @@ import { readinessView } from '@/data/readiness-view'
 import { availableReviewYear } from '@/data/year-review'
 import type { TodayView } from '@/data/today'
 import { useI18n } from '@/i18n/use-i18n'
-import { mondayOf } from '@/progress/weekly-goals'
+import { mondayOf, weekCardMonday } from '@/progress/weekly-goals'
 import { markStorySeen, readSeenStories, readSeenYears, type Story, storyRing } from '@/today/stories'
 import { FactStory } from './fact-story'
 import { QuizStories } from './quiz-stories'
@@ -26,7 +26,7 @@ async function storiesData(view: TodayView, monday: string) {
     readSeenStories(store, view.date),
     mentorNoteFor(store, monday),
     todayFact(store, view),
-    view.weekCard ? quizView(store) : null,
+    weekCardMonday(view.now) ? quizView(store) : null,
     availableReviewYear(store, view.date),
     readSeenYears(store),
   ])

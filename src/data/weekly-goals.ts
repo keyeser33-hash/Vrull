@@ -24,10 +24,12 @@ import {
   weekRecords,
   weekWeight,
 } from '@/progress/weekly-goals'
+import { foodDate } from '@/nutrition/food-day'
 import { isLoggedDay } from '@/nutrition/weekly-check'
 import { readMissedInput } from './missed-day'
 import { daySessions } from './session-days'
 import { currentFoodDate, dayTargets } from './nutrition'
+import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -136,8 +138,8 @@ export interface WeekSummary {
   food: { averageKcal: number | null; averageProteinG: number | null }
   /** Mesatarja mbi ditët me ujë të regjistruar, në ml. */
   water: { averageMl: number | null }
-  /** Mesatarja 7-ditore e së dielës dhe ndryshimi javor. */
-  weight: { averageKg: number | null; changeKg: number | null }
+  /** Pesha e 7 ditëve deri të dielën (java e hapur: deri sot) dhe ndryshimi javor (`weekWeight`). */
+  weight: { averageKg: number | null; averaged: boolean; changeKg: number | null }
   /** Stërvitja e radhës, për javën e tanishme (e diela) ose të fundit të mbyllur; null për javët e tjera. */
   next: NextWorkout | null
 }
@@ -177,6 +179,28 @@ function weekDays(context: TrainingContext, week: TrainingWeek, today: string, f
   }))
 }
 
+/** Dita e ushqimit kur u mbaruan hapat e parë (V220c, V220d); null pa `onboarded_at`. */
+export async function firstFoodDay(store: LocalStore): Promise<string | null> {
+  const [[settings], { wakeTime }] = await Promise.all([store.all('user_settings'), readProfile(store)])
+  const at = typeof settings?.onboarded_at === 'string' ? new Date(settings.onboarded_at) : null
+  return at && !Number.isNaN(at.getTime()) ? foodDate(at, wakeTime) : null
+}
+
+/**
+ * Karta "Java jote" (V220d): e hëna `monday` kur java ka çfarë të përmbledhë, pra s'ka mbaruar para
+ * nisjes dhe ka të paktën një stërvitje, ushqim, ujë ose matje; përndryshe null.
+ */
+export async function weekWithData(store: LocalStore, monday: string | null): Promise<string | null> {
+  if (monday === null) return null
+  const sunday = shiftDate(monday, 6)
+  const start = await firstFoodDay(store)
+  if (start !== null && sunday < start) return null
+  const inWeek = (row: LocalRow) => String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday
+  const [sessions, food, water, body] = await Promise.all([store.all('workout_sessions'), store.all('diary_entries'), store.all('water_logs'), store.all('body_measurements')])
+  const has = sessions.some((row) => inWeek(row) && row.status === 'completed') || food.some(inWeek) || water.some(inWeek) || body.some(inWeek)
+  return has ? monday : null
+}
+
 /** Ushqimi dhe uji i shtatë ditëve (sipas ditës së ushqimit): kaloritë, proteina, mililitrat dhe objektivat. */
 async function intakeDays(store: LocalStore, monday: string) {
   return Promise.all(
@@ -196,16 +220,18 @@ async function intakeDays(store: LocalStore, monday: string) {
 
 /** Ushqimi dhe uji i javës si qëllime. */
 async function intakeGoals(store: LocalStore, monday: string, foodToday: string) {
-  const days = await intakeDays(store, monday)
+  const [days, start] = await Promise.all([intakeDays(store, monday), firstFoodDay(store)])
   return {
     days,
     food: foodGoal(
       days.map((day) => ({ date: day.date, amount: day.kcal, target: day.targetKcal })),
       foodToday,
+      start,
     ),
     water: waterGoal(
       days.map((day) => ({ date: day.date, amount: day.waterMl, target: day.targetMl })),
       foodToday,
+      start,
     ),
   }
 }
@@ -335,7 +361,8 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
     },
     food: { averageKcal: round(average(logged.map((day) => day.kcal))), averageProteinG: round(average(logged.map((day) => day.proteinG))) },
     water: { averageMl: round(average(intake.days.filter((day) => day.waterMl > 0).map((day) => day.waterMl))) },
-    weight: weekWeight(weights, sunday),
+    // Java e hapur matet deri sot, që mesatarja të jetë ajo e Progresit (V221c).
+    weight: weekWeight(weights, today < sunday ? today : sunday),
     next: start === current ? await nextWorkout(store, context, shiftDate(sunday, 1), today) : shiftDate(start, 7) === current ? await nextWorkout(store, context, today, today) : null,
   }
 }

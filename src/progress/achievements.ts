@@ -6,7 +6,6 @@ import {
   blockKey,
   completeWeek,
   FOOD_SHARE,
-  GOAL_DAYS,
   type GoalSession,
   type IntakeDay,
   intakeGoal,
@@ -106,6 +105,8 @@ export interface AchievementInput {
   quizWeeks: readonly QuizWeek[]
   /** Java e kuizit të hapur tani (e diela 20:00 deri të hënën); null jashtë saj. */
   quizOpenMonday: string | null
+  /** Dita e ushqimit e hapave të parë: java e parë kërkon më pak ditë (V220c). */
+  firstFoodDay?: string | null
 }
 
 export interface AchievementProgress {
@@ -188,11 +189,12 @@ function streakRun(weeks: readonly TrainingWeek[], index: number): TrainingWeek[
 const streakWeek = (week: TrainingWeek): StreakWeek => ({ monday: week.monday, done: week.done, target: week.target, spare: week.spare !== null })
 
 /** Ushqimi ose uji i një jave nga ditët me regjistrime; ditët pa to s'kanë objektiv. */
-function weekIntake(days: ReadonlyMap<string, IntakeDay>, monday: string, share: number, today: string): IntakeGoal | null {
+function weekIntake(days: ReadonlyMap<string, IntakeDay>, monday: string, share: number, today: string, start: string | null): IntakeGoal | null {
   return intakeGoal(
     weekDates(monday).map((date) => days.get(date) ?? { date, amount: 0, target: null }),
     share,
     today,
+    start,
   )
 }
 
@@ -204,7 +206,7 @@ function allWeek(days: readonly IntakeDay[], share: number, today: string): { me
   const mondays = [...new Set(days.map((day) => mondayOf(day.date)))].sort()
   let best = 0
   for (const monday of mondays) {
-    const dates = countedDates(weekIntake(byDate, monday, share, today))
+    const dates = countedDates(weekIntake(byDate, monday, share, today, null))
     if (dates.length >= ALL_WEEK) return { met: { date: dates[ALL_WEEK - 1], sessionId: null }, progress: full(ALL_WEEK) }
     best = Math.max(best, dates.length)
   }
@@ -298,12 +300,12 @@ export function achievementStates(input: AchievementInput): AchievementState[] {
     if (!streak && training && streakAt(weeks, week.monday) >= STREAK_WEEKS) {
       streak = { key: 'streak_4', met: training, progress: full(STREAK_WEEKS), weeks: streakRun(weeks, index).slice(-STREAK_WEEKS).map(streakWeek) }
     }
-    const foodGoal = weekIntake(food, week.monday, FOOD_SHARE, today)
-    const waterGoal = weekIntake(water, week.monday, WATER_SHARE, today)
+    const foodGoal = weekIntake(food, week.monday, FOOD_SHARE, today, input.firstFoodDay ?? null)
+    const waterGoal = weekIntake(water, week.monday, WATER_SHARE, today, input.firstFoodDay ?? null)
     bestGoals = Math.max(bestGoals, Number(week.met === true) + Number(!!foodGoal?.met) + Number(!!waterGoal?.met))
     if (!fullWeek && training && completeWeek(week.met, foodGoal, waterGoal)) {
       // Java bëhet e plotë ditën kur arrihet i fundit nga tre qëllimet.
-      const last = [countedDates(foodGoal)[GOAL_DAYS - 1], countedDates(waterGoal)[GOAL_DAYS - 1]].reduce((max, date) => (date > max ? date : max), training.date)
+      const last = [countedDates(foodGoal)[foodGoal!.goal - 1], countedDates(waterGoal)[waterGoal!.goal - 1]].reduce((max, date) => (date > max ? date : max), training.date)
       fullWeek = last === training.date ? training : { date: last, sessionId: null }
     }
   }
