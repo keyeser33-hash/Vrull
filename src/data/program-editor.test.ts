@@ -151,7 +151,7 @@ describe('editori i programeve (TH-11)', () => {
     await setRule(store, slot, { blockId: first, week: null }, { exerciseId: incline.id })
     await setRule(store, slot, { blockId: first, week: 2 }, { sets: 5 })
 
-    const copy = await copyBlock(store, first)
+    const copy = await copyBlock(store, first, 'Kopje e bllokut')
     await updateBlock(store, copy, { name: 'Faza 2' })
     const model = (await programModel(store, programId))!
     expect([...model.engine.blocks].sort((a, b) => a.position - b.position).map((block) => block.name)).toEqual(['Faza 1', 'Faza 2', 'Faza 3'])

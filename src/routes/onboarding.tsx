@@ -885,7 +885,7 @@ function ChooseProgramme({
   const sorted = [...days].sort((a, b) => a - b)
   const fitted = ownDays ?? daysForTemplate(selected, days)
   const changed = ownDays !== null || fitted.join() !== sorted.join()
-  const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: days.length }), t(`programs.goal.${goal}`)]
+  const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: (ownDays ?? days).length }), t(`programs.goal.${goal}`)]
   const [allOpen, setAllOpen] = useState(false)
   // Një program i zgjedhur te "Të gjitha" del i zgjedhur te lista, mbi dy alternativat.
   // Kur për në shtëpi s'ka program për nivelin, alternativat e palestrës zëvendësohen me "Ndërto vetë" (V224c).

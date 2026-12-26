@@ -1,5 +1,6 @@
 import { localDate, localDay, shiftDate } from '@/lib/calendar'
 import { templateOf } from './program-template'
+import { typedName } from '@/i18n/domain'
 import { planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
@@ -154,16 +155,20 @@ export async function createProgram(store: LocalStore, name: string): Promise<st
   return (await store.put('programs', { name: name.trim(), source: 'custom' })).id
 }
 
+/** Shablloni i programit, për emrin që shkroi përdoruesi (`typedName`). */
+const templateOfProgram = async (store: LocalStore, programId: unknown) => templateOf(await store.get('programs', String(programId)))
+
 export async function renameProgram(store: LocalStore, programId: string, name: string) {
-  await store.put('programs', { id: programId, name: name.trim() })
+  await store.put('programs', { id: programId, name: typedName('name', name, await templateOfProgram(store, programId)) })
 }
 
 /** Kopje e plotë: blloqet, ditët, slotet dhe rregullat, me id të reja; pa historinë. */
 export async function duplicateProgram(store: LocalStore, programId: string, name: string): Promise<string> {
   const copy = await createProgram(store, name)
-  // Emrat e kopjuar janë ata të shabllonit: kopja i përkthen si origjinali (V224f).
-  const template = templateOf(await store.get('programs', programId))
-  if (template) await store.put('programs', { id: copy, template })
+  // Emrat e kopjuar janë ata të shabllonit: kopja i përkthen si origjinali (V224f). Bashkë shkojnë "Progresi
+  // i zgjuar" dhe përshkrimi. Jashtë mbeten `source` (vetëm programi i parë Shortcut to Size) dhe `draft`.
+  const original = await store.get('programs', programId)
+  await store.put('programs', { id: copy, template: templateOf(original), progression: original?.progression ?? null, description: original?.description ?? null })
   const blockIds = new Map<string, string>()
   for (const block of await rows(store, 'program_blocks', programId)) {
     blockIds.set(block.id, (await store.put('program_blocks', { program_id: copy, position: block.position, name: block.name, weeks: block.weeks })).id)
@@ -220,9 +225,10 @@ export async function addBlock(store: LocalStore, programId: string, block: { na
 
 /** Emri ose javët e bllokut. Kur blloku shkurtohet, treguesi brenda tij kalon te java e fundit. */
 export async function updateBlock(store: LocalStore, blockId: string, changes: { name?: string; weeks?: number }) {
+  const current = changes.name ? await store.get('program_blocks', blockId) : undefined
   const block = await store.put('program_blocks', {
     id: blockId,
-    ...(changes.name ? { name: changes.name.trim() } : {}),
+    ...(changes.name ? { name: typedName('block', changes.name, await templateOfProgram(store, current?.program_id)) } : {}),
     ...(changes.weeks ? { weeks: changes.weeks } : {}),
   })
   if (!changes.weeks) return
@@ -231,12 +237,12 @@ export async function updateBlock(store: LocalStore, blockId: string, changes: {
 }
 
 /** Kopje e bllokut menjëherë pas tij, me rregullat që vlejnë vetëm për të. */
-export async function copyBlock(store: LocalStore, blockId: string): Promise<string> {
+export async function copyBlock(store: LocalStore, blockId: string, name: string): Promise<string> {
   const block = await store.get('program_blocks', blockId)
   if (!block) throw new Error('Blloku nuk gjendet.')
   const programId = String(block.program_id)
   const ordered = await rows(store, 'program_blocks', programId)
-  const created = await store.put('program_blocks', { program_id: programId, position: Number(block.position) + 1, name: `${block.name} (kopje)`, weeks: block.weeks })
+  const created = await store.put('program_blocks', { program_id: programId, position: Number(block.position) + 1, name: name.trim(), weeks: block.weeks })
   const index = ordered.findIndex((row) => row.id === blockId)
   await renumber(store, 'program_blocks', [...ordered.slice(0, index + 1), created, ...ordered.slice(index + 1)])
   const rules = (await store.where('slot_prescriptions', 'program_id', programId)).filter((rule) => rule.block_id === blockId)
@@ -281,7 +287,8 @@ export async function addDay(store: LocalStore, programId: string, name: string)
 }
 
 export async function renameDay(store: LocalStore, dayId: string, name: string) {
-  await store.put('program_days', { id: dayId, name: name.trim() })
+  const day = await store.get('program_days', dayId)
+  await store.put('program_days', { id: dayId, name: typedName('day', name, await templateOfProgram(store, day?.program_id)) })
 }
 
 export const moveDay = (store: LocalStore, dayId: string, direction: -1 | 1) => move(store, 'program_days', dayId, direction)
@@ -835,7 +842,7 @@ export async function programEditor(store: LocalStore, programId: string): Promi
     name: String(model.row.name),
     active: settings?.active_program_id === programId,
     draft: Boolean(model.row.draft),
-    template: isTemplateId(model.row.template) ? model.row.template : null,
+    template: rowTemplate(model.row),
     progression: engine.progression ?? null,
     engine,
     exercises,

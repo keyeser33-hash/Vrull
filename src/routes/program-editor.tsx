@@ -710,7 +710,7 @@ function BlockSheet({ view, blockId, onClose }: { view: ProgramEditorView; block
         disabled={copying}
         onClick={() => {
           setCopying(true)
-          void copyBlock(store, blockId).then(onClose)
+          void copyBlock(store, blockId, t('builder.copyName', { name: programBlockName(t, block.name, view.template) })).then(onClose)
         }}
       >
         {t('builder.block.copy')}

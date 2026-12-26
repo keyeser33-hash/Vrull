@@ -15,7 +15,7 @@ const base = (overrides: Partial<ReminderInput> = {}): ReminderInput => ({
   trainingDays: [1, 2, 4, 5],
   toggles: { meals: true, supplements: true, training: true, measurements: true },
   measurementDay: 7,
-  nextWorkout: { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1, dayNumber: 3 },
+  nextWorkout: { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1, dayNumber: 3, template: 'shortcut_to_size' },
   supplements: SUPPLEMENTS.map((supplement, index) => ({ ...supplement, id: `s${index}`, enabled: true })),
   dayTypes: {},
   ...overrides,
@@ -141,7 +141,7 @@ describe('rikujtuesit (§13)', () => {
   })
 
   it('bllok me një javë: vetëm emri i bllokut; pa stërvitje të radhës, pa emër', () => {
-    const week0 = { blockName: 'Java 0', blockWeeks: 1, week: 1, run: 1, dayNumber: 1 }
+    const week0 = { blockName: 'Java 0', blockWeeks: 1, week: 1, run: 1, dayNumber: 1, template: 'shortcut_to_size' }
     expect(lines(base({ dayTypes: { '2026-12-09': 'training' }, nextWorkout: week0 }), en)).toContain('07:30 Today: Week 0 · Workout 1: Workout at 18:00')
     expect(lines(base({ dayTypes: { '2026-12-09': 'training' }, nextWorkout: null }))).toContain('07:30 Sot ke stërvitje: Stërvitja 18:00')
   })
@@ -334,7 +334,7 @@ describe('rikujtuesit e zgjuar (V37)', () => {
   })
 
   it('dita e humbur: "Po, sot" dhe "Jo, të enjten" te njoftimi', () => {
-    const items = planReminders(base({ startedOn: '2026-12-01', sessionDates: ['2026-12-07'], nextWorkout: { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1, dayNumber: 3, dayName: 'Shpinë, biceps, bark' }, smart: smart() }), sq)
+    const items = planReminders(base({ startedOn: '2026-12-01', sessionDates: ['2026-12-07'], nextWorkout: { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1, dayNumber: 3, dayName: 'Shpinë, biceps, bark', template: 'shortcut_to_size' }, smart: smart() }), sq)
     expect(kinds(items, 'missed')[0]).toMatchObject({
       title: 'Dje nuk u stërvite',
       body: 'Stërvitja 3, shpinë, biceps, bark, sot në 18:00?',
@@ -457,7 +457,7 @@ describe('"Mbyll ditën" me "Krejt si në plan" (V172c, V176c)', () => {
 
 describe('kujtesat e kthimit (V176b)', () => {
   const input = (over: Partial<ReminderInput> = {}) =>
-    base({ comeback: true, nextWorkout: { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1, dayNumber: 3, dayName: 'Shpinë, biceps, bark' }, trainingTimes: { 4: '19:30' }, ...over })
+    base({ comeback: true, nextWorkout: { blockName: 'Faza 1', blockWeeks: 4, week: 2, run: 1, dayNumber: 3, dayName: 'Shpinë, biceps, bark', template: 'shortcut_to_size' }, trainingTimes: { 4: '19:30' }, ...over })
   const comebacks = (value: ReminderInput, texts = sq) => planReminders(value, texts).filter((item) => item.kind === 'comeback')
   const day = (date: Date) => `${date.getMonth() + 1}-${date.getDate()} ${hhmm(date)}`
 

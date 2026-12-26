@@ -266,4 +266,4 @@ export const SHORTCUT_TO_SIZE = { name: 'Shortcut to Size', program: build(), ex
 
 /** Blloku i teknikës (Java 0): java e parë pa ngarkesë të vërtetë, që nuk numërohet te progresi i programit (V97b). */
 export const TECHNIQUE_BLOCK = 'Java 0'
-export const isTechniqueBlock = (name: string | null | undefined) => name === TECHNIQUE_BLOCK
+export const isTechniqueBlock = (name: string | null | undefined) => name?.trimEnd() === TECHNIQUE_BLOCK
