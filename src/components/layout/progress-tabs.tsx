@@ -25,7 +25,7 @@ const TABS: { id: ProgressTab; to: string; label: 'tab.body' | 'progressTabs.sum
 export function ProgressTabs({ active, className }: { active: ProgressTab; className?: string }) {
   const { t } = useI18n()
   return (
-    <div role="tablist" aria-label={t('progressTabs.label')} className={cn(surfaceClass, 'grid grid-cols-4 gap-1 rounded-[14px] p-1', className)}>
+    <div role="tablist" aria-label={t('progressTabs.label')} className={cn(surfaceClass, 'grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-1 overflow-x-auto rounded-[14px] p-1', className)}>
       {TABS.map((tab) => {
         const selected = tab.id === active
         return (
@@ -37,7 +37,7 @@ export function ProgressTabs({ active, className }: { active: ProgressTab; class
             aria-current={selected ? 'page' : undefined}
             replace
             className={cn(
-              'flex h-touch min-w-0 items-center justify-center rounded-[10px] font-display text-[16px] leading-none font-bold transition-colors duration-250 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+              'flex h-touch min-w-0 items-center justify-center rounded-[10px] px-0.5 font-display text-[16px] leading-none font-bold transition-colors duration-250 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
               selected ? 'bg-foreground text-background' : 'text-muted-foreground',
             )}
           >

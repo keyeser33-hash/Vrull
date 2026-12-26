@@ -113,7 +113,7 @@ describe('Trupi sipas matjeve', () => {
   it('anglisht', async () => {
     language.set('en')
     await renderPage()
-    expect(await screen.findByRole('heading', { level: 1, name: 'By measurements' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'By measure\u00ADments' })).toBeInTheDocument()
     const list = await screen.findByRole('region', { name: 'Measurements · 25 October → 8 November' })
     expect(within(list).getAllByRole('link')[1]).toHaveTextContent('Chest98.0 → 99.4 cm+1.4 cm')
     expect(screen.getByRole('region', { name: 'Comparison: Week 0 and today' })).toHaveTextContent('Today: from the latest measurement, 8 November.')

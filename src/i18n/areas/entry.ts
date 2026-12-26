@@ -179,7 +179,7 @@ export const en: TranslationOf<typeof sq> = {
   'entry.targets.title': 'Your targets',
   'entry.targets.text': 'How much to eat for your goal. Change them any time in Food.',
   'entry.targets.example': 'e.g. {value}',
-  'entry.targets.noYear': 'Without the year, {age} years is used.',
+  'entry.targets.noYear': 'Without your year of birth, we use an age of {age}.',
   'entry.targets.yearError': 'Enter the year with four digits, from {min} to {max}.',
   'entry.targets.required': 'Choose your height and activity, or take Jim’s plan.',
   'entry.targets.jimNote': 'The totals of Jim’s plan, for {min}–{max} {unit}, not scaled to your weight. Change them any time in Food.',

@@ -512,7 +512,7 @@ export const en: TranslationOf<typeof sq> = {
     'Lies under the semitendinosus. It runs from the ischial tuberosity to the inner side of the tibia, bends the knee and extends the hip.',
   'bodyModel.deep.semimembranosus.source': 'Kenhub, “Semimembranosus muscle”',
 
-  'bodyModel.shape.title': 'By measurements',
+  'bodyModel.shape.title': 'By measure\u00ADments',
   'bodyModel.shape.intro': 'The model follows your measurements.',
   'bodyModel.shape.compare': 'Comparison: {from} and today',
   'bodyModel.shape.today': 'Today',
@@ -550,7 +550,7 @@ export const en: TranslationOf<typeof sq> = {
   'bodyModel.mean': '{name}, average',
   'bodyModel.measure.calf': 'Calf',
 
-  'measure.title': 'Add measurement',
+  'measure.title': 'Add measure\u00ADment',
   'measure.back': 'Back without saving',
   'measure.date': 'Date',
   'measure.today': 'Today, {date}',

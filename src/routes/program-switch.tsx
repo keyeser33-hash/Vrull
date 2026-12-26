@@ -4,6 +4,7 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { weekdayInSentence } from '@/i18n/domain'
+import { NBSP } from '@/i18n/format'
 import { useI18n } from '@/i18n/use-i18n'
 
 // Fleta "Ndërro programin" (V103, V215, bordi "Ndërro programin"), për çdo nisje: çfarë mbetet, çfarë ndryshon
@@ -75,7 +76,7 @@ export function SwitchSheet(props: SwitchSheetProps) {
   return (
     <Sheet
       title={t('programs.switch.title')}
-      description={props.week ? t('programs.switch.text', { name: props.activeName, week: props.week }) : t('programs.switch.textPlain', { name: props.activeName })}
+      description={props.week ? t('programs.switch.text', { name: props.activeName, week: props.week.replace(/ (?=\d)/g, NBSP) }) : t('programs.switch.textPlain', { name: props.activeName })}
       onClose={settled(props.onClose)}
       footer={
         <div className="flex flex-col gap-2">

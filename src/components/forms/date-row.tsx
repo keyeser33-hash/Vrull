@@ -23,11 +23,11 @@ export function DateRow({
 }) {
   const id = useId()
   return (
-    <div className={cn('relative flex h-14 items-center gap-2 rounded-lg pr-1.5 pl-4 has-focus-visible:outline-2 has-focus-visible:outline-foreground', className)}>
+    <div className={cn('relative flex min-h-14 items-center gap-2 rounded-lg pr-1.5 pl-4 has-focus-visible:outline-2 has-focus-visible:outline-foreground', className)}>
       <label htmlFor={id} className="shrink-0 type-body-strong">
         {label}
       </label>
-      <span aria-hidden className="min-w-0 flex-1 truncate text-right type-body font-medium tabular-nums">
+      <span aria-hidden className="min-w-0 flex-1 py-2 text-right type-body font-medium text-balance tabular-nums">
         {shown}
       </span>
       <Icon name="kalendari" size={20} className="mx-2 shrink-0 text-muted-foreground" />

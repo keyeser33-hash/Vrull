@@ -117,6 +117,13 @@ describe('ndërtuesi i programeve', () => {
     expect(dayChips[0].parentElement).toHaveClass('flex-wrap')
   })
 
+  it('javët e bllokut rrinë në një rresht edhe anglisht', async () => {
+    const id = (await data.store.all('programs'))[0].id
+    language.set('en')
+    await renderAt(`/programi/editori/${id}`)
+    for (const weeks of await screen.findAllByText(/^\d+ weeks$/)) expect(weeks).toHaveClass('min-w-[58px]', 'whitespace-nowrap')
+  })
+
   it('emrat e shabllonit dalin në gjuhën e app-it, pa ndryshuar bazën (V224f)', async () => {
     const { createFromTemplate } = await import('@/data/program-editor')
     const names = { block: { base: 'Bazat', strength: 'Forca' }, day: { fullA: 'Dita A', fullB: 'Dita B', fullC: 'Dita C' }, program: { home_basics_3: 'Bazat në shtëpi' } }

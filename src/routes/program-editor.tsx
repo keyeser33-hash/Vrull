@@ -411,7 +411,7 @@ export function ProgramEditorPage() {
               </button>
               <div role="group" aria-label={t('builder.structure.weeksOf', { name })} className="flex shrink-0 items-center gap-1">
                 <StepButton label={t('builder.structure.weekLess')} sign="−" disabled={entry.weeks <= 1} onClick={() => void updateBlock(store, entry.id, { weeks: entry.weeks - 1 })} />
-                <span className="w-[58px] text-center font-display text-xl font-bold tabular-nums">{t('builder.count.weeks', { count: entry.weeks })}</span>
+                <span className="min-w-[58px] text-center font-display text-xl font-bold whitespace-nowrap tabular-nums">{t('builder.count.weeks', { count: entry.weeks })}</span>
                 <StepButton label={t('builder.structure.weekMore')} sign="+" disabled={entry.weeks >= MAX_WEEKS} onClick={() => void updateBlock(store, entry.id, { weeks: entry.weeks + 1 })} />
               </div>
             </div>

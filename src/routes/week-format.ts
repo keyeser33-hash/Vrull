@@ -78,7 +78,7 @@ export function goalCells(i18n: Pick<I18n, 't'>, goals: { training: TrainingGoal
   const spare = spareUsed && met === true && done < target
   const training: GoalCell =
     target === 0
-      ? { key: 'training', label: t('week.goal.training'), value: String(done), short: String(done), unit: t('week.goal.noTraining'), segments: 0, filled: 0, spare: false, met: false, spoken: t('week.goal.noTraining') }
+      ? { key: 'training', label: t('week.goal.training'), value: done ? String(done) : '', short: done ? String(done) : '–', unit: t('week.goal.noTraining'), segments: 0, filled: 0, spare: false, met: false, spoken: t('week.goal.noTraining') }
       : {
           key: 'training',
           label: t('week.goal.training'),
