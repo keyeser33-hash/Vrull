@@ -328,8 +328,8 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W28-K | Programi, xhiroja, koha mes programeve | V253 | Në ndërtim |
 | W28-L | 1RM me dorë, ushtrimet e mia, kërkimi i ushtrimeve | V254 | Ndërtuar, rishikuar |
 | W29-A | Widget-i i vogël, pushimi te shiriti i gjendjes | V255, V256 | Në ndërtim |
-| W29-B | Emrat shqip të Listës | V257 | Në ndërtim |
-| W29-C | Blerjet me përbërësit e gatimit, harta me javën e lehtë, njoftimi i kthimit | V258 | Në ndërtim |
+| W29-B | Emrat shqip të Listës | V257 | E mbyllur (4 194 emra) |
+| W29-C | Blerjet me përbërësit e gatimit, harta me javën e lehtë, njoftimi i kthimit | V258 | E mbyllur |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
 

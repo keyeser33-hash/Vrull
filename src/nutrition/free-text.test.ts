@@ -824,3 +824,29 @@ describe('pica dhe gota (V248)', () => {
     expect(short('1 gotë qumësht')).toEqual([expect.stringMatching(/ · 244$/)])
   })
 })
+
+// Lista me emrat shqip të V257: të njëjtat ushqime të rralla që dikur kishin vetëm anglisht.
+describe('ushqimet jashtë të zakonshmeve me emër shqip (V257)', () => {
+  let whole: CatalogFood[]
+  beforeAll(async () => {
+    const { default: rest } = await import('@/catalog/data/foods-rest.json')
+    whole = [...catalog, ...decodeFile(rest as unknown as CatalogFile)]
+  })
+  const names = (text: string) => read(text, { catalog: whole }).foods.map((row) => row.name)
+
+  it.each([
+    ['supë domatesh', 'Supë domateje'],
+    ['spageti bolonjeze', 'Spageti bolonjeze'],
+    ['mish derri', 'Mish derri, i gatuar'],
+    ['pica margarita', 'Pica margarita'],
+  ])('"%s" gjendet: %s', (text, name) => expect(names(text)[0]).toMatch(new RegExp(`^${name}`)))
+
+  it.each([
+    ['raki', 'Raki ose vodka (40% alkool)'],
+    ['qumësht', 'Qumësht i plotë'],
+    ['çaj', 'Çaj i zi, i përgatitur'],
+    ['patate të ziera', 'Patate, e zier'],
+    ['sarma', 'Sarma me mish dhe oriz'],
+    ['oriz me pulë', 'Pulë me oriz'],
+  ])('"%s" mbetet i zakonshmi: %s', (text, name) => expect(names(text)).toEqual([name]))
+})

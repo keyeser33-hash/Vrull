@@ -163,12 +163,17 @@ interface Candidate {
   rank: number
   known: KnownText | null
   portions: { label: string; grams: number }[]
+  /** Jashtë të zakonshmeve të Listës (V257): pa një fjalë të thënë, ose në një gjendje të pathënë, del pas tyre. */
+  rare?: boolean
   /** Pihet: "2 kafe" janë dy filxhanë, ndërsa "2 qofte" nuk janë dy pjata. */
   drink?: boolean
 }
 
+/** Koka e emrit: para presjes ose kllapës; presja e një numri ("me 3,5% yndyrë") nuk e ndan. */
+const headPart = (name: string) => name.split(/,(?!\d)|\(/)[0]
+
 const headOf = (name: string) =>
-  normalize(name.split(/[,(]/)[0])
+  normalize(headPart(name))
     .split(' ')
     .filter((word) => word && !FILLER.has(word) && !/^\d+$/.test(word))
 
@@ -200,6 +205,7 @@ function candidates(context: FreeTextContext): Candidate[] {
       // I pagatuar vetëm kur thuhet: "200 g oriz" në ditar është orizi në pjatë.
       rank: (food.commonRank ?? 5000) + (/pagatuar/i.test(food.nameSq ?? '') ? 3000 : 0),
       known: null,
+      rare: food.commonRank === null,
       portions: food.portions,
       drink: DRINKS.test(food.group),
     }
@@ -216,18 +222,24 @@ const ATTRIBUTE = /^(yndyr|lekur|kock|kripe|skin|bone|fat|salt)/
  */
 const unsaidSide = (names: readonly string[], said: readonly string[]) =>
   names.some((name) => {
-    const sides = name.split(/[,(]/)[0].split(WITH)
+    const sides = headPart(name).split(WITH)
     return (
       sides.length > 1 &&
       sides.map(headOf).some((side, at) => (at === 0 || (side.length > 0 && !ATTRIBUTE.test(side[0]))) && !side.some((own) => said.some((word) => sameWord(word, own))))
     )
   })
 
+/** I pagatuar, i thatë, i ngrirë ose pluhur: në ditar thuhet kur është kështu ("çaj" nuk janë gjethet e thata). */
+const STATE = /pagatuar|(?:^|\s)(?:i|e|të) (?:that|ngrir)|pluhur/i
+const unsaidState = (item: Candidate, said: readonly string[]) => item.rare === true && STATE.test(item.name) && !said.some((word) => /^(pagatu|that|ngrir|pluhur|raw|dry|dried|frozen|powder)/.test(word))
+
 /**
  * Ushqimi që i përmban të gjitha fjalët e thëna; pa një të tillë null. Radha: fjalët e thëna janë te koka e emrit
  * ("oriz" është "Oriz i bardhë, i zier", jo "Sutlliash (puding orizi)") dhe të paktën njëra duhet të jetë aty, pastaj
  * ushqimi para pjatës me një anë të pathënë (V248), pastaj sa pak fjalë të kokës mbeten pa u thënë (në barazim ushqimi
- * i përdoruesit është i pari), pastaj radha.
+ * i përdoruesit është i pari), pastaj radha. Një ushqim jashtë të zakonshmeve (V257) del para tyre vetëm kur koka e emrit
+ * të tij u tha e tëra ("mish derri" është "Mish derri, i gatuar", por "raki" nuk është "Raki frutash"); me një anë të
+ * pathënë nuk del fare ("supë domatesh" nuk është "Supë me fasule të bardha dhe domate").
  */
 function bestFood(words: readonly string[], list: readonly Candidate[]): Candidate | null {
   if (words.length === 0) return null
@@ -248,20 +260,25 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
       null
     )
   }
-  let best: { item: Candidate; outside: number; dish: number; missing: number } | null = null
+  let best: { item: Candidate; outside: number; state: number; dish: number; missing: number } | null = null
   for (const item of list) {
     if (!words.every((word) => item.words.some((own) => sameWord(word, own)))) continue
-    const dish = Number(unsaidSide(item.names, words))
+    const state = Number(unsaidState(item, words))
+    const side = unsaidSide(item.names, words)
+    if (side && item.rare) continue
     for (const head of item.otherHead ? [item.head, item.otherHead] : [item.head]) {
-      const outside = words.filter((word) => !head.some((own) => sameWord(word, own))).length
-      if (outside === words.length) continue
+      const unmatched = words.filter((word) => !head.some((own) => sameWord(word, own))).length
+      if (unmatched === words.length) continue
       const left = head.filter((own) => !words.some((word) => sameWord(word, own))).length
       if (item.known?.whole && left > 0) continue
       // Ushqimit të përdoruesit i falet një fjalë e pathënë kur u tha koka e tij: "bukë integrale" është "Bukë e thekur
       // integrale", por "butter" nuk është "Peanut butter".
       const missing = Math.max(0, left - (item.known && words.some((word) => sameWord(word, head[0])) ? 1 : 0))
-      const better = !best || outside - best.outside || dish - best.dish || missing - best.missing || item.rank - best.item.rank
-      if (better === true || better < 0) best = { item, outside, dish, missing }
+      const dish = Number(side || (item.rare === true && missing > 0))
+      // Fjala pas presjes te një i zakonshëm ("Patate, e zier") vlen sa ajo te koka e një të rralli me fjalë të pathëna.
+      const outside = unmatched + Number(item.rare === true && missing > 0)
+      const better = !best || outside - best.outside || state - best.state || dish - best.dish || missing - best.missing || item.rank - best.item.rank
+      if (better === true || better < 0) best = { item, outside, state, dish, missing }
     }
   }
   return best?.item ?? null
@@ -282,6 +299,8 @@ const addsFood = (name: string, said: readonly string[]) =>
     .split(/\s(?:me|with)\s/i)
     .slice(1)
     .flatMap((part) => part.split(/,|\s(?:dhe|and)\s/i))
+    // "Pa salcë" thotë çfarë mungon, jo çfarë shtohet.
+    .filter((part) => !/^\s*(?:pa|without)\s/i.test(part))
     .map(headOf)
     .some((group) => group.length > 0 && !group.some((own) => said.some((word) => sameWord(word, own))))
 
@@ -313,13 +332,15 @@ function plate(said: readonly string[], first: readonly string[], english: boole
   for (const item of list) {
     if (!said.every((word) => item.words.some((own) => sameWord(word, own)))) continue
     for (const name of item.names) {
-      const segment = name.split(/[,(]/)[0]
+      const segment = headPart(name)
       const head = ingredients(segment)
       if (!said.every((word) => head.some((own) => sameWord(word, own)))) continue
       const left = head.filter((own) => !said.some((word) => sameWord(word, own))).length
       if (bread && left > 0) continue
       const joined = WITH.test(segment)
       const starts = first.every((word, at) => head[at] !== undefined && sameWord(word, head[at]))
+      // Jashtë të zakonshmeve (V257) ana e parë thuhet e tëra: "sallatë me ton" nuk është "Sallatë makaronash me ton".
+      if (item.rare && (left > 1 || (joined && starts && ingredients(segment.split(WITH)[0]).length > first.length))) continue
       // Radha tjetër vlen kur anët ndërrojnë vend të plota: "vezë të skuqura me bukë" nuk është "Bukë e skuqur me vezë".
       const swapped = () => {
         const [before, after] = segment.split(/\s(?:me|with)\s/i).map(ingredients)
