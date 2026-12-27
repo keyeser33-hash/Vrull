@@ -3,6 +3,7 @@ import { type MuscleGroup, MUSCLE_GROUPS } from '@/program/muscles'
 import { dayWeight, type DayWeight } from '@/nutrition/targets'
 import { change, METRICS, type Metric, type MetricKey, movingAverage, type Point } from '@/progress/metrics'
 import { type LiftCandidate, mainLifts, type StrengthAverage, strengthAverage } from '@/progress/main-lifts'
+import { trainedGroups } from '@/progress/muscle-weeks'
 import { e1rmSeries, type StrengthRow, strengthSummary } from '@/progress/strength'
 import type { HistorySet } from '@/program/loads'
 import type { Equipment, Tracking } from '@/program/types'
@@ -137,7 +138,7 @@ export interface TrainingProgress {
   main: string[]
   /** Ndryshimi i tyre në 28 ditë (V218b); null me më pak se dy. */
   average: StrengthAverage | null
-  /** Vetëm grupet me sete këtë javë ose javën e kaluar; kryesori 1, ndihmësi 0,5, si te Trupi (V221a). */
+  /** Grupet me sete në 12 javët e fundit (rreshti hap historinë e tij, V244); kryesori 1, ndihmësi 0,5, si te Trupi (V221a). */
   volume: VolumeRow[]
   compliance: ComplianceDay[]
 }
@@ -199,11 +200,12 @@ export async function trainingProgress(store: LocalStore, now: Date): Promise<Tr
   const today = localDate(now)
   const strength = strengthSummary(strengthSets(lifts), names, liftChanges(lifts, today))
   const main = mainLifts(liftCandidates(exercises, history.sets), today)
+  const trained = trainedGroups({ sets: history.sets, primary, secondary, groups: MUSCLE_GROUPS, today })
   return {
     strength,
     main,
     average: strengthAverage(strength, main, today),
-    volume: MUSCLE_GROUPS.map((group) => ({ group, thisWeek: thisWeek.get(group.id) ?? 0, lastWeek: lastWeek.get(group.id) ?? 0 })).filter((row) => row.thisWeek > 0 || row.lastWeek > 0),
+    volume: MUSCLE_GROUPS.map((group) => ({ group, thisWeek: thisWeek.get(group.id) ?? 0, lastWeek: lastWeek.get(group.id) ?? 0 })).filter((row) => trained.has(row.group.id)),
     compliance: days.map((date) => {
       const target = targets.find((row) => row.date === date)
       return {

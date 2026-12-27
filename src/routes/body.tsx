@@ -34,6 +34,7 @@ import {
   targetText,
   volumeNote,
 } from './body-format'
+import { MuscleWeeksButton } from './muscle-weeks'
 
 // Trupi (SPEC §11, TH-19, V53; bordet "Trupi", "Natë · Trupi", "Ditë · Trupi" dhe faqja "Trupi 3D ·
 // drita dhe kamera"). Modeli 3D tregon rikuperimin ose volumin e javës me ngjyrat dhe shkëlqimin e
@@ -283,6 +284,7 @@ function MuscleSheet({ entry, onClose }: { entry: BodyGroup; onClose: () => void
           </dd>
         </div>
       </dl>
+      <MuscleWeeksButton group={entry.group.id} />
       {entry.parts.length > 1 ? (
         <>
           <h3 className="type-label text-muted-foreground">{t('bodyModel.sheet.parts')}</h3>

@@ -12,6 +12,7 @@ import { favoriteFoods, setFavorite } from '@/data/quick-food'
 import { foodName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { fibreFor, fibrePer100 } from '@/nutrition/fibre'
 import { percentOf } from '@/progress/weekly-goals'
 import { kcalText, parseGrams } from '@/routes/nutrition-format'
 import { DishRecipe } from './dish-recipe'
@@ -64,6 +65,9 @@ export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, o
   const name = foodName(t, item)
   const favorites = useLocalQuery(() => favoriteFoods(store), [])
   const favorite = !!favorites?.some((entry) => entry.foodId === item.foodId)
+  // Fibra lexohet nga ushqimi (V246); një porcion pa gramë s'ka ç'të shumëzojë.
+  const fibrePer = useLocalQuery(async () => fibrePer100((await store.get('foods', item.foodId)) ?? undefined), [item.foodId])
+  const fibre = quick ? null : fibreFor(fibrePer ?? null, grams)
 
   const limit = (next: number) => (unit === 'gram' ? next <= MAX_GRAMS : quick ? next <= 99 : next * servingG <= MAX_GRAMS)
   const set = (next: number) => limit(next) && next > 0 && setState({ unit, count: round1(next) })
@@ -154,6 +158,8 @@ export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, o
           </span>
         ))}
       </div>
+
+      {fibre === null ? null : <p className="-mt-2 shrink-0 type-caption text-muted-foreground tabular-nums">{t('fibre.amount', { grams: fmt.unit(round1(fibre), 'g', { maxDigits: 1 }) })}</p>}
 
       {left ? (
         <section aria-labelledby="amount-left" className="flex shrink-0 flex-col gap-2.5">

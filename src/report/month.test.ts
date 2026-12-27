@@ -297,6 +297,25 @@ describe('raporti i muajit (V120)', () => {
     expect([...read].filter((table) => !allowed.has(table))).toEqual([])
   })
 
+  it('setet për muskul janë mesatarja e javëve të plota të muajit, edhe kur muaji nis në mes të javës (V244)', async () => {
+    const { store, setClock } = await setup()
+    const ten = Array.from({ length: 10 }, (): [string, number, number] => [BENCH, 60, 10])
+    // Dhjetori nis të martën; e hëna 30 nëntor është pjesë e javës së parë të tij (e enjtja 3 dhjetor).
+    for (const date of ['2026-11-30', '2026-12-07', '2026-12-14']) await session(store, date, ten)
+    await session(store, '2026-12-21', [[BENCH, 60, 10]])
+    const chest = async (today: string) => {
+      setClock(at(today))
+      return (await monthReport(store, '2026-12', { now: at(today) }))!.training!.muscles.find((muscle) => muscle.group === 'gjoksi')?.sets
+    }
+    // Java e 21 dhjetorit është ende në vazhdim.
+    expect(await chest('2026-12-27')).toBe(10)
+    // Muaji mbaroi: 31 sete në 5 javë; java e 28 dhjetorit (e enjtja 31) është e dhjetorit.
+    expect(await chest('2027-01-05')).toBe(6.2)
+    // Pa asnjë javë të plotë nuk ka gjykim.
+    await session(store, '2026-12-01', [[BENCH, 60, 10]])
+    expect(await chest('2026-12-03')).toBeUndefined()
+  })
+
   it('pjesët pa të dhëna janë null', async () => {
     const { store } = await november()
     expect(await monthReport(store, '2026-09', { now: NOW })).toEqual({

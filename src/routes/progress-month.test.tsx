@@ -91,7 +91,7 @@ describe('Progresi › Muaji', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Muaji' })).toBeInTheDocument()
     expect(screen.getByText('1–30 nëntor 2026')).toBeInTheDocument()
     // Pa ushqim, zakone dhe gatishmëri: ato pjesë nuk dalin.
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Nëntor 2026', 'Stërvitja', 'Trupi', 'Kardio'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Nëntor 2026', 'Stërvitja', 'Sete në javë për muskul', 'Trupi', 'Kardio'])
     const training = screen.getByRole('region', { name: 'Stërvitja' })
     expect(within(training).getByRole('group', { name: '3 stërvitje' })).toBeInTheDocument()
     // V225b: me shkronja të mëdha pllaka kalon poshtë, numri nuk del jashtë saj.
@@ -144,7 +144,7 @@ describe('Progresi › Muaji', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'November 2026' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Month' })).toBeInTheDocument()
     expect(screen.getByText('1–30 November 2026')).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['November 2026', 'Training', 'Body', 'Cardio'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['November 2026', 'Training', 'Sets per muscle a week', 'Body', 'Cardio'])
     expect(screen.getByRole('group', { name: '3 workouts' })).toBeInTheDocument()
     expect(screen.getByText('e1RM and the change over 28 days')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Share as PDF' })).toBeInTheDocument()

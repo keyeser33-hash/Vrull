@@ -10,6 +10,7 @@ import { isDishFood } from './dish-source'
 import { isQuickFood } from './quick-food'
 import { isSupplementSource } from './supplements'
 import { planServing } from '@/nutrition/plan-serving'
+import { fibrePer100 } from '@/nutrition/fibre'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 
 // Ushqimet e përdoruesit (SPEC §9, TH-15): të krijuara me dorë, nga Open Food Facts ose USDA, dhe
@@ -27,6 +28,8 @@ export interface Food {
   proteinG: number
   carbsG: number
   fatG: number
+  /** Fibra për 100 g (V246); null kur s'dihet. */
+  fiberG: number | null
   servingG: number | null
   servingLabel: string | null
 }
@@ -51,6 +54,7 @@ function toFood(row: LocalRow): Food {
     proteinG: Number(row.protein_g),
     carbsG: Number(row.carbs_g),
     fatG: Number(row.fat_g),
+    fiberG: fibrePer100(row),
     servingG: plan?.grams ?? numberOrNull(row.serving_g),
     servingLabel: plan?.label ?? (row.serving_label as string | null | undefined) ?? null,
   }
@@ -160,6 +164,8 @@ export interface CustomFoodInput {
   proteinG: number
   carbsG: number
   fatG: number
+  /** Me dëshirë; te ndryshimi `undefined` e lë siç është. */
+  fiberG?: number | null
   servingG?: number | null
   servingLabel?: string | null
 }
@@ -174,6 +180,7 @@ export async function createCustomFood(store: LocalStore, input: CustomFoodInput
     protein_g: input.proteinG,
     carbs_g: input.carbsG,
     fat_g: input.fatG,
+    fiber_g: input.fiberG ?? null,
     serving_g: input.servingG ?? null,
     serving_label: input.servingLabel ?? null,
   })
@@ -192,6 +199,7 @@ export async function updateCustomFood(store: LocalStore, id: string, input: Cus
     protein_g: input.proteinG,
     carbs_g: input.carbsG,
     fat_g: input.fatG,
+    ...(input.fiberG === undefined ? {} : { fiber_g: input.fiberG }),
     serving_g: servingG,
     // Etiketa ("1 gotë") vlen vetëm për gramët e saj.
     serving_label: servingG !== null && servingG === numberOrNull(row.serving_g) ? ((row.serving_label as string | null | undefined) ?? null) : null,

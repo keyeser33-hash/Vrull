@@ -1,5 +1,6 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
 import { localDate, shiftDate } from '@/lib/calendar'
+import { type DayFibre, dayFibre, fibrePer100 } from '@/nutrition/fibre'
 import type { MealKey } from '@/nutrition/meals'
 import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
@@ -447,6 +448,25 @@ export async function logServing(store: LocalStore, input: { date: string; meal:
     fat_g: round1(input.macros.fatG * input.servings),
     logged_at: store.now().toISOString(),
   })
+}
+
+/** Fibra e shënimeve të një dite (V246): vlera merret nga ushqimi siç është tani. */
+export async function fibreOfDay(store: LocalStore, date: string): Promise<DayFibre> {
+  const [entries, foods] = await Promise.all([store.where('diary_entries', 'date', date), store.all('foods')])
+  const byId = new Map(foods.map((food) => [food.id, food]))
+  return dayFibre(
+    [...entries]
+      .sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
+      .map((entry) => {
+        const food = byId.get(String(entry.food_id))
+        return {
+          name: food ? String(food.name) : null,
+          sourceId: (food?.source_id as string | null | undefined) ?? null,
+          grams: entry.grams === null || entry.grams === undefined ? null : Number(entry.grams),
+          per100: fibrePer100(food),
+        }
+      }),
+  )
 }
 
 export async function removeDiaryEntry(store: LocalStore, id: string) {
