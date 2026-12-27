@@ -16,6 +16,7 @@ import { repRangeText } from '@/program/rep-range'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { summaryText } from './history-format'
 import { dayShort, dotted, periodText, weekShort } from './programme-format'
+import { atNoon } from './week-format'
 
 // Harta e programit (V183, SPEC §0.3aa): i gjithë programi në një faqe, faza pas faze. Çdo javë ka datat, përsëritjet dhe
 // një pikë për çdo stërvitje; hapet te ditët e saj. Java e treguesit është e hapur. Modeli: Garmin Connect "Plan Overview".
@@ -60,7 +61,7 @@ export function ProgrammeMapPage() {
       </div>
       {map.completed ? <ResultLink /> : null}
       {map.phases.map((phase) => (
-        <Phase key={phase.blockId} template={map.template} phase={phase} now={now} open={open} onToggle={toggle} />
+        <Phase key={phase.blockId} template={map.template} phase={phase} pause={map.pause} now={now} open={open} onToggle={toggle} />
       ))}
       {map.pastRuns.length ? (
         <Group title={t('stage.map.runs')}>
@@ -81,14 +82,32 @@ export function ProgrammeMapPage() {
           ))}
         </Group>
       ) : null}
-      {map.completed ? null : <p className="type-caption text-muted-foreground">{t(map.endsOn ? 'stage.map.note' : 'stage.map.noDays')}</p>}
+      {map.completed ? null : <p className="type-caption text-muted-foreground">{t(map.endsOn ? 'stage.map.note' : map.pause && map.pause.returnsOn === null ? 'stage.map.pausedOpen' : 'stage.map.noDays')}</p>}
     </div>
+  )
+}
+
+/** "Në pauzë deri më 5 janar" ose "Në pauzë". */
+function usePauseText(pause: ProgrammeMap['pause']): string | null {
+  const { t, fmt } = useI18n()
+  if (!pause) return null
+  return pause.returnsOn === null ? t('pause.open') : t('pause.until', { date: fmt.date(atNoon(pause.returnsOn), { weekday: false }).replaceAll(' ', NBSP) })
+}
+
+/** Një shenjë me formë dhe fjalë (V258b): gjysmë rreth për javën e lehtë, dy vija për pauzën. */
+function Mark({ shape, children }: { shape: 'light' | 'pause'; children: string }) {
+  return (
+    <span className="flex items-center gap-1.5 type-caption font-semibold text-foreground tabular-nums">
+      {shape === 'pause' ? <Icon name="pauze" size={14} className="shrink-0" /> : <span aria-hidden data-shape="light" className="size-3 shrink-0 rounded-pill border-2 border-foreground bg-linear-to-t from-foreground from-50% to-transparent to-50%" />}
+      {children}
+    </span>
   )
 }
 
 /** "Java 7 nga 12" dhe kur mbaron, sipas ditëve të stërvitjes. */
 function Status({ map, now }: { map: ProgrammeMap; now: Date }) {
   const { t, fmt } = useI18n()
+  const paused = usePauseText(map.pause)
   const date = map.endsOn ? new Date(`${map.endsOn}T12:00:00`) : null
   const ends = date ? t(map.completed ? 'stage.map.ended' : 'stage.map.ends', { date: fmt.date(date, { weekday: false, year: date.getFullYear() !== now.getFullYear() }).replaceAll(' ', NBSP) }) : null
   return (
@@ -96,6 +115,7 @@ function Status({ map, now }: { map: ProgrammeMap; now: Date }) {
       <p className="type-title font-extrabold tabular-nums">
         {map.completed ? t('programme.completed') : map.weekNumber === 0 ? t('stage.map.technique', { total: map.totalWeeks }) : t('stage.map.week', { current: map.weekNumber, total: map.totalWeeks })}
       </p>
+      {paused ? <Mark shape="pause">{paused}</Mark> : null}
       {ends ? <p className="type-body text-muted-foreground tabular-nums">{ends}</p> : null}
     </div>
   )
@@ -110,7 +130,7 @@ function ResultLink() {
   )
 }
 
-function Phase({ phase, template, now, open, onToggle }: { template: string | null; phase: MapPhase; now: Date; open: string[]; onToggle: (key: string) => void }) {
+function Phase({ phase, template, pause, now, open, onToggle }: { template: string | null; phase: MapPhase; pause: ProgrammeMap['pause']; now: Date; open: string[]; onToggle: (key: string) => void }) {
   const { t, fmt } = useI18n()
   const id = `phase-${phase.blockId}`
   const period = periodText(fmt, phase.from, phase.to, now)
@@ -124,7 +144,8 @@ function Phase({ phase, template, now, open, onToggle }: { template: string | nu
       </div>
       <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
         {phase.weeks.map((week) => (
-          <Week key={week.week} template={template} phase={phase} week={week} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
+          // Programi pret te java e tij e tanishme.
+          <Week key={week.week} template={template} phase={phase} week={week} pause={week.current ? pause : null} open={open.includes(weekKey(phase, week))} onToggle={() => onToggle(weekKey(phase, week))} />
         ))}
         {phase.hasReview ? <LinkRow to={`/programi/faza/${phase.blockId}`} label={t(phase.state === 'done' ? 'stage.review' : 'stage.reviewSoFar')} detail={t('stage.reviewText')} /> : null}
       </div>
@@ -132,15 +153,17 @@ function Phase({ phase, template, now, open, onToggle }: { template: string | nu
   )
 }
 
-function Week({ phase, template, week, open, onToggle }: { template: string | null; phase: MapPhase; week: MapWeek; open: boolean; onToggle: () => void }) {
+function Week({ phase, template, week, pause, open, onToggle }: { template: string | null; phase: MapPhase; week: MapWeek; pause: ProgrammeMap['pause']; open: boolean; onToggle: () => void }) {
   const { t, fmt, lang } = useI18n()
+  const paused = usePauseText(pause)
+  const light = week.light ? t('lightweek.title') : null
   const name = isTechniqueBlock(phase.name) ? t('stage.map.techniqueWeek') : weekShort(t, { blockName: phase.name, blockWeeks: phase.weeks.length, week: week.week }, template)
   const range = week.target.main
   const reps = range ? t('stage.map.reps', { range: repRangeText(range, fmt.number) }) : null
   // Viti është te titulli i fazës; te çdo javë do të ishte vetëm zhurmë.
   const detail = dotted([reps, periodText(fmt, week.from, week.to, null)])
   const done = week.days.filter((day) => day.status === 'done').length
-  const spoken = [name, detail, t('stage.map.weekSpoken', { done, total: week.days.length })].filter(Boolean).join(', ')
+  const spoken = [name, light, paused, detail, t('stage.map.weekSpoken', { done, total: week.days.length })].filter(Boolean).join(', ')
   const id = `week-${phase.blockId}-${week.week}`
   // Pulpat dhe teknika e setit të fundit thuhen vetëm kur ka çfarë t'i shtohet rreshtit.
   const full = week.target.others.length || week.target.techniques.length ? summaryText(t, fmt, lang, week.target).replaceAll('–', '–\u2060') : null
@@ -150,6 +173,8 @@ function Week({ phase, template, week, open, onToggle }: { template: string | nu
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn('type-body-strong', week.current && 'font-extrabold')}>{name}</span>
           {detail ? <span className="type-caption text-muted-foreground tabular-nums">{detail}</span> : null}
+          {light ? <Mark shape="light">{light}</Mark> : null}
+          {paused ? <Mark shape="pause">{paused}</Mark> : null}
         </span>
         <span aria-hidden className="flex shrink-0 gap-1">
           {week.days.map((day) => (
