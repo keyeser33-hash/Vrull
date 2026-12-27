@@ -1,5 +1,5 @@
 import { mealSchedule } from '@/nutrition/schedule'
-import { canMoveMeal, clockText, MIN_GAP_MINUTES, moveMeals, nearestPoint, nowLabelPlace, type RhythmMeal, rhythmOf, untilParts } from './rhythm'
+import { canMoveMeal, clockText, MIN_GAP_MINUTES, moveMeals, nearestPoint, nowLabelPlace, type RhythmMeal, rhythmOf, spreadWorkouts, untilParts } from './rhythm'
 
 // Ritmi i ditës (V57, SPEC §0.3f): pozicionet e pikave nga zgjimi te gjumi, vakti i radhës, pika më e afërt
 // me gishtin dhe lëvizja e një vakti që vjen (V35). Pa UI, pa bazë, me orë të fiksuar.
@@ -98,6 +98,29 @@ describe('rhythmOf', () => {
     expect(board({ now: '12:00', training: null }).points.some((point) => point.kind === 'workout')).toBe(false)
     const done = rhythmOf({ wakeTime: '07:00', sleepTime: '23:30', meals: [], workout: { time: '17:15', done: true }, nowMinutes: time('19:00') })
     expect(done.points).toEqual([expect.objectContaining({ id: 'workout', done: true, past: true })])
+  })
+})
+
+describe('stërvitjet e lira mbi vijë (V260g)', () => {
+  const day = (free: { sessionId: string; time: string; minutes: number }[], workout: { time: string; done: boolean } | null = null) =>
+    rhythmOf({ wakeTime: '07:00', sleepTime: '23:00', meals: [], workout, free, nowMinutes: 1200 })
+
+  it('një vrapim para zgjimit rri në fillim të ditës, jo pas gjumit', () => {
+    const [point] = day([{ sessionId: 'a', time: '05:30', minutes: 330 }]).points
+    expect(point).toMatchObject({ minutes: 330, fraction: 0, past: true })
+  })
+
+  it('dy ikona më afër se gjerësia e ikonës largohen, pa dalë nga vija dhe pa ndërruar orën', () => {
+    const gap = 23 / 304
+    const near = day([{ sessionId: 'a', time: '09:00', minutes: 540 }, { sessionId: 'b', time: '09:30', minutes: 570 }], { time: '08:40', done: true }).points
+    const spread = spreadWorkouts(near, gap)
+    expect(spread.map((point) => point.time)).toEqual(['08:40', '09:00', '09:30'])
+    for (let i = 1; i < spread.length; i++) expect(spread[i].fraction - spread[i - 1].fraction).toBeCloseTo(gap)
+    expect(spread[1].fraction).toBeCloseTo((near[0].fraction + near[1].fraction + near[2].fraction) / 3)
+    const early = spreadWorkouts(day([{ sessionId: 'a', time: '05:00', minutes: 300 }, { sessionId: 'b', time: '05:40', minutes: 340 }]).points, gap)
+    expect(early.map((point) => point.fraction)).toEqual([0, gap])
+    const apart = day([{ sessionId: 'a', time: '09:00', minutes: 540 }, { sessionId: 'b', time: '18:00', minutes: 1080 }]).points
+    expect(spreadWorkouts(apart, gap)).toEqual(apart)
   })
 })
 
@@ -263,5 +286,12 @@ describe('vendi i orës së tanishme (V225e)', () => {
     expect(nowLabelPlace({ width: 358, inset: 12, now: 100, workout: 250, nowWidth: NOW, sleepWidth: SLEEP })).toEqual({ center: 100, hideSleep: false })
     const at2020 = 12 + 334 * (800 / 960)
     expect(nowLabelPlace({ width: 358, inset: 12, now: at2020, workout: null, nowWidth: NOW, sleepWidth: SLEEP }).hideSleep).toBe(true)
+  })
+
+  it('me dy ikona ngjitur (V260g) ora nuk bie mbi asnjërën', () => {
+    const base = { width: 328, inset: 12, now: 150, nowWidth: 30, sleepWidth: 60 }
+    const { center } = nowLabelPlace({ ...base, workout: [139, 162] })
+    for (const icon of [139, 162]) expect(Math.abs(center - icon)).toBeGreaterThanOrEqual(15 + 11 + 3)
+    expect(center).toBe(139 - 29)
   })
 })

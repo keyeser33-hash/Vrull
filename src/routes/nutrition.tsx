@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AskDock } from '@/components/food/ask-dock'
 import { CopyDaySheet } from '@/components/food/copy-day-sheet'
+import { copyTargetDate } from '@/data/copy-day'
 import { DayTimeline } from '@/components/food/day-timeline'
 import { NextMealCard } from '@/components/food/next-meal-card'
 import { hoistedNext } from '@/components/food/plan-names'
@@ -54,7 +55,7 @@ export function NutritionPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { toast, show, clear } = useFoodToast()
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
   const location = useLocation()
   // Hyrja e historikut ku fleta e vaktit sapo u mbyll: njoftimi i saj del menjëherë mbi fushën poshtë, jo një çast brenda fletës që ikën.
   const [closedAt, setClosedAt] = useState<string | null>(null)
@@ -130,6 +131,7 @@ export function NutritionPage() {
   const copy = params.get('kopjo')
   const copyFrom = copy && copy < today && /^\d{4}-\d{2}-\d{2}$/.test(copy) ? copy : null
   const past = day.date < today && day.meals.some((meal) => meal.entries.some((entry) => !isSupplementSource(entry.sourceId)))
+  const copyDate = copyTargetDate(store, today)
   // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye nga ora 19:00; të tjerët poshtë ditës.
   // Sot para orës 19:00 "Mbyll ditën" është rresht i ngjeshur pas vakteve (V160).
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
@@ -158,7 +160,7 @@ export function NutritionPage() {
       {past || copyable ? (
         <Button variant="outline" size="lg" className="w-full gap-2" onClick={() => open({ kopjo: past ? day.date : '1' })}>
           <Icon name="rrotullo" size={20} />
-          {t(past ? 'plate.copy.toToday' : 'plate.copy.day')}
+          {!past ? t('plate.copy.day') : copyDate ? t('plate.copy.toDate', { date: fmt.date(new Date(`${copyDate}T12:00:00`), { weekday: false }) }) : t('plate.copy.toToday')}
         </Button>
       ) : null}
       <PlanLinks day={day} />

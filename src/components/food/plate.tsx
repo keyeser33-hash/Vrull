@@ -68,6 +68,14 @@ export function Plate({ macros }: { macros: Macros }) {
             <span className="shrink-0 font-semibold whitespace-nowrap">{t('plate.line', { grams: fmt.number(Math.round(grams[part.key])), percent: shares[part.key] })}</span>
           </li>
         ))}
+        {shares.other > 0 ? (
+          // Alkooli dhe çdo gjë tjetër pa makro (V260c): pjesa bosh e rrethit, pa gramë.
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="size-2.5 shrink-0 rounded-pill border border-subtle" />
+            <span className="min-w-0 flex-1">{t('plate.other')}</span>
+            <span className="shrink-0 font-semibold whitespace-nowrap">{t('plate.percent', { percent: shares.other })}</span>
+          </li>
+        ) : null}
       </ul>
     </section>
   )

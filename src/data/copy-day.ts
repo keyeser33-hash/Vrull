@@ -1,4 +1,4 @@
-import { shiftDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
 import type { MealKey } from '@/nutrition/meals'
 import { sameMealOn } from './meal-move'
 import { dayTypeFor, type NutritionDay, nutritionDay, saveTargets } from './nutrition'
@@ -110,3 +110,9 @@ export async function copyDay(store: LocalStore, from: string, to: string, chose
     undo: () => store.setDeleted(written.map((row) => ({ table: 'diary_entries' as const, id: row.id })), true),
   }
 }
+
+/**
+ * Data që fleta e kopjimit duhet të thotë (V260b): pas mesnate vaktet shkojnë te dita e ushqimit, që s'është "sot" e
+ * kalendarit (V46). Null kur "sot" është e vërtetë.
+ */
+export const copyTargetDate = (store: LocalStore, today: string): string | null => (today === localDate(store.now()) ? null : today)

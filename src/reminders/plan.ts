@@ -88,6 +88,8 @@ export interface ReminderInput {
   supplements: (Omit<SupplementDef, 'key'> & { id: string; enabled: boolean; custom?: boolean })[]
   /** Llojet e ditëve të ndryshuara me dorë, sipas datës. */
   dayTypes: Record<string, DayType>
+  /** Lloji që tregon Ushqimi (V260f), për vaktet: një stërvitje e bërë e bën ditën stërvitjeje. Rikujtuesit e stërvitjes s'e lexojnë. */
+  foodDayTypes?: Readonly<Record<string, DayType>>
   /** Kohëzgjatja e vlerësuar e stërvitjes (V62), për orën e vaktit pas stërvitjes; pa të, 60 min. */
   workoutMinutes?: number | null
   /** Ora e stërvitjes sipas ditës ISO (V35); pa të, `trainingTime` për çdo ditë. */
@@ -240,8 +242,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const date = isoDate(day)
     const weekday = day.getDay() || 7
     const workout = isTrainingDay(missedInput, date)
-    // Vaktet ndjekin Ushqimin: një ditë e zgjedhur me dorë vlen edhe në pauzë (V233).
-    const training = workout || input.dayTypes[date] === 'training'
+    // Vaktet ndjekin Ushqimin (V260f); pa të, ditën e stërvitjes dhe atë të zgjedhur me dorë, edhe në pauzë (V233).
+    const training = input.foodDayTypes?.[date] ? input.foodDayTypes[date] === 'training' : workout || input.dayTypes[date] === 'training'
     // Ora "vetëm sot" (V76) fiton mbi orën e ditës së javës.
     const trainingTime = (input.mealPlan?.training?.date === date ? input.mealPlan.training.time : undefined) ?? input.trainingTimes?.[weekday] ?? input.trainingTime
     const plan = input.mealPlan && input.mealPlan.from !== null && date < input.mealPlan.from ? (input.mealPlan.previous ?? undefined) : input.mealPlan

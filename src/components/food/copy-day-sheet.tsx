@@ -3,7 +3,7 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
-import { copyDay, type CopyMeal, copyMeals, copySources } from '@/data/copy-day'
+import { copyDay, type CopyMeal, copyMeals, copySources, copyTargetDate } from '@/data/copy-day'
 import { foodName, mealName, nameInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -49,6 +49,8 @@ function MealsSheet({ today, from, onClose, onCopied, onToast }: { today: string
   const data = useLocalQuery(() => copyMeals(store, from, today), [from, today])
   const [picked, setPicked] = useState<Partial<Record<MealKey, boolean>>>({})
   const [busy, setBusy] = useState(false)
+  const date = copyTargetDate(store, today)
+  const target = date && fmt.date(atNoon(date), { weekday: false })
   const checked = (meal: CopyMeal) => picked[meal.meal] ?? !meal.loggedToday
   const chosen = data?.meals.filter(checked) ?? []
   async function copy() {
@@ -56,19 +58,20 @@ function MealsSheet({ today, from, onClose, onCopied, onToast }: { today: string
     try {
       const result = await copyDay(store, from, today, chosen.map((meal) => meal.meal))
       onCopied()
-      if (result.meals > 0) onToast(t('plate.copy.done', { count: result.meals, kcal: kcalText(i18n, result.kcal) }), result.undo)
+      const done = { count: result.meals, kcal: kcalText(i18n, result.kcal) }
+      if (result.meals > 0) onToast(target ? t('plate.copy.doneDate', { ...done, date: target }) : t('plate.copy.done', done), result.undo)
     } catch {
       setBusy(false)
     }
   }
   return (
     <Sheet
-      title={t('plate.copy.toToday')}
-      description={t('plate.copy.from', { date: fmt.date(atNoon(from)) })}
+      title={target ? t('plate.copy.toDate', { date: target }) : t('plate.copy.toToday')}
+      description={target ? t('plate.copy.fromDate', { date: fmt.date(atNoon(from)), target }) : t('plate.copy.from', { date: fmt.date(atNoon(from)) })}
       onClose={onClose}
       footer={
         <Button variant="primary" size="xl" className="w-full" disabled={busy || chosen.length === 0} onClick={() => void copy()}>
-          {t('plate.copy.confirm', { count: chosen.length })}
+          {target ? t('plate.copy.confirmDate', { count: chosen.length, date: target }) : t('plate.copy.confirm', { count: chosen.length })}
         </Button>
       }
     >
@@ -83,7 +86,7 @@ function MealsSheet({ today, from, onClose, onCopied, onToast }: { today: string
                 <input type="checkbox" checked={checked(meal)} onChange={() => setPicked({ ...picked, [meal.meal]: !checked(meal) })} className="size-5 shrink-0 accent-current" />
                 <span className={cn('flex min-w-0 flex-1 flex-col gap-0.5', !checked(meal) && 'text-muted-foreground')}>
                   <span className="type-body-strong">{name}</span>
-                  {meal.loggedToday ? <span className="text-[13px] leading-[1.35] text-muted-foreground">{t('plate.copy.logged')}</span> : null}
+                  {meal.loggedToday ? <span className="text-[13px] leading-[1.35] text-muted-foreground">{target ? t('plate.copy.loggedDate', { date: target }) : t('plate.copy.logged')}</span> : null}
                   <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{foods}</span>
                 </span>
                 <span className="shrink-0 text-sm text-muted-foreground">{`${kcalText(i18n, meal.kcal)} kcal`}</span>

@@ -11,6 +11,7 @@ import { foodName, nameInSentence, portionText } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { isProteinFood, macrosOf } from '@/nutrition/my-plan'
+import { proteinChange } from '@/nutrition/swap'
 import { vrullKey } from '@/nutrition/vrull-plan'
 import { kcalText } from '@/routes/nutrition-format'
 
@@ -54,6 +55,7 @@ export function SwapSheet({ item, onPick, onClose }: { item: MyPlanItem | null; 
     const macros = macrosOf(option)
     const delta = base ? Math.round(macros.kcal - base.kcal) : null
     const isSelected = selected?.food === option.food
+    const protein = item && base && isProteinFood(item) ? proteinChange(base.proteinG, macros.proteinG) : 0
     return (
       <li key={option.food}>
         <button
@@ -70,6 +72,9 @@ export function SwapSheet({ item, onPick, onClose }: { item: MyPlanItem | null; 
             <span className="text-[13px] text-muted-foreground tabular-nums">
               {t('food.plan.macros', { kcal: kcalText(i18n, macros.kcal), protein: Math.round(macros.proteinG), fat: Math.round(macros.fatG) })}
             </span>
+            {protein !== 0 ? (
+              <span className="text-[13px] font-semibold tabular-nums">{t(protein < 0 ? 'food.plan.proteinLess' : 'food.plan.proteinMore', { grams: fmt.unit(Math.abs(protein), 'g') })}</span>
+            ) : null}
           </span>
           {delta !== null ? (
             <span className="shrink-0 font-display text-lg font-bold tabular-nums">{`${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmt.number(Math.abs(delta))}`}</span>
