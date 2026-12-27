@@ -47,7 +47,8 @@ export interface FirstWeek {
   link: 'today' | 'tomorrow' | 'next' | 'programme' | 'food'
 }
 
-const dayNumber = (date: string) => Math.round(new Date(`${date}T12:00:00`).getTime() / 86_400_000)
+// Pa orë lokale: ndërrimi i orës nuk e shton as e heq një ditë (V249e).
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
 
 function whenOf(date: string, today: string, late: boolean): FirstWeekWhen {
   const gap = dayNumber(date) - dayNumber(today)

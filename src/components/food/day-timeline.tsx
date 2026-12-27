@@ -10,18 +10,20 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { readDailyChoice } from '@/data/daily-state'
 import { readMissedInput } from '@/data/missed-day'
 import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal, sessionsOfDay } from '@/data/nutrition'
-import { readSchedule, setMealSkipped, trainingTimeOn } from '@/data/schedule-settings'
+import { readSchedule, setMealSkipped } from '@/data/schedule-settings'
 import { setSupplementTaken } from '@/data/supplements'
-import { trainingSnapshot } from '@/data/training'
+import { isFree } from '@/data/session-days'
+import type { LocalRow } from '@/data/tables'
+import { freeDayName, trainingSnapshot } from '@/data/training'
+import { workoutTime } from '@/data/workout-time'
 import { foodName, mealName, nameInSentence, portionText, programDayName, programWeekLabel, supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { kcalText, relativeTime } from '@/routes/nutrition-format'
 import { shiftDate } from '@/lib/calendar'
-import { foodDate, minutesInFoodDay } from '@/nutrition/food-day'
+import { minutesInFoodDay } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
-import { isMissed } from '@/program/missed-day'
-import { clockText } from '@/today/rhythm'
+import { isMissed, isTrainingDay } from '@/program/missed-day'
 import { logWithUndo } from './meal-actions'
 import { planNames } from './plan-names'
 import type { ShowToast } from './meal-sheet'
@@ -30,7 +32,8 @@ import { SupplementChip } from './supplement-chip'
 // Vija e kohës "Dita" (SPEC §0.3h, bordet "Ushqimi · Dita", "Mbrëmje", "Regjistruar"): çdo vakt në një rresht me orën dhe
 // shenjën në shinë. Të regjistruarat janë të ngjeshura (emri, një pllakë për çdo regjistrim deri në 5, kcal dhe proteina);
 // "Pa regjistruar" ka artikujt e planit dhe "Si në plan" dytësor; i radhësi është i hapur (karta me prushin e vetëm të
-// ekranit); ato që vijnë janë të zbehta me artikujt në një rresht; në ditë stërvitjeje vjen rreshti i stërvitjes.
+// ekranit); ato që vijnë janë të zbehta me artikujt në një rresht; në ditë stërvitjeje vjen rreshti i stërvitjes, dhe
+// çdo stërvitje e lirë e ditës ka të vetin (V231).
 
 const MAX_TILES = 5
 
@@ -80,29 +83,28 @@ export function DayTimeline({
 }) {
   const i18n = useI18n()
   const { t } = i18n
-  const training = useLocalQuery(() => dayWorkout(day.date, day.dayType === 'training'), [day.date, day.dayType])
-  // Vaktet dhe orët e suplementeve jashtë planit (V198), sipas orës.
-  const entries = [...day.meals.map((meal) => ({ meal, hour: null })), ...day.supplementHours.map((hour) => ({ meal: null, hour }))].sort((a, b) => (a.meal ?? a.hour).minutes - (b.meal ?? b.hour).minutes)
-  // Vendi i stërvitjes në rreshta: para vaktit të parë pas orës së saj (karta "A e dije?" numërohet si rresht).
-  const workoutAt = training ? entries.findIndex((entry) => (entry.meal ?? entry.hour).minutes > training.minutes) : -1
-  const factAt = after ? entries.findIndex((entry) => entry.meal?.meal === after.meal) : -1
-  const shift = (index: number) => index + (factAt !== -1 && factAt < index ? 1 : 0)
-  const workoutIndex = training ? (workoutAt === -1 ? entries.length + (factAt !== -1 ? 1 : 0) : shift(workoutAt)) : -1
-  const rows = entries.flatMap(({ meal, hour }) =>
-    meal
-      ? [
-          <MealRow key={meal.meal} day={day} meal={meal} now={now} onOpen={onOpen} onToast={onToast} />,
-          ...(after && after.meal === meal.meal
-            ? [
-                <li key="fact" className="py-2">
-                  {after.node}
-                </li>,
-              ]
-            : []),
-        ]
-      : [<SupplementRow key={hour.meal} date={day.date} hour={hour} onToast={onToast} />],
-  )
-  if (training) rows.splice(workoutIndex, 0, <WorkoutRow key="workout" day={day} now={now} workout={training} />)
+  const workouts = useLocalQuery(() => dayWorkouts(day), [day.date, day.dayType, day.isToday]) ?? []
+  // Sipas orës: vaktet, orët e suplementeve jashtë planit (V198) dhe stërvitjet. Në të njëjtën orë vakti del i pari; karta
+  // "A e dije?" rri me vaktin e saj.
+  const rows = [
+    ...day.meals.map((meal) => ({
+      minutes: meal.minutes,
+      nodes: [
+        <MealRow key={meal.meal} day={day} meal={meal} now={now} onOpen={onOpen} onToast={onToast} />,
+        ...(after && after.meal === meal.meal
+          ? [
+              <li key="fact" className="py-2">
+                {after.node}
+              </li>,
+            ]
+          : []),
+      ],
+    })),
+    ...day.supplementHours.map((hour) => ({ minutes: hour.minutes, nodes: [<SupplementRow key={hour.meal} date={day.date} hour={hour} onToast={onToast} />] })),
+    ...workouts.map((workout) => ({ minutes: workout.minutes, nodes: [<WorkoutRow key={workout.key} day={day} now={now} workout={workout} />] })),
+  ]
+    .sort((a, b) => a.minutes - b.minutes)
+    .flatMap((entry) => entry.nodes)
   return (
     <section aria-labelledby="day-title" className="flex flex-col">
       <h2 id="day-title" className="type-label text-muted-foreground">
@@ -157,7 +159,7 @@ function MealRow({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal:
         >
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-[15px] leading-5 font-semibold">{name}</span>
-            <span aria-hidden className="flex gap-1">
+            <span aria-hidden className="flex flex-wrap gap-1">
               {meal.entries.slice(0, MAX_TILES).map((entry) => (
                 <FoodTile key={entry.id} size="xs" names={[entry.name]} />
               ))}
@@ -324,6 +326,8 @@ function NextMeal({ day, meal, now, onOpen, onToast }: { day: NutritionDay; meal
 }
 
 interface DayWorkout {
+  /** `programme`, ose id-ja e një stërvitjeje të lirë. */
+  key: string
   time: string
   /** Minutat nga mesnata e ditës së ushqimit. */
   minutes: number
@@ -337,52 +341,56 @@ interface DayWorkout {
   next: (Parameters<typeof programWeekLabel>[1] & { dayNumber: number; template: string | null }) | null
 }
 
-const toMinutes = (time: string) => {
-  const [hours, minutes] = time.split(':').map(Number)
-  return hours * 60 + minutes
+/**
+ * Stërvitjet e një date te "Dita" (V207): ajo e programit, dhe çdo e lirë me rreshtin e vet (V231). E lira nuk e zë vendin e
+ * asaj të programit, që te Sot mbetet për më vonë. Në ditë pushimi një rresht del vetëm për një seancë të bërë.
+ */
+async function dayWorkouts({ date, dayType, isToday }: Pick<NutritionDay, 'date' | 'dayType' | 'isToday'>): Promise<DayWorkout[]> {
+  const [schedule, sessions] = await Promise.all([readSchedule(store), sessionsOfDay(store, date)])
+  const trainingDay = dayType === 'training'
+  const free = sessions.filter((row) => isFree(row) && (row.status === 'completed' || (row.status === 'in_progress' && trainingDay)))
+  const rows = await Promise.all(
+    free.map(async (row): Promise<DayWorkout> => ({
+      key: row.id,
+      ...(await workoutTime(store, schedule, date, row)),
+      missable: false,
+      session: { id: row.id, done: row.status === 'completed', dayNumber: null, dayName: await freeDayName(store, row.id), template: null },
+      skipped: null,
+      next: null,
+    })),
+  )
+  const own = await programmeWorkout(schedule, date, sessions.filter((row) => !isFree(row)), { trainingDay, isToday, freeDay: free.length > 0 })
+  return own ? [...rows, own] : rows
 }
 
-/** Sa larg nisjes mund të shkruhet seti i parë që ora e nisjes të jetë e matur. */
-const SET_NEAR_START_MS = 6 * 3_600_000
-
-/** Stërvitja e një date te "Dita" (V207). Në ditë pushimi vetëm kur u bë një seancë atë ditë. */
-async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkout | null> {
-  const [schedule, sessions] = await Promise.all([readSchedule(store), sessionsOfDay(store, date)])
-  const done = sessions
-    .filter((row) => row.status === 'completed')
-    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
-    .at(-1)
+/** Rreshti i stërvitjes së programit; null kur dita s'e ka. `sessions`: vetëm ato të programit. */
+async function programmeWorkout(
+  schedule: Awaited<ReturnType<typeof readSchedule>>,
+  date: string,
+  sessions: readonly LocalRow[],
+  { trainingDay, isToday, freeDay }: { trainingDay: boolean; isToday: boolean; freeDay: boolean },
+): Promise<DayWorkout | null> {
+  const ended = (status: string) => sessions.filter((row) => row.status === status).sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at))).at(-1)
+  const done = ended('completed')
   const row = done ?? sessions.find((entry) => entry.status === 'in_progress')
-  if (!trainingDay && !done) return null
+  const missed = await readMissedInput(store)
+  // E lira e bën ditën stërvitjeje te ushqimi (V231c), ndaj me të ditën e programit e thotë plani, si te Sot.
+  if (!done && !(freeDay && !row ? isTrainingDay(missed, date) : trainingDay)) return null
   // E kapërcyer atë ditë (V210): Sot s'ofron tjetrën për të njëjtën mbrëmje, ndaj as ky rresht.
-  const skipped = row ? undefined : sessions.filter((entry) => entry.status === 'skipped').sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at))).at(-1)
+  const skipped = row ? undefined : ended('skipped')
   const of = row ?? skipped
+  const snapshot = of ? null : await trainingSnapshot(store)
+  const open = !!snapshot && !snapshot.completed
+  // Pas një të lire mbetet vetëm stërvitja e sotme që pritet ende; ajo që nuk u bë atë ditë s'ka çfarë të shtojë.
+  if (freeDay && !of && !(isToday && open)) return null
   const days = of?.program_id ? [...(await store.where('program_days', 'program_id', String(of.program_id)))].sort((a, b) => Number(a.position) - Number(b.position)) : []
   const index = days.findIndex((entry) => entry.id === of?.day_id)
   const program = of?.program_id ? await store.get('programs', String(of.program_id)) : undefined
-  const at = row?.started_at ? new Date(String(row.started_at)) : null
-  const ended = done?.ended_at ? new Date(String(done.ended_at)) : null
-  // Nisja e barabartë me mbylljen: e shënuar pas palestrës ("E bëra, po e shënoj").
-  const noted = !!at && !!ended && ended.getTime() === at.getTime()
-  // `started_at` është orë e vërtetë vetëm kur setet u shkruan afër saj. Për një datë tjetër ajo sajohet (12:00) dhe
-  // setet shkruhen orë më vonë; kur mbyllet stërvitja nuk ka rëndësi.
-  const written = at && row ? (await store.where('set_logs', 'session_id', row.id)).map((set) => Date.parse(String(set.created_at))).sort((a, b) => a - b) : []
-  const set = noted ? written.at(-1) : written[0]
-  const real = !!at && foodDate(at, schedule.wakeTime) === date && (set === undefined || Math.abs(set - at.getTime()) < SET_NEAR_START_MS) && (!done || (!!ended && ended >= at))
-  const planTime = trainingTimeOn(schedule, date)
-  let planMinutes = toMinutes(planTime)
-  if (planMinutes < toMinutes(schedule.wakeTime) - 60) planMinutes += 1440
-  // Një stërvitje e shënuar sot ndodhi para shënimit: ora e planit, ose ajo e shënimit kur është më herët.
-  const started = real && (!noted || minutesInFoodDay(at, date) < planMinutes) ? at : null
-  const time = started ? clockText(started.getHours() * 60 + started.getMinutes()) : planTime
-  const minutes = started ? minutesInFoodDay(started, date) : planMinutes
-  const snapshot = of ? null : await trainingSnapshot(store)
-  const open = !!snapshot && !snapshot.completed
   return {
-    time,
-    minutes,
+    key: 'programme',
+    ...(await workoutTime(store, schedule, date, row)),
     // `date` e ka mbaruar apo jo e vendos rreshti; këtu pyetet si e shihte dita pas saj.
-    missable: open && isMissed(await readMissedInput(store), date, shiftDate(date, 1)) && (await readDailyChoice(store, date))?.choice !== 'tomorrow',
+    missable: open && isMissed(missed, date, shiftDate(date, 1)) && (await readDailyChoice(store, date))?.choice !== 'tomorrow',
     session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null, template: templateOf(program) } : null,
     skipped: skipped ? index + 1 : null,
     next: open ? { ...snapshot.plan, template: snapshot.template } : null,

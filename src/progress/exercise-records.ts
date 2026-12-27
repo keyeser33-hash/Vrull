@@ -1,4 +1,8 @@
+import { compareText } from '@/lib/compare-text'
+import { NO_BLOCK } from '@/program/free-workout'
+import { dayOfSet, setsOf } from '@/program/history-index'
 import { e1rm, type HistorySet } from '@/program/loads'
+import { mondayOf } from './weekly-goals'
 
 // Faqja e ushtrimit (V2-E1-09, bordi "Ushtrimi"): "Rekordet e tua", grafiku i e1RM-së sipas javës së
 // programit dhe historia e seteve. e1RM sipas §7 (Epley, 1–15 përsëritje, pa ngrohjet).
@@ -11,25 +15,31 @@ export interface WeekE1rm {
   blockWeeks: number
   week: number
   e1rmKg: number
+  /** Dita e setit të parë, vetëm te java jashtë programit (stërvitjet e lira, V231): ajo quhet me datë. */
+  day?: string
   /** Koha e setit të parë të javës, për radhën. */
   at: string
 }
 
-const work = (history: HistorySet[], exerciseId: string) =>
-  history.filter((set) => set.exerciseId === exerciseId && !set.isWarmup).sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))
+/** Dita e një seti jashtë programit; null brenda tij. */
+const freeDay = (set: HistorySet) => (set.blockPosition === NO_BLOCK ? dayOfSet(set) : null)
 
-/** e1RM më e mirë e çdo jave të programit (xhiroja, blloku, java), me radhën kohore. */
+const work = (history: HistorySet[], exerciseId: string) =>
+  setsOf(history, exerciseId).filter((set) => !set.isWarmup).sort((a, b) => compareText(a.loggedAt, b.loggedAt))
+
+/** e1RM më e mirë e çdo jave të programit (xhiroja, blloku, java), me radhën kohore; jashtë tij, e çdo jave kalendarike. */
 export function e1rmByWeek(history: HistorySet[], exerciseId: string): WeekE1rm[] {
   const weeks = new Map<string, WeekE1rm>()
   for (const set of work(history, exerciseId)) {
     const value = e1rm(set.weightKg, set.reps, set.rir)
     if (value === null) continue
-    const key = `${set.run}:${set.blockPosition}:${set.week}`
+    const day = freeDay(set)
+    const key = day ? `free:${mondayOf(day)}` : `${set.run}:${set.blockPosition}:${set.week}`
     const entry = weeks.get(key)
     if (entry) entry.e1rmKg = Math.max(entry.e1rmKg, value)
     else {
       const { run, blockPosition, blockName, blockWeeks, week, loggedAt } = set
-      weeks.set(key, { run, blockPosition, blockName, blockWeeks, week, e1rmKg: value, at: loggedAt, ...(set.template ? { template: set.template } : {}) })
+      weeks.set(key, { run, blockPosition, blockName, blockWeeks, week, e1rmKg: value, at: loggedAt, ...(day ? { day } : {}), ...(set.template ? { template: set.template } : {}) })
     }
   }
   return [...weeks.values()].sort((a, b) => a.at.localeCompare(b.at))
@@ -71,6 +81,8 @@ export interface SessionSets {
   template?: string | null
   blockWeeks: number
   week: number
+  /** Vetëm te një stërvitje e lirë, si te `WeekE1rm`. */
+  day?: string
   /** Setet e punës sipas numrit të setit. */
   sets: { weightKg: number | null; reps: number | null; seconds: number | null; rir: number | null }[]
 }
@@ -82,8 +94,10 @@ export function recentSessions(history: HistorySet[], exerciseId: string, limit:
   return [...sessions.values()]
     .map((sets): SessionSets => {
       const [first] = sets
+      const day = freeDay(first)
       return {
         sessionId: first.sessionId,
+        ...(day ? { day } : {}),
         at: first.loggedAt,
         run: first.run,
         blockName: first.blockName,

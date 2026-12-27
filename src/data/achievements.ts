@@ -12,12 +12,14 @@ import {
   orderAchievements,
   type StreakWeek,
 } from '@/progress/achievements'
-import { recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { recordsBySession } from '@/progress/history'
 import type { IntakeDay } from '@/progress/weekly-goals'
 import { quizHistory } from './learn-history'
 import { readMissedInput } from './missed-day'
 import { naturalId } from './natural-id'
 import { dayTargets } from './nutrition'
+import { programmeSpan } from './programme-start'
+import { isAddedAfter } from './session-days'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { trainingHistory } from './training'
@@ -83,6 +85,7 @@ function toSession(row: LocalRow): AchievementSession {
     blockId: (row.block_id as string | null | undefined) ?? null,
     week: numberOr(row.week, 1),
     dayId: (row.day_id as string | null | undefined) ?? null,
+    ...(isAddedAfter(row) ? { addedAfter: true } : {}),
   }
 }
 
@@ -142,10 +145,10 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
   const sessions = sessionRows.map(toSession)
   const firstDay = await firstFoodDay(store)
   // Rekordet si te Historiku: një për ushtrim në çdo seancë, secili kundrejt seteve para tij.
-  const atTheTime = recordsAtTheTime(history.sets)
+  const bySession = recordsBySession(history.sets)
   const records = sessions
-    .filter((session) => session.status === 'completed')
-    .flatMap((session) => sessionRecords(history.sets, session.id, atTheTime).map(() => ({ sessionId: session.id })))
+    .filter((session) => session.status === 'completed' && !session.addedAfter)
+    .flatMap((session) => (bySession.get(session.id) ?? []).map(() => ({ sessionId: session.id })))
   const programmes: AchievementProgramme[] = programs.map((program) => ({
     id: program.id,
     blocks: blocks
@@ -157,6 +160,7 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
     today,
     days,
     pointer: state?.block_id ? { run: numberOr(state.run, 1), blockId: String(state.block_id) } : null,
+    programme: programmeSpan(settings[0], sessionRows, state ? [state] : []),
     sessions,
     records,
     programmes,

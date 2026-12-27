@@ -3,6 +3,7 @@ import type { I18n } from '@/i18n'
 import { shiftDate } from '@/lib/calendar'
 import { foodDate } from '@/nutrition/food-day'
 import { readProfile } from '@/data/profile'
+import { sessionSnapshot } from '@/data/free-session'
 import type { AppliedLog } from '@/data/reminder-actions'
 import type { LocalStore } from '@/data/store'
 import { todayView } from '@/data/today'
@@ -27,24 +28,30 @@ export interface WidgetTap {
  */
 function readOnlyAt(store: LocalStore, at: Date): LocalStore {
   const refuse = () => Promise.reject(new Error('Pamja e widget-it vetëm lexon'))
-  return { ...store, now: () => at, put: refuse, insertMany: refuse, patchKeys: refuse, remove: refuse, writeDevice: refuse, saveWeatherDay: refuse }
+  return { ...store, now: () => at, put: refuse, insertMany: refuse, insertTables: refuse, patchKeys: refuse, remove: refuse, writeDevice: refuse, saveWeatherDay: refuse }
 }
 
 async function frameInput(store: LocalStore, from: number, until: number, wakeTime: string): Promise<FrameInput> {
   const view = await todayView(store)
   const water = await waterDay(store, view.date)
   const range = foodDayRange(view.date, wakeTime)
-  const plan = view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null
+  // Stërvitja e lirë e hapur (V231) është seanca e tanishme, si te rripi: "Vazhdo" hap atë.
+  const open = await sessionSnapshot(store)
+  const free = open?.free ? open : null
+  const plan = free?.plan ?? (view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null)
+  // Pas fundit të programit ose pa program, widget-i thotë atë, jo pauzën.
+  const paused = !free && plan && view.paused && !view.paused.planned ? view.paused : null
   return {
     from,
     until,
-    mode: view.mode,
+    mode: free ? 'session' : paused ? 'paused' : view.mode,
+    returnsOn: paused?.returnsOn ?? null,
     dayName: plan?.dayName ?? null,
-    template: view.snapshot?.template ?? null,
+    template: free ? null : (view.snapshot?.template ?? null),
     dayNumber: plan?.dayNumber ?? null,
     trainingTime: view.trainingTime,
-    loggedSets: view.workout?.loggedSets ?? 0,
-    sets: view.workout?.sets ?? 0,
+    loggedSets: free ? free.session!.sets.length : view.workout ? view.workout.loggedSets - view.workout.extraSets : 0,
+    sets: free ? free.plan.slots.reduce((total, slot) => total + slot.sets, 0) : (view.workout?.sets ?? 0),
     protein: view.protein,
     water: { date: view.date, from: range.start.getTime(), until: range.end.getTime(), totalMl: water.totalMl, targetMl: water.targetMl },
   }

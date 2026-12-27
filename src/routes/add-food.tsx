@@ -26,6 +26,8 @@ import { type Boxed, boxedText, undoBox } from '@/data/ai-box'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BasketItem, basketItemFromFood, basketItemFromPortion, basketTotals, itemMacros, logBasket } from '@/data/basket'
 import { type GroupProduct, saveProductFood, searchProducts } from '@/data/products'
+import { isDishFood } from '@/data/dish-source'
+import { dishSummaries } from '@/data/dishes'
 import { coveredCatalogIds, type Food, foldedName, foodById, foodsById, isEditableFood, removeFood, sameFoodValues, saveCatalogFood, saveExternalFood, searchFoods } from '@/data/foods'
 import { currentFoodDate, nutritionDay, planFoodId, type TemplateLine } from '@/data/nutrition'
 import { type OwnMeal, ownMeals } from '@/data/own-meals'
@@ -101,6 +103,8 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const [pickedMeal, setPickedMeal] = useState<MealKey>(routeMeal)
+  // Porcionet e mbetura të gatimeve (V240), nga ditari.
+  const dishes = useLocalQuery(() => dishSummaries(store), [])
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [busy, setBusy] = useState(false)
   // Vakti i ruajtur që u hap: mbetet te fleta edhe pasi hiqet, që "Zhbëj" ta kthejë.
@@ -234,6 +238,22 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
 
   const rowDetail = (portion: string, kcal: number, proteinG: number) => t('foodsearch.detail', { portion, kcal: kcalText(i18n, kcal), protein: fmt.number(Math.round(proteinG)) })
 
+  const leftNote = (foodId: string) => {
+    const dish = dishes?.get(foodId)
+    return dish ? t('dish.left', { left: fmt.number(dish.left, { maxDigits: 1 }), servings: fmt.number(dish.servings, { maxDigits: 2 }) }) : undefined
+  }
+  // "Gatim i ri" (V240): faqja kthehet këtu me sasinë e gatimit të ruajtur.
+  const newDish = () => navigate('/ushqimi/gatimi/i-ri', { state: { from: `${location.pathname}${location.search}` } })
+  const newDishRow = (
+    <button type="button" onClick={newDish} className="flex min-h-14 items-center gap-3 rounded-md border border-dashed border-subtle px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+      <Icon name="shto" size={20} className="shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="type-body-strong">{t('dish.new')}</span>
+        <span className="text-[13px] text-muted-foreground">{t('dish.newDetail')}</span>
+      </span>
+    </button>
+  )
+
   /** Një rresht nga një porcion i fundit ose i preferuar. */
   const portionRow = (portion: Portion) => {
     const food = view?.foods.get(portion.foodId)
@@ -244,6 +264,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
         name={foodName(t, portion)}
         tag={t(sourceKey({ source: food?.source ?? null, sourceId: portion.sourceId }))}
         detail={rowDetail(text, portion.kcal, portion.proteinG)}
+        note={leftNote(portion.foodId)}
         basket={basket}
         match={sameFood(portion.foodId)}
         unit={portion.grams ?? portion.servings ?? 1}
@@ -284,6 +305,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
         name={foodName(t, food)}
         tag={t(sourceKey(food))}
         detail={rowDetail(portionLabel(i18n, item), macros.kcal, macros.proteinG)}
+        note={leftNote(food.id)}
         size="lg"
         basket={basket}
         match={sameFood(food.id)}
@@ -480,6 +502,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
               <span className="text-[13px] text-muted-foreground">{t('foodsearch.createNamedDetail')}</span>
             </span>
           </button>
+          {newDishRow}
         </div>
       ) : view === undefined ? (
         <div aria-hidden className="h-72 rounded-lg bg-surface" />
@@ -501,6 +524,7 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
           </div>
           {photo.note ? <p className="-mt-1 type-caption text-muted-foreground">{photo.note}</p> : null}
           {photo.input}
+          {newDishRow}
           {view.last ? (
             <PickSection title={lastText.title} onAddAll={() => void addPortions(view.last!.items)} addAllLabel={t('foodsearch.addAllLabel', { section: lastText.title })}>
               <PickRow
@@ -549,6 +573,8 @@ function AddFood({ routeMeal }: { routeMeal: MealKey }) {
           edit={params.get('redakto') === '1'}
           basket={basket}
           left={left}
+          leftNote={leftNote(foodId)}
+          onOpenDish={() => navigate(`/ushqimi/gatimi/${foodId}`)}
           onClose={close}
           onChangeFood={() => swap('ndrysho-ushqimin', { ushqimi: foodId })}
           onRemoveFood={async (name) => {
@@ -653,11 +679,13 @@ function PackagedRow({ query, state, onSearch }: { query: string; state: Remote[
 }
 
 /** Fleta e sasisë: ushqimi nga baza (shtim) ose artikulli i shportës (ndryshim nga rishikimi). */
-function AmountEntry({ foodId, edit, basket, left, onClose, onChangeFood, onRemoveFood }: { foodId: string; edit: boolean; basket: BasketApi; left: LeftToday | null; onClose: () => void; onChangeFood: () => void; onRemoveFood: (name: string) => void }) {
+function AmountEntry({ foodId, edit, basket, left, leftNote, onOpenDish, onClose, onChangeFood, onRemoveFood }: { foodId: string; edit: boolean; basket: BasketApi; left: LeftToday | null; leftNote?: string; onOpenDish: () => void; onClose: () => void; onChangeFood: () => void; onRemoveFood: (name: string) => void }) {
   const { t } = useI18n()
   const food = useLocalQuery(() => foodById(store, foodId), [foodId])
   const existing = basket.items.find((item) => item.foodId === foodId)
   const item = useMemo(() => (edit ? existing : food ? basketItemFromFood(food) : null), [edit, existing, food])
+  // Sa mbetet te "Sasia" e zbret shportën, si rreshti i faqes (V252); artikulli që ndryshohet nuk numërohet dy herë.
+  const inBasket = basketTotals(edit ? basket.items.filter((entry) => entry.foodId !== foodId) : basket.items)
   // Pjata shqiptare (V65): receta del nga Lista në telefon (pjatat janë te të zakonshmet, ndaj gjenden sa hapet kërkimi).
   const catalog = useCatalog()
   const catalogId = item?.source === 'catalog' ? (item.sourceId ?? null) : null
@@ -675,11 +703,19 @@ function AmountEntry({ foodId, edit, basket, left, onClose, onChangeFood, onRemo
     <AmountSheet
       item={item}
       mode={edit ? 'edit' : 'add'}
-      left={left}
+      left={left && { ...left, kcal: left.kcal - inBasket.kcal, proteinG: left.proteinG - inBasket.proteinG }}
       dish={dish}
       photo={listed?.photo ?? null}
       actions={
-        !edit && food && isEditableFood(food) ? (
+        !edit && food && isDishFood(food.sourceId) ? (
+          <div className="flex shrink-0 flex-col gap-2">
+            {leftNote ? <p className="type-body-strong tabular-nums">{leftNote}</p> : null}
+            <Button variant="ghost" className="self-start" onClick={onOpenDish}>
+              <Icon name="laps" size={18} />
+              {t('dish.open')}
+            </Button>
+          </div>
+        ) : !edit && food && isEditableFood(food) ? (
           <div className="flex shrink-0 gap-2">
             {/* Makrot e shpejta janë për porcion, jo për 100 g: vetëm hiqen. */}
             {isQuickFood(food.sourceId) ? null : (

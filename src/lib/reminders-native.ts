@@ -85,6 +85,7 @@ interface NativeReminder {
   data: Reminder['data'] | null
   actions: NonNullable<Reminder['actions']>
   done: NonNullable<Reminder['done']>
+  check: NonNullable<Reminder['check']> | null
   undo: string
 }
 
@@ -113,6 +114,7 @@ export async function scheduleReminders(reminders: Reminder[], cancelKeys: strin
       data: item.data ?? null,
       actions: item.actions ?? [],
       done: item.done ?? {},
+      check: item.check ?? null,
       undo: t('reminders.notify.undo'),
     })),
     channel: { name: t('reminders.notify.channel'), description: t('reminders.notify.channelText') },

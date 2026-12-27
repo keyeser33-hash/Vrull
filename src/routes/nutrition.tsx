@@ -1,21 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AskDock } from '@/components/food/ask-dock'
+import { CopyDaySheet } from '@/components/food/copy-day-sheet'
+import { copyTargetDate } from '@/data/copy-day'
 import { DayTimeline } from '@/components/food/day-timeline'
 import { NextMealCard } from '@/components/food/next-meal-card'
 import { hoistedNext } from '@/components/food/plan-names'
 import { DayHero, FoodHeader } from '@/components/food/day-summary'
 import { useFoodToast } from '@/components/food/use-food-toast'
 import { type Boxed, boxedText, undoBox } from '@/data/ai-box'
+import { copySources } from '@/data/copy-day'
 import { MealSheet } from '@/components/food/meal-sheet'
 import { SupplementsSheet, SupplementStrip } from '@/components/food/supplement-strip'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
+import { Icon } from '@/components/ui/icons'
 import { InsightCard } from '@/components/ui/insight-card'
 import { store, useLocalQuery } from '@/data/app-data'
 import { currentFoodDate, lateNightUntil, type NutritionDay, nutritionDay, removeDiaryEntry } from '@/data/nutrition'
 import { readPlanBase } from '@/data/plan-base'
 import { readSchedule, setMealSkipped } from '@/data/schedule-settings'
+import { isSupplementSource } from '@/data/supplements'
 import { readTargetsProfile } from '@/data/targets-profile'
 import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -50,7 +55,7 @@ export function NutritionPage() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const { toast, show, clear } = useFoodToast()
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
   const location = useLocation()
   // Hyrja e historikut ku fleta e vaktit sapo u mbyll: njoftimi i saj del menjëherë mbi fushën poshtë, jo një çast brenda fletës që ikën.
   const [closedAt, setClosedAt] = useState<string | null>(null)
@@ -66,6 +71,8 @@ export function NutritionPage() {
       logging: (await readSchedule(store)).plan.logging,
       jimChosen: (await readTargetsProfile(store)).choice === 'jim',
       vrullBase: (await readPlanBase(store)) === 'vrull',
+      // "Kopjo një ditë" te sot del vetëm kur ka ditë të shkuara me ushqime (V237b).
+      copyable: date === today && (await copySources(store, today)).length > 0,
     }
   }, [now.getTime(), asked])
   // Pas shtimit nga shporta (Shto ushqim) vjen `location.state.added`: njoftimi "U shtua te <vakti>" me "Zhbëj", që heq regjistrimet.
@@ -119,7 +126,12 @@ export function NutritionPage() {
       </div>
     )
   }
-  const { day, today, lateUntil, logging, jimChosen, vrullBase } = view
+  const { day, today, lateUntil, logging, jimChosen, vrullBase, copyable } = view
+  // Kopjimi (V237b): `?kopjo=1` zgjedh ditën, `?kopjo=<data>` vaktet e saj.
+  const copy = params.get('kopjo')
+  const copyFrom = copy && copy < today && /^\d{4}-\d{2}-\d{2}$/.test(copy) ? copy : null
+  const past = day.date < today && day.meals.some((meal) => meal.entries.some((entry) => !isSupplementSource(entry.sourceId)))
+  const copyDate = copyTargetDate(store, today)
   // Kush shënon në mbrëmje (V69) e ka "Mbyll ditën" në krye nga ora 19:00; të tjerët poshtë ditës.
   // Sot para orës 19:00 "Mbyll ditën" është rresht i ngjeshur pas vakteve (V160).
   // "Mbyll ditën" del sot dhe, kur mbetën vakte pa shënuar, edhe dje (V70).
@@ -145,6 +157,12 @@ export function NutritionPage() {
       <SupplementStrip day={day} onOpenList={() => open({ suplementet: '1' })} onToast={show} />
       <DayTimeline day={day} now={now} onOpen={(next) => open({ vakti: next })} onToast={show} after={fact && factMeal ? { meal: factMeal, node: <FoodFactCard entry={fact} /> } : null} />
       {closeOnTop ? null : closeLink}
+      {past || copyable ? (
+        <Button variant="outline" size="lg" className="w-full gap-2" onClick={() => open({ kopjo: past ? day.date : '1' })}>
+          <Icon name="rrotullo" size={20} />
+          {!past ? t('plate.copy.day') : copyDate ? t('plate.copy.toDate', { date: fmt.date(new Date(`${copyDate}T12:00:00`), { weekday: false }) }) : t('plate.copy.toToday')}
+        </Button>
+      ) : null}
       <PlanLinks day={day} />
       {/* Vendi i fushës "Çfarë hëngre?" mbi tab-bar-in, që pjesa e fundit të mos mbetet poshtë saj. */}
       <div aria-hidden className="h-[76px] shrink-0" />
@@ -163,6 +181,21 @@ export function NutritionPage() {
           onToast={show}
           toast={inSheet ? toast : null}
           onClearToast={clear}
+        />
+      ) : null}
+      {copyFrom || copy === '1' ? (
+        <CopyDaySheet
+          today={today}
+          from={copyFrom}
+          onPick={(date) => setParams({ ...Object.fromEntries(params), kopjo: date }, { replace: true })}
+          onClose={() => void navigate(-1)}
+          onCopied={() => {
+            const next = new URLSearchParams(params)
+            next.delete('kopjo')
+            next.delete('data')
+            setParams(next, { replace: true })
+          }}
+          onToast={show}
         />
       ) : null}
       {(hour && !meal) || params.get('suplementet') === '1' ? <SupplementsSheet day={day} at={hour ?? undefined} onClose={() => navigate(-1)} /> : null}

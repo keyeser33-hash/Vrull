@@ -1,7 +1,10 @@
 import { createDatabase } from './db'
 import { buildExport } from './export'
+import { lighterSessions, workoutKey } from './lighter-day'
 import { naturalId } from './natural-id'
 import { naturalRowId } from './natural-keys'
+import { rememberDays, savedDays } from './program-days'
+import { completeOnboarding } from './profile'
 import { parseExport, restoreExport, restorePreview } from './restore'
 import { createLocalStore } from './store'
 import { PENDING } from './tables'
@@ -16,7 +19,10 @@ const storeFor = (db: ReturnType<typeof fresh>, userId: string, at = NOW) => cre
 async function sample() {
   const db = fresh()
   const store = storeFor(db, OLD, new Date('2026-11-20T08:00:00.000Z'))
-  const session = await store.put('workout_sessions', { date: '2026-11-20', program_id: null })
+  const session = await store.put('workout_sessions', { date: '2026-11-20', program_id: null, status: 'completed' })
+  // Një e kapërcyer dhe një e hapur nuk janë stërvitje të bëra (V250f).
+  await store.put('workout_sessions', { date: '2026-11-21', program_id: null, status: 'skipped' })
+  await store.put('workout_sessions', { date: '2026-11-22', program_id: null, status: 'in_progress' })
   await store.put('set_logs', { session_id: session.id, exercise_id: null, reps: 8, weight_kg: 60 })
   await store.put('set_logs', { session_id: session.id, exercise_id: null, reps: 8, weight_kg: 62.5 })
   await store.put('diary_entries', { date: '2026-11-20', name: 'Rice' })
@@ -52,7 +58,7 @@ describe('restoreExport', () => {
     const { file, session } = await sample()
     const db = fresh()
     const result = await restoreExport(db, file, { userId: OLD, now: () => NOW })
-    expect(result).toEqual({ added: 7, updated: 0, skipped: 0 })
+    expect(result).toEqual({ added: 9, updated: 0, skipped: 0 })
     const restored = await db.workout_sessions.get(session.id)
     expect(restored).toMatchObject({ user_id: OLD, _dirty: PENDING, created_at: '2026-11-20T08:00:00.000Z' })
     expect(await db.set_logs.filter((row) => row.session_id === session.id).count()).toBe(2)
@@ -65,7 +71,7 @@ describe('restoreExport', () => {
     const [measurement] = await db.body_measurements.toArray()
     // Lokali ndryshon më vonë: skedari nuk e mbishkruan.
     await db.body_measurements.put({ ...measurement, weight_kg: 79, updated_at: '2026-12-01T00:00:00.000Z', server_updated_at: '2026-12-01T00:00:01.000Z' })
-    expect(await restoreExport(db, file, { userId: OLD, now: () => NOW })).toEqual({ added: 0, updated: 0, skipped: 7 })
+    expect(await restoreExport(db, file, { userId: OLD, now: () => NOW })).toEqual({ added: 0, updated: 0, skipped: 9 })
     expect((await db.body_measurements.get(measurement.id))?.weight_kg).toBe(79)
     // Skedari më i ri fiton, me kursorin e serverit të lokalit.
     const newer = { ...file, tables: { ...file.tables, body_measurements: [{ ...file.tables.body_measurements[0], weight_kg: 78, updated_at: '2026-12-05T00:00:00.000Z' }] } }
@@ -108,6 +114,19 @@ describe('restoreExport', () => {
     expect(exercise.library_id).toBe('bench-press')
     // Ushtrimi i bibliotekës është tabelë natyrore: merr id-në natyrore të llogarisë së re (si një telefon tjetër i saj).
     expect(exercise.id).toBe(await naturalRowId('exercises', { user_id: NEW, library_id: 'bench-press' }))
+  })
+
+  it('llogari tjetër: id-të brenda një çelësi ose teksti (java e lehtë, ndërrimi i mbajtur, gatimi) rimapohen', async () => {
+    const { file, session } = await sample()
+    const at = '2026-11-25T08:00:00.000Z'
+    const settings = { id: 'settings-old', user_id: OLD, created_at: at, updated_at: at, deleted_at: null, reminders: { [`light_weeks:${session.id}|1|${session.id}|2`]: { on: '2026-11-25' }, swap_keep: { [`${session.id}:${session.id}`]: 'no' } } }
+    const food = { id: 'food-old', user_id: OLD, created_at: at, updated_at: at, deleted_at: null, name: 'Pasul', source: 'custom', source_id: `dish:${session.id}#2` }
+    const db = fresh()
+    await restoreExport(db, { ...file, tables: { ...file.tables, user_settings: [settings], foods: [food] } } as never, { userId: NEW, now: () => NOW })
+    const id = await naturalId(['restore', NEW, session.id])
+    const [row] = await db.user_settings.toArray()
+    expect(row.reminders).toEqual({ [`light_weeks:${id}|1|${id}|2`]: { on: '2026-11-25' }, swap_keep: { [`${id}:${id}`]: 'no' } })
+    expect((await db.foods.toArray()).map((entry) => entry.source_id)).toContain(`dish:${id}#2`)
   })
 
   it('llogari tjetër: rreshti me çelës unik që telefoni e ka bashkohet me të (një rresht cilësimesh), matja merr id-në natyrore', async () => {
@@ -158,6 +177,69 @@ describe('restoreExport', () => {
     const own = fresh()
     await restoreExport(own, extra as never, { userId: OLD, now: () => NOW })
     expect(await own.progress_photos.count()).toBe(1)
+  })
+
+  it('llogari tjetër: seanca më e lehtë dhe ditët e ruajtura të programit mbeten (V249b)', async () => {
+    const db = fresh()
+    const store = storeFor(db, OLD, new Date('2026-11-20T08:00:00.000Z'))
+    const settings = await store.put('user_settings', { wake_time: '07:00', reminders: { meals: true } })
+    const program = await store.put('programs', { name: 'Imi' })
+    await rememberDays(store, program.id, { days: [1, 4], times: { '4': '07:30' } })
+    const block = await store.put('program_blocks', { program_id: program.id, position: 0, name: 'A', weeks: 4 })
+    const day = await store.put('program_days', { program_id: program.id, position: 0, name: 'A' })
+    const session = await store.put('workout_sessions', { date: '2026-11-20', started_at: '2026-11-20T08:00:00.000Z', program_id: program.id, block_id: block.id, week: 2, day_id: day.id })
+    await store.put('daily_choices', { date: '2026-11-20', choice: 'lighter', workout: workoutKey({ blockId: block.id, week: 2, dayId: day.id }) })
+    expect([...(await lighterSessions(store))]).toEqual([session.id])
+    expect(settings.id).toBeTruthy()
+    const file = await buildExport(db, { version: '0.1.0', userId: OLD, now: () => NOW })
+
+    const other = fresh()
+    await restoreExport(other, file, { userId: NEW, now: () => NOW })
+    const restored = storeFor(other, NEW)
+    const [newProgram] = await restored.all('programs')
+    const [newSession] = await restored.all('workout_sessions')
+    expect(newProgram.id).not.toBe(program.id)
+    expect([...(await lighterSessions(restored))]).toEqual([newSession.id])
+    expect(await savedDays(restored, newProgram.id)).toEqual({ days: [1, 4], times: { '4': '07:30' } })
+    const [row] = await restored.all('user_settings')
+    expect(Object.keys(row.reminders as object).sort()).toEqual(['meals', `program_days:${newProgram.id}`])
+  })
+
+  it('llogari tjetër pas hapave të parë: cilësimet e reja mbeten, ditët e ruajtura të programit shtohen (V249b)', async () => {
+    const db = fresh()
+    const store = storeFor(db, OLD, new Date('2026-11-20T08:00:00.000Z'))
+    await store.put('user_settings', { wake_time: '05:00', reminders: { meals: true } })
+    const program = await store.put('programs', { name: 'Imi' })
+    await rememberDays(store, program.id, { days: [1, 4], times: { '4': '07:30' } })
+    const file = await buildExport(db, { version: '0.1.0', userId: OLD, now: () => NOW })
+
+    const other = fresh()
+    const restored = storeFor(other, NEW)
+    await completeOnboarding(restored, { weightKg: 88, trainingDays: [1, 2, 4, 5], trainingTime: '21:00', wakeTime: '08:20', sleepTime: '01:00' }, () => NOW)
+    const [before] = await restored.all('user_settings')
+    await restoreExport(other, file, { userId: NEW, now: () => NOW })
+
+    const newProgram = (await other.programs.toArray()).find((row) => row.name === 'Imi')!
+    const after = (await other.user_settings.toArray())[0]
+    expect(after.wake_time).toBe(before.wake_time)
+    expect(after.reminders).not.toHaveProperty('meals')
+    expect((after.reminders as Record<string, unknown>)[`program_days:${newProgram.id}`]).toEqual({ days: [1, 4], times: { '4': '07:30' } })
+    expect(after._dirty).toBe(PENDING)
+    expect(Date.parse(after.updated_at)).toBeGreaterThan(Date.parse(before.updated_at))
+  })
+
+  it('llogari tjetër: ushqimi i një suplementi tregon ende suplementin e vet', async () => {
+    const db = fresh()
+    const store = storeFor(db, OLD)
+    const supplement = await store.put('supplements', { name: 'Kreatina' })
+    await store.put('diary_entries', { date: '2026-11-20', source_id: `supplement:${supplement.id}` })
+    await store.put('diary_entries', { date: '2026-11-20', source_id: 'jim:chicken' })
+    const file = await buildExport(db, { version: '0.1.0', userId: OLD, now: () => NOW })
+
+    const other = fresh()
+    await restoreExport(other, file, { userId: NEW, now: () => NOW })
+    const [restored] = await other.supplements.toArray()
+    expect((await other.diary_entries.toArray()).map((row) => row.source_id).sort()).toEqual(['jim:chicken', `supplement:${restored.id}`])
   })
 
   it('tabelat e përjashtuara nuk rikthehen', async () => {

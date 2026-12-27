@@ -1,10 +1,15 @@
+import { storedNumber } from '@/data/added-sets'
 import type { LocalStore } from '@/data/store'
+import { slotTracking } from '@/program/engine'
+import { sessionSnapshot, sessionWeights } from '@/data/free-session'
 import { skippedSegments } from '@/data/session-skips'
-import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
-import { workoutWeights } from '@/data/week-weights'
+import { saveSet, trainingHistory, type TrainingHistory, type TrainingSnapshot } from '@/data/training'
+import { trainingSaved } from '@/data/training-saved'
 import { adjustedWeight, firstTime } from '@/program/start-weight'
 import type { I18n } from '@/i18n'
 import { language, type Language } from '@/i18n/language'
+import { placeOf, setSlotId, techniqueSet } from '@/program/extra-work'
+import { freeSlotId, storedSlotId } from '@/program/free-workout'
 import { dropWeight, weightStep } from '@/program/loads'
 import { formatWeightNumber, type WeightUnit, weightUnit } from '@/lib/weight-unit'
 import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults, soleSet } from '@/program/next-set'
@@ -141,6 +146,8 @@ export type NotificationAction =
       /** Fundi i pushimit që nisi njoftimi pas setit (ms) dhe gjatësia e tij, kur nisi një. */
       restEndsAt: number | null
       restSeconds: number | null
+      /** Seti i orës që mbërriti pasi telefoni e kishte mbyllur seancën: s'u pa kurrë te radha (V247). */
+      delayed?: boolean
     }
   | { id: string; type: 'skip_rest'; at: number; sessionId: string }
 
@@ -205,6 +212,11 @@ export function openedSet(state: unknown): OpenedSet | null {
   return { id: value.id ?? '', slotId: value.slotId, setNumber: value.setNumber, values: value.values ?? {} }
 }
 
+/** Seti i hapur me vendin e tij te plani i sotëm: një set shtesë (V241) vjen me vendin e lirë. */
+export function openedAt(slots: readonly PlannedSlot[], opened: OpenedSet | null): OpenedSet | null {
+  return opened && { ...opened, slotId: placeOf(slots, opened)?.slotId ?? opened.slotId }
+}
+
 // Çfarë tregon ekrani i seancës (ushtrimi i zgjedhur, segmenti i kapërcyer), për njoftimin. Ekrani e
 // shkruan, njoftimi e lexon; pa ekran të hapur njoftimi ndjek radhën e programit.
 let currentView: SessionView | null = null
@@ -223,7 +235,7 @@ export const sessionView = {
   },
 }
 
-type SessionSnapshot = Pick<TrainingSnapshot, 'plan' | 'exercises'> & { session: NonNullable<TrainingSnapshot['session']> }
+type SessionSnapshot = Pick<TrainingSnapshot, 'plan' | 'exercises' | 'free'> & { session: NonNullable<TrainingSnapshot['session']> }
 
 const MAX_STEPS = 40
 
@@ -235,8 +247,8 @@ const MAX_STEPS = 40
  */
 export function notificationSteps(input: {
   snapshot: SessionSnapshot
-  history: Pick<TrainingHistory, 'sets' | 'weightSteps'>
-  weights: ReadonlyMap<string, { weightKg: number | null; start?: { weightKg: number } | null }>
+  history: Pick<TrainingHistory, 'sets' | 'weightSteps' | 'maxDumbbellKg'>
+  weights: ReadonlyMap<string, { weightKg: number | null; weekKg?: number | null; start?: { weightKg: number } | null }>
   view?: SessionView | null
   /** Setet me segment të kapërcyer (V217, `data/session-skips.ts`), edhe pa ekran të hapur. */
   skipped?: readonly string[]
@@ -268,6 +280,7 @@ export function notificationSteps(input: {
               set.weightKg ?? 0,
               slot.technique.type === 'drop_set' ? slot.technique : {},
               weightStep(exercise.equipment, history.weightSteps),
+              weights.get(slot.slotId)?.weekKg != null,
             )
           : null
       const values = segmentDefaults(set, dropTo)
@@ -301,7 +314,7 @@ export function notificationSteps(input: {
     }
     const { slot, done } = progress.slots[progress.current]
     const setNumber = done + 1
-    const tracking = exercises[slot.exerciseId]?.tracking ?? 'weight_reps'
+    const tracking = slotTracking(exercises[slot.exerciseId]?.tracking ?? 'weight_reps', slot.target)
     const row = weights.get(slot.slotId)
     const last = lastInSlot(sets, slot)
     const info = exercises[slot.exerciseId]
@@ -313,15 +326,17 @@ export function notificationSteps(input: {
           exercise: info,
           stepKg: weightStep(info.equipment, history.weightSteps),
           fresh: firstTime(history.sets, slot.exerciseId, session.id),
+          maxDumbbellKg: history.maxDumbbellKg,
         })
       : null
     const values = setDefaults(slot, last, row?.weightKg ?? row?.start?.weightKg ?? null, adjusted)
-    const technique: Technique = setNumber === slot.sets ? slot.technique : { type: 'none' }
+    const technique: Technique = setNumber === techniqueSet(slot) ? slot.technique : { type: 'none' }
     const timed = tracking === 'timed'
     const key = keyOf(slot.slotId, setNumber)
     const step: NotificationStep = {
       key,
-      slotId: slot.slotId,
+      // Një set shtesë (V241) ruhet pa slot: vendi i lirë e thotë këtë edhe kur e ruan njoftimi ose ora.
+      slotId: setSlotId(slot, setNumber) ?? freeSlotId(slot.exerciseId),
       exerciseId: slot.exerciseId,
       position: slot.position,
       setNumber,
@@ -359,7 +374,7 @@ function targetLine(step: NotificationStep, slot: PlannedSlot | undefined, { t, 
   if (step.segment) return t('notify.toFailure')
   if (!slot) return null
   const { target } = slot
-  const range = rangeText(target, fmt)
+  const range = rangeText(target, fmt, step.setNumber === step.sets)
   if (step.needsWeight) return range ? t('session.choose', { range }) : null
   if (target.kind === 'timed') return t('notify.target', { range: fmt.unit(target.seconds, 's') })
   if (target.kind === 'reps' && target.min === 0 && target.max === null) return null
@@ -418,11 +433,12 @@ export function notificationState(
     sessionId: snapshot.session.id,
     startedAt: Date.parse(snapshot.session.startedAt),
     complete,
-    texts: notificationTexts(texts),
+    // Stërvitja e lirë (V231) nuk mbaron vetë: pa set të radhës, njoftimi thotë që ushtrimet shtohen te app-i.
+    texts: { ...notificationTexts(texts), ...(snapshot.free ? { allDone: t('free.title'), allDoneText: t('free.notify.text') } : {}) },
     steps: steps.map(({ needsWeight, ...step }) => {
       const { sets } = step
       const exercise = snapshot.exercises[step.exerciseId]?.name ?? ''
-      const slot = snapshot.plan.slots.find((candidate) => candidate.slotId === step.slotId)
+      const slot = placeOf(snapshot.plan.slots, step)
       const title = step.segment
         ? t(step.segment === 'drop_set' ? 'notify.segment.dropSet' : 'notify.segment.restPause', { exercise, set: step.setNumber })
         : t('notify.title', { exercise, set: step.setNumber, sets })
@@ -438,19 +454,50 @@ export function notificationState(
   }
 }
 
-export type ApplyResult = 'applied' | 'duplicate' | 'closed' | 'stale'
-
+/** 'late': seti i ruajtur te një seancë tashmë e mbyllur. */
+export type ApplyResult = 'applied' | 'late' | 'duplicate' | 'closed' | 'stale'
 
 /**
  * Zbaton një prekje të njoftimit te baza lokale, një herë: një set që ekziston (nga një prekje e
- * dytë, ose i ruajtur te app-i ndërkohë) nuk ndryshohet; një seancë e mbyllur nuk merr sete.
+ * dytë, ose i ruajtur te app-i ndërkohë) nuk ndryshohet. Një seancë e mbyllur merr vetëm setet e
+ * prekura pas mbarimit të saj (V247, p.sh. e mbyllur vetë si e harruar) dhe ato që ora i solli me
+ * vonesë (`delayed`): seti ruhet, dhe mbarimi lëviz vetëm kur prekja është pas tij; çdo veprim tjetër
+ * mbi të hidhet ('closed').
  */
 export async function applyNotificationAction(store: LocalStore, action: NotificationAction): Promise<ApplyResult> {
   const session = await store.get('workout_sessions', action.sessionId)
-  if (!session || session.status !== 'in_progress') return 'closed'
-  if (action.type === 'skip_rest') return 'applied'
-  const existing = (await store.where('set_logs', 'session_id', action.sessionId)).find(
-    (row) => row.slot_id === action.slotId && Number(row.set_number) === action.setNumber,
+  if (!session) return 'closed'
+  // "E kapërcyera" e merr setin si e hapur (V264c): kapërcimi vjen nga telefoni tjetër, ndërsa këtu stërvitet.
+  if (session.status !== 'completed') return action.type === 'skip_rest' ? 'applied' : applySave(store, action)
+  const endedAt = session.ended_at ? Date.parse(String(session.ended_at)) : NaN
+  if (action.type !== 'save') return 'closed'
+  const after = action.at > endedAt
+  if (!after && !action.delayed) return 'closed'
+  const result = await applySave(store, action)
+  if (result === 'stale' || (result === 'duplicate' && !after)) return result
+  // Pas setit, jo para: kur seti nuk shkruhet, prekja mbetet "pas mbylljes" për herën tjetër.
+  const moved = after ? new Date(action.at).toISOString() : String(session.ended_at)
+  if (after) await store.put('workout_sessions', { id: session.id, ended_at: moved })
+  trainingSaved({
+    kind: 'session',
+    sessionId: session.id,
+    dayId: session.day_id ? String(session.day_id) : null,
+    startedAt: session.started_at ? String(session.started_at) : null,
+    endedAt: moved,
+  })
+  return 'late'
+}
+
+async function applySave(store: LocalStore, action: Extract<NotificationAction, { type: 'save' }>): Promise<ApplyResult> {
+  // Te stërvitja e lirë (V231) `slot_id` është null dhe seti njihet nga ushtrimi, si te `saveSet`.
+  const slotId = storedSlotId(action.slotId)
+  const logged = await store.where('set_logs', 'session_id', action.sessionId)
+  const number = storedNumber(logged, action, action.setNumber)
+  const existing = logged.find(
+    (row) =>
+      (row.slot_id ?? null) === slotId &&
+      (slotId !== null || (row.exercise_id === action.exerciseId && Number(row.position) === action.position)) &&
+      Number(row.set_number) === number,
   )
   if (action.segment) {
     // Segmenti i shtohet setit të vet; pa të (p.sh. seti u fshi) nuk ka ku të shkojë.
@@ -487,6 +534,56 @@ export async function applyNotificationAction(store: LocalStore, action: Notific
   return 'applied'
 }
 
+/** Zbrazjet e radhës që po vazhdojnë, sipas bazës: njoftimi dhe mbyllja e seancës së harruar nuk e zbatojnë njëkohësisht. */
+const draining = new WeakMap<LocalStore, Promise<unknown>>()
+
+/**
+ * Zbaton veprimet e radhës native me radhë dhe i heq ato të zbatuara ose të hedhura. `beforeAck` rifreskon
+ * njoftimin para heqjes nga radha.
+ */
+export function drainSessionActions(
+  store: LocalStore,
+  port: SessionNotificationPort,
+  { rest, now = () => Date.now(), beforeAck }: { rest: (sessionId: string) => RestControl; now?: () => number; beforeAck?: () => Promise<void> },
+): Promise<void> {
+  const run = async () => {
+    const actions = await port.pending()
+    if (actions.length === 0) return
+    const handled: string[] = []
+    const seen = new Set<string>()
+    for (const action of actions) {
+      if (!seen.has(action.id)) {
+        let result: ApplyResult
+        try {
+          result = await applyNotificationAction(store, action)
+        } catch {
+          // Baza nuk u shkrua: veprimi dhe ata pas tij mbeten në radhë, me radhë, për herën tjetër.
+          break
+        }
+        seen.add(action.id)
+        if (result === 'applied') {
+          if (action.type === 'skip_rest') rest(action.sessionId).skip()
+          else if (action.restEndsAt && action.restEndsAt > now()) {
+            rest(action.sessionId).adopt(action.restEndsAt, action.restSeconds ?? Math.ceil((action.restEndsAt - action.at) / 1000))
+          } else {
+            // Seti i ri e mbyll pushimin, si te ekrani: brenda raundit të superset-it (V110) ose pas pushimit që mbaroi
+            // nuk nis tjetër, ndaj pushimi i vjetër nuk mbetet në app.
+            rest(action.sessionId).skip()
+          }
+        }
+      }
+      handled.push(action.id)
+    }
+    // Njoftimi i ri para heqjes nga radha: native-i kapërcen setet që janë ende në radhë, ndaj
+    // seti i sapo ruajtur nuk rishfaqet për një çast.
+    await beforeAck?.()
+    if (handled.length) await port.ack(handled)
+  }
+  const next = (draining.get(store) ?? Promise.resolve()).catch(() => undefined).then(run)
+  draining.set(store, next)
+  return next
+}
+
 export interface SessionNotifier {
   /** Njoftimi sipas bazës: i treguar gjatë një seance të hapur, i hequr pa të. */
   sync(): Promise<void>
@@ -519,9 +616,9 @@ export function createSessionNotifier(deps: {
   }
 
   async function compute(): Promise<NotificationState | null> {
-    const snapshot = await trainingSnapshot(store)
+    const snapshot = await sessionSnapshot(store)
     if (!snapshot?.session) return null
-    const [history, weights] = await Promise.all([trainingHistory(store), workoutWeights(store, snapshot.plan)])
+    const [history, weights] = await Promise.all([trainingHistory(store), sessionWeights(store, snapshot)])
     const session = { ...snapshot, session: snapshot.session }
     const skipped = await skippedSegments(store, session.session.id)
     return notificationState(session, notificationSteps({ snapshot: session, history, weights, view, skipped }), deps.i18n())
@@ -536,39 +633,7 @@ export function createSessionNotifier(deps: {
     shown = json
   }
 
-  async function drainNow() {
-    const actions = await port.pending()
-    if (actions.length === 0) return
-    const handled: string[] = []
-    const seen = new Set<string>()
-    for (const action of actions) {
-      if (!seen.has(action.id)) {
-        let result: ApplyResult
-        try {
-          result = await applyNotificationAction(store, action)
-        } catch {
-          // Baza nuk u shkrua: veprimi dhe ata pas tij mbeten në radhë, me radhë, për herën tjetër.
-          break
-        }
-        seen.add(action.id)
-        if (result === 'applied') {
-          if (action.type === 'skip_rest') deps.rest(action.sessionId).skip()
-          else if (action.restEndsAt && action.restEndsAt > now()) {
-            deps.rest(action.sessionId).adopt(action.restEndsAt, action.restSeconds ?? Math.ceil((action.restEndsAt - action.at) / 1000))
-          } else {
-            // Seti i ri e mbyll pushimin, si te ekrani: brenda raundit të superset-it (V110) ose pas pushimit që mbaroi
-            // nuk nis tjetër, ndaj pushimi i vjetër nuk mbetet në app.
-            deps.rest(action.sessionId).skip()
-          }
-        }
-      }
-      handled.push(action.id)
-    }
-    // Njoftimi i ri para heqjes nga radha: native-i kapërcen setet që janë ende në radhë, ndaj
-    // seti i sapo ruajtur nuk rishfaqet për një çast.
-    await syncNow()
-    if (handled.length) await port.ack(handled)
-  }
+  const drainNow = () => drainSessionActions(store, port, { rest: deps.rest, now, beforeAck: syncNow })
 
   return {
     sync: () => serial(syncNow),

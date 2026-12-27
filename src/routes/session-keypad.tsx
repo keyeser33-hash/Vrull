@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn'
 import { shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
 import { exerciseBar, saveExerciseBar } from '@/data/exercise-bar'
 import { store, useLocalQuery } from '@/data/app-data'
+import { readGym } from '@/data/gym'
 import { BAR_KG, BAR_OPTIONS, platesPerSide } from '@/program/plates'
 
 // Tastiera numerike e seancës (bordi "Seanca · tastiera", V58): prekja e numrit të madh hap fletën me
@@ -70,6 +71,7 @@ export function KeypadSheet({
   const [error, setError] = useState(false)
   // Shufra e ushtrimit (bordi "Seanca · tastiera"): e ruajtur për ushtrimin; zgjedhja ndryshon disqet menjëherë.
   const savedBar = useLocalQuery(() => (exerciseId ? exerciseBar(store, exerciseId) : Promise.resolve(BAR_KG)), [exerciseId])
+  const gym = useLocalQuery(() => readGym(store), [])
   const [chosenBar, setChosenBar] = useState<number | null>(null)
   const [choosingBar, setChoosingBar] = useState(false)
   const barKg = chosenBar ?? savedBar ?? BAR_KG
@@ -127,7 +129,7 @@ export function KeypadSheet({
   const title = t(kind === 'weight' ? 'session.keypad.weight' : kind === 'seconds' ? 'session.keypad.seconds' : 'session.keypad.reps')
   // Disqet janë në kg: me lb ndarja nuk tregohet.
   const showPlates = plates && kind === 'weight' && weightUnit === 'kg'
-  const split = showPlates && Number.isFinite(parsed) ? platesPerSide(parsed, barKg) : null
+  const split = showPlates && Number.isFinite(parsed) ? platesPerSide(parsed, barKg, gym?.plates) : null
   const barName = barKg === 0 ? t('session.keypad.noBar') : t('session.keypad.bar', { weight: fmt.unit(barKg, 'kg') })
   const stepText = fmt.number(step)
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', limits.decimals > 0 ? '.' : '', '0', 'back']

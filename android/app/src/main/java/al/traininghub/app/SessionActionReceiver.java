@@ -37,6 +37,9 @@ public class SessionActionReceiver extends BroadcastReceiver {
             case SessionNotifier.ACTION_DISMISSED:
                 SessionNotifier.onDismissed(context);
                 break;
+            case SessionNotifier.ACTION_REST_DISMISSED:
+                if (key != null) SessionNotifier.onRestDismissed(context, key);
+                break;
             case SessionMusic.ACTION_MUSIC:
                 SessionMusic.control(context, key);
                 break;

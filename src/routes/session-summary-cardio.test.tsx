@@ -24,6 +24,14 @@ async function onboarded() {
   ready = true
 }
 
+/** Seanca mbyllet me një set: pa asnjë nuk mbyllet (V251b). */
+async function doneWorkout(id: string) {
+  const { finishWorkout, saveSet, trainingSnapshot } = await import('@/data/training')
+  const [slot] = (await trainingSnapshot(data.store))!.plan.slots
+  await saveSet(data.store, { sessionId: id, slot, setNumber: 1, weightKg: 20, reps: 10 })
+  await finishWorkout(data.store, id)
+}
+
 async function renderSummary(id: string) {
   const { SessionSummaryPage } = await import('./session-summary')
   const router = createMemoryRouter(
@@ -45,12 +53,12 @@ describe('mbyllja e stërvitjes · kardio', () => {
   it('"Shto kardio" hap fletën dhe e ruan me ditën e ushqimit të mbylljes (pas mesnate: e djeshmja)', async () => {
     const user = userEvent.setup()
     await onboarded()
-    const { finishWorkout, startWorkout } = await import('@/data/training')
+    const { startWorkout } = await import('@/data/training')
     // Seanca mbyllet 00:30, para zgjimit: dita e ushqimit është 7 nëntori.
     data.clock = new Date(2026, 10, 7, 23, 0)
     const id = await startWorkout(data.store)
     data.clock = new Date(2026, 10, 8, 0, 30)
-    await finishWorkout(data.store, id)
+    await doneWorkout(id)
     await renderSummary(id)
     const add = await screen.findByRole('button', { name: 'Shto kardio' })
     await waitFor(() => expect(add).toBeEnabled())
@@ -66,11 +74,11 @@ describe('mbyllja e stërvitjes · kardio', () => {
     const user = userEvent.setup()
     await onboarded()
     await act(() => language.set('en'))
-    const { finishWorkout, startWorkout } = await import('@/data/training')
+    const { startWorkout } = await import('@/data/training')
     data.clock = new Date(2026, 10, 9, 18, 0)
     const id = await startWorkout(data.store)
     data.clock = new Date(2026, 10, 9, 19, 0)
-    await finishWorkout(data.store, id)
+    await doneWorkout(id)
     await renderSummary(id)
     const add = await screen.findByRole('button', { name: 'Add cardio' })
     await waitFor(() => expect(add).toBeEnabled())

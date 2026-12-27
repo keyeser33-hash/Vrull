@@ -402,7 +402,7 @@ describe('segmenti te superset-i (13)', () => {
 describe('mbyllja (18, 49)', () => {
   beforeEach(() => reset())
 
-  it('49: ushtrimi pa rekord të kaluar nuk thotë "nga rekordi i kaluar" dhe nuk del i pari; 18: pllakat kalojnë rresht', async () => {
+  it('49: ushtrimi i bërë për herë të parë nuk është rekord (V249c); 18: pllakat kalojnë rresht', async () => {
     const { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } = await import('@/data/training')
     const java1 = await startWorkout(data.store)
     const [bench] = (await trainingSnapshot(data.store))!.plan.slots
@@ -419,14 +419,12 @@ describe('mbyllja (18, 49)', () => {
     await renderApp(`/seanca/mbyllja/${java2}`)
     const hero = await screen.findByRole('region', { name: /^Rekord i ri: Bench Press/ })
     expect(hero).toHaveTextContent('nga rekordi i kaluar')
-    const others = screen.getByRole('region', { name: 'Rekorde të tjera' })
-    expect(others).toHaveTextContent('Incline Bench Press')
-    expect(others).not.toHaveTextContent('+')
+    expect(screen.queryByRole('region', { name: 'Rekorde të tjera' })).not.toBeInTheDocument()
     const tile = screen.getByRole('group', { name: /sete pune/ })
     expect(tile.parentElement).toHaveClass('flex-wrap')
     expect(tile).toHaveClass('flex-1', 'min-w-fit')
     act(() => language.set('en'))
     expect(await screen.findByRole('region', { name: /^New personal best: Bench Press/ })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Other personal bests' })).not.toHaveTextContent('+')
+    expect(screen.queryByRole('region', { name: 'Other personal bests' })).not.toBeInTheDocument()
   })
 })

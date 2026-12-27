@@ -2,16 +2,17 @@ import { type LibraryExercise, muscleKeys } from '@/program/library'
 import type { HistorySet } from '@/program/loads'
 import type { MuscleGroup } from '@/program/muscles'
 import { recoveryStatus, type RecoveryStatus, type WorkedSession } from '@/program/recovery'
-import { localDay, weekRange } from '@/lib/calendar'
+import { weekRange } from '@/lib/calendar'
+import { dayOfSet } from '@/program/history-index'
 
 // Harta e trupit (SPEC §11): volumi i javës për çdo grup (kryesori 1 set, ndihmësi 0,5) dhe
 // gjendja e rikuperimit sipas orëve nga seanca e fundit ku grupi ishte kryesor.
 
 /** Setet e punës të javës kalendarike të `now`, sipas orës së telefonit. */
-function workSetsOfWeek(sets: HistorySet[], now: Date) {
+export function workSetsOfWeek(sets: HistorySet[], now: Date) {
   const [start, end] = weekRange(now)
   return sets.filter((set) => {
-    const date = localDay(set.loggedAt)
+    const date = dayOfSet(set)
     return !set.isWarmup && date >= start && date < end
   })
 }
@@ -26,12 +27,15 @@ export function muscleLoad(
 ): Map<string, number> {
   const load = new Map(groups.map((group) => [group.id, 0]))
   for (const set of workSetsOfWeek(sets, now)) {
-    for (const group of groups) {
-      if ((primary[set.exerciseId] ?? []).some((key) => group.keys.includes(key))) load.set(group.id, load.get(group.id)! + 1)
-      else if ((secondary[set.exerciseId] ?? []).some((key) => group.keys.includes(key))) load.set(group.id, load.get(group.id)! + 0.5)
-    }
+    for (const group of groups) load.set(group.id, load.get(group.id)! + setShare(set.exerciseId, group, primary, secondary))
   }
   return load
+}
+
+/** Sa numërohet një set i një ushtrimi për një grup: kryesori 1, ndihmësi 0,5. */
+export function setShare(exerciseId: string, group: MuscleGroup, primary: Record<string, string[]>, secondary: Record<string, string[]>): 0 | 0.5 | 1 {
+  if ((primary[exerciseId] ?? []).some((key) => group.keys.includes(key))) return 1
+  return (secondary[exerciseId] ?? []).some((key) => group.keys.includes(key)) ? 0.5 : 0
 }
 
 /**
@@ -60,15 +64,30 @@ export function keyLoad(sets: HistorySet[], primary: Record<string, string[]>, s
   return load
 }
 
-/** Gjendja e rikuperimit e çdo grupi, sipas id-së. */
-export function allRecovery(groups: MuscleGroup[], sessions: WorkedSession[], now: Date): Map<string, { status: RecoveryStatus; hours: number | null }> {
+/** Kur u punua për herë të fundit çdo grup si kryesor (ms), sipas id-së; null kur asnjëherë. Një kalim i vetëm mbi seancat. */
+export function lastWorked(groups: MuscleGroup[], sessions: WorkedSession[]): Map<string, number | null> {
+  const byKey = new Map<string, number>()
+  for (const session of sessions) {
+    const at = Date.parse(session.endedAt)
+    for (const key of session.primaryKeys) byKey.set(key, Math.max(byKey.get(key) ?? -Infinity, at))
+  }
   return new Map(
     groups.map((group) => {
-      const times = sessions.filter((session) => session.primaryKeys.some((key) => group.keys.includes(key))).map((session) => Date.parse(session.endedAt))
-      const hours = times.length ? Math.round((now.getTime() - Math.max(...times)) / 3_600_000) : null
-      return [group.id, { status: recoveryStatus(hours), hours }]
+      const times = group.keys.flatMap((key) => byKey.get(key) ?? [])
+      return [group.id, times.length ? Math.max(...times) : null]
     }),
   )
+}
+
+/** Rikuperimi në çastin `at`, nga `lastWorked`. */
+export function recoveryAt(last: number | null, at: Date): { status: RecoveryStatus; hours: number | null } {
+  const hours = last === null ? null : Math.round((at.getTime() - last) / 3_600_000)
+  return { status: recoveryStatus(hours), hours }
+}
+
+/** Gjendja e rikuperimit e çdo grupi, sipas id-së. */
+export function allRecovery(groups: MuscleGroup[], sessions: WorkedSession[], now: Date): Map<string, { status: RecoveryStatus; hours: number | null }> {
+  return new Map([...lastWorked(groups, sessions)].map(([id, last]) => [id, recoveryAt(last, now)]))
 }
 
 /** Ushtrimet e bibliotekës ku grupi është kryesor, sipas emrit. */

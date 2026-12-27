@@ -36,7 +36,8 @@ describe('timer-i i pushimit', () => {
     timer.start(90, 'Pushimi mbaroi')
     timer.add(15)
     expect(timer.get()).toEqual({ endsAt: now() + 105_000, totalSeconds: 105 })
-    expect(alarm.schedule).toHaveBeenLastCalledWith(new Date(now() + 105_000), 'Pushimi mbaroi')
+    // I njëjti pushim: një njoftim i hequr me dorë mbetet i hequr (V256).
+    expect(alarm.schedule).toHaveBeenLastCalledWith(new Date(now() + 105_000), 'Pushimi mbaroi', true)
     timer.add(-200)
     expect(remainingSeconds(timer.get(), now())).toBe(0)
   })
@@ -67,8 +68,16 @@ describe('timer-i i pushimit', () => {
     const timer = make()
     timer.adopt(now() + 60_000, 90, 'Pushimi mbaroi')
     expect(timer.get()).toEqual({ endsAt: now() + 60_000, totalSeconds: 90 })
-    expect(alarm.schedule).toHaveBeenCalledWith(new Date(now() + 60_000), 'Pushimi mbaroi')
+    expect(alarm.schedule).toHaveBeenCalledWith(new Date(now() + 60_000), 'Pushimi mbaroi', true)
     expect(make().get()).toEqual({ endsAt: now() + 60_000, totalSeconds: 90 })
+  })
+
+  it('një set i ri nis pushim të ri, edhe brenda atij që po numëron: njoftimi i hequr kthehet (V256)', () => {
+    const { make, alarm, now } = setup()
+    const timer = make()
+    timer.adopt(now() + 60_000, 90, 'Pushimi mbaroi')
+    timer.start(90, 'Pushimi mbaroi')
+    expect(alarm.schedule).toHaveBeenLastCalledWith(new Date(now() + 90_000), 'Pushimi mbaroi')
   })
 
   it('një pushim i njoftimit që ka mbaruar nuk rifillon', () => {

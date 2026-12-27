@@ -1,3 +1,4 @@
+import { techniqueSet } from './extra-work'
 import type { PlannedSlot, SessionPlan, Technique } from './types'
 
 // Seti i radhës i seancës dhe vlerat e tij të propozuara (V2-E1-07): pesha, përsëritjet ose sekondat
@@ -52,7 +53,7 @@ export function pendingSegment<S extends LoggedSet>(plan: Pick<SessionPlan, 'slo
   const set = sets.at(-1)
   const slot = set ? plan.slots.find((candidate) => candidate.slotId === set.slotId) : undefined
   if (!set || !slot) return null
-  const waits = set.setNumber === slot.sets && set.segments.length === 0 && (set.technique === 'rest_pause' || set.technique === 'drop_set')
+  const waits = set.setNumber === techniqueSet(slot) && set.segments.length === 0 && (set.technique === 'rest_pause' || set.technique === 'drop_set')
   return waits ? { set, slot } : null
 }
 

@@ -3,7 +3,7 @@ import { decodeFile } from '@/catalog/decode'
 import { buildIndex } from '@/catalog/search'
 import type { CatalogFile } from '@/catalog/types'
 import { i18nFor } from '@/i18n'
-import { boxContext, boxedText, boxedToast, findsDish, hasRows, isUnderstood, localDraft, logBoxDraft, undoBox } from './ai-box'
+import { type BoxDraft, boxContext, boxedText, boxedToast, findsDish, hasRows, isUnderstood, localDraft, logBoxDraft, moveToday, resolveDraft, undoBox } from './ai-box'
 import { createDatabase } from './db'
 import { createCustomFood, removeFood } from './foods'
 import { logFood, nutritionDay, planFoodId } from './nutrition'
@@ -205,6 +205,66 @@ describe('"Zhbëj" pas kutisë (V201)', () => {
     const nothing = await read(store, 'kreatinë')
     await logBoxDraft(store, nothing)
     expect(await boxedToast(store, nothing, (await logBoxDraft(store, nothing)).written)).toBeNull()
+  })
+})
+
+describe('njoftimi me datë (V248)', () => {
+  it('një rresht që shkon te një ditë tjetër e thotë datën', async () => {
+    const store = await setup()
+    const past = await read(store, 'dje në darkë 100 g oriz')
+    const boxed = (await boxedToast(store, past, (await logBoxDraft(store, past)).written))!
+    expect(boxedText(sq.t, boxed, sq.fmt)).toBe(`U shtua te Darka · ${boxed.kcal} kcal · për 8 dhjetor`)
+    const mixed = await read(store, 'dje në darkë 100 g oriz, sot 1 gotë ujë')
+    const both = (await boxedToast(store, mixed, (await logBoxDraft(store, mixed)).written))!
+    expect(boxedText(sq.t, both, sq.fmt)).toBe('U regjistruan 2 rreshta · për 8 dhjetor')
+  })
+})
+
+describe('pas mesnatës (V248)', () => {
+  const NIGHT = new Date('2026-12-10T00:30:00')
+  const night = async (store: LocalStore, text: string, i18n = sq) => localDraft(store, text, await boxContext(store, NIGHT, i18n), catalog, NIGHT, i18n)
+  const byAi = async (store: LocalStore) =>
+    resolveDraft(
+      store,
+      {
+        foods: [{ said: 'byrek', ref: null, name: 'Byrek shtëpie', grams: 200, portion: '', estimated: false, per100: { kcal: 300, proteinG: 8, carbsG: 30, fatG: 16 }, options: [], meal: 'dinner', time: null, day: -1 }],
+        water: [{ ml: 500, time: null, day: -1 }],
+        supplements: [{ ref: 's1', amount: 1, meal: null, time: null, day: -1 }],
+        sets: [],
+        answer: null,
+        notUnderstood: [],
+      },
+      await boxContext(store, NIGHT, sq),
+      NIGHT,
+    )
+  const datesOf = (draft: BoxDraft) => [...draft.foods, ...draft.water, ...draft.supplements].map((row) => row.date)
+
+  it.each(['dje në darkë 100 g oriz', 'mbrëmë 100 g oriz', 'sot në darkë 100 g oriz'])('"%s" shkon te dita e hapur', async (text) => {
+    expect((await night(await setup(), text)).foods.map((row) => [row.date, row.meal])).toEqual([[WEDNESDAY, 'dinner']])
+  })
+
+  it('anglisht "yesterday at dinner" njësoj', async () => {
+    expect((await night(await setup(), 'yesterday at dinner 100 g rice', i18nFor('en'))).foods.map((row) => row.date)).toEqual([WEDNESDAY])
+  })
+
+  it('edhe rruga e AI-së: "dje" e saj është dita e hapur për ushqimin, ujin dhe suplementet', async () => {
+    const draft = await byAi(await setup())
+    expect(datesOf(draft)).toEqual([WEDNESDAY, WEDNESDAY, WEDNESDAY])
+  })
+
+  it('kutia e hapur nga një ditë e shkuar nuk e zhvendos "dje" e thënë, por zhvendos "sot" dhe ditën e pathënë', async () => {
+    const store = await setup()
+    for (const draft of [await night(store, 'dje në darkë 100 g oriz, dje 1 gotë ujë'), await byAi(store)]) {
+      expect(new Set(datesOf(moveToday(draft, WEDNESDAY, '2026-12-02')))).toEqual(new Set([WEDNESDAY]))
+    }
+    for (const text of ['sot 100 g oriz', '100 g oriz']) expect(datesOf(moveToday(await night(store, text), WEDNESDAY, '2026-12-02'))).toEqual(['2026-12-02'])
+  })
+
+  it('"dje" mbetet te teksti që i shkon AI-së bashkë me pjesën tjetër', async () => {
+    const store = await setup()
+    await logBoxDraft(store, await read(store, 'në drekë 200 g oriz'))
+    await saveOwnMeal(store, 'Sanduiçi im', await mealPortions(store, WEDNESDAY, 'lunch'))
+    expect((await night(store, 'dje sanduiçi im dhe byrek shtëpie me djathë fshati')).forAi).toMatch(/^dje /)
   })
 })
 

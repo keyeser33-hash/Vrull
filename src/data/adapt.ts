@@ -2,6 +2,7 @@ import { type AdaptExercise, type AdaptOptions, type AdaptResult, type AdaptSlot
 import type { LibraryExercise } from '@/program/library'
 import { planSession } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
+import { hiddenIds } from './hidden-exercises'
 import { lighterDay, workoutKey } from './lighter-day'
 import { type AdaptChange, lightFor, rememberAvoid, rememberedAvoid, type SessionAdapt, sessionAdapt, withoutAdapt, writeAdapt } from './session-adapt'
 import { type SessionOrder, sessionOrder, writeOrder } from './session-order'
@@ -29,6 +30,8 @@ export interface AdaptSource {
   current: AdaptOptions | null
   /** Zgjedhja me të cilën hapet fleta: ajo që vlen, me kohën që ka mbetur, ose vendi që dhembte së fundi. */
   initial: AdaptOptions
+  /** ID-të e bibliotekës "Mos e propozo" (V243). */
+  hidden?: ReadonlySet<string>
 }
 
 /** U zgjodh diçka; një shënim pa zgjedhje mban vetëm ushtrimet e nisura pas "Kthe planin e plotë". */
@@ -46,7 +49,8 @@ async function readBase(store: LocalStore): Promise<Base | null> {
   const loaded = await activeProgram(store)
   if (!loaded || loaded.pointer.completed) return null
   const { row, engine, pointer, exercises } = loaded
-  const planned = planSession(engine, pointer).slots
+  const plan = planSession(engine, pointer)
+  const planned = plan.slots
   const session = await openSession(store, row.id, pointer)
   const workout = workoutKey(pointer)
   const key = session ? { sessionId: session.id, workout } : null
@@ -57,7 +61,7 @@ async function readBase(store: LocalStore): Promise<Base | null> {
     swaps: key ? await storedSwaps(store, key.sessionId, workout) : {},
     order: key ? await sessionOrder(store, key.sessionId, workout) : { later: [], dropped: [] },
   }
-  const lighter = await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
+  const lighter = !plan.light && (await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null))
   const current = adapt && chosen(adapt.options) ? adapt.options : null
   // Fleta pyet sa kohë ka MBETUR: 30 minutat e zgjedhura në fillim, pas 10 minutash punë, janë 20.
   let minutes = current?.minutes ?? null
@@ -75,7 +79,7 @@ async function readBase(store: LocalStore): Promise<Base | null> {
     order,
     done,
   })
-  const [profile, avoid] = await Promise.all([readTrainingProfile(store), rememberedAvoid(store)])
+  const [profile, avoid, hidden] = await Promise.all([readTrainingProfile(store), rememberedAvoid(store), hiddenIds(store)])
   return {
     adapt,
     swaps,
@@ -88,6 +92,7 @@ async function readBase(store: LocalStore): Promise<Base | null> {
       homeProfile: profile?.place === 'home',
       refused: today.dropped.flatMap((slot) => exercises[slot.exerciseId]?.name ?? []),
       current,
+      hidden,
       initial: current ? { ...current, minutes } : { ...NO_ADAPT, avoid },
     },
   }
@@ -99,7 +104,7 @@ export async function adaptSource(store: LocalStore): Promise<AdaptSource | null
 }
 
 export const adaptFrom = (source: AdaptSource, library: LibraryExercise[], options: AdaptOptions): AdaptResult =>
-  adaptWorkout({ slots: source.slots, exercises: source.exercises, library, options, homeProfile: source.homeProfile, refused: source.refused })
+  adaptWorkout({ slots: source.slots, exercises: source.exercises, library, options, homeProfile: source.homeProfile, refused: source.refused, hidden: source.hidden })
 
 /** Një slot i nisur me ushtrimin e përshtatur e mban atë, me intervalin e lehtë me të cilin nisi. */
 function carried(base: Base, slot: AdaptSlot): Pick<AdaptChange, 'exerciseId' | 'light' | 'before'> | null {

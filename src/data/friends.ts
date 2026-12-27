@@ -1,12 +1,15 @@
 import { cleanName, type FriendCard, type FriendProgramme, type FriendRecord, type FriendSession, type FriendWeek, MAX_RECORDS, MAX_SESSIONS, parseCard } from '@/friends/card'
 import { type Challenge, type Cheer, DEFAULT_CHALLENGE, parseChallenge, parseCheer } from '@/friends/challenge'
+import { i18nFor } from '@/i18n'
+import { programDayName } from '@/i18n/domain'
 import { isAvatar } from '@/lib/avatar'
 import { localDate, shiftDate } from '@/lib/calendar'
-import { recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { recordsBySession } from '@/progress/history'
 import { mondayOf } from '@/progress/weekly-goals'
+import { isAddedAfter } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
-import { sessionSummary, trainingHistory, trainingSnapshot } from './training'
+import { freeMuscleName, sessionSummary, trainingHistory, trainingSnapshot } from './training'
 import { weekNow } from './week-now'
 import { weekGoalsView } from './weekly-goals'
 
@@ -34,12 +37,15 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const today = localDate(store.now())
   const monday = mondayOf(today)
   const [snapshot, history, rows, goals, now, settings] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekGoalsView(store), weekNow(store), settingsRow(store)])
-  const completed = rows.filter((row) => row.status === 'completed').sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
+  // Stërvitjet e sjella nga një app tjetër (V236b) nuk i tregohen grupit si të bëra tani.
+  const completed = rows.filter((row) => row.status === 'completed' && !isAddedAfter(row)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
   const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id, { history, withLoad: false })))).filter((summary) => summary !== null)
   const dateOf = new Map(completed.map((row) => [row.id, String(row.date).slice(0, 10)]))
-  // Rekord është vetëm një më i mirë i thyer: seti i parë i një ushtrimi nuk numërohet.
-  const atTheTime = recordsAtTheTime(history.sets)
-  const beaten = (id: string) => sessionRecords(history.sets, id, atTheTime).filter((record) => record.previousBestKg > 0).length
+  // Te Miqtë stërvitja e lirë mban emrin nga muskujt, jo atë që shkroi përdoruesi (V263a).
+  const muscleNames = new Map(await Promise.all(summaries.filter((summary) => summary.free).map(async (summary) => [summary.id, await freeMuscleName(store, summary.id)] as const)))
+  // I njëjti numër si te Historiku, muaji dhe viti (V249c).
+  const bySession = recordsBySession(history.sets)
+  const beaten = (id: string) => bySession.get(id)?.length ?? 0
   const recordsTotal = completed.reduce((sum, row) => sum + beaten(row.id), 0)
   const sunday = shiftDate(monday, 6)
   const avatar = settings?.avatar
@@ -61,14 +67,15 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
     recordsTotal,
     sessions: summaries.map((summary) => ({
       date: dateOf.get(summary.id) ?? today,
-      dayName: summary.dayName,
+      dayName: muscleNames.has(summary.id) ? programDayName(i18nFor('sq').t, muscleNames.get(summary.id)!, null) : summary.dayName,
+      ...(muscleNames.has(summary.id) ? { freeName: muscleNames.get(summary.id)! } : {}),
       minutes: summary.durationSeconds === null ? null : Math.max(1, Math.round(summary.durationSeconds / 60)),
       sets: summary.workSets,
       ...(summary.template ? { template: summary.template } : {}),
     })),
     records: summaries
       .flatMap((summary) =>
-        summary.records.filter((record) => record.previousBestKg > 0).map((record) => ({ exercise: record.exerciseName, weightKg: record.weightKg, reps: record.reps, e1rmKg: Math.round(record.e1rmKg * 10) / 10, date: dateOf.get(summary.id) ?? today })),
+        summary.records.map((record) => ({ exercise: record.exerciseName, weightKg: record.weightKg, reps: record.reps, e1rmKg: Math.round(record.e1rmKg * 10) / 10, date: dateOf.get(summary.id) ?? today })),
       )
       .slice(0, MAX_RECORDS),
   }

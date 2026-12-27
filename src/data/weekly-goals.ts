@@ -2,9 +2,9 @@ import { templateOf } from './program-template'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import type { ProgramWeek, SessionPlan } from '@/program/types'
-import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closedProgrammeDates, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { openWorkouts } from '@/program/engine'
-import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { durationMinutes, recordsBySession } from '@/progress/history'
 import {
   average,
   blockKey,
@@ -28,7 +28,9 @@ import {
 import { foodDate } from '@/nutrition/food-day'
 import { isLoggedDay } from '@/nutrition/weekly-check'
 import { readMissedInput } from './missed-day'
-import { daySessions } from './session-days'
+import { programmeSpan } from './programme-start'
+import { daySessions, isAddedAfter, isFree } from './session-days'
+import { settingsRow } from './settings-row'
 import { currentFoodDate, dayTargets } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
@@ -60,6 +62,12 @@ export interface TrainingGoal {
   target: number
   /** I arritur (me ditën rezervë te java e mbyllur); null pa ditë stërvitjeje. */
   met: boolean | null
+  /** Stërvitjet e lira që nuk hyjnë te `done`, kur java është e programit (V231c); mungon pa asnjë. */
+  free?: number
+  /** Java s'është e një programi: `done` numëron çdo stërvitje. */
+  loose?: true
+  /** Ditët e javës në pauzë (V266e); mungon pa pauzë. */
+  paused?: number
 }
 
 export interface SpareStatus {
@@ -139,7 +147,7 @@ export interface WeekSummary {
     records: { count: number; top: WeekRecordLine[] }
   }
   /** Mesatarja e ditës mbi ditët e regjistruara (≥ 50% e objektivit, `isLoggedDay` si kontrolli javor); null pa to. */
-  food: { averageKcal: number | null; averageProteinG: number | null }
+  food: { averageKcal: number | null; averageProteinG: number | null; /** Sa ditë ka brenda mesatarja (V250a). */ days: number }
   /** Mesatarja mbi ditët me ujë të regjistruar, në ml. */
   water: { averageMl: number | null }
   /** Pesha e 7 ditëve deri të dielën (java e hapur: deri sot) dhe ndryshimi javor (`weekWeight`). */
@@ -157,18 +165,22 @@ function toGoalSession(row: LocalRow): GoalSession {
     at: String(row.started_at ?? row.ended_at ?? ''),
     status: row.status as GoalSession['status'],
     block: row.block_id ? blockKey(Number(row.run ?? 1), String(row.block_id)) : null,
+    ...(isFree(row) ? { free: true } : {}),
+    ...(isAddedAfter(row) ? { addedAfter: true } : {}),
   }
 }
 
 /** Seancat, ditët e stërvitjes, blloqet dhe programi aktiv: gjithçka që i duhet qëllimit të stërvitjes. */
 async function readTraining(store: LocalStore) {
-  const [days, rows, blocks, loaded, firstDay, programs] = await Promise.all([
+  const [days, rows, blocks, loaded, firstDay, programs, settings, states] = await Promise.all([
     readMissedInput(store),
     daySessions(store),
     store.all('program_blocks'),
     activeProgram(store),
     firstFoodDay(store),
     store.all('programs'),
+    settingsRow(store),
+    store.all('program_state'),
   ])
   const templates = new Map(programs.map((row) => [row.id, templateOf(row)]))
   /** `programs.template` i programit të një blloku. */
@@ -178,6 +190,7 @@ async function readTraining(store: LocalStore) {
     firstDay,
     sessions: rows.map(toGoalSession),
     pointerBlock: loaded ? blockKey(loaded.pointer.run, loaded.pointer.blockId) : null,
+    programme: programmeSpan(settings, rows, states),
   }
   const closed = closedWorkouts(rows.filter((row) => loaded && row.program_id === loaded.row.id), loaded?.pointer.run ?? 1)
   return { input, rows, closed, blocks: new Map(blocks.map((row) => [row.id, row])), loaded, programmeOpen: !!loaded && !loaded.pointer.completed, templateOfBlock }
@@ -251,7 +264,10 @@ async function intakeGoals(store: LocalStore, monday: string, foodToday: string)
   }
 }
 
-const trainingGoal = (week: TrainingWeek): TrainingGoal => ({ done: week.done, target: week.target, met: week.met })
+const trainingGoal = (week: TrainingWeek): TrainingGoal => ({ done: week.done, target: week.target, met: week.met, ...(week.free ? { free: week.free } : {}), ...(week.loose ? { loose: true } : {}), ...(week.pausedDays ? { paused: week.pausedDays } : {}) })
+
+/** Stërvitja e programit s'pret më sot (V266c). */
+const programmeDone = ({ sessions, days }: TrainingInput, today: string) => closedProgrammeDates(sessions, days.reopened).has(today)
 
 /** E diela e javës ku pritet stërvitja e fundit e bllokut të treguesit, sipas ditëve të stërvitjes. */
 function blockEndsOn(context: TrainingContext, key: string, now: Date): string | null {
@@ -259,10 +275,12 @@ function blockEndsOn(context: TrainingContext, key: string, now: Date): string |
   if (!loaded || loaded.pointer.completed || blockKey(loaded.pointer.run, loaded.pointer.blockId) !== key) return null
   if (!loaded.engine.blocks.some((block) => block.id === loaded.pointer.blockId) || !loaded.engine.days.some((day) => day.id === loaded.pointer.dayId)) return null
   // Vetëm stërvitjet e hapura të fazës: pas një kthimi, të mbyllurat pas treguesit nuk numërohen prapë.
-  const remaining = openWorkouts(loaded.engine, loaded.pointer, context.closed).filter((at) => at.blockId === loaded.pointer.blockId).length
+  const remaining = openWorkouts(loaded.engine, loaded.queue, context.closed).filter((at) => at.blockId === loaded.pointer.blockId).length
   const today = localDate(now)
-  const trainedToday = input.sessions.some((entry) => closesDay(entry.status) && entry.date === today)
-  const last = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes }).at(-1)
+  const trainedToday = programmeDone(input, today)
+  const dates = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes, pauses: input.days.pauses })
+  // Një pauzë pa datë kthimi e ndal listën (V233): fundi i bllokut nuk dihet.
+  const last = dates.length === remaining ? dates.at(-1) : undefined
   return last ? shiftDate(mondayOf(localDate(last)), 6) : null
 }
 
@@ -308,10 +326,11 @@ export async function weekGoalsView(store: LocalStore): Promise<WeekGoalsView> {
 async function nextWorkout(store: LocalStore, context: TrainingContext, from: string, today: string): Promise<NextWorkout | null> {
   const { loaded } = context
   if (!loaded || loaded.pointer.completed) return null
-  const plan = planSession(loaded.engine, loaded.pointer)
-  const trainedToday = from === today && context.input.sessions.some((entry) => closesDay(entry.status) && entry.date === today)
-  const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes })
+  const trainedToday = from === today && programmeDone(context.input, today)
+  const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes, pauses: context.input.days.pauses })
   const date = first ? localDate(first) : null
+  // Zgjedhja e sotme (V242) vlen vetëm sot.
+  const plan = planSession(loaded.engine, date === today ? loaded.pointer : loaded.queue)
   return { date, time: date ? trainingTimeOn(await readSchedule(store), date) : null, plan, template: templateOf(loaded.row), minutes: workoutMinutes(plan.slots) }
 }
 
@@ -344,12 +363,14 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
     store.all('body_measurements'),
   ])
   const ids = new Set(completed.map((row) => row.id))
-  const records = recordsAtTheTime(history.sets)
+  const records = recordsBySession(history.sets)
   const names = new Map(exercises.map((row) => [row.id, String(row.name)]))
-  const weekly = weekRecords(completed.flatMap((row) => sessionRecords(history.sets, row.id, records)))
-  const lastBlock = completed.at(-1)?.block_id ? context.blocks.get(String(completed.at(-1)!.block_id)) : undefined
+  const weekly = weekRecords(completed.flatMap((row) => records.get(row.id) ?? []))
+  // Java e programit është e stërvitjes së fundit të tij: një e lirë pas saj s'ka javë (V231).
+  const lastOwn = completed.filter((row) => !isFree(row)).at(-1)
+  const lastBlock = lastOwn?.block_id ? context.blocks.get(String(lastOwn.block_id)) : undefined
   const pointer = context.programmeOpen ? context.loaded!.pointer : null
-  const open = !!pointer && pointer.blockId === lastBlock?.id && pointer.week === Number(completed.at(-1)!.week ?? 1) && pointer.run === Number(completed.at(-1)!.run ?? 1)
+  const open = !!pointer && pointer.blockId === lastBlock?.id && pointer.week === Number(lastOwn!.week ?? 1) && pointer.run === Number(lastOwn!.run ?? 1)
   // Mesatarja e ushqimit në ditët e regjistruara (SPEC §0.3c), me rregullin e kontrollit javor (≥ 50%).
   const logged = intake.days.filter(isLoggedDay)
   const spareBlock = week.spare ? parseBlockKey(week.spare.block) : null
@@ -363,7 +384,7 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
     sunday,
     closed: today > sunday,
     programWeek: lastBlock
-      ? { blockName: String(lastBlock.name), blockWeeks: Number(lastBlock.weeks), week: Number(completed.at(-1)!.week ?? 1), run: Number(completed.at(-1)!.run ?? 1), ...(open ? { open } : {}), template: context.templateOfBlock(lastBlock) }
+      ? { blockName: String(lastBlock.name), blockWeeks: Number(lastBlock.weeks), week: Number(lastOwn!.week ?? 1), run: Number(lastOwn!.run ?? 1), ...(open ? { open } : {}), template: context.templateOfBlock(lastBlock) }
       : null,
     goals: { training: trainingGoal(week), food: intake.food, water: intake.water, complete: completeWeek(week.met, intake.food, intake.water) },
     trainingDays: weekDays(context, week, today, foodToday),
@@ -378,7 +399,7 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
       minutes: completed.reduce((total, row) => total + (durationMinutes((row.started_at as string | null) ?? null, (row.ended_at as string | null) ?? null) ?? 0), 0),
       records: { count: weekly.count, top: weekly.top.map((record) => ({ ...record, name: names.get(record.exerciseId) ?? '' })) },
     },
-    food: { averageKcal: round(average(logged.map((day) => day.kcal))), averageProteinG: round(average(logged.map((day) => day.proteinG))) },
+    food: { averageKcal: round(average(logged.map((day) => day.kcal))), averageProteinG: round(average(logged.map((day) => day.proteinG))), days: logged.length },
     water: { averageMl: round(average(intake.days.filter((day) => day.waterMl > 0).map((day) => day.waterMl))) },
     // Java e hapur matet deri sot, që mesatarja të jetë ajo e Progresit (V221c).
     weight: weekWeight(weights, today < sunday ? today : sunday),

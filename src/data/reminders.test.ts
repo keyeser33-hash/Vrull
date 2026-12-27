@@ -1,5 +1,9 @@
+import { i18nFor } from '@/i18n'
+import { planReminders } from '@/reminders/plan'
 import { saveDailyState } from './daily-state'
 import { createDatabase } from './db'
+import { nutritionDay, setDayType } from './nutrition'
+import { endPause, startPause } from './pause'
 import { completeOnboarding } from './profile'
 import { muteIgnored, muteReminders, reminderInput, reminderSettings, setMeasurementDay, setQuietHours, setReminderToggle, unmuteReminders } from './reminders'
 import { createLocalStore } from './store'
@@ -16,6 +20,61 @@ async function setup() {
   await ensureSupplements(store)
   return store
 }
+
+describe('dita e kthimit nga pauza (V258c)', () => {
+  it('pauza tri javë njofton ditën e kthimit; një stërvitje e lirë nuk e mbyll, "Kthehu tani" e lëviz', async () => {
+    let now = new Date('2026-12-09T06:00:00')
+    const store = createLocalStore(createDatabase(`return-${crypto.randomUUID()}`), { userId: () => USER, now: () => now })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    const returns = async () => planReminders(await reminderInput(store, now), i18nFor('sq')).filter((item) => item.title.startsWith('Programi vazhdon sot')).map((item) => item.at.toDateString())
+    expect(await returns()).toEqual([])
+    await startPause(store, { reason: 'travel', returnsOn: '2026-12-29' })
+    expect(await returns()).toEqual([new Date('2026-12-29T12:00:00').toDateString()])
+    await store.put('workout_sessions', { date: '2026-12-09', status: 'completed', program_id: null, started_at: now.toISOString(), ended_at: now.toISOString() })
+    expect(await returns()).toEqual([new Date('2026-12-29T12:00:00').toDateString()])
+    now = new Date('2026-12-14T06:00:00')
+    await endPause(store)
+    expect(await returns()).toEqual([new Date('2026-12-14T12:00:00').toDateString()])
+  })
+})
+
+describe('rikujtuesit ndjekin llojin e ditës të Ushqimit (V260f)', () => {
+  async function restWednesday() {
+    const now = new Date('2026-12-09T12:00:00')
+    const store = createLocalStore(createDatabase(`trained-${crypto.randomUUID()}`), { userId: () => USER, now: () => now })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    const planned = async () => planReminders(await reminderInput(store, now), i18nFor('sq'))
+    const on = async (kind: string) => (await planned()).filter((item) => item.kind === kind && item.at.getDate() === 9 && item.at > now).map((item) => `${item.at.toTimeString().slice(0, 5)} ${item.title} ${item.body}`)
+    const train = () => store.put('workout_sessions', { date: '2026-12-09', status: 'completed', program_id: null, started_at: '2026-12-09T07:30:00.000Z', ended_at: '2026-12-09T08:20:00.000Z' })
+    return { store, now, on, train }
+  }
+
+  it('një stërvitje e bërë në ditë pushimi: vaktet dhe uji si ditë stërvitjeje, rikujtuesit e stërvitjes jo', async () => {
+    const { store, now, on, train } = await restWednesday()
+    const rest = await on('meal')
+    const restWater = (await reminderInput(store, now)).smart!.waterTargets['2026-12-09']
+    await train()
+    const day = await nutritionDay(store, '2026-12-09', now)
+    expect(day.dayType).toBe('training')
+    const after = await on('meal')
+    expect(after).not.toEqual(rest)
+    const dinner = day.meals.find((meal) => meal.meal === 'dinner')!
+    expect(after.some((line) => line.includes(dinner.time) && line.includes('Darka'))).toBe(true)
+    expect((await reminderInput(store, now)).smart!.waterTargets['2026-12-09']).toBeGreaterThan(restWater)
+    expect(await on('training')).toEqual([])
+  })
+
+  it('edhe në pauzë; lloji i zgjedhur me dorë mbetet', async () => {
+    const { store, now, on, train } = await restWednesday()
+    await startPause(store, { reason: 'travel', returnsOn: '2026-12-20' })
+    const rest = await on('meal')
+    await train()
+    expect(await on('meal')).not.toEqual(rest)
+    await setDayType(store, '2026-12-09', 'rest')
+    expect((await nutritionDay(store, '2026-12-09', now)).dayType).toBe('rest')
+    expect(await on('meal')).toEqual(rest)
+  })
+})
 
 describe('cilësimet e rikujtuesve', () => {
   it('parazgjedhja: të gjitha ndezur, matja të dielën; ndryshimet ruhen', async () => {

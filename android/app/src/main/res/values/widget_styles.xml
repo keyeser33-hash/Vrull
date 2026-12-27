@@ -68,4 +68,51 @@
         <item name="android:background">@drawable/widget_button_key</item>
         <item name="android:textColor">@color/widget_foreground</item>
     </style>
+
+    <!-- Widget-i i vogël "Uji dhe proteina" (V255): numri si titulli, synimi si rreshtat. Kutitë kanë lartësi të fiksuar
+         dhe teksti zvogëlohet vetë (Android 8+) që "1,75" ose shkronjat e mëdha të telefonit të mos priten; kufiri i
+         poshtëm është në dp, që të mos rritet bashkë me to.
+         Butoni i kolonave duket 28 dp, por preket e gjithë gjysma e ujit; te pamja e ulët ai është 44 dp (Button.Key). -->
+    <style name="VrullWidget.Fuel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">16dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9dp</item>
+        <item name="android:autoSizeMaxTextSize">12sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+    </style>
+
+    <style name="VrullWidget.Fuel.Value">
+        <item name="android:layout_height">26dp</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/widget_foreground</item>
+        <item name="android:autoSizeMinTextSize">12dp</item>
+        <item name="android:autoSizeMaxTextSize">20sp</item>
+    </style>
+
+    <style name="VrullWidget.Fuel.Label">
+        <item name="android:layout_height">28dp</item>
+    </style>
+
+    <style name="VrullWidget.Button.Key.Fuel">
+        <item name="android:layout_height">28dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9dp</item>
+        <item name="android:autoSizeMaxTextSize">12sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+    </style>
 </resources>

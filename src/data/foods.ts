@@ -6,9 +6,12 @@ import { commonPortion } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { currentI18n } from '@/i18n'
 import { numberOrNull } from '@/lib/number'
+import { dishRecipeId, isDishFood, isRemovedFood, REMOVED_MARK } from './dish-source'
 import { isQuickFood } from './quick-food'
 import { isSupplementSource } from './supplements'
 import { planServing } from '@/nutrition/plan-serving'
+import { dishFibre, fibrePer100 } from '@/nutrition/fibre'
+import { dishValues } from '@/nutrition/dish'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 
 // Ushqimet e përdoruesit (SPEC §9, TH-15): të krijuara me dorë, nga Open Food Facts ose USDA, dhe
@@ -26,6 +29,8 @@ export interface Food {
   proteinG: number
   carbsG: number
   fatG: number
+  /** Fibra për 100 g (V246); null kur s'dihet. */
+  fiberG: number | null
   servingG: number | null
   servingLabel: string | null
 }
@@ -50,6 +55,7 @@ function toFood(row: LocalRow): Food {
     proteinG: Number(row.protein_g),
     carbsG: Number(row.carbs_g),
     fatG: Number(row.fat_g),
+    fiberG: fibrePer100(row),
     servingG: plan?.grams ?? numberOrNull(row.serving_g),
     servingLabel: plan?.label ?? (row.serving_label as string | null | undefined) ?? null,
   }
@@ -68,15 +74,14 @@ export const foldedName = (name: string) => plain(name.replace(/\([^)]*\)/g, ' '
 // "Hiqe" (V204) nuk e fshin rreshtin: ditari, vaktet e mia dhe plani e lexojnë emrin prej tij. Shenja te `source_id`
 // e nxjerr nga kërkimi, të fundit, të preferuarat dhe propozimet; prefikset ("quick:", "ai:") mbeten. Shenja ka id-në e
 // rreshtit, që dy rreshta të hequr me të njëjtin burim të mos përplasen te `foods_source_unique`.
-const REMOVED = '#removed'
-export const isRemovedFood = (sourceId: unknown) => typeof sourceId === 'string' && sourceId.includes(REMOVED)
+export { isRemovedFood }
 
 /** Heq ushqimin e përdoruesit nga listat; kthen "Zhbëj". */
 export async function removeFood(store: LocalStore, id: string): Promise<() => Promise<void>> {
   const row = await store.get('foods', id)
   if (!row) return async () => undefined
   const before = { source_id: (row.source_id as string | null | undefined) ?? null, favorite_g: (row.favorite_g as number | null | undefined) ?? null }
-  await store.put('foods', { id, source_id: `${before.source_id ?? id}${REMOVED}:${id}`, favorite_g: null })
+  await store.put('foods', { id, source_id: `${before.source_id ?? id}${REMOVED_MARK}:${id}`, favorite_g: null })
   return async () => {
     await store.put('foods', { id, ...before })
   }
@@ -130,7 +135,7 @@ export async function ownFoodNamed(store: LocalStore, name: string, exceptId?: s
 }
 
 /** Ushqimet që përdoruesi i ndryshon dhe i heq (V204): të krijuarat prej tij, jo pluhuri i një suplementi. */
-export const isEditableFood = (food: Pick<Food, 'source' | 'sourceId'>) => food.source === 'custom' && !isSupplementSource(food.sourceId) && !isRemovedFood(food.sourceId)
+export const isEditableFood = (food: Pick<Food, 'source' | 'sourceId'>) => food.source === 'custom' && !isDishFood(food.sourceId) && !isSupplementSource(food.sourceId) && !isRemovedFood(food.sourceId)
 
 /** Të gjitha ushqimet e tua, pa të hequrat: kutia i njeh edhe ato që s'janë ndër të fundit (V206). */
 export const keptFoods = async (store: LocalStore): Promise<Food[]> => (await store.all('foods')).map(toFood).filter((food) => !isRemovedFood(food.sourceId))
@@ -152,6 +157,96 @@ export async function recentFoods(store: LocalStore, limit = 20): Promise<Food[]
   return result
 }
 
+const round1 = (value: number) => Math.round(value * 10) / 10
+
+type FoodUpdate = Record<string, unknown> & { id: string }
+
+async function dishBook(store: LocalStore) {
+  const [rows, recipes, items] = await Promise.all([store.all('foods'), store.all('recipes'), store.all('recipe_items')])
+  const recipeById = new Map(recipes.map((row) => [row.id, row]))
+  const recipeOf = (dish: LocalRow) => (isRemovedFood(dish.source_id) ? undefined : recipeById.get(dishRecipeId(dish.source_id) ?? ''))
+  const partsOf = (dish: LocalRow) => {
+    const recipe = recipeOf(dish)
+    return recipe ? items.filter((item) => item.recipe_id === recipe.id) : []
+  }
+  return { rows, foods: new Map(rows.map((row) => [row.id, row])), recipeOf, partsOf }
+}
+
+/** Gatimet që e kanë brenda `id`-në, edhe përmes një gatimi tjetër. */
+function dishesHolding({ rows, partsOf }: Awaited<ReturnType<typeof dishBook>>, id: string): Set<string> {
+  const found = new Set<string>()
+  const queue = [id]
+  for (const inside of queue) {
+    for (const dish of rows) {
+      if (found.has(dish.id) || !partsOf(dish).some((part) => part.food_id === inside)) continue
+      found.add(dish.id)
+      queue.push(dish.id)
+    }
+  }
+  return found
+}
+
+/**
+ * Vlerat e reja për 100 g të gatimeve te `affected` (V259d), vetëm ato që ndryshojnë. Secili llogaritet një herë dhe pas
+ * gatimeve që ka brenda, ndaj dy gatime që mbajnë njëri-tjetrin nuk bëjnë lak pa fund. Pesha dhe porcionet janë të
+ * recetës; një gatim me një përbërës që s'gjendet mbetet siç është.
+ */
+function dishValuesNow({ foods, recipeOf, partsOf }: Awaited<ReturnType<typeof dishBook>>, affected: ReadonlySet<string>): FoodUpdate[] {
+  const done = new Set<string>()
+  const updates: FoodUpdate[] = []
+  const compute = (id: string) => {
+    if (done.has(id)) return
+    done.add(id)
+    const dish = foods.get(id)!
+    const parts = partsOf(dish)
+    for (const part of parts) if (affected.has(String(part.food_id))) compute(String(part.food_id))
+    if (parts.length === 0 || parts.some((part) => !foods.has(String(part.food_id)))) return
+    const ingredients = parts.map((part) => ({ food: foods.get(String(part.food_id))!, grams: Number(part.grams) }))
+    const values = dishValues(
+      ingredients.map(({ food, grams }) => ({ grams, per100: { kcal: Number(food.kcal), proteinG: Number(food.protein_g), carbsG: Number(food.carbs_g), fatG: Number(food.fat_g) } })),
+      Number(recipeOf(dish)!.total_weight_g),
+      null,
+    )
+    if (!values) return
+    const next = {
+      kcal: round1(values.per100.kcal),
+      protein_g: round1(values.per100.proteinG),
+      carbs_g: round1(values.per100.carbsG),
+      fat_g: round1(values.per100.fatG),
+      fiber_g: dishFibre(ingredients.map(({ food, grams }) => ({ per100: fibrePer100(food), grams })), values.totalG),
+    }
+    if ((Object.keys(next) as (keyof typeof next)[]).every((key) => numberOrNull(dish[key]) === next[key])) return
+    updates.push({ id, ...next })
+    foods.set(id, { ...dish, ...next })
+  }
+  affected.forEach(compute)
+  return updates
+}
+
+/**
+ * Të gjitha gatimet nga përbërësit e tanishëm (V259d): në nisje (gatimet e ruajtura para rillogaritjes) dhe pas
+ * sinkronizimit (përbërësi mund të ketë ardhur nga telefoni tjetër). Shkruan vetëm ato që ndryshojnë; një gatim që mban
+ * veten përmes një tjetri s'ka vlerë të qëndrueshme dhe mbetet siç është. Kthen sa u shkruan.
+ */
+export async function recalculateDishes(store: LocalStore): Promise<number> {
+  const book = await dishBook(store)
+  const dishes = book.rows.filter((row) => book.recipeOf(row) && !dishesHolding(book, row.id).has(row.id))
+  const updates = dishValuesNow(book, new Set(dishes.map((row) => row.id)))
+  if (updates.length > 0) await store.updateMany('foods', updates)
+  return updates.length
+}
+
+/** Shkrimi i një ushqimi që ekziston: ai dhe gatimet që e kanë brenda shkruhen në të njëjtin transaksion (V259d). */
+export async function writeFood(store: LocalStore, existing: LocalRow, values: Record<string, unknown>): Promise<string> {
+  const id = existing.id
+  const book = await dishBook(store)
+  book.foods.set(id, { ...existing, ...values, id })
+  const holding = dishesHolding(book, id)
+  holding.delete(id)
+  await store.updateMany('foods', [{ ...values, id }, ...dishValuesNow(book, holding)])
+  return id
+}
+
 export interface CustomFoodInput {
   name: string
   brand?: string | null
@@ -159,6 +254,8 @@ export interface CustomFoodInput {
   proteinG: number
   carbsG: number
   fatG: number
+  /** Me dëshirë; te ndryshimi `undefined` e lë siç është. */
+  fiberG?: number | null
   servingG?: number | null
   servingLabel?: string | null
 }
@@ -173,6 +270,7 @@ export async function createCustomFood(store: LocalStore, input: CustomFoodInput
     protein_g: input.proteinG,
     carbs_g: input.carbsG,
     fat_g: input.fatG,
+    fiber_g: input.fiberG ?? null,
     serving_g: input.servingG ?? null,
     serving_label: input.servingLabel ?? null,
   })
@@ -184,13 +282,13 @@ export async function updateCustomFood(store: LocalStore, id: string, input: Cus
   const row = await store.get('foods', id)
   if (!row) return
   const servingG = input.servingG ?? null
-  await store.put('foods', {
-    id,
+  await writeFood(store, row, {
     name: input.name.trim(),
     kcal: input.kcal,
     protein_g: input.proteinG,
     carbs_g: input.carbsG,
     fat_g: input.fatG,
+    ...(input.fiberG === undefined ? {} : { fiber_g: input.fiberG }),
     serving_g: servingG,
     // Etiketa ("1 gotë") vlen vetëm për gramët e saj.
     serving_label: servingG !== null && servingG === numberOrNull(row.serving_g) ? ((row.serving_label as string | null | undefined) ?? null) : null,
@@ -200,8 +298,7 @@ export async function updateCustomFood(store: LocalStore, id: string, input: Cus
 /** Produkti i jashtëm ruhet një herë sipas burimit dhe kodit; vlerat e reja e përditësojnë. */
 export async function saveExternalFood(store: LocalStore, food: ExternalFood): Promise<string> {
   const [existing] = await store.where('foods', '[source+source_id]', [food.source, food.sourceId])
-  const row = await store.put('foods', {
-    id: existing?.id,
+  const values = {
     source: food.source,
     source_id: food.sourceId,
     name: food.name,
@@ -213,8 +310,8 @@ export async function saveExternalFood(store: LocalStore, food: ExternalFood): P
     fiber_g: food.fiberG,
     serving_g: food.servingG,
     serving_label: food.servingLabel,
-  })
-  return row.id
+  }
+  return existing ? writeFood(store, existing, values) : (await store.put('foods', values)).id
 }
 
 /**
@@ -223,8 +320,8 @@ export async function saveExternalFood(store: LocalStore, food: ExternalFood): P
  */
 export async function saveCatalogFood(store: LocalStore, food: CatalogFood, language: CatalogLanguage): Promise<string> {
   const [existing] = await store.where('foods', '[source+source_id]', ['catalog', food.id])
-  const row = await store.put('foods', { id: existing?.id, ...catalogCopy(food, language) })
-  return row.id
+  const values = catalogCopy(food, language)
+  return existing ? writeFood(store, existing, values) : (await store.put('foods', values)).id
 }
 
 /** Fushat e kopjes së përdoruesit për një ushqim të Listës (emri, makrot, porcioni i zakonshëm). */
@@ -259,7 +356,7 @@ export async function refreshCatalogCopies(store: LocalStore, foods: CatalogFood
     const next = catalogCopy(food, language)
     const same = (Object.keys(next) as (keyof typeof next)[]).every((key) => (existing[key] ?? null) === next[key])
     if (same) continue
-    await store.put('foods', { id: existing.id, ...next })
+    await writeFood(store, existing, next)
     updated++
   }
   return updated

@@ -39,6 +39,14 @@ describe('ecuria e seancës', () => {
   })
 })
 
+describe('stërvitja e lirë (V231)', () => {
+  it('pushimi nis edhe pas setit të fundit: ushtrimet shtohen ende, ndaj seanca nuk ka mbaruar', () => {
+    const free = { slots: [{ ...slot('free-a', 2), restSeconds: 60 }] } as SessionPlan
+    expect(restAfterSet(free, logged('free-a', 'free-a'), free.slots[0])).toBe(60)
+    expect(restAfterSet(plan, logged('a', 'a', 'b', 'b', 'c'), plan.slots[2])).toBe(0)
+  })
+})
+
 describe('superset-et dhe qarqet (V110)', () => {
   const grouped = (id: string, position: number, sets: number, supersetGroup?: number, restSeconds = 90): PlannedSlot => ({
     ...slot(id, sets),

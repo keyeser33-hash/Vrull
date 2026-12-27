@@ -121,7 +121,7 @@ describe('"Vetëm sot" te seanca (V111)', () => {
     await user.click(dumbbell)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dumbbell Bench Press' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Ndrysho ushtrimin' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ndrysho ushtrimin' })).not.toBeInTheDocument())
     expect(screen.getByText('Vetëm sot')).toBeInTheDocument()
     // Pa histori: ushtrimi i ri vjen me një peshë nisjeje (V212).
     expect(await screen.findByText(/^Pesha e nisjes, nga /)).toBeInTheDocument()
@@ -131,6 +131,7 @@ describe('"Vetëm sot" te seanca (V111)', () => {
     expect(sheet).toHaveTextContent('Zëvendëson Dumbbell Bench Press vetëm në këtë seancë.')
     await user.click(within(sheet).getByRole('button', { name: 'Kthe ushtrimin e programit: Bench Press' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ndrysho ushtrimin' })).not.toBeInTheDocument())
     expect(screen.queryByText('Vetëm sot')).not.toBeInTheDocument()
   })
 
@@ -166,6 +167,7 @@ describe('"Vetëm sot" te seanca (V111)', () => {
     const choices = within(sheet).getByRole('region', { name: 'Alternatives for the same muscle' })
     await user.click(await within(choices).findByRole('button', { name: /^Dumbbell Bench Press/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Dumbbell Bench Press' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: texts.change })).not.toBeInTheDocument())
     expect(screen.getByText('Just today')).toBeInTheDocument()
 
     sheet = await openChange(user, texts)

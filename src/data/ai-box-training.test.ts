@@ -1,6 +1,7 @@
 import { boxedToast, logBoxDraft, undoBox } from './ai-box'
 import { closestName, logSets, resolveSets, workoutContext } from './ai-box-training'
 import { createDatabase } from './db'
+import { setExerciseRemoved } from './own-exercises'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
@@ -47,7 +48,17 @@ describe('stërvitjet e kontekstit', () => {
 })
 
 describe('setet', () => {
-  it('bench dje: rekordi kundrejt historisë, setet vazhdojnë pas setit të ruajtur; dips pret "Po, si shtesë"', async () => {
+  it('një ushtrim i hequr nga biblioteka nuk zgjidhet: vlen ai i bibliotekës (V254)', async () => {
+    const { store } = await setup()
+    const removed = (await store.put('exercises', { library_id: null, name: 'Squat Test', equipment: 'barbell', tracking: 'weight_reps', primary_muscles: [], secondary_muscles: [] })).id
+    await setExerciseRemoved(store, removed, true)
+    const { refs } = await workoutContext(store, '2026-11-17', sq)
+    const { exercises } = await resolveSets(store, [{ said: 'squat 3x5', workoutRef: 'w2', exerciseRef: null, exerciseName: 'squat', sets: [{ reps: 5, weightKg: 80, rir: null }], day: -1 }], refs, '2026-11-17')
+    expect(exercises[0].match!.exerciseId).not.toBe(removed)
+    expect(exercises[0].exerciseName).not.toBe('Squat Test')
+  })
+
+  it('bench dje: herën e parë të ushtrimit nuk ka rekord (V249c), setet vazhdojnë pas setit të ruajtur; dips pret "Po, si shtesë"', async () => {
     const { store, sessionId, first } = await setup()
     const { workouts, refs } = await workoutContext(store, '2026-11-17', sq)
     const bench = workouts[1].exercises.find((exercise) => refs.exercises.get(exercise.ref)!.slotId === first.slotId)!
@@ -64,7 +75,7 @@ describe('setet', () => {
     expect(unmatched).toEqual(['xyz'])
     const [benchRow, dips] = exercises
     // 60 × (1 + 10/30) = 80,0 kg; ishte 57,5 × (1 + 10/30) = 76,7 kg.
-    expect(benchRow).toMatchObject({ date: '2026-11-16', e1rmKg: 80, previousBestKg: 76.7, record: true })
+    expect(benchRow).toMatchObject({ date: '2026-11-16', e1rmKg: 80, previousBestKg: 76.7, record: false })
     expect(dips).toMatchObject({ slot: null, extra: false, exerciseName: 'Dips - Chest Version', e1rmKg: null })
 
     // Pa "Po, si shtesë", dips nuk regjistrohet.
@@ -83,6 +94,14 @@ describe('setet', () => {
     ])
     const exercise = await store.get('exercises', String(extras[0].exercise_id))
     expect(exercise?.name).toBe('Dips - Chest Version')
+  })
+
+  it('te stërvitja e radhës, pa seancë ende, seanca e së hënës është hera e mëparshme (V249c)', async () => {
+    const { store, first } = await setup()
+    const { refs } = await workoutContext(store, '2026-11-17', sq)
+    const exercise = await store.get('exercises', first.exerciseId)
+    const { exercises } = await resolveSets(store, [{ said: 'bench 60', workoutRef: 'w1', exerciseRef: null, exerciseName: String(exercise!.name), sets: [{ reps: 10, weightKg: 60, rir: null }], day: -1 }], refs, '2026-11-17')
+    expect(exercises[0]).toMatchObject({ record: true })
   })
 
   it('stërvitja e radhës dje: seanca me datën e djeshme mbyllet dhe programi kalon te e radha', async () => {

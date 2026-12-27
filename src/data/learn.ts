@@ -6,6 +6,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { awardAchievements } from './achievements'
 import { lastQuizMonday, learnRows, quizHistory, quizOf, type QuizRow, type SeenRow, type WeekActivity } from './learn-history'
 import { naturalId } from './natural-id'
+import { isFree } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { TodayView } from './today'
@@ -171,11 +172,11 @@ export interface QuizDot {
   state: 'done' | 'open' | 'ahead'
 }
 
-/** Java e programit e seancës së fundit të mbyllur të javës. */
+/** Java e programit e seancës së fundit të mbyllur të javës; stërvitja e lirë (V231) nuk ka një. */
 async function programWeekOf(store: LocalStore, monday: string): Promise<number | null> {
   const sunday = shiftDate(monday, 6)
   const sessions = (await store.all('workout_sessions'))
-    .filter((row) => row.status === 'completed' && String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday)
+    .filter((row) => row.status === 'completed' && !isFree(row) && String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday)
     .sort((a, b) => String(a.ended_at ?? a.date).localeCompare(String(b.ended_at ?? b.date)))
   const last = sessions.at(-1)
   if (!last) return null
@@ -259,7 +260,34 @@ export async function saveQuiz(store: LocalStore, monday: string, facts: readonl
   )
   const closedOn = localDate(store.now())
   await store.put('learn_events', { id, kind: 'quiz', date: monday, place: null, fact_id: null, dismissed: false, answers, score, closed_on: closedOn < monday ? monday : closedOn }, { revive: true })
+  await store.writeDevice(quizDraftKey(monday), null)
   await awardAchievements(store)
+}
+
+/** Përgjigjet e një kuizi që nuk u mbyll (V250e): vetëm në këtë telefon, për javën, sipas pyetjes. */
+const quizDraftKey = (monday: string) => `quiz-answers:${monday}`
+
+async function quizDraft(store: LocalStore, monday: string): Promise<Record<string, unknown>> {
+  const draft = await store.readDevice(quizDraftKey(monday))
+  return draft && typeof draft === 'object' ? (draft as Record<string, unknown>) : {}
+}
+
+export async function saveQuizAnswers(store: LocalStore, monday: string, facts: readonly Fact[], chosen: readonly (number | null)[]): Promise<void> {
+  // Edhe përgjigjet e pyetjeve që dolën nga lista mbahen: kuizi mund t'i kthejë.
+  const draft = { ...(await quizDraft(store, monday)) }
+  facts.forEach((fact, index) => {
+    if (chosen[index] !== null) draft[fact.id] = chosen[index]
+  })
+  await store.writeDevice(quizDraftKey(monday), draft)
+}
+
+/** Përgjigjet e ruajtura të këtyre pyetjeve, null ku s'ka. */
+export async function readQuizAnswers(store: LocalStore, monday: string, facts: readonly Fact[]): Promise<(number | null)[]> {
+  const draft = await quizDraft(store, monday)
+  return facts.map((fact) => {
+    const value = draft[fact.id]
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < fact.quiz.options.length ? value : null
+  })
 }
 
 // --- Faqja Mëso ---

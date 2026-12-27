@@ -1,4 +1,4 @@
-import { isMissed, type MissedInput, missedYesterday } from './missed-day'
+import { isMissed, isTrainingDay, type MissedInput, missedYesterday } from './missed-day'
 
 // Dita e humbur (V38, V2-E2-09): stërvitje të hënën, të martën, të enjten dhe të premten; programi
 // nisi të hënën 16 nëntor 2026.
@@ -47,5 +47,35 @@ describe('dita e humbur', () => {
     // E enjtja është ditë stërvitjeje; të shtunën pyet për të premten, me tri ditë rresht (17, 18, 20... jo 19).
     expect(missedYesterday({ ...input, sessionDates: ['2026-11-16', '2026-11-19'] }, '2026-11-21')).toEqual({ date: '2026-11-20', streak: 1 })
     expect(missedYesterday(input, '2026-11-21')).toEqual({ date: '2026-11-20', streak: 4 })
+  })
+})
+
+describe('gjatë pauzës (V233)', () => {
+  const pause = { from: '2026-11-17', to: '2026-11-19', reason: 'travel' as const, at: null, endedBy: null }
+
+  it('ditët e pauzës nuk janë ditë stërvitjeje dhe nuk janë të humbura, edhe kur u zgjodhën me dorë', () => {
+    const input = { ...base, pauses: [pause], dayTypes: { '2026-11-18': 'training' as const } }
+    expect(isTrainingDay(input, '2026-11-17')).toBe(false)
+    expect(isTrainingDay(input, '2026-11-18')).toBe(false)
+    expect(isMissed(input, '2026-11-17', '2026-11-21')).toBe(false)
+    expect(isTrainingDay(input, '2026-11-20')).toBe(true)
+  })
+
+  it('pyetja nuk del kur sot është pauzë, edhe pse dje u humb një stërvitje para saj', () => {
+    const late = { ...base, sessionDates: ['2026-11-16'], pauses: [{ ...pause, from: '2026-11-18', to: null }] }
+    expect(missedYesterday(late, '2026-11-18')).toBeNull()
+  })
+
+  it('pas kthimit numërohen vetëm ditët pa pauzë', () => {
+    // E premtja 20 është dita e kthimit dhe humbet; e enjtja ishte në pauzë dhe nuk hyn te vargu i ditëve të humbura.
+    expect(missedYesterday({ ...base, pauses: [pause] }, '2026-11-21')).toEqual({ date: '2026-11-20', streak: 1 })
+  })
+})
+
+describe('V267c, V275e: një stërvitje u bë sot (KG3, KA4)', () => {
+  it('pas saj pyetja për djen zhduket; një seancë vetëm e hapur ose e kapërcyer nuk e hesht', () => {
+    const input = { ...base, sessionDates: ['2026-11-16', '2026-11-18'] }
+    expect(missedYesterday({ ...input, trainedDates: ['2026-11-18'] }, '2026-11-18')).toBeNull()
+    expect(missedYesterday(input, '2026-11-18')).toEqual({ date: '2026-11-17', streak: 1 })
   })
 })

@@ -1,9 +1,11 @@
 import { localDate, shiftDate } from '@/lib/calendar'
+import { pickedWorkout } from '@/program/today-pick'
 import { type DailyChoice, type DayType, readDailyChoice, setReadinessChoice } from './daily-state'
 import { workoutKey } from './lighter-day'
-import { setDayType } from './nutrition'
+import { freeAfterPostponing, setDayType } from './nutrition'
 import type { LocalStore } from './store'
-import { activeProgram, openSession } from './training'
+import { dropTodayPick, readTodayPick, writeTodayPick } from './today-pick'
+import { activeProgram, cancelWorkout, closedWorkouts, openSession, type WorkoutPlace } from './training'
 
 // Zgjedhjet e kartës së sugjerimit (V50, V2-E3-06; SPEC §0.3d) mbi gjendjen e ditës: "Seanca më e lehtë", "Jo sot",
 // "Kthe si zakonisht", "Shtyje për nesër" dhe "Ktheje për sot". Programi nuk ndryshon: treguesi mbetet te stërvitja
@@ -39,6 +41,16 @@ async function restoreType(store: LocalStore, date: string, previous: DayType | 
   if (row?.is_manual) await store.put('nutrition_targets', { id: row.id, is_manual: false })
 }
 
+/**
+ * Lloji i ditës që zgjedh përdoruesi te Ushqimi. Në ditën e shtyrë me një stërvitje të lirë (V231c) zgjedhja ruhet edhe te
+ * vendimi: përndryshe pushimi i tij do të lexohej si ai që shkroi shtyrja.
+ */
+export async function chooseDayType(store: LocalStore, date: string, dayType: DayType) {
+  const choice = (await freeAfterPostponing(store, date)) ? await readDailyChoice(store, date) : null
+  if (choice) await setReadinessChoice(store, date, choice.choice, { ...choice, prevToday: dayType })
+  await setDayType(store, date, dayType)
+}
+
 /** Sa sete ka seanca e hapur e stërvitjes së radhës (0 pa seancë). */
 async function loggedSets(store: LocalStore): Promise<{ sessionId: string | null; sets: number }> {
   const loaded = await activeProgram(store)
@@ -51,17 +63,20 @@ async function loggedSets(store: LocalStore): Promise<{ sessionId: string | null
 /**
  * "Shtyje për nesër": sot bëhet ditë pushimi dhe nesër ditë stërvitjeje (që objektivat e ushqimit dhe rikujtuesit
  * ta ndjekin, si zgjedhja me dorë e llojit të ditës), dhe vendimi ruhet. Vlen vetëm para setit të parë; një seancë e
- * hapur pa sete hiqet. Kthen false kur seanca ka sete.
+ * hapur pa sete anulohet. Kthen false kur seanca ka sete.
  */
 export async function postponeWorkout(store: LocalStore, date = localDate(store.now())): Promise<boolean> {
   const open = await loggedSets(store)
   if (open.sets > 0) return false
+  // Nesër vjen radha e programit, jo zgjedhja e sotme (V242).
+  await unpickToday(store)
   const tomorrow = shiftDate(date, 1)
   const previous = { prevToday: await manualType(store, date), prevTomorrow: await manualType(store, tomorrow) }
   await setReadinessChoice(store, date, 'tomorrow', { workout: await currentWorkout(store), ...previous })
   await setDayType(store, date, 'rest')
   await setDayType(store, tomorrow, 'training')
-  if (open.sessionId) await store.remove('workout_sessions', open.sessionId)
+  // Lihet, nuk fshihet (V251g): telefoni tjetër mund t'i ketë setet e saj pa i dërguar ende.
+  if (open.sessionId) await cancelWorkout(store, open.sessionId)
   return true
 }
 
@@ -91,4 +106,35 @@ export async function undoPostpone(store: LocalStore, date = localDate(store.now
 export async function cancelPostponement(store: LocalStore): Promise<void> {
   const choice = await readDailyChoice(store, localDate(store.now()))
   if (choice?.choice === 'tomorrow') await revertPostponement(store, choice)
+}
+
+/**
+ * "Bëje sot këtë" (V242): një stërvitje e hapur e javës së programit bëhet e sotmja, vetëm për këtë ditë; ajo e radhës
+ * vetë e heq zgjedhjen. Shtyrja dhe dita e bërë pushim me dorë nuk vlejnë më. Kthen false kur nuk mundet: seanca e hapur ka
+ * sete, ose stërvitja s'është më e hapur.
+ */
+export async function pickToday(store: LocalStore, place: WorkoutPlace): Promise<boolean> {
+  const loaded = await activeProgram(store)
+  if (!loaded || loaded.queue.completed) return false
+  const { row, engine, queue } = loaded
+  if (workoutKey(place) === workoutKey(queue)) return unpickToday(store)
+  const pick = { programId: row.id, run: queue.run, blockId: place.blockId, week: place.week, dayId: place.dayId }
+  const closed = closedWorkouts(await store.where('workout_sessions', 'program_id', row.id), queue.run)
+  if (!pickedWorkout(queue, pick, engine.days, closed) || (await loggedSets(store)).sets > 0) return false
+  await cancelPostponement(store)
+  const today = localDate(store.now())
+  const wasRest = (await readTodayPick(store))?.wasRest || (await manualType(store, today)) === 'rest'
+  if (wasRest) await restoreType(store, today, null)
+  await writeTodayPick(store, { ...pick, ...(wasRest && { wasRest }) })
+  return true
+}
+
+/** "Kthehu te radha": sot vlen sërish stërvitja e radhës së programit. False kur seanca e zgjedhur ka sete. */
+export async function unpickToday(store: LocalStore): Promise<boolean> {
+  const pick = await readTodayPick(store)
+  if (!pick) return true
+  if ((await loggedSets(store)).sets > 0) return false
+  await dropTodayPick(store)
+  if (pick.wasRest) await setDayType(store, localDate(store.now()), 'rest')
+  return true
 }

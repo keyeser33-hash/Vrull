@@ -10,14 +10,16 @@ import { DaySheet } from './day-sheet'
 import { useGoalCelebration, WEEK_COMPLETE } from './goal-motion'
 import { weekShort } from './programme-format'
 import { DAY_PARAM } from './sheet-params'
-import { atNoon } from './week-format'
+import { atNoon, freeDaysText } from './week-format'
 
 // Java te Sot (V57, SPEC §0.3f; bordi "Sot"): "Java N" me "Qëllimet", rripi i shtatë ditëve me tri pika nën çdo datë
 // (stërvitja, ushqimi, uji; rregullat e V43) dhe rreshti që i shpjegon. Çdo datë hap fletën e saj; sot e mbyll fletën.
 // Java e plotë (të tre qëllimet, V141): rrathët mbushen një pas një, një herë në javë, me dridhjen e mesme.
 
 export function TodayWeek({ view, goals }: { view: TodayView; goals: WeekGoalsView | null }) {
-  const { t, fmt } = useI18n()
+  const i18n = useI18n()
+  const { t, fmt } = i18n
+  const freeDays = goals ? freeDaysText(i18n, goals.training.days) : null
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const today = localDate(view.now)
@@ -53,7 +55,10 @@ export function TodayWeek({ view, goals }: { view: TodayView; goals: WeekGoalsVi
         </Link>
       </div>
       <WeekStrip days={days} celebrate={celebrated.has(WEEK_COMPLETE)} />
-      <p className="m-0 type-caption text-muted-foreground">{t('sot.week.legend')}</p>
+      <p className="m-0 type-caption text-muted-foreground">
+        {t('sot.week.legend')}
+        {freeDays ? <span className="block">{t('week.free.days', { days: freeDays })}</span> : null}
+      </p>
       {opened && opened !== today ? <DaySheet view={view} date={opened} onClose={() => navigate(-1)} /> : null}
     </section>
   )

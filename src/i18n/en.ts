@@ -64,6 +64,24 @@ import * as ownmeals from './areas/ownmeals'
 import * as server from './areas/server'
 import * as closeday from './areas/closeday'
 import * as comeback from './areas/comeback'
+import * as gym from './areas/gym'
+import * as rhythm from './areas/rhythm'
+import * as warmflow from './areas/warmflow'
+import * as bodytime from './areas/bodytime'
+import * as free from './areas/free'
+import * as closing from './areas/closing'
+import * as pause from './areas/pause'
+import * as lightweek from './areas/lightweek'
+import * as intervals from './areas/intervals'
+import * as files from './areas/files'
+import * as plate from './areas/plate'
+import * as race from './areas/race'
+import * as tape from './areas/tape'
+import * as dish from './areas/dish'
+import * as extra from './areas/extra'
+import * as swaps from './areas/swaps'
+import * as muscleweeks from './areas/muscleweeks'
+import * as fibre from './areas/fibre'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -410,4 +428,22 @@ export const en: Translation = {
   ...server.en,
   ...closeday.en,
   ...comeback.en,
+  ...gym.en,
+  ...rhythm.en,
+  ...warmflow.en,
+  ...bodytime.en,
+  ...free.en,
+  ...closing.en,
+  ...pause.en,
+  ...lightweek.en,
+  ...intervals.en,
+  ...files.en,
+  ...plate.en,
+  ...race.en,
+  ...tape.en,
+  ...dish.en,
+  ...extra.en,
+  ...swaps.en,
+  ...muscleweeks.en,
+  ...fibre.en,
 }

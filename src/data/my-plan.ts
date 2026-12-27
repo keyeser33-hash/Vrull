@@ -1,12 +1,17 @@
+import { foodIconFromNames } from '@/catalog/food-icon-map'
+import type { FoodIconKey } from '@/catalog/food-icons'
 import { MAX_PORTION_KCAL } from '@/catalog/portion'
 import { JIM_FOODS, type JimFoodKey, type PortionUnit } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
-import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, PLAN_ITEM_MAX_G, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
+import { isPowderUnit, isProteinFood, itemMaxCount, jimFoodItem, JIM_GROUPS, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, PLAN_ITEM_MAX_G, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
-import { scaleVrullPlan, VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
+import { scaleVrullPlan, VRULL_FOODS, VRULL_MEALS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
 import { isRemovedFood } from './foods'
 import { type PlanBase, readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
+import { clearWeekdayMeals, hasWeekdayMeals, saveWeekdayMeal, weekdayKey, weekdayOf } from './plan-week'
+import { readSchedule } from './schedule-settings'
+import { isQuickFood } from './quick-food'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
@@ -52,25 +57,73 @@ function itemsOf(row: LocalRow): MyPlanItem[] {
 }
 
 /**
+ * Artikujt `food:<id>` me emrin dhe vlerat e sotme të ushqimit (V259c): një ushqim ose gatim i ndryshuar vlen për çdo
+ * regjistrim që vjen. Vlerat e ruajtura te plani përdoren vetëm kur ushqimi u hoq.
+ */
+async function currentFoods(store: LocalStore): Promise<(items: MyPlanItem[]) => MyPlanItem[]> {
+  const foods = new Map((await store.all('foods')).map((row) => [row.id, row]))
+  return (items) =>
+    items.map((item) => {
+      const row = item.food.startsWith('food:') ? foods.get(item.food.slice('food:'.length)) : undefined
+      if (!row || isRemovedFood(row.source_id)) return item
+      const per100 = { kcal: Number(row.kcal), proteinG: Number(row.protein_g), carbsG: Number(row.carbs_g), fatG: Number(row.fat_g) }
+      return { ...item, name: String(row.name), sourceId: (row.source_id as string | null | undefined) ?? null, per100 }
+    })
+}
+
+/**
  * Vaktet e planit për një lloj dite; `custom` kur përdoruesi ka ndryshuar ndonjë vakt. Vaktet pa rresht vijnë nga baza:
  * me objektivat personale (`targets`) baza e zgjedhur (V106) e shkallëzuar; pa to ("Plani i Jimit" te objektivat), vaktet
  * e Jimit siç janë. Një rresht me `items` bosh është vakt që përdoruesi e zbrazi vetë.
  */
 export async function myPlan(store: LocalStore, dayType: DayType, meals: readonly MealKey[], targets: Macros | null): Promise<{ meals: MyPlanMeal[]; custom: boolean }> {
   const rows = await rowsFor(store, dayType)
-  const byMeal = new Map(rows.map((row) => [row.meal as MealKey, itemsOf(row)]))
+  const current = await currentFoods(store)
+  const byMeal = new Map(rows.map((row) => [row.meal as MealKey, current(itemsOf(row))]))
   const custom = rows.length > 0
   if (meals.every((meal) => byMeal.has(meal)) && custom) return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal)! })), custom }
   const base = await basePlan(store, meals, targets)
   return { meals: base.map((entry) => ({ meal: entry.meal, items: byMeal.get(entry.meal) ?? entry.items })), custom }
 }
 
+/**
+ * Cilat vakte ka kjo datë (V237c): plani i llojit të ditës (`myPlan`) dhe sipër vaktet e ditës së javës, kur ajo ka
+ * planin e vet. `date` është data e ditës së ushqimit; null = vetëm plani i llojit (pamjet "Stërvitje" dhe "Pushim" te
+ * Plani im). Çdo lexues i planit të një date kalon këtu (`nutritionDay`).
+ */
+export async function myPlanOn(store: LocalStore, date: string | null, dayType: DayType, meals: readonly MealKey[], targets: Macros | null): Promise<{ meals: MyPlanMeal[]; custom: boolean; weekday: number | null }> {
+  const plan = await myPlan(store, dayType, meals, targets)
+  const weekday = date === null ? null : weekdayOf(date)
+  const own = weekday === null ? undefined : (await readSchedule(store)).plan[weekdayKey(weekday)]
+  if (!own) return { ...plan, weekday: null }
+  const current = await currentFoods(store)
+  return { meals: plan.meals.map((entry) => ({ meal: entry.meal, items: own[entry.meal] ? current(own[entry.meal]!) : entry.items })), custom: plan.custom || Object.keys(own).length > 0, weekday }
+}
+
+/** Ruan një vakt te plani që vlen për këtë datë: te dita e javës kur ka planin e vet, përndryshe te lloji i ditës. */
+export async function savePlanMeal(store: LocalStore, date: string, dayType: DayType, meal: MealKey, items: MyPlanItem[]): Promise<() => Promise<void>> {
+  const weekday = weekdayOf(date)
+  if ((await readSchedule(store)).plan[weekdayKey(weekday)]) return saveWeekdayMeal(store, weekday, meal, items)
+  return saveMyPlanMeal(store, dayType, meal, items)
+}
+
 async function basePlan(store: LocalStore, meals: readonly MealKey[], targets: Macros | null): Promise<MyPlanMeal[]> {
   if (!targets) return named(jimPlan(meals))
   // Plani i Vrullit me tri grupet dhe kufijtë e porcioneve (`scaleVrullPlan`); i Jimit me dy faktorët e V34.
-  const scaled = (await readPlanBase(store)) === 'vrull' ? scaleVrullPlan(vrullPlan(meals), targets) : scalePlan(jimPlan(meals), targets)
-  return named(scaled.meals)
+  if ((await readPlanBase(store)) !== 'vrull') return named(scalePlan(jimPlan(meals), targets).meals)
+  // Kërkimi i faktorëve provon mijëra çifte, dhe Sot e Ushqimi e lexojnë planin me çdo ndryshim: i njëjti plan për të
+  // njëjtat vakte dhe objektiva llogaritet një herë.
+  const key = JSON.stringify([meals, targets.kcal, targets.proteinG, targets.carbsG, targets.fatG])
+  let scaled = scaledPlans.get(key)
+  if (!scaled) {
+    if (scaledPlans.size >= SCALED_KEPT) scaledPlans.clear()
+    scaledPlans.set(key, (scaled = scaleVrullPlan(vrullPlan(meals), targets).meals))
+  }
+  return named(scaled)
 }
+
+const SCALED_KEPT = 40
+const scaledPlans = new Map<string, PlanMeal[]>()
 
 export const myPlanTotals = (meals: readonly MyPlanMeal[]): Macros => planTotals(meals)
 
@@ -108,6 +161,40 @@ export function swapGrams(item: MyPlanItem, per100: Macros, usual: number): numb
   return fits ? grams : usual
 }
 
+type FoodJob = 'protein' | 'carbs' | 'veg' | 'fat' | 'fruit' | 'other'
+
+const VEG_ICONS: ReadonlySet<FoodIconKey> = new Set(['domate', 'karote', 'sallate', 'brokoli', 'kastravec', 'kerpudhe', 'qepe', 'spec'])
+const FRUIT_ICONS: ReadonlySet<FoodIconKey> = new Set(['ananas', 'agrum', 'limon', 'molle', 'banane', 'rrush', 'luleshtrydhe', 'pjeshke', 'dardhe', 'shalqi'])
+/** Perimet: deri kaq kcal për 100 g (edhe të pjekurat me pak vaj). */
+const VEG_MAX_KCAL = 100
+/** Nën këtë një ushqim që s'njihet si perime nuk është as karbohidrat (frutë e freskët, pije, qumësht). */
+const LIGHT_MAX_KCAL = 45
+
+/**
+ * Puna e një ushqimi në vakt sipas vlerave për 100 g dhe emrit. Vezët (35% proteinë) janë proteinë, byreku jo. Perime
+ * është vetëm ajo që njihet nga emri: kaloritë e pakta i kanë edhe pijet, qumështi dhe frutat.
+ */
+function jobByMacros(per100: Macros, name: string): FoodJob {
+  if (isProteinFood({ per100 }) || (per100.proteinG >= 10 && (per100.proteinG * 4) / per100.kcal >= 0.3)) return 'protein'
+  if (per100.kcal > 0 && (per100.fatG * 9) / per100.kcal >= 0.5) return 'fat'
+  const icon = foodIconFromNames([name])
+  // Patatja e ëmbël ka ikonën e karotës, por punën e karbohidratit.
+  if (icon && VEG_ICONS.has(icon) && !/potato|patate/i.test(name) && per100.kcal <= VEG_MAX_KCAL) return 'veg'
+  if (per100.kcal > LIGHT_MAX_KCAL) return 'carbs'
+  return icon && FRUIT_ICONS.has(icon) ? 'fruit' : 'other'
+}
+
+/** Puna e një artikulli të planit: e ushqimit të Vrullit ose të Jimit, përndryshe sipas vlerave. */
+function jobOf(item: MyPlanItem): FoodJob {
+  const vrull = vrullKey(item.food) ?? vrullKey(item.sourceId)
+  if (vrull) {
+    const { role } = VRULL_FOODS[vrull]
+    return role === 'fixed' ? 'veg' : role === 'sweet' ? 'carbs' : role
+  }
+  if (isJimKey(item.food) && JIM_GROUPS[item.food] !== 'produce') return JIM_GROUPS[item.food] as FoodJob
+  return jobByMacros(item.per100, item.name)
+}
+
 /**
  * Ushqimet e përdoruesit (jo të shabllonit), të filtruara me kërkimin. Si ndërrim i një artikulli
  * (V34): porcioni që mban proteinën ose kaloritë, 6 më të afërtat sipas pjesës së proteinës; për
@@ -116,7 +203,17 @@ export function swapGrams(item: MyPlanItem, per100: Macros, usual: number): numb
 export async function userFoodOptions(store: LocalStore, item: MyPlanItem | null, query = ''): Promise<MyPlanItem[]> {
   const fold = (text: string) => text.toLocaleLowerCase('sq').normalize('NFD').replace(/\p{M}/gu, '')
   const needle = fold(query.trim())
-  const rows = (await store.all('foods')).filter((row) => row.source !== 'template' && !isRemovedFood(row.source_id) && Number(row.kcal) > 0 && (!needle || fold(String(row.name)).includes(needle)))
+  // Makrot e shpejta s'kanë gramë (V252). Pa kërkim propozohen vetëm ushqimet me të njëjtën punë si artikulli.
+  const job = item && !needle ? jobOf(item) : null
+  const rows = (await store.all('foods')).filter(
+    (row) =>
+      row.source !== 'template' &&
+      !isRemovedFood(row.source_id) &&
+      !isQuickFood(row.source_id) &&
+      Number(row.kcal) > 0 &&
+      (!needle || fold(String(row.name)).includes(needle)) &&
+      (!job || jobByMacros({ kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }, String(row.name)) === job),
+  )
   const ratio = (per100: Macros) => (per100.kcal > 0 ? (per100.proteinG * 4) / per100.kcal : 0)
   const options = rows.map((row) => {
     const per100 = { kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }
@@ -132,37 +229,41 @@ export async function userFoodOptions(store: LocalStore, item: MyPlanItem | null
 }
 
 /**
+ * Një ndërrim me sasi që hahet (V252): kur gramët që mbajnë proteinën ose kaloritë e `item` dalin mbi kufirin, ose
+ * pluhuri mbi dy lugë, merret porcioni i zakonshëm (një njësi, ose 100 g).
+ */
+function eatable(item: MyPlanItem, swap: PlanItem): PlanItem {
+  const fits = swapGrams(item, swap.per100, Number.NaN) && (!isPowderUnit(swap.unit) || swap.count <= itemMaxCount(swap))
+  return fits ? swap : { ...swap, ...roundToPortion(swap.unit === 'gram' ? 100 : swap.unitGrams, swap) }
+}
+
+/**
  * Zëvendësimet e PDF-së për një artikull (V34, të parat); pa artikull ("Shto ushqim"), ushqimet e
  * listave që përputhen me kërkimin, vetëm kur ka kërkim (janë 53).
  */
 export function pdfFoodOptions(item: MyPlanItem | null, matches: (option: MyPlanItem) => boolean, searching: boolean): MyPlanItem[] {
-  if (item) return pdfSwaps(item).map(withName).filter(matches)
+  if (item) return pdfSwaps(item).map((swap) => eatable(item, swap)).map(withName).filter(matches)
   if (!searching) return []
   return (Object.keys(PDF_FOODS) as PdfFoodKey[]).map((key) => withName(pdfFoodItem(key))).filter(matches)
 }
 
 /** Ndërrimet nga plani i Jimit për një artikull, ose (pa artikull) çdo ushqim i Jimit me një njësi. */
 export function jimFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
-  if (item) return jimSwaps(item).map(withName)
+  if (item) return jimSwaps(item).map((swap) => eatable(item, swap)).map(withName)
   return (Object.keys(JIM_FOODS) as JimFoodKey[]).map((food) => withName(jimFoodItem(food)))
 }
 
-/** Ndryshimet e Planit tim kudo qofshin (ditë stërvitjeje ose pushimi). */
+/** Ndryshimet e Planit tim kudo qofshin (ditë stërvitjeje, pushimi ose ditë e javës). */
 export async function hasCustomPlan(store: LocalStore): Promise<boolean> {
-  return (await store.all('meal_templates')).some((row) => row.name === MY_PLAN)
+  return (await store.all('meal_templates')).some((row) => row.name === MY_PLAN) || hasWeekdayMeals((await readSchedule(store)).plan)
 }
 
 /** Kalon bazën e Planit tim (V106): heq ndryshimet e të dy llojeve të ditës dhe ruan bazën. */
 export async function switchPlanBase(store: LocalStore, base: PlanBase) {
   await resetMyPlan(store, 'training')
   await resetMyPlan(store, 'rest')
+  await clearWeekdayMeals(store)
   await savePlanBase(store, base)
-}
-
-/** Lloji i makros së një ushqimi të Vrullit për ndërrimin: proteinë, yndyrë (mbi gjysmën e kalorive) ose karbohidrat. */
-function vrullKind(per100: Macros): 'protein' | 'fat' | 'carbs' {
-  if (isProteinFood({ per100 })) return 'protein'
-  return per100.kcal > 0 && (per100.fatG * 9) / per100.kcal >= 0.5 ? 'fat' : 'carbs'
 }
 
 const vrullPer100 = (key: VrullFoodKey): Macros => {
@@ -170,27 +271,41 @@ const vrullPer100 = (key: VrullFoodKey): Macros => {
   return { kcal, proteinG, carbsG, fatG }
 }
 
-/** Një ushqim i Vrullit si artikull plani; me `from`, porcioni mban proteinën ose kaloritë e tij. */
+/** Porcioni i zakonshëm i një ushqimi të Vrullit: ai i planit, përndryshe 100 g ose një njësi. */
+function vrullUsual(key: VrullFoodKey): number {
+  const def = VRULL_FOODS[key]
+  const planned = Object.values(VRULL_MEALS).flat().find((entry) => entry.food === key)
+  return planned ? planned.count * def.unitGrams : def.unit === 'gram' ? 100 : def.unitGrams
+}
+
+/** Një ushqim i Vrullit si artikull plani; me `from`, porcioni mban proteinën ose kaloritë e tij, brenda kufirit. */
 function vrullFoodItem(key: VrullFoodKey, from: MyPlanItem | null): MyPlanItem {
   const def = VRULL_FOODS[key]
   const step = stepFor(def.unit, def.unitGrams)
   const per100 = vrullPer100(key)
-  const rounded = roundToPortion(from ? matchingGrams(from, per100) : def.unit === 'gram' ? 100 : def.unitGrams, step)
+  const rounded = roundToPortion(from ? swapGrams(from, per100, vrullUsual(key)) : def.unit === 'gram' ? 100 : def.unitGrams, step)
   return withName({ food: `${VRULL_PREFIX}${key}`, unit: def.unit, per100, ...step, ...rounded })
 }
 
+/** A e bën ushqimi i Vrullit punën e artikullit; molla dhe mjalti (`sweet`) ndërrohen mes tyre dhe me bananen. */
+function sameJob(from: MyPlanItem, key: VrullFoodKey): boolean {
+  const own = vrullKey(from.food)
+  const role = VRULL_FOODS[key].role
+  if (own && VRULL_FOODS[own].role === 'sweet') return role === 'sweet' || key === 'banana'
+  const job = jobOf(from)
+  if (job === 'fruit') return key === 'apple' || key === 'banana'
+  return job === 'veg' ? role === 'fixed' : role === job
+}
+
 /**
- * Ndërrimet nga Plani i Vrullit për një artikull: ushqimet e tjera me të njëjtin grup dyqani (`aisle`) ose të njëjtin
- * lloj makroje, me porcionin që mban proteinën ose kaloritë; pa artikull ("Shto ushqim"), të gjitha me një njësi.
+ * Ndërrimet nga Plani i Vrullit për një artikull: vetëm ushqimet me të njëjtën punë në vakt (V252), me porcionin që mban
+ * proteinën ose kaloritë; pa artikull ("Shto ushqim"), të gjitha me një njësi.
  */
 export function vrullFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
   const keys = Object.keys(VRULL_FOODS) as VrullFoodKey[]
   if (!item) return keys.map((key) => vrullFoodItem(key, null))
   const own = vrullKey(item.food)
-  const kind = vrullKind(item.per100)
-  return keys
-    .filter((key) => key !== own && (VRULL_FOODS[key].aisle === (own ? VRULL_FOODS[own].aisle : null) || vrullKind(vrullPer100(key)) === kind))
-    .map((key) => vrullFoodItem(key, item))
+  return keys.filter((key) => key !== own && sameJob(item, key)).map((key) => vrullFoodItem(key, item))
 }
 
 /**

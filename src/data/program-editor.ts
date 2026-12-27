@@ -1,7 +1,8 @@
 import { localDate, localDay, shiftDate } from '@/lib/calendar'
 import { templateOf } from './program-template'
 import { typedName } from '@/i18n/domain'
-import { planSession } from '@/program/engine'
+import { basePlan } from '@/program/engine'
+import { templateSubstitutes } from '@/program/hidden'
 import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
 import { type LibraryExercise, libraryTracking, loadLibrary, muscleKeys } from '@/program/library'
@@ -9,8 +10,10 @@ import { type Scope, slotRules, type SlotRules } from '@/program/rules'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supersets'
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
-import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
-import { forgetDays } from './program-days'
+import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, SlotOverride, Technique } from '@/program/types'
+import { forgetDays, rememberDays, savedDays } from './program-days'
+import { hiddenIds } from './hidden-exercises'
+import { markRemoved, removedIds } from './removed-programs'
 import { keepingSeconds } from './slot-seconds'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -215,14 +218,42 @@ export async function duplicateProgram(store: LocalStore, programId: string, nam
   return copy
 }
 
-/** Heq programin dhe gjithçka të tij (jo seancat e kaluara). Programi aktiv nuk fshihet. */
-export async function deleteProgram(store: LocalStore, programId: string) {
+/** Draftet bosh që i krijoi ky telefon: vetëm ato pastrohen vetë (V264a). */
+const OWN_DRAFTS_KEY = 'own-drafts'
+
+const ownDrafts = async (store: LocalStore): Promise<string[]> => {
+  const kept = await store.readDevice(OWN_DRAFTS_KEY)
+  return Array.isArray(kept) ? kept.filter((id): id is string => typeof id === 'string') : []
+}
+
+/** Draft i krijuar këtu, pa asnjë ushtrim dhe pa asnjë seancë: askush tjetër s'ka çfarë të humbë prej tij. */
+async function isOwnBlankDraft(store: LocalStore, programId: string) {
+  if (!(await ownDrafts(store)).includes(programId) || !(await store.get('programs', programId))?.draft) return false
+  const [slots, sessions] = await Promise.all([store.where('program_slots', 'program_id', programId), store.where('workout_sessions', 'program_id', programId)])
+  return slots.length === 0 && sessions.length === 0
+}
+
+/**
+ * Fshin programin; programi aktiv nuk fshihet. Vetëm del nga listat (V253b, V264a): rreshtat mbeten, që historiku të mbajë
+ * emrat dhe një telefon tjetër që e nisi të mos mbetet pa program. Përjashtim: drafti bosh i këtij telefoni. Kthen "Zhbëj".
+ */
+export async function deleteProgram(store: LocalStore, programId: string): Promise<() => Promise<void>> {
   const [settings] = await store.all('user_settings')
   if (settings?.active_program_id === programId) throw new Error('Programi aktiv nuk fshihet. Zgjidh një tjetër më parë.')
+  if (!(await isOwnBlankDraft(store, programId))) {
+    await markRemoved(store, programId, true)
+    return () => markRemoved(store, programId, false)
+  }
   const tables = ['slot_prescriptions', 'program_slots', 'program_days', 'program_blocks', 'program_state'] as const
   const own = await Promise.all(tables.map(async (table) => (await store.where(table, 'program_id', programId)).map((row) => ({ table, id: row.id }))))
-  await store.setDeleted([...own.flat(), { table: 'programs', id: programId }], true)
+  const rows = [...own.flat(), { table: 'programs' as const, id: programId }]
+  const days = await savedDays(store, programId)
+  await store.setDeleted(rows, true)
   await forgetDays(store, programId)
+  return async () => {
+    await store.setDeleted(rows, false)
+    if (days) await rememberDays(store, programId, days)
+  }
 }
 
 export async function addBlock(store: LocalStore, programId: string, block: { name: string; weeks: number }): Promise<string> {
@@ -515,15 +546,19 @@ async function templateExerciseValues(template: ProgramTemplate): Promise<(id: s
   return (id) => {
     const entry = library.get(id)
     if (!entry) throw new Error(`Ushtrimi ${id} mungon te biblioteka.`)
-    const primary = muscleKeys(entry.primary)
-    return {
-      library_id: entry.id,
-      name: entry.name,
-      equipment: entry.equipment,
-      tracking: source.tracking[id] ?? libraryTracking(entry),
-      primary_muscles: primary,
-      secondary_muscles: muscleKeys(entry.secondary).filter((key) => !primary.includes(key)),
-    }
+    return libraryValues(entry, source.tracking[id] ?? libraryTracking(entry))
+  }
+}
+
+function libraryValues(entry: LibraryExercise, tracking: string): ExerciseValues {
+  const primary = muscleKeys(entry.primary)
+  return {
+    library_id: entry.id,
+    name: entry.name,
+    equipment: entry.equipment,
+    tracking,
+    primary_muscles: primary,
+    secondary_muscles: muscleKeys(entry.secondary).filter((key) => !primary.includes(key)),
   }
 }
 
@@ -537,14 +572,18 @@ async function templateExercises(store: LocalStore, template: ProgramTemplate): 
     ...template.program.overrides.flatMap((row) => (row.exerciseId ? [row.exerciseId] : [])),
   ])
   const rows = await store.all('exercises')
+  // "Mos e propozo" (V243): një program i propozuar e merr alternativën në vend të ushtrimit të hequr.
+  const hidden = await hiddenIds(store)
+  const substitutes = hidden.size ? templateSubstitutes(template, await loadLibrary(), hidden) : new Map<string, LibraryExercise>()
   const byLibrary = new Map(rows.filter((row) => row.library_id).map((row) => [String(row.library_id), row.id]))
   const byName = new Map(rows.map((row) => [String(row.name).toLowerCase(), row.id]))
   const valuesOf = await templateExerciseValues(template)
   const found = new Map<string, string>()
   for (const id of used) {
-    const values = valuesOf(id)
+    const substitute = substitutes.get(id)
+    const values = substitute ? libraryValues(substitute, libraryTracking(substitute)) : valuesOf(id)
     // Shortcut to Size i gjen ushtrimet sipas emrit (si ensureShortcutToSize); biblioteka sipas ID-së, pastaj emrit.
-    const existing = (template.source.kind === 'library' ? byLibrary.get(id) : undefined) ?? byName.get(values.name.toLowerCase())
+    const existing = (substitute || template.source.kind === 'library' ? byLibrary.get(substitute?.id ?? id) : undefined) ?? byName.get(values.name.toLowerCase())
     const row = existing ? rows.find((candidate) => candidate.id === existing) : undefined
     if (row && values.tracking === 'timed') await holdByTime(store, row)
     const rowId = existing ?? (await store.put('exercises', values)).id
@@ -574,6 +613,20 @@ export async function createFromTemplate(store: LocalStore, templateId: Template
   })
   await insertProgramParts(store, program.id, template.program, exerciseIds, label)
   return program.id
+}
+
+/**
+ * Një rregull për çdo slot, bllok dhe javë: vlera e parë jo-null e çdo fushe mbetet, si te motori. Dy shkrime të të njëjtit
+ * rresht do ta shënonin kopjen e re si të ndryshuar (V253e).
+ */
+function onePerLevel(overrides: readonly SlotOverride[]): SlotOverride[] {
+  const merged = new Map<string, SlotOverride>()
+  for (const row of overrides) {
+    const key = `${row.slotId}|${row.blockId}|${row.week}`
+    const earlier = merged.get(key)
+    merged.set(key, earlier ? { ...row, ...(Object.fromEntries(Object.entries(earlier).filter(([, value]) => value !== null && value !== undefined)) as SlotOverride) } : row)
+  }
+  return [...merged.values()]
 }
 
 /**
@@ -614,7 +667,7 @@ export async function insertProgramParts(
   const slotId = new Map(definition.slots.map((slot, index) => [slot.id, slotRows[index].id]))
   await store.insertMany(
     'slot_prescriptions',
-    definition.overrides.map((row) => ({
+    onePerLevel(definition.overrides).map((row) => ({
       program_id: programId,
       slot_id: slotId.get(row.slotId),
       block_id: row.blockId ? blockId.get(row.blockId) : null,
@@ -632,6 +685,7 @@ export async function insertProgramParts(
 /** Program i ri nga e para, draft: një bllok me 4 javë, një ditë dhe progresi i zgjuar i ndezur. */
 export async function createBlankProgram(store: LocalStore, names: { program: string; block: string; day: string }): Promise<string> {
   const programId = (await store.put('programs', { name: names.program.trim(), source: 'custom', draft: true, progression: DEFAULT_PROGRESSION })).id
+  await store.writeDevice(OWN_DRAFTS_KEY, [...(await ownDrafts(store)), programId])
   await addBlock(store, programId, { name: names.block, weeks: 4 })
   await addDay(store, programId, names.day)
   return programId
@@ -640,13 +694,13 @@ export async function createBlankProgram(store: LocalStore, names: { program: st
 /**
  * Draftet bosh (V2-E1-11): "Ndërto program" e krijon draftin menjëherë, ndaj një draft pa asnjë ushtrim
  * mbetej te "Të mitë" kur përdoruesi dilte pa bërë asgjë. Fshihen kur përdoruesi kthehet te Programet ose
- * te "Ndërto timin"; drafti me ushtrime mbetet, si dhe programi aktiv.
+ * te "Ndërto timin", vetëm te telefoni që i krijoi (V264a): ai i tjetrit mund të jetë duke u ndërtuar, dhe
+ * `programList` thjesht nuk e tregon.
  */
 export async function discardEmptyDrafts(store: LocalStore) {
-  const [programs, slots, [settings]] = await Promise.all([store.all('programs'), store.all('program_slots'), store.all('user_settings')])
-  const used = new Set(slots.map((slot) => slot.program_id))
-  for (const program of programs) {
-    if (program.draft && !used.has(program.id) && settings?.active_program_id !== program.id) await deleteProgram(store, program.id)
+  const [settings] = await store.all('user_settings')
+  for (const programId of await ownDrafts(store)) {
+    if (settings?.active_program_id !== programId && (await isOwnBlankDraft(store, programId))) await deleteProgram(store, programId)
   }
 }
 
@@ -744,15 +798,20 @@ export interface ProgramSummary {
 
 /** Të gjitha programet: aktivi i pari, pastaj sipas emrit. */
 export async function programList(store: LocalStore): Promise<ProgramSummary[]> {
-  const [programs, blocks, days, states, [settings]] = await Promise.all([
+  const [programs, blocks, days, slots, states, [settings]] = await Promise.all([
     store.all('programs'),
     store.all('program_blocks'),
     store.all('program_days'),
+    store.all('program_slots'),
     store.all('program_state'),
     store.all('user_settings'),
   ])
   const count = (list: LocalRow[], programId: string) => list.filter((row) => row.program_id === programId).length
+  const removed = removedIds(settings)
+  const built = new Set(slots.map((slot) => slot.program_id))
   return programs
+    // Drafti bosh nuk del: i vetja pastrohet, ai i telefonit tjetër pret ushtrimet e veta (V264a).
+    .filter((row) => !removed.has(row.id) && (!row.draft || built.has(row.id) || settings?.active_program_id === row.id))
     .map((row): ProgramSummary => {
       const own = blocks.filter((block) => block.program_id === row.id).sort(byPosition)
       const state = states.find((candidate) => candidate.program_id === row.id)
@@ -847,7 +906,7 @@ export async function programEditor(store: LocalStore, programId: string): Promi
   const [state] = states
   const at = state && !state.completed_at ? blocks.find((block) => block.id === state.block_id) : undefined
   const current = at ? { blockId: at.id, week: Math.min(Math.max(Number(state.week), 1), at.weeks) } : { blockId: blocks[0]?.id ?? '', week: 1 }
-  const plan = (blockId: string, week: number, dayId: string) => planSession(engine, { run: 1, blockId, week, dayId, completed: false })
+  const plan = (blockId: string, week: number, dayId: string) => basePlan(engine, { run: 1, blockId, week, dayId, completed: false })
   return {
     id: programId,
     name: String(model.row.name),

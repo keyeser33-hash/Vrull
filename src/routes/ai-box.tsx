@@ -44,7 +44,6 @@ import type { CoachAnswer, ParseRequest, ParseTurn } from '../../supabase/functi
 import type { I18n } from '@/i18n'
 import { mealName, nameInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
-import { shiftDate } from '@/lib/calendar'
 import { euro, euroLimit } from './ai-format'
 import { boxText } from '@/lib/box-text'
 import { cn } from '@/lib/cn'
@@ -465,7 +464,7 @@ function ReviewView({
   const said = saidIn(review)
   // Leximi i telefonit mund t'i jepet edhe AI-së, përveç kur ajo sapo nuk u përgjigj ose serveri është i ndalur.
   const readWithAi = review.source === 'phone' && online && !down && review.note !== 'box.note.phone' && review.note !== 'box.note.limit' ? onReadWithAi : null
-  if (pending) return <QuestionView draft={review.draft} pending={pending} said={said} note={review.note} readWithAi={readWithAi} onChange={onChange} onAnswer={onAnswer} />
+  if (pending) return <QuestionView date={review.foodDate} draft={review.draft} pending={pending} said={said} note={review.note} readWithAi={readWithAi} onChange={onChange} onAnswer={onAnswer} />
   // Vetëm një pyetje për trajnerin, pa asgjë për të regjistruar: përgjigja dhe kutia për mesazhin e radhës.
   if (review.draft.answer && draftRows(review.draft) === 0 && !pendingExtra(review.draft)) return <CoachView answer={review.draft.answer} said={said} note={review.note} onAnswer={onAnswer} />
   return <SummaryView review={review} askedDate={askedDate} said={said} readWithAi={readWithAi} onChange={onChange} onLog={onLog} />
@@ -504,6 +503,7 @@ function Said({ texts }: { texts: string[] }) {
 }
 
 function QuestionView({
+  date,
   draft,
   pending,
   said,
@@ -512,6 +512,7 @@ function QuestionView({
   onChange,
   onAnswer,
 }: {
+  date: string
   draft: BoxDraft
   pending: BoxFood
   said: string[]
@@ -549,13 +550,13 @@ function QuestionView({
                 {[option.label, fmt.unit(option.grams, 'g')].filter(Boolean).join(' · ')}
               </Button>
             ))}
-            <Button variant="ghost" className="h-12 rounded-md font-text text-base font-semibold normal-case tracking-normal text-muted-foreground" onClick={() => onChange(removeRow(draft, pending.key))}>
+            <Button variant="ghost" className="h-auto min-h-12 max-w-full whitespace-normal rounded-md py-2 font-text text-base font-semibold normal-case tracking-normal text-muted-foreground" onClick={() => onChange(removeRow(draft, pending.key))}>
               {t('box.question.leave', { food })}
             </Button>
           </div>
         </section>
         <Note note={note} />
-        <Understood draft={draft} />
+        <Understood draft={draft} date={date} />
         <ReadWithAi onRead={readWithAi} />
       </div>
       <form onSubmit={submit} className="sticky bottom-0 flex items-end gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+16px)]">
@@ -579,7 +580,9 @@ function QuestionView({
 }
 
 /** "Çfarë kuptova": çdo rresht me vaktin e vet; ai që pret sasinë ka "sa?". */
-function Understood({ draft }: { draft: BoxDraft }) {
+function Understood({ draft, date }: { draft: BoxDraft; date: string }) {
+  // Vaktet me emrat e planit (V145, V248).
+  const plan = useLocalQuery(() => nutritionDay(store, date, new Date()), [date])?.meals
   const i18n = useI18n()
   const { t, fmt } = i18n
   const headingId = useId()
@@ -596,7 +599,7 @@ function Understood({ draft }: { draft: BoxDraft }) {
       <ul className="m-0 list-none p-0">
         {rows.map((row) => (
           <li key={row.key} className="flex min-h-touch items-center gap-3 border-t border-border type-body">
-            <span className="w-[112px] shrink-0 text-muted-foreground">{row.meal ? mealName(t, row.meal) : '—'}</span>
+            <span className="w-[112px] shrink-0 text-muted-foreground">{row.meal ? mealName(t, row.meal, plan) : '—'}</span>
             <span className="min-w-0 flex-1">{row.text}</span>
             {row.pending ? <span className="shrink-0 rounded-sm border border-data px-2 py-0.5 type-caption text-data">{t('box.question.missing')}</span> : null}
           </li>
@@ -641,9 +644,8 @@ function SummaryView({ review, askedDate, said, readWithAi, onChange, onLog }: {
   const mealKeys = (today?.meals ?? []).map((slot) => slot.meal)
   const cost = Math.max(0.001, Math.round(review.costEur * 1000) / 1000)
   const header = (row: { date: string; meal: MealKey }) => {
-    const meal = mealName(t, row.meal)
-    if (row.date === shiftDate(date, -1)) return t('box.summary.yesterday', { meal })
-    // Foto nga fleta e një dite tjetër (V2-E2-16): data me fjalë.
+    const meal = mealName(t, row.meal, today?.meals)
+    // Çdo ditë tjetër thuhet me datë, edhe "dje" (V248): pas mesnate "Dje" e Ushqimit është ditë tjetër.
     if (row.date !== date) return t('box.summary.onDate', { meal, date: fmt.date(new Date(`${row.date}T12:00:00`), { weekday: false }) })
     const time = slotTime.get(row.meal)
     return time ? t('box.summary.mealAt', { meal, time }) : meal
@@ -874,7 +876,7 @@ function MealPicker({ meals, value, onChange }: { meals: MealKey[]; value: MealK
             onClick={() => onChange(meal)}
             className={cn('h-touch rounded-md border px-3 type-body', meal === value ? 'border-foreground bg-foreground text-background' : 'border-border text-foreground')}
           >
-            {mealName(t, meal)}
+            {mealName(t, meal, meals)}
           </button>
         ))}
       </div>

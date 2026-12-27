@@ -83,6 +83,19 @@ describe('shënimi i trajnerit', () => {
     expect(within(card).getByText(/^Herën tjetër: Bench Press \d+(,\d+)? kg × \d+–\d+$/)).toBeInTheDocument()
   })
 
+  it('në lb një shifër pas presjes te të dy rreshtat (V270g)', async () => {
+    const { weightUnit } = await import('@/lib/weight-unit')
+    const sessionId = await weekTwo()
+    weightUnit.set('lb')
+    try {
+      await renderSummary(sessionId)
+      const card = (await screen.findByRole('heading', { name: 'Shënimi i trajnerit' })).closest('section')!
+      expect(within(card).getByText(/^Herën tjetër: Bench Press \d+(,\d)? lb ×/)).toBeInTheDocument()
+    } finally {
+      weightUnit.set('kg')
+    }
+  })
+
   it('12–15 → 9–11 pa rritje të e1RM-së: pa rreshtin e parë; Faza 2 krahasohet me Fazën 1 me emër (V169c)', async () => {
     const { skipWorkout } = await import('@/data/training')
     await onboarded()
@@ -106,6 +119,27 @@ describe('shënimi i trajnerit', () => {
     expect(await screen.findByText('Bench Press: +2.5 kg on Phase 1 · Week 1')).toBeInTheDocument()
   })
 
+  it('me lb asnjë peshë me dy shifra pas presjes (V267b, KG5)', async () => {
+    const { weightUnit } = await import('@/lib/weight-unit')
+    const { skipWorkout } = await import('@/data/training')
+    await onboarded()
+    data.clock = at('2026-11-02', '08:00')
+    for (let day = 0; day < 4; day++) await skipWorkout(data.store) // Java 0
+    await train('2026-11-09', [[54.43, 13]])
+    for (let day = 0; day < 3; day++) await skipWorkout(data.store)
+    // 130 lb dhe 130 lb: propozimet e kg me dy shifra dilnin "…,99 lb" ose "…,01 lb".
+    const sessionId = await train('2026-11-16', [[58.97, 12], [58.97, 11]])
+    weightUnit.set('lb')
+    try {
+      await renderSummary(sessionId)
+      const card = (await screen.findByRole('heading', { name: 'Shënimi i trajnerit' })).closest('section')!
+      expect(card).toHaveTextContent(/lb/)
+      expect(card).not.toHaveTextContent(/\d,\d\d/)
+    } finally {
+      weightUnit.set('kg')
+    }
+  })
+
   it('anglisht', async () => {
     const sessionId = await weekTwo()
     await act(() => language.set('en'))
@@ -122,6 +156,8 @@ describe('medalja e seancave', () => {
     await onboarded()
     for (let index = 0; index < 49; index++) {
       const day = new Date(2026, 8, 1 + index, 18, 0)
+      // Seanca të bëra në telefon: rreshti krijohet atë ditë (një rresht i shtuar pas mbylljes nuk numërohet, V236b).
+      data.clock = day
       await data.store.put('workout_sessions', {
         id: crypto.randomUUID(),
         date: `2026-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`,

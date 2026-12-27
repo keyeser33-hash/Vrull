@@ -5,8 +5,10 @@ import { pickStretches, planSeconds, roundMinutes, type Stretch } from '@/progra
 import { sessionVolume } from '@/progress/history'
 import { cardioDateAt } from './cardio'
 import { rememberedAvoid } from './session-adapt'
+import { isFree } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
+import { freeDayName } from './training'
 
 // Shtrirja (V191) mbi bazën. Një ditë është një çelës te `user_settings.reminders` (`stretch:<data e ditës së ushqimit>` →
 // sekondat e mbajtura), pa tabelë të re: dy telefona pa rrjet bashkohen sipas çelësit (V119), ndaj ditë të ndryshme mbeten
@@ -27,7 +29,7 @@ export interface StretchPlan {
 const strings = (value: unknown) => (Array.isArray(value) ? (value as string[]) : [])
 
 /** Numri i javës (e hënë–e diel): brenda saj lista është e njëjta. 5 janari 1970 ishte e hënë. */
-const weekNumber = (date: string) => Math.floor((Date.parse(`${date}T00:00:00Z`) / 86_400_000 - 4) / 7)
+export const weekNumber = (date: string) => Math.floor((Date.parse(`${date}T00:00:00Z`) / 86_400_000 - 4) / 7)
 
 /** Shtrirjet për muskujt e seancës, sipas seteve të saj; pa seancë (ose pa sete), për gjithë trupin. */
 export async function stretchPlan(store: LocalStore, sessionId: string | null): Promise<StretchPlan> {
@@ -44,7 +46,7 @@ export async function stretchPlan(store: LocalStore, sessionId: string | null): 
     MUSCLE_GROUPS,
   )
   return {
-    session: session ? { id: session.id, dayName: String(day?.name ?? '') } : null,
+    session: session ? { id: session.id, dayName: isFree(session) ? await freeDayName(store, session.id) : String(day?.name ?? '') } : null,
     stretches: pickStretches(groups, { avoid, turn: weekNumber(date) }),
     avoid,
   }

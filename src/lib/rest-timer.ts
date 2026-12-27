@@ -9,7 +9,8 @@ export interface RestState {
 }
 
 export interface RestAlarm {
-  schedule(at: Date, body: string): void
+  /** `continued`: i njëjti pushim me një fund tjetër ose i nisur nga njoftimi; një njoftim i hequr me dorë mbetet i hequr (V256). */
+  schedule(at: Date, body: string, continued?: boolean): void
   cancel(): void
 }
 
@@ -71,13 +72,13 @@ export function createRestTimer(options: {
       if (endsAt <= now()) return
       body = text
       write({ endsAt, totalSeconds })
-      options.alarm?.schedule(new Date(endsAt), body)
+      options.alarm?.schedule(new Date(endsAt), body, true)
     },
     add(seconds) {
       if (!state) return
       const endsAt = Math.max(now(), state.endsAt + seconds * 1000)
       write({ endsAt, totalSeconds: Math.max(1, state.totalSeconds + seconds) })
-      options.alarm?.schedule(new Date(endsAt), body)
+      options.alarm?.schedule(new Date(endsAt), body, true)
     },
     skip() {
       options.alarm?.cancel()

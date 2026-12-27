@@ -4,9 +4,12 @@ import { i18nFor } from '@/i18n'
 import { widgetSnapshot } from '@/widget/widget-data'
 import { plannedWorkout } from './day-detail'
 import { completeOnboarding } from './profile'
+import { reminderInput } from './reminders'
+import { startTemplate } from './program-start'
 import { createLocalStore } from './store'
 import {
   AUTO_CLOSED_KEY,
+  doneTodayMinutes,
   closeForgottenSessions,
   ensureShortcutToSize,
   exerciseFromLibrary,
@@ -46,6 +49,15 @@ function setup() {
 }
 
 const profile = { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }
+
+/** Një seancë pa asnjë set nuk mbyllet (V251b): kur prova s'ka shënuar asgjë, shënohet një set. */
+async function doneWorkout(store: Parameters<typeof finishWorkout>[0], sessionId: string) {
+  if ((await store.where('set_logs', 'session_id', sessionId)).length === 0) {
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 20, reps: 10 })
+  }
+  await finishWorkout(store, sessionId)
+}
 
 async function onboarded() {
   const context = setup()
@@ -181,7 +193,7 @@ describe('një stërvitje', () => {
     const { store, db, advanceMinutes } = await onboarded()
     const sessionId = await startWorkout(store)
     advanceMinutes(55)
-    await finishWorkout(store, sessionId)
+    await doneWorkout(store, sessionId)
     const snapshot = await trainingSnapshot(store)
     expect(snapshot).toMatchObject({ label: 'Java 0', plan: { dayNumber: 2 }, session: null })
     expect(await db.workout_sessions.get(sessionId)).toMatchObject({
@@ -198,6 +210,27 @@ describe('një stërvitje', () => {
     await skipWorkout(store)
     expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(2)
     expect((await db.workout_sessions.toArray()).map((session) => session.status)).toEqual(['skipped'])
+  })
+})
+
+describe('V267d: orët e vakteve pas stërvitjes së bërë (KG9)', () => {
+  it('sot vlen zgjatja e stërvitjes së bërë, jo e asaj që vjen', async () => {
+    const { store, advanceMinutes } = await onboarded()
+    // Ditët e "Home basics" zgjasin ndryshe (rreth 30 dhe 35 minuta).
+    await startTemplate(store, 'home_basics_3', { program: { home_basics_3: 'Bazat' } as never, block: {}, day: {} })
+    advanceMinutes(24 * 60)
+    const before = await plannedWorkoutMinutes(store)
+    expect(await doneTodayMinutes(store)).toBeNull()
+    const sessionId = await startWorkout(store)
+    expect(await doneTodayMinutes(store)).toBeNull()
+    await doneWorkout(store, sessionId)
+    expect(await doneTodayMinutes(store)).toBe(before)
+    expect((await reminderInput(store, store.now())).doneWorkout).toMatchObject({ minutes: before })
+    // Ajo që vjen ruan zgjatjen e vet, për ditët e tjera.
+    const next = await plannedWorkoutMinutes(store)
+    expect(next).not.toBe(before)
+    advanceMinutes(24 * 60)
+    expect(await doneTodayMinutes(store)).toBeNull()
   })
 })
 
@@ -252,10 +285,10 @@ describe('kapërcimi që kthehet (V210)', () => {
     const { store, db } = await onboarded()
     await skipWorkout(store)
     const first = await skippedId(db)
-    for (let day = 0; day < 2; day++) await finishWorkout(store, await startWorkout(store))
+    for (let day = 0; day < 2; day++) await doneWorkout(store, await startWorkout(store))
     expect(await Promise.all([restoreSkipped(store, first), restoreSkipped(store, first)])).toEqual([true, true])
     expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(1)
-    await finishWorkout(store, await startWorkout(store))
+    await doneWorkout(store, await startWorkout(store))
     expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(4)
     expect(await restoreSkipped(store, first)).toBe(false)
   })
@@ -269,7 +302,7 @@ describe('kapërcimi që kthehet (V210)', () => {
     expect(after).toMatchObject({ title: 'Stërvitja u kapërcye', action: 'open', protein: before.protein, water: before.water })
     // 2 dhe 3 bëhen, 1 kthehet: pas saj vjen 4.
     const id = (await rows(db)).find((row) => row.status === 'skipped')!.id
-    for (let day = 0; day < 2; day++) await finishWorkout(store, await startWorkout(store))
+    for (let day = 0; day < 2; day++) await doneWorkout(store, await startWorkout(store))
     await restoreSkipped(store, id)
     expect((await plannedWorkout(store, 1))?.plan.dayNumber).toBe(4)
   })
@@ -412,7 +445,7 @@ describe('"Vetëm sot" te plani i seancës (V111)', () => {
     await store.writeDevice('session-swaps', null)
     expect(names(await trainingSnapshot(store))?.[0]).toBe('Dumbbell Bench Press')
 
-    await finishWorkout(store, sessionId)
+    await doneWorkout(store, sessionId)
     for (let workout = 0; workout < 3; workout++) await skipWorkout(store)
     await startWorkout(store)
     const next = (await trainingSnapshot(store))!
@@ -455,7 +488,7 @@ describe('historia për peshat dhe rikuperimin', () => {
     await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 47.5, reps: 12, rir: 3 })
     await saveSet(store, { sessionId, slot: incline, setNumber: 1, weightKg: 30, reps: 13 })
     advanceMinutes(50)
-    await finishWorkout(store, sessionId)
+    await doneWorkout(store, sessionId)
     await skipWorkout(store)
     const open = await startWorkout(store)
     const [row] = (await trainingSnapshot(store))!.plan.slots
@@ -492,7 +525,7 @@ describe('pamja e programit dhe ushtrimet', () => {
   it('java e parë me gjendjen e çdo stërvitjeje dhe ecuria e xhiros', async () => {
     const { store } = await onboarded()
     const sessionId = await startWorkout(store)
-    await finishWorkout(store, sessionId)
+    await doneWorkout(store, sessionId)
     await skipWorkout(store)
     const view = await programView(store)
     expect(view?.programName).toBe('Shortcut to Size')
@@ -522,7 +555,7 @@ describe('përmbledhja e seancës së mbyllur (V2-E1-07)', () => {
     const [bench, incline] = (await trainingSnapshot(store))!.plan.slots
     await saveSet(store, { sessionId: java1, slot: bench, setNumber: 1, weightKg: 60, reps: 13 })
     await saveSet(store, { sessionId: java1, slot: incline, setNumber: 1, weightKg: 50, reps: 11 })
-    await finishWorkout(store, java1)
+    await doneWorkout(store, java1)
     for (let day = 0; day < 3; day++) await skipWorkout(store)
 
     advanceMinutes(7 * 24 * 60)
@@ -532,7 +565,7 @@ describe('përmbledhja e seancës së mbyllur (V2-E1-07)', () => {
     await saveSet(store, { sessionId: java2, slot: bench, setNumber: 2, weightKg: 62.5, reps: 9, technique: 'rest_pause', segments: [{ weightKg: 62.5, reps: 3 }] })
     await saveSet(store, { sessionId: java2, slot: incline, setNumber: 1, weightKg: 50, reps: 10 })
     advanceMinutes(63)
-    await finishWorkout(store, java2)
+    await doneWorkout(store, java2)
 
     const summary = await sessionSummary(store, java2)
     expect(summary).toMatchObject({
@@ -562,14 +595,14 @@ describe('përmbledhja e seancës së mbyllur (V2-E1-07)', () => {
     const [bench] = (await trainingSnapshot(store))!.plan.slots
     await saveSet(store, { sessionId: monday, slot: bench, setNumber: 1, weightKg: 50, reps: 12 })
     await saveSet(store, { sessionId: monday, slot: bench, setNumber: 2, weightKg: 50, reps: 12 })
-    await finishWorkout(store, monday)
+    await doneWorkout(store, monday)
     await skipWorkout(store)
     advanceMinutes(3 * 24 * 60)
     const thursday = await startWorkout(store)
     const plan = (await trainingSnapshot(store))!.plan
     const press = plan.slots[0]
     await saveSet(store, { sessionId: thursday, slot: press, setNumber: 1, weightKg: 16, reps: 12 })
-    await finishWorkout(store, thursday)
+    await doneWorkout(store, thursday)
     // Përmbledhja e së hënës nuk merr setet që erdhën pas saj.
     expect((await sessionSummary(store, monday))?.volume).toEqual({ groupId: 'gjoksi', week: 2, today: 2 })
     // Shpatullat e së enjtes: 1 set kryesor sot, plus 2 × 0,5 nga Bench Press i së hënës.
@@ -677,9 +710,11 @@ describe('fillimi i stërvitjes (V97c)', () => {
     }
     await startWorkout(store)
     await startWorkout(store)
-    for (const heavy of ['all:exercises', 'where:program_slots', 'where:slot_prescriptions', 'all:set_logs', 'all:workout_sessions']) {
+    // Seancat (pa setet) vijnë nga kujtesa (V195): një stërvitje e lirë, që s'është e asnjë programi, gjendet vetëm te ato (V231).
+    for (const heavy of ['all:exercises', 'where:program_slots', 'where:slot_prescriptions', 'all:set_logs']) {
       expect(calls).not.toContain(heavy)
     }
-    expect(calls.length).toBeLessThan(25)
+    // Secili lexim i programit kontrollon edhe seancën e hapur me sete (V264c), nga kujtesa.
+    expect(calls.length).toBeLessThan(32)
   })
 })

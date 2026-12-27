@@ -95,6 +95,14 @@ _Avoid_: progresi, pozicioni
 Një ditë stërvitjeje e kaluar pa seancë; **Treguesi** nuk lëviz, dhe të nesërmen përdoruesi zgjedh nëse e bën stërvitjen sot.
 _Avoid_: dita e kapërcyer (kapërcimi është me dorë)
 
+**Pauza**:
+Ditët kur programi pret me qëllim (udhëtim, sëmundje); treguesi rri aty ku është dhe vargu nuk këputet.
+_Avoid_: pushim (ai është mes seteve ose dita pa stërvitje), ndalim
+
+**Java e lehtë**:
+Një javë programi me më pak sete, 90% të peshës dhe RIR 3, që e propozon app-i ose e zgjedh përdoruesi.
+_Avoid_: deload
+
 ## Stërvitja dhe regjistrimi
 
 **Stërvitja**:
@@ -116,6 +124,10 @@ _Avoid_: katalogu (në UI)
 **Ushtrimi yt**:
 Ushtrim që e krijoi përdoruesi me "Krijo ushtrim": emër në anglisht, unik kundrejt bibliotekës; di vetëm grupet e muskujve, si ushtrimet e bibliotekës. Në UI shënohet "I yti".
 _Avoid_: ushtrim i personalizuar
+
+**Hiqe nga biblioteka**:
+Heqja e një **Ushtrimi yt** (V254): nuk del më te lista dhe propozimet, por setet, rekordet dhe programet që e kanë mbeten.
+_Avoid_: fshije ushtrimin
 
 **Superset-i**:
 Dy ushtrime njëra pas tjetrës në një ditë që bëhen me radhë, një set secili, pa pushim mes tyre (V110); me 3–4 ushtrime quhet **qark**. Emri me shkronjën e grupit: "Superset A", "Qark B".
@@ -141,11 +153,23 @@ _Avoid_: njoftimi (ai është i telefonit)
 Ndërrimi i ushtrimit të një sloti vetëm për seancën e hapur (V111); programi nuk ndryshon. Kundër tij: "Për gjithë fazën".
 _Avoid_: zëvendësim i përkohshëm
 
+**Mos e propozo**:
+Një ushtrim që app-i nuk e propozon më te ndërrimet dhe përshtatjet (V243); mbetet te **Biblioteka** dhe kthehet nga faqja e tij.
+_Avoid_: blloko, listë e zezë
+
 **Më vonë**:
 Një ushtrim i seancës së hapur që shkon në fund të radhës (një **Superset** ose qark i tërë), me setet e bëra; programi nuk ndryshon. Te "Peshat e javës" i njëjti buton e lë vendimin e peshave për më vonë.
 
 **Jo sot**:
 Një ushtrim i hequr nga plani i seancës së hapur, me "Kthe" te lista; setet e bëra mbeten dhe programi nuk ndryshon.
+
+**Set shtesë**:
+Një set i një ushtrimi të shtuar me "Shto ushtrim" te seanca e hapur (V241), pa slot në program; hyn te vëllimi, historia dhe rekordet, por programi dhe **Treguesi** nuk ndryshojnë.
+_Avoid_: ushtrim ekstra, bonus
+
+**Bëje sot këtë**:
+Një stërvitje tjetër e së njëjtës javë, e zgjedhur për sot (V242); të tjerat mbeten me radhë dhe asnjëra nuk humbet.
+_Avoid_: ndërro ditën, zhvendose
 
 **Përshtate për sot**:
 Stërvitja e sotme sipas kohës, vendit dhe një vendi që dhemb (V181), me një fletë para ose gjatë seancës; programi nuk ndryshon dhe "Kthe planin e plotë" e heq. Ndryshimet e saj ruhen si **Vetëm sot** dhe **Jo sot**.
@@ -169,6 +193,9 @@ Një seri përsëritjesh (ose sekondash) me një peshë në një slot të seanc�
 **Historiku**:
 Seancat e mbyllura sipas javës së programit, ku një set i kaluar mund të ndryshohet; rekordet rillogariten nga setet.
 
+**Emri i stërvitjes** (i lirë):
+Titulli i app-it tjetër te një import, ose ai që shkruhet me "Emërtoje" (V263a); pa të, emri nga muskujt. Miqtë shohin gjithnjë emrin nga muskujt.
+
 **Seti i ngrohjes**:
 Set që nuk numërohet as për volumin, as për e1RM-në, as për rekordet.
 _Avoid_: set i lehtë
@@ -182,6 +209,10 @@ Koha mes seteve të një sloti, që mat timer-i; te rest-pause është 15 s.
 **Njoftimi i seancës**:
 Njoftimi i Android-it gjatë një **Seance** të hapur: seti i radhës me peshën dhe përsëritjet e propozuara, "Ruaj setin", −/+, "Ndrysho" dhe **Pushimi**; punon edhe me ekran të kyçur. "Seti nga njoftimi" është seti i ruajtur prej tij. "Rreshti i muzikës" nën "Ruaj setin" tregon këngën që luan me kontrollet e app-it të muzikës (si "Trupi në ritëm", pa tempon, që mbetet te seanca).
 _Avoid_: widget, njoftimi i pushimit (është "Pushimi mbaroi")
+
+**Widget-i**:
+Vrulli te ekrani kryesor i telefonit: "Vrull sot" (stërvitja, kaloritë, uji) dhe "Uji dhe proteina" (i vogli, V255). Të dy lexojnë të njëjtën gjendje.
+_Avoid_: miniaplikacioni
 
 **Shkurtorja**:
 Një nga katër veprimet që dalin kur mbahet shtypur ikona e app-it: Fillo stërvitjen, Shto ushqim, Shëno peshën, Foto progresi (V193).
@@ -219,6 +250,24 @@ _Avoid_: përshkrimi, instruksionet
 Një fjali e shkurtër që përdoruesi e mban mend gjatë setit ("Bërrylat rreth 45° nga trupi"); tre të parët dalin te **Seanca**.
 _Avoid_: këshillë, tip
 
+**Stërvitja e lirë**:
+Seancë pa stërvitje programi: ushtrimet zgjidhen gjatë saj dhe treguesi nuk lëviz.
+_Avoid_: stërvitje bosh, quick workout
+
+**Ritmi**:
+Numërimi i uljes dhe i ngritjes gjatë setit, sipas `tempo`-s së udhëzuesit.
+_Avoid_: metronom, tempo (te UI)
+
+**Ngrohja me hapa**:
+Lëvizja e lehtë dhe lëvizjet dinamike para stërvitjes, të numëruara një nga një; ndryshe nga **Setet e ngrohjes**.
+
+**Pajisjet e palestrës**:
+Disqet, hapat e dumbbell-ave, kabllove dhe makinave që ka palestra e përdoruesit; prej tyre pesha e sugjeruar.
+
+**Intervalet**:
+Kardio me punë dhe pushim të matur me kronometër.
+_Avoid_: HIIT (te UI)
+
 ## Forca
 
 **e1RM**:
@@ -247,7 +296,7 @@ _Avoid_: sugjerimi automatik
 Pesha dhe përsëritjet e së njëjtës javë në bllokun e mëparshëm, me shtesën që kërkon programi.
 
 **Rekordi personal**:
-Pesha më e madhe për një numër përsëritjesh, ose e1RM-ja më e lartë, për një ushtrim.
+Pesha më e madhe për një numër përsëritjesh, ose e1RM-ja më e lartë, për një ushtrim. Hera e parë e një ushtrimi nuk është rekord.
 _Avoid_: PR, kur shkruhet për përdoruesin
 
 **Pragu i rekordit**:
@@ -317,6 +366,9 @@ Trupi i plotë, përpara dhe i drejtë, në mes të kartës; edhe butoni që kth
 Karta poshtë majtas mbi modelin 3D te Trupi kur prek një muskul: grupi, **Rikuperimi**, **Volumi javor** dhe ushtrimet e programit për të.
 _Avoid_: çipi (mbetet emri i shiritit sipër te Shtresat dhe te muskujt e ushtrimit)
 
+**Makina e kohës**:
+Trupi 3D matje pas matjeje, nga baza te matja e fundit dhe parashikimi.
+
 ## Ushqimi
 
 **Lloji i ditës**:
@@ -384,8 +436,12 @@ Ushqimet e zgjedhura, secili me porcionin e vet, që shtohen njëherësh te një
 _Avoid_: karroca, lista
 
 **Gatimi**:
-Ushqim i përbërë nga përdoruesi: përbërës me gramë, pesha totale dhe porcionet.
+Një ushqim që e gatuan përdoruesi: përbërësit me gramë, dhe pesha pas gatimit ose numri i porcioneve; shënohet si çdo ushqim dhe numëron sa porcione mbeten.
 _Avoid_: receta (është e slotit)
+
+**Ditë ndryshe**:
+Një ditë e javës me vaktet e veta te **Plani im** (V237), në vend të atyre të ditës së stërvitjes ose të pushimit.
+_Avoid_: ditë e lirë, përjashtim
 
 **Dita e plotë**:
 Një ditë ushqimi që hyn te kontrolli javor: të paktën 85% e kalorive të objektivit, ose çdo vakt i planit i mbyllur me të paktën 50%. Ndryshe nga dita "e regjistruar" e qëllimeve.

@@ -10,7 +10,7 @@ import type { I18n } from '@/i18n'
 import { programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { atNoon, capitalize, goalCells, metGoals, signedWeightText, summaryCaption, summaryTitle } from './week-format'
+import { atNoon, capitalize, freeDaysText, goalCells, metGoals, signedWeightText, summaryCaption, summaryTitle } from './week-format'
 import { BackButton } from '@/components/layout/page'
 import { GoalSegments } from './week-parts'
 import { spokenDuration } from './session-format'
@@ -68,6 +68,7 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
     : [t('week.summary.metCount', { count: metGoals(summary) }), summary.spare ? t('week.summary.spareLead') : null].filter(Boolean).join(' ')
   const { training } = summary
   const shown = training.records.top
+  const freeDays = freeDaysText(i18n, summary.trainingDays)
   return (
     <div className="flex flex-col gap-[18px]">
       {back}
@@ -125,14 +126,22 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
         {training.sessions === 0 ? <p className="type-body text-muted-foreground">{t('week.summary.noSessions')}</p> : null}
         <dl className="m-0 grid grid-cols-3 gap-3">
           <Stat label={t('week.summary.sets')} value={fmt.number(training.workSets)} />
-          <Stat
-            label={t('week.summary.time')}
-            value={durationParts(t, Math.round(training.minutes)).value}
-            unit={durationParts(t, Math.round(training.minutes)).unit}
-            spoken={spokenDuration(Math.round(training.minutes) * 60, t)}
-          />
+          {/* Stërvitjet e shënuara pas faktit nuk kanë kohë të matur: jo "0 min" (V250c). */}
+          {training.sessions > 0 && training.minutes === 0 ? (
+            <Stat label={t('week.summary.time')} value="–" spoken={t('week.summary.noData')} />
+          ) : (
+            <Stat
+              label={t('week.summary.time')}
+              value={durationParts(t, Math.round(training.minutes)).value}
+              unit={durationParts(t, Math.round(training.minutes)).unit}
+              spoken={spokenDuration(Math.round(training.minutes) * 60, t)}
+            />
+          )}
           <Stat label={t('week.summary.records')} value={fmt.number(training.records.count)} />
         </dl>
+        {/* E lira dhe pauza kanë emrin e tyre (V266e): prej tyre vijnë setet ose mungesa e objektivit. */}
+        {freeDays ? <p className="type-caption text-muted-foreground">{t('week.free.outside', { days: freeDays })}</p> : null}
+        {summary.goals.training.paused ? <p className="type-caption text-muted-foreground tabular-nums">{t('week.summary.paused', { count: summary.goals.training.paused })}</p> : null}
         {shown.length > 0 ? (
           <ul aria-label={t('week.summary.recordsList')} className="m-0 flex list-none flex-col p-0">
             {shown.map((record) => (
@@ -189,11 +198,11 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
   const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
   const none = t('week.summary.noData')
-  const { food, water, weight, goals } = summary
+  const { food, water, weight } = summary
   const rows: { label: string; detail?: string; value: ReactNode }[] = [
     {
       label: t('week.summary.foodAverage'),
-      detail: goals.food && !goals.food.met ? t('week.summary.foodDays', { count: goals.food.counted }) : undefined,
+      detail: food.averageKcal === null ? undefined : t('week.summary.foodDays', { count: food.days }),
       value: food.averageKcal === null ? none : t('week.summary.foodValue', { kcal: fmt.number(food.averageKcal), protein: fmt.number(food.averageProteinG ?? 0) }),
     },
     { label: t('week.summary.waterAverage'), value: water.averageMl === null ? none : `${litres(i18n, water.averageMl)} L` },

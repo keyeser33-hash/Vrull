@@ -512,7 +512,7 @@ describe('Kutia e AI-së', () => {
     await renderPage()
     await user.type(screen.getByLabelText('Shkruaj ose thuaj çfarë bëre'), 'dje para gjumit 250 g gjizë, sot në drekë 200 g pulë')
     await user.click(screen.getByRole('button', { name: 'Dërgo' }))
-    expect(within(await screen.findByRole('region', { name: 'Dje · Para gjumit' })).getByText('Gjizë')).toBeInTheDocument()
+    expect(within(await screen.findByRole('region', { name: '9 nëntor · Para gjumit' })).getByText('Gjizë')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: /^Dreka( · \d\d:\d\d)?$/ })).getByText('Pulë')).toBeInTheDocument()
     // "Sot pas regjistrimit" shton vetëm 200 kcal e drekës së sotme.
     const { nutritionDay, currentFoodDate } = await import('@/data/nutrition')
@@ -520,7 +520,26 @@ describe('Kutia e AI-së', () => {
     expect((await screen.findByText('Sot pas regjistrimit')).parentElement).toHaveTextContent(new RegExp(`${Math.round(today.totals.kcal + 200)}\\s/`))
   })
 
+  it('vaktet kanë emrat e planit dhe "dje" del me datë, edhe anglisht (V248)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T12:00:00') })
+    onTestFinished(() => void vi.useRealTimers())
+    const { saveFoodSetup } = await import('@/data/schedule-settings')
+    await saveFoodSetup(data.store, { meals: 3, logging: 'day' }, '2026-11-01')
+    onTestFinished(() => saveFoodSetup(data.store, { meals: 5, logging: 'day' }, '2026-11-01'))
+    language.set('en')
+    onTestFinished(() => language.set('sq'))
+    const user = userEvent.setup()
+    data.reply = () => ({ ok: true, costEur: 0.0005, month: MONTH, draft: { ...empty, foods: [{ ...panetone(80), meal: 'breakfast_1', day: -1 }] } })
+    await renderPage()
+    await user.type(screen.getByLabelText('Type or say what you did'), 'yesterday for breakfast panettone')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByRole('region', { name: '9 November · Breakfast' })).toBeInTheDocument()
+  })
+
   it('nga një ditë tjetër e Ushqimit: ushqimet dhe uji pa ditë të thënë shkojnë atje, "dje" mbetet dje (V167a)', async () => {
+    // Mesditë: pas mesnate "dje" është dita e ushqimit që është ende e hapur (V248).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T12:00:00') })
+    onTestFinished(() => void vi.useRealTimers())
     const user = userEvent.setup()
     const PAST = '2026-12-01'
     data.reply = (request) => {
@@ -708,7 +727,7 @@ describe('Kutia e AI-së', () => {
         await user.click(within(sheet).getByRole('button', { name: 'Më shumë' }))
         expect(within(sheet).getByLabelText('Porcionet')).toHaveValue('1,5')
         await user.click(within(sheet).getByRole('button', { name: 'Gati' }))
-        expect(screen.getByRole('button', { name: 'Ndrysho Krem kaçkavalli' })).toHaveTextContent(/1,5 porcion180\skcal/)
+        expect(screen.getByRole('button', { name: 'Ndrysho Krem kaçkavalli' })).toHaveTextContent(/1,5 porcione180\skcal/)
         await user.click(screen.getByRole('button', { name: 'Regjistro të gjitha' }))
         expect(await screen.findByText('Sot')).toBeInTheDocument()
         expect(await logged()).toEqual(['Bukë shtëpie 60', 'Krem kaçkavalli x1.5'])

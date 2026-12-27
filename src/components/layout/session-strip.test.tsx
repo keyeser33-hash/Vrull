@@ -62,6 +62,19 @@ describe('rripi i seancës së hapur', () => {
     expect(document.documentElement.innerHTML).toContain('--session-strip: 56px')
   })
 
+  it('pa asnjë set prej më shumë se 12 orësh nuk del; me një set po', async () => {
+    await openSession('s-old', { started_at: '2026-12-16T10:00:00.000Z' })
+    const view = renderAt('/progresi')
+    await screen.findByRole('heading', { level: 1, name: 'Progresi' })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    expect(strip()).toBeNull()
+    view.unmount()
+    await store.put('set_logs', { id: 'set-old', session_id: 's-old', slot_id: null, exercise_id: 'e1', set_number: 1, weight_kg: 50, reps: 5, logged_at: '2026-12-17T10:20:00.000Z' })
+    renderAt('/progresi')
+    expect(await screen.findByRole('link', { name: /Seanca e hapur/ })).toBeInTheDocument()
+    await data.db.set_logs.clear()
+  })
+
   it('pushimi që numëron del nga localStorage, me m:ss', async () => {
     await openSession('s-rest')
     window.localStorage.setItem('th:rest:s-rest', JSON.stringify({ endsAt: NOW + 83_000, totalSeconds: 90, body: '' }))

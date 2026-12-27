@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { LibraryPicker } from '@/components/forms/library-picker'
 import { Sheet } from '@/components/layout/sheet'
@@ -8,11 +8,13 @@ import { Icon } from '@/components/ui/icons'
 import { store } from '@/data/app-data'
 import { workoutKey } from '@/data/lighter-day'
 import { revertToday, swapToday } from '@/data/session-swap'
+import { hiddenIds } from '@/data/hidden-exercises'
 import { exerciseFromLibrary, type ExerciseRecord, replaceExerciseForBlock, type SetRecord, swapExerciseToday, type TrainingSnapshot } from '@/data/training'
 import { readTrainingProfile } from '@/data/training-profile'
 import { equipmentName, programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { alternatives } from '@/program/alternatives'
+import { isFreeSlot } from '@/program/free-workout'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import type { HistorySet } from '@/program/loads'
 import { sessionBests } from '@/progress/records'
@@ -21,14 +23,15 @@ import { type SupersetGroup, supersetPlaces } from '@/program/supersets'
 import type { PlannedSlot, SessionPlan } from '@/program/types'
 import { cn } from '@/lib/cn'
 import { AdaptRow } from './adapt-sheet'
-import { rangeText, setsDetail, setValue, targetText } from './session-format'
+import { rangeText, setsByExercise, setsDetail, setValue, targetText } from './session-format'
+import { useLastSwap } from './swap-last-hook'
+import { LastSwapRow } from './swap-rows'
+import { FreeExerciseList, type FreeListActions, FreeRow } from './session-free'
+import { SetCount, SHEET_OUTLINE, Thumb } from './session-parts'
 
 // Fletët e seancës (bordet "Ushtrimet" dhe, nga 0.41, "Seanca · lista" me miniaturat). Hapen me një
 // parametër në adresë (?lista, ?ndrysho, ?shkruaj), që butoni mbrapa i Android-it t'i mbyllë pa dalë nga
 // stërvitja. Çdo ushtrim i listës hapet, edhe i bëri, që setet e tij të shihen dhe të ndryshohen (V58).
-
-/** Kufiri i butonave me kontur mbi fletë: `subtle` (dekor), si te bordi; `border` mbi `surface` del pothuajse i padukshëm. */
-const SHEET_OUTLINE = 'border-subtle'
 
 export function ExerciseListSheet({
   snapshot,
@@ -47,6 +50,10 @@ export function ExerciseListSheet({
   onRestore,
   onAdapt,
   onFinish,
+  onAdd,
+  onRemove,
+  onCancel,
+  free = null,
 }: {
   snapshot: TrainingSnapshot
   progress: SessionProgress
@@ -67,20 +74,68 @@ export function ExerciseListSheet({
   onRestore: (slotId: string) => void
   onAdapt: () => void
   onFinish: () => void
+  /** "Shto ushtrim" vetëm për sot te një stërvitje e programit (V241), dhe heqja e një të shtuari. */
+  onAdd: () => void
+  onRemove: (exerciseId: string) => void
+  /** "Anulo stërvitjen" (V251b): seanca e programit pa asnjë set. */
+  onCancel: () => void
+  /** Stërvitja e lirë (V231): ushtrimet shtohen, lëvizin dhe hiqen, në vend të "Përshtate", "Më vonë" dhe "Jo sot". */
+  free?: FreeListActions | null
 }) {
   const { t } = useI18n()
   const [confirm, setConfirm] = useState(false)
+  const [openRow, setOpenRow] = useState<string | null>(null)
+  // Ushtrimi i sapo shtuar del poshtë ekranit: lista shkon te ai.
+  const [opened] = useState(() => new Set(snapshot.plan.slots.map((slot) => slot.slotId)))
   const remaining = progress.totalSets - progress.doneSets
   const records = new Map(sessionBests(history, sessionId).map((record) => [record.exerciseId, record]))
 
   const places = supersetPlaces(snapshot.plan.slots, (slot) => slot.slotId)
   const renderRow = (entry: SlotProgress, index: number) => {
+    // Setet e bëra me një ushtrim tjetër para ndërrimit rrinë nën emrin e tij (V251e).
+    const parts = setsByExercise(
+      entry.slot.exerciseId,
+      sets.filter((set) => set.slotId === entry.slot.slotId),
+    )
+    const row = slotRow(entry, index, parts.at(-1)!.sets)
+    if (parts.length === 1) return row
+    return (
+      <Fragment key={entry.slot.slotId}>
+        {parts.slice(0, -1).map((part) => (
+          <EarlierRow key={part.exerciseId} name={snapshot.exercises[part.exerciseId]?.name ?? ''} sets={part.sets} />
+        ))}
+        {row}
+      </Fragment>
+    )
+  }
+  const slotRow = (entry: SlotProgress, index: number, slotSets: SetRecord[]) => {
       const name = snapshot.exercises[entry.slot.exerciseId]?.name ?? ''
-      const slotSets = sets.filter((set) => set.slotId === entry.slot.slotId)
       const libraryId = snapshot.exercises[entry.slot.exerciseId]?.libraryId ?? null
       const select = () => {
         onSelect(entry.slot.slotId)
         onClose()
+      }
+      if (isFreeSlot(entry.slot.slotId)) {
+        const shown = entry.slot.slotId === shownSlotId
+        return (
+          <FreeRow
+            key={entry.slot.slotId}
+            index={index}
+            last
+            name={name}
+            libraryId={libraryId}
+            entry={entry}
+            shown={shown}
+            fresh={!opened.has(entry.slot.slotId)}
+            open={openRow === entry.slot.slotId}
+            onToggle={() => setOpenRow((current) => (current === entry.slot.slotId ? null : entry.slot.slotId))}
+            onSelect={shown ? onClose : select}
+            onRemove={() => {
+              setOpenRow(null)
+              onRemove(entry.slot.exerciseId)
+            }}
+          />
+        )
       }
       if (entry.done >= entry.slot.sets) {
         return (
@@ -125,20 +180,34 @@ export function ExerciseListSheet({
     else rows.push({ group, items: [{ entry, index }] })
   })
 
+  // Pa asnjë set seanca nuk mbyllet: e lira hiqet (V231), ajo e programit anulohet (V251b).
+  const empty = free !== null && sets.length === 0
+  const cancels = free === null && sets.length === 0
   // "Mbyll stërvitjen" mbetet me kontur derisa të ruhen të gjitha setet, pastaj bëhet veprimi kryesor (§0.3a).
   const footer =
     confirm && remaining > 0 ? (
       <div className="flex flex-col gap-2.5">
-        <p className="type-body">{t('session.list.confirm', { count: remaining })}</p>
+        <p className="type-body">{empty ? t('free.discard.text') : t('session.list.confirm', { count: remaining })}</p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="lg" className={SHEET_OUTLINE} onClick={() => setConfirm(false)}>
-            {t('common.cancel')}
+            {t('session.list.keep')}
           </Button>
-          <Button variant="outline" size="lg" className={SHEET_OUTLINE} disabled={busy} onClick={onFinish}>
-            {t('session.list.confirmFinish')}
+          <Button variant="outline" size="lg" className={SHEET_OUTLINE} disabled={busy} onClick={empty ? free.onDiscard : onFinish}>
+            {t(empty ? 'free.discard.yes' : 'session.list.confirmFinish')}
           </Button>
         </div>
       </div>
+    ) : cancels ? (
+      <div className="flex flex-col gap-2.5">
+        <p className="type-caption text-muted-foreground">{t('session.cancel.hint')}</p>
+        <Button variant="outline" size="lg" className={cn('w-full', SHEET_OUTLINE)} disabled={busy} onClick={onCancel}>
+          {t('session.cancel')}
+        </Button>
+      </div>
+    ) : empty ? (
+      <Button variant="outline" size="lg" className={cn('w-full', SHEET_OUTLINE)} disabled={busy} onClick={() => (remaining > 0 ? setConfirm(true) : free.onDiscard())}>
+        {t('free.discard')}
+      </Button>
     ) : (
       <div className="flex flex-col gap-2.5">
         <p className="type-caption text-muted-foreground">{remaining > 0 ? t('session.list.hint', { count: remaining }) : t('session.list.hintDone')}</p>
@@ -156,20 +225,39 @@ export function ExerciseListSheet({
 
   return (
     <Sheet title={t('session.list.title')} description={t('session.list.summary', { done: progress.doneSets, total: progress.totalSets, elapsed })} onClose={onClose} footer={footer}>
-      <AdaptRow onOpen={onAdapt} />
-      <ol className="flex flex-col gap-1.5">
-        {rows.map((row) =>
-          row.group ? (
-            // Grupi (V110): slotet e tij bashkë, me një vijë anash dhe titullin "Superset A" / "Qark B".
-            <li key={row.group.keys[0]} className="flex flex-col gap-1 border-l-2 border-ember-text pl-2">
-              <p className="px-1 type-label text-ember-text">{t(`superset.name.${row.group.kind}`, { letter: row.group.letter })}</p>
-              <ol className="flex flex-col gap-1.5">{row.items.map(({ entry, index }) => renderRow(entry, index))}</ol>
-            </li>
-          ) : (
-            renderRow(row.items[0].entry, row.items[0].index)
-          ),
-        )}
-      </ol>
+      {free ? (
+        <FreeExerciseList
+          progress={progress}
+          exercises={snapshot.exercises}
+          shownSlotId={shownSlotId}
+          actions={free}
+          onSelect={(slotId) => {
+            if (slotId !== shownSlotId) onSelect(slotId)
+            onClose()
+          }}
+        />
+      ) : (
+        <>
+          <AdaptRow onOpen={onAdapt} />
+          <ol className="flex flex-col gap-1.5">
+            {rows.map((row) =>
+              row.group ? (
+                // Grupi (V110): slotet e tij bashkë, me një vijë anash dhe titullin "Superset A" / "Qark B".
+                <li key={row.group.keys[0]} className="flex flex-col gap-1 border-l-2 border-ember-text pl-2">
+                  <p className="px-1 type-label text-ember-text">{t(`superset.name.${row.group.kind}`, { letter: row.group.letter })}</p>
+                  <ol className="flex flex-col gap-1.5">{row.items.map(({ entry, index }) => renderRow(entry, index))}</ol>
+                </li>
+              ) : (
+                renderRow(row.items[0].entry, row.items[0].index)
+              ),
+            )}
+          </ol>
+          <Button variant="outline" size="lg" className={cn('w-full shrink-0', SHEET_OUTLINE)} onClick={onAdd}>
+            <Icon name="plus" size={20} />
+            {t('extra.addExercise')}
+          </Button>
+        </>
+      )}
       {snapshot.dropped.length ? (
         // "Jo sot" (V171): ushtrimet e hequra, që kthehen me gjithë setet.
         <section aria-label={t('later.dropped')} className="flex shrink-0 flex-col gap-1 border-t border-border pt-2.5">
@@ -193,31 +281,14 @@ export function ExerciseListSheet({
   )
 }
 
-/** "4/4" për syrin, "4 nga 4 sete" për lexuesin e ekranit. */
-function SetCount({ entry }: { entry: SlotProgress }) {
-  const { t, fmt } = useI18n()
+/** Ushtrimi i mëparshëm i një sloti të ndërruar në mes (V251e): setet e tij, vetëm për t'u parë. */
+function EarlierRow({ name, sets }: { name: string; sets: SetRecord[] }) {
+  const texts = useI18n()
   return (
-    <span className="shrink-0 font-display text-lg font-bold text-muted-foreground tabular-nums">
-      <span aria-hidden>
-        {fmt.number(entry.done)}/{fmt.number(entry.slot.sets)}
-      </span>
-      <span className="sr-only">{t('session.list.countSpoken', { done: entry.done, sets: entry.slot.sets })}</span>
-    </span>
-  )
-}
-
-/** Miniatura e ushtrimit (bardh e zi, 44 px), me shenjën e të bërit kur setet mbaruan. */
-function Thumb({ libraryId, done }: { libraryId: string | null; done: boolean }) {
-  const { t } = useI18n()
-  return (
-    <span className="relative shrink-0">
-      <ExercisePhoto libraryId={libraryId} size="square" ground="card" />
-      {done ? (
-        <span role="img" aria-label={t('session.list.done')} className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-pill border-2 border-surface bg-foreground text-background">
-          <Icon name="zgjedhur" size={12} />
-        </span>
-      ) : null}
-    </span>
+    <li className="flex min-h-row flex-col justify-center gap-0.5 py-1.5 pr-3 pl-10">
+      <span className="type-body-strong">{name}</span>
+      <span className="type-caption text-muted-foreground tabular-nums">{setsDetail(sets, texts)}</span>
+    </li>
   )
 }
 
@@ -378,12 +449,15 @@ export function ChangeExerciseSheet({
   const programPlan: SessionPlan = { ...plan, slots: plan.slots.map((entry) => (swaps[entry.slotId] ? { ...entry, exerciseId: swaps[entry.slotId] } : entry)) }
   const others = plan.slots.filter((entry) => entry.slotId !== slot.slotId).map((entry) => entry.exerciseId)
   const choices = useAlternatives(current, programExerciseId ? [...others, programExerciseId] : others, exercises)
+  // Zëvendësuesi i herës së fundit del i pari (V243), pa e përsëritur poshtë.
+  const last = useLastSwap(slot.slotId, session?.id ?? null, [slot.exerciseId, ...others, ...(programExerciseId ? [programExerciseId] : [])])
   const today = session && snapshot ? { sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId: slot.slotId } : null
 
   const run = (task: () => Promise<unknown>) => {
     setBusy(true)
     void task().then(onClose, () => setBusy(false))
   }
+  const rest = choices?.filter((item) => item.id !== last?.exercise.id)
   const pick = (item: LibraryExercise) =>
     run(async () => {
       // "Vetëm sot": ushtrimi hyn te `exercises` para setit të parë (V144).
@@ -431,13 +505,18 @@ export function ChangeExerciseSheet({
       ) : null}
       <section aria-label={t('swap.alternatives')} className="flex shrink-0 flex-col gap-1">
         <h3 className="type-label text-muted-foreground">{t('swap.alternatives')}</h3>
-        {choices === null ? (
+        {choices === null || last === undefined ? (
           <p role="status" className="type-body text-muted-foreground">
             {t('swap.loading')}
           </p>
         ) : (
           <ul className="flex flex-col">
-            {choices.map((item) => (
+            {last ? (
+              <li>
+                <LastSwapRow swap={last} busy={busy} onPick={() => pick(last.exercise)} />
+              </li>
+            ) : null}
+            {rest!.map((item) => (
               <li key={item.id} className="border-t border-border first:border-t-0">
                 <button type="button" disabled={busy} onClick={() => pick(item)} className={cn('flex min-h-row w-full items-center gap-3 py-1.5 text-left disabled:opacity-50', FOCUS_RING)}>
                   <ExercisePhoto libraryId={item.id} size="square" ground="card" />
@@ -468,8 +547,8 @@ function useAlternatives(current: ExerciseRecord | undefined, excluded: string[]
   useEffect(() => {
     let cancelled = false
     if (!current) return
-    void Promise.all([loadLibrary(), readTrainingProfile(store)]).then(([library, profile]) => {
-      if (!cancelled) setChoices({ key, items: alternatives({ library, current, exclude, place: profile?.place ?? null }) })
+    void Promise.all([loadLibrary(), readTrainingProfile(store), hiddenIds(store)]).then(([library, profile, hidden]) => {
+      if (!cancelled) setChoices({ key, items: alternatives({ library, current, exclude, place: profile?.place ?? null, hidden }) })
     })
     return () => {
       cancelled = true

@@ -1,4 +1,4 @@
-import { localDay } from '@/lib/calendar'
+import { dayOfSet, setsOf } from '@/program/history-index'
 import { e1rm, type HistorySet } from '@/program/loads'
 import type { Point } from './metrics'
 import type { StrengthPair } from './strength-trend'
@@ -9,11 +9,11 @@ const round1 = (value: number) => Math.round(value * 10) / 10
 
 export function e1rmSeries(sets: HistorySet[], exerciseId: string): Point[] {
   const best = new Map<string, number>()
-  for (const set of sets) {
-    if (set.exerciseId !== exerciseId || set.isWarmup) continue
+  for (const set of setsOf(sets, exerciseId)) {
+    if (set.isWarmup) continue
     const value = e1rm(set.weightKg, set.reps, set.rir)
     if (value === null) continue
-    const date = localDay(set.loggedAt)
+    const date = dayOfSet(set)
     best.set(date, Math.max(best.get(date) ?? 0, value))
   }
   return [...best.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value: round1(value) }))

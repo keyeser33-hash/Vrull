@@ -1,3 +1,5 @@
+import { planSetCounts } from './extra-work'
+import { isFreeSlot } from './free-workout'
 import { supersetPlaces } from './supersets'
 import type { PlannedSlot, SessionPlan } from './types'
 
@@ -12,8 +14,10 @@ export interface SessionProgress {
   current: number | null
   /** Ushtrimi pas të tanishmit që ka ende sete. */
   next: number | null
+  /** Setet e planit; ato shtesë (V241) numërohen veç. */
   doneSets: number
   totalSets: number
+  extraSets: number
 }
 
 /**
@@ -56,13 +60,8 @@ export function sessionProgress(
       }
     }
   }
-  return {
-    slots,
-    current,
-    next,
-    doneSets: slots.reduce((total, entry) => total + entry.done, 0),
-    totalSets: slots.reduce((total, entry) => total + entry.slot.sets, 0),
-  }
+  const { done, total, extra } = planSetCounts(slots)
+  return { slots, current, next, doneSets: done, totalSets: total, extraSets: extra }
 }
 
 /**
@@ -72,6 +71,8 @@ export function sessionProgress(
  * njoftimi i seancës e marrin nga këtu, që pushimi të jetë i njëjtë.
  */
 export function restAfterSet(plan: Pick<SessionPlan, 'slots'>, after: { slotId: string | null }[], slot: PlannedSlot): number {
+  // Stërvitja e lirë (V231) s'ka set të fundit derisa të mbyllet: pas tij mund të vijë një ushtrim tjetër.
+  if (plan.slots.every((entry) => isFreeSlot(entry.slotId))) return slot.restSeconds
   const progress = sessionProgress(plan, after)
   if (progress.current === null) return 0
   const place = supersetPlaces(plan.slots, (entry) => entry.slotId).get(slot.slotId)

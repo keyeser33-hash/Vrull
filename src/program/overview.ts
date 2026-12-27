@@ -37,6 +37,15 @@ export interface SessionMark {
   status: 'in_progress' | 'completed' | 'skipped'
 }
 
+/**
+ * Stërvitjet e hapura me radhën që bëhen, si "blloku|java|dita": ajo e sotmja e para (V242), pastaj siç i ka programi. I
+ * vetmi rregull për datat e pritura te Programi dhe te harta.
+ */
+export function openOrder({ weeks }: Pick<ProgramOverview, 'weeks'>): string[] {
+  const open = weeks.flatMap((week) => week.days.filter((day) => day.status === 'next' || day.status === 'upcoming').map((day) => ({ key: `${week.blockId}|${week.week}|${day.dayId}`, day })))
+  return [...open.filter(({ day }) => day.status === 'next'), ...open.filter(({ day }) => day.status !== 'next')].map(({ key }) => key)
+}
+
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 
 /** "Java 0" → "J0", "Faza 1" → "F1": shkronja e parë dhe numri i emrit. */
@@ -45,9 +54,10 @@ const abbreviation = (name: string) => `${name.trim().charAt(0).toUpperCase()}${
 /**
  * E gjithë xhiroja e programit javë pas jave (SPEC §4): çfarë u bë, çfarë u kapërcye, cila
  * është e radha. Vlejnë vetëm seancat e xhiros së tanishme; stërvitjet para treguesit pa seancë
- * (p.sh. Java 0 pas rinisjes nga Faza 1) llogariten si të kapërcyera.
+ * (p.sh. Java 0 pas rinisjes nga Faza 1) llogariten si të kapërcyera. `pointer` është radha; `today` stërvitja e zgjedhur
+ * për sot (V242): ajo del si e radhës, dhe radha pret si të tjerat.
  */
-export function programOverview(program: Program, pointer: Pointer, sessions: SessionMark[]): ProgramOverview {
+export function programOverview(program: Program, pointer: Pointer, sessions: SessionMark[], today: Pick<Pointer, 'blockId' | 'week' | 'dayId'> = pointer): ProgramOverview {
   const blocks = [...program.blocks].sort(byPosition)
   const days = [...program.days].sort(byPosition)
   const mine = sessions.filter((session) => session.run === pointer.run)
@@ -92,6 +102,13 @@ export function programOverview(program: Program, pointer: Pointer, sessions: Se
       } else if (order === pointerOrder && !pointer.completed) day.status = 'next'
       else if (marks.includes('skipped') || order < pointerOrder || (pointer.completed && order <= pointerOrder)) day.status = 'skipped'
       order++
+    }
+  }
+  if (!pointer.completed && today.dayId !== pointer.dayId) {
+    const week = weeks.find((entry) => entry.blockId === today.blockId && entry.week === today.week)
+    for (const day of week?.days ?? []) {
+      if (day.dayId === today.dayId) day.status = 'next'
+      else if (day.status === 'next') day.status = 'upcoming'
     }
   }
   return { weeks, currentWeek, doneWorkouts, totalWorkouts: order }

@@ -196,6 +196,10 @@ describe('Trupi', () => {
     expect(sheet).toHaveTextContent('Gastrocnemius, soleus')
     const program = within(sheet).getByRole('heading', { name: 'Te programi yt këtë javë' }).nextElementSibling as HTMLElement
     expect(within(program).getAllByRole('listitem').some((item) => /Calf Raise/.test(item.textContent ?? ''))).toBe(true)
+    // 12 javët e muskulit (V244) hapen sipër fletës.
+    await user.click(within(sheet).getByRole('button', { name: '12 javët e fundit' }))
+    const weeks = await screen.findByRole('list', { name: 'Pulpat: sete për javë' })
+    expect(within(weeks).getAllByRole('listitem')).toHaveLength(12)
   })
 
   it('modeli 3D: karta e gjoksit thotë rikuperimin dhe javën bashkë; prekja jashtë trupit dhe "×" e heqin fokusin', async () => {

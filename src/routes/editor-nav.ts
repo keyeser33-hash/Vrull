@@ -12,6 +12,10 @@ export const dayPath = (programId: string, dayId: string) => `${editorPath(progr
 /** Hapat e parë, kur ndërtuesi hapet prej tyre: mbyll hapat me programin e ndërtuar si aktiv. */
 export interface OnboardingBuild {
   finish: (programId: string) => Promise<void>
+  /** Ditët që merr përdoruesi me një program me `count` ditë (V253f), dhe fleta për t'i ndryshuar. */
+  days: (count: number, template: string | null) => number[]
+  chosen: number[]
+  editDays: (count: number, template: string | null) => void
 }
 
 export const ONBOARDING_BUILD = '/fillimi/programi'

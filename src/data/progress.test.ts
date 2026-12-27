@@ -62,6 +62,21 @@ describe('matjet e progresit', () => {
     expect(Object.values(rows)).toContainEqual([0.5, 0.5])
   })
 
+  it('volumi javor mban rreshtin e një muskuli me sete në 12 javët e fundit, edhe pa sete këtë javë dhe të kaluarën (V244)', async () => {
+    let clock = Date.parse('2026-12-07T18:00:00')
+    const store = createLocalStore(createDatabase(`progress-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date((clock += 60_000)) })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 60, reps: 12 })
+    await finishWorkout(store, sessionId)
+    const rows = async (today: string) => (await trainingProgress(store, new Date(`${today}T12:00:00`))).volume.map((row) => [row.group.id, row.thisWeek, row.lastWeek])
+    expect(await rows('2027-01-12')).toContainEqual(['gjoksi', 0, 0])
+    // E hëna 7 dhjetor është java e 12-të e fundit deri të dielën 28 shkurt.
+    expect(await rows('2027-02-28')).toContainEqual(['gjoksi', 0, 0])
+    expect(await rows('2027-03-01')).toEqual([])
+  })
+
   it('forca, volumi dhe ushqimi nga stërvitjet dhe ditari', async () => {
     let clock = Date.parse('2026-12-07T18:00:00')
     const store = createLocalStore(createDatabase(`progress-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date((clock += 60_000)) })

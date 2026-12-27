@@ -194,11 +194,18 @@ describe('cilësimet', () => {
     expect(row(/^Niveli/)).toHaveTextContent('Mesatar')
     expect(row(/^Qëllimi/)).toHaveTextContent('Forcë')
     expect(await readTrainingProfile(data.store)).toEqual({ level: 'intermediate', goal: 'strength', place: 'home' })
+    // "Ekrani i ndezur" (V247): i fikur në fillim, vetëm në këtë telefon.
+    const awake = within(screen.getByRole('region', { name: 'Stërvitja ime' })).getByRole('switch', { name: /^Ekrani i ndezur gjatë stërvitjes/ })
+    expect(awake).not.toBeChecked()
+    await user.click(awake)
+    await waitFor(() => expect(awake).toBeChecked())
+    expect(await (await import('@/data/screen-on')).readScreenOn(data.store)).toBe(true)
     // Ndryshimi prek vetëm rekomandimin: programi aktiv mbetet.
     expect(within(screen.getByRole('region', { name: 'Stërvitja ime' })).getByRole('link', { name: /^Programi/ })).toHaveTextContent('Shortcut to Size')
 
     act(() => language.set('en'))
     const english = screen.getByRole('region', { name: 'My training' })
+    expect(within(english).getByRole('switch', { name: /^Keep the screen on during workouts/ })).toBeChecked()
     expect(within(english).getByRole('link', { name: /^Programme/ })).toHaveTextContent('Shortcut to Size')
     expect(within(english).getByRole('button', { name: /^Level/ })).toHaveTextContent('Intermediate')
     expect(within(english).getByRole('button', { name: /^Goal/ })).toHaveTextContent('Strength')

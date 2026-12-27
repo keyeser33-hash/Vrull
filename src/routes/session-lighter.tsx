@@ -18,6 +18,7 @@ export function SessionLighter({ snapshot, started }: { snapshot: TrainingSnapsh
   const suggestion = useSessionSuggestion(snapshot, started)
   const dayMode = useDayMode()
   const [busy, setBusy] = useState(false)
+  if (snapshot.plan.light && !suggestion?.kind) return <LightWeekBar />
   // Ditë me energji (V50): para setit të parë, fjalia e shkurtër e ditës; në ditë të tjera asgjë.
   if (dayMode === 'energetic' && !started && !suggestion?.kind) return <p className="mx-4 mt-1 type-body-strong">{t('daymode.energetic')}</p>
   if (!suggestion) return null
@@ -42,5 +43,16 @@ export function SessionLighter({ snapshot, started }: { snapshot: TrainingSnapsh
         {t('lighter.back')}
       </button>
     </div>
+  )
+}
+
+/** Java e lehtë (V234): pse setet dhe peshat janë më të vogla. Hiqet te Programi, jo këtu. */
+function LightWeekBar() {
+  const { t } = useI18n()
+  return (
+    <p role="status" className={cn(surfaceClass, 'mx-4 mt-1 flex min-h-9 shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-[13px] leading-[1.3]')}>
+      <span aria-hidden className="size-2 shrink-0 rounded-pill bg-sand" />
+      {t('lightweek.session')}
+    </p>
   )
 }

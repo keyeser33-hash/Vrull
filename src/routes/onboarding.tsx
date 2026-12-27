@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate, useOutlet, useSearchParams } from 'react-router'
 import { DayPicker } from '@/components/forms/day-picker'
 import { Sheet } from '@/components/layout/sheet'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { Button } from '@/components/ui/button'
 import { Icon, type IconName } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
@@ -11,7 +12,7 @@ import { chooseLanguage } from '@/data/language'
 import { chooseWeightUnit } from '@/data/weight-unit'
 import { currentFoodDate } from '@/data/nutrition'
 import { createFromTemplate } from '@/data/program-editor'
-import { daysForTemplate } from '@/data/program-start'
+import { daysForTemplate, proposedDays } from '@/data/program-start'
 import { completeOnboarding, DEFAULT_PROFILE, isTime, parseWeight } from '@/data/profile'
 import { type FoodLogging, saveFoodLogging, saveFoodSetup } from '@/data/schedule-settings'
 import { savePlanBase } from '@/data/plan-base'
@@ -29,7 +30,7 @@ import { DEFAULT_AGE, type Sex } from '@/nutrition/calculator'
 import { JIM_TOTALS, jimRange } from '@/nutrition/targets'
 import { addMinutes, parseTimeInput } from '@/lib/time'
 import { LEVELS, nutritionGoal, onlyHomeBelow, PLACES, recommend, TRAINING_GOALS, type TrainingGoal } from '@/program/recommend'
-import { type Level, type Place, PROGRAM_TEMPLATES, templateById, templateSummary, type TemplateId } from '@/program/templates'
+import { type Level, type Place, PROGRAM_TEMPLATES, isTemplateId, templateById, templateSummary, type TemplateId } from '@/program/templates'
 import { Segmented } from './builder-parts'
 import { useTemplateNames, useTemplateText } from './builder-format'
 import { ONBOARDING_BUILD, type OnboardingBuild } from './editor-nav'
@@ -127,6 +128,9 @@ export function OnboardingPage() {
   const selected = picked ?? recommendation.id
   const own = ownDays?.template === selected ? ownDays.days : null
   const trainingDays = own ?? daysForTemplate(selected, days)
+  // "Ndërto timin" (V253f): ditët ndjekin numrin e ditëve të programit të ndërtuar, edhe kur u ndryshuan vetë.
+  const [builtDays, setBuiltDays] = useState<number[] | null>(null)
+  const buildDays = (count: number, template: unknown) => (builtDays?.length === count ? builtDays : proposedDays(days, null, count, isTemplateId(template) ? template : null))
   const profile = () => ({ weightKg: weight!, trainingDays: days, trainingTime: times.fillimi, wakeTime: times.zgjimi, sleepTime: times.gjumi })
   // "Ndërto timin": ndërtuesi brenda hapave; "Ruaj programin" i mbyll me programin e ndërtuar si aktiv.
   // Pa peshë (p.sh. app-i u rihap në mes të ndërtimit) hapat nisin nga e para; drafti mbetet te Programet.
@@ -138,6 +142,15 @@ export function OnboardingPage() {
       }
       await finish(programId)
     },
+    days: buildDays,
+    chosen: days,
+    editDays: (count, template) =>
+      setParams((current) => {
+        const query = new URLSearchParams(current)
+        query.set('ditet', String(count))
+        if (template) query.set('shablloni', template)
+        return query
+      }),
   }
   const child = useOutlet(build)
   // Hapi 4 (V95) nuk kalohet pa një burim: "Plani i Jimit" ose të dhënat e plota të kalkulatorit. Hapi 5 (V94):
@@ -167,8 +180,10 @@ export function OnboardingPage() {
       await ensureSupplements(store)
     }
     if (programId) {
-      // "Ndërto timin": programi i ndërtuar mbetet siç e ndërtoi përdoruesi, me ditët e zgjedhura.
-      await completeOnboarding(store, { ...profile(), trainingDays: own ?? days }, undefined, programId, setup)
+      // "Ndërto timin": programi i ndërtuar mbetet siç e ndërtoi përdoruesi, me aq ditë stërvitjeje sa ka ai (V253f).
+      const count = (await store.where('program_days', 'program_id', programId)).length
+      const template = (await store.get('programs', programId))?.template
+      await completeOnboarding(store, { ...profile(), trainingDays: count ? buildDays(count, template) : days }, undefined, programId, setup)
     } else if (selected === 'shortcut_to_size') {
       // Shortcut to Size ka burimin e vet (`completeOnboarding` pa `programId`).
       await completeOnboarding(store, { ...profile(), trainingDays }, undefined, undefined, setup)
@@ -251,6 +266,17 @@ export function OnboardingPage() {
       <div className="relative isolate min-h-dvh bg-background pt-[var(--safe-top)] text-foreground">
         <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[var(--safe-top)] bg-background" />
         <main className="mx-auto w-full max-w-[480px] px-4 pt-5 pb-[calc(var(--safe-bottom)+24px)]">{child}</main>
+        {Number(params.get('ditet')) > 0 ? (
+          <DaysSheet
+            count={Number(params.get('ditet'))}
+            days={buildDays(Number(params.get('ditet')), params.get('shablloni'))}
+            onClose={() => navigate(-1)}
+            onSave={(next) => {
+              setBuiltDays(next)
+              navigate(-1)
+            }}
+          />
+        ) : null}
       </div>
     )
   }
@@ -425,7 +451,7 @@ function LanguageAndWeight({
   const sexErrorId = useId()
   // Teksti gjatë shkrimit; jashtë fokusit numri shfaqet sipas gjuhës (80,5 / 80.5).
   const [draft, setDraft] = useState<string | null>(null)
-  const shown = draft ?? (weight === null ? '' : fmt.number(shownWeight(weight, unit), { minDigits: 1 }))
+  const shown = draft ?? (weight === null ? '' : fmt.number(shownWeight(weight, unit), { minDigits: 1, maxDigits: 1 }))
 
   function commit() {
     if (draft === null) return
@@ -888,8 +914,15 @@ function ChooseProgramme({
   const sorted = [...days].sort((a, b) => a - b)
   const fitted = ownDays ?? daysForTemplate(selected, days)
   const changed = ownDays !== null || fitted.join() !== sorted.join()
-  const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: (ownDays ?? days).length }), t(`programs.goal.${goal}`)]
-  const [allOpen, setAllOpen] = useState(false)
+  const input = { sex, level, goal, place, days: days.length }
+  // Qëllimi thuhet vetëm kur ndryshon zgjedhjen (V253h).
+  const goalCounts = new Set(TRAINING_GOALS.map((option) => recommend({ ...input, goal: option }).id)).size > 1
+  const chips = [levelName(level, sex), t(`programs.placeShort.${place}`), t('builder.count.days', { count: (ownDays ?? days).length }), ...(goalCounts ? [t(`programs.goal.${goal}`)] : [])]
+  // Programi i propozuar nën nivelin e zgjedhur thotë pse (V253h): sa ditë duhen për një të nivelit.
+  const reaches = (count: number) => LEVELS.indexOf(templateById(recommend({ ...input, days: count }).id).level) >= LEVELS.indexOf(level)
+  const moreDays = place === 'gym' && !reaches(days.length) ? [1, 2, 3, 4, 5, 6].find((count) => count > days.length && reaches(count)) : undefined
+  // Te adresa, që butoni mbrapa ta mbyllë (V253i).
+  const [allOpen, openAll, closeAll] = useSheetParam('lista')
   // Një program i zgjedhur te "Të gjitha" del i zgjedhur te lista, mbi dy alternativat.
   // Kur për në shtëpi s'ka program për nivelin, alternativat e palestrës zëvendësohen me "Ndërto vetë" (V224c).
   const homeOnly = place === 'home' && onlyHomeBelow(level)
@@ -932,6 +965,8 @@ function ChooseProgramme({
           <span className="type-body">{t(`programs.for.${recommendation.id}`)}</span>
         </button>
 
+        {moreDays ? <p className="type-body">{t('entry.programme.levelWhy', { count: days.length, more: moreDays })}</p> : null}
+
         {homeOnly ? <p className="type-body">{t('entry.programme.onlyHome')}</p> : null}
 
         <div className="mt-2 flex items-center justify-between gap-3">
@@ -944,7 +979,7 @@ function ChooseProgramme({
           )}
           <button
             type="button"
-            onClick={() => setAllOpen(true)}
+            onClick={() => openAll()}
             className="-mr-2 flex min-h-touch items-center px-2 type-body-strong text-ember-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             {t('entry.programme.all')}
@@ -976,7 +1011,7 @@ function ChooseProgramme({
       </div>
 
       {allOpen ? (
-        <Sheet title={t('entry.programme.allTitle')} onClose={() => setAllOpen(false)}>
+        <Sheet title={t('entry.programme.allTitle')} onClose={() => void closeAll()}>
           <div role="radiogroup" aria-label={t('entry.programme.allTitle')} className="flex flex-col gap-2">
             {PROGRAM_TEMPLATES.map((template) => {
               const item = summary(template.id)
@@ -989,7 +1024,7 @@ function ChooseProgramme({
                   aria-checked={checked}
                   onClick={() => {
                     onSelect(template.id)
-                    setAllOpen(false)
+                    void closeAll()
                   }}
                   className={cn(
                     'flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border bg-surface px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',

@@ -1,17 +1,21 @@
 import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useContext, useEffect, useRef } from 'react'
+import { UNSAFE_DataRouterContext as DataRouterContext, useLocation, useNavigate } from 'react-router'
 import { scheduler, store } from '@/data/app-data'
 import { currentFoodDate, nutritionDay } from '@/data/nutrition'
 import type { AppPhase } from '@/data/phase'
 import { appliedLog } from '@/data/reminder-actions'
 import { todayView } from '@/data/today'
-import { closeForgottenSessions, startWorkout, trainingSnapshot } from '@/data/training'
+import { sessionSnapshot } from '@/data/free-session'
+import { startWorkout } from '@/data/training'
 import { currentI18n, language } from '@/i18n'
+import { closeForgottenAfterDrain } from '@/lib/close-forgotten'
 import { nativeHomeWidget } from '@/lib/home-widget'
 import { prepareRestNotifications, restNotificationsPrompt } from '@/lib/rest-alarm'
 import { safeStorage } from '@/lib/safe-storage'
+import { nativeSessionPort } from '@/lib/session-notification-native'
+import { restControl } from '@/lib/use-rest-timer'
 import { addFoodNowPath } from '@/nutrition/food-route'
 import { REST_CHOICE_KEY } from '@/routes/start-workout'
 import { createWidgetSync, openRoute, openStep } from './widget-sync'
@@ -30,10 +34,13 @@ const widgetApplied = appliedLog(safeStorage, 'vrull.widgetTaps')
 export function useHomeWidget(phase: AppPhase) {
   // Te ruteri i të dhënave `navigate` nuk ndryshon mes vizatimeve.
   const navigate = useNavigate()
+  // Ku është app-i kur vjen prekja: gjendja e ruterit, jo ajo e vizatuar, që mbetet pas sa zgjat kalimi mes faqeve.
+  // Përndryshe "Hap" gjatë kalimit Sot → Progresi e gjente app-in ende te Sot dhe nuk bënte asgjë.
+  const router = useContext(DataRouterContext)?.router
   const location = useLocation()
-  const here = useRef(location)
+  const drawn = useRef(location)
   useEffect(() => {
-    here.current = location
+    drawn.current = location
   }, [location])
 
   // Pa app-in gati (hyrja, marrja e të dhënave, hapat e para) prekja hidhet: "Fillo stërvitjen" nuk duhet ta nisë
@@ -75,8 +82,10 @@ export function useHomeWidget(phase: AppPhase) {
       const route = await openRoute(action, {
         // Si te Sot: seanca e harruar e djeshme mbyllet (V97a), dhe një e hapur pa sete e rinis orën (`startWorkout`).
         openSession: async () => {
-          await closeForgottenSessions(store)
-          return (await trainingSnapshot(store))?.session ? startWorkout(store) : null
+          await closeForgottenAfterDrain(store, nativeSessionPort, restControl)
+          const open = await sessionSnapshot(store)
+          if (!open?.session) return null
+          return open.free ? open.session.id : startWorkout(store)
         },
         canStart: async () => (await todayView(store)).mode === 'train',
         needsRestChoice: async () => (await store.readDevice(REST_CHOICE_KEY)) === undefined && (await restNotificationsPrompt()),
@@ -89,7 +98,7 @@ export function useHomeWidget(phase: AppPhase) {
           return addFoodNowPath(await nutritionDay(store, await currentFoodDate(store, now), now))
         },
       })
-      const step = openStep(here.current, route)
+      const step = openStep(router?.state.location ?? drawn.current, route)
       if (step !== 'stay') navigate(route, { replace: step === 'replace' })
     }
 
@@ -117,5 +126,5 @@ export function useHomeWidget(phase: AppPhase) {
       void pause.then((handle) => handle.remove())
       void resume.then((handle) => handle.remove())
     }
-  }, [phase, navigate])
+  }, [phase, navigate, router])
 }

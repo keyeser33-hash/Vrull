@@ -51,7 +51,6 @@ export const sq = {
   'box.answer.label': 'Përgjigju ose shto diçka',
   'box.summary.title': 'Kontrollo dhe regjistro',
   'box.summary.mealAt': '{meal} · {time}',
-  'box.summary.yesterday': 'Dje · {meal}',
   'box.summary.onDate': '{date} · {meal}',
   'box.summary.estimate': 'vlerësim',
   'box.summary.supplements': 'Suplementet',
@@ -95,6 +94,7 @@ export const sq = {
   'box.coach.note': 'Trajneri përgjigjet nga të dhënat e tua. Nuk jep këshilla mjekësore.',
   'box.coach.ask': 'Pyet ose shkruaj çfarë bëre',
   'box.logged': { one: 'U regjistrua {count} rresht', other: 'U regjistruan {count} rreshta' },
+  'box.logged.onDate': '{text} · për {dates}',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -145,7 +145,6 @@ export const en: TranslationOf<typeof sq> = {
   'box.answer.label': 'Answer or add something',
   'box.summary.title': 'Check and log',
   'box.summary.mealAt': '{meal} · {time}',
-  'box.summary.yesterday': 'Yesterday · {meal}',
   'box.summary.onDate': '{date} · {meal}',
   'box.summary.estimate': 'estimate',
   'box.summary.supplements': 'Supplements',
@@ -189,4 +188,5 @@ export const en: TranslationOf<typeof sq> = {
   'box.coach.note': 'The coach answers from your data. It doesn’t give medical advice.',
   'box.coach.ask': 'Ask, or say what you did',
   'box.logged': { one: '{count} row logged', other: '{count} rows logged' },
+  'box.logged.onDate': '{text} · for {dates}',
 }

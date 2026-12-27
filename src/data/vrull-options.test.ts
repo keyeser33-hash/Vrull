@@ -39,12 +39,11 @@ describe('vrullFoodOptions', () => {
     expect(beef.sourceId).toBe('vrull:beef')
   })
 
-  it('me të njëjtin dyqan, edhe pse lloji i makros ndryshon: domatja ndërrohet me patatën', async () => {
+  it('domatja ndërrohet vetëm me perime, jo me gjithë raftin e vet (V252)', async () => {
     const store = await setup()
     await savePlanBase(store, 'vrull')
     const keys = vrullFoodOptions(await itemOf(store, 'tomato')).map((option) => option.food)
-    expect(keys).toEqual(expect.arrayContaining(['vrull:potato', 'vrull:apple', 'vrull:banana', 'vrull:salad']))
-    expect(keys).not.toContain('vrull:tomato')
+    expect(keys.sort()).toEqual(['vrull:cucumber', 'vrull:salad'])
   })
 
   it('pa artikull ("Shto ushqim"): të 19-t, me një njësi', () => {

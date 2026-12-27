@@ -9,6 +9,8 @@ import type { NotificationAction, NotificationState, OpenRequest, SessionNotific
 interface RestOptions {
   /** Fundi i pushimit (ms). */
   at: number
+  /** I njëjti pushim, i marrë nga njoftimi ose i zgjatur: një njoftim i hequr me dorë mbetet i hequr (V256, RestState.java). */
+  continued: boolean
   /** "Pushimi mbaroi" dhe teksti i njoftimit kur mbaron. */
   title: string
   body: string

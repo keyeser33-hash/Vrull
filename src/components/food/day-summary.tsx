@@ -8,7 +8,9 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { foodStreak } from '@/data/food-streak'
 import type { NutritionDay } from '@/data/nutrition'
-import { setDayType } from '@/data/nutrition'
+import { fibreOfDay } from '@/data/nutrition'
+import { foodName } from '@/i18n/domain'
+import { chooseDayType } from '@/data/day-choice'
 import { waterDay } from '@/data/water'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -37,8 +39,8 @@ export function FoodHeader({ day, today, lateUntil, onGo }: { day?: NutritionDay
     <header className="flex flex-col gap-1.5">
       <ScreenHeader title={t('tab.food')} />
       {day && today && onGo ? (
-        <div className="-mt-3 -mb-1 -ml-3 flex flex-wrap items-center justify-between gap-x-2">
-          <span className="flex items-center">
+        <div className="-mt-3 -mb-1 flex flex-wrap items-center justify-between gap-x-2">
+          <span className="-ml-3 flex items-center">
             <button type="button" aria-label={t('foodday.prevDay')} onClick={() => onGo(shift(day.date, -1))} className={arrow}>
               <Icon name="poshte" size={20} className="rotate-90" />
             </button>
@@ -56,7 +58,7 @@ export function FoodHeader({ day, today, lateUntil, onGo }: { day?: NutritionDay
           <button
             type="button"
             aria-label={t(training ? 'food.dayType.toRest' : 'food.dayType.toTraining')}
-            onClick={() => void setDayType(store, day.date, training ? 'rest' : 'training')}
+            onClick={() => void chooseDayType(store, day.date, training ? 'rest' : 'training')}
             className="flex min-h-touch items-center gap-1.5 rounded-pill border border-subtle py-0 pr-3 pl-2.5 text-sm leading-5 font-semibold whitespace-nowrap"
           >
             <Icon name={training ? 'programi' : 'pauze'} size={16} className="text-muted-foreground" />
@@ -111,7 +113,8 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
   return (
     <div className="flex flex-col gap-3.5">
       {/* Drejtimi A "Qartësi" (05.12.2026): proteina si unazë në të majtë, kaloritë dhe makrot me shiritat në të djathtë, në një kartë. */}
-      <section aria-label={spoken} className={cn(surfaceClass, 'flex items-center gap-4 rounded-xl p-4')}>
+      <section aria-label={spoken} className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
+        <div className="flex items-center gap-4">
         <div className="flex shrink-0 flex-col items-center gap-2">
           <div
             role="group"
@@ -152,8 +155,8 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
                   aria-label={t(over ? 'ui.progress.spokenOver' : 'ui.progress.spoken', { label: row.label, value: row.value, target: row.target, unit: row.unitName })}
                   className="flex min-w-0 flex-col gap-1.5"
                 >
-                  <span aria-hidden className="flex min-w-0 items-baseline justify-between gap-2">
-                    <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{row.label}</span>
+                  <span aria-hidden className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <span className="text-[13px] leading-[1.35] text-muted-foreground">{row.label}</span>
                     <span className="font-display text-[18px] leading-none font-extrabold whitespace-nowrap tabular-nums">
                       <RollingNumber value={row.value} format={row.key === 'kcal' ? (value) => kcalText(i18n, value) : undefined} />
                       <span className="font-text text-xs font-normal text-muted-foreground"> / {row.unit ? fmt.unit(row.target, 'g') : kcalText(i18n, row.target)}</span>
@@ -172,6 +175,8 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
         ) : (
           <p className="text-sm leading-5 text-muted-foreground">{t('food.noTargets')}</p>
         )}
+        </div>
+        <FibreLine date={day.date} />
       </section>
       <div className={cn('grid gap-2', proteinLeft === null ? 'grid-cols-1' : 'grid-cols-2')}>
         <WaterTile date={day.date} onToast={onToast} />
@@ -190,6 +195,20 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
         )}
       </div>
     </div>
+  )
+}
+
+/** Fibra e ditës (V246): nga ushqimet e shënuara, me sa prej tyre s'e kanë vlerën; pa qëllim dhe pa ngjyrë. */
+function FibreLine({ date }: { date: string }) {
+  const { t, fmt } = useI18n()
+  const fibre = useLocalQuery(() => fibreOfDay(store, date), [date])
+  if (!fibre || (fibre.grams === null && fibre.missing === 0)) return null
+  const listed = fibre.names.map((entry) => foodName(t, entry)).join(', ')
+  return (
+    <p className="border-t border-border pt-2.5 text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
+      <span className="font-semibold text-foreground">{fibre.grams === null ? t('fibre.dayNone') : t('fibre.day', { grams: fmt.unit(Math.round(fibre.grams), 'g') })}</span>
+      {fibre.missing > 0 ? <span className="block">{t('fibre.missing', { count: fibre.missing, names: fibre.more ? t('fibre.more', { names: listed }) : listed })}</span> : null}
+    </p>
   )
 }
 

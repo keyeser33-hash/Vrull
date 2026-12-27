@@ -76,7 +76,7 @@ const WEEK: WeekDay[] = [
   { key: '3', letter: 'M', name: 'e martë 3', day: 3, state: 'done', onSelect: () => {} },
   { key: '4', letter: 'M', name: 'e mërkurë 4', day: 4, state: 'rest' },
   { key: '5', letter: 'E', name: 'e enjte 5', day: 5, state: 'done', onSelect: () => {} },
-  { key: '6', letter: 'P', name: 'e premte 6', day: 6, state: 'rest' },
+  { key: '6', letter: 'P', name: 'e premte 6', day: 6, state: 'skipped' },
   { key: '7', letter: 'Sh', name: 'e shtunë 7', day: 7, state: 'rest' },
   { key: '8', letter: 'D', name: 'e diel 8', day: 8, state: 'planned', today: true },
 ]

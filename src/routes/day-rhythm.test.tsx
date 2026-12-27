@@ -100,6 +100,34 @@ describe('ritmi i ditës te Sot', () => {
     expect(router.state.location.search).toBe(`?vakti=${next.id}`)
   })
 
+  it('një stërvitje e lirë e mbyllur del si pikë e bërë dhe hap mbylljen e saj (V260g); edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    // E mërkurë 11 nëntor, ditë pushimi: pa stërvitje të programit mbi vijë.
+    const store = await setup(at(11, 11))
+    const id = (await store.put('workout_sessions', { date: '2026-11-11', status: 'completed', program_id: null, started_at: new Date(2026, 10, 11, 9).toISOString(), ended_at: new Date(2026, 10, 11, 9, 40).toISOString() })).id
+    const { router, region } = await renderRhythm()
+    const point = await within(region).findByRole('button', { name: 'Stërvitja, 09:00, e bërë' })
+    await act(() => language.set('en'))
+    expect(within(region).getByRole('button', { name: 'Workout, 09:00, done' })).toBe(point)
+    await user.click(point)
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/seanca/mbyllja/${id}`))
+  })
+
+  it('stërvitja e programit e bërë rri në orën kur nisi, jo në orën e planit (V266a)', async () => {
+    const store = await setup(at(8, 11, 9))
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    data.clock = at(8, 11, 10)
+    await finishWorkout(store, sessionId)
+    data.clock = at(8, 11, 10, 30)
+    const { region } = await renderRhythm()
+    expect(within(region).getByRole('button', { name: 'Stërvitja, 09:00, e bërë' })).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(within(region).getByRole('button', { name: 'Workout, 09:00, done' })).toBeInTheDocument()
+  })
+
   it('rrëshqitja jep flluskën me vaktin e pikës më të afërt dhe nuk lëviz asgjë; prekja e pikës hap vaktin', async () => {
     await setup()
     const { area, rhythm, xOf, router } = await renderRhythm()

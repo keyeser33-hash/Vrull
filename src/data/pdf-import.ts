@@ -3,6 +3,7 @@ import { HELD_LIBRARY_IDS, type LibraryExercise, muscleKeys } from '@/program/li
 import { type Choice, choiceKey, type ImportedProgram, type OwnExercise } from '@/program/pdf-import'
 import { repsKeeping } from '@/program/engine'
 import type { Equipment, Program, Tracking } from '@/program/types'
+import { removedExercises } from './own-exercises'
 import { insertProgramParts } from './program-editor'
 import { holdByTime } from './training'
 import type { LocalStore } from './store'
@@ -63,13 +64,17 @@ export function readResultFrom(status: number | null, body: unknown): ReadResult
 
 /** Ushtrimet e përdoruesit (kandidatët e parë) dhe emrat që i jepen AI-së: të tijat, pastaj biblioteka. */
 export async function knownExercises(store: LocalStore, library: LibraryExercise[]): Promise<{ own: OwnExercise[]; names: string[] }> {
-  const own: OwnExercise[] = (await store.all('exercises')).map((row) => ({
-    id: row.id,
-    name: String(row.name),
-    libraryId: (row.library_id as string | null) ?? null,
-    tracking: row.tracking as Tracking,
-    equipment: row.equipment as Equipment,
-  }))
+  // Të hequrit nga biblioteka (V254) nuk i jepen AI-së.
+  const removed = await removedExercises(store)
+  const own: OwnExercise[] = (await store.all('exercises'))
+    .filter((row) => !removed[row.id])
+    .map((row) => ({
+      id: row.id,
+      name: String(row.name),
+      libraryId: (row.library_id as string | null) ?? null,
+      tracking: row.tracking as Tracking,
+      equipment: row.equipment as Equipment,
+    }))
   const seen = new Set<string>()
   const names: string[] = []
   for (const name of [...own.map((exercise) => exercise.name), ...library.map((exercise) => exercise.name)]) {
@@ -96,7 +101,7 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
     const rows = await store.all('exercises')
     const name = choice.kind === 'library' ? choice.exercise.name : choice.name
     const existing =
-      (choice.kind === 'library' ? rows.find((row) => row.library_id === choice.exercise.id) : undefined) ??
+      (choice.kind === 'library' ? rows.find((row) => row.library_id === choice.exercise.id) : choice.libraryId ? rows.find((row) => row.library_id === choice.libraryId) : undefined) ??
       rows.find((row) => String(row.name).toLowerCase() === name.toLowerCase())
     if (existing) {
       // Vetëm mbajtjet statike kalojnë te koha; sekondat e një PDF-je për një ushtrim me përsëritje i mban receta.
@@ -117,12 +122,12 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
     } else {
       id = (
         await store.put('exercises', {
-          library_id: null,
+          library_id: choice.libraryId ?? null,
           name: choice.name.slice(0, 120),
           equipment: choice.equipment,
           tracking,
-          primary_muscles: muscleKeys(choice.muscles),
-          secondary_muscles: [],
+          primary_muscles: choice.keys?.primary ?? muscleKeys(choice.muscles),
+          secondary_muscles: choice.keys?.secondary ?? [],
         })
       ).id
     }
@@ -161,7 +166,7 @@ export async function saveImportedDraft(store: LocalStore, imported: ImportedPro
   for (const [id, exercise] of Object.entries(imported.exercises)) {
     exerciseIds.set(id, await exerciseRow(store, exercise.choice, exercise.tracking, cache))
   }
-  const program = await store.put('programs', { name: imported.name.slice(0, 120) || 'PDF', source: 'custom', template: null, draft: true, progression: null })
+  const program = await store.put('programs', { name: imported.name.slice(0, 120) || 'PDF', source: 'custom', template: imported.template ?? null, draft: true, progression: imported.progression ?? null })
   await insertProgramParts(store, program.id, await recordable(store, imported.program, exerciseIds), exerciseIds)
   return program.id
 }

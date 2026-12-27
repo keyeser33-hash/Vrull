@@ -117,7 +117,7 @@ describe('Miqtë', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Emri yt te miqtë' })).toBeInTheDocument()
     expect(screen.getByText('Java · 7 dhjetor – 13 dhjetor')).toBeInTheDocument()
     const ranking = screen.getAllByRole('list')[0]
-    expect(within(ranking).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Arbri, 3 stërvitje të mbyllura. Hap profilin', 'Vendi 2: Dea, 1 stërvitje të mbyllura. Hap profilin'])
+    expect(within(ranking).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Arbri, 3 stërvitje të mbyllura. Hap profilin', 'Vendi 2: Dea, 1 stërvitje e mbyllur. Hap profilin'])
     await user.type(screen.getByLabelText('Emri'), 'Andi')
     await user.click(screen.getByRole('button', { name: 'Ruaj emrin' }))
     expect(await screen.findByRole('heading', { level: 2, name: '4 stërvitje këtë javë' })).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('Miqtë', () => {
     expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').at(-1)).toHaveAccessibleName('Vendi 3: Ti, 0 stërvitje të mbyllura. Hap profilin')
     expect(data.rows.find((row) => row.user_id === ME)).toMatchObject({ name: 'Andi', payload: { program: 'Shortcut to Size · Java 0', sessions: [] } })
     expect(screen.getByRole('link', { name: 'Fto një mik' })).toHaveAttribute('href', '/miqte/fto')
-    expect(screen.getByText('Miqtë shohin stërvitjet, rekordet dhe vargun. Pesha, matjet, fotot, videot dhe ushqimi mbeten të tuat.')).toBeInTheDocument()
+    expect(screen.getByText('Miqtë shohin stërvitjet, rekordet, vargun dhe sa ditë shënove ushqimin, proteinën dhe ujin, kurrë çfarë ose sa hëngre. Pesha, matjet, fotot dhe videot mbeten të tuat.')).toBeInTheDocument()
   })
 
   it('miku (jo pronari) nuk e sheh "Fto një mik"; pa internet dhe pa kopje del mesazhi me "Provo sërish"', async () => {
@@ -224,6 +224,98 @@ describe('Miqtë', () => {
     expect(await screen.findByText('Ftesat i krijon vetëm pronari i app-it.')).toBeInTheDocument()
   })
 
+  it('gara e javës (V238): secili ka korsinë, rrethi ruhet te telefoni ku u pa dhe numri mbetet djathtas', async () => {
+    const view = await renderAt('/miqte')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Gara e javës · stërvitje të mbyllura' })).toBeInTheDocument()
+    expect(screen.getByText('Fundi i korsisë: 4 stërvitje të mbyllura.')).toBeInTheDocument()
+    // Arbri 3 nga 4, Dea 1 nga 4.
+    await waitFor(() => expect([...document.querySelectorAll('[data-runner]')].map((runner) => runner.getAttribute('data-runner'))).toEqual(['0.75', '0.25']))
+    const { RACE_SEEN_KEY } = await import('@/friends/race')
+    await waitFor(async () => expect(await data.store.readDevice(RACE_SEEN_KEY)).toEqual({ week: '2026-12-07|training', counts: { a: 3, d: 1 } }))
+    act(() => language.set('en'))
+    expect(screen.getByRole('heading', { level: 2, name: /^Race of the week · / })).toBeInTheDocument()
+    expect(view.state.location.pathname).toBe('/miqte')
+  })
+
+  it('gara e rekordeve me qëllim 1 thotë njëjësin, në të dyja gjuhët (V238)', async () => {
+    data.challenges = [{ monday: '2026-12-07', kind: 'record', target: 1, title: null }]
+    await renderAt('/miqte')
+    expect(await screen.findByText('Fundi i korsisë: 1 rekord.')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('End of the lane: 1 record.')).toBeInTheDocument()
+  })
+
+  /** Një seancë pa asnjë set nuk mbyllet (V251b). */
+  async function oneSet(sessionId: string) {
+    const [exercise] = await data.store.all('exercises')
+    await data.store.put('set_logs', { session_id: sessionId, exercise_id: exercise.id, position: 0, set_number: 1, is_warmup: false, weight_kg: 60, reps: 10, logged_at: data.store.now().toISOString() })
+  }
+
+  it('kur numri im ndryshon nga "Kjo javë", rreshti im thotë sa janë të lira (V262d)', async () => {
+    const { startWorkout, finishWorkout } = await import('@/data/training')
+    const { startFreeSession } = await import('@/data/free-session')
+    const programme = await startWorkout(data.store)
+    await oneSet(programme)
+    await finishWorkout(data.store, programme)
+    const free = await startFreeSession(data.store)
+    await oneSet(free)
+    await finishWorkout(data.store, free)
+    const [settings] = await data.store.all('user_settings')
+    await data.store.put('user_settings', { id: settings.id, display_name: 'Andi' })
+    try {
+      await renderAt('/miqte')
+      const mine = await screen.findByRole('link', { name: /: Ti, 2 stërvitje të mbyllura, me 1 të lirë\./ })
+      expect(mine).toHaveTextContent('me 1 të lirë')
+      expect(screen.getByRole('link', { name: /: Arbri, / })).not.toHaveTextContent('të lirë')
+      act(() => language.set('en'))
+      expect(screen.getByRole('link', { name: /: You, 2 workouts completed, including 1 free\./ })).toHaveTextContent('including 1 free')
+    } finally {
+      await data.store.remove('workout_sessions', programme)
+      await data.store.remove('workout_sessions', free)
+    }
+  })
+
+  it('të lirat te rreshti im s\'janë kurrë më shumë se ndryshimi nga "Kjo javë" (V262d)', async () => {
+    const { startWorkout, finishWorkout } = await import('@/data/training')
+    const { startFreeSession } = await import('@/data/free-session')
+    const { friendsRemote } = await import('@/data/app-data')
+    const made: string[] = []
+    const train = async (start: typeof startFreeSession) => {
+      const id = await start(data.store)
+      await oneSet(id)
+      await finishWorkout(data.store, id)
+      made.push(id)
+    }
+    await train(startWorkout)
+    await train(startFreeSession)
+    const [settings] = await data.store.all('user_settings')
+    await data.store.put('user_settings', { id: settings.id, display_name: 'Andi' })
+    const offline = vi.spyOn(friendsRemote, 'cards')
+    try {
+      await renderAt('/miqte')
+      await screen.findByRole('link', { name: /: Ti, 2 stërvitje të mbyllura, me 1 të lirë\./ })
+      cleanup()
+      // Pa rrjet: kopja e Miqve ka ende 2, ndërsa në telefon u mbyllën edhe dy të lira.
+      offline.mockRejectedValue(new Error('pa rrjet'))
+      await train(startFreeSession)
+      await train(startFreeSession)
+      await renderAt('/miqte')
+      expect(await screen.findByRole('link', { name: /: Ti, 2 stërvitje të mbyllura, me 1 të lirë\./ })).toHaveTextContent('me 1 të lirë')
+    } finally {
+      offline.mockRestore()
+      for (const id of made) await data.store.remove('workout_sessions', id)
+    }
+  })
+
+  it('me një person të vetëm mbetet rreshti i zakonshëm, pa korsi (V238)', async () => {
+    data.rows = [friend('a', 'Arbri', ['2026-12-09'], 3)]
+    await renderAt('/miqte')
+    expect(await screen.findByRole('link', { name: 'Vendi 1: Arbri, 1 stërvitje e mbyllur. Hap profilin' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Renditja e javës · stërvitje të mbyllura' })).toBeInTheDocument()
+    expect(document.querySelector('[data-runner]')).toBeNull()
+    expect(screen.queryByText(/^Fundi i korsisë/)).not.toBeInTheDocument()
+  })
+
   it('së fundi dhe Bravo (V92, V93): ngjarjet e grupit; Bravo ndizet, ruhet dhe hiqet', async () => {
     const user = userEvent.setup()
     data.rows.push({ user_id: ME, name: 'Andi', payload: {}, updated_at: '2026-12-09T08:00:00Z' })
@@ -235,7 +327,10 @@ describe('Miqtë', () => {
     expect(lines[1]).toContain('Arbri mbylli Shpinë, biceps, bark')
     const bravo = within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]
     expect(bravo).toHaveAttribute('aria-pressed', 'false')
+    expect(document.querySelector('[data-sparks]')).toBeNull()
     await user.click(bravo)
+    // Shkëndijat e rekordit nga butoni (V238).
+    expect(document.querySelectorAll('[data-sparks]')).toHaveLength(1)
     await waitFor(() => expect(data.cheers).toEqual([{ from_user: ME, to_user: 'a', subject: 's|2026-12-09|Shpinë, biceps, bark' }]))
     expect(within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0])
@@ -260,7 +355,7 @@ describe('Miqtë', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/miqte'))
     expect(data.challenges).toEqual([{ monday: '2026-12-07', kind: 'protein', target: 5, title: null }])
     expect(await screen.findByRole('heading', { level: 2, name: 'Emri yt te miqtë' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Renditja e javës · ditë proteine' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Gara e javës · ditë proteine' })).toBeInTheDocument()
     expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Dea, 3 ditë proteine. Hap profilin', 'Vendi 2: Arbri, 1 ditë proteine. Hap profilin'])
 
     // Zgjedhja e dytë: një sfidë e krijuar vetë, që vlen nga e hëna.
@@ -347,7 +442,7 @@ describe('Miqtë', () => {
       expect(screen.getByText('Java · 7 dhjetor – 13 dhjetor')).toBeInTheDocument()
       expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
         'Vendi 1: Arbri, 3 stërvitje të mbyllura. Hap profilin',
-        'Vendi 2: Dea, 1 stërvitje të mbyllura. Hap profilin',
+        'Vendi 2: Dea, 1 stërvitje e mbyllur. Hap profilin',
         'Vendi 3: Ti, 0 stërvitje të mbyllura. Hap profilin',
       ])
       expect(screen.getByRole('heading', { level: 2, name: '2 stërvitje këtë javë' })).toBeInTheDocument()

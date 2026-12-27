@@ -104,6 +104,23 @@ describe('compareVolume', () => {
     expect(compareVolume(sessions, sets({ mid: [set(50, 10)], now: [set(null, 15)] }), 'now')).toBeNull()
   })
 
+  describe('puna shtesë (V241c)', () => {
+    const extra = (weightKg: number, reps: number) => set(weightKg, reps, { extra: true })
+
+    it('hyn te volumi, por krahasohen vetëm setet e planit', () => {
+      // Herën e kaluar me punë shtesë: i njëjti plan nuk del si rënie.
+      expect(compareVolume(sessions, sets({ mid: [set(60, 10), extra(40, 30)], now: [set(60, 10)] }), 'now')).toMatchObject({ volumeKg: 600, previousKg: 600, deltaKg: 0, reference: 'mid', planOnly: true })
+      // Sot me punë shtesë: nuk del as si rritje.
+      expect(compareVolume(sessions, sets({ mid: [set(60, 10)], now: [set(62.5, 10), extra(40, 30)] }), 'now')).toMatchObject({ volumeKg: 1825, previousKg: 600, deltaKg: 25, planOnly: true })
+      expect(compareVolume(sessions, sets({ mid: [set(60, 10)], now: [set(60, 10)] }), 'now')).toMatchObject({ planOnly: false })
+    })
+
+    it('një seancë vetëm me punë shtesë nuk krahasohet dhe nuk është referencë', () => {
+      expect(compareVolume(sessions, sets({ old: [set(50, 10)], mid: [extra(40, 10)], now: [set(60, 10)] }), 'now')).toMatchObject({ deltaKg: 100, reference: 'old' })
+      expect(compareVolume(sessions, sets({ mid: [set(50, 10)], now: [extra(40, 10)] }), 'now')).toMatchObject({ volumeKg: 400, deltaKg: null, reference: null })
+    })
+  })
+
   describe('firma e planit (V169b)', () => {
     const signed = (values: Record<string, string>, lighter: string[] = []) =>
       sessions.map((entry) => ({ ...entry, signature: values[entry.id] ?? null, lighter: lighter.includes(entry.id) }))

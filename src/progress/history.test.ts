@@ -1,4 +1,4 @@
-import type { HistorySet } from '@/program/loads'
+import { e1rmRecord, type HistorySet } from '@/program/loads'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import type { Target, Technique } from '@/program/types'
 import {
@@ -51,6 +51,25 @@ const weekTwo = () =>
 const round1 = (value: number | undefined) => (value === undefined ? undefined : Math.round(value * 10) / 10)
 
 describe('rekordet në kohën kur u bënë', () => {
+  it('një kalim i vetëm mbi historinë jep po ato që jep `e1rmRecord` set pas seti, edhe me vite të sjella (V236)', () => {
+    const history = Array.from({ length: 240 }, (_, index) =>
+      set({
+        exerciseId: `e${index % 5}`,
+        sessionId: `s${Math.floor(index / 10)}`,
+        weightKg: index % 17 === 0 ? null : 40 + ((index * 7) % 23),
+        reps: 4 + ((index * 5) % 14),
+        isWarmup: index % 11 === 0,
+        loggedAt: new Date(Date.UTC(2024, 0, 1, 0, index * 97)).toISOString(),
+      }),
+    )
+    const expected = history.flatMap((entry, index) => {
+      const record = e1rmRecord(entry, history.slice(0, index))
+      return record ? [[entry.id, record] as const] : []
+    })
+    expect(expected.length).toBeGreaterThan(5)
+    expect(recordsAtTheTime([...history].reverse())).toEqual(new Map(expected))
+  })
+
   it('seti i parë i ushtrimit dhe setet e barabarta nuk janë rekord; Java 1 dhe Java 2 po', () => {
     const j0 = weekZero()
     const j1 = weekOne()
@@ -104,8 +123,8 @@ describe('ndryshimi i një seti rillogarit rekordet', () => {
     const j1 = weekOne()
     const edited = [...j0, ...j1].map((entry) => (entry.id === j0[1].id ? { ...entry, weightKg: 60 } : entry))
     const records = recordsAtTheTime(edited)
-    // 60 × 14 me RIR 2 = 92,0: tani seti 2 i Javës 0 është rekord dhe 86,0 i Javës 1 jo më.
-    expect(records.has(j0[1].id)).toBe(true)
+    // 60 × 14 me RIR 2 = 92,0: 86,0 i Javës 1 jo më është rekord; as seti 2 i Javës 0, se është hera e parë (V249c).
+    expect(records.has(j0[1].id)).toBe(false)
     expect(j1.some((entry) => records.has(entry.id))).toBe(false)
   })
 
@@ -210,6 +229,11 @@ describe('kohëzgjatja', () => {
     expect(durationMinutes('2026-11-01T17:19:00.000Z', '2026-11-01T16:00:00.000Z')).toBeNull()
     // "Dje bëra…" te kutia: nisja dje në mesditë, mbyllja sot. 32 orë nuk janë kohë stërvitjeje.
     expect(durationMinutes('2026-11-01T11:00:00.000Z', '2026-11-02T19:00:00.000Z')).toBeNull()
+    // "E bëra, po e shënoj" (V74): nisja dhe mbyllja janë e njëjta orë, asgjë nuk u mat (V250c).
+    expect(durationMinutes('2026-11-01T17:00:00.000Z', '2026-11-01T17:00:00.000Z')).toBeNull()
+    expect(durationMinutes('2026-11-01T17:00:00.000Z', '2026-11-01T17:00:00+00:00')).toBeNull()
+    // Një seancë shumë e shkurtër, por e matur, mbetet.
+    expect(durationMinutes('2026-11-01T17:00:00.000Z', '2026-11-01T17:00:20.000Z')).toBe(0)
   })
 })
 
@@ -253,6 +277,11 @@ describe('kalendari i muajit', () => {
     expect(marks.some((mark) => mark.kind === 'future' || mark.today)).toBe(false)
     expect(marks.filter((mark) => mark.weekStart).map((mark) => mark.day)).toEqual([5, 12, 19, 26])
   })
+
+  it('ditët në pauzë (V233) janë të vetat; stërvitja fiton, dhe e ardhmja mbetet e hapur', () => {
+    const marks = monthMarks(2026, 10, new Set(['2026-11-05']), '2026-11-08', 0, (date) => date >= '2026-11-05')
+    expect(marks.slice(3, 9).map((mark) => mark.kind)).toEqual(['rest', 'session', 'pause', 'pause', 'pause', 'future'])
+  })
 })
 
 describe('përmbledhja e recetave të seancës', () => {
@@ -265,6 +294,22 @@ describe('përmbledhja e recetave të seancës', () => {
       { target: reps(25, 30), technique: restPause, groupId: 'pulpat' },
     ]
     expect(targetSummary(slots)).toEqual({ main: { min: 12, max: 15 }, others: [{ groupIds: ['pulpat'], range: { min: 25, max: 30 } }], techniques: ['rest_pause'] })
+  })
+
+  it('një muskul nuk përsëritet te synimet e javës (V253h)', () => {
+    const slot = (min: number, max: number, groupId: string) => ({ target: reps(min, max), technique: { type: 'none' as const }, groupId })
+    const summary = targetSummary([slot(10, 12, 'kurrizi'), slot(10, 12, 'kurrizi'), slot(10, 12, 'gjoksi'), slot(8, 15, 'gjoksi'), slot(8, 12, 'gjoksi'), slot(12, 15, 'bicepsi'), slot(8, 10, 'barku'), slot(10, 10, 'barku')])
+    expect(summary.main).toEqual({ min: 10, max: 12 })
+    expect(summary.others).toEqual([
+      { groupIds: ['bicepsi'], range: { min: 12, max: 15 } },
+      { groupIds: ['barku'], range: { min: 8, max: 10 } },
+    ])
+  })
+
+  it('muskuli me dy intervale jashtë kryesorit mbetet te ai me më shumë ushtrime (V253h)', () => {
+    const slot = (min: number, max: number, groupId: string) => ({ target: reps(min, max), technique: { type: 'none' as const }, groupId })
+    const summary = targetSummary([slot(10, 12, 'kurrizi'), slot(10, 12, 'kurrizi'), slot(10, 12, 'kurrizi'), slot(6, 8, 'gjoksi'), slot(8, 10, 'gjoksi'), slot(8, 10, 'gjoksi')])
+    expect(summary.others).toEqual([{ groupIds: ['gjoksi'], range: { min: 8, max: 10 } }])
   })
 
   it('pa receta me përsëritje: bosh', () => {

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { Sheet } from '@/components/layout/sheet'
@@ -10,8 +11,9 @@ import { programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { useToday } from '@/lib/use-today'
-import { nearestAchievement } from '@/progress/achievements'
-import { achievementName, achievementRule, achievementSheetStatus, achievementStatus } from './achievement-format'
+import { webglAvailable } from '@/lib/webgl'
+import { nearestAchievement, sessionMedal } from '@/progress/achievements'
+import { achievementName, achievementRule, achievementSheetStatus, achievementStatus, ICON_OF } from './achievement-format'
 import { AchievementBadge } from './achievement-parts'
 
 // Progresi › Arritjet (V43, V44; bordi "Progresi · Arritjet"): kreu i Progresit me tab-et, "N nga 10 të
@@ -20,6 +22,8 @@ import { AchievementBadge } from './achievement-parts'
 // sa mungon, javët e vargut dhe "Më afër tani". Hapja e faqes jep arritjet që mungojnë (`achievementsView`).
 
 const SHEET_PARAM = 'arritja'
+// three.js hyn vetëm kur hapet një medalje.
+const MedalModel = lazy(() => import('@/components/medal/medal-model'))
 
 export function AchievementsPage() {
   const { t } = useI18n()
@@ -94,7 +98,7 @@ function AchievementSheet({ achievement, view, onClose }: { achievement: Achieve
     <Sheet
       title={achievementName(i18n, achievement.key)}
       description={achievementSheetStatus(i18n, achievement, view.today)}
-      hero={<AchievementBadge achievement={achievement} size="hero" filled />}
+      hero={<Medal achievement={achievement} />}
       onClose={onClose}
       footer={
         <Button variant="secondary" size="lg" className="w-full" onClick={onClose}>
@@ -119,6 +123,20 @@ function AchievementSheet({ achievement, view, onClose }: { achievement: Achieve
         </div>
       ) : null}
     </Sheet>
+  )
+}
+
+/** Medalja e fletës (V232c): monedha 3D; pa WebGL dhe derisa ngarkohet, shenja e sotme. */
+function Medal({ achievement }: { achievement: Achievement }) {
+  const { fmt } = useI18n()
+  const badge = <AchievementBadge achievement={achievement} size="hero" filled />
+  if (!webglAvailable()) return badge
+  const count = sessionMedal(achievement.key)
+  const face = count === null ? { icon: ICON_OF[achievement.key as keyof typeof ICON_OF] } : { number: fmt.number(count) }
+  return (
+    <Suspense fallback={badge}>
+      <MedalModel key={achievement.key} face={face} earned={achievement.earnedOn !== null} fallback={badge} />
+    </Suspense>
   )
 }
 

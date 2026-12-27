@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pika e ujit te widget-i "Uji dhe proteina" (V255): ikona `pika-uji` e app-it (components/ui/icon-paths-vrull.ts). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="14dp"
+    android:height="14dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,3s6,6.5 6,11a6,6 0,0 1,-12 0c0,-4.5 6,-11 6,-11z"
+        android:strokeWidth="2"
+        android:strokeColor="@color/widget_muted"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

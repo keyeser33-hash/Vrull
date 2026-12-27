@@ -29,11 +29,13 @@ export function CustomFoodSheet({ initialName, food, onClose, onCreated }: { ini
   const [values, setValues] = useState<Record<(typeof FIELDS)[number]['key'], string>>(
     food ? { kcal: shown(food.kcal), proteinG: shown(food.proteinG), carbsG: shown(food.carbsG), fatG: shown(food.fatG) } : { kcal: '', proteinG: '', carbsG: '', fatG: '' },
   )
+  const [fibre, setFibre] = useState(food && food.fiberG !== null ? shown(food.fiberG) : '')
   const [serving, setServing] = useState(food?.servingG ? shown(food.servingG) : '')
   const [problem, setProblem] = useState<CustomProblem | null>(null)
   // Ushqimi me të njëjtin emër, kur pyetet para krijimit të të dytit.
   const [twin, setTwin] = useState<Food | null>(null)
   const nameId = useId()
+  const fibreId = useId()
   const servingId = useId()
   const parse = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.trim().replace(',', '.')))
 
@@ -46,9 +48,12 @@ export function CustomFoodSheet({ initialName, food, onClose, onCreated }: { ini
     const numbers = Object.fromEntries(FIELDS.map((field) => [field.key, parse(values[field.key])])) as Record<(typeof FIELDS)[number]['key'], number>
     if (Object.values(numbers).some((value) => !Number.isFinite(value) || value < 0)) return fail('food.error.numbers')
     if (numbers.kcal > 900 || numbers.proteinG + numbers.carbsG + numbers.fatG > 100) return fail('food.error.range')
+    const fiberG = fibre.trim() === '' ? null : parse(fibre)
+    if (fiberG !== null && !Number.isFinite(fiberG)) return fail('food.error.numbers')
+    if (fiberG !== null && (fiberG < 0 || fiberG > 100)) return fail('food.error.range')
     const servingG = serving.trim() === '' ? null : parseGrams(serving)
     if (serving.trim() !== '' && servingG === null) return fail('food.error.serving')
-    return { name, ...numbers, servingG }
+    return { name, ...numbers, fiberG, servingG }
   }
 
   async function save(second = false) {
@@ -66,8 +71,8 @@ export function CustomFoodSheet({ initialName, food, onClose, onCreated }: { ini
   async function updateTwin(existing: Food) {
     const input = read()
     if (!input) return
-    // Porcioni bosh nuk e heq atë që kishte.
-    await updateCustomFood(store, existing.id, { ...input, servingG: input.servingG ?? existing.servingG })
+    // Porcioni dhe fibra bosh nuk i heqin ato që kishte.
+    await updateCustomFood(store, existing.id, { ...input, fiberG: input.fiberG ?? existing.fiberG, servingG: input.servingG ?? existing.servingG })
     onCreated(existing.id)
   }
 
@@ -107,6 +112,10 @@ export function CustomFoodSheet({ initialName, food, onClose, onCreated }: { ini
           ))}
         </div>
       </fieldset>
+      <label htmlFor={fibreId} className="text-sm leading-5 font-medium">
+        {t('fibre.field')}
+      </label>
+      <input id={fibreId} inputMode="decimal" autoComplete="off" placeholder={t('fibre.fieldEmpty')} value={fibre} onChange={(event) => (setFibre(event.currentTarget.value), setProblem(null))} className={inputClass} />
       <label htmlFor={servingId} className="text-sm leading-5 font-medium">
         {t('food.servingField')}
       </label>

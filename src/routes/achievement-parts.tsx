@@ -1,8 +1,8 @@
-import { Icon, type IconName } from '@/components/ui/icons'
+import { Icon } from '@/components/ui/icons'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { type SessionMedalKey, sessionMedal } from '@/progress/achievements'
-import type { Listed } from './achievement-format'
+import { sessionMedal } from '@/progress/achievements'
+import { ICON_OF, type Listed } from './achievement-format'
 
 // Shenja e arritjes (V43; bordet "Progresi · Arritjet", "Arritjet · detaji", "Mbyllja"): rrethi me
 // ikonën e arritjes (V2-E3-30, jo shkurtime), i përbashkët për faqen, fletën dhe mbylljen. Medaljet e
@@ -19,20 +19,6 @@ const SIZES = {
   tile: { box: 'size-11', icon: 22, number: 'text-[17px]' },
   hero: { box: 'size-[104px]', icon: 48, number: 'text-[40px]' },
 } as const
-
-/** Ikona e çdo arritjeje (`src/components/ui/icons.tsx`); emri e thotë vetë arritjen, ikona vetëm e shoqëron. */
-const ICON_OF: Record<Exclude<Listed['key'], SessionMedalKey>, IconName> = {
-  first_session: 'luaj',
-  first_record: 'kupa',
-  full_week: 'kalendari',
-  streak_4: 'zjarri',
-  records_10: 'rritje',
-  phase_1: 'zgjedhur',
-  food_7: 'pjata',
-  water_7: 'gota',
-  programme: 'flamuri',
-  quiz_4: 'pyetje',
-}
 
 /**
  * Shenja: e mbushur me prush kur është e re (dhe te fleta kur është fituar), me unazë prushi kur është

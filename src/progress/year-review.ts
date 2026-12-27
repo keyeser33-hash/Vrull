@@ -2,8 +2,8 @@ import { shiftDate } from '@/lib/calendar'
 import { e1rm, type HistorySet } from '@/program/loads'
 import type { WeightUnit } from '@/lib/weight-unit'
 import { KG_PER_LB } from '@/lib/weight-unit'
-import { durationMinutes, recordsAtTheTime, sessionRecords } from './history'
-import type { TrainingWeek } from './weekly-goals'
+import { durationMinutes, recordsBySession } from './history'
+import { holdsStreak, type TrainingWeek } from './weekly-goals'
 
 // Viti yt në Vrull (V157, SPEC §0.3v), pa UI dhe pa bazë: çfarë ndodhi në stërvitje gjatë një viti kalendarik.
 // Viti numërohet deri sot (dita e ushqimit, V46) kur vazhdon, ose deri më 31 dhjetor. Merr vetëm stërvitjen
@@ -98,7 +98,7 @@ export function longestStreak(weeks: readonly TrainingWeek[], year: number): num
   let run = 0
   for (const week of weeks) {
     if (weekYear(week.monday) !== year || week.met === null) continue
-    if (week.met) best = Math.max(best, ++run)
+    if (holdsStreak(week)) best = Math.max(best, ++run)
     else if (week.closed) run = 0
   }
   return best
@@ -155,7 +155,7 @@ export function yearReview(input: YearReviewInput): YearReview | null {
   const order = new Map(sessions.map((row, index) => [row.id, index]))
   const history = [...input.sets]
   const work = history.filter((set) => order.has(set.sessionId) && !set.isWarmup)
-  const records = recordsAtTheTime(history)
+  const records = recordsBySession(history)
 
   const months = new Map<string, number>()
   for (const row of sessions) months.set(row.date.slice(0, 7), (months.get(row.date.slice(0, 7)) ?? 0) + 1)
@@ -171,7 +171,7 @@ export function yearReview(input: YearReviewInput): YearReview | null {
     minutes: sessions.reduce((total, row) => total + (durationMinutes(row.startedAt, row.endedAt) ?? 0), 0),
     workSets: work.length,
     volumeKg: Math.round(work.reduce((total, set) => total + (set.weightKg ?? 0) * (set.reps ?? 0), 0)),
-    records: sessions.reduce((total, row) => total + sessionRecords(history, row.id, records).length, 0),
+    records: sessions.reduce((total, row) => total + (records.get(row.id)?.length ?? 0), 0),
     topGain: topGain(work, order, input.names),
     bestStreak: longestStreak(input.weeks, year),
     bestMonth: { month, sessions: count },

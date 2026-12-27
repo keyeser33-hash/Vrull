@@ -75,6 +75,7 @@ export const sq = {
   'programs.switch.pickDays': 'Ditët e stërvitjes',
   'programs.switch.pickHint': 'Programi ka {count} ditë në javë; ke zgjedhur {chosen}.',
   'programs.switch.resume': 'Vazhdo nga {week}',
+  'programs.switch.fresh': 'Nis nga e para',
   'programs.switch.pickDone': 'Gati',
   'programs.health': 'Programet ndjekin udhëzimet e ACSM, por nuk zëvendësojnë trajnerin ose mjekun. Me dëmtim, shtatzëni ose sëmundje, pyet mjekun para se të nisësh.',
   // Rreshti i grupit te "Java tipike": "Superset A: Triceps Pushdown + Hammer Curls".
@@ -153,6 +154,7 @@ export const en: TranslationOf<typeof sq> = {
   'programs.switch.pickDays': 'Training days',
   'programs.switch.pickHint': 'The programme has {count} days a week; you picked {chosen}.',
   'programs.switch.resume': 'Continue from {week}',
+  'programs.switch.fresh': 'Start from the beginning',
   'programs.switch.pickDone': 'Done',
   'programs.health': 'The programmes follow ACSM guidance but don’t replace a coach or a doctor. With an injury, pregnancy or illness, ask a doctor before you start.',
   'programs.superset.line': '{name}: {exercises}',

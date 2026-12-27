@@ -73,6 +73,47 @@ afterEach(() => {
   language.set('sq')
 })
 
+describe('Harta e programit: java e lehtë dhe pauza (V258b)', () => {
+  const prepare = async () => {
+    const { programmeMap } = await import('@/data/programme-map')
+    const { chooseLightWeek } = await import('@/data/light-week')
+    const { startPause } = await import('@/data/pause')
+    const map = (await programmeMap(data.store, clock.date))!
+    await chooseLightWeek(data.store, { programId: map.programId, run: map.run, blockId: map.phases[1].blockId, week: 2 })
+    await startPause(data.store, { reason: 'travel', returnsOn: '2026-11-16' })
+  }
+
+  it('i thotë me fjalë dhe formë te java e tanishme, edhe për lexuesin e ekranit', async () => {
+    await prepare()
+    await open('/programi/harta')
+    const week = await screen.findByRole('button', { name: /^Java 2, Java e lehtë, Në pauzë deri më 16.nëntor, 9–11 përsëritje/ })
+    expect(within(week).getByText('Java e lehtë')).toBeInTheDocument()
+    expect(within(week).getByText(/Në pauzë deri më/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Në pauzë deri më/)).toHaveLength(2)
+  })
+
+  it('në anglisht, dhe pa datë kthimi nuk fajëson ditët e stërvitjes', async () => {
+    const { startPause } = await import('@/data/pause')
+    await startPause(data.store, { reason: 'other', returnsOn: null })
+    language.set('en')
+    await open('/programi/harta')
+    expect(await screen.findByRole('button', { name: /^Week 2, Paused, / })).toBeInTheDocument()
+    expect(screen.getByText('The pause has no return date, so the workouts ahead have no dates yet.')).toBeInTheDocument()
+  })
+})
+
+describe('Harta e programit: pauza pa datë që nis nesër (V258b)', () => {
+  it('pasi u stërvit sot, fundi i faqes flet për pauzën dhe jo për ditët e stërvitjes, pa shenjë te java', async () => {
+    const { startPause } = await import('@/data/pause')
+    await train(60, 10)
+    await startPause(data.store, { reason: 'illness', returnsOn: null })
+    await open('/programi/harta')
+    expect(await screen.findByText('Pauza s’ka datë kthimi, ndaj stërvitjet që vijnë ende nuk kanë data.')).toBeInTheDocument()
+    expect(screen.queryByText(/Pa ditë stërvitjeje/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Në pauzë')).not.toBeInTheDocument()
+  })
+})
+
 describe('Harta e programit (V183)', () => {
   it('hapet nga karta e blloqeve; java e tanishme është e hapur, një tjetër hapet me prekje dhe mbetet pas kthimit', async () => {
     const user = userEvent.setup()
@@ -80,8 +121,9 @@ describe('Harta e programit (V183)', () => {
     // "Java 2 nga 12" mbetet në emrin e lidhjes: aria-label nuk e zëvendëson.
     expect(await screen.findByRole('link', { name: 'Harta e programit, java 2 nga 12' })).toBeInTheDocument()
     await user.click(await screen.findByRole('link', { name: /^Harta e programit, java/ }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Harta e programit' })).toBeInTheDocument()
+    // Më parë përmbajtja: titulli i skeletit zëvendësohet me atë të faqes.
     expect(await screen.findByText('Java 2 nga 12')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Harta e programit' })).toBeInTheDocument()
     expect(screen.getByText(/mbaron rreth datës 21 janar 2027/).textContent).toContain('21\u00A0janar\u00A02027')
     const first = screen.getByRole('region', { name: 'Faza 1' })
     const current = within(first).getByRole('button', { name: 'Java 2, 9–11 përsëritje · 8–12 nëntor, 0 nga 4 stërvitje të bëra' })
@@ -228,5 +270,44 @@ describe('Rezultati i programit (V185)', () => {
     const links = within(others).getAllByRole('link')
     expect(links).toHaveLength(2)
     for (const link of links) expect(link.getAttribute('href')).not.toBe('/programet/shortcut_to_size')
+  })
+})
+
+describe('Krahasimi me xhiron e kaluar (V239)', () => {
+  it('te pasqyra e fazës dhe te rezultati i xhiros së dytë: stërvitjet, volumi dhe ushtrimi në të njëjtën javë; në të parën asgjë', async () => {
+    await finishProgramme()
+    const { activeProgram, restartProgram } = await import('@/data/training')
+    const { engine } = (await activeProgram(data.store))!
+    const first = [...engine.blocks].sort((a, b) => a.position - b.position)[1]
+    clock.date = new Date(2027, 3, 4, 18, 0)
+    await restartProgram(data.store, first.id)
+    clock.date = new Date(2027, 3, 5, 18, 0)
+    await train(90, 10)
+    await skip(3)
+    clock.date = new Date(2027, 3, 12, 18, 0)
+    await train(92.5, 10)
+
+    await open(`/programi/faza/${first.id}`)
+    const section = await screen.findByRole('region', { name: 'Kundrejt xhiros 1' })
+    // Java 1 e Fazës 1 është mbyllur te të dyja; java 2 është ende e hapur, ndaj jashtë shumave.
+    expect(within(section).getByText('Në 1 javë që e kanë të dyja xhirot.')).toBeInTheDocument()
+    expect(within(section).getByText('Stërvitje të bëra')).toBeInTheDocument()
+    expect(within(section).getByText('Volumi')).toBeInTheDocument()
+    // Bench Press-i i ditës 1 krahasohet te java 1: te java 2 xhiroja e parë bëri vetëm ditën 4.
+    expect(within(section).getByText(/Faza 1 · Java 1/)).toBeInTheDocument()
+    // Pesha e ushtrimit mban njësinë.
+    expect(within(section).getByText(/^60 × 13 → 90\skg × 10$/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByRole('region', { name: 'Against run 1' })).toBeInTheDocument()
+    cleanup()
+    language.set('sq')
+
+    await open('/programi/rezultati')
+    expect(await screen.findByRole('region', { name: 'Kundrejt xhiros 1' })).toBeInTheDocument()
+    cleanup()
+
+    await open('/programi/rezultati?xhiro=1')
+    expect(await screen.findByRole('region', { name: 'Forca' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Kundrejt xhiros/ })).not.toBeInTheDocument()
   })
 })

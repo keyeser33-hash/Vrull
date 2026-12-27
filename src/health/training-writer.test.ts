@@ -2,7 +2,7 @@ import { addCardio, removeCardio, updateCardio } from '@/data/cardio'
 import { createDatabase } from '@/data/db'
 import { completeOnboarding } from '@/data/profile'
 import { createLocalStore } from '@/data/store'
-import { finishWorkout, startWorkout, trainingSnapshot } from '@/data/training'
+import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from '@/data/training'
 import { onTrainingSaved } from '@/data/training-saved'
 import { language } from '@/i18n/language'
 import { HEALTH_CONSENT_KEY } from './consent'
@@ -20,6 +20,13 @@ const all: HealthPermissions = { steps: true, sleep: true, restingHeartRate: tru
 const profile = { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }
 
 let stop: (() => void) | null = null
+
+/** Seanca mbyllet me një set: pa asnjë nuk mbyllet (V251b). */
+async function done(store: Parameters<typeof finishWorkout>[0], sessionId: string) {
+  const [slot] = (await trainingSnapshot(store))!.plan.slots
+  await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 20, reps: 10 })
+  await finishWorkout(store, sessionId)
+}
 
 async function setup(plugin: FakeHealth | null, listener?: 'writer' | 'throws') {
   let clock = START
@@ -60,7 +67,7 @@ describe('stërvitjet te Health Connect', () => {
     const { store, advanceMinutes } = await setup(plugin)
     const sessionId = await startWorkout(store)
     advanceMinutes(55)
-    await finishWorkout(store, sessionId)
+    await done(store, sessionId)
     await vi.waitFor(() => expect(plugin.state.written).toHaveLength(1))
     expect(plugin.state.written[0]).toEqual({
       id: sessionId,
@@ -77,7 +84,7 @@ describe('stërvitjet te Health Connect', () => {
     const { store, advanceMinutes } = await setup(plugin)
     const sessionId = await startWorkout(store)
     advanceMinutes(40)
-    await finishWorkout(store, sessionId)
+    await done(store, sessionId)
     await vi.waitFor(() => expect(plugin.state.written).toHaveLength(1))
     expect(plugin.state.written[0].title).toBe('Chest, triceps, calves')
   })
@@ -126,7 +133,7 @@ describe('stërvitjet te Health Connect', () => {
     const first = await setup(noWrite)
     const sessionId = await startWorkout(first.store)
     first.advanceMinutes(50)
-    await finishWorkout(first.store, sessionId)
+    await done(first.store, sessionId)
     await vi.waitFor(() => expect(first.writes).toHaveLength(1))
     expect(await first.writes[0]).toBe(false)
     expect(write).not.toHaveBeenCalled()
@@ -135,7 +142,7 @@ describe('stërvitjet te Health Connect', () => {
     const status = vi.spyOn(plugin, 'status')
     const second = await setup(plugin)
     // Fillimi dhe mbyllja në të njëjtin minutë: si "E bëra, po e shënoj".
-    await finishWorkout(second.store, await startWorkout(second.store))
+    await done(second.store, await startWorkout(second.store))
     await vi.waitFor(() => expect(second.writes).toHaveLength(1))
     expect(await second.writes[0]).toBe(false)
     expect(status).not.toHaveBeenCalled()
@@ -148,7 +155,7 @@ describe('stërvitjet te Health Connect', () => {
     const { db, store, advanceMinutes } = await setup(plugin)
     const sessionId = await startWorkout(store)
     advanceMinutes(55)
-    await expect(finishWorkout(store, sessionId)).resolves.toBeUndefined()
+    await expect(done(store, sessionId)).resolves.toBeUndefined()
     expect(await db.workout_sessions.get(sessionId)).toMatchObject({ status: 'completed' })
     expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(2)
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
@@ -159,7 +166,7 @@ describe('stërvitjet te Health Connect', () => {
     const { db, store, advanceMinutes } = await setup(null, 'throws')
     const sessionId = await startWorkout(store)
     advanceMinutes(55)
-    await expect(finishWorkout(store, sessionId)).resolves.toBeUndefined()
+    await expect(done(store, sessionId)).resolves.toBeUndefined()
     expect(await db.workout_sessions.get(sessionId)).toMatchObject({ status: 'completed' })
     const id = await addCardio(store, '2026-12-07', { kind: 'walk', minutes: 20, distanceKm: null, intensity: 'moderate' }, START)
     expect(await db.cardio_logs.get(id)).toMatchObject({ minutes: 20 })
@@ -170,7 +177,7 @@ describe('stërvitjet te Health Connect', () => {
     const { store, advanceMinutes } = await setup(null)
     const sessionId = await startWorkout(store)
     advanceMinutes(55)
-    await finishWorkout(store, sessionId)
+    await done(store, sessionId)
     expect(await writeTrainingToHealth(null, store, { kind: 'session', sessionId, dayId: null, startedAt: START.toISOString(), endedAt: new Date(START.getTime() + 55 * 60_000).toISOString() })).toBe(false)
   })
 })

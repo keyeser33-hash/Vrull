@@ -1,5 +1,6 @@
 import { foodDate } from '@/nutrition/food-day'
 import { dailyChoices, readDailyChoice } from './daily-state'
+import { lightWeekSessions } from './light-week'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 
@@ -46,12 +47,15 @@ export async function lighterDay(store: LocalStore, workout: string, session?: {
   return choice?.choice === 'lighter' && choice.workout === workout
 }
 
-/** Seancat (id) që u ndërmorën si më të lehta: vendimi i ditës së ushqimit të nisjes, për stërvitjen e tyre. */
+/**
+ * Seancat (id) që u ndërmorën si më të lehta: vendimi i ditës së ushqimit të nisjes, për stërvitjen e tyre, dhe stërvitjet
+ * e një jave të lehtë (V234). Ato nuk janë rënie: propozimi i peshës, Forca, ngecja dhe krahasimet i lënë jashtë.
+ */
 export async function lighterSessions(store: LocalStore): Promise<Set<string>> {
+  const ids = await lightWeekSessions(store)
   const lighter = new Map((await dailyChoices(store)).filter((choice) => choice.choice === 'lighter').map((choice) => [choice.date, choice.workout]))
-  if (lighter.size === 0) return new Set()
+  if (lighter.size === 0) return ids
   const wake = await wakeTime(store)
-  const ids = new Set<string>()
   for (const row of await store.all('workout_sessions')) {
     const started = row.started_at ? new Date(String(row.started_at)) : null
     const date = started && !Number.isNaN(started.getTime()) ? foodDate(started, wake) : String(row.date).slice(0, 10)

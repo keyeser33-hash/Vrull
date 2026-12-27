@@ -251,7 +251,7 @@ function Preview({ source, result, touched, ref }: { source: AdaptSource; result
 function ChangedRow({ slot, plan, from, libraryId }: { slot: AdaptedSlot; plan: Target; from: string; libraryId: string | null }) {
   const texts = useI18n()
   const { t } = texts
-  const light = slot.light ? lightTarget(slot.light, plan) : null
+  const light = slot.light ? lightTarget(slot.light, plan, slot.lightDay) : null
   const detail = [slot.swap ? t('adapt.swap', { exercise: from }) : null, light ? targetText(light, texts) : null].filter(Boolean).join(' · ')
   return (
     <div className="flex min-h-touch items-center gap-3">

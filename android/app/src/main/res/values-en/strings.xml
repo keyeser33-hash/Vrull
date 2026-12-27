@@ -14,6 +14,13 @@
     <string name="widget_preview_title">Chest, triceps, calves · 18:00</string>
     <string name="widget_preview_protein">Protein: 120\u00A0g to go</string>
     <string name="widget_preview_water">Water 1.5 of 3.5\u00A0L</string>
+    <!-- Widget-i i vogël "Uji dhe proteina" (V255) te lista e widget-eve, kur telefoni është në anglisht. -->
+    <string name="widget_fuel_label">Water and protein</string>
+    <string name="widget_fuel_description">Today\'s water and protein with their goals; one tap adds 250 ml</string>
+    <string name="widget_fuel_preview_water">1.5</string>
+    <string name="widget_fuel_preview_water_goal">of 3.5\u00A0L</string>
+    <string name="widget_fuel_preview_protein_goal">of 180\u00A0g</string>
+    <string name="widget_fuel_preview_protein_label">Protein</string>
     <!-- Shkurtoret e ikonës (V193), kur telefoni është në anglisht. -->
     <string name="shortcut_start_short">Start</string>
     <string name="shortcut_start_long">Start workout</string>
@@ -23,4 +30,6 @@
     <string name="shortcut_weigh_long">Log weight</string>
     <string name="shortcut_photo_short">Photo</string>
     <string name="shortcut_photo_long">Progress photo</string>
+    <!-- Pllaka "+250 ml" te paneli i shpejtë (V247, WaterTileService). -->
+    <string name="tile_water_label">+250 ml water</string>
 </resources>

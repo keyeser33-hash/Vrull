@@ -7,9 +7,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Çfarë tregon widget-i "Vrull sot" (V155) në një çast, pa Android: JS-i jep pamjen me tekstet gati
- * (src/widget/widget-state.ts), këtu zgjidhet pjesa e çastit dhe uji merr gotat e radhës që JS-i nuk i ka zbatuar
- * ende. Pjesët janë njëra pas tjetrës: vlen e para që nuk ka mbaruar (`frameAt` te widget-state.ts); pas të fundit,
+ * Çfarë tregojnë widget-et "Vrull sot" (V155) dhe "Uji dhe proteina" (V255) në një çast, pa Android: JS-i jep
+ * pamjen me tekstet gati (src/widget/widget-state.ts), këtu zgjidhet pjesa e çastit dhe uji merr gotat e radhës që
+ * JS-i nuk i ka zbatuar ende. Pjesët janë njëra pas tjetrës: vlen e para që nuk ka mbaruar (`frameAt` te widget-state.ts); pas të fundit,
  * pamja `stale` ("Hape Vrullin për ditën e re"). Përdor vetëm API-n e org.json që ka Android-i.
  */
 final class HomeWidgetState {
@@ -17,6 +17,9 @@ final class HomeWidgetState {
     static final String ACTION_START = "start";
     static final String ACTION_RESUME = "resume";
     static final String ACTION_OPEN = "open";
+    /** Proteina te widget-i i vogël (V255): hap Ushqimin. */
+    static final String ACTION_NUTRITION = "nutrition";
+    private static final String LITRES = "\u00A0L";
 
     /** Tekstet e widget-it para pamjes së parë nga app-i (nga strings.xml). */
     static final class Defaults {
@@ -45,6 +48,14 @@ final class HomeWidgetState {
         @Nullable String protein;
         /** Null: rreshti dhe butoni i ujit fshihen. */
         @Nullable String water;
+        /** Widget-i i vogël (V255): "1,75" dhe "nga 3,5 L"; pa synim "1,75 L" dhe null. Me `water` null del vetëm titulli. */
+        @Nullable String waterValue;
+        @Nullable String waterGoal;
+        /** Proteina e ditës te widget-i i vogël (V255): "Proteina", "120", "nga 180 g" dhe e tëra për lexuesin e ekranit. */
+        @Nullable String proteinLabel;
+        @Nullable String proteinValue;
+        @Nullable String proteinGoal;
+        @Nullable String proteinText;
         String action = ACTION_OPEN;
         String actionLabel;
         String waterLabel;
@@ -88,8 +99,61 @@ final class HomeWidgetState {
         view.actionLabel = frame.optString("actionLabel", defaults.actionLabel);
         view.until = frame.optLong("until", Long.MAX_VALUE);
         JSONObject water = frame.optJSONObject("water");
-        if (water != null) view.water = waterText(water, taps, snapshot.optString("decimal", "."));
+        if (water != null) {
+            String decimal = snapshot.optString("decimal", ".");
+            view.water = waterText(water, taps, decimal);
+            view.waterGoal = text(water, "goal");
+            String total = litres(water.optInt("totalMl") + added(water, taps), decimal);
+            view.waterValue = view.waterGoal == null ? total + LITRES : total;
+        }
+        JSONObject protein = frame.optJSONObject("proteinDay");
+        if (protein != null) {
+            view.proteinLabel = text(protein, "label");
+            view.proteinValue = text(protein, "value");
+            view.proteinGoal = text(protein, "goal");
+            view.proteinText = text(protein, "text");
+        } else {
+            // Pamja e ruajtur nga një version para V255: deri te hapja e parë e app-it, rreshti i "Vrull sot".
+            view.proteinValue = view.protein;
+            view.proteinText = view.protein;
+        }
         return view;
+    }
+
+    /** Teksti i një fushe, ose null kur mungon ose është null te JSON-i. */
+    @Nullable
+    private static String text(JSONObject json, String name) {
+        return json.isNull(name) ? null : json.optString(name);
+    }
+
+    /**
+     * Uji i ditës për pllakën "+250 ml" (V247): null kur s'ka ku të shtohet (app-i s'është nisur ose pa hyrje, si te
+     * widget-i pa butonin e ujit); "" kur totali s'dihet (app-i s'u hap këtë ditë); përndryshe "1,75 L".
+     */
+    @Nullable
+    static String tileTotal(@Nullable JSONObject snapshot, @Nullable JSONArray taps, long now) {
+        if (snapshot == null || snapshot.optInt("version") != 1) return null;
+        JSONObject frame = frameAt(snapshot.optJSONArray("frames"), now);
+        if (frame == null) return "";
+        JSONObject water = frame.optJSONObject("water");
+        if (water == null) return null;
+        int total = water.optInt("totalMl") + added(water, taps);
+        return litres(total, snapshot.optString("decimal", ".")) + LITRES;
+    }
+
+    /** Gotat që presin brenda ditës së ushqimit të pamjes: me `date` (rikujtuesit) sipas ditës, përndryshe sipas orës. */
+    private static int added(JSONObject water, @Nullable JSONArray taps) {
+        long from = water.optLong("from");
+        long until = water.optLong("until", Long.MAX_VALUE);
+        int added = 0;
+        for (int i = 0; taps != null && i < taps.length(); i++) {
+            JSONObject tap = taps.optJSONObject(i);
+            if (tap == null) continue;
+            long at = tap.optLong("at");
+            boolean today = tap.has("date") ? tap.optString("date").equals(water.optString("date")) : at >= from && at < until;
+            if (today) added += tap.optInt("ml");
+        }
+        return added;
     }
 
     @Nullable
@@ -103,15 +167,7 @@ final class HomeWidgetState {
 
     /** "Uji 1,75 nga 3,5 L": shuma e pamjes dhe gotat e radhës brenda ditës së ushqimit të saj. */
     static String waterText(JSONObject water, @Nullable JSONArray taps, String decimal) {
-        long from = water.optLong("from");
-        long until = water.optLong("until", Long.MAX_VALUE);
-        int added = 0;
-        for (int i = 0; taps != null && i < taps.length(); i++) {
-            JSONObject tap = taps.optJSONObject(i);
-            if (tap == null) continue;
-            long at = tap.optLong("at");
-            if (at >= from && at < until) added += tap.optInt("ml");
-        }
+        int added = added(water, taps);
         if (added == 0) return water.optString("text");
         return water.optString("template").replace("{total}", litres(water.optInt("totalMl") + added, decimal));
     }

@@ -2,6 +2,8 @@ import { macrosFor, sumMacros } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
 import type { Macros } from '@/nutrition/targets'
 import { safeStorage } from '@/lib/safe-storage'
+import { servingCount } from '@/nutrition/dish'
+import { isDishFood } from './dish-source'
 import { type Food, foodById } from './foods'
 import { logFood, logServing } from './nutrition'
 import { isQuickFood, type Portion } from './quick-food'
@@ -121,6 +123,28 @@ export function loadBasket(storage: Storage = safeStorage): BasketItem[] {
   } catch {
     return []
   }
+}
+
+/**
+ * Artikujt me emrin, vlerat dhe porcionin e sotëm të ushqimit (V259c): shporta mund të ketë pritur një ndryshim. Te një
+ * gatim, gramët që ishin numëruar me porcione mbeten aq porcione.
+ */
+export function withCurrentFoods(items: readonly BasketItem[], foods: ReadonlyMap<string, Food>): BasketItem[] {
+  return items.map((item) => {
+    const food = foods.get(item.foodId)
+    if (!food) return item
+    const quick = isQuickFood(food.sourceId)
+    const count = isDishFood(food.sourceId) && item.grams !== null && food.servingG !== null && item.servingG !== food.servingG ? servingCount(item.grams, item.servingG) : null
+    return {
+      ...item,
+      name: food.name,
+      sourceId: food.sourceId,
+      per100: { kcal: food.kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG },
+      grams: count === null ? item.grams : round1(count * food.servingG!),
+      servingG: quick ? null : food.servingG,
+      servingLabel: quick ? null : food.servingLabel,
+    }
+  })
 }
 
 /** Ruan shportën; shporta bosh nuk lë gjurmë. */

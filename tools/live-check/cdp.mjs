@@ -5,10 +5,14 @@ export const BASE = `http://127.0.0.1:${process.env.LIVE_PORT ?? 4173}`
 // `now` ("2026-12-22T12:10", ora e Tiranës): ora që sheh faqja nis nga aty në çdo ngarkim dhe ecën vetë; pa të, ora e vërtetë.
 // `fakeCamera`: kamera e rreme e Chrome-it (një model që lëviz), me lejen të dhënë pa pyetur.
 export async function open({ width = 390, height = 844, now, fakeCamera = false } = {}) {
-  const chrome = spawn('google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${process.env.LIVE_PROFILE ?? '/tmp/live/profile'}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--no-sandbox', ...(fakeCamera ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const profile = process.env.LIVE_PROFILE ?? '/tmp/live/profile'
+  const chrome = spawn('google-chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--no-sandbox', ...(fakeCamera ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  // Një skript që bie ose ndalet nga afati nuk lë pas një Chrome që e mban profilin të zënë.
+  process.once('exit', () => chrome.kill())
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(signal, () => process.exit(1))
   const wsUrl = await new Promise((resolve, reject) => {
     let out = ''
-    const t = setTimeout(() => reject(new Error('chrome')), 20000)
+    const t = setTimeout(() => reject(new Error(`Chrome nuk u hap me profilin ${profile}: ose e mban një Chrome tjetër, ose LIVE_PROFILE nuk u dha në këtë komandë.`)), 20000)
     chrome.stderr.on('data', (c) => { out += c; const m = /DevTools listening on (ws:\/\/\S+)/.exec(out); if (m) { clearTimeout(t); resolve(m[1]) } })
   })
   const ws = new WebSocket(wsUrl)

@@ -5,6 +5,7 @@ import { buildProgram, type Choice, matchExercises } from '@/program/pdf-import'
 import fixture from '@/program/pdf-import.fixture.json'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { createDatabase } from './db'
+import { setExerciseRemoved } from './own-exercises'
 import { knownExercises, readResultFrom, saveImportedDraft } from './pdf-import'
 import { completeOnboarding } from './profile'
 import { programEditor, programList } from './program-editor'
@@ -114,6 +115,16 @@ describe('importi nga PDF te ndërtuesi', () => {
     expect(names).toContain('Band Roundhouse Elbow')
     expect(names).toContain('Barbell Bench Press - Medium Grip')
     expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length)
+  })
+
+  it('një ushtrim yti i hequr nga biblioteka nuk i jepet AI-së (V254)', async () => {
+    const store = setup()
+    await completeOnboarding(store, PROFILE)
+    const removed = (await store.put('exercises', { library_id: null, name: 'Squat Test', equipment: 'barbell', tracking: 'weight_reps', primary_muscles: [], secondary_muscles: [] })).id
+    await setExerciseRemoved(store, removed, true)
+    const { own, names } = await knownExercises(store, await loadLibrary())
+    expect(own.map((exercise) => exercise.id)).not.toContain(removed)
+    expect(names).not.toContain('Squat Test')
   })
 
   it('përgjigjet e funksionit: drafti, kufiri, gabimet me koston dhe pa internet', () => {

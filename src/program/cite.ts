@@ -14,6 +14,7 @@ const WORDS: readonly [RegExp, string][] = [
   [/autori i /g, 'author of '],
   // "lexuar nga orkestruesi" është shënim i brendshëm: anglishtja mban vetëm llojin e burimit.
   [/përshkrimi i videos, lexuar nga orkestruesi|përshkrimi i videos|video, përshkrimi/g, 'video description'],
+  [/\(stërvitje gjoksi në shtëpi\)/g, '(at-home chest workout)'],
   [/\(kabllo\)/g, '(cable)'],
   [/\(me shufër\)/g, '(barbell)'],
   [/\(makinë\)/g, '(machine)'],

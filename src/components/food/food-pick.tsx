@@ -90,17 +90,18 @@ export function PickRow({
     if (item) basket.add(item)
   }
   const height = size === 'lg' ? 'min-h-[68px]' : 'min-h-[60px]'
-  const body = 'flex min-w-0 flex-1 items-center gap-3 text-left'
+  const body = 'flex min-w-0 flex-1 items-center gap-3 py-1.5 text-left'
   const content = (
     <>
       <FoodTile size={size === 'lg' ? 'lg' : 'md'} names={[aside, name]} photo={photo} icon={icon} />
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="flex items-center gap-2">
-          <span className="truncate type-body-strong">{name}</span>
-          {tag ? <span className="shrink-0 text-xs font-semibold text-muted-foreground">{tag}</span> : null}
-        </span>
+        {/* Emri merr deri në dy rreshta: gjendja ("i pagatuar") rri në fund të tij dhe nuk pritet. */}
+        <span className="line-clamp-2 type-body-strong">{name}</span>
         {aside ? <span lang={asideLang} className="truncate text-[13px] leading-[18px] text-muted-foreground">{aside}</span> : null}
-        <span className="text-[13px] leading-[18px] text-muted-foreground tabular-nums">{detail}</span>
+        <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-[18px] text-muted-foreground tabular-nums">
+          <span>{detail}</span>
+          {tag ? <span className="text-xs font-semibold">{tag}</span> : null}
+        </span>
         {note ? <span className="text-[13px] leading-[18px] font-semibold text-muted-foreground">{note}</span> : null}
       </span>
     </>

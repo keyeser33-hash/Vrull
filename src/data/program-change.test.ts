@@ -1,5 +1,6 @@
 import { createDatabase } from './db'
 import { savedDays } from './program-days'
+import { resumableCopy } from './program-start'
 import { programList, type TemplateNames } from './program-editor'
 import { proposedDays, startProgramme, startTemplate } from './program-start'
 import { completeOnboarding } from './profile'
@@ -72,7 +73,8 @@ describe('ndërrimi i programit me një seancë të hapur', () => {
     // Si e linte versioni i vjetër: seanca e programit të lënë ende e hapur.
     await store.put('workout_sessions', { id, status: 'in_progress', ended_at: null })
     expect((await settings(store)).active_program_id).toBe(other)
-    expect(await openSessionStrip(store)).toBeNull()
+    // Me sete dhe e nisur para më pak se 12 orësh ajo vjen para programit aktiv (V264c).
+    expect((await openSessionStrip(store))?.id).toBe(id)
 
     clock.now = new Date('2026-12-10T09:00:00')
     await closeForgottenSessions(store)
@@ -113,5 +115,31 @@ describe('nisja e programit dhe ditët e tij', () => {
     await store.put('user_settings', { id: (await settings(store)).id, training_times: { '1': '06:00', '2': '06:00', '4': '06:00' } })
     await startProgramme(store, old)
     expect((await settings(store)).training_times).toEqual({ '1': '06:00', '2': '06:00', '4': '06:00', '5': '07:15' })
+  })
+})
+
+describe('nisja e një shablloni që e ke tashmë (V253e)', () => {
+  const copies = async (store: LocalStore) => (await programList(store)).filter((program) => program.template === 'full_body_3')
+
+  it('kopja e nisur ofrohet për "Vazhdo nga …", me ditët e saj', async () => {
+    const { store, clock, old } = await setup()
+    const first = await startTemplate(store, 'full_body_3', NAMES, [2, 4, 6])
+    const sessionId = await startWorkout(store)
+    await logSet(store, sessionId)
+    clock.now = new Date('2026-12-08T09:00:00')
+    await startProgramme(store, old)
+    expect(await resumableCopy(store, 'full_body_3')).toMatchObject({ id: first, point: { week: 1, run: 1 }, days: [2, 4, 6] })
+    // "Nis nga e para" krijon një tjetër.
+    expect(await startTemplate(store, 'full_body_3', NAMES)).not.toBe(first)
+    expect(await copies(store)).toHaveLength(2)
+  })
+
+  it('një kopje e paprekur ripërdoret, pa një të dytë', async () => {
+    const { store, old } = await setup()
+    const first = await startTemplate(store, 'full_body_3', NAMES)
+    await startProgramme(store, old)
+    expect(await resumableCopy(store, 'full_body_3')).toBeNull()
+    expect(await startTemplate(store, 'full_body_3', NAMES)).toBe(first)
+    expect(await copies(store)).toHaveLength(1)
   })
 })

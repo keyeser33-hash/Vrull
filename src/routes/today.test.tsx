@@ -149,6 +149,29 @@ describe('Sot', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/seanca/mbyllja/${last.id}`))
   })
 
+  it('"E bërë sot": stërvitja e programit dhe e lira e së njëjtës ditë, secila me mbylljen e saj (V231c); anglisht', async () => {
+    const { store, train } = await boardWeek()
+    await train(at(8, 11, 8), [{ weightKg: 60, reps: 10 }])
+    const { closeBefore, startFreeSession } = await import('@/data/free-session')
+    data.clock = at(8, 11, 10)
+    const free = await startFreeSession(store)
+    const curl = (await store.all('exercises')).find((row) => row.name === 'Barbell Curl')!
+    for (const setNumber of [1, 2, 3]) {
+      await store.put('set_logs', { session_id: free, exercise_id: curl.id, slot_id: null, position: 0, set_number: setNumber, weight_kg: 30, reps: 10, seconds: null, rir: null, is_warmup: false, technique: 'none', segments: [], logged_at: at(8, 11, 10, 10 + setNumber).toISOString() })
+    }
+    await closeBefore(store, free)
+    data.clock = at(8, 11, 11)
+    await renderToday()
+    const rows = await screen.findAllByRole('link', { name: /^E bërë sot/ })
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/66 min · 1 set$/)
+    expect(rows[0]).not.toHaveTextContent('Krahë')
+    expect(rows[1]).toHaveTextContent(/Krahë.*3 sete$/)
+    expect(rows[1]).toHaveAttribute('href', `/seanca/mbyllja/${free}`)
+    act(() => language.set('en'))
+    expect(rows[1]).toHaveAccessibleName(/^Done today.*Arms/)
+  })
+
   it('seanca e harruar mbyllet vetë dhe Sot e thotë një herë, në dy gjuhë (V97a)', async () => {
     const store = await onboarded()
     const { saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
@@ -341,7 +364,7 @@ describe('Sot', () => {
     }
     data.clock = at(1, 11)
     const router = await renderToday()
-    const row = await screen.findByRole('link', { name: /^Nesër · e hënë, 2 nëntor · Java 1 · Stërvitja 1/ })
+    const row = await screen.findByRole('link', { name: /^Nesër · e hënë, 2 nëntor · Faza 1 · Java 1 · Stërvitja 1/ })
     expect(row).toHaveAttribute('href', '/programi/peshat')
     expect(row).toHaveTextContent('Gjoks, triceps, pulpa')
     expect(row).toHaveTextContent(/12–\u206015 përsëritje · 4 pesha të reja$/)
@@ -359,7 +382,7 @@ describe('Sot', () => {
     const { blockId } = (await trainingSnapshot(store))!.plan
     await acceptWeekWeights(store, { blockId, week: 1 })
     await renderToday()
-    const plain = await screen.findByRole('button', { name: /^Nesër · e hënë, 2 nëntor · Java 1 · Stërvitja 1/ })
+    const plain = await screen.findByRole('button', { name: /^Nesër · e hënë, 2 nëntor · Faza 1 · Java 1 · Stërvitja 1/ })
     expect(plain).toHaveTextContent('9 ushtrime')
     expect(plain).not.toHaveTextContent('pesha të reja')
   })
@@ -544,7 +567,7 @@ describe('Sot', () => {
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Stërvitja e sotme' })
     expect(banner()).toHaveTextContent('E hënë, 9 nëntor · Faza 1 · Java 3')
-    expect(within(card).getByText('Gjoksi: i lodhur')).toBeInTheDocument()
+    expect(within(card).getByText('Gjoksi: lodhur')).toBeInTheDocument()
     expect(emberButtons().map((button) => button.textContent)).toEqual(['Fillo stërvitjen'])
     act(() => language.set('en'))
     expect(screen.getByText('Chest: tired')).toBeInTheDocument()
@@ -695,10 +718,10 @@ describe('Sot', () => {
     const { skipWorkout } = await import('@/data/training')
     await skipWorkout(store)
     const [skipped] = await store.all('workout_sessions')
-    const other = await store.put('workout_sessions', { program_id: skipped.program_id, run: 1, block_id: skipped.block_id, week: 3, day_id: skipped.day_id, date: skipped.date, status: 'in_progress', started_at: data.clock.toISOString() })
+    const other = await store.put('workout_sessions', { program_id: skipped.program_id, run: 1, block_id: skipped.block_id, week: 3, day_id: skipped.day_id, date: skipped.date, status: 'in_progress', started_at: new Date(data.clock.getTime() - 13 * 3_600_000).toISOString() })
     const [exercise] = await store.all('exercises')
     await store.put('set_logs', { session_id: other.id, exercise_id: exercise.id, set_number: 1, weight_kg: 50, reps: 10, logged_at: data.clock.toISOString() })
-    // Seanca e hapur nuk është ajo e treguesit: Sot mban kartën e kapërcimit.
+    // Seanca e hapur nuk është ajo e treguesit dhe u nis para mbi 12 orësh (V264c): Sot mban kartën e kapërcimit.
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Stërvitja 1 u kapërcye' })
     expect(await within(card).findByText('Ke një seancë të hapur me sete. Mbylle atë, pastaj ktheje këtë.')).toBeInTheDocument()
@@ -859,5 +882,17 @@ describe('Sot · javën e parë', () => {
     await renderToday()
     await screen.findByRole('list', { name: 'Rrathët e ditës' })
     expect(screen.queryByRole('region', { name: 'Mirë se erdhe' })).not.toBeInTheDocument()
+  })
+
+  it('mes dy fazave karta e radhës thotë edhe fazën (V266f); edhe në anglisht', async () => {
+    const { store } = await boardWeek()
+    const [state] = await store.all('program_state')
+    const current = await store.get('program_blocks', String(state.block_id))
+    const next = (await store.where('program_blocks', 'program_id', String(state.program_id))).find((block) => Number(block.position) === Number(current!.position) + 1)!
+    await store.put('program_state', { id: state.id, block_id: next.id, week: 1 })
+    await renderToday()
+    expect(await screen.findByText(/Faza 2 · Java 1 · Stërvitja/)).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(await screen.findByText(/Phase 2 · Week 1 · Workout/)).toBeInTheDocument()
   })
 })

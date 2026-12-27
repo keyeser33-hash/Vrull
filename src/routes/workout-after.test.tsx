@@ -145,4 +145,19 @@ describe('vala 2 · Stërvitja', () => {
     await user.click(screen.getByRole('button', { name: 'Më vonë' }))
     expect(screen.queryByRole('heading', { name: 'Vakti pas stërvitjes' })).not.toBeInTheDocument()
   })
+
+  it('një recetë "Kohë" te një ushtrim me përsëritje kërkon vetëm sekonda (V228e)', async () => {
+    const { editSlot } = await import('@/data/program-editor')
+    const { trainingSnapshot } = await import('@/data/training')
+    const snapshot = (await trainingSnapshot(data.store))!
+    const slot = snapshot.plan.slots[0]
+    const name = snapshot.exercises[slot.exerciseId].name
+    await editSlot(data.store, slot.slotId, { blockId: snapshot.plan.blockId, week: snapshot.plan.week }, { prescription: { type: 'timed', seconds: 30 } })
+    const { WorkoutAfterPage } = await import('./workout-after')
+    const router = createMemoryRouter([{ path: '/programi/shenoje', element: <WorkoutAfterPage /> }], { initialEntries: ['/programi/shenoje'] })
+    render(<RouterProvider router={router} />)
+    const row = (await screen.findAllByRole('listitem'))[0]
+    expect(within(row).getByRole('textbox', { name: `Sekondat, ${name}` })).toHaveValue('30')
+    expect(within(row).getAllByRole('textbox')).toHaveLength(1)
+  })
 })

@@ -1,10 +1,15 @@
 package al.traininghub.app.wear
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -48,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var buttonSkip: Button
     private lateinit var textDone: TextView
     private lateinit var textOffline: TextView
+    private lateinit var textSensor: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,15 +81,14 @@ class MainActivity : Activity() {
         buttonSkip = findViewById(R.id.button_skip)
         textDone = findViewById(R.id.text_done)
         textOffline = findViewById(R.id.text_offline)
+        textSensor = findViewById(R.id.text_sensor)
+        textSensor.setOnClickListener { openAppSettings() }
 
         buttonMinus.setOnClickListener { adjust(raise = false) }
         buttonPlus.setOnClickListener { adjust(raise = true) }
         buttonSave.setOnClickListener { send(WatchStore.read { it.save(System.currentTimeMillis()) }) }
         buttonSkip.setOnClickListener { send(WatchStore.read { it.skipRest() }) }
-        buttonPerm.setOnClickListener {
-            prefs().edit().putBoolean(KEY_ASKED, true).apply()
-            requestPermissions(Perms.toRequest(), REQUEST_PERMS)
-        }
+        buttonPerm.setOnClickListener { requestPermissions(Perms.toRequest(), REQUEST_PERMS) }
 
         // Kurora: AXIS_SCROLL negativ = në drejtim të akrepave (si te Compose: -AXIS_SCROLL), pra më shumë.
         root.isFocusableInTouchMode = true
@@ -127,9 +132,22 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_PERMS) return
+        // Vetëm një refuzim i vërtetë (V247): një dialog i ndërprerë kthen lista bosh, dhe ora pyet përsëri.
+        val heart = permissions.indexOf(Perms.heart)
+        if (grantResults.getOrNull(heart) == PackageManager.PERMISSION_DENIED) {
+            prefs().edit().putBoolean(KEY_ASKED, true).apply()
+        }
         // Me lejen niset shërbimi (dhe zemra); përjashtimin e njoftimit të pushimit e vendos vetë shërbimi kur niset.
         SessionService.sync(this)
         render()
+    }
+
+    private fun openAppSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } catch (e: ActivityNotFoundException) {
+            // Një orë pa këtë faqe: leja jepet te cilësimet e saj.
+        }
     }
 
     private fun prefs() = getSharedPreferences("watch", Context.MODE_PRIVATE)
@@ -155,7 +173,9 @@ class MainActivity : Activity() {
         // Gjuha e telefonit kur e dimë; përndryshe tekstet vijnë nga burimet e orës (gjuha e sistemit).
         val language = WatchStore.language()
         val texts = session?.texts ?: WatchTexts.forLanguage(language ?: java.util.Locale.getDefault().language)
-        val needPerm = session != null && !Perms.hasHeart(this) && !prefs().getBoolean(KEY_ASKED, false)
+        val missing = !Perms.hasHeart(this)
+        val refused = prefs().getBoolean(KEY_ASKED, false)
+        val needPerm = session != null && missing && !refused
 
         val shown = when {
             view.screen == Screen.UPDATE -> panelWait
@@ -216,6 +236,10 @@ class MainActivity : Activity() {
         val offline = WatchStore.queue.unreachable(now)
         textOffline.visibility = if (offline) View.VISIBLE else View.GONE
         if (offline) textOffline.text = language?.let { WatchTexts.phoneUnreachable(it) } ?: getString(R.string.phone_unreachable)
+        // Pas refuzimit sistemi s'pyet më: një rresht i vogël te cilësimet, sa kohë leja mungon (njëri rresht në një kohë).
+        val sensor = missing && refused && !offline
+        textSensor.visibility = if (sensor) View.VISIBLE else View.GONE
+        if (sensor) textSensor.text = language?.let { WatchTexts.allowSensor(it) } ?: getString(R.string.allow_sensor)
     }
 
     private class ViewState(

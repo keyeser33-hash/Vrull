@@ -90,10 +90,17 @@ export function cardRecovery(i18n: I18n, entry: Pick<BodyGroup, 'recovery' | 'ho
   return t('bodyModel.card.recovery', { status: t(`bodyModel.recovery.${entry.recovery}`), ago: agoText(i18n, entry.hours).toLocaleLowerCase(lang) })
 }
 
-/** Karta e muskulit, rreshti i dytë: "Këtë javë 14,5 sete · në objektiv" (setet dhe objektivi janë të grupit). */
-export function cardWeek(i18n: I18n, entry: Pick<BodyGroup, 'load'>) {
+/** "21 dhjetor", për tekstet "Deri më …" të një dite të kaluar (java që mbushet). */
+export const untilText = ({ fmt }: I18n, date: string) => fmt.date(new Date(`${date}T12:00:00`), { weekday: false })
+
+/**
+ * Karta e muskulit, rreshti i dytë: "Këtë javë 14,5 sete · në objektiv" (setet dhe objektivi janë të grupit).
+ * `until` është dita e kaluar e zgjedhur, kur setet janë vetëm deri atëherë.
+ */
+export function cardWeek(i18n: I18n, entry: Pick<BodyGroup, 'load'>, until?: string) {
   const { t, lang } = i18n
-  return t('bodyModel.card.week', { sets: t('bodyModel.setsInline', { count: entry.load }), status: targetText(i18n, entry.load).toLocaleLowerCase(lang) })
+  const values = { sets: t('bodyModel.setsInline', { count: entry.load }), status: targetText(i18n, entry.load).toLocaleLowerCase(lang) }
+  return until ? t('bodytime.week.card', { ...values, date: untilText(i18n, until) }) : t('bodyModel.card.week', values)
 }
 
 /**
@@ -106,13 +113,17 @@ export function programSummary({ t }: I18n, names: string[]) {
   return { first: names[0], others: names.length > 1 ? t('bodyModel.card.others', { count: names.length - 1 }) : null }
 }
 
-/** "2–8 nëntor"; java mes dy muajve: "26 tetor – 1 nëntor". */
-export function weekText({ fmt }: I18n, now: Date) {
+/**
+ * "2–8 nëntor"; java mes dy muajve: "26 tetor – 1 nëntor". Me `until` periudha mbaron atë ditë; e hëna
+ * vetëm: "2 nëntor".
+ */
+export function weekText({ fmt }: I18n, now: Date, until?: string) {
   const [start] = weekRange(now)
   const monday = new Date(`${start}T12:00:00`)
-  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 12)
-  const last = fmt.date(sunday, { weekday: false })
-  return monday.getMonth() === sunday.getMonth() ? `${fmt.number(monday.getDate())}–${last}` : `${fmt.date(monday, { weekday: false })} – ${last}`
+  const end = until ? new Date(`${until}T12:00:00`) : new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 12)
+  const last = fmt.date(end, { weekday: false })
+  if (until === start) return last
+  return monday.getMonth() === end.getMonth() ? `${fmt.number(monday.getDate())}–${last}` : `${fmt.date(monday, { weekday: false })} – ${last}`
 }
 
 /** Një shifër pas presjes, si i mat peshorja dhe shiriti: "34,0", "80,4". */
@@ -131,13 +142,13 @@ export function joinNames({ t }: I18n, names: string[]) {
  * Shënimi nën listën e volumit (bordi "Trupi"): java, sa grupe janë mbi, në dhe nën objektiv, dy
  * grupet nën objektiv më afër tij si shembull, dhe burimi i objektivit.
  */
-export function volumeNote(i18n: I18n, groups: { id: string; load: number }[], now: Date) {
+export function volumeNote(i18n: I18n, groups: { id: string; load: number }[], now: Date, until?: string) {
   const { t, lang } = i18n
   const levels = groups.map((group) => loadLevel(group.load))
   const below = groups.filter((group) => loadLevel(group.load) < 2).sort((a, b) => b.load - a.load)
   const names = below.slice(0, 2).map((group) => muscleName(t, group.id).toLocaleLowerCase(lang))
   const note = t('bodyModel.volumeNote', {
-    range: weekText(i18n, now),
+    range: weekText(i18n, now, until),
     count: groups.length,
     above: levels.filter((level) => level === 3).length,
     within: levels.filter((level) => level === 2).length,

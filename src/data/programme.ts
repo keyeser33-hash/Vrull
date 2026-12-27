@@ -1,14 +1,15 @@
 import { localDate } from '@/lib/calendar'
 import { groupsOf } from '@/program/exercise-catalog'
-import type { DayStatus } from '@/program/overview'
+import { type DayStatus, openOrder } from '@/program/overview'
 import type { HistorySet } from '@/program/loads'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
-import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closedProgrammeDates, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
-import { daySessions } from './session-days'
+import { dayMarks, daySessions } from './session-days'
 import { currentFoodDate } from './nutrition'
+import { type PauseView, pauseViewOn } from './pause'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programView, type TrainingHistory, trainingHistory, trainingSnapshot } from './training'
@@ -80,18 +81,21 @@ export interface ActiveProgramHome {
     startsOn: Date | null
     /** Datat e parashikuara të ditëve të asaj jave. */
     dates: Record<string, Date | null>
-    status: 'pending' | 'accepted' | 'postponed'
+    /** `light`: çdo ditë e saj është e lehtë (V234), pa vendim për të marrë. */
+    status: 'pending' | 'accepted' | 'postponed' | 'light'
   } | null
+  /** Pauza e sotme (V233) ose ajo që nis nesër, edhe kur programi mbaroi; null kur programi ecën. */
+  paused: PauseView | null
 }
 
 export const isFinished = (status: DayStatus) => status === 'done' || status === 'skipped'
 
 /**
  * Sot u mbyll: një stërvitje e datës së sotme e bërë ose e kapërcyer (V210), dhe e radhës pritet ditën tjetër. Ajo e
- * nisur dje dhe e mbyllur pas mesnate është e djeshme.
+ * nisur dje dhe e mbyllur pas mesnate është e djeshme. E lira (V231c) nuk e mbyll ditën e programit.
  */
-export const trainedOn = (sessions: readonly LocalRow[], today: string) =>
-  sessions.some((session) => closesDay(session.status) && String(session.date ?? '').slice(0, 10) === today)
+export const trainedOn = (sessions: readonly LocalRow[], today: string, reopened: string | null = null) =>
+  closedProgrammeDates(dayMarks(sessions), reopened).has(today)
 
 export async function activeProgramHome(store: LocalStore, now: Date): Promise<ActiveProgramHome | null> {
   const view = await programView(store)
@@ -107,10 +111,12 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const current = overview.weeks[overview.currentWeek]
   const counted = overview.weeks.filter((entry) => !isTechniqueBlock(entry.blockName))
   const today = localDate(now)
-  const trainedToday = trainedOn(sessions, today)
+  const trainedToday = trainedOn(sessions, today, missed.reopened)
   // Dita e humbur ndjek ditën e ushqimit si te Sot (V46, V207); pas një stërvitjeje me datën e sotme, kalendarin.
   const missedUntil = trainedToday ? today : await currentFoodDate(store, now)
   const trainingDays = (settings?.training_days as number[] | undefined) ?? []
+  const pause = pauseViewOn(missed.pauses ?? [], today)
+  const paused = pause !== null && !pause.planned
 
   const blocks = [...new Map(overview.weeks.map((entry) => [entry.blockId, entry])).values()].map((first) => {
     const weeks = overview.weeks.filter((entry) => entry.blockId === first.blockId)
@@ -125,13 +131,12 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
 
   // Çdo stërvitje e hapur me radhë, si te harta: e para janë ato që mbeten këtë javë, pastaj java e peshave.
   const keyOf = (blockId: string, week: number, dayId: string) => `${blockId}|${week}|${dayId}`
-  const open = overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
-  const ahead = current.days.filter((day) => !isFinished(day.status))
-  const dates = pointer.completed ? [] : upcomingDates({ count: open.length, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes })
+  const open = openOrder(overview)
+  const dates = pointer.completed ? [] : upcomingDates({ count: open.length, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes, pauses: missed.pauses })
   const days: ProgrammeDay[] = current.days.map((day) => {
     const plan = view.plan(current.blockId, current.week, day.dayId)
     const names = plan.slots.map((slot) => exercises[slot.exerciseId]?.name ?? '')
-    const index = ahead.indexOf(day)
+    const index = open.indexOf(keyOf(current.blockId, current.week, day.dayId))
     return {
       dayId: day.dayId,
       dayNumber: day.dayNumber,
@@ -157,7 +162,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     next = {
       dayId: pointer.dayId,
       inProgress: snapshot.session !== null,
-      missedOn: snapshot.session ? null : firstMissedSinceLastSession(missed, missedUntil),
+      missedOn: snapshot.session || paused ? null : firstMissedSinceLastSession(missed, missedUntil),
       first: lines[0] ?? null,
       exercises: lines,
     }
@@ -184,6 +189,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     doneDays: current.days.filter((day) => day.status === 'done').length,
     next,
     review: await reviewOf(),
+    paused: pause,
   }
 
   /** Peshat e javës që shqyrtohet: e treguesit kur ai është te dita e parë, përndryshe java pas saj. */
@@ -194,14 +200,15 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     // nuk tregohen; leximi i radhës sjell programin e ri të tërë.
     const block = blocks.find((candidate) => candidate.id === weights?.week.blockId)
     if (!weights || weights.programId !== programId || !block || weights.rows.length === 0) return null
-    const status = weights.rows.some((row) => row.decision?.status === 'postponed') ? 'postponed' : weekAccepted(weights.rows) ? 'accepted' : 'pending'
+    const status = weights.rows.every((row) => row.light) ? 'light' : weights.rows.some((row) => row.decision?.status === 'postponed') ? 'postponed' : weekAccepted(weights.rows) ? 'accepted' : 'pending'
     const reviewDates = Object.fromEntries(current.days.map((day) => [day.dayId, dates[open.indexOf(keyOf(weights.week.blockId, weights.week.week, day.dayId))] ?? null]))
     return {
       week: weights.week,
       block: { blockName: block.name, blockWeeks: block.weeks, week: weights.week.week, run: pointer.run },
       template: view!.template,
       status,
-      startsOn: current.days.map((day) => reviewDates[day.dayId]).find(Boolean) ?? null,
+      // Data më e hershme, jo e ditës së parë sipas vendit: "Bëje sot këtë" e sjell një tjetër te sot (V271e).
+      startsOn: Object.values(reviewDates).reduce<Date | null>((first, date) => (date && (!first || date < first) ? date : first), null),
       dates: reviewDates,
     }
   }
@@ -262,7 +269,10 @@ export async function weekReview(store: LocalStore, now: Date): Promise<WeekRevi
     // Java para kësaj vlen vetëm kur u bë në këtë xhiro: pas rinisjes nga Faza 1, "Java 0 u mbyll" nuk është e vërtetë (V196).
     previous: before?.days.some((day) => day.status === 'done') ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
     closed: weights.week.blockId === view.pointer.blockId && weights.week.week === view.pointer.week,
-    days: entry.days.map((day) => ({ dayId: day.dayId, dayNumber: day.dayNumber, name: day.name, date: review.dates[day.dayId] ?? null })),
+    // E zgjedhura për sot (`next`) del e para (V271e); të tjerat mbeten te vendi i tyre, edhe ato të bëra.
+    days: [...entry.days]
+      .sort((a, b) => Number(b.status === 'next') - Number(a.status === 'next'))
+      .map((day) => ({ dayId: day.dayId, dayNumber: day.dayNumber, name: day.name, date: review.dates[day.dayId] ?? null })),
     rows: weights.rows,
     exercises: Object.fromEntries(
       Object.values(view.exercises).map((exercise) => [exercise.id, { name: exercise.name, equipment: exercise.equipment, libraryId: exercise.libraryId }]),

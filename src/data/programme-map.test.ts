@@ -1,12 +1,14 @@
 import { sampleWeek, TODAY, type TestClock } from '@/routes/programme-test-setup'
 import { templateById, type TemplateId } from '@/program/templates'
 import { createDatabase } from './db'
+import { chooseLightWeek, removeLightWeek } from './light-week'
+import { endPause, startPause } from './pause'
 import { closedStage, nextProgrammes, phaseReview, programmeMap, programmeResult } from './programme-map'
 import type { TemplateNames } from './program-editor'
 import { startTemplate } from './program-start'
 import { createLocalStore, type LocalStore } from './store'
 import { saveSex, saveTrainingProfile } from './training-profile'
-import { activeProgram, finishWorkout, restartProgram, saveSet, skipWorkout, startWorkout, trainingSnapshot } from './training'
+import { activeProgram, finishWorkout, restartProgram, saveSet, skipWorkout, startWorkout, switchProgram, trainingSnapshot } from './training'
 
 // Harta e programit (V183), pasqyra e fazës (V184) dhe rezultati (V185) mbi bazën: Shortcut to Size.
 
@@ -33,6 +35,33 @@ const NAMES = {
   day: { squat: 'Squat' },
 } as unknown as TemplateNames
 const start = (id: TemplateId) => startTemplate(store, id, NAMES)
+
+describe('programmeMap: java e lehtë dhe pauza (V258b)', () => {
+  const weeks = async () => (await programmeMap(store, clock.date))!.phases.flatMap((phase) => phase.weeks)
+
+  it('shënon javën e zgjedhur të lehtë, edhe një javë më vonë, dhe e heq me "Hiqe"', async () => {
+    const view = (await programmeMap(store, TODAY))!
+    const place = { programId: view.programId, run: view.run, blockId: view.phases[1].blockId }
+    expect((await weeks()).some((week) => week.light)).toBe(false)
+    await chooseLightWeek(store, { ...place, week: 2 })
+    await chooseLightWeek(store, { ...place, week: 3 })
+    expect((await weeks()).filter((week) => week.light).map((week) => week.week)).toEqual([2, 3])
+    await removeLightWeek(store, { ...place, week: 3 })
+    expect((await weeks()).filter((week) => week.light).map((week) => week.week)).toEqual([2])
+  })
+
+  it('pauza që po zgjat jepet me ditën e kthimit; ajo e nesërme jo', async () => {
+    expect((await programmeMap(store, TODAY))!.pause).toBeNull()
+    await startPause(store, { reason: 'travel', returnsOn: '2026-11-16' })
+    expect((await programmeMap(store, TODAY))!.pause).toEqual({ returnsOn: '2026-11-16' })
+    await endPause(store)
+    expect((await programmeMap(store, TODAY))!.pause).toBeNull()
+    await train(60, 10)
+    // Sot u stërvit: pauza nis nesër, harta ende jo.
+    await startPause(store, { reason: 'other', returnsOn: null })
+    expect((await programmeMap(store, TODAY))!.pause).toBeNull()
+  })
+})
 
 describe('programmeMap', () => {
   it('fazat me javët, datat e vërteta të shkuara dhe të parashikuara sipas ditëve të stërvitjes', async () => {
@@ -83,6 +112,30 @@ describe('phaseReview', () => {
     expect(review.next!.newExercises).toContain('Incline Dumbbell Press')
     expect(review.next!.newExercises).not.toContain('Bench Press')
     expect(review.weightsReady).toBe(false)
+  })
+
+  it('setet për muskul (V244): java e programit në vazhdim lihet jashtë, ajo e mbyllur hyn atë ditë', async () => {
+    const block = (await programmeMap(store, TODAY))!.phases[1]
+    const chest = async () => (await phaseReview(store, block.blockId))!.muscles.find((muscle) => muscle.group === 'gjoksi')?.sets
+    /** Java e radhës e fazës: një stërvitje me dy sete bench, të tjerat të kapërcyera. */
+    const week = async (date: Date) => {
+      clock.date = date
+      const sessionId = await startWorkout(store)
+      const [slot] = (await trainingSnapshot(store))!.plan.slots
+      for (const setNumber of [1, 2]) await saveSet(store, { sessionId, slot, setNumber, weightKg: 60, reps: 10, rir: null })
+      await finishWorkout(store, sessionId)
+      for (let day = 0; day < 3; day++) await skipWorkout(store)
+    }
+    // Java 2 është e nisur: numërohet vetëm java 1 (një set).
+    await train(66, 11)
+    expect(await chest()).toBe(1)
+    for (let day = 0; day < 3; day++) await skipWorkout(store)
+    await week(new Date(2026, 10, 18, 18, 0))
+    // E premte 27 nëntor, faza sapo mbaroi: 1 + 1 + 2 + 2 sete në 4 javë.
+    await week(new Date(2026, 10, 27, 18, 0))
+    expect((await phaseReview(store, block.blockId))!.finished).toBe(true)
+    expect(await chest()).toBe(1.5)
+    expect((await programmeResult(store))!.muscles.find((muscle) => muscle.group === 'gjoksi')?.sets).toBeGreaterThan(0)
   })
 
   it('setet e lehta të një dite të përshtatur (V181) nuk e masin forcën', async () => {
@@ -275,6 +328,15 @@ describe('programmeResult', () => {
     expect(await programmeResult(store)).toBeNull()
     expect((await programmeMap(store, clock.date))!.pastRuns).toEqual([{ programId: map.programId, programName: 'Shortcut to Size', run: 1, from: '2026-10-25', to: '2027-01-17', template: 'shortcut_to_size' }])
     expect((await programmeResult(store, { run: 1 }))!.done).toBe(13)
+    // Pasqyrat e fazave të xhiros 1 hapen nga rezultati i saj (V253g).
+    const past = (await programmeResult(store, { run: 1 }))!
+    expect(past.phases.map((phase) => phase.name)).toContain('Faza 1')
+    expect(await phaseReview(store, map.phases[1].blockId)).toBeNull()
+    expect(await phaseReview(store, map.phases[1].blockId, { run: 1 })).toMatchObject({ name: 'Faza 1', weightsReady: false, next: null })
+    // Edhe pasi programi nuk është më aktiv.
+    await start('upper_lower_4')
+    expect(await phaseReview(store, map.phases[1].blockId, { run: 1 })).toMatchObject({ name: 'Faza 1' })
+    await switchProgram(store, map.programId)
     // Xhiroja e dytë nis nga Faza 1: java e teknikës nuk numërohet te plani.
     await train(70, 10)
     expect(await programmeResult(store)).toMatchObject({ run: 2, completed: false, done: 1, planned: 48 })

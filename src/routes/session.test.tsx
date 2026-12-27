@@ -274,7 +274,8 @@ describe('seanca (V2-E1-07)', () => {
     expect(within(list).getByRole('button', { name: /^Bench Press/ })).toHaveAttribute('aria-current', 'step')
     expect(within(list).getByText('Tani: seti 1 nga 4 · 9–11')).toBeInTheDocument()
     expect(within(list).getByRole('button', { name: 'Ndrysho ushtrimin' })).toBeInTheDocument()
-    expect(within(list).getByText('Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbetën 30 sete.')).toBeInTheDocument()
+    // Pa asnjë set nuk mbyllet: vetëm anulohet (V251b).
+    expect(within(list).getByRole('button', { name: 'Anulo stërvitjen' })).toBeInTheDocument()
     await user.click(within(list).getByRole('button', { name: /^Standing Calf Raise/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Standing Calf Raise' })).toBeInTheDocument()
     expect(await setGroup('Seti 1: 70 kg, 15 përsëritje')).toBeInTheDocument()
@@ -440,7 +441,7 @@ describe('seanca (V2-E1-07)', () => {
     const volume = screen.getByRole('region', { name: 'Gjoksi këtë javë' })
     expect(volume).toHaveTextContent('Në objektiv17nga 10–20 sete pune')
     expect(within(volume).getByRole('img', { name: '17 sete, objektivi 10 deri 20' })).toBeInTheDocument()
-    expect(volume).toHaveTextContent('13 sete sot, 4 më herët këtë javë.')
+    expect(volume).toHaveTextContent('13 sete në këtë stërvitje, 4 më herët gjatë javës.')
 
     // Gjithçka u ruajt vetëm në telefon; sinkronizimi pret rrjetin.
     const sets = await data.store.where('set_logs', 'session_id', sessionId)
@@ -792,7 +793,7 @@ describe('seanca e re: "Zhbëj", ndryshimi i çdo seti, rrëshqitja dhe lista (V
     // Lista: Bench Press i bërë, me miniaturën dhe shenjën, hapet për t'u parë.
     await user.click(screen.getByRole('button', { name: /^Ushtrimet e seancës/ }))
     const list = screen.getByRole('dialog', { name: 'Ushtrimet e sotme' })
-    expect(within(list).getByText('Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbetën 26 sete.')).toBeInTheDocument()
+    expect(within(list).getByText('Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbeten 26 sete.')).toBeInTheDocument()
     await user.click(within(list).getByRole('button', { name: /^E bërëBench Press/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
     expect(screen.getByText('4 nga 4 sete të ruajtura · 9–11 përsëritje')).toBeInTheDocument()

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useCallback, useState } from 'react'
 import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ScreenHeader } from '@/components/layout/screen-header'
@@ -9,18 +9,24 @@ import { Avatar } from '@/components/ui/avatar'
 import { inputClass } from '@/components/ui/field-styles'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
-import { friendsRemote, store, useAuth } from '@/data/app-data'
+import { friendsRemote, store, useAuth, useLocalQuery } from '@/data/app-data'
+import { weekGoalsView } from '@/data/weekly-goals'
 import { cardTemplate, cleanName, NAME_MAX, rankWeek } from '@/friends/card'
 import { challengeScore, cheersFor, type FriendEvent, recentEvents } from '@/friends/challenge'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { isTiredDay } from '@/lib/day-mode'
 import { useOnline } from '@/lib/use-online'
 import { mondayOf } from '@/progress/weekly-goals'
+import { CheerSparks } from './cheer-sparks'
 import { challengeTitle } from './friend-format'
+import { RaceLane } from './friend-race'
 import { FriendsAgain, FriendsCopyNote } from './friends-copy'
 import { useFriends } from './use-friends'
+import { useRaceStart } from './use-race-start'
+import { capitalize } from './week-format'
 
 // Miqtë: java bashkë (V85–V88, V89–V93; bordi "17 · Miqtë: java bashkë" te kanavaca "Vrull - Propozimi UX"). Sfida e
 // javës (pa zgjedhje, "4 stërvitje këtë javë"), renditja e grupit sipas saj, "Së fundi" me "Bravo" dhe hyrja te
@@ -61,6 +67,14 @@ export function FriendsPage() {
     }
   }
   const monday = view?.monday ?? null
+  // Renditja llogaritet para kthimeve të hershme, se gara e lexon telefonin me një hook (V238).
+  const ranked = view ? rankWeek(view.cards, view.monday, userId, (card) => challengeScore(card, view.challenge, view.monday)) : []
+  const raceFrom = useRaceStart(
+    view ? `${view.monday}|${view.challenge.kind}` : '',
+    ranked.map((row) => ({ userId: row.card.userId, count: row.count })),
+    view?.source === 'live' && !view.removedSelf,
+  )
+  const goals = useLocalQuery(() => weekGoalsView(store), [])
   const header = (
     <ScreenHeader
       title={t('tab.friends')}
@@ -110,8 +124,9 @@ export function FriendsPage() {
 
   const { challenge } = view
   const target = challenge.target
-  const unit = t(`friends.challenge.unit.${challenge.kind}`)
-  const ranked = rankWeek(view.cards, view.monday, userId, (card) => challengeScore(card, challenge, view.monday))
+  const unitFor = (count: number) => t(`friends.challenge.unit.${challenge.kind}`, { count })
+  // Me një person të vetëm s'ka garë: mbetet rreshti i zakonshëm.
+  const race = ranked.length > 1
   const events = recentEvents(view.cards)
   const cheer = async (event: FriendEvent, mine: boolean) => {
     // Shenja ndryshon menjëherë; rileximi e vërteton me serverin.
@@ -132,6 +147,8 @@ export function FriendsPage() {
   const today = localDate(store.now())
   // Kopja e një jave të kaluar (V180): java ka mbaruar, ndaj s'ka as ditë të mbetura, as "edhe 2 dhe e mbyll".
   const over = view.monday < mondayOf(today)
+  // Grupi numëron edhe stërvitjet e lira, "Kjo javë" jo kur java është e programit: rreshti im e thotë ndryshimin (V262d).
+  const free = challenge.kind === 'training' && !over && mine && goals && mine.count > goals.training.done ? Math.min(goals.training.free ?? 0, mine.count - goals.training.done) : 0
   const daysLeft = Math.max(0, Math.round((Date.parse(`${shiftDate(view.monday, 6)}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / 86_400_000))
   const sentence = [
     done >= target ? t('friends.challenge.done') : over ? null : t('friends.challenge.toGo', { count: target - done }),
@@ -156,7 +173,7 @@ export function FriendsPage() {
           <h2 id="friends-challenge" className="type-display-s">
             {challengeTitle(t, challenge)}
           </h2>
-          <div role="group" aria-label={t('friends.challenge.mineLabel', { done, target, unit })} className="flex flex-col gap-2">
+          <div role="group" aria-label={t('friends.challenge.mineLabel', { done, target, unit: unitFor(target) })} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <span className="type-body-strong">{t('friends.you')}</span>
               <span className="type-display-s text-data tabular-nums">{t('friends.challenge.mine', { done, target })}</span>
@@ -175,29 +192,36 @@ export function FriendsPage() {
 
       <section aria-labelledby="friends-ranking" className="flex flex-col gap-2">
         <h2 id="friends-ranking" className="type-label text-muted-foreground">
-          {t('friends.rankingBy', { unit })}
+          {t(race ? 'race.title' : 'friends.rankingBy', { unit: unitFor(2) })}
         </h2>
         {ranked.length > 0 ? (
           <ol className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
-            {ranked.map((row) => (
-              <li key={row.card.userId} className="border-b border-subtle last:border-b-0">
-                <Link
-                  to={`/miqte/${row.card.userId}`}
-                  aria-label={t('friends.rowScore', { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count, unit })}
-                  className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
-                >
-                  <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>
-                  <Avatar name={row.card.name} src={row.card.avatar} tone={row.me ? 'strong' : 'neutral'} className="size-10 text-sm" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate type-body-strong">{row.me ? t('friends.you') : row.card.name}</span>
-                    <span className="type-caption text-muted-foreground tabular-nums">{row.card.streakWeeks > 0 ? t('friends.streak', { count: row.card.streakWeeks }) : t('friends.noStreak')}</span>
-                  </span>
-                  <span className="type-display-s tabular-nums">{row.count}</span>
-                </Link>
-              </li>
-            ))}
+            {ranked.map((row) => {
+              const extra = row.me && free > 0 ? t('friends.withFree', { count: free }) : null
+              const score = { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count, unit: unitFor(row.count) }
+              const streak = row.card.streakWeeks > 0 ? t('friends.streak', { count: row.card.streakWeeks }) : t('friends.noStreak')
+              return (
+                <li key={row.card.userId} className="border-b border-subtle last:border-b-0">
+                  <Link
+                    to={`/miqte/${row.card.userId}`}
+                    aria-label={extra ? t('friends.rowScoreFree', { ...score, free: extra }) : t('friends.rowScore', score)}
+                    className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+                  >
+                    <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>
+                    {race ? null : <Avatar name={row.card.name} src={row.card.avatar} tone={row.me ? 'strong' : 'neutral'} className="size-10 text-sm" />}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate type-body-strong">{row.me ? t('friends.you') : row.card.name}</span>
+                      {race ? <RaceLane name={row.card.name} avatar={row.card.avatar} me={row.me} count={row.count} target={target} from={raceFrom?.(row.card.userId, row.count)} /> : null}
+                      <span className="type-caption text-muted-foreground tabular-nums">{extra ? `${streak} · ${extra}` : streak}</span>
+                    </span>
+                    <span className="type-display-s tabular-nums">{row.count}</span>
+                  </Link>
+                </li>
+              )
+            })}
           </ol>
         ) : null}
+        {race ? <p className="type-caption text-muted-foreground tabular-nums">{t(`race.goal.${challenge.kind}`, { count: target })}</p> : null}
         {ranked.filter((row) => !row.me).length === 0 ? <p className="type-body text-muted-foreground">{t(admin ? 'friends.alone' : 'friends.aloneFriend')}</p> : null}
       </section>
 
@@ -220,14 +244,12 @@ export function FriendsPage() {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="type-body">{line}</span>
                     <span className="type-caption text-muted-foreground tabular-nums">
-                      {fmt.date(new Date(`${event.date}T12:00:00`))}
+                      {capitalize(fmt.date(new Date(`${event.date}T12:00:00`)))}
                       {own && cheers.count > 0 ? ` · ${t('friends.cheered', { count: cheers.count })}` : ''}
                     </span>
                   </span>
                   {own || view.source !== 'live' ? null : (
-                    <Button variant="outline" aria-pressed={cheers.mine} aria-label={t('friends.cheerFor', { name: event.name, what })} className={cn('shrink-0 normal-case', cheers.mine && 'border-foreground bg-foreground text-background')} onClick={() => void cheer(event, cheers.mine)}>
-                      {t('friends.cheer')}
-                    </Button>
+                    <CheerButton pressed={cheers.mine} label={t('friends.cheerFor', { name: event.name, what })} onPress={() => void cheer(event, cheers.mine)} />
                   )}
                 </li>
               )
@@ -292,6 +314,30 @@ export function FriendsPage() {
         </Sheet>
       ) : null}
     </div>
+  )
+}
+
+/** "Bravo" (V92); kur jepet, shkëndijat e rekordit dalin nga butoni (V238), përveç ditëve të lodhura. */
+function CheerButton({ pressed, label, onPress }: { pressed: boolean; label: string; onPress: () => void }) {
+  const { t } = useI18n()
+  const [burst, setBurst] = useState(0)
+  const done = useCallback(() => setBurst(0), [])
+  return (
+    <span className="relative shrink-0">
+      <Button
+        variant="outline"
+        aria-pressed={pressed}
+        aria-label={label}
+        className={cn('normal-case', pressed && 'border-foreground bg-foreground text-background')}
+        onClick={() => {
+          if (!pressed && !isTiredDay()) setBurst((current) => current + 1)
+          onPress()
+        }}
+      >
+        {t('friends.cheer')}
+      </Button>
+      {burst ? <CheerSparks key={burst} onDone={done} /> : null}
+    </span>
   )
 }
 

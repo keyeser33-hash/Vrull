@@ -1,7 +1,9 @@
 import { shiftDate } from '@/lib/calendar'
+import { isPaused } from '@/program/pause'
 import { intakeReach, trainingReach, type WeekOutlook, weekOutlook } from '@/progress/weekly-goals'
 import { CARDIO_WEEK_GOAL, cardioWeek } from './cardio'
 import { nutritionDay } from './nutrition'
+import { readPauses } from './pause'
 import type { LocalStore } from './store'
 import { weekGoalsView } from './weekly-goals'
 
@@ -39,8 +41,9 @@ export async function weekNow(store: LocalStore): Promise<WeekNow> {
       ).length
     : null
   const cardio = await cardioWeek(store, goals.monday)
-  // Ditët kalendarike deri të dielën; sot numërohet sa kohë s'është mbyllur stërvitje.
-  const daysLeft = goals.training.days.filter((day) => day.date >= goals.today && !(day.date === goals.today && day.state === 'done')).length
+  // Ditët kalendarike deri të dielën, pa ato në pauzë (V233); sot numërohet sa kohë s'është mbyllur stërvitje.
+  const pauses = await readPauses(store)
+  const daysLeft = goals.training.days.filter((day) => day.date >= goals.today && !isPaused(pauses, day.date) && !(day.date === goals.today && day.state === 'done')).length
   const training = trainingReach({ done: goals.training.done, target: goals.training.target, daysLeft, spareFree: !!goals.spare && !goals.spare.used })
   return {
     monday: goals.monday,

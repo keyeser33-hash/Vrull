@@ -27,7 +27,7 @@ type Portion = { label: string | null; grams: number }
 type Hand = readonly [grams: number, sq: string, en: string]
 
 /** Ndryshon sa herë që ndryshojnë rregullat ose lista me dorë: kopjet e përdoruesit rilexohen një herë (V174). */
-export const PORTION_RULES = 1
+export const PORTION_RULES = 2
 
 const TBSP: [string, string] = ['1 lugë gjelle', '1 tbsp']
 const HANDFUL: Hand = [28, '1 grusht', '1 handful']
@@ -88,6 +88,13 @@ const BY_HAND: Readonly<Record<string, Hand>> = {
   'usda-fdc-167571': [28, '1 porcion', '1 serving'],
   'usda-fdc-175304': [85, '1 porcion', '1 serving'],
   'ciqual-25547': [135, '1 tost', '1 toastie'],
+  // Gota e rakisë dhe e verës (V248), dhe salmoni i tymosur, që burimi e jep me filxhan "të gatuar".
+  'usda-fdc-170317': [81, '1 fetë', '1 slice'],
+  'usda-fdc-172096': [66.5, '1 fetë', '1 slice'],
+  'usda-fdc-174818': [42, '1 gotë', '1 glass'],
+  'usda-fdc-173190': [147, '1 gotë', '1 glass'],
+  'usda-fdc-174837': [147, '1 gotë', '1 glass'],
+  'usda-fdc-173687': [85, '1 porcion', '1 serving'],
 }
 
 // Njësitë amerikane nuk janë porcion për ne; paketa, koka dhe tufa janë blerje; pjekja dhe tava e tërë janë për
@@ -126,6 +133,8 @@ type Kind = { dense: boolean; fluid: boolean }
 function rank(text: string, grams: number, { dense, fluid }: Kind): number | null {
   const unit = text.slice(2)
   if (fluid && SIZE.test(unit)) return null
+  // Madhësia e paketës së vogël (V248): vetëm kur s'ka tjetër.
+  if (/snack[- ]size|madhësi e vogël/.test(unit)) return 8
   if (isCup(unit)) return dense ? null : 6
   // Lugët rrinë me filxhanin: burimi e vë të parën atë që përdoret (salcat me lugë gjelle, erëzat me lugë çaji).
   if (isSpoon(text)) return dense ? 4 : 6

@@ -144,7 +144,8 @@ describe('gjetjet e rishikimit të Valës 23', () => {
     const store = await setup()
     await createCustomFood(store, { name: 'Mollë ime', kcal: 52, proteinG: 0.3, carbsG: 14, fatG: 0.2, servingG: 180 })
     await createCustomFood(store, { name: 'Lëng', kcal: 45, proteinG: 0.5, carbsG: 10, fatG: 0 })
-    const own = await userFoodOptions(store, chicken)
+    // Pa kërkim dalin vetëm ushqimet e së njëjtës punë (V252); me kërkim edhe të tjerat, me sasi që hahen.
+    const own = await userFoodOptions(store, chicken, 'l')
     expect(own.map((option) => [option.name, option.grams]).sort()).toEqual([['Lëng', 100], ['Mollë ime', 180]])
   })
 

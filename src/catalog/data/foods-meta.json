@@ -8,8 +8,8 @@
   },
   "rest": {
     "count": 20355,
-    "bytes": 2298339,
-    "gzipBytes": 522128
+    "bytes": 2440999,
+    "gzipBytes": 572294
   },
   "bySource": {
     "usda_foundation": 345,
@@ -27,5 +27,9 @@
     "ciqual": "2025-11-03",
     "cofid": "2021-03-19",
     "livsmedelsverket": "2026-06-29"
+  },
+  "names": {
+    "mark": "71811ac51d49",
+    "count": 4194
   }
 }

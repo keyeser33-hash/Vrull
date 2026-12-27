@@ -13,6 +13,7 @@ import { type ProgrammeBlock, type ProgrammeDay, type ActiveProgramHome, activeP
 import { programmeMap } from '@/data/programme-map'
 import { readSchedule, trainingTimeOn, type ScheduleSettings } from '@/data/schedule-settings'
 import { pastSession } from '@/data/history'
+import { todayOffer } from '@/data/today-workout'
 import { programView, restoreSkipped, type WorkoutPlace, workoutRecord } from '@/data/training'
 import { supersetPlaces } from '@/program/supersets'
 import { setsDetail } from './session-format'
@@ -25,9 +26,14 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
 import { undoNotice } from '@/lib/undo-notice'
+import { FreeWorkoutRow } from './free-workout-sheet'
+import { ProgrammeLightWeek } from './light-week-parts'
+import { PauseCard, PauseLink, StoredPauseCard } from './pause-parts'
 import { useStartWorkout } from './start-workout'
+import { DoTodayButton, PickedForToday } from './today-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
+import { WarmupAndStretch } from './program-warmup'
 import { capitalize, dayShort, dotted, setsText, techniqueName, weekLabel, weekShort } from './programme-format'
 
 // Programi (bordi "Programi", V2-E1-09): programi aktiv me blloqet dhe javët, java e treguesit me
@@ -35,17 +41,6 @@ import { capitalize, dayShort, dotted, setsText, techniqueName, weekLabel, weekS
 // rrugët te biblioteka, editori, peshat e javës dhe programet. Datat e ditëve janë parashikim (Q3).
 
 const AUTHORS = { shortcut_to_size: 'Jim Stoppani' } as const
-
-/** Shtrirja për gjithë trupin (V191), për ditët e pushimit: nuk kërkon program. */
-function StretchLink() {
-  const { t } = useI18n()
-  return (
-    <Link to="/shtrirja" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
-      {t('stretch.programme')}
-      <Icon name="hap" size={20} />
-    </Link>
-  )
-}
 
 export function ProgramPage() {
   const { t } = useI18n()
@@ -58,11 +53,13 @@ export function ProgramPage() {
       <div className="flex flex-col gap-3">
         <ScreenHeader eyebrow={t('tab.programme')} title={t('programme.noProgramme')} actions={<LibraryButton />} />
         <p className="type-body text-muted-foreground">{t('programme.noProgrammeText')}</p>
+        <StoredPauseCard />
         <Link to="/programet" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
           {t('programme.programmes')}
           <Icon name="hap" size={20} />
         </Link>
-        <StretchLink />
+        <FreeWorkoutRow />
+        <WarmupAndStretch />
       </div>
     )
   }
@@ -89,6 +86,7 @@ export function ProgramPage() {
         <h1 className="type-display-m">{programName(t, home.programName, home.template)}</h1>
       </header>
       <Blocks home={home} />
+      {home.paused ? <PauseCard pause={home.paused} /> : null}
       {home.completed ? (
         <>
           <p className="type-body text-muted-foreground">{t('programme.completedText')}</p>
@@ -99,12 +97,15 @@ export function ProgramPage() {
       ) : (
         <WeekDays home={home} now={now} />
       )}
+      <ProgrammeLightWeek />
       {home.review ? <WeightsLink review={home.review} /> : null}
       <Link to="/programet" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
         {t('programme.allProgrammes')}
         <Icon name="hap" size={20} />
       </Link>
-      <StretchLink />
+      <FreeWorkoutRow programme={!home.completed} />
+      <WarmupAndStretch />
+      {home.completed || home.paused ? null : <PauseLink />}
     </div>
   )
 }
@@ -301,7 +302,7 @@ function WeightsLink({ review }: { review: NonNullable<ActiveProgramHome['review
       <Icon name="rritje" size={22} className="text-ember-text" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="type-body-strong">{t('programme.weights.title')}</span>
-        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block, review.template), t(`programme.weights.${review.status}`)])}</span>
+        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block, review.template), review.status === 'light' ? t('lightweek.weights') : t(`programme.weights.${review.status}`)])}</span>
       </span>
       <Icon name="hap" size={20} className="text-muted-foreground" />
     </Link>
@@ -314,9 +315,9 @@ export function WorkoutPage() {
   const { blockId = '', week = '1', dayId = '' } = useParams()
   const view = useLocalQuery(() => programView(store), [])
   const upcoming = useLocalQuery(async () => {
-    const [home, schedule, map] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store), programmeMap(store, store.now())])
-    return { home, schedule, map }
-  }, [])
+    const [home, schedule, map, offer] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store), programmeMap(store, store.now()), todayOffer(store, { blockId, week: Number(week), dayId })])
+    return { home, schedule, map, offer }
+  }, [blockId, week, dayId])
   const starter = useStartWorkout()
   // E bëra dhe e kapërcyera (V210): seanca e vet, jo plani i sotëm.
   const record = useLocalQuery(async () => {
@@ -344,6 +345,7 @@ export function WorkoutPage() {
       home={home ?? null}
       schedule={upcoming.schedule}
       starter={starter}
+      picked={upcoming.offer?.kind === 'picked'}
     />
   ) : null
   const places = supersetPlaces(plan.slots, (slot) => slot.slotId)
@@ -404,7 +406,12 @@ export function WorkoutPage() {
           )
         })}
       </ol>
+      {/* "Bëje sot këtë" (V242), ose rruga pas kur është kjo e zgjedhura. */}
+      {upcoming?.offer?.kind === 'picked' ? <PickedForToday offer={upcoming.offer} /> : null}
       {turn}
+      {upcoming?.offer && upcoming.offer.kind !== 'picked' ? (
+        <DoTodayButton offer={upcoming.offer} place={{ blockId, week: Number(week), dayId }} foot={(button) => <WorkoutFooter>{button}</WorkoutFooter>} />
+      ) : null}
       {skipped?.found?.status === 'skipped' ? <RestoreTurn target={skipped.found.sessionId ?? { blockId, week: Number(week), dayId }} canRestore={skipped.found.canRestore} later={skipped.found.later} /> : null}
     </div>
   )
@@ -480,8 +487,8 @@ function WorkoutFooter({ children }: { children: ReactNode }) {
 }
 
 /**
- * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1"):
- * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë vetëm data e parashikuar e hartës (V214), pa
+ * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1") ose te
+ * ajo e zgjedhur për sot (V242): prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë vetëm data e parashikuar e hartës (V214), pa
  * buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
  */
 function WorkoutTurn({
@@ -490,6 +497,7 @@ function WorkoutTurn({
   home,
   schedule,
   starter,
+  picked,
 }: {
   dayStatus: DayStatus
   /** Data e parashikuar e kësaj stërvitjeje te harta. */
@@ -497,6 +505,8 @@ function WorkoutTurn({
   home: ActiveProgramHome | null
   schedule: ScheduleSettings
   starter: ReturnType<typeof useStartWorkout>
+  /** E zgjedhura vetëm për sot (V242), jo e radhës së programit. */
+  picked: boolean
 }) {
   const { t, fmt } = useI18n()
   const next = home?.next
@@ -508,13 +518,15 @@ function WorkoutTurn({
     const iso = date ? localDate(date) : null
     const when = !date || !iso ? null : iso === today ? t('programme.next.today') : iso === shiftDate(today, 1) ? t('programme.next.tomorrow') : fmt.date(date)
     return (
-      <WorkoutFooter>
-        {when && iso ? <p className="type-caption text-muted-foreground tabular-nums">{t('programme.next.when', { when: `${when}, ${trainingTimeOn(schedule, iso)}` })}</p> : null}
-        <Button variant="primary" size="xl" className="w-full" {...starter.buttonProps}>
-          {starter.label(next.inProgress ? t('programme.resume') : t('programme.start'))}
-        </Button>
+      <>
+        <WorkoutFooter>
+          {when && iso ? <p className="type-caption text-muted-foreground tabular-nums">{t(picked ? 'extra.pick.when' : 'programme.next.when', { when: `${when}, ${trainingTimeOn(schedule, iso)}` })}</p> : null}
+          <Button variant="primary" size="xl" className="w-full" {...starter.buttonProps}>
+            {starter.label(next.inProgress ? t('programme.resume') : t('programme.start'))}
+          </Button>
+        </WorkoutFooter>
         {starter.sheet}
-      </WorkoutFooter>
+      </>
     )
   }
   if (dayStatus !== 'upcoming' || !planned) return null

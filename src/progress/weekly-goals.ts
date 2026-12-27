@@ -2,7 +2,9 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { dayWeight } from '@/nutrition/targets'
 import type { Weight } from '@/nutrition/weekly-check'
 import { roundDown } from '@/program/loads'
-import { isMissed, isTrainingDay, type MissedInput } from '@/program/missed-day'
+import { daysOn, inGap, isMissed, isTrainingDay, type MissedInput } from '@/program/missed-day'
+import { KEEPS_WEEK_DAYS, pausedDays } from '@/program/pause'
+import { closedProgrammeDates } from '@/program/week-plan'
 
 // Qëllimet e javës (V43, SPEC §0.3c, V2-E2-20), pa UI dhe pa bazë. Java është kalendarike, e hënë–e
 // diel, si rripi i Sot. Tri qëllime: stërvitja (seancat e mbyllura kundrejt ditëve të stërvitjes së
@@ -58,6 +60,10 @@ export interface GoalSession {
   status: 'completed' | 'skipped' | 'in_progress'
   /** Blloku i programit si çelës (xhiroja dhe blloku, `blockKey`); null kur mungon. */
   block: string | null
+  /** Stërvitje e lirë (V231): te javët e programit nuk numërohet te objektivi, por e mban vargun. */
+  free?: true
+  /** E shtuar pasi kishte mbaruar (importi, V236b): dita është e bërë, por as objektivi as vargu nuk e numërojnë. */
+  addedAfter?: true
 }
 
 export interface TrainingInput {
@@ -68,6 +74,8 @@ export interface TrainingInput {
   pointerBlock: string | null
   /** Dita e ushqimit e hapave të parë: pas mesnate ajo i takon ende javës së djeshme. */
   firstDay?: string | null
+  /** Nga kur deri kur vlen programi aktiv (`until` null: ende); null ose pa të, vetëm javët me seancë programi janë të tij. */
+  programme?: { from: string | null; until: string | null } | null
 }
 
 export interface TrainingWeek {
@@ -76,15 +84,21 @@ export interface TrainingWeek {
   trainingDates: string[]
   /** Objektivi: ditët e stërvitjes, të shumtën sa ditë ka profili (dita e humbur e zhvendosur nuk e rrit). */
   target: number
-  /** Seancat e mbyllura të javës. */
+  /** Seancat e mbyllura të javës; të lirat (V231c) vetëm kur java s'është e një programi. */
   done: number
+  /** Stërvitjet e lira që nuk hyjnë te `done`: java është e programit. Mungon pa asnjë. */
+  free?: number
+  /** Ditët e javës në pauzë (V233): nga tri e lart java nuk e këput vargun. */
+  pausedDays: number
+  /** Java s'është e një programi (V231c): `done` numëron çdo stërvitje. Mungon te javët e programit. */
+  loose?: true
   /** Blloku i javës: i seancës së fundit të saj; pa seancë, i seancës pas saj; pa të, i treguesit. */
   block: string | null
   /** Java mbaroi (sot është pas së dielës së saj). */
   closed: boolean
   /** Dita rezervë që mbuloi javën (vetëm një javë e mbyllur), me ditën e stërvitjes pa seancë. */
   spare: { block: string; date: string | null } | null
-  /** Qëllimi u arrit (me ditën rezervë kur u përdor); null kur java s'ka ditë stërvitjeje. */
+  /** Qëllimi u arrit (me ditën rezervë kur u përdor); null kur java s'ka ditë stërvitjeje ose u mbyll me pauzë. */
   met: boolean | null
 }
 
@@ -100,16 +114,32 @@ const chronological = (a: GoalSession, b: GoalSession) => a.date.localeCompare(b
 function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: string) {
   const sunday = shiftDate(monday, 6)
   const { days } = input
-  const inWeek = ordered.filter((entry) => entry.date >= monday && entry.date <= sunday)
+  const all = ordered.filter((entry) => entry.date >= monday && entry.date <= sunday)
+  // Stërvitja e lirë (V231c) nuk numërohet te "4 nga 4" e një jave programi; pa program aktiv numërohet si çdo tjetër.
+  const own = all.filter((entry) => !entry.free)
+  const { programme } = input
+  const ofProgramme = own.length > 0 || (!!programme && (programme.from === null || programme.from <= sunday) && (programme.until === null || programme.until >= monday))
+  const inWeek = ofProgramme ? own : all
+  const free = ofProgramme ? all.filter((entry) => entry.free && entry.status === 'completed').length : 0
   // Dita e hapave të parë hyn te java kur atë ditë mbyllet një stërvitje (V143): `done` e numëron, ndaj edhe objektivi.
   const closedOn = new Set(inWeek.filter((entry) => entry.status === 'completed').map((entry) => entry.date))
-  const trainingDates = weekDates(monday).filter((date) => (days.startedOn === null || date >= days.startedOn || closedOn.has(date)) && isTrainingDay(days, date))
-  const block = inWeek.length > 0 ? inWeek[inWeek.length - 1].block : (ordered.find((entry) => entry.date > sunday)?.block ?? input.pointerBlock)
+  const counts = (date: string, input: MissedInput) => (days.startedOn === null || date >= days.startedOn || closedOn.has(date)) && isTrainingDay(input, date)
+  const dates = weekDates(monday)
+  let trainingDates = dates.filter((date) => counts(date, days))
+  // Javë e tëra pa program (V253d): pa objektiv; me stërvitje të lira (V231c) numërohen si ditët e profilit.
+  const between = dates.every((date) => inGap(days.gaps, date))
+  if (between && trainingDates.length === 0 && closedOn.size > 0) trainingDates = dates.filter((date) => counts(date, { ...days, gaps: undefined }))
+  // Java vetëm me stërvitje të lira s'ka bllok, ndaj nuk ia merr ditën rezervë programit që vjen.
+  const block = inWeek.length > 0 ? inWeek[inWeek.length - 1].block : (ordered.find((entry) => entry.date > sunday && !entry.free)?.block ?? input.pointerBlock)
   return {
     monday,
     trainingDates,
-    target: Math.min(trainingDates.length, days.trainingDays.length),
+    target: Math.min(trainingDates.length, daysOn(days, sunday).length),
+    between,
     done: inWeek.filter((entry) => entry.status === 'completed').length,
+    ...(free > 0 ? { free } : {}),
+    pausedDays: days.pauses?.length ? pausedDays(days.pauses, monday, sunday) : 0,
+    ...(ofProgramme ? {} : { loose: true as const }),
     block,
     inWeek,
   }
@@ -122,7 +152,7 @@ function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: stri
  * `today` mbetet e hapur (pa ditë rezervë).
  */
 export function trainingLedger(input: TrainingInput, today: string): TrainingLedger {
-  const ordered = [...input.sessions].sort(chronological)
+  const ordered = input.sessions.filter((entry) => !entry.addedAfter).sort(chronological)
   const current = mondayOf(today)
   // Java e hapave të parë hyn gjithnjë, edhe kur ata u bënë të dielën (`startedOn` është dita pas tyre): ka përmbledhje.
   const first = [input.firstDay, input.days.startedOn, ordered[0]?.date].filter((date): date is string => !!date).sort()[0]
@@ -130,10 +160,14 @@ export function trainingLedger(input: TrainingInput, today: string): TrainingLed
   const spareUsed = new Map<string, string>()
   const weeks: TrainingWeek[] = []
   for (let monday = start; monday <= current; monday = shiftDate(monday, 7)) {
-    const { inWeek, ...week } = weekTraining(input, ordered, monday)
+    const { inWeek, between, ...week } = weekTraining(input, ordered, monday)
     const closed = shiftDate(monday, 6) < today
     let met: boolean | null = week.target > 0 ? week.done >= week.target : null
     let spare: TrainingWeek['spare'] = null
+    // Pauza (V233c): java me tri ditë pauzë a më shumë kapërcehet, pa ditë rezervë; e arritura numërohet si zakonisht.
+    if (closed && met === false && week.pausedDays >= KEEPS_WEEK_DAYS) met = null
+    // Mes programeve vargu nuk këputet (V253d).
+    if (between && met === false) met = null
     // Vetëm një stërvitje mungon, dhe të paktën një u bë: një javë pa asnjë seancë nuk mbulohet (rishikimi i 0.23).
     if (closed && met === false && week.done > 0 && week.done === week.target - 1 && week.block !== null && !spareUsed.has(week.block)) {
       const trained = new Set(inWeek.filter((entry) => entry.status === 'completed').map((entry) => entry.date))
@@ -147,21 +181,28 @@ export function trainingLedger(input: TrainingInput, today: string): TrainingLed
 }
 
 /**
- * Vargu te java e dhënë: javët e mbyllura rresht me qëllimin e stërvitjes (me ditën rezervë), plus
- * java e hapur kur e ka arritur qëllimin para të dielës. Një javë pa ditë stërvitjeje nuk e ndërpret.
+ * A e mban java vargun: qëllimi i arritur, ose po aq stërvitje me të lirat (V231c: ato hyjnë te vargu, jo te "4 nga 4").
+ * Null pa ditë stërvitjeje.
+ */
+export const holdsStreak = (week: Pick<TrainingWeek, 'met' | 'done' | 'free' | 'target'>): boolean | null =>
+  week.met === false ? week.done + (week.free ?? 0) >= week.target : week.met
+
+/**
+ * Vargu te java e dhënë: javët e mbyllura rresht që e mbajnë (`holdsStreak`), plus java e hapur kur
+ * e ka arritur qëllimin para të dielës. Një javë pa ditë stërvitjeje, ose me pauzë (V233), nuk e ndërpret.
  */
 export function streakAt(weeks: readonly TrainingWeek[], monday: string): number {
   let index = weeks.findIndex((week) => week.monday === monday)
   if (index < 0) return 0
   let streak = 0
   if (!weeks[index].closed) {
-    if (weeks[index].met) streak += 1
+    if (holdsStreak(weeks[index])) streak += 1
     index -= 1
   }
   for (; index >= 0; index--) {
-    const { met } = weeks[index]
-    if (met === null) continue
-    if (!met) break
+    const held = holdsStreak(weeks[index])
+    if (held === null) continue
+    if (!held) break
     streak += 1
   }
   return streak
@@ -177,6 +218,8 @@ export interface TrainingDay {
   state: TrainingDayState
   /** Seanca e mbyllur e ditës (e fundit, kur janë disa). */
   sessionId: string | null
+  /** Te një javë programi, ditë e bërë vetëm me stërvitje të lirë (V261e): java e quan "e lirë". */
+  free?: true
 }
 
 /**
@@ -185,6 +228,7 @@ export interface TrainingDay {
  */
 export function trainingDays(input: TrainingInput, week: TrainingWeek, options: { foodToday: string; programmeOpen: boolean }): TrainingDay[] {
   const ordered = [...input.sessions].sort(chronological)
+  const closed = closedProgrammeDates(ordered, input.days.reopened)
   return weekDates(week.monday).map((date) => {
     const training = week.trainingDates.includes(date)
     const sessions = ordered.filter((entry) => entry.date === date)
@@ -193,7 +237,7 @@ export function trainingDays(input: TrainingInput, week: TrainingWeek, options: 
       ? 'done'
       : week.spare?.date === date
         ? 'spare'
-        : sessions.some((entry) => entry.status === 'skipped')
+        : closed.has(date) && sessions.some((entry) => entry.status === 'skipped')
           ? 'skipped'
           : !training
             ? 'rest'
@@ -206,7 +250,8 @@ export function trainingDays(input: TrainingInput, week: TrainingWeek, options: 
                 : input.days.programmeFrom && date < input.days.programmeFrom && date < options.foodToday
                   ? 'rest'
                   : 'planned'
-    return { date, training, state, sessionId: done?.id ?? null }
+    const free = !week.loose && !!done && sessions.every((entry) => entry.free || entry.status !== 'completed')
+    return { date, training, state, sessionId: done?.id ?? null, ...(free ? { free: true as const } : {}) }
   })
 }
 

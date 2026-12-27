@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { RirPicker } from '@/components/ui/rir-picker'
 import { Stepper } from '@/components/ui/stepper'
 import { store } from '@/data/app-data'
-import { editSet } from '@/data/history'
+import { editSet, MAX_REPS, MAX_SECONDS, type SetChange } from '@/data/history'
 import { useI18n } from '@/i18n/use-i18n'
 import { formatWeight, shownWeight, stepWeight, useWeightUnit } from '@/lib/weight-unit'
 import type { HistorySet } from '@/program/loads'
@@ -17,8 +17,6 @@ import { TypeValue } from './type-value'
 // e hapur, pushimi dhe "Kontrollo setet". Ruajtja shkon te `editSet` (në telefon së pari, pastaj sinkronizimi).
 
 const MAX_WEIGHT = 500
-const MAX_REPS = 200
-const MAX_SECONDS = 3600
 
 /** Seti që ndryshohet: vlerat e ruajtura dhe nëse ishte rekord në kohën e vet. */
 export interface EditableSet {
@@ -37,7 +35,7 @@ export function EditSetSheet(props: Parameters<typeof RepsSetSheet>[0]) {
 }
 
 /** Një set me kohë ndreqet vetëm me sekondat: pa peshë, e1RM dhe rekord. */
-function TimedSetSheet({ set, description, remove, onClose }: { set: EditableSet; description: string; remove?: DeleteChoice; onClose: () => void }) {
+function TimedSetSheet({ set, description, remove, onAdd, onClose }: { set: EditableSet; description: string; remove?: DeleteChoice; onAdd?: (change: SetChange) => Promise<unknown>; onClose: () => void }) {
   const { t, fmt } = useI18n()
   const unit = useWeightUnit()
   const [seconds, setSeconds] = useState(set.seconds!)
@@ -54,7 +52,8 @@ function TimedSetSheet({ set, description, remove, onClose }: { set: EditableSet
     setBusy(true)
     setFailed(false)
     try {
-      await editSet(store, set.id, { weightKg: set.weightKg, reps: null, seconds, rir: set.rir })
+      const change = { weightKg: set.weightKg, reps: null, seconds, rir: set.rir }
+      await (onAdd ? onAdd(change) : editSet(store, set.id, change))
       onClose()
     } catch {
       setFailed(true)
@@ -64,12 +63,12 @@ function TimedSetSheet({ set, description, remove, onClose }: { set: EditableSet
 
   return (
     <Sheet
-      title={t('history.edit.title', { n: set.setNumber })}
+      title={onAdd ? t('extra.past.add') : t('history.edit.title', { n: set.setNumber })}
       description={description}
       onClose={onClose}
       footer={
-        <Button variant="primary" size="xl" disabled={seconds === set.seconds || busy || typing} onClick={() => void save()}>
-          {t('history.edit.save')}
+        <Button variant="primary" size="xl" disabled={(!onAdd && seconds === set.seconds) || busy || typing} onClick={() => void save()}>
+          {t(onAdd ? 'extra.past.save' : 'history.edit.save')}
         </Button>
       }
     >
@@ -118,6 +117,7 @@ function RepsSetSheet({
   showRir,
   history,
   remove,
+  onAdd,
   onClose,
 }: {
   set: EditableSet
@@ -131,6 +131,8 @@ function RepsSetSheet({
   history: HistorySet[]
   /** "Fshi setin" (V222): vetëm te historiku, për një stërvitje të mbyllur. */
   remove?: DeleteChoice
+  /** "Shto set" (V241d): `set` është seti i ri i mbushur, dhe "Ruaj" e shton në vend që ta ndryshojë. */
+  onAdd?: (change: SetChange) => Promise<unknown>
   onClose: () => void
 }) {
   const { t, fmt } = useI18n()
@@ -159,7 +161,7 @@ function RepsSetSheet({
     setBusy(true)
     setFailed(false)
     try {
-      await editSet(store, set.id, { weightKg, reps, rir })
+      await (onAdd ? onAdd({ weightKg, reps, rir }) : editSet(store, set.id, { weightKg, reps, rir }))
       onClose()
     } catch {
       setFailed(true)
@@ -169,12 +171,12 @@ function RepsSetSheet({
 
   return (
     <Sheet
-      title={t('history.edit.title', { n: set.setNumber })}
+      title={onAdd ? t('extra.past.add') : t('history.edit.title', { n: set.setNumber })}
       description={description}
       onClose={onClose}
       footer={
-        <Button variant="primary" size="xl" disabled={!changed || busy || typing !== null} onClick={() => void save()}>
-          {t('history.edit.save')}
+        <Button variant="primary" size="xl" disabled={(!onAdd && !changed) || busy || typing !== null} onClick={() => void save()}>
+          {t(onAdd ? 'extra.past.save' : 'history.edit.save')}
         </Button>
       }
     >

@@ -110,6 +110,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- Rikujtuesit ndjekin orën e vendit ku je, edhe pa hapur app-in (V247). -->
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
         <!-- App-i në orë (V129–V131): mesazhet e orës (`/vrull/action`, `/vrull/hr`, `/vrull/hello`) zgjojnë shërbimin edhe me procesin e vrarë.
@@ -133,6 +135,30 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_home_info" />
         </receiver>
+        <!-- Widget-i i vogël "Uji dhe proteina" (V255): e njëjta pamje dhe e njëjta radhë uji me "Vrull sot"; vizatohet nga
+             HomeWidgetProvider.renderAll. -->
+        <receiver
+            android:name=".FuelWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_fuel_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_fuel_info" />
+        </receiver>
+        <!-- Pllaka "+250 ml" te paneli i shpejtë (V247): e njëjta radhë uji me widget-in, edhe me ekran të kyçur. -->
+        <service
+            android:name=".WaterTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_water"
+            android:label="@string/tile_water_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Skaneri i barkodit i Google Play Services (scan(), pa leje kamere); moduli shkarkohet me instalimin. -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
     </application>
@@ -146,6 +172,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Njoftimi i timer-it të pushimit dhe rikujtuesit (Android 13+ e kërkon në stërvitjen e parë). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Pushimi si "Live Update" te shiriti i gjendjes (V256, Android 16+): leje e zakonshme, pa pyetur; përdoruesi e
+         ndalon te njoftimet e app-it. Versionet më të vjetra nuk e njohin. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Rikujtuesit (V2-E2-08): alarmet e tyre vendosen sërish pas ndezjes së telefonit. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Alarmet e sakta, që timer-i të bjerë në kohë edhe me ekran të kyçur.

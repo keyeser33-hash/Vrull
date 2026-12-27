@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
 import { formatWeight, formatWeightNumber, useWeightUnit, weightStep, type WeightUnit, shownChangeKg } from '@/lib/weight-unit'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { BodyFigure } from '@/components/body/body-figure'
 import { BackButton } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { inputClass } from '@/components/ui/field-styles'
 import { ExerciseMotion, ExerciseMotionSheet } from '@/components/ui/exercise-motion'
 import { ExerciseVideoSheet, MoreVideos, WatchVideoButton } from '@/components/ui/exercise-video'
@@ -15,6 +16,8 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { type ExplainSubject } from '@/data/exercise-explain'
 import { type LiftOutlook, liftOutlook, losingFat } from '@/data/exercise-goals'
 import { type ExerciseDetail, exerciseDetail, exerciseRowFor } from '@/data/exercises'
+import { lighterSessions } from '@/data/lighter-day'
+import { lightWeekSessions } from '@/data/light-week'
 import { programView, setExerciseVideo, trainingHistory } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { equipmentName, muscleName, programBlockName, programName, programWeekLabel } from '@/i18n/domain'
@@ -36,6 +39,10 @@ import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { CueList, GuideHistory, GuideSections, SESSION_CUES } from './exercise-guide'
 import { FormVideosSection } from './form-video'
 import { goalDate } from './goal-format'
+import { HideExercise } from './hide-exercise'
+import { OneRmRow, OneRmSheet } from './one-rm-sheet'
+import { OwnExercise } from './own-exercise'
+import { dayDate, dayText } from './history-format'
 import { capitalize, dotted, groupList, weekShort } from './programme-format'
 import { fitted, phaseSpans } from './exercise-phases'
 import { ChangeExerciseSheet } from './session-sheets'
@@ -110,7 +117,7 @@ export function ExercisePage() {
   const muscles = <Muscles detail={detail} onRotate={() => open('muskujt')} />
   const progress = (
     <>
-      <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} lift={lift ?? null} today={today} onGoal={() => open('synimi')} />
+      <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} lift={lift ?? null} today={today} onGoal={() => open('synimi')} onOneRm={() => open('1rm')} />
       <History sets={sets} exerciseId={detail.exerciseId} />
     </>
   )
@@ -143,6 +150,8 @@ export function ExercisePage() {
       {guide ? <GuideHistory guide={guide} /> : null}
       <ExplainMore subject={explainSubject(detail, guide, i18n)} />
       <UserVideo detail={detail} onWatch={() => open('videoja')} onEdit={() => open('video')} />
+      {detail.libraryId ? <HideExercise libraryId={detail.libraryId} /> : null}
+      {detail.own && detail.exerciseId ? <OwnExercise exerciseId={detail.exerciseId} name={detail.name} /> : null}
       {plan && slot ? (
         <Button variant="outline" className="w-full" onClick={() => open('ushtrimi')}>
           {t('programme.changeForBlock', { block: programBlockName(t, plan.blockName, view!.template) })}
@@ -158,6 +167,9 @@ export function ExercisePage() {
       ) : null}
       {sheet === 'videoja' && chosen ? <ExerciseVideoSheet chosen={chosen} name={detail.name} onClose={() => navigate(-1)} /> : null}
       {sheet === 'shenimi' ? <ExerciseNoteSheet name={detail.name} note={detail.note} exerciseId={() => exerciseRowFor(store, detail)} onClose={() => navigate(-1)} /> : null}
+      {sheet === '1rm' && detail.tracking === 'weight_reps' ? (
+        <OneRmSheet name={detail.name} exerciseId={detail.exerciseId} rowId={() => exerciseRowFor(store, detail)} onClose={() => navigate(-1)} />
+      ) : null}
       {sheet === 'synimi' && lift && detail.tracking === 'weight_reps' ? (
         <ExerciseGoalSheet
           name={detail.name}
@@ -336,6 +348,7 @@ function Records({
   lift,
   today,
   onGoal,
+  onOneRm,
 }: {
   sets: HistorySet[]
   exerciseId: string | null
@@ -343,13 +356,18 @@ function Records({
   lift: Lift | null
   today: string
   onGoal: () => void
+  onOneRm: () => void
 }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
+  const marks = useLightMarks()
   if (tracking !== 'weight_reps') return null
   const records = exerciseId ? exerciseRecords(sets, exerciseId) : null
-  const weeks = exerciseId ? e1rmByWeek(sets, exerciseId) : []
+  // Një seancë e lehtë nuk është rënie (V261d): grafiku s'e vizaton, historia e shënon; rekordet i lexojnë të gjitha.
+  const full = sets.filter((set) => !marks.lighter.has(set.sessionId))
+  const weeks = exerciseId ? e1rmByWeek(full, exerciseId) : []
+  const lightLeftOut = !!exerciseId && sets.some((set) => set.exerciseId === exerciseId && marks.lighter.has(set.sessionId))
   // Diferenca e dy numrave që shihen te grafiku (V221e), edhe në funte.
   const gain = records?.since && records.bestE1rmKg !== null ? shownChangeKg(records.since.e1rmKg, records.bestE1rmKg, weightUnit) : null
   return (
@@ -370,7 +388,7 @@ function Records({
               </span>
               {gain !== null && records.since ? (
                 <span className="ml-auto pb-0.5 text-[15px] font-semibold text-data tabular-nums">
-                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, gain, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: programWeekLabel(t, records.since, records.since.template ?? null) })}
+                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, gain, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: weekText(i18n, records.since) })}
                 </span>
               ) : null}
             </div>
@@ -378,6 +396,13 @@ function Records({
             <p className="type-body text-muted-foreground">{t('programme.noE1rm')}</p>
           )}
           {weeks.length > 1 ? <E1rmChart weeks={weeks.slice(-6)} /> : null}
+          {weeks.length > 1 && lightLeftOut ? <p className="type-caption text-muted-foreground">{t('week.light.chart')}</p> : null}
+          {records.bestE1rmKg !== null ? (
+            <Link to={`/progresi/rekordet/${exerciseId}/karta`} className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}>
+              <Icon name="ndaj" size={18} />
+              {t('closing.record.title')}
+            </Link>
+          ) : null}
           {lift?.outlook.stall ? (
             <p className="type-caption text-muted-foreground">{t(lift.losing ? 'goal.stallLosing' : 'goal.stall', { date: goalDate(i18n, lift.outlook.stall.since, today) })}</p>
           ) : null}
@@ -389,14 +414,29 @@ function Records({
           ) : null}
         </>
       )}
+      <OneRmRow sets={sets} exerciseId={exerciseId} onOpen={onOneRm} />
       {lift ? <GoalRow outlook={lift.outlook} today={today} onOpen={onGoal} /> : null}
     </section>
   )
 }
 
+const NO_MARKS = { light: new Set<string>(), lighter: new Set<string>() }
+
+/** Seancat e javës së lehtë dhe të gjitha të lehtat (bashkë me "Seanca më e lehtë"). */
+function useLightMarks() {
+  return useLocalQuery(async () => ({ light: await lightWeekSessions(store), lighter: await lighterSessions(store) }), []) ?? NO_MARKS
+}
+
+/** "Faza 1 · Java 2"; java e stërvitjeve të lira (V231) me datën e saj, dhe me vitin kur s'është ky. */
+function weekText({ t, fmt }: I18n, entry: WeekE1rm): string {
+  if (!entry.day) return programWeekLabel(t, entry, entry.template ?? null)
+  return dayText(fmt, entry.day, localDate(store.now()))
+}
+
 /** Vija e e1RM-së sipas javës: pikat me vlerën sipër dhe javën poshtë; e fundit me shkronja të forta. */
 function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
-  const { t, fmt } = useI18n()
+  const i18n = useI18n()
+  const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
   const width = 326
   const values = weeks.map((entry) => entry.e1rmKg)
@@ -404,7 +444,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
   const x = (index: number) => 30 + (index * (width - 60)) / (weeks.length - 1)
   const y = (value: number) => (max === min ? 40 : 66 - ((value - min) / (max - min)) * 44)
   const value = (entry: WeekE1rm) => formatWeightNumber(fmt, entry.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 })
-  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${programWeekLabel(t, entry, entry.template ?? null)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
+  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${weekText(i18n, entry)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
   const phases = phaseSpans(
     weeks.map((entry, index) => ({ ...entry, x: x(index), name: programBlockName(t, entry.blockName, entry.template ?? null) })),
     width,
@@ -435,7 +475,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
       {weeks.map((entry, index) => {
         const last = index === weeks.length - 1
         return (
-          <g key={`${entry.run}-${entry.blockPosition}-${entry.week}`}>
+          <g key={entry.at}>
             <circle cx={x(index)} cy={y(entry.e1rmKg)} r={last ? 5 : 4} className="fill-ember" />
             <text
               x={x(index)}
@@ -446,7 +486,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
               {value(entry)}
             </text>
             <text x={x(index)} y={93} textAnchor="middle" className="fill-muted-foreground font-sans text-xs">
-              {entry.blockWeeks === 1 ? fitted(weekShort(t, entry, entry.template ?? null), 52) : weekShort(t, entry, entry.template ?? null)}
+              {entry.day ? fmt.date(dayDate(entry.day), { weekday: false, short: true }) : entry.blockWeeks === 1 ? fitted(weekShort(t, entry, entry.template ?? null), 52) : weekShort(t, entry, entry.template ?? null)}
             </text>
           </g>
         )
@@ -459,6 +499,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
 function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string | null }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
+  const marks = useLightMarks()
   const sessions = exerciseId ? recentSessions(sets, exerciseId, 3) : []
   if (sessions.length === 0) return null
   return (
@@ -470,7 +511,7 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
         {sessions.map((session) => (
           <li key={session.sessionId} className="flex min-h-row flex-col justify-center border-b border-border py-2 last:border-b-0">
             <span className="type-body-strong tabular-nums">{setsLine(session, fmt, weightUnit)}</span>
-            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at)), fmt.locale), programWeekLabel(t, session, session.template ?? null)])}</span>
+            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at), { year: session.at.slice(0, 4) !== localDate(store.now()).slice(0, 4) }), fmt.locale), session.day ? t('free.title') : programWeekLabel(t, session, session.template ?? null), marks.light.has(session.sessionId) ? t('lightweek.title') : marks.lighter.has(session.sessionId) ? t('lighter.history') : null])}</span>
           </li>
         ))}
       </ul>

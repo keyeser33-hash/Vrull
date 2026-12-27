@@ -17,6 +17,8 @@ const OTHER = [
   { id: 'fonts', name: 'Barlow, Barlow Condensed' },
   { id: 'openmeteo', name: 'Open-Meteo' },
   { id: 'sawka', name: 'Sawka et al. 2005' },
+  { id: 'helgerud', name: 'Helgerud et al. 2007' },
+  { id: 'tabata', name: 'Tabata et al. 1996' },
 ] as const
 
 const link = 'inline-flex min-h-touch items-center text-ember-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground'

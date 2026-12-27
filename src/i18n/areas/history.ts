@@ -104,6 +104,23 @@ export const sq = {
   'history.delete.reopens': 'Te Programi e bën sërish me "Ktheje te radha".',
   'history.delete.sessionYes': 'Po, fshi stërvitjen',
   'history.delete.sessionDone': 'Stërvitja u fshi',
+
+  // Kërkimi, muajt dhe emri (V263).
+  'history.search.label': 'Kërko te historiku',
+  'history.search.clear': 'Fshi kërkimin',
+  'history.search.found': { one: '{count} seancë', other: '{count} seanca' },
+  'history.search.empty': 'Asnjë seancë për “{query}”. Kërko një ushtrim, një muskul ose emrin e stërvitjes.',
+  'history.search.more': 'Shfaq më shumë',
+  'history.months.choose': 'Zgjidh muajin',
+  'history.months.title': 'Zgjidh muajin',
+  'history.months.count': { '=0': 'pa seanca', one: '{count} seancë', other: '{count} seanca' },
+  'history.months.month': { '=0': '{month}, pa seanca', one: '{month}, {count} seancë', other: '{month}, {count} seanca' },
+  'history.months.newer': 'Shfaq stërvitjet më të reja',
+  'history.name.set': 'Emërtoje',
+  'history.name.change': 'Ndrysho emrin',
+  'history.name.title': 'Emri i stërvitjes',
+  'history.name.hint': 'Pa emër, stërvitja quhet sipas muskujve. Te Miqtë shihet gjithmonë ky emër sipas muskujve.',
+  'history.name.remove': 'Hiqe emrin',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -201,4 +218,20 @@ export const en: TranslationOf<typeof sq> = {
   'history.delete.reopens': 'You can do it again from the programme with “Put back as next”.',
   'history.delete.sessionYes': 'Yes, delete the workout',
   'history.delete.sessionDone': 'Workout deleted',
+
+  'history.search.label': 'Search history',
+  'history.search.clear': 'Clear search',
+  'history.search.found': { one: '{count} session', other: '{count} sessions' },
+  'history.search.empty': 'No sessions match “{query}”. Search for an exercise, a muscle or a workout name.',
+  'history.search.more': 'Show more',
+  'history.months.choose': 'Choose month',
+  'history.months.title': 'Choose month',
+  'history.months.count': { '=0': 'no sessions', one: '{count} session', other: '{count} sessions' },
+  'history.months.month': { '=0': '{month}, no sessions', one: '{month}, {count} session', other: '{month}, {count} sessions' },
+  'history.months.newer': 'Show newer workouts',
+  'history.name.set': 'Name it',
+  'history.name.change': 'Rename',
+  'history.name.title': 'Workout name',
+  'history.name.hint': 'Without a name, a workout is named after its muscles. Friends always see the muscle name.',
+  'history.name.remove': 'Remove name',
 }

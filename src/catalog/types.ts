@@ -84,6 +84,8 @@ export interface CatalogHeader {
   idPrefixes: string[]
   groups: string[]
   fields: string[]
+  /** Shenja e emrave shqip të pjesës tjetër (V257); mungon te të zakonshmet dhe te një kokë e ruajtur më parë. */
+  names?: string
 }
 
 /** Një skedar i app-it siç është te disku: kokët, numri dhe rreshtat e ngjeshur. */
@@ -102,4 +104,6 @@ export interface CatalogMeta {
   bySource: Record<CatalogSource, number>
   /** Versioni i të dhënave të çdo burimi (p.sh. "2018-04"), nga summary.json i ndërtimit. */
   sourceVersions: Partial<Record<CatalogSource, string>>
+  /** Emrat shqip jashtë të zakonshmeve (V257): shenja e tyre dhe sa janë. */
+  names?: { mark: string; count: number }
 }

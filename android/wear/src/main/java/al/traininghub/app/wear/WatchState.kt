@@ -40,6 +40,9 @@ data class WatchTexts(
 
         fun allow(language: String?): String = if (language == "en") "Allow" else "Lejo"
 
+        /** Rreshti i vogël pas refuzimit të lejes: hap cilësimet e app-it. */
+        fun allowSensor(language: String?): String = if (language == "en") "Allow sensor" else "Lejo sensorin"
+
         /** Prekja pret në radhë: telefoni s'arrihet. */
         fun phoneUnreachable(language: String?): String = if (language == "en") "Phone not reachable" else "Telefoni s'arrihet"
 
@@ -79,11 +82,15 @@ data class WatchSession(
 enum class Screen { WAITING, SET, REST, DONE, UPDATE }
 
 /** Një prekje e orës drejt telefonit: mesazhi /vrull/action. */
-data class WatchAction(val type: String, val key: String, val endsAt: Long? = null) {
-    /** `endsAt` (vetëm te `skipRest`): fundi i pushimit që ora po tregon; telefoni e krahason me pushimin e vet. */
+data class WatchAction(val type: String, val key: String, val endsAt: Long? = null, val at: Long? = null) {
+    /**
+     * `endsAt` (vetëm te `skipRest`): fundi i pushimit që ora po tregon; telefoni e krahason me pushimin e vet. `at`
+     * (vetëm te `save`): çasti i prekjes, se mesazhi mund të presë orë të tëra në radhë (V247).
+     */
     fun toJson(): String {
         val o = JSONObject().put("type", type).put("key", key)
         if (endsAt != null) o.put("endsAt", endsAt)
+        if (at != null) o.put("at", at)
         return o.toString()
     }
 }
@@ -261,7 +268,7 @@ class WatchState(private val resaveAfterMs: Long = 15_000L, private val staleAft
         if (savedKey == step.key && now - savedAt < resaveAfterMs) return null
         savedKey = step.key
         savedAt = now
-        return WatchAction("save", step.key)
+        return WatchAction("save", step.key, at = now)
     }
 
     /** "Kapërce pushimin": mban `endsAt` të pushimit që po tregohet, që telefoni të dallojë një prekje të vonuar. */

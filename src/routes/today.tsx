@@ -13,17 +13,18 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { isTrainingMode, type TodayView, todayView } from '@/data/today'
 import { weekGoalsView } from '@/data/weekly-goals'
 import { mondayOf } from '@/progress/weekly-goals'
-import { postponeWorkout } from '@/data/day-choice'
+import { postponeWorkout, unpickToday } from '@/data/day-choice'
 import { setLighterFirstSession } from '@/data/welcome-back'
 import { FirstWeekCard, useWelcomeStarts } from './today-first-week'
 import { DayLine } from './day-line'
 import { MissedDayCard } from './missed-day-card'
+import { PauseCard, PauseClosedNotice } from './pause-parts'
 import { ReadinessSuggestion } from './readiness-suggestion'
 import { useStrengths, useSuggestionPending } from './readiness-suggestion-state'
 import { strengthLine } from './readiness-suggestion-text'
 import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
-import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, restoreBlocked, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
+import { AUTO_CLOSED_KEY, type AutoClosed, restartProgram, restoreBlocked, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programName, programWeekLabel } from '@/i18n/domain'
 import { weekShort } from './programme-format'
@@ -33,6 +34,9 @@ import { facesBack } from '@/body/model-focus'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
+import { closeForgottenAfterDrain, onPhone } from '@/lib/close-forgotten'
+import { nativeSessionPort } from '@/lib/session-notification-native'
+import { restControl } from '@/lib/use-rest-timer'
 import { UpdateNotice } from './app-update'
 import { useStartWorkout, type WorkoutStarter } from './start-workout'
 import { TrainingTimeButton } from './training-time'
@@ -116,6 +120,7 @@ export function TodayPage() {
   const programme = view.mode !== 'none' && view.mode !== 'completed'
   const back = programme ? view.welcomeBack : null
   const upcoming = view.mode === 'rest' || view.mode === 'done' || view.postponed
+  const doneRows = view.mode === 'done' || view.mode === 'completed' || view.freeDone ? view.doneToday : []
   return (
     <div className="flex flex-col gap-2.5">
       <TodayHeader view={view} />
@@ -127,11 +132,18 @@ export function TodayPage() {
       <DayLine view={view} />
       <ReadinessSuggestion view={view} />
       {back ? null : <MissedDayCard view={view} />}
-      {view.mode === 'done' || view.mode === 'completed' ? <DoneTodayRow view={view} /> : null}
+      {doneRows.map((id) => (
+        <DoneTodayRow key={id} id={id} />
+      ))}
+      {doneRows.length === 0 && view.doneBefore ? <DoneTodayRow id={view.doneBefore.sessionId} yesterday /> : null}
+      {/* Pas fundit të programit ose pa program, pauza e ruajtur mbyllet ende këtu (V233). */}
+      {!programme && view.paused ? <PauseCard pause={view.paused} /> : null}
       {view.mode === 'none' ? (
         <NoProgramme />
       ) : view.mode === 'completed' ? (
         <ProgrammeCompleted snapshot={view.snapshot!} skipped={view.skipped} />
+      ) : view.paused ? (
+        <PausedCard view={view} />
       ) : view.mode === 'skipped' ? (
         <SkippedCard view={view} />
       ) : back ? (
@@ -145,6 +157,7 @@ export function TodayPage() {
       {/* Njoftimet dhe kontrolli javor pas stërvitjes (V175a), që "Fillo stërvitjen" të mbetet pa lëvizur faqen (V143). */}
       <WeeklyCheckCard date={view.date} />
       <AutoClosedNotice />
+      <PauseClosedNotice />
       <UpdateNotice />
       {/* Kardio (V112) nuk varet nga programi: edhe pa program ose pas tij. */}
       <TodayCardio view={view} />
@@ -169,10 +182,14 @@ function TodayHeader({ view }: { view: TodayView }) {
   return <ScreenHeader title={t('tab.today')} subtitle={<span className="tabular-nums">{line}</span>} />
 }
 
-/** Java e stërvitjes së radhës kur kreu mban ende javën e stërvitjeve të bëra (V214); përndryshe null. */
+/**
+ * Java e stërvitjes së radhës kur kreu mban ende javën e stërvitjeve të bëra (V214); përndryshe null. Në një fazë tjetër
+ * del edhe faza (V266f), që "Java 1" të mos lexohet si kthim mbrapa.
+ */
 function newWeek({ snapshot, programWeek }: TodayView, t: I18n['t']): string | null {
   const plan = snapshot!.plan
   if (programWeek?.blockId === plan.blockId && programWeek.week === plan.week) return null
+  if (programWeek && programWeek.blockId !== plan.blockId) return programWeekLabel(t, plan, snapshot!.template)
   return weekShort(t, { ...plan, blockName: plan.blockName ?? '' }, snapshot!.template)
 }
 
@@ -192,7 +209,7 @@ function AutoClosedNotice() {
   const { t, fmt } = useI18n()
   // Seancat e harruara mbyllen kur hapet Sot (V97a), jo brenda leximeve të programit.
   useEffect(() => {
-    void closeForgottenSessions(store)
+    void closeForgottenAfterDrain(store, onPhone(nativeSessionPort), restControl)
   }, [])
   const closed = useLocalQuery(async () => ((await store.readDevice(AUTO_CLOSED_KEY)) as AutoClosed[] | undefined) ?? [], [])
   const last = closed?.at(-1)
@@ -213,9 +230,10 @@ function TodayWorkout({ view }: { view: TodayView }) {
   return (
     <>
       <WorkoutCard view={view} starter={starter} />
-      {view.mode === 'session' ? null : (
+      {/* Me seancë të hapur "Kapërce" mbetet deri te seti i parë (V251b). */}
+      {view.mode === 'session' && view.workout!.loggedSets > 0 ? null : (
         <div className="-my-2 -ml-2 flex flex-wrap items-center gap-x-3">
-          <AdaptWorkout starter={starter} />
+          {view.mode === 'session' ? null : <AdaptWorkout starter={starter} />}
           <SkipWorkout view={view} />
         </div>
       )}
@@ -261,7 +279,7 @@ function WorkoutCard({ view, starter }: { view: TodayView; starter: WorkoutStart
   const plan = view.snapshot!.plan
   if (!workout) return null
   const upcoming = mode === 'rest' || mode === 'done'
-  const meta = mode === 'session' ? `${whenLine(view, i18n)} · ${t('today.setsLogged', { done: workout.loggedSets, count: workout.sets })}` : whenLine(view, i18n)
+  const meta = mode === 'session' ? `${whenLine(view, i18n)} · ${t('today.setsLogged', { done: workout.loggedSets - workout.extraSets, count: workout.sets })}` : whenLine(view, i18n)
   const model = webglAvailable() && workout.focus !== null
   // "Pas 3 orë 30 min" deri në orën e stërvitjes (bordi "Sot"); pas saj pa pilulë.
   const [hours, minutes] = view.trainingTime.split(':').map(Number)
@@ -299,6 +317,7 @@ function WorkoutCard({ view, starter }: { view: TodayView; starter: WorkoutStart
         </span>
       )}
       {workout.first ? <p className="relative max-w-[210px] type-body text-foreground tabular-nums">{targetLine(i18n, workout.first)}</p> : null}
+      {plan.light ? <p className="relative max-w-[210px] type-caption text-muted-foreground tabular-nums">{t('lightweek.today')}</p> : null}
       {workout.focus && workout.recovery ? (
         <p className="relative flex items-center gap-1.5 type-caption text-muted-foreground">
           <span aria-hidden className={cn('size-2 shrink-0 rounded-pill', workout.recovery === 'gati' ? 'bg-success' : 'bg-sand')} />
@@ -346,7 +365,7 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
         <h2 id="today-back" className="type-display-m">
           {t('today.back.title')}
         </h2>
-        <p className="type-body-l text-foreground">{t(back.restarted ? 'today.back.textRestarted' : 'today.back.text', { count: back.days })}</p>
+        <p className="type-body-l text-foreground">{t(back.restarted ? (back.programmeOnly ? 'pause.welcomeRestarted' : 'today.back.textRestarted') : back.programmeOnly ? 'pause.welcome' : 'today.back.text', { count: back.days })}</p>
         <div className="flex flex-col gap-1">
           <span className="type-caption text-muted-foreground tabular-nums">{whenLine(view, i18n)}</span>
           <span className="type-title">{programDayName(t, plan.dayName, view.snapshot!.template)}</span>
@@ -356,7 +375,9 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
             </span>
           ) : null}
         </div>
-        <label className="flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-border pt-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground">
+        {/* Te një javë e lehtë (V234) pesha është 90% tashmë: çelësi nuk do të ndryshonte gjë. */}
+        {plan.light ? <p className="type-caption text-muted-foreground tabular-nums">{t('lightweek.today')}</p> : null}
+        <label hidden={plan.light} className="flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-border pt-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="type-body-strong">{t('today.back.lighter')}</span>
             <span className="type-caption text-muted-foreground tabular-nums">{detail}</span>
@@ -455,11 +476,22 @@ function SkippedCard({ view }: { view: TodayView }) {
   )
 }
 
-/** "E bërë sot" (V175b): seanca e fundit e mbyllur e sotme, me dy seanca e fundit; hap mbylljen e saj. */
-function DoneTodayRow({ view }: { view: TodayView }) {
+/** Pauza (V233) në vend të kartës së stërvitjes: deri kur, dhe ku vazhdon programi. Pa prush: sot nuk ka stërvitje. */
+function PausedCard({ view }: { view: TodayView }) {
   const { t } = useI18n()
-  const id = view.week.find((day) => day.today)?.sessionId ?? null
-  const summary = useLocalQuery(async () => (id ? sessionSummary(store, id) : null), [id])
+  const { plan, template } = view.snapshot!
+  const workout = [t('today.workoutTitle', { day: plan.dayNumber }), programDayName(t, plan.dayName, template)].filter(Boolean).join(' · ')
+  return (
+    <PauseCard pause={view.paused!}>
+      <p className="type-body">{t('pause.next', { workout })}</p>
+    </PauseCard>
+  )
+}
+
+/** "E bërë sot" (V175b): një seancë e mbyllur e sotme (`doneToday`), ose "E bërë dje" pas mesnate (V251f); hap mbylljen e saj. */
+function DoneTodayRow({ id, yesterday = false }: { id: string; yesterday?: boolean }) {
+  const { t } = useI18n()
+  const summary = useLocalQuery(() => sessionSummary(store, id), [id])
   if (!summary) return null
   // Pa kohëzgjatje të matur (V74) vetëm setet.
   const minutes = summary.durationSeconds === null ? null : t('comeback.doneMinutes', { minutes: Math.max(1, Math.round(summary.durationSeconds / 60)) })
@@ -467,7 +499,7 @@ function DoneTodayRow({ view }: { view: TodayView }) {
     <Link to={`/seanca/mbyllja/${summary.id}`} className={ROW_CLASS}>
       <WorkoutRowBody
         done
-        caption={t('comeback.done')}
+        caption={t(yesterday ? 'today.doneYesterday' : 'comeback.done')}
         title={programDayName(t, summary.dayName, summary.template) || t('term.workout')}
         detail={[minutes, t('comeback.doneSets', { count: summary.workSets })].filter(Boolean).join(' · ')}
       />
@@ -579,8 +611,8 @@ function SkipWorkout({ view }: { view: TodayView }) {
   const [busy, setBusy] = useState(false)
   const open = params.get('veprim') === 'kaperce'
   const close = () => navigate(-1)
-  // Me seancë të hapur lidhja s'del fare; e shtyra nuk shtyhet dy herë (karta e saj s'e ka lidhjen).
-  const canPostpone = view.mode === 'train' && !view.postponed
+  // Vetëm para setit të parë; e shtyra nuk shtyhet dy herë (karta e saj s'e ka lidhjen).
+  const canPostpone = (view.mode === 'train' || (view.mode === 'session' && view.date === localDate(view.now))) && !view.postponed
   const run = (work: () => Promise<unknown>) => {
     setBusy(true)
     void work()
@@ -595,7 +627,10 @@ function SkipWorkout({ view }: { view: TodayView }) {
       {open ? (
         <Sheet title={t('today.skip')} onClose={close}>
           <div className="flex flex-col gap-4">
-            {canPostpone ? (
+            {view.snapshot?.picked ? (
+              // E zgjedhur vetëm për sot (V242): nesër vjen radha e programit, ndaj kthehet ajo dhe jo shtyrja.
+              <SkipChoice label={t('extra.pick.undo')} text={t('extra.pick.undoText')} disabled={busy} onClick={() => run(() => unpickToday(store))} />
+            ) : canPostpone ? (
               <SkipChoice
                 label={t('today.skip.postpone')}
                 text={t('today.skip.postponeText', { date: fmt.date(atNoon(shiftDate(localDate(view.now), 1))) })}

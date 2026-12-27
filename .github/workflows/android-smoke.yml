@@ -205,6 +205,12 @@ jobs:
             emulator.log
           retention-days: 5
 
+      # Logjika native pa Android e telefonit (widget-et, pushimi te njoftimi): android/app/src/test. Pas emulatorit, që një
+      # gabim këtu të mos e ndalë provën e telefonit; lëshimi kërkon që të dyja kalojnë.
+      - name: Provat JVM të telefonit
+        if: ${{ !cancelled() }}
+        run: (cd android && ./gradlew --no-daemon :app:testDebugUnitTest)
+
       # Moduli i orës (V129) ndërtohet vetëm pas provës së telefonit, në hap të veçantë: një gabim i orës nuk e ndalon
       # provën e telefonit (`:app:assembleDebug` më sipër ndërton vetëm app-in). Lëshimi kërkon që të dyja kalojnë.
       - name: Ora (ndërtimi dhe provat JVM)

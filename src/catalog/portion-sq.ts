@@ -147,6 +147,9 @@ const QUALIFIERS: Record<string, string> = {
   medium: 'madhësi mesatare',
   small: 'madhësi e vogël',
   'snack-size': 'madhësi e vogël',
+  regular: '',
+  thin: 'prerje e hollë',
+  thick: 'prerje e trashë',
   nfs: '',
   'any size': '',
 }

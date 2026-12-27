@@ -153,3 +153,43 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Vendos shkronjat e telefonit te madhësia më e madhe dhe shiko Sot, Objektivat dhe "Sipas matjeve": asnjë numër nuk pritet.
 - [ ] Ndalo njoftimet e Vrullit te cilësimet e telefonit: Cilësimet › Rikujtuesit e thotë, dhe prekja hap cilësimet e app-it.
 - [ ] Pa internet, hap Miqtë: thuhet menjëherë, pa pritje.
+
+## 18. Android-i nuk humb dhe nuk shpik asgjë (Vala 28, 8 min)
+
+- [ ] Me seancë të hapur, ruaj një set nga njoftimi me app-in të mbyllur (hiqe nga lista e të fundit). Hape app-in vetëm pas më shumë se 12 orësh: seti është te historiku, dhe seanca mbaron në orën e atij seti.
+- [ ] Prek "Fillo" te widget-i, mbylle stërvitjen, pastaj lëre app-in në sfond disa orë (ose ndiz "Mos i mbaj aktivitetet" te opsionet e zhvilluesit) dhe kthehu nga lista e të fundit: asnjë stërvitje nuk nis vetë. E njëjta gjë me prekjen e njoftimit të seancës: seanca nuk hapet sërish.
+- [ ] Shëno të gjithë vaktet e mbetura nga njoftimet ("Hëngra si në plan") pa e hapur app-in: "Mbyll ditën" nuk vjen. Kur mbetet një vakt, vjen pa numër.
+- [ ] Me ujin prapa ritmit, prek "+250 ml" te widget-i sa të mbulohet: rikujtuesi i ujit nuk vjen.
+- [ ] Ndrysho zonën orare të telefonit pa e hapur app-in: rikujtuesi i radhës vjen në orën vendore, jo në orën e vjetër.
+- [ ] Me njoftimet e Vrullit të ndaluara 3 ditë, lejoji përsëri: asnjë rikujtues nuk është heshtur vetë.
+- [ ] Pas "Mbyll stërvitjen", "Pushimi mbaroi" nuk mbetet te paneli.
+- [ ] Cilësimet › Stërvitja ime › "Ekrani i ndezur gjatë stërvitjes": te seanca ekrani nuk fiket; me Home ose te një faqe tjetër fiket si zakonisht.
+- [ ] Shto pllakën "+250 ml ujë" te paneli i shpejtë. Prek me ekran të kyçur: nëntitulli (Android 10+) rritet dhe, pas hapjes së app-it, Sot ka gotën një herë.
+- [ ] Ora: refuzo lejen e sensorit; del rreshti "Lejo sensorin" (i lexueshëm i tëri në orë të rrumbullakët, me prekje të lehtë) që hap cilësimet e app-it. Jepe lejen: rreshti ikën dhe ritmi matet. Nëse dialogu mbyllet pa përgjigje, ora pyet përsëri.
+- [ ] Vetëm me Android 7: përditësimi brenda app-it nis instalimin dhe app-i nuk mbyllet pas tij.
+
+## 19. Gjithçka që mbetej (0.65.0, 10 min)
+
+- [ ] Cilësimet › "Pajisjet e palestrës": zgjidh disqet dhe hapin e dumbbell-ave të palestrës sate. Te seti me shufër disqet e vizatuara janë ato që vë vërtet.
+- [ ] "Ritmi" te një set: dridhja dëgjohet në dorë edhe me telefonin në stol, dhe tingulli nuk e ndal muzikën.
+- [ ] Ngrohja me hapa: fotot ndërrohen, numërimi vazhdon me ekran të ndezur, dhe "Kaloje" kalon menjëherë.
+- [ ] Kardio › intervalet me muzikën ndezur: tingulli dëgjohet mbi të. Dil nga app-i për një minutë dhe kthehu: faza është e duhura.
+- [ ] Trupi › rrëshqitësi i kohës: gishti e lëviz pa e rrotulluar faqen, dhe "Luaj" nuk ngec.
+- [ ] Mbyllja e stërvitjes: muskujt ndizen një nga një; "Ndaj rekordin" hap ndarjen e telefonit me kartën; medalja te Arritjet rrotullohet me gisht.
+- [ ] Programi › "Stërvitje e lirë": shto dy ushtrime, mbylle. Sot tregon ende të njëjtën stërvitje të radhës, dhe Historiku e ka të lirën me emrin e muskujve.
+- [ ] Programi › "Bëj pauzë" me datë kthimi: asnjë njoftim stërvitjeje deri atë ditë; "Kthehu tani" i kthen.
+- [ ] Ushqimi: krijo një gatim me barkod ose me kërkim, shënoje me gramë dhe shiko porcionet që mbeten.
+- [ ] Me dy telefona, ndryshoje të njëjtin set në të dy, pastaj sinkronizoji: mbetet ndryshimi i fundit (kërkon Supabase të ndezur).
+
+## 20. Widget-i i vogël dhe pushimi te shiriti i gjendjes (0.65.0, 5 min)
+
+Emulatori kontrollon vetëm që widget-i i dytë njihet nga sistemi dhe që njoftimi i pushimit nuk prish gjë nën Android 16; vizatimi shihet këtu.
+
+- [ ] Mbaj gishtin mbi ekranin kryesor › Widget-et › Vrull: dalin "Vrull sot" dhe "Uji dhe proteina". Shtoje të dytin: zë 2 × 1, me litrat, synimin dhe "+250" majtas, proteinën me synimin djathtas, pa numra të prerë. Zgjeroje në 3 × 1: mbetet i rregullt.
+- [ ] Me app-in të mbyllur, prek ujin te widget-i i vogël: app-i nuk hapet, dhe uji rritet te të dy widget-et. Prek pllakën "+250 ml ujë" dhe "Piva një gotë" te rikujtuesi: rriten përsëri të dy. Hap app-in: Sot ka çdo gotë një herë.
+- [ ] Prek proteinën: hapet Ushqimi i sotëm. Shëno një vakt dhe dil me Home: proteina ndryshon te widget-i.
+- [ ] Ktheje ekranin kryesor shtrirë (ose zgjidh një rrjetë të dendur): dalin dy rreshta me pikën dhe pjatën, pa numra të prerë. Ujin e shënon vetëm butoni "+250"; çdo prekje majtas tij, edhe mbi ujin, hap Ushqimin dhe nuk shton gotë.
+- [ ] Ndërro gjuhën në anglisht: "of 3.5 L", "Protein". Të nesërmen, pa e hapur app-in, uji dhe proteina nisin nga zero. Dil nga llogaria: widget-i thotë "Hape Vrullin për të nisur".
+- [ ] Android 16 me përditësimin e parë (16 QPR1) ose më i ri: ruaj një set dhe dil te app-i i muzikës. Koha që mbetet numërohet te shiriti i gjendjes; te ekrani i kyçur njoftimi "Pushimi" ka kohën dhe "Kapërce pushimin", që e mbyll. +15 s te seanca e zgjat edhe kohën te shiriti; në fund ajo ikën vetë dhe vjen "Pushimi mbaroi".
+- [ ] Po aty: hiqe njoftimin e pushimit me gisht dhe ndërro këngën. Pastaj mbylle app-in nga lista e të fundit, ruaj një set te ekrani i kyçur, hiqe përsëri njoftimin, hap app-in para se të mbarojë pushimi dhe shtyp +15 s. Njoftimi nuk kthehet deri te pushimi tjetër; në fund të kohës vjen "Pushimi mbaroi".
+- [ ] Ndaloji "Live Updates" (Përditësimet e drejtpërdrejta) te njoftimet e Vrullit, ose provo një telefon nën Android 16: pushimi është njoftimi i zakonshëm "Pushimi mbaron për …", si deri tani.

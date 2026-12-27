@@ -112,6 +112,9 @@ export const sq = {
   'sot.day.today': 'Sot',
   'sot.day.session': 'Stërvitja',
   'sot.day.noSession': 'Pa stërvitje',
+  'sot.day.skipped': 'Stërvitja u kapërcye',
+  'sot.week.skipped': '{day}, e kapërcyer',
+  'sot.week.legend.skipped': 'E kapërcyer',
   'sot.day.rest': 'Ditë pushimi',
   'sot.day.sessionMeta': '{minutes} min · {sets} sete',
   'sot.day.sessionRecords': {
@@ -241,6 +244,9 @@ export const en: TranslationOf<typeof sq> = {
   'sot.day.today': 'Today',
   'sot.day.session': 'Workout',
   'sot.day.noSession': 'No workout',
+  'sot.day.skipped': 'Workout skipped',
+  'sot.week.skipped': '{day}, skipped',
+  'sot.week.legend.skipped': 'Skipped',
   'sot.day.rest': 'Rest day',
   'sot.day.sessionMeta': '{minutes} min · {sets} sets',
   'sot.day.sessionRecords': {

@@ -21,6 +21,7 @@ import { useToday } from '@/lib/use-today'
 import { type Jump, measureJumps } from '@/progress/measure-check'
 import { isDayBefore, stepValue } from '@/progress/measure-form'
 import { metricByKey, type MetricKey, type MetricParse, parseMetric } from '@/progress/metrics'
+import { tapeEstimate } from '@/progress/tape'
 import { oneDecimal, signedDecimal } from './body-format'
 
 // Shto matjen (SPEC §8, V2-E1-14; bordi "Trupi · Shto matjen"). Data (sot, ose një ditë tjetër nga
@@ -74,6 +75,8 @@ export function MeasurePage() {
   // Çfarë u shkrua te "sot" pa u ruajtur: forma rinis kur ndërrohet dita, dhe pas mesnatës ato vlera kalojnë te dita e re.
   // Një datë e zgjedhur mban vetëm të sajat.
   const [typed, setTyped] = useState<Texts>({})
+  /** Vlerësimi me shirit i pranuar, që dallohet nga një numër i shkruar me dorë (V239); mbetet me fushat pas mesnatës. */
+  const [accepted, setAccepted] = useState<string | null>(null)
   const context = useLocalQuery(() => measureContext(store, date), [date])
   // Pas ndryshimit të datës, konteksti i vjetër mbetet derisa të vijë i riu: forma pret atë të datës.
   if (!context || context.date !== date) return <h1 className="sr-only">{t('measure.title')}</h1>
@@ -85,11 +88,14 @@ export function MeasurePage() {
       direct={direct}
       context={context}
       typed={chosen ? undefined : typed}
+      accepted={accepted}
+      onAccept={setAccepted}
       onType={(key, value) => {
         if (!chosen) setTyped((current) => withText(current, key, value))
       }}
       onDate={(next) => {
         setTyped({})
+        setAccepted(null)
         setParams((current) => (current.set('data', next), current), { replace: true })
       }}
     />
@@ -112,9 +118,11 @@ interface MeasureFormProps {
   typed: Texts | undefined
   onType: (key: MetricKey, value: string | undefined) => void
   onDate: (date: string) => void
+  accepted: string | null
+  onAccept: (text: string) => void
 }
 
-function MeasureForm({ date, today, direct, context, typed, onType, onDate }: MeasureFormProps) {
+function MeasureForm({ date, today, direct, context, typed, onType, onDate, accepted, onAccept }: MeasureFormProps) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
@@ -199,6 +207,42 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
   const summary = [written.length ? t('measure.saving', { names: names(written) }) : null, deleted.length ? t('measure.deleting', { names: names(deleted) }) : null]
     .filter(Boolean)
     .join(' · ')
+
+  // Yndyra me shirit (V239): propozohet te fusha bosh, ose sërish kur pranimi i mëparshëm s'përputhet më me shiritin.
+  // Një vlerë e ruajtur e barabartë me vlerësimin e perimetrave të ruajtur ka ardhur nga shiriti.
+  const estimate = tapeEstimate(context.tape, { waist_cm: valueOf('waist_cm'), neck_cm: valueOf('neck_cm'), hips_cm: valueOf('hips_cm') }, previous)
+  const estimateText = estimate ? oneDecimal(i18n, estimate.pct) : null
+  const fatText = shownText('body_fat_pct').trim()
+  const savedEstimate = saved && tapeEstimate(context.tape, saved, previous)
+  const savedByTape = !!savedEstimate && fatText === text('body_fat_pct', saved.body_fat_pct) && fatText === oneDecimal(i18n, savedEstimate.pct)
+  const offered = estimateText !== null && estimateText !== fatText && (fatText === '' || fatText === accepted || savedByTape)
+  const tapeNote = (): ReactNode => {
+    if (offered) {
+      return (
+        <div className="flex flex-col gap-1.5 pb-2.5">
+          <p className="type-caption tabular-nums">{t('tape.propose', { pct: estimateText })}</p>
+          {estimate!.older.map(({ key, date: from }) => (
+            <p key={key} className="type-caption text-muted-foreground">
+              {t(key === 'neck_cm' ? 'tape.olderNeck' : 'tape.olderHips', { date: fmt.date(day(from), { weekday: false }) })}
+            </p>
+          ))}
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              onAccept(estimateText!)
+              change('body_fat_pct', estimateText)
+            }}
+          >
+            {t('tape.use', { pct: estimateText })}
+          </Button>
+        </div>
+      )
+    }
+    if (accepted !== null && fatText === accepted) return <p className="pb-2.5 type-caption text-muted-foreground">{t('tape.accepted')}</p>
+    const { sex, heightCm } = context.tape
+    return !estimate && fatText === '' && sex && heightCm !== null ? <p className="pb-2.5 type-caption text-muted-foreground">{t(sex === 'female' ? 'tape.hintFemale' : 'tape.hint')}</p> : null
+  }
 
   async function write(values: MeasurementValues) {
     setBusy(true)
@@ -345,14 +389,14 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
           >
             <span className="flex flex-col gap-0.5">
               <span className="type-body-strong">{t('measure.more')}</span>
-              <span className="type-caption text-muted-foreground">{t('measure.moreText')}</span>
+              <span className="type-caption text-muted-foreground">{!more && offered ? t('tape.moreHint', { pct: estimateText }) : t('measure.moreText')}</span>
             </span>
             <Icon name="poshte" size={20} className={cn('shrink-0 text-muted-foreground transition-transform', more && 'rotate-180')} />
           </button>
           {more
             ? MORE.map((field) => {
                 const metric = metricByKey(field.key)!
-                return (
+                const row = (
                   <MetricRow
                     key={field.key}
                     label={t(field.label)}
@@ -368,6 +412,14 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
                     onStep={(direction) => step(field.key, direction)}
                     top
                   />
+                )
+                return field.key === 'body_fat_pct' ? (
+                  <div key={field.key} className="flex flex-col">
+                    {row}
+                    {tapeNote()}
+                  </div>
+                ) : (
+                  row
                 )
               })
             : null}

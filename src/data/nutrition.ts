@@ -1,23 +1,33 @@
 import { JIM_FOODS, type JimFoodKey, macrosFor, type Portion, sumMacros } from '@/nutrition/jim'
 import { localDate, shiftDate } from '@/lib/calendar'
+import { type DayFibre, dayFibre, fibrePer100 } from '@/nutrition/fibre'
 import type { MealKey } from '@/nutrition/meals'
 import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
+import { servingCount } from '@/nutrition/dish'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence, supplementHoursOf } from '@/nutrition/supplements'
+import { isPaused } from '@/program/pause'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
+import { readDailyChoice } from './daily-state'
+import { isDishFood } from './dish-source'
 import { planServingText } from './foods'
 import { naturalId } from './natural-id'
+import { readPauses } from './pause'
+import { readGaps } from './programme-gap'
+import { inGap } from '@/program/missed-day'
 import { readProfile } from './profile'
-import { liveSessions } from './session-days'
-import { plannedWorkoutMinutes } from './training'
+import { isFree, liveSessions } from './session-days'
+import { doneTodayMinutes, plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
-import { myPlan, type MyPlanItem } from './my-plan'
-import { isSupplementSource, mealPowder, type Supplement, supplementList } from './supplements'
+import { myPlanOn, type MyPlanItem } from './my-plan'
+import { weekdayOf } from './plan-week'
+import { isSupplementSource, markOfPowderRow, supplementIdOf, mealPowder, type Supplement, supplementList } from './supplements'
 import { readTargetsProfile, targetsFor, type TargetsSource } from './targets-profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
+import { pickedDate } from './today-pick'
 
 // Dita e ushqimit (SPEC §9, TH-14 dhe TH-16): objektivat sipas peshës dhe llojit të ditës, vaktet
 // me orë, shablloni i Jimit për çdo vakt dhe regjistrimet e ditarit. Makrot e një regjistrimi
@@ -33,6 +43,8 @@ export interface DiaryEntry extends Macros {
   /** Porcioni i ushqimit, që sasia të thuhet me copë ("2 vezë"), jo vetëm me gramë. */
   servingG: number | null
   servingLabel: string | null
+  /** Porcionet e shënuara te regjistrimi (V259f); null kur s'u numëruan. */
+  servings: number | null
 }
 
 export interface TemplateLine extends Macros {
@@ -104,6 +116,8 @@ export interface NutritionDay {
   jimChosen: boolean
   /** Plani im i ndryshuar nga përdoruesi për këtë lloj dite (V34); përndryshe ai i Jimit. */
   planCustom: boolean
+  /** Dita ISO e javës kur kjo datë ndjek planin e asaj dite (V237c); null = plani i llojit të ditës. */
+  weekdayPlan: number | null
   totals: Macros
   meals: MealSlot[]
   next: MealSlot | null
@@ -137,12 +151,25 @@ const savedMacros = (row: LocalRow): Macros => ({
 /** Dita ISO e javës (1 = e hënë ... 7 = e diel) e një date "2026-12-07". */
 const isoWeekday = (date: string) => new Date(`${date}T12:00:00`).getDay() || 7
 
-export async function dayTypeFor(store: LocalStore, date: string, trainingDays: number[]): Promise<{ dayType: DayType; manual: boolean; saved?: LocalRow }> {
+/** Lloji i një dite: i zgjedhuri me dorë, përndryshe ditët e stërvitjes jashtë pauzës (V233). `ignorePause`: Plani im. */
+export async function dayTypeFor(store: LocalStore, date: string, trainingDays: number[], ignorePause = false): Promise<{ dayType: DayType; manual: boolean; saved?: LocalRow }> {
   const [target] = await store.where('nutrition_targets', 'date', date)
-  if (target?.is_manual) return { dayType: target.day_type as DayType, manual: true, saved: target }
+  if (target?.is_manual && !(target.day_type === 'rest' && (await freeAfterPostponing(store, date)))) return { dayType: target.day_type as DayType, manual: true, saved: target }
   const saved = target
-  const auto = await autoDayType(store, date, trainingDays)
+  // Një ditë e kaluar merr llojin sipas ditëve të stërvitjes së asaj kohe (V252).
+  const then = (await readTargetsProfile(store)).past?.find((entry) => date < entry.until)
+  const auto = await autoDayType(store, date, then?.trainingDays ?? trainingDays, ignorePause)
   return { dayType: auto, manual: false, saved: saved?.day_type === auto ? saved : undefined }
+}
+
+/**
+ * "Shtyje për nesër" (V50) e shkruan ditën pushim, por një stërvitje e lirë e bën ditë stërvitjeje (V231c). Pushimi që e
+ * zgjodhi vetë përdoruesi, para shtyrjes ose më pas te Ushqimi (`chooseDayType`), rri te vendimi si `prevToday` dhe mbetet.
+ */
+export async function freeAfterPostponing(store: LocalStore, date: string): Promise<boolean> {
+  const choice = await readDailyChoice(store, date)
+  if (choice?.choice !== 'tomorrow' || choice.prevToday === 'rest') return false
+  return (await sessionsOfDay(store, date)).some((row) => isFree(row) && row.status !== 'skipped')
 }
 
 /** Seancat e një dite ushqimi (V46, V207): ato të datës dhe ato të nisura pas mesnate, para ndërrimit të ditës. */
@@ -151,8 +178,12 @@ export async function sessionsOfDay(store: LocalStore, date: string) {
   return (await liveSessions(store, [...same, ...after])).filter((row) => sessionFoodDate(row, wakeTime) === date)
 }
 
-async function autoDayType(store: LocalStore, date: string, trainingDays: number[]): Promise<DayType> {
-  if (trainingDays.includes(isoWeekday(date))) return 'training'
+async function autoDayType(store: LocalStore, date: string, trainingDays: number[], ignorePause: boolean): Promise<DayType> {
+  // Stërvitja e zgjedhur për sot (V242) e bën ditën ditë stërvitjeje.
+  const planned = trainingDays.includes(isoWeekday(date)) || (await pickedDate(store)) === date
+  // Ditët e pauzës janë pushim (V233), edhe me një zgjedhje; një stërvitje e bërë e mbyll pauzën vetë (`readPauses`).
+  // Edhe ditët mes dy programeve janë pushim (V253d).
+  if (planned && (ignorePause || (!isPaused(await readPauses(store), date) && !inGap(await readGaps(store), date)))) return 'training'
   const sessions = await sessionsOfDay(store, date)
   return sessions.some((row) => row.status === 'completed' || row.status === 'in_progress') ? 'training' : 'rest'
 }
@@ -177,10 +208,14 @@ export function nearestMeal(planned: readonly { meal: MealKey; minutes: number }
   return planned.reduce((best, entry) => (Math.abs(entry.minutes - at) < Math.abs(best.minutes - at) ? entry : best)).meal
 }
 
-export async function nutritionDay(store: LocalStore, date: string, now: Date): Promise<NutritionDay> {
+/**
+ * `weekday: false`: pa planin e ditës së javës, vetëm ai i llojit të ditës (Plani im › Stërvitje dhe Pushim).
+ * `ignorePause`: sikur të mos kishte pauzë (V233).
+ */
+export async function nutritionDay(store: LocalStore, date: string, now: Date, options: { weekday?: boolean; ignorePause?: boolean } = {}): Promise<NutritionDay> {
   const [profile, targetsProfile, schedule] = await Promise.all([readProfile(store), readTargetsProfile(store), readSchedule(store)])
   const [{ dayType, manual, saved }, measuredKg, entries, foods, supplements, supplementLogs] = await Promise.all([
-    dayTypeFor(store, date, profile.trainingDays),
+    dayTypeFor(store, date, profile.trainingDays, options.ignorePause),
     weightFor(store, date),
     store.where('diary_entries', 'date', date),
     store.all('foods'),
@@ -192,7 +227,8 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
     wakeTime: profile.wakeTime,
     sleepTime: profile.sleepTime,
     trainingTime: dayType === 'training' ? trainingTimeOn(schedule, date) : null,
-    workoutMinutes: dayType === 'training' ? await plannedWorkoutMinutes(store) : null,
+    // Sot, pas stërvitjes së bërë, vlen zgjatja e saj (V267d); ditët e tjera, ajo që vjen.
+    workoutMinutes: dayType === 'training' ? ((date === localDate(now) ? await doneTodayMinutes(store) : null) ?? (await plannedWorkoutMinutes(store))) : null,
     plan: mealPlanOn(schedule.plan, date),
   }
   const planned = mealSchedule(scheduleInput)
@@ -206,7 +242,7 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
   const targets = saved ? savedMacros(saved) : (computed?.macros ?? null)
   // Artikujt e çdo vakti vijnë nga Plani im (V34): plani i Jimit i shkallëzuar ose ai i përdoruesit.
   // Me objektivat e Jimit plani mbetet si në PDF (vlen për 72,6–90,7 kg); me ato personale shkallëzohet.
-  const plan = await myPlan(store, dayType, planned.map((entry) => entry.meal), targetsSource === 'personal' ? targets : null)
+  const plan = await myPlanOn(store, options.weekday === false ? null : date, dayType, planned.map((entry) => entry.meal), targetsSource === 'personal' ? targets : null)
   const planByMeal = new Map(plan.meals.map((entry) => [entry.meal, entry.items]))
 
   // Dita e ushqimit (V46): pas mesnate, deri 3 orë para zgjimit, është ende dita e djeshme.
@@ -252,6 +288,8 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
         grams: row.grams === null || row.grams === undefined ? null : Number(row.grams),
         servingG: food?.serving_g ? Number(food.serving_g) : null,
         servingLabel: (food?.serving_label as string | null | undefined) ?? null,
+        // Porcionet e shënuara atë ditë (V259f); te makrot e shpejta, sa porcione u ngrënë.
+        servings: row.servings === null || row.servings === undefined ? null : Number(row.servings),
         ...entryMacros(row),
       }
     })
@@ -300,6 +338,7 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
     targetsSource,
     jimChosen,
     planCustom: plan.custom,
+    weekdayPlan: plan.weekday,
     totals: sumMacros(meals.flatMap((meal) => meal.entries)),
     meals,
     next: next ?? null,
@@ -375,6 +414,12 @@ async function templateFood(store: LocalStore, food: string) {
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 
+/** Sa porcione të gatimit janë këta gramë sot (V259f): ruhen te regjistrimi, që porcionet e reja të mos e ndryshojnë ditën. */
+function dishPortions(food: LocalRow | undefined, grams: number): { servings?: number } {
+  const count = food && isDishFood(food.source_id) ? servingCount(grams, Number(food.serving_g)) : null
+  return count === null ? {} : { servings: count }
+}
+
 /** Vakti i planit në ditar me një prekje (Q18); artikujt pastaj ndryshohen një nga një. */
 export const logTemplateMeal = (store: LocalStore, date: string, meal: MealKey) => logPlanList(store, date, meal)
 
@@ -390,11 +435,13 @@ export async function logPlanList(store: LocalStore, date: string, meal: MealKey
   const rows = []
   for (const [index, item] of items.entries()) {
     const macros = macrosFor(item.per100, item.grams)
+    const foodId = await planFoodId(store, item.food)
     rows.push({
       date,
       meal,
-      food_id: await planFoodId(store, item.food),
+      food_id: foodId,
       grams: item.grams,
+      ...dishPortions(await store.get('foods', foodId), item.grams),
       kcal: round1(macros.kcal),
       protein_g: round1(macros.proteinG),
       carbs_g: round1(macros.carbsG),
@@ -422,6 +469,7 @@ export async function logFood(store: LocalStore, input: { date: string; meal: Me
     meal: input.meal,
     food_id: input.foodId,
     grams: input.grams,
+    ...dishPortions(food, input.grams),
     kcal: round1(macros.kcal),
     protein_g: round1(macros.proteinG),
     carbs_g: round1(macros.carbsG),
@@ -447,6 +495,25 @@ export async function logServing(store: LocalStore, input: { date: string; meal:
     fat_g: round1(input.macros.fatG * input.servings),
     logged_at: store.now().toISOString(),
   })
+}
+
+/** Fibra e shënimeve të një dite (V246): vlera merret nga ushqimi siç është tani. */
+export async function fibreOfDay(store: LocalStore, date: string): Promise<DayFibre> {
+  const [entries, foods] = await Promise.all([store.where('diary_entries', 'date', date), store.all('foods')])
+  const byId = new Map(foods.map((food) => [food.id, food]))
+  return dayFibre(
+    [...entries]
+      .sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
+      .map((entry) => {
+        const food = byId.get(String(entry.food_id))
+        return {
+          name: food ? String(food.name) : null,
+          sourceId: (food?.source_id as string | null | undefined) ?? null,
+          grams: entry.grams === null || entry.grams === undefined ? null : Number(entry.grams),
+          per100: fibrePer100(food),
+        }
+      }),
+  )
 }
 
 export async function removeDiaryEntry(store: LocalStore, id: string) {
@@ -477,8 +544,18 @@ export async function updateDiaryAmount(store: LocalStore, id: string, amount: {
     next = { kcal: toNumber(food.kcal) * factor, proteinG: toNumber(food.protein_g) * factor, carbsG: toNumber(food.carbs_g) * factor, fatG: toNumber(food.fat_g) * factor }
   }
   const column = byServings ? 'servings' : 'grams'
-  const before = { id, [column]: row[column] ?? null, kcal: row.kcal ?? null, protein_g: row.protein_g ?? null, carbs_g: row.carbs_g ?? null, fat_g: row.fat_g ?? null }
-  await store.put('diary_entries', { id, [column]: value, kcal: round1(next.kcal), protein_g: round1(next.proteinG), carbs_g: round1(next.carbsG), fat_g: round1(next.fatG) })
+  // Porcioni i asaj dite mbetet (V259f): numri i ri del nga gramët e porcionit të shënuar, jo nga porcioni i sotëm.
+  const counted = toNumber(row.servings)
+  const portions = byServings
+    ? {}
+    : counted > 0 && old > 0
+      ? { servings: servingCount(value, old / counted) }
+      : // Pa porcionin e asaj dite, një ditë e kaluar s'e merr atë të sotmin.
+        String(row.date) < (await currentFoodDate(store, store.now()))
+        ? {}
+        : dishPortions(await store.get('foods', String(row.food_id)), value)
+  const before = { id, [column]: row[column] ?? null, ...('servings' in portions ? { servings: row.servings ?? null } : {}), kcal: row.kcal ?? null, protein_g: row.protein_g ?? null, carbs_g: row.carbs_g ?? null, fat_g: row.fat_g ?? null }
+  await store.put('diary_entries', { id, [column]: value, ...portions, kcal: round1(next.kcal), protein_g: round1(next.proteinG), carbs_g: round1(next.carbsG), fat_g: round1(next.fatG) })
   return async () => {
     await store.put('diary_entries', before)
   }
@@ -493,10 +570,7 @@ export async function takeOffDiaryEntry(store: LocalStore, id: string): Promise<
   if (!row) return null
   const food = await store.get('foods', String(row.food_id))
   const sourceId = (food?.source_id as string | null | undefined) ?? null
-  const sameMark = async () =>
-    isSupplementSource(sourceId)
-      ? (await store.where('supplement_logs', 'date', String(row.date))).filter((log) => log.timing === row.meal && `supplement:${String(log.supplement_id)}` === sourceId)
-      : []
+  const sameMark = async () => (isSupplementSource(sourceId) ? markOfPowderRow(store, row, supplementIdOf(sourceId!)) : [])
   const marks = await sameMark()
   const rows = [{ table: 'diary_entries' as const, id }, ...marks.map((mark) => ({ table: 'supplement_logs' as const, id: mark.id }))]
   await store.setDeleted(rows, true)
@@ -549,7 +623,8 @@ export async function lateNightUntil(store: LocalStore, now: Date): Promise<stri
 
 /**
  * Plani im për një lloj dite (V34): dita e ushqimit e parë nga sot me atë lloj sipas ditëve të
- * stërvitjes, që vaktet, orët dhe objektivat të jenë ato të një dite të vërtetë.
+ * stërvitjes, që vaktet, orët dhe objektivat të jenë ato të një dite të vërtetë. Pauza (V233) nuk e ndryshon planin:
+ * dita e stërvitjes mbetet ajo që do të ishte.
  */
 export async function planDay(store: LocalStore, dayType: DayType, now: Date): Promise<NutritionDay> {
   const profile = await readProfile(store)
@@ -560,9 +635,15 @@ export async function planDay(store: LocalStore, dayType: DayType, now: Date): P
   for (let offset = 0; offset < 14; offset++) {
     const iso = localDate(new Date(year, month - 1, day + offset))
     if (profile.trainingDays.includes(isoWeekday(iso)) !== (dayType === 'training')) continue
-    const candidate = await nutritionDay(store, iso, now)
+    const candidate = await nutritionDay(store, iso, now, { weekday: false, ignorePause: true })
     if (candidate.dayType === dayType) return candidate
     found ??= candidate
   }
-  return found ?? nutritionDay(store, start, now)
+  return found ?? nutritionDay(store, start, now, { weekday: false })
+}
+
+/** Plani im për një ditë të javës (V237c): dita e ushqimit e parë nga sot që bie atë ditë. */
+export async function weekdayPlanDay(store: LocalStore, weekday: number, now: Date): Promise<NutritionDay> {
+  const start = await currentFoodDate(store, now)
+  return nutritionDay(store, shiftDate(start, (weekday - weekdayOf(start) + 7) % 7), now, { ignorePause: true })
 }

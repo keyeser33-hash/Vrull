@@ -9,8 +9,9 @@ import { StatTile } from '@/components/ui/stat-tile'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BodyLine, nextProgrammes, phaseReview, type PhaseReview, programmeResult } from '@/data/programme-map'
+import type { RunComparison } from '@/data/run-compare'
 import { programView, restartProgram, trainingSnapshot } from '@/data/training'
-import { programBlockName, programName } from '@/i18n/domain'
+import { muscleName, programBlockName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
@@ -19,8 +20,10 @@ import { restartBlock } from '@/program/engine'
 import { templateById } from '@/program/templates'
 import type { TargetSummary } from '@/progress/history'
 import { liftPercent, type StageLift, type StageReview } from '@/progress/stage-review'
+import type { MuscleAverage } from '@/progress/muscle-weeks'
 import { useTemplateNames, useTemplateText } from './builder-format'
 import { dotted, periodText } from './programme-format'
+import { RunSection } from './stage-run'
 
 // Pasqyra e fazës (V184) dhe rezultati i programit (V185, SPEC §0.3aa): sa u bë, ku u rrit forca dhe ku jo, çfarë
 // ndryshoi te trupi, dhe çfarë vjen më pas. Të njëjtat pjesë për të dyja; rezultati mbyllet me programin e radhës.
@@ -32,13 +35,15 @@ export function PhaseReviewPage() {
   const { t, fmt } = useI18n()
   const { blockId = '' } = useParams()
   const [now] = useState(() => store.now())
-  const review = useLocalQuery(() => phaseReview(store, blockId), [blockId])
+  const [params] = useSearchParams()
+  const run = Number(params.get('xhiro')) || undefined
+  const review = useLocalQuery(() => phaseReview(store, blockId, { run }), [blockId, run])
   if (!review) return <Empty title={t('stage.review')} loading={review === undefined} />
   const period = periodText(fmt, review.first, review.last, now)
   return (
     <div className="flex flex-col gap-5">
       <BackHeader title={programBlockName(t, review.name, review.template)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('common.back')} fallback="/programi/harta" />
-      <Body review={review} body={review.body} />
+      <Body review={review} body={review.body} muscles={review.muscles} />
       {review.next ? <Next review={review} next={review.next} /> : null}
     </div>
   )
@@ -69,7 +74,16 @@ export function ProgrammeResultPage() {
         back={t('common.back')}
         fallback="/programi/harta"
       />
-      <Body review={result} body={result.body} />
+      <Body review={result} body={result.body} muscles={result.muscles} />
+      {result.phases.length > 0 ? (
+        <Section title={t('stage.review')}>
+          <Group>
+            {result.phases.map((phase) => (
+              <LinkRow key={phase.blockId} to={`/programi/faza/${phase.blockId}?xhiro=${result.run}`} label={programBlockName(t, phase.name, result.template)} />
+            ))}
+          </Group>
+        </Section>
+      ) : null}
       {ending ? <After /> : null}
     </div>
   )
@@ -99,7 +113,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
+function Body({ review, body, muscles }: { review: StageReview & { compare: RunComparison | null; template: string | null }; body: BodyLine[]; muscles: MuscleAverage[] }) {
   const { t, fmt } = useI18n()
   const hours = review.minutes >= 60
   const time = hours ? Math.round(review.minutes / 60) : review.minutes
@@ -111,7 +125,10 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
       {/* Gjerësia vjen nga numri: me shkronja të mëdha pllaka kalon në rreshtin tjetër, jo mbi fqinjën (V225b). */}
       <div className="flex flex-wrap gap-2">
         <StatTile className="min-w-min flex-1" label={t('stage.workouts')} value={`${fmt.number(review.done)}/${fmt.number(review.planned)}`} ariaLabel={t('stage.workoutsSpoken', { done: review.done, planned: review.planned })} />
-        <StatTile className="min-w-min flex-1" label={t(hours ? 'stage.hours' : 'stage.minutes')} value={fmt.number(time)} ariaLabel={`${t(hours ? 'stage.hours' : 'stage.minutes')}: ${fmt.number(time)}`} />
+        {/* Pa kohë të matur (stërvitje të shënuara pas faktit) nuk ka "0 minuta" (V250c). */}
+        {review.minutes > 0 ? (
+          <StatTile className="min-w-min flex-1" label={t(hours ? 'stage.hours' : 'stage.minutes')} value={fmt.number(time)} ariaLabel={`${t(hours ? 'stage.hours' : 'stage.minutes')}: ${fmt.number(time)}`} />
+        ) : null}
         <StatTile className="min-w-min flex-1" label={t('stage.records')} value={fmt.number(review.records)} ariaLabel={t('stage.recordsSpoken', { count: review.records })} />
       </div>
       <Section title={t('stage.strength')}>
@@ -139,6 +156,17 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
           ) : null}
         </Section>
       ) : null}
+      {muscles.length ? (
+        <Section title={t('muscleweeks.averageTitle')}>
+          <ul className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
+            {muscles.map((muscle) => (
+              <ListRow key={muscle.group} name={muscleName(t, muscle.group)} value={fmt.number(muscle.sets, { maxDigits: 1 })} />
+            ))}
+          </ul>
+          <p className="type-caption text-muted-foreground">{t('muscleweeks.averageNote')}</p>
+        </Section>
+      ) : null}
+      {review.compare ? <RunSection compare={review.compare} template={review.template} /> : null}
       <Section title={t('stage.body')}>
         {body.length ? (
           <>
@@ -199,7 +227,7 @@ function Lifts({ lifts }: { lifts: StageLift[] }) {
 }
 
 /** "80 → 88 kg"; lexuesi i ekranit dëgjon "nga 80 në 88 kg". */
-function Change({ from, to }: { from: string; to: string }) {
+export function Change({ from, to }: { from: string; to: string }) {
   const { t } = useI18n()
   return (
     <span className="tabular-nums">

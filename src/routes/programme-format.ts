@@ -1,5 +1,5 @@
 import type { I18n } from '@/i18n'
-import { muscleName, programBlockName, programWeekLabel } from '@/i18n/domain'
+import { muscleName, programBlockName, programDayName, programName, programWeekLabel } from '@/i18n/domain'
 import { repRangeText } from '@/program/rep-range'
 import type { ProgramWeek, Target, Technique } from '@/program/types'
 
@@ -76,4 +76,11 @@ export function periodText(fmt: Fmt, from: string | null, to: string | null, now
   if (from === to) return last
   if (from.slice(0, 7) === to.slice(0, 7)) return `${start.getDate()}–${last}`
   return `${fmt.date(start, { weekday: false, year: year && start.getFullYear() !== end.getFullYear() })} – ${last}`
+}
+
+/** "Programi im (Dita 1, Dita 2); …": ku është një ushtrim yti (V254). */
+export function programPlaces(t: T, use: { programs: { name: string; template: string | null; days: string[] }[] } | undefined): string {
+  return (use?.programs ?? [])
+    .map((program) => `${programName(t, program.name, program.template)} (${program.days.map((day) => programDayName(t, day, program.template)).join(', ')})`)
+    .join('; ')
 }

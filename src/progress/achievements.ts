@@ -7,6 +7,7 @@ import {
   completeWeek,
   FOOD_SHARE,
   type GoalSession,
+  holdsStreak,
   type IntakeDay,
   intakeGoal,
   type IntakeGoal,
@@ -21,8 +22,8 @@ import {
 // Arritjet (V43, SPEC §0.3c, V2-E2-21; medaljet e seancave V159), pa UI dhe pa bazë: katërmbëdhjetë shenja me rregull të qartë, secila
 // jepet një herë. Për çdo arritje: kur u plotësua rregulli për herë të parë sipas historisë (data e
 // ngjarjes, jo "sot", që rillogaritja të japë gjithmonë të njëjtën datë) dhe sa mungon. Qëllimet e javës,
-// dita rezervë dhe vargu vijnë nga `weekly-goals.ts`; rekordet nga `sessionRecords` (vetëm me një e1RM të
-// mëparshme, `e1rmRecord`); "Kuizi 4 javë" (§0.3e) nga javët e kuizit (`learn/quiz.ts`). Ruajtja (një herë, pa
+// dita rezervë dhe vargu vijnë nga `weekly-goals.ts`; rekordet nga `recordsBySession` (hera e parë e një
+// ushtrimi s'është rekord, `e1rmGain`); "Kuizi 4 javë" (§0.3e) nga javët e kuizit (`learn/quiz.ts`). Ruajtja (një herë, pa
 // ndryshuar datën) është te `data/achievements.ts`.
 
 /** Çelësat e arritjeve, me radhën e SPEC-ut (forma e kolonës `key`: ^[a-z0-9_]{1,40}$). */
@@ -76,6 +77,8 @@ export interface AchievementSession {
   blockId: string | null
   week: number
   dayId: string | null
+  /** E shtuar pasi kishte mbaruar (importi, V236b): nuk ndez asnjë arritje. */
+  addedAfter?: true
 }
 
 export interface AchievementProgramme {
@@ -92,8 +95,10 @@ export interface AchievementInput {
   days: MissedInput
   /** Blloku i treguesit (dita rezervë e javëve pa seancë); null pa program. */
   pointer: { run: number; blockId: string } | null
+  /** Nga kur deri kur vlen programi aktiv, si te qëllimet e javës (`TrainingInput.programme`). */
+  programme?: { from: string | null; until: string | null } | null
   sessions: readonly AchievementSession[]
-  /** Një rresht për çdo rekord të e1RM-së (seancë × ushtrim, `sessionRecords`), si te Historiku. */
+  /** Një rresht për çdo rekord të e1RM-së (seancë × ushtrim, `recordsBySession`), si te Historiku. */
   records: readonly { sessionId: string }[]
   programmes: readonly AchievementProgramme[]
   activeProgrammeId: string | null
@@ -144,6 +149,7 @@ const goalSession = (session: AchievementSession): GoalSession => ({
   at: session.startedAt ?? session.endedAt ?? '',
   status: session.status,
   block: session.blockId ? blockKey(session.run, session.blockId) : null,
+  ...(session.programId === null ? { free: true as const } : {}),
 })
 
 const full = (target: number): AchievementProgress => ({ current: target, target })
@@ -157,13 +163,16 @@ function nth(sessions: readonly AchievementSession[], n: number): Met {
 
 // --- Vargu dhe java e plotë ---
 
-/** Kur u arrit qëllimi i stërvitjes së javës: seanca që e plotësoi, ose e diela kur e plotësoi dita rezervë. */
+/**
+ * Kur u arrit qëllimi i stërvitjes së javës, ose kur stërvitjet e lira e mbajtën vargun (V231c): seanca që e plotësoi, ose
+ * e diela kur e plotësoi dita rezervë.
+ */
 function trainingMet(week: TrainingWeek, sessions: readonly GoalSession[]): Met {
-  if (week.met !== true) return null
+  if (!holdsStreak(week)) return null
   const sunday = shiftDate(week.monday, 6)
   if (week.spare) return { date: sunday, sessionId: null }
   const done = sessions
-    .filter((entry) => entry.status === 'completed' && entry.date >= week.monday && entry.date <= sunday)
+    .filter((entry) => entry.status === 'completed' && entry.date >= week.monday && entry.date <= sunday && !(week.met && week.free && entry.free))
     .sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at))
   const entry = done[week.target - 1]
   return entry ? { date: entry.date, sessionId: entry.id } : null
@@ -174,19 +183,25 @@ function streakRun(weeks: readonly TrainingWeek[], index: number): TrainingWeek[
   const run: TrainingWeek[] = []
   let at = index
   if (at >= 0 && !weeks[at].closed) {
-    if (weeks[at].met) run.unshift(weeks[at])
+    if (holdsStreak(weeks[at])) run.unshift(weeks[at])
     at -= 1
   }
   for (; at >= 0; at--) {
-    const { met } = weeks[at]
-    if (met === null) continue
-    if (!met) break
+    const held = holdsStreak(weeks[at])
+    if (held === null) continue
+    if (!held) break
     run.unshift(weeks[at])
   }
   return run
 }
 
-const streakWeek = (week: TrainingWeek): StreakWeek => ({ monday: week.monday, done: week.done, target: week.target, spare: week.spare !== null })
+const streakWeek = (week: TrainingWeek): StreakWeek => ({
+  monday: week.monday,
+  // Java që e mbajtën stërvitjet e lira i tregon edhe ato: përndryshe vargu do të kishte një "3 nga 4".
+  done: week.met ? week.done : week.done + (week.free ?? 0),
+  target: week.target,
+  spare: week.spare !== null,
+})
 
 /** Ushqimi ose uji i një jave nga ditët me regjistrime; ditët pa to s'kanë objektiv. */
 function weekIntake(days: ReadonlyMap<string, IntakeDay>, monday: string, share: number, today: string, start: string | null): IntakeGoal | null {
@@ -279,7 +294,8 @@ function acrossProgrammes(results: { id: string; result: ProgrammeResult['phase'
 /** Gjendja e katërmbëdhjetë arritjeve sipas historisë, me radhën e `ACHIEVEMENT_KEYS`. */
 export function achievementStates(input: AchievementInput): AchievementState[] {
   const { today } = input
-  const completed = input.sessions.filter((entry) => entry.status === 'completed').sort((a, b) => completedOrder(a).localeCompare(completedOrder(b)))
+  const own = input.sessions.filter((entry) => !entry.addedAfter)
+  const completed = own.filter((entry) => entry.status === 'completed').sort((a, b) => completedOrder(a).localeCompare(completedOrder(b)))
   const order = new Map(completed.map((entry, index) => [entry.id, index]))
   const records = input.records
     .filter((record) => order.has(record.sessionId))
@@ -287,8 +303,11 @@ export function achievementStates(input: AchievementInput): AchievementState[] {
     .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
 
   // Qëllimet e javës: stërvitja (me ditën rezervë), ushqimi dhe uji, java pas jave.
-  const goalSessions = input.sessions.map(goalSession)
-  const { weeks } = trainingLedger({ days: input.days, sessions: goalSessions, pointerBlock: input.pointer ? blockKey(input.pointer.run, input.pointer.blockId) : null }, today)
+  const goalSessions = own.map(goalSession)
+  const { weeks } = trainingLedger(
+    { days: input.days, sessions: goalSessions, pointerBlock: input.pointer ? blockKey(input.pointer.run, input.pointer.blockId) : null, programme: input.programme },
+    today,
+  )
   const food = new Map(input.food.map((day) => [day.date, day]))
   const water = new Map(input.water.map((day) => [day.date, day]))
 

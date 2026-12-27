@@ -1,4 +1,5 @@
-import { localDate, localDay, shiftDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
+import { dayOfSet } from '@/program/history-index'
 import type { HistorySet } from '@/program/loads'
 import { e1rmSeries } from './strength'
 
@@ -191,7 +192,7 @@ export function strengthNorms(input: {
   const today = localDate(now)
   const start = shiftDate(today, -(NORM_WINDOW_DAYS - 1))
   const recent = input.sets.filter((set) => {
-    const day = localDay(set.loggedAt)
+    const day = dayOfSet(set)
     return day >= start && day <= today
   })
   const birthYear = typeof input.birthYear === 'number' && Number.isFinite(input.birthYear) ? input.birthYear : null

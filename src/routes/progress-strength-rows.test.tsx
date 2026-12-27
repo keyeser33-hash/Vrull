@@ -183,6 +183,15 @@ describe('rreshtat e Forcës', () => {
     }
   })
 
+  it('pas tri javësh pa stërvitje Volumi javor është një fjali, jo "0" për çdo muskul; lidhja te Trupi mbetet', async () => {
+    await seed(['Squat'], [['2026-12-01', 1, [['Squat', 100, 5]]]])
+    await renderAt('/progresi')
+    const volume = await screen.findByRole('region', { name: /^Volumi javor/ })
+    expect(volume).toHaveTextContent('Asnjë set pune këtë javë dhe javën e kaluar.')
+    expect(within(volume).queryAllByRole('listitem')).toHaveLength(0)
+    expect(within(volume).getByRole('link')).toHaveAttribute('href', '/progresi/trupi?pamja=volumi')
+  })
+
   it('"Mesatarja 7-ditore" te grafiku vetëm me të paktën 3 matje në 7 ditë', async () => {
     await seed(['Squat'], [['2026-12-24', 1, [['Squat', 100, 5]]]])
     for (const row of await data.store.all('body_measurements')) await data.store.remove('body_measurements', row.id)

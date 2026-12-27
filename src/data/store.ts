@@ -38,8 +38,11 @@ export interface LocalStore {
    * Shumë rreshta të rinj në një transaksion, me një njoftim të vetëm (p.sh. një program i plotë). Rreshtat me të njëjtin çelës
    * natyror bëhen një (vlera e parë jo-null e çdo fushe); një çelës që ekziston ndryshohet ose ringjallet, si te `put`.
    * `replacing`: rreshta të së njëjtës tabelë që fshihen (butë) në të njëjtin transaksion, para shtimit.
+   * `revive`: id-të e dhëna mund të ekzistojnë (importi, V236b): rreshti i fshirë kthehet si i ri, i gjalli ndryshohet.
    */
-  insertMany(table: TableName, rows: Values[], options?: { replacing?: readonly string[] }): Promise<LocalRow[]>
+  insertMany(table: TableName, rows: Values[], options?: { replacing?: readonly string[]; revive?: boolean }): Promise<LocalRow[]>
+  /** `insertMany` për disa tabela në një transaksion të vetëm: ose shkruhen të gjitha, ose asnjëra. */
+  insertTables(groups: { table: TableName; rows: Values[] }[], options?: { revive?: boolean }): Promise<void>
   /**
    * Ndryshon (pjesërisht) disa rreshta që ekzistojnë, në një transaksion dhe me një njoftim të vetëm: një radhë e re lexohet
    * e tëra ose aspak, kurrë me dy rreshta në të njëjtin vend. Një id që mungon ose është fshirë kapërcehet.
@@ -91,7 +94,7 @@ export interface StoreOptions {
 }
 
 // Fushat që i vendos vetëm store-i (ose serveri), jo thirrësi.
-const PROTECTED = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at', '_dirty', '_error', '_changed', '_base']
+const PROTECTED = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at', '_dirty', '_error', '_changed', '_base', '_at']
 // Kolonat që mbeten kur një rresht i fshirë ringjallet si rresht i ri.
 const KEPT_ON_REBIRTH = new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at'])
 
@@ -145,6 +148,46 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
     return userId
   }
 
+  /** Id-të e `insertMany`, para transaksionit (Dexie e mbyll kur pret një premtim të huaj). */
+  const prepareRows = (table: TableName, values: Values[], revive: boolean) =>
+    Promise.all(
+      values.map(async (row) => {
+        const changes = ownValues(row)
+        const natural = row.id ? null : await naturalRowId(table, { ...changes, user_id: requireUser() })
+        return { changes, id: row.id ?? natural ?? uuid(), natural: natural !== null || (revive && row.id !== undefined) }
+      }),
+    )
+
+  /** Shkrimi i `insertMany`, brenda një transaksioni që e mban `table`. */
+  async function writeRows(table: TableName, prepared: Awaited<ReturnType<typeof prepareRows>>, replacing: readonly string[], userId: string, timestamp: string) {
+    // Një id nga çelësi që ekziston (edhe i fshirë, ose më lart te e njëjta listë) ndryshohet, jo shtohet përsëri.
+    const entries: { row: LocalRow; existed: boolean }[] = []
+    const byNaturalId = new Map<string, number>()
+    const result: LocalRow[] = []
+    const replaced = (await db[table].bulkGet([...replacing])).flatMap((existing) =>
+      existing ? [compose(table, existing, { deleted_at: timestamp }, { id: existing.id, userId, timestamp, natural: false, revive: false })] : [],
+    )
+    await db[table].bulkPut(replaced)
+    for (const { changes, id, natural } of prepared) {
+      const index = natural ? byNaturalId.get(id) : undefined
+      const earlier = index === undefined ? undefined : entries[index]
+      const stored = natural && !earlier ? await db[table].get(id) : undefined
+      // Dy rreshta të listës me të njëjtin çelës janë një rresht i ndarë në pjesë (p.sh. rregullat e Shortcut to Size): vlera e
+      // parë jo-null e çdo fushe mbetet, si te motori (`resolveRow`).
+      const own = earlier ? Object.fromEntries(Object.entries(changes).filter(([key]) => earlier.row[key] === null || earlier.row[key] === undefined)) : changes
+      const row = compose(table, earlier?.row ?? stored, own, { id, userId, timestamp, natural, revive: false })
+      if (earlier) earlier.row = row
+      else {
+        entries.push({ row, existed: stored !== undefined })
+        if (natural) byNaturalId.set(id, entries.length - 1)
+      }
+      result.push(row)
+    }
+    await db[table].bulkAdd(entries.filter((entry) => !entry.existed).map((entry) => entry.row))
+    await db[table].bulkPut(entries.filter((entry) => entry.existed).map((entry) => entry.row))
+    return result
+  }
+
   return {
     async put(table, values, { revive = false } = {}) {
       const userId = requireUser()
@@ -163,46 +206,27 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
       return row
     },
 
-    async insertMany(table, values, { replacing = [] } = {}) {
+    async insertMany(table, values, { replacing = [], revive = false } = {}) {
       const userId = requireUser()
       const timestamp = now()
-      const prepared = await Promise.all(
-        values.map(async (row) => {
-          const changes = ownValues(row)
-          const natural = row.id ? null : await naturalRowId(table, { ...changes, user_id: userId })
-          return { changes, id: row.id ?? natural ?? uuid(), natural: natural !== null }
-        }),
-      )
-      const rows = await db.transaction('rw', db[table], async () => {
-        // Një id nga çelësi që ekziston (edhe i fshirë, ose më lart te e njëjta listë) ndryshohet, jo shtohet përsëri.
-        const entries: { row: LocalRow; existed: boolean }[] = []
-        const byNaturalId = new Map<string, number>()
-        const result: LocalRow[] = []
-        const replaced = (await db[table].bulkGet([...replacing])).flatMap((existing) =>
-          existing ? [compose(table, existing, { deleted_at: timestamp }, { id: existing.id, userId, timestamp, natural: false, revive: false })] : [],
-        )
-        await db[table].bulkPut(replaced)
-        for (const { changes, id, natural } of prepared) {
-          const index = natural ? byNaturalId.get(id) : undefined
-          const earlier = index === undefined ? undefined : entries[index]
-          const stored = natural && !earlier ? await db[table].get(id) : undefined
-          // Dy rreshta të listës me të njëjtin çelës janë një rresht i ndarë në pjesë (p.sh. rregullat e Shortcut to Size): vlera e
-          // parë jo-null e çdo fushe mbetet, si te motori (`resolveRow`).
-          const own = earlier ? Object.fromEntries(Object.entries(changes).filter(([key]) => earlier.row[key] === null || earlier.row[key] === undefined)) : changes
-          const row = compose(table, earlier?.row ?? stored, own, { id, userId, timestamp, natural, revive: false })
-          if (earlier) earlier.row = row
-          else {
-            entries.push({ row, existed: stored !== undefined })
-            if (natural) byNaturalId.set(id, entries.length - 1)
-          }
-          result.push(row)
-        }
-        await db[table].bulkAdd(entries.filter((entry) => !entry.existed).map((entry) => entry.row))
-        await db[table].bulkPut(entries.filter((entry) => entry.existed).map((entry) => entry.row))
-        return result
-      })
+      const prepared = await prepareRows(table, values, revive)
+      const rows = await db.transaction('rw', db[table], () => writeRows(table, prepared, replacing, userId, timestamp))
       notify(table)
       return rows
+    },
+
+    async insertTables(groups, { revive = false } = {}) {
+      const userId = requireUser()
+      const timestamp = now()
+      const prepared = await Promise.all(groups.map(async ({ table, rows }) => ({ table, rows: await prepareRows(table, rows, revive) })))
+      await db.transaction(
+        'rw',
+        groups.map(({ table }) => db[table]),
+        async () => {
+          for (const { table, rows } of prepared) await writeRows(table, rows, [], userId, timestamp)
+        },
+      )
+      for (const { table } of groups) notify(table)
     },
 
     async updateMany(table, values) {

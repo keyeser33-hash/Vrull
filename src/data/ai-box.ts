@@ -14,7 +14,7 @@ import { type CatalogIndex, searchCatalog } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { foodName, mealName, portionText, supplementDose, supplementName } from '@/i18n/domain'
 import { localDate, shiftDate } from '@/lib/calendar'
-import type { I18n } from '@/i18n'
+import { currentI18n, type I18n } from '@/i18n'
 import { type FreeTextContext, readFreeText, type TextLog } from '@/nutrition/free-text'
 import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
@@ -226,6 +226,8 @@ export interface BoxFood {
   macros: Macros
   /** Makrot e shpejta: 100 "gramë" janë një porcion, dhe ekrani tregon porcionet. */
   quick?: boolean
+  /** "Dje" e thënë që ra te dita e hapur pas mesnate (V248): kutia e një dite tjetër nuk e zhvendos. */
+  saidDay?: boolean
   /** Rresht i një vakti të ruajtur (V178e): e njeh vetëm telefoni, ndaj mbetet siç është edhe kur pjesa tjetër shkon te AI-ja. */
   own?: boolean
 }
@@ -236,6 +238,7 @@ export interface BoxWater {
   date: string
   /** Ora e thënë, ose null (koha e regjistrimit). */
   time: string | null
+  saidDay?: boolean
 }
 
 export interface BoxSupplement {
@@ -245,6 +248,7 @@ export interface BoxSupplement {
   amount: number
   meal: MealKey
   date: string
+  saidDay?: boolean
 }
 
 export interface BoxDraft {
@@ -277,10 +281,16 @@ const newKey = (kind: string) => `${kind}-${++nextKey}`
  */
 export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxContext, now: Date): Promise<BoxDraft> {
   const today = box.request.date
+  // Pas mesnate, para se të ndërrohet dita e ushqimit (V46), "dje" është ende dita e hapur (V248), edhe kur e lexon AI-ja.
+  // Setet ndjekin kalendarin.
+  const open = localDate(now) !== today
+  const onFoodDay = <T extends { day: 0 | -1 }>(rows: readonly T[]) => rows.map((row): T & { saidDay?: boolean } => (open && row.day === -1 ? { ...row, day: 0, saidDay: true } : row))
+  const logged = { foods: onFoodDay(draft.foods), water: onFoodDay(draft.water), supplements: onFoodDay(draft.supplements) }
+  const said = ({ saidDay }: { saidDay?: boolean }) => (saidDay ? { saidDay } : {})
   const yesterday = previousDate(today)
   const [todayDay, yesterdayDay] = await Promise.all([
     nutritionDay(store, today, now),
-    draft.foods.some((row) => row.day === -1) || draft.water.some((row) => row.day === -1) || draft.supplements.some((row) => row.day === -1) ? nutritionDay(store, yesterday, now) : null,
+    [...logged.foods, ...logged.water, ...logged.supplements].some((row) => row.day === -1) ? nutritionDay(store, yesterday, now) : null,
   ])
   const nowClock = clockOf(now)
   // Një suplement ka edhe orët e veta jashtë vakteve të ditës (V198).
@@ -300,7 +310,7 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
   }
   const dateOf = (day: -1 | 0) => (day === -1 ? yesterday : today)
 
-  const foods: BoxFood[] = draft.foods.map((row) => {
+  const foods: BoxFood[] = logged.foods.map((row) => {
     const known = row.ref ? box.refs.foods.get(row.ref) : undefined
     return withMacros({
       key: newKey('food'),
@@ -315,16 +325,18 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
       options: row.options,
       meal: pick(row.day, row.meal, row.time),
       date: dateOf(row.day),
+      ...said(row),
       ...(isQuickFood(known?.sourceId) ? { quick: true } : {}),
     })
   })
-  const water: BoxWater[] = draft.water.map((row) => ({
+  const water: BoxWater[] = logged.water.map((row) => ({
     key: newKey('water'),
     ml: row.ml,
     date: dateOf(row.day),
     time: row.time,
+    ...said(row),
   }))
-  const supplements: BoxSupplement[] = draft.supplements.flatMap((row) => {
+  const supplements: BoxSupplement[] = logged.supplements.flatMap((row) => {
     const known = box.refs.supplements.get(row.ref)
     if (!known) return []
     return [
@@ -335,6 +347,7 @@ export async function resolveDraft(store: LocalStore, draft: Draft, box: BoxCont
         amount: row.amount,
         meal: pick(row.day, row.meal, row.time, known.timing, known.id),
         date: dateOf(row.day),
+        ...said(row),
       },
     ]
   })
@@ -428,8 +441,7 @@ export async function localDraft(store: LocalStore, text: string, box: BoxContex
     ownMeals: own.map((meal) => ({ ref: meal.id, name: meal.name })),
     meals: box.request.context.meals.map((meal) => ({ key: meal.key, name: meal.name })),
     supplementHours: box.supplementHours,
-    // Pas mesnate dita e ushqimit është ende ajo e djeshmja (V46): "mbrëmë" është darka e saj, jo e një dite më parë.
-    clock: { hour: now.getHours(), afterMidnight: localDate(now) !== box.request.date },
+    clock: { hour: now.getHours() },
   }
   const log = readFreeText(text, context)
   // Një vakt i ruajtur bëhet rreshtat e ushqimeve të tij (V178), që secili të ndryshohet para regjistrimit.
@@ -543,10 +555,10 @@ export const placeFoods = (draft: BoxDraft, target: { date: string; meal: MealKe
 
 /**
  * Kutia e hapur nga një ditë tjetër e Ushqimit (V167a): ushqimet, uji dhe suplementet që do të shkonin te sot (`today`) shkojnë
- * te ajo ditë; "dje" e thënë mbetet, setet nuk preken. Vakti mbetet ai i draftit. AI-ja nuk e dallon "sot" e thënë nga dita e pathënë.
+ * te ajo ditë; "dje" e thënë mbetet, edhe kur pas mesnate ra te dita e hapur, setet nuk preken. Vakti mbetet ai i draftit. AI-ja nuk e dallon "sot" e thënë nga dita e pathënë.
  */
 export const moveToday = (draft: BoxDraft, today: string, date: string): BoxDraft => {
-  const move = <T extends { date: string }>(row: T): T => (row.date === today ? { ...row, date } : row)
+  const move = <T extends { date: string; saidDay?: boolean }>(row: T): T => (row.date === today && !row.saidDay ? { ...row, date } : row)
   return { ...draft, foods: draft.foods.map(move), water: draft.water.map(move), supplements: draft.supplements.map(move) }
 }
 
@@ -689,6 +701,8 @@ export interface Boxed {
   /** Kur gjithçka është ushqim te një vakt i vetëm: "U shtua te Darka". */
   meal?: MealKey
   plan?: MealKey[]
+  /** Ditët e tjera (jo dita e ushqimit e tanishme) ku shkuan rreshtat (V248). */
+  dates?: string[]
 }
 
 /** null: asgjë që "Zhbëj" mund ta heqë. */
@@ -698,7 +712,10 @@ export async function boxedToast(store: LocalStore, draft: BoxDraft, written: Bo
   const rows = foods.length + draft.water.length + written.supplement_logs.length + sets
   if (written.diary_entries.length + written.water_logs.length + written.supplement_logs.length + sets === 0) return null
   const oneMeal = rows === foods.length && foods.every((row) => row.meal === foods[0].meal)
+  const today = await currentFoodDate(store, store.now())
+  const dates = [...new Set([...foods, ...draft.water, ...draft.supplements].map((row) => row.date))].filter((date) => date !== today).sort()
   return {
+    ...(dates.length > 0 ? { dates } : {}),
     written,
     rows,
     kcal: Math.round(foods.reduce((sum, row) => sum + row.macros.kcal, 0)),
@@ -706,9 +723,9 @@ export async function boxedToast(store: LocalStore, draft: BoxDraft, written: Bo
   }
 }
 
-export function boxedText(t: I18n['t'], boxed: Boxed): string {
-  if (boxed.meal) return t('foodday.added', { meal: mealName(t, boxed.meal, boxed.plan), kcal: boxed.kcal })
-  return t(boxed.written.setsKept && boxed.written.set_logs.length > 0 ? 'box.logged.setsKept' : 'box.logged', { count: boxed.rows })
+export function boxedText(t: I18n['t'], boxed: Boxed, fmt: I18n['fmt'] = currentI18n().fmt): string {
+  const text = boxed.meal ? t('foodday.added', { meal: mealName(t, boxed.meal, boxed.plan), kcal: boxed.kcal }) : t(boxed.written.setsKept && boxed.written.set_logs.length > 0 ? 'box.logged.setsKept' : 'box.logged', { count: boxed.rows })
+  return boxed.dates ? t('box.logged.onDate', { text, dates: boxed.dates.map((date) => fmt.date(new Date(`${date}T12:00:00`), { weekday: false })).join(', ') }) : text
 }
 
 /** "Regjistro të gjitha": çdo rresht me sasi shkon te ditari; ai që pret përgjigjen mbetet jashtë. */

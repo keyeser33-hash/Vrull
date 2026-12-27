@@ -299,6 +299,60 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 26–28 · Gjithçka që kishte mbetur (V227–V258)
+
+Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërkesa e 27.12.2026: "bej plan qe ti ndertosh te gjitha ne detaje".
+
+| Tiketi | Pjesa | Vendimi | Gjendja |
+|---|---|---|---|
+| W26-A | Karta e setit: shufra që ngarkohet, pajisjet, ritmi, receta "Kohë" | V227, V228 | Ndërtuar, rishikuar |
+| W26-B | Ngrohja me hapa | V229 | Ndërtuar, rishikuar |
+| W26-C | Trupi në kohë: gati për nesër, java që mbushet, Makina e kohës | V230 | Ndërtuar, rishikuar |
+| W26-D | Stërvitja e lirë | V231 | Ndërtuar, rishikuar |
+| W26-E | Mbyllja: muskujt e seancës, karta e rekordit, medaljet 3D | V232 | Ndërtuar, rishikuar |
+| W27-A | Pauza dhe java e lehtë | V233, V234 | Ndërtuar, rishikuar |
+| W27-B | Intervalet | V235 | Ndërtuar, rishikuar |
+| W27-C | Skedarët: CSV, importi, programi si skedar | V236 | Ndërtuar, rishikuar |
+| W27-D | Pjata, kopjimi i ditës, plani sipas ditës së javës | V237 | Ndërtuar, rishikuar |
+| W27-E | Gara e javës, yndyra me shirit, xhiroja e kaluar | V238, V239 | Ndërtuar, rishikuar |
+| W28-A | Gatimi | V240 | Ndërtuar, rishikuar |
+| W28-B | Android: setet nga njoftimi, prekjet e widget-it, rikujtuesit, ora, pllaka e ujit | V247 | Ndërtuar, rishikuar |
+| W28-C | Ndërrimi që mbahet mend, ngrohja e çdo muskuli të ftohtë | V243, V245 | Ndërtuar, rishikuar |
+| W28-D | Setet për muskul ndër javë, fibra | V244, V246 | Ndërtuar, rishikuar |
+| W28-E | Shto te stërvitja e sotme, "Bëje sot këtë" | V241, V242 | Ndërtuar, rishikuar |
+| W28-F | Kutia dhe kërkimi | V248 | Ndërtuar, rishikuar |
+| W28-G | Sinkronizimi, kopja, rekordet | V249 | Ndërtuar, rishikuar |
+| W28-H | Tekste dhe pamje | V250 | Ndërtuar, rishikuar |
+| W28-I | Seanca: setet, anulimi, pesha e nisjes, treguesi | V251 | Ndërtuar, rishikuar |
+| W28-J | Ushqimi: doza, ndërrimet, zhvendosja, objektivat | V252 | Ndërtuar, rishikuar |
+| W28-K | Programi, xhiroja, koha mes programeve | V253 | Ndërtuar, rishikuar |
+| W28-L | 1RM me dorë, ushtrimet e mia, kërkimi i ushtrimeve | V254 | Ndërtuar, rishikuar |
+| W29-A | Widget-i i vogël, pushimi te shiriti i gjendjes | V255, V256 | Ndërtuar, rishikuar |
+| W29-B | Emrat shqip të Listës | V257 | E mbyllur (4 194 emra) |
+| W29-C | Blerjet me përbërësit e gatimit, harta me javën e lehtë, njoftimi i kthimit | V258 | E mbyllur |
+| W30-A | Gatimi dhe Kutia: një vlerë kudo | V259 | Ndërtuar, rishikuar |
+| W30-B | Ushqimi: java, kopja, pjata, rikujtuesit | V260 | Ndërtuar, rishikuar |
+| W30-C | Stërvitja: java e lehtë, pauza dhe e lira bashkë | V261 | Ndërtuar, rishikuar |
+| W30-D | Progresi, intervalet, kopja dhe bashkimi | V262 | Ndërtuar, rishikuar |
+| W31-A | Historiku me vite: emrat, kërkimi, muajt | V263 (a)–(c) | Ndërtuar, rishikuar |
+| W31-B | Shpejtësia me shumë histori | V263 (d) | Ndërtuar, rishikuar |
+| W32-A | Dy telefona, pa humbje | V264 | Në ndërtim |
+| W32-B | Kutia, kërkimi dhe blerjet | V265 | Në ndërtim |
+| W32-C | E njëjta orë dhe e njëjta stërvitje kudo | V266 | Në ndërtim |
+| W32-D | Peshat dhe numrat e javëve të para | V267 | Në ndërtim |
+| W32-E | Nis si të duash: pa program, pa pajisje | V268 | Në ndërtim |
+| W32-F | Pesha e programit del vetëm nga programi | V269 | Në ndërtim |
+| W32-G | Seanca kur ndryshon në mes | V270 | Në ndërtim |
+| W32-H | Programi nga fillimi te fundi | V271 | Në ndërtim |
+| W32-I | Importi nuk gjen ushtrim të gabuar | V272 | Në ndërtim |
+| W32-J | Numrat e historisë pa program | V273 | Në ndërtim |
+| W32-K | Ekranet me shkronja të mëdha dhe temën Ditë | V274 | Në ndërtim |
+| W32-L | Shënimi pas palestrës dhe pesha në lb | V275 | Në ndërtim |
+
+Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
+
+Kontrolli i 0.65 të bashkuar (27.12.2026): katër provues, tre verifikues; 35 gjetje (QF, QG, QT, QD), 33 të konfirmuara, 1 e dyfishtë, 1 me qëllim; dy ishin ndrequr ndërkohë (QF4, QG1).
+
 ## Vala 25 · Progresi që përgjigjet, dhe dita e parë (V218–V226)
 
 Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (d5, a2…) janë te kontrolli i 0.60; f13 u rrëzua gjatë kontrollit.

@@ -1,5 +1,6 @@
 import { type PointerEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { BarbellSide } from '@/components/session/barbell'
 import { Button } from '@/components/ui/button'
 import { ExerciseVideoSheet } from '@/components/ui/exercise-video'
 import { ExerciseMotion } from '@/components/ui/exercise-motion'
@@ -11,12 +12,17 @@ import { surfaceClass } from '@/components/ui/surface'
 import { applyAdaptation, clearAdaptation } from '@/data/adapt'
 import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseBar } from '@/data/exercise-bar'
+import { addTodayExercise, changeSets, removeTodayExercise } from '@/data/extra-work'
+import { readGym } from '@/data/gym'
+import { MAX_REPS } from '@/data/history'
 import { workoutKey } from '@/data/lighter-day'
 import { restoreSlot } from '@/data/session-adapt'
 import { skippedSegments, skipSegment } from '@/data/session-skips'
 import { dropToday, moveLater } from '@/data/session-order'
-import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
-import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
+import { addFreeExercise, discardFreeSession, moveFreeExercise, removeFreeExercise, removeFreeSet, sessionSnapshot, sessionWeights, setFreeSets } from '@/data/free-session'
+import { cancelWorkout, type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, type TrainingSnapshot } from '@/data/training'
+import type { WorkoutWeight } from '@/data/week-weights'
+import { readScreenOn } from '@/data/screen-on'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { dropWeight, type HistorySet, type Reference, reference, type WeightBasis } from '@/program/loads'
@@ -24,10 +30,11 @@ import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, formatWeightNumber, roundToStep, stepKg, stepWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
+import { slotTracking } from '@/program/engine'
 import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues, soleSet } from '@/program/next-set'
 import { type Adjusted, adjustedWeight, firstTime, perDumbbell, type StartWeight } from '@/program/start-weight'
 import { platesPerSide } from '@/program/plates'
-import { WARMUP_MIN_KG, warmupDue, warmupSets } from '@/program/warmup'
+import { WARMUP_MIN_KG, warmupDue, warmupSets, type WorkedSet } from '@/program/warmup'
 import { type SetRow, setTable } from '@/program/set-table'
 import { type RecordHint, recordHint, sessionBests, sessionSetRecords, sessionWeightRecords, setRecord, type SetRecordResult, type WeightRecord } from '@/progress/records'
 import { groupNext, restAfterSet, type SessionProgress, sessionProgress } from '@/program/session-progress'
@@ -35,21 +42,30 @@ import { supersetPlaces } from '@/program/supersets'
 import type { PlannedSlot, SessionPlan, Target, Technique, Tracking } from '@/program/types'
 import { cn } from '@/lib/cn'
 import { restFinishedInApp } from '@/lib/rest-alarm'
-import { openedSet, sessionView } from '@/lib/session-notification'
+import { openedAt, openedSet, sessionView } from '@/lib/session-notification'
 import { useRestTimer } from '@/lib/use-rest-timer'
 import { HeartRateLine } from '@/watch/heart-line'
 import { CueList } from './exercise-guide'
+import { takesAnother, techniqueSet, videoSetNumber } from '@/program/extra-work'
+import { freeSlotId } from '@/program/free-workout'
+import type { LibraryExercise } from '@/program/library'
 import { type Hold, holdAt, holdKey, holds } from '@/program/hold-clock'
 import { ExerciseMusclesSheet } from './exercise-muscles'
 import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
 import { type BeatContext, BodyBeatScreen, MusicButton, MusicConnectScreen, TapSheet } from './music'
 import { useSessionBeat } from './music-beat'
-import { editable, elapsedText, loadText, previousText, rangeText, referenceLabel, setValue, spokenDuration, targetShort, targetText } from './session-format'
+import { editable, elapsedText, loadText, previousText, rangeText, referenceLabel, setsByExercise, setValue, spokenDuration, targetShort, targetText } from './session-format'
 import { startNote } from './session-start'
 import { type BannerRecord, RecordBanner } from './session-banner'
 import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
+import { BarSheet } from './session-bar-sheet'
+import { AnotherSetButton, ExtraSetCount } from './session-extra'
+import { AddExerciseSheet, FreeEmpty, FreeSetCount } from './session-free'
 import { SessionGuide } from './session-guide'
+import { RhythmDial } from './session-rhythm'
+import { useRhythm } from './session-rhythm-hook'
+import { KeepSwapRow } from './swap-rows'
 import { HoldButtons, HoldDial } from './session-hold'
 import { useHold } from './session-hold-hook'
 import { RestFactCard } from './learn-cards'
@@ -60,6 +76,7 @@ import { SessionLoading } from './session-loading'
 import { useScrollTop } from './session-scroll'
 import { WeightRecordLine } from './session-weight-record'
 import { setDrafts } from '@/lib/set-draft'
+import { useKeepAwake } from '@/lib/keep-awake'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
 import { AdaptSheet } from './adapt-sheet'
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
@@ -67,6 +84,7 @@ import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
 import { WarmupRow, WarmupSheet } from './session-warmup'
 import { useWarmupMarks } from './session-warmup-marks'
+import { WarmupFlowRow } from './warmup-flow-row'
 import { EditSetSheet } from './set-edit-sheet'
 import { clock } from './training-format'
 
@@ -81,32 +99,33 @@ import { clock } from './training-format'
 
 /** Një lexim i vetëm, që seti i ruajtur dhe historia të jenë gjithnjë në të njëjtën gjendje. */
 async function sessionData() {
-  const [snapshot, history] = await Promise.all([trainingSnapshot(store), trainingHistory(store)])
+  const [snapshot, history] = await Promise.all([sessionSnapshot(store), trainingHistory(store)])
   // Kapërcimet vijnë me të njëjtin lexim, që segmenti i kapërcyer të mos dalë as për një çast (V217).
   const skipped = snapshot?.session ? await skippedSegments(store, snapshot.session.id) : []
   return { snapshot, history, skipped }
 }
 
 /**
- * Pesha e javës e çdo sloti të seancës (`workoutWeights`, e njëjtë me Sot dhe Programin). Lexim më
- * vete, që ruajtja e një seti të mos presë llogarinë e gjithë javës.
+ * Pesha e javës e çdo sloti të seancës (`workoutWeights`, e njëjtë me Sot dhe Programin; te stërvitja e lirë ajo e
+ * herës së fundit, V231). Lexim më vete, që ruajtja e një seti të mos presë llogarinë e gjithë javës.
  */
-async function sessionWeights(): Promise<Map<string, WorkoutWeight>> {
-  const snapshot = await trainingSnapshot(store)
-  return snapshot?.session ? workoutWeights(store, snapshot.plan) : new Map()
+async function slotWeights(): Promise<Map<string, WorkoutWeight>> {
+  const snapshot = await sessionSnapshot(store)
+  return snapshot?.session ? sessionWeights(store, snapshot) : new Map()
 }
 
 export function SessionPage() {
   const data = useLocalQuery(sessionData, [])
-  const weights = useLocalQuery(sessionWeights, [])
-  // Pas "Mbyll stërvitjen" seanca nuk është më e hapur: ekrani kalon te mbyllja, jo te Sot.
-  const [closing, setClosing] = useState<string | null>(null)
+  const weights = useLocalQuery(slotWeights, [])
+  // Pas "Mbyll stërvitjen" seanca nuk është më e hapur: ekrani kalon te mbyllja, jo te Sot. E lira pa sete hiqet (V231)
+  // dhe ekrani kthehet te Programi. Poshtë saj mund të jetë e hapur një e programit pa sete: ajo s'e zë vendin e mbylljes.
+  const [closing, setClosing] = useState<{ id: string; to: string } | null>(null)
   const navigate = useNavigate()
   if (data === undefined) return <SessionLoading onBack={() => navigate('/', { replace: true })} />
   const { snapshot, history, skipped } = data
-  if (!snapshot?.session) return <Navigate to={closing ? `/seanca/mbyllja/${closing}` : '/'} replace />
+  if (!snapshot?.session || (closing && closing.id !== snapshot.session.id)) return <Navigate to={closing?.to ?? '/'} replace />
   // Peshat e javës mund të vijnë pas ekranit: vetëm pesha e setit të parë dhe "Ruaj setin" i presin (V217).
-  return <ActiveSession snapshot={snapshot} session={snapshot.session} history={history} skipped={skipped} weights={weights} onClosing={setClosing} />
+  return <ActiveSession snapshot={snapshot} session={snapshot.session} history={history} skipped={skipped} weights={weights} onClosing={(id, to = `/seanca/mbyllja/${id}`) => setClosing({ id, to })} />
 }
 
 type OpenSession = NonNullable<TrainingSnapshot['session']>
@@ -219,7 +238,7 @@ function ActiveSession({
   skipped: string[]
   /** Undefined sa lexohen. */
   weights: Map<string, WorkoutWeight> | undefined
-  onClosing: (sessionId: string) => void
+  onClosing: (sessionId: string, to?: string) => void
 }) {
   const texts = useI18n()
   const { t } = texts
@@ -234,10 +253,12 @@ function ActiveSession({
   // Banderola e rekordit (0.23): seti i sapo ruajtur që dha rekord, deri sa banderola të ikë.
   const [banner, setBanner] = useState<BannerRecord | null>(null)
   const rest = useRestTimer(session.id, () => void restFinishedInApp())
+  // Ekrani i ndezur sa kohë seanca është në ekran, kur përdoruesi e ndezi (V247). Flamuri i dritares nuk vlen në sfond.
+  useKeepAwake(useLocalQuery(() => readScreenOn(store), []) === true)
   // "Ndrysho" te njoftimi i seancës (V2-E1-08): ushtrimi i setit dhe vlerat e zgjedhura atje.
   // Vlen vetëm hapja e re: një fletë te adresa ose zgjedhja nga lista e lënë gjendjen e njoftimit te historia, dhe
   // "mbrapa" e kthen, por seti i nisur nuk rifillon.
-  const incoming = openedSet(location.state)
+  const incoming = openedAt(snapshot.plan.slots, openedSet(location.state))
   const [opened, setOpened] = useState<typeof incoming>(null)
   if (incoming && incoming.id !== opened?.id) {
     setOpened(incoming)
@@ -281,6 +302,12 @@ function ActiveSession({
   const now = useNow(1000)
   const { plan, exercises } = snapshot
   const progress = sessionProgress(plan, sets, selected)
+  // "Edhe një set" (V241b): derisa plani të ketë rreshtin e ri, ekrani mbetet ku është; pastaj hapet ushtrimi i tij.
+  const [another, setAnother] = useState<{ slotId: string; sets: number } | null>(null)
+  if (another && plan.slots.some((entry) => entry.slotId === another.slotId && entry.sets > another.sets)) {
+    setAnother(null)
+    setSelected(another.slotId)
+  }
   // Rekordi i çdo seti në kohën e vet (§6: e1RM-ja, ose pesha më e madhe për ato përsëritje): tabela,
   // pushimi dhe fleta e ndryshimit; seti 1 mbetet rekord edhe kur seti 2 e kalon.
   // Historia me setet që leximi s'i ka ende (ose i ka ende pas "Zhbëj"): rekordet, pragu dhe lista e
@@ -308,11 +335,11 @@ function ActiveSession({
   const current = shownIndex === null ? null : progress.slots[shownIndex]
   const slot = current?.slot ?? null
   const exercise = slot ? exercises[slot.exerciseId] : undefined
-  const position = t('session.position', { exercise: (shownIndex ?? plan.slots.length - 1) + 1, exercises: plan.slots.length, elapsed: elapsedText(elapsed) })
+  const position = snapshot.free && plan.slots.length === 0 ? t('free.position', { elapsed: elapsedText(elapsed) }) : t('session.position', { exercise: (shownIndex ?? plan.slots.length - 1) + 1, exercises: plan.slots.length, elapsed: elapsedText(elapsed) })
   // Seti në ekran; gjatë pushimit, seti që vjen. Videoja e formës regjistrohet për të (V2-E1-13).
   const setNumber = current ? (segment ? segment.set.setNumber : Math.min(current.done + 1, current.slot.sets)) : 0
   const videoTarget: FormVideoTarget | null =
-    slot && exercise ? { exerciseId: slot.exerciseId, exerciseName: exercise.name, sessionId: session.id, setNumber } : null
+    slot && exercise ? { exerciseId: slot.exerciseId, exerciseName: exercise.name, sessionId: session.id, setNumber: videoSetNumber(sets, slot, setNumber) } : null
 
   // Muzika "Trupi në ritëm" (V2-E1-12): ikona te kreu (0.23), ekrani i plotë dhe lidhja, mbi seancën.
   const beat = useSessionBeat({ slots: plan.slots, exercises, phase: rest.running ? 'rest' : 'set' })
@@ -338,20 +365,73 @@ function ActiveSession({
   // "Ndrysho" (V197): sloti i rreshtit vjen te adresa, jo ushtrimi i ekranit poshtë. Një ushtrim me të
   // gjitha setet e bëra nuk ndërrohet, që setet e tij të mos marrin emrin e një tjetri.
   const changing = progress.slots.find((entry) => entry.slot.slotId === params.get('ndrysho') && entry.done < entry.slot.sets)?.slot
+  /** "Anulo stërvitjen" (V251b): seanca pa asnjë set lihet, stërvitja mbetet e radhës. */
+  const cancel = () => {
+    setBusy(true)
+    rest.skip()
+    holds.clear(session.id)
+    onClosing(session.id, '/')
+    void enqueue(() => cancelWorkout(store, session.id))
+  }
   const finish = () => {
+    // Pa asnjë set nuk mbyllet si e bërë: e lira hiqet, ajo e programit anulohet.
+    if (sets.length === 0) return snapshot.free ? discard() : cancel()
     setBusy(true)
     rest.skip()
     holds.clear(session.id)
     onClosing(session.id)
     void enqueue(() => finishWorkout(store, session.id))
   }
-  const orderChange = (slotId: string) => ({ sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId })
+  const extraKey = { sessionId: session.id, workout: workoutKey(snapshot.pointer) }
+  const orderChange = (slotId: string) => ({ ...extraKey, slotId })
   /** "Më vonë" dhe "Jo sot" (V171): fleta mbyllet dhe ekrani kalon te ushtrimi tjetër; pushimi vazhdon. */
   const reorder = (task: () => Promise<unknown>) => {
     holds.clear(session.id)
     setSelected(null)
     closeSheet()
     void enqueue(task)
+  }
+  // Stërvitja e lirë (V231): ushtrimet dhe setet e saj ndryshohen gjatë seancës, me të njëjtën radhë shkrimesh.
+  const toList = params.get('shto') === 'lista'
+  const openPicker = (from: '1' | 'lista') => setParams({ shto: from }, { replace: from === 'lista' })
+  const addExercise = (item: LibraryExercise) => {
+    // Nga lista kthehet te ajo, ku ushtrimi i ri duket në fund.
+    if (toList) setParams({ lista: '1' }, { replace: true })
+    else closeSheet()
+    void enqueue(async () => (snapshot.free ? freeSlotId(await addFreeExercise(store, session.id, item)) : addTodayExercise(store, extraKey, item))).then((slotId) => {
+      // Një ushtrim që është tashmë te seanca hapet, që t'i shtohet një set.
+      if (plan.slots.some((entry) => entry.slotId === slotId)) pick(slotId)
+    })
+  }
+  const removeExercise = (exerciseId: string) => {
+    const slotId = freeSlotId(exerciseId)
+    if (holds.read(session.id)?.slotId === slotId) holds.clear(session.id)
+    setSelected((current) => (current === slotId ? null : current))
+    setUndo((entry) => (entry?.slotId === slotId ? null : entry))
+    void enqueue(() => (snapshot.free ? removeFreeExercise(store, session.id, exerciseId) : removeTodayExercise(store, extraKey, exerciseId)))
+  }
+  /** "Edhe një set" ose heqja e një rreshti bosh (V241b); ushtrimi hapet kur plani e ka rreshtin (`another`). */
+  const changeSetsOf = ({ slot: at, done }: { slot: PlannedSlot; done: number }, change: 1 | -1) => {
+    if (change === 1) {
+      holds.moveTo(session.id, at.slotId)
+      setAnother({ slotId: at.slotId, sets: at.sets })
+    }
+    void enqueue(() => (snapshot.free ? setFreeSets(store, session.id, at.exerciseId, at.sets + change) : changeSets(store, extraKey, at, done, change)))
+  }
+  /** "Fshi setin" te fleta e një seti: fleta mbyllet, pastaj hiqet; numrat e atyre pas tij ndryshojnë. */
+  const removeSet = async (set: SetRecord) => {
+    closeSheet()
+    holds.clear(session.id)
+    setUndo((entry) => (entry?.slotId === set.slotId ? null : entry))
+    setBanner((entry) => (entry?.id === set.id ? null : entry))
+    await enqueue(() => removeFreeSet(store, set.id))
+  }
+  const discard = () => {
+    setBusy(true)
+    rest.skip()
+    holds.clear(session.id)
+    onClosing(session.id, '/programi')
+    void enqueue(() => discardFreeSession(store, session.id))
   }
   /**
    * Pesha e javës e slotit, vetëm kur është e të njëjtit ushtrim: pas një ndërrimi ose "Përshtate" leximi
@@ -390,7 +470,7 @@ function ActiveSession({
    */
   function save(step: Step, values: SetValues) {
     const { slot: at, setNumber: number, technique, segment: due } = step
-    const tracking = exercises[at.exerciseId]?.tracking ?? 'weight_reps'
+    const tracking = slotTracking(exercises[at.exerciseId]?.tracking ?? 'weight_reps', at.target)
     // Seti i ri e mbyll pushimin: njoftimi i tij anulohet (TH-09).
     if (rest.running) rest.skip()
     // "Zhbëj" e kthen kronometrin te "ndalur" me sekondat e ruajtura; synimi mbetet ai me të cilin u nis (V211).
@@ -497,7 +577,7 @@ function ActiveSession({
       onMuscles={exercise ? () => openSheet('muskujt') : undefined}
       onVideo={videoTarget ? () => openSheet('video') : undefined}
       music={<MusicButton beat={beat} sessionId={session.id} onOpen={() => openSheet('ritmi')} onConnect={() => openSheet('lidh-muziken')} />}
-      top={<SessionLighter snapshot={snapshot} started={sets.length > 0} />}
+      top={snapshot.free ? null : <SessionLighter snapshot={snapshot} started={sets.length > 0} />}
     >
       {children}
       {bannerTop ? <RecordBanner banner={banner} onDone={() => setBanner(null)} /> : null}
@@ -523,9 +603,23 @@ function ActiveSession({
           onRestore={(slotId) => void enqueue(() => restoreSlot(store, orderChange(slotId)))}
           onAdapt={() => setParams({ pershtate: '1' }, { replace: true })}
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
+          onAdd={() => openPicker('lista')}
+          onRemove={removeExercise}
+          onCancel={cancel}
+          free={
+            snapshot.free
+              ? {
+                  onAdd: () => openPicker('lista'),
+                  onMove: (exerciseId, direction) => void enqueue(() => moveFreeExercise(store, session.id, exerciseId, direction)),
+                  onRemove: removeExercise,
+                  onDiscard: discard,
+                }
+              : null
+          }
         />
       ) : null}
-      {params.has('pershtate') ? (
+      {params.has('shto') ? <AddExerciseSheet busy={busy} today={!snapshot.free} onPick={addExercise} onClose={closeSheet} /> : null}
+      {!snapshot.free && params.has('pershtate') ? (
         <AdaptSheet
           busy={busy}
           action={() => t('adapt.apply')}
@@ -536,7 +630,7 @@ function ActiveSession({
       ) : null}
       {/* Te korniza dhe me ushtrimin te adresa: një set nga njoftimi e ndërron ekranin poshtë, jo tekstin që po shkruhet. */}
       {noted ? <ExerciseNoteSheet key={noted.id} name={noted.name} note={noted.note} exerciseId={() => noted.id} onClose={closeSheet} /> : null}
-      {changing ? <ChangeExerciseSheet plan={plan} slot={changing} exercises={exercises} template={snapshot.template} snapshot={snapshot} onClose={closeSheet} /> : null}
+      {changing && !snapshot.free ? <ChangeExerciseSheet plan={plan} slot={changing} exercises={exercises} template={snapshot.template} snapshot={snapshot} onClose={closeSheet} /> : null}
       {params.has('muskujt') && exercise ? <ExerciseMusclesSheet exercise={exercise} onClose={closeSheet} /> : null}
       {params.has('video') && videoTarget ? <FormVideoScreen target={videoTarget} onClose={closeSheet} /> : null}
       {params.has('videoja') && demo && exercise ? <ExerciseVideoSheet chosen={demo} name={exercise.name} onClose={closeSheet} /> : null}
@@ -552,14 +646,15 @@ function ActiveSession({
       {params.has('prek') && beat.session ? <TapSheet beat={beat} onClose={closeSheet} /> : null}
       {params.has('lidh-muziken') ? <MusicConnectScreen beat={beat} sessionId={session.id} onClose={closeSheet} /> : null}
       {/* Fleta e historikut mban rregullin e vet (e1RM-ja): "nuk është më rekord" vlen për rekordin e e1RM-së. */}
-      {edited ? <EditSavedSet set={edited} snapshot={snapshot} history={{ ...history, sets: live }} record={records.get(edited.id)?.kind === 'e1rm'} onClose={closeSheet} /> : null}
+      {edited ? <EditSavedSet set={edited} snapshot={snapshot} history={{ ...history, sets: live }} record={records.get(edited.id)?.kind === 'e1rm'} onRemove={snapshot.free ? removeSet : undefined} onClose={closeSheet} /> : null}
     </SessionFrame>
   )
 
   // Seti që vjen (te seti dhe te pushimi): vlerat e propozuara, të njëjta me njoftimin e seancës
   // (`program/next-set.ts`). Pesha e setit të parë: rreshti i "Peshave të javës", përndryshe propozimi i §7.
   const active = viewing === null
-  const tracking: Tracking = exercise?.tracking ?? 'weight_reps'
+  // Një recetë "Kohë" e vënë vetë te një ushtrim me përsëritje hap kronometrin (V228e).
+  const tracking: Tracking = slot ? slotTracking(exercise?.tracking ?? 'weight_reps', slot.target) : 'weight_reps'
   const weightUnit = useWeightUnit()
   // Hapi në njësinë e zgjedhur (stepper-i) dhe në kg (drop set-i): 2,5 kg ose 5 lb për shufrën (V115).
   const step = exercise ? weightStep(exercise.equipment, weightUnit, history.weightSteps) : weightUnit === 'lb' ? 5 : 2.5
@@ -567,12 +662,12 @@ function ActiveSession({
   const lastSaved = slot ? lastInSlot(sets, slot) : undefined
   const week = slot ? weekOf(slot) : undefined
   const drop = (base: number) =>
-    slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg) : null
+    slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg, week?.weekKg != null) : null
   // Ushtrimi pa histori (V212): pesha e nisjes para setit të parë, dhe ndreqja e setit të dytë prej të parit.
   const fresh = slot ? firstTime(history.sets, slot.exerciseId, session.id) : false
   const adjusted =
     slot && exercise && !segment
-      ? adjustedWeight({ last: soleSet(sets, slot), target: slot.target, exercise, stepKg: dropStepKg, fresh })
+      ? adjustedWeight({ last: soleSet(sets, slot), target: slot.target, exercise, stepKg: dropStepKg, fresh, maxDumbbellKg: history.maxDumbbellKg })
       : null
   const start = week && !lastSaved ? week.start : null
   const proposed: SetValues | null = !slot
@@ -585,7 +680,7 @@ function ActiveSession({
   const stepKey = slot ? `${setKey({ slotId: slot.slotId, setNumber })}${segment ? ':segment' : ''}` : ''
   const defaults: SetValues | null =
     proposed && restored?.key === stepKey ? restored.values : proposed && fromNotification ? { ...proposed, ...opened.values } : proposed
-  const technique: Technique = slot && setNumber === slot.sets && !segment ? slot.technique : { type: 'none' }
+  const technique: Technique = slot && setNumber === techniqueSet(slot) && !segment ? slot.technique : { type: 'none' }
   const dropTo = slot?.technique.type === 'drop_set' ? drop(lastSaved?.weightKg ?? defaults?.weightKg ?? 0) : null
   const restPauseSeconds = slot?.technique.type === 'rest_pause' ? (slot.technique.restSeconds ?? 15) : null
   const rowsFor = (at: PlannedSlot, activeSet: number | null) =>
@@ -600,9 +695,32 @@ function ActiveSession({
       at: { exerciseId: at.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[at.exerciseId], sessionId: session.id },
     })
 
+  if (snapshot.free && plan.slots.length === 0) {
+    return frame(
+      <>
+        <FreeEmpty />
+        <SessionFooter>
+          <Button variant="primary" size="xl" disabled={busy} onClick={() => openPicker('1')}>
+            {t('free.add')}
+          </Button>
+          <Button variant="ghost" size="lg" disabled={busy} onClick={discard}>
+            {t('free.discard')}
+          </Button>
+        </SessionFooter>
+      </>,
+      'bosh',
+    )
+  }
+
   // "Kontrollo setet" para "Mbyll stërvitjen" (bordi "Mbyllja · Kontrollo"): nga lista, nga ushtrimi i bërë,
   // dhe vetë kur të gjitha setet janë bërë.
   const allDone = progress.current === null && !segment
+  // "Edhe një set" te ushtrimi i setit të fundit (V241b).
+  const lastEntry = lastSlot && progress.slots.find((entry) => entry.slot.slotId === lastSlot.slotId)
+  const anotherSet =
+    lastEntry && takesAnother(lastEntry, snapshot.dropped) ? (
+      <AnotherSetButton className="px-2" exercise={exercises[lastEntry.slot.exerciseId]?.name ?? ''} onAdd={() => changeSetsOf(lastEntry, 1)} />
+    ) : null
   if (params.has('kontrollo') || (allDone && viewing === null && !rest.running)) {
     const lastIndex = Math.max(0, ...progress.slots.map((entry, index) => (entry.done > 0 ? index : 0)))
     return frame(
@@ -615,8 +733,23 @@ function ActiveSession({
         minutes={Math.max(0, Math.round(elapsed / 60))}
         busy={busy}
         notice={notice}
+        free={Boolean(snapshot.free)}
         onEdit={openEdit}
         onFinish={finish}
+        onAdd={snapshot.free && !params.has('kontrollo') ? () => openPicker('1') : undefined}
+        more={
+          params.has('kontrollo') ? null : (
+            <div className={cn('grid gap-2', !snapshot.free && anotherSet && 'grid-cols-2')}>
+              {anotherSet}
+              {snapshot.free ? null : (
+                <Button variant="outline" ground="page" className="px-2" disabled={busy} onClick={() => openPicker('1')}>
+                  <Icon name="plus" size={18} />
+                  {t('extra.addExercise')}
+                </Button>
+              )}
+            </div>
+          )
+        }
         // Kur "Jo sot" i ka hequr të gjitha, s'ka ushtrim ku të kthehet: hapet lista, ku është "Kthe".
         onBack={() => (params.has('kontrollo') ? navigate(-1) : plan.slots.length ? setSelected(plan.slots[lastIndex].slotId) : openSheet('lista'))}
       />,
@@ -637,7 +770,7 @@ function ActiveSession({
         text: t('session.setOf', {
           set: current.done + 1,
           sets: slot.sets,
-          target: loadText(adjusted?.weightKg ?? weightOf(slot) ?? week?.start?.weightKg ?? null, slot.target, texts),
+          target: loadText(adjusted?.weightKg ?? weightOf(slot) ?? week?.start?.weightKg ?? null, slot.target, texts, current.done + 1 === slot.sets),
         }),
       }
     }
@@ -680,6 +813,9 @@ function ActiveSession({
         }}
         // Një set me kohë matet te kronometri (V211): pushimi mbyllet dhe del ekrani i setit.
         onClock={() => rest.skip()}
+        more={segment ? null : anotherSet}
+        // Te stërvitja e lirë pushimi vjen edhe pas setit të fundit: aty shtohet ushtrimi tjetër, ose mbyllet.
+        free={snapshot.free ? { onAdd: () => openPicker('1'), onReview: () => setParams({ kontrollo: '1' }) } : null}
       />,
       `rest:${lastSet.id}:${lastSet.segments.length}`,
       next,
@@ -692,8 +828,8 @@ function ActiveSession({
   const previous = segment
     ? null
     : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[slot.exerciseId], setNumber, sessionId: session.id, slotId: slot.slotId })
-  // Setet e ruajtura të seancës me mënyrën e ushtrimit: ngrohja (V156) del vetëm para setit të parë të rëndë.
-  const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps' }))
+  // Setet e ruajtura të seancës me mënyrën dhe muskujt e ushtrimit: ngrohja (V156, V245).
+  const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps', exercise: exercises[set.exerciseId] }))
   const rows = rowsFor(slot, active ? setNumber : null)
   const folded = foldedSlots[slot.slotId] ?? (current.done > 0 || segment !== null)
   // "Vazhdo te X": segmenti që pret del para ushtrimit të radhës, ndaj butoni thotë ushtrimin e tij.
@@ -726,6 +862,17 @@ function ActiveSession({
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
       todayOnly={slot.slotId in snapshot.swaps}
+      keep={
+        active && !segment && slot.slotId in snapshot.swaps ? (
+          <KeepSwapRow
+            key={`${slot.slotId}:${slot.exerciseId}`}
+            keep={{ sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId: slot.slotId, exerciseId: slot.exerciseId }}
+            plan={plan}
+            name={exercise?.name ?? ''}
+            planned={{ id: snapshot.swaps[slot.slotId], name: exercises[snapshot.swaps[slot.slotId]]?.name ?? '' }}
+          />
+        ) : null
+      }
       tracking={segment && tracking !== 'weight_reps' ? 'bodyweight_reps' : tracking}
       target={slot.target}
       setNumber={setNumber}
@@ -746,7 +893,7 @@ function ActiveSession({
       start={start}
       adjusted={adjusted}
       weekKg={week?.weekKg ?? null}
-      weekWeightKg={week?.weightKg ?? null}
+      weekWeightKg={snapshot.free ? null : (week?.weightKg ?? null)}
       history={live}
       rows={rows}
       records={records}
@@ -763,6 +910,13 @@ function ActiveSession({
       continueTo={continueTo}
       onContinue={() => setSelected(null)}
       onReview={() => setParams({ kontrollo: '1' })}
+      setCount={
+        snapshot.free ? (
+          <FreeSetCount sets={slot.sets} done={current.done} onChange={(count) => void enqueue(() => setFreeSets(store, session.id, slot.exerciseId, count))} />
+        ) : segment ? null : (
+          <ExtraSetCount entry={current} slots={plan.slots} dropped={snapshot.dropped} exercise={exercise?.name ?? ''} onChange={(change) => changeSetsOf(current, change)} />
+        )
+      }
       busy={busy}
       onSave={(values) => save({ slot, setNumber, technique, segment }, values)}
       onSkipSegment={
@@ -893,6 +1047,7 @@ function SetView({
   exercise,
   exerciseName,
   todayOnly,
+  keep,
   tracking,
   target,
   setNumber,
@@ -929,6 +1084,7 @@ function SetView({
   continueTo,
   onContinue,
   onReview,
+  setCount,
   busy,
   onSave,
   onSkipSegment,
@@ -939,12 +1095,14 @@ function SetView({
   slotId: string
   /** Seti i ekranit te kujtesa e vlerave të paruajtura (`setDrafts`). */
   draftKey: string
-  /** Setet e ruajtura të seancës, me mënyrën e ushtrimit (ngrohja, V156). */
-  saved: readonly { weightKg: number | null; tracking: Tracking }[]
+  /** Setet e ruajtura të seancës, me mënyrën dhe muskujt e ushtrimit (ngrohja, V156, V245). */
+  saved: readonly WorkedSet[]
   exercise: ExerciseRecord | undefined
   exerciseName: string
   /** Ushtrimi i ndërruar "Vetëm sot" (V111): etiketa e qetë pranë emrit. */
   todayOnly: boolean
+  /** "Mbaje për gjithë fazën?" (V243). */
+  keep: ReactNode
   tracking: Tracking
   target: Target
   setNumber: number
@@ -999,6 +1157,8 @@ function SetView({
   onContinue: () => void
   /** "Kontrollo setet", kur të gjitha setet janë bërë. */
   onReview: () => void
+  /** "Shto një set" dhe "Hiq një set" poshtë tabelës, te stërvitja e lirë. */
+  setCount: ReactNode
   busy: boolean
   onSave: (values: SetValues) => void
   onSkipSegment?: () => void
@@ -1060,37 +1220,52 @@ function SetView({
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
   const needsWeight = !pending && tracking === 'weight_reps' && weightKg <= 0
   const weightNeededId = useId()
+  const guide = useSessionGuide(exercise)
+  // Ritmi i setit (V228): numëron vetëm sa hapet; "Ndal" i çon përsëritjet e plota te stepper-i, asgjë nuk ruhet vetë.
+  const rhythm = useRhythm({
+    sessionId,
+    key: holdKey(slotId, setNumber, exercise?.id ?? ''),
+    exerciseId: exercise?.id ?? '',
+    name: exerciseName,
+    guideTempo: tempoOf(guide.guide?.tempo),
+    lastRep: target.kind === 'reps' ? target.max : null,
+  })
+  const stopRhythm = () => {
+    const count = rhythm.stop()
+    if (count > 0) setReps(count)
+  }
   const editing = params.get('shkruaj')
   const edit = (field: 'pesha' | 'perseritjet' | 'sekondat') => setParams({ shkruaj: field })
   const clamp = (value: number, max = 999) => Math.min(max, Math.max(0, Math.round(value * 100) / 100))
-  const guide = useSessionGuide(exercise)
   // Disqet për anë nën peshën (V141, P4): vetëm ushtrimet me shufër dhe në kg, me shufrën e ruajtur të
   // ushtrimit (e njëjta llogaritje si te tastiera); një peshë që disqet nuk e bëjnë nuk tregohet.
   // Shufra lexohet edhe në lb, për shufrën bosh të ngrohjes.
   const onBar = !timed && exercise?.equipment === 'barbell'
   const barbell = onBar && weightUnit === 'kg'
   const barKg = useLocalQuery(() => (onBar && exercise ? exerciseBar(store, exercise.id) : Promise.resolve(null)), [onBar, exercise?.id])
-  const split = barbell && barKg != null ? platesPerSide(weightKg, barKg) : null
-  // Ngrohja (V156): para setit të parë të punës së ushtrimit të parë të rëndë, nga pesha në stepper,
-  // poshtë te hapi i pajisjes; te shufra pret leximin e shufrës, që peshat të mos ndryshojnë pas tij.
-  const warmupShown =
-    mode === 'set' && !segment && (!onBar || barKg != null) && warmupDue({ tracking, workKg: weightKg, doneInSlot: done, saved })
-  const warmup = warmupShown ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null }) : []
+  const gym = useLocalQuery(() => (onBar ? readGym(store) : Promise.resolve(null)), [onBar])
+  const split = barbell && barKg != null && gym ? platesPerSide(weightKg, barKg, gym.plates) : null
+  const barSheetReady = barbell && barKg != null && Boolean(gym) && !pending
+  // Ngrohja (V156): para setit të parë të punës së ushtrimit të parë të rëndë, dhe e shkurtër para një
+  // lëvizjeje të përbërë me muskul të ftohtë (V245), nga pesha në stepper, poshtë te hapi i pajisjes; te
+  // shufra pret leximin e shufrës, që peshat të mos ndryshojnë pas tij.
+  const warmupOf = (workKg: number) => warmupDue({ tracking, workKg, doneInSlot: done, saved, exercise })
+  const warmupKind = mode === 'set' && !segment && (!onBar || barKg != null) ? warmupOf(weightKg) : null
+  const warmup = warmupKind ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null, kind: warmupKind, gymPlates: gym?.plates }) : []
   const warmupMarks = useWarmupMarks(sessionId, slotId)
   // Vendi i ngrohjes mbahet sa priten pesha dhe shufra, që tabela të mos kërcejë.
-  const warmupHeld =
-    mode === 'set' && !segment && onBar && (pending || barKg == null) && warmupDue({ tracking, workKg: pending ? WARMUP_MIN_KG : weightKg, doneInSlot: done, saved })
-
+  const warmupHeld = mode === 'set' && !segment && onBar && (pending || barKg == null) && warmupOf(pending ? WARMUP_MIN_KG : weightKg) !== null
   const oneDumbbell = tracking === 'weight_reps' && exercise !== undefined && perDumbbell(exercise)
   const note = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg })
   // Rreshti i kreut është ai i peshës së propozuar: kur numri ndryshon fshihet, por vendin e mban (V217).
   const startSource = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg: fromKg })
+  const guided = mode === 'set' && !segment && saved.length === 0
   const subtitle = segment
     ? t(segment === 'drop_set' ? 'session.segment.dropSet' : 'session.segment.restPause', { set: setNumber, sets })
-    : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts) })
-  const range = rangeText(target, fmt)
+    : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts, setNumber === sets) })
+  const range = rangeText(target, fmt, setNumber === sets)
   const bounds = target.kind === 'reps' ? { min: target.min, max: target.max } : target.kind === 'timed' ? null : { min: target.reps, max: target.reps }
-  const hint = !segment && tracking === 'weight_reps' && bounds ? recordHint(history, { exerciseId: exercise?.id ?? '', weightKg, ...bounds }) : null
+  const hint = !segment && tracking === 'weight_reps' && bounds ? recordHint(history, { exerciseId: exercise?.id ?? '', weightKg, sessionId, ...bounds }) : null
   const keypadFor = t('session.keypad.for', { exercise: exerciseName, set: setNumber })
   const ready = useTapGuard()
   const swipe = useSwipe(onSwipe)
@@ -1098,9 +1273,33 @@ function SetView({
 
   const card = (
     <div className="flex flex-col gap-3 rounded-lg border-2 border-ember-text bg-surface p-3">
-      <ActiveHeader setNumber={setNumber} segment={segment} previous={segment ? null : previous} weightKg={timed || pending ? null : weightKg} tracking={tracking} source={startSource} sourceHidden={note === null} />
+      <ActiveHeader
+        setNumber={setNumber}
+        segment={segment}
+        previous={segment ? null : previous}
+        weightKg={timed || pending ? null : weightKg}
+        tracking={tracking}
+        lighter={weekKg !== null}
+        source={startSource}
+        sourceHidden={note === null}
+        action={
+          timed ? null : rhythm.view ? (
+            <Button variant="outline" ground="card" aria-pressed={rhythm.sound} onClick={() => rhythm.setSound(!rhythm.sound)} className={cn('-my-2.5 gap-1 px-2.5 text-sm', rhythm.sound && 'border-foreground')}>
+              {rhythm.sound ? <Icon name="zgjedhur" size={16} /> : null}
+              {t('rhythm.sound')}
+            </Button>
+          ) : (
+            <Button variant="outline" ground="card" onClick={rhythm.start} className="-my-2.5 gap-1 px-2.5 text-sm">
+              <Icon name="metronomi" size={16} />
+              {t('rhythm.title')}
+            </Button>
+          )
+        }
+      />
       {timed ? (
         <HoldDial timer={hold} setNumber={setNumber} seconds={seconds} onChange={(value) => changeSeconds(clamp(value, 3600))} onEdit={() => edit('sekondat')} />
+      ) : rhythm.view ? (
+        <RhythmDial timer={rhythm} onStop={stopRhythm} />
       ) : (
         <Stepper
           size="card"
@@ -1113,17 +1312,30 @@ function SetView({
           canLowerWeight={weightKg > 0}
           canLowerReps={reps > 1}
           onWeightStep={(direction) => setWeight((value) => clamp(stepWeight(value, direction, step, weightUnit)))}
-          onRepsStep={(direction) => setReps((value) => clamp(value + direction))}
+          onRepsStep={(direction) => setReps((value) => clamp(value + direction, MAX_REPS))}
           onEditWeight={() => edit('pesha')}
           onEditReps={() => edit('perseritjet')}
+          className={barbell ? 'gap-2.5' : undefined}
         />
       )}
-      {split?.plates.length ? (
-        <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">
-          {t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })}
-        </p>
+      {/* Vizatimi me "Për anë" në krah (V227a): një prekje hap fletën e shufrës; vendi mbahet sa lexohet. */}
+      {barSheetReady && barKg != null ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setParams({ shufra: '1' })}
+          className="-my-3 flex h-11 w-full shrink-0 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        >
+          <BarbellSide plates={split?.plates ?? []} className="min-w-0 flex-1" />
+          <span className="min-w-0 flex-1 text-left text-[13px] leading-4 text-muted-foreground tabular-nums">
+            {split?.plates.length
+              ? t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })
+              : t(split ? 'session.keypad.emptyBar' : weightKg < barKg ? 'session.keypad.belowBar' : 'gym.noLoad')}
+          </span>
+        </button>
+      ) : barbell ? (
+        <div aria-hidden className="-my-3 h-11 shrink-0" />
       ) : null}
-      {pending && barbell ? <p aria-hidden className="-mt-2 type-caption">{'\u00a0'}</p> : null}
       {!timed && weekKg !== null && weekKg !== weightKg ? (
         <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: formatWeight(fmt, weekKg, weightUnit) })}</p>
       ) : null}
@@ -1131,7 +1343,7 @@ function SetView({
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
       <ActiveNote row={rows.find((row) => row.state === 'active')} dropTo={dropTo} restPauseSeconds={restPauseSeconds} />
-      {segment ? null : <SetHints previous={previous} basis={basis} note={note} range={range} hint={hint} weightKg={weightKg} />}
+      {segment ? null : <SetHints previous={previous} basis={basis} note={note} range={range} hint={hint} weightKg={weightKg} exerciseId={exercise?.id ?? null} />}
       {/* Vendi i pragut të rekordit, që vjen me peshën. */}
       {pending && previous && !segment && tracking === 'weight_reps' ? <div aria-hidden className="h-[30px] border-t border-border" /> : null}
     </div>
@@ -1180,8 +1392,10 @@ function SetView({
         </div>
 
         {exercise?.note ? <NoteLine note={exercise.note} onOpen={onNote} className="-my-2" /> : null}
-        {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
-        {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg')} /> : null}
+        {keep}
+        {guided ? <WarmupFlowRow sessionId={sessionId} joined={warmup.length > 0 || warmupHeld} /> : null}
+        {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} joined={guided} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
+        {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg', guided && 'rounded-t-none border-t-border')} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
         {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
 
@@ -1195,6 +1409,7 @@ function SetView({
           active={viewing ? undefined : card}
           onEdit={onEdit}
         />
+        {setCount}
       </main>
 
       {viewing ? (
@@ -1232,6 +1447,8 @@ function SetView({
             disabled={busy || pending || reps < 1 || needsWeight}
             aria-describedby={needsWeight ? weightNeededId : undefined}
             onClick={() => {
+              // Sa numëron, prekja e parë vetëm e ndal: numri shihet te stepper-i para se të ruhet.
+              if (rhythm.view) return stopRhythm()
               if (!ready()) return
               setDrafts.clear(draftKey)
               onSave({ weightKg, reps, seconds: null, rir })
@@ -1253,6 +1470,7 @@ function SetView({
       </SessionFooter>
       )}
 
+      {params.has('shufra') && barSheetReady && barKg != null && exercise ? <BarSheet exerciseId={exercise.id} barKg={barKg} split={split} onClose={() => navigate(-1)} /> : null}
       {params.has('ngrohja') && warmup.length ? (
         <WarmupSheet sets={warmup} marks={warmupMarks} workKg={weightKg} barKg={onBar && barKg ? barKg : null} unit={weightUnit} onClose={() => navigate(-1)} />
       ) : null}
@@ -1268,7 +1486,7 @@ function SetView({
           onSave={(value) => {
             if (editing === 'pesha') setWeight(clamp(value))
             else if (editing === 'sekondat') changeSeconds(clamp(Math.round(value), 3600))
-            else setReps(clamp(Math.round(value)))
+            else setReps(clamp(Math.round(value), MAX_REPS))
             navigate(-1)
           }}
           onClose={() => navigate(-1)}
@@ -1339,14 +1557,19 @@ function ActiveHeader({
   previous,
   weightKg,
   tracking,
+  lighter,
   source,
   sourceHidden,
+  action,
 }: {
+  action: ReactNode
   setNumber: number
   segment: Technique['type'] | null
   previous: Reference | null
   weightKg: number | null
   tracking: Tracking
+  /** Seancë ose javë e lehtë: pesha është ulur me qëllim, ndaj "−5 kg" nuk është lajm. */
+  lighter: boolean
   source: string | null
   sourceHidden: boolean
 }) {
@@ -1354,13 +1577,17 @@ function ActiveHeader({
   const weightUnit = useWeightUnit()
   const value = previousText(previous, tracking, fmt)
   const name = referenceLabel(previous, t)
-  const diff = weightKg && previous?.weightKg ? Math.round((weightKg - previous.weightKg) * 100) / 100 : 0
+  const change = weightKg && previous?.weightKg ? Math.round((weightKg - previous.weightKg) * 100) / 100 : 0
+  const diff = lighter && change < 0 ? 0 : change
   const label = segment
     ? t('session.review.setTag', { set: setNumber, technique: t(segment === 'drop_set' ? 'session.chip.dropSet' : 'session.chip.restPause') })
     : t('session.setLabel', { set: setNumber })
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <span className="shrink-0 type-title">{label}</span>
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="type-title">{label}</span>
+        {action}
+      </span>
       {value ? (
         <span className="min-w-0 text-right text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
           {t('later.previous', { reference: name, value })}
@@ -1385,20 +1612,30 @@ function ActiveHeader({
  * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; kur hapi i pajisjes është i madh, përsëritjet që sjellin
  * shtesën (V168g); pastaj pragu i rekordit (`recordHint`) me kupën (0.23, §0.3c).
  */
-function SetHints({ previous, basis, note, range, hint, weightKg }: { previous: Reference | null; basis: WeightBasis | null; note: string | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
+function SetHints({ previous, basis, note, range, hint, weightKg, exerciseId }: { exerciseId: string | null; previous: Reference | null; basis: WeightBasis | null; note: string | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
-  const choose = !previous && !note ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
+  const choose = !previous && !note && basis?.kind === 'choose' && range ? t('session.choose', { range }) : null
+  // Pa 1RM java me përqindje s'ka peshë (V254): udhëzimi hap fletën te faqja e ushtrimit dhe mbrapa kthen këtu.
+  const needsOneRm = basis?.kind === 'needs_one_rm' && exerciseId
   const goal =
     (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
       ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
       : null
-  if (!choose && !goal && !hint) return null
+  // Propozimi u ndal te dumbbell-i më i rëndë i palestrës (V227d).
+  const heaviest = basis?.kind === 'gym_max' && basis.maxKg === weightKg ? t('gym.heaviest') : null
+  if (!choose && !needsOneRm && !goal && !hint && !heaviest) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
+      {needsOneRm ? (
+        <Link to={`/ushtrimi/${exerciseId}?ndrysho=1rm`} className="flex min-h-touch items-center font-semibold text-ember-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+          {t('session.needsOneRm')}
+        </Link>
+      ) : null}
       {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
+      {heaviest ? <p className="text-muted-foreground">{heaviest}</p> : null}
       {hint ? (
         <p className="flex items-center justify-between gap-3">
           <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
@@ -1430,7 +1667,10 @@ function ReviewView({
   notice,
   onEdit,
   onFinish,
+  onAdd,
+  more,
   onBack,
+  free,
 }: {
   progress: SessionProgress
   sets: SetRecord[]
@@ -1442,6 +1682,11 @@ function ReviewView({
   notice: ReactNode
   onEdit: (set: SetRecord) => void
   onFinish: () => void
+  free: boolean
+  /** Stërvitja e lirë me të gjitha setet e bëra: veprimi kryesor është ushtrimi tjetër, jo mbyllja. */
+  onAdd?: () => void
+  /** "Edhe një set" dhe "Shto ushtrim" (V241), kur të gjitha setet janë bërë. */
+  more: ReactNode
   onBack: () => void
 }) {
   const texts = useI18n()
@@ -1449,15 +1694,28 @@ function ReviewView({
   const bests = sessionBests(history, sessionId)
   const weightRecords = sessionWeightRecords(history, sessionId)
   const recordIds = new Set(bests.map((record) => record.setId))
-  const worked = progress.slots.filter((entry) => entry.done > 0).length
+  // Ushtrimet e bëra, si te Historiku: edhe ai që u ndërrua në mes (V251e).
+  const worked = new Set(sets.map((set) => set.exerciseId)).size
+  // Pa asnjë set seanca e programit nuk mbyllet si e bërë (V251b).
+  const cancels = sets.length === 0 && !free && !onAdd
+  const sections = progress.slots.flatMap((entry, index) => {
+    const parts = setsByExercise(
+      entry.slot.exerciseId,
+      sets.filter((set) => set.slotId === entry.slot.slotId),
+    )
+    // Ushtrimi i slotit del edhe pa sete, përveç kur sloti u mbush me të mëparshmin.
+    const shown = parts.filter((part, at) => part.sets.length > 0 || at < parts.length - 1 || parts.length === 1 || entry.done < entry.slot.sets)
+    return shown.map((part, at) => ({ key: `${entry.slot.slotId}:${part.exerciseId}`, number: at === 0 ? index + 1 : null, name: exercises[part.exerciseId]?.name ?? '', mine: part.sets }))
+  })
   const remaining = progress.totalSets - progress.doneSets
+  const done = progress.doneSets + progress.extraSets
   return (
     <>
       <main className="flex flex-1 flex-col gap-3 px-4 pt-1 pb-3">
-        <h1 className="type-display-l">{t('session.review.title')}</h1>
+        <h1 className="type-display-l">{t(onAdd ? 'free.next.title' : 'session.review.title')}</h1>
         <div className="grid grid-cols-3 gap-2">
           <StatTile label={t('session.review.minutes')} value={fmt.number(minutes)} ariaLabel={t('session.review.minutesSpoken', { count: minutes })} />
-          <StatTile label={t('session.review.sets', { count: progress.doneSets })} value={fmt.number(progress.doneSets)} ariaLabel={t('session.review.setsSpoken', { count: progress.doneSets })} />
+          <StatTile label={t('session.review.sets', { count: done })} value={fmt.number(done)} ariaLabel={t('session.review.setsSpoken', { count: done })} />
           <StatTile label={t('session.review.exercises', { count: worked })} value={fmt.number(worked)} ariaLabel={t('session.review.exercisesSpoken', { count: worked })} />
         </div>
         <p className="flex items-start gap-1.5 type-caption text-muted-foreground">
@@ -1467,16 +1725,15 @@ function ReviewView({
             {remaining > 0 ? ` ${t('session.review.remaining', { count: remaining })}` : null}
           </span>
         </p>
+        {more}
         <ol className="flex flex-col gap-2.5">
-          {progress.slots.map((entry, index) => {
-            const name = exercises[entry.slot.exerciseId]?.name ?? ''
-            const mine = sets.filter((set) => set.slotId === entry.slot.slotId).sort((a, b) => a.setNumber - b.setNumber)
+          {sections.map(({ key, number, name, mine }) => {
             return (
-              <li key={entry.slot.slotId}>
+              <li key={key}>
                 <section aria-label={name} className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
                   <div className="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-1.5">
                     <h2 className="min-w-0 type-title">
-                      <span className="mr-2 text-muted-foreground tabular-nums">{fmt.number(index + 1)}</span>
+                      {number === null ? null : <span className="mr-2 text-muted-foreground tabular-nums">{fmt.number(number)}</span>}
                       {name}
                     </h2>
                     <span className="shrink-0 type-caption text-muted-foreground tabular-nums">{mine.length ? t('session.sets', { count: mine.length }) : t('session.review.noSets')}</span>
@@ -1526,11 +1783,11 @@ function ReviewView({
       </main>
       <SessionFooter>
         {notice}
-        <Button variant="primary" size="xl" disabled={busy} onClick={onFinish}>
-          {t('session.finish')}
+        <Button variant={cancels ? 'secondary' : 'primary'} size="xl" disabled={busy} onClick={onAdd ?? onFinish}>
+          {t(onAdd ? 'free.add' : cancels ? 'session.cancel' : 'session.finish')}
         </Button>
-        <Button variant="secondary" ground="page" size="lg" disabled={busy} onClick={onBack}>
-          {t('session.review.back')}
+        <Button variant="secondary" ground="page" size="lg" disabled={busy} onClick={onAdd ? onFinish : onBack}>
+          {t(onAdd ? 'session.finish' : 'session.review.back')}
         </Button>
       </SessionFooter>
     </>
@@ -1581,6 +1838,8 @@ function RestView({
   onNote,
   onSave,
   onClock,
+  more,
+  free,
 }: {
   rest: ReturnType<typeof useRestTimer>
   /** Ushtrimi i setit të fundit ("A e dije?" i ushtrimit aktual). */
@@ -1602,6 +1861,10 @@ function RestView({
   /** Pa numër: vlerat e propozuara; me numër: ato përsëritje (V170). */
   onSave: (reps?: number) => void
   onClock: () => void
+  /** "Edhe një set" pas setit të fundit të ushtrimit (V241b). */
+  more: ReactNode
+  /** Stërvitja e lirë, kur s'ka set të radhës. */
+  free: { onAdd: () => void; onReview: () => void } | null
 }) {
   const texts = useI18n()
   const weightUnit = useWeightUnit()
@@ -1671,6 +1934,7 @@ function RestView({
             {t('session.rest.skip')}
           </Button>
         </div>
+        {more}
 
         {/* Nga vjen pesha (V212), para kartës: poshtë saj mbetej nën butonat e ngjitur. */}
         {next?.note ? <p className="type-caption text-muted-foreground tabular-nums">{next.note}</p> : null}
@@ -1715,9 +1979,19 @@ function RestView({
         {/* "A e dije?" (§0.3e, V170): një fakt i ushtrimit aktual, i fundit, pas setit që vjen. */}
         <RestFactCard exercise={exercise} />
       </main>
-      {notice || (next && next.canSave) ? (
+      {notice || (next && next.canSave) || (!next && free) ? (
         <SessionFooter>
           {notice}
+          {!next && free ? (
+            <>
+              <Button variant="primary" size="xl" onClick={free.onAdd}>
+                {t('free.add')}
+              </Button>
+              <Button variant="secondary" ground="page" size="lg" onClick={free.onReview}>
+                {t('session.finish')}
+              </Button>
+            </>
+          ) : null}
           {next && next.canSave ? <RestSave key={next.key} next={next} onSave={onSave} onClock={onClock} /> : null}
         </SessionFooter>
       ) : null}
@@ -1834,14 +2108,18 @@ function EditSavedSet({
   snapshot,
   history,
   record,
+  onRemove,
   onClose,
 }: {
   set: SetRecord
   snapshot: TrainingSnapshot
   history: TrainingHistory
   record: boolean
+  /** "Fshi setin", vetëm te stërvitja e lirë. */
+  onRemove?: (set: SetRecord) => Promise<void>
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const weightUnit = useWeightUnit()
   const exercise = snapshot.exercises[set.exerciseId]
   const target = snapshot.plan.slots.find((slot) => slot.slotId === set.slotId)?.target
@@ -1853,6 +2131,14 @@ function EditSavedSet({
       step={exercise ? weightStep(exercise.equipment, weightUnit, history.weightSteps) : weightUnit === 'lb' ? 5 : 2.5}
       showRir={set.rir !== null || (target?.kind === 'reps' && target.rir !== undefined)}
       history={history.sets}
+      remove={
+        onRemove && {
+          label: t('history.delete.set'),
+          lines: [t('free.set.deleteText', { n: set.setNumber })],
+          confirm: t('history.delete.setYes'),
+          onConfirm: () => onRemove(set),
+        }
+      }
       onClose={onClose}
     />
   )

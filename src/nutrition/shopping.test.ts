@@ -1,4 +1,5 @@
 import { type ShopItem, shoppingList, shoppingText } from './shopping'
+import { VRULL_FOODS } from './vrull-plan'
 
 // Lista e blerjeve (V107): gramët e 7 ditëve mblidhen sipas ushqimit, grupohen sipas dyqanit dhe rrumbullakosen për blerje.
 
@@ -95,5 +96,51 @@ describe('lista e blerjeve', () => {
     expect(text.indexOf('DAIRY')).toBeLessThan(text.indexOf('PANTRY'))
     expect(text).toContain('- Oriz mass')
     expect(text).not.toMatch(/mora/i)
+  })
+})
+
+// V258a: gatimi (V240) nuk blihet; blihen përbërësit, në raport me gramët e planit kundrejt tenxheres.
+describe('gatimet te lista', () => {
+  const dish = (id: string, grams: number): ShopItem => ({ ...item(`food:${id}`, grams, 'gram', 1, 'Tavë'), sourceId: `dish:${id}-r` })
+  const part = (food: string, grams: number, sourceId: string = food) => ({ ...item(food, grams), sourceId })
+  const pot = (totalG: number, ...parts: ShopItem[]) => ({ totalG, parts })
+
+  it('zbërthen gatimin në përbërës sipas pjesës së tenxheres, edhe kur pesha e gatuar ndryshon nga shuma', () => {
+    // 2 000 g tenxhere e gatuar nga 600 g fasule të thata; 400 g në ditë × 5 ditë = një tenxhere e plotë.
+    const lines = shoppingList({ day: [dish('a', 400)] }, Array(5).fill('day'), new Map([['food:a', pot(2000, part('food:beans', 600, 'custom-beans'), part('food:oil', 40, 'custom-oil'))]]))
+    expect(lines.map((line) => line.food).sort()).toEqual(['food:beans', 'food:oil'])
+    expect(find(lines, 'food:beans')?.amount).toEqual({ kind: 'mass', grams: 600 })
+    expect(find(lines, 'food:oil')?.amount).toEqual({ kind: 'mass', grams: 50 })
+  })
+
+  it('bashkohet me të njëjtin ushqim të rreshtave të tjerë, me të njëjtin çelës si më parë', () => {
+    const plans = { day: [item('vrull:rice', 200), dish('a', 500), item('vrull:egg', 100, 'egg', 50)] }
+    const dishes = new Map([['food:a', pot(1000, part('food:t1', 600, 'vrull:rice'), part('food:t2', 200, 'vrull:egg'))]])
+    const lines = shoppingList(plans, ['day', 'day'], dishes)
+    expect(lines.map((line) => line.food).sort()).toEqual(['vrull:egg', 'vrull:rice'])
+    // Oriz i zier: (200 + 300) × 2 × 0,36 = 360 g i thatë.
+    expect(find(lines, 'vrull:rice')).toMatchObject({ amount: { kind: 'mass', grams: 400 }, raw: true })
+    expect(find(lines, 'vrull:egg')?.amount).toEqual({ kind: 'count', count: 8, unit: 'egg' })
+  })
+
+  it('një përbërës i vetëm me çelës të planit numërohet si te plani; orizi i Listës bëhet orizi i planit', () => {
+    const dishes = new Map([['food:a', pot(500, part('food:x', 200, 'jim:egg'), part('food:r', 100, VRULL_FOODS.rice.catalogId))]])
+    const lines = shoppingList({ day: [dish('a', 500)] }, ['day'], dishes)
+    expect(find(lines, 'egg')?.amount).toEqual({ kind: 'count', count: 4, unit: 'egg' })
+    expect(find(lines, 'vrull:rice')).toMatchObject({ raw: true, aisle: 'pantry' })
+  })
+
+  it('gatimi brenda gatimit zbërthehet; një rreth nuk e ndal listën', () => {
+    const dishes = new Map([
+      ['food:a', pot(1000, { ...dish('b', 500) }, part('food:salt', 100, 'x'))],
+      ['food:b', pot(500, part('food:tomato', 1000, 'y'), { ...dish('a', 100) })],
+    ])
+    const lines = shoppingList({ day: [dish('a', 1000)] }, ['day'], dishes)
+    expect(find(lines, 'food:tomato')?.amount).toEqual({ kind: 'mass', grams: 1000 })
+    expect(find(lines, 'food:salt')?.amount).toEqual({ kind: 'mass', grams: 100 })
+  })
+
+  it('pa recetë (gatim i hequr) rreshti mbetet, që ushqimi të mos humbasë pa u thënë', () => {
+    expect(shoppingList({ day: [dish('a', 400)] }, ['day'])[0]).toMatchObject({ food: 'food:a', cooked: true })
   })
 })

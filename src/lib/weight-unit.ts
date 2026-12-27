@@ -66,7 +66,14 @@ export function roundToStep(kg: number, unit: WeightUnit, step: number): number 
 
 /** Një hap lart ose poshtë (−1/+1) në njësinë e shfaqur; kthen kg, jo nën 0. */
 export function stepWeight(kg: number, direction: 1 | -1, step: number, unit: WeightUnit): number {
-  const shown = cents(fromKg(kg, unit))
+  let shown = cents(fromKg(kg, unit))
+  if (unit === 'lb') {
+    // Kg ruhen me dy shifra: 140 lb kthehet 139,99. Lexohet me një shifër, dhe një vlerë e rrëshqitur më parë
+    // (140,1) kthehet te hapi i plotë (V267b).
+    shown = Math.round(fromKg(kg, unit) * 10) / 10
+    const whole = Math.round(shown / step) * step
+    if (step >= LB_DEFAULT_STEP && Math.abs(shown - whole) < 0.25) shown = whole
+  }
   return Math.max(0, toKg(cents(shown + direction * step), unit))
 }
 

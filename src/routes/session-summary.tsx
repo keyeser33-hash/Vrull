@@ -10,11 +10,13 @@ import { ProgressTrack } from '@/components/ui/progress-bar'
 import { StatTile } from '@/components/ui/stat-tile'
 import { surfaceClass } from '@/components/ui/surface'
 import { loadLevel, WEEKLY_TARGET } from '@/body/body-map'
+import { SessionMusclesCard } from '@/components/body/session-muscles-card'
 import { type AchievementKey, sessionAchievements, type SessionAchievements } from '@/data/achievements'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type CoachNote, sessionCoachNote } from '@/data/coach-note'
 import { type ClosedStage, closedStage } from '@/data/programme-map'
 import { type CloseWeek, sessionCloseWeek } from '@/data/session-close'
+import { lightWeekSessions } from '@/data/light-week'
 import { sessionStretch } from '@/data/stretching'
 import { sessionSummary, type SessionSummary } from '@/data/training'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
@@ -30,7 +32,10 @@ import { AchievementBadge } from './achievement-parts'
 import { CardioSheetHost } from './cardio-sheet'
 import { ReachedGoals } from './exercise-goal'
 import { PostWorkoutMeal } from './post-workout-meal'
+import { dotted } from './programme-format'
 import { rangeText, spokenDuration } from './session-format'
+import { weekRangeText } from './week-format'
+import { mondayOf } from '@/progress/weekly-goals'
 import { useWeightRecordText } from './session-weight-record'
 import { recordPulse, useRecordBurst } from './session-motion'
 import { CARDIO_DATE_PARAM, CARDIO_SHEET, useOpenSheet } from './sheet-params'
@@ -48,6 +53,7 @@ export function SessionSummaryPage() {
   if (summary === undefined) return <div className="min-h-dvh bg-background" />
   if (!summary) return <Navigate to="/" replace />
   if (summary.status === 'in_progress') return <Navigate to="/seanca" replace />
+  if (summary.addedAfter) return <Navigate to={`/progresi/historiku/${summary.id}`} replace />
   return <SummaryView summary={summary} />
 }
 
@@ -61,14 +67,28 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const achievements = useLocalQuery(() => sessionAchievements(store, summary.id), [summary.id])
   const coach = useLocalQuery(() => sessionCoachNote(store, summary.id), [summary.id])
   const stage = useLocalQuery(() => closedStage(store, summary.id), [summary.id])
-  const medal = closeMedal(summary.ordinal, achievements)
+  // Seanca e javës së lehtë quhet si e tillë, dhe volumi i saj nuk gjykohet (V261d, V244).
+  const light = useLocalQuery(async () => (await lightWeekSessions(store)).has(summary.id), [summary.id])
+  // Java e vetë stërvitjes (V267e): e shënuar pas faktit për një ditë të shkuar, nuk numërohet "e sotmja" as me radhë.
+  const day = summary.endedAt ? localDate(new Date(summary.endedAt)) : null
+  const today = localDate(store.now())
+  const monday = day && mondayOf(day)
+  // Java e një viti tjetër thuhet me vit (V263c).
+  const otherYear = !!monday && [monday, shiftDate(monday, 6)].some((date) => date.slice(0, 4) !== today.slice(0, 4))
+  const otherWeek = monday && monday !== mondayOf(today) ? weekRangeText({ fmt }, monday, { year: otherYear }) : null
+  const loggedEarlier = !!day && day < today && summary.startedAt === summary.endedAt
+  // Brenda së njëjtës javë numri rendor dhe medalja mbeten; fshihet vetëm "e para".
+  const uncounted = loggedEarlier && (!!otherWeek || summary.ordinal === 1)
+  const heading = !uncounted ? t('session.summary.ordinal', { count: summary.ordinal }) : otherWeek && t('session.summary.otherWeek', { range: otherWeek })
+  const medal = uncounted ? null : closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const weightRecordText = useWeightRecordText()
-  const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary, summary.template), day: String(summary.dayNumber) })
+  // Stërvitja e lirë (V231f): pa javë dhe pa numër dite, me emrin nga muskujt.
+  const label = summary.free ? t('free.title') : t('session.summary.workoutLabel', { label: programWeekLabel(t, summary, summary.template), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
   // Rreshti poshtë pllakave (V169b): ndryshimi i volumit kundrejt të njëjtit plan, me emrin e javës kur s'është
   // hera e fundit; pa të njëjtin plan thuhet "me këto përsëritje", pa minus.
-  const volumeLine = () => {
+  const volumeDelta = () => {
     const load = summary.load
     if (!load || load.deltaKg === null) return t(load?.hasHistory ? 'phase.volume.first' : 'session.summary.volumeFirst')
     const delta = load.deltaKg
@@ -78,6 +98,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
     if (week) return t(delta > 0 ? 'phase.volume.more' : 'phase.volume.less', { amount, week })
     return t(delta > 0 ? 'session.summary.volumeMore' : 'session.summary.volumeLess', { amount })
   }
+  // Pllaka ka gjithë volumin; me punë shtesë (V241) krahasimi thotë që është vetëm i planit.
+  const volumeLine = () => [volumeDelta(), summary.load?.planOnly ? t('extra.volume.plan') : null].filter(Boolean).join(' · ')
   const hours = seconds === null ? null : `${Math.floor(seconds / 3600)}:${pad(Math.floor((seconds % 3600) / 60))}`
   // Me tri pllaka "1:04 orë" nuk hyn në një të tretën e 390 px: ora mbetet "1:04", fjala e plotë është te `aria-label`.
   const duration =
@@ -95,18 +117,24 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
       <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col">
         <main className="flex flex-1 flex-col gap-4 px-4 pt-6 pb-4">
           <div className="flex flex-col gap-0.5">
-            <span className="type-label text-muted-foreground">{t('session.summary.ordinal', { count: summary.ordinal })}</span>
-            <span className="type-caption text-muted-foreground">{label}</span>
+            {heading ? <span className="type-label text-muted-foreground">{heading}</span> : null}
+            <span className="type-caption text-muted-foreground">{dotted([label, light && t('lightweek.title')])}</span>
           </div>
 
           {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName, summary.template)} heading={top ? 'h2' : 'h1'} /> : null}
 
           {top ? (
-            <RecordHero record={top} />
+            <>
+              <RecordHero record={top} />
+              <Link to={`/progresi/rekordet/${top.exerciseId}/karta?seti=${top.setId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'self-center')}>
+                <Icon name="ndaj" size={20} />
+                {t('closing.record.title')}
+              </Link>
+            </>
           ) : medal ? null : (
             <div className="flex flex-col gap-1">
-              <h1 className="type-display-l">{t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
-              <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName, summary.template)}</p>
+              <h1 className="type-display-l wrap-anywhere">{summary.free ? programDayName(t, summary.dayName, null) : t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
+              {summary.free ? null : <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName, summary.template)}</p>}
             </div>
           )}
 
@@ -126,7 +154,9 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
               />
             ) : null}
           </div>
-          {summary.load && !summary.load.adapted ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
+          {summary.load && !summary.load.adapted && !summary.free ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
+
+          <SessionMusclesCard sessionId={summary.id} />
 
           {/* Synimi (V186c) dhe pjesa tjetër e mbylljes: ajo që ai priste vjen para fazës, trajnerit dhe arritjeve. */}
           <ReachedGoals sessionId={summary.id} />
@@ -138,7 +168,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
 
           <HeartSummaryLine sessionId={summary.id} />
 
-          {summary.volume ? <VolumeCard volume={summary.volume} /> : null}
+          {summary.volume ? <VolumeCard volume={summary.volume} light={!!light} range={otherWeek} /> : null}
 
           {others.length ? (
             <section aria-labelledby="other-records" className="flex flex-col gap-1">
@@ -150,7 +180,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
                   <ListRow
                     key={record.exerciseId}
                     name={record.exerciseName}
-                    detail={t(record.previousBestKg > 0 ? 'session.summary.otherRecord' : 'session.summary.otherRecordFirst', {
+                    detail={t('session.summary.otherRecord', {
                       e1rm: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }),
                       gain: formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 }),
                     })}
@@ -176,7 +206,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {/* Hapi i radhës (V78): vakti pas stërvitjes, vetëm për një seancë të mbyllur sot. */}
           {summary.endedAt && localDate(new Date(summary.endedAt)) === localDate(store.now()) ? <PostWorkoutMeal /> : null}
 
-          {week ? <CloseWeekSection week={week} summary={summary} /> : null}
+          {week ? <CloseWeekSection week={week} /> : null}
           {achievements ? <CloseAchievements achievements={achievements} /> : null}
         </main>
         {/* Ngjitur poshtë (V217): kartat që vijnë vonë vetëm e zgjasin faqen, "Mbaro" rri në vend. */}
@@ -242,12 +272,15 @@ function MedalHero({ medal, earnedOn, dayName, heading: Heading }: { medal: { ke
   return (
     <section aria-labelledby="close-medal" className="flex flex-col items-center gap-2 pt-1 text-center">
       <span ref={number} className="flex p-2">
-        <AchievementBadge achievement={badge} size="hero" filled />
+        {/* Kthehet një herë me CSS (V232c): pamja e vetme 3D e këtij ekrani është trupi. */}
+        <span className={cn('flex rounded-pill', !isTiredDay() && 'animate-medal-turn')}>
+          <AchievementBadge achievement={badge} size="hero" filled />
+        </span>
       </span>
       <Heading id="close-medal" className="type-display-s">
         {t('achievements.close.medal', { count: medal.count })}
       </Heading>
-      <p className="type-body text-muted-foreground">{dayName}</p>
+      <p className="type-body wrap-anywhere text-muted-foreground">{dayName}</p>
     </section>
   )
 }
@@ -259,7 +292,8 @@ function MedalHero({ medal, earnedOn, dayName, heading: Heading }: { medal: { ke
 function CoachNoteCard({ note }: { note: CoachNote }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
-  const weight = (kg: number) => formatWeight(fmt, kg, weightUnit, { maxDigits: 2 })
+  // Lb mbeten me një shifër, si kudo (V267b); diskat e kg kanë dy.
+  const weight = (kg: number) => formatWeight(fmt, kg, weightUnit, weightUnit === 'lb' ? undefined : { maxDigits: 2 })
   const progress = (() => {
     const entry = note.progress
     if (!entry) return null
@@ -290,7 +324,7 @@ function CoachNoteCard({ note }: { note: CoachNote }) {
       {progress ? <p className="type-body-strong tabular-nums">{progress}</p> : null}
       {next ? (
         <p className="type-body text-muted-foreground tabular-nums">
-          {t('coach.next', { exercise: next.exerciseName, load: range ? `${weight(next.weightKg)} × ${range}` : weight(next.weightKg) })}
+          {t(next.light ? 'lightweek.next' : 'coach.next', { exercise: next.exerciseName, load: range ? `${weight(next.weightKg)} × ${range}` : weight(next.weightKg) })}
         </p>
       ) : null}
     </section>
@@ -325,12 +359,11 @@ function StretchLink({ sessionId }: { sessionId: string }) {
 const noon = (date: string) => new Date(`${date}T12:00:00`)
 
 /**
- * "Java 3 · 3 nga 4 stërvitje": një segment për çdo stërvitje të qëllimit, ai i kësaj seance me unazë;
+ * "Këtë javë · 3 nga 4 stërvitje" (java e kalendarit, jo e programit, V250c): një segment për çdo stërvitje të qëllimit, ai i kësaj seance me unazë;
  * pastaj stërvitja e radhës dhe sa mungon për qëllimin, dhe ditët e ushqimit dhe ujit.
  */
-function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: SessionSummary }) {
+function CloseWeekSection({ week }: { week: CloseWeek }) {
   const { t, fmt } = useI18n()
-  const heading = summary.blockWeeks > 1 ? t('plan.week', { week: summary.week }) : programBlockName(t, summary.blockName, summary.template)
   const segments = Math.max(week.target, week.done)
   const sentences: string[] = []
   if (week.next?.date) {
@@ -346,7 +379,7 @@ function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: Session
     <section aria-labelledby="close-week" className="flex flex-col gap-2.5 border-t border-border pt-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="close-week" className="type-label text-muted-foreground">
-          {heading}
+          {t('achievements.close.thisWeek')}
         </h2>
         <p className="flex items-baseline gap-1">
           <span className="font-display text-2xl leading-none font-extrabold tabular-nums">{fmt.number(week.done)}</span>
@@ -424,7 +457,7 @@ function CloseAchievements({ achievements }: { achievements: SessionAchievements
 const LEVEL_TEXT = ['session.volume.under', 'session.volume.under', 'session.volume.within', 'session.volume.over'] as const
 
 /** "Gjoksi këtë javë": volumi kundrejt objektivit 10–20, me shiritin 0 · 10 · 20 dhe pjesën e sotme. */
-function VolumeCard({ volume }: { volume: NonNullable<SessionSummary['volume']> }) {
+function VolumeCard({ volume, light, range }: { volume: NonNullable<SessionSummary['volume']>; light: boolean; range: string | null }) {
   const { t, fmt } = useI18n()
   const { min, max } = WEEKLY_TARGET
   const name = muscleName(t, volume.groupId)
@@ -433,9 +466,9 @@ function VolumeCard({ volume }: { volume: NonNullable<SessionSummary['volume']> 
     <section aria-labelledby="week-volume" className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-lg p-3.5')}>
       <div className="flex items-center justify-between gap-2">
         <h2 id="week-volume" className="type-title">
-          {t('session.volume.title', { group: name })}
+          {range ? t('session.volume.titleWeek', { group: name, range }) : t('session.volume.title', { group: name })}
         </h2>
-        <span className="shrink-0 rounded-pill bg-surface-2 px-2.5 py-1 text-[13px] leading-[1.35] font-semibold">{t(LEVEL_TEXT[loadLevel(volume.week)])}</span>
+        <span className="shrink-0 rounded-pill bg-surface-2 px-2.5 py-1 text-[13px] leading-[1.35] font-semibold">{t(light ? 'lightweek.title' : LEVEL_TEXT[loadLevel(volume.week)])}</span>
       </div>
       <div className="flex items-baseline gap-2">
         <span className="font-display text-4xl leading-none font-extrabold tabular-nums">{fmt.number(volume.week)}</span>
@@ -494,10 +527,8 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
   }, [])
   const e1rm = formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 })
   const gain = formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })
-  // Pa më të mirë para seancës (ushtrim i ri) s'ka "rekord të kaluar" për të krahasuar.
-  const beaten = record.previousBestKg > 0
   return (
-    <section aria-label={t(beaten ? 'session.summary.recordSpoken' : 'session.summary.recordSpokenFirst', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
+    <section aria-label={t('session.summary.recordSpoken', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
       <h1 className="type-display-l">{t('session.summary.record')}</h1>
       <div aria-hidden className="relative h-[200px] w-full max-w-[358px]">
         {sparkle ? (
@@ -527,7 +558,7 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
       <span className="type-body-strong tabular-nums">
         {t('session.summary.recordSet', { exercise: record.exerciseName, set: record.setNumber, value: `${formatWeightNumber(fmt, record.weightKg, weightUnit)} × ${fmt.number(record.reps)}` })}
       </span>
-      {beaten ? <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span> : null}
+      <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span>
     </section>
   )
 }

@@ -5,7 +5,7 @@ import type { CatalogFile, CatalogFood, CatalogHeader, CatalogMeta } from './typ
 // Ngarkimi i Listës së Vrullit në telefon (V2-E3-27, SPEC §0.3h). Asnjë kërkesë rrjeti: skedarët vijnë me app-in.
 // - Të zakonshmet (rreth 900 rreshta) ngarkohen sa hapet kërkimi dhe hyjnë menjëherë në kërkim.
 // - Pjesa tjetër (rreth 20 000) ngarkohet me `import()` të vonuar vetëm herën e parë (ose kur ndryshon versioni i
-//   listës), ruhet te Dexie me versionin dhe numrin, dhe më pas lexohet nga baza pa prekur skedarin.
+//   listës ose emrat shqip), ruhet te Dexie me versionin dhe numrin, dhe më pas lexohet nga baza pa prekur skedarin.
 
 export interface CatalogFiles {
   meta: CatalogMeta
@@ -25,6 +25,8 @@ export async function loadCommon(files: CatalogFiles): Promise<CatalogFood[]> {
 async function readStored(db: LocalDatabase, meta: CatalogMeta): Promise<CatalogFood[] | null> {
   const head = await db._catalog.get(HEAD)
   if (!head?.header || head.version !== meta.version || head.count !== meta.rest.count) return null
+  // Emra të rinj shqip (V257) nuk janë version i ri i Listës: ai i takon Adminit, dhe do t'i fshihte përditësimet e tij.
+  if ((head.header as unknown as CatalogHeader).names !== meta.names?.mark) return null
   const chunks = (await db._catalog.toArray()).filter((record) => record.id.startsWith('rest:'))
   chunks.sort((a, b) => Number(a.id.slice(5)) - Number(b.id.slice(5)))
   const rows = chunks.flatMap((record) => record.rows ?? [])

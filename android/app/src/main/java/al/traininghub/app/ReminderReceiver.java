@@ -6,7 +6,7 @@ import android.content.Intent;
 
 /**
  * Alarmet dhe butonat e rikujtuesve (V37, V2-E2-08; ReminderNotifier) dhe rinisja pas ndezjes së
- * telefonit ose përditësimit, kur Android-i i heq alarmet. PendingIntent-et janë të qarta, ndaj
+ * telefonit ose përditësimit, kur Android-i i heq alarmet, dhe pas ndërrimit të zonës orare (V247). PendingIntent-et janë të qarta, ndaj
  * punojnë me ekran të kyçur dhe kur procesi është vrarë.
  */
 public class ReminderReceiver extends BroadcastReceiver {
@@ -33,6 +33,10 @@ public class ReminderReceiver extends BroadcastReceiver {
             case Intent.ACTION_BOOT_COMPLETED:
             case Intent.ACTION_MY_PACKAGE_REPLACED:
                 ReminderNotifier.restore(context);
+                break;
+            case Intent.ACTION_TIMEZONE_CHANGED:
+                ReminderNotifier.restore(context);
+                HomeWidgetProvider.renderAll(context);
                 break;
             default:
                 break;

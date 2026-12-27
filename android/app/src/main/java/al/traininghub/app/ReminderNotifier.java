@@ -19,6 +19,8 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -91,6 +93,11 @@ final class ReminderNotifier {
      * shtyrjet për `cancelKeys` (vakte, suplemente, ujë të regjistruar ndërkohë) hiqen.
      */
     static void schedule(Context context, JSONArray reminders, JSONObject channel, Set<String> cancelKeys, double snoozeMinutes) {
+        // Data dhe ora vendore pranë çastit (V247): pas ndërrimit të zonës orare alarmi ndjek orën e vendit.
+        for (int i = 0; i < reminders.length(); i++) {
+            JSONObject item = reminders.optJSONObject(i);
+            if (item != null) putQuietly(item, "local", localOf(item.optLong("at")));
+        }
         synchronized (LOCK) {
             SharedPreferences prefs = prefs(context);
             JSONArray old = array(prefs.getString(KEY_LIST, null));
@@ -124,12 +131,15 @@ final class ReminderNotifier {
         if (!cancelKeys.isEmpty()) cancelShown(context, cancelKeys);
     }
 
-    /** Pas ndezjes së telefonit (ose përditësimit): alarmet e rikujtuesve që vijnë vendosen sërish. */
+    /**
+     * Pas ndezjes së telefonit, përditësimit ose ndërrimit të zonës orare: alarmet e rikujtuesve që vijnë vendosen
+     * sërish, secili në orën e tij vendore. Shtyrjet janë "pas 30 minutash" dhe mbeten te çasti i tyre.
+     */
     static void restore(Context context) {
         synchronized (LOCK) {
             SharedPreferences prefs = prefs(context);
             long now = System.currentTimeMillis();
-            JSONArray list = array(prefs.getString(KEY_LIST, null));
+            JSONArray list = retimed(context, prefs, now);
             for (int i = 0; i < list.length(); i++) {
                 JSONObject item = list.optJSONObject(i);
                 if (item != null && item.optLong("at") > now) setAlarm(context, item.optInt("id"), item.optLong("at"));
@@ -143,6 +153,51 @@ final class ReminderNotifier {
         }
     }
 
+    /** Fushat e orës vendore të një çasti: [viti, muaji, dita, ora, minuta, sekonda]. */
+    private static JSONArray localOf(long at) {
+        Calendar time = new GregorianCalendar();
+        time.setTimeInMillis(at);
+        JSONArray local = new JSONArray();
+        for (int field : new int[] { Calendar.YEAR, Calendar.MONTH, Calendar.DAY_OF_MONTH, Calendar.HOUR_OF_DAY, Calendar.MINUTE, Calendar.SECOND }) {
+            local.put(time.get(field));
+        }
+        return local;
+    }
+
+    /**
+     * Lista me çastet e rillogaritura në zonën e tanishme orare. Preken vetëm ata që s'kanë rënë ende (çasti i
+     * vjetër në të ardhmen): një rikujtues i rënë nuk bie dy herë kur udhëton drejt perëndimit.
+     */
+    private static JSONArray retimed(Context context, SharedPreferences prefs, long now) {
+        JSONArray list = array(prefs.getString(KEY_LIST, null));
+        boolean changed = false;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject item = list.optJSONObject(i);
+            if (item == null) continue;
+            JSONArray local = item.optJSONArray("local");
+            long at = item.optLong("at");
+            if (local == null || at <= now) continue;
+            Calendar time = new GregorianCalendar();
+            time.clear();
+            time.set(local.optInt(0), local.optInt(1), local.optInt(2), local.optInt(3), local.optInt(4), local.optInt(5));
+            long next = time.getTimeInMillis();
+            // Milisekondat e çastit nuk janë te fushat.
+            if (Math.abs(next - at) < 60_000L) continue;
+            cancelAlarm(context, item.optInt("id"));
+            putQuietly(item, "at", next);
+            // Dita e ushqimit te kontrolli i ujit lëviz bashkë me orën.
+            JSONObject check = item.optJSONObject("check");
+            JSONObject water = check == null ? null : check.optJSONObject("water");
+            if (water != null) {
+                putQuietly(water, "from", water.optLong("from") + next - at);
+                putQuietly(water, "until", water.optLong("until") + next - at);
+            }
+            changed = true;
+        }
+        if (changed) prefs.edit().putString(KEY_LIST, list.toString()).commit();
+        return list;
+    }
+
     // ---- Njoftimi -------------------------------------------------------------------------
 
     /** Alarmi i një rikujtuesi ose i një shtyrjeje: njoftimi me butonat. */
@@ -151,20 +206,125 @@ final class ReminderNotifier {
         synchronized (LOCK) {
             item = find(context, id);
             if (item == null) return;
-            SharedPreferences prefs = prefs(context);
-            SharedPreferences.Editor edit = prefs.edit();
             if (id >= FIRST_SNOOZE) {
+                SharedPreferences prefs = prefs(context);
                 JSONObject snoozed = object(prefs.getString(KEY_SNOOZED, null));
                 snoozed.remove(String.valueOf(id));
-                edit.putString(KEY_SNOOZED, snoozed.toString());
+                prefs.edit().putString(KEY_SNOOZED, snoozed.toString()).commit();
             }
+        }
+        item = answered(item, pending(context), HomeWidgetProvider.pending(context));
+        if (item == null) return;
+        ensureChannel(context);
+        // Një njoftim që nuk tregohet nuk hyn te ditari: përndryshe do të numërohej si i injoruar (V247).
+        if (!canShow(context)) return;
+        synchronized (LOCK) {
+            // Uji "kur jam prapa" vjen një herë në ditë (V37): kontrolli i dytë hesht kur i pari u tregua.
+            if (once(item) && wasShown(context, item.optString("key"))) return;
+            SharedPreferences prefs = prefs(context);
             JSONObject shown = object(prefs.getString(KEY_SHOWN, null));
             putQuietly(shown, String.valueOf(id), item);
-            edit.putString(KEY_SHOWN, shown.toString()).commit();
+            prefs.edit().putString(KEY_SHOWN, shown.toString()).commit();
             appendLog(context, item, false);
         }
-        ensureChannel(context);
         notify(context, id, reminderNotification(context, id, item));
+    }
+
+    /**
+     * "Mbyll ditën" dhe uji me përgjigjet që presin te radhët (butonat e rikujtuesve, "+250 ml" i widget-it dhe i
+     * pllakës), që JS-i s'i ka zbatuar ende (V247; `check` te reminders/plan.ts). Null kur s'mbetet asgjë; me
+     * përgjigje por jo mjaft, teksti i dytë pa numra.
+     */
+    @Nullable
+    private static JSONObject answered(JSONObject item, JSONArray queue, JSONArray taps) {
+        JSONObject check = item.optJSONObject("check");
+        if (check == null) return item;
+        JSONObject data = item.optJSONObject("data");
+        String date = data == null ? "" : data.optString("date");
+        JSONArray meals = check.optJSONArray("meals");
+        JSONObject water = check.optJSONObject("water");
+        Set<String> left = new HashSet<>();
+        for (int i = 0; meals != null && i < meals.length(); i++) left.add(meals.optString(i));
+        JSONObject later = check.optJSONObject("later");
+        JSONArray laterMeals = later == null ? null : later.optJSONArray("meals");
+        Set<String> laterLeft = new HashSet<>();
+        for (int i = 0; laterMeals != null && i < laterMeals.length(); i++) laterLeft.add(laterMeals.optString(i));
+        boolean some = false;
+        double added = 0;
+        for (int i = 0; i < queue.length(); i++) {
+            JSONObject entry = queue.optJSONObject(i);
+            JSONObject values = entry == null ? null : entry.optJSONObject("data");
+            if (values == null || !date.equals(values.optString("date"))) continue;
+            String action = entry.optString("action");
+            if ("ate".equals(action)) {
+                some |= left.remove(values.optString("meal"));
+                laterLeft.remove(values.optString("meal"));
+            }
+            JSONArray planned = "plan".equals(action) ? values.optJSONArray("meals") : null;
+            for (int m = 0; planned != null && m < planned.length(); m++) {
+                some |= left.remove(planned.optString(m));
+                laterLeft.remove(planned.optString(m));
+            }
+            if ("drank".equals(action)) added += values.optInt("ml", 250);
+        }
+        if (meals != null && left.isEmpty()) {
+            // Mbetet vetëm një vakt që s'ka ardhur ende (p.sh. para gjumit, V96b): teksti pa numër, pa buton.
+            if (laterLeft.isEmpty()) return null;
+            JSONObject next = copy(item);
+            putQuietly(next, "title", later.optString("title"));
+            putQuietly(next, "body", later.optString("body"));
+            putQuietly(next, "actions", new JSONArray());
+            return next;
+        }
+        if (water != null) {
+            long from = water.optLong("from");
+            long until = water.optLong("until");
+            for (int i = 0; i < taps.length(); i++) {
+                JSONObject tap = taps.optJSONObject(i);
+                if (tap != null && tap.optLong("at") >= from && tap.optLong("at") < until) added += tap.optInt("ml");
+            }
+            if (added >= water.optDouble("enoughMl")) return null;
+            some = added > 0;
+        }
+        JSONObject alt = some ? check.optJSONObject("alt") : null;
+        if (alt == null) return item;
+        JSONObject next = copy(item);
+        putQuietly(next, "title", alt.optString("title"));
+        putQuietly(next, "body", alt.optString("body"));
+        if (alt.optJSONObject("done") != null) putQuietly(next, "done", alt.optJSONObject("done"));
+        // "Krejt si në plan" pa asnjë vakt të planit të mbetur s'ka çfarë të regjistrojë.
+        JSONArray planned = data == null ? null : data.optJSONArray("meals");
+        if (meals != null && planned != null) {
+            boolean open = false;
+            for (int m = 0; m < planned.length(); m++) open |= left.contains(planned.optString(m));
+            if (!open) putQuietly(next, "actions", new JSONArray());
+        }
+        return next;
+    }
+
+    private static boolean once(JSONObject item) {
+        JSONObject check = item.optJSONObject("check");
+        JSONObject water = check == null ? null : check.optJSONObject("water");
+        return water != null && water.optBoolean("once");
+    }
+
+    /** A është te ditari një njoftim i treguar me këtë çelës (lloji dhe dita). */
+    private static boolean wasShown(Context context, String key) {
+        JSONArray log = array(prefs(context).getString(KEY_LOG, null));
+        for (int i = 0; i < log.length(); i++) {
+            JSONObject entry = log.optJSONObject(i);
+            if (entry != null && key.equals(entry.optString("key"))) return true;
+        }
+        return false;
+    }
+
+    /** A do të dukej vërtet: njoftimet e app-it të lejuara dhe kanali i rikujtuesve i pandalur. */
+    private static boolean canShow(Context context) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        NotificationChannel channel = manager == null ? null : manager.getNotificationChannel(CHANNEL);
+        return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     /** Një buton: shtyrja vendos alarmin pas 30 minutash; çdo tjetër hyn te radha dhe njoftimi thotë "u regjistrua". */
@@ -200,6 +360,7 @@ final class ReminderNotifier {
                 enqueue(context, entry);
             }
         }
+        if ("drank".equals(action)) HomeWidgetProvider.renderAll(context);
         if ("snooze".equals(action)) {
             cancel(context, id);
         } else {
@@ -234,6 +395,7 @@ final class ReminderNotifier {
             forgetShown(context, id);
         }
         cancel(context, id);
+        HomeWidgetProvider.renderAll(context);
         RemindersPlugin.emitAction();
     }
 
@@ -307,6 +469,8 @@ final class ReminderNotifier {
             }
             prefs.edit().putString(KEY_QUEUE, kept.toString()).commit();
         }
+        // Gota e zbatuar është tani te totali i pamjes: widget-i s'e numëron dy herë.
+        HomeWidgetProvider.renderAll(context);
     }
 
     static JSONArray log(Context context) {

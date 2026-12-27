@@ -24,12 +24,16 @@ export interface SwitchSheetProps {
   programDays: number
   /** "Faza 2 · Java 2" kur programi që nis ishte nisur; null = nisje si e re. */
   resume: string | null
+  /** Teksti i veprimit kryesor kur s'është as nisje, as vazhdim: "Rinis nga e para" (V271b). */
+  confirmText?: string
   /** Seanca e hapur që mbyll ndërrimi, me numrin e seteve; null pa të. */
   open: { sets: number } | null
   busy: boolean
   onDays: (days: number[]) => void
   onEditDays: () => void
   onConfirm: () => void
+  /** "Nis nga e para" (V253e), kur "Vazhdo nga …" është veprimi kryesor. */
+  onFresh?: () => void
   onClose: () => void
 }
 
@@ -81,8 +85,13 @@ export function SwitchSheet(props: SwitchSheetProps) {
       footer={
         <div className="flex flex-col gap-2">
           <Button variant="primary" size="xl" disabled={props.busy || days.length === 0} onClick={settled(props.onConfirm)}>
-            {props.resume ? t('programs.switch.resume', { week: props.resume }) : t('programs.switch.confirm')}
+            {props.confirmText ?? (props.resume ? t('programs.switch.resume', { week: props.resume }) : t('programs.switch.confirm'))}
           </Button>
+          {props.resume && props.onFresh ? (
+            <Button variant="outline" size="lg" className="w-full" disabled={props.busy || days.length === 0} onClick={settled(props.onFresh)}>
+              {t('programs.switch.fresh')}
+            </Button>
+          ) : null}
           <Button variant="outline" size="lg" className="w-full" onClick={settled(props.onClose)}>
             {t('programs.switch.cancel')}
           </Button>

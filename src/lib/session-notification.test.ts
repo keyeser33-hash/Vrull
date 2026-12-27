@@ -1,4 +1,5 @@
 import { createDatabase } from '@/data/db'
+import { addFreeExercise, sessionSnapshot, startFreeSession } from '@/data/free-session'
 import { completeOnboarding } from '@/data/profile'
 import { createLocalStore, type LocalStore } from '@/data/store'
 import { finishWorkout, saveSet, skipWorkout, startWorkout, trainingSnapshot } from '@/data/training'
@@ -7,6 +8,7 @@ import { dropToday, moveLater, restoreToday } from '@/data/session-order'
 import { skipSegment } from '@/data/session-skips'
 import { changeWeekWeight, weekWeightsView, workoutWeights } from '@/data/week-weights'
 import { currentI18n, language } from '@/i18n'
+import { loadLibrary } from '@/program/library'
 import { weightUnit } from '@/lib/weight-unit'
 import {
   applyNotificationAction,
@@ -276,10 +278,12 @@ describe('njoftimi i seancës: çfarë tregon', () => {
   })
 
   it('pa seancë të hapur njoftimi hiqet', async () => {
-    const { store, sessionId } = await openSessionAtWeekTwo()
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
     const fake = fakePort()
     const notify = notifier(store, fake.port)
     await notify.sync()
+    // Pa asnjë set seanca nuk mbyllet (V251b).
+    await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 10 })
     await finishWorkout(store, sessionId)
     await notify.sync()
     expect(fake.last()).toBeNull()
@@ -378,17 +382,19 @@ describe('veprimet e njoftimit', () => {
   })
 
   it('seanca e mbyllur ndërkohë: veprimi hidhet, asnjë set nuk shtohet dhe njoftimi hiqet', async () => {
-    const { store, sessionId } = await openSessionAtWeekTwo()
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
     const before = fakePort()
     await notifier(store, before.port).sync()
     const state = before.last()!
+    // Pa asnjë set seanca nuk mbyllet (V251b).
+    await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 10 })
     await finishWorkout(store, sessionId)
     const fake = fakePort([saveFrom(state, state.steps[0]), { id: 'kapercim', type: 'skip_rest', at: Date.UTC(2026, 10, 8, 16, 26), sessionId }])
     const spy = restSpy()
     const stop = notifier(store, fake.port, spy.rest).start()
     await vi.waitFor(() => expect(fake.queue).toHaveLength(0))
     stop()
-    expect(await setsOf(store, sessionId)).toHaveLength(0)
+    expect(await setsOf(store, sessionId)).toHaveLength(1)
     expect(fake.last()).toBeNull()
     expect(spy.skipped).toEqual([])
   })
@@ -537,5 +543,42 @@ describe('njoftimi i seancës: "Më vonë" dhe "Jo sot" (V171)', () => {
 
     await restoreToday(store, change)
     expect((await stepsOf(store)).steps[0]).toMatchObject({ slotId: bench.slotId, setNumber: 2 })
+  })
+})
+
+describe('njoftimi i seancës: stërvitja e lirë (V231)', () => {
+  async function freeSession() {
+    const { store } = await openSessionAtWeekTwo()
+    const sessionId = await startFreeSession(store)
+    const library = await loadLibrary()
+    const add = (name: string) => addFreeExercise(store, sessionId, library.find((exercise) => exercise.name === name)!)
+    return { store, sessionId, add }
+  }
+
+  it('ende pa ushtrime: thotë që ushtrimet shtohen te app-i, në të dyja gjuhët', async () => {
+    const { store } = await freeSession()
+    const fake = fakePort()
+    await notifier(store, fake.port).sync()
+    expect(fake.last()).toMatchObject({ steps: [], texts: { allDone: 'Stërvitje e lirë', allDoneText: 'Shto një ushtrim ose mbylle te app-i.' } })
+    language.set('en')
+    await notifier(store, fake.port).sync()
+    expect(fake.last()!.texts.allDone).toBe('Free workout')
+  })
+
+  it('ushtrimet e saj, me peshën e herës së fundit; seti nga njoftimi ruhet pa slot dhe vetëm një herë', async () => {
+    const { store, sessionId, add } = await freeSession()
+    const benchId = await add('Barbell Bench Press - Medium Grip')
+    await add('Barbell Curl')
+    const fake = fakePort()
+    const sync = notifier(store, fake.port)
+    await sync.sync()
+    const [step] = fake.last()!.steps
+    expect(step).toMatchObject({ exerciseId: benchId, setNumber: 1, weightKg: 60, reps: 13 })
+    fake.tap(saveFrom(fake.last()!, step))
+    fake.tap(saveFrom(fake.last()!, step))
+    await sync.drain()
+    expect(await setsOf(store, sessionId)).toMatchObject([{ slot_id: null, exercise_id: benchId, set_number: 1, weight_kg: 60, reps: 13 }])
+    expect(fake.last()!.steps[0]).toMatchObject({ exerciseId: benchId, setNumber: 2 })
+    expect((await sessionSnapshot(store))!.session!.sets[0].slotId).toBe(step.slotId)
   })
 })

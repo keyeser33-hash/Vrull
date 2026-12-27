@@ -1,5 +1,6 @@
 import { liftChanges, liftData } from '@/data/exercise-goals'
 import { currentFoodDate, dayTargets } from '@/data/nutrition'
+import { calendarMarks, muscleMaps } from '@/data/muscle-weeks'
 import { liftCandidates } from '@/data/progress'
 import type { LocalStore } from '@/data/store'
 import type { LocalRow } from '@/data/tables'
@@ -7,8 +8,10 @@ import { waterDay } from '@/data/water'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { isLoggedDay } from '@/nutrition/weekly-check'
 import { e1rm, type HistorySet } from '@/program/loads'
-import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { durationMinutes, recordsBySession } from '@/progress/history'
+import { MUSCLE_GROUPS } from '@/program/muscles'
 import { mainLifts } from '@/progress/main-lifts'
+import { type MuscleAverage, monthMuscleAverages } from '@/progress/muscle-weeks'
 import { METRICS, type MetricKey } from '@/progress/metrics'
 import { average, mondayOf } from '@/progress/weekly-goals'
 
@@ -34,6 +37,8 @@ export interface MonthTraining {
    * null dhe `endKg` është 1RM-ja e fundit e muajit.
    */
   lifts: { exerciseId: string; name: string; sets: number; startKg: number | null; endKg: number }[]
+  /** Sete në javë për muskul (V244), nga më e madhja. */
+  muscles: MuscleAverage[]
 }
 
 export interface WeekWeight {
@@ -131,7 +136,7 @@ export async function monthReport(store: LocalStore, month: string, { now }: { n
   const current = month === today.slice(0, 7)
   const until = current ? today : last
   const [training, body, food, cardio, habits, readiness] = await Promise.all([
-    monthTraining(store, first, until),
+    monthTraining(store, first, until, today),
     monthBody(store, first, until),
     monthFood(store, first, until),
     monthCardio(store, first, until),
@@ -143,17 +148,17 @@ export async function monthReport(store: LocalStore, month: string, { now }: { n
 
 const setE1rm = (set: HistorySet) => (set.isWarmup ? null : e1rm(set.weightKg, set.reps, set.rir))
 
-async function monthTraining(store: LocalStore, first: string, until: string): Promise<MonthTraining | null> {
+async function monthTraining(store: LocalStore, first: string, until: string, today: string): Promise<MonthTraining | null> {
   const sessions = (await store.all('workout_sessions'))
     .filter((row) => row.status === 'completed' && inRange(dateOf(row), first, until))
     .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.ended_at ?? '').localeCompare(String(b.ended_at ?? '')))
   if (sessions.length === 0) return null
-  const [data, exercises] = await Promise.all([liftData(store), store.all('exercises')])
+  const [data, exercises, marks] = await Promise.all([liftData(store), store.all('exercises'), calendarMarks(store, today)])
   const { history } = data
   const changes = liftChanges(data, until)
   const order = new Map(sessions.map((row, index) => [row.id, index]))
   const work = history.sets.filter((set) => order.has(set.sessionId) && !set.isWarmup)
-  const records = recordsAtTheTime(history.sets)
+  const records = recordsBySession(history.sets)
 
   // Për çdo ushtrim: setet e punës dhe e1RM-ja më e mirë e çdo seance, me radhën e seancave.
   const byExercise = new Map<string, { sets: number; best: Map<number, number> }>()
@@ -192,12 +197,15 @@ async function monthTraining(store: LocalStore, first: string, until: string): P
       }
     })
 
+  const muscles = monthMuscleAverages({ sets: history.sets, ...muscleMaps(exercises), groups: MUSCLE_GROUPS, ...monthBounds(first.slice(0, 7)), today, marks })
+
   return {
+    muscles,
     sessions: sessions.length,
     workSets: work.length,
     minutes: sessions.reduce((total, row) => total + (durationMinutes((row.started_at as string | null) ?? null, (row.ended_at as string | null) ?? null) ?? 0), 0),
     volumeKg: Math.round(work.reduce((total, set) => total + (set.weightKg ?? 0) * (set.reps ?? 0), 0)),
-    records: sessions.reduce((total, row) => total + sessionRecords(history.sets, row.id, records).length, 0),
+    records: sessions.reduce((total, row) => total + (records.get(row.id)?.length ?? 0), 0),
     lifts,
   }
 }

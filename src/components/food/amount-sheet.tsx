@@ -7,10 +7,12 @@ import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BasketItem, itemMacros } from '@/data/basket'
+import { isDishFood } from '@/data/dish-source'
 import { favoriteFoods, setFavorite } from '@/data/quick-food'
 import { foodName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { fibreFor, fibrePer100 } from '@/nutrition/fibre'
 import { percentOf } from '@/progress/weekly-goals'
 import { kcalText, parseGrams } from '@/routes/nutrition-format'
 import { DishRecipe } from './dish-recipe'
@@ -54,7 +56,8 @@ export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, o
   const hasServing = quick || item.servingG !== null
   const [state, setState] = useState(() => startOf(item))
   const { unit, count } = state
-  const noun = (quick ? null : unitNoun(item.servingLabel)) ?? t('foodsearch.unit.serving')
+  // Etiketa "1 porcion" e një gatimi është ruajtur në gjuhën e atëhershme (V240).
+  const noun = (quick || isDishFood(item.sourceId) ? null : unitNoun(item.servingLabel)) ?? t('foodsearch.unit.serving')
   const servingG = item.servingG ?? 100
   const grams = unit === 'gram' ? count : count * servingG
   const result: BasketItem = quick ? { ...item, servings: count } : { ...item, grams: round1(grams) }
@@ -62,6 +65,9 @@ export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, o
   const name = foodName(t, item)
   const favorites = useLocalQuery(() => favoriteFoods(store), [])
   const favorite = !!favorites?.some((entry) => entry.foodId === item.foodId)
+  // Fibra lexohet nga ushqimi (V246); një porcion pa gramë s'ka ç'të shumëzojë.
+  const fibrePer = useLocalQuery(async () => fibrePer100((await store.get('foods', item.foodId)) ?? undefined), [item.foodId])
+  const fibre = quick ? null : fibreFor(fibrePer ?? null, grams)
 
   const limit = (next: number) => (unit === 'gram' ? next <= MAX_GRAMS : quick ? next <= 99 : next * servingG <= MAX_GRAMS)
   const set = (next: number) => limit(next) && next > 0 && setState({ unit, count: round1(next) })
@@ -152,6 +158,8 @@ export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, o
           </span>
         ))}
       </div>
+
+      {fibre === null ? null : <p className="-mt-2 shrink-0 type-caption text-muted-foreground tabular-nums">{t('fibre.amount', { grams: fmt.unit(round1(fibre), 'g', { maxDigits: 1 }) })}</p>}
 
       {left ? (
         <section aria-labelledby="amount-left" className="flex shrink-0 flex-col gap-2.5">

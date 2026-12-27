@@ -109,7 +109,7 @@ export function RestoreSheet({
   return (
     <Sheet
       title={t('account.restore.title')}
-      description={Number.isNaN(exportedAt.getTime()) ? undefined : t('account.restore.source', { date: fmt.date(exportedAt), version: preview.version })}
+      description={Number.isNaN(exportedAt.getTime()) ? undefined : t('account.restore.source', { date: fmt.date(exportedAt, { weekday: false }), version: preview.version })}
       onClose={onClose}
       footer={
         <Button variant="primary" size="xl" disabled={busy} onClick={() => void restore()}>

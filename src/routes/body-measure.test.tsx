@@ -427,4 +427,97 @@ describe('Shto matjen', () => {
     await renderAt()
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Add measure\u00ADment' })).toHaveClass('wrap-break-word'))
   })
+
+  it('yndyra me shirit (V239): propozohet, ruhet vetëm pas pranimit, dhe numri me dorë fiton', async () => {
+    const user = userEvent.setup()
+    // Gjinia dhe gjatësia e profilit, si pas hapave të parë.
+    await data.store.put('user_settings', { sex: 'male', height_cm: 185 })
+    await renderAt('/progresi/matja?data=2026-10-20')
+    await user.click(await screen.findByRole('button', { name: /^Më shumë matje/ }))
+    expect(screen.getByText('Me belin dhe qafën, app-i e vlerëson vetë.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Qafa'), '40')
+    await user.type(screen.getByLabelText('Beli'), '85')
+    expect(screen.getByText('Me shirit: 13,7% · vlerësim, ±3–4%')).toBeInTheDocument()
+    expect(screen.getByLabelText('% e yndyrës')).toHaveValue('')
+
+    act(() => language.set('en'))
+    expect(screen.getByText('By tape: 13.7% · estimate, ±3–4%')).toBeInTheDocument()
+    act(() => language.set('sq'))
+
+    // Një numër me dorë e heq propozimin.
+    await user.type(screen.getByLabelText('% e yndyrës'), '18')
+    expect(screen.queryByText(/^Me shirit:/)).not.toBeInTheDocument()
+    await user.clear(screen.getByLabelText('% e yndyrës'))
+
+    await user.click(screen.getByRole('button', { name: 'Prano 13,7%' }))
+    expect(screen.getByLabelText('% e yndyrës')).toHaveValue('13,7')
+    expect(screen.getByText('Nga shiriti: vlerësim, ±3–4%.')).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(async () => expect((await data.store.all('body_measurements')).find((entry) => String(entry.date) === '2026-10-20')?.body_fat_pct).toBe(13.7))
+  })
+
+  it('yndyra me shirit: pa u pranuar nuk ruhet (V239)', async () => {
+    const user = userEvent.setup()
+    await renderAt('/progresi/matja?data=2026-10-19')
+    await user.click(await screen.findByRole('button', { name: /^Më shumë matje/ }))
+    await user.type(screen.getByLabelText('Qafa'), '40')
+    await user.type(screen.getByLabelText('Beli'), '85')
+    await user.click(save())
+    await waitFor(async () => expect((await data.store.all('body_measurements')).find((entry) => String(entry.date) === '2026-10-19')?.waist_cm).toBe(85))
+    expect((await data.store.all('body_measurements')).find((entry) => String(entry.date) === '2026-10-19')?.body_fat_pct ?? null).toBeNull()
+  })
+
+  it('yndyra me shirit: ndreqja e një matjeje të ruajtur e propozon sërish vlerësimin (V239)', async () => {
+    const user = userEvent.setup()
+    const { saveMeasurement } = await import('@/data/progress')
+    // Beli i shkruar gabim (95) dhe yndyra e pranuar prej tij: 21,2%.
+    await saveMeasurement(data.store, '2026-10-18', { neck_cm: 40, waist_cm: 95, body_fat_pct: 21.2 })
+    await renderAt('/progresi/matja?data=2026-10-18')
+    const waist = await screen.findByLabelText('Beli')
+    expect(screen.queryByText(/^Me shirit:/)).not.toBeInTheDocument()
+    await user.clear(waist)
+    await user.type(waist, '85')
+    await user.click(screen.getByRole('button', { name: 'Prano 13,7%' }))
+    expect(screen.getByLabelText('% e yndyrës')).toHaveValue('13,7')
+  })
+
+  it('yndyra me shirit: një numër i ruajtur që s\'vjen nga shiriti nuk preket (V239)', async () => {
+    const user = userEvent.setup()
+    const { saveMeasurement } = await import('@/data/progress')
+    await saveMeasurement(data.store, '2026-10-17', { neck_cm: 40, waist_cm: 95, body_fat_pct: 18 })
+    await renderAt('/progresi/matja?data=2026-10-17')
+    const waist = await screen.findByLabelText('Beli')
+    await user.clear(waist)
+    await user.type(waist, '85')
+    expect(screen.queryByText(/^Me shirit:/)).not.toBeInTheDocument()
+  })
+
+  it('yndyra me shirit: e pranuara mbetet e tillë kur forma rinis pas mesnatës (V239)', async () => {
+    const user = userEvent.setup()
+    // Një ditë pa matje të ruajtura.
+    vi.setSystemTime(new Date('2026-11-20T23:50:00'))
+    await renderAt()
+    await user.click(await screen.findByRole('button', { name: /^Më shumë matje/ }))
+    await user.type(screen.getByLabelText('Qafa'), '40')
+    await user.type(screen.getByLabelText('Beli'), '85')
+    await user.click(screen.getByRole('button', { name: 'Prano 13,7%' }))
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const show = (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state)
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+    }
+    try {
+      show('hidden')
+      vi.setSystemTime(new Date('2026-11-21T00:10:00'))
+      show('visible')
+      await waitFor(() => expect(screen.getByLabelText('Data')).toHaveValue('2026-11-21'))
+      const waist = screen.getByLabelText('Beli')
+      await user.clear(waist)
+      await user.type(waist, '90')
+      expect(screen.getByRole('button', { name: /^Prano / })).toBeInTheDocument()
+    } finally {
+      visibility.mockRestore()
+      vi.setSystemTime(new Date('2026-11-08T08:00:00'))
+    }
+  })
 })

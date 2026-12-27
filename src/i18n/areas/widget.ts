@@ -1,6 +1,6 @@
 import type { Messages, TranslationOf } from '../translate'
 
-// Widget-i në ekranin kryesor të Android-it (Vala 14, V155). Çelësat: 'widget.*'.
+// Widget-et në ekranin kryesor të Android-it: "Vrull sot" (Vala 14, V155) dhe "Uji dhe proteina" (Vala 29, V255). Çelësat: 'widget.*'.
 // Një skedar për zonë, që detyrat paralele të mos prekin të njëjtin skedar; sq.ts dhe en.ts i bashkojnë.
 // Telefoni i merr tekstet gati nga JS-i (src/widget/widget-state.ts); `{total}` te uji e plotëson widget-i vetë
 // pas një "+250 ml" kur app-i fle, prandaj mbetet si tekst, jo si parametër.
@@ -20,6 +20,8 @@ export const sq = {
   'widget.protein.done': 'Proteina u mbyll',
   'widget.water': 'Uji {total} nga {target}',
   'widget.water.noTarget': 'Uji {total}\u00a0L',
+  // Widget-i i vogël "Uji dhe proteina" (V255): nën numrin, "nga 3,5 L" ose "nga 180 g".
+  'widget.goal': 'nga {target}',
   'widget.action.start': 'Fillo',
   'widget.action.resume': 'Vazhdo',
   'widget.action.open': 'Hap',
@@ -43,6 +45,7 @@ export const en: TranslationOf<typeof sq> = {
   'widget.protein.done': 'Protein goal reached',
   'widget.water': 'Water {total} of {target}',
   'widget.water.noTarget': 'Water {total}\u00a0L',
+  'widget.goal': 'of {target}',
   'widget.action.start': 'Start',
   'widget.action.resume': 'Resume',
   'widget.action.open': 'Open',

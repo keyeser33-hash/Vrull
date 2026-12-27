@@ -34,8 +34,8 @@ describe('rreshti i ushtrimit të parë', () => {
 
   it('pa peshë të njohur, me një peshë nisjeje: thotë atë që hap seanca, me emrin e saj (V212)', () => {
     const first = { ...exercise(reps(12, 15), null), startKg: 24 }
-    expect(targetLine(sq, first)).toBe('Bench Press: pesha e nisjes 24\u00A0×\u00A012–\u206015.')
-    expect(targetLine(en, first)).toBe('Bench Press: starting weight 24\u00A0×\u00A012–\u206015.')
+    expect(targetLine(sq, first)).toBe('Bench Press: pesha e nisjes 24\u00A0kg\u00A0×\u00A012–\u206015.')
+    expect(targetLine(en, first)).toBe('Bench Press: starting weight 24\u00A0kg\u00A0×\u00A012–\u206015.')
     expect(targetLine(sq, { ...exercise(reps(12, 15), 60), startKg: null })).toBe('Bench Press: synim 60\u00A0×\u00A012–\u206015.')
   })
 

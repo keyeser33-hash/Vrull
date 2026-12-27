@@ -6,6 +6,7 @@ import { GLASS_ML } from '@/nutrition/water'
 // gati në gjuhën e app-it; telefoni vetëm zgjedh pamjen e çastit dhe shton gotat e radhës (HomeWidgetState.java).
 // Stërvitja ndërrohet në mesnatë, ushqimi dhe uji në ndërrimin e ditës së ushqimit (V46): pamja ka disa pjesë
 // ("frames") me fillimin dhe fundin e tyre, që widget-i të jetë i saktë edhe kur app-i nuk hapet deri nesër.
+// E njëjta pamje i jep tekstet edhe widget-it të vogël "Uji dhe proteina" (V255; FuelWidgetProvider.java).
 
 /** Çfarë hap butoni kryesor: nis stërvitjen, vazhdon seancën, ose hap Sot. */
 export type WidgetAction = 'start' | 'resume' | 'open'
@@ -22,6 +23,17 @@ export interface WidgetWater {
   text: string
   /** I njëjti tekst me `{total}` në vend të litrave, për gotat që shton telefoni para se JS-i t'i zbatojë. */
   template: string
+  /** "nga 3,5 L" te widget-i i vogël (V255), nën litrat që shkruan telefoni; null pa synim. */
+  goal: string | null
+}
+
+/** Proteina e ditës te widget-i i vogël (V255): "120" me "nga 180 g" poshtë; pa synim vetëm "120 g". */
+export interface WidgetProtein {
+  label: string
+  /** "Proteina 120 nga 180 g", për lexuesin e ekranit. */
+  text: string
+  value: string
+  goal: string | null
 }
 
 export interface WidgetFrame {
@@ -32,6 +44,8 @@ export interface WidgetFrame {
   title: string
   /** Rreshti 2; null pa objektiv proteine. */
   protein: string | null
+  /** Proteina e ditës me synimin (V255); null para hapave të parë. */
+  proteinDay: WidgetProtein | null
   /** Rreshti 3; null para hapave të parë. */
   water: WidgetWater | null
   action: WidgetAction
@@ -57,12 +71,14 @@ export interface WidgetSnapshot {
 }
 
 /** Gjendja e Sot që i duhet widget-it (nga `todayView`, data/today.ts). */
-export type WidgetMode = 'train' | 'session' | 'rest' | 'done' | 'skipped' | 'completed' | 'none'
+export type WidgetMode = 'train' | 'session' | 'rest' | 'done' | 'skipped' | 'paused' | 'completed' | 'none'
 
 export interface FrameInput {
   from: number
   until: number
   mode: WidgetMode
+  /** Dita e kthimit nga pauza (V233), YYYY-MM-DD; null pa datë ose jashtë pauzës. */
+  returnsOn?: string | null
   /** Emri i ditës së programit ("Gjoks, triceps, pulpa") dhe numri i saj, për stërvitjen e radhës. */
   dayName: string | null
   /** `programs.template` i programit: emri përkthehet vetëm kur vjen nga një shabllon. */
@@ -86,11 +102,13 @@ function dayTitle({ t }: I18n, input: FrameInput): string {
 }
 
 function title(i18n: I18n, input: FrameInput): string {
-  const { t } = i18n
+  const { t, fmt } = i18n
   switch (input.mode) {
     case 'train':
       return t('widget.train', { day: dayTitle(i18n, input), time: input.trainingTime })
     case 'session':
+      // Stërvitja e lirë ende pa ushtrime (V231): vetëm emri.
+      if (input.sets === 0) return dayTitle(i18n, input)
       return t('widget.session', { day: dayTitle(i18n, input), done: input.loggedSets, count: input.sets })
     case 'rest':
       return t('widget.rest')
@@ -98,6 +116,8 @@ function title(i18n: I18n, input: FrameInput): string {
       return t('widget.done')
     case 'skipped':
       return t('widget.skipped')
+    case 'paused':
+      return input.returnsOn ? t('pause.widget.until', { date: fmt.date(new Date(`${input.returnsOn}T12:00:00`), { weekday: false }) }) : t('pause.widget.open')
     case 'completed':
       return t('widget.completed')
     case 'none':
@@ -109,11 +129,22 @@ function action(mode: WidgetMode): WidgetAction {
   return mode === 'train' ? 'start' : mode === 'session' ? 'resume' : 'open'
 }
 
-function waterTexts(i18n: I18n, water: FrameInput['water']): { text: string; template: string } {
+function waterTexts(i18n: I18n, water: FrameInput['water']): Pick<WidgetWater, 'text' | 'template' | 'goal'> {
   const { t, fmt } = i18n
   const target = water.targetMl === null ? null : fmt.unit(water.targetMl / 1000, 'L', { minDigits: 1, maxDigits: 2 })
   const line = (total: string) => (target === null ? t('widget.water.noTarget', { total }) : t('widget.water', { total, target }))
-  return { text: line(litres(i18n, water.totalMl)), template: line('{total}') }
+  return { text: line(litres(i18n, water.totalMl)), template: line('{total}'), goal: target === null ? null : t('widget.goal', { target }) }
+}
+
+function proteinDay({ t, fmt }: I18n, { eatenG, targetG }: FrameInput['protein']): WidgetProtein {
+  const label = t('food.protein')
+  if (targetG === null) {
+    const value = fmt.unit(Math.round(eatenG), 'g')
+    return { label, text: `${label} ${value}`, value, goal: null }
+  }
+  const value = fmt.number(Math.round(eatenG))
+  const goal = t('widget.goal', { target: fmt.unit(Math.round(targetG), 'g') })
+  return { label, text: `${label} ${value} ${goal}`, value, goal }
 }
 
 export const ACTION_LABEL = { start: 'widget.action.start', resume: 'widget.action.resume', open: 'widget.action.open' } as const
@@ -129,6 +160,7 @@ export function widgetFrame(i18n: I18n, input: FrameInput): WidgetFrame {
     until: input.until,
     title: title(i18n, input),
     protein: left === null ? null : left > 0 ? t('widget.protein.left', { amount: fmt.unit(left, 'g') }) : t('widget.protein.done'),
+    proteinDay: proteinDay(i18n, input.protein),
     water: { date: input.water.date, from: input.water.from, until: input.water.until, totalMl: input.water.totalMl, ...waterTexts(i18n, input.water) },
     action: next,
     actionLabel: t(ACTION_LABEL[next]),
@@ -166,6 +198,7 @@ export function setupSnapshot(i18n: I18n, now: number): WidgetSnapshot {
     until: Number.MAX_SAFE_INTEGER,
     title: t('widget.setup'),
     protein: null,
+    proteinDay: null,
     water: null,
     action: 'open',
     actionLabel: t('widget.action.open'),

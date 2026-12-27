@@ -32,7 +32,8 @@ describe('rreshtat e widget-it', () => {
       until: at(21, 0),
       title: 'Gjoks, triceps, pulpa · 18:00',
       protein: 'Proteina: mbeten 120\u00a0g',
-      water: { date: '2026-12-20', from: at(20, 4), until: at(21, 4), totalMl: 1500, text: 'Uji 1,5 nga 3,5\u00a0L', template: 'Uji {total} nga 3,5\u00a0L' },
+      proteinDay: { label: 'Proteina', text: 'Proteina 56 nga 176\u00a0g', value: '56', goal: 'nga 176\u00a0g' },
+      water: { date: '2026-12-20', from: at(20, 4), until: at(21, 4), totalMl: 1500, text: 'Uji 1,5 nga 3,5\u00a0L', template: 'Uji {total} nga 3,5\u00a0L', goal: 'nga 3,5\u00a0L' },
       action: 'start',
       actionLabel: 'Fillo',
     })
@@ -50,6 +51,13 @@ describe('rreshtat e widget-it', () => {
       return frame.title
     })
     expect(titles).toEqual(['Ditë pushimi', 'U krye për sot', 'Pa program të hapur', 'Programi u përfundua'])
+  })
+
+  it('pauza (V233): deri kur, ose pa datë; edhe në anglisht', () => {
+    expect(widgetFrame(currentI18n(), input({ mode: 'paused', returnsOn: '2027-01-05' }))).toMatchObject({ title: 'Në pauzë deri më 5 janar', action: 'open' })
+    expect(widgetFrame(currentI18n(), input({ mode: 'paused', returnsOn: null })).title).toBe('Programi në pauzë')
+    language.set('en')
+    expect(widgetFrame(currentI18n(), input({ mode: 'paused', returnsOn: '2027-01-05' })).title).toBe('Paused until 5 January')
   })
 
   it('proteina e arritur mbyllet; pa objektiv (pa peshë) rreshti mungon, si edhe objektivi i ujit', () => {
@@ -73,7 +81,27 @@ describe('rreshtat e widget-it', () => {
   it('pamja shqip: "Vrull sot", presja, "+250 ml"; para hapave të parë vetëm "Hap", pa ujë', () => {
     expect(widgetSnapshotOf(currentI18n(), [input()])).toMatchObject({ version: 1, label: 'Vrull sot', decimal: ',', waterLabel: '+250\u00a0ml', waterSpoken: 'Shto 250 ml ujë' })
     const setup = setupSnapshot(currentI18n(), at(20, 10))
-    expect(setup.frames).toEqual([{ from: at(20, 10), until: Number.MAX_SAFE_INTEGER, title: 'Hape Vrullin për të nisur', protein: null, water: null, action: 'open', actionLabel: 'Hap' }])
+    expect(setup.frames).toEqual([{ from: at(20, 10), until: Number.MAX_SAFE_INTEGER, title: 'Hape Vrullin për të nisur', protein: null, proteinDay: null, water: null, action: 'open', actionLabel: 'Hap' }])
+  })
+})
+
+describe('widget-i "Uji dhe proteina" (V255)', () => {
+  it('proteina e ditës me synimin, edhe kur synimi u kalua', () => {
+    expect(widgetFrame(currentI18n(), input({ protein: { eatenG: 1180, targetG: 176 } })).proteinDay).toEqual({ label: 'Proteina', text: 'Proteina 1\u00a0180 nga 176\u00a0g', value: '1\u00a0180', goal: 'nga 176\u00a0g' })
+    expect(widgetFrame(currentI18n(), input({ mode: 'session', protein: { eatenG: 55.6, targetG: 176 } })).proteinDay?.value).toBe('56')
+  })
+
+  it('pa synim: vetëm sa u hëngër dhe sa u pi, me njësinë', () => {
+    const bare = widgetFrame(currentI18n(), input({ protein: { eatenG: 30, targetG: null }, water: { ...input().water, targetMl: null } }))
+    expect(bare.proteinDay).toEqual({ label: 'Proteina', text: 'Proteina 30\u00a0g', value: '30\u00a0g', goal: null })
+    expect(bare.water?.goal).toBeNull()
+  })
+
+  it('në anglisht', () => {
+    language.set('en')
+    const frame = widgetFrame(currentI18n(), input())
+    expect(frame.proteinDay).toEqual({ label: 'Protein', text: 'Protein 56 of 176\u00a0g', value: '56', goal: 'of 176\u00a0g' })
+    expect(frame.water?.goal).toBe('of 3.5\u00a0L')
   })
 })
 

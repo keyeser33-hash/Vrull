@@ -1,4 +1,4 @@
-import { bodyView, layersView, shapeView } from './body'
+import { bodyScrubView, bodyView, layersView, shapeView, timeView } from './body'
 import { saveMeasurement } from './progress'
 import { createDatabase } from './db'
 import { completeOnboarding } from './profile'
@@ -121,3 +121,114 @@ describe('shtresat dhe trupi sipas matjeve', () => {
   })
 })
 
+describe('matjet para programit aktiv (V262a)', () => {
+  async function measured() {
+    let clock = Date.parse('2026-12-07T17:00:00')
+    const store = createLocalStore(createDatabase(`body-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date((clock += 60_000)) })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-11-01T08:00:00'))
+    await saveMeasurement(store, '2026-11-09', { waist_cm: 92 })
+    await saveMeasurement(store, '2026-11-23', { waist_cm: 92.5 })
+    await saveMeasurement(store, '2026-12-05', { waist_cm: 93 })
+    return store
+  }
+
+  it('pas stërvitjes së parë të programit ndalesat mbeten; matja para nisjes mban emrin e tij', async () => {
+    const store = await measured()
+    await startWorkout(store)
+    const view = await timeView(store, new Date('2026-12-07T20:00:00'))
+    expect(view.timeline!.stops.filter((stop) => stop.kind === 'measured').map((stop) => stop.date)).toEqual(['2026-11-09', '2026-11-23', '2026-12-05'])
+    expect(view.start).toBe('2026-12-05')
+    expect(view.startLabel).toBe('Java 0')
+    const shape = await shapeView(store)
+    expect(shape.comparison).toMatchObject({ from: '2026-11-09', to: '2026-12-05' })
+    expect(shape.start).toBe('2026-12-05')
+  })
+
+  it('pa stërvitje të parë asnjë ndalesë nuk ka emrin e programit', async () => {
+    const store = await measured()
+    expect((await timeView(store, new Date('2026-12-07T20:00:00'))).start).toBeNull()
+  })
+})
+
+describe('rrëshqitësi i kohës (V230)', () => {
+  async function trained() {
+    let clock = Date.parse('2026-12-07T18:00:00')
+    const store = createLocalStore(createDatabase(`body-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date((clock += 60_000)) })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    const sessionId = await startWorkout(store)
+    const [bench] = (await trainingSnapshot(store))!.plan.slots
+    for (let number = 1; number <= 3; number++) await saveSet(store, { sessionId, slot: bench, setNumber: number, weightKg: 60, reps: 12 })
+    await finishWorkout(store, sessionId)
+    return store
+  }
+
+  it('gati për nesër: nga tani te ora e stërvitjes së radhës, me gjoksin që gatitet rrugës', async () => {
+    const store = await trained()
+    // E hënë mbrëma, pas stërvitjes: e radhës është e martën në 18:00.
+    const view = await bodyScrubView(store, new Date('2026-12-07T20:00:00'))
+    const stops = view.ready.stops
+    expect(stops[0].groups).toEqual(view.groups)
+    expect(stops.at(-1)!.at).toEqual(new Date('2026-12-08T18:00:00'))
+    const chest = (index: number) => stops.at(index)!.groups.find((entry) => entry.group.id === 'gjoksi')!
+    expect(chest(0).recovery).toBe('i_lodhur')
+    // "para …" numërohet nga tani te çdo ndalesë, jo nga çasti i saj.
+    expect(chest(-1).hours).toBe(chest(0).hours)
+    expect(view.ready.workout.length).toBeGreaterThan(0)
+  })
+
+  it('pa program: 72 orë dhe asnjë stërvitje', async () => {
+    const store = createLocalStore(createDatabase(`body-${crypto.randomUUID()}`), { userId: () => USER })
+    const view = await bodyScrubView(store, new Date('2026-12-07T20:00:00'))
+    expect(view.ready.workout).toEqual([])
+    expect(view.ready.stops).toHaveLength(13)
+  })
+
+  it('java që mbushet: e hëna deri sot, me setet deri atë ditë; e fundit është si tani', async () => {
+    const store = await trained()
+    const view = await bodyScrubView(store, new Date('2026-12-09T12:00:00'))
+    expect(view.week.map((day) => day.date)).toEqual(['2026-12-07', '2026-12-08', '2026-12-09'])
+    expect(view.week.at(-1)!.groups).toEqual(view.groups)
+    const load = (date: number) => view.week[date].groups.find((entry) => entry.group.id === 'gjoksi')!.load
+    expect([load(0), load(1), load(2)]).toEqual([3, 3, 3])
+    const before = await bodyScrubView(store, new Date('2026-12-07T20:00:00'))
+    expect(before.week).toHaveLength(1)
+  })
+
+  it('makina e kohës: një ndalesë për çdo matje, nga Java 0; pa dy matje, asnjë vijë', async () => {
+    const store = await trained()
+    expect((await timeView(store, new Date('2026-12-09T12:00:00'))).timeline).toBeNull()
+    await saveMeasurement(store, '2026-12-07', { arm_right_cm: 34, chest_cm: 98 })
+    await saveMeasurement(store, '2026-12-14', { arm_right_cm: 34.4, chest_cm: 98.6 })
+    const view = await timeView(store, new Date('2026-12-14T12:00:00'))
+    expect(view.timeline!.stops.map((stop) => [stop.date, stop.kind])).toEqual([
+      ['2026-12-07', 'measured'],
+      ['2026-12-14', 'measured'],
+    ])
+    expect(view.start).toBe('2026-12-07')
+  })
+})
+
+describe('emri i programit te ndalesat (V262a)', () => {
+  const fresh = async () => {
+    const store = createLocalStore(createDatabase(`body-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-11-09T08:00:00') })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-11-09T08:00:00'))
+    await startWorkout(store)
+    return store
+  }
+
+  it('një matje vetëm me yndyrë nuk ia heq emrin shiritit të ditës para nisjes', async () => {
+    const store = await fresh()
+    await saveMeasurement(store, '2026-11-08', { chest_cm: 98 })
+    await saveMeasurement(store, '2026-11-09', { weight_kg: 80, body_fat_pct: 15 })
+    await saveMeasurement(store, '2026-11-20', { chest_cm: 99 })
+    expect((await timeView(store, new Date('2026-11-21T12:00:00'))).start).toBe('2026-11-08')
+  })
+
+  it('një matje shumë para nisjes nuk merr emrin e programit', async () => {
+    const store = await fresh()
+    await saveMeasurement(store, '2026-08-09', { chest_cm: 96 })
+    await saveMeasurement(store, '2026-11-30', { chest_cm: 99 })
+    expect((await timeView(store, new Date('2026-12-01T12:00:00'))).start).toBeNull()
+    expect((await shapeView(store)).start).toBeNull()
+  })
+})

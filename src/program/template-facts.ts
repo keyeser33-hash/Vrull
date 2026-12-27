@@ -40,15 +40,18 @@ export function templateMuscles(template: ProgramTemplate, library: readonly Lib
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 
+/** Blloku që përshkruan programin: i pari me më shumë se një javë (java hyrëse e teknikës nuk e tregon, V253h). */
+const mainBlock = ({ program }: ProgramTemplate) => Math.max(0, [...program.blocks].sort(byPosition).findIndex((block) => block.weeks > 1))
+
 /** Seancat e javës së parë të një blloku, një për çdo ditë të programit. */
-export function blockWeek(template: ProgramTemplate, blockIndex = 0): SessionPlan[] {
+export function blockWeek(template: ProgramTemplate, blockIndex = mainBlock(template)): SessionPlan[] {
   const { program } = template
   const block = [...program.blocks].sort(byPosition)[blockIndex]
   return [...program.days].sort(byPosition).map((day) => planSession(program, { run: 1, blockId: block.id, week: 1, dayId: day.id, completed: false }))
 }
 
 /** Setet në javë për çdo grup muskujsh (`MUSCLE_GROUPS`), te java e parë e bllokut. */
-export function weeklySets(template: ProgramTemplate, muscles: (exerciseId: string) => ExerciseMuscles | null, blockIndex = 0): Record<string, number> {
+export function weeklySets(template: ProgramTemplate, muscles: (exerciseId: string) => ExerciseMuscles | null, blockIndex = mainBlock(template)): Record<string, number> {
   const totals: Record<string, number> = Object.fromEntries(MUSCLE_GROUPS.map((group) => [group.id, 0]))
   for (const session of blockWeek(template, blockIndex)) {
     for (const slot of session.slots) {
@@ -66,7 +69,7 @@ export function weeklySets(template: ProgramTemplate, muscles: (exerciseId: stri
 /** Ngrohja e seancës; setet dhe pushimet nga `workoutSeconds`. */
 const WARMUP_MINUTES = 8
 
-/** Kohëzgjatja mesatare e një seance te blloku i parë, e rrumbullakosur me 5 minuta ("~50 min"). */
+/** Kohëzgjatja mesatare e një seance te blloku kryesor, e rrumbullakosur me 5 minuta ("~50 min"). */
 export function sessionMinutes(template: ProgramTemplate): number {
   const sessions = blockWeek(template)
   // Superset-et (V110): pushimi vetëm pas raundit, si te `workoutMinutes`.

@@ -1,6 +1,8 @@
 import { planSession } from '@/program/engine'
+import { NO_BLOCK } from '@/program/free-workout'
 import type { Target } from '@/program/types'
 import { type CoachProgress, nextLift, nextOccurrence, sessionProgress } from '@/progress/coach-note'
+import { lightWeekSessions } from './light-week'
 import { setRanges } from './set-ranges'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -14,8 +16,11 @@ import { workoutWeights } from './week-weights'
 export interface CoachNote {
   /** Rreshti i parë me emrin e ushtrimit (anglisht); null kur asnjë ushtrim s'ka herë të kaluar me peshë. */
   progress: (CoachProgress & { exerciseName: string | null }) | null
-  /** "Herën tjetër: Squat 65 kg × 10–12"; null pa propozim, pas fundit të programit ose kur dita u bë sërish. */
-  next: { exerciseName: string; weightKg: number; target: Target } | null
+  /**
+   * "Herën tjetër: Squat 65 kg × 10–12"; null pa propozim, pas fundit të programit ose kur dita u bë sërish. `light`: ajo
+   * stërvitje është e një jave të lehtë (V234), ndaj pesha është më e vogël.
+   */
+  next: { exerciseName: string; weightKg: number; target: Target; light?: true } | null
 }
 
 /** Shënimi i një seance të mbyllur; null kur seanca s'është e mbyllur ose s'ka asnjë nga dy rreshtat. */
@@ -27,17 +32,22 @@ export async function sessionCoachNote(store: LocalStore, sessionId: string): Pr
   // Herën e kaluar: vetëm seancat e mbyllura (një e kapërcyer ose e hapur nuk është "herë").
   const completed = new Set(sessions.filter((row) => row.status === 'completed').map((row) => row.id))
   const ranges = await setRanges(store, sessions)
-  const progress = sessionProgress(
-    history.sets.filter((set) => completed.has(set.sessionId)),
-    sessionId,
-    (set) => ranges(set)?.range ?? '',
-  )
+  // Një stërvitje e javës së lehtë (V234) nuk është "më lehtë se herën e kaluar", dhe nuk është hera e kaluar e të tjerave.
+  const lightWeek = await lightWeekSessions(store)
+  const progress = lightWeek.has(sessionId)
+    ? null
+    : sessionProgress(
+        history.sets.filter((set) => completed.has(set.sessionId) && !lightWeek.has(set.sessionId)),
+        sessionId,
+        // Stërvitja e lirë (V231) s'ka interval plani: krahasohet vetëm me herën e fundit, dhe vetëm me e1RM-në.
+        (set) => ranges(set)?.range ?? (set.blockPosition === NO_BLOCK ? `free:${set.sessionId}` : ''),
+      )
   const preferred = progress && 'exerciseId' in progress ? progress.exerciseId : null
   const next = await nextTime(store, session, sessions, preferred)
   if (!progress && !next) return null
   return {
     progress: progress ? { ...progress, exerciseName: 'exerciseId' in progress ? (names.get(progress.exerciseId) ?? null) : null } : null,
-    next: next ? { exerciseName: names.get(next.exerciseId) ?? '', weightKg: next.weightKg, target: next.target } : null,
+    next: next ? { exerciseName: names.get(next.exerciseId) ?? '', weightKg: next.weightKg, target: next.target, ...(next.light && { light: next.light }) } : null,
   }
 }
 
@@ -65,11 +75,12 @@ async function nextTime(store: LocalStore, session: LocalRow, sessions: LocalRow
   if (done) return null
   const weights = await workoutWeights(store, { blockId: next.blockId, week: next.week, dayId: next.dayId })
   const plan = planSession(loaded.engine, next)
-  return nextLift(
+  const lift = nextLift(
     plan.slots.flatMap((slot) => {
       const row = weights.get(slot.slotId)
       return row ? [{ exerciseId: row.exerciseId, weightKg: row.weightKg, target: row.target }] : []
     }),
     preferred,
   )
+  return lift && { ...lift, light: plan.light }
 }

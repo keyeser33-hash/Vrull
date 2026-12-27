@@ -22,13 +22,18 @@ export interface RhythmInput {
   meals: readonly RhythmMeal[]
   /** Stërvitja e sotme: ora e fillimit dhe nëse u bë; null kur sot s'ka stërvitje. */
   workout: { time: string; done: boolean } | null
+  /** Stërvitjet e lira të mbyllura (V260g): një pikë e bërë për secilën. */
+  /** `minutes` vjen nga dita e ushqimit: një vrapim para zgjimit s'është pas mesnate. */
+  free?: readonly { sessionId: string; time: string; minutes: number }[]
   /** Çasti i tanishëm, në minuta nga mesnata e ditës së ushqimit. */
   nowMinutes: number
 }
 
 export interface RhythmPoint {
-  /** Çelësi i vaktit, ose "workout". */
-  id: MealKey | 'workout'
+  /** Çelësi i vaktit, "workout" (programi) ose "free:<seanca>". */
+  id: MealKey | 'workout' | `free:${string}`
+  /** Seanca e një stërvitjeje të lirë. */
+  sessionId?: string
   kind: 'meal' | 'workout'
   minutes: number
   time: string
@@ -107,21 +112,16 @@ export function rhythmOf(input: RhythmInput): Rhythm {
     }),
   )
   const points = [...meals]
+  const addWorkout = (id: RhythmPoint['id'], time: string, minutes: number, done: boolean, sessionId?: string) => {
+    points.push({ id, kind: 'workout', minutes, time, fraction: fractionOf(minutes), done, past: minutes < nowMinutes, kcal: 0, proteinG: 0, ...(sessionId ? { sessionId } : {}) })
+  }
   if (input.workout) {
+    // Ora e planit: më herët se 1 orë para zgjimit do të thotë pas mesnate.
     let minutes = toMinutes(input.workout.time)
     if (minutes < startMinutes - 60) minutes += 1440
-    points.push({
-      id: 'workout',
-      kind: 'workout',
-      minutes,
-      time: input.workout.time,
-      fraction: fractionOf(minutes),
-      done: input.workout.done,
-      past: minutes < nowMinutes,
-      kcal: 0,
-      proteinG: 0,
-    })
+    addWorkout('workout', input.workout.time, minutes, input.workout.done)
   }
+  for (const free of input.free ?? []) addWorkout(`free:${free.sessionId}`, free.time, free.minutes, true, free.sessionId)
   points.sort((a, b) => a.minutes - b.minutes)
 
   const next = meals.find((point) => !point.done && point.minutes >= nowMinutes - MEAL_GRACE_MINUTES) ?? null
@@ -139,6 +139,37 @@ export function rhythmOf(input: RhythmInput): Rhythm {
     eatenMeals: meals.filter((point) => point.done).length,
     totalMeals: meals.length,
   }
+}
+
+/**
+ * Ikonat e stërvitjes më afër se `gap` (pjesë e vijës) largohen nga njëra-tjetra rreth mesit të tyre, që asnjëra të mos
+ * mbulojë tjetrën dhe secila të preket. Ndryshon vetëm vendi mbi vijë, jo ora.
+ */
+export function spreadWorkouts(points: readonly RhythmPoint[], gap: number): RhythmPoint[] {
+  interface Cluster {
+    items: RhythmPoint[]
+    sum: number
+    start: number
+  }
+  const startOf = ({ items, sum }: Omit<Cluster, 'start'>) => {
+    const width = (items.length - 1) * gap
+    return Math.max(0, Math.min(1 - width, sum / items.length - width / 2))
+  }
+  const clusters: Cluster[] = []
+  for (const point of points.filter((item) => item.kind === 'workout').sort((a, b) => a.fraction - b.fraction)) {
+    let cluster = { items: [point], sum: point.fraction, start: point.fraction }
+    for (let last = clusters.at(-1); last && cluster.start < last.start + last.items.length * gap - 1e-9; last = clusters.at(-1)) {
+      clusters.pop()
+      const merged = { items: [...last.items, ...cluster.items], sum: last.sum + cluster.sum }
+      cluster = { ...merged, start: startOf(merged) }
+    }
+    clusters.push(cluster)
+  }
+  const places = new Map(clusters.flatMap(({ items, start }) => items.map((item, index) => [item.id, start + index * gap] as const)))
+  return points.map((point) => {
+    const fraction = places.get(point.id)
+    return fraction === undefined || fraction === point.fraction ? point : { ...point, fraction }
+  })
 }
 
 /** Pika më e afërt me një pozicion mbi vijë (0–1); në mes të dyve, e para. */
@@ -209,19 +240,23 @@ const WORKOUT_GAP = 3
 const SLEEP_GAP = 6
 
 /**
- * Vendi i orës së tanishme mbi vijë (V225e), nga gjerësitë e vërteta të etiketave: `now` dhe `workout` janë qendrat në px
- * nga majtas, `inset` anash vijës. Pranë ikonës së stërvitjes ora shmanget anash, nga ana e vet kur ka vend; kur nuk
- * ka vend pa prekur "Gjumi", "Gjumi" fshihet.
+ * Vendi i orës së tanishme mbi vijë (V225e), nga gjerësitë e vërteta të etiketave: `now` dhe `workout` (një ose disa ikona)
+ * janë qendrat në px nga majtas, `inset` anash vijës. Pranë një ikone stërvitjeje ora shmanget te vendi i lirë më i afërt;
+ * kur nuk ka vend pa prekur "Gjumi", "Gjumi" fshihet.
  */
-export function nowLabelPlace({ width, inset, now, workout, nowWidth, sleepWidth }: { width: number; inset: number; now: number; workout: number | null; nowWidth: number; sleepWidth: number }): { center: number; hideSleep: boolean } {
+export function nowLabelPlace({ width, inset, now, workout, nowWidth, sleepWidth }: { width: number; inset: number; now: number; workout: number | readonly number[] | null; nowWidth: number; sleepWidth: number }): { center: number; hideSleep: boolean } {
   const half = nowWidth / 2
   const inside = (center: number) => Math.min(Math.max(center, half), width - half)
   const meetsSleep = (center: number) => center + half + SLEEP_GAP > width - inset - sleepWidth
   const reach = half + WORKOUT_HALF + WORKOUT_GAP
+  const icons = workout === null ? [] : [workout].flat()
+  const free = (center: number) => icons.every((icon) => Math.abs(center - icon) >= reach - 1e-9)
   let center = inside(now)
-  if (workout !== null && Math.abs(center - workout) < reach) {
-    const sides = now < workout ? [workout - reach, workout + reach] : [workout + reach, workout - reach]
-    const fits = sides.filter((side) => inside(side) === side)
+  if (!free(center)) {
+    const fits = icons
+      .flatMap((icon) => [icon - reach, icon + reach])
+      .filter((side) => inside(side) === side && free(side))
+      .sort((a, b) => Math.abs(a - now) - Math.abs(b - now))
     center = fits.find((side) => !meetsSleep(side)) ?? fits[0] ?? center
   }
   return { center, hideSleep: meetsSleep(center) }

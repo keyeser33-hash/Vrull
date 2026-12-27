@@ -204,18 +204,16 @@ describe('vakti dhe dita në fjali (rishikimi i Valës 17)', () => {
     expect(rows('dje 2 veze, sot 3 veze, 1 molle')).toEqual(['Vezë - -1', 'Vezë - 0', 'Mollë - 0'])
   })
 
-  it('"mbrëmë" është darka e djeshme, dhe pas mesnate darka e ditës së hapur', () => {
-    expect(rows('mbrëmë 200 g domate', { clock: { hour: 12, afterMidnight: false } })).toEqual(['Domate dinner -1'])
-    expect(rows('mbreme ne darke 200 g domate', { clock: { hour: 0, afterMidnight: true } })).toEqual(['Domate dinner 0'])
-    expect(rows('last night 200 g domate', { clock: { hour: 9, afterMidnight: false } })).toEqual(['Domate dinner -1'])
-    expect(rows('dje 200 g domate', { clock: { hour: 0, afterMidnight: true } })).toEqual(['Domate - -1'])
+  it('"mbrëmë" është darka e djeshme (pas mesnate e zgjidh drafti i kutisë, V248)', () => {
+    expect(rows('mbrëmë 200 g domate')).toEqual(['Domate dinner -1'])
+    expect(rows('last night 200 g domate', { clock: { hour: 9 } })).toEqual(['Domate dinner -1'])
   })
 
   it('"snack" ndjek orën, "zemër" është pasdite, dhe zemra e pulës është mish', () => {
     const meals = [...context.meals, { key: 'snack_am' as const, name: 'Snack paradite' }, { key: 'snack_pm' as const, name: 'Snack pasdite' }]
-    expect(rows('snack 1 molle', { meals, clock: { hour: 17, afterMidnight: false } })).toEqual(['Mollë snack_pm 0'])
-    expect(rows('snack 1 molle', { meals, clock: { hour: 10, afterMidnight: false } })).toEqual(['Mollë snack_am 0'])
-    expect(rows('snack pasdite, 1 molle', { meals, clock: { hour: 10, afterMidnight: false } })).toEqual(['Mollë snack_pm 0'])
+    expect(rows('snack 1 molle', { meals, clock: { hour: 17 } })).toEqual(['Mollë snack_pm 0'])
+    expect(rows('snack 1 molle', { meals, clock: { hour: 10 } })).toEqual(['Mollë snack_am 0'])
+    expect(rows('snack pasdite, 1 molle', { meals, clock: { hour: 10 } })).toEqual(['Mollë snack_pm 0'])
     expect(rows('zemër 1 molle', { meals })).toEqual(['Mollë snack_pm 0'])
     expect(read('zemër pule', { meals }).foods.every((row) => row.meal === null)).toBe(true)
   })
@@ -726,5 +724,273 @@ describe('rishikimi i pjatave me "me"', () => {
     ]
     for (const text of ['200 g pulë', '150 g oriz', '1 kafe']) expect(read(text, { ...bare, known }).foods[0].food.kind, text).toBe('catalog')
     for (const text of ['200 g pulë me oriz', '1 kafe latte']) expect(read(text, { ...bare, known }).foods.map((row) => row.food.kind), text).toEqual(['known'])
+  })
+})
+
+describe('fjalët e përditshme (V248)', () => {
+  const own = (name: string) => ({ ref: 'd1', name, per100: MACROS, portion: { label: '1 porcion', grams: 442 }, lastGrams: 442 })
+
+  it.each([
+    ['pulë', 'Pulë me oriz', 'usda-fdc-171477'],
+    ['makarona', 'Makarona me djathë', 'usda-fdc-169737'],
+    ['kos', 'Kos me mjaltë', null],
+    ['oriz', 'Oriz me pulë', null],
+  ])('një fjalë e vetme "%s" nuk bëhet "%s"', (word, dish, id) => {
+    for (const known of [[], [own(dish)]]) {
+      const [row] = read(`200 g ${word}`, { known }).foods
+      expect(row.food.kind, word).toBe('catalog')
+      expect(row.name, word).not.toMatch(/ me /)
+      if (id) expect(row.food).toMatchObject({ food: { id } })
+      expect(read(`hëngra ${word}`, { known }).foods[0].food.kind).toBe('catalog')
+    }
+  })
+
+  it('pjata fiton kur thuhet edhe pjesa e dytë', () => {
+    const known = [own('Pulë me oriz')]
+    for (const text of ['pulë me oriz', '300 g pulë me oriz', 'pulë oriz']) expect(read(text, { known }).foods.map((row) => row.name), text).toEqual(['Pulë me oriz'])
+    expect(short('200 g pulë me 150 g oriz', { known })).toEqual(['Gjoks pule pa lëkurë, i pjekur · 200', expect.stringMatching(/^Oriz.* · 150$/)])
+  })
+
+  it('pjata fiton kur nuk ka asgjë tjetër; "me lëkurë" nuk është pjesë e dytë', () => {
+    expect(read('sanduiç', { known: [own('Sanduiç me proshutë')] }).foods[0].name).toBe('Sanduiç me proshutë')
+    expect(read('mish', { known: [own('Bamje me mish')] }).foods).toEqual([])
+    expect(read('200 g gjoks', { known: [own('Gjoks me lëkurë')] }).foods[0].name).toBe('Gjoks me lëkurë')
+  })
+})
+
+describe('pica dhe gota (V248)', () => {
+  const SIZES = [{ label: '1 fetë', grams: 81 }, { label: 'gjysma', grams: 226 }, { label: 'e tëra', grams: 452 }]
+  it.each(['një pice', 'hëngra pica', 'pica'])('"%s" pyet sa', (text) => {
+    const [row] = read(text).foods
+    expect(row.name).toMatch(/^Pica/)
+    expect(row.grams).toBeNull()
+    expect(row.options).toEqual(SIZES)
+  })
+  it('anglisht njësoj', () => expect(read('one pizza', { language: 'en' }).foods[0].options.map((option) => option.label)).toEqual(['1 slice', 'half', 'whole']))
+  it('me fetë ose me gramë nuk pyet', () => {
+    expect(short('2 feta pice')).toEqual([expect.stringMatching(/ · 162$/)])
+    expect(short('1 fetë pica')).toEqual([expect.stringMatching(/ · 81$/)])
+    expect(short('300 g pica')).toEqual([expect.stringMatching(/ · 300$/)])
+  })
+  it('disa pica: feta ose të tëra', () => expect(read('2 pica').foods[0].options).toEqual([{ label: '2 feta', grams: 162 }, { label: '2 të tëra', grams: 904 }]))
+  it('përgjigjja me fjalë', () => {
+    expect(answerGrams('e tëra', SIZES)).toEqual({ grams: 452, portion: 'e tëra' })
+    expect(answerGrams('gjysmë', SIZES)).toEqual({ grams: 226, portion: 'gjysma' })
+    expect(answerGrams('2 feta', SIZES)).toEqual({ grams: 162, portion: '2 feta' })
+    expect(answerGrams('gjysmë pule', SIZES)).toBeNull()
+  })
+
+  it('picë pa porcion të vetin: e tëra rreth 400 g, jo tetë fetë 100 g', () => {
+    expect(read('picë me proshutë').foods[0].options).toEqual([{ label: '1 fetë', grams: 50 }, { label: 'gjysma', grams: 200 }, { label: 'e tëra', grams: 400 }])
+  })
+
+  it.each(['gjysmë pice', '1/2 picë', '0,5 pica'])('"%s": sasia u tha, nuk pyetet', (text) => expect(read(text).foods[0]).toMatchObject({ grams: 226, portion: 'gjysma', options: [] }))
+  it('anglisht "half pizza" dhe "a quarter pizza"', () => {
+    expect(read('half pizza', { language: 'en' }).foods[0]).toMatchObject({ grams: 226, portion: 'half' })
+    expect(read('a quarter pizza', { language: 'en' }).foods[0]).toMatchObject({ grams: 113 })
+  })
+
+  it.each([['një picë e tërë', 452], ['e gjithë pica', 452], ['pica e tërë', 452], ['2 pica të tëra', 904]])('"%s" është %d g', (text, grams) => {
+    const log = read(text)
+    expect(log.notUnderstood).toEqual([])
+    expect(log.foods[0]).toMatchObject({ grams, options: [] })
+    expect(readsInBox(text)).toBe(true)
+  })
+  it('"a whole pizza" lexohet; "whole" nuk prek ushqimet e tjera', () => {
+    expect(read('a whole pizza', { language: 'en' }).foods[0].grams).toBe(452)
+    expect(read('një mollë e tërë').notUnderstood).toEqual(['një mollë e tërë'])
+    expect(readsInBox('whole milk')).toBe(false)
+  })
+
+  it('përgjigjja "gjysmën" dhe "të tërën"', () => {
+    expect(answerGrams('gjysmën', SIZES)).toEqual({ grams: 226, portion: 'gjysma' })
+    expect(answerGrams('të tërën', SIZES)).toEqual({ grams: 452, portion: 'e tëra' })
+    expect(answerGrams('e gjithë', SIZES)).toEqual({ grams: 452, portion: 'e tëra' })
+  })
+
+  it.each([['a glass of wine', 147], ['wine', null], ['2 glasses of wine', 294], ['a glass of red wine', 147], ['a glass of white wine', 147]])('anglisht "%s" është verë tavoline', (text, grams) => {
+    const [row] = read(text, { language: 'en' }).foods
+    expect(row.name).toMatch(/wine, table/)
+    if (grams) expect(row.grams).toBe(grams)
+  })
+
+  it('gota e rakisë është 42 g, ajo e verës 147 g', () => {
+    expect(short('një gotë raki')).toEqual([expect.stringMatching(/ · 42$/)])
+    expect(short('2 raki')).toEqual([expect.stringMatching(/ · 84$/)])
+    expect(read('a glass of vodka', { language: 'en' }).foods[0].grams).toBe(42)
+    expect(short('1 gotë verë të kuqe')).toEqual([expect.stringMatching(/ · 147$/)])
+    expect(short('2 gota verë të bardhë')).toEqual([expect.stringMatching(/ · 294$/)])
+    expect(short('1 gotë birrë')).toEqual([expect.stringMatching(/ · 250$/)])
+    expect(short('1 gotë qumësht')).toEqual([expect.stringMatching(/ · 244$/)])
+  })
+})
+
+// Lista me emrat shqip të V257: të njëjtat ushqime të rralla që dikur kishin vetëm anglisht.
+describe('ushqimet jashtë të zakonshmeve me emër shqip (V257)', () => {
+  let whole: CatalogFood[]
+  beforeAll(async () => {
+    const { default: rest } = await import('@/catalog/data/foods-rest.json')
+    whole = [...catalog, ...decodeFile(rest as unknown as CatalogFile)]
+  })
+  const names = (text: string) => read(text, { catalog: whole }).foods.map((row) => row.name)
+
+  it.each([
+    ['supë domatesh', 'Supë domateje'],
+    ['spageti bolonjeze', 'Spageti bolonjeze'],
+    ['mish derri', 'Mish derri, i gatuar'],
+    ['pica margarita', 'Pica margarita'],
+  ])('"%s" gjendet: %s', (text, name) => expect(names(text)[0]).toMatch(new RegExp(`^${name}`)))
+
+  it.each([
+    ['raki', 'Raki ose vodka (40% alkool)'],
+    ['qumësht', 'Qumësht i plotë'],
+    ['çaj', 'Çaj i zi, i përgatitur'],
+    ['patate të ziera', 'Patate, e zier'],
+    ['sarma', 'Sarma me mish dhe oriz'],
+    ['oriz me pulë', 'Pulë me oriz'],
+  ])('"%s" mbetet i zakonshmi: %s', (text, name) => expect(names(text)).toEqual([name]))
+})
+
+describe('sasia pas "X me Y" i takon gjithë pjatës (V259a)', () => {
+  const tave = { ref: 'd1', name: 'Tavë me pulë', per100: MACROS, portion: { label: '1 porcion', grams: 500 }, lastGrams: 500 }
+  const known = [tave]
+  const rows = (text: string, change: Partial<FreeTextContext> = {}) => read(text, { known, ...change }).foods.map((row) => `${row.name} · ${row.grams}`)
+
+  it.each([
+    ['tavë me pulë 300 g', 300],
+    ['tavë me pulë 300g', 300],
+    ['tavë me pulë 300', 300],
+    ['tavë me pulë 1,5 porcione', 750],
+    ['tavë me pulë gjysmë porcioni', 250],
+    ['hëngra tavë me pulë 300 g në drekë', 300],
+  ])('"%s" është një rresht', (text, grams) => {
+    expect(rows(text)).toEqual([`Tavë me pulë · ${grams}`])
+  })
+
+  it('me ushqimet e Listës, shqip dhe anglisht', () => {
+    expect(read('makarona me djathë 250 g').foods.map((row) => [row.name, row.grams])).toEqual([['Makarona me djathë', 250]])
+    expect(read('tavë me pulë 1,5 portions', { language: 'en', known }).foods.map((row) => row.grams)).toEqual([750])
+  })
+
+  it('"tost me proshutë dhe djathë 200 g" mbetet një emër', () => {
+    const own = [{ ref: 't1', name: 'Tost me proshutë dhe djathë', per100: MACROS, portion: null }]
+    expect(rows('tost me proshutë dhe djathë 200 g', { known: own })).toEqual(['Tost me proshutë dhe djathë · 200'])
+  })
+
+  it('kur pjata nuk gjendet, sasia mbetet te ushqimi i fundit', () => {
+    expect(rows('bukë me gjalpë 10 g', { known: [] })).toEqual([expect.stringMatching(/^Bukë.* · \d+$/), expect.stringMatching(/^Gjalpë.* · 10$/)])
+    expect(rows('kos me mjaltë 20 g', { known: [] }).length).toBe(2)
+  })
+
+  it('fjalët e përdoruesit mbeten siç u thanë', () => {
+    expect(read('tavë me pulë 300 g', { known }).foods[0].said).toBe('tavë me pulë 300 g')
+  })
+})
+
+describe('format e porcionit (V259a)', () => {
+  const known = [{ ref: 'd1', name: 'Tavë me pulë', per100: MACROS, portion: { label: '1 porcion', grams: 500 } }]
+  it.each(['gjysmë porcioni', 'gjysmë porcionit', 'gjysmë racioni'])('"%s oriz" si "gjysmë porcion oriz"', (amount) => {
+    const same = short('gjysmë porcion oriz')
+    expect(short(`${amount} oriz`)).toEqual(same)
+    expect(read(`${amount} oriz`).notUnderstood).toEqual([])
+  })
+  it('"gjysmë porcioni tavë me pulë" dhe "një çerek porcioni"', () => {
+    expect(short('gjysmë porcioni tavë me pulë', { known })).toEqual(['Tavë me pulë · 250'])
+    expect(short('një çerek porcioni tavë me pulë', { known })).toEqual(['Tavë me pulë · 125'])
+    expect(read('gjysmë porcioni tavë me pulë', { known }).notUnderstood).toEqual([])
+  })
+  it.each(['gjysmë filxhani qumësht', 'gjysmë grushti bajame', 'gjysmë tasi oriz', 'gjysmë shisheje ujë'])('"%s" lexohet', (text) => {
+    expect(read(text).notUnderstood).toEqual([])
+  })
+})
+
+describe('përbërësit e gatimit lexohen të pagatuar (V259b)', () => {
+  let whole: CatalogFood[]
+  beforeAll(async () => {
+    const { default: rest } = await import('@/catalog/data/foods-rest.json')
+    whole = [...catalog, ...decodeFile(rest as unknown as CatalogFile)]
+  })
+  const pot = (text: string, change: Partial<FreeTextContext> = {}) => read(text, { catalog: whole, known: [], supplements: [], meals: [], ingredients: true, ...change }).foods
+  const ids = (text: string, change: Partial<FreeTextContext> = {}) => pot(text, change).map((row) => (row.food.kind === 'catalog' ? row.food.food.id : row.food.ref))
+
+  it('rasti i kontrollit: 800 g pulë, 400 g oriz, 2 qepë, 3 lugë vaj', () => {
+    const rows = pot('800 g gjoks pule, 400 g oriz, 2 qepë, 3 lugë vaj ulliri')
+    expect(rows.map((row) => row.name)).toEqual(['Gjoks pule pa lëkurë, i pagatuar', 'Oriz i bardhë, i pagatuar', 'Qepë', expect.stringMatching(/^Vaj ulliri/)])
+    const kcal = rows.reduce((sum, row) => sum + (row.per100.kcal * row.grams!) / 100, 0)
+    expect(kcal).toBeGreaterThan(2700)
+    expect(kcal).toBeLessThan(2950)
+  })
+
+  it.each([
+    ['500 g pulë', 'usda-fdc-2646170'],
+    ['500 g oriz', 'usda-fdc-2512381'],
+    ['300 g makarona', 'usda-fdc-169736'],
+    ['500 g fasule', 'usda-fdc-175202'],
+    ['500 g mish i bluar', 'usda-fdc-2514744'],
+    ['500 g patate', 'usda-fdc-170026'],
+    ['2 speca', 'usda-fdc-170108'],
+    ['200 g thjerrëza', 'usda-fdc-172420'],
+    ['500 g gjel deti', 'usda-fdc-171098'],
+    ['500 g mish gjeli deti', 'usda-fdc-171098'],
+    ['500 g gjoks gjeli deti', 'usda-fdc-171098'],
+    ['500 g kofshë pule', 'usda-fdc-2727567'],
+    ['500 g kërci pule', 'usda-fdc-172373'],
+    ['500 g rosë', 'usda-fdc-172408'],
+    ['500 g mish lepuri', 'ciqual-34001'],
+    ['500 g mish qingji', 'livsmedelsverket-5067'],
+    ['200 g fasule të zeza', 'usda-fdc-173734'],
+    ['200 g groshë', 'usda-fdc-175202'],
+    ['200 g sojë', 'usda-fdc-174270'],
+    ['500 g karrota', 'usda-fdc-170393'],
+  ])('shqip "%s"', (text, id) => expect(ids(text)).toEqual([id]))
+
+  it.each([
+    ['500 g chicken', 'usda-fdc-2646170'],
+    ['500 g rice', 'usda-fdc-2512381'],
+    ['300 g pasta', 'usda-fdc-169736'],
+    ['500 g beans', 'usda-fdc-175202'],
+    ['500 g minced beef', 'usda-fdc-2514744'],
+    ['500 g potatoes', 'usda-fdc-170026'],
+    ['2 peppers', 'usda-fdc-170108'],
+    ['200 g lentils', 'usda-fdc-172420'],
+    ['500 g turkey', 'usda-fdc-171098'],
+    ['500 g turkey breast', 'usda-fdc-171098'],
+    ['500 g turkey mince', 'usda-fdc-2514747'],
+    ['500 g chicken thighs', 'usda-fdc-2727567'],
+    ['500 g chicken drumsticks', 'usda-fdc-172373'],
+    ['500 g chicken wings', 'usda-fdc-2727568'],
+    ['500 g chicken legs', 'usda-fdc-172378'],
+    ['500 g duck', 'usda-fdc-172408'],
+    ['500 g rabbit', 'ciqual-34001'],
+    ['500 g goat', 'ciqual-21800'],
+    ['500 g liver', 'usda-fdc-169451'],
+    ['500 g ribs', 'usda-fdc-167853'],
+    ['500 g beef stew meat', 'usda-fdc-170810'],
+    ['500 g salmon', 'usda-fdc-2684441'],
+    ['500 g trout', 'usda-fdc-173717'],
+    ['500 g mussels', 'usda-fdc-174216'],
+    ['200 g black beans', 'usda-fdc-173734'],
+    ['200 g kidney beans', 'usda-fdc-173744'],
+    ['200 g navy beans', 'usda-fdc-175202'],
+    ['200 g peas', 'usda-fdc-170419'],
+    ['200 g green peas', 'usda-fdc-170419'],
+    ['200 g soybeans', 'usda-fdc-174270'],
+    ['200 g noodles', 'usda-fdc-169755'],
+  ])('anglisht "%s"', (text, id) => expect(ids(text, { language: 'en' })).toEqual([id]))
+
+  it('"i zier" i thënë mbetet i zier', () => {
+    expect(pot('400 g oriz i zier')[0].name).toBe('Oriz i bardhë, i zier')
+    expect(pot('400 g cooked rice', { language: 'en' })[0].per100.kcal).toBeLessThan(200)
+    expect(pot('500 g fasule të ziera')[0].per100.kcal).toBeLessThan(200)
+  })
+
+  it('ushqimi yt me po atë emër fiton; kopja e gatuar jo', () => {
+    const own = (ref: string, name: string) => ({ ref, name, per100: MACROS, portion: null })
+    expect(ids('400 g oriz', { known: [own('k1', 'Oriz i bardhë, i zier')] })).toEqual(['usda-fdc-2512381'])
+    expect(ids('400 g oriz', { known: [own('k2', 'Oriz')] })).toEqual(['k2'])
+  })
+
+  it('ditari mbetet si ishte', () => {
+    expect(pot('200 g oriz', { ingredients: false })[0].name).toBe('Oriz i bardhë, i zier')
   })
 })

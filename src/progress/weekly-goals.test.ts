@@ -4,6 +4,7 @@ import {
   completeWeek,
   foodGoal,
   type GoalSession,
+  holdsStreak,
   lighterWeight,
   mondayOf,
   nextWeekBoundary,
@@ -53,6 +54,63 @@ describe('java kalendarike', () => {
     expect(mondayOf(W2)).toBe(W2)
     expect(mondayOf('2026-11-01')).toBe('2026-10-26')
     expect(weekDates(W1)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08'])
+  })
+})
+
+describe('stërvitja e lirë te java (V231c)', () => {
+  const free = (date: string): GoalSession => ({ ...session(date, null), free: true })
+  const open = { from: W1, until: null }
+
+  it('me program aktiv nuk numërohet te "4 nga 4", por mban vargun', () => {
+    const ledger = trainingLedger({ ...input([...week(W1, [0, 1, 3, 4]), ...week(W2, [0, 1]), free('2026-11-12'), free('2026-11-13')]), programme: open }, W3)
+    expect(ledger.weeks[1]).toMatchObject({ target: 4, done: 2, free: 2, met: false, spare: null, block: 'P1' })
+    expect(holdsStreak(ledger.weeks[1])).toBe(true)
+    expect(streakAt(ledger.weeks, W3)).toBe(2)
+  })
+
+  it('dita rezervë mbetet si pa të: 3 nga 4 e përdor, edhe me një të lirë', () => {
+    const ledger = trainingLedger({ ...input([...week(W1, [0, 1, 3]), free('2026-11-07')]), programme: open }, W2)
+    expect(ledger.weeks[0]).toMatchObject({ done: 3, free: 1, met: true, spare: { block: 'P1' } })
+  })
+
+  it('pa program aktiv numërohet: katër të lira janë 4 nga 4, pa bllok dhe pa ditë rezervë', () => {
+    const days = ['2026-11-02', '2026-11-03', '2026-11-05', '2026-11-06']
+    const { weeks } = trainingLedger(input(days.map(free), {}, null), W2)
+    expect(weeks[0]).toMatchObject({ target: 4, done: 4, met: true, spare: null, block: null })
+    expect(weeks[0].free).toBeUndefined()
+    const [three] = trainingLedger(input(days.slice(0, 3).map(free), {}, null), W2).weeks
+    expect(three).toMatchObject({ done: 3, met: false, spare: null })
+  })
+
+  it('java para nisjes dhe ajo pas mbarimit të programit nuk janë të tij; ajo pa seancë brenda tij po', () => {
+    const programme = { from: '2026-11-10', until: '2026-11-20' }
+    const sessions = [free('2026-11-03'), ...week(W2, [1, 3]), free('2026-11-24')]
+    const { weeks } = trainingLedger({ ...input(sessions), programme }, '2026-11-30')
+    expect(weeks.map((entry) => entry.done)).toEqual([1, 2, 0, 1, 0])
+    expect(weeks.map((entry) => !entry.loose)).toEqual([false, true, true, false, false])
+    const during = trainingLedger({ ...input([...week(W2, [1, 3]), free('2026-11-17')]), programme: { from: W2, until: null } }, W4)
+    expect(during.weeks[2]).toMatchObject({ done: 0, free: 1, met: false })
+  })
+
+  it('java me të lira nuk e merr ditën rezervë të bllokut që vjen', () => {
+    const { weeks, spareUsed } = trainingLedger(input([free('2026-11-02'), free('2026-11-03'), free('2026-11-05'), ...week(W2, [0, 1, 3])]), W3)
+    expect(weeks[0]).toMatchObject({ block: null, spare: null, met: false })
+    expect([...spareUsed]).toEqual([['P1', W2]])
+  })
+
+  it('e shtuara pas mbarimit (importi) e bën ditën, por jo javën dhe as vargun', () => {
+    const imported = [0, 1, 3, 4].map((offset): GoalSession => ({ ...free(shiftDate(W1, offset)), addedAfter: true }))
+    const old: GoalSession = { ...free('2024-03-04'), addedAfter: true }
+    const goals = input([old, ...imported], {}, null)
+    const { weeks } = trainingLedger(goals, W2)
+    expect(weeks.map((entry) => [entry.monday, entry.done, entry.met])).toEqual([[W1, 0, false], [W2, 0, false]])
+    expect(trainingDays(goals, weeks[0], { foodToday: W2, programmeOpen: false })[0]).toMatchObject({ state: 'done', sessionId: imported[0].id })
+  })
+
+  it('dita me një të lirë është e bërë edhe kur java është e programit', () => {
+    const goals = { ...input([session('2026-11-02'), free('2026-11-03')]), programme: open }
+    const { weeks } = trainingLedger(goals, '2026-11-04')
+    expect(trainingDays(goals, weeks[0], { foodToday: '2026-11-04', programmeOpen: true }).slice(0, 2).map((day) => day.state)).toEqual(['done', 'done'])
   })
 })
 
@@ -375,5 +433,79 @@ describe('java e nisjes dhe kufiri tjetër (Vala 25)', () => {
     expect(next('2026-12-27T10:00:00')).toEqual(new Date('2026-12-27T20:00:00'))
     expect(next('2026-12-27T20:00:00')).toEqual(new Date('2026-12-28T00:00:00'))
     expect(next('2026-12-28T09:00:00')).toEqual(new Date('2026-12-29T00:00:00'))
+  })
+})
+
+describe('pauza (V233c)', () => {
+  const pause = (from: string, to: string | null) => ({ from, to, reason: 'travel' as const, at: null, endedBy: null })
+
+  it('qëllimi është sa ditët e stërvitjes që mbeten jashtë pauzës', () => {
+    // E hënë, e martë, e enjte, e premte; pauza e premte–e diel.
+    const { weeks } = trainingLedger(input(week(W1, [0, 1, 3]), { pauses: [pause('2026-11-06', '2026-11-08')] }), W2)
+    expect(weeks[0]).toMatchObject({ target: 3, done: 3, met: true, spare: null, pausedDays: 3 })
+  })
+
+  it('tri ditë pauzë nuk e këputin vargun dhe nuk harxhojnë ditën rezervë; dy ditë po', () => {
+    const sessions = [...week(W1, [0, 1, 3, 4]), session(W2), ...week(W3, [0, 1, 3, 4])]
+    const paused = trainingLedger(input(sessions, { pauses: [pause('2026-11-13', '2026-11-15')] }), W4)
+    expect(paused.weeks[1]).toMatchObject({ target: 3, done: 1, met: null, spare: null })
+    expect(paused.spareUsed.size).toBe(0)
+    expect(streakAt(paused.weeks, W3)).toBe(2)
+    const short = trainingLedger(input(sessions, { pauses: [pause('2026-11-14', '2026-11-15')] }), W4)
+    expect(short.weeks[1]).toMatchObject({ target: 4, done: 1, met: false })
+    expect(streakAt(short.weeks, W3)).toBe(1)
+  })
+
+  it('një muaj pauzë mes dy viteve: vargu vazhdon', () => {
+    const before = '2026-12-14'
+    const after = '2027-01-18'
+    const sessions = [...week(before, [0, 1, 3, 4]), ...week(after, [0, 1, 3, 4])]
+    const { weeks } = trainingLedger(input(sessions, { startedOn: before, pauses: [pause('2026-12-21', '2027-01-17')] }), '2027-01-25')
+    expect(weeks.filter((entry) => entry.pausedDays === 7).map((entry) => entry.met)).toEqual([null, null, null, null])
+    expect(streakAt(weeks, after)).toBe(2)
+  })
+
+  it('java e hapur me pauzë: pushim te ditët e saj, asnjë e humbur', () => {
+    const plan = input(week(W1, [0]), { pauses: [pause('2026-11-03', null)] })
+    const { weeks } = trainingLedger(plan, '2026-11-05')
+    expect(weeks[0]).toMatchObject({ target: 1, done: 1, met: true, pausedDays: 6 })
+    expect(trainingDays(plan, weeks[0], { foodToday: '2026-11-05', programmeOpen: true }).map((day) => day.state)).toEqual(['done', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'])
+  })
+})
+
+describe('javët e mbyllura mbajnë ditët e tyre dhe mes programeve janë pushim (V253c, d)', () => {
+  const full = [...week(W1, [0, 1, 3, 4]), ...week(W2, [0, 1, 3, 4])]
+
+  it('ndërrimi i ditëve nuk rishkruan javët e mbyllura', () => {
+    const changed = input(full, { trainingDays: [1, 2, 3, 4, 5, 6], pastDays: [{ until: W3, trainingDays: [1, 2, 4, 5] }] })
+    const { weeks } = trainingLedger(changed, W3)
+    expect(weeks.slice(0, 2).map((entry) => [entry.done, entry.target, entry.met])).toEqual([[4, 4, true], [4, 4, true]])
+    expect(weeks[2].target).toBe(6)
+    expect(streakAt(weeks, W3)).toBe(2)
+    expect(trainingDays(changed, weeks[0], { foodToday: W3, programmeOpen: true }).map((day) => day.state)).toEqual(['done', 'done', 'rest', 'done', 'done', 'rest', 'rest'])
+  })
+
+  // Programi mbaroi të premten e javës 2; javët 3 dhe 4 s'kanë program.
+  const gaps = [{ from: shiftDate(W2, 5), until: null }]
+
+  it('javët pa program nuk kanë objektiv dhe nuk e këpusin vargun', () => {
+    const { weeks } = trainingLedger(input(full, { gaps }), shiftDate(W4, 1))
+    expect(weeks.map((entry) => [entry.target, entry.met])).toEqual([[4, true], [4, true], [0, null], [0, null]])
+    expect(streakAt(weeks, W4)).toBe(2)
+  })
+
+  it('stërvitjet e lira numërohen mes programeve, por kurrë nuk e këpusin vargun', () => {
+    const free = (date: string): GoalSession => ({ ...session(date, null), free: true })
+    const one = trainingLedger(input([...full, free(W3)], { gaps }), W4).weeks
+    expect([one[2].done, one[2].target, one[2].met]).toEqual([1, 4, null])
+    expect(streakAt(one, W4)).toBe(2)
+    const four = trainingLedger(input([...full, ...[0, 1, 2, 3].map((offset) => free(shiftDate(W3, offset)))], { gaps }), W4).weeks
+    expect(four[2].met).toBe(true)
+    expect(streakAt(four, W4)).toBe(3)
+  })
+
+  it('programi i ri në mes të javës: vetëm ditët prej tij numërohen', () => {
+    const { weeks } = trainingLedger(input(full, { gaps: [{ from: shiftDate(W2, 5), until: shiftDate(W3, 2) }] }), W4)
+    expect([weeks[2].target, weeks[2].met]).toEqual([2, false])
   })
 })

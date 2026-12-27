@@ -41,6 +41,7 @@ const week = (monday: string, met: boolean | null, closed = true): TrainingWeek 
   trainingDates: [],
   target: met === null ? 0 : 3,
   done: met ? 3 : 0,
+  pausedDays: 0,
   block: 'P1',
   closed,
   spare: null,
@@ -161,6 +162,12 @@ describe('longestStreak', () => {
   it('java e hapur numërohet kur e ka arritur qëllimin, përndryshe nuk ndërpret', () => {
     expect(longestStreak([week('2026-12-07', true), week('2026-12-14', true, false)], 2026)).toBe(2)
     expect(longestStreak([week('2026-12-07', true), week('2026-12-14', false, false)], 2026)).toBe(1)
+  })
+
+  it('java që e mbajti një stërvitje e lirë nuk e ndërpret vargun (V231c)', () => {
+    const held: TrainingWeek = { ...week('2026-03-09', false), done: 2, free: 1 }
+    expect(longestStreak([week('2026-03-02', true), held, week('2026-03-16', true)], 2026)).toBe(3)
+    expect(longestStreak([week('2026-03-02', true), { ...held, free: 0 }, week('2026-03-16', true)], 2026)).toBe(1)
   })
 
   it('pa javë me qëllim, 0', () => {

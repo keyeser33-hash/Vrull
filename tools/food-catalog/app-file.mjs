@@ -6,13 +6,15 @@
 // Dekoduesi te telefoni: `src/catalog/decode.ts`; testi i rrethit (kodim → dekodim) është te `src/catalog/decode.test.ts`.
 //
 // Përdorimi: node tools/food-catalog/app-file.mjs <catalog.jsonl> <dosja e daljes> [--dishes <dosja>] [--no-dishes]   (p.sh. src/catalog/data)
-// Pjatat shqiptare (V65) vijnë nga `tools/food-catalog/dishes/` dhe hyjnë te të zakonshmet (`dishes.mjs`).
+// Pjatat shqiptare (V65) vijnë nga `tools/food-catalog/dishes/` dhe hyjnë te të zakonshmet (`dishes.mjs`); emrat shqip të
+// pjesës tjetër nga `names/sq.json` (V257, `names.mjs`).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { SOURCE_LICENSES } from './check.mjs'
 import { DISH_ID_PREFIX, dishLookup, dishRows, loadDishFiles, validateDishes } from './dishes.mjs'
+import { loadNames, namesMark, withNames } from './names.mjs'
 
 /** Radha e fushave të çdo rreshti; të rrallat (vetëm të zakonshmet) në fund, që rreshtat pa to ta shkurtojnë bishtin. */
 export const FIELDS = [
@@ -114,9 +116,14 @@ export function sourceVersions(summaryPath) {
   return Object.fromEntries(SOURCES.filter((source) => summary.bySource?.[source]?.version).map((source) => [source, summary.bySource[source].version]))
 }
 
-/** Shkruan foods-common.json, foods-rest.json dhe foods-meta.json; kthen metën me madhësitë. `summaryPath`: summary.json i ndërtimit (versionet e burimeve). */
-export function writeAppFiles(rows, outDir, summaryPath) {
-  const built = buildAppFiles(rows)
+/**
+ * Shkruan foods-common.json, foods-rest.json dhe foods-meta.json; kthen metën me madhësitë. `summaryPath`: summary.json i
+ * ndërtimit (versionet e burimeve). `names`: emrat shqip të pjesës tjetër (V257).
+ */
+export function writeAppFiles(rows, outDir, summaryPath, names = {}) {
+  const built = buildAppFiles(withNames(rows, names))
+  const mark = namesMark(names)
+  if (mark) built.rest.names = mark
   const commonText = JSON.stringify(built.common)
   const restText = JSON.stringify(built.rest)
   const meta = {
@@ -126,6 +133,7 @@ export function writeAppFiles(rows, outDir, summaryPath) {
     rest: { count: built.rest.count, ...sizes(restText) },
     bySource: Object.fromEntries(SOURCES.map((source) => [source, rows.filter((row) => row.source === source).length])),
     sourceVersions: sourceVersions(summaryPath),
+    ...(mark ? { names: { mark, count: Object.keys(names).length } } : {}),
   }
   mkdirSync(outDir, { recursive: true })
   writeFileSync(join(outDir, 'foods-common.json'), commonText)
@@ -166,7 +174,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const parsed = readFileSync(input, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
   const rows = noDishes ? parsed : withDishes(parsed, dishesDir)
-  const meta = writeAppFiles(rows, outDir, join(dirname(input), 'summary.json'))
+  const meta = writeAppFiles(rows, outDir, join(dirname(input), 'summary.json'), loadNames())
   const kb = (bytes) => `${(bytes / 1024).toFixed(0)} kB`
   console.log(`Versioni ${meta.version}, ${meta.total} rreshta${noDishes ? '' : ` (me ${meta.bySource.vrull_recipe} pjata shqiptare)`}`)
   console.log(`  të zakonshmet: ${meta.common.count} rreshta, ${kb(meta.common.bytes)} (gzip ${kb(meta.common.gzipBytes)})`)

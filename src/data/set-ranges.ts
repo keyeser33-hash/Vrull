@@ -1,4 +1,4 @@
-import { planSession } from '@/program/engine'
+import { basePlan } from '@/program/engine'
 import type { SessionPlan } from '@/program/types'
 import type { SetRange } from '@/progress/strength-trend'
 import type { LocalStore } from './store'
@@ -24,7 +24,7 @@ export async function setRanges(store: LocalStore, sessions: LocalRow[]): Promis
     const engine = models.get(String(session.program_id))?.engine
     if (!engine?.blocks.some((block) => block.id === session.block_id) || !engine.days.some((day) => day.id === session.day_id)) return null
     const key = `${session.block_id}|${session.week}|${session.day_id}`
-    const plan = plans.get(key) ?? planSession(engine, { run: 1, blockId: String(session.block_id), week: Number(session.week ?? 1), dayId: String(session.day_id), completed: false })
+    const plan = plans.get(key) ?? basePlan(engine, { run: 1, blockId: String(session.block_id), week: Number(session.week ?? 1), dayId: String(session.day_id), completed: false })
     plans.set(key, plan)
     return plan
   }

@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react'
+import { stepsWithGym } from '@/program/gym'
 import { formatWeight, incrementOptions, shownWeight, stepKg, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { LibraryPicker } from '@/components/forms/library-picker'
@@ -7,6 +8,7 @@ import { atNoon } from './week-format'
 import { shiftDate } from '@/lib/calendar'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
 import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
@@ -44,14 +46,14 @@ import {
 } from '@/data/program-editor'
 import { readProfile } from '@/data/profile'
 import { savedDays } from '@/data/program-days'
-import { proposedDays, resumePoint, startProgramme } from '@/data/program-start'
-import { programBlockName, programDayName, programName, programProgress, programWeekLabel } from '@/i18n/domain'
+import { proposedDays, restartFinished, resumePoint, startProgramme } from '@/data/program-start'
+import { programBlockName, programDayName, programName, programProgress, programWeekLabel, weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { progressionIncrement } from '@/program/loads'
 import { slotRules } from '@/program/rules'
 import { isTemplateId } from '@/program/templates'
-import type { Equipment, ProgressionRule, Tracking } from '@/program/types'
+import type { ProgressionRule, Tracking } from '@/program/types'
 import { prescriptionValue, rirText, secondsRange, slotSummary, useTemplateNames } from './builder-format'
 import {
   ConfirmSheet,
@@ -66,12 +68,14 @@ import {
   TemplateList,
   TemplateSheet,
 } from './builder-parts'
+import { ProgramFileSheet, ShareProgramAction, useProgramFile } from './program-file'
 import { ProgramLibrary } from './program-library'
 import { stopsAt } from './programme-format'
 import { SwitchSheet } from './program-switch'
 import { fitPrescription, heldRange, HOLD_SECONDS } from '@/program/engine'
 import { DEFAULT_PRESCRIPTION, recipeForTracking } from './prescription-form'
-import { useEditorPaths, useSheet } from './editor-nav'
+import { undoNotice } from '@/lib/undo-notice'
+import { type OnboardingBuild, useEditorPaths, useSheet } from './editor-nav'
 import { clock } from './training-format'
 
 // Ndërtuesi i programeve (V2-E1-10; bordet "Programet", "Ndërto", "Dita", "Hyrja · Programi"): Programet
@@ -86,7 +90,7 @@ const RIR_OPTIONS = [0, 1, 2, 3, 4]
 
 /** Hapi i dumbbell-it nga cilësimet, për fjalinë "Me dumbbell shtesa është +2 kg". */
 function useWeightSteps() {
-  return useLocalQuery(async () => ((await store.all('user_settings'))[0]?.weight_steps as Partial<Record<Equipment, number>> | undefined) ?? {}, [])
+  return useLocalQuery(async () => stepsWithGym((await store.all('user_settings'))[0]), [])
 }
 
 /** "javët 1–4", "java 9": javët e bllokut te programi. */
@@ -104,6 +108,7 @@ export function ProgramsPage() {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const active = programs?.find((program) => program.active) ?? null
+  const file = useProgramFile()
   const mine = programs?.filter((program) => !program.active) ?? []
   // Një draft bosh nga "Ndërto program" (përdoruesi doli pa shtuar asnjë ushtrim) nuk mbetet te "Të mitë".
   useEffect(() => {
@@ -124,16 +129,28 @@ export function ProgramsPage() {
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('builder.programmes.title')} back={t('builder.programmes.back')} fallback="/programi" />
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="primary" size="lg" className="px-3 text-xl" disabled={busy} onClick={() => void build()}>
+      {/* Gjysma secili; me shkronja të mëdha, kur teksti s'zë, njëri poshtë tjetrit (V271d). */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" size="lg" className="min-w-max flex-1 px-1.5 text-xl" disabled={busy} onClick={() => void build()}>
           {t('builder.programmes.build')}
         </Button>
         {/* "Importo nga PDF" (V2-E1-11): AI-ja lexon PDF-në dhe e hap si draft te ndërtuesi. */}
-        <Button variant="outline" size="lg" className="px-3 text-xl" onClick={() => navigate('/programet/importo')}>
+        <Button variant="outline" size="lg" className="min-w-max flex-1 px-1.5 text-xl" onClick={() => navigate('/programet/importo')}>
           <Icon name="skedari" size={20} />
           {t('ai.entry.import')}
         </Button>
       </div>
+      <Button variant="ghost" size="lg" className="-mt-1.5 w-full text-xl" disabled={file.reading} onClick={file.choose}>
+        <Icon name="skedari" size={20} />
+        {t('files.program.open')}
+      </Button>
+      {file.problem ? (
+        <p role="alert" className="type-caption text-danger">
+          {t(`files.program.problem.${file.problem}`)}
+        </p>
+      ) : null}
+      <input {...file.inputProps} />
+      {file.file ? <ProgramFileSheet file={file.file} onClose={file.close} /> : null}
 
       {programs === undefined ? (
         <div aria-hidden className="h-40 rounded-xl bg-surface" />
@@ -160,7 +177,8 @@ export function ProgramsPage() {
                         <span className="type-caption text-muted-foreground tabular-nums">
                           {[
                             program.draft ? t('builder.programmes.draft') : null,
-                            !program.draft && program.pointer ? programWeekLabel(t, program.pointer, program.template) : null,
+                            // Një program i mbaruar e thotë vetë, jo me javën e fundit (V271b).
+                            !program.draft && program.pointer ? (program.pointer.completed ? t('builder.programmes.finished') : programWeekLabel(t, program.pointer, program.template)) : null,
                             t('builder.count.blocks', { count: program.blocks }),
                             t('builder.count.days', { count: program.days }),
                             program.description,
@@ -305,7 +323,8 @@ export function ProgramEditorPage() {
       resumePoint(store, programId),
       openBeforeSwitch(store, programId),
     ])
-    return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume, leaving }
+    const finished = programs.some((program) => program.id === programId && program.pointer?.completed)
+    return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume, leaving, finished }
   }, [programId])
   if (view === undefined) return <h1 className="sr-only">{t('builder.structure.title')}</h1>
   if (view === null) return <NotFound text={t('builder.notFound.programme')} back={t('builder.structure.back')} fallback={paths.programmes} />
@@ -351,13 +370,15 @@ export function ProgramEditorPage() {
   }
 
   const resume = switching?.resume ? programWeekLabel(t, switching.resume, view.template) : null
-  const startText = resume ? t('programs.switch.resume', { week: resume }) : t('builder.start')
+  // I mbaruar (V271b): veprimi është xhiroja e re, që programi i tanishëm të mos ndalet pa nisur gjë.
+  const finished = switching?.finished ?? false
+  const startText = finished ? t('builder.restartFresh') : resume ? t('programs.switch.resume', { week: resume }) : t('builder.start')
   const nextDays = picked ?? (switching ? proposedDays(switching.days, switching.saved, view.days.length, view.template) : [])
 
   async function begin(current: ProgramEditorView) {
     setBusy(true)
     try {
-      await startProgramme(store, current.id, picked ?? undefined)
+      await (finished ? restartFinished : startProgramme)(store, current.id, picked ?? undefined)
       navigate('/programi', { replace: true })
     } catch {
       setBusy(false)
@@ -371,7 +392,8 @@ export function ProgramEditorPage() {
     else open('nderro')
   }
 
-  const footer = paths.onboarding || view.draft ? 'save' : view.active ? null : 'start'
+  // I mbaruari ka veprimet e tij edhe kur është ende aktiv (V271b).
+  const footer = paths.onboarding || view.draft ? 'save' : view.active && !finished ? null : 'start'
   // Hapat e parë nuk mbyllen me një program pa asnjë ushtrim: Sot s'do të kishte çfarë të niste.
   const empty = Boolean(paths.onboarding) && view.days.every((day) => day.slots.length === 0)
   const templateText = view.template ? t('builder.template.startedFrom', { name: names.program[view.template] }) : null
@@ -478,6 +500,7 @@ export function ProgramEditorPage() {
           ) : null}
           {footer === 'save' ? (
             <>
+              {paths.onboarding && !empty ? <BuildDays onboarding={paths.onboarding} count={view.days.length} template={view.template} /> : null}
               <Button variant="primary" size="xl" disabled={busy || empty} aria-describedby={empty ? emptyId : undefined} onClick={() => void save(view)}>
                 {busy ? t('builder.saving') : t('builder.save')}
               </Button>
@@ -488,9 +511,16 @@ export function ProgramEditorPage() {
               ) : null}
             </>
           ) : (
-            <Button variant="primary" size="xl" disabled={busy || switching === undefined} onClick={() => void start(view)}>
-              {startText}
-            </Button>
+            <>
+              <Button variant="primary" size="xl" disabled={busy || switching === undefined} onClick={() => void start(view)}>
+                {startText}
+              </Button>
+              {finished ? (
+                <Link to={`/programi/rezultati?programi=${view.id}`} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}>
+                  {t('builder.seeResult')}
+                </Link>
+              ) : null}
+            </>
           )}
         </EditorFooter>
       ) : null}
@@ -507,6 +537,7 @@ export function ProgramEditorPage() {
           days={nextDays}
           programDays={view.days.length}
           resume={resume}
+          confirmText={finished ? startText : undefined}
           busy={busy}
           onDays={setPicked}
           onEditDays={() => open('ditet')}
@@ -530,6 +561,7 @@ export function ProgramEditorPage() {
                 .finally(() => setBusy(false))
             }}
           />
+          <ShareProgramAction programId={view.id} />
           <SheetAction
             label={t('builder.more.delete')}
             detail={view.active ? t('builder.more.deleteActive') : t('builder.more.deleteText')}
@@ -546,7 +578,8 @@ export function ProgramEditorPage() {
           action={t('builder.more.delete')}
           onClose={close}
           onConfirm={async () => {
-            await deleteProgram(store, view.id)
+            const undo = await deleteProgram(store, view.id)
+            undoNotice.show(t('builder.more.deleted', { name: programName(t, view.name, view.template) }), undo)
             navigate(paths.programmes, { replace: true })
           }}
         />
@@ -1181,5 +1214,22 @@ function SlotList({ items, to, onReorder }: { items: SlotItem[]; to: (slotId: st
         {announcement}
       </p>
     </>
+  )
+}
+
+/** "Ndërto timin" te hapat e parë (V253f): ditët që merr me këtë program, të thëna para ruajtjes. */
+function BuildDays({ onboarding, count, template }: { onboarding: OnboardingBuild; count: number; template: string | null }) {
+  const { t, lang } = useI18n()
+  const days = onboarding.days(count, template)
+  if (days.join() === [...onboarding.chosen].sort((a, b) => a - b).join()) return null
+  return (
+    <div className="flex flex-col items-start">
+      <p role="status" className="type-caption text-muted-foreground">
+        {`${t('entry.programme.days', { count: days.length, days: days.map((day) => weekdayInSentence(t, lang, day)).join(', ') })}.`}
+      </p>
+      <button type="button" onClick={() => onboarding.editDays(count, template)} className="flex min-h-touch items-center type-body-strong text-ember-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+        {t('programs.switch.editDays')}
+      </button>
+    </div>
   )
 }

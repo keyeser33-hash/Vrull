@@ -134,6 +134,26 @@ describe('kuizi i së dielës', () => {
     expect(await screen.findByRole('button', { name: 'Kuizi' })).toBeInTheDocument()
   })
 
+  it('i lënë në mes vazhdon te pyetja e parë pa përgjigje, me përgjigjen e mbajtur (V250e)', async () => {
+    await setup(at(15, 11, 20, 30))
+    await weekOfFacts()
+    await renderToday('/?fleta=kuizi')
+    let story = await screen.findByRole('dialog', { name: 'Kuizi i javës' })
+    await userEvent.click(within(story).getByRole('button', { name: 'Fillo' }))
+    const first = factById('bench-press-1')!
+    const wrong = (first.quiz.correct + 1) % first.quiz.options.length
+    await userEvent.click(within(story).getByRole('button', { name: first.quiz.options[wrong].sq }))
+    await waitFor(async () => expect(await data.store.readDevice('quiz-answers:2026-11-09')).toBeTruthy())
+    cleanup()
+
+    await renderToday('/?fleta=kuizi')
+    story = await screen.findByRole('dialog', { name: 'Kuizi i javës' })
+    const second = factById('bench-press-2')!
+    expect(await within(story).findByRole('heading', { name: second.quiz.question.sq })).toBeInTheDocument()
+    expect(within(story).getByText('2 / 5')).toBeInTheDocument()
+    expect(within(story).getByText('Prek një përgjigje')).toBeInTheDocument()
+  })
+
   it('anglisht: hyrja dhe pyetja e parë', async () => {
     await setup(at(15, 11, 20, 30))
     await weekOfFacts()
