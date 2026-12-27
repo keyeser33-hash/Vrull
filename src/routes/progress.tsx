@@ -23,6 +23,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { useStartWorkout } from './start-workout'
 import type { GoalWeightView } from '@/nutrition/goal-weight'
 import { metricByKey, type MetricKey, METRICS, movingAverage } from '@/progress/metrics'
+import { LeanMass } from './body-fat'
 import { cn } from '@/lib/cn'
 import { weekNow } from '@/data/week-now'
 import { weekGoalsView, weekSummary } from '@/data/weekly-goals'
@@ -487,6 +488,7 @@ export function MetricPage() {
           goal={chartGoal(i18n, goalWeight)}
         />
       ) : null}
+      {metric.key === 'body_fat_pct' && history.length > 0 ? <LeanMass /> : null}
       {goalWeight ? (
         <div className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
           <GoalWeightLink view={goalWeight} />

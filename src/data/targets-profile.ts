@@ -23,6 +23,8 @@ export interface TargetsProfile {
   proteinGPerKg: number | null
   fatGPerKg: number | null
   bodyFatPct: number | null
+  /** Yndyra u vendos pasi formula e shiritit u ndreq (V239); false = vlerë e vjetër, që duhet rimatur. */
+  bodyFatChecked: boolean
   /** Mirëmbajtja e njohur e një dite pushimi. */
   maintenanceKcal: number | null
   /** Pesha e synuar (V189), siç është ruajtur; a vlen ende e thotë `goalWeightView`. */
@@ -72,6 +74,7 @@ export const EMPTY_TARGETS_PROFILE: TargetsProfile = {
   proteinGPerKg: null,
   fatGPerKg: null,
   bodyFatPct: null,
+  bodyFatChecked: false,
   maintenanceKcal: null,
   goalWeight: null,
   from: null,
@@ -117,6 +120,15 @@ const CHOICE_KEY = 'targets_source'
 // Pesha e synuar (V189c), po aty: shkruhet vetëm te `saveTargetsProfile`, bashkë me qëllimin dhe ritmin.
 const GOAL_WEIGHT_KEY = 'goal_weight'
 
+// Deri te ndreqja e formulës (V239) numri me shirit dilte më i lartë dhe perimetrat e tij s'ruheshin, ndaj s'rillogaritet:
+// shenja thotë që vlera e ruajtur është vendosur pas saj.
+const BODY_FAT_KEY = 'body_fat_checked'
+
+const bodyFatCheckedOf = (row: Record<string, unknown>): boolean => {
+  const raw = row.reminders
+  return !!raw && typeof raw === 'object' && (raw as Record<string, unknown>)[BODY_FAT_KEY] === true
+}
+
 const choiceOf = (row: Record<string, unknown> | undefined): TargetsChoice | null => {
   const raw = row?.reminders
   return raw && typeof raw === 'object' && (raw as Record<string, unknown>)[CHOICE_KEY] === 'jim' ? 'jim' : null
@@ -152,6 +164,7 @@ export async function readTargetsProfile(store: LocalStore): Promise<TargetsProf
     proteinGPerKg: numberOrNull(row.protein_g_per_kg),
     fatGPerKg: numberOrNull(row.fat_g_per_kg),
     bodyFatPct: numberOrNull(row.body_fat_pct),
+    bodyFatChecked: bodyFatCheckedOf(row),
     maintenanceKcal: numberOrNull(row.maintenance_kcal),
     goalWeight: goalWeightOf(row),
     from: typeof row.targets_from === 'string' ? row.targets_from.slice(0, 10) : null,
@@ -222,6 +235,7 @@ export async function saveTargetsProfile(store: LocalStore, input: TargetsInput,
   await store.patchKeys('user_settings', row.id, 'reminders', {
     [CHOICE_KEY]: undefined,
     [GOAL_WEIGHT_KEY]: goalWeightFits(input.goal, input.goalWeight) ? input.goalWeight : undefined,
+    [BODY_FAT_KEY]: input.bodyFatPct !== null && input.bodyFatChecked ? true : undefined,
   })
   await refreshSavedTargets(store, { ...input, from, adjustments: current.adjustments, choice: null }, today)
 }

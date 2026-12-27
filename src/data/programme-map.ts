@@ -20,6 +20,7 @@ import { readMissedInput } from './missed-day'
 import { daySessions } from './session-days'
 import { isFinished, trainedOn } from './programme'
 import { adaptedSessions } from './session-adapt'
+import { type RunComparison, runComparison } from './run-compare'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programView, type ProgramView, trainingHistory } from './training'
@@ -246,6 +247,8 @@ export interface PhaseReview extends StageReview {
   body: BodyLine[]
   /** Sete në javë për muskul (V244). */
   muscles: MuscleAverage[]
+  /** E njëjta fazë te xhiroja e mëparshme (V239); null në xhiron e parë. */
+  compare: RunComparison | null
   /** Faza tjetër: intervalet e çdo jave dhe ushtrimet që kjo fazë nuk i ka; null te e fundit. */
   next: { blockId: string; name: string; weeks: number; targets: TargetSummary[]; newExercises: string[] } | null
   /** Çdo stërvitje e fazës u bë ose u kapërcye. */
@@ -313,6 +316,7 @@ export async function phaseReview(store: LocalStore, blockId: string): Promise<P
   const finished = weeks.every((week) => week.days.every((day) => isFinished(day.status)))
   return {
     ...stage,
+    compare: await runComparison(store, view, view.pointer.run, blockId),
     blockId,
     name: weeks[0].blockName,
     template: view.template,
@@ -372,6 +376,7 @@ export interface ProgrammeResult extends StageReview {
   body: BodyLine[]
   /** Sete në javë për muskul (V244). */
   muscles: MuscleAverage[]
+  compare: RunComparison | null
 }
 
 /** Rezultati i një xhiroje: pa numër ajo e treguesit, pa program ai aktiv; null kur nuk ka asnjë stërvitje të bërë. */
@@ -389,6 +394,7 @@ export async function programmeResult(store: LocalStore, asked: { programId?: st
   if (!stage) return null
   return {
     ...stage,
+    compare: await runComparison(store, view, run),
     programId: view.programId,
     programName: view.programName,
     template: view.template,

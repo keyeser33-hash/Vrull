@@ -9,6 +9,7 @@ import { StatTile } from '@/components/ui/stat-tile'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BodyLine, nextProgrammes, phaseReview, type PhaseReview, programmeResult } from '@/data/programme-map'
+import type { RunComparison } from '@/data/run-compare'
 import { programView, restartProgram, trainingSnapshot } from '@/data/training'
 import { muscleName, programBlockName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -22,6 +23,7 @@ import { liftPercent, type StageLift, type StageReview } from '@/progress/stage-
 import type { MuscleAverage } from '@/progress/muscle-weeks'
 import { useTemplateNames, useTemplateText } from './builder-format'
 import { dotted, periodText } from './programme-format'
+import { RunSection } from './stage-run'
 
 // Pasqyra e fazës (V184) dhe rezultati i programit (V185, SPEC §0.3aa): sa u bë, ku u rrit forca dhe ku jo, çfarë
 // ndryshoi te trupi, dhe çfarë vjen më pas. Të njëjtat pjesë për të dyja; rezultati mbyllet me programin e radhës.
@@ -100,7 +102,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Body({ review, body, muscles }: { review: StageReview; body: BodyLine[]; muscles: MuscleAverage[] }) {
+function Body({ review, body, muscles }: { review: StageReview & { compare: RunComparison | null; template: string | null }; body: BodyLine[]; muscles: MuscleAverage[] }) {
   const { t, fmt } = useI18n()
   const hours = review.minutes >= 60
   const time = hours ? Math.round(review.minutes / 60) : review.minutes
@@ -153,6 +155,7 @@ function Body({ review, body, muscles }: { review: StageReview; body: BodyLine[]
           <p className="type-caption text-muted-foreground">{t('muscleweeks.averageNote')}</p>
         </Section>
       ) : null}
+      {review.compare ? <RunSection compare={review.compare} template={review.template} /> : null}
       <Section title={t('stage.body')}>
         {body.length ? (
           <>
@@ -213,7 +216,7 @@ function Lifts({ lifts }: { lifts: StageLift[] }) {
 }
 
 /** "80 → 88 kg"; lexuesi i ekranit dëgjon "nga 80 në 88 kg". */
-function Change({ from, to }: { from: string; to: string }) {
+export function Change({ from, to }: { from: string; to: string }) {
   const { t } = useI18n()
   return (
     <span className="tabular-nums">

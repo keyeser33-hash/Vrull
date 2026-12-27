@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useCallback, useState } from 'react'
 import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ScreenHeader } from '@/components/layout/screen-header'
@@ -16,11 +16,15 @@ import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { isTiredDay } from '@/lib/day-mode'
 import { useOnline } from '@/lib/use-online'
 import { mondayOf } from '@/progress/weekly-goals'
+import { CheerSparks } from './cheer-sparks'
 import { challengeTitle } from './friend-format'
+import { RaceLane } from './friend-race'
 import { FriendsAgain, FriendsCopyNote } from './friends-copy'
 import { useFriends } from './use-friends'
+import { useRaceStart } from './use-race-start'
 
 // Miqtë: java bashkë (V85–V88, V89–V93; bordi "17 · Miqtë: java bashkë" te kanavaca "Vrull - Propozimi UX"). Sfida e
 // javës (pa zgjedhje, "4 stërvitje këtë javë"), renditja e grupit sipas saj, "Së fundi" me "Bravo" dhe hyrja te
@@ -61,6 +65,13 @@ export function FriendsPage() {
     }
   }
   const monday = view?.monday ?? null
+  // Renditja llogaritet para kthimeve të hershme, se gara e lexon telefonin me një hook (V238).
+  const ranked = view ? rankWeek(view.cards, view.monday, userId, (card) => challengeScore(card, view.challenge, view.monday)) : []
+  const raceFrom = useRaceStart(
+    view ? `${view.monday}|${view.challenge.kind}` : '',
+    ranked.map((row) => ({ userId: row.card.userId, count: row.count })),
+    view?.source === 'live' && !view.removedSelf,
+  )
   const header = (
     <ScreenHeader
       title={t('tab.friends')}
@@ -111,7 +122,8 @@ export function FriendsPage() {
   const { challenge } = view
   const target = challenge.target
   const unit = t(`friends.challenge.unit.${challenge.kind}`)
-  const ranked = rankWeek(view.cards, view.monday, userId, (card) => challengeScore(card, challenge, view.monday))
+  // Me një person të vetëm s'ka garë: mbetet rreshti i zakonshëm.
+  const race = ranked.length > 1
   const events = recentEvents(view.cards)
   const cheer = async (event: FriendEvent, mine: boolean) => {
     // Shenja ndryshon menjëherë; rileximi e vërteton me serverin.
@@ -175,7 +187,7 @@ export function FriendsPage() {
 
       <section aria-labelledby="friends-ranking" className="flex flex-col gap-2">
         <h2 id="friends-ranking" className="type-label text-muted-foreground">
-          {t('friends.rankingBy', { unit })}
+          {t(race ? 'race.title' : 'friends.rankingBy', { unit })}
         </h2>
         {ranked.length > 0 ? (
           <ol className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
@@ -187,9 +199,10 @@ export function FriendsPage() {
                   className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
                 >
                   <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>
-                  <Avatar name={row.card.name} src={row.card.avatar} tone={row.me ? 'strong' : 'neutral'} className="size-10 text-sm" />
+                  {race ? null : <Avatar name={row.card.name} src={row.card.avatar} tone={row.me ? 'strong' : 'neutral'} className="size-10 text-sm" />}
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate type-body-strong">{row.me ? t('friends.you') : row.card.name}</span>
+                    {race ? <RaceLane name={row.card.name} avatar={row.card.avatar} me={row.me} count={row.count} target={target} from={raceFrom?.(row.card.userId, row.count)} /> : null}
                     <span className="type-caption text-muted-foreground tabular-nums">{row.card.streakWeeks > 0 ? t('friends.streak', { count: row.card.streakWeeks }) : t('friends.noStreak')}</span>
                   </span>
                   <span className="type-display-s tabular-nums">{row.count}</span>
@@ -198,6 +211,7 @@ export function FriendsPage() {
             ))}
           </ol>
         ) : null}
+        {race ? <p className="type-caption text-muted-foreground tabular-nums">{t(`race.goal.${challenge.kind}`, { count: target })}</p> : null}
         {ranked.filter((row) => !row.me).length === 0 ? <p className="type-body text-muted-foreground">{t(admin ? 'friends.alone' : 'friends.aloneFriend')}</p> : null}
       </section>
 
@@ -225,9 +239,7 @@ export function FriendsPage() {
                     </span>
                   </span>
                   {own || view.source !== 'live' ? null : (
-                    <Button variant="outline" aria-pressed={cheers.mine} aria-label={t('friends.cheerFor', { name: event.name, what })} className={cn('shrink-0 normal-case', cheers.mine && 'border-foreground bg-foreground text-background')} onClick={() => void cheer(event, cheers.mine)}>
-                      {t('friends.cheer')}
-                    </Button>
+                    <CheerButton pressed={cheers.mine} label={t('friends.cheerFor', { name: event.name, what })} onPress={() => void cheer(event, cheers.mine)} />
                   )}
                 </li>
               )
@@ -292,6 +304,30 @@ export function FriendsPage() {
         </Sheet>
       ) : null}
     </div>
+  )
+}
+
+/** "Bravo" (V92); kur jepet, shkëndijat e rekordit dalin nga butoni (V238), përveç ditëve të lodhura. */
+function CheerButton({ pressed, label, onPress }: { pressed: boolean; label: string; onPress: () => void }) {
+  const { t } = useI18n()
+  const [burst, setBurst] = useState(0)
+  const done = useCallback(() => setBurst(0), [])
+  return (
+    <span className="relative shrink-0">
+      <Button
+        variant="outline"
+        aria-pressed={pressed}
+        aria-label={label}
+        className={cn('normal-case', pressed && 'border-foreground bg-foreground text-background')}
+        onClick={() => {
+          if (!pressed && !isTiredDay()) setBurst((current) => current + 1)
+          onPress()
+        }}
+      >
+        {t('friends.cheer')}
+      </Button>
+      {burst ? <CheerSparks key={burst} onDone={done} /> : null}
+    </span>
   )
 }
 

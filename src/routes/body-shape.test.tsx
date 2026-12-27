@@ -72,6 +72,16 @@ describe('Trupi sipas matjeve', () => {
     expect(screen.getByText('With the second measurement the model shows the change since Week 0, coloured on each part.')).toBeInTheDocument()
   })
 
+  it('yndyra e trupit: vlera e fundit, masa pa yndyrë dhe historia (V239)', async () => {
+    const { saveMeasurement } = await import('@/data/progress')
+    await saveMeasurement(data.store, '2026-10-25', { weight_kg: 80, body_fat_pct: 15 })
+    await renderPage()
+    const section = await screen.findByRole('region', { name: 'Yndyra e trupit' })
+    expect(within(section).getByText('15,0%')).toBeInTheDocument()
+    expect(within(section).getByText(/^Pa yndyrë: 68\skg$/)).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: 'Të gjitha vlerat e yndyrës' })).toHaveAttribute('href', '/progresi/body_fat_pct')
+  })
+
   it('Java 0 dhe matja e fundit: perimetrat, pamjet dhe forma; matja e re ndryshon trupin', async () => {
     const { completeOnboarding } = await import('@/data/profile')
     const { startWorkout } = await import('@/data/training')

@@ -273,3 +273,16 @@ describe('Progresi', () => {
     }
   })
 })
+
+describe('Yndyra te faqja e matjes (V239)', () => {
+  afterEach(() => language.set('sq'))
+
+  it('masa pa yndyrë me peshën e asaj dite, në të dyja gjuhët', async () => {
+    const { saveMeasurement } = await import('@/data/progress')
+    await saveMeasurement(data.store, '2027-01-05', { weight_kg: 80, body_fat_pct: 15 })
+    await renderAt('/progresi/body_fat_pct')
+    expect(await screen.findByText(/^Pa yndyrë: 68\skg$/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText(/^Lean mass: 68\skg$/)).toBeInTheDocument()
+  })
+})

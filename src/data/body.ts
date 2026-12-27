@@ -9,6 +9,7 @@ import { localDate, localDay } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import { upcomingDates } from '@/program/week-plan'
 import { previousValues, weightAverageBefore } from '@/progress/measure-form'
+import { leanMassAt, type TapeProfile } from '@/progress/tape'
 import { METRICS } from '@/progress/metrics'
 import { type MuscleGroup, MUSCLE_GROUPS } from '@/program/muscles'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
@@ -19,6 +20,7 @@ import { readMissedInput } from './missed-day'
 import { trainedOn } from './programme'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import type { LocalStore } from './store'
+import { readTargetsProfile } from './targets-profile'
 import { activeProgram, trainingHistory, trainingSnapshot } from './training'
 
 // Trupi (SPEC §11, TH-19): për çdo grup muskujsh, setet e javës, niveli i hartës dhe rikuperimi.
@@ -170,6 +172,26 @@ export interface ShapeView {
   weightKg: number | null
   /** A ka të paktën një perimetër të matur (pa peshën). */
   hasCircumference: boolean
+  bodyFat: BodyFatView
+}
+
+export interface BodyFatView {
+  points: { date: string; value: number }[]
+  /** Masa pa yndyrë (kg) për vlerën e fundit; null pa peshë afër asaj dite. */
+  leanKg: number | null
+}
+
+/** Vija e yndyrës dhe masa pa yndyrë (V239). */
+export async function bodyFatView(store: LocalStore): Promise<BodyFatView> {
+  return bodyFatOf(await measurementRows(store))
+}
+
+function bodyFatOf(rows: MeasurementRow[]): BodyFatView {
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date))
+  const of = (key: 'body_fat_pct' | 'weight_kg') => sorted.flatMap((row) => (typeof row.values[key] === 'number' ? [{ date: row.date, value: row.values[key] as number }] : []))
+  const points = of('body_fat_pct')
+  const last = points.at(-1)
+  return { points, leanKg: last ? leanMassAt(of('weight_kg').map((point) => ({ date: point.date, weightKg: point.value })), last) : null }
 }
 
 /** Baza e matjeve: dita kur nisi programi aktiv dhe blloku i tij i parë. */
@@ -186,7 +208,7 @@ export async function shapeView(store: LocalStore): Promise<ShapeView> {
   const comparison = shapeComparison(measurements, start)
   const weights = measurements.filter((row) => row.values.weight_kg !== null && row.values.weight_kg !== undefined).sort((a, b) => a.date.localeCompare(b.date))
   const hasCircumference = measurements.some((row) => METRICS.some((metric) => metric.key !== 'weight_kg' && row.values[metric.key] !== null && row.values[metric.key] !== undefined))
-  return { comparison, start, startLabel, startTemplate, scales: shapeScales(comparison), weightKg: weights.at(-1)?.values.weight_kg ?? null, hasCircumference }
+  return { comparison, start, startLabel, startTemplate, scales: shapeScales(comparison), weightKg: weights.at(-1)?.values.weight_kg ?? null, hasCircumference, bodyFat: bodyFatOf(measurements) }
 }
 
 /** Të gjitha matjet, një rresht për datë, me vlerat si numra (null kur mungojnë). */
@@ -222,11 +244,13 @@ export interface MeasureContext {
   previous: ReturnType<typeof previousValues>
   /** Mesatarja 7-ditore e peshës para datës. */
   average: number | null
+  /** Gjinia dhe gjatësia e profilit, për vlerësimin me shirit (V239). */
+  tape: TapeProfile
 }
 
 /** Çfarë i duhet formës "Shto matjen" për një datë (bordi "Trupi · Shto matjen"). */
 export async function measureContext(store: LocalStore, date: string): Promise<MeasureContext> {
-  const rows = await measurementRows(store)
-  return { date, saved: rows.find((row) => row.date === date)?.values ?? null, previous: previousValues(rows, date), average: weightAverageBefore(rows, date) }
+  const [rows, { sex, heightCm }] = await Promise.all([measurementRows(store), readTargetsProfile(store)])
+  return { date, saved: rows.find((row) => row.date === date)?.values ?? null, previous: previousValues(rows, date), average: weightAverageBefore(rows, date), tape: { sex, heightCm } }
 }
 

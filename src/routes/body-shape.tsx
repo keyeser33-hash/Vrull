@@ -18,6 +18,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
 import { oneDecimal, signedDecimal } from './body-format'
+import { BodyFatSection } from './body-fat'
 
 // Trupi sipas matjeve (V12, V2-E1-14; bordi "Trupi sipas matjeve"). Dy pamje të modelit 3D, Java 0
 // dhe sot, ku muskujt e çdo zone ndjekin raportin e perimetrit (body/body-shape.ts); në mes, ndryshimi
@@ -81,6 +82,7 @@ export function BodyShapePage() {
           </ul>
         </section>
         <p className="type-caption text-muted-foreground">{t('bodyModel.shape.empty')}</p>
+        <BodyFatSection view={view.bodyFat} />
         {add}
       </div>
     )
@@ -129,6 +131,8 @@ export function BodyShapePage() {
           ))}
         </ul>
       </section>
+
+      <BodyFatSection view={view.bodyFat} />
 
       <Group>
         <LinkRow to="/progresi/trupi/koha" label={t('bodytime.title')} detail={t('bodytime.open')} />
