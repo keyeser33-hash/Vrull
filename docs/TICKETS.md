@@ -325,15 +325,17 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W28-H | Tekste dhe pamje | V250 | Ndërtuar, rishikuar |
 | W28-I | Seanca: setet, anulimi, pesha e nisjes, treguesi | V251 | Në ndërtim |
 | W28-J | Ushqimi: doza, ndërrimet, zhvendosja, objektivat | V252 | Ndërtuar, rishikuar |
-| W28-K | Programi, xhiroja, koha mes programeve | V253 | Në ndërtim |
+| W28-K | Programi, xhiroja, koha mes programeve | V253 | Ndërtuar, rishikuar |
 | W28-L | 1RM me dorë, ushtrimet e mia, kërkimi i ushtrimeve | V254 | Ndërtuar, rishikuar |
 | W29-A | Widget-i i vogël, pushimi te shiriti i gjendjes | V255, V256 | Ndërtuar, rishikuar |
 | W29-B | Emrat shqip të Listës | V257 | E mbyllur (4 194 emra) |
 | W29-C | Blerjet me përbërësit e gatimit, harta me javën e lehtë, njoftimi i kthimit | V258 | E mbyllur |
-| W30-A | Gatimi dhe Kutia: një vlerë kudo | V259 | Në ndërtim |
-| W30-B | Ushqimi: java, kopja, pjata, rikujtuesit | V260 | Në ndërtim |
-| W30-C | Stërvitja: java e lehtë, pauza dhe e lira bashkë | V261 | Në ndërtim |
+| W30-A | Gatimi dhe Kutia: një vlerë kudo | V259 | Ndërtuar, rishikuar |
+| W30-B | Ushqimi: java, kopja, pjata, rikujtuesit | V260 | Ndërtuar, rishikuar |
+| W30-C | Stërvitja: java e lehtë, pauza dhe e lira bashkë | V261 | Ndërtuar, rishikuar |
 | W30-D | Progresi, intervalet, kopja dhe bashkimi | V262 | Në ndërtim |
+| W31-A | Historiku me vite: emrat, kërkimi, muajt | V263 (a)–(c) | Gati për ndërtim |
+| W31-B | Shpejtësia me shumë histori | V263 (d) | Në ndërtim |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
 
