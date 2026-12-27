@@ -1,8 +1,9 @@
 import { dishValues, portionsLeft } from '@/nutrition/dish'
+import { dishFibre, fibrePer100 } from '@/nutrition/fibre'
 import { foodDate } from '@/nutrition/food-day'
 import type { Macros } from '@/nutrition/targets'
-import { DISH_PREFIX, isDishFood } from './dish-source'
-import { isRemovedFood, removeFood } from './foods'
+import { DISH_PREFIX, dishRecipeId as recipeIdOf } from './dish-source'
+import { isRemovedFood, removeFood, writeFood } from './foods'
 import { readProfile } from './profile'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
@@ -47,6 +48,8 @@ export interface Dish {
   servings: number | null
   /** Porcionet që mbeten nga gatimi i fundit; null kur gatimi s'ka porcione. */
   left: number | null
+  /** Receta mungon (V259g: e fshiu një telefon me version të vjetër): vlerat që i mbetën ushqimit. */
+  lost?: { per100: Macros; portionG: number | null }
 }
 
 interface Meta {
@@ -76,8 +79,6 @@ async function writeMeta(store: LocalStore, foodId: string, meta: Meta) {
   const row = await settingsRow(store)
   if (row) await store.patchKeys('user_settings', row.id, 'reminders', { [metaKey(foodId)]: { ...meta } })
 }
-
-const recipeIdOf = (sourceId: unknown) => (isDishFood(sourceId) ? String(sourceId).slice(DISH_PREFIX.length).split('#')[0] : null)
 
 interface Eaten {
   entries: readonly LocalRow[]
@@ -111,7 +112,13 @@ export async function readDish(store: LocalStore, id: string): Promise<Dish | nu
   const recipeId = recipeIdOf(food?.source_id)
   if (!food || !recipeId || isRemovedFood(food.source_id)) return null
   const recipe = await store.get('recipes', recipeId)
-  if (!recipe) return null
+  if (!recipe) {
+    // Një recetë që ky telefon ende s'e ka marrë nuk është e humbur.
+    const gone = (await store.get('recipes', recipeId, { deleted: true })) !== undefined || (await store.pulled('recipes'))
+    if (!gone) return null
+    const portionG = food.serving_g === null || food.serving_g === undefined ? null : Number(food.serving_g)
+    return { id, recipeId, name: String(food.name), items: [], cookedG: null, potG: null, servings: null, left: null, lost: { per100: per100(food), portionG } }
+  }
   const [rows, eaten, metaOf] = await Promise.all([store.where('recipe_items', 'recipe_id', recipeId), readEaten(store), readMeta(store)])
   const meta = metaOf(id)
   const items: DishItem[] = []
@@ -173,8 +180,7 @@ export async function saveDish(store: LocalStore, input: DishInput, portionText:
   const servingG = values.portionG === null ? null : round1(values.portionG)
   // I preferuari me një porcion ndjek porcionin e ri.
   const favorite = before && before.favorite_g !== null && before.favorite_g !== undefined && Number(before.favorite_g) === Number(before.serving_g) && servingG !== null ? { favorite_g: servingG } : {}
-  const food = await store.put('foods', {
-    id: before?.id,
+  const written = {
     source: 'custom',
     source_id: `${DISH_PREFIX}${recipeId}`,
     name,
@@ -183,23 +189,27 @@ export async function saveDish(store: LocalStore, input: DishInput, portionText:
     protein_g: round1(values.per100.proteinG),
     carbs_g: round1(values.per100.carbsG),
     fat_g: round1(values.per100.fatG),
+    // Gjithmonë i shkruar, që një gatim i ndryshuar të mos mbajë fibrën e vjetër.
+    fiber_g: dishFibre(items.map((item) => ({ per100: fibrePer100(foodsById.get(item.foodId)), grams: item.grams })), values.totalG),
     serving_g: servingG,
     serving_label: servingG === null ? null : portionText,
     ...favorite,
-  })
+  }
+  const id = before ? await writeFood(store, before, written) : (await store.put('foods', { id: input.id, ...written })).id
+  const createdAt = String(before?.created_at ?? (await store.get('foods', id))!.created_at)
   if (oldRecipe) await removeRecipe(store, oldRecipe)
-  const meta = (await readMeta(store))(food.id)
-  const since = meta?.since ?? String(before?.created_at ?? food.created_at)
+  const meta = (await readMeta(store))(id)
+  const since = meta?.since ?? createdAt
   const total = round1(values.totalG)
   const totals = meta?.totals ?? [[since, Number(oldTotal ?? total)]]
-  await writeMeta(store, food.id, {
+  await writeMeta(store, id, {
     ...meta,
     since,
     weighed: input.cookedG !== null,
     pot: input.cookedG === null ? null : input.potG,
     totals: totals.at(-1)?.[1] === total ? totals : [...totals, [store.now().toISOString(), total]],
   })
-  return food.id
+  return id
 }
 
 /** Fshin recetën me përbërësit; kthen rikthimin. */
@@ -219,11 +229,21 @@ export async function cookAgain(store: LocalStore, id: string): Promise<void> {
   await writeMeta(store, id, { since, weighed: dish.cookedG !== null, pot: dish.potG, totals: [[since, total]], again: true })
 }
 
+/**
+ * Gatimi që humbi recetën (V259g) bëhet ushqim yti me po ato vlera e porcion: ndryshohet, hiqet dhe shënohet si çdo
+ * ushqim, dhe ditët e shkuara mbeten te i njëjti ushqim.
+ */
+export async function keepAsFood(store: LocalStore, id: string): Promise<void> {
+  await store.put('foods', { id, source_id: null })
+}
+
 /** Heq gatimin nga kërkimi; ditari mban emrin dhe makrot. Kthen "Zhbëj". */
 export async function removeDish(store: LocalStore, id: string): Promise<() => Promise<void>> {
   const recipeId = recipeIdOf((await store.get('foods', id))?.source_id)
+  // Një recetë që mungon nuk preket: "Zhbëj" do ta ringjallte bosh.
+  const recipe = recipeId ? await store.get('recipes', recipeId) : undefined
   const back = await removeFood(store, id)
-  const restore = recipeId ? await removeRecipe(store, recipeId) : async () => {}
+  const restore = recipe ? await removeRecipe(store, recipe.id) : async () => {}
   return async () => {
     await restore()
     await back()

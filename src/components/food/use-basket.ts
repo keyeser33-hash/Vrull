@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { addItem, type BasketItem, loadBasket, portionOf, removeItem, saveBasket, setAmount, stepItem } from '@/data/basket'
+import { store, useLocalQuery } from '@/data/app-data'
+import { addItem, type BasketItem, loadBasket, portionOf, removeItem, saveBasket, setAmount, stepItem, withCurrentFoods } from '@/data/basket'
+import { foodsById } from '@/data/foods'
 
 // Shporta te ekrani i kërkimit (V59): gjendja e React-it mbi `data/basket.ts`, e ruajtur në telefon pas çdo ndryshimi
 // (sinkron, jo në efekt, që një navigim menjëherë pas zbrazjes të mos e lërë shportën e vjetër).
@@ -23,9 +25,11 @@ export function useBasket(): BasketApi {
     saveBasket(next)
     setItems(next)
   }, [])
+  const foods = useLocalQuery(() => foodsById(store), [])
+  const shown = useMemo(() => (foods ? withCurrentFoods(items, foods) : items), [items, foods])
   return useMemo(
     () => ({
-      items,
+      items: shown,
       add: (item) => update((list) => addItem(list, item)),
       step: (match, unit, direction) =>
         update((list) => {
@@ -36,6 +40,6 @@ export function useBasket(): BasketApi {
       remove: (foodId) => update((list) => removeItem(list, foodId)),
       clear: () => update(() => []),
     }),
-    [items, update],
+    [shown, update],
   )
 }

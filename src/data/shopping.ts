@@ -38,7 +38,8 @@ async function dishesIn(store: LocalStore, items: readonly ShopItem[], catalog: 
     if (seen.has(key) || !key.startsWith('food:')) continue
     seen.add(key)
     const dish = await readDish(store, key.slice('food:'.length))
-    if (!dish) continue
+    // Një gatim pa recetë (V259g) blihet si një artikull.
+    if (!dish || dish.lost) continue
     const parts = dish.items.map((part) => ({ food: `food:${part.foodId}`, name: part.name, sourceId: part.sourceId, grams: part.grams, unit: 'gram' as const, unitGrams: 1, listed: catalog.get(part.sourceId ?? '') }))
     dishes.set(key, { totalG: dish.cookedG ?? parts.reduce((sum, part) => sum + part.grams, 0), parts })
     queue.push(...parts.map((part) => part.food))

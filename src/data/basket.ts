@@ -123,6 +123,14 @@ export function loadBasket(storage: Storage = safeStorage): BasketItem[] {
   }
 }
 
+/** Artikujt me emrin dhe vlerat e sotme të ushqimit (V259c): shporta mund të ketë pritur një ndryshim. */
+export function withCurrentFoods(items: readonly BasketItem[], foods: ReadonlyMap<string, Food>): BasketItem[] {
+  return items.map((item) => {
+    const food = foods.get(item.foodId)
+    return food ? { ...item, name: food.name, sourceId: food.sourceId, per100: { kcal: food.kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG } } : item
+  })
+}
+
 /** Ruan shportën; shporta bosh nuk lë gjurmë. */
 export function saveBasket(items: readonly BasketItem[], storage: Storage = safeStorage) {
   if (items.length === 0) storage.removeItem(BASKET_KEY)

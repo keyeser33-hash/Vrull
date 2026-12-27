@@ -6,11 +6,12 @@ import { commonPortion } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { currentI18n } from '@/i18n'
 import { numberOrNull } from '@/lib/number'
-import { isDishFood } from './dish-source'
+import { dishRecipeId, isDishFood } from './dish-source'
 import { isQuickFood } from './quick-food'
 import { isSupplementSource } from './supplements'
 import { planServing } from '@/nutrition/plan-serving'
-import { fibrePer100 } from '@/nutrition/fibre'
+import { dishFibre, fibrePer100 } from '@/nutrition/fibre'
+import { dishValues } from '@/nutrition/dish'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 
 // Ushqimet e përdoruesit (SPEC §9, TH-15): të krijuara me dorë, nga Open Food Facts ose USDA, dhe
@@ -157,6 +158,70 @@ export async function recentFoods(store: LocalStore, limit = 20): Promise<Food[]
   return result
 }
 
+const round1 = (value: number) => Math.round(value * 10) / 10
+
+/**
+ * Gatimet që e kanë brenda ushqimin e ndryshuar, edhe përmes një gatimi tjetër, me vlerat e reja për 100 g (V259d). Secili
+ * llogaritet një herë dhe pas gatimeve që ka brenda, ndaj dy gatime që mbajnë njëri-tjetrin nuk bëjnë lak pa fund. Pesha
+ * dhe porcionet janë të recetës; një gatim me një përbërës që s'gjendet mbetet siç është.
+ */
+async function dishUpdates(store: LocalStore, changed: LocalRow): Promise<(Record<string, unknown> & { id: string })[]> {
+  const [rows, recipes, items] = await Promise.all([store.all('foods'), store.all('recipes'), store.all('recipe_items')])
+  const foods = new Map(rows.map((row) => [row.id, row]))
+  foods.set(changed.id, changed)
+  const recipeById = new Map(recipes.map((row) => [row.id, row]))
+  const recipeOf = (dish: LocalRow) => (isRemovedFood(dish.source_id) ? undefined : recipeById.get(dishRecipeId(dish.source_id) ?? ''))
+  const partsOf = (dish: LocalRow) => {
+    const recipe = recipeOf(dish)
+    return recipe ? items.filter((item) => item.recipe_id === recipe.id) : []
+  }
+  const affected = new Set<string>()
+  const queue = [changed.id]
+  for (const id of queue) {
+    for (const dish of rows) {
+      if (dish.id === changed.id || affected.has(dish.id) || !partsOf(dish).some((part) => part.food_id === id)) continue
+      affected.add(dish.id)
+      queue.push(dish.id)
+    }
+  }
+  const done = new Set<string>()
+  const updates: (Record<string, unknown> & { id: string })[] = []
+  const compute = (id: string) => {
+    if (done.has(id)) return
+    done.add(id)
+    const dish = foods.get(id)!
+    const parts = partsOf(dish)
+    for (const part of parts) if (affected.has(String(part.food_id))) compute(String(part.food_id))
+    if (parts.some((part) => !foods.has(String(part.food_id)))) return
+    const ingredients = parts.map((part) => ({ food: foods.get(String(part.food_id))!, grams: Number(part.grams) }))
+    const values = dishValues(
+      ingredients.map(({ food, grams }) => ({ grams, per100: { kcal: Number(food.kcal), proteinG: Number(food.protein_g), carbsG: Number(food.carbs_g), fatG: Number(food.fat_g) } })),
+      Number(recipeOf(dish)!.total_weight_g),
+      null,
+    )
+    if (!values) return
+    const next = {
+      kcal: round1(values.per100.kcal),
+      protein_g: round1(values.per100.proteinG),
+      carbs_g: round1(values.per100.carbsG),
+      fat_g: round1(values.per100.fatG),
+      fiber_g: dishFibre(ingredients.map(({ food, grams }) => ({ per100: fibrePer100(food), grams })), values.totalG),
+    }
+    if ((Object.keys(next) as (keyof typeof next)[]).every((key) => (dish[key] ?? null) === next[key])) return
+    updates.push({ id, ...next })
+    foods.set(id, { ...dish, ...next })
+  }
+  affected.forEach(compute)
+  return updates
+}
+
+/** Shkrimi i një ushqimi që ekziston: ai dhe gatimet që e kanë brenda shkruhen në të njëjtin transaksion (V259d). */
+export async function writeFood(store: LocalStore, existing: LocalRow, values: Record<string, unknown>): Promise<string> {
+  const id = existing.id
+  await store.updateMany('foods', [{ ...values, id }, ...(await dishUpdates(store, { ...existing, ...values, id }))])
+  return id
+}
+
 export interface CustomFoodInput {
   name: string
   brand?: string | null
@@ -192,8 +257,7 @@ export async function updateCustomFood(store: LocalStore, id: string, input: Cus
   const row = await store.get('foods', id)
   if (!row) return
   const servingG = input.servingG ?? null
-  await store.put('foods', {
-    id,
+  await writeFood(store, row, {
     name: input.name.trim(),
     kcal: input.kcal,
     protein_g: input.proteinG,
@@ -209,8 +273,7 @@ export async function updateCustomFood(store: LocalStore, id: string, input: Cus
 /** Produkti i jashtëm ruhet një herë sipas burimit dhe kodit; vlerat e reja e përditësojnë. */
 export async function saveExternalFood(store: LocalStore, food: ExternalFood): Promise<string> {
   const [existing] = await store.where('foods', '[source+source_id]', [food.source, food.sourceId])
-  const row = await store.put('foods', {
-    id: existing?.id,
+  const values = {
     source: food.source,
     source_id: food.sourceId,
     name: food.name,
@@ -222,8 +285,8 @@ export async function saveExternalFood(store: LocalStore, food: ExternalFood): P
     fiber_g: food.fiberG,
     serving_g: food.servingG,
     serving_label: food.servingLabel,
-  })
-  return row.id
+  }
+  return existing ? writeFood(store, existing, values) : (await store.put('foods', values)).id
 }
 
 /**
@@ -232,8 +295,8 @@ export async function saveExternalFood(store: LocalStore, food: ExternalFood): P
  */
 export async function saveCatalogFood(store: LocalStore, food: CatalogFood, language: CatalogLanguage): Promise<string> {
   const [existing] = await store.where('foods', '[source+source_id]', ['catalog', food.id])
-  const row = await store.put('foods', { id: existing?.id, ...catalogCopy(food, language) })
-  return row.id
+  const values = catalogCopy(food, language)
+  return existing ? writeFood(store, existing, values) : (await store.put('foods', values)).id
 }
 
 /** Fushat e kopjes së përdoruesit për një ushqim të Listës (emri, makrot, porcioni i zakonshëm). */
@@ -268,7 +331,7 @@ export async function refreshCatalogCopies(store: LocalStore, foods: CatalogFood
     const next = catalogCopy(food, language)
     const same = (Object.keys(next) as (keyof typeof next)[]).every((key) => (existing[key] ?? null) === next[key])
     if (same) continue
-    await store.put('foods', { id: existing.id, ...next })
+    await writeFood(store, existing, next)
     updated++
   }
   return updated

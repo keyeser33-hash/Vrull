@@ -42,7 +42,7 @@ describe('etiketat e ushqimit', () => {
     expect(portionLabel(en, { ...egg, grams: 75 })).toBe('1.5 vezë e madhe')
     expect(portionLabel(sq, { ...egg, grams: 62 })).toBe('62 g')
     expect(portionLabel(sq, { grams: 30, servings: null, servingG: 15, servingLabel: '15 g' })).toBe('30 g')
-    expect(portionLabel(sq, { grams: null, servings: 2, servingG: null, servingLabel: null })).toBe('2 porcion')
+    expect(portionLabel(sq, { grams: null, servings: 2, servingG: null, servingLabel: null })).toBe('2 porcione')
     expect(portionLabel(en, { grams: null, servings: 1, servingG: null, servingLabel: null })).toBe('1 serving')
   })
 })

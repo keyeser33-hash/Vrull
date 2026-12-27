@@ -10,8 +10,8 @@ import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
 import { checkDraft, type DishDraft, type DraftItem, draftOf, EMPTY_DRAFT, loadDraft, saveDraft } from '@/data/dish-draft'
-import { cookAgain, type Dish, MissingIngredientError, readDish, removeDish, saveDish } from '@/data/dishes'
-import { foodById } from '@/data/foods'
+import { cookAgain, type Dish, keepAsFood, MissingIngredientError, readDish, removeDish, saveDish } from '@/data/dishes'
+import { foodById, foodsById } from '@/data/foods'
 import { foodName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { macrosFor } from '@/nutrition/jim'
@@ -33,6 +33,7 @@ function DishLoader({ dishId }: { dishId: string }) {
   const isNew = dishId === NEW
   const found = useLocalQuery(async () => ({ dish: isNew ? null : await readDish(store, dishId) }), [dishId])
   const [removed, setRemoved] = useState<(() => Promise<void>) | null>(null)
+  const [kept, setKept] = useState(false)
   const header = <BackHeader back={t('common.back')} title={isNew ? t('dish.new') : (found?.dish?.name ?? t('dish.title'))} fallback="/ushqimi" />
   if (removed) {
     return (
@@ -53,11 +54,66 @@ function DishLoader({ dishId }: { dishId: string }) {
       </div>
     )
   }
+  const onRemoved = (undo: () => Promise<void>) => setRemoved(() => undo)
   return (
     <div className="flex flex-col gap-5">
       {header}
-      {!found ? null : !isNew && !found.dish ? <p className="type-body text-muted-foreground">{t('dish.missing')}</p> : <DishEditor dishId={dishId} dish={found.dish} onRemoved={(undo) => setRemoved(() => undo)} />}
+      {kept ? (
+        <p role="status" className="type-body">
+          {t('dish.kept')}
+        </p>
+      ) : !found ? null : !isNew && !found.dish ? (
+        <p className="type-body text-muted-foreground">{t('dish.missing')}</p>
+      ) : found.dish?.lost ? (
+        <LostDish dish={found.dish} lost={found.dish.lost} onKept={() => setKept(true)} onRemoved={onRemoved} />
+      ) : (
+        <DishEditor dishId={dishId} dish={found.dish} onRemoved={onRemoved} />
+      )}
     </div>
+  )
+}
+
+/** Gatimi që humbi recetën (V259g): çfarë ndodhi, vlerat që mbetën dhe dy rrugë dalëse. */
+function LostDish({ dish, lost, onKept, onRemoved }: { dish: Dish; lost: NonNullable<Dish['lost']>; onKept: () => void; onRemoved: (undo: () => Promise<void>) => void }) {
+  const i18n = useI18n()
+  const { t, fmt } = i18n
+  return (
+    <>
+      <p className="type-body">{t('dish.lost')}</p>
+      <section className="flex flex-col gap-1 rounded-lg border border-surface-border bg-surface p-4 tabular-nums">
+        <p className="type-title">{t('dish.search.per100', { kcal: fmt.unit(Math.round(lost.per100.kcal), 'kcal') })}</p>
+        {lost.portionG !== null ? (
+          <p className="type-caption text-muted-foreground">
+            {t('dish.perPortion', { grams: gramsText(i18n, Math.round(lost.portionG)) })}: {fmt.unit(Math.round((lost.per100.kcal * lost.portionG) / 100), 'kcal')}
+          </p>
+        ) : null}
+      </section>
+      <div className="flex flex-col gap-2 pb-2">
+        <Button
+          variant="primary"
+          size="xl"
+          onClick={async () => {
+            await keepAsFood(store, dish.id)
+            saveDraft(dish.id, null)
+            onKept()
+          }}
+        >
+          {t('dish.keep')}
+        </Button>
+        <p className="type-caption text-muted-foreground">{t('dish.keepHint')}</p>
+        <Button
+          variant="ghost"
+          onClick={async () => {
+            const undo = await removeDish(store, dish.id)
+            saveDraft(dish.id, null)
+            onRemoved(undo)
+          }}
+        >
+          <Icon name="mbyll-vrull" size={18} />
+          {t('dish.delete')}
+        </Button>
+      </div>
+    </>
   )
 }
 
@@ -71,7 +127,16 @@ function DishEditor({ dishId, dish, onRemoved }: { dishId: string; dish: Dish | 
   const shown = (value: number) => String(value).replace('.', lang === 'sq' ? ',' : '.')
   const saved = dish ? draftOf(dish, shown) : EMPTY_DRAFT
   const [stored, setStored] = useState<DishDraft | null>(() => loadDraft(dishId))
-  const draft = stored ?? saved
+  // Drafti i ruajtur mban vlerat e çastit kur u shtua përbërësi: faqja llogarit me ato të sotme (V259d).
+  const foods = useLocalQuery(() => foodsById(store), [])
+  const raw = stored ?? saved
+  const draft = {
+    ...raw,
+    items: raw.items.map((item) => {
+      const food = foods?.get(item.foodId)
+      return food ? { ...item, name: food.name, sourceId: food.sourceId, per100: { kcal: food.kcal, proteinG: food.proteinG, carbsG: food.carbsG, fatG: food.fatG } } : item
+    }),
+  }
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)

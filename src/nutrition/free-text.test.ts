@@ -850,3 +850,112 @@ describe('ushqimet jashtë të zakonshmeve me emër shqip (V257)', () => {
     ['oriz me pulë', 'Pulë me oriz'],
   ])('"%s" mbetet i zakonshmi: %s', (text, name) => expect(names(text)).toEqual([name]))
 })
+
+describe('sasia pas "X me Y" i takon gjithë pjatës (V259a)', () => {
+  const tave = { ref: 'd1', name: 'Tavë me pulë', per100: MACROS, portion: { label: '1 porcion', grams: 500 }, lastGrams: 500 }
+  const known = [tave]
+  const rows = (text: string, change: Partial<FreeTextContext> = {}) => read(text, { known, ...change }).foods.map((row) => `${row.name} · ${row.grams}`)
+
+  it.each([
+    ['tavë me pulë 300 g', 300],
+    ['tavë me pulë 300g', 300],
+    ['tavë me pulë 300', 300],
+    ['tavë me pulë 1,5 porcione', 750],
+    ['tavë me pulë gjysmë porcioni', 250],
+    ['hëngra tavë me pulë 300 g në drekë', 300],
+  ])('"%s" është një rresht', (text, grams) => {
+    expect(rows(text)).toEqual([`Tavë me pulë · ${grams}`])
+  })
+
+  it('me ushqimet e Listës, shqip dhe anglisht', () => {
+    expect(read('makarona me djathë 250 g').foods.map((row) => [row.name, row.grams])).toEqual([['Makarona me djathë', 250]])
+    expect(read('tavë me pulë 1,5 portions', { language: 'en', known }).foods.map((row) => row.grams)).toEqual([750])
+  })
+
+  it('"tost me proshutë dhe djathë 200 g" mbetet një emër', () => {
+    const own = [{ ref: 't1', name: 'Tost me proshutë dhe djathë', per100: MACROS, portion: null }]
+    expect(rows('tost me proshutë dhe djathë 200 g', { known: own })).toEqual(['Tost me proshutë dhe djathë · 200'])
+  })
+
+  it('kur pjata nuk gjendet, sasia mbetet te ushqimi i fundit', () => {
+    expect(rows('bukë me gjalpë 10 g', { known: [] })).toEqual([expect.stringMatching(/^Bukë.* · \d+$/), expect.stringMatching(/^Gjalpë.* · 10$/)])
+    expect(rows('kos me mjaltë 20 g', { known: [] }).length).toBe(2)
+  })
+
+  it('fjalët e përdoruesit mbeten siç u thanë', () => {
+    expect(read('tavë me pulë 300 g', { known }).foods[0].said).toBe('tavë me pulë 300 g')
+  })
+})
+
+describe('format e porcionit (V259a)', () => {
+  const known = [{ ref: 'd1', name: 'Tavë me pulë', per100: MACROS, portion: { label: '1 porcion', grams: 500 } }]
+  it.each(['gjysmë porcioni', 'gjysmë porcionit', 'gjysmë racioni'])('"%s oriz" si "gjysmë porcion oriz"', (amount) => {
+    const same = short('gjysmë porcion oriz')
+    expect(short(`${amount} oriz`)).toEqual(same)
+    expect(read(`${amount} oriz`).notUnderstood).toEqual([])
+  })
+  it('"gjysmë porcioni tavë me pulë" dhe "një çerek porcioni"', () => {
+    expect(short('gjysmë porcioni tavë me pulë', { known })).toEqual(['Tavë me pulë · 250'])
+    expect(short('një çerek porcioni tavë me pulë', { known })).toEqual(['Tavë me pulë · 125'])
+    expect(read('gjysmë porcioni tavë me pulë', { known }).notUnderstood).toEqual([])
+  })
+  it.each(['gjysmë filxhani qumësht', 'gjysmë grushti bajame', 'gjysmë tasi oriz', 'gjysmë shisheje ujë'])('"%s" lexohet', (text) => {
+    expect(read(text).notUnderstood).toEqual([])
+  })
+})
+
+describe('përbërësit e gatimit lexohen të pagatuar (V259b)', () => {
+  let whole: CatalogFood[]
+  beforeAll(async () => {
+    const { default: rest } = await import('@/catalog/data/foods-rest.json')
+    whole = [...catalog, ...decodeFile(rest as unknown as CatalogFile)]
+  })
+  const pot = (text: string, change: Partial<FreeTextContext> = {}) => read(text, { catalog: whole, known: [], supplements: [], meals: [], ingredients: true, ...change }).foods
+  const ids = (text: string, change: Partial<FreeTextContext> = {}) => pot(text, change).map((row) => (row.food.kind === 'catalog' ? row.food.food.id : row.food.ref))
+
+  it('rasti i kontrollit: 800 g pulë, 400 g oriz, 2 qepë, 3 lugë vaj', () => {
+    const rows = pot('800 g gjoks pule, 400 g oriz, 2 qepë, 3 lugë vaj ulliri')
+    expect(rows.map((row) => row.name)).toEqual(['Gjoks pule pa lëkurë, i pagatuar', 'Oriz i bardhë, i pagatuar', 'Qepë', expect.stringMatching(/^Vaj ulliri/)])
+    const kcal = rows.reduce((sum, row) => sum + (row.per100.kcal * row.grams!) / 100, 0)
+    expect(kcal).toBeGreaterThan(2700)
+    expect(kcal).toBeLessThan(2950)
+  })
+
+  it.each([
+    ['500 g pulë', 'usda-fdc-2646170'],
+    ['500 g oriz', 'usda-fdc-2512381'],
+    ['300 g makarona', 'usda-fdc-169736'],
+    ['500 g fasule', 'usda-fdc-175202'],
+    ['500 g mish i bluar', 'usda-fdc-2514744'],
+    ['500 g patate', 'usda-fdc-170026'],
+    ['2 speca', 'usda-fdc-170108'],
+    ['200 g thjerrëza', 'usda-fdc-172420'],
+  ])('shqip "%s"', (text, id) => expect(ids(text)).toEqual([id]))
+
+  it.each([
+    ['500 g chicken', 'usda-fdc-2646170'],
+    ['500 g rice', 'usda-fdc-2512381'],
+    ['300 g pasta', 'usda-fdc-169736'],
+    ['500 g beans', 'usda-fdc-175202'],
+    ['500 g minced beef', 'usda-fdc-2514744'],
+    ['500 g potatoes', 'usda-fdc-170026'],
+    ['2 peppers', 'usda-fdc-170108'],
+    ['200 g lentils', 'usda-fdc-172420'],
+  ])('anglisht "%s"', (text, id) => expect(ids(text, { language: 'en' })).toEqual([id]))
+
+  it('"i zier" i thënë mbetet i zier', () => {
+    expect(pot('400 g oriz i zier')[0].name).toBe('Oriz i bardhë, i zier')
+    expect(pot('400 g cooked rice', { language: 'en' })[0].per100.kcal).toBeLessThan(200)
+    expect(pot('500 g fasule të ziera')[0].per100.kcal).toBeLessThan(200)
+  })
+
+  it('ushqimi yt me po atë emër fiton; kopja e gatuar jo', () => {
+    const own = (ref: string, name: string) => ({ ref, name, per100: MACROS, portion: null })
+    expect(ids('400 g oriz', { known: [own('k1', 'Oriz i bardhë, i zier')] })).toEqual(['usda-fdc-2512381'])
+    expect(ids('400 g oriz', { known: [own('k2', 'Oriz')] })).toEqual(['k2'])
+  })
+
+  it('ditari mbetet si ishte', () => {
+    expect(pot('200 g oriz', { ingredients: false })[0].name).toBe('Oriz i bardhë, i zier')
+  })
+})

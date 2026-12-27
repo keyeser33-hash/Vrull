@@ -28,6 +28,14 @@ export function dishValues(parts: readonly DishPart[], cookedG: number | null, s
   return { totalG, weighed: cookedG !== null, per100: per(100), portionG, perPortion: portionG === null ? null : per(portionG) }
 }
 
+/** Numri i porcioneve kur gramët janë shumëfish i gjysmës së porcionit (150 g me porcion 50 g = 3), përndryshe null. */
+export function servingCount(grams: number, servingG: number | null): number | null {
+  if (!servingG || servingG <= 0) return null
+  const count = grams / servingG
+  const halves = Math.round(count * 2)
+  return halves > 0 && Math.abs(count * 2 - halves) < 0.001 ? halves / 2 : null
+}
+
 /** Porcionet që mbeten kur u hëngër pjesa `eatenShare` e tenxheres, me një shifër pas presjes. */
 export function portionsLeft(servings: number, eatenShare: number): number {
   return Math.max(0, Math.round(servings * (1 - eatenShare) * 10) / 10)

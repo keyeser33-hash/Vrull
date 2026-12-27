@@ -25,6 +25,7 @@ import { StepButton } from '@/routes/builder-parts'
 import { kcalText } from '@/routes/nutrition-format'
 import { QuickMacrosSheet } from '@/routes/meal-quick'
 import { AmountSheet } from './amount-sheet'
+import { isDishFood } from '@/data/dish-source'
 import { amountText } from './food-labels'
 import { Plate } from './plate'
 import { FoodTile } from './food-tile'
@@ -187,7 +188,8 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
         per100,
         grams: byServings ? null : old,
         servings: byServings ? old || 1 : null,
-        servingG: byServings ? null : (food?.servingG ?? null),
+        // Te një gatim vlen porcioni i asaj dite (V259f), jo ai i sotëm.
+        servingG: byServings ? null : isDishFood(entry.sourceId) ? (entry.servings ? old / entry.servings : null) : (food?.servingG ?? null),
         servingLabel: byServings ? null : (food?.servingLabel ?? null),
       },
     })

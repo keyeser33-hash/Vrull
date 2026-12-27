@@ -74,7 +74,7 @@ export const sq = {
   'foodsearch.photo.license.ccbysa': 'CC BY-SA 4.0',
   'foodsearch.listVersion': 'Versioni i listës: {version}',
   'foodsearch.unit.serving': 'porcion',
-  'foodsearch.unit.quick': '{count} porcion',
+  'foodsearch.unit.quick': { one: '{count} porcion', other: '{count} porcione' },
   // Me shkrim.
   'foodsearch.noMine': 'Asnjë ushqim i yti për “{query}”.',
   'foodsearch.createNamed': 'Krijo “{query}” si ushqim të ri',
@@ -205,7 +205,7 @@ export const en: TranslationOf<typeof sq> = {
   'foodsearch.photo.license.ccbysa': 'CC BY-SA 4.0',
   'foodsearch.listVersion': 'List version: {version}',
   'foodsearch.unit.serving': 'serving',
-  'foodsearch.unit.quick': '{count} serving',
+  'foodsearch.unit.quick': { one: '{count} serving', other: '{count} servings' },
   'foodsearch.noMine': 'None of your foods match “{query}”.',
   'foodsearch.createNamed': 'Create “{query}” as a new food',
   'foodsearch.createNamedDetail': 'With the macros from the label or recipe',

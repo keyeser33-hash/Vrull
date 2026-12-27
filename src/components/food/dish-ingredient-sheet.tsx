@@ -77,7 +77,7 @@ export function IngredientTextSheet({ exclude, onPick, onClose }: { exclude?: st
     const known = (await keptFoods(store))
       .filter((food) => food.id !== exclude && usable(food))
       .map((food) => ({ ref: food.id, name: foodName(t, food), per100: food, portion: food.servingG ? { label: food.servingLabel ?? t('dish.portionLabel'), grams: food.servingG } : null }))
-    const log = readFreeText(text, { language: lang, known, catalog: catalog.index?.foods ?? [], supplements: [], meals: [] })
+    const log = readFreeText(text, { language: lang, known, catalog: catalog.index?.foods ?? [], supplements: [], meals: [], ingredients: true })
     const picked: Picked[] = []
     for (const row of log.foods) {
       const foodId = row.food.kind === 'known' ? row.food.ref : await saveCatalogFood(store, row.food.food, lang)

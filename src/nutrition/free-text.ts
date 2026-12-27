@@ -39,6 +39,8 @@ export interface FreeTextContext {
   supplementHours?: readonly MealKey[]
   /** Ora e tanishme (0–23): vlen vetëm për "snack". */
   clock?: { hour: number }
+  /** Përbërësit e një gatimi (V259b): peshohen të pagatuar, ndaj "oriz" është i pagatuari, përveç kur thuhet i gatuar. */
+  ingredients?: boolean
 }
 
 export { EVERYDAY } from '@/catalog/everyday'
@@ -109,15 +111,15 @@ const UNITS: Unit[] = [
   SPOON,
   GLASS,
   // Uji dhe birra e madhe; Lista i ka kanaçet, jo shishet.
-  { words: ['shishe', 'shishja', 'bottle', 'bottles'], labels: ['bottle'], grams: 500 },
+  { words: ['shishe', 'shishja', 'shisheje', 'bottle', 'bottles'], labels: ['bottle'], grams: 500 },
   { words: ['pint', 'pints'], labels: ['pint'], grams: 568 },
-  { words: ['filxhan', 'filxhane', 'filxhana', 'cup', 'cups', 'mug', 'mugs'], labels: ['cup'], grams: 200 },
+  { words: ['filxhan', 'filxhane', 'filxhana', 'filxhani', 'filxhanit', 'cup', 'cups', 'mug', 'mugs'], labels: ['cup'], grams: 200 },
   { words: ['fete', 'feta', 'slice', 'slices'], labels: ['slice'], grams: null },
-  { words: ['grusht', 'grushte', 'grushta', 'dore', 'duar', 'handful', 'handfuls'], labels: ['handful'], grams: 30 },
+  { words: ['grusht', 'grushte', 'grushta', 'grushti', 'grushtit', 'dore', 'duar', 'handful', 'handfuls'], labels: ['handful'], grams: 30 },
   { words: ['pjate', 'pjata', 'plate', 'plates'], labels: ['plate'], grams: null },
-  { words: ['tas', 'tase', 'bowl', 'bowls'], labels: ['bowl'], grams: null },
-  { words: ['porcion', 'porcione', 'racion', 'serving', 'servings', 'portion', 'portions'], labels: ['serving', 'plate', 'bowl'], grams: null },
-  { words: ['kuti', 'kavanoz', 'kanace', 'kanoce', 'konserve', 'can', 'cans', 'container', 'containers', 'pot', 'pots'], labels: ['can', 'container', 'package'], grams: null },
+  { words: ['tas', 'tase', 'tasi', 'tasit', 'bowl', 'bowls'], labels: ['bowl'], grams: null },
+  { words: ['porcion', 'porcione', 'porcioni', 'porcionit', 'racion', 'racioni', 'racionit', 'serving', 'servings', 'portion', 'portions'], labels: ['serving', 'plate', 'bowl'], grams: null },
+  { words: ['kuti', 'kutie', 'kavanoz', 'kanace', 'kanoce', 'konserve', 'can', 'cans', 'container', 'containers', 'pot', 'pots'], labels: ['can', 'container', 'package'], grams: null },
   { words: ['cope', 'copa', 'kokerr', 'kokrra', 'piece', 'pieces', 'pcs'], labels: ['piece', 'medium', 'large'], grams: null },
 ]
 
@@ -167,6 +169,10 @@ interface Candidate {
   rare?: boolean
   /** Pihet: "2 kafe" janë dy filxhanë, ndërsa "2 qofte" nuk janë dy pjata. */
   drink?: boolean
+  /** Po lexohen përbërës gatimi (V259b). */
+  pot?: boolean
+  /** Te përbërësit: i gatuar ose pjatë e përgatitur, ndaj pas të pagatuarit. */
+  made?: boolean
 }
 
 /** Koka e emrit: para presjes ose kllapës; presja e një numri ("me 3,5% yndyrë") nuk e ndan. */
@@ -179,6 +185,36 @@ const headOf = (name: string) =>
 
 const DRINKS = /^(beverages|coffee|tea|wine|liquor|sport and energy|fermented milk)/i
 
+/** I gatuar sipas emrit (pa theksa), shqip dhe anglisht; konservat peshohen siç janë. */
+const COOKED_NAME = /(?:^| )(?:i|e|te) (?:zier|ziera|pjekur|pjekura|gatuar|gatuara|skuqur|skuqura|avulluar)(?: |$)|(?:^| )ne (?:skare|furre|tigan)(?: |$)|(?:^| )(?:cooked|boiled|roasted|baked|fried|grilled|braised|stewed|sauteed|broiled|steamed|microwaved)(?: |$)/
+/** Fjala me të cilën përdoruesi thotë se e peshoi të gatuar. */
+const COOKED_SAID = /^(zier|ziera|pjekur|pjekura|gatuar|gatuara|skuqur|skuqura|skare|furre|cooked|boiled|roasted|baked|fried|grilled|braised|stewed|steamed|sauteed)$/
+const PREPARED = /mbushur|stuffed|gjelle|supe|soup|stew/
+
+/** Një ushqim i gatuar ose një pjatë: jo ajo që hidhet e para në tenxhere. */
+const isMade = (names: readonly string[]) =>
+  names.some((name) => {
+    const plain = normalize(name)
+    return COOKED_NAME.test(plain) || PREPARED.test(plain) || headPart(name).split(WITH).slice(1).some((side) => !ATTRIBUTE.test(headOf(side)[0] ?? ''))
+  })
+
+/** Ku fjala e përditshme është e gatuar ose pjatë, në tenxhere hyn i pagatuari (V259b). */
+const RAW: [phrases: string[], id: string][] = [
+  [['pule', 'mish pule', 'gjoks pule', 'fileto pule', 'chicken', 'chicken breast', 'chicken fillet'], 'usda-fdc-2646170'],
+  [['mish i bluar', 'mish i grire', 'mish vici i bluar', 'mish vici i grire', 'mish gjedhi i bluar', 'ground beef', 'minced beef', 'mince'], 'usda-fdc-2514744'],
+  [['makarona', 'makaronat', 'spageti', 'pasta', 'spaghetti'], 'usda-fdc-169736'],
+  [['fasule', 'fasulet', 'beans', 'white beans'], 'usda-fdc-175202'],
+  [['oriz', 'rice', 'white rice'], 'usda-fdc-2512381'],
+  [['patate', 'patatet', 'potato', 'potatoes'], 'usda-fdc-170026'],
+  [['spec', 'speca', 'pepper', 'peppers', 'bell pepper'], 'usda-fdc-170108'],
+  [['thjerreza', 'lentils'], 'usda-fdc-172420'],
+  [['qiqra', 'chickpeas'], 'usda-fdc-173756'],
+  [['steak', 'beef steak', 'sirloin steak'], 'usda-fdc-2727574'],
+  [['shrimp', 'prawns', 'karkaleca', 'karkaleca deti'], 'usda-fdc-2684443'],
+]
+const RAW_WORDS = RAW.flatMap(([phrases, id]) => phrases.map((phrase) => ({ words: words(phrase), id })))
+const rawFor = (said: readonly string[]) => RAW_WORDS.find((entry) => entry.words.length === said.length && said.every((word) => entry.words.some((own) => sameWord(word, own))))?.id
+
 function candidates(context: FreeTextContext): Candidate[] {
   const known = context.known.map((item, index): Candidate => ({
     food: { kind: 'known', ref: item.ref },
@@ -190,6 +226,8 @@ function candidates(context: FreeTextContext): Candidate[] {
     rank: index - 10_000,
     known: item,
     portions: item.portion ? [item.portion] : [],
+    pot: context.ingredients,
+    made: context.ingredients && isMade([item.name]),
   }))
   const catalog = context.catalog.map((food): Candidate => {
     const own = context.language === 'sq' && food.nameSq ? food.nameSq : food.nameEn
@@ -202,8 +240,10 @@ function candidates(context: FreeTextContext): Candidate[] {
       names: food.nameSq ? [food.nameSq, food.nameEn] : [food.nameEn],
       head: headOf(own),
       otherHead: other ? headOf(other) : undefined,
-      // I pagatuar vetëm kur thuhet: "200 g oriz" në ditar është orizi në pjatë.
-      rank: (food.commonRank ?? 5000) + (/pagatuar/i.test(food.nameSq ?? '') ? 3000 : 0),
+      // I pagatuar vetëm kur thuhet: "200 g oriz" në ditar është orizi në pjatë. Te përbërësit e gatimit, anasjelltas.
+      rank: (food.commonRank ?? 5000) + (!context.ingredients && /pagatuar/i.test(food.nameSq ?? '') ? 3000 : 0),
+      pot: context.ingredients,
+      made: context.ingredients && (food.dish !== null || isMade(food.nameSq ? [food.nameSq, food.nameEn] : [food.nameEn])),
       known: null,
       rare: food.commonRank === null,
       portions: food.portions,
@@ -231,7 +271,10 @@ const unsaidSide = (names: readonly string[], said: readonly string[]) =>
 
 /** I pagatuar, i thatë, i ngrirë ose pluhur: në ditar thuhet kur është kështu ("çaj" nuk janë gjethet e thata). */
 const STATE = /pagatuar|(?:^|\s)(?:i|e|të) (?:that|ngrir)|pluhur/i
-const unsaidState = (item: Candidate, said: readonly string[]) => item.rare === true && STATE.test(item.name) && !said.some((word) => /^(pagatu|that|ngrir|pluhur|raw|dry|dried|frozen|powder)/.test(word))
+/** Te përbërësit "i pagatuar" dhe "i thatë" janë gjendja e zakonshme. */
+const POT_STATE = /(?:^|\s)(?:i|e|të) ngrir|pluhur/i
+const unsaidState = (item: Candidate, said: readonly string[]) =>
+  item.rare === true && (item.pot ? POT_STATE : STATE).test(item.name) && !said.some((word) => /^(pagatu|that|ngrir|pluhur|raw|dry|dried|frozen|powder)/.test(word))
 
 /**
  * Ushqimi që i përmban të gjitha fjalët e thëna; pa një të tillë null. Radha: fjalët e thëna janë te koka e emrit
@@ -243,8 +286,15 @@ const unsaidState = (item: Candidate, said: readonly string[]) => item.rare === 
  */
 function bestFood(words: readonly string[], list: readonly Candidate[]): Candidate | null {
   if (words.length === 0) return null
+  const cooked = words.some((word) => COOKED_SAID.test(word))
+  const raw = list[0]?.pot && !cooked ? rawFor(words) : undefined
+  if (raw) {
+    const own = list.find((item) => item.known && !item.made && item.head.length <= words.length + 1 && words.every((word) => item.head.some((other) => sameWord(word, other))) && !unsaidSide(item.names, words))
+    const found = own ?? list.find((item) => item.food.kind === 'catalog' && item.food.food.id === raw)
+    if (found) return found
+  }
   // Emri i përditshëm para kërkimit, por pas ushqimit të përdoruesit me po këto fjalë.
-  const usual = everyday(words)
+  const usual = raw ? undefined : everyday(words)
   if (usual) {
     const ofKind = ({ head, name }: Candidate) => sameWord(words[0], head[0] ?? '') || (!WITH.test(name) && sameWord(words[0], head.at(-1) ?? ''))
     const fits = (item: Candidate) => {
@@ -260,7 +310,7 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
       null
     )
   }
-  let best: { item: Candidate; outside: number; state: number; dish: number; missing: number } | null = null
+  let best: { item: Candidate; outside: number; made: number; state: number; dish: number; missing: number } | null = null
   for (const item of list) {
     if (!words.every((word) => item.words.some((own) => sameWord(word, own)))) continue
     const state = Number(unsaidState(item, words))
@@ -277,8 +327,9 @@ function bestFood(words: readonly string[], list: readonly Candidate[]): Candida
       const dish = Number(side || (item.rare === true && missing > 0))
       // Fjala pas presjes te një i zakonshëm ("Patate, e zier") vlen sa ajo te koka e një të rralli me fjalë të pathëna.
       const outside = unmatched + Number(item.rare === true && missing > 0)
-      const better = !best || outside - best.outside || state - best.state || dish - best.dish || missing - best.missing || item.rank - best.item.rank
-      if (better === true || better < 0) best = { item, outside, state, dish, missing }
+      const made = Number(!cooked && item.made === true)
+      const better = !best || outside - best.outside || made - best.made || state - best.state || dish - best.dish || missing - best.missing || item.rank - best.item.rank
+      if (better === true || better < 0) best = { item, outside, made, state, dish, missing }
     }
   }
   return best?.item ?? null
@@ -791,6 +842,22 @@ function dishOf(part: string, list: readonly Candidate[]) {
   return plate(named(part), named(sides[0]), /\swith\s/i.test(part), list)
 }
 
+/**
+ * "Tavë me pulë 300 g" (V259a): sasia pas një emri "X me Y" i takon gjithë pjatës kur ajo gjendet; atëherë shkruhet në
+ * krye, që "me" të mos e ndajë. Pa një pjatë të tillë teksti mbetet siç është.
+ */
+function amountFirst(part: string, list: readonly Candidate[]): string {
+  const said = part.split(/\s+/)
+  for (let at = 1; at < said.length; at++) {
+    const tail = said.slice(at).join(' ')
+    const amount = readQuantity(tail)
+    if (isBare(amount) || amount.rest.length > 0) continue
+    const name = said.slice(0, at).join(' ')
+    return WITH.test(name) && isBare(readQuantity(name)) && dishOf(name, list) ? `${tail} ${name}` : part
+  }
+  return part
+}
+
 interface Read {
   text: string
   meal: MealKey | null
@@ -809,7 +876,7 @@ function wholeDishes(read: readonly Read[], list: readonly Candidate[]): Read[] 
       const other = read[next]
       if (!other.joiner || other.meal !== row.meal || other.day !== row.day) break
       text = `${text} ${other.joiner} ${other.text}`
-      if (WITH.test(text) && dishOf(text, list)) {
+      if (WITH.test(text) && dishOf(amountFirst(text, list), list)) {
         row = { ...row, text }
         at = next
       }
@@ -836,7 +903,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     const found = ownNames.find((item) => item.words.length === rest.length && item.words.every((word) => rest.some((other) => sameWord(other, word))) && (mine || !item.words.every(mealWord)))
     return found?.ref ?? null
   }
-  const add = (part: string, meal: MealKey | null, day: 0 | -1, dish?: { item: Candidate; spare: boolean }): boolean => {
+  const add = (part: string, meal: MealKey | null, day: 0 | -1, dish?: { item: Candidate; spare: boolean }, spoken = part): boolean => {
     const said = readQuantity(part)
     const { rest } = said
     if (rest.length === 0) return false
@@ -886,7 +953,7 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
       // "Një mollë e tërë" nuk lexohet me hamendje: fjala "e tërë" njihet vetëm te pica.
       if (!named && entire && !pizzaSizes(item.food.kind === 'catalog' ? item.food.food : copied)) return false
       const found = amount(said, item, context.language, named && !dish ? undefined : size, copied, entire)
-      log.foods.push({ said: own.restore(part), food: item.food, name: item.name, per100: item.per100, ...found, estimated: found.estimated || (dish?.spare === true && found.grams !== null), meal, day })
+      log.foods.push({ said: own.restore(spoken), food: item.food, name: item.name, per100: item.per100, ...found, estimated: found.estimated || (dish?.spare === true && found.grams !== null), meal, day })
       return true
     }
     // "5 g kreatinë": gramët kthehen në doza; pa dozën në gramë, një dozë.
@@ -937,18 +1004,23 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
       continue
     }
     const take = (part: string) => add(part, clause.meal, clause.day)
-    for (const part of splitAtWith(plain).flatMap(splitAtQuantities)) {
+    const ordered = amountFirst(plain, list)
+    for (const part of splitAtWith(ordered).flatMap(splitAtQuantities)) {
+      // Fjalët siç u thanë, edhe kur sasia kaloi në krye.
+      const spoken = ordered !== plain && part === ordered ? plain : part
       const said = readQuantity(part)
       if (said.rest.length === 0 && said.count === null) continue
       // "2 feta bukë me gjalpë": pa një pjatë me këtë emër, secila anë e "me" lexohet vetëm.
       const sides = part.split(/\s(?:me|with)\s/i).map((side) => side.trim()).filter(Boolean)
       const named = (text: string) => readQuantity(text).rest.filter((word) => !sizeOf(word))
-      const dish = dishOf(part, list)
+      const plated = dishOf(part, list)
+      // Një pjatë e gatshme nuk hidhet si përbërës; gatimi yt po.
+      const dish = context.ingredients && plated && !plated.item.known ? null : plated
       if (sides.length < 2 || ownMeal(said) !== null || dish) {
-        if (add(part, clause.meal, clause.day, dish ?? undefined)) continue
+        if (add(part, clause.meal, clause.day, dish ?? undefined, spoken)) continue
         const drink = part.replace(PLAIN_DRINK, '')
         if (drink !== part && bestFood(named(drink), list)?.drink && take(drink)) continue
-        unread(part)
+        unread(spoken)
       } else {
         const from = log.foods.length
         for (const side of sides) if (!take(side)) unread(side)

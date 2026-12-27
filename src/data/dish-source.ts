@@ -3,3 +3,5 @@
 
 export const DISH_PREFIX = 'dish:'
 export const isDishFood = (sourceId: unknown): boolean => typeof sourceId === 'string' && sourceId.startsWith(DISH_PREFIX)
+/** Id-ja e recetës nga `source_id`; null kur ushqimi nuk është gatim. */
+export const dishRecipeId = (sourceId: unknown) => (isDishFood(sourceId) ? String(sourceId).slice(DISH_PREFIX.length).split('#')[0] : null)

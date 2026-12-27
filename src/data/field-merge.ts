@@ -1,3 +1,4 @@
+import { isDishFood } from './dish-source'
 import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './tables'
 
 // Bashkimi në nivel fushe (SPEC V119 (1)). Çdo shkrim lokal shënon te `_changed` fushat që ndryshoi, dhe te `_base` vlerën
@@ -26,6 +27,8 @@ const JOINT: Partial<Record<TableName, readonly (readonly string[])[]>> = {
   program_state: [['run', 'block_id', 'week', 'day_id', 'completed_at']],
   // Seti: pesha nga njëri telefon dhe përsëritjet nga tjetri do të jepnin një set që s'e bëri askush.
   set_logs: [['weight_kg', 'reps', 'rir']],
+  // Ushqimi (V259g): vlerat për 100 g dhe porcioni i një gatimi vijnë nga receta e tij; të përziera nga dy telefona s'i përkasin asnjërës.
+  foods: [['source_id', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'serving_g', 'serving_label']],
 }
 
 /**
@@ -194,8 +197,18 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
     !deletionWins &&
     changed.includes('deleted_at') && (local.deleted_at ?? null) !== null && (server.deleted_at ?? null) === null && instant(server.updated_at) > instant(changedAt('deleted_at'))
   const undone = overruled ? ['deleted_at', ...((table && SCRUBBED_ON_DELETE[table]) || [])] : []
+  // Gatimi (V259g): një rillogaritje pas ndryshimit të një përbërësi është vlerë e nxjerrë nga receta e vjetër. Kur vetëm
+  // njëra anë ruajti recetë tjetër, ajo anë fiton, sado vonë të jetë bërë rillogaritja.
+  const recipeSide = (): boolean | null => {
+    if (table !== 'foods' || !isDishFood(server.source_id)) return null
+    const mine = changed.includes('source_id')
+    const theirs = !sameValue(server.source_id, mine ? base.source_id : local.source_id)
+    return mine === theirs ? null : mine
+  }
+  const recipe = recipeSide()
   const kept = changed.filter((key) => {
     if (undone.includes(key)) return false
+    if (recipe !== null && jointOf(key).includes('source_id')) return recipe && !sameValue(read(local, key), read(server, key))
     if (closedThere && SESSION_CLOCK.has(key)) return false
     const keys = jointOf(key)
     const mine = keys.map((part) => read(local, part))
