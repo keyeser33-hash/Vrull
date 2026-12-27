@@ -49,7 +49,7 @@ function goTo(date: Date) {
 }
 
 async function renderAt(path: string) {
-  const [{ ProgramPage }, { TodayPage }, { WeekWeightsPage }, { HistoryPage }, { SessionSummaryPage }] = await Promise.all([import('./program'), import('./today'), import('./week-weights'), import('./history'), import('./session-summary')])
+  const [{ ProgramPage }, { TodayPage }, { WeekWeightsPage }, { HistoryPage }, { SessionSummaryPage }, { ExercisePage }, { WeekGoalsPage }] = await Promise.all([import('./program'), import('./today'), import('./week-weights'), import('./history'), import('./session-summary'), import('./exercise'), import('./week-goals')])
   const frame = (
     <>
       <Outlet />
@@ -66,6 +66,8 @@ async function renderAt(path: string) {
           { path: '/programi/peshat', element: <WeekWeightsPage /> },
           { path: '/progresi/historiku', element: <HistoryPage /> },
           { path: '/seanca/mbyllja/:sessionId', element: <SessionSummaryPage /> },
+          { path: '/progresi/ushtrimi/:exerciseId', element: <ExercisePage /> },
+          { path: '/sot/java', element: <WeekGoalsPage /> },
         ],
       },
     ],
@@ -273,5 +275,113 @@ describe('java e lehtë', () => {
     expect(within(card).getByText('Java e lehtë · 90% e peshës')).toBeInTheDocument()
     await act(() => language.set('en'))
     expect(await screen.findByText('Light week · 90% of the weight')).toBeInTheDocument()
+  })
+})
+
+describe('java e lehtë, pauza dhe e lira te ekranet (V261)', () => {
+  async function lightSession() {
+    const { chooseLightWeek } = await import('@/data/light-week')
+    const { lightWeekView } = await import('@/data/light-week-offer')
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    await chooseLightWeek(data.store, (await lightWeekView(data.store))!.choices[0])
+    const sessionId = await startWorkout(data.store)
+    const [slot] = (await trainingSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId, slot, setNumber: 1, weightKg: 55, reps: 9 })
+    await finishWorkout(data.store, sessionId)
+    return { sessionId, exerciseId: slot.exerciseId }
+  }
+
+  it('mbyllja e quan javën e lehtë dhe nuk e gjykon volumin; anglisht', async () => {
+    const { sessionId } = await lightSession()
+    await renderAt(`/seanca/mbyllja/${sessionId}`)
+    const volume = await screen.findByRole('region', { name: /këtë javë$/ })
+    expect(await within(volume).findByText('Java e lehtë')).toBeInTheDocument()
+    expect(screen.queryByText('Nën objektiv')).toBeNull()
+    expect(screen.getByText(/ · Java e lehtë$/)).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(await screen.findByText(/ · Light week$/)).toBeInTheDocument()
+  })
+
+  it('faqja e ushtrimit e shënon seancën te historia dhe nuk e vizaton te grafiku; anglisht', async () => {
+    const { exerciseId } = await lightSession()
+    await renderAt(`/progresi/ushtrimi/${exerciseId}`)
+    expect(await screen.findByText(/ · Java e lehtë$/)).toBeInTheDocument()
+    expect(screen.getByText('Seancat e lehta nuk hyjnë te grafiku.')).toBeInTheDocument()
+    // Pikat e grafikut: java e lehtë (Java 2) nuk vizatohet.
+    const chart = screen.getByRole('img', { name: /^e1RM sipas javës:/ })
+    expect(chart).not.toHaveAccessibleName(/Java 2/)
+    await act(() => language.set('en'))
+    expect(await screen.findByText('Light sessions are not drawn on the chart.')).toBeInTheDocument()
+  })
+
+  it('java dhe Sot e quajnë të lirën "e lirë"; anglisht', async () => {
+    const { finishWorkout, saveSet } = await import('@/data/training')
+    const { sessionSnapshot, startFreeSession } = await import('@/data/free-session')
+    const [exercise] = await data.store.all('exercises')
+    // E mërkurë 11 nëntor: s'ka stërvitje programi atë ditë.
+    goTo(at(11, 18))
+    const sessionId = await startFreeSession(data.store, [{ exerciseId: exercise.id, sets: 1 }])
+    const [slot] = (await sessionSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId, slot, setNumber: 1, weightKg: 20, reps: 10 })
+    await finishWorkout(data.store, sessionId)
+    await renderAt('/sot/java')
+    expect(await screen.findByText('E mërkurë: stërvitje e lirë, jashtë qëllimit të programit.')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /e mërkurë e bërë, e lirë/i })).toBeInTheDocument()
+    cleanup()
+    await renderAt('/')
+    expect(await screen.findByText(/E mërkurë: stërvitje e lirë\./)).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(await screen.findByText(/Wednesday: free workout\./)).toBeInTheDocument()
+  })
+
+  it('fleta e pauzës thotë se vetëm stërvitja e programit e mbyll', async () => {
+    const user = userEvent.setup()
+    await renderAt('/programi')
+    await user.click(await screen.findByRole('button', { name: 'Bëj pauzë' }))
+    expect(await screen.findByText(/Një stërvitje e programit e mbyll pauzën vetë; një stërvitje e lirë jo\./)).toBeInTheDocument()
+  })
+
+  it('"Mirë se u ktheve" pas një stërvitjeje të lirë në pauzë flet për programin; anglisht', async () => {
+    const { startPause, endPause } = await import('@/data/pause')
+    const { finishWorkout, saveSet } = await import('@/data/training')
+    const { sessionSnapshot, startFreeSession } = await import('@/data/free-session')
+    const [exercise] = await data.store.all('exercises')
+    goTo(at(13))
+    await startPause(data.store, { reason: 'travel', returnsOn: null })
+    goTo(at(16))
+    const sessionId = await startFreeSession(data.store, [{ exerciseId: exercise.id, sets: 1 }])
+    const [slot] = (await sessionSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId, slot, setNumber: 1, weightKg: 20, reps: 10 })
+    await finishWorkout(data.store, sessionId)
+    goTo(at(22))
+    await endPause(data.store)
+    await renderAt('/')
+    const back = await screen.findByRole('region', { name: 'Mirë se u ktheve' })
+    expect(within(back).getByText(/ditë pa programin/)).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(await screen.findByText(/days away from your programme/)).toBeInTheDocument()
+  })
+
+  it('me programin e rinisur, karta nuk thotë se ai pret aty ku u la; anglisht', async () => {
+    const { startPause, endPause } = await import('@/data/pause')
+    const { finishWorkout, saveSet, restartProgram, trainingSnapshot } = await import('@/data/training')
+    const { sessionSnapshot, startFreeSession } = await import('@/data/free-session')
+    const [exercise] = await data.store.all('exercises')
+    goTo(at(13))
+    await startPause(data.store, { reason: 'travel', returnsOn: null })
+    goTo(at(16))
+    const sessionId = await startFreeSession(data.store, [{ exerciseId: exercise.id, sets: 1 }])
+    const [slot] = (await sessionSnapshot(data.store))!.plan.slots
+    await saveSet(data.store, { sessionId, slot, setNumber: 1, weightKg: 20, reps: 10 })
+    await finishWorkout(data.store, sessionId)
+    goTo(at(22))
+    await endPause(data.store)
+    await restartProgram(data.store, (await trainingSnapshot(data.store))!.plan.blockId)
+    await renderAt('/')
+    const back = await screen.findByRole('region', { name: 'Mirë se u ktheve' })
+    expect(within(back).getByText(/ditë pa programin\. Ndodh\. Fillo me qetësi\./)).toBeInTheDocument()
+    expect(within(back).queryByText(/Programi të pret/)).toBeNull()
+    await act(() => language.set('en'))
+    expect(await screen.findByText(/days away from your programme\. It happens\. Ease back in\./)).toBeInTheDocument()
   })
 })

@@ -154,6 +154,8 @@ export interface PlannedSlot {
   progression?: ProgressionRule
   /** Numri i grupit të superset-it ose qarkut (V110); mungon për ushtrimin vetëm. */
   supersetGroup?: number
+  /** Sloti i një dite të javës së lehtë (V234): zëvendësuesi i tij mban rregullin e saj (V261a). */
+  lightDay?: true
 }
 
 export interface SessionPlan {

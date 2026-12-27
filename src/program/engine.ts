@@ -167,7 +167,7 @@ function techniqueFor(technique: Technique | undefined, target: Target, exercise
 /** Stërvitja siç bëhet: plani i programit, me më pak sete dhe RIR 3 kur java e saj është e lehtë (V234). */
 export function planSession(program: Program, pointer: Pointer): SessionPlan {
   const plan = basePlan(program, pointer)
-  return program.light && isLightDay(program.light, pointer) ? { ...plan, light: true, slots: plan.slots.map(lightSlot) } : plan
+  return program.light && isLightDay(program.light, pointer) ? { ...plan, light: true, slots: plan.slots.map((slot) => ({ ...lightSlot(slot), lightDay: true as const })) } : plan
 }
 
 /**

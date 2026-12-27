@@ -3,6 +3,7 @@ import { alternatives, libraryTracking, primaryGroups } from './alternatives'
 import { normalName } from './exercise-catalog'
 import { type Joint, loadsAny } from './joint-load'
 import type { LibraryExercise } from './library'
+import { lightTargetOf } from './light-week'
 import { supersetPlaces } from './supersets'
 import type { Equipment, PlannedSlot, Target, Technique, Tracking } from './types'
 import { workoutMinutes } from './week-plan'
@@ -32,7 +33,7 @@ export interface AdaptExercise {
   primary: string[]
 }
 
-export type AdaptSlot = Pick<PlannedSlot, 'slotId' | 'position' | 'exerciseId' | 'sets' | 'restSeconds' | 'target' | 'supersetGroup'> & {
+export type AdaptSlot = Pick<PlannedSlot, 'slotId' | 'position' | 'exerciseId' | 'sets' | 'restSeconds' | 'target' | 'supersetGroup' | 'lightDay'> & {
   /** Setet e bëra tashmë në seancë. */
   done: number
 }
@@ -52,6 +53,7 @@ export interface AdaptedSlot {
   reason: AdaptReason | null
   /** Intervali i lehtë i ushtrimit të ndërruar (`lightTarget`), ose null kur mbetet ai i planit. */
   light: LightReason | null
+  lightDay?: true
 }
 
 export interface AdaptResult {
@@ -162,16 +164,22 @@ function lightReason(target: Target, reason: LightReason): LightReason | null {
   return target.max !== null && target.max < LIGHT_BELOW ? reason : null
 }
 
-/** Intervali i sotëm mbi atë të planit; një interval i lehtë i planit mbetet, pa "sa të mundesh" kur diçka dhemb. */
-export function lightTarget(reason: LightReason, plan: Target): Target {
-  if (reason === 'place') return { kind: 'reps', min: 10, max: 20, beyond: true }
-  if (plan.kind === 'reps' && plan.max !== null && plan.max >= LIGHT_BELOW) return { ...plan, beyond: false }
-  return { kind: 'reps', min: 12, max: 15, beyond: false }
+/**
+ * Intervali i sotëm mbi atë të planit; një interval i lehtë i planit mbetet, pa "sa të mundesh" kur diçka dhemb. Në një
+ * ditë të javës së lehtë (`lightDay`, V261a) intervali i zëvendësuesit mban rregullin e saj: RIR 3 dhe kurrë dështim.
+ */
+export function lightTarget(reason: LightReason, plan: Target, lightDay = false): Target {
+  const target = ((): Target => {
+    if (reason === 'place') return { kind: 'reps', min: 10, max: 20, beyond: true }
+    if (plan.kind === 'reps' && plan.max !== null && plan.max >= LIGHT_BELOW) return { ...plan, beyond: false }
+    return { kind: 'reps', min: 12, max: 15, beyond: false }
+  })()
+  return lightDay ? lightTargetOf(target) : target
 }
 
 /** Sloti me intervalin e lehtë: pa drop set ose rest-pause, që duan peshën e planit dhe shkojnë në dështim. */
-export function lighten<S extends { target: Target; technique: Technique }>(slot: S, reason: LightReason): S {
-  return { ...slot, target: lightTarget(reason, slot.target), technique: { type: 'none' } }
+export function lighten<S extends { target: Target; technique: Technique; lightDay?: true }>(slot: S, reason: LightReason): S {
+  return { ...slot, target: lightTarget(reason, slot.target, slot.lightDay), technique: { type: 'none' } }
 }
 
 // --- Koha ---
@@ -281,7 +289,7 @@ export function adaptWorkout({ slots, exercises, library, options, homeProfile =
     }),
   ]
   const adapted: AdaptedSlot[] = slots.map((slot, index) => {
-    const base = { slotId: slot.slotId, exerciseId: slot.exerciseId, planSets: slot.sets, swap: null, light: null }
+    const base = { slotId: slot.slotId, exerciseId: slot.exerciseId, planSets: slot.sets, swap: null, light: null, ...(slot.lightDay ? { lightDay: true as const } : {}) }
     const reason = reasons[index]
     const exercise = exercises[slot.exerciseId]
     if (!reason || !exercise) return { ...base, sets: slot.sets, reason: null }

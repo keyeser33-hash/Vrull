@@ -105,8 +105,10 @@ export async function endPause(store: LocalStore): Promise<() => Promise<void>> 
 
 /** "Pauza u mbyll" (V233e): stërvitja që e mbylli, sa kohë është lajm dhe nuk u lexua në këtë telefon; null përndryshe. */
 export async function pauseNotice(store: LocalStore): Promise<{ from: string; trainedOn: string } | null> {
-  const last = (await readPauses(store)).filter((pause) => pause.endedBy !== null).sort((a, b) => a.endedBy!.localeCompare(b.endedBy!)).at(-1)
-  if (!last || shiftDate(last.endedBy!, NOTICE_DAYS) < localDate(store.now())) return null
+  const pauses = await readPauses(store)
+  const last = pauses.filter((pause) => pause.endedBy !== null).sort((a, b) => a.endedBy!.localeCompare(b.endedBy!)).at(-1)
+  // Me një pauzë të re, "Pauza u mbyll" do të kundërshtonte kartën "Në pauzë" (V261e).
+  if (!last || pauses.some((pause) => pause.from > last.endedBy!) || shiftDate(last.endedBy!, NOTICE_DAYS) < localDate(store.now())) return null
   return (await store.readDevice(NOTICE_KEY)) === `${last.from}|${last.endedBy}` ? null : { from: last.from, trainedOn: last.endedBy! }
 }
 

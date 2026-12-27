@@ -534,7 +534,7 @@ export function phaseWeight(input: PhaseInput): WeightProposal | null {
  * Pesha që pajisja mund të ngarkojë, jo mbi `weightKg` (V227d): shufra me disqet e palestrës; dumbbell dhe EZ (dhe
  * shufra pa disqe të njohura, ose nën peshën e shufrës) te rrjeta e hapit. Kabllot, makinat dhe të tjerat mbeten.
  */
-function loadableWeight(weightKg: number, input: WeightInput): number {
+function loadableWeight(weightKg: number, input: GymInput): number {
   const { equipment } = input.exercise
   if (equipment !== 'barbell' && equipment !== 'ez_bar' && equipment !== 'dumbbell') return weightKg
   const onPlates = equipment === 'barbell' && input.plates ? loadableBelow(weightKg, input.barKg ?? BAR_KG, input.plates) : null
@@ -563,7 +563,13 @@ function loadedBasis(basis: WeightBasis | null, weightKg: number): WeightBasis |
 
 /** Pesha e propozuar për slotin, me llogarinë që e jep (§7), brenda asaj që ka palestra (V227d). */
 export function weightFor(input: WeightInput): WeightProposal {
-  const proposal = proposedWeight(input)
+  return withinGym(proposedWeight(input), input)
+}
+
+export type GymInput = Pick<WeightInput, 'steps' | 'maxDumbbellKg' | 'gymKnown' | 'plates' | 'barKg'> & { exercise: Pick<WeightInput['exercise'], 'equipment'> }
+
+/** Propozimi i kthyer te një peshë që palestra ka (V227d); e përdor edhe stërvitja e lirë (V261b). */
+export function withinGym(proposal: WeightProposal, input: GymInput): WeightProposal {
   if (proposal.weightKg === null) return proposal
   const capped = capDumbbell(proposal.weightKg, input.exercise.equipment, input.maxDumbbellKg)
   if (capped !== proposal.weightKg) return { weightKg: capped, basis: { kind: 'gym_max', maxKg: capped } }

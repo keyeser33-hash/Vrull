@@ -110,10 +110,18 @@ export interface KeepKey {
   exerciseId: string
 }
 
+/** Faza s'ka javë tjetër me këtë slot (V261f): "Po, mbaje" nuk do të ndryshonte asgjë përpara. */
+async function lastWeekOfPhase(store: LocalStore, workout: string): Promise<boolean> {
+  const [blockId, week] = workout.split('|')
+  const block = blockId ? await store.get('program_blocks', blockId) : undefined
+  return !!block && Number(week) >= Number(block.weeks)
+}
+
 /** A pyetet "Mbaje për gjithë fazën?": ndërrimi i sotëm është bërë edhe një herë, dhe për këtë zëvendësues s'u pyet ende. */
 export async function keepQuestion(store: LocalStore, { sessionId, workout, slotId, exerciseId }: KeepKey): Promise<boolean> {
   const asked = (await reminder<string>(store, KEY))[`${slotId}:${exerciseId}`]
   if (asked !== undefined && asked !== sessionId) return false
+  if (await lastWeekOfPhase(store, workout)) return false
   if ((await sessionAdapt(store, { sessionId, workout }))?.slots[slotId]?.exerciseId === exerciseId) return false
   return (await pastSwaps(store, slotId, sessionId)).some((swap) => swap.exerciseId === exerciseId)
 }

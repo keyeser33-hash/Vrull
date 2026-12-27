@@ -44,6 +44,12 @@ export const sq = {
   'week.day.upcoming': '{day} pa ardhur',
   'week.day.noTarget': '{day} pa objektiv',
 
+  // Stërvitja e lirë dhe javët e lehta (V261).
+  'week.free.days': '{days}: stërvitje e lirë.',
+  'week.free.outside': '{days}: stërvitje e lirë, jashtë qëllimit të programit.',
+  'week.day.free': '{day} e bërë, e lirë',
+  'week.light.chart': 'Seancat e lehta nuk hyjnë te grafiku.',
+
   // Dita rezervë dhe vargu.
   'week.spare.titleFree': 'Dita rezervë · e lirë',
   'week.spare.titleUsed': 'Dita rezervë · u përdor',
@@ -162,6 +168,11 @@ export const en: TranslationOf<typeof sq> = {
   'week.day.partial': '{day} today, {percent}% so far',
   'week.day.upcoming': '{day} still to come',
   'week.day.noTarget': '{day} no target',
+
+  'week.free.days': '{days}: free workout.',
+  'week.free.outside': '{days}: free workout, outside the programme goal.',
+  'week.day.free': '{day} done, free workout',
+  'week.light.chart': 'Light sessions are not drawn on the chart.',
 
   'week.spare.titleFree': 'Spare day · free',
   'week.spare.titleUsed': 'Spare day · used',

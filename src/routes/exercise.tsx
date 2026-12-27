@@ -16,6 +16,8 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { type ExplainSubject } from '@/data/exercise-explain'
 import { type LiftOutlook, liftOutlook, losingFat } from '@/data/exercise-goals'
 import { type ExerciseDetail, exerciseDetail, exerciseRowFor } from '@/data/exercises'
+import { lighterSessions } from '@/data/lighter-day'
+import { lightWeekSessions } from '@/data/light-week'
 import { programView, setExerciseVideo, trainingHistory } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { equipmentName, muscleName, programBlockName, programName, programWeekLabel } from '@/i18n/domain'
@@ -359,9 +361,13 @@ function Records({
   const i18n = useI18n()
   const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
+  const marks = useLightMarks()
   if (tracking !== 'weight_reps') return null
   const records = exerciseId ? exerciseRecords(sets, exerciseId) : null
-  const weeks = exerciseId ? e1rmByWeek(sets, exerciseId) : []
+  // Një seancë e lehtë nuk është rënie (V261d): grafiku s'e vizaton, historia e shënon; rekordet i lexojnë të gjitha.
+  const full = sets.filter((set) => !marks.lighter.has(set.sessionId))
+  const weeks = exerciseId ? e1rmByWeek(full, exerciseId) : []
+  const lightLeftOut = !!exerciseId && sets.some((set) => set.exerciseId === exerciseId && marks.lighter.has(set.sessionId))
   // Diferenca e dy numrave që shihen te grafiku (V221e), edhe në funte.
   const gain = records?.since && records.bestE1rmKg !== null ? shownChangeKg(records.since.e1rmKg, records.bestE1rmKg, weightUnit) : null
   return (
@@ -390,6 +396,7 @@ function Records({
             <p className="type-body text-muted-foreground">{t('programme.noE1rm')}</p>
           )}
           {weeks.length > 1 ? <E1rmChart weeks={weeks.slice(-6)} /> : null}
+          {weeks.length > 1 && lightLeftOut ? <p className="type-caption text-muted-foreground">{t('week.light.chart')}</p> : null}
           {records.bestE1rmKg !== null ? (
             <Link to={`/progresi/rekordet/${exerciseId}/karta`} className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}>
               <Icon name="ndaj" size={18} />
@@ -411,6 +418,13 @@ function Records({
       {lift ? <GoalRow outlook={lift.outlook} today={today} onOpen={onGoal} /> : null}
     </section>
   )
+}
+
+const NO_MARKS = { light: new Set<string>(), lighter: new Set<string>() }
+
+/** Seancat e javës së lehtë dhe të gjitha të lehtat (bashkë me "Seanca më e lehtë"). */
+function useLightMarks() {
+  return useLocalQuery(async () => ({ light: await lightWeekSessions(store), lighter: await lighterSessions(store) }), []) ?? NO_MARKS
 }
 
 /** "Faza 1 · Java 2"; java e stërvitjeve të lira (V231) me datën e saj, dhe me vitin kur s'është ky. */
@@ -485,6 +499,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
 function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string | null }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
+  const marks = useLightMarks()
   const sessions = exerciseId ? recentSessions(sets, exerciseId, 3) : []
   if (sessions.length === 0) return null
   return (
@@ -496,7 +511,7 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
         {sessions.map((session) => (
           <li key={session.sessionId} className="flex min-h-row flex-col justify-center border-b border-border py-2 last:border-b-0">
             <span className="type-body-strong tabular-nums">{setsLine(session, fmt, weightUnit)}</span>
-            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at), { year: session.at.slice(0, 4) !== localDate(store.now()).slice(0, 4) }), fmt.locale), session.day ? t('free.title') : programWeekLabel(t, session, session.template ?? null)])}</span>
+            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at), { year: session.at.slice(0, 4) !== localDate(store.now()).slice(0, 4) }), fmt.locale), session.day ? t('free.title') : programWeekLabel(t, session, session.template ?? null), marks.light.has(session.sessionId) ? t('lightweek.title') : marks.lighter.has(session.sessionId) ? t('lighter.history') : null])}</span>
           </li>
         ))}
       </ul>

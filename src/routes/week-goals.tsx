@@ -10,7 +10,7 @@ import { programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { waterTargetMl } from '@/nutrition/water'
-import { atNoon, capitalize, type GoalCell, goalCells, weekHeading, weekRangeText } from './week-format'
+import { atNoon, capitalize, freeDaysText, type GoalCell, goalCells, weekHeading, weekRangeText } from './week-format'
 import { GoalValue } from './week-parts'
 
 // Qëllimet e javës (V43, SPEC §0.3c, bordi "Qëllimet"; /sot/java): për çdo qëllim, shtatë ditët e javës
@@ -43,6 +43,7 @@ export function WeekGoalsPage() {
     .filter(Boolean)
     .join(' · ')
   const todayIndex = goals.training.days.findIndex((day) => day.today)
+  const freeDays = freeDaysText(i18n, goals.training.days)
   return (
     <div className="flex flex-col gap-[18px] pb-4">
       <BackHeader title={t('week.goals.title')} subtitle={caption} back={t('week.goals.back')} fallback="/" />
@@ -60,6 +61,7 @@ export function WeekGoalsPage() {
             <TrainingCell key={day.date} day={day} />
           ))}
         </DayRow>
+        {freeDays ? <p className="text-[13px] leading-[1.4] text-muted-foreground">{t('week.free.outside', { days: freeDays })}</p> : null}
       </GoalSection>
       <IntakeSection id="goal-food" cell={cells[1]} goal={goals.food} kind="food" note={t('week.goals.foodNote')} />
       <IntakeSection
@@ -149,7 +151,7 @@ function trainingSpoken(i18n: I18n, days: WeekTrainingDay[]): string {
   const { t } = i18n
   const parts = days.map((day) => {
     const name = dayName(i18n, day.date)
-    if (day.state === 'done') return t('week.day.done', { day: name })
+    if (day.state === 'done') return t(day.free ? 'week.day.free' : 'week.day.done', { day: name })
     if (day.state === 'spare') return t('week.day.spare', { day: name })
     if (day.state === 'skipped') return t('week.day.skipped', { day: name })
     if (day.state === 'missed') return t('week.day.missed', { day: name })

@@ -5,6 +5,7 @@ import { intakeTarget, mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
 import { fromKg, type WeightUnit } from '@/lib/weight-unit'
 import { weekShort } from './programme-format'
+import { joinNames } from './body-format'
 
 // Tekstet e javës (V43, SPEC §0.3c): data e javës, vlerat e qëllimeve dhe titulli i përmbledhjes, të
 // njëjta te Sot, te Qëllimet e javës, te përmbledhja dhe te karta për ndarje.
@@ -123,4 +124,10 @@ export function signedWeightText({ fmt }: Pick<I18n, 'fmt'>, kg: number, unit: W
   const rounded = Math.round(fromKg(kg, unit) * 10) / 10
   const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '±'
   return `${sign}${fmt.unit(Math.abs(rounded), unit, { minDigits: 1, maxDigits: 1 })}`
+}
+
+/** Ditët që u bënë vetëm me stërvitje të lirë (V261e), si fillim fjalie: "E mërkurë dhe e shtunë"; null pa to. */
+export function freeDaysText(i18n: I18n, days: readonly { date: string; free?: true }[]): string | null {
+  const names = days.filter((day) => day.free).map((day) => i18n.fmt.weekday(atNoon(day.date)))
+  return names.length ? capitalize(joinNames(i18n, names)) : null
 }

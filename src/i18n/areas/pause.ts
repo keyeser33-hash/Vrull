@@ -7,7 +7,7 @@ export const sq = {
   'pause.title': 'Pauzë',
   'pause.start': 'Bëj pauzë',
   'pause.edit': 'Ndrysho pauzën',
-  'pause.text': 'Programi të pret aty ku e lë. Ushqimi, uji dhe matjet vazhdojnë. Po u stërvite ndërkohë, pauza mbyllet vetë.',
+  'pause.text': 'Programi të pret aty ku e lë. Ushqimi, uji dhe matjet vazhdojnë. Një stërvitje e programit e mbyll pauzën vetë; një stërvitje e lirë jo.',
   'pause.tomorrow': 'Sot u stërvite, ndaj pauza nis nesër.',
   'pause.reason': 'Arsyeja',
   'pause.reason.travel': 'Udhëtim',
@@ -38,13 +38,21 @@ export const sq = {
   'pause.calendar': { one: '{count} ditë në pauzë', other: '{count} ditë në pauzë' },
   'pause.widget.until': 'Në pauzë deri më {date}',
   'pause.widget.open': 'Programi në pauzë',
+  'pause.welcome': {
+    one: '{count} ditë pa programin. Ndodh. Programi të pret aty ku e le.',
+    other: '{count} ditë pa programin. Ndodh. Programi të pret aty ku e le.',
+  },
+  'pause.welcomeRestarted': {
+    one: '{count} ditë pa programin. Ndodh. Fillo me qetësi.',
+    other: '{count} ditë pa programin. Ndodh. Fillo me qetësi.',
+  },
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
   'pause.title': 'Pause',
   'pause.start': 'Pause the programme',
   'pause.edit': 'Change the pause',
-  'pause.text': 'The programme waits where you leave it. Food, water and measurements carry on. If you train in the meantime, the pause ends by itself.',
+  'pause.text': 'The programme waits where you leave it. Food, water and measurements carry on. A programme workout ends the pause by itself; a free workout does not.',
   'pause.tomorrow': 'You trained today, so the pause starts tomorrow.',
   'pause.reason': 'Reason',
   'pause.reason.travel': 'Travel',
@@ -75,4 +83,12 @@ export const en: TranslationOf<typeof sq> = {
   'pause.calendar': { one: '{count} day paused', other: '{count} days paused' },
   'pause.widget.until': 'Paused until {date}',
   'pause.widget.open': 'Programme paused',
+  'pause.welcome': {
+    one: '{count} day away from your programme. It happens. It is waiting where you left it.',
+    other: '{count} days away from your programme. It happens. It is waiting where you left it.',
+  },
+  'pause.welcomeRestarted': {
+    one: '{count} day away from your programme. It happens. Ease back in.',
+    other: '{count} days away from your programme. It happens. Ease back in.',
+  },
 }
