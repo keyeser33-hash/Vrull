@@ -37,6 +37,7 @@ import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { CueList, GuideHistory, GuideSections, SESSION_CUES } from './exercise-guide'
 import { FormVideosSection } from './form-video'
 import { goalDate } from './goal-format'
+import { HideExercise } from './hide-exercise'
 import { capitalize, dotted, groupList, weekShort } from './programme-format'
 import { fitted, phaseSpans } from './exercise-phases'
 import { ChangeExerciseSheet } from './session-sheets'
@@ -144,6 +145,7 @@ export function ExercisePage() {
       {guide ? <GuideHistory guide={guide} /> : null}
       <ExplainMore subject={explainSubject(detail, guide, i18n)} />
       <UserVideo detail={detail} onWatch={() => open('videoja')} onEdit={() => open('video')} />
+      {detail.libraryId ? <HideExercise libraryId={detail.libraryId} /> : null}
       {plan && slot ? (
         <Button variant="outline" className="w-full" onClick={() => open('ushtrimi')}>
           {t('programme.changeForBlock', { block: programBlockName(t, plan.blockName, view!.template) })}

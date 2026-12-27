@@ -28,7 +28,7 @@ import { tempoOf } from '@/program/motion'
 import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues, soleSet } from '@/program/next-set'
 import { type Adjusted, adjustedWeight, firstTime, perDumbbell, type StartWeight } from '@/program/start-weight'
 import { platesPerSide } from '@/program/plates'
-import { WARMUP_MIN_KG, warmupDue, warmupSets } from '@/program/warmup'
+import { WARMUP_MIN_KG, warmupDue, warmupSets, type WorkedSet } from '@/program/warmup'
 import { type SetRow, setTable } from '@/program/set-table'
 import { type RecordHint, recordHint, sessionBests, sessionSetRecords, sessionWeightRecords, setRecord, type SetRecordResult, type WeightRecord } from '@/progress/records'
 import { groupNext, restAfterSet, type SessionProgress, sessionProgress } from '@/program/session-progress'
@@ -51,6 +51,7 @@ import { startNote } from './session-start'
 import { type BannerRecord, RecordBanner } from './session-banner'
 import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
 import { SessionGuide } from './session-guide'
+import { KeepSwapRow } from './swap-rows'
 import { HoldButtons, HoldDial } from './session-hold'
 import { useHold } from './session-hold-hook'
 import { RestFactCard } from './learn-cards'
@@ -696,8 +697,8 @@ function ActiveSession({
   const previous = segment
     ? null
     : reference(live, { exerciseId: slot.exerciseId, blockPosition: plan.blockPosition, run: plan.run, week: plan.week, lastRun: snapshot.lastRun?.[slot.exerciseId], setNumber, sessionId: session.id, slotId: slot.slotId })
-  // Setet e ruajtura të seancës me mënyrën e ushtrimit: ngrohja (V156) del vetëm para setit të parë të rëndë.
-  const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps' }))
+  // Setet e ruajtura të seancës me mënyrën dhe muskujt e ushtrimit: ngrohja (V156, V245).
+  const saved = sets.map((set) => ({ weightKg: set.weightKg, tracking: exercises[set.exerciseId]?.tracking ?? 'weight_reps', exercise: exercises[set.exerciseId] }))
   const rows = rowsFor(slot, active ? setNumber : null)
   const folded = foldedSlots[slot.slotId] ?? (current.done > 0 || segment !== null)
   // "Vazhdo te X": segmenti që pret del para ushtrimit të radhës, ndaj butoni thotë ushtrimin e tij.
@@ -730,6 +731,17 @@ function ActiveSession({
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
       todayOnly={slot.slotId in snapshot.swaps}
+      keep={
+        active && !segment && slot.slotId in snapshot.swaps ? (
+          <KeepSwapRow
+            key={`${slot.slotId}:${slot.exerciseId}`}
+            keep={{ sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId: slot.slotId, exerciseId: slot.exerciseId }}
+            plan={plan}
+            name={exercise?.name ?? ''}
+            planned={{ id: snapshot.swaps[slot.slotId], name: exercises[snapshot.swaps[slot.slotId]]?.name ?? '' }}
+          />
+        ) : null
+      }
       tracking={segment && tracking !== 'weight_reps' ? 'bodyweight_reps' : tracking}
       target={slot.target}
       setNumber={setNumber}
@@ -897,6 +909,7 @@ function SetView({
   exercise,
   exerciseName,
   todayOnly,
+  keep,
   tracking,
   target,
   setNumber,
@@ -943,12 +956,14 @@ function SetView({
   slotId: string
   /** Seti i ekranit te kujtesa e vlerave të paruajtura (`setDrafts`). */
   draftKey: string
-  /** Setet e ruajtura të seancës, me mënyrën e ushtrimit (ngrohja, V156). */
-  saved: readonly { weightKg: number | null; tracking: Tracking }[]
+  /** Setet e ruajtura të seancës, me mënyrën dhe muskujt e ushtrimit (ngrohja, V156, V245). */
+  saved: readonly WorkedSet[]
   exercise: ExerciseRecord | undefined
   exerciseName: string
   /** Ushtrimi i ndërruar "Vetëm sot" (V111): etiketa e qetë pranë emrit. */
   todayOnly: boolean
+  /** "Mbaje për gjithë fazën?" (V243). */
+  keep: ReactNode
   tracking: Tracking
   target: Target
   setNumber: number
@@ -1075,16 +1090,15 @@ function SetView({
   const barbell = onBar && weightUnit === 'kg'
   const barKg = useLocalQuery(() => (onBar && exercise ? exerciseBar(store, exercise.id) : Promise.resolve(null)), [onBar, exercise?.id])
   const split = barbell && barKg != null ? platesPerSide(weightKg, barKg) : null
-  // Ngrohja (V156): para setit të parë të punës së ushtrimit të parë të rëndë, nga pesha në stepper,
-  // poshtë te hapi i pajisjes; te shufra pret leximin e shufrës, që peshat të mos ndryshojnë pas tij.
-  const warmupShown =
-    mode === 'set' && !segment && (!onBar || barKg != null) && warmupDue({ tracking, workKg: weightKg, doneInSlot: done, saved })
-  const warmup = warmupShown ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null }) : []
+  // Ngrohja (V156): para setit të parë të punës së ushtrimit të parë të rëndë, dhe e shkurtër para një
+  // lëvizjeje të përbërë me muskul të ftohtë (V245), nga pesha në stepper, poshtë te hapi i pajisjes; te
+  // shufra pret leximin e shufrës, që peshat të mos ndryshojnë pas tij.
+  const warmupOf = (workKg: number) => warmupDue({ tracking, workKg, doneInSlot: done, saved, exercise })
+  const warmupKind = mode === 'set' && !segment && (!onBar || barKg != null) ? warmupOf(weightKg) : null
+  const warmup = warmupKind ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null, kind: warmupKind }) : []
   const warmupMarks = useWarmupMarks(sessionId, slotId)
   // Vendi i ngrohjes mbahet sa priten pesha dhe shufra, që tabela të mos kërcejë.
-  const warmupHeld =
-    mode === 'set' && !segment && onBar && (pending || barKg == null) && warmupDue({ tracking, workKg: pending ? WARMUP_MIN_KG : weightKg, doneInSlot: done, saved })
-
+  const warmupHeld = mode === 'set' && !segment && onBar && (pending || barKg == null) && warmupOf(pending ? WARMUP_MIN_KG : weightKg) !== null
   const oneDumbbell = tracking === 'weight_reps' && exercise !== undefined && perDumbbell(exercise)
   const note = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg })
   // Rreshti i kreut është ai i peshës së propozuar: kur numri ndryshon fshihet, por vendin e mban (V217).
@@ -1184,6 +1198,7 @@ function SetView({
         </div>
 
         {exercise?.note ? <NoteLine note={exercise.note} onOpen={onNote} className="-my-2" /> : null}
+        {keep}
         {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
         {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg')} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}

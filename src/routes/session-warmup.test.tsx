@@ -116,6 +116,50 @@ describe('ngrohja te seanca', () => {
     expect(screen.queryByRole('button', { name: /^Ngrohja/ })).toBeNull()
   })
 
+  it('një lëvizje e përbërë me muskul të ftohtë merr dy sete (60% dhe 80%); me muskul të ngrohtë asnjë (V245)', async () => {
+    const { sessionId } = await benchSession()
+    const { saveSet, trainingSnapshot, exerciseFromLibrary, swapExerciseToday } = await import('@/data/training')
+    const { loadLibrary } = await import('@/program/library')
+    const { workoutKey } = await import('@/data/lighter-day')
+    const snapshot = (await trainingSnapshot(data.store))!
+    const [bench, incline] = snapshot.plan.slots
+    for (let setNumber = 1; setNumber <= bench.sets; setNumber++) await saveSet(data.store, { sessionId, slot: bench, setNumber, weightKg: 60, reps: 9 })
+    // Gjoksi është i ngrohtë pas bench-it: Incline Bench Press pa ngrohje.
+    await renderApp()
+    expect(await screen.findByRole('heading', { level: 1, name: snapshot.exercises[incline.exerciseId].name })).toBeInTheDocument()
+    await screen.findByRole('group', { name: /^Seti 1:/ })
+    expect(screen.queryByRole('button', { name: /^Ngrohja/ })).toBeNull()
+    // Me një squat në vend të tij, kuadricepsi është i ftohtë.
+    const squat = await exerciseFromLibrary(data.store, (await loadLibrary()).find((entry) => entry.id === 'Barbell_Squat')!)
+    await swapExerciseToday(data.store, { sessionId, workout: workoutKey(snapshot.pointer), slotId: incline.slotId, exerciseId: squat })
+    // Pa histori pesha e nisjes është nën 30 kg: me dy hapa arrin 30 kg.
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { level: 1, name: 'Squat' })
+    await user.click(await screen.findByRole('button', { name: /^Rrit peshën/ }))
+    await user.click(screen.getByRole('button', { name: /^Rrit peshën/ }))
+    expect(await row(/^Ngrohja · 2 sete/)).toBeInTheDocument()
+  })
+
+  it('anëtari i dytë i një superset-i me muskul të ftohtë e merr ngrohjen pas setit të parë të të parit (V245)', async () => {
+    const { sessionId } = await benchSession()
+    const { saveSet, trainingSnapshot, exerciseFromLibrary, swapExerciseToday } = await import('@/data/training')
+    const { linkSlotToPrevious } = await import('@/data/program-editor')
+    const { loadLibrary } = await import('@/program/library')
+    const { workoutKey } = await import('@/data/lighter-day')
+    const snapshot = (await trainingSnapshot(data.store))!
+    const [bench, incline] = snapshot.plan.slots
+    await linkSlotToPrevious(data.store, incline.slotId)
+    const squat = await exerciseFromLibrary(data.store, (await loadLibrary()).find((entry) => entry.id === 'Barbell_Squat')!)
+    await swapExerciseToday(data.store, { sessionId, workout: workoutKey(snapshot.pointer), slotId: incline.slotId, exerciseId: squat })
+    await saveSet(data.store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 9 })
+    const user = userEvent.setup()
+    await renderApp()
+    await screen.findByRole('heading', { level: 1, name: 'Squat' })
+    await user.click(await screen.findByRole('button', { name: /^Rrit peshën/ }))
+    await user.click(screen.getByRole('button', { name: /^Rrit peshën/ }))
+    expect(await row(/^Ngrohja · 2 sete/)).toBeInTheDocument()
+  })
+
   it('në anglisht', async () => {
     await benchSession()
     language.set('en')
