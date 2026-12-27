@@ -344,6 +344,8 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W32-F | Pesha e programit del vetëm nga programi | V269 | Në ndërtim |
 | W32-G | Seanca kur ndryshon në mes | V270 | Në ndërtim |
 | W32-H | Programi nga fillimi te fundi | V271 | Në ndërtim |
+| W32-I | Importi nuk gjen ushtrim të gabuar | V272 | Në ndërtim |
+| W32-J | Numrat e historisë pa program | V273 | Në ndërtim |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
 
