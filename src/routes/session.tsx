@@ -67,6 +67,7 @@ import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
 import { WarmupRow, WarmupSheet } from './session-warmup'
 import { useWarmupMarks } from './session-warmup-marks'
+import { WarmupFlowRow } from './warmup-flow-row'
 import { EditSetSheet } from './set-edit-sheet'
 import { clock } from './training-format'
 
@@ -1180,6 +1181,7 @@ function SetView({
         </div>
 
         {exercise?.note ? <NoteLine note={exercise.note} onOpen={onNote} className="-my-2" /> : null}
+        {mode === 'set' && !segment && saved.length === 0 ? <WarmupFlowRow sessionId={sessionId} /> : null}
         {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
         {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg')} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}

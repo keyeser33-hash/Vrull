@@ -28,6 +28,7 @@ import { undoNotice } from '@/lib/undo-notice'
 import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
+import { WarmupAndStretch } from './program-warmup'
 import { capitalize, dayShort, dotted, setsText, techniqueName, weekLabel, weekShort } from './programme-format'
 
 // Programi (bordi "Programi", V2-E1-09): programi aktiv me blloqet dhe javët, java e treguesit me
@@ -35,17 +36,6 @@ import { capitalize, dayShort, dotted, setsText, techniqueName, weekLabel, weekS
 // rrugët te biblioteka, editori, peshat e javës dhe programet. Datat e ditëve janë parashikim (Q3).
 
 const AUTHORS = { shortcut_to_size: 'Jim Stoppani' } as const
-
-/** Shtrirja për gjithë trupin (V191), për ditët e pushimit: nuk kërkon program. */
-function StretchLink() {
-  const { t } = useI18n()
-  return (
-    <Link to="/shtrirja" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
-      {t('stretch.programme')}
-      <Icon name="hap" size={20} />
-    </Link>
-  )
-}
 
 export function ProgramPage() {
   const { t } = useI18n()
@@ -62,7 +52,7 @@ export function ProgramPage() {
           {t('programme.programmes')}
           <Icon name="hap" size={20} />
         </Link>
-        <StretchLink />
+        <WarmupAndStretch />
       </div>
     )
   }
@@ -104,7 +94,7 @@ export function ProgramPage() {
         {t('programme.allProgrammes')}
         <Icon name="hap" size={20} />
       </Link>
-      <StretchLink />
+      <WarmupAndStretch />
     </div>
   )
 }
