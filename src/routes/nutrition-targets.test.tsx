@@ -103,6 +103,32 @@ describe('Objektivat', () => {
     expect(screen.getByRole('button', { name: /^Di yndyrën time/ })).toHaveTextContent('14%')
   })
 
+  it('yndyra e ruajtur para ndreqjes së formulës (V239): shënimi del derisa të matet sërish; edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    await savedOwner()
+    // Si e la versioni i vjetër: vlera te rreshti, pa shenjën e formulës.
+    const [settings] = await data.store.all('user_settings')
+    await data.store.put('user_settings', { id: settings!.id, body_fat_pct: 20 })
+    await renderPage()
+    expect(await screen.findByText(/^Yndyra 20% u ruajt para ndreqjes së formulës/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText(/^Body fat 20% was saved before the tape formula was fixed/)).toBeInTheDocument()
+    act(() => language.set('sq'))
+
+    await user.click(screen.getByRole('button', { name: 'Mate sërish' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Yndyra e trupit' })
+    await user.type(within(sheet).getByLabelText('Qafa, cm'), '40')
+    await user.type(within(sheet).getByLabelText('Beli, te kërthiza, cm'), '85')
+    await user.click(within(sheet).getByRole('button', { name: 'Përdor 14%' }))
+    expect(screen.queryByText(/u ruajt para ndreqjes/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ruaj objektivat' }))
+    expect(await screen.findByText('Ushqimi')).toBeInTheDocument()
+    cleanup()
+    await renderPage()
+    expect(await screen.findByRole('button', { name: /^Di yndyrën time/ })).toHaveTextContent('14%')
+    expect(screen.queryByText(/u ruajt para ndreqjes/)).not.toBeInTheDocument()
+  })
+
   it('në anglisht', async () => {
     language.set('en')
     await savedOwner()

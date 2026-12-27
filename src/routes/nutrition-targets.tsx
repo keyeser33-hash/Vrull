@@ -212,6 +212,15 @@ function TargetsEditor({
 
       {sourcePicker}
 
+      {draft.bodyFatPct !== null && !draft.bodyFatChecked ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+          <p className="text-[15px] leading-[1.45]">{t('tape.oldFormula', { pct: fmt.number(draft.bodyFatPct, { maxDigits: 1 }) })}</p>
+          <Button variant="outline" onClick={() => setParams({ flete: 'yndyra' })}>
+            {t('tape.remeasure')}
+          </Button>
+        </div>
+      ) : null}
+
       {result ? (
         <TargetsCard result={result}>
           <p className="flex items-start gap-2 text-sm leading-[1.4] text-muted-foreground">
@@ -412,7 +421,7 @@ function TargetsEditor({
           sessionsPerWeek={sessionsPerWeek}
           date={date}
           onUse={(bodyFatPct) => {
-            set({ bodyFatPct })
+            set({ bodyFatPct, bodyFatChecked: true })
             navigate(-1)
           }}
           onClose={() => navigate(-1)}

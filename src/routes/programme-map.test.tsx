@@ -253,6 +253,8 @@ describe('Krahasimi me xhiron e kaluar (V239)', () => {
     expect(within(section).getByText('Volumi')).toBeInTheDocument()
     // Bench Press-i i ditës 1 krahasohet te java 1: te java 2 xhiroja e parë bëri vetëm ditën 4.
     expect(within(section).getByText(/Faza 1 · Java 1/)).toBeInTheDocument()
+    // Pesha e ushtrimit mban njësinë.
+    expect(within(section).getByText(/^60 × 13 → 90\skg × 10$/)).toBeInTheDocument()
     act(() => language.set('en'))
     expect(screen.getByRole('region', { name: 'Against run 1' })).toBeInTheDocument()
     cleanup()

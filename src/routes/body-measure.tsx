@@ -75,6 +75,8 @@ export function MeasurePage() {
   // Çfarë u shkrua te "sot" pa u ruajtur: forma rinis kur ndërrohet dita, dhe pas mesnatës ato vlera kalojnë te dita e re.
   // Një datë e zgjedhur mban vetëm të sajat.
   const [typed, setTyped] = useState<Texts>({})
+  /** Vlerësimi me shirit i pranuar, që dallohet nga një numër i shkruar me dorë (V239); mbetet me fushat pas mesnatës. */
+  const [accepted, setAccepted] = useState<string | null>(null)
   const context = useLocalQuery(() => measureContext(store, date), [date])
   // Pas ndryshimit të datës, konteksti i vjetër mbetet derisa të vijë i riu: forma pret atë të datës.
   if (!context || context.date !== date) return <h1 className="sr-only">{t('measure.title')}</h1>
@@ -86,11 +88,14 @@ export function MeasurePage() {
       direct={direct}
       context={context}
       typed={chosen ? undefined : typed}
+      accepted={accepted}
+      onAccept={setAccepted}
       onType={(key, value) => {
         if (!chosen) setTyped((current) => withText(current, key, value))
       }}
       onDate={(next) => {
         setTyped({})
+        setAccepted(null)
         setParams((current) => (current.set('data', next), current), { replace: true })
       }}
     />
@@ -113,9 +118,11 @@ interface MeasureFormProps {
   typed: Texts | undefined
   onType: (key: MetricKey, value: string | undefined) => void
   onDate: (date: string) => void
+  accepted: string | null
+  onAccept: (text: string) => void
 }
 
-function MeasureForm({ date, today, direct, context, typed, onType, onDate }: MeasureFormProps) {
+function MeasureForm({ date, today, direct, context, typed, onType, onDate, accepted, onAccept }: MeasureFormProps) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
@@ -152,8 +159,6 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
     if (performance.now() - askedAt.current >= DOUBLE_TAP_MS) action()
   }
   const [busy, setBusy] = useState(false)
-  /** Vlerësimi i pranuar, që dallohet nga një numër i shkruar me dorë (V239). */
-  const [accepted, setAccepted] = useState<string | null>(null)
 
   const shownText = (key: MetricKey) => texts[key] ?? (saved ? text(key, saved[key]) : '')
   const referenceText = (key: MetricKey) => text(key, previous[key]?.value)
@@ -204,10 +209,13 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
     .join(' · ')
 
   // Yndyra me shirit (V239): propozohet te fusha bosh, ose sërish kur pranimi i mëparshëm s'përputhet më me shiritin.
+  // Një vlerë e ruajtur e barabartë me vlerësimin e perimetrave të ruajtur ka ardhur nga shiriti.
   const estimate = tapeEstimate(context.tape, { waist_cm: valueOf('waist_cm'), neck_cm: valueOf('neck_cm'), hips_cm: valueOf('hips_cm') }, previous)
   const estimateText = estimate ? oneDecimal(i18n, estimate.pct) : null
   const fatText = shownText('body_fat_pct').trim()
-  const offered = estimateText !== null && estimateText !== fatText && (fatText === '' || fatText === accepted)
+  const savedEstimate = saved && tapeEstimate(context.tape, saved, previous)
+  const savedByTape = !!savedEstimate && fatText === text('body_fat_pct', saved.body_fat_pct) && fatText === oneDecimal(i18n, savedEstimate.pct)
+  const offered = estimateText !== null && estimateText !== fatText && (fatText === '' || fatText === accepted || savedByTape)
   const tapeNote = (): ReactNode => {
     if (offered) {
       return (
@@ -222,7 +230,7 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
             variant="outline"
             className="w-full"
             onClick={() => {
-              setAccepted(estimateText)
+              onAccept(estimateText!)
               change('body_fat_pct', estimateText)
             }}
           >

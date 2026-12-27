@@ -237,6 +237,14 @@ describe('Miqtë', () => {
     expect(view.state.location.pathname).toBe('/miqte')
   })
 
+  it('gara e rekordeve me qëllim 1 thotë njëjësin, në të dyja gjuhët (V238)', async () => {
+    data.challenges = [{ monday: '2026-12-07', kind: 'record', target: 1, title: null }]
+    await renderAt('/miqte')
+    expect(await screen.findByText('Fundi i korsisë: 1 rekord.')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('End of the lane: 1 record.')).toBeInTheDocument()
+  })
+
   it('me një person të vetëm mbetet rreshti i zakonshëm, pa korsi (V238)', async () => {
     data.rows = [friend('a', 'Arbri', ['2026-12-09'], 3)]
     await renderAt('/miqte')

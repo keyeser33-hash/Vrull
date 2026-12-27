@@ -55,7 +55,7 @@ export function RunSection({ compare, template }: { compare: RunComparison; temp
                     </span>
                     <Change
                       from={`${formatWeightNumber(fmt, lift.from.weightKg, unit)} × ${fmt.number(lift.from.reps)}`}
-                      to={`${formatWeightNumber(fmt, lift.to.weightKg, unit)} × ${fmt.number(lift.to.reps)}`}
+                      to={`${formatWeight(fmt, lift.to.weightKg, unit)} × ${fmt.number(lift.to.reps)}`}
                     />
                   </span>
                 }

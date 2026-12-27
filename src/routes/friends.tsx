@@ -211,7 +211,7 @@ export function FriendsPage() {
             ))}
           </ol>
         ) : null}
-        {race ? <p className="type-caption text-muted-foreground tabular-nums">{t('race.goal', { target, unit })}</p> : null}
+        {race ? <p className="type-caption text-muted-foreground tabular-nums">{t(`race.goal.${challenge.kind}`, { count: target })}</p> : null}
         {ranked.filter((row) => !row.me).length === 0 ? <p className="type-body text-muted-foreground">{t(admin ? 'friends.alone' : 'friends.aloneFriend')}</p> : null}
       </section>
 
