@@ -77,6 +77,11 @@ import * as files from './areas/files'
 import * as plate from './areas/plate'
 import * as race from './areas/race'
 import * as tape from './areas/tape'
+import * as dish from './areas/dish'
+import * as extra from './areas/extra'
+import * as swaps from './areas/swaps'
+import * as muscleweeks from './areas/muscleweeks'
+import * as fibre from './areas/fibre'
 import type { Messages, TranslationOf } from './translate'
 
 // Katalogu shqip: burimi i çelësave. Korniza dhe ekranet e v1 janë këtu (base, me anglishten te en.ts);
@@ -375,7 +380,7 @@ export const base = {
 } as const satisfies Messages
 
 /** Zonat me skedarin e tyre (src/i18n/areas): çdo çelës jeton në një pjesë të vetme (catalog.test.ts). */
-export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget, copy, phase, later, adapt, stage, goal, goalWeight, photoCamera, stretch, note, closeday, comeback, ownmeals, server, gym, rhythm, warmflow, bodytime, free, closing, pause, lightweek, intervals, files, plate, race, tape }
+export const AREAS = { today, sot, session, programme, body, history, entry, domain, builder, videos, ai, music, notify, food, photos, progress, reminders, box, admin, achievements, week, checkin, readiness, lighter, daymode, foodday, foodsearch, learn, after, friends, programs, mytraining, shopping, superset, swap, cardio, account, profile, units, report, strength, habits, cycle, health, weather, watch, adminFoods, musicLocal, warmup, year, coach, widget, copy, phase, later, adapt, stage, goal, goalWeight, photoCamera, stretch, note, closeday, comeback, ownmeals, server, gym, rhythm, warmflow, bodytime, free, closing, pause, lightweek, intervals, files, plate, race, tape, dish, extra, swaps, muscleweeks, fibre }
 
 export const sq = {
   ...base,
@@ -458,6 +463,11 @@ export const sq = {
   ...plate.sq,
   ...race.sq,
   ...tape.sq,
+  ...dish.sq,
+  ...extra.sq,
+  ...swaps.sq,
+  ...muscleweeks.sq,
+  ...fibre.sq,
 } as const satisfies Messages
 
 /** Forma e çdo gjuhe tjetër: çdo çelës i shqipes, tekst ose shumës si te shqipja. */

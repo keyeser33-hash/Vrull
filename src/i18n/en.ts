@@ -77,6 +77,11 @@ import * as files from './areas/files'
 import * as plate from './areas/plate'
 import * as race from './areas/race'
 import * as tape from './areas/tape'
+import * as dish from './areas/dish'
+import * as extra from './areas/extra'
+import * as swaps from './areas/swaps'
+import * as muscleweeks from './areas/muscleweeks'
+import * as fibre from './areas/fibre'
 import type { base as sqBase, Translation } from './sq'
 import type { TranslationOf } from './translate'
 
@@ -436,4 +441,9 @@ export const en: Translation = {
   ...plate.en,
   ...race.en,
   ...tape.en,
+  ...dish.en,
+  ...extra.en,
+  ...swaps.en,
+  ...muscleweeks.en,
+  ...fibre.en,
 }

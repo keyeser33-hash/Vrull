@@ -60,6 +60,7 @@ const appScreens: RouteObject[] = [
       { path: 'ngrohja', ...screen(() => import('@/routes/warmup-flow'), (m) => m.WarmupFlowPage), ...tab(null) },
       { path: 'kardio/intervale', ...screen(() => import('@/routes/intervals'), (m) => m.IntervalsPage), ...tab(null) },
       { path: 'ushqimi/shto/:meal', ...screen(() => import('@/routes/add-food'), (m) => m.AddFoodPage), ...tab(null) },
+      { path: 'ushqimi/gatimi/:dishId', ...screen(() => import('@/routes/dish'), (m) => m.DishPage), ...tab(null) },
       { path: 'ushqimi/plotesomakrot', ...screen(() => import('@/routes/fill-macros'), (m) => m.FillMacrosPage), ...tab(null) },
       { path: 'ushqimi/objektivat', ...screen(() => import('@/routes/nutrition-targets'), (m) => m.TargetsPage), ...tab(null) },
       { path: 'ushqimi/oraret', ...screen(() => import('@/routes/meal-times'), (m) => m.MealTimesPage), ...tab(null) },
