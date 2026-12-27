@@ -3,6 +3,7 @@ import { safeStorage } from '@/lib/safe-storage'
 import { type ShoppingLine, type ShopItem, shoppingList } from '@/nutrition/shopping'
 import type { DayType } from '@/nutrition/targets'
 import { dayTypeFor, nutritionDay } from './nutrition'
+import { planWeekdays, weekdayOf } from './plan-week'
 import { readSchedule } from './schedule-settings'
 import type { LocalStore } from './store'
 
@@ -29,22 +30,27 @@ export async function shoppingData(store: LocalStore): Promise<ShoppingData> {
   const start = localDate(now)
   const schedule = await readSchedule(store)
   const dates = Array.from({ length: SHOPPING_DAYS }, (_, index) => shiftDate(start, index))
-  const week: DayType[] = []
-  const firstOf = new Map<DayType, string>()
+  // Çdo ditë ka çelësin e planit të saj: lloji i ditës, ose data kur ajo ditë e javës ka planin e vet (V237c).
+  const own = planWeekdays(schedule.plan)
+  const week: string[] = []
+  const types: DayType[] = []
+  const firstOf = new Map<string, string>()
   for (const date of dates) {
     const { dayType } = await dayTypeFor(store, date, schedule.trainingDays)
-    week.push(dayType)
-    if (!firstOf.has(dayType)) firstOf.set(dayType, date)
+    const key = own.includes(weekdayOf(date)) ? date : dayType
+    types.push(dayType)
+    week.push(key)
+    if (!firstOf.has(key)) firstOf.set(key, date)
   }
-  const plans: Record<DayType, ShopItem[]> = { training: [], rest: [] }
-  for (const [dayType, date] of firstOf) {
+  const plans: Record<string, ShopItem[]> = {}
+  for (const [key, date] of firstOf) {
     const day = await nutritionDay(store, date, now)
-    plans[dayType] = day.meals.flatMap((meal) => meal.template.map(({ item }) => ({ food: item.food, name: item.name, sourceId: item.sourceId, grams: item.grams, unit: item.unit, unitGrams: item.unitGrams })))
+    plans[key] = day.meals.flatMap((meal) => meal.template.map(({ item }) => ({ food: item.food, name: item.name, sourceId: item.sourceId, grams: item.grams, unit: item.unit, unitGrams: item.unitGrams })))
   }
   return {
     lines: shoppingList(plans, week),
-    training: week.filter((type) => type === 'training').length,
-    rest: week.filter((type) => type === 'rest').length,
+    training: types.filter((type) => type === 'training').length,
+    rest: types.filter((type) => type === 'rest').length,
     start,
   }
 }

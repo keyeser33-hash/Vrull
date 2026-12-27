@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -261,5 +261,61 @@ describe('Plani im', () => {
     // Pas një ndryshimi të ri me bazë 'vrull': "Back to the base plan".
     await saveMyPlanMeal(data.store, 'training', 'lunch', [])
     expect(await screen.findByRole('button', { name: 'Back to the base plan' })).toBeInTheDocument()
+  })
+
+  it('një ditë e javës merr vaktet e veta, dhe hiqet; edhe në anglisht (V237c)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Një ditë ndryshe' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Një ditë ndryshe' })).getByRole('button', { name: 'E diel' }))
+    expect(await screen.findByRole('heading', { name: 'E diela ndryshe' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'E diel' })).toBeChecked()
+    expect(screen.getByText(/vlejnë çdo të diel\./)).toBeInTheDocument()
+
+    await user.click(lunchRow())
+    const sheet = screen.getByRole('dialog', { name: 'Dreka' })
+    expect(within(sheet).getByText(/· E diel$/)).toBeInTheDocument()
+    await user.click(within(within(sheet).getByRole('group', { name: 'Porcioni: ton albacore në ujë' })).getByRole('button', { name: 'Më shumë ton albacore në ujë' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj vaktin' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
+    await waitFor(async () => expect(await data.store.all('meal_templates')).toEqual([]))
+    const { readSchedule } = await import('@/data/schedule-settings')
+    expect((await readSchedule(data.store)).plan.weekday_7?.lunch).toBeDefined()
+
+    act(() => language.set('en'))
+    expect(await screen.findByRole('heading', { name: 'Sunday differs' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove this day’s plan' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, remove' }))
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Sunday' })).not.toBeInTheDocument())
+    expect(screen.getByRole('radio', { name: 'Training day' })).toBeChecked()
+  })
+
+  it('një vakt i ditës së javës kthehet te plani i zakonshëm, dhe kalimi i bazës i përmend ditët e veçanta', async () => {
+    const user = userEvent.setup()
+    const { removeWeekday, saveWeekdayMeal } = await import('@/data/plan-week')
+    const { readSchedule } = await import('@/data/schedule-settings')
+    await saveWeekdayMeal(data.store, 7, 'lunch', [])
+    await saveWeekdayMeal(data.store, 7, 'dinner', [])
+    const router = await renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Kalo te Plani i Vrullit' }))
+    const toVrull = await screen.findByRole('dialog', { name: 'Ndryshimet e tua te plani hiqen' })
+    expect(toVrull).toHaveTextContent('edhe ato te ditët e veçanta')
+    act(() => language.set('en'))
+    expect(toVrull).toHaveTextContent('including those on your own weekdays')
+    act(() => language.set('sq'))
+    await user.click(within(toVrull).getByRole('button', { name: 'Anulo' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await act(() => router.navigate('/ushqimi/plani?dita=7'))
+    await user.click(await within(await screen.findByRole('list', { name: 'Vaktet e ditës' })).findByRole('button', { name: /Dreka/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Dreka' })
+    await user.click(within(sheet).getByRole('button', { name: 'Kthe te plani i zakonshëm' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Po, ktheje' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
+    expect(Object.keys((await readSchedule(data.store)).plan.weekday_7!)).toEqual(['dinner'])
+    await user.click(lunchRow())
+    expect(within(await screen.findByRole('dialog', { name: 'Dreka' })).queryByRole('button', { name: 'Kthe te plani i zakonshëm' })).not.toBeInTheDocument()
+    await removeWeekday(data.store, 7)
   })
 })

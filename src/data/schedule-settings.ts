@@ -1,6 +1,7 @@
 import type { MealKey } from '@/nutrition/meals'
 import { type MealPlan, type MealTimes, packTimes, timesOn } from '@/nutrition/schedule'
 import { sameValue } from './field-merge'
+import type { WeekdayKey, WeekdayMeals } from './plan-week'
 import { DEFAULT_PROFILE } from './profile'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
@@ -23,6 +24,14 @@ export interface StoredMealPlan extends MealPlan {
   logging: FoodLogging | null
   /** Ora e stërvitjes vetëm për një datë (V76); ditët e tjera mbajnë orën e ditës së javës. */
   training: { date: string; time: string } | null
+  /** Vaktet e një dite të javës (V237c, `plan-week.ts`); mungon = dita nuk ka plan të vetin. */
+  weekday_1?: WeekdayMeals
+  weekday_2?: WeekdayMeals
+  weekday_3?: WeekdayMeals
+  weekday_4?: WeekdayMeals
+  weekday_5?: WeekdayMeals
+  weekday_6?: WeekdayMeals
+  weekday_7?: WeekdayMeals
 }
 
 export type FoodLogging = 'day' | 'evening'
@@ -98,6 +107,27 @@ function cleanTraining(value: unknown): { date: string; time: string } | null {
   return typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) && typeof raw.time === 'string' && TIME.test(raw.time) ? { date: raw.date, time: raw.time } : null
 }
 
+/** Ditët e veçanta të `meal_plan` (V237c): vetëm vaktet e njohura me artikuj të lexueshëm. */
+function cleanWeekdays(value: unknown): Partial<Record<WeekdayKey, WeekdayMeals>> {
+  const raw = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const result: Partial<Record<WeekdayKey, WeekdayMeals>> = {}
+  for (let weekday = 1; weekday <= 7; weekday++) {
+    const key = `weekday_${weekday}` as WeekdayKey
+    const day = raw[key]
+    if (typeof day !== 'object' || day === null || Array.isArray(day)) continue
+    const meals: WeekdayMeals = {}
+    for (const [meal, items] of Object.entries(day)) {
+      if (!MEALS.includes(meal as MealKey) || !Array.isArray(items)) continue
+      meals[meal as MealKey] = items.filter((item) => typeof item?.food === 'string' && typeof item?.grams === 'number')
+    }
+    result[key] = meals
+  }
+  return result
+}
+
+/** Vetëm çelësat `weekday_*` të një plani të lexuar, që një plan i ri orari të mos i humbë. */
+const weekdaysOf = (plan: StoredMealPlan) => cleanWeekdays(plan)
+
 const isoWeekday = (date: string) => {
   const [year, month, day] = date.split('-').map(Number)
   return ((new Date(year, month - 1, day).getDay() + 6) % 7) + 1
@@ -122,7 +152,7 @@ export async function readSchedule(store: LocalStore): Promise<ScheduleSettings>
     sleepTime: (row?.sleep_time as string | undefined)?.slice(0, 5) ?? DEFAULT_PROFILE.sleepTime,
     trainingDays: days,
     trainingTimes,
-    plan: { ...current, from: typeof stored?.from === 'string' ? stored.from : null, previous: cleanPlan(stored?.previous), day: cleanDay(stored?.day), skipped: cleanSkipped(stored?.skipped), logging: stored?.logging === 'day' || stored?.logging === 'evening' ? stored.logging : null, training: cleanTraining(stored?.training) },
+    plan: { ...current, from: typeof stored?.from === 'string' ? stored.from : null, previous: cleanPlan(stored?.previous), day: cleanDay(stored?.day), skipped: cleanSkipped(stored?.skipped), logging: stored?.logging === 'day' || stored?.logging === 'evening' ? stored.logging : null, training: cleanTraining(stored?.training), ...cleanWeekdays(stored) },
   }
 }
 
@@ -155,7 +185,7 @@ export async function saveSchedule(
   const current = await readSchedule(store)
   const wanted = cleanPlan(next.plan) ?? EMPTY_MEAL_PLAN
   const unchanged = sameValue(mealPlanOn(current.plan, nextDate(today)), wanted)
-  const plan: StoredMealPlan = unchanged ? current.plan : { ...wanted, from: nextDate(today), previous: mealPlanOn({ ...current.plan, day: null }, today), day: current.plan.day, skipped: current.plan.skipped, logging: current.plan.logging, training: current.plan.training }
+  const plan: StoredMealPlan = unchanged ? current.plan : { ...wanted, from: nextDate(today), previous: mealPlanOn({ ...current.plan, day: null }, today), day: current.plan.day, skipped: current.plan.skipped, logging: current.plan.logging, training: current.plan.training, ...weekdaysOf(current.plan) }
   const times: Record<string, string> = {}
   for (const day of current.trainingDays) times[String(day)] = next.trainingTimes[day] ?? current.trainingTimes[day]
   await store.put('user_settings', {

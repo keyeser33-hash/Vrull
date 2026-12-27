@@ -1,5 +1,5 @@
 import type { MealKey } from '@/nutrition/meals'
-import { type MyPlanItem, myPlan, saveMyPlanMeal, userFoodItem } from './my-plan'
+import { type MyPlanItem, myPlanOn, savePlanMeal, userFoodItem } from './my-plan'
 import { dayTypeFor, type MealSlot, type NutritionDay, nearestMeal, nutritionDay, planFoodId, saveTargets } from './nutrition'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
@@ -73,7 +73,7 @@ export async function mealAsPlanItems(store: LocalStore, date: string, meal: Pic
 export async function saveMealAsUsual(store: LocalStore, day: Pick<NutritionDay, 'date' | 'dayType' | 'meals' | 'targets' | 'targetsSource'>, meal: Pick<MealSlot, 'meal'>): Promise<{ count: number; undo: () => Promise<void> }> {
   const items = await mealAsPlanItems(store, day.date, meal)
   if (items.length === 0) return { count: 0, undo: async () => {} }
-  const current = await myPlan(store, day.dayType, day.meals.map((entry) => entry.meal), day.targetsSource === 'personal' ? day.targets : null)
+  const current = await myPlanOn(store, day.date, day.dayType, day.meals.map((entry) => entry.meal), day.targetsSource === 'personal' ? day.targets : null)
   const before = current.meals.find((entry) => entry.meal === meal.meal)?.items ?? []
   // Një artikull i ngrënë siç ishte në plan mban njësinë e vet ("1 kanoçe"), jo gramët.
   const kept = new Map<string, MyPlanItem>()
@@ -83,6 +83,6 @@ export async function saveMealAsUsual(store: LocalStore, day: Pick<NutritionDay,
     // Gramët e ditarit rrumbullakohen me hapin 10 g: deri 5 g larg është e njëjta sasi.
     return same && Math.abs(same.grams - item.grams) <= 5 ? same : item
   })
-  const undo = await saveMyPlanMeal(store, day.dayType, meal.meal, next)
+  const undo = await savePlanMeal(store, day.date, day.dayType, meal.meal, next)
   return { count: items.length, undo }
 }

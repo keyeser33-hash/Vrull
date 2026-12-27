@@ -14,7 +14,8 @@ import { readProfile } from './profile'
 import { liveSessions } from './session-days'
 import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
-import { myPlan, type MyPlanItem } from './my-plan'
+import { myPlanOn, type MyPlanItem } from './my-plan'
+import { weekdayOf } from './plan-week'
 import { isSupplementSource, mealPowder, type Supplement, supplementList } from './supplements'
 import { readTargetsProfile, targetsFor, type TargetsSource } from './targets-profile'
 import type { LocalStore } from './store'
@@ -105,6 +106,8 @@ export interface NutritionDay {
   jimChosen: boolean
   /** Plani im i ndryshuar nga përdoruesi për këtë lloj dite (V34); përndryshe ai i Jimit. */
   planCustom: boolean
+  /** Dita ISO e javës kur kjo datë ndjek planin e asaj dite (V237c); null = plani i llojit të ditës. */
+  weekdayPlan: number | null
   totals: Macros
   meals: MealSlot[]
   next: MealSlot | null
@@ -178,7 +181,8 @@ export function nearestMeal(planned: readonly { meal: MealKey; minutes: number }
   return planned.reduce((best, entry) => (Math.abs(entry.minutes - at) < Math.abs(best.minutes - at) ? entry : best)).meal
 }
 
-export async function nutritionDay(store: LocalStore, date: string, now: Date): Promise<NutritionDay> {
+/** `weekday: false`: pa planin e ditës së javës, vetëm ai i llojit të ditës (Plani im › Stërvitje dhe Pushim). */
+export async function nutritionDay(store: LocalStore, date: string, now: Date, options: { weekday?: boolean } = {}): Promise<NutritionDay> {
   const [profile, targetsProfile, schedule] = await Promise.all([readProfile(store), readTargetsProfile(store), readSchedule(store)])
   const [{ dayType, manual, saved }, measuredKg, entries, foods, supplements, supplementLogs] = await Promise.all([
     dayTypeFor(store, date, profile.trainingDays),
@@ -207,7 +211,7 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
   const targets = saved ? savedMacros(saved) : (computed?.macros ?? null)
   // Artikujt e çdo vakti vijnë nga Plani im (V34): plani i Jimit i shkallëzuar ose ai i përdoruesit.
   // Me objektivat e Jimit plani mbetet si në PDF (vlen për 72,6–90,7 kg); me ato personale shkallëzohet.
-  const plan = await myPlan(store, dayType, planned.map((entry) => entry.meal), targetsSource === 'personal' ? targets : null)
+  const plan = await myPlanOn(store, options.weekday === false ? null : date, dayType, planned.map((entry) => entry.meal), targetsSource === 'personal' ? targets : null)
   const planByMeal = new Map(plan.meals.map((entry) => [entry.meal, entry.items]))
 
   // Dita e ushqimit (V46): pas mesnate, deri 3 orë para zgjimit, është ende dita e djeshme.
@@ -301,6 +305,7 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date): 
     targetsSource,
     jimChosen,
     planCustom: plan.custom,
+    weekdayPlan: plan.weekday,
     totals: sumMacros(meals.flatMap((meal) => meal.entries)),
     meals,
     next: next ?? null,
@@ -580,9 +585,15 @@ export async function planDay(store: LocalStore, dayType: DayType, now: Date): P
   for (let offset = 0; offset < 14; offset++) {
     const iso = localDate(new Date(year, month - 1, day + offset))
     if (profile.trainingDays.includes(isoWeekday(iso)) !== (dayType === 'training')) continue
-    const candidate = await nutritionDay(store, iso, now)
+    const candidate = await nutritionDay(store, iso, now, { weekday: false })
     if (candidate.dayType === dayType) return candidate
     found ??= candidate
   }
-  return found ?? nutritionDay(store, start, now)
+  return found ?? nutritionDay(store, start, now, { weekday: false })
+}
+
+/** Plani im për një ditë të javës (V237c): dita e ushqimit e parë nga sot që bie atë ditë. */
+export async function weekdayPlanDay(store: LocalStore, weekday: number, now: Date): Promise<NutritionDay> {
+  const start = await currentFoodDate(store, now)
+  return nutritionDay(store, shiftDate(start, (weekday - weekdayOf(start) + 7) % 7), now)
 }
