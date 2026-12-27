@@ -261,6 +261,16 @@ describe('ndërtuesi i programeve', () => {
     await waitFor(async () => expect((await data.store.where('program_state', 'program_id', view.id))[0]).toMatchObject({ run: 2, week: 1, completed_at: null }))
     await waitFor(async () => expect((await data.store.all('user_settings'))[0].active_program_id).toBe(view.id))
     cleanup()
+
+    // Edhe kur i mbaruari është ende aktiv (asnjë tjetër s'u zgjodh): rinisje pa pyetje, me të njëjtat ditë.
+    await data.store.put('program_state', { id: state.id, completed_at: '2026-11-20T18:00:00.000Z' })
+    const days = (await data.store.all('user_settings'))[0].training_days
+    await renderAt(`/programi/editori/${view.id}`)
+    expect(await screen.findByRole('link', { name: 'Shiko rezultatin' })).toHaveAttribute('href', `/programi/rezultati?programi=${view.id}`)
+    await user.click(screen.getByRole('button', { name: 'Rinis nga e para' }))
+    await waitFor(async () => expect((await data.store.where('program_state', 'program_id', view.id))[0]).toMatchObject({ run: 3, week: 1, completed_at: null }))
+    expect((await data.store.all('user_settings'))[0].training_days).toEqual(days)
+    cleanup()
     await switchProgram(data.store, running.id)
   })
 

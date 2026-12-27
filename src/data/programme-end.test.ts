@@ -94,6 +94,8 @@ describe('mbyllja e fazës kur java e fundit u rendit ndryshe (V271a)', () => {
     const shown = []
     for (const session of [fourth, third, twin.id]) if (await closedStage(store, session)) shown.push(session)
     expect(shown).toHaveLength(1)
+    // Njëra nga dy kopjet e së fundit, jo Stërvitja 4 që qëndron e fundit sipas vendit.
+    expect([third, twin.id]).toContain(shown[0])
   })
 })
 
@@ -109,6 +111,20 @@ describe('Peshat e javës me një stërvitje tjetër për sot (V271e)', () => {
     expect(review.days[0]).toMatchObject({ dayNumber: 4, date: expect.any(Date) })
     expect(review.days[0].date!.getDate()).toBe(clock.date.getDate())
     expect(review.days.map((day) => day.dayNumber)).toEqual([4, 1, 2, 3])
+  })
+
+  // Me një stërvitje të bërë këtë javë faqja kalon te java pasardhëse; stërvitje të bëra ka vetëm pas një kthimi prapa të treguesit.
+  it('pas kthimit një javë prapa, stërvitjet e bëra mbeten te vendi i tyre dhe java nuk datohet nga e treta', async () => {
+    for (let index = 0; index < 4; index++) await skipWorkout(store)
+    const [before] = await store.where('program_state', 'program_id', (await programView(store))!.programId)
+    for (let index = 0; index < 4; index++) await skipWorkout(store)
+    await train()
+    await train()
+    await store.put('program_state', { id: before.id, week: before.week, block_id: before.block_id, day_id: before.day_id })
+    nextDay()
+    const review = (await weekReview(store, clock.date))!
+    expect(review.days.map((day) => day.dayNumber)).toEqual([1, 2, 3, 4])
+    expect(review.days.map((day) => day.date === null)).toEqual([true, true, false, false])
   })
 })
 

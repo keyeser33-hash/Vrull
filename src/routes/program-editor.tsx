@@ -323,7 +323,7 @@ export function ProgramEditorPage() {
       resumePoint(store, programId),
       openBeforeSwitch(store, programId),
     ])
-    const finished = programs.some((program) => program.id === programId && !program.active && program.pointer?.completed)
+    const finished = programs.some((program) => program.id === programId && program.pointer?.completed)
     return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume, leaving, finished }
   }, [programId])
   if (view === undefined) return <h1 className="sr-only">{t('builder.structure.title')}</h1>
@@ -392,7 +392,8 @@ export function ProgramEditorPage() {
     else open('nderro')
   }
 
-  const footer = paths.onboarding || view.draft ? 'save' : view.active ? null : 'start'
+  // I mbaruari ka veprimet e tij edhe kur është ende aktiv (V271b).
+  const footer = paths.onboarding || view.draft ? 'save' : view.active && !finished ? null : 'start'
   // Hapat e parë nuk mbyllen me një program pa asnjë ushtrim: Sot s'do të kishte çfarë të niste.
   const empty = Boolean(paths.onboarding) && view.days.every((day) => day.slots.length === 0)
   const templateText = view.template ? t('builder.template.startedFrom', { name: names.program[view.template] }) : null
