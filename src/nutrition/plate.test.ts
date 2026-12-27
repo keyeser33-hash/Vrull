@@ -14,6 +14,10 @@ describe('pjata (V237a)', () => {
     expect(raki.fat + raki.other).toBe(100)
     expect(raki.other).toBeGreaterThan(40)
   })
+  it('vetëm pije të forta, pa asnjë makro: e gjithë pjata është alkool (V260c)', () => {
+    expect(plateShares({ kcal: 221, proteinG: 0, carbsG: 0, fatG: 0 })).toEqual({ protein: 0, carbs: 0, fat: 0, other: 100 })
+    expect(plateShares({ kcal: 8, proteinG: 0, carbsG: 0, fatG: 0 })).toBeNull()
+  })
   it('një ndryshim i vogël nga 4/4/9 nuk bëhet pjesë më vete', () => {
     expect(plateShares({ kcal: 420, proteinG: 25, carbsG: 50, fatG: 100 / 9 })).toEqual({ protein: 25, carbs: 50, fat: 25, other: 0 })
     expect(plateShares({ kcal: 380, proteinG: 25, carbsG: 50, fatG: 100 / 9 })?.other).toBe(0)

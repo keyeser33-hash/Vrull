@@ -15,11 +15,12 @@ export interface PlateShares {
 const OTHER_MIN_SHARE = 0.15
 const OTHER_MIN_KCAL = 20
 
-/** Null kur vakti nuk ka makro. */
+/** Null kur vakti nuk ka makro dhe as kalori që ia vlen. */
 export function plateShares(macros: Pick<Macros, 'proteinG' | 'carbsG' | 'fatG'> & { kcal?: number }): PlateShares | null {
   const parts = [macros.proteinG * 4, macros.carbsG * 4, macros.fatG * 9].map((value) => Math.max(0, value || 0))
   const counted = parts[0] + parts[1] + parts[2]
-  if (counted <= 0) return null
+  // Vetëm pije të forta: kalori pa asnjë makro, e gjithë pjata është pjesë më vete.
+  if (counted <= 0) return (macros.kcal || 0) > OTHER_MIN_KCAL ? { protein: 0, carbs: 0, fat: 0, other: 100 } : null
   const rest = (macros.kcal || 0) - counted
   const other = rest > counted * OTHER_MIN_SHARE && rest > OTHER_MIN_KCAL ? rest : 0
   const exact = [...parts, other].map((value) => (value / (counted + other)) * 100)

@@ -10,7 +10,8 @@ import { naturalId } from './natural-id'
 // Kontrolli javor (V33, V2-E2-04): çdo të hënë, nga java e 2-të e objektivave personale, java e
 // kaluar rishikohet (`nutrition/weekly-check.ts`). Vendimi ("Po" ose "Jo tani") ruhet te
 // `weekly_checks` dhe e heq kartën deri të hënën tjetër; korrigjimi i pranuar vlen nga dita e
-// pranimit, për ditët e stërvitjes dhe të pushimit njësoj. Java gjykohet me objektivin që vlente atëherë (V260a).
+// pranimit, për ditët e stërvitjes dhe të pushimit njësoj. Java gjykohet me objektivin që vlente shumicën e ditëve të saj
+// (V260a).
 
 export type WeeklyCheckStatus = 'accepted' | 'dismissed'
 
@@ -29,7 +30,7 @@ export interface WeeklyCheckView {
   trend: { day: number; kg: number }[]
   /** Pesha që synonte plani në fund të javës; null pa propozim. */
   goalKg: number | null
-  /** Objektivi ndryshoi pas javës së rishikuar: rezultati del pa sugjerim kalorish (V260a). */
+  /** Objektivi ndryshoi gjatë ose pas javës së rishikuar: rezultati del pa sugjerim kalorish (V260a). */
   changed: boolean
 }
 
@@ -78,17 +79,29 @@ export async function readWeeklyCheck(store: LocalStore, today: string): Promise
   const personal = weightKg === null ? null : personalTargets(targets, { weightKg, sessionsPerWeek: profile.trainingDays.length, date: today })
   if (!personal || weightKg === null) return null
   const current = correctedTargets(personal, targets.adjustments, today)
-  // Profili i së dielës së javës (V252g), me peshën e sotme, që të ndryshojë vetëm zgjedhja e përdoruesit.
+  // Java gjykohet me profilin që vlente shumicën e ditëve të saj (V252g, V260a), me peshën e sotme, që të ndryshojë
+  // vetëm zgjedhja e përdoruesit. `undefined` është profili i tanishëm.
+  const inForce = dates.map((date) => targets.past?.find((entry) => date < entry.until))
+  const daysOf = (entry: (typeof inForce)[number]) => inForce.filter((other) => other === entry).length
+  const then = inForce.reduce((best, entry) => (daysOf(entry) > daysOf(best) ? entry : best), inForce[0])
   const sunday = addDays(weekStart, 6)
-  const then = targets.past?.find((entry) => sunday < entry.until)
+  const resultsOf = (entry: (typeof inForce)[number]) => {
+    const chosen = entry ? { ...targets, ...entry.profile, adjustments: targets.adjustments } : targets
+    const reviewed = entry ? personalTargets(chosen, { weightKg, sessionsPerWeek: entry.sessionsPerWeek, date: sunday }) : personal
+    return reviewed && { profile: chosen, reviewed, judged: entry ? correctedTargets(reviewed, targets.adjustments, today) : current }
+  }
   // Atëherë vlente plani i Jimit: s'ka çfarë të gjykohet.
   if (then && (then.profile.choice === 'jim' || then.profile.from === null || sunday < then.profile.from)) return null
-  const oldProfile = then ? { ...targets, ...then.profile, adjustments: targets.adjustments } : targets
-  const reviewed = then ? personalTargets(oldProfile, { weightKg, sessionsPerWeek: then.sessionsPerWeek, date: sunday }) : personal
-  if (!reviewed || !oldProfile.goal) return null
-  const judged = then ? correctedTargets(reviewed, targets.adjustments, today) : current
-  // Ndryshim objektivi është vetëm ai që lëviz qëllimin, ritmin ose kaloritë (jo p.sh. proteinën).
-  const changed = oldProfile.goal !== targets.goal || judged.effectiveRatePct !== current.effectiveRatePct || Math.round(judged.averageKcal / 10) !== Math.round(current.averageKcal / 10)
+  const judgedBy = resultsOf(then)
+  const goal = judgedBy?.profile.goal
+  if (!judgedBy || !goal) return null
+  const { reviewed, judged } = judgedBy
+  // Ndryshim objektivi është vetëm ai që lëviz qëllimin, ritmin ose kaloritë (jo p.sh. proteinën), në cilëndo ditë të javës.
+  const changed = inForce.some((entry) => {
+    if (!entry) return false
+    const other = resultsOf(entry)
+    return !other || other.profile.goal !== targets.goal || other.judged.effectiveRatePct !== current.effectiveRatePct || Math.round(other.judged.averageKcal / 10) !== Math.round(current.averageKcal / 10)
+  })
 
   const weights = measurements.filter((row) => row.weight_kg !== null && row.weight_kg !== undefined).map((row) => ({ date: String(row.date).slice(0, 10), kg: Number(row.weight_kg) }))
   // Planin e pyesim vetëm kur vendos ai: nën 50% dhe mbi 85% përgjigjja dihet nga kaloritë.
@@ -103,7 +116,7 @@ export async function readWeeklyCheck(store: LocalStore, today: string): Promise
   // Mungesa dhe ndryshimi janë ata që objektivat japin vërtet, pas dyshemesë dhe korrigjimeve (V190).
   const checked = weeklyCheck({
     weekStart,
-    goal: oldProfile.goal,
+    goal,
     weights,
     days,
     averageTargetKcal: judged.averageKcal,
@@ -121,7 +134,7 @@ export async function readWeeklyCheck(store: LocalStore, today: string): Promise
   return {
     weekStart,
     week,
-    goal: oldProfile.goal,
+    goal,
     changed,
     result,
     decided,

@@ -95,7 +95,7 @@ describe('Plani im', () => {
     await user.click(await screen.findByRole('button', { name: /Dreka/ }))
     await user.click(screen.getByRole('button', { name: 'Ndërro' }))
     const swap = screen.getByRole('dialog', { name: 'Ndërro ton albacore në ujë' })
-    expect(swap).toHaveTextContent('kur sasia hahet')
+    expect(swap).toHaveTextContent('kur del një sasi e arsyeshme')
     const rows = await within(swap).findAllByRole('button', { name: /g proteinë/ })
     const target = Number(swap.textContent!.match(/e njëjtë, (\d+)\s?g/)![1])
     let off = 0

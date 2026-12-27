@@ -256,11 +256,12 @@ function PlanTotals({ day }: { day: NutritionDay }) {
           </span>
         ) : null}
       </div>
-      <dl className="grid grid-cols-3 tabular-nums">
+      {/* Kolonat marrin gjerësinë nga përmbajtja: emri i gjatë ("Karbohidratet") nuk pritet, as me tekst 130% (V260e). */}
+      <dl className="grid grid-cols-[repeat(3,auto)] gap-x-2 tabular-nums">
         {rows.map((row, index) => (
-          <div key={row.key} className={cn('flex min-w-0 flex-col gap-0.5 pr-2', index > 0 && 'border-l border-border pl-3')}>
-            <dt className="truncate text-[13px] text-muted-foreground">{row.label}</dt>
-            <dd className="font-display text-[22px] font-extrabold">
+          <div key={row.key} className={cn('flex flex-col gap-0.5', index > 0 && 'border-l border-border pl-3')}>
+            <dt className="text-[13px] text-muted-foreground">{row.label}</dt>
+            <dd className="font-display text-[22px] leading-tight font-extrabold">
               {row.target ? (
                 <>
                   {fmt.number(Math.round(row.value))}

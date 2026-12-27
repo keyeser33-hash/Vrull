@@ -53,6 +53,19 @@ describe('kontrolli javor', () => {
     expect(view.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: false, plannedChangeKg: 0.22 })
   })
 
+  // Të shtunën dhe të dielën e javës 9–15 nëntor: e diela s'bie para `until`, por shumica e javës ishte me "gain".
+  it.each([
+    ['të shtunën', '2026-11-14', 'gain', 0.22],
+    ['të dielën në mbrëmje', '2026-11-15', 'gain', 0.22],
+    ['të martën', '2026-11-10', 'lose', null],
+  ] as const)('qëllimi i ndryshuar brenda javës (%s): gjykon shumica e ditëve, pa sugjerim (V260a)', async (_, date, goal, planned) => {
+    const store = await setup()
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'lose' }, date)
+    const view = (await readWeeklyCheck(store, '2026-11-16'))!
+    expect(view).toMatchObject({ goal, changed: true, training: null, rest: null })
+    expect(view.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: false, ...(planned === null ? {} : { plannedChangeKg: planned }) })
+  })
+
   it('një ndryshim që nuk prek kaloritë (proteina) e mban sugjerimin (V260a)', async () => {
     const store = await setup()
     await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'gain', proteinGPerKg: 2.2 }, '2026-11-16')

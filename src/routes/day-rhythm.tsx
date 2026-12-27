@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import type { MealKey } from '@/nutrition/meals'
 import { untilText } from './until-text'
-import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, nowLabelPlace, type RhythmPoint, rhythmOf } from '@/today/rhythm'
+import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, nowLabelPlace, type RhythmPoint, rhythmOf, spreadWorkouts } from '@/today/rhythm'
 
 // Ritmi i ditës te Sot (V57, SPEC §0.3f; bordet "Sot", "Sot · Rreshqit", "Sot · Lëviz"): vija nga zgjimi te gjumi me vaktet
 // e orarit (të ngrënat të mbushura), stërvitjen dhe "Tani". Një prekje hap vaktin ose stërvitjen; rrëshqitja jep një
@@ -23,6 +23,8 @@ const LONG_PRESS_MS = 400
 const SLOP = 8
 const BUBBLE_MS = 4000
 const BUBBLE_WIDTH = 280
+/** Sa larg rrinë qendrat e dy ikonave të stërvitjes (22 px secila). */
+const WORKOUT_STEP = 23
 
 const WORKOUT_DOT = 'absolute top-[11px] flex size-[22px] -translate-x-1/2 items-center justify-center rounded-pill border-[1.5px] border-ember-text'
 const WORKOUT_DONE = 'bg-ember text-on-ember'
@@ -45,6 +47,10 @@ export function DayRhythm({ view }: { view: TodayView }) {
 
   const rhythm = rhythmOf({ wakeTime: view.wakeTime, sleepTime: view.sleepTime, meals: view.meals, workout: workoutPoint(view), free: view.freeWorkouts, nowMinutes: view.nowMinutes })
   const span = rhythm.endMinutes - rhythm.startMinutes
+  // Gjerësia e vijës në px, për ikonat që do të mbulonin njëra-tjetrën (V260g).
+  const [inner, setInner] = useState(0)
+  const spread = (list: RhythmPoint[]) => (inner > 0 ? spreadWorkouts(list, WORKOUT_STEP / inner) : list)
+  const placed = spread(rhythm.points)
 
   useEffect(() => {
     if (!bubble) return
@@ -57,23 +63,24 @@ export function DayRhythm({ view }: { view: TodayView }) {
   const nowLabel = useRef<HTMLSpanElement>(null)
   const sleepLabel = useRef<HTMLSpanElement>(null)
   const [place, setPlace] = useState<{ center: number; hideSleep: boolean } | null>(null)
-  // Ora e tanishme shmang ikonën e stërvitjes më të afërt me të.
-  const workoutFraction = nearestPoint(rhythm.points.filter((point) => point.kind === 'workout'), rhythm.nowFraction)?.fraction ?? null
+  // Ora e tanishme shmang ikonat e stërvitjes.
+  const workoutFractions = placed.filter((point) => point.kind === 'workout').map((point) => point.fraction).join()
   useLayoutEffect(() => {
     const width = area.current?.getBoundingClientRect().width ?? 0
+    setInner(Math.max(0, width - PAD * 2))
     const nowWidth = nowLabel.current?.getBoundingClientRect().width ?? 0
     const sleepWidth = sleepLabel.current?.getBoundingClientRect().width ?? 0
     if (!width || !nowWidth) return setPlace(null)
     const x = (fraction: number) => PAD + (width - PAD * 2) * fraction
-    setPlace(nowLabelPlace({ width, inset: PAD, now: x(rhythm.nowFraction), workout: workoutFraction === null ? null : x(workoutFraction), nowWidth, sleepWidth }))
-  }, [rhythm.nowFraction, rhythm.nowTime, rhythm.sleepTime, workoutFraction, lang])
+    setPlace(nowLabelPlace({ width, inset: PAD, now: x(rhythm.nowFraction), workout: workoutFractions ? workoutFractions.split(',').map((fraction) => x(Number(fraction))) : null, nowWidth, sleepWidth }))
+  }, [rhythm.nowFraction, rhythm.nowTime, rhythm.sleepTime, workoutFractions, lang])
 
   const fractionOf = (minutes: number) => Math.min(1, Math.max(0, (minutes - rhythm.startMinutes) / span))
   const shown = (point: RhythmPoint): RhythmPoint => {
     const moved = drag?.move ? (point.id === drag.move.meal ? drag.move.minutes : drag.move.shifts.find((shift) => shift.meal === point.id)?.to) : undefined
     return moved === undefined ? point : { ...point, minutes: moved, time: clockText(moved), fraction: fractionOf(moved) }
   }
-  const points = rhythm.points.map(shown)
+  const points = placed.map(shown)
   const dayMeals = rhythm.points.filter((point) => point.kind === 'meal').map((point) => point.id as MealKey)
   const nameOf = (point: RhythmPoint) => (point.kind === 'meal' ? mealName(t, point.id as MealKey, dayMeals) : t('sot.day.session'))
 
@@ -103,7 +110,7 @@ export function DayRhythm({ view }: { view: TodayView }) {
   }
   const hit = (clientX: number) => {
     const { inner, fraction } = geometry(clientX)
-    const near = nearestPoint(rhythm.points, fraction)
+    const near = nearestPoint(placed, fraction)
     return near && Math.abs(near.fraction - fraction) * inner <= HIT ? near : null
   }
   const capture = (event: PointerEvent) => {
@@ -149,7 +156,7 @@ export function DayRhythm({ view }: { view: TodayView }) {
     }
     const { fraction } = geometry(event.clientX)
     if (current.mode === 'scrub') {
-      setBubble(nearestPoint(rhythm.points, fraction)?.id ?? null)
+      setBubble(nearestPoint(placed, fraction)?.id ?? null)
     } else if (current.mode === 'drag' && current.point) {
       const wanted = rhythm.startMinutes + fraction * span
       setDrag({ meal: current.point.id as MealKey, move: moveMeals(rhythm.points, current.point.id as MealKey, wanted, rhythm.nowMinutes), from: current.point.minutes })
