@@ -330,8 +330,14 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W29-A | Widget-i i vogël, pushimi te shiriti i gjendjes | V255, V256 | Në ndërtim |
 | W29-B | Emrat shqip të Listës | V257 | E mbyllur (4 194 emra) |
 | W29-C | Blerjet me përbërësit e gatimit, harta me javën e lehtë, njoftimi i kthimit | V258 | E mbyllur |
+| W30-A | Gatimi dhe Kutia: një vlerë kudo | V259 | Në ndërtim |
+| W30-B | Ushqimi: java, kopja, pjata, rikujtuesit | V260 | Në ndërtim |
+| W30-C | Stërvitja: java e lehtë, pauza dhe e lira bashkë | V261 | Në ndërtim |
+| W30-D | Progresi, intervalet, kopja dhe bashkimi | V262 | Në ndërtim |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
+
+Kontrolli i 0.65 të bashkuar (27.12.2026): katër provues, tre verifikues; 35 gjetje (QF, QG, QT, QD), 33 të konfirmuara, 1 e dyfishtë, 1 me qëllim; dy ishin ndrequr ndërkohë (QF4, QG1).
 
 ## Vala 25 · Progresi që përgjigjet, dhe dita e parë (V218–V226)
 
