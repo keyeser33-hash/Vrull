@@ -339,6 +339,8 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W32-A | Dy telefona, pa humbje | V264 | Në ndërtim |
 | W32-B | Kutia, kërkimi dhe blerjet | V265 | Në ndërtim |
 | W32-C | E njëjta orë dhe e njëjta stërvitje kudo | V266 | Në ndërtim |
+| W32-D | Peshat dhe numrat e javëve të para | V267 | Në ndërtim |
+| W32-E | Nis si të duash: pa program, pa pajisje | V268 | Në ndërtim |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
 
