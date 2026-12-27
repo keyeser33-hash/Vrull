@@ -3,6 +3,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { type DayFibre, dayFibre, fibrePer100 } from '@/nutrition/fibre'
 import type { MealKey } from '@/nutrition/meals'
 import { FOOD_DAY_LEAD_MINUTES, foodDate, foodDayChange, minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
+import { servingCount } from '@/nutrition/dish'
 import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
@@ -10,6 +11,7 @@ import { type DoseUnit, doseForMeal, type Evidence, supplementHoursOf } from '@/
 import { isPaused } from '@/program/pause'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
 import { readDailyChoice } from './daily-state'
+import { isDishFood } from './dish-source'
 import { planServingText } from './foods'
 import { naturalId } from './natural-id'
 import { readPauses } from './pause'
@@ -40,6 +42,8 @@ export interface DiaryEntry extends Macros {
   /** Porcioni i ushqimit, që sasia të thuhet me copë ("2 vezë"), jo vetëm me gramë. */
   servingG: number | null
   servingLabel: string | null
+  /** Porcionet e shënuara te regjistrimi (V259f); null kur s'u numëruan. */
+  servings: number | null
 }
 
 export interface TemplateLine extends Macros {
@@ -280,6 +284,8 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date, o
         grams: row.grams === null || row.grams === undefined ? null : Number(row.grams),
         servingG: food?.serving_g ? Number(food.serving_g) : null,
         servingLabel: (food?.serving_label as string | null | undefined) ?? null,
+        // Porcionet e shënuara atë ditë (V259f); te makrot e shpejta, sa porcione u ngrënë.
+        servings: row.servings === null || row.servings === undefined ? null : Number(row.servings),
         ...entryMacros(row),
       }
     })
@@ -404,6 +410,12 @@ async function templateFood(store: LocalStore, food: string) {
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 
+/** Sa porcione të gatimit janë këta gramë sot (V259f): ruhen te regjistrimi, që porcionet e reja të mos e ndryshojnë ditën. */
+function dishPortions(food: LocalRow | undefined, grams: number): { servings?: number } {
+  const count = food && isDishFood(food.source_id) ? servingCount(grams, Number(food.serving_g)) : null
+  return count === null ? {} : { servings: count }
+}
+
 /** Vakti i planit në ditar me një prekje (Q18); artikujt pastaj ndryshohen një nga një. */
 export const logTemplateMeal = (store: LocalStore, date: string, meal: MealKey) => logPlanList(store, date, meal)
 
@@ -419,11 +431,13 @@ export async function logPlanList(store: LocalStore, date: string, meal: MealKey
   const rows = []
   for (const [index, item] of items.entries()) {
     const macros = macrosFor(item.per100, item.grams)
+    const foodId = await planFoodId(store, item.food)
     rows.push({
       date,
       meal,
-      food_id: await planFoodId(store, item.food),
+      food_id: foodId,
       grams: item.grams,
+      ...dishPortions(await store.get('foods', foodId), item.grams),
       kcal: round1(macros.kcal),
       protein_g: round1(macros.proteinG),
       carbs_g: round1(macros.carbsG),
@@ -451,6 +465,7 @@ export async function logFood(store: LocalStore, input: { date: string; meal: Me
     meal: input.meal,
     food_id: input.foodId,
     grams: input.grams,
+    ...dishPortions(food, input.grams),
     kcal: round1(macros.kcal),
     protein_g: round1(macros.proteinG),
     carbs_g: round1(macros.carbsG),
@@ -525,8 +540,18 @@ export async function updateDiaryAmount(store: LocalStore, id: string, amount: {
     next = { kcal: toNumber(food.kcal) * factor, proteinG: toNumber(food.protein_g) * factor, carbsG: toNumber(food.carbs_g) * factor, fatG: toNumber(food.fat_g) * factor }
   }
   const column = byServings ? 'servings' : 'grams'
-  const before = { id, [column]: row[column] ?? null, kcal: row.kcal ?? null, protein_g: row.protein_g ?? null, carbs_g: row.carbs_g ?? null, fat_g: row.fat_g ?? null }
-  await store.put('diary_entries', { id, [column]: value, kcal: round1(next.kcal), protein_g: round1(next.proteinG), carbs_g: round1(next.carbsG), fat_g: round1(next.fatG) })
+  // Porcioni i asaj dite mbetet (V259f): numri i ri del nga gramët e porcionit të shënuar, jo nga porcioni i sotëm.
+  const counted = toNumber(row.servings)
+  const portions = byServings
+    ? {}
+    : counted > 0 && old > 0
+      ? { servings: servingCount(value, old / counted) }
+      : // Pa porcionin e asaj dite, një ditë e kaluar s'e merr atë të sotmin.
+        String(row.date) < (await currentFoodDate(store, store.now()))
+        ? {}
+        : dishPortions(await store.get('foods', String(row.food_id)), value)
+  const before = { id, [column]: row[column] ?? null, ...('servings' in portions ? { servings: row.servings ?? null } : {}), kcal: row.kcal ?? null, protein_g: row.protein_g ?? null, carbs_g: row.carbs_g ?? null, fat_g: row.fat_g ?? null }
+  await store.put('diary_entries', { id, [column]: value, ...portions, kcal: round1(next.kcal), protein_g: round1(next.proteinG), carbs_g: round1(next.carbsG), fat_g: round1(next.fatG) })
   return async () => {
     await store.put('diary_entries', before)
   }

@@ -57,13 +57,29 @@ function itemsOf(row: LocalRow): MyPlanItem[] {
 }
 
 /**
+ * Artikujt `food:<id>` me emrin dhe vlerat e sotme të ushqimit (V259c): një ushqim ose gatim i ndryshuar vlen për çdo
+ * regjistrim që vjen. Vlerat e ruajtura te plani përdoren vetëm kur ushqimi u hoq.
+ */
+async function currentFoods(store: LocalStore): Promise<(items: MyPlanItem[]) => MyPlanItem[]> {
+  const foods = new Map((await store.all('foods')).map((row) => [row.id, row]))
+  return (items) =>
+    items.map((item) => {
+      const row = item.food.startsWith('food:') ? foods.get(item.food.slice('food:'.length)) : undefined
+      if (!row || isRemovedFood(row.source_id)) return item
+      const per100 = { kcal: Number(row.kcal), proteinG: Number(row.protein_g), carbsG: Number(row.carbs_g), fatG: Number(row.fat_g) }
+      return { ...item, name: String(row.name), sourceId: (row.source_id as string | null | undefined) ?? null, per100 }
+    })
+}
+
+/**
  * Vaktet e planit për një lloj dite; `custom` kur përdoruesi ka ndryshuar ndonjë vakt. Vaktet pa rresht vijnë nga baza:
  * me objektivat personale (`targets`) baza e zgjedhur (V106) e shkallëzuar; pa to ("Plani i Jimit" te objektivat), vaktet
  * e Jimit siç janë. Një rresht me `items` bosh është vakt që përdoruesi e zbrazi vetë.
  */
 export async function myPlan(store: LocalStore, dayType: DayType, meals: readonly MealKey[], targets: Macros | null): Promise<{ meals: MyPlanMeal[]; custom: boolean }> {
   const rows = await rowsFor(store, dayType)
-  const byMeal = new Map(rows.map((row) => [row.meal as MealKey, itemsOf(row)]))
+  const current = await currentFoods(store)
+  const byMeal = new Map(rows.map((row) => [row.meal as MealKey, current(itemsOf(row))]))
   const custom = rows.length > 0
   if (meals.every((meal) => byMeal.has(meal)) && custom) return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal)! })), custom }
   const base = await basePlan(store, meals, targets)
@@ -80,7 +96,8 @@ export async function myPlanOn(store: LocalStore, date: string | null, dayType: 
   const weekday = date === null ? null : weekdayOf(date)
   const own = weekday === null ? undefined : (await readSchedule(store)).plan[weekdayKey(weekday)]
   if (!own) return { ...plan, weekday: null }
-  return { meals: plan.meals.map((entry) => ({ meal: entry.meal, items: own[entry.meal] ?? entry.items })), custom: plan.custom || Object.keys(own).length > 0, weekday }
+  const current = await currentFoods(store)
+  return { meals: plan.meals.map((entry) => ({ meal: entry.meal, items: own[entry.meal] ? current(own[entry.meal]!) : entry.items })), custom: plan.custom || Object.keys(own).length > 0, weekday }
 }
 
 /** Ruan një vakt te plani që vlen për këtë datë: te dita e javës kur ka planin e vet, përndryshe te lloji i ditës. */

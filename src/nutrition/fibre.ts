@@ -36,6 +36,16 @@ export function fibrePer100(food: Readonly<Record<string, unknown>> | undefined)
 
 export const fibreFor = (per100: number | null, grams: number | null) => (per100 === null || grams === null ? null : (per100 * grams) / 100)
 
+/**
+ * Fibra për 100 g e një gatimi (V259e): vetëm kur të gjithë përbërësit e kanë, që shuma të mos duket e plotë kur s'është
+ * (V246); përndryshe null. Një shifër pas presjes, si kolona.
+ */
+export function dishFibre(parts: readonly { per100: number | null; grams: number }[], totalG: number): number | null {
+  if (parts.length === 0 || !(totalG > 0) || parts.some((part) => part.per100 === null)) return null
+  const value = parts.reduce((sum, part) => sum + part.per100! * part.grams, 0) / totalG
+  return Math.min(100, Math.round(value * 10) / 10)
+}
+
 export interface FibreLine {
   name: string | null
   sourceId: string | null

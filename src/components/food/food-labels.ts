@@ -4,6 +4,7 @@ import { isQuickFood } from '@/data/quick-food'
 import { isSupplementSource } from '@/data/supplements'
 import type { BasketItem } from '@/data/basket'
 import type { I18n, MessageKey } from '@/i18n'
+import { servingCount } from '@/nutrition/dish'
 import { planServing } from '@/nutrition/plan-serving'
 import { gramsText } from '@/routes/nutrition-format'
 
@@ -11,6 +12,8 @@ import { gramsText } from '@/routes/nutrition-format'
 // njësia e porcionit ("vezë e madhe" nga "1 vezë e madhe") dhe porcioni si tekst ("2 vezë e madhe", "150 g").
 
 type Texts = Pick<I18n, 't' | 'fmt'>
+
+export { servingCount }
 
 const CATALOG_SOURCE_KEYS = {
   usda: 'foodsearch.source.usda',
@@ -44,14 +47,6 @@ export function unitNoun(label: string | null | undefined): string | null {
   return noun === '' || /^g$/i.test(noun) ? null : noun
 }
 
-/** Numri i porcioneve kur gramët janë shumëfish i gjysmës së porcionit (150 g me porcion 50 g = 3), përndryshe null. */
-export function servingCount(grams: number, servingG: number | null): number | null {
-  if (!servingG || servingG <= 0) return null
-  const count = grams / servingG
-  const halves = Math.round(count * 2)
-  return halves > 0 && Math.abs(count * 2 - halves) < 0.001 ? halves / 2 : null
-}
-
 /**
  * Porcioni si tekst: "2 vezë e madhe" kur ushqimi ka njësi, "1 porcion" për makrot e shpejta, përndryshe gramët.
  * Ushqimet e planit (`sourceId`) e thonë njësinë me shumësin e gjuhës ("2 eggs").
@@ -75,9 +70,12 @@ export function portionLabel(i18n: Texts, portion: { grams: number | null; servi
 
 /**
  * Teksti i sasisë së një regjistrimi ose një artikulli që ka vetëm gramë (fleta e vaktit, ditari), me porcionin e
- * ushqimit të tij (`foodsById`): "2 vezë", "1 fetë", ndryshe "150 g".
+ * ushqimit të tij (`foodsById`): "2 vezë", "1 fetë", ndryshe "150 g". `servings`: porcionet e shënuara atë ditë
+ * (V259f); një regjistrim gatimi pa to tregon gramët, se porcioni i gatimit mund të ketë ndryshuar.
  */
-export function amountText(i18n: Texts, grams: number, food: { sourceId: string | null; servingG: number | null; servingLabel: string | null } | null | undefined): string {
+export function amountText(i18n: Texts, grams: number, food: { sourceId: string | null; servingG: number | null; servingLabel: string | null; servings?: number | null } | null | undefined): string {
+  if (food?.servings) return i18n.t('foodsearch.unit.quick', { count: food.servings })
+  if (food && isDishFood(food.sourceId)) return gramsText(i18n, grams)
   return portionLabel(i18n, { grams, servings: null, servingG: food?.servingG ?? null, servingLabel: food?.servingLabel ?? null, sourceId: food?.sourceId ?? null })
 }
 

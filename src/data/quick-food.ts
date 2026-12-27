@@ -29,15 +29,20 @@ const byLogged = (a: LocalRow, b: LocalRow) => String(a.logged_at).localeCompare
 /** Ushqimi i një suplementi (pluhuri që numërohet te ushqimi) regjistrohet nga suplementet, jo nga këtu. */
 const isFoodRow = (food: LocalRow | undefined): food is LocalRow => !!food && !isSupplementSource(food.source_id as string | null)
 
+/** Porcioni i një regjistrimi të mëparshëm, me vlerat e sotme të ushqimit: rreshti tregon atë që shton "+" (V259c). */
 function portionOf(entry: LocalRow, food: LocalRow): Portion {
+  const byGrams = entry.grams !== null && entry.grams !== undefined
+  const servings = byGrams ? null : Number(entry.servings ?? 1)
+  const value = per100(food)
+  const macros = byGrams ? macrosFor(value, Number(entry.grams)) : { kcal: value.kcal * servings!, proteinG: value.proteinG * servings! }
   return {
     foodId: food.id,
     name: String(food.name),
     sourceId: (food.source_id as string | null | undefined) ?? null,
-    grams: entry.grams === null || entry.grams === undefined ? null : Number(entry.grams),
-    servings: entry.grams === null || entry.grams === undefined ? Number(entry.servings ?? 1) : null,
-    kcal: Number(entry.kcal),
-    proteinG: Number(entry.protein_g),
+    grams: byGrams ? Number(entry.grams) : null,
+    servings,
+    kcal: Math.round(macros.kcal * 10) / 10,
+    proteinG: Math.round(macros.proteinG * 10) / 10,
   }
 }
 

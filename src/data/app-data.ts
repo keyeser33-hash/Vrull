@@ -40,7 +40,7 @@ import { muteIgnored, reminderInput } from './reminders'
 import { appliedLog, applyReminderActions } from './reminder-actions'
 import { adoptSavedLanguage } from './language'
 import { upgradeCatalogPortions } from './catalog-copies'
-import { refreshCatalogCopies } from './foods'
+import { recalculateDishes, refreshCatalogCopies } from './foods'
 import { adoptSavedBackground } from './background'
 import { adoptSavedWeightUnit } from './weight-unit'
 import { addPhoto, type Pose, photoData, type PhotoRef, type PhotoRemote, photoTimeline, removePhoto, uploadPendingPhotos } from './photos'
@@ -199,6 +199,9 @@ export async function startData() {
   await auth.start()
   // Sesioni i ruajtur i një llogarie tjetër nga pronari i të dhënave (p.sh. app-i u mbyll pas hyrjes): pastrohen edhe pa internet.
   await adoptCurrentAccount().catch(() => {})
+  // Gatimet e ruajtura para rillogaritjes (V259d) marrin vlerat nga përbërësit e tanishëm; pa rrjet dhe pa e pritur ekrani.
+  const refreshDishes = () => void recalculateDishes(store).catch(() => {})
+  refreshDishes()
   let previous = auth.getState()
   auth.subscribe(() => {
     const next = auth.getState()
@@ -238,6 +241,8 @@ export async function startData() {
     if (syncing || !last || last.at === seenSync) return
     seenSync = last.at
     if (syncChangedData(last)) void cardRefresh.notify()
+    // Edhe pas një sinkronizimi të ndërprerë: një pjesë e rreshtave mund të ketë ardhur.
+    refreshDishes()
   })
   scheduler.start()
   startHealthReading()
