@@ -10,6 +10,7 @@ import { ProgressTrack } from '@/components/ui/progress-bar'
 import { StatTile } from '@/components/ui/stat-tile'
 import { surfaceClass } from '@/components/ui/surface'
 import { loadLevel, WEEKLY_TARGET } from '@/body/body-map'
+import { SessionMusclesCard } from '@/components/body/session-muscles-card'
 import { type AchievementKey, sessionAchievements, type SessionAchievements } from '@/data/achievements'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type CoachNote, sessionCoachNote } from '@/data/coach-note'
@@ -102,7 +103,13 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName, summary.template)} heading={top ? 'h2' : 'h1'} /> : null}
 
           {top ? (
-            <RecordHero record={top} />
+            <>
+              <RecordHero record={top} />
+              <Link to={`/progresi/rekordet/${top.exerciseId}/karta?seti=${top.setId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'self-center')}>
+                <Icon name="ndaj" size={20} />
+                {t('closing.record.title')}
+              </Link>
+            </>
           ) : medal ? null : (
             <div className="flex flex-col gap-1">
               <h1 className="type-display-l">{t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
@@ -127,6 +134,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             ) : null}
           </div>
           {summary.load && !summary.load.adapted ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
+
+          <SessionMusclesCard sessionId={summary.id} />
 
           {/* Synimi (V186c) dhe pjesa tjetër e mbylljes: ajo që ai priste vjen para fazës, trajnerit dhe arritjeve. */}
           <ReachedGoals sessionId={summary.id} />
@@ -242,7 +251,10 @@ function MedalHero({ medal, earnedOn, dayName, heading: Heading }: { medal: { ke
   return (
     <section aria-labelledby="close-medal" className="flex flex-col items-center gap-2 pt-1 text-center">
       <span ref={number} className="flex p-2">
-        <AchievementBadge achievement={badge} size="hero" filled />
+        {/* Kthehet një herë me CSS (V232c): pamja e vetme 3D e këtij ekrani është trupi. */}
+        <span className={cn('flex rounded-pill', !isTiredDay() && 'animate-medal-turn')}>
+          <AchievementBadge achievement={badge} size="hero" filled />
+        </span>
       </span>
       <Heading id="close-medal" className="type-display-s">
         {t('achievements.close.medal', { count: medal.count })}
