@@ -28,9 +28,9 @@ export interface WarmupSet {
  * Setet e ngrohjes për një peshë pune. `round` e çon një peshë në kg poshtë te hapi i pajisjes; `barKg` është
  * shufra e ushtrimit (20, 15, 10 ose 0 = pa shufër), null kur ushtrimi s'është me shufër ose disqet s'tregohen.
  */
-export function warmupSets({ workKg, round, barKg = null }: { workKg: number; round: (kg: number) => number; barKg?: number | null }): WarmupSet[] {
+export function warmupSets({ workKg, round, barKg = null, gymPlates }: { workKg: number; round: (kg: number) => number; barKg?: number | null; gymPlates?: readonly number[] }): WarmupSet[] {
   if (!Number.isFinite(workKg) || workKg < WARMUP_MIN_KG) return []
-  const plates = (weightKg: number) => (barKg === null ? null : (platesPerSide(weightKg, barKg)?.plates ?? null))
+  const plates = (weightKg: number) => (barKg === null ? null : (platesPerSide(weightKg, barKg, gymPlates)?.plates ?? null))
   const sets: WarmupSet[] = []
   for (const step of WARMUP_STEPS) {
     const weightKg = round((workKg * step.percent) / 100)

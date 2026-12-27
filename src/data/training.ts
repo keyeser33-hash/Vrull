@@ -2,6 +2,7 @@ import { templateOf } from './program-template'
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
 import { advance, advanceOpen, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
+import { parseGym, stepsWithGym } from '@/program/gym'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { HELD_LIBRARY_IDS, type LibraryExercise, libraryTracking, muscleKeys } from '@/program/library'
@@ -1246,6 +1247,8 @@ export interface TrainingHistory {
   worked: WorkedSession[]
   overrides: Record<string, { oneRmKg: number; setAt: string }>
   weightSteps: Partial<Record<Equipment, number>>
+  /** Dumbbell-i më i rëndë i palestrës (V227d). */
+  maxDumbbellKg?: number | null
 }
 
 /** Historia e të gjitha stërvitjeve, për 1RM-në, referencat, rekordet dhe rikuperimin. */
@@ -1301,7 +1304,7 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
   for (const override of overrideRows.sort((a, b) => String(a.set_at).localeCompare(String(b.set_at)))) {
     overrides[String(override.exercise_id)] = { oneRmKg: Number(override.one_rm_kg), setAt: String(override.set_at) }
   }
-  return { sets, worked, overrides, weightSteps: stepsKgFor(weightUnit.get(), (row?.weight_steps as TrainingHistory['weightSteps'] | undefined) ?? {}) }
+  return { sets, worked, overrides, weightSteps: stepsKgFor(weightUnit.get(), stepsWithGym(row)), maxDumbbellKg: parseGym(row?.reminders).maxDumbbellKg }
 }
 
 export interface ProgramView {

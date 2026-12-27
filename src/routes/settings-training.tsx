@@ -58,6 +58,7 @@ export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => 
         <Row label={t('mytraining.level')} value={chosen('level')} onClick={() => onOpen('niveli')} />
         <Row label={t('mytraining.goal')} value={chosen('goal')} onClick={() => onOpen('qellimi')} />
         <Row label={t('mytraining.place')} value={chosen('place')} onClick={() => onOpen('vendi')} />
+        <LinkRow to="/cilesimet/pajisjet" label={t('gym.title')} />
       </Group>
       <p className="px-1 type-caption text-muted-foreground">{t('mytraining.note')}</p>
     </div>

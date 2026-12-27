@@ -1,4 +1,5 @@
 import { GROUP_KEYS } from './library'
+import { capDumbbell } from './gym'
 import { e1rm, type HistorySet, roundDown, roundToRange } from './loads'
 import type { LoggedSet } from './next-set'
 import type { Level } from './templates'
@@ -313,6 +314,8 @@ export function adjustedWeight(input: {
   stepKg: number
   /** Asnjë set i ushtrimit para kësaj seance. */
   fresh: boolean
+  /** Dumbbell-i më i rëndë i palestrës (V227d). */
+  maxDumbbellKg?: number | null
 }): Adjusted | null {
   const { last, target, exercise, stepKg, fresh } = input
   if (!fresh || !last || target.kind !== 'reps' || exercise.tracking !== 'weight_reps') return null
@@ -324,7 +327,7 @@ export function adjustedWeight(input: {
   const oneRmKg = weightKg * (1 + (Math.min(reps, MAX_REPS) + (last.rir ?? 0)) / 30)
   const fits = roundToRange(oneRmKg, { min: target.min, top: target.max ?? target.min, rir: target.rir?.min ?? 0 }, stepKg)
   if (light) {
-    const next = Math.min(fits, roundDown(weightKg * (1 + MAX_UP), stepKg))
+    const next = capDumbbell(Math.min(fits, roundDown(weightKg * (1 + MAX_UP), stepKg)), exercise.equipment, input.maxDumbbellKg)
     return next > weightKg ? { weightKg: next, was: 'light' } : null
   }
   const bar = BAR_KG[exercise.equipment]

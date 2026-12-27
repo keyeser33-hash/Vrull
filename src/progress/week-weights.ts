@@ -28,6 +28,7 @@ export interface WeekWeightsInput {
   overrides: Record<string, { oneRmKg: number; setAt: string }>
   steps: Partial<Record<Equipment, number>>
   decisions: WeekWeightDecision[]
+  maxDumbbellKg?: number | null
   /**
    * Kur nisi seanca e parë e javës që shqyrtohet (null: ende asnjë). Rregulli i progresit krahason
    * javën e kaluar, ndaj lexon vetëm setet para saj: seanca e kësaj jave nuk i shton shtesën vetes.
@@ -275,6 +276,7 @@ export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
         now,
         override: input.overrides[slot.exerciseId] ?? null,
         steps: input.steps,
+        maxDumbbellKg: input.maxDumbbellKg,
         progression: slot.progression ? { rule: slot.progression, topReps: topReps(last?.target), history: earlier } : null,
         phase: compared && slot.blockIncreaseKg ? { ...compared, increaseKg: slot.blockIncreaseKg } : null,
       })

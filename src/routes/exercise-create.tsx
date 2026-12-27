@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from 'react'
+import { stepsWithGym } from '@/program/gym'
 import { useNavigate } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
@@ -37,7 +38,7 @@ export function CreateExercisePage() {
   const unit = useWeightUnit()
   const navigate = useNavigate()
   const catalog = useLocalQuery(() => exerciseCatalog(store), [])
-  const steps = useLocalQuery(async () => ((await store.all('user_settings'))[0]?.weight_steps as Partial<Record<Equipment, number>> | undefined) ?? {}, [])
+  const steps = useLocalQuery(async () => stepsWithGym((await store.all('user_settings'))[0]), [])
   const [name, setName] = useState('')
   const [equipment, setEquipment] = useState<Equipment>('barbell')
   const [tracking, setTracking] = useState<Tracking>('weight_reps')

@@ -1,5 +1,6 @@
 import { type PointerEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { BarbellSide } from '@/components/session/barbell'
 import { Button } from '@/components/ui/button'
 import { ExerciseVideoSheet } from '@/components/ui/exercise-video'
 import { ExerciseMotion } from '@/components/ui/exercise-motion'
@@ -11,6 +12,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { applyAdaptation, clearAdaptation } from '@/data/adapt'
 import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseBar } from '@/data/exercise-bar'
+import { readGym } from '@/data/gym'
 import { workoutKey } from '@/data/lighter-day'
 import { restoreSlot } from '@/data/session-adapt'
 import { skippedSegments, skipSegment } from '@/data/session-skips'
@@ -24,6 +26,7 @@ import { pageFoot } from '@/lib/page-foot'
 import { formatWeight, formatWeightNumber, roundToStep, stepKg, stepWeight, useWeightUnit, weightStep } from '@/lib/weight-unit'
 import { chosenVideo } from '@/program/exercise-videos'
 import { tempoOf } from '@/program/motion'
+import { slotTracking } from '@/program/engine'
 import { lastInSlot, pendingSegment, segmentDefaults, setDefaults, type SetValues, soleSet } from '@/program/next-set'
 import { type Adjusted, adjustedWeight, firstTime, perDumbbell, type StartWeight } from '@/program/start-weight'
 import { platesPerSide } from '@/program/plates'
@@ -49,7 +52,10 @@ import { editable, elapsedText, loadText, previousText, rangeText, referenceLabe
 import { startNote } from './session-start'
 import { type BannerRecord, RecordBanner } from './session-banner'
 import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
+import { BarSheet } from './session-bar-sheet'
 import { SessionGuide } from './session-guide'
+import { RhythmDial } from './session-rhythm'
+import { useRhythm } from './session-rhythm-hook'
 import { HoldButtons, HoldDial } from './session-hold'
 import { useHold } from './session-hold-hook'
 import { RestFactCard } from './learn-cards'
@@ -390,7 +396,7 @@ function ActiveSession({
    */
   function save(step: Step, values: SetValues) {
     const { slot: at, setNumber: number, technique, segment: due } = step
-    const tracking = exercises[at.exerciseId]?.tracking ?? 'weight_reps'
+    const tracking = slotTracking(exercises[at.exerciseId]?.tracking ?? 'weight_reps', at.target)
     // Seti i ri e mbyll pushimin: njoftimi i tij anulohet (TH-09).
     if (rest.running) rest.skip()
     // "Zhbëj" e kthen kronometrin te "ndalur" me sekondat e ruajtura; synimi mbetet ai me të cilin u nis (V211).
@@ -559,7 +565,8 @@ function ActiveSession({
   // Seti që vjen (te seti dhe te pushimi): vlerat e propozuara, të njëjta me njoftimin e seancës
   // (`program/next-set.ts`). Pesha e setit të parë: rreshti i "Peshave të javës", përndryshe propozimi i §7.
   const active = viewing === null
-  const tracking: Tracking = exercise?.tracking ?? 'weight_reps'
+  // Një recetë "Kohë" e vënë vetë te një ushtrim me përsëritje hap kronometrin (V228e).
+  const tracking: Tracking = slot ? slotTracking(exercise?.tracking ?? 'weight_reps', slot.target) : 'weight_reps'
   const weightUnit = useWeightUnit()
   // Hapi në njësinë e zgjedhur (stepper-i) dhe në kg (drop set-i): 2,5 kg ose 5 lb për shufrën (V115).
   const step = exercise ? weightStep(exercise.equipment, weightUnit, history.weightSteps) : weightUnit === 'lb' ? 5 : 2.5
@@ -572,7 +579,7 @@ function ActiveSession({
   const fresh = slot ? firstTime(history.sets, slot.exerciseId, session.id) : false
   const adjusted =
     slot && exercise && !segment
-      ? adjustedWeight({ last: soleSet(sets, slot), target: slot.target, exercise, stepKg: dropStepKg, fresh })
+      ? adjustedWeight({ last: soleSet(sets, slot), target: slot.target, exercise, stepKg: dropStepKg, fresh, maxDumbbellKg: history.maxDumbbellKg })
       : null
   const start = week && !lastSaved ? week.start : null
   const proposed: SetValues | null = !slot
@@ -1060,22 +1067,37 @@ function SetView({
   // Një slot me peshë (jo pesha e trupit, jo me kohë) nuk ruhet me 0 kg: pesha shkruhet fillimisht.
   const needsWeight = !pending && tracking === 'weight_reps' && weightKg <= 0
   const weightNeededId = useId()
+  const guide = useSessionGuide(exercise)
+  // Ritmi i setit (V228): numëron vetëm sa hapet; "Ndal" i çon përsëritjet e plota te stepper-i, asgjë nuk ruhet vetë.
+  const rhythm = useRhythm({
+    sessionId,
+    key: holdKey(slotId, setNumber, exercise?.id ?? ''),
+    exerciseId: exercise?.id ?? '',
+    name: exerciseName,
+    guideTempo: tempoOf(guide.guide?.tempo),
+    lastRep: target.kind === 'reps' ? target.max : null,
+  })
+  const stopRhythm = () => {
+    const count = rhythm.stop()
+    if (count > 0) setReps(count)
+  }
   const editing = params.get('shkruaj')
   const edit = (field: 'pesha' | 'perseritjet' | 'sekondat') => setParams({ shkruaj: field })
   const clamp = (value: number, max = 999) => Math.min(max, Math.max(0, Math.round(value * 100) / 100))
-  const guide = useSessionGuide(exercise)
   // Disqet për anë nën peshën (V141, P4): vetëm ushtrimet me shufër dhe në kg, me shufrën e ruajtur të
   // ushtrimit (e njëjta llogaritje si te tastiera); një peshë që disqet nuk e bëjnë nuk tregohet.
   // Shufra lexohet edhe në lb, për shufrën bosh të ngrohjes.
   const onBar = !timed && exercise?.equipment === 'barbell'
   const barbell = onBar && weightUnit === 'kg'
   const barKg = useLocalQuery(() => (onBar && exercise ? exerciseBar(store, exercise.id) : Promise.resolve(null)), [onBar, exercise?.id])
-  const split = barbell && barKg != null ? platesPerSide(weightKg, barKg) : null
+  const gym = useLocalQuery(() => (onBar ? readGym(store) : Promise.resolve(null)), [onBar])
+  const split = barbell && barKg != null && gym ? platesPerSide(weightKg, barKg, gym.plates) : null
+  const barSheetReady = barbell && barKg != null && Boolean(gym) && !pending
   // Ngrohja (V156): para setit të parë të punës së ushtrimit të parë të rëndë, nga pesha në stepper,
   // poshtë te hapi i pajisjes; te shufra pret leximin e shufrës, që peshat të mos ndryshojnë pas tij.
   const warmupShown =
     mode === 'set' && !segment && (!onBar || barKg != null) && warmupDue({ tracking, workKg: weightKg, doneInSlot: done, saved })
-  const warmup = warmupShown ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null }) : []
+  const warmup = warmupShown ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null, gymPlates: gym?.plates }) : []
   const warmupMarks = useWarmupMarks(sessionId, slotId)
   // Vendi i ngrohjes mbahet sa priten pesha dhe shufra, që tabela të mos kërcejë.
   const warmupHeld =
@@ -1098,9 +1120,32 @@ function SetView({
 
   const card = (
     <div className="flex flex-col gap-3 rounded-lg border-2 border-ember-text bg-surface p-3">
-      <ActiveHeader setNumber={setNumber} segment={segment} previous={segment ? null : previous} weightKg={timed || pending ? null : weightKg} tracking={tracking} source={startSource} sourceHidden={note === null} />
+      <ActiveHeader
+        setNumber={setNumber}
+        segment={segment}
+        previous={segment ? null : previous}
+        weightKg={timed || pending ? null : weightKg}
+        tracking={tracking}
+        source={startSource}
+        sourceHidden={note === null}
+        action={
+          timed ? null : rhythm.view ? (
+            <Button variant="outline" ground="card" aria-pressed={rhythm.sound} onClick={() => rhythm.setSound(!rhythm.sound)} className={cn('-my-2.5 gap-1 px-2.5 text-sm', rhythm.sound && 'border-foreground')}>
+              {rhythm.sound ? <Icon name="zgjedhur" size={16} /> : null}
+              {t('rhythm.sound')}
+            </Button>
+          ) : (
+            <Button variant="outline" ground="card" onClick={rhythm.start} className="-my-2.5 gap-1 px-2.5 text-sm">
+              <Icon name="metronomi" size={16} />
+              {t('rhythm.title')}
+            </Button>
+          )
+        }
+      />
       {timed ? (
         <HoldDial timer={hold} setNumber={setNumber} seconds={seconds} onChange={(value) => changeSeconds(clamp(value, 3600))} onEdit={() => edit('sekondat')} />
+      ) : rhythm.view ? (
+        <RhythmDial timer={rhythm} onStop={stopRhythm} />
       ) : (
         <Stepper
           size="card"
@@ -1116,14 +1161,27 @@ function SetView({
           onRepsStep={(direction) => setReps((value) => clamp(value + direction))}
           onEditWeight={() => edit('pesha')}
           onEditReps={() => edit('perseritjet')}
+          className={barbell ? 'gap-2.5' : undefined}
         />
       )}
-      {split?.plates.length ? (
-        <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">
-          {t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })}
-        </p>
+      {/* Vizatimi me "Për anë" poshtë (V227a): një prekje hap fletën e shufrës; vendi mbahet sa lexohet. */}
+      {barSheetReady && barKg != null ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setParams({ shufra: '1' })}
+          className="-my-3 flex h-11 w-[calc(50%-6px)] shrink-0 flex-col justify-end rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        >
+          <BarbellSide plates={split?.plates ?? []} />
+          <span className="w-full truncate text-center text-[13px] leading-4 text-muted-foreground tabular-nums">
+            {split?.plates.length
+              ? t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })
+              : t(split ? 'session.keypad.emptyBar' : weightKg < barKg ? 'session.keypad.belowBar' : 'gym.noLoad')}
+          </span>
+        </button>
+      ) : barbell ? (
+        <div aria-hidden className="-my-3 h-11 shrink-0" />
       ) : null}
-      {pending && barbell ? <p aria-hidden className="-mt-2 type-caption">{'\u00a0'}</p> : null}
       {!timed && weekKg !== null && weekKg !== weightKg ? (
         <p className="-mt-2 w-[calc(50%-6px)] text-center type-caption text-muted-foreground tabular-nums">{t('lighter.was', { weight: formatWeight(fmt, weekKg, weightUnit) })}</p>
       ) : null}
@@ -1232,6 +1290,8 @@ function SetView({
             disabled={busy || pending || reps < 1 || needsWeight}
             aria-describedby={needsWeight ? weightNeededId : undefined}
             onClick={() => {
+              // Sa numëron, prekja e parë vetëm e ndal: numri shihet te stepper-i para se të ruhet.
+              if (rhythm.view) return stopRhythm()
               if (!ready()) return
               setDrafts.clear(draftKey)
               onSave({ weightKg, reps, seconds: null, rir })
@@ -1253,6 +1313,7 @@ function SetView({
       </SessionFooter>
       )}
 
+      {params.has('shufra') && barSheetReady && barKg != null && exercise ? <BarSheet exerciseId={exercise.id} barKg={barKg} split={split} onClose={() => navigate(-1)} /> : null}
       {params.has('ngrohja') && warmup.length ? (
         <WarmupSheet sets={warmup} marks={warmupMarks} workKg={weightKg} barKg={onBar && barKg ? barKg : null} unit={weightUnit} onClose={() => navigate(-1)} />
       ) : null}
@@ -1341,7 +1402,9 @@ function ActiveHeader({
   tracking,
   source,
   sourceHidden,
+  action,
 }: {
+  action: ReactNode
   setNumber: number
   segment: Technique['type'] | null
   previous: Reference | null
@@ -1360,7 +1423,10 @@ function ActiveHeader({
     : t('session.setLabel', { set: setNumber })
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <span className="shrink-0 type-title">{label}</span>
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="type-title">{label}</span>
+        {action}
+      </span>
       {value ? (
         <span className="min-w-0 text-right text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
           {t('later.previous', { reference: name, value })}
@@ -1393,12 +1459,15 @@ function SetHints({ previous, basis, note, range, hint, weightKg }: { previous: 
     (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
       ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
       : null
-  if (!choose && !goal && !hint) return null
+  // Propozimi u ndal te dumbbell-i më i rëndë i palestrës (V227d).
+  const heaviest = basis?.kind === 'gym_max' && basis.maxKg === weightKg ? t('gym.heaviest') : null
+  if (!choose && !goal && !hint && !heaviest) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
       {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
+      {heaviest ? <p className="text-muted-foreground">{heaviest}</p> : null}
       {hint ? (
         <p className="flex items-center justify-between gap-3">
           <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">

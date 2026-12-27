@@ -1,3 +1,4 @@
+import { capDumbbell } from './gym'
 import type { Equipment, ProgressionRule, Target, Tracking } from './types'
 
 // 1RM dhe pesha e sugjeruar (SPEC §7). Funksione të pastra mbi historinë e seteve.
@@ -314,6 +315,8 @@ export type WeightBasis =
   | { kind: 'percent_1rm'; oneRmKg: number; percent: number; exactKg: number; stepKg: number }
   /** %1RM pa 1RM: përdoruesi e vendos me dorë. */
   | { kind: 'needs_one_rm' }
+  /** Propozimi e kalonte dumbbell-in më të rëndë të palestrës (V227d): pesha mbetet te ai. */
+  | { kind: 'gym_max'; maxKg: number }
   /** Progresion çdo seancë (§4): nga seancat e mëparshme të ushtrimit. */
   | { kind: 'linear' }
   /**
@@ -356,6 +359,8 @@ export interface WeightInput {
   now: Date
   override?: { oneRmKg: number; setAt: string } | null
   steps?: Partial<Record<Equipment, number>>
+  /** Dumbbell-i më i rëndë i palestrës (V227d); null ose mungon: pa kufi. */
+  maxDumbbellKg?: number | null
   /**
    * Rregulli i progresit të slotit, kufiri i sipërm i intervalit të javës së kaluar (V9) dhe setet që
    * lexon rregulli: ato para javës që shqyrtohet (V2-E1-18); pa to, gjithë `history`.
@@ -505,8 +510,15 @@ export function phaseWeight(input: PhaseInput): WeightProposal | null {
   return { weightKg, basis: { ...basis, incrementKg: Math.round((weightKg - lastKg) * 100) / 100, ...(light ? { light: true as const } : {}) } }
 }
 
-/** Pesha e propozuar për slotin, me llogarinë që e jep (§7). */
+/** Pesha e propozuar për slotin, me llogarinë që e jep (§7), brenda asaj që ka palestra (V227d). */
 export function weightFor(input: WeightInput): WeightProposal {
+  const proposal = proposedWeight(input)
+  if (proposal.weightKg === null) return proposal
+  const weightKg = capDumbbell(proposal.weightKg, input.exercise.equipment, input.maxDumbbellKg)
+  return weightKg === proposal.weightKg ? proposal : { weightKg, basis: { kind: 'gym_max', maxKg: weightKg } }
+}
+
+function proposedWeight(input: WeightInput): WeightProposal {
   const { target } = input
   if (target.kind === 'timed') return { weightKg: null, basis: null }
   const progressed = progressionWeight(input)
