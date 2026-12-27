@@ -9,7 +9,7 @@ import { mondayOf } from '@/progress/weekly-goals'
 import { isAddedAfter } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
-import { sessionSummary, trainingHistory, trainingSnapshot } from './training'
+import { freeMuscleName, sessionSummary, trainingHistory, trainingSnapshot } from './training'
 import { weekNow } from './week-now'
 import { weekGoalsView } from './weekly-goals'
 
@@ -41,6 +41,8 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const completed = rows.filter((row) => row.status === 'completed' && !isAddedAfter(row)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
   const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id, { history, withLoad: false })))).filter((summary) => summary !== null)
   const dateOf = new Map(completed.map((row) => [row.id, String(row.date).slice(0, 10)]))
+  // Te Miqtë stërvitja e lirë mban emrin nga muskujt, jo atë që shkroi përdoruesi (V263a).
+  const muscleNames = new Map(await Promise.all(summaries.filter((summary) => summary.free).map(async (summary) => [summary.id, await freeMuscleName(store, summary.id)] as const)))
   // I njëjti numër si te Historiku, muaji dhe viti (V249c).
   const bySession = recordsBySession(history.sets)
   const beaten = (id: string) => bySession.get(id)?.length ?? 0
@@ -65,8 +67,8 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
     recordsTotal,
     sessions: summaries.map((summary) => ({
       date: dateOf.get(summary.id) ?? today,
-      dayName: summary.free ? programDayName(i18nFor('sq').t, summary.dayName, null) : summary.dayName,
-      ...(summary.free ? { freeName: summary.dayName } : {}),
+      dayName: muscleNames.has(summary.id) ? programDayName(i18nFor('sq').t, muscleNames.get(summary.id)!, null) : summary.dayName,
+      ...(muscleNames.has(summary.id) ? { freeName: muscleNames.get(summary.id)! } : {}),
       minutes: summary.durationSeconds === null ? null : Math.max(1, Math.round(summary.durationSeconds / 60)),
       sets: summary.workSets,
       ...(summary.template ? { template: summary.template } : {}),
