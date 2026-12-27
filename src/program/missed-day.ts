@@ -6,6 +6,8 @@ import { isPaused, type PauseSpan } from './pause'
 // Sot pyet nëse e bën stërvitjen sot. Treguesi i programit nuk lëviz pa seancë. Pa UI dhe pa bazë.
 
 export interface MissedInput {
+  /** Data e sotme kur "Bëje sot këtë" pret ende (V266c): një kapërcim i saj nuk e mbyll. */
+  reopened?: string | null
   /** Ditët ISO të stërvitjes (1 = e hënë ... 7 = e diel). */
   trainingDays: readonly number[]
   /** Dita e parë që numërohet (hapat e para); null = asnjë ditë e humbur. */

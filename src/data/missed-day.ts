@@ -14,7 +14,8 @@ import { settingsRow } from './settings-row'
 import { readTargetsProfile } from './targets-profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
-import { pickedDate } from './today-pick'
+import { pickedDate, readTodayPick } from './today-pick'
+import { activeProgram } from './training'
 
 // Dita e humbur (V38, V2-E2-09) në bazë: ditët e stërvitjes nga hapat e para, seancat (të bëra, të
 // kapërcyera ose të hapura) dhe llojet e ditëve të zgjedhura me dorë. "Po" dhe "Jo" ruhen si lloji i
@@ -44,10 +45,19 @@ export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
     sessionDates: [...new Set(sessions.flatMap((row) => [sessionFoodDate(row, profile.wakeTime), String(row.date).slice(0, 10)]))],
     // Stërvitja e zgjedhur për sot (V242), kur dita s'u bë pushim me dorë pas saj dhe s'është në pauzë (V233).
     dayTypes: { ...(picked && !isPaused(pauses, picked) && { [picked]: 'training' as const }), ...chosenDayTypes(targets, choices, pauses) },
+    reopened: await reopenedDate(store),
     pauses,
     gaps: await readGaps(store),
     pastDays: (await readTargetsProfile(store)).past,
   }
+}
+
+/** Sot, kur stërvitja e zgjedhur për të (V242) pret ende: e sotmja s'është ajo e radhës. */
+async function reopenedDate(store: LocalStore): Promise<string | null> {
+  // Programi ndërtohet vetëm kur ka një zgjedhje.
+  if (!(await readTodayPick(store))) return null
+  const loaded = await activeProgram(store)
+  return loaded && loaded.pointer !== loaded.queue ? localDate(store.now()) : null
 }
 
 /**

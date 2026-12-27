@@ -8,7 +8,6 @@ import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
-import { foodDate } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
 import { untilText } from './until-text'
 import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, nowLabelPlace, type RhythmPoint, rhythmOf, spreadWorkouts } from '@/today/rhythm'
@@ -35,17 +34,11 @@ const WORKOUT_TODO = 'bg-background text-ember-text'
 const leftOf = (fraction: number) => `calc(${PAD}px + (100% - ${PAD * 2}px) * ${fraction})`
 
 function workoutPoint(view: TodayView) {
-  // Pas mesnate vija është ende e ditës së djeshme, si vaktet (V251f): stërvitja e mbyllur e saj, ose seanca e nisur
-  // atë ditë; jo stërvitja e ditës së re.
-  if (view.date !== localDate(view.now)) {
-    const { doneBefore } = view
-    // E lira ka pikën e vet (V260g).
-    if (doneBefore && !view.freeWorkouts.some((workout) => workout.sessionId === doneBefore.sessionId)) return { time: doneBefore.time, done: true }
-    const started = view.snapshot?.session?.startedAt
-    // Dita e ushqimit, jo e kalendarit (V207): e nisura në 00:10 është ende e djeshmes.
-    if (!started || foodDate(new Date(started), view.wakeTime) !== view.date) return null
-  }
-  return isTrainingMode(view) || view.mode === 'done' ? { time: view.trainingTime, done: view.mode === 'done' } : null
+  // E bëra dhe e nisura rrinë në orën kur nisën (V266a), edhe pas mesnate (V251f).
+  if (view.dayWorkout) return { time: view.dayWorkout.time, done: view.dayWorkout.done }
+  // Ora e planit vetëm për atë që pritet sot: pas mesnate vija është ende e djeshmja, dhe e bëra pa orë te kjo ditë
+  // ushqimi (e nisur dje pas mesnate) nuk vizatohet në të ardhmen.
+  return view.date === localDate(view.now) && isTrainingMode(view) ? { time: view.trainingTime, done: false } : null
 }
 
 export function DayRhythm({ view }: { view: TodayView }) {

@@ -5,7 +5,7 @@ import { MUSCLE_GROUPS, type MuscleGroup } from '@/program/muscles'
 import { daysOn, inGap, isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
 import { isPaused, type PauseSpan } from '@/program/pause'
 import { recoveryFor, type RecoveryStatus } from '@/program/recovery'
-import { upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closedProgrammeDates, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import type { ProgramWeek, Target, Tracking } from '@/program/types'
 import type { MealKey } from '@/nutrition/meals'
 import { weekCardMonday } from '@/progress/weekly-goals'
@@ -15,12 +15,12 @@ import { sessionWeights } from './free-session'
 import { headerWeek } from './header-week'
 import { readMissedInput } from './missed-day'
 import { type PauseView, pauseViewOn } from './pause'
-import { minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
+import { minutesInFoodDay } from '@/nutrition/food-day'
 import { currentFoodDate, dayTargets, nutritionDay, sessionsOfDay } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import { workoutTime } from './workout-time'
-import { isFree } from './session-days'
+import { dayMarks, daySessions, isFree } from './session-days'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { type skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
@@ -34,8 +34,8 @@ import { type WelcomeBack, measuresOn, welcomeBack } from './welcome-back'
 // `workoutWeights`, si te seanca dhe Programi), dhe proteina e sotme (§9).
 // Gatishmëria, uji, faktet, sfida dhe miqtë vijnë me Etapat 3 dhe 4.
 
-/** missed: ditë stërvitjeje e kaluar pa seancë (V38). */
-export type TodayDayState = 'done' | 'rest' | 'planned' | 'missed'
+/** skipped: stërvitja e programit u kapërcye (V266g). missed: ditë stërvitjeje e kaluar pa seancë (V38). */
+export type TodayDayState = 'done' | 'skipped' | 'rest' | 'planned' | 'missed'
 
 export interface TodayWeekDay {
   /** "2026-11-02" */
@@ -70,6 +70,8 @@ export function calendarWeek(
   free: (date: string) => boolean = () => false,
   /** Ditët e stërvitjes që vlenin në një datë (V253c). */
   daysFor: (date: string) => readonly number[] = () => trainingDays,
+  /** Stërvitja e programit s'pret më atë ditë (V266c); pa një të bërë, ajo u kapërcye. */
+  closed: ReadonlySet<string> = new Set(),
 ): TodayWeekDay[] {
   const [monday] = weekRange(now)
   const today = localDate(now)
@@ -82,7 +84,7 @@ export function calendarWeek(
       date: key,
       weekday,
       day: date.getDate(),
-      state: done.has(key) ? 'done' : free(key) ? 'rest' : missed(key) ? 'missed' : (dayTypes[key] ? dayTypes[key] === 'training' : daysFor(key).includes(weekday)) ? 'planned' : 'rest',
+      state: done.has(key) ? 'done' : closed.has(key) ? 'skipped' : free(key) ? 'rest' : missed(key) ? 'missed' : (dayTypes[key] ? dayTypes[key] === 'training' : daysFor(key).includes(weekday)) ? 'planned' : 'rest',
       today: key === today,
       sessionId: done.get(key) ?? null,
     }
@@ -225,6 +227,11 @@ export interface TodayView {
    * dhe rreshti "E bërë" të flasin për të njëjtën ditë si ushqimi; null përndryshe.
    */
   doneBefore: { sessionId: string; time: string } | null
+  /**
+   * Stërvitja e programit e ditës së ushqimit, e bërë ose e nisur, me orën kur nisi si te Ushqimi (V266a); null kur s'ka,
+   * dhe vija e ditës tregon orën e planit.
+   */
+  dayWorkout: { sessionId: string; time: string; done: boolean } | null
 }
 
 /** Një vakt i orarit të ditës së ushqimit, për ritmin e ditës dhe segmentet e proteinës. */
@@ -271,15 +278,10 @@ const clockMinutes = (time: string) => {
   return hours * 60 + minutes
 }
 
-/** Stërvitja e fundit e mbyllur e asaj dite ushqimi (V207), e programit para së lirës, me orën e nisjes si te Ushqimi. */
-function doneOn(sessions: readonly LocalRow[], date: string, wakeTime: string): TodayView['doneBefore'] {
-  const done = sessions
-    .filter((row) => row.status === 'completed' && sessionFoodDate(row, wakeTime) === date)
-    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
-  const last = done.findLast((row) => !isFree(row)) ?? done.at(-1)
-  if (!last) return null
-  const started = new Date(String(last.started_at ?? last.ended_at))
-  return { sessionId: last.id, time: `${String(started.getHours()).padStart(2, '0')}:${String(started.getMinutes()).padStart(2, '0')}` }
+/** Stërvitja e fundit e mbyllur e asaj dite ushqimi (V207), e programit para së lirës. `sessions`: ato të ditës. */
+function lastDoneOf(sessions: readonly LocalRow[]): LocalRow | undefined {
+  const done = sessions.filter((row) => row.status === 'completed').sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
+  return done.findLast((row) => !isFree(row)) ?? done.at(-1)
 }
 
 export async function todayView(store: LocalStore): Promise<TodayView> {
@@ -320,6 +322,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     // Para nisjes së programit, ose para hapave të parë të një përdoruesi të ri, s'kishte stërvitje; as në pauzë (V233).
     (date) => isPaused(pauses, date) || (missedInput.dayTypes[date] === undefined && inGap(missedInput.gaps, date)) || (date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from)),
     (date) => daysOn(missedInput, date),
+    closedProgrammeDates(dayMarks(await daySessions(store)), missedInput.reopened),
   )
   const question = programmeOpen && !snapshot.session && !isPaused(pauses, today) ? missedYesterday(missedInput, eatingDate) : null
   // Orët brenda ditës së ushqimit: pas orës së gjumit nuk pyetet; pas orës së stërvitjes "Po" do të thotë tani.
@@ -347,6 +350,12 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const postponed = postponedHere && !pausedToday && programmeOpen && !snapshot.session && !programmeDone
   const { skipped, programWeek } = await headerWeek(store, snapshot, sessions, { today, monday: week[0].date, sunday: week[6].date })
   const nextDate = nextTrainingDate(now, profile.trainingDays, missedInput.dayTypes, pauses)
+  // Seancat e ditës së ushqimit dhe orët e tyre, të njëjta me ato të Ushqimit (V207, V266a).
+  const ofDay = await sessionsOfDay(store, eatingDate)
+  const timeOf = async (row: LocalRow) => (await workoutTime(store, schedule, eatingDate, row)).time
+  const lastDone = lastDoneOf(ofDay)
+  const own = ofDay.filter((row) => !isFree(row))
+  const ownRow = lastDoneOf(own) ?? own.find((row) => row.status === 'in_progress')
   const base = {
     skipped,
     now,
@@ -375,11 +384,12 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     missed,
     welcomeBack: back,
     postponed,
-    doneBefore: eatingDate === today ? null : doneOn(sessions, eatingDate, profile.wakeTime),
+    doneBefore: eatingDate === today || !lastDone ? null : { sessionId: lastDone.id, time: await timeOf(lastDone) },
+    dayWorkout: ownRow ? { sessionId: ownRow.id, time: await timeOf(ownRow), done: ownRow.status === 'completed' } : null,
     paused,
     freeDone,
     freeWorkouts: await Promise.all(
-      (await sessionsOfDay(store, eatingDate))
+      ofDay
         .filter((row) => isFree(row) && row.status === 'completed')
         .map(async (row) => ({ sessionId: row.id, ...(await workoutTime(store, schedule, eatingDate, row)) })),
     ),

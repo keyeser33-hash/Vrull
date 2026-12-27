@@ -64,6 +64,9 @@ export const OWN_RUN = 1
 export const isAddedAfter = (row: LocalRow): boolean =>
   isFree(row) && (row.run ?? null) === null && row.status === 'completed' && !!row.ended_at && Date.parse(String(row.created_at)) > Date.parse(String(row.ended_at))
 
+/** Rreshtat e seancave si i lexon `closedProgrammeDates` (V266c). */
+export const dayMarks = (rows: readonly LocalRow[]) => rows.map((row) => ({ date: String(row.date ?? '').slice(0, 10), status: String(row.status), free: isFree(row) }))
+
 /** Pas sa orësh pa set një seancë e hapur konsiderohet e harruar (V97a). */
 export const FORGOTTEN_AFTER_HOURS = 12
 

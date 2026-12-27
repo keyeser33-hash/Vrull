@@ -2,7 +2,7 @@ import { templateOf } from './program-template'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import type { ProgramWeek, SessionPlan } from '@/program/types'
-import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closedProgrammeDates, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { openWorkouts } from '@/program/engine'
 import { durationMinutes, recordsBySession } from '@/progress/history'
 import {
@@ -66,6 +66,8 @@ export interface TrainingGoal {
   free?: number
   /** Java s'është e një programi: `done` numëron çdo stërvitje. */
   loose?: true
+  /** Ditët e javës në pauzë (V266e); mungon pa pauzë. */
+  paused?: number
 }
 
 export interface SpareStatus {
@@ -262,10 +264,10 @@ async function intakeGoals(store: LocalStore, monday: string, foodToday: string)
   }
 }
 
-const trainingGoal = (week: TrainingWeek): TrainingGoal => ({ done: week.done, target: week.target, met: week.met, ...(week.free ? { free: week.free } : {}), ...(week.loose ? { loose: true } : {}) })
+const trainingGoal = (week: TrainingWeek): TrainingGoal => ({ done: week.done, target: week.target, met: week.met, ...(week.free ? { free: week.free } : {}), ...(week.loose ? { loose: true } : {}), ...(week.pausedDays ? { paused: week.pausedDays } : {}) })
 
-/** Stërvitja e programit u mbyll sot; e lira (V231c) nuk e zë vendin e saj. */
-const programmeDone = (sessions: readonly GoalSession[], today: string) => sessions.some((entry) => closesDay(entry.status) && !entry.free && entry.date === today)
+/** Stërvitja e programit s'pret më sot (V266c). */
+const programmeDone = ({ sessions, days }: TrainingInput, today: string) => closedProgrammeDates(sessions, days.reopened).has(today)
 
 /** E diela e javës ku pritet stërvitja e fundit e bllokut të treguesit, sipas ditëve të stërvitjes. */
 function blockEndsOn(context: TrainingContext, key: string, now: Date): string | null {
@@ -275,7 +277,7 @@ function blockEndsOn(context: TrainingContext, key: string, now: Date): string |
   // Vetëm stërvitjet e hapura të fazës: pas një kthimi, të mbyllurat pas treguesit nuk numërohen prapë.
   const remaining = openWorkouts(loaded.engine, loaded.queue, context.closed).filter((at) => at.blockId === loaded.pointer.blockId).length
   const today = localDate(now)
-  const trainedToday = programmeDone(input.sessions, today)
+  const trainedToday = programmeDone(input, today)
   const dates = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes, pauses: input.days.pauses })
   // Një pauzë pa datë kthimi e ndal listën (V233): fundi i bllokut nuk dihet.
   const last = dates.length === remaining ? dates.at(-1) : undefined
@@ -324,7 +326,7 @@ export async function weekGoalsView(store: LocalStore): Promise<WeekGoalsView> {
 async function nextWorkout(store: LocalStore, context: TrainingContext, from: string, today: string): Promise<NextWorkout | null> {
   const { loaded } = context
   if (!loaded || loaded.pointer.completed) return null
-  const trainedToday = from === today && programmeDone(context.input.sessions, today)
+  const trainedToday = from === today && programmeDone(context.input, today)
   const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes, pauses: context.input.days.pauses })
   const date = first ? localDate(first) : null
   // Zgjedhja e sotme (V242) vlen vetëm sot.

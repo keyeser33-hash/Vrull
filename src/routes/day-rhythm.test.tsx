@@ -113,6 +113,21 @@ describe('ritmi i ditës te Sot', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/seanca/mbyllja/${id}`))
   })
 
+  it('stërvitja e programit e bërë rri në orën kur nisi, jo në orën e planit (V266a)', async () => {
+    const store = await setup(at(8, 11, 9))
+    const { finishWorkout, saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    data.clock = at(8, 11, 10)
+    await finishWorkout(store, sessionId)
+    data.clock = at(8, 11, 10, 30)
+    const { region } = await renderRhythm()
+    expect(within(region).getByRole('button', { name: 'Stërvitja, 09:00, e bërë' })).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(within(region).getByRole('button', { name: 'Workout, 09:00, done' })).toBeInTheDocument()
+  })
+
   it('rrëshqitja jep flluskën me vaktin e pikës më të afërt dhe nuk lëviz asgjë; prekja e pikës hap vaktin', async () => {
     await setup()
     const { area, rhythm, xOf, router } = await renderRhythm()

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -282,6 +282,21 @@ describe('WeekStrip', () => {
     expect(screen.getByRole('list', { name: 'This week' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Wednesday 4, rest day' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Today, Sunday 8, next workout' })).toBeInTheDocument()
+  })
+
+  it('një ditë e kapërcyer ka shenjën e saj dhe tekstin e saj, në të dyja gjuhët (V266g)', () => {
+    const days = [{ key: 'h', letter: 'H', name: 'e hënë 2', day: 2, state: 'skipped' as const }]
+    render(<WeekStrip days={days} />)
+    const ring = screen.getByRole('img', { name: 'E hënë 2, e kapërcyer' })
+    expect(ring).toHaveTextContent('×')
+    expect(ring).toHaveClass('border', 'border-subtle', 'text-muted-foreground')
+    expect(screen.getByText('E kapërcyer')).toBeInTheDocument()
+    cleanup()
+    language.set('en')
+    render(<WeekStrip days={[{ ...days[0], name: 'Monday 2' }]} />)
+    expect(screen.getByRole('img', { name: 'Monday 2, skipped' })).toBeInTheDocument()
+    expect(screen.getByText('Skipped')).toBeInTheDocument()
+    language.set('sq')
   })
 
   describe('java e plotë (V141): rrathët e bërë mbushen një pas një', () => {

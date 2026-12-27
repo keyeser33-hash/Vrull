@@ -10,7 +10,7 @@ import type { I18n } from '@/i18n'
 import { programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { atNoon, capitalize, goalCells, metGoals, signedWeightText, summaryCaption, summaryTitle } from './week-format'
+import { atNoon, capitalize, freeDaysText, goalCells, metGoals, signedWeightText, summaryCaption, summaryTitle } from './week-format'
 import { BackButton } from '@/components/layout/page'
 import { GoalSegments } from './week-parts'
 import { spokenDuration } from './session-format'
@@ -68,6 +68,7 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
     : [t('week.summary.metCount', { count: metGoals(summary) }), summary.spare ? t('week.summary.spareLead') : null].filter(Boolean).join(' ')
   const { training } = summary
   const shown = training.records.top
+  const freeDays = freeDaysText(i18n, summary.trainingDays)
   return (
     <div className="flex flex-col gap-[18px]">
       {back}
@@ -138,6 +139,9 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
           )}
           <Stat label={t('week.summary.records')} value={fmt.number(training.records.count)} />
         </dl>
+        {/* E lira dhe pauza kanë emrin e tyre (V266e): prej tyre vijnë setet ose mungesa e objektivit. */}
+        {freeDays ? <p className="type-caption text-muted-foreground">{t('week.free.outside', { days: freeDays })}</p> : null}
+        {summary.goals.training.paused ? <p className="type-caption text-muted-foreground tabular-nums">{t('week.summary.paused', { count: summary.goals.training.paused })}</p> : null}
         {shown.length > 0 ? (
           <ul aria-label={t('week.summary.recordsList')} className="m-0 flex list-none flex-col p-0">
             {shown.map((record) => (

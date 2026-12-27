@@ -14,7 +14,7 @@ import type { DayDots, DotState } from '@/today/week-dots'
 const VRULL = 'cubic-bezier(0.34, 1.56, 0.64, 1)'
 const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export type WeekDayState = 'done' | 'rest' | 'planned' | 'missed'
+export type WeekDayState = 'done' | 'skipped' | 'rest' | 'planned' | 'missed'
 
 export interface WeekDay {
   key: string
@@ -37,7 +37,9 @@ function spoken(t: T, day: WeekDay) {
       ? t('ui.week.done', { day: name })
       : day.state === 'rest'
         ? t('ui.week.rest', { day: name })
-        : day.state === 'missed'
+        : day.state === 'skipped'
+          ? t('sot.week.skipped', { day: name })
+          : day.state === 'missed'
           ? t('ui.week.missed', { day: name })
           : t(day.today ? 'ui.week.next' : 'ui.week.planned', { day: name })
   const dots = day.dots
@@ -94,12 +96,14 @@ export function WeekStrip({ days, celebrate = false, className }: { days: WeekDa
                 day.state === 'done' && 'bg-ember font-bold text-on-ember',
                 day.state === 'rest' && 'bg-mark text-muted-foreground',
                 day.state === 'planned' && 'border-2 border-subtle font-bold text-foreground',
+                // Si te "Kjo javë": × brenda një vije të hollë, pra lexohet edhe pa ngjyrë (V266g).
+                day.state === 'skipped' && 'border border-subtle text-muted-foreground',
                 day.state === 'missed' && 'border-2 border-dashed border-muted-foreground font-bold text-muted-foreground',
                 day.today && day.state !== 'done' && 'border-2 border-ember-text',
                 day.today && day.state === 'done' && 'outline-2 outline-offset-2 outline-ember-text',
               )}
             >
-              {day.day}
+              {day.state === 'skipped' ? '×' : day.day}
             </span>
             {days.some((other) => other.dots) ? <span className="flex h-1.5 items-center">{day.dots ? <Dots dots={day.dots} /> : null}</span> : null}
           </>
@@ -118,12 +122,14 @@ export function WeekStrip({ days, celebrate = false, className }: { days: WeekDa
       })}
     </ol>
   )
-  if (!days.some((day) => day.state === 'missed')) return strip
+  if (!days.some((day) => day.state === 'missed' || day.state === 'skipped')) return strip
+  const has = (state: WeekDayState) => days.some((day) => day.state === state)
   const legend = [
-    { key: 'done', swatch: 'bg-ember' },
-    { key: 'missed', swatch: 'border-2 border-dashed border-muted-foreground' },
-    { key: 'planned', swatch: 'border-2 border-subtle' },
-    { key: 'rest', swatch: 'bg-mark' },
+    { key: 'ui.week.legend.done', swatch: 'bg-ember' },
+    ...(has('missed') ? [{ key: 'ui.week.legend.missed', swatch: 'border-2 border-dashed border-muted-foreground' } as const] : []),
+    ...(has('skipped') ? [{ key: 'sot.week.legend.skipped', swatch: null } as const] : []),
+    { key: 'ui.week.legend.planned', swatch: 'border-2 border-subtle' },
+    { key: 'ui.week.legend.rest', swatch: 'bg-mark' },
   ] as const
   return (
     <div className="flex flex-col gap-2">
@@ -131,8 +137,8 @@ export function WeekStrip({ days, celebrate = false, className }: { days: WeekDa
       <div aria-hidden className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
         {legend.map((item) => (
           <span key={item.key} className="flex items-center gap-1.5">
-            <span className={cn('box-border size-3 rounded-pill', item.swatch)} />
-            {t(`ui.week.legend.${item.key}`)}
+            {item.swatch ? <span className={cn('box-border size-3 rounded-pill', item.swatch)} /> : <span className="flex size-3 items-center justify-center">×</span>}
+            {t(item.key)}
           </span>
         ))}
       </div>

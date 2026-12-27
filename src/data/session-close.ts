@@ -1,7 +1,8 @@
 import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
-import { closesDay, upcomingDates } from '@/program/week-plan'
+import { upcomingDates } from '@/program/week-plan'
+import { trainedOn } from './programme'
 import { readMissedInput } from './missed-day'
 import { daySessions, isAddedAfter, isFree } from './session-days'
 import type { LocalStore } from './store'
@@ -51,7 +52,7 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
   if (loaded && !loaded.pointer.completed) {
     const now = store.now()
     const today = localDate(now)
-    const trainedToday = rows.some((row) => closesDay(row.status) && !isFree(row) && day(row.date) === today)
+    const trainedToday = trainedOn(rows, today, days.reopened)
     const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday, dayTypes: days.dayTypes, pauses: days.pauses })
     // Zgjedhja e sotme (V242) vlen vetëm sot.
     const plan = planSession(loaded.engine, first && localDate(first) === today ? loaded.pointer : loaded.queue)

@@ -29,9 +29,12 @@ export function useOpenSheet() {
     )
 }
 
-/** Sa stërvitje të planifikuara ka para `date` nga sot (përfshirë sot kur ende pret): vendi i stërvitjes te programi. */
-export function trainingsAhead(week: TodayView['week'], today: string, date: string): number {
-  return week.filter((day) => day.date >= today && day.date < date && day.state === 'planned').length
+/**
+ * Sa stërvitje të planifikuara ka para `date` nga sot: vendi i stërvitjes te programi. Sot numërohet kur stërvitja e
+ * programit pret ende (`pending`), jo sipas rripit: një e lirë e bën ditën "e bërë" pa e zënë vendin e saj (V266b).
+ */
+export function trainingsAhead(week: TodayView['week'], today: string, date: string, pending: boolean): number {
+  return week.filter((day) => day.date > today && day.date < date && day.state === 'planned').length + (pending && today < date ? 1 : 0)
 }
 
 // Zakonet (V122): fleta e ditës (`fleta=zakonet&data=…`) dhe fleta e ndryshimit (`fleta=zakoni`, me `zakoni=<id>` për një ekzistues).

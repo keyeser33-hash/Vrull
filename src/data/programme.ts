@@ -4,10 +4,10 @@ import { type DayStatus, openOrder } from '@/program/overview'
 import type { HistorySet } from '@/program/loads'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
-import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
+import { closedProgrammeDates, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-weights'
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
-import { daySessions, isFree } from './session-days'
+import { dayMarks, daySessions } from './session-days'
 import { currentFoodDate } from './nutrition'
 import { type PauseView, pauseViewOn } from './pause'
 import type { LocalStore } from './store'
@@ -94,8 +94,8 @@ export const isFinished = (status: DayStatus) => status === 'done' || status ===
  * Sot u mbyll: një stërvitje e datës së sotme e bërë ose e kapërcyer (V210), dhe e radhës pritet ditën tjetër. Ajo e
  * nisur dje dhe e mbyllur pas mesnate është e djeshme. E lira (V231c) nuk e mbyll ditën e programit.
  */
-export const trainedOn = (sessions: readonly LocalRow[], today: string) =>
-  sessions.some((session) => closesDay(session.status) && !isFree(session) && String(session.date ?? '').slice(0, 10) === today)
+export const trainedOn = (sessions: readonly LocalRow[], today: string, reopened: string | null = null) =>
+  closedProgrammeDates(dayMarks(sessions), reopened).has(today)
 
 export async function activeProgramHome(store: LocalStore, now: Date): Promise<ActiveProgramHome | null> {
   const view = await programView(store)
@@ -111,7 +111,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const current = overview.weeks[overview.currentWeek]
   const counted = overview.weeks.filter((entry) => !isTechniqueBlock(entry.blockName))
   const today = localDate(now)
-  const trainedToday = trainedOn(sessions, today)
+  const trainedToday = trainedOn(sessions, today, missed.reopened)
   // Dita e humbur ndjek ditën e ushqimit si te Sot (V46, V207); pas një stërvitjeje me datën e sotme, kalendarin.
   const missedUntil = trainedToday ? today : await currentFoodDate(store, now)
   const trainingDays = (settings?.training_days as number[] | undefined) ?? []

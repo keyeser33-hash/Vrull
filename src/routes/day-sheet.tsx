@@ -3,10 +3,10 @@ import { Sheet } from '@/components/layout/sheet'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { store, useLocalQuery } from '@/data/app-data'
 import { dayDetail, plannedWorkout } from '@/data/day-detail'
-import type { TodayView } from '@/data/today'
+import { isTrainingMode, type TodayDayState, type TodayView } from '@/data/today'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
-import { localDate, shiftDate } from '@/lib/calendar'
+import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { levelLabel } from './readiness-format'
 import { trainingsAhead } from './sheet-params'
@@ -35,8 +35,7 @@ export function DaySheet({ view, date, onClose }: { view: TodayView; date: strin
 
 function Future({ view, date, planned }: { view: TodayView; date: string; planned: boolean }) {
   const { t } = useI18n()
-  // Stërvitja e sotme u kapërcye (V210): treguesi është tashmë te ajo që vjen.
-  const ahead = trainingsAhead(view.week, view.skipped ? shiftDate(localDate(view.now), 1) : localDate(view.now), date)
+  const ahead = trainingsAhead(view.week, localDate(view.now), date, isTrainingMode(view))
   const workout = useLocalQuery(() => (planned ? plannedWorkout(store, ahead) : Promise.resolve(null)), [planned, ahead, date])
   return (
     <>
@@ -72,7 +71,7 @@ function Future({ view, date, planned }: { view: TodayView; date: string; planne
   )
 }
 
-function Past({ date, state }: { date: string; state: 'done' | 'rest' | 'planned' | 'missed' }) {
+function Past({ date, state }: { date: string; state: TodayDayState }) {
   const { t, fmt } = useI18n()
   const detail = useLocalQuery(() => dayDetail(store, date), [date])
   if (!detail) return <div aria-hidden className="h-40" />
@@ -99,7 +98,7 @@ function Past({ date, state }: { date: string; state: 'done' | 'rest' | 'planned
             </Link>
           </>
         ) : (
-          <p className="type-body text-muted-foreground">{t(state === 'rest' ? 'sot.day.rest' : 'sot.day.noSession')}</p>
+          <p className="type-body text-muted-foreground">{t(state === 'rest' ? 'sot.day.rest' : state === 'skipped' ? 'sot.day.skipped' : 'sot.day.noSession')}</p>
         )}
       </section>
       <section aria-labelledby="day-food" className={sectionClass}>
