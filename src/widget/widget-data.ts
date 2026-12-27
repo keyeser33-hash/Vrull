@@ -39,7 +39,8 @@ async function frameInput(store: LocalStore, from: number, until: number, wakeTi
   const open = await sessionSnapshot(store)
   const free = open?.free ? open : null
   const plan = free?.plan ?? (view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null)
-  const paused = !free && view.paused && !view.paused.planned ? view.paused : null
+  // Pas fundit të programit ose pa program, widget-i thotë atë, jo pauzën.
+  const paused = !free && plan && view.paused && !view.paused.planned ? view.paused : null
   return {
     from,
     until,

@@ -132,6 +132,8 @@ export function TodayPage() {
       <ReadinessSuggestion view={view} />
       {back ? null : <MissedDayCard view={view} />}
       {view.mode === 'done' || view.mode === 'completed' || view.freeDone ? <DoneTodayRow view={view} /> : null}
+      {/* Pas fundit të programit ose pa program, pauza e ruajtur mbyllet ende këtu (V233). */}
+      {!programme && view.paused ? <PauseCard pause={view.paused} /> : null}
       {view.mode === 'none' ? (
         <NoProgramme />
       ) : view.mode === 'completed' ? (

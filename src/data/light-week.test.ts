@@ -1,17 +1,23 @@
 import { currentI18n } from '@/i18n'
+import { createFakeRemote } from '@/test/fake-remote'
 import { createSessionNotifier, type NotificationState, type SessionNotificationPort } from '@/lib/session-notification'
 import { type CheckInAnswers, saveDailyState } from './daily-state'
+import { adaptSource } from './adapt'
 import { sessionCoachNote } from './coach-note'
+import { chooseLighter } from './day-choice'
 import { createDatabase } from './db'
 import { liftOutlook } from './exercise-goals'
 import { chooseLightWeek, lastLightDate, lightWeekSessions, readLightWeeks, removeLightWeek } from './light-week'
 import { dismissLightWeek, lightWeekOffer, lightWeekView } from './light-week-offer'
 import { startPause } from './pause'
+import { buildExport } from './export'
 import { completeOnboarding } from './profile'
 import { activeProgramHome } from './programme'
+import { restoreExport } from './restore'
 import { createLocalStore, type LocalStore } from './store'
+import { createSync } from './sync'
 import { todayView } from './today'
-import { finishWorkout, saveSet, sessionSummary, skipWorkout, startWorkout, trainingSnapshot } from './training'
+import { finishWorkout, saveSet, sessionSummary, skipWorkout, startWorkout, trainingSnapshot, undoSet } from './training'
 import { acceptWeekWeights, weekWeightsView, workoutWeights } from './week-weights'
 
 // Java e lehtë në bazë (V234): Shortcut to Size me katër ditë, të hënën, të martën, të enjten dhe të premten. Java 0 nis
@@ -151,6 +157,31 @@ describe('java e zgjedhur', () => {
     expect((await sessionSummary(store, after))?.load).toMatchObject({ deltaKg: 0 })
   })
 
+  it('"Seanca më e lehtë" nuk e lehtëson përsëri, as kur u zgjodh para javës së lehtë: 2 sete e lart dhe RIR 3', async () => {
+    await beforeWeekTwo()
+    clock = at('2026-11-16', '10:00')
+    await chooseLighter(store, '2026-11-16')
+    await chooseLightWeek(store, await placeNow())
+    const { plan: today, weights } = await plan()
+    expect(today.slots.length).toBeGreaterThan(2)
+    for (const slot of today.slots) {
+      expect(slot.sets).toBeGreaterThanOrEqual(2)
+      if (slot.target.kind === 'reps') expect(slot.target.rir).toEqual({ min: 3, max: 3 })
+      const row = weights.get(slot.slotId)
+      if (row) expect(row.weightKg).toBe((await kgBySlot())[slot.slotId])
+    }
+    expect((await adaptSource(store))!.slots.map((slot) => slot.sets)).toEqual(today.slots.map((slot) => slot.sets))
+  })
+
+  it('shënimi i trajnerit e thotë kur hera tjetër është e lehtë', async () => {
+    await beforeWeekTwo()
+    const session = await train('2026-11-16')
+    expect((await sessionCoachNote(store, session))?.next).not.toHaveProperty('light')
+    const next = (await lightWeekView(store))!.choices.find((choice) => !choice.current)!
+    await chooseLightWeek(store, next)
+    expect((await sessionCoachNote(store, session))?.next).toMatchObject({ light: true })
+  })
+
   it('"Mirë se u ktheve" nuk e ul peshën përsëri', async () => {
     await beforeWeekTwo()
     await chooseLightWeek(store, await placeNow())
@@ -183,6 +214,129 @@ describe('"Hiqe"', () => {
     expect((await plan()).plan).toMatchObject({ dayNumber: 2 })
     expect((await plan()).plan.light).toBeUndefined()
     expect([...(await lightWeekSessions(store))]).toEqual([done])
+  })
+})
+
+describe('dy telefona pa internet', () => {
+  const phone = (remote: ReturnType<typeof createFakeRemote>) => {
+    const db = createDatabase(`light-two-${crypto.randomUUID()}`)
+    const own = createLocalStore(db, { userId: () => USER, now: () => clock })
+    return { store: own, sync: createSync({ db, remote, userId: () => USER, now: () => clock }) }
+  }
+  /** Dy telefona me të njëjtat të dhëna para javës 2; `store` është i pari. */
+  async function twoPhones() {
+    const remote = createFakeRemote()
+    const [a, b] = [phone(remote), phone(remote)]
+    store = a.store
+    clock = at('2026-11-01', '09:00')
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => clock)
+    // Serveri i vërtetë e mbush `reminders` vetë (parazgjedhja e kolonës); i rremi jo.
+    await store.put('user_settings', { id: (await store.all('user_settings'))[0].id, reminders: { meals: true } })
+    await beforeWeekTwo()
+    await a.sync.run()
+    await b.sync.run()
+    return { a, b, syncAll: async () => { for (const device of [a, b, a]) await device.sync.run() } }
+  }
+  const on = async <T>(device: { store: LocalStore }, work: () => Promise<T>) => {
+    const before = store
+    store = device.store
+    try {
+      return await work()
+    } finally {
+      store = before
+    }
+  }
+
+  it.each([['pas zgjedhjes', '2026-11-16', '2026-11-15'], ['para zgjedhjes', '2026-11-16', '2026-11-17']])('seanca e plotë e telefonit që nuk e dinte (%s) mbetet e plotë', async (_, trainedOn, chosenOn) => {
+    const { a, b, syncAll } = await twoPhones()
+    const place = await placeNow()
+    const next = { blockId: place.blockId, week: place.week + 1 }
+    clock = at(chosenOn, '10:00')
+    await chooseLightWeek(a.store, place)
+    await on(b, () => train(trainedOn, 60, 11))
+    const expected = await on(b, () => kgBySlot(next))
+    clock = at('2026-11-17', '20:00')
+    await syncAll()
+    for (const device of [a, b]) {
+      await on(device, async () => {
+        expect([...(await lightWeekSessions(store))]).toEqual([])
+        expect(await kgBySlot(next)).toEqual(expected)
+        // Stërvitjet që mbeten janë të lehta.
+        expect((await plan()).plan).toMatchObject({ dayNumber: 2, light: true })
+      })
+    }
+  })
+
+  it('seanca e lehtë mbetet e tillë edhe kur telefoni tjetër e hoqi javën pa e ditur', async () => {
+    const { a, b, syncAll } = await twoPhones()
+    const place = await placeNow()
+    const next = { blockId: place.blockId, week: place.week + 1 }
+    await chooseLightWeek(a.store, place)
+    await syncAll()
+    const before = await on(b, () => kgBySlot(next))
+    const light = await on(b, () => train('2026-11-16', 35))
+    clock = at('2026-11-16', '21:00')
+    await removeLightWeek(a.store, place)
+    await syncAll()
+    for (const device of [a, b]) {
+      await on(device, async () => {
+        expect([...(await lightWeekSessions(store))]).toEqual([light])
+        expect(await kgBySlot(next)).toEqual(before)
+        expect((await plan()).plan.light).toBeUndefined()
+      })
+    }
+  })
+})
+
+describe('seti i parë vendos', () => {
+  it('seanca e hapur para zgjedhjes, me setet pas saj, është e lehtë', async () => {
+    await beforeWeekTwo()
+    clock = at('2026-11-16', '17:00')
+    await startWorkout(store)
+    clock = at('2026-11-16', '17:05')
+    await chooseLightWeek(store, await placeNow())
+    const done = await train('2026-11-16', 35)
+    expect([...(await lightWeekSessions(store))]).toEqual([done])
+  })
+
+  it('seti i zhbërë dhe java e hequr: seanca bëhet e plotë', async () => {
+    await beforeWeekTwo()
+    await chooseLightWeek(store, await placeNow())
+    clock = at('2026-11-16')
+    const sessionId = await startWorkout(store)
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    const set = await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 35, reps: 9 })
+    await undoSet(store, set.id)
+    await removeLightWeek(store, await placeNow())
+    expect((await plan()).plan.light).toBeUndefined()
+    await train('2026-11-16')
+    expect([...(await lightWeekSessions(store))]).toEqual([])
+  })
+})
+
+describe('rikthimi te një llogari tjetër', () => {
+  it('java e lehtë dhe seancat e saj mbeten, dhe "Hiqe" vlen ende', async () => {
+    const db = createDatabase(`light-old-${crypto.randomUUID()}`)
+    store = createLocalStore(db, { userId: () => USER, now: () => clock })
+    clock = at('2026-11-01', '09:00')
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => clock)
+    await beforeWeekTwo()
+    const next = async () => ({ blockId: (await placeNow()).blockId, week: 3 })
+    await chooseLightWeek(store, await placeNow())
+    await train('2026-11-16', 35)
+    const kg = Object.values(await kgBySlot(await next()))
+    const file = await buildExport(db, { version: '0.1.0', userId: USER, now: () => clock })
+
+    const other = '22222222-2222-4222-8222-222222222222'
+    const restored = createDatabase(`light-new-${crypto.randomUUID()}`)
+    await restoreExport(restored, JSON.parse(JSON.stringify(file)), { userId: other, now: () => clock })
+    store = createLocalStore(restored, { userId: () => other, now: () => clock })
+    expect((await plan()).plan).toMatchObject({ dayNumber: 2, light: true })
+    expect((await lightWeekSessions(store)).size).toBe(1)
+    expect(Object.values(await kgBySlot(await next())).sort()).toEqual(kg.sort())
+    await removeLightWeek(store, await placeNow())
+    expect((await plan()).plan.light).toBeUndefined()
+    expect((await lightWeekSessions(store)).size).toBe(1)
   })
 })
 

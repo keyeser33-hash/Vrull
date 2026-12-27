@@ -263,8 +263,8 @@ export async function workoutWeights(store: LocalStore, plan: WeekRef & { dayId:
   })
   const started = (map: Map<string, WorkoutWeight>) => (read ? withStartWeights(store, { history: read.history, exercises: read.loaded.exercises, openId: read.open?.id ?? null }, map) : map)
   // "Seanca më e lehtë" (V50): pesha × 0,9 pa RIR, e njëjta rregull si setet (`lighterSlots`); me "Mirë se u ktheve"
-  // pesha është ulur tashmë dhe nuk ulet përsëri. Vlen për stërvitjen e ditës, jo për ditë të tjera të planit.
-  if (next && weights.length > 0 && (await lighterDay(store, workoutKey(read.loaded.pointer), read.open ? { startedAt: read.open.started_at as string | null, date: read.open.date as string } : null))) {
+  // ose te java e lehtë (V234) pesha është ulur tashmë dhe nuk ulet përsëri. Vlen për stërvitjen e ditës, jo për ditë të tjera të planit.
+  if (next && weights.length > 0 && !read.isLight(plan.dayId) && (await lighterDay(store, workoutKey(read.loaded.pointer), read.open ? { startedAt: read.open.started_at as string | null, date: read.open.date as string } : null))) {
     const lightened = lightenWeights(
       weights.map((row) => ({
         sets: row.sets,

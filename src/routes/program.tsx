@@ -27,7 +27,7 @@ import { morphFrom } from '@/lib/page-motion'
 import { undoNotice } from '@/lib/undo-notice'
 import { FreeWorkoutRow } from './free-workout-sheet'
 import { ProgrammeLightWeek } from './light-week-parts'
-import { PauseCard, PauseLink } from './pause-parts'
+import { PauseCard, PauseLink, StoredPauseCard } from './pause-parts'
 import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
@@ -51,6 +51,7 @@ export function ProgramPage() {
       <div className="flex flex-col gap-3">
         <ScreenHeader eyebrow={t('tab.programme')} title={t('programme.noProgramme')} actions={<LibraryButton />} />
         <p className="type-body text-muted-foreground">{t('programme.noProgrammeText')}</p>
+        <StoredPauseCard />
         <Link to="/programet" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
           {t('programme.programmes')}
           <Icon name="hap" size={20} />

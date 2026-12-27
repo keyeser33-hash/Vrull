@@ -1,5 +1,5 @@
 import { basePlan, planSession } from './engine'
-import { lightDaysAfterRemoval, type LightWeek, lightWeekKey, lightRefusal, lightReason, lightSets, lightSlot, parseLightWeeks, remainingDays } from './light-week'
+import { type LightWeek, lightRefusal, lightReason, lightSessionKey, lightSets, lightSlot, lightWeekKey, parseLightSessions, parseLightWeeks, remainingDays, storedWeekKeys } from './light-week'
 import type { PlannedSlot, Pointer, Program, Target } from './types'
 
 // Java e lehtë (V234): setet, RIR-i dhe rregullat se kur propozohet. Peshat 90%: `data/light-week.test.ts`.
@@ -28,17 +28,26 @@ const at = (patch: Partial<Pointer> = {}): Pointer => ({ run: 1, blockId: 'f1', 
 
 describe('ruajtja', () => {
   it('një çelës për çdo javë; ajo pa asnjë ditë ose e prishur nuk lexohet', () => {
-    const { on, days } = week
-    expect(parseLightWeeks({ [lightWeekKey(week)]: { on, days }, programme_start: { programId: 'p' } })).toEqual([week])
-    expect(parseLightWeeks({ [lightWeekKey(week)]: { on, days: [] } })).toEqual([])
-    expect(parseLightWeeks({ 'light_weeks:p|x': { on, days } })).toEqual([])
+    expect(parseLightWeeks({ [lightWeekKey(week)]: week, programme_start: { programId: 'p' } })).toEqual([week])
+    expect(parseLightWeeks({ [lightWeekKey(week)]: { ...week, days: [] } })).toEqual([])
+    expect(parseLightWeeks({ [lightWeekKey(week)]: { ...week, week: '3' } })).toEqual([])
+    expect(parseLightWeeks({ [lightWeekKey(week)]: { on: week.on, days: week.days } })).toEqual([])
     expect(parseLightWeeks({ [lightWeekKey(week)]: null })).toEqual([])
     expect(parseLightWeeks(undefined)).toEqual([])
+  })
+
+  it('id-të vijnë nga vlera, jo nga çelësi: pas një rikthimi çelësi mban ende të vjetrat', () => {
+    const reminders = { 'light_weeks:old|1|old|3': week, [lightWeekKey({ ...week, week: 4 })]: { ...week, week: 4 }, 'light_sessions:old': 'new' }
+    expect(parseLightWeeks(reminders)[0]).toEqual(week)
+    expect(storedWeekKeys(reminders, week)).toEqual(['light_weeks:old|1|old|3'])
+    expect(parseLightSessions(reminders)).toEqual(new Map([['new', 'light_sessions:old']]))
+    expect(parseLightSessions({ [lightSessionKey('s')]: true })).toEqual(new Map())
+    expect(parseLightSessions(null)).toEqual(new Map())
   })
 })
 
 describe('plani i javës së lehtë', () => {
-  it('rreth një e treta më pak sete, të paktën dy; një ushtrim me më pak nuk shtohet', () => {
+  it('rreth një të tretën më pak sete, të paktën dy; një ushtrim me më pak nuk shtohet', () => {
     expect([1, 2, 3, 4, 5, 6, 8].map(lightSets)).toEqual([1, 2, 2, 3, 3, 4, 5])
   })
 
@@ -91,9 +100,5 @@ describe('ditët', () => {
   it('zgjedhja merr ditët e pabëra; një seancë pa sete është ende e pabërë', () => {
     expect(remainingDays(['d1', 'd2', 'd3'], sessions)).toEqual(['d2', 'd3'])
     expect(remainingDays(['d1', 'd2'], [{ dayId: 'd2', status: 'in_progress', sets: 1 }, { dayId: 'd1', status: 'skipped', sets: 0 }])).toEqual([])
-  })
-  it('"Hiqe" mban vetëm ditët që u bënë të lehta', () => {
-    expect(lightDaysAfterRemoval(['d1', 'd2'], sessions)).toEqual(['d1'])
-    expect(lightDaysAfterRemoval(['d2'], sessions)).toEqual([])
   })
 })

@@ -16,7 +16,7 @@ export interface Pause {
   /** Dita e fundit pa stërvitje; null pa datë kthimi. */
   to: string | null
   reason: PauseReason
-  /** Kur u bë (ISO): një stërvitje e nisur para saj nuk e mbyll. */
+  /** Kur u bë (ISO): një stërvitje e mbaruar para saj nuk e mbyll. */
   at: string | null
 }
 
@@ -53,13 +53,14 @@ export function parsePauses(reminders: unknown): Pause[] {
 /**
  * Pauzat siç vlejnë. Stërvitja e parë brenda një pauze e mbyll atë një ditë më parë; kjo del nga stërvitjet, nuk
  * shkruhet, që të dy telefonat dhe fshirja e një stërvitjeje të thonë të njëjtën gjë. `sessions`: stërvitjet e bëra ose
- * të hapura me sete, jo të kapërcyerat.
+ * të hapura me sete, jo të kapërcyerat; `lastAt`: seti i fundit. Nisja nuk mjafton: një seancë e hapur para pauzës mund të
+ * bëhet pas saj.
  */
-export function effectivePauses(pauses: readonly Pause[], sessions: readonly { date: string; startedAt: string | null }[]): PauseSpan[] {
+export function effectivePauses(pauses: readonly Pause[], sessions: readonly { date: string; lastAt: string | null }[]): PauseSpan[] {
   return pauses.map((pause) => {
     const [first] = sessions
       .filter((entry) => entry.date >= pause.from && (pause.to === null || entry.date <= pause.to))
-      .filter((entry) => !(pause.at && entry.startedAt && Date.parse(entry.startedAt) < Date.parse(pause.at)))
+      .filter((entry) => !(pause.at && entry.lastAt && Date.parse(entry.lastAt) < Date.parse(pause.at)))
       .map((entry) => entry.date)
       .sort()
     return first === undefined ? { ...pause, endedBy: null } : { ...pause, to: shiftDate(first, -1), endedBy: first }

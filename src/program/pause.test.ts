@@ -3,7 +3,7 @@ import { effectivePauses, isPaused, KEEPS_WEEK_DAYS, parsePauses, pastPauses, ty
 // Pauza (V233): udhëtimi nga e diela 27 dhjetor 2026 te e hëna 4 janar 2027; kthimi të martën 5 janar.
 const travel: Pause = { from: '2026-12-27', to: '2027-01-04', reason: 'travel', at: '2026-12-27T11:00:00.000Z' }
 const open: Pause = { from: '2026-12-27', to: null, reason: 'illness', at: '2026-12-27T11:00:00.000Z' }
-const session = (date: string, startedAt = `${date}T17:00:00.000Z`) => ({ date, startedAt })
+const session = (date: string, lastAt = `${date}T17:00:00.000Z`) => ({ date, lastAt })
 
 describe('leximi nga reminders', () => {
   it('një çelës për çdo pauzë, nga më e vjetra', () => {
@@ -78,7 +78,7 @@ describe('stërvitja gjatë pauzës', () => {
     expect(pausedDays(spans, '2026-12-21', '2026-12-27')).toBe(0)
   })
 
-  it('stërvitja e nisur para pauzës, e sjellë nga telefoni tjetër, nuk e mbyll', () => {
+  it('stërvitja e mbaruar para pauzës, e sjellë nga telefoni tjetër, nuk e mbyll', () => {
     const [span] = effectivePauses([travel], [session('2026-12-27', '2026-12-27T07:00:00.000Z')])
     expect(span).toMatchObject({ to: '2027-01-04', endedBy: null })
   })

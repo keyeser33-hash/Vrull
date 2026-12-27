@@ -181,6 +181,36 @@ describe('stërvitja gjatë pauzës (V233e)', () => {
     expect(await pauseNotice(store)).toBeNull()
   })
 
+  it('seanca e hapur para pauzës, me setet pas saj, e mbyll', async () => {
+    clock = at('2026-12-28', '17:00')
+    const sessionId = await startWorkout(store)
+    await travel('2026-12-28', '2027-01-10', '17:05')
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    clock = at('2026-12-28', '17:20')
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    expect(await pauseView(store)).toBeNull()
+    clock = at('2026-12-28', '18:20')
+    await finishWorkout(store, sessionId)
+    expect(await pauseNotice(store)).toEqual({ from: '2026-12-28', trainedOn: '2026-12-28' })
+    // E marta është ditë stërvitjeje.
+    clock = at('2026-12-29')
+    expect(await pauseView(store)).toBeNull()
+    expect((await nutritionDay(store, '2026-12-29', clock)).dayType).toBe('training')
+  })
+
+  it('setet e bëra para pauzës, të sjella nga telefoni tjetër, nuk e mbyllin edhe kur seanca mbyllet më vonë', async () => {
+    // Ky telefon e nisi pauzën pa i ditur setet: ato erdhën pas saj.
+    await travel('2026-12-28', '2027-01-10', '17:05')
+    clock = at('2026-12-28', '10:00')
+    const sessionId = await startWorkout(store)
+    const [first] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot: first, setNumber: 1, weightKg: 50, reps: 10 })
+    clock = at('2026-12-28', '20:00')
+    await finishWorkout(store, sessionId)
+    expect(await pauseView(store)).toMatchObject({ returnsOn: '2027-01-10' })
+    expect(await pauseNotice(store)).toBeNull()
+  })
+
   it('seanca pa asnjë set, kapërcimi dhe kardio nuk e mbyllin', async () => {
     await travel('2026-12-28', '2027-01-05')
     await startWorkout(store)
@@ -195,6 +225,26 @@ describe('stërvitja gjatë pauzës (V233e)', () => {
     const id = await train('2026-12-30')
     await deleteSession(store, id)
     expect(await pauseView(store)).toMatchObject({ returnsOn: '2027-01-05' })
+  })
+})
+
+describe('pas fundit të programit', () => {
+  it('pauza pa datë tregohet ende te Sot dhe te Programi, dhe "Kthehu tani" e mbyll', async () => {
+    await travel('2026-12-27', null)
+    while (!(await trainingSnapshot(store))!.completed) await skipWorkout(store)
+    clock = at('2026-12-28')
+    expect((await nutritionDay(store, '2026-12-28', clock)).dayType).toBe('rest')
+    expect(await todayView(store)).toMatchObject({ mode: 'completed', paused: { from: '2026-12-27', returnsOn: null } })
+    expect((await activeProgramHome(store, clock))!.paused).toMatchObject({ from: '2026-12-27' })
+    await endPause(store)
+    expect((await todayView(store)).paused).toBeNull()
+    expect((await nutritionDay(store, '2026-12-28', clock)).dayType).toBe('training')
+  })
+
+  it('edhe pa asnjë program aktiv', async () => {
+    await travel('2026-12-27', null)
+    await store.put('user_settings', { id: (await store.all('user_settings'))[0].id, active_program_id: null })
+    expect(await todayView(store)).toMatchObject({ mode: 'none', paused: { from: '2026-12-27' } })
   })
 })
 

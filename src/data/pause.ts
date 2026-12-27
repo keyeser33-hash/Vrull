@@ -13,15 +13,19 @@ const NOTICE_KEY = 'pause-closed-seen'
 const NOTICE_DAYS = 7
 
 /**
- * Stërvitjet që e mbyllin një pauzë: të programit, të bërat dhe e hapura me të paktën një set; jo kapërcimi, jo një
- * seancë bosh. Një stërvitje e lirë (V231), p.sh. në hotel, e lë programin në pauzë.
+ * Stërvitjet nga `since` që e mbyllin një pauzë: të programit, të bërat dhe e hapura me të paktën një set; jo kapërcimi,
+ * jo një seancë bosh. Një stërvitje e lirë (V231), p.sh. në hotel, e lë programin në pauzë. `lastAt`: seti i fundit, ose
+ * mbyllja kur s'ka sete.
  */
-async function trainedSessions(store: LocalStore) {
+async function trainedSessions(store: LocalStore, since: string) {
   const rows = []
   for (const row of await store.all('workout_sessions')) {
-    if (row.status === 'skipped' || isFree(row)) continue
-    if (row.status !== 'completed' && (await store.where('set_logs', 'session_id', row.id)).length === 0) continue
-    rows.push({ date: String(row.date).slice(0, 10), startedAt: (row.started_at as string | null) ?? null })
+    const date = String(row.date).slice(0, 10)
+    if (row.status === 'skipped' || isFree(row) || date < since) continue
+    const sets = (await store.where('set_logs', 'session_id', row.id)).map((set) => String(set.logged_at))
+    if (row.status !== 'completed' && sets.length === 0) continue
+    const last = sets.reduce<string | null>((latest, at) => (latest !== null && Date.parse(latest) >= Date.parse(at) ? latest : at), null)
+    rows.push({ date, lastAt: last ?? (row.ended_at as string | null | undefined) ?? null })
   }
   return rows
 }
@@ -31,13 +35,13 @@ const storedPauses = async (store: LocalStore): Promise<Pause[]> => parsePauses(
 /** Pauzat siç vlejnë, nga më e vjetra: i vetmi lexim për çdo ekran. */
 export async function readPauses(store: LocalStore): Promise<PauseSpan[]> {
   const pauses = await storedPauses(store)
-  return pauses.length === 0 ? [] : effectivePauses(pauses, await trainedSessions(store))
+  return pauses.length === 0 ? [] : effectivePauses(pauses, await trainedSessions(store, pauses[0].from))
 }
 
 /** Sot u stërvit: një pauzë e re nis nesër. */
 export async function trainedToday(store: LocalStore): Promise<boolean> {
   const today = localDate(store.now())
-  return (await trainedSessions(store)).some((entry) => entry.date === today)
+  return (await trainedSessions(store, today)).some((entry) => entry.date === today)
 }
 
 export interface PauseView {
