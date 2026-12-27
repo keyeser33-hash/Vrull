@@ -168,3 +168,16 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Ora: refuzo lejen e sensorit; del rreshti "Lejo sensorin" (i lexueshëm i tëri në orë të rrumbullakët, me prekje të lehtë) që hap cilësimet e app-it. Jepe lejen: rreshti ikën dhe ritmi matet. Nëse dialogu mbyllet pa përgjigje, ora pyet përsëri.
 - [ ] Vetëm me Android 7: përditësimi brenda app-it nis instalimin dhe app-i nuk mbyllet pas tij.
 
+
+## 19. Gjithçka që mbetej (0.65.0, 10 min)
+
+- [ ] Cilësimet › "Pajisjet e palestrës": zgjidh disqet dhe hapin e dumbbell-ave të palestrës sate. Te seti me shufër disqet e vizatuara janë ato që vë vërtet.
+- [ ] "Ritmi" te një set: dridhja dëgjohet në dorë edhe me telefonin në stol, dhe tingulli nuk e ndal muzikën.
+- [ ] Ngrohja me hapa: fotot ndërrohen, numërimi vazhdon me ekran të ndezur, dhe "Kaloje" kalon menjëherë.
+- [ ] Kardio › intervalet me muzikën ndezur: tingulli dëgjohet mbi të. Dil nga app-i për një minutë dhe kthehu: faza është e duhura.
+- [ ] Trupi › rrëshqitësi i kohës: gishti e lëviz pa e rrotulluar faqen, dhe "Luaj" nuk ngec.
+- [ ] Mbyllja e stërvitjes: muskujt ndizen një nga një; "Ndaj rekordin" hap ndarjen e telefonit me kartën; medalja te Arritjet rrotullohet me gisht.
+- [ ] Programi › "Stërvitje e lirë": shto dy ushtrime, mbylle. Sot tregon ende të njëjtën stërvitje të radhës, dhe Historiku e ka të lirën me emrin e muskujve.
+- [ ] Programi › "Bëj pauzë" me datë kthimi: asnjë njoftim stërvitjeje deri atë ditë; "Kthehu tani" i kthen.
+- [ ] Ushqimi: krijo një gatim me barkod ose me kërkim, shënoje me gramë dhe shiko porcionet që mbeten.
+- [ ] Me dy telefona, ndryshoje të njëjtin set në të dy, pastaj sinkronizoji: mbetet ndryshimi i fundit (kërkon Supabase të ndezur).
