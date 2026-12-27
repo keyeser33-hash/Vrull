@@ -272,7 +272,7 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
                   >
                     <FoodTile size="md" names={[entry.name, name]} />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-base leading-6">{name}</span>
+                      <span className="line-clamp-2 text-base leading-6">{name}</span>
                       <span className="text-xs leading-4 text-muted-foreground">{detail}</span>
                     </span>
                   </button>
@@ -303,7 +303,7 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
                       onClick={() => setExpanded(open ? -1 : index)}
                       className="flex min-h-[60px] min-w-0 flex-1 flex-col justify-center gap-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                     >
-                      <span className="truncate text-base leading-6 font-semibold">{name}</span>
+                      <span className="line-clamp-2 text-base leading-6 font-semibold">{name}</span>
                       <span className="text-sm leading-5">
                         <span className="underline decoration-muted-foreground underline-offset-[3px]">{portion}</span>
                         <span className="text-muted-foreground">{` · ${t('foodday.sheet.lineMacros', { kcal: kcalText(i18n, macros.kcal), protein: Math.round(macros.proteinG) })}`}</span>
