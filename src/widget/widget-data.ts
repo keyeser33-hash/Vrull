@@ -39,10 +39,12 @@ async function frameInput(store: LocalStore, from: number, until: number, wakeTi
   const open = await sessionSnapshot(store)
   const free = open?.free ? open : null
   const plan = free?.plan ?? (view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null)
+  const paused = !free && view.paused && !view.paused.planned ? view.paused : null
   return {
     from,
     until,
-    mode: free ? 'session' : view.mode,
+    mode: free ? 'session' : paused ? 'paused' : view.mode,
+    returnsOn: paused?.returnsOn ?? null,
     dayName: plan?.dayName ?? null,
     template: free ? null : (view.snapshot?.template ?? null),
     dayNumber: plan?.dayNumber ?? null,

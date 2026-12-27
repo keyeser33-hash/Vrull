@@ -41,6 +41,7 @@ const week = (monday: string, met: boolean | null, closed = true): TrainingWeek 
   trainingDates: [],
   target: met === null ? 0 : 3,
   done: met ? 3 : 0,
+  pausedDays: 0,
   block: 'P1',
   closed,
   spare: null,

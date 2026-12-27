@@ -3,7 +3,9 @@ import { sessionFoodDate } from '@/nutrition/food-day'
 import type { DayType } from '@/nutrition/targets'
 import type { MissedInput } from '@/program/missed-day'
 import { isMissed } from '@/program/missed-day'
+import { isPaused, type PauseSpan } from '@/program/pause'
 import { currentFoodDate, setDayType } from './nutrition'
+import { readPauses } from './pause'
 import { readProfile } from './profile'
 import { programmeStart } from './programme-start'
 import { daySessions } from './session-days'
@@ -19,12 +21,13 @@ import type { LocalRow } from './tables'
 const dayAfter = (date: Date) => localDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1))
 
 export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
-  const [profile, settings, sessions, targets, choices] = await Promise.all([
+  const [profile, settings, sessions, targets, choices, pauses] = await Promise.all([
     readProfile(store),
     settingsRow(store),
     daySessions(store),
     store.all('nutrition_targets'),
     store.all('daily_choices'),
+    readPauses(store),
   ])
   const started = programmeStart(settings)
   return {
@@ -35,23 +38,25 @@ export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
     // Një seancë pas mesnate ka dy data: ditën e ushqimit që po mbaronte (V207) dhe atë të kalendarit, që Sot e tregon
     // "e bërë". Vlejnë të dyja, që asnjëra ditë të mos quhet e humbur.
     sessionDates: [...new Set(sessions.flatMap((row) => [sessionFoodDate(row, profile.wakeTime), String(row.date).slice(0, 10)]))],
-    dayTypes: chosenDayTypes(targets, choices),
+    dayTypes: chosenDayTypes(targets, choices, pauses),
+    pauses,
   }
 }
 
 /**
  * Llojet e ditëve të zgjedhura: ato me dorë (`nutrition_targets`) dhe "Shtyje për nesër" (V50), që vlen edhe pa
  * objektiva të ruajtur (pa peshë nuk ka rresht). Dita e shtyrë mbetet pushim sa shtyrja vlen; e nesërmja e saj
- * ndjek zgjedhjen me dorë kur ka një, p.sh. e bërë pushim nga Ushqimi.
+ * ndjek zgjedhjen me dorë kur ka një, p.sh. e bërë pushim nga Ushqimi. Brenda një pauze (V233) shtyrja nuk e bën të
+ * nesërmen ditë stërvitjeje.
  */
-function chosenDayTypes(targets: readonly LocalRow[], choices: readonly LocalRow[]): Record<string, DayType> {
+function chosenDayTypes(targets: readonly LocalRow[], choices: readonly LocalRow[], pauses: readonly PauseSpan[]): Record<string, DayType> {
   const postponed = choices
     .filter((row) => row.choice === 'tomorrow')
     .map((row) => String(row.date).slice(0, 10))
     .sort()
   const manual = targets.filter((row) => row.is_manual).map((row) => [String(row.date).slice(0, 10), row.day_type === 'training' ? 'training' : 'rest'] as const)
   return {
-    ...Object.fromEntries(postponed.map((date) => [shiftDate(date, 1), 'training' as const])),
+    ...Object.fromEntries(postponed.map((date) => shiftDate(date, 1)).filter((date) => !isPaused(pauses, date)).map((date) => [date, 'training' as const])),
     ...Object.fromEntries(manual),
     ...Object.fromEntries(postponed.map((date) => [date, 'rest' as const])),
   }

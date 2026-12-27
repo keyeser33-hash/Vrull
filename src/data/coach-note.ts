@@ -2,6 +2,7 @@ import { planSession } from '@/program/engine'
 import { NO_BLOCK } from '@/program/free-workout'
 import type { Target } from '@/program/types'
 import { type CoachProgress, nextLift, nextOccurrence, sessionProgress } from '@/progress/coach-note'
+import { lightWeekSessions } from './light-week'
 import { setRanges } from './set-ranges'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -28,12 +29,16 @@ export async function sessionCoachNote(store: LocalStore, sessionId: string): Pr
   // Herën e kaluar: vetëm seancat e mbyllura (një e kapërcyer ose e hapur nuk është "herë").
   const completed = new Set(sessions.filter((row) => row.status === 'completed').map((row) => row.id))
   const ranges = await setRanges(store, sessions)
-  const progress = sessionProgress(
-    history.sets.filter((set) => completed.has(set.sessionId)),
-    sessionId,
-    // Stërvitja e lirë (V231) s'ka interval plani: krahasohet vetëm me herën e fundit, dhe vetëm me e1RM-në.
-    (set) => ranges(set)?.range ?? (set.blockPosition === NO_BLOCK ? `free:${set.sessionId}` : ''),
-  )
+  // Një stërvitje e javës së lehtë (V234) nuk është "më lehtë se herën e kaluar", dhe nuk është hera e kaluar e të tjerave.
+  const lightWeek = await lightWeekSessions(store)
+  const progress = lightWeek.has(sessionId)
+    ? null
+    : sessionProgress(
+        history.sets.filter((set) => completed.has(set.sessionId) && !lightWeek.has(set.sessionId)),
+        sessionId,
+        // Stërvitja e lirë (V231) s'ka interval plani: krahasohet vetëm me herën e fundit, dhe vetëm me e1RM-në.
+        (set) => ranges(set)?.range ?? (set.blockPosition === NO_BLOCK ? `free:${set.sessionId}` : ''),
+      )
   const preferred = progress && 'exerciseId' in progress ? progress.exerciseId : null
   const next = await nextTime(store, session, sessions, preferred)
   if (!progress && !next) return null

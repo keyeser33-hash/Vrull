@@ -7,9 +7,11 @@ import { PDF_FOODS, PDF_PREFIX, pdfKey } from '@/nutrition/pdf-swaps'
 import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence, supplementHoursOf } from '@/nutrition/supplements'
+import { isPaused } from '@/program/pause'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
 import { planServingText } from './foods'
 import { naturalId } from './natural-id'
+import { readPauses } from './pause'
 import { readProfile } from './profile'
 import { liveSessions } from './session-days'
 import { plannedWorkoutMinutes } from './training'
@@ -141,11 +143,12 @@ const savedMacros = (row: LocalRow): Macros => ({
 /** Dita ISO e javës (1 = e hënë ... 7 = e diel) e një date "2026-12-07". */
 const isoWeekday = (date: string) => new Date(`${date}T12:00:00`).getDay() || 7
 
-export async function dayTypeFor(store: LocalStore, date: string, trainingDays: number[]): Promise<{ dayType: DayType; manual: boolean; saved?: LocalRow }> {
+/** Lloji i një dite: i zgjedhuri me dorë, përndryshe ditët e stërvitjes jashtë pauzës (V233). `ignorePause`: Plani im. */
+export async function dayTypeFor(store: LocalStore, date: string, trainingDays: number[], ignorePause = false): Promise<{ dayType: DayType; manual: boolean; saved?: LocalRow }> {
   const [target] = await store.where('nutrition_targets', 'date', date)
   if (target?.is_manual) return { dayType: target.day_type as DayType, manual: true, saved: target }
   const saved = target
-  const auto = await autoDayType(store, date, trainingDays)
+  const auto = await autoDayType(store, date, trainingDays, ignorePause)
   return { dayType: auto, manual: false, saved: saved?.day_type === auto ? saved : undefined }
 }
 
@@ -155,8 +158,9 @@ export async function sessionsOfDay(store: LocalStore, date: string) {
   return (await liveSessions(store, [...same, ...after])).filter((row) => sessionFoodDate(row, wakeTime) === date)
 }
 
-async function autoDayType(store: LocalStore, date: string, trainingDays: number[]): Promise<DayType> {
-  if (trainingDays.includes(isoWeekday(date))) return 'training'
+async function autoDayType(store: LocalStore, date: string, trainingDays: number[], ignorePause: boolean): Promise<DayType> {
+  // Ditët e pauzës janë pushim (V233); një stërvitje e bërë e mbyll pauzën vetë (`readPauses`).
+  if (trainingDays.includes(isoWeekday(date)) && (ignorePause || !isPaused(await readPauses(store), date))) return 'training'
   const sessions = await sessionsOfDay(store, date)
   return sessions.some((row) => row.status === 'completed' || row.status === 'in_progress') ? 'training' : 'rest'
 }
@@ -181,11 +185,14 @@ export function nearestMeal(planned: readonly { meal: MealKey; minutes: number }
   return planned.reduce((best, entry) => (Math.abs(entry.minutes - at) < Math.abs(best.minutes - at) ? entry : best)).meal
 }
 
-/** `weekday: false`: pa planin e ditës së javës, vetëm ai i llojit të ditës (Plani im › Stërvitje dhe Pushim). */
-export async function nutritionDay(store: LocalStore, date: string, now: Date, options: { weekday?: boolean } = {}): Promise<NutritionDay> {
+/**
+ * `weekday: false`: pa planin e ditës së javës, vetëm ai i llojit të ditës (Plani im › Stërvitje dhe Pushim).
+ * `ignorePause`: sikur të mos kishte pauzë (V233).
+ */
+export async function nutritionDay(store: LocalStore, date: string, now: Date, options: { weekday?: boolean; ignorePause?: boolean } = {}): Promise<NutritionDay> {
   const [profile, targetsProfile, schedule] = await Promise.all([readProfile(store), readTargetsProfile(store), readSchedule(store)])
   const [{ dayType, manual, saved }, measuredKg, entries, foods, supplements, supplementLogs] = await Promise.all([
-    dayTypeFor(store, date, profile.trainingDays),
+    dayTypeFor(store, date, profile.trainingDays, options.ignorePause),
     weightFor(store, date),
     store.where('diary_entries', 'date', date),
     store.all('foods'),
@@ -574,7 +581,8 @@ export async function lateNightUntil(store: LocalStore, now: Date): Promise<stri
 
 /**
  * Plani im për një lloj dite (V34): dita e ushqimit e parë nga sot me atë lloj sipas ditëve të
- * stërvitjes, që vaktet, orët dhe objektivat të jenë ato të një dite të vërtetë.
+ * stërvitjes, që vaktet, orët dhe objektivat të jenë ato të një dite të vërtetë. Pauza (V233) nuk e ndryshon planin:
+ * dita e stërvitjes mbetet ajo që do të ishte.
  */
 export async function planDay(store: LocalStore, dayType: DayType, now: Date): Promise<NutritionDay> {
   const profile = await readProfile(store)
@@ -585,7 +593,7 @@ export async function planDay(store: LocalStore, dayType: DayType, now: Date): P
   for (let offset = 0; offset < 14; offset++) {
     const iso = localDate(new Date(year, month - 1, day + offset))
     if (profile.trainingDays.includes(isoWeekday(iso)) !== (dayType === 'training')) continue
-    const candidate = await nutritionDay(store, iso, now, { weekday: false })
+    const candidate = await nutritionDay(store, iso, now, { weekday: false, ignorePause: true })
     if (candidate.dayType === dayType) return candidate
     found ??= candidate
   }
@@ -595,5 +603,5 @@ export async function planDay(store: LocalStore, dayType: DayType, now: Date): P
 /** Plani im për një ditë të javës (V237c): dita e ushqimit e parë nga sot që bie atë ditë. */
 export async function weekdayPlanDay(store: LocalStore, weekday: number, now: Date): Promise<NutritionDay> {
   const start = await currentFoodDate(store, now)
-  return nutritionDay(store, shiftDate(start, (weekday - weekdayOf(start) + 7) % 7), now)
+  return nutritionDay(store, shiftDate(start, (weekday - weekdayOf(start) + 7) % 7), now, { ignorePause: true })
 }

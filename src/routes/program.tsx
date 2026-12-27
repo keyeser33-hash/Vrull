@@ -26,6 +26,8 @@ import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
 import { undoNotice } from '@/lib/undo-notice'
 import { FreeWorkoutRow } from './free-workout-sheet'
+import { ProgrammeLightWeek } from './light-week-parts'
+import { PauseCard, PauseLink } from './pause-parts'
 import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
@@ -81,6 +83,7 @@ export function ProgramPage() {
         <h1 className="type-display-m">{programName(t, home.programName, home.template)}</h1>
       </header>
       <Blocks home={home} />
+      {home.paused ? <PauseCard pause={home.paused} /> : null}
       {home.completed ? (
         <>
           <p className="type-body text-muted-foreground">{t('programme.completedText')}</p>
@@ -91,6 +94,7 @@ export function ProgramPage() {
       ) : (
         <WeekDays home={home} now={now} />
       )}
+      <ProgrammeLightWeek />
       {home.review ? <WeightsLink review={home.review} /> : null}
       <Link to="/programet" className={cn(buttonVariants({ variant: 'outline' }), 'h-12 justify-between rounded-md px-3.5')}>
         {t('programme.allProgrammes')}
@@ -98,6 +102,7 @@ export function ProgramPage() {
       </Link>
       <FreeWorkoutRow programme={!home.completed} />
       <WarmupAndStretch />
+      {home.completed || home.paused ? null : <PauseLink />}
     </div>
   )
 }
@@ -294,7 +299,7 @@ function WeightsLink({ review }: { review: NonNullable<ActiveProgramHome['review
       <Icon name="rritje" size={22} className="text-ember-text" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="type-body-strong">{t('programme.weights.title')}</span>
-        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block, review.template), t(`programme.weights.${review.status}`)])}</span>
+        <span className="type-caption text-muted-foreground">{dotted([weekLabel(t, review.block, review.template), review.status === 'light' ? t('lightweek.weights') : t(`programme.weights.${review.status}`)])}</span>
       </span>
       <Icon name="hap" size={20} className="text-muted-foreground" />
     </Link>

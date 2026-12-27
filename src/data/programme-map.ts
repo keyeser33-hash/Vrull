@@ -139,6 +139,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
     today: now,
     trainingDays: (settings?.training_days as number[] | undefined) ?? [],
     dayTypes: missed.dayTypes,
+    pauses: missed.pauses,
     trainedToday: trainedOn(dayRows, today),
   }).map(localDate)
   const expected = new Map(ahead.map((key, index) => [key, forecast[index] ?? null]))
@@ -184,7 +185,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
     weekNumber: counted.indexOf(overview.weeks[overview.currentWeek]) + 1,
     totalWeeks: counted.length,
     phases,
-    endsOn: pointer.completed ? (phases.flatMap((phase) => phase.to ?? []).sort().at(-1) ?? null) : (forecast.at(-1) ?? null),
+    endsOn: pointer.completed ? (phases.flatMap((phase) => phase.to ?? []).sort().at(-1) ?? null) : (forecast.length === ahead.length ? (forecast.at(-1) ?? null) : null),
     pastRuns: finished.filter((entry) => entry.programId === view.programId && entry.run < pointer.run),
     pastProgrammes: finished.filter((entry) => entry.programId !== view.programId),
   }

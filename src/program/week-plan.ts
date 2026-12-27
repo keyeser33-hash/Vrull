@@ -3,6 +3,7 @@
 // stërvitjeve (Q3), ndaj datat janë parashikim: një ditë e humbur i shtyn të gjitha.
 
 import { localDate } from '@/lib/calendar'
+import { type PauseSpan, pauseOn } from './pause'
 import { supersetGroups } from './supersets'
 
 /** Koha e një seti pune, pa pushimin: përsëritjet, vendosja e peshës dhe kalimi te tjetri. */
@@ -47,15 +48,23 @@ export const closesDay = (status: unknown) => status === 'completed' || status =
 /**
  * Datat e `count` stërvitjeve që vijnë, me radhë: e para sot kur sot është ditë stërvitjeje dhe
  * s'është bërë ende një stërvitje sot, përndryshe dita e parë e stërvitjes që vjen. `dayTypes`: llojet e ditëve të
- * zgjedhura me dorë (edhe shtyrja), sipas datës, mbi ditët e javës (V214): i vetmi burim i datave për çdo faqe.
+ * zgjedhura me dorë (edhe shtyrja), sipas datës, mbi ditët e javës (V214): i vetmi burim i datave për çdo faqe. Ditët
+ * e pauzës kapërcehen (V233); nga një pauzë pa datë kthimi lista mbaron aty, me më pak data se `count`.
  */
-export function upcomingDates(input: { count: number; trainingDays: number[]; today: Date; trainedToday: boolean; dayTypes?: Readonly<Record<string, string>> }): Date[] {
+export function upcomingDates(input: { count: number; trainingDays: number[]; today: Date; trainedToday: boolean; dayTypes?: Readonly<Record<string, string>>; pauses?: readonly PauseSpan[] }): Date[] {
   const days = new Set(input.trainingDays)
   if (days.size === 0) return []
   const dates: Date[] = []
   const cursor = new Date(input.today.getFullYear(), input.today.getMonth(), input.today.getDate())
   if (input.trainedToday) cursor.setDate(cursor.getDate() + 1)
   while (dates.length < input.count) {
+    const pause = input.pauses ? pauseOn(input.pauses, localDate(cursor)) : null
+    if (pause) {
+      if (pause.to === null) break
+      const [year, month, day] = pause.to.split('-').map(Number)
+      cursor.setFullYear(year, month - 1, day + 1)
+      continue
+    }
     const chosen = input.dayTypes?.[localDate(cursor)]
     if (chosen ? chosen === 'training' : days.has(isoWeekday(cursor))) dates.push(new Date(cursor))
     cursor.setDate(cursor.getDate() + 1)

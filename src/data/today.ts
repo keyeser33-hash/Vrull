@@ -2,6 +2,7 @@ import { localDate, weekRange } from '@/lib/calendar'
 import { dayTheme, type DayTheme } from '@/progress/history'
 import { MUSCLE_GROUPS, type MuscleGroup } from '@/program/muscles'
 import { isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
+import { isPaused, type PauseSpan } from '@/program/pause'
 import { recoveryFor, type RecoveryStatus } from '@/program/recovery'
 import { upcomingDates, workoutMinutes } from '@/program/week-plan'
 import type { ProgramWeek, Target, Tracking } from '@/program/types'
@@ -10,6 +11,7 @@ import { weekCardMonday } from '@/progress/weekly-goals'
 import { weekWithData } from './weekly-goals'
 import { readDailyChoice } from './daily-state'
 import { readMissedInput } from './missed-day'
+import { type PauseView, pauseViewOn } from './pause'
 import { minutesInFoodDay } from '@/nutrition/food-day'
 import { currentFoodDate, dayTargets, nutritionDay } from './nutrition'
 import { readProfile } from './profile'
@@ -80,9 +82,9 @@ export function calendarWeek(
   })
 }
 
-/** Dita e parë pas sotme që është ditë stërvitjeje; null pa ditë stërvitjeje. */
-export function nextTrainingDate(now: Date, trainingDays: number[], dayTypes: Readonly<Record<string, 'training' | 'rest'>> = {}): string | null {
-  const [next] = upcomingDates({ count: 1, trainingDays, today: now, trainedToday: true, dayTypes })
+/** Dita e parë pas sotme që është ditë stërvitjeje; null pa ditë stërvitjeje dhe në një pauzë pa datë kthimi (V233). */
+export function nextTrainingDate(now: Date, trainingDays: number[], dayTypes: Readonly<Record<string, 'training' | 'rest'>> = {}, pauses: readonly PauseSpan[] = []): string | null {
+  const [next] = upcomingDates({ count: 1, trainingDays, today: now, trainedToday: true, dayTypes, pauses })
   return next ? localDate(next) : null
 }
 
@@ -194,6 +196,8 @@ export interface TodayView {
   postponed: boolean
   /** Një stërvitje e lirë u mbyll sot (V231): rreshti "E bërë" del edhe kur stërvitja e programit pret ende. */
   freeDone: boolean
+  /** Pauza (V233), sot ose nga nesër pas një stërvitjeje: karta e saj zë vendin e stërvitjes. Null me seancë të hapur. */
+  paused: PauseView | null
   /**
    * Peshat e reja të javës së stërvitjes së radhës që presin vendimin (V23); 0 jashtë ditës së pushimit ose të
    * bërë, dhe kur java që shqyrtohet nuk është java e stërvitjes së radhës. Rreshti "N pesha të
@@ -270,6 +274,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const [choice, missedInput] = await Promise.all([readDailyChoice(store, today), readMissedInput(store)])
   // Stërvitja e shtyrë (V50): sot pushim dhe nesër stërvitje; llojet e ditëve i ka `readMissedInput` (V214).
   const postponedHere = choice?.choice === 'tomorrow'
+  const pauses = missedInput.pauses ?? []
   // Pa program me stërvitje (asnjë, ose i mbaruar) nuk ka ditë të humbura.
   const programmeOpen = !!snapshot && !snapshot.completed
   const week = calendarWeek(
@@ -278,10 +283,10 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     completed,
     (date) => programmeOpen && isMissed(missedInput, date, eatingDate),
     missedInput.dayTypes,
-    // Para nisjes së programit, ose para hapave të parë të një përdoruesi të ri, s'kishte stërvitje.
-    (date) => date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from),
+    // Para nisjes së programit, ose para hapave të parë të një përdoruesi të ri, s'kishte stërvitje; as në pauzë (V233).
+    (date) => isPaused(pauses, date) || (date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from)),
   )
-  const question = programmeOpen && !snapshot.session ? missedYesterday(missedInput, eatingDate) : null
+  const question = programmeOpen && !snapshot.session && !isPaused(pauses, today) ? missedYesterday(missedInput, eatingDate) : null
   // Orët brenda ditës së ushqimit: pas orës së gjumit nuk pyetet; pas orës së stërvitjes "Po" do të thotë tani.
   const nowMinutes = minutesInFoodDay(now, eatingDate)
   const trainingAt = trainingTimeOn(schedule, eatingDate)
@@ -298,12 +303,16 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   // Me seancën të hapur "Mirë se u ktheve" matet në datën e saj, si peshat (`workoutWeights`).
   const openRow = snapshot?.session ? await store.get('workout_sessions', snapshot.session.id) : undefined
   const openDate = openRow && (await measuresOn(store, openRow)) ? openRow.date : null
-  const back = programmeOpen ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
+  // Pauza (V233): me një seancë të nisur sot, ose me sete, ajo mbetet karta e ditës.
+  const pause = programmeOpen ? pauseViewOn(pauses, today) : null
+  const paused = snapshot?.session && (snapshot.session.sets.length > 0 || String(openRow?.date).slice(0, 10) === today) ? null : pause
+  const pausedToday = isPaused(pauses, today)
+  const back = programmeOpen && !pausedToday ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
   // Pa seancë të nisur dhe pa stërvitje të bërë sot, "Shtyje për nesër" vlen; stërvitja e radhës është nesër.
-  const postponed = postponedHere && programmeOpen && !snapshot.session && !programmeDone
+  const postponed = postponedHere && !pausedToday && programmeOpen && !snapshot.session && !programmeDone
   // Me seancë të hapur ose pas një stërvitjeje të bërë sot, kapërcimi nuk është më lajmi i ditës.
   const skipped = !snapshot || snapshot.session || programmeDone ? null : await skippedToday(store)
-  const nextDate = nextTrainingDate(now, profile.trainingDays, missedInput.dayTypes)
+  const nextDate = nextTrainingDate(now, profile.trainingDays, missedInput.dayTypes, pauses)
   // Vetëm seancat e xhiros së tanishme të programit aktiv.
   const lastDone = sessions
     .filter(
@@ -355,6 +364,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     welcomeBack: back,
     postponed,
     freeDone: completed.some((session) => session.date === today && session.free),
+    paused,
   }
   if (!snapshot) return { ...base, pendingWeights: 0, mode: 'none', workout: null }
 

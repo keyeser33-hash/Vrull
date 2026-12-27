@@ -1,14 +1,16 @@
 import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import { lightTarget } from '@/program/adapt'
-import { fitTarget, planSession } from '@/program/engine'
+import { basePlan, fitTarget, planSession } from '@/program/engine'
 import { capDumbbell } from '@/program/gym'
+import { isLightDay } from '@/program/light-week'
 import { lastWeight, weightFor, weightStep } from '@/program/loads'
 import { type StartBody, type StartWeight, startWeight, strengthSources } from '@/program/start-weight'
 import type { ProgramWeek } from '@/program/types'
 import { lighterWeight } from '@/progress/weekly-goals'
 import {
   acceptAll,
+  lightRow,
   postpone,
   type WeekRef,
   type WeekWeightDecision,
@@ -75,7 +77,7 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
   // atë që Sot dhe Programi thanë për të para seancës. Pas mbylljes hyjnë te historia.
   const closedHistory = history.sets.filter((set) => set.sessionId !== open?.id && !lighterIds.has(set.sessionId))
   const proposalHistory = closedHistory.filter((set) => !adapted.get(set.sessionId)?.has(set.exerciseId))
-  const rows = weekWeights({
+  const full = weekWeights({
     program: loaded.engine,
     week: target,
     run,
@@ -97,6 +99,11 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
       }),
     ),
   })
+  // Java e lehtë (V234): 90% e peshës së javës. Vendimet dhe propozimet mbeten të plota, që java pas saj të vazhdojë prej tyre.
+  const { engine } = loaded
+  const isLight = (dayId: string) => !!engine.light && isLightDay(engine.light, { ...target, run, dayId })
+  const lightened = (row: WeekWeightRow) => lightRow(row, weightStep(engine.exercises[row.exerciseId]?.equipment ?? 'other', history.weightSteps))
+  const rows = full.map((row) => (isLight(row.dayId) ? lightened(row) : row))
   const view: WeekWeightsView = {
     programId: loaded.row.id,
     run,
@@ -105,7 +112,7 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
     template: templateOf(loaded.row),
     rows,
   }
-  return { view, loaded, history, open, proposalHistory, closedHistory }
+  return { view, loaded, history, open, proposalHistory, closedHistory, isLight, lightened }
 }
 
 type WeekRead = NonNullable<Awaited<ReturnType<typeof readWeek>>>
@@ -119,7 +126,8 @@ type WeekRead = NonNullable<Awaited<ReturnType<typeof readWeek>>>
 async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeightRow[]): Promise<WeekWeightRow[]> {
   const { loaded, open } = read
   if (!open) return rows
-  const planned = planSession(loaded.engine, loaded.pointer)
+  const planned = basePlan(loaded.engine, loaded.pointer)
+  const lightWeek = read.isLight(planned.dayId) ? new Map(planSession(loaded.engine, loaded.pointer).slots.map((slot) => [slot.slotId, slot])) : null
   const sets = (await store.where('set_logs', 'session_id', open.id)).map((row) => ({
     slotId: (row.slot_id as string | null | undefined) ?? null,
     exerciseId: String(row.exercise_id),
@@ -135,7 +143,9 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
     if (!exercise) return rows.filter((row) => row.slotId === slot.slotId)
     if (exercise.tracking !== 'weight_reps') return []
     const light = lightFor(adapt, { slotId: slot.slotId, exerciseId })
-    const planTarget = fitTarget(slot.target, exercise.tracking)
+    // Një ushtrim i lehtësuar nga përshtatja e merr peshën nga intervali i tij i lehtë; java e lehtë nuk e ul përsëri.
+    const today = (light && lightWeek?.get(slot.slotId)) || slot
+    const planTarget = fitTarget(today.target, exercise.tracking)
     const target = light ? lightTarget(light, planTarget) : planTarget
     const history = light ? read.closedHistory : read.proposalHistory
     const proposal = weightFor({
@@ -151,27 +161,26 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
       plates: read.history.plates,
       barKg: read.history.bars?.[exerciseId],
     })
-    return [
-      {
-        slotId: slot.slotId,
-        dayId: planned.dayId,
-        dayNumber: planned.dayNumber,
-        exerciseId,
-        sets: slot.sets,
-        target,
-        previousKg: lastWeight(history, exerciseId),
-        sameRange: true,
-        proposal,
-        decision: null,
-        weightKg: proposal.weightKg,
-      },
-    ]
+    const row: WeekWeightRow = {
+      slotId: slot.slotId,
+      dayId: planned.dayId,
+      dayNumber: planned.dayNumber,
+      exerciseId,
+      sets: today.sets,
+      target,
+      previousKg: lastWeight(history, exerciseId),
+      sameRange: true,
+      proposal,
+      decision: null,
+      weightKg: proposal.weightKg,
+    }
+    return [lightWeek && !light ? read.lightened(row) : row]
   })
 }
 
 export interface WorkoutWeight extends WeekWeightRow {
   /**
-   * Pesha e javës kur "Seanca e parë më e lehtë" (V43) e ul `weightKg` në 90%; null kur `weightKg` është
+   * Pesha e javës kur java e lehtë (V234) ose "Seanca e parë më e lehtë" (V43) e ul `weightKg` në 90%; null kur `weightKg` është
    * vetë pesha e javës. Sot e thotë "55 × 12–15 në vend të 62,5".
    */
   weekKg: number | null
@@ -246,6 +255,8 @@ export async function workoutWeights(store: LocalStore, plan: WeekRef & { dayId:
   const steps = read?.history.weightSteps ?? {}
   const weights = rows.map((row): WorkoutWeight => {
     const equipment = read?.loaded.exercises[row.exerciseId]?.equipment
+    // Java e lehtë është tashmë 90%: "Mirë se u ktheve" nuk e ul përsëri.
+    if (row.light) return { ...row, weekKg: row.light.fullKg === row.weightKg ? null : row.light.fullKg, start: null }
     if (!lighter || row.weightKg === null || !equipment) return { ...row, weekKg: null, start: null }
     const weightKg = lighterWeight(row.weightKg, weightStep(equipment, steps))
     return { ...row, weightKg, weekKg: weightKg === row.weightKg ? null : row.weightKg, start: null }

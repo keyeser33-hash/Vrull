@@ -1,6 +1,8 @@
-import { planSession, openWorkouts } from '@/program/engine'
+import { basePlan, openWorkouts } from '@/program/engine'
 import { compareSince, type HistorySet, inBlock, type LastRun, lastRunSets, lastSessionSets, lastWeight, weightFor, type WeightProposal } from '@/program/loads'
+import { isLightDay, lighten } from '@/program/light-week'
 import type { Equipment, PlannedSlot, Pointer, Program, SessionPlan, Target } from '@/program/types'
+import { lighterWeight } from './weekly-goals'
 
 // Peshat e javës (V23, SPEC §7): për një javë të programit, pesha e propozuar e çdo sloti me
 // llogarinë që e jep. Përdoruesi i pranon të gjitha, ndryshon njërën ose i lë për më vonë (pesha e
@@ -56,7 +58,19 @@ export interface WeekWeightRow {
   decision: WeekWeightDecision | null
   /** Pesha që vlen për javën: vendimi i përdoruesit, ose propozimi kur s'ka vendim. */
   weightKg: number | null
+  /** Dita është e një jave të lehtë (V234): `weightKg` është 90% e kësaj peshe, me setet dhe synimin e lehtë. */
+  light?: { fullKg: number | null }
 }
+
+/** Rreshti i një dite të lehtë; pesha e javës nuk ndryshon dhe vlen përsëri kur java e lehtë hiqet. */
+export const lightRow = (row: WeekWeightRow, stepKg: number): WeekWeightRow => ({
+  ...lighten(row),
+  weightKg: row.weightKg === null ? null : lighterWeight(row.weightKg, stepKg),
+  light: { fullKg: row.weightKg },
+})
+
+/** Rreshtat që presin një vendim: një ditë e lehtë merr 90% vetë dhe nuk pyet. */
+const decidable = (rows: readonly WeekWeightRow[]) => rows.filter((row) => !row.light)
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 
@@ -79,21 +93,22 @@ export const reproposed = (row: Pick<WeekWeightRow, 'proposal' | 'decision'>) =>
   row.decision?.status === 'accepted' && row.proposal.weightKg !== null && row.decision.weightKg !== row.proposal.weightKg
 
 /** Pesha që tregon rreshti te "Peshat e javës": ajo që ruan "Prano peshat", ose vendimi i përdoruesit. */
-export const shownKg = (row: Pick<WeekWeightRow, 'proposal' | 'decision' | 'weightKg'>) => (reproposed(row) ? row.proposal.weightKg : row.weightKg)
+export const shownKg = (row: Pick<WeekWeightRow, 'proposal' | 'decision' | 'weightKg' | 'light'>) => (!row.light && reproposed(row) ? row.proposal.weightKg : row.weightKg)
 
 /**
  * Peshat e reja që presin vendimin (rreshti "N pesha të reja" te Sot): rreshtat me një propozim pa vendim, ose me një
  * propozim që ndryshoi pas pranimit; po ata që "Prano peshat" do t'i ndryshonte (`acceptAll`).
  */
 export function pendingWeights(rows: WeekWeightRow[]): number {
-  return rows.filter((row) => (!row.decision && row.proposal.weightKg !== null) || reproposed(row)).length
+  return decidable(rows).filter((row) => (!row.decision && row.proposal.weightKg !== null) || reproposed(row)).length
 }
 
 /**
  * A është java e pranuar (V196): çdo propozim ka vendim, i ndryshuar me dorë ose i pranuar me po atë peshë. Kur një
  * stërvitje pas pranimit e ndryshon propozimin, vendimi pyetet përsëri: pesha e pranuar më parë nuk e ngrin javën.
  */
-export function weekAccepted(rows: WeekWeightRow[]): boolean {
+export function weekAccepted(all: WeekWeightRow[]): boolean {
+  const rows = decidable(all)
   return (
     rows.some((row) => row.decision) &&
     rows.every((row) => row.proposal.weightKg === null || changed(row) || (row.decision?.status === 'accepted' && !reproposed(row)))
@@ -104,7 +119,8 @@ export function weekAccepted(rows: WeekWeightRow[]): boolean {
  * Pesha nga e cila niset rreshti: ajo e pranuar kur propozimi ndryshoi pas pranimit (V196e), ajo e fazës së kaluar kur propozimi vjen prej saj (V168f), ajo që mbetet kur e thotë
  * rreshti ("Mbetet 60 kg", V196), ndryshe e setit të fundit.
  */
-export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal' | 'decision'>): number | null {
+export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal' | 'decision' | 'light'>): number | null {
+  if (row.light) return row.light.fullKg
   if (reproposed(row)) return row.decision!.weightKg
   const { basis } = row.proposal
   return basis?.kind === 'phase' ? basis.lastKg : basis?.kind === 'held' ? basis.weightKg : row.previousKg
@@ -112,7 +128,7 @@ export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal' | 'dec
 
 /** "Prano të gjitha": propozimi i çdo rreshti me peshë bëhet pesha e javës; ndryshimet e përdoruesit mbeten. */
 export function acceptAll(rows: WeekWeightRow[]): WeekWeightDecision[] {
-  return rows.flatMap((row) =>
+  return decidable(rows).flatMap((row) =>
     row.proposal.weightKg === null || changed(row)
       ? []
       : [{ slotId: row.slotId, exerciseId: row.exerciseId, weightKg: row.proposal.weightKg, status: 'accepted' as const }],
@@ -126,7 +142,7 @@ export function acceptAll(rows: WeekWeightRow[]): WeekWeightDecision[] {
  * pranuar vlen (V196e).
  */
 export function postpone(rows: WeekWeightRow[]): WeekWeightDecision[] {
-  return rows.flatMap((row) => {
+  return decidable(rows).flatMap((row) => {
     if (row.decision && !reproposed(row)) return []
     const weightKg = row.decision ? row.decision.weightKg : row.sameRange ? (row.previousKg ?? row.proposal.weightKg) : (row.proposal.weightKg ?? row.previousKg)
     return weightKg === null ? [] : [{ slotId: row.slotId, exerciseId: row.exerciseId, weightKg, status: 'postponed' as const }]
@@ -134,7 +150,7 @@ export function postpone(rows: WeekWeightRow[]): WeekWeightDecision[] {
 }
 
 const planOf = (program: Program, week: WeekRef, dayId: string) =>
-  planSession(program, { run: 1, blockId: week.blockId, week: week.week, dayId, completed: false })
+  basePlan(program, { run: 1, blockId: week.blockId, week: week.week, dayId, completed: false })
 
 /** Java para kësaj në program (edhe në bllokun e mëparshëm), ose null te java e parë. */
 function previousWeek(program: Program, week: WeekRef): WeekRef | null {
@@ -261,16 +277,19 @@ function plansOf(program: Program): Plans {
 
 export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
   const { program, week, history, now } = input
-  const before = previousWeek(program, week)
   const startedAt = input.weekStartedAt
   const earlier = startedAt ? history.filter((set) => set.loggedAt < startedAt) : history
   const plans = plansOf(program)
   return [...program.days].sort(byPosition).flatMap((day) => {
     const plan = plans(week, day.id)
+    // Java me të cilën krahason rregulli i progresit: ajo para, pa javët e lehta (V234), që s'kanë sete në histori.
+    let before = previousWeek(program, week)
+    while (before && program.light && isLightDay(program.light, { ...before, run: input.run, dayId: day.id })) before = previousWeek(program, before)
+    const compareWeek = before
     const weighted = plan.slots.filter((slot) => program.exercises[slot.exerciseId]?.tracking === 'weight_reps')
     return weighted.map((slot) => {
       const exercise = program.exercises[slot.exerciseId]
-      const last = before ? plans(before, day.id).slots.find((other) => other.slotId === slot.slotId) : undefined
+      const last = compareWeek ? plans(compareWeek, day.id).slots.find((other) => other.slotId === slot.slotId) : undefined
       const compared = slot.blockIncreaseKg ? comparisonSets(input, plans, slot) : null
       const proposal = weightFor({
         exerciseId: slot.exerciseId,

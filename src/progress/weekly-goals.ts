@@ -3,6 +3,7 @@ import { dayWeight } from '@/nutrition/targets'
 import type { Weight } from '@/nutrition/weekly-check'
 import { roundDown } from '@/program/loads'
 import { isMissed, isTrainingDay, type MissedInput } from '@/program/missed-day'
+import { KEEPS_WEEK_DAYS, pausedDays } from '@/program/pause'
 
 // Qëllimet e javës (V43, SPEC §0.3c, V2-E2-20), pa UI dhe pa bazë. Java është kalendarike, e hënë–e
 // diel, si rripi i Sot. Tri qëllime: stërvitja (seancat e mbyllura kundrejt ditëve të stërvitjes së
@@ -86,13 +87,15 @@ export interface TrainingWeek {
   done: number
   /** Stërvitjet e lira që nuk hyjnë te `done`: java është e programit. Mungon pa asnjë. */
   free?: number
+  /** Ditët e javës në pauzë (V233): nga tri e lart java nuk e këput vargun. */
+  pausedDays: number
   /** Blloku i javës: i seancës së fundit të saj; pa seancë, i seancës pas saj; pa të, i treguesit. */
   block: string | null
   /** Java mbaroi (sot është pas së dielës së saj). */
   closed: boolean
   /** Dita rezervë që mbuloi javën (vetëm një javë e mbyllur), me ditën e stërvitjes pa seancë. */
   spare: { block: string; date: string | null } | null
-  /** Qëllimi u arrit (me ditën rezervë kur u përdor); null kur java s'ka ditë stërvitjeje. */
+  /** Qëllimi u arrit (me ditën rezervë kur u përdor); null kur java s'ka ditë stërvitjeje ose u mbyll me pauzë. */
   met: boolean | null
 }
 
@@ -126,6 +129,7 @@ function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: stri
     target: Math.min(trainingDates.length, days.trainingDays.length),
     done: inWeek.filter((entry) => entry.status === 'completed').length,
     ...(free > 0 ? { free } : {}),
+    pausedDays: days.pauses?.length ? pausedDays(days.pauses, monday, sunday) : 0,
     block,
     inWeek,
   }
@@ -150,6 +154,8 @@ export function trainingLedger(input: TrainingInput, today: string): TrainingLed
     const closed = shiftDate(monday, 6) < today
     let met: boolean | null = week.target > 0 ? week.done >= week.target : null
     let spare: TrainingWeek['spare'] = null
+    // Pauza (V233c): java me tri ditë pauzë a më shumë kapërcehet, pa ditë rezervë; e arritura numërohet si zakonisht.
+    if (closed && met === false && week.pausedDays >= KEEPS_WEEK_DAYS) met = null
     // Vetëm një stërvitje mungon, dhe të paktën një u bë: një javë pa asnjë seancë nuk mbulohet (rishikimi i 0.23).
     if (closed && met === false && week.done > 0 && week.done === week.target - 1 && week.block !== null && !spareUsed.has(week.block)) {
       const trained = new Set(inWeek.filter((entry) => entry.status === 'completed').map((entry) => entry.date))
@@ -171,7 +177,7 @@ export const holdsStreak = (week: Pick<TrainingWeek, 'met' | 'done' | 'free' | '
 
 /**
  * Vargu te java e dhënë: javët e mbyllura rresht që e mbajnë (`holdsStreak`), plus java e hapur kur
- * e ka arritur qëllimin para të dielës. Një javë pa ditë stërvitjeje nuk e ndërpret.
+ * e ka arritur qëllimin para të dielës. Një javë pa ditë stërvitjeje, ose me pauzë (V233), nuk e ndërpret.
  */
 export function streakAt(weeks: readonly TrainingWeek[], monday: string): number {
   let index = weeks.findIndex((week) => week.monday === monday)

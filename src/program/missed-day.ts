@@ -1,4 +1,5 @@
 import type { DayType } from '@/nutrition/targets'
+import { isPaused, type PauseSpan } from './pause'
 
 // Dita e humbur (V38, SPEC §13): një ditë stërvitjeje e kaluar pa seancë (as e bërë, as e kapërcyer
 // me dorë). Të nesërmen, kur ajo nuk është ditë stërvitjeje dhe përdoruesi nuk ka zgjedhur ende,
@@ -18,6 +19,8 @@ export interface MissedInput {
   sessionDates: readonly string[]
   /** Llojet e ditëve të zgjedhura me dorë, sipas datës ("Po" e bën sot stërvitje, "Jo" pushim). */
   dayTypes: Readonly<Record<string, DayType>>
+  /** Pauzat siç vlejnë (V233): asnjë ditë e tyre nuk është ditë stërvitjeje, edhe kur u zgjodh me dorë. */
+  pauses?: readonly PauseSpan[]
 }
 
 const weekday = (date: string) => new Date(`${date}T12:00:00`).getDay() || 7
@@ -28,6 +31,7 @@ const previous = (date: string) => {
 }
 
 export function isTrainingDay(input: MissedInput, date: string): boolean {
+  if (input.pauses && isPaused(input.pauses, date)) return false
   return (input.dayTypes[date] ?? (input.trainingDays.includes(weekday(date)) ? 'training' : 'rest')) === 'training'
 }
 
@@ -40,10 +44,12 @@ export function isMissed(input: MissedInput, date: string, today: string): boole
 
 /**
  * Pyetja e sotme: dje ishte ditë e humbur, sot nuk është ditë stërvitjeje dhe nuk është zgjedhur me
- * dorë. `streak`: sa ditë stërvitjeje rresht janë humbur deri dje (ditët e pushimit nuk e ndërpresin).
+ * dorë. `streak`: sa ditë stërvitjeje rresht janë humbur deri dje (ditët e pushimit nuk e ndërpresin). Në pauzë nuk
+ * pyetet (V233).
  */
 export function missedYesterday(input: MissedInput, today: string): { date: string; streak: number } | null {
   const yesterday = previous(today)
+  if (input.pauses && isPaused(input.pauses, today)) return null
   if (!isMissed(input, yesterday, today) || isTrainingDay(input, today) || input.dayTypes[today] !== undefined) return null
   let streak = 0
   for (let date = yesterday; input.startedOn !== null && date >= input.startedOn; date = previous(date)) {

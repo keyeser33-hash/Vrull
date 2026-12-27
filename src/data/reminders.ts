@@ -5,6 +5,7 @@ import { mondayOf } from '@/progress/weekly-goals'
 import { ignoredStreaks, MUTE_AFTER_DAYS, type ReminderLogEntry } from '@/reminders/ignored'
 import type { MutableKind, ReminderInput, ReminderToggles, SmartInput, WaterMode } from '@/reminders/plan'
 import type { DayType } from '@/nutrition/targets'
+import { isTrainingDay, type MissedInput } from '@/program/missed-day'
 import { dailyStates } from './daily-state'
 import { readMissedInput } from './missed-day'
 import { daySessions, isFree } from './session-days'
@@ -162,12 +163,13 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     mealPlan: schedule.plan,
     startedOn: missed.startedOn,
     programmeFrom: missed.programmeFrom,
+    pauses: missed.pauses,
     sessionDates: missed.sessionDates,
     closedDates: await closedDates(store),
     checkedIn,
     comeback: true,
     emptyWeeks: withData ? [] : [monday],
-    smart: await smartInput(store, now, settings, profile.trainingDays, dayTypes, schedule.plan),
+    smart: await smartInput(store, now, settings, missed, schedule.plan),
   }
 }
 
@@ -189,8 +191,7 @@ async function smartInput(
   store: LocalStore,
   now: Date,
   settings: ReminderSettings,
-  trainingDays: readonly number[],
-  dayTypes: Record<string, DayType>,
+  missed: MissedInput,
   { skipped, logging, ...mealPlan }: StoredMealPlan,
 ): Promise<SmartInput> {
   // Nga dita e djeshme: vaktet pas mesnate i përkasin asaj.
@@ -213,7 +214,8 @@ async function smartInput(
         { items: meal.template.map((line) => ({ name: line.name, sourceId: line.sourceId })), kcal: meal.templateTotals.kcal, proteinG: meal.templateTotals.proteinG },
       ]),
     )
-  const typeOf = (date: string) => dayTypes[date] ?? (trainingDays.includes(new Date(`${date}T12:00:00`).getDay() || 7) ? 'training' : 'rest')
+  // Si te Ushqimi: lloji i zgjedhur me dorë, përndryshe dita e stërvitjes jashtë pauzës (V233).
+  const typeOf = (date: string) => missed.dayTypes[date] ?? (isTrainingDay(missed, date) ? 'training' : 'rest')
   // Datat që ndjekin ditën e javës (V237c) kanë vaktet e veta.
   const own = planWeekdays(mealPlan)
   const dated = await Promise.all(dates.filter((date) => own.includes(weekdayOf(date))).map(async (date) => [date, planOf(await nutritionDay(store, date, now))] as const))

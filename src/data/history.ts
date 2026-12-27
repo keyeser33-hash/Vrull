@@ -26,7 +26,9 @@ import { goalDate, toCardioEntry } from './cardio'
 import { readProfile } from './profile'
 import { freeNameOf } from '@/progress/free-name'
 import { mondayOf } from '@/progress/weekly-goals'
-import { shiftDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
+import { type PastPause, pastPauses } from '@/program/pause'
+import { readPauses } from './pause'
 import { isFree } from './session-days'
 import { programModel, reopensAfterDelete, trainingHistory } from './training'
 import { trainingSaved } from './training-saved'
@@ -108,6 +110,8 @@ export interface HistoryOverview {
   weeks: HistoryWeek[]
   /** Stërvitjet e lira dhe kardio jashtë javëve të programit, sipas javës kalendarike (hëna), nga më e reja. */
   looseWeeks: LooseWeek[]
+  /** Pauzat (V233) deri sot, nga më e reja: ditë gri me emër te kalendari dhe te lista. */
+  pauses: PastPause[]
   /** Seancat dhe rekordet e çdo date, për kalendarin e muajit. */
   byDate: Record<string, { sessions: number; records: number }>
 }
@@ -280,6 +284,7 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
     weekStart,
     weeks,
     looseWeeks,
+    pauses: pastPauses(await readPauses(store), localDate(store.now())),
     byDate,
   }
 }
