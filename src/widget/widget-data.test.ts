@@ -40,6 +40,8 @@ describe('pamja e widget-it nga baza', () => {
     ])
     expect(snapshot.frames[0]).toMatchObject({ title: `${day} · 17:15`, action: 'start', actionLabel: 'Fillo' })
     expect(snapshot.frames[0].protein).toMatch(/^Proteina: mbeten \d+\u00a0g$/)
+    // Widget-i i vogël (V255): çdo pjesë ka proteinën e ditës së vet me synimin, dhe synimin e ujit.
+    for (const frame of snapshot.frames) expect(frame).toMatchObject({ proteinDay: { text: expect.stringMatching(/^Proteina 0 nga \d+\u00a0g$/), value: '0' }, water: { goal: 'nga 3,25\u00a0L' } })
     // 80 kg, ditë stërvitjeje: 3,25 L. Pjesa pas mesnate mbetet te dita e ushqimit e së dielës.
     expect(snapshot.frames[0].water).toMatchObject({ date: '2026-12-20', from: at(20, 4).getTime(), until: at(21, 4).getTime(), totalMl: 0, text: 'Uji 0,0 nga 3,25\u00a0L', template: 'Uji {total} nga 3,25\u00a0L' })
     expect(snapshot.frames[1].water?.date).toBe('2026-12-20')

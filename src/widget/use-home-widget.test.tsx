@@ -161,6 +161,16 @@ describe('widget-i në app', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
+  it('proteina te "Uji dhe proteina" (V255) hap Ushqimin, edhe me app-in të mbyllur', async () => {
+    native.opens = ['nutrition']
+    const { router } = renderAt('ready', '/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ushqimi'))
+    await act(() => router.navigate('/ushqimi?data=2026-12-18'))
+    native.opens = ['nutrition']
+    act(() => native.open?.())
+    await waitFor(() => expect(url(router)).toBe('/ushqimi'))
+  })
+
   it('në shfletues nuk bën asgjë', async () => {
     native.isNative = false
     renderAt('ready')

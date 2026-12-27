@@ -135,6 +135,19 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_home_info" />
         </receiver>
+        <!-- Widget-i i vogël "Uji dhe proteina" (V255): e njëjta pamje dhe e njëjta radhë uji me "Vrull sot"; vizatohet nga
+             HomeWidgetProvider.renderAll. -->
+        <receiver
+            android:name=".FuelWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_fuel_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_fuel_info" />
+        </receiver>
         <!-- Pllaka "+250 ml" te paneli i shpejtë (V247): e njëjta radhë uji me widget-in, edhe me ekran të kyçur. -->
         <service
             android:name=".WaterTileService"
@@ -159,6 +172,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Njoftimi i timer-it të pushimit dhe rikujtuesit (Android 13+ e kërkon në stërvitjen e parë). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Pushimi si "Live Update" te shiriti i gjendjes (V256, Android 16+): leje e zakonshme, pa pyetur; përdoruesi e
+         ndalon te njoftimet e app-it. Versionet më të vjetra nuk e njohin. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Rikujtuesit (V2-E2-08): alarmet e tyre vendosen sërish pas ndezjes së telefonit. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Alarmet e sakta, që timer-i të bjerë në kohë edhe me ekran të kyçur.

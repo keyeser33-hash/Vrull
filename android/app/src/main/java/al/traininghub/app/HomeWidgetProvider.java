@@ -29,6 +29,9 @@ import org.json.JSONObject;
  * qartë këtu: prekja ruhet në radhë, widget-i e tregon menjëherë (HomeWidgetState), dhe JS-i e zbaton një herë kur
  * jeton (src/widget/widget-sync.ts), si setet nga njoftimi i seancës (V2-E1-08). Madhësia: e ngushtë nën 200 dp
  * (2 × 2), e gjerë sipër (deri 4 × 2); nga Android 12 launcher-i zgjedh vetë mes dy pamjeve.
+ *
+ * <p>Pamja dhe radha janë edhe të widget-it të vogël "Uji dhe proteina" (V255, FuelWidgetProvider): çdo rivizatim kalon
+ * nga {@link #renderAll}, që i vizaton të dy.
  */
 public class HomeWidgetProvider extends AppWidgetProvider {
 
@@ -50,6 +53,7 @@ public class HomeWidgetProvider extends AppWidgetProvider {
     private static final int REQUEST_RESUME = 7102;
     private static final int REQUEST_WATER = 7103;
     private static final int REQUEST_REFRESH = 7104;
+    private static final int REQUEST_NUTRITION = 7105;
 
     private static final Object LOCK = new Object();
 
@@ -156,17 +160,25 @@ public class HomeWidgetProvider extends AppWidgetProvider {
 
     // ---- Vizatimi -------------------------------------------------------------------------------
 
+    /** Çdo widget i të dy llojeve, nga e njëjta pamje: thirret pas çdo ndryshimi të pamjes, të radhës ose të ditës. */
     static void renderAll(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         if (manager == null) return;
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, HomeWidgetProvider.class));
-        if (ids == null || ids.length == 0) return;
+        int[] home = ids(context, manager, HomeWidgetProvider.class);
+        int[] fuel = ids(context, manager, FuelWidgetProvider.class);
+        if (home.length == 0 && fuel.length == 0) return;
         HomeWidgetState.View view = view(context);
-        for (int id : ids) render(context, manager, id, view);
+        for (int id : home) render(context, manager, id, view);
+        for (int id : fuel) FuelWidgetProvider.render(context, manager, id, view);
         scheduleRefresh(context, view.until);
     }
 
-    private static HomeWidgetState.View view(Context context) {
+    private static int[] ids(Context context, AppWidgetManager manager, Class<? extends AppWidgetProvider> provider) {
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, provider));
+        return ids == null ? new int[0] : ids;
+    }
+
+    static HomeWidgetState.View view(Context context) {
         JSONObject snapshot;
         JSONArray queue;
         synchronized (LOCK) {
@@ -214,19 +226,39 @@ public class HomeWidgetProvider extends AppWidgetProvider {
         views.setContentDescription(R.id.widget_water_add, view.waterSpoken);
         views.setOnClickPendingIntent(android.R.id.background, openIntent(context, HomeWidgetState.ACTION_OPEN));
         views.setOnClickPendingIntent(R.id.widget_action, openIntent(context, view.action));
-        views.setOnClickPendingIntent(R.id.widget_water_add, broadcast(context, ACTION_WATER, REQUEST_WATER));
+        views.setOnClickPendingIntent(R.id.widget_water_add, waterIntent(context));
         return views;
     }
 
-    private static void line(RemoteViews views, int id, @Nullable String text) {
+    static void line(RemoteViews views, int id, @Nullable String text) {
         views.setViewVisibility(id, text == null ? View.GONE : View.VISIBLE);
         views.setTextViewText(id, text == null ? "" : text);
     }
 
-    private static PendingIntent openIntent(Context context, String action) {
-        int request = HomeWidgetState.ACTION_START.equals(action) ? REQUEST_START : HomeWidgetState.ACTION_RESUME.equals(action) ? REQUEST_RESUME : REQUEST_OPEN;
+    /** Çdo veprim ka kodin e vet: me të njëjtin kod, PendingIntent-i i fundit do t'ua ndryshonte veprimin të tjerëve. */
+    static PendingIntent openIntent(Context context, String action) {
+        int request;
+        switch (action) {
+            case HomeWidgetState.ACTION_START:
+                request = REQUEST_START;
+                break;
+            case HomeWidgetState.ACTION_RESUME:
+                request = REQUEST_RESUME;
+                break;
+            case HomeWidgetState.ACTION_NUTRITION:
+                request = REQUEST_NUTRITION;
+                break;
+            default:
+                request = REQUEST_OPEN;
+                break;
+        }
         Intent intent = new Intent(context, MainActivity.class).setAction(ACTION_OPEN).putExtra(EXTRA_ACTION, action);
         return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** "+250 ml" i të dy widget-eve: i njëjti broadcast, e njëjta radhë. */
+    static PendingIntent waterIntent(Context context) {
+        return broadcast(context, ACTION_WATER, REQUEST_WATER);
     }
 
     private static PendingIntent broadcast(Context context, String action, int request) {

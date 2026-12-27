@@ -10,8 +10,8 @@ import { setupSnapshot, type WidgetAction, type WidgetSnapshot } from './widget-
 
 /** Shkurtoret e ikonës (V193): id-të te `res/xml/shortcuts.xml`; `ShortcutActivity.java` pranon vetëm këto. */
 export const SHORTCUT_ACTIONS = ['start', 'food', 'weigh', 'photo'] as const
-/** Prekjet jashtë app-it që e hapin: butoni i widget-it dhe shkurtoret. */
-export type OpenAction = WidgetAction | (typeof SHORTCUT_ACTIONS)[number]
+/** Prekjet jashtë app-it që e hapin: butoni i widget-it, proteina te widget-i i vogël (V255) dhe shkurtoret. */
+export type OpenAction = WidgetAction | 'nutrition' | (typeof SHORTCUT_ACTIONS)[number]
 
 export interface HomeWidgetPort {
   update(snapshot: WidgetSnapshot, ack: string[]): Promise<void>
@@ -64,12 +64,14 @@ export interface OpenDeps {
  * Ku hap app-in një prekje e widget-it ose e shkurtores. "Vazhdo" te seanca; "Fillo" e nis stërvitjen si butoni i Sot
  * dhe hap seancën, përveç herës së parë, kur fleta e njoftimeve del te Sot; "Hap" (dhe një "Fillo" i vjetëruar, p.sh.
  * pasi stërvitja u mbyll nga telefoni tjetër) hap Sot. "Shto ushqim", "Shëno peshën" dhe "Foto progresi" (V193) hapin
- * vendin e tyre dhe nuk e prekin seancën. Një veprim i panjohur hap Sot: MainActivity pranon intent-e nga çdo app.
+ * vendin e tyre dhe nuk e prekin seancën; proteina te widget-i i vogël hap Ushqimin (V255). Një veprim i panjohur hap Sot: MainActivity pranon intent-e nga çdo app.
  */
 export async function openRoute(action: OpenAction, deps: OpenDeps): Promise<string> {
   switch (action) {
     case 'food':
       return deps.addFood()
+    case 'nutrition':
+      return '/ushqimi'
     case 'weigh':
       return '/progresi/matja'
     case 'photo':

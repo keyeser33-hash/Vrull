@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pjata te widget-i "Uji dhe proteina" (V255): ikona `pjata` e tab-it Ushqimi (components/ui/icon-paths-vrull.ts), që prekja hap. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="14dp"
+    android:height="14dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,13a7,7 0,1 0,14 0a7,7 0,1 0,-14 0zM18,4v16M15,4v5h6V4"
+        android:strokeWidth="2"
+        android:strokeColor="@color/widget_muted"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

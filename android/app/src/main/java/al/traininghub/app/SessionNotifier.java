@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -36,8 +37,8 @@ import org.json.JSONObject;
  * njoftohet (SessionNotificationPlugin) ose në nisjen e radhës, dhe e zbaton një herë.
  *
  * <p>Njoftimet: seanca (4200, kanali "seanca", pa zë), pushimi gjatë numërimit (4202, i njëjti
- * kanal, kronometri i Android-it që numëron vetë) dhe "Pushimi mbaroi" (4201, kanali "pushimi" me
- * zë dhe dridhje, si te v1). Të gjitha VISIBILITY_PUBLIC: setet dhe peshat e stërvitjes nuk janë
+ * kanal, kronometri i Android-it që numëron vetë; nga Android 16 edhe te shiriti i gjendjes, V256) dhe
+ * "Pushimi mbaroi" (4201, kanali "pushimi" me zë dhe dridhje, si te v1). Të gjitha VISIBILITY_PUBLIC: setet dhe peshat e stërvitjes nuk janë
  * ndër të dhënat private të V5, dhe "Ruaj setin" duhet të punojë me ekran të kyçur; përdoruesi e
  * fsheh me cilësimet e Android-it (ekrani i kyçur, kanali).
  */
@@ -49,6 +50,7 @@ final class SessionNotifier {
     static final String ACTION_SKIP_REST = "al.traininghub.app.session.SKIP_REST";
     static final String ACTION_REST_DONE = "al.traininghub.app.session.REST_DONE";
     static final String ACTION_DISMISSED = "al.traininghub.app.session.DISMISSED";
+    static final String ACTION_REST_DISMISSED = "al.traininghub.app.session.REST_DISMISSED";
     static final String ACTION_OPEN = "al.traininghub.app.session.OPEN";
     static final String EXTRA_KEY = "key";
 
@@ -398,6 +400,20 @@ final class SessionNotifier {
         }
     }
 
+    /**
+     * Përdoruesi e hoqi pushimin nga shiriti i gjendjes (V256, vetëm "Live Update"): nuk rivendoset nga një ndryshim i
+     * këngës ose i seancës. `key` është fundi i atij pushimi, që heqja e një pushimi të vjetër të mos prekë të riun.
+     */
+    static void onRestDismissed(Context context, String key) {
+        synchronized (LOCK) {
+            SharedPreferences prefs = prefs(context);
+            JSONObject rest = object(prefs.getString(KEY_REST, null));
+            if (!key.equals(String.valueOf(rest.optLong("endsAt")))) return;
+            put(rest, "dismissed", true);
+            prefs.edit().putString(KEY_REST, rest.toString()).commit();
+        }
+    }
+
     // ---- Vizatimi ----
 
     static void render(Context context) {
@@ -420,7 +436,8 @@ final class SessionNotifier {
             long endsAt = rest.optLong("endsAt");
             // Pushimi pa tekstet e njoftimit (JS-i s'e ka dërguar ende gjendjen): vetëm alarmi.
             if (state == null || endsAt <= System.currentTimeMillis() || !manager.areNotificationsEnabled()) manager.cancel(ID_REST);
-            else notify(context, ID_REST, restNotification(context, state, endsAt));
+            // "Live Update" që u hoq me dorë nuk kthehet deri te pushimi tjetër (onRestDismissed, vetëm Android 16+).
+            else if (!rest.optBoolean("dismissed")) notify(context, ID_REST, restNotification(context, state, endsAt));
         }
         publishWatch(context);
     }
@@ -609,6 +626,8 @@ final class SessionNotifier {
 
     private static Notification restNotification(Context context, State state, long endsAt) {
         ensureSessionChannel(context, state.texts);
+        Notification live = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA ? liveRestNotification(context, state, endsAt) : null;
+        if (live != null) return live;
         JSONObject texts = state.texts;
         // Kronometri numëron vetë te SystemUI, edhe kur procesi fle; baza është në kohën e nisjes së telefonit.
         long base = SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis());
@@ -633,6 +652,44 @@ final class SessionNotifier {
             .setTimeoutAfter(Math.max(1000, endsAt - System.currentTimeMillis()))
             .addAction(0, texts.optString("skipRest"), broadcast(context, ACTION_SKIP_REST, null));
         return builder.build();
+    }
+
+    /**
+     * Pushimi si "Live Update" (V256, Android 16+): koha që mbetet te shiriti i gjendjes dhe te ekrani i kyçur, edhe me një
+     * app tjetër përpara. Sistemi e pranon vetëm me pamjen standarde (pa RemoteViews dhe pa stil të vetin), ndaj koha
+     * numërohet nga kronometri i kreut drejt `when`; `setShortCriticalText` do ta zëvendësonte te shiriti.
+     * Null kur telefoni e refuzon, dhe atëherë mbetet njoftimi i zakonshëm: përdoruesi i ndaloi, kanali është te rëndësia
+     * më e ulët, ose ky version i sistemit nuk e pranon këtë njoftim (Android 16 para përditësimit të parë kërkon të tjera
+     * kushte). https://developer.android.com/develop/ui/views/notifications/live-update
+     */
+    @Nullable
+    @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private static Notification liveRestNotification(Context context, State state, long endsAt) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null || !manager.canPostPromotedNotifications()) return null;
+        NotificationChannel channel = manager.getNotificationChannel(CHANNEL_SESSION);
+        if (channel == null || channel.getImportance() <= NotificationManager.IMPORTANCE_MIN) return null;
+        JSONObject texts = state.texts;
+        Notification live = new NotificationCompat.Builder(context, CHANNEL_SESSION)
+            .setSmallIcon(R.drawable.ic_stat_pushimi)
+            .setColor(ContextCompat.getColor(context, R.color.notification_ember))
+            .setContentTitle(texts.optString("rest"))
+            .setWhen(endsAt)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setOngoing(true)
+            .setRequestPromotedOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(openIntent(context, null, state, -1, ID_REST))
+            .setDeleteIntent(broadcast(context, ACTION_REST_DISMISSED, String.valueOf(endsAt)))
+            .setTimeoutAfter(Math.max(1000, endsAt - System.currentTimeMillis()))
+            .addAction(0, texts.optString("skipRest"), broadcast(context, ACTION_SKIP_REST, null))
+            .build();
+        return live.hasPromotableCharacteristics() ? live : null;
     }
 
     private static RemoteViews restViews(Context context, long base, String format) {

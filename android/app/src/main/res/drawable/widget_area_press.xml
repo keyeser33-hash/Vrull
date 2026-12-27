@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gjysma e proteinës te "Uji dhe proteina" (V255): pa sfond, vetëm shenja e prekjes brenda cepave të rrumbullakët. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/widget_ripple">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <corners android:radius="22dp" />
+            <solid android:color="@color/widget_foreground" />
+        </shape>
+    </item>
+</ripple>

@@ -126,6 +126,16 @@ describe('shkurtoret e ikonës (V193)', () => {
   })
 })
 
+describe('prekja e proteinës te "Uji dhe proteina" (V255)', () => {
+  it('hap Ushqimin e sotëm, pa prekur seancën', async () => {
+    const { value, started } = deps({ openSession: 's1' })
+    expect(await openRoute('nutrition', value)).toBe('/ushqimi')
+    expect(started).toEqual([])
+    expect(openStep({ pathname: '/ushqimi', search: '?data=2026-12-18' }, '/ushqimi')).toBe('push')
+    expect(openStep({ pathname: '/ushqimi', search: '' }, '/ushqimi')).toBe('stay')
+  })
+})
+
 describe('kalimi te ekrani', () => {
   const at = (url: string) => {
     const [pathname, search = ''] = url.split('?')

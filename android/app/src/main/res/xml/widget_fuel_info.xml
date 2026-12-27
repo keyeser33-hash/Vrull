@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget-i i vogël "Uji dhe proteina" (V255, SPEC §0.3ah): 2 × 1, zgjerohet vetëm në gjerësi. minWidth dhe minHeight janë
+     2 × 1 qeliza për Android 7–11 (70 × n − 30). Rifreskimi periodik si te widget_home_info.xml: pamjen e re e jep app-i. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_fuel_description"
+    android:initialLayout="@layout/widget_fuel_tall"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/widget_fuel_preview"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

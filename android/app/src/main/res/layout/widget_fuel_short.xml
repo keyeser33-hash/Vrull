@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget-i i vogël "Uji dhe proteina" (V255), nën 84 dp lartësi (telefoni shtrirë, rrjeta të dendura): dy rreshta me synimin
+     dhe "+250" djathtas. Tekstet vijnë nga app-i (FuelWidgetProvider). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:baselineAligned="false"
+    android:clipToOutline="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/widget_message"
+        style="@style/VrullWidget.Title"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:maxLines="2"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="@string/widget_open_app"
+        android:textSize="14sp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/widget_water_area"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="4dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_water_value"
+                style="@style/VrullWidget.Fuel"
+                android:fontFamily="sans-serif-condensed"
+                android:textColor="@color/widget_foreground" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_protein_area"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_area_press"
+            android:gravity="top"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="4dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_protein_value"
+                style="@style/VrullWidget.Fuel"
+                android:fontFamily="sans-serif-condensed"
+                android:textColor="@color/widget_foreground" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Gjysma e ujit e thotë tashmë "Shto 250 ml ujë" për lexuesin e ekranit. -->
+    <TextView
+        android:id="@+id/widget_water_add"
+        style="@style/VrullWidget.Button.Key"
+        android:layout_marginEnd="8dp"
+        android:importantForAccessibility="no"
+        android:minWidth="52dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:text="@string/widget_water_add_short"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>
