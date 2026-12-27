@@ -1,5 +1,5 @@
 import { templateOf } from './program-template'
-import { allRecovery, keyLoad, loadLevel, muscleLoad } from '@/body/body-map'
+import { keyLoad, lastWorked, loadLevel, muscleLoad, recoveryAt, workSetsOfWeek } from '@/body/body-map'
 import { nextStart, READY_HORIZON_HOURS, recoveryStops, weekDaysUpTo } from '@/body/body-scrub'
 import { type BodyTimeline, bodyTimeline } from '@/body/body-time'
 import { type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
@@ -67,14 +67,13 @@ async function bodySource(store: LocalStore) {
   const primary = Object.fromEntries(exercises.map((row) => [row.id, keysOf(row, 'primary_muscles')]))
   const secondary = Object.fromEntries(exercises.map((row) => [row.id, keysOf(row, 'secondary_muscles')]))
   const groupOnly = new Set(exercises.filter((row) => !PROGRAM_NAMES.has(String(row.name).toLowerCase())).map((row) => row.id))
-  return { history, primary, secondary, groupOnly, week }
+  return { history, primary, secondary, groupOnly, week, last: lastWorked(MUSCLE_GROUPS, history.worked) }
 }
 
-/** Grupet me setet e `sets` (brenda javës së `now`) dhe rikuperimin në çastin `at`. */
-function composeGroups(source: Awaited<ReturnType<typeof bodySource>>, sets: HistorySet[], now: Date, at: Date): BodyGroup[] {
-  const { history, primary, secondary, groupOnly, week } = source
+/** Grupet me setet e `sets` (brenda javës së `now`) dhe rikuperimin tani. */
+function composeGroups(source: Awaited<ReturnType<typeof bodySource>>, sets: HistorySet[], now: Date): BodyGroup[] {
+  const { primary, secondary, groupOnly, week } = source
   const load = muscleLoad(sets, primary, secondary, MUSCLE_GROUPS, now)
-  const recovery = allRecovery(MUSCLE_GROUPS, history.worked, at)
   const byKey = keyLoad(sets.filter((set) => !groupOnly.has(set.exerciseId)), primary, secondary, now)
   const unsplit = muscleLoad(sets.filter((set) => groupOnly.has(set.exerciseId)), primary, secondary, MUSCLE_GROUPS, now)
   return MUSCLE_GROUPS.map((group) => ({
@@ -82,17 +81,21 @@ function composeGroups(source: Awaited<ReturnType<typeof bodySource>>, sets: His
     latin: MUSCLE_INFO[group.id]?.latin ?? '',
     load: load.get(group.id) ?? 0,
     level: loadLevel(load.get(group.id) ?? 0),
-    recovery: recovery.get(group.id)!.status,
-    hours: recovery.get(group.id)!.hours,
+    ...recoveryOf(source, group, now),
     parts: group.keys.map((key) => ({ key, load: byKey.get(key) ?? 0 })),
     unsplit: unsplit.get(group.id) ?? 0,
     program: Object.values(programRoles(group.keys, week)).flat(),
   }))
 }
 
+function recoveryOf(source: Awaited<ReturnType<typeof bodySource>>, group: MuscleGroup, at: Date): Pick<BodyGroup, 'recovery' | 'hours'> {
+  const { status, hours } = recoveryAt(source.last.get(group.id) ?? null, at)
+  return { recovery: status, hours }
+}
+
 export async function bodyView(store: LocalStore, now: Date): Promise<BodyGroup[]> {
   const source = await bodySource(store)
-  return composeGroups(source, source.history.sets, now, now)
+  return composeGroups(source, source.history.sets, now)
 }
 
 export interface BodyScrubView {
@@ -135,14 +138,16 @@ async function nextWorkout(store: LocalStore, now: Date) {
 
 export async function bodyScrubView(store: LocalStore, now: Date): Promise<BodyScrubView> {
   const [source, next] = await Promise.all([bodySource(store), nextWorkout(store, now)])
-  const groups = composeGroups(source, source.history.sets, now, now)
+  // Çdo ndalesë e javës lexon vetëm setet e javës: me vite të importuara, gjithë historia do të lexohej njëzet herë.
+  const sets = workSetsOfWeek(source.history.sets, now)
+  const groups = composeGroups(source, sets, now)
   const days = weekDaysUpTo(now)
   const week = days.map((date, index) => ({
     date,
-    groups: index === days.length - 1 ? groups : composeGroups(source, source.history.sets.filter((set) => localDay(set.loggedAt) <= date), now, now),
+    groups: index === days.length - 1 ? groups : composeGroups(source, sets.filter((set) => localDay(set.loggedAt) <= date), now),
   }))
-  // Rikuperimi është i çastit të ndalesës; "para …" (`hours`) mbetet nga tani, që lista dhe karta të mos thonë orë të së ardhmes.
-  const groupsAt = (at: Date) => composeGroups(source, source.history.sets, now, at).map((entry, index) => ({ ...entry, hours: groups[index].hours }))
+  // Vetëm rikuperimi është i çastit të ndalesës; "para …" (`hours`) mbetet nga tani, që lista dhe karta të mos thonë orë të së ardhmes.
+  const groupsAt = (at: Date) => groups.map((entry) => ({ ...entry, recovery: recoveryOf(source, entry.group, at).recovery }))
   const stops = readyStops(now, next.at).map((at, index) => ({ at, groups: index === 0 ? groups : groupsAt(at) }))
   return { groups, week, ready: { stops, workout: next.workout } }
 }

@@ -8,7 +8,7 @@ import { localDay, weekRange } from '@/lib/calendar'
 // gjendja e rikuperimit sipas orëve nga seanca e fundit ku grupi ishte kryesor.
 
 /** Setet e punës të javës kalendarike të `now`, sipas orës së telefonit. */
-function workSetsOfWeek(sets: HistorySet[], now: Date) {
+export function workSetsOfWeek(sets: HistorySet[], now: Date) {
   const [start, end] = weekRange(now)
   return sets.filter((set) => {
     const date = localDay(set.loggedAt)
@@ -63,15 +63,30 @@ export function keyLoad(sets: HistorySet[], primary: Record<string, string[]>, s
   return load
 }
 
-/** Gjendja e rikuperimit e çdo grupi, sipas id-së. */
-export function allRecovery(groups: MuscleGroup[], sessions: WorkedSession[], now: Date): Map<string, { status: RecoveryStatus; hours: number | null }> {
+/** Kur u punua për herë të fundit çdo grup si kryesor (ms), sipas id-së; null kur asnjëherë. Një kalim i vetëm mbi seancat. */
+export function lastWorked(groups: MuscleGroup[], sessions: WorkedSession[]): Map<string, number | null> {
+  const byKey = new Map<string, number>()
+  for (const session of sessions) {
+    const at = Date.parse(session.endedAt)
+    for (const key of session.primaryKeys) byKey.set(key, Math.max(byKey.get(key) ?? -Infinity, at))
+  }
   return new Map(
     groups.map((group) => {
-      const times = sessions.filter((session) => session.primaryKeys.some((key) => group.keys.includes(key))).map((session) => Date.parse(session.endedAt))
-      const hours = times.length ? Math.round((now.getTime() - Math.max(...times)) / 3_600_000) : null
-      return [group.id, { status: recoveryStatus(hours), hours }]
+      const times = group.keys.flatMap((key) => byKey.get(key) ?? [])
+      return [group.id, times.length ? Math.max(...times) : null]
     }),
   )
+}
+
+/** Rikuperimi në çastin `at`, nga `lastWorked`. */
+export function recoveryAt(last: number | null, at: Date): { status: RecoveryStatus; hours: number | null } {
+  const hours = last === null ? null : Math.round((at.getTime() - last) / 3_600_000)
+  return { status: recoveryStatus(hours), hours }
+}
+
+/** Gjendja e rikuperimit e çdo grupi, sipas id-së. */
+export function allRecovery(groups: MuscleGroup[], sessions: WorkedSession[], now: Date): Map<string, { status: RecoveryStatus; hours: number | null }> {
+  return new Map([...lastWorked(groups, sessions)].map(([id, last]) => [id, recoveryAt(last, now)]))
 }
 
 /** Ushtrimet e bibliotekës ku grupi është kryesor, sipas emrit. */
