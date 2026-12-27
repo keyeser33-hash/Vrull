@@ -1,3 +1,4 @@
+import { removedIds } from './removed-programs'
 import { keysOf, groupsOf, nameStatus, takenNames } from '@/program/exercise-catalog'
 import { loadLibrary } from '@/program/library'
 import { trackingLock } from '@/program/own-exercise'
@@ -43,13 +44,16 @@ export interface ExerciseUse {
 }
 
 export async function exerciseUse(store: LocalStore, exerciseId: string): Promise<ExerciseUse> {
-  const [logs, programs, days, slots, rules] = await Promise.all([
+  const [logs, allPrograms, days, slots, rules, [settings]] = await Promise.all([
     store.where('set_logs', 'exercise_id', exerciseId),
     store.all('programs'),
     store.all('program_days'),
     store.all('program_slots'),
     store.all('slot_prescriptions'),
+    store.all('user_settings'),
   ])
+  const removed = removedIds(settings)
+  const programs = allPrograms.filter((program) => !removed.has(program.id))
   const ruled = new Set(rules.filter((row) => row.exercise_id === exerciseId).map((row) => String(row.slot_id)))
   const dayIds = new Set(slots.filter((slot) => slot.exercise_id === exerciseId || ruled.has(slot.id)).map((slot) => String(slot.day_id)))
   const used = days.filter((day) => dayIds.has(day.id)).sort((a, b) => Number(a.position) - Number(b.position))

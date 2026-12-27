@@ -2,6 +2,7 @@ import {
   currentOneRm,
   dropWeight,
   e1rm,
+  lastRunCounts,
   e1rmRecord,
   type HistorySet,
   linearWeight,
@@ -608,7 +609,7 @@ describe('referenca te një xhiro e dytë (V196)', () => {
     set({ run: 1, blockPosition: 3, blockName: 'Faza 3', sessionId: 'f3-4', week: 4, weightKg: 80, reps: 4, loggedAt: daysAgo(7) }),
   ]
   const blocks = [0, 1, 2, 3].map((position) => ({ id: `b${position}`, position }))
-  const lastRun = { blocks: [blocks[3], blocks[2], blocks[1]], program: blocks, since: daysAgo(84) }
+  const lastRun = { blocks: [blocks[3], blocks[2], blocks[1]], program: blocks }
   const at = { exerciseId: 'bench', blockPosition: 1, week: 1, setNumber: 1, run: 2, lastRun }
 
   it('faza e parë krahasohet me të njëjtën javë të fazës së fundit, jo me Javën 0 e as me 3–5', () => {
@@ -624,10 +625,9 @@ describe('referenca te një xhiro e dytë (V196)', () => {
     expect(reference(first, { ...at, week: 2 })).toMatchObject({ kind: 'last_time', weightKg: 80 })
   })
 
-  it('vetëm blloqet me të njëjtin interval, brenda 84 ditëve dhe nga xhiroja e fundit', () => {
+  it('vetëm blloqet me të njëjtin interval dhe nga xhiroja e fundit', () => {
     expect(reference(first, { ...at, lastRun: { ...lastRun, blocks: [blocks[1]] } })).toMatchObject({ kind: 'previous_block', blockName: 'Faza 1', weightKg: 50 })
     expect(reference(first, { ...at, lastRun: { ...lastRun, blocks: [] } })).toMatchObject({ kind: 'last_time', weightKg: 80 })
-    expect(reference(first, { ...at, lastRun: { ...lastRun, since: daysAgo(20) } })).toMatchObject({ kind: 'last_time' })
     expect(reference(first, { ...at, run: 3 })).toMatchObject({ kind: 'last_time' })
   })
 
@@ -656,5 +656,33 @@ describe('"Herën e kaluar": i njëjti ushtrim në dy vende të ditës', () => {
   it('vendi pa histori (program tjetër, "Vetëm sot") merr setet e një vendi të vetëm, të parit', () => {
     expect(loads('other')).toEqual([100, 100, 100])
     expect(loads(undefined)).toEqual([100, 100, 100])
+  })
+})
+
+describe('kufiri 84-ditor i xhiros së kaluar matet nga fundi i saj (V253a)', () => {
+  const blocks = [0, 1].map((position) => ({ id: `b${position}`, position }))
+  // Faza 1 u bë 84 ditë para fundit të xhiros 1; xhiroja mbaroi `daysAgo(end)`.
+  const run1 = (end: number) => [
+    set({ run: 1, blockPosition: 0, sessionId: 'f1', loggedAt: daysAgo(end + 84) }),
+    set({ run: 1, blockPosition: 1, sessionId: 'f2', exerciseId: 'squat', loggedAt: daysAgo(end) }),
+  ]
+  const late = new Date(NOW.getTime() - 9.5 * 3_600_000)
+
+  it.each([0, 7, 21, 84])('rinisje %i ditë pas fundit: xhiroja e kaluar numërohet, në çdo orë', (gap) => {
+    expect(lastRunCounts(run1(gap), blocks, 2, NOW)).toBe(true)
+    expect(lastRunCounts(run1(gap), blocks, 2, late)).toBe(true)
+  })
+
+  it('pas 85 ditësh nga fundi nuk numërohet më', () => {
+    expect(lastRunCounts(run1(85), blocks, 2, NOW)).toBe(false)
+  })
+
+  it('pasi xhiroja e re nis, matet deri te nisja e saj', () => {
+    const second = [...run1(100), set({ run: 2, blockPosition: 0, sessionId: 'r2', loggedAt: daysAgo(30) })]
+    expect(lastRunCounts(second, blocks, 2, NOW)).toBe(true)
+  })
+
+  it('pa sete të xhiros së kaluar: jo', () => {
+    expect(lastRunCounts([], blocks, 2, NOW)).toBe(false)
   })
 })

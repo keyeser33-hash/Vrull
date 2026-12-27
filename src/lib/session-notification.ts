@@ -365,7 +365,7 @@ function targetLine(step: NotificationStep, slot: PlannedSlot | undefined, { t, 
   if (step.segment) return t('notify.toFailure')
   if (!slot) return null
   const { target } = slot
-  const range = rangeText(target, fmt)
+  const range = rangeText(target, fmt, step.setNumber === step.sets)
   if (step.needsWeight) return range ? t('session.choose', { range }) : null
   if (target.kind === 'timed') return t('notify.target', { range: fmt.unit(target.seconds, 's') })
   if (target.kind === 'reps' && target.min === 0 && target.max === null) return null

@@ -46,6 +46,8 @@ import { FORGOTTEN_AFTER_HOURS, freeInFront, isAddedAfter, isFree, leftBehind } 
 import { sessionSwaps, swapToday } from './session-swap'
 import { rememberSwap } from './swap-memory'
 import { trainingSaved } from './training-saved'
+import { keepGap } from './programme-gap'
+import { markShortcutCopies } from './shortcut-copies'
 import { keepPastTrainingDays } from './targets-profile'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
@@ -214,6 +216,7 @@ export async function ensureShortcutToSize(store: LocalStore): Promise<LocalRow>
 
 /** Përditësimi nga 0.2.0: Shortcut to Size që ekziston merr slotet; asnjë program i ri nuk krijohet. */
 export async function upgradeShortcutToSize(store: LocalStore) {
+  await markShortcutCopies(store)
   const existing = (await store.all('programs')).find((program) => program.source === 'shortcut_to_size')
   if (existing) {
     await ensureShortcutToSize(store)
@@ -616,7 +619,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     session: session ? { id: session.id, startedAt: String(session.started_at), sets } : null,
     swaps: today.swaps,
     // Java e lehtë (V234) krahasohet me recetën e javës, jo me RIR 3 të saj.
-    lastRun: lastRunOf(engine, pointer, planned.light ? today.slots.map((slot) => ({ ...slot, target: recipe.get(slot.slotId) ?? slot.target })) : today.slots, store.now()),
+    lastRun: lastRunOf(engine, pointer, planned.light ? today.slots.map((slot) => ({ ...slot, target: recipe.get(slot.slotId) ?? slot.target })) : today.slots, store.now(), pointer.run > 1 ? (await trainingHistory(store)).sets : []),
     dropped: today.dropped,
   }
 }
@@ -1117,6 +1120,7 @@ async function restartRun(store: LocalStore, blockId: string) {
   if (!loaded) return
   const next = restart(loaded.engine, loaded.pointer, blockId)
   if (await justRestarted(store, loaded, next)) return
+  await keepGap(store)
   await store.put('program_state', {
     id: loaded.state.id,
     run: next.run,
@@ -1169,6 +1173,7 @@ export async function openBeforeSwitch(store: LocalStore, programId: string | nu
  */
 export async function switchProgram(store: LocalStore, programId: string, values: { training_days?: number[]; training_times?: Record<string, string> } = {}) {
   await ensureProgramState(store, programId)
+  await keepGap(store)
   for (const { session, sets } of await leftOpen(store, programId)) {
     if (sets.length > 0) await closeAsDone(store, session, (await lastSetAt(store, session.id))!)
   }

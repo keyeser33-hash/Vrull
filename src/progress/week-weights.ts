@@ -1,5 +1,5 @@
 import { basePlan, openWorkouts } from '@/program/engine'
-import { compareSince, type HistorySet, inBlock, type LastRun, lastRunSets, lastSessionSets, lastWeight, weightFor, type WeightProposal } from '@/program/loads'
+import { comparable, compareSince, type HistorySet, inBlock, type LastRun, lastRunCounts, lastRunSets, lastSessionSets, lastWeight, weightFor, type WeightProposal } from '@/program/loads'
 import { isLightDay, lighten } from '@/program/light-week'
 import type { Equipment, PlannedSlot, Pointer, Program, SessionPlan, Target } from '@/program/types'
 import { lighterWeight } from './weekly-goals'
@@ -220,13 +220,12 @@ function sameWeekBlocks(program: Program, plans: Plans, week: number, slot: Plan
  * Ku e gjen seanca "Herën e kaluar" te xhiroja e kaluar (V196), sipas ushtrimit: po ato javë që krahason edhe
  * propozimi i peshës. Null te xhiroja e parë.
  */
-export function lastRunOf(program: Program, at: { run: number; week: number }, slots: readonly PlannedSlot[], now: Date): Record<string, LastRun> | null {
-  if (at.run < 2) return null
+export function lastRunOf(program: Program, at: { run: number; week: number }, slots: readonly PlannedSlot[], now: Date, history: readonly HistorySet[]): Record<string, LastRun> | null {
+  if (at.run < 2 || !lastRunCounts(history, program.blocks, at.run, now)) return null
   const plans = plansOf(program)
-  const since = compareSince(now)
   // 12–15 me RIR 2 (Java 0) nuk krahasohet me 12–15 deri në fund.
   const blocks = (slot: PlannedSlot) => sameWeekBlocks(program, plans, at.week, slot, (other) => rirOf(other.target) === rirOf(slot.target))
-  return Object.fromEntries(slots.map((slot) => [slot.exerciseId, { blocks: blocks(slot), program: program.blocks, since }]))
+  return Object.fromEntries(slots.map((slot) => [slot.exerciseId, { blocks: blocks(slot), program: program.blocks }]))
 }
 
 /**
@@ -250,16 +249,17 @@ function comparisonSets(input: WeekWeightsInput, plans: Plans, slot: PlannedSlot
         !set.isWarmup &&
         (set.weightKg ?? 0) > 0 &&
         set.reps !== null &&
-        set.loggedAt >= since,
+        comparable(set, since),
     )
     if (sets.length === 0) continue
     const last = sets.reduce((latest, set) => (set.loggedAt > latest.loggedAt ? set : latest))
     return { sets: sets.filter((set) => set.sessionId === last.sessionId), lastRun: false }
   }
+  if (!lastRunCounts(input.history, program.blocks, run, input.now)) return null
   const sets = lastRunSets(
     input.history.filter((set) => (set.weightKg ?? 0) > 0),
     { exerciseId: slot.exerciseId, run, week: week.week },
-    { blocks, program: program.blocks, since },
+    { blocks, program: program.blocks },
   )
   return sets.length > 0 ? { sets, lastRun: true } : null
 }

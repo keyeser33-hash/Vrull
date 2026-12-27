@@ -250,11 +250,17 @@ export function targetSummary(slots: { target: Target; technique: Technique; gro
     ranges.set(key, entry)
   }
   const entries = [...ranges.values()]
+  // Një muskul që ka më shumë se një interval nuk përsëritet: mbetet vetëm te intervali kryesor i rreshtit (V253h).
+  const repeated = new Set(entries.flatMap((entry) => entry.groupIds).filter((id, index, all) => all.indexOf(id) !== index))
   const main = entries.reduce<(typeof entries)[number] | null>((top, entry) => (top && top.count >= entry.count ? top : entry), null)
   const techniques = [...new Set(slots.map((slot) => slot.technique.type))].filter((type): type is TargetSummary['techniques'][number] => type !== 'none')
   return {
     main: main?.range ?? null,
-    others: entries.filter((entry) => entry !== main).map((entry) => ({ groupIds: entry.groupIds, range: entry.range })),
+    others: entries
+      .filter((entry) => entry !== main)
+      .map((entry) => ({ groupIds: entry.groupIds.filter((id) => !repeated.has(id)), range: entry.range, grouped: entry.groupIds.length > 0 }))
+      .filter((entry) => !entry.grouped || entry.groupIds.length > 0)
+      .map(({ groupIds, range }) => ({ groupIds, range })),
     techniques,
   }
 }

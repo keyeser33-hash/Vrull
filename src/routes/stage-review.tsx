@@ -35,7 +35,9 @@ export function PhaseReviewPage() {
   const { t, fmt } = useI18n()
   const { blockId = '' } = useParams()
   const [now] = useState(() => store.now())
-  const review = useLocalQuery(() => phaseReview(store, blockId), [blockId])
+  const [params] = useSearchParams()
+  const run = Number(params.get('xhiro')) || undefined
+  const review = useLocalQuery(() => phaseReview(store, blockId, { run }), [blockId, run])
   if (!review) return <Empty title={t('stage.review')} loading={review === undefined} />
   const period = periodText(fmt, review.first, review.last, now)
   return (
@@ -73,6 +75,15 @@ export function ProgrammeResultPage() {
         fallback="/programi/harta"
       />
       <Body review={result} body={result.body} muscles={result.muscles} />
+      {result.phases.length > 0 ? (
+        <Section title={t('stage.review')}>
+          <Group>
+            {result.phases.map((phase) => (
+              <LinkRow key={phase.blockId} to={`/programi/faza/${phase.blockId}?xhiro=${result.run}`} label={programBlockName(t, phase.name, result.template)} />
+            ))}
+          </Group>
+        </Section>
+      ) : null}
       {ending ? <After /> : null}
     </div>
   )

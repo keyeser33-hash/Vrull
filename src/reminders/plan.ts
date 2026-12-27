@@ -100,6 +100,8 @@ export interface ReminderInput {
   sessionDates?: readonly string[]
   /** Pauzat (V233): ditët e tyre nuk kanë njoftim stërvitjeje, pyetje për ditën e humbur ose kujtesë kthimi. */
   pauses?: readonly PauseSpan[]
+  /** Ditët mes dy programeve (V253d): asnjë njoftim stërvitjeje. */
+  gaps?: MissedInput['gaps']
   /** Datat ku stërvitja u mbyll (u bë ose u kapërcye) pa një seancë tjetër të hapur: atë ditë s'ka njoftim stërvitjeje. */
   closedDates?: readonly string[]
   /**
@@ -202,7 +204,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   let labelUsed = false
   const done = new Set(input.sessionDates ?? [])
   const closed = new Set(input.closedDates ?? [])
-  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes, pauses: input.pauses }
+  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes, pauses: input.pauses, gaps: input.gaps }
   const paused = (date: string) => isPaused(input.pauses ?? [], date)
   const loggedMeals = new Set(smart?.logged.meals ?? [])
   const loggedSupplements = new Set(smart?.logged.supplements ?? [])

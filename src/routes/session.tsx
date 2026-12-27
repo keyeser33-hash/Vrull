@@ -720,7 +720,7 @@ function ActiveSession({
         text: t('session.setOf', {
           set: current.done + 1,
           sets: slot.sets,
-          target: loadText(adjusted?.weightKg ?? weightOf(slot) ?? week?.start?.weightKg ?? null, slot.target, texts),
+          target: loadText(adjusted?.weightKg ?? weightOf(slot) ?? week?.start?.weightKg ?? null, slot.target, texts, current.done + 1 === slot.sets),
         }),
       }
     }
@@ -1207,8 +1207,8 @@ function SetView({
   const guided = mode === 'set' && !segment && saved.length === 0
   const subtitle = segment
     ? t(segment === 'drop_set' ? 'session.segment.dropSet' : 'session.segment.restPause', { set: setNumber, sets })
-    : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts) })
-  const range = rangeText(target, fmt)
+    : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts, setNumber === sets) })
+  const range = rangeText(target, fmt, setNumber === sets)
   const bounds = target.kind === 'reps' ? { min: target.min, max: target.max } : target.kind === 'timed' ? null : { min: target.reps, max: target.reps }
   const hint = !segment && tracking === 'weight_reps' && bounds ? recordHint(history, { exerciseId: exercise?.id ?? '', weightKg, sessionId, ...bounds }) : null
   const keypadFor = t('session.keypad.for', { exercise: exerciseName, set: setNumber })

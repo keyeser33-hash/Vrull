@@ -164,6 +164,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     startedOn: missed.startedOn,
     programmeFrom: missed.programmeFrom,
     pauses: missed.pauses,
+    gaps: missed.gaps,
     sessionDates: missed.sessionDates,
     closedDates: await closedDates(store),
     checkedIn,

@@ -6,7 +6,7 @@ import type { TemplateNames } from './program-editor'
 import { startTemplate } from './program-start'
 import { createLocalStore, type LocalStore } from './store'
 import { saveSex, saveTrainingProfile } from './training-profile'
-import { activeProgram, finishWorkout, restartProgram, saveSet, skipWorkout, startWorkout, trainingSnapshot } from './training'
+import { activeProgram, finishWorkout, restartProgram, saveSet, skipWorkout, startWorkout, switchProgram, trainingSnapshot } from './training'
 
 // Harta e programit (V183), pasqyra e fazës (V184) dhe rezultati (V185) mbi bazën: Shortcut to Size.
 
@@ -299,6 +299,15 @@ describe('programmeResult', () => {
     expect(await programmeResult(store)).toBeNull()
     expect((await programmeMap(store, clock.date))!.pastRuns).toEqual([{ programId: map.programId, programName: 'Shortcut to Size', run: 1, from: '2026-10-25', to: '2027-01-17', template: 'shortcut_to_size' }])
     expect((await programmeResult(store, { run: 1 }))!.done).toBe(13)
+    // Pasqyrat e fazave të xhiros 1 hapen nga rezultati i saj (V253g).
+    const past = (await programmeResult(store, { run: 1 }))!
+    expect(past.phases.map((phase) => phase.name)).toContain('Faza 1')
+    expect(await phaseReview(store, map.phases[1].blockId)).toBeNull()
+    expect(await phaseReview(store, map.phases[1].blockId, { run: 1 })).toMatchObject({ name: 'Faza 1', weightsReady: false, next: null })
+    // Edhe pasi programi nuk është më aktiv.
+    await start('upper_lower_4')
+    expect(await phaseReview(store, map.phases[1].blockId, { run: 1 })).toMatchObject({ name: 'Faza 1' })
+    await switchProgram(store, map.programId)
     // Xhiroja e dytë nis nga Faza 1: java e teknikës nuk numërohet te plani.
     await train(70, 10)
     expect(await programmeResult(store)).toMatchObject({ run: 2, completed: false, done: 1, planned: 48 })

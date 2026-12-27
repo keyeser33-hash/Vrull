@@ -21,7 +21,23 @@ export interface MissedInput {
   dayTypes: Readonly<Record<string, DayType>>
   /** Pauzat siç vlejnë (V233): asnjë ditë e tyre nuk është ditë stërvitjeje, edhe kur u zgjodh me dorë. */
   pauses?: readonly PauseSpan[]
+  /** Ditët mes dy programeve (V253d): pushim, përveç kur u zgjodhën stërvitje me dorë. */
+  gaps?: readonly GapSpan[]
+  /** Ditët e stërvitjes që vlenin për datat para `until` (V252, V253c), nga më e vjetra. */
+  pastDays?: readonly { until: string; trainingDays?: readonly number[] }[]
 }
+
+/** Nga data `from` deri te `until` përfshirë (null: ende) pa program për të ndjekur. */
+export interface GapSpan {
+  from: string
+  until: string | null
+}
+
+export const inGap = (gaps: readonly GapSpan[] | undefined, date: string) => !!gaps?.some((gap) => date >= gap.from && (gap.until === null || date <= gap.until))
+
+/** Ditët e stërvitjes që vlenin në një datë. */
+export const daysOn = (input: Pick<MissedInput, 'trainingDays' | 'pastDays'>, date: string): readonly number[] =>
+  input.pastDays?.find((entry) => date < entry.until && entry.trainingDays)?.trainingDays ?? input.trainingDays
 
 const weekday = (date: string) => new Date(`${date}T12:00:00`).getDay() || 7
 const previous = (date: string) => {
@@ -32,7 +48,7 @@ const previous = (date: string) => {
 
 export function isTrainingDay(input: MissedInput, date: string): boolean {
   if (input.pauses && isPaused(input.pauses, date)) return false
-  return (input.dayTypes[date] ?? (input.trainingDays.includes(weekday(date)) ? 'training' : 'rest')) === 'training'
+  return (input.dayTypes[date] ?? (!inGap(input.gaps, date) && daysOn(input, date).includes(weekday(date)) ? 'training' : 'rest')) === 'training'
 }
 
 /** Një ditë stërvitjeje para sotme, nga fillimi, pa seancë. */

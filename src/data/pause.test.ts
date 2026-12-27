@@ -238,7 +238,8 @@ describe('pas fundit të programit', () => {
     expect((await activeProgramHome(store, clock))!.paused).toMatchObject({ from: '2026-12-27' })
     await endPause(store)
     expect((await todayView(store)).paused).toBeNull()
-    expect((await nutritionDay(store, '2026-12-28', clock)).dayType).toBe('training')
+    // Pa program për të ndjekur dita mbetet pushim edhe pa pauzë (V253d).
+    expect((await nutritionDay(store, '2026-12-28', clock)).dayType).toBe('rest')
   })
 
   it('edhe pa asnjë program aktiv', async () => {

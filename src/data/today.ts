@@ -1,7 +1,7 @@
 import { localDate, weekRange } from '@/lib/calendar'
 import { dayTheme, type DayTheme } from '@/progress/history'
 import { MUSCLE_GROUPS, type MuscleGroup } from '@/program/muscles'
-import { isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
+import { inGap, isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
 import { isPaused, type PauseSpan } from '@/program/pause'
 import { recoveryFor, type RecoveryStatus } from '@/program/recovery'
 import { upcomingDates, workoutMinutes } from '@/program/week-plan'
@@ -287,7 +287,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     (date) => programmeOpen && isMissed(missedInput, date, eatingDate),
     missedInput.dayTypes,
     // Para nisjes së programit, ose para hapave të parë të një përdoruesi të ri, s'kishte stërvitje; as në pauzë (V233).
-    (date) => isPaused(pauses, date) || (date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from)),
+    (date) => isPaused(pauses, date) || (missedInput.dayTypes[date] === undefined && inGap(missedInput.gaps, date)) || (date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from)),
   )
   const question = programmeOpen && !snapshot.session && !isPaused(pauses, today) ? missedYesterday(missedInput, eatingDate) : null
   // Orët brenda ditës së ushqimit: pas orës së gjumit nuk pyetet; pas orës së stërvitjes "Po" do të thotë tani.
