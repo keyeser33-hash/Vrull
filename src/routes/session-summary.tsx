@@ -16,6 +16,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { type CoachNote, sessionCoachNote } from '@/data/coach-note'
 import { type ClosedStage, closedStage } from '@/data/programme-map'
 import { type CloseWeek, sessionCloseWeek } from '@/data/session-close'
+import { lightWeekSessions } from '@/data/light-week'
 import { sessionStretch } from '@/data/stretching'
 import { sessionSummary, type SessionSummary } from '@/data/training'
 import { muscleName, programBlockName, programDayName, programWeekLabel } from '@/i18n/domain'
@@ -31,6 +32,7 @@ import { AchievementBadge } from './achievement-parts'
 import { CardioSheetHost } from './cardio-sheet'
 import { ReachedGoals } from './exercise-goal'
 import { PostWorkoutMeal } from './post-workout-meal'
+import { dotted } from './programme-format'
 import { rangeText, spokenDuration } from './session-format'
 import { useWeightRecordText } from './session-weight-record'
 import { recordPulse, useRecordBurst } from './session-motion'
@@ -63,6 +65,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const achievements = useLocalQuery(() => sessionAchievements(store, summary.id), [summary.id])
   const coach = useLocalQuery(() => sessionCoachNote(store, summary.id), [summary.id])
   const stage = useLocalQuery(() => closedStage(store, summary.id), [summary.id])
+  // Seanca e javës së lehtë quhet si e tillë, dhe volumi i saj nuk gjykohet (V261d, V244).
+  const light = useLocalQuery(async () => (await lightWeekSessions(store)).has(summary.id), [summary.id])
   const medal = closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const weightRecordText = useWeightRecordText()
@@ -99,7 +103,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
         <main className="flex flex-1 flex-col gap-4 px-4 pt-6 pb-4">
           <div className="flex flex-col gap-0.5">
             <span className="type-label text-muted-foreground">{t('session.summary.ordinal', { count: summary.ordinal })}</span>
-            <span className="type-caption text-muted-foreground">{label}</span>
+            <span className="type-caption text-muted-foreground">{dotted([label, light && t('lightweek.title')])}</span>
           </div>
 
           {medal ? <MedalHero medal={medal} earnedOn={summary.endedAt ? localDate(new Date(summary.endedAt)) : localDate(store.now())} dayName={programDayName(t, summary.dayName, summary.template)} heading={top ? 'h2' : 'h1'} /> : null}
@@ -149,7 +153,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
 
           <HeartSummaryLine sessionId={summary.id} />
 
-          {summary.volume ? <VolumeCard volume={summary.volume} /> : null}
+          {summary.volume ? <VolumeCard volume={summary.volume} light={!!light} /> : null}
 
           {others.length ? (
             <section aria-labelledby="other-records" className="flex flex-col gap-1">
@@ -437,7 +441,7 @@ function CloseAchievements({ achievements }: { achievements: SessionAchievements
 const LEVEL_TEXT = ['session.volume.under', 'session.volume.under', 'session.volume.within', 'session.volume.over'] as const
 
 /** "Gjoksi këtë javë": volumi kundrejt objektivit 10–20, me shiritin 0 · 10 · 20 dhe pjesën e sotme. */
-function VolumeCard({ volume }: { volume: NonNullable<SessionSummary['volume']> }) {
+function VolumeCard({ volume, light }: { volume: NonNullable<SessionSummary['volume']>; light: boolean }) {
   const { t, fmt } = useI18n()
   const { min, max } = WEEKLY_TARGET
   const name = muscleName(t, volume.groupId)
@@ -448,7 +452,7 @@ function VolumeCard({ volume }: { volume: NonNullable<SessionSummary['volume']> 
         <h2 id="week-volume" className="type-title">
           {t('session.volume.title', { group: name })}
         </h2>
-        <span className="shrink-0 rounded-pill bg-surface-2 px-2.5 py-1 text-[13px] leading-[1.35] font-semibold">{t(LEVEL_TEXT[loadLevel(volume.week)])}</span>
+        <span className="shrink-0 rounded-pill bg-surface-2 px-2.5 py-1 text-[13px] leading-[1.35] font-semibold">{t(light ? 'lightweek.title' : LEVEL_TEXT[loadLevel(volume.week)])}</span>
       </div>
       <div className="flex items-baseline gap-2">
         <span className="font-display text-4xl leading-none font-extrabold tabular-nums">{fmt.number(volume.week)}</span>

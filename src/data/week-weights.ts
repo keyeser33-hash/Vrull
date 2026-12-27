@@ -1,7 +1,7 @@
 import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import { lightTarget } from '@/program/adapt'
-import { basePlan, fitTarget, planSession } from '@/program/engine'
+import { basePlan, fitTarget } from '@/program/engine'
 import { capDumbbell } from '@/program/gym'
 import { isLightDay } from '@/program/light-week'
 import { lastWeight, weightFor, weightStep } from '@/program/loads'
@@ -127,7 +127,7 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
   const { loaded, open } = read
   if (!open) return rows
   const planned = basePlan(loaded.engine, loaded.pointer)
-  const lightWeek = read.isLight(planned.dayId) ? new Map(planSession(loaded.engine, loaded.pointer).slots.map((slot) => [slot.slotId, slot])) : null
+  const lightWeek = read.isLight(planned.dayId)
   const sets = (await store.where('set_logs', 'session_id', open.id)).map((row) => ({
     slotId: (row.slot_id as string | null | undefined) ?? null,
     exerciseId: String(row.exercise_id),
@@ -143,9 +143,7 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
     if (!exercise) return rows.filter((row) => row.slotId === slot.slotId)
     if (exercise.tracking !== 'weight_reps') return []
     const light = lightFor(adapt, { slotId: slot.slotId, exerciseId })
-    // Një ushtrim i lehtësuar nga përshtatja e merr peshën nga intervali i tij i lehtë; java e lehtë nuk e ul përsëri.
-    const today = (light && lightWeek?.get(slot.slotId)) || slot
-    const planTarget = fitTarget(today.target, exercise.tracking)
+    const planTarget = fitTarget(slot.target, exercise.tracking)
     const target = light ? lightTarget(light, planTarget) : planTarget
     const history = light ? read.closedHistory : read.proposalHistory
     const proposal = weightFor({
@@ -166,7 +164,7 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
       dayId: planned.dayId,
       dayNumber: planned.dayNumber,
       exerciseId,
-      sets: today.sets,
+      sets: slot.sets,
       target,
       previousKg: lastWeight(history, exerciseId),
       sameRange: true,
@@ -174,7 +172,8 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
       decision: null,
       weightKg: proposal.weightKg,
     }
-    return [lightWeek && !light ? read.lightened(row) : row]
+    // Java e lehtë (V234, V261a) vlen për çdo zëvendësues, edhe atë të përshtatjes: 90%, RIR 3 dhe setet e prera një herë.
+    return [lightWeek ? read.lightened(row) : row]
   })
 }
 

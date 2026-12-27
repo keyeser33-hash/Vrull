@@ -162,7 +162,7 @@ export const lightFor = (adapt: SessionAdapt | null, slot: { slotId: string; exe
 }
 
 /** Setet e shkurtuara dhe intervali i lehtë mbi planin e sotëm; setet e bëra nuk humben kurrë. */
-export function applyAdapt<S extends Pick<PlannedSlot, 'slotId' | 'exerciseId' | 'sets' | 'target' | 'technique'>>(
+export function applyAdapt<S extends Pick<PlannedSlot, 'slotId' | 'exerciseId' | 'sets' | 'target' | 'technique' | 'lightDay'>>(
   slots: readonly S[],
   adapt: SessionAdapt | null,
   doneBySlot: ReadonlyMap<string, number>,

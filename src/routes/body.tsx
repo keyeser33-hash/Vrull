@@ -136,7 +136,7 @@ export function BodyPage() {
       : RECOVERY_ORDER.indexOf(a.recovery) - RECOVERY_ORDER.indexOf(b.recovery) || (a.hours ?? 1e9) - (b.hours ?? 1e9),
   ).map((entry) => byId.get(entry.group.id)!)
   // Te një ndalesë tjetër nga "Tani", fleta e thotë për cilin çast është rikuperimi.
-  const later = mode === 'rikuperimi' && hour > 0 ? stopWord(i18n, view.ready.stops[hour].at, hour) : null
+  const later = mode === 'rikuperimi' && hour > 0 ? stopWord(i18n, view.ready.stops[hour].at, hour, view.ready.stops[0].at) : null
   const legend =
     mode === 'volumi'
       ? LEVEL_STYLE.map((style, level) => ({ key: style.swatch, swatch: style.swatch, label: levelLabel(i18n, level as 0 | 1 | 2 | 3) }))
@@ -295,8 +295,9 @@ export function BodyPage() {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** "Tani", pastaj "E hënë, 18:00". */
-const stopWord = ({ t, fmt }: I18n, at: Date, index: number) => (index === 0 ? t('bodytime.ready.now') : `${capitalize(fmt.weekday(at))}, ${fmt.time(at)}`)
+/** "Tani", pastaj "E hënë, 18:00"; një ditë pas javës (pauza, V261g) thuhet me datë: "E hënë, 4 janar, 18:00". */
+const stopWord = ({ t, fmt }: I18n, at: Date, index: number, now: Date) =>
+  index === 0 ? t('bodytime.ready.now') : `${capitalize(at.getTime() - now.getTime() > 6 * 86_400_000 ? fmt.date(at) : fmt.weekday(at))}, ${fmt.time(at)}`
 
 /** Gati për nesër (V230a): rrëshqitësi nga "Tani" te stërvitja e radhës dhe fjalia e ndalesës. */
 function ReadyScrub({ view, index, onIndex }: { view: BodyScrubView; index: number; onIndex: (index: number) => void }) {
@@ -308,7 +309,7 @@ function ReadyScrub({ view, index, onIndex }: { view: BodyScrubView; index: numb
   return (
     <div className="flex flex-col">
       <TimeScrub
-        stops={stops.map((stop, order) => ({ key: stop.at.toISOString(), word: stopWord(i18n, stop.at, order) }))}
+        stops={stops.map((stop, order) => ({ key: stop.at.toISOString(), word: stopWord(i18n, stop.at, order, stops[0].at) }))}
         position={index}
         onPosition={(next) => onIndex(Math.round(next))}
         label={t('bodytime.ready.slider')}
@@ -317,7 +318,7 @@ function ReadyScrub({ view, index, onIndex }: { view: BodyScrubView; index: numb
       />
       <p className="type-caption text-muted-foreground tabular-nums">
         <span className="font-semibold text-foreground">
-          {t('bodytime.ready.summary', { when: stopWord(i18n, stops[index].at, index), ready: groups.filter((entry) => entry.recovery === 'gati').length, total: groups.length })}
+          {t('bodytime.ready.summary', { when: stopWord(i18n, stops[index].at, index, stops[0].at), ready: groups.filter((entry) => entry.recovery === 'gati').length, total: groups.length })}
         </span>
         {workout.length > 0 ? (
           <span className="block">

@@ -209,6 +209,8 @@ export interface TrainingDay {
   state: TrainingDayState
   /** Seanca e mbyllur e ditës (e fundit, kur janë disa). */
   sessionId: string | null
+  /** Te një javë programi, ditë e bërë vetëm me stërvitje të lirë (V261e): java e quan "e lirë". */
+  free?: true
 }
 
 /**
@@ -238,7 +240,8 @@ export function trainingDays(input: TrainingInput, week: TrainingWeek, options: 
                 : input.days.programmeFrom && date < input.days.programmeFrom && date < options.foodToday
                   ? 'rest'
                   : 'planned'
-    return { date, training, state, sessionId: done?.id ?? null }
+    const free = !week.loose && !!done && sessions.every((entry) => entry.free || entry.status !== 'completed')
+    return { date, training, state, sessionId: done?.id ?? null, ...(free ? { free: true as const } : {}) }
   })
 }
 

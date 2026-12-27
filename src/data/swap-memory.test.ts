@@ -165,3 +165,18 @@ describe('"Mos e propozo"', () => {
     expect(used).not.toContain('Barbell_Squat')
   })
 })
+
+describe('faza pa javë tjetër (V261f)', () => {
+  it('te java e fundit e fazës nuk pyetet; te një javë më parë pyetet', async () => {
+    const dumbbell = await libraryExercise('Dumbbell_Bench_Press')
+    const first = await session(dumbbell)
+    await finishWorkout(store, first.sessionId)
+    await toSameDay()
+    const second = await session(dumbbell)
+    const [blockId, , dayId] = second.workout.split('|')
+    const weeks = Number((await store.get('program_blocks', blockId))!.weeks)
+    const key = (week: number) => ({ sessionId: second.sessionId, workout: `${blockId}|${week}|${dayId}`, slotId: second.slot.slotId, exerciseId: dumbbell })
+    expect(await keepQuestion(store, key(weeks - 1))).toBe(true)
+    expect(await keepQuestion(store, key(weeks))).toBe(false)
+  })
+})

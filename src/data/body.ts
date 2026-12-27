@@ -1,6 +1,6 @@
 import { templateOf } from './program-template'
 import { allRecovery, keyLoad, loadLevel, muscleLoad } from '@/body/body-map'
-import { nextStart, recoveryStops, weekDaysUpTo } from '@/body/body-scrub'
+import { nextStart, READY_HORIZON_HOURS, recoveryStops, weekDaysUpTo } from '@/body/body-scrub'
 import { type BodyTimeline, bodyTimeline } from '@/body/body-time'
 import { type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
 import { DEEP_ENTRIES, programRoles } from '@/body/layers'
@@ -108,12 +108,22 @@ export interface BodyScrubView {
   }
 }
 
+/**
+ * Ndalesat e rrëshqitësit. Pas një pauze të gjatë (V261g) dita ku programi vazhdon mbetet ndalesa e fundit, por
+ * ndërmjet saj dhe "Tani" rrinë vetëm 72 orët e zakonshme, jo një ndalesë çdo 6 orë për javë të tëra.
+ */
+function readyStops(now: Date, end: Date | null): Date[] {
+  if (!end || end.getTime() - now.getTime() <= READY_HORIZON_HOURS * 3_600_000) return recoveryStops(now, end)
+  return [...recoveryStops(now, null), end]
+}
+
 /** Stërvitja e radhës: ora e saj (nga datat e Programit) dhe grupet kryesore; null pa program ose pa datë. */
 async function nextWorkout(store: LocalStore, now: Date) {
   const [snapshot, sessions, missed, schedule] = await Promise.all([trainingSnapshot(store), daySessions(store), readMissedInput(store), readSchedule(store)])
   if (!snapshot || snapshot.completed) return { at: null, workout: [] as string[] }
   const today = localDate(now)
-  const dates = upcomingDates({ count: 2, trainingDays: [...missed.trainingDays], today: now, trainedToday: trainedOn(sessions, today), dayTypes: missed.dayTypes })
+  const pauses = missed.pauses
+  const dates = upcomingDates({ count: 2, trainingDays: [...missed.trainingDays], today: now, trainedToday: trainedOn(sessions, today), dayTypes: missed.dayTypes, pauses })
   const at = nextStart(
     dates.map((date) => new Date(`${localDate(date)}T${trainingTimeOn(schedule, localDate(date))}:00`)),
     now,
@@ -133,7 +143,7 @@ export async function bodyScrubView(store: LocalStore, now: Date): Promise<BodyS
   }))
   // Rikuperimi është i çastit të ndalesës; "para …" (`hours`) mbetet nga tani, që lista dhe karta të mos thonë orë të së ardhmes.
   const groupsAt = (at: Date) => composeGroups(source, source.history.sets, now, at).map((entry, index) => ({ ...entry, hours: groups[index].hours }))
-  const stops = recoveryStops(now, next.at).map((at, index) => ({ at, groups: index === 0 ? groups : groupsAt(at) }))
+  const stops = readyStops(now, next.at).map((at, index) => ({ at, groups: index === 0 ? groups : groupsAt(at) }))
   return { groups, week, ready: { stops, workout: next.workout } }
 }
 

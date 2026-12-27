@@ -72,7 +72,7 @@ export const isLightDay = (weeks: readonly LightWeek[], at: Pick<Pointer, 'run' 
 /** 3 → 2, 4 → 3, 5 → 3, 6 → 4; kurrë më shumë se sa ka plani. */
 export const lightSets = (sets: number) => Math.min(sets, Math.max(MIN_SETS, Math.round(sets * SETS_SHARE)))
 
-function lightTargetOf(target: Target): Target {
+export function lightTargetOf(target: Target): Target {
   if (target.kind === 'percent_1rm') return { ...target, percent: Math.round(target.percent * PERCENT_SHARE), amrap: false }
   if (target.kind !== 'reps') return target
   const rir = target.rir && target.rir.min > LIGHT_RIR ? target.rir : { min: LIGHT_RIR, max: LIGHT_RIR }
