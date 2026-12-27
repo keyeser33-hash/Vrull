@@ -17,7 +17,12 @@ export const removedIds = (settings: LocalRow | undefined): ReadonlySet<string> 
   return ids
 }
 
+/** A e ka ky telefon programin të shënuar "të hequr", edhe kur është aktiv. */
+export const isMarked = (settings: LocalRow | undefined, programId: string): boolean =>
+  ((settings?.reminders ?? {}) as Record<string, unknown>)[`${PREFIX}${programId}`] === true
+
 export async function markRemoved(store: LocalStore, programId: string, removed: boolean) {
   const row = await settingsRow(store)
-  if (row) await store.patchKeys('user_settings', row.id, 'reminders', { [`${PREFIX}${programId}`]: removed ? true : undefined })
+  // `false` dhe jo çelës i hequr: heqja e telefonit tjetër mund të mos ketë ardhur ende, dhe bashkimi mban më të riun.
+  if (row) await store.patchKeys('user_settings', row.id, 'reminders', { [`${PREFIX}${programId}`]: removed })
 }

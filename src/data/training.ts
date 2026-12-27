@@ -53,7 +53,7 @@ import { trainingSaved } from './training-saved'
 import { keepGap } from './programme-gap'
 import { markShortcutCopies } from './shortcut-copies'
 import { keepPastTrainingDays } from './targets-profile'
-import { markRemoved } from './removed-programs'
+import { isMarked, markRemoved } from './removed-programs'
 import { dropTodayPick, runningSession, todayPointer } from './today-pick'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
@@ -467,10 +467,13 @@ async function closeAsDone(store: LocalStore, session: LocalRow, lastSet: string
   })
 }
 
-/** Mbyll si të bërë një seancë të hapur me sete, si te V97a: kur nis një tjetër në vend të saj (V231e). Pa sete, asgjë. */
+/**
+ * Mbyll si të bërë një seancë të hapur me sete, si te V97a: kur nis një tjetër në vend të saj (V231e). Pa sete, asgjë.
+ * E hapur është çdo e pambyllur si e bërë: edhe "e kapërcyera" me sete erdhi nga telefoni tjetër (V264c).
+ */
 export async function closeOpenSession(store: LocalStore, sessionId: string) {
   const session = await store.get('workout_sessions', sessionId)
-  const lastSet = session?.status === 'in_progress' ? await lastSetAt(store, sessionId) : undefined
+  const lastSet = session && session.status !== 'completed' ? await lastSetAt(store, sessionId) : undefined
   if (session && lastSet) await closeAsDone(store, session, lastSet)
 }
 
@@ -484,7 +487,8 @@ async function closeForgotten(store: LocalStore, keep: ReadonlySet<string>) {
   const now = store.now()
   const limit = FORGOTTEN_AFTER_HOURS * 3_600_000
   const open = (await store.all('workout_sessions'))
-    .filter((row) => row.status === 'in_progress')
+    // Edhe "e kapërcyera": me sete ajo u bë (V264c); pa sete nuk preket më poshtë.
+    .filter((row) => row.status !== 'completed')
     .sort((a, b) => String(a.started_at ?? a.created_at).localeCompare(String(b.started_at ?? b.created_at)))
   const closed: AutoClosed[] = []
   for (const session of open) {
@@ -1251,7 +1255,7 @@ export async function ensureProgramState(store: LocalStore, programId: string) {
 
 /** Seancat e hapura që mbyll ndërrimi te `programId` (null: një program i ri); e lira nuk është e asnjë programi. */
 async function leftOpen(store: LocalStore, programId: string | null) {
-  const open = (await store.all('workout_sessions')).filter((row) => row.status === 'in_progress' && !isFree(row) && row.program_id !== programId)
+  const open = (await store.all('workout_sessions')).filter((row) => row.status !== 'completed' && !isFree(row) && row.program_id !== programId)
   return Promise.all(open.map(async (session) => ({ session, sets: await store.where('set_logs', 'session_id', session.id) })))
 }
 
@@ -1286,10 +1290,12 @@ export async function switchProgram(store: LocalStore, programId: string, values
   }
   if (values.training_days) await keepPastTrainingDays(store, values.training_days, localDate(store.now()))
   const row = await settings(store)
-  // Programi i nisur, dhe ai që lihet (ishte në përdorim), nuk janë më "të hequr" (V264a).
-  const leaving = row?.active_program_id
+  // Programi i nisur, dhe ai që lihet (ishte në përdorim), nuk janë më "të hequr" (V264a). I lënë shkruhet vetëm kur
+  // shenja ka ardhur këtu: ndryshe do të mbyste heqjen që një kopje e sjell më pas.
+  const leaving = row?.active_program_id as string | undefined
   await store.put('user_settings', { id: row?.id, active_program_id: programId, ...values })
-  for (const id of new Set([programId, leaving])) if (id) await markRemoved(store, String(id), false)
+  await markRemoved(store, programId, false)
+  if (leaving && leaving !== programId && isMarked(row, leaving)) await markRemoved(store, leaving, false)
   await markProgrammeStart(store, programId, localDate(store.now()))
 }
 

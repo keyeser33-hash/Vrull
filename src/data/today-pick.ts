@@ -2,7 +2,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { oldPickKeys, parseTodayPick, pickedWorkout, type TodayPick, todayPickKey } from '@/program/today-pick'
 import type { Pointer } from '@/program/types'
 import { workoutKey } from './lighter-day'
-import { FORGOTTEN_AFTER_HOURS, isCancelled, isFree } from './session-days'
+import { FORGOTTEN_AFTER_HOURS, isCancelled, isFree, samePlace } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -18,17 +18,19 @@ const EMPTY_HOLDS_MS = 4 * 3_600_000
  * Seanca e programit që është në ekran (V264c): e hapur me sete dhe e nisur para më pak se 12 orësh. Ajo vjen para
  * gjithçkaje, edhe kur telefoni tjetër ndërroi ditën, radhën ose programin aktiv. Me dy të tilla, ajo e setit të fundit.
  * Edhe "e kapërcyera" me sete: këtu kapërcimi ofrohet vetëm para setit të parë, ndaj ai erdhi nga telefoni tjetër.
+ * Jo dyfishi i një stërvitjeje që u mbyll si e bërë pas setit të tij të fundit.
  */
 export async function runningSession(store: LocalStore): Promise<LocalRow | null> {
   const since = store.now().getTime() - FORGOTTEN_AFTER_HOURS * 3_600_000
   let found: LocalRow | null = null
   let latest = -Infinity
-  for (const row of await store.all('workout_sessions')) {
+  const sessions = await store.all('workout_sessions')
+  for (const row of sessions) {
     if ((row.status !== 'in_progress' && row.status !== 'skipped') || isFree(row) || !(Date.parse(String(row.started_at)) > since)) continue
-    for (const set of await store.where('set_logs', 'session_id', row.id)) {
-      const at = Date.parse(String(set.logged_at))
-      if (at > latest) [found, latest] = [row, at]
-    }
+    const last = Math.max(...(await store.where('set_logs', 'session_id', row.id)).map((set) => Date.parse(String(set.logged_at))))
+    if (!(last > latest)) continue
+    if (sessions.some((other) => other.status === 'completed' && samePlace(other, row) && Date.parse(String(other.ended_at)) >= last)) continue
+    ;[found, latest] = [row, last]
   }
   return found
 }

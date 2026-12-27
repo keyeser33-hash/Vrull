@@ -1,5 +1,6 @@
 import { loadLibrary } from '@/program/library'
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
+import { applyNotificationAction } from '@/lib/session-notification'
 import { createDatabase } from './db'
 import { saveDish, readDish, cookAgain } from './dishes'
 import { pickToday, postponeWorkout, unpickToday } from './day-choice'
@@ -10,11 +11,12 @@ import { pauseView, startPause } from './pause'
 import { completeOnboarding } from './profile'
 import { addSlot, createBlankProgram, deleteProgram, discardEmptyDrafts, duplicateProgram, programList, saveDraft } from './program-editor'
 import { startProgramme } from './program-start'
+import { daySessions } from './session-days'
 import { restoreExport } from './restore'
 import { settingsRow } from './settings-row'
 import { createLocalStore, type LocalStore } from './store'
 import { createSync } from './sync'
-import { activeProgram, finishWorkout, openSessionStrip, programView, restartProgram, saveSet, skipWorkout, startWorkout, trainingHistory, trainingSnapshot } from './training'
+import { activeProgram, closeForgottenSessions, closeOpenSession, finishWorkout, openBeforeSwitch, openSessionStrip, programView, restartProgram, saveSet, skipWorkout, startWorkout, trainingHistory, trainingSnapshot } from './training'
 import { freeAfterRow, saveFreeAfter } from './workout-after'
 import { importWorkouts, importedSummary, matchNames, defaultChoices } from './workout-import'
 
@@ -239,6 +241,126 @@ describe.each(ORDERS)('radha %s', (order) => {
     })
   })
 
+  describe('e kapërcyera nga telefoni tjetër, me sete këtu (KE3)', () => {
+    /** A e nis dhe sinkronizohet, B e kapërcen, A bën 2 sete: rreshti te A bëhet `skipped`. */
+    async function skippedElsewhere() {
+      const { a, b } = await setup()
+      a.clock = local(3, 17)
+      const id = await startWorkout(a.store)
+      await a.sync.run()
+      b.clock = local(3, 17, 1)
+      await b.sync.run()
+      await skipWorkout(b.store)
+      a.clock = local(3, 18)
+      await logSet(a, id, 1)
+      await logSet(a, id, 2)
+      a.clock = b.clock = local(3, 18, 10)
+      await syncBoth(order, a, b)
+      expect((await a.store.get('workout_sessions', id))?.status).toBe('skipped')
+      return { a, b, id }
+    }
+
+    it('seti i ruajtur nga njoftimi nuk humb', async () => {
+      const { a, id } = await skippedElsewhere()
+      const slot = (await sessionSnapshot(a.store))!.plan.slots[0]
+      const result = await applyNotificationAction(a.store, {
+        id: 'tap',
+        type: 'save',
+        sessionId: id,
+        slotId: slot.slotId,
+        exerciseId: slot.exerciseId,
+        position: slot.position,
+        setNumber: 3,
+        weightKg: 50,
+        reps: 10,
+        seconds: null,
+        rir: null,
+        technique: 'none',
+        at: local(3, 18, 12).getTime(),
+      } as never)
+      expect(result).toBe('applied')
+      expect(await a.store.where('set_logs', 'session_id', id)).toHaveLength(3)
+    })
+
+    it('e harruar, mbyllet si e bërë', async () => {
+      const { a, id } = await skippedElsewhere()
+      a.clock = local(4, 12)
+      await closeForgottenSessions(a.store)
+      expect((await a.store.get('workout_sessions', id))?.status).toBe('completed')
+      expect((await trainingHistory(a.store)).worked).toHaveLength(1)
+    })
+
+    it('"Mbylle dhe nis" e mbyll dhe hap të lirën', async () => {
+      const { a, id } = await skippedElsewhere()
+      await closeOpenSession(a.store, id)
+      const exercise = (await a.store.all('exercises')).find((row) => row.tracking === 'weight_reps')!
+      const free = await startFreeSession(a.store, [{ exerciseId: exercise.id, sets: 3 }])
+      expect((await a.store.get('workout_sessions', id))?.status).toBe('completed')
+      expect((await sessionSnapshot(a.store))?.session?.id).toBe(free)
+    })
+
+    it('nisja e një programi tjetër e mbyll dhe e ndërron ekranin', async () => {
+      const { a, id } = await skippedElsewhere()
+      const second = await duplicateProgram(a.store, await firstProgram(a), 'Imi')
+      expect(await openBeforeSwitch(a.store, second)).toMatchObject({ sets: 2 })
+      await startProgramme(a.store, second)
+      expect((await a.store.get('workout_sessions', id))?.status).toBe('completed')
+      expect((await activeProgram(a.store))?.row.id).toBe(second)
+    })
+  })
+
+  it('dyfishi i telefonit tjetër nuk e rihap stërvitjen e bërë sot', async () => {
+    const { a, b } = await setup()
+    a.clock = local(3, 17)
+    const mine = await startWorkout(a.store)
+    await logSet(a, mine, 1)
+    b.clock = local(3, 17, 45)
+    const theirs = await startWorkout(b.store)
+    b.clock = local(3, 17, 50)
+    await logSet(b, theirs, 1)
+    a.clock = local(3, 19)
+    await finishWorkout(a.store, mine)
+    a.clock = b.clock = local(3, 19, 30)
+    await syncBoth(order, a, b)
+    for (const at of [a, b]) {
+      expect((await trainingSnapshot(at.store))?.session).toBeNull()
+      expect((await sessionSnapshot(at.store))?.session).toBeNull()
+    }
+  })
+
+  it('nisja e heq shenjën edhe kur telefoni s\'e ka parë ende', async () => {
+    const { a, b } = await setup()
+    const first = await firstProgram(a)
+    a.clock = local(3, 8)
+    const second = await duplicateProgram(a.store, first, 'Imi')
+    await a.sync.run()
+    await b.sync.run()
+    a.clock = local(3, 9)
+    await deleteProgram(a.store, second)
+    b.clock = local(3, 18)
+    await startProgramme(b.store, second)
+    b.clock = local(4, 9)
+    await startProgramme(b.store, first)
+    a.clock = b.clock = local(4, 10)
+    await syncBoth(order, a, b)
+    for (const at of [a, b]) expect(await listed(at)).toContain(second)
+  })
+
+  it('"Hiqe" te e lira e telefonit tjetër nuk e mbyll timen pa sete', async () => {
+    const { a, b } = await setup()
+    const exercise = (await a.store.all('exercises')).find((row) => row.tracking === 'weight_reps')!
+    a.clock = local(3, 17)
+    const mine = await startFreeSession(a.store, [{ exerciseId: exercise.id, sets: 3 }])
+    b.clock = local(3, 17, 5)
+    const theirs = await startFreeSession(b.store, [{ exerciseId: exercise.id, sets: 3 }])
+    b.clock = local(3, 17, 6)
+    await discardFreeSession(b.store, theirs)
+    a.clock = b.clock = local(3, 17, 10)
+    await syncBoth(order, a, b)
+    expect((await sessionSnapshot(a.store))?.session?.id).toBe(mine)
+    expect((await daySessions(a.store)).map((row) => row.id)).toContain(mine)
+  })
+
   describe('seanca e hapur me sete vjen e para (KE3)', () => {
     async function onScreen(a: Phone, id: string) {
       expect((await sessionSnapshot(a.store))?.session?.id).toBe(id)
@@ -395,6 +517,10 @@ describe.each(ORDERS)('radha %s', (order) => {
     a.clock = local(3, 12)
     await a.store.put('diary_entries', { date: '2026-11-03', meal: 'lunch', food_id: dish, grams: 400, kcal: 1, protein_g: 1, carbs_g: 1, fat_g: 1, logged_at: local(3, 12).toISOString() })
     for (const at of [a]) expect((await readDish(at.store, dish))!.left).toBe(4)
+    // Vetëm emri ndryshon: numri mbetet.
+    a.clock = local(3, 13)
+    await saveDish(a.store, { id: dish, name: 'Pilaf me gjalpë', items: [{ foodId: food, grams: 1000 }], cookedG: 2000, potG: null, servings: 5 }, '1 porcion')
+    expect((await readDish(a.store, dish))!.left).toBe(4)
   })
 
   it('data e re e kthimit vlen kur të dy telefonat nisën një pauzë (KE10)', async () => {

@@ -210,7 +210,10 @@ export async function saveDish(store: LocalStore, input: DishInput, portionText:
   const meta = (await readMeta(store))(id)
   const since = meta?.since ?? createdAt
   const total = round1(values.totalG)
-  const totals: Meta['totals'] = meta?.totals ?? [[since, Number(oldTotal ?? total), oldRecipe ?? recipeId]]
+  let totals: Meta['totals'] = meta?.totals ?? [[since, Number(oldTotal ?? total), oldRecipe ?? recipeId]]
+  // Pesha e fundit e një recete tjetër nga ajo që zëvendësohet (V264e) ndreqet me të vërtetën para se të shtohet e reja.
+  const last = totals.at(-1)
+  if (last?.[2] !== undefined && oldTotal !== undefined && oldTotal !== null && last[2] !== oldRecipe) totals = [...totals.slice(0, -1), [last[0], Number(oldTotal), oldRecipe!]]
   await writeMeta(store, id, {
     ...meta,
     since,
