@@ -8,6 +8,7 @@ import { atNoon } from './week-format'
 import { shiftDate } from '@/lib/calendar'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
 import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
@@ -45,7 +46,7 @@ import {
 } from '@/data/program-editor'
 import { readProfile } from '@/data/profile'
 import { savedDays } from '@/data/program-days'
-import { proposedDays, resumePoint, startProgramme } from '@/data/program-start'
+import { proposedDays, restartFinished, resumePoint, startProgramme } from '@/data/program-start'
 import { programBlockName, programDayName, programName, programProgress, programWeekLabel, weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -128,12 +129,13 @@ export function ProgramsPage() {
     <div className="flex flex-col gap-3.5">
       <BackHeader title={t('builder.programmes.title')} back={t('builder.programmes.back')} fallback="/programi" />
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="primary" size="lg" className="px-3 text-xl" disabled={busy} onClick={() => void build()}>
+      {/* Gjysma secili; me shkronja të mëdha, kur teksti s'zë, njëri poshtë tjetrit (V271d). */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" size="lg" className="min-w-max flex-1 px-1.5 text-xl" disabled={busy} onClick={() => void build()}>
           {t('builder.programmes.build')}
         </Button>
         {/* "Importo nga PDF" (V2-E1-11): AI-ja lexon PDF-në dhe e hap si draft te ndërtuesi. */}
-        <Button variant="outline" size="lg" className="px-3 text-xl" onClick={() => navigate('/programet/importo')}>
+        <Button variant="outline" size="lg" className="min-w-max flex-1 px-1.5 text-xl" onClick={() => navigate('/programet/importo')}>
           <Icon name="skedari" size={20} />
           {t('ai.entry.import')}
         </Button>
@@ -175,7 +177,8 @@ export function ProgramsPage() {
                         <span className="type-caption text-muted-foreground tabular-nums">
                           {[
                             program.draft ? t('builder.programmes.draft') : null,
-                            !program.draft && program.pointer ? programWeekLabel(t, program.pointer, program.template) : null,
+                            // Një program i mbaruar e thotë vetë, jo me javën e fundit (V271b).
+                            !program.draft && program.pointer ? (program.pointer.completed ? t('builder.programmes.finished') : programWeekLabel(t, program.pointer, program.template)) : null,
                             t('builder.count.blocks', { count: program.blocks }),
                             t('builder.count.days', { count: program.days }),
                             program.description,
@@ -320,7 +323,8 @@ export function ProgramEditorPage() {
       resumePoint(store, programId),
       openBeforeSwitch(store, programId),
     ])
-    return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume, leaving }
+    const finished = programs.some((program) => program.id === programId && program.pointer?.completed)
+    return { active: programs.find((program) => program.active) ?? null, days: profile.trainingDays, saved: saved?.days ?? null, resume, leaving, finished }
   }, [programId])
   if (view === undefined) return <h1 className="sr-only">{t('builder.structure.title')}</h1>
   if (view === null) return <NotFound text={t('builder.notFound.programme')} back={t('builder.structure.back')} fallback={paths.programmes} />
@@ -366,13 +370,15 @@ export function ProgramEditorPage() {
   }
 
   const resume = switching?.resume ? programWeekLabel(t, switching.resume, view.template) : null
-  const startText = resume ? t('programs.switch.resume', { week: resume }) : t('builder.start')
+  // I mbaruar (V271b): veprimi është xhiroja e re, që programi i tanishëm të mos ndalet pa nisur gjë.
+  const finished = switching?.finished ?? false
+  const startText = finished ? t('builder.restartFresh') : resume ? t('programs.switch.resume', { week: resume }) : t('builder.start')
   const nextDays = picked ?? (switching ? proposedDays(switching.days, switching.saved, view.days.length, view.template) : [])
 
   async function begin(current: ProgramEditorView) {
     setBusy(true)
     try {
-      await startProgramme(store, current.id, picked ?? undefined)
+      await (finished ? restartFinished : startProgramme)(store, current.id, picked ?? undefined)
       navigate('/programi', { replace: true })
     } catch {
       setBusy(false)
@@ -386,7 +392,8 @@ export function ProgramEditorPage() {
     else open('nderro')
   }
 
-  const footer = paths.onboarding || view.draft ? 'save' : view.active ? null : 'start'
+  // I mbaruari ka veprimet e tij edhe kur është ende aktiv (V271b).
+  const footer = paths.onboarding || view.draft ? 'save' : view.active && !finished ? null : 'start'
   // Hapat e parë nuk mbyllen me një program pa asnjë ushtrim: Sot s'do të kishte çfarë të niste.
   const empty = Boolean(paths.onboarding) && view.days.every((day) => day.slots.length === 0)
   const templateText = view.template ? t('builder.template.startedFrom', { name: names.program[view.template] }) : null
@@ -504,9 +511,16 @@ export function ProgramEditorPage() {
               ) : null}
             </>
           ) : (
-            <Button variant="primary" size="xl" disabled={busy || switching === undefined} onClick={() => void start(view)}>
-              {startText}
-            </Button>
+            <>
+              <Button variant="primary" size="xl" disabled={busy || switching === undefined} onClick={() => void start(view)}>
+                {startText}
+              </Button>
+              {finished ? (
+                <Link to={`/programi/rezultati?programi=${view.id}`} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}>
+                  {t('builder.seeResult')}
+                </Link>
+              ) : null}
+            </>
           )}
         </EditorFooter>
       ) : null}
@@ -523,6 +537,7 @@ export function ProgramEditorPage() {
           days={nextDays}
           programDays={view.days.length}
           resume={resume}
+          confirmText={finished ? startText : undefined}
           busy={busy}
           onDays={setPicked}
           onEditDays={() => open('ditet')}

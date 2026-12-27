@@ -311,7 +311,7 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
           {t('programme.weights.change')}
         </Button>
       )}
-      <span aria-hidden className="col-start-2 flex items-baseline gap-2 tabular-nums">
+      <span aria-hidden className="col-start-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">
         {from !== null ? (
           <>
             <span className="text-base text-muted-foreground">{formatWeightNumber(fmt, from, unit)}</span>
@@ -323,7 +323,7 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
         {change === 'same' ? (
           <span className="text-[15px] font-semibold text-muted-foreground">{t('programme.weights.same')}</span>
         ) : from !== null ? (
-          <span className={cn('text-[15px] font-semibold', delta > 0 ? 'text-data' : 'text-muted-foreground')}>{`${delta > 0 ? '+' : '−'}${formatWeight(fmt, Math.abs(delta), unit)}`}</span>
+          <span className={cn('text-[15px] font-semibold whitespace-nowrap', delta > 0 ? 'text-data' : 'text-muted-foreground')}>{`${delta > 0 ? '+' : '−'}${formatWeight(fmt, Math.abs(delta), unit)}`}</span>
         ) : null}
       </span>
       <span className="col-span-3 pl-14 text-[13px] leading-5 text-muted-foreground tabular-nums">{explain(review, row, i18n, unit)}</span>
