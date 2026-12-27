@@ -13,7 +13,8 @@ import { todayPointer } from './today-pick'
 //   "Ktheje"), e lënë dikur dhe sërish te treguesi (`leftBehind`), ose e nisur dhe "e kapërcyer" te stërvitja që është
 //   sërish e radhës. Nuk fshihet, sepse një telefon tjetër
 //   mund t'i ketë setet e saj pa i dërguar ende; kur vijnë, numërohet si çdo tjetër;
-// - stërvitja e lirë (V231) pa asnjë set, e lënë ose e nisur para më shumë se 12 orësh (`openFreeSession`);
+// - stërvitja e lirë (V231) pa asnjë set, e anuluar ("Hiqe", V264b), e lënë ose e nisur para më shumë se 12 orësh
+//   (`openFreeSession`);
 // - kapërcimi me datën e sotme i një programi të lënë ose i një xhiroje të vjetër: nuk thotë asgjë për stërvitjen e radhës.
 
 /**
@@ -23,7 +24,7 @@ import { todayPointer } from './today-pick'
 export const isCancelled = (row: LocalRow): boolean =>
   row.status === 'in_progress' && !!row.ended_at && !(Date.parse(String(row.ended_at)) < Date.parse(String(row.started_at)))
 
-const samePlace = (a: LocalRow, b: LocalRow) =>
+export const samePlace = (a: LocalRow, b: LocalRow) =>
   a.program_id === b.program_id && a.run === b.run && a.block_id === b.block_id && a.week === b.week && a.day_id === b.day_id
 
 /**
@@ -39,7 +40,8 @@ export function leftBehind(row: LocalRow, sessions: readonly LocalRow[], setting
   return sessions.some((other) => {
     if (other.id === row.id) return false
     // E anuluara e së njëjtës stërvitje e lë edhe kopjen bosh që telefoni tjetër e nisi vetë.
-    if (isCancelled(other)) return samePlace(other, row) && Date.parse(String(other.ended_at)) >= started
+    // Te të lirat s'ka "të njëjtën stërvitje": "Hiqe" i telefonit tjetër nuk e prek timen.
+    if (isCancelled(other)) return !isFree(other) && samePlace(other, row) && Date.parse(String(other.ended_at)) >= started
     return other.status === 'in_progress'
       ? isFree(other) !== isFree(row) && Date.parse(String(other.started_at)) > started
       : Date.parse(String(other.ended_at)) > started
@@ -80,7 +82,8 @@ export async function openFreeSession(store: LocalStore): Promise<LocalRow | und
   const sessions = await store.all('workout_sessions')
   const open = sessions.filter((row) => row.status === 'in_progress' && isFree(row)).sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)))
   for (const row of open) if (await hasSets(store, row.id)) return row
-  const [newest] = open
+  // E anuluara nuk e zë vendin e një tjetre më të hershme (dy telefona).
+  const newest = open.find((row) => !isCancelled(row))
   if (!newest || store.now().getTime() - Date.parse(String(newest.started_at)) > FORGOTTEN_AFTER_HOURS * 3_600_000) return undefined
   return leftBehind(newest, sessions, undefined) ? undefined : newest
 }

@@ -218,14 +218,29 @@ export async function duplicateProgram(store: LocalStore, programId: string, nam
   return copy
 }
 
+/** Draftet bosh që i krijoi ky telefon: vetëm ato pastrohen vetë (V264a). */
+const OWN_DRAFTS_KEY = 'own-drafts'
+
+const ownDrafts = async (store: LocalStore): Promise<string[]> => {
+  const kept = await store.readDevice(OWN_DRAFTS_KEY)
+  return Array.isArray(kept) ? kept.filter((id): id is string => typeof id === 'string') : []
+}
+
+/** Draft i krijuar këtu, pa asnjë ushtrim dhe pa asnjë seancë: askush tjetër s'ka çfarë të humbë prej tij. */
+async function isOwnBlankDraft(store: LocalStore, programId: string) {
+  if (!(await ownDrafts(store)).includes(programId) || !(await store.get('programs', programId))?.draft) return false
+  const [slots, sessions] = await Promise.all([store.where('program_slots', 'program_id', programId), store.where('workout_sessions', 'program_id', programId)])
+  return slots.length === 0 && sessions.length === 0
+}
+
 /**
- * Fshin programin; programi aktiv nuk fshihet. Me stërvitje të tij vetëm del nga listat (V253b), që historiku të mbajë
- * emrat; pa to fshihet me gjithçka të vetën. Kthen "Zhbëj".
+ * Fshin programin; programi aktiv nuk fshihet. Vetëm del nga listat (V253b, V264a): rreshtat mbeten, që historiku të mbajë
+ * emrat dhe një telefon tjetër që e nisi të mos mbetet pa program. Përjashtim: drafti bosh i këtij telefoni. Kthen "Zhbëj".
  */
 export async function deleteProgram(store: LocalStore, programId: string): Promise<() => Promise<void>> {
   const [settings] = await store.all('user_settings')
   if (settings?.active_program_id === programId) throw new Error('Programi aktiv nuk fshihet. Zgjidh një tjetër më parë.')
-  if ((await store.where('workout_sessions', 'program_id', programId)).length > 0) {
+  if (!(await isOwnBlankDraft(store, programId))) {
     await markRemoved(store, programId, true)
     return () => markRemoved(store, programId, false)
   }
@@ -670,6 +685,7 @@ export async function insertProgramParts(
 /** Program i ri nga e para, draft: një bllok me 4 javë, një ditë dhe progresi i zgjuar i ndezur. */
 export async function createBlankProgram(store: LocalStore, names: { program: string; block: string; day: string }): Promise<string> {
   const programId = (await store.put('programs', { name: names.program.trim(), source: 'custom', draft: true, progression: DEFAULT_PROGRESSION })).id
+  await store.writeDevice(OWN_DRAFTS_KEY, [...(await ownDrafts(store)), programId])
   await addBlock(store, programId, { name: names.block, weeks: 4 })
   await addDay(store, programId, names.day)
   return programId
@@ -678,13 +694,13 @@ export async function createBlankProgram(store: LocalStore, names: { program: st
 /**
  * Draftet bosh (V2-E1-11): "Ndërto program" e krijon draftin menjëherë, ndaj një draft pa asnjë ushtrim
  * mbetej te "Të mitë" kur përdoruesi dilte pa bërë asgjë. Fshihen kur përdoruesi kthehet te Programet ose
- * te "Ndërto timin"; drafti me ushtrime mbetet, si dhe programi aktiv.
+ * te "Ndërto timin", vetëm te telefoni që i krijoi (V264a): ai i tjetrit mund të jetë duke u ndërtuar, dhe
+ * `programList` thjesht nuk e tregon.
  */
 export async function discardEmptyDrafts(store: LocalStore) {
-  const [programs, slots, [settings]] = await Promise.all([store.all('programs'), store.all('program_slots'), store.all('user_settings')])
-  const used = new Set(slots.map((slot) => slot.program_id))
-  for (const program of programs) {
-    if (program.draft && !used.has(program.id) && settings?.active_program_id !== program.id) await deleteProgram(store, program.id)
+  const [settings] = await store.all('user_settings')
+  for (const programId of await ownDrafts(store)) {
+    if (settings?.active_program_id !== programId && (await isOwnBlankDraft(store, programId))) await deleteProgram(store, programId)
   }
 }
 
@@ -782,17 +798,20 @@ export interface ProgramSummary {
 
 /** Të gjitha programet: aktivi i pari, pastaj sipas emrit. */
 export async function programList(store: LocalStore): Promise<ProgramSummary[]> {
-  const [programs, blocks, days, states, [settings]] = await Promise.all([
+  const [programs, blocks, days, slots, states, [settings]] = await Promise.all([
     store.all('programs'),
     store.all('program_blocks'),
     store.all('program_days'),
+    store.all('program_slots'),
     store.all('program_state'),
     store.all('user_settings'),
   ])
   const count = (list: LocalRow[], programId: string) => list.filter((row) => row.program_id === programId).length
   const removed = removedIds(settings)
+  const built = new Set(slots.map((slot) => slot.program_id))
   return programs
-    .filter((row) => !removed.has(row.id))
+    // Drafti bosh nuk del: i vetja pastrohet, ai i telefonit tjetër pret ushtrimet e veta (V264a).
+    .filter((row) => !removed.has(row.id) && (!row.draft || built.has(row.id) || settings?.active_program_id === row.id))
     .map((row): ProgramSummary => {
       const own = blocks.filter((block) => block.program_id === row.id).sort(byPosition)
       const state = states.find((candidate) => candidate.program_id === row.id)

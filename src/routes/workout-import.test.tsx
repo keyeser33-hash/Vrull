@@ -81,6 +81,13 @@ describe('importi nga Hevy dhe Strong', () => {
     expect(await data.store.all('exercises')).toEqual([])
   })
 
+  it('thotë që telefoni tjetër të përditësohet më parë (V264h), edhe në anglisht', async () => {
+    await renderAt('/cilesimet/importo')
+    expect(await screen.findByText('Nëse përdor edhe një telefon tjetër, përditësoje app-in atje më parë. Një version i vjetër do të jepte arritje për stërvitjet e importuara.')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('If you use another phone too, update the app there first. An older version would give achievements for the imported workouts.')).toBeInTheDocument()
+  })
+
   it('rreshtat mbi 200 përsëritje thuhen veç, edhe në anglisht', async () => {
     const user = userEvent.setup()
     await renderAt('/cilesimet/importo')

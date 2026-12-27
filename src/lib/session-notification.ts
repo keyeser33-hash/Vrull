@@ -465,9 +465,10 @@ export type ApplyResult = 'applied' | 'late' | 'duplicate' | 'closed' | 'stale'
 export async function applyNotificationAction(store: LocalStore, action: NotificationAction): Promise<ApplyResult> {
   const session = await store.get('workout_sessions', action.sessionId)
   if (!session) return 'closed'
-  if (session.status === 'in_progress') return action.type === 'skip_rest' ? 'applied' : applySave(store, action)
+  // "E kapërcyera" e merr setin si e hapur (V264c): kapërcimi vjen nga telefoni tjetër, ndërsa këtu stërvitet.
+  if (session.status !== 'completed') return action.type === 'skip_rest' ? 'applied' : applySave(store, action)
   const endedAt = session.ended_at ? Date.parse(String(session.ended_at)) : NaN
-  if (action.type !== 'save' || session.status !== 'completed') return 'closed'
+  if (action.type !== 'save') return 'closed'
   const after = action.at > endedAt
   if (!after && !action.delayed) return 'closed'
   const result = await applySave(store, action)

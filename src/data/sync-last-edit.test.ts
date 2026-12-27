@@ -1,7 +1,6 @@
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
 import { createDatabase } from './db'
 import { deleteSession } from './history'
-import { deleteProgram } from './program-editor'
 import { createLocalStore } from './store'
 import { createSync } from './sync'
 import { CLEAN } from './tables'
@@ -227,7 +226,8 @@ describe('fiton ndryshimi i fundit, jo sinkronizimi i fundit (V249a)', () => {
     await run(phones.a, '01 09:00')
     await run(phones.b, '01 09:00')
     phones.a.at('02 10:00')
-    await deleteProgram(phones.a.store, program.id)
+    // Një fshirje me shumë rreshta (drafti bosh, `removeDay`…): "Hiqe programin" vetëm e shënon (V264a).
+    await phones.a.store.setDeleted([{ table: 'program_blocks', id: block.id }, { table: 'program_days', id: day.id }, { table: 'programs', id: program.id }], true)
     phones.b.at('03 10:00')
     await phones.b.store.put('programs', { id: program.id, name: 'Imi 2' })
     await phones.b.store.put('program_blocks', { id: block.id, name: 'B' })

@@ -433,8 +433,9 @@ describe('editori i programeve (TH-11)', () => {
     await switchProgram(store, programId)
     await expect(deleteProgram(store, programId)).rejects.toThrow('Programi aktiv nuk fshihet')
     await deleteProgram(store, copyId)
-    expect(await programModel(store, copyId)).toBeNull()
-    expect((await store.all('program_slots')).map((row) => row.program_id)).toEqual([programId])
+    // Del vetëm nga lista; rreshtat mbeten (V264a).
+    expect((await programList(store)).map((row) => row.id)).toEqual([programId])
+    expect(await programModel(store, copyId)).not.toBeNull()
   })
 })
 

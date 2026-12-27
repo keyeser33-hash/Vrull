@@ -718,10 +718,10 @@ describe('Sot', () => {
     const { skipWorkout } = await import('@/data/training')
     await skipWorkout(store)
     const [skipped] = await store.all('workout_sessions')
-    const other = await store.put('workout_sessions', { program_id: skipped.program_id, run: 1, block_id: skipped.block_id, week: 3, day_id: skipped.day_id, date: skipped.date, status: 'in_progress', started_at: data.clock.toISOString() })
+    const other = await store.put('workout_sessions', { program_id: skipped.program_id, run: 1, block_id: skipped.block_id, week: 3, day_id: skipped.day_id, date: skipped.date, status: 'in_progress', started_at: new Date(data.clock.getTime() - 13 * 3_600_000).toISOString() })
     const [exercise] = await store.all('exercises')
     await store.put('set_logs', { session_id: other.id, exercise_id: exercise.id, set_number: 1, weight_kg: 50, reps: 10, logged_at: data.clock.toISOString() })
-    // Seanca e hapur nuk është ajo e treguesit: Sot mban kartën e kapërcimit.
+    // Seanca e hapur nuk është ajo e treguesit dhe u nis para mbi 12 orësh (V264c): Sot mban kartën e kapërcimit.
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Stërvitja 1 u kapërcye' })
     expect(await within(card).findByText('Ke një seancë të hapur me sete. Mbylle atë, pastaj ktheje këtë.')).toBeInTheDocument()

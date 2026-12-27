@@ -20,6 +20,10 @@ import { type StartRead, withStartWeights, type WorkoutWeight, workoutWeights } 
 // pa atë listë. Logjika pa bazë: `program/free-workout.ts`.
 
 export const FREE_LIST_KEY = 'free-session'
+/** Rreshtat e lirë që i krijoi ky telefon: vetëm ata ripërdoren kur janë bosh (V264b). */
+const OWN_FREE_KEY = 'own-free-sessions'
+/** Mjafton për boshet që mund të jenë ende të hapura. */
+const OWN_FREE_KEPT = 20
 
 interface StoredList {
   sessionId: string
@@ -146,14 +150,21 @@ export async function sessionWeights(store: LocalStore, snapshot: TrainingSnapsh
   return slots.length > 0 && snapshot.session ? new Map([...weights, ...(await freeWeights(store, { ...snapshot, plan: { ...snapshot.plan, slots } }))]) : weights
 }
 
-/** Nis një stërvitje të lirë, bosh ose me ushtrimet e një tjetre. Një bosh e hapur merret sërish me orë të re, pa shtuar rresht. */
+/**
+ * Nis një stërvitje të lirë, bosh ose me ushtrimet e një tjetre. Një bosh e hapur që e krijoi ky telefon merret sërish me
+ * orë të re, pa shtuar rresht. Ajo e telefonit tjetër mund të ketë sete që s'kanë ardhur ende (V264b).
+ */
 export async function startFreeSession(store: LocalStore, exercises: readonly FreeExercise[] = []): Promise<string> {
   const now = store.now()
   const clock = { date: localDate(now), started_at: now.toISOString() }
-  const open = (await store.all('workout_sessions')).filter((row) => row.status === 'in_progress' && isFree(row))
+  const kept = await store.readDevice(OWN_FREE_KEY)
+  const own = Array.isArray(kept) ? (kept as string[]) : []
+  const open = (await store.all('workout_sessions')).filter((row) => row.status === 'in_progress' && isFree(row) && own.includes(row.id))
   let empty: LocalRow | undefined
   for (const row of open) if ((await store.where('set_logs', 'session_id', row.id)).length === 0) empty ??= row
-  const session = await store.put('workout_sessions', empty ? { id: empty.id, ...clock } : { program_id: null, run: null, block_id: null, week: null, day_id: null, status: 'in_progress', ...clock })
+  // `ended_at` bosh: e anuluara bëhet sërish e hapur.
+  const session = await store.put('workout_sessions', empty ? { id: empty.id, ...clock, ended_at: null } : { program_id: null, run: null, block_id: null, week: null, day_id: null, status: 'in_progress', ...clock })
+  if (!empty) await store.writeDevice(OWN_FREE_KEY, [...own, session.id].slice(-OWN_FREE_KEPT))
   await writeList(store, session.id, [...exercises])
   return session.id
 }
@@ -223,12 +234,16 @@ export async function removeFreeSet(store: LocalStore, setId: string) {
   await moveVideos(store, String(row.session_id), String(row.exercise_id), (before) => numbers.get(before) ?? (before > last ? before - last + rest.length : null))
 }
 
-/** "Hiqe": një stërvitje e lirë pa asnjë set fshihet. Me sete nuk preket: ajo mbyllet, dhe fshihet nga Historiku. */
+/**
+ * "Hiqe": një stërvitje e lirë pa asnjë set anulohet si çdo seancë (V251b, V264b); rreshti nuk fshihet, se telefoni tjetër
+ * mund t'i ketë setet. Me sete nuk preket: ajo mbyllet, dhe fshihet nga Historiku.
+ */
 export async function discardFreeSession(store: LocalStore, sessionId: string) {
   const session = await store.get('workout_sessions', sessionId)
   if (!session || !isFree(session) || session.status !== 'in_progress') return
   if ((await store.where('set_logs', 'session_id', sessionId)).length > 0) return
-  await store.remove('workout_sessions', sessionId)
+  const ended = Math.max(store.now().getTime(), Date.parse(String(session.started_at)) || 0)
+  await store.put('workout_sessions', { id: sessionId, ended_at: new Date(ended).toISOString() })
 }
 
 export interface OpenBefore {

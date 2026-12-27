@@ -166,11 +166,12 @@ describe('fshirja e një programi me stërvitje (V253b)', () => {
     expect((await programList(store)).map((program) => program.id)).toContain(sts)
   })
 
-  it('pa stërvitje fshihet si më parë, edhe me "Zhbëj"', async () => {
+  it('edhe pa stërvitje vetëm del nga lista, se telefoni tjetër mund ta ketë nisur; "Zhbëj" (V264a)', async () => {
     const { store, sts } = await setup()
     await startTemplate(store, 'full_body_3', NAMES)
     const undo = await deleteProgram(store, sts)
-    expect(await store.get('programs', sts)).toBeUndefined()
+    expect(await store.get('programs', sts)).toBeDefined()
+    expect((await programList(store)).map((program) => program.id)).not.toContain(sts)
     await undo()
     expect((await programList(store)).map((program) => program.id)).toContain(sts)
     expect(await store.where('program_slots', 'program_id', sts)).not.toEqual([])
