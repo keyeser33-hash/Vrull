@@ -21,6 +21,7 @@ import { useToday } from '@/lib/use-today'
 import { type Jump, measureJumps } from '@/progress/measure-check'
 import { isDayBefore, stepValue } from '@/progress/measure-form'
 import { metricByKey, type MetricKey, type MetricParse, parseMetric } from '@/progress/metrics'
+import { tapeEstimate } from '@/progress/tape'
 import { oneDecimal, signedDecimal } from './body-format'
 
 // Shto matjen (SPEC §8, V2-E1-14; bordi "Trupi · Shto matjen"). Data (sot, ose një ditë tjetër nga
@@ -151,6 +152,8 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
     if (performance.now() - askedAt.current >= DOUBLE_TAP_MS) action()
   }
   const [busy, setBusy] = useState(false)
+  /** Vlerësimi i pranuar, që dallohet nga një numër i shkruar me dorë (V239). */
+  const [accepted, setAccepted] = useState<string | null>(null)
 
   const shownText = (key: MetricKey) => texts[key] ?? (saved ? text(key, saved[key]) : '')
   const referenceText = (key: MetricKey) => text(key, previous[key]?.value)
@@ -199,6 +202,39 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
   const summary = [written.length ? t('measure.saving', { names: names(written) }) : null, deleted.length ? t('measure.deleting', { names: names(deleted) }) : null]
     .filter(Boolean)
     .join(' · ')
+
+  // Yndyra me shirit (V239): propozohet te fusha bosh, ose sërish kur pranimi i mëparshëm s'përputhet më me shiritin.
+  const estimate = tapeEstimate(context.tape, { waist_cm: valueOf('waist_cm'), neck_cm: valueOf('neck_cm'), hips_cm: valueOf('hips_cm') }, previous)
+  const estimateText = estimate ? oneDecimal(i18n, estimate.pct) : null
+  const fatText = shownText('body_fat_pct').trim()
+  const offered = estimateText !== null && estimateText !== fatText && (fatText === '' || fatText === accepted)
+  const tapeNote = (): ReactNode => {
+    if (offered) {
+      return (
+        <div className="flex flex-col gap-1.5 pb-2.5">
+          <p className="type-caption tabular-nums">{t('tape.propose', { pct: estimateText })}</p>
+          {estimate!.older.map(({ key, date: from }) => (
+            <p key={key} className="type-caption text-muted-foreground">
+              {t(key === 'neck_cm' ? 'tape.olderNeck' : 'tape.olderHips', { date: fmt.date(day(from), { weekday: false }) })}
+            </p>
+          ))}
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              setAccepted(estimateText)
+              change('body_fat_pct', estimateText)
+            }}
+          >
+            {t('tape.use', { pct: estimateText })}
+          </Button>
+        </div>
+      )
+    }
+    if (accepted !== null && fatText === accepted) return <p className="pb-2.5 type-caption text-muted-foreground">{t('tape.accepted')}</p>
+    const { sex, heightCm } = context.tape
+    return !estimate && fatText === '' && sex && heightCm !== null ? <p className="pb-2.5 type-caption text-muted-foreground">{t(sex === 'female' ? 'tape.hintFemale' : 'tape.hint')}</p> : null
+  }
 
   async function write(values: MeasurementValues) {
     setBusy(true)
@@ -345,14 +381,14 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
           >
             <span className="flex flex-col gap-0.5">
               <span className="type-body-strong">{t('measure.more')}</span>
-              <span className="type-caption text-muted-foreground">{t('measure.moreText')}</span>
+              <span className="type-caption text-muted-foreground">{!more && offered ? t('tape.moreHint', { pct: estimateText }) : t('measure.moreText')}</span>
             </span>
             <Icon name="poshte" size={20} className={cn('shrink-0 text-muted-foreground transition-transform', more && 'rotate-180')} />
           </button>
           {more
             ? MORE.map((field) => {
                 const metric = metricByKey(field.key)!
-                return (
+                const row = (
                   <MetricRow
                     key={field.key}
                     label={t(field.label)}
@@ -368,6 +404,14 @@ function MeasureForm({ date, today, direct, context, typed, onType, onDate }: Me
                     onStep={(direction) => step(field.key, direction)}
                     top
                   />
+                )
+                return field.key === 'body_fat_pct' ? (
+                  <div key={field.key} className="flex flex-col">
+                    {row}
+                    {tapeNote()}
+                  </div>
+                ) : (
+                  row
                 )
               })
             : null}

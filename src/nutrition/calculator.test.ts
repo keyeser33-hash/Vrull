@@ -233,18 +233,21 @@ describe('dyshemeja (V190)', () => {
 })
 
 describe('navyBodyFat', () => {
+  // Koeficientët e Hodgdon dhe Beckett janë për inç: matjet në cm kthehen para formulës.
+  const inch = (cm: number) => cm / 2.54
+
   it('burrat: nga qafa dhe beli', () => {
-    expect(navyBodyFat({ sex: 'male', heightCm: 185, neckCm: 40, waistCm: 85 })).toBeCloseTo(
-      86.01 * Math.log10(45) - 70.041 * Math.log10(185) + 36.76,
-      5,
-    )
+    const pct = navyBodyFat({ sex: 'male', heightCm: 185, neckCm: 40, waistCm: 85 })!
+    expect(pct).toBeCloseTo(86.01 * Math.log10(inch(45)) - 70.041 * Math.log10(inch(185)) + 36.76, 5)
+    // E njëjta formulë në cm (dendësia e trupit, pastaj Siri) jep të njëjtin numër.
+    expect(pct).toBeCloseTo(495 / (1.0324 - 0.19077 * Math.log10(45) + 0.15456 * Math.log10(185)) - 450, 0)
+    expect(pct).toBeCloseTo(13.7, 1)
   })
 
   it('gratë: edhe ijet', () => {
-    expect(navyBodyFat({ sex: 'female', heightCm: 165, neckCm: 32, waistCm: 72, hipCm: 98 })).toBeCloseTo(
-      163.205 * Math.log10(72 + 98 - 32) - 97.684 * Math.log10(165) - 78.387,
-      5,
-    )
+    const pct = navyBodyFat({ sex: 'female', heightCm: 165, neckCm: 32, waistCm: 72, hipCm: 98 })!
+    expect(pct).toBeCloseTo(163.205 * Math.log10(inch(72 + 98 - 32)) - 97.684 * Math.log10(inch(165)) - 78.387, 5)
+    expect(pct).toBeCloseTo(27.7, 1)
   })
 
   it('kthen null kur matjet nuk kanë kuptim', () => {

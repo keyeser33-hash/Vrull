@@ -427,4 +427,43 @@ describe('Shto matjen', () => {
     await renderAt()
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Add measure\u00ADment' })).toHaveClass('wrap-break-word'))
   })
+
+  it('yndyra me shirit (V239): propozohet, ruhet vetëm pas pranimit, dhe numri me dorë fiton', async () => {
+    const user = userEvent.setup()
+    // Gjinia dhe gjatësia e profilit, si pas hapave të parë.
+    await data.store.put('user_settings', { sex: 'male', height_cm: 185 })
+    await renderAt('/progresi/matja?data=2026-10-20')
+    await user.click(await screen.findByRole('button', { name: /^Më shumë matje/ }))
+    expect(screen.getByText('Me belin dhe qafën, app-i e vlerëson vetë.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Qafa'), '40')
+    await user.type(screen.getByLabelText('Beli'), '85')
+    expect(screen.getByText('Me shirit: 13,7% · vlerësim, ±3–4%')).toBeInTheDocument()
+    expect(screen.getByLabelText('% e yndyrës')).toHaveValue('')
+
+    act(() => language.set('en'))
+    expect(screen.getByText('By tape: 13.7% · estimate, ±3–4%')).toBeInTheDocument()
+    act(() => language.set('sq'))
+
+    // Një numër me dorë e heq propozimin.
+    await user.type(screen.getByLabelText('% e yndyrës'), '18')
+    expect(screen.queryByText(/^Me shirit:/)).not.toBeInTheDocument()
+    await user.clear(screen.getByLabelText('% e yndyrës'))
+
+    await user.click(screen.getByRole('button', { name: 'Prano 13,7%' }))
+    expect(screen.getByLabelText('% e yndyrës')).toHaveValue('13,7')
+    expect(screen.getByText('Nga shiriti: vlerësim, ±3–4%.')).toBeInTheDocument()
+    await user.click(save())
+    await waitFor(async () => expect((await data.store.all('body_measurements')).find((entry) => String(entry.date) === '2026-10-20')?.body_fat_pct).toBe(13.7))
+  })
+
+  it('yndyra me shirit: pa u pranuar nuk ruhet (V239)', async () => {
+    const user = userEvent.setup()
+    await renderAt('/progresi/matja?data=2026-10-19')
+    await user.click(await screen.findByRole('button', { name: /^Më shumë matje/ }))
+    await user.type(screen.getByLabelText('Qafa'), '40')
+    await user.type(screen.getByLabelText('Beli'), '85')
+    await user.click(save())
+    await waitFor(async () => expect((await data.store.all('body_measurements')).find((entry) => String(entry.date) === '2026-10-19')?.waist_cm).toBe(85))
+    expect((await data.store.all('body_measurements')).find((entry) => String(entry.date) === '2026-10-19')?.body_fat_pct ?? null).toBeNull()
+  })
 })

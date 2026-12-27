@@ -230,3 +230,40 @@ describe('Rezultati i programit (V185)', () => {
     for (const link of links) expect(link.getAttribute('href')).not.toBe('/programet/shortcut_to_size')
   })
 })
+
+describe('Krahasimi me xhiron e kaluar (V239)', () => {
+  it('te pasqyra e fazës dhe te rezultati i xhiros së dytë: stërvitjet, volumi dhe ushtrimi në të njëjtën javë; në të parën asgjë', async () => {
+    await finishProgramme()
+    const { activeProgram, restartProgram } = await import('@/data/training')
+    const { engine } = (await activeProgram(data.store))!
+    const first = [...engine.blocks].sort((a, b) => a.position - b.position)[1]
+    clock.date = new Date(2027, 3, 4, 18, 0)
+    await restartProgram(data.store, first.id)
+    clock.date = new Date(2027, 3, 5, 18, 0)
+    await train(90, 10)
+    await skip(3)
+    clock.date = new Date(2027, 3, 12, 18, 0)
+    await train(92.5, 10)
+
+    await open(`/programi/faza/${first.id}`)
+    const section = await screen.findByRole('region', { name: 'Kundrejt xhiros 1' })
+    // Java 1 e Fazës 1 është mbyllur te të dyja; java 2 është ende e hapur, ndaj jashtë shumave.
+    expect(within(section).getByText('Në 1 javë që e kanë të dyja xhirot.')).toBeInTheDocument()
+    expect(within(section).getByText('Stërvitje të bëra')).toBeInTheDocument()
+    expect(within(section).getByText('Volumi')).toBeInTheDocument()
+    // Bench Press-i i ditës 1 krahasohet te java 1: te java 2 xhiroja e parë bëri vetëm ditën 4.
+    expect(within(section).getByText(/Faza 1 · Java 1/)).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByRole('region', { name: 'Against run 1' })).toBeInTheDocument()
+    cleanup()
+    language.set('sq')
+
+    await open('/programi/rezultati')
+    expect(await screen.findByRole('region', { name: 'Kundrejt xhiros 1' })).toBeInTheDocument()
+    cleanup()
+
+    await open('/programi/rezultati?xhiro=1')
+    expect(await screen.findByRole('region', { name: 'Forca' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Kundrejt xhiros/ })).not.toBeInTheDocument()
+  })
+})

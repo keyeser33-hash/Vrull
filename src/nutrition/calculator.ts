@@ -242,15 +242,21 @@ export interface NavyInput {
   hipCm?: number | null
 }
 
-/** Yndyra e trupit (%) me formulën US Navy, në cm; null kur matjet nuk japin një vlerë të besueshme. */
+const inches = (cm: number) => cm / 2.54
+
+/**
+ * Yndyra e trupit (%) me formulën e shiritit (Hodgdon dhe Beckett, "US Navy"), me matjet në cm; null kur matjet nuk japin
+ * një vlerë të besueshme. Koeficientët janë për inç: me cm drejtpërdrejt numri del rreth 6 pikë lart te burrat dhe
+ * 26 te gratë. E vetmja formulë: Objektivat dhe "Shto matjen" (V239).
+ */
 export function navyBodyFat({ sex, heightCm, neckCm, waistCm, hipCm }: NavyInput): number | null {
   let pct: number
   if (sex === 'male') {
     if (waistCm - neckCm <= 0) return null
-    pct = 86.01 * Math.log10(waistCm - neckCm) - 70.041 * Math.log10(heightCm) + 36.76
+    pct = 86.01 * Math.log10(inches(waistCm - neckCm)) - 70.041 * Math.log10(inches(heightCm)) + 36.76
   } else {
     if (!given(hipCm) || waistCm + hipCm - neckCm <= 0) return null
-    pct = 163.205 * Math.log10(waistCm + hipCm - neckCm) - 97.684 * Math.log10(heightCm) - 78.387
+    pct = 163.205 * Math.log10(inches(waistCm + hipCm - neckCm)) - 97.684 * Math.log10(inches(heightCm)) - 78.387
   }
   return pct >= 3 && pct <= 60 ? pct : null
 }

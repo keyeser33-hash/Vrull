@@ -87,7 +87,7 @@ describe('Objektivat', () => {
     expect((await supplementList(data.store)).map((item) => item.name)).toEqual(['Pluhur proteine', 'Kreatinë', 'Vitaminë D'])
   })
 
-  it('yndyra me metër: 20% dhe objektivat me masën pa yndyrë', async () => {
+  it('yndyra me metër: 14% dhe objektivat me masën pa yndyrë', async () => {
     const user = userEvent.setup()
     await savedOwner()
     await renderPage()
@@ -95,12 +95,12 @@ describe('Objektivat', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Yndyra e trupit' })
     await user.type(within(sheet).getByLabelText('Qafa, cm'), '40')
     await user.type(within(sheet).getByLabelText('Beli, te kërthiza, cm'), '85')
-    expect(within(sheet).getByText('20% yndyrë')).toBeInTheDocument()
-    expect(within(sheet).getByText('Me këtë: stërvitje 3 140, pushim 2 840 kcal')).toBeInTheDocument()
-    await user.click(within(sheet).getByRole('button', { name: 'Përdor 20%' }))
+    expect(within(sheet).getByText('14% yndyrë')).toBeInTheDocument()
+    expect(within(sheet).getByText('Me këtë: stërvitje 3 290, pushim 2 990 kcal')).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Përdor 14%' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Objektivat' })).getByText('3 140')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Di yndyrën time/ })).toHaveTextContent('20%')
+    expect(within(screen.getByRole('region', { name: 'Objektivat' })).getByText('3 290')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Di yndyrën time/ })).toHaveTextContent('14%')
   })
 
   it('në anglisht', async () => {
@@ -150,8 +150,8 @@ describe('Objektivat', () => {
       const sheet = await screen.findByRole('dialog')
       await user.type(within(sheet).getByLabelText(/^Neck/), '40')
       await user.type(within(sheet).getByLabelText(/^Waist/), '85')
-      // 80% e 88 kg = 70,4 kg = 155 lb.
-      expect(within(sheet).getByText('Lean mass ≈ 155 lb')).toBeInTheDocument()
+      // 86% e 88 kg = 75,7 kg = 167 lb.
+      expect(within(sheet).getByText('Lean mass ≈ 167 lb')).toBeInTheDocument()
       // Raportet e ushqimit (g/kg, kcal për kg) mbeten metrike; asnjë peshë trupi në kg.
       expect(document.body.textContent).not.toMatch(/\d\s?kg\b/)
     } finally {

@@ -224,6 +224,28 @@ describe('Miqtë', () => {
     expect(await screen.findByText('Ftesat i krijon vetëm pronari i app-it.')).toBeInTheDocument()
   })
 
+  it('gara e javës (V238): secili ka korsinë, rrethi ruhet te telefoni ku u pa dhe numri mbetet djathtas', async () => {
+    const view = await renderAt('/miqte')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Gara e javës · stërvitje të mbyllura' })).toBeInTheDocument()
+    expect(screen.getByText('Fundi i korsisë: 4 stërvitje të mbyllura.')).toBeInTheDocument()
+    // Arbri 3 nga 4, Dea 1 nga 4.
+    await waitFor(() => expect([...document.querySelectorAll('[data-runner]')].map((runner) => runner.getAttribute('data-runner'))).toEqual(['0.75', '0.25']))
+    const { RACE_SEEN_KEY } = await import('@/friends/race')
+    await waitFor(async () => expect(await data.store.readDevice(RACE_SEEN_KEY)).toEqual({ week: '2026-12-07|training', counts: { a: 3, d: 1 } }))
+    act(() => language.set('en'))
+    expect(screen.getByRole('heading', { level: 2, name: /^Race of the week · / })).toBeInTheDocument()
+    expect(view.state.location.pathname).toBe('/miqte')
+  })
+
+  it('me një person të vetëm mbetet rreshti i zakonshëm, pa korsi (V238)', async () => {
+    data.rows = [friend('a', 'Arbri', ['2026-12-09'], 3)]
+    await renderAt('/miqte')
+    expect(await screen.findByRole('link', { name: 'Vendi 1: Arbri, 1 stërvitje të mbyllura. Hap profilin' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Renditja e javës · stërvitje të mbyllura' })).toBeInTheDocument()
+    expect(document.querySelector('[data-runner]')).toBeNull()
+    expect(screen.queryByText(/^Fundi i korsisë/)).not.toBeInTheDocument()
+  })
+
   it('së fundi dhe Bravo (V92, V93): ngjarjet e grupit; Bravo ndizet, ruhet dhe hiqet', async () => {
     const user = userEvent.setup()
     data.rows.push({ user_id: ME, name: 'Andi', payload: {}, updated_at: '2026-12-09T08:00:00Z' })
@@ -235,7 +257,10 @@ describe('Miqtë', () => {
     expect(lines[1]).toContain('Arbri mbylli Shpinë, biceps, bark')
     const bravo = within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]
     expect(bravo).toHaveAttribute('aria-pressed', 'false')
+    expect(document.querySelector('[data-sparks]')).toBeNull()
     await user.click(bravo)
+    // Shkëndijat e rekordit nga butoni (V238).
+    expect(document.querySelectorAll('[data-sparks]')).toHaveLength(1)
     await waitFor(() => expect(data.cheers).toEqual([{ from_user: ME, to_user: 'a', subject: 's|2026-12-09|Shpinë, biceps, bark' }]))
     expect(within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0]).toHaveAttribute('aria-pressed', 'true')
     await user.click(within(recent).getAllByRole('button', { name: 'Bravo për Arbri: Shpinë, biceps, bark' })[0])
@@ -260,7 +285,7 @@ describe('Miqtë', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/miqte'))
     expect(data.challenges).toEqual([{ monday: '2026-12-07', kind: 'protein', target: 5, title: null }])
     expect(await screen.findByRole('heading', { level: 2, name: 'Emri yt te miqtë' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Renditja e javës · ditë proteine' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Gara e javës · ditë proteine' })).toBeInTheDocument()
     expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Dea, 3 ditë proteine. Hap profilin', 'Vendi 2: Arbri, 1 ditë proteine. Hap profilin'])
 
     // Zgjedhja e dytë: një sfidë e krijuar vetë, që vlen nga e hëna.
