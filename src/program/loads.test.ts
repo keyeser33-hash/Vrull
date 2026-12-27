@@ -348,6 +348,12 @@ describe('progresioni çdo seancë dhe %1RM', () => {
     expect(linearWeight(linear, [{ weightKg: 50, allRepsDone: false }, { weightKg: 47.5, allRepsDone: true }], 2.5)).toBe(50)
   })
 
+  it('pa peshë nisjeje (programi nga skedari) dhe pa histori nuk propozon 0 kg, por e pyet', () => {
+    const target: Target = { kind: 'linear', reps: 5, ...linear, startKg: 0 }
+    const proposal = weightFor({ exerciseId: 'squat', target, exercise: { equipment: 'barbell', tracking: 'weight_reps' }, history: [], now: NOW })
+    expect(proposal).toEqual({ weightKg: null, basis: { kind: 'choose', min: 5, max: 5 } })
+  })
+
   it('ulet pas N dështimesh radhazi', () => {
     const failed = (count: number) => Array.from({ length: count }, () => ({ weightKg: 60, allRepsDone: false }))
     expect(linearWeight(linear, failed(2), 2.5)).toBe(60)

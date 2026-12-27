@@ -586,7 +586,10 @@ function proposedWeight(input: WeightInput): WeightProposal {
       weightKg: sets[0].weightKg ?? 0,
       allRepsDone: sets.every((set) => (set.reps ?? 0) >= target.reps),
     }))
-    return { weightKg: linearWeight(target, previous, stepKg), basis: { kind: 'linear' } }
+    const weightKg = linearWeight(target, previous, stepKg)
+    // Nisja 0 do të thotë "pa peshë nisjeje" (programi nga skedari, V236c): pesha pyetet, nuk propozohet 0 kg.
+    if (previous.length === 0 && weightKg <= 0) return { weightKg: null, basis: { kind: 'choose', min: target.reps, max: target.reps } }
+    return { weightKg, basis: { kind: 'linear' } }
   }
   const oneRmKg = currentOneRm(input.history, input.exerciseId, input.now, input.override)
   // Rregulli i progresit (V9) ka përparësi; pastaj faza e kaluar (V168); pa javë krahasimi, §7.

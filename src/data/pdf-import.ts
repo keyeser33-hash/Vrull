@@ -101,7 +101,7 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
     const rows = await store.all('exercises')
     const name = choice.kind === 'library' ? choice.exercise.name : choice.name
     const existing =
-      (choice.kind === 'library' ? rows.find((row) => row.library_id === choice.exercise.id) : undefined) ??
+      (choice.kind === 'library' ? rows.find((row) => row.library_id === choice.exercise.id) : choice.libraryId ? rows.find((row) => row.library_id === choice.libraryId) : undefined) ??
       rows.find((row) => String(row.name).toLowerCase() === name.toLowerCase())
     if (existing) {
       // Vetëm mbajtjet statike kalojnë te koha; sekondat e një PDF-je për një ushtrim me përsëritje i mban receta.
@@ -122,12 +122,12 @@ async function exerciseRow(store: LocalStore, choice: Choice, tracking: Tracking
     } else {
       id = (
         await store.put('exercises', {
-          library_id: null,
+          library_id: choice.libraryId ?? null,
           name: choice.name.slice(0, 120),
           equipment: choice.equipment,
           tracking,
-          primary_muscles: muscleKeys(choice.muscles),
-          secondary_muscles: [],
+          primary_muscles: choice.keys?.primary ?? muscleKeys(choice.muscles),
+          secondary_muscles: choice.keys?.secondary ?? [],
         })
       ).id
     }
@@ -166,7 +166,7 @@ export async function saveImportedDraft(store: LocalStore, imported: ImportedPro
   for (const [id, exercise] of Object.entries(imported.exercises)) {
     exerciseIds.set(id, await exerciseRow(store, exercise.choice, exercise.tracking, cache))
   }
-  const program = await store.put('programs', { name: imported.name.slice(0, 120) || 'PDF', source: 'custom', template: null, draft: true, progression: null })
+  const program = await store.put('programs', { name: imported.name.slice(0, 120) || 'PDF', source: 'custom', template: imported.template ?? null, draft: true, progression: imported.progression ?? null })
   await insertProgramParts(store, program.id, await recordable(store, imported.program, exerciseIds), exerciseIds)
   return program.id
 }
