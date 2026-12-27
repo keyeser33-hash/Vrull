@@ -175,6 +175,12 @@ export const doneMinutes = (run: IntervalRun, now: number) => Math.round(doneMs(
 export const finalMinutes = (run: IntervalRun) => doneMinutes(run, run.pausedAt ?? Infinity)
 
 /**
+ * Kur mbaroi puna vërtet, për një numërim të mbaruar ose të ndalur: çasti i ndaljes (ose i pauzës), përndryshe nisja
+ * plus pauzat dhe protokolli pa pjesët e kapërcyera.
+ */
+export const endedAt = (run: IntervalRun) => run.pausedAt ?? run.startedAt + run.pausedMs + spans(run.protocol).at(-1)!.to - skippedMs(run)
+
+/**
  * Sinjali i çastit: `phase` ndryshon te çdo ndërrim fazash (dhe 'done' në fund), `count` është 3, 2 ose 1 para
  * ndërrimit. Null në pauzë dhe pas "Ndalo".
  */

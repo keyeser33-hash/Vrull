@@ -1,4 +1,4 @@
-import { PRESETS, skipPhase, startRun, stopRun } from '@/program/intervals'
+import { pauseRun, PRESETS, resumeRun, skipPhase, startRun, stopRun } from '@/program/intervals'
 import { cardioDay } from './cardio'
 import { createDatabase } from './db'
 import { logRun, readCustomProtocol, readRun, readSound, saveCustomProtocol, writeRun, writeSound } from './intervals'
@@ -40,6 +40,26 @@ describe('intervalet te baza', () => {
     expect(await logRun(store, run, 'row')).toBe(true)
     const [entry] = await cardioDay(store, '2026-09-06')
     expect(entry).toMatchObject({ kind: 'row', minutes: 25, intensity: 'vigorous', distanceKm: null })
+  })
+
+  it('logged_at është fundi i vërtetë: Health Connect e merr fillimin duke zbritur minutat', async () => {
+    const store = make()
+    await completeOnboarding(store, SAMPLE_PROFILE, () => NOW)
+    const start = NOW.getTime() - 3 * 3600_000
+    const endOf = async (run: Parameters<typeof logRun>[1]) => {
+      for (const old of await cardioDay(store, '2026-09-06')) await store.remove('cardio_logs', old.id)
+      await logRun(store, run, 'run')
+      const [entry] = await cardioDay(store, '2026-09-06')
+      return (Date.parse(entry.loggedAt) - start) / 1000
+    }
+    const four = startRun('fourByFour', PRESETS.fourByFour, start)
+    // 5 s "Gati" + 25 min.
+    expect(await endOf(four)).toBe(1505)
+    // Një pauzë 60 s e shtyn fundin; një pushim i kapërcyer (180 s) e afron.
+    expect(await endOf(resumeRun(pauseRun(four, start + 10_000), start + 70_000))).toBe(1565)
+    expect(await endOf(skipPhase(four, start + 245_000))).toBe(1325)
+    // I ndaluri mbaron kur u ndal.
+    expect(await endOf(stopRun(four, start + 600_000))).toBe(600)
   })
 
   it('pa minuta nuk shënohet gjë', async () => {

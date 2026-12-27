@@ -86,6 +86,51 @@ describe('kardio te Sot', () => {
     expect(router.state.historyAction).toBe('REPLACE')
   })
 
+  it('numërimi i mbaruar ose i ndalur nuk quhet "Vazhdo": ofrohet shënimi me datën e tij', async () => {
+    const user = userEvent.setup()
+    const store = await setup()
+    const { writeRun } = await import('@/data/intervals')
+    const { PRESETS, startRun, stopRun } = await import('@/program/intervals')
+    const open = async () => {
+      await renderRow()
+      await user.click(await screen.findByRole('button', { name: /Shto kardio/ }))
+      return screen.findByRole('dialog')
+    }
+    // Nisja larg në të ardhmen: numërimi s'ka mbaruar, cilado qoftë ora e makinës.
+    await writeRun(store, startRun('fourByFour', PRESETS.fourByFour, at(1, 1).setFullYear(2099)))
+    expect(await within(await open()).findByRole('button', { name: /Vazhdo intervalet/ })).toBeInTheDocument()
+    cleanup()
+    const start = at(6, 11, 18).getTime()
+    await writeRun(store, stopRun(startRun('fourByFour', PRESETS.fourByFour, start), start + 600_000))
+    const link = await within(await open()).findByRole('button', { name: /Shëno intervalet e mbaruara/ })
+    expect(link).toHaveTextContent('e premte, 6 nëntor')
+    cleanup()
+    await act(() => language.set('en'))
+    await renderRow()
+    await user.click(await screen.findByRole('button', { name: /Add cardio/ }))
+    expect(await within(await screen.findByRole('dialog')).findByRole('button', { name: /Log your finished intervals/ })).toBeInTheDocument()
+    cleanup()
+    await act(() => language.set('sq'))
+    // Pa minuta nuk ka çfarë të shënohet: hyrja e zakonshme.
+    await writeRun(store, stopRun(startRun('tabata', PRESETS.tabata, start), start))
+    expect(await within(await open()).findByRole('button', { name: /Intervale me orë/ })).toBeInTheDocument()
+  })
+
+  it('fleta e një dite të kaluar nuk ofron intervalet: ato shënohen sot', async () => {
+    const store = await setup()
+    const { CardioSheet } = await import('./cardio-sheet')
+    const { addCardio } = await import('@/data/cardio')
+    const sheet = (date: string) => createMemoryRouter([{ path: '/', element: <CardioSheet date={date} entry={null} onClose={() => {}} /> }])
+    await addCardio(store, DAY, { kind: 'walk', minutes: 30, distanceKm: null, intensity: 'moderate' })
+    render(<RouterProvider router={sheet(DAY)} />)
+    expect(await screen.findByRole('button', { name: /Intervale me orë/ })).toBeInTheDocument()
+    cleanup()
+    render(<RouterProvider router={sheet('2026-11-01')} />)
+    await screen.findByRole('dialog')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(screen.queryByRole('button', { name: /Intervale me orë/ })).not.toBeInTheDocument()
+  })
+
   it('distanca del vetëm për llojet me distancë; vrapimi bën intensitetin e fortë; minutat me hap 5 dhe me tastierë', async () => {
     const user = userEvent.setup()
     await setup()

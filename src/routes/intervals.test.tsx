@@ -158,6 +158,15 @@ describe('intervalet', () => {
     expect(await entries()).toEqual([])
   })
 
+  it('një numërim i vjetër pa asgjë për t\'u shënuar nuk e zë faqen: del zgjedhja', async () => {
+    const { writeRun } = await import('@/data/intervals')
+    const { PRESETS, startRun, stopRun } = await import('@/program/intervals')
+    await writeRun(data.store, stopRun(startRun('tabata', PRESETS.tabata, NOW.getTime()), NOW.getTime()))
+    await open()
+    expect(await screen.findByRole('button', { name: 'Nis' })).toBeInTheDocument()
+    expect(await run()).toBeNull()
+  })
+
   it('në anglisht', async () => {
     language.set('en')
     await open()

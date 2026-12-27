@@ -78,7 +78,10 @@ export function IntervalsPage() {
       setSelected(last)
       setCustom(own)
       setSound(on)
-      setRun(saved)
+      // Një numërim i mbyllur pa asgjë për t'u shënuar nuk e zë vendin e zgjedhjes.
+      const stale = !!saved && viewAt(saved, Date.now()).done && finalMinutes(saved) < 1
+      if (stale) void writeRun(store, null)
+      setRun(stale ? null : saved)
     })
     return () => {
       live = false
