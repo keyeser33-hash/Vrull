@@ -166,7 +166,7 @@ export const sq = {
   'session.table.set': 'Seti',
   'session.table.previous': 'Herën e kaluar',
   'session.table.kg': '{unit}',
-  'session.table.reps': 'Përsëritjet',
+  'session.table.reps': 'Përs.',
   'session.table.seconds': 'Sekondat',
   'session.table.saved': 'E ruajtur',
   'session.table.repsTarget': 'përsëritje · synimi {range}',

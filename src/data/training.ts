@@ -1722,14 +1722,20 @@ export async function freeMuscleName(store: LocalStore, sessionId: string): Prom
   )
 }
 
+/** E hapur pa asnjë set prej më shumë se 12 orësh: nuk po ecën askund, ndaj rripi nuk i numëron orët; Sot e rinis orën e saj. */
+async function staleEmpty(store: LocalStore, session: LocalRow): Promise<boolean> {
+  const started = session.started_at ? Date.parse(String(session.started_at)) : NaN
+  return store.now().getTime() - started > FORGOTTEN_AFTER_HOURS * 3_600_000 && !(await hasSets(store, [session]))
+}
+
 /** Seanca e hapur për rripin mbi tab-bar-in (V148): ajo që hap `/seanca`, me emrin e ditës; null kur nuk ka asnjë. */
 export async function openSessionStrip(store: LocalStore): Promise<{ id: string; startedAt: string | null; dayName: string | null; template: string | null } | null> {
   const loaded = await activePointer(store)
   const mine = loaded ? await openSession(store, loaded.row.id, loaded.pointer) : undefined
   const started = (row: LocalRow) => (row.started_at ? String(row.started_at) : null)
   const free = await freeInFront(store, mine ? { id: mine.id, startedAt: started(mine) } : null)
-  if (free) return { id: free.id, startedAt: started(free), dayName: await freeDayName(store, free.id), template: null }
-  if (!mine) return null
+  if (free) return (await staleEmpty(store, free)) ? null : { id: free.id, startedAt: started(free), dayName: await freeDayName(store, free.id), template: null }
+  if (!mine || (await staleEmpty(store, mine))) return null
   const day = mine.day_id ? await store.get('program_days', String(mine.day_id)) : undefined
   return { id: mine.id, startedAt: started(mine), dayName: day?.name ? String(day.name) : null, template: templateOf(loaded!.row) }
 }
