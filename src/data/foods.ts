@@ -6,7 +6,7 @@ import { commonPortion } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { currentI18n } from '@/i18n'
 import { numberOrNull } from '@/lib/number'
-import { dishRecipeId, isDishFood } from './dish-source'
+import { dishRecipeId, isDishFood, isRemovedFood, REMOVED_MARK } from './dish-source'
 import { isQuickFood } from './quick-food'
 import { isSupplementSource } from './supplements'
 import { planServing } from '@/nutrition/plan-serving'
@@ -74,15 +74,14 @@ export const foldedName = (name: string) => plain(name.replace(/\([^)]*\)/g, ' '
 // "Hiqe" (V204) nuk e fshin rreshtin: ditari, vaktet e mia dhe plani e lexojnë emrin prej tij. Shenja te `source_id`
 // e nxjerr nga kërkimi, të fundit, të preferuarat dhe propozimet; prefikset ("quick:", "ai:") mbeten. Shenja ka id-në e
 // rreshtit, që dy rreshta të hequr me të njëjtin burim të mos përplasen te `foods_source_unique`.
-const REMOVED = '#removed'
-export const isRemovedFood = (sourceId: unknown) => typeof sourceId === 'string' && sourceId.includes(REMOVED)
+export { isRemovedFood }
 
 /** Heq ushqimin e përdoruesit nga listat; kthen "Zhbëj". */
 export async function removeFood(store: LocalStore, id: string): Promise<() => Promise<void>> {
   const row = await store.get('foods', id)
   if (!row) return async () => undefined
   const before = { source_id: (row.source_id as string | null | undefined) ?? null, favorite_g: (row.favorite_g as number | null | undefined) ?? null }
-  await store.put('foods', { id, source_id: `${before.source_id ?? id}${REMOVED}:${id}`, favorite_g: null })
+  await store.put('foods', { id, source_id: `${before.source_id ?? id}${REMOVED_MARK}:${id}`, favorite_g: null })
   return async () => {
     await store.put('foods', { id, ...before })
   }
@@ -160,39 +159,48 @@ export async function recentFoods(store: LocalStore, limit = 20): Promise<Food[]
 
 const round1 = (value: number) => Math.round(value * 10) / 10
 
-/**
- * Gatimet që e kanë brenda ushqimin e ndryshuar, edhe përmes një gatimi tjetër, me vlerat e reja për 100 g (V259d). Secili
- * llogaritet një herë dhe pas gatimeve që ka brenda, ndaj dy gatime që mbajnë njëri-tjetrin nuk bëjnë lak pa fund. Pesha
- * dhe porcionet janë të recetës; një gatim me një përbërës që s'gjendet mbetet siç është.
- */
-async function dishUpdates(store: LocalStore, changed: LocalRow): Promise<(Record<string, unknown> & { id: string })[]> {
+type FoodUpdate = Record<string, unknown> & { id: string }
+
+async function dishBook(store: LocalStore) {
   const [rows, recipes, items] = await Promise.all([store.all('foods'), store.all('recipes'), store.all('recipe_items')])
-  const foods = new Map(rows.map((row) => [row.id, row]))
-  foods.set(changed.id, changed)
   const recipeById = new Map(recipes.map((row) => [row.id, row]))
   const recipeOf = (dish: LocalRow) => (isRemovedFood(dish.source_id) ? undefined : recipeById.get(dishRecipeId(dish.source_id) ?? ''))
   const partsOf = (dish: LocalRow) => {
     const recipe = recipeOf(dish)
     return recipe ? items.filter((item) => item.recipe_id === recipe.id) : []
   }
-  const affected = new Set<string>()
-  const queue = [changed.id]
-  for (const id of queue) {
+  return { rows, foods: new Map(rows.map((row) => [row.id, row])), recipeOf, partsOf }
+}
+
+/** Gatimet që e kanë brenda `id`-në, edhe përmes një gatimi tjetër. */
+function dishesHolding({ rows, partsOf }: Awaited<ReturnType<typeof dishBook>>, id: string): Set<string> {
+  const found = new Set<string>()
+  const queue = [id]
+  for (const inside of queue) {
     for (const dish of rows) {
-      if (dish.id === changed.id || affected.has(dish.id) || !partsOf(dish).some((part) => part.food_id === id)) continue
-      affected.add(dish.id)
+      if (found.has(dish.id) || !partsOf(dish).some((part) => part.food_id === inside)) continue
+      found.add(dish.id)
       queue.push(dish.id)
     }
   }
+  return found
+}
+
+/**
+ * Vlerat e reja për 100 g të gatimeve te `affected` (V259d), vetëm ato që ndryshojnë. Secili llogaritet një herë dhe pas
+ * gatimeve që ka brenda, ndaj dy gatime që mbajnë njëri-tjetrin nuk bëjnë lak pa fund. Pesha dhe porcionet janë të
+ * recetës; një gatim me një përbërës që s'gjendet mbetet siç është.
+ */
+function dishValuesNow({ foods, recipeOf, partsOf }: Awaited<ReturnType<typeof dishBook>>, affected: ReadonlySet<string>): FoodUpdate[] {
   const done = new Set<string>()
-  const updates: (Record<string, unknown> & { id: string })[] = []
+  const updates: FoodUpdate[] = []
   const compute = (id: string) => {
     if (done.has(id)) return
     done.add(id)
     const dish = foods.get(id)!
     const parts = partsOf(dish)
     for (const part of parts) if (affected.has(String(part.food_id))) compute(String(part.food_id))
-    if (parts.some((part) => !foods.has(String(part.food_id)))) return
+    if (parts.length === 0 || parts.some((part) => !foods.has(String(part.food_id)))) return
     const ingredients = parts.map((part) => ({ food: foods.get(String(part.food_id))!, grams: Number(part.grams) }))
     const values = dishValues(
       ingredients.map(({ food, grams }) => ({ grams, per100: { kcal: Number(food.kcal), proteinG: Number(food.protein_g), carbsG: Number(food.carbs_g), fatG: Number(food.fat_g) } })),
@@ -207,7 +215,7 @@ async function dishUpdates(store: LocalStore, changed: LocalRow): Promise<(Recor
       fat_g: round1(values.per100.fatG),
       fiber_g: dishFibre(ingredients.map(({ food, grams }) => ({ per100: fibrePer100(food), grams })), values.totalG),
     }
-    if ((Object.keys(next) as (keyof typeof next)[]).every((key) => (dish[key] ?? null) === next[key])) return
+    if ((Object.keys(next) as (keyof typeof next)[]).every((key) => numberOrNull(dish[key]) === next[key])) return
     updates.push({ id, ...next })
     foods.set(id, { ...dish, ...next })
   }
@@ -215,10 +223,27 @@ async function dishUpdates(store: LocalStore, changed: LocalRow): Promise<(Recor
   return updates
 }
 
+/**
+ * Të gjitha gatimet nga përbërësit e tanishëm (V259d): në nisje (gatimet e ruajtura para rillogaritjes) dhe pas
+ * sinkronizimit (përbërësi mund të ketë ardhur nga telefoni tjetër). Shkruan vetëm ato që ndryshojnë; një gatim që mban
+ * veten përmes një tjetri s'ka vlerë të qëndrueshme dhe mbetet siç është. Kthen sa u shkruan.
+ */
+export async function recalculateDishes(store: LocalStore): Promise<number> {
+  const book = await dishBook(store)
+  const dishes = book.rows.filter((row) => book.recipeOf(row) && !dishesHolding(book, row.id).has(row.id))
+  const updates = dishValuesNow(book, new Set(dishes.map((row) => row.id)))
+  if (updates.length > 0) await store.updateMany('foods', updates)
+  return updates.length
+}
+
 /** Shkrimi i një ushqimi që ekziston: ai dhe gatimet që e kanë brenda shkruhen në të njëjtin transaksion (V259d). */
 export async function writeFood(store: LocalStore, existing: LocalRow, values: Record<string, unknown>): Promise<string> {
   const id = existing.id
-  await store.updateMany('foods', [{ ...values, id }, ...(await dishUpdates(store, { ...existing, ...values, id }))])
+  const book = await dishBook(store)
+  book.foods.set(id, { ...existing, ...values, id })
+  const holding = dishesHolding(book, id)
+  holding.delete(id)
+  await store.updateMany('foods', [{ ...values, id }, ...dishValuesNow(book, holding)])
   return id
 }
 

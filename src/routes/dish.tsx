@@ -79,7 +79,7 @@ function LostDish({ dish, lost, onKept, onRemoved }: { dish: Dish; lost: NonNull
   const { t, fmt } = i18n
   return (
     <>
-      <p className="type-body">{t('dish.lost')}</p>
+      <p className="type-body">{t(lost.waiting ? 'dish.waiting' : 'dish.lost')}</p>
       <section className="flex flex-col gap-1 rounded-lg border border-surface-border bg-surface p-4 tabular-nums">
         <p className="type-title">{t('dish.search.per100', { kcal: fmt.unit(Math.round(lost.per100.kcal), 'kcal') })}</p>
         {lost.portionG !== null ? (
@@ -89,18 +89,22 @@ function LostDish({ dish, lost, onKept, onRemoved }: { dish: Dish; lost: NonNull
         ) : null}
       </section>
       <div className="flex flex-col gap-2 pb-2">
-        <Button
-          variant="primary"
-          size="xl"
-          onClick={async () => {
-            await keepAsFood(store, dish.id)
-            saveDraft(dish.id, null)
-            onKept()
-          }}
-        >
-          {t('dish.keep')}
-        </Button>
-        <p className="type-caption text-muted-foreground">{t('dish.keepHint')}</p>
+        {lost.waiting ? null : (
+          <>
+            <Button
+              variant="primary"
+              size="xl"
+              onClick={async () => {
+                await keepAsFood(store, dish.id)
+                saveDraft(dish.id, null)
+                onKept()
+              }}
+            >
+              {t('dish.keep')}
+            </Button>
+            <p className="type-caption text-muted-foreground">{t('dish.keepHint')}</p>
+          </>
+        )}
         <Button
           variant="ghost"
           onClick={async () => {

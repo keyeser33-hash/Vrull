@@ -543,7 +543,10 @@ export async function updateDiaryAmount(store: LocalStore, id: string, amount: {
     ? {}
     : counted > 0 && old > 0
       ? { servings: servingCount(value, old / counted) }
-      : dishPortions(await store.get('foods', String(row.food_id)), value)
+      : // Pa porcionin e asaj dite, një ditë e kaluar s'e merr atë të sotmin.
+        String(row.date) < (await currentFoodDate(store, store.now()))
+        ? {}
+        : dishPortions(await store.get('foods', String(row.food_id)), value)
   const before = { id, [column]: row[column] ?? null, ...('servings' in portions ? { servings: row.servings ?? null } : {}), kcal: row.kcal ?? null, protein_g: row.protein_g ?? null, carbs_g: row.carbs_g ?? null, fat_g: row.fat_g ?? null }
   await store.put('diary_entries', { id, [column]: value, ...portions, kcal: round1(next.kcal), protein_g: round1(next.proteinG), carbs_g: round1(next.carbsG), fat_g: round1(next.fatG) })
   return async () => {

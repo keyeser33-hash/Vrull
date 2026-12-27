@@ -48,8 +48,11 @@ export interface Dish {
   servings: number | null
   /** Porcionet që mbeten nga gatimi i fundit; null kur gatimi s'ka porcione. */
   left: number | null
-  /** Receta mungon (V259g: e fshiu një telefon me version të vjetër): vlerat që i mbetën ushqimit. */
-  lost?: { per100: Macros; portionG: number | null }
+  /**
+   * Receta mungon: vlerat që i mbetën ushqimit. `waiting`: s'ka ardhur ende nga telefoni tjetër; pa të, e fshiu një
+   * telefon me version të vjetër (V259g).
+   */
+  lost?: { per100: Macros; portionG: number | null; waiting: boolean }
 }
 
 interface Meta {
@@ -113,11 +116,11 @@ export async function readDish(store: LocalStore, id: string): Promise<Dish | nu
   if (!food || !recipeId || isRemovedFood(food.source_id)) return null
   const recipe = await store.get('recipes', recipeId)
   if (!recipe) {
-    // Një recetë që ky telefon ende s'e ka marrë nuk është e humbur.
-    const gone = (await store.get('recipes', recipeId, { deleted: true })) !== undefined || (await store.pulled('recipes'))
-    if (!gone) return null
+    // E humbur vetëm kur fshirja ka ardhur. Ushqimet dërgohen para recetave: pa rreshtin, receta mund të jetë ende rrugës,
+    // sado sinkronizime të ketë bërë ky telefon.
+    const waiting = (await store.get('recipes', recipeId, { deleted: true })) === undefined
     const portionG = food.serving_g === null || food.serving_g === undefined ? null : Number(food.serving_g)
-    return { id, recipeId, name: String(food.name), items: [], cookedG: null, potG: null, servings: null, left: null, lost: { per100: per100(food), portionG } }
+    return { id, recipeId, name: String(food.name), items: [], cookedG: null, potG: null, servings: null, left: null, lost: { per100: per100(food), portionG, waiting } }
   }
   const [rows, eaten, metaOf] = await Promise.all([store.where('recipe_items', 'recipe_id', recipeId), readEaten(store), readMeta(store)])
   const meta = metaOf(id)

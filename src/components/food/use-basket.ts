@@ -19,13 +19,17 @@ export interface BasketApi {
 export function useBasket(): BasketApi {
   const [items, setItems] = useState<BasketItem[]>(() => loadBasket())
   const current = useRef(items)
-  const update = useCallback((change: (items: BasketItem[]) => BasketItem[]) => {
-    const next = change(current.current)
-    current.current = next
-    saveBasket(next)
-    setItems(next)
-  }, [])
   const foods = useLocalQuery(() => foodsById(store), [])
+  // Ndryshimi nis nga artikujt siç shihen: me porcionin e sotëm të ushqimit, jo me atë të ruajtur.
+  const update = useCallback(
+    (change: (items: BasketItem[]) => BasketItem[]) => {
+      const next = change(foods ? withCurrentFoods(current.current, foods) : current.current)
+      current.current = next
+      saveBasket(next)
+      setItems(next)
+    },
+    [foods],
+  )
   const shown = useMemo(() => (foods ? withCurrentFoods(items, foods) : items), [items, foods])
   return useMemo(
     () => ({

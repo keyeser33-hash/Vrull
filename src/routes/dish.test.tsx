@@ -160,3 +160,17 @@ it.each(['sq', 'en'] as const)('gatimi pa recetë thotë çfarë ndodhi dhe kthe
   expect(food).toMatchObject({ kcal: 330, servingG: 100 })
   expect(isEditableFood(food)).toBe(true)
 })
+
+it.each(['sq', 'en'] as const)('receta që s\'ka ardhur ende: pret, pa "Rikthe" (%s)', async (lang) => {
+  language.set(lang)
+  const { saveDish } = await import('@/data/dishes')
+  const { db } = (await import('@/data/app-data')) as unknown as { db: import('@/data/db').LocalDatabase }
+  const { foodById } = await import('@/data/foods')
+  const id = await saveDish(data.store, { name: `Tavë ${lang}`, items: [{ foodId: await beans(), grams: 200 }], cookedG: null, potG: null, servings: 2 }, '1 porcion')
+  await db.recipes.delete((await foodById(data.store, id))!.sourceId!.slice('dish:'.length))
+  // Kujtesa e tabelës e sheh fshirjen pas një shkrimi.
+  await data.store.put('foods', { id, name: `Tavë ${lang}` })
+  await renderPage([`/ushqimi/gatimi/${id}`])
+  expect(await screen.findByText(lang === 'sq' ? /nuk kanë ardhur ende/ : /have not reached this phone/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: lang === 'sq' ? 'Rikthe me këto vlera' : 'Restore with these values' })).not.toBeInTheDocument()
+})

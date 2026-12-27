@@ -1,4 +1,4 @@
-import { isDishFood } from './dish-source'
+import { dishRecipeId, isDishFood, isRemovedFood } from './dish-source'
 import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './tables'
 
 // Bashkimi në nivel fushe (SPEC V119 (1)). Çdo shkrim lokal shënon te `_changed` fushat që ndryshoi, dhe te `_base` vlerën
@@ -27,8 +27,8 @@ const JOINT: Partial<Record<TableName, readonly (readonly string[])[]>> = {
   program_state: [['run', 'block_id', 'week', 'day_id', 'completed_at']],
   // Seti: pesha nga njëri telefon dhe përsëritjet nga tjetri do të jepnin një set që s'e bëri askush.
   set_logs: [['weight_kg', 'reps', 'rir']],
-  // Ushqimi (V259g): vlerat për 100 g dhe porcioni i një gatimi vijnë nga receta e tij; të përziera nga dy telefona s'i përkasin asnjërës.
-  foods: [['source_id', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'serving_g', 'serving_label']],
+  // Ushqimi (V259g): vlerat për 100 g dhe porcioni vijnë nga një telefon. Te një gatim me to shkon edhe `source_id` (receta).
+  foods: [['kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'serving_g', 'serving_label']],
 }
 
 /**
@@ -190,7 +190,12 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
   const reopenedHere = !!local._changed?.includes('status') && base.status !== undefined && base.status !== 'in_progress' && server.status === base.status
   const closedThere = session && local.status === 'in_progress' && server.status !== 'in_progress' && !reopenedHere
   const closedHere = session && local.status !== 'in_progress' && server.status === 'in_progress'
-  const jointOf = (key: string) => (table && JOINT[table]?.find((keys) => keys.includes(key))) || [key]
+  const dish = table === 'foods' && (isDishFood(server.source_id) || isDishFood(local.source_id))
+  const jointOf = (key: string): readonly string[] => {
+    const groups = (table && JOINT[table]) || []
+    const joined = dish ? groups.map((keys) => ['source_id', ...keys]) : groups
+    return joined.find((keys) => keys.includes(key)) ?? [key]
+  }
   const deletionWins = !!table && DELETION_WINS.has(table)
   // Fshirë këtu, por ndryshuar më vonë në server: fshirja bie, bashkë me pastrimin që bëri (datat e ciklit).
   const overruled =
@@ -201,8 +206,10 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
   // njëra anë ruajti recetë tjetër, ajo anë fiton, sado vonë të jetë bërë rillogaritja.
   const recipeSide = (): boolean | null => {
     if (table !== 'foods' || !isDishFood(server.source_id)) return null
-    const mine = changed.includes('source_id')
-    const theirs = !sameValue(server.source_id, mine ? base.source_id : local.source_id)
+    // Vetëm receta: "Hiqe" ndryshon `source_id` por jo recetën.
+    const before = dishRecipeId(changed.includes('source_id') ? base.source_id : local.source_id)
+    const mine = changed.includes('source_id') && dishRecipeId(local.source_id) !== before
+    const theirs = dishRecipeId(server.source_id) !== before
     return mine === theirs ? null : mine
   }
   const recipe = recipeSide()
@@ -224,6 +231,14 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
     return keys.some((part) => changed.includes(part) && newer(part))
   })
   for (const key of [...kept]) for (const part of jointOf(key)) if (!kept.includes(part)) kept.push(part)
+  // "Hiqe" (V204) është shenjë te `source_id`: kur e vuri njëri nga dy telefonat, mbetet, cilado anë të jetë më e re.
+  if (table === 'foods') {
+    const before = changed.includes('source_id') ? base.source_id : local.source_id
+    const at = kept.indexOf('source_id')
+    if (isRemovedFood(server.source_id) && !isRemovedFood(before)) {
+      if (at >= 0) kept.splice(at, 1)
+    } else if (at < 0 && isRemovedFood(local.source_id) && !isRemovedFood(before) && !isRemovedFood(server.source_id)) kept.push('source_id')
+  }
   if (closedHere && kept.includes('status')) {
     for (const key of SESSION_CLOCK) if (!kept.includes(key) && !sameValue(read(local, key), read(server, key))) kept.push(key)
   }

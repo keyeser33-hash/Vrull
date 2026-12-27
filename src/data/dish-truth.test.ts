@@ -1,9 +1,10 @@
 import { amountText } from '@/components/food/food-labels'
+import { basketItemFromFood, withCurrentFoods } from './basket'
 import { i18nFor } from '@/i18n'
 import { createDatabase } from './db'
 import { readDish, removeDish, saveDish } from './dishes'
 import { mergeServerRow } from './field-merge'
-import { createCustomFood, foodById, refreshCatalogCopies, removeFood, saveCatalogFood, saveExternalFood, updateCustomFood } from './foods'
+import { createCustomFood, foodById, foodsById, isRemovedFood, recalculateDishes, refreshCatalogCopies, removeFood, saveCatalogFood, saveExternalFood, updateCustomFood } from './foods'
 import { logFood, logPlanList, nutritionDay, updateDiaryAmount } from './nutrition'
 import { myPlan, saveMyPlanMeal, userFoodItem } from './my-plan'
 import { addWeekday, saveWeekdayMeal, weekdayOf } from './plan-week'
@@ -11,6 +12,7 @@ import { completeOnboarding } from './profile'
 import { lastMeal, logPortions, recentPortions, yesterdayMeal } from './quick-food'
 import { shoppingData } from './shopping'
 import { createLocalStore } from './store'
+import { tablePulledKey } from './sync'
 import { CLEAN, type LocalRow, PENDING } from './tables'
 
 // V259: një vlerë kudo pas ndryshimit të një gatimi ose të një ushqimi.
@@ -165,6 +167,17 @@ describe('V259f: ditët e kaluara mbajnë numrin e porcioneve', () => {
     expect((await store.all('diary_entries'))[0]).toMatchObject({ grams: 175, servings: 1 })
   })
 
+  it('një ditë e kaluar pa numër porcionesh nuk merr porcionin e sotëm', async () => {
+    const { store, save } = await setup()
+    const id = await save()
+    await logFood(store, { date: YESTERDAY, meal: 'lunch', foodId: id, grams: 175 })
+    await save({ id, servings: 6 })
+    const [row] = await store.all('diary_entries')
+    await updateDiaryAmount(store, row.id, { grams: 100 })
+    await updateDiaryAmount(store, row.id, { grams: 350 })
+    expect((await store.all('diary_entries'))[0].servings ?? null).toBeNull()
+  })
+
   it('"Si në plan" e ruan porcionin', async () => {
     const { store, save } = await setup()
     const id = await save()
@@ -235,3 +248,87 @@ describe('V259g: vlerat dhe porcioni bashkohen nga një telefon', () => {
     expect(mergeServerRow(here, there, 'foods')).toMatchObject({ kcal: 210, protein_g: 10 })
   })
 })
+
+describe('"Hiqe" mbijeton bashkimin e dy telefonave', () => {
+  const early = '2026-12-02T08:00:00.000Z'
+  const late = '2026-12-02T09:00:00.000Z'
+  const food = (source: string | null, kcal: number) => ({ source_id: source, kcal, protein_g: 10, carbs_g: 20, fat_g: 1, fiber_g: null, serving_g: null, serving_label: null })
+  const row = (at: string, over: Record<string, unknown>): LocalRow => ({ id: 'f1', user_id: USER, created_at: '2026-12-01T07:00:00.000Z', updated_at: at, deleted_at: null, _dirty: CLEAN, ...over })
+  const phone = (at: string, mine: Record<string, unknown>, base: Record<string, unknown>): LocalRow =>
+    row(at, { ...mine, _dirty: PENDING, _changed: Object.keys(base), _base: base, _at: Object.fromEntries(Object.keys(base).map((key) => [key, at])) })
+
+  it.each([
+    ['ushqimi yt', null, '#removed:f1'],
+    ['gatimi', 'dish:a', 'dish:a#removed:f1'],
+  ])('%s: i hequr këtu, i ndryshuar më vonë në server', (_, source, removed) => {
+    const merged = mergeServerRow(phone(early, food(removed, 100), { source_id: source }), row(late, food(source, 150)), 'foods')
+    expect(merged).toMatchObject({ source_id: removed, kcal: 150 })
+  })
+
+  it.each([
+    ['ushqimi yt', null, '#removed:f1'],
+    ['gatimi', 'dish:a', 'dish:a#removed:f1'],
+  ])('%s: i hequr në server, i ndryshuar më vonë këtu', (_, source, removed) => {
+    const merged = mergeServerRow(phone(late, food(source, 150), { kcal: 100 }), row(early, food(removed, 100)), 'foods')
+    expect(isRemovedFood(merged.source_id)).toBe(true)
+  })
+
+  it('gatimi i ruajtur përsëri nga telefoni tjetër mbetet i hequr', () => {
+    const saved = phone(late, food('dish:b', 150), { source_id: 'dish:a', kcal: 100 })
+    expect(mergeServerRow(saved, row(early, food('dish:a#removed:f1', 100)), 'foods')).toMatchObject({ source_id: 'dish:a#removed:f1' })
+  })
+
+  it('"Zhbëj" pas dërgimit e kthen', () => {
+    const undone = phone(late, food(null, 100), { source_id: '#removed:f1' })
+    expect(mergeServerRow(undone, row(early, food('#removed:f1', 100)), 'foods')).toMatchObject({ source_id: null })
+  })
+})
+
+describe('rillogaritja e të gjitha gatimeve (V259d)', () => {
+  // Gatimi siç e la versioni i vjetër, ose sinkronizimi: vlera të vjetra mbi përbërës të rinj.
+  it('gatimi i vjetër merr vlerat dhe fibrën e sotme; herën e dytë s\'shkruan gjë', async () => {
+    const { store, bread, save } = await setup()
+    const inner = await save()
+    const outer = await saveDish(store, { name: 'Sofra', items: [{ foodId: inner, grams: 700 }], cookedG: null, potG: null, servings: null }, '1 porcion')
+    await store.put('foods', { id: bread, kcal: 200 })
+    await store.put('foods', { id: inner, fiber_g: null })
+    expect(await recalculateDishes(store)).toBe(2)
+    expect(await foodById(store, inner)).toMatchObject({ kcal: 157.1, fiberG: 2.6 })
+    expect(await foodById(store, outer)).toMatchObject({ kcal: 157.1, fiberG: 2.6 })
+    expect(await recalculateDishes(store)).toBe(0)
+  })
+
+  it('gatimet që mbajnë njëri-tjetrin mbeten siç janë', async () => {
+    const { store, bread, save } = await setup()
+    const a = await save()
+    const b = await saveDish(store, { name: 'B', items: [{ foodId: a, grams: 100 }, { foodId: bread, grams: 100 }], cookedG: null, potG: null, servings: null }, '1 porcion')
+    await save({ id: a, items: [{ foodId: b, grams: 100 }, { foodId: bread, grams: 100 }] })
+    expect(await recalculateDishes(store)).toBe(0)
+  })
+})
+
+describe('receta që s\'ka ardhur ende nuk është e humbur', () => {
+  it('pa rreshtin e recetës, edhe pas marrjes së plotë: pret, pa "Rikthe"', async () => {
+    const { store, db, save } = await setup()
+    const id = await save()
+    const [recipe] = await store.all('recipes')
+    await db.recipes.delete(recipe.id)
+    await db._meta.put({ key: tablePulledKey('recipes'), value: USER })
+    await store.put('foods', { id, name: 'Byrek im' })
+    expect((await readDish(store, id))!.lost).toMatchObject({ waiting: true })
+  })
+})
+
+describe('shporta merr porcionin e sotëm të gatimit', () => {
+  it('gramët e numëruar me porcione ndjekin porcionin e ri; të tjerët jo', async () => {
+    const { store, save } = await setup()
+    const id = await save()
+    const item = basketItemFromFood((await foodById(store, id))!)
+    await save({ id, servings: 6 })
+    const foods = await foodsById(store)
+    expect(withCurrentFoods([item], foods)[0]).toMatchObject({ grams: 116.7, servingG: 116.7, servingLabel: '1 porcion' })
+    expect(withCurrentFoods([{ ...item, grams: 350 }], foods)[0]).toMatchObject({ grams: 233.4 })
+    expect(withCurrentFoods([{ ...item, grams: 100 }], foods)[0]).toMatchObject({ grams: 100 })
+  })
+})
+
