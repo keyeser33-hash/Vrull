@@ -33,6 +33,8 @@ function Volume({ rows }: { rows: VolumeRow[] }) {
   const { t, fmt } = useI18n()
   const [shown, show, close] = useSheetParam(WEEKS_SHEET)
   if (rows.length === 0) return null
+  // Pas një pushimi të gjatë një fjali, jo një listë me "0 · 0" për çdo muskul; dy javët e fundit janë bosh te të gjithë.
+  const idle = rows.every((row) => row.thisWeek === 0 && row.lastWeek === 0)
   const { min, max } = WEEKLY_TARGET
   const scale = Math.max(max, ...rows.map((row) => row.thisWeek))
   const at = (value: number) => `${(value / scale) * 100}%`
@@ -43,9 +45,9 @@ function Volume({ rows }: { rows: VolumeRow[] }) {
         {t('progress.volumeTitle')}
       </h2>
       <div className={cn(surfaceClass, 'flex flex-col rounded-lg px-4 pt-4 pb-1 tabular-nums')}>
-        <span className="pb-1 type-caption text-muted-foreground">{t('progress.volumeTarget', { min, max })}</span>
+        <span className="pb-1 type-caption text-muted-foreground">{idle ? t('progress.volumeIdle') : t('progress.volumeTarget', { min, max })}</span>
         <ul className="flex flex-col">
-          {rows.map((row) => {
+          {(idle ? [] : rows).map((row) => {
             const name = muscleName(t, row.group.id)
             return (
               <li key={row.group.id}>
