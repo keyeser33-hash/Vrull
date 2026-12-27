@@ -1,17 +1,25 @@
 import { templateOf } from './program-template'
 import { allRecovery, keyLoad, loadLevel, muscleLoad } from '@/body/body-map'
+import { nextStart, recoveryStops, weekDaysUpTo } from '@/body/body-scrub'
+import { type BodyTimeline, bodyTimeline } from '@/body/body-time'
 import { type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
 import { DEEP_ENTRIES, programRoles } from '@/body/layers'
 import { MUSCLE_INFO } from '@/body/muscle-info'
-import { localDay } from '@/lib/calendar'
+import { localDate, localDay } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
+import { upcomingDates } from '@/program/week-plan'
 import { previousValues, weightAverageBefore } from '@/progress/measure-form'
 import { METRICS } from '@/progress/metrics'
 import { type MuscleGroup, MUSCLE_GROUPS } from '@/program/muscles'
 import { SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
+import type { HistorySet } from '@/program/loads'
 import type { RecoveryStatus } from '@/program/recovery'
+import { daySessions } from './session-days'
+import { readMissedInput } from './missed-day'
+import { trainedOn } from './programme'
+import { readSchedule, trainingTimeOn } from './schedule-settings'
 import type { LocalStore } from './store'
-import { activeProgram, trainingHistory } from './training'
+import { activeProgram, trainingHistory, trainingSnapshot } from './training'
 
 // Trupi (SPEC §11, TH-19): për çdo grup muskujsh, setet e javës, niveli i hartës dhe rikuperimi.
 
@@ -50,16 +58,23 @@ async function programWeek(store: LocalStore, exercises: ExerciseRow[]) {
     .map((row) => ({ name: String(row.name), primary: keysOf(row, 'primary_muscles'), secondary: keysOf(row, 'secondary_muscles') }))
 }
 
-export async function bodyView(store: LocalStore, now: Date): Promise<BodyGroup[]> {
+/** Gjithçka që lexohet një herë: gjendja e grupeve llogaritet pastaj për çdo ndalesë të rrëshqitësit. */
+async function bodySource(store: LocalStore) {
   const [history, exercises] = await Promise.all([trainingHistory(store), store.all('exercises')])
   const week = await programWeek(store, exercises)
-  const primary = Object.fromEntries(exercises.map((row) => [row.id, (row.primary_muscles as string[] | undefined) ?? []]))
-  const secondary = Object.fromEntries(exercises.map((row) => [row.id, (row.secondary_muscles as string[] | undefined) ?? []]))
-  const load = muscleLoad(history.sets, primary, secondary, MUSCLE_GROUPS, now)
-  const recovery = allRecovery(MUSCLE_GROUPS, history.worked, now)
+  const primary = Object.fromEntries(exercises.map((row) => [row.id, keysOf(row, 'primary_muscles')]))
+  const secondary = Object.fromEntries(exercises.map((row) => [row.id, keysOf(row, 'secondary_muscles')]))
   const groupOnly = new Set(exercises.filter((row) => !PROGRAM_NAMES.has(String(row.name).toLowerCase())).map((row) => row.id))
-  const byKey = keyLoad(history.sets.filter((set) => !groupOnly.has(set.exerciseId)), primary, secondary, now)
-  const unsplit = muscleLoad(history.sets.filter((set) => groupOnly.has(set.exerciseId)), primary, secondary, MUSCLE_GROUPS, now)
+  return { history, primary, secondary, groupOnly, week }
+}
+
+/** Grupet me setet e `sets` (brenda javës së `now`) dhe rikuperimin në çastin `at`. */
+function composeGroups(source: Awaited<ReturnType<typeof bodySource>>, sets: HistorySet[], now: Date, at: Date): BodyGroup[] {
+  const { history, primary, secondary, groupOnly, week } = source
+  const load = muscleLoad(sets, primary, secondary, MUSCLE_GROUPS, now)
+  const recovery = allRecovery(MUSCLE_GROUPS, history.worked, at)
+  const byKey = keyLoad(sets.filter((set) => !groupOnly.has(set.exerciseId)), primary, secondary, now)
+  const unsplit = muscleLoad(sets.filter((set) => groupOnly.has(set.exerciseId)), primary, secondary, MUSCLE_GROUPS, now)
   return MUSCLE_GROUPS.map((group) => ({
     group,
     latin: MUSCLE_INFO[group.id]?.latin ?? '',
@@ -71,6 +86,51 @@ export async function bodyView(store: LocalStore, now: Date): Promise<BodyGroup[
     unsplit: unsplit.get(group.id) ?? 0,
     program: Object.values(programRoles(group.keys, week)).flat(),
   }))
+}
+
+export async function bodyView(store: LocalStore, now: Date): Promise<BodyGroup[]> {
+  const source = await bodySource(store)
+  return composeGroups(source, source.history.sets, now, now)
+}
+
+export interface BodyScrubView {
+  /** Gjendja tani. */
+  groups: BodyGroup[]
+  /** Java që mbushet (V230b): nga e hëna deri sot; e fundit ka të njëjtat numra si `groups`. */
+  week: { date: string; groups: BodyGroup[] }[]
+  /** Gati për nesër (V230a): nga "Tani" te ora e stërvitjes së radhës, me rikuperimin në çdo ndalesë. */
+  ready: {
+    stops: { at: Date; groups: BodyGroup[] }[]
+    /** Grupet që stërvitja e radhës i punon kryesorë, me radhën e ushtrimeve; bosh pa program. */
+    workout: string[]
+  }
+}
+
+/** Stërvitja e radhës: ora e saj (nga datat e Programit) dhe grupet kryesore; null pa program ose pa datë. */
+async function nextWorkout(store: LocalStore, now: Date) {
+  const [snapshot, sessions, missed, schedule] = await Promise.all([trainingSnapshot(store), daySessions(store), readMissedInput(store), readSchedule(store)])
+  if (!snapshot || snapshot.completed) return { at: null, workout: [] as string[] }
+  const today = localDate(now)
+  const dates = upcomingDates({ count: 2, trainingDays: [...missed.trainingDays], today: now, trainedToday: trainedOn(sessions, today), dayTypes: missed.dayTypes })
+  const at = nextStart(
+    dates.map((date) => new Date(`${localDate(date)}T${trainingTimeOn(schedule, localDate(date))}:00`)),
+    now,
+  )
+  const keys = snapshot.plan.slots.flatMap((slot) => snapshot.exercises[slot.exerciseId]?.primary ?? [])
+  const workout = [...new Set(keys.map((key) => MUSCLE_GROUPS.find((group) => group.keys.includes(key))?.id).filter((id) => id !== undefined))]
+  return { at, workout }
+}
+
+export async function bodyScrubView(store: LocalStore, now: Date): Promise<BodyScrubView> {
+  const [source, next] = await Promise.all([bodySource(store), nextWorkout(store, now)])
+  const groups = composeGroups(source, source.history.sets, now, now)
+  const days = weekDaysUpTo(now)
+  const week = days.map((date, index) => ({
+    date,
+    groups: index === days.length - 1 ? groups : composeGroups(source, source.history.sets.filter((set) => localDay(set.loggedAt) <= date), now, now),
+  }))
+  const stops = recoveryStops(now, next.at).map((at, index) => ({ at, groups: index === 0 ? groups : composeGroups(source, source.history.sets, now, at) }))
+  return { groups, week, ready: { stops, workout: next.workout } }
 }
 
 export interface LayerEntry {
@@ -110,16 +170,21 @@ export interface ShapeView {
   hasCircumference: boolean
 }
 
+/** Baza e matjeve: dita kur nisi programi aktiv dhe blloku i tij i parë. */
+function baseOf(loaded: Awaited<ReturnType<typeof activeProgram>>) {
+  const startedAt = loaded?.state.started_at as string | null | undefined
+  const first = loaded ? [...loaded.engine.blocks].sort((a, b) => a.position - b.position)[0] : undefined
+  return { start: startedAt ? localDay(startedAt) : null, startLabel: first?.name ?? null, startTemplate: templateOf(loaded?.row) }
+}
+
 /** Trupi sipas matjeve (V12, V2-E1-14): perimetrat nga Java 0 te matja e fundit. */
 export async function shapeView(store: LocalStore): Promise<ShapeView> {
   const [measurements, loaded] = await Promise.all([measurementRows(store), activeProgram(store)])
-  const startedAt = loaded?.state.started_at as string | null | undefined
-  const start = startedAt ? localDay(startedAt) : null
-  const first = loaded ? [...loaded.engine.blocks].sort((a, b) => a.position - b.position)[0] : undefined
+  const { start, startLabel, startTemplate } = baseOf(loaded)
   const comparison = shapeComparison(measurements, start)
   const weights = measurements.filter((row) => row.values.weight_kg !== null && row.values.weight_kg !== undefined).sort((a, b) => a.date.localeCompare(b.date))
   const hasCircumference = measurements.some((row) => METRICS.some((metric) => metric.key !== 'weight_kg' && row.values[metric.key] !== null && row.values[metric.key] !== undefined))
-  return { comparison, start, startLabel: first?.name ?? null, startTemplate: templateOf(loaded?.row), scales: shapeScales(comparison), weightKg: weights.at(-1)?.values.weight_kg ?? null, hasCircumference }
+  return { comparison, start, startLabel, startTemplate, scales: shapeScales(comparison), weightKg: weights.at(-1)?.values.weight_kg ?? null, hasCircumference }
 }
 
 /** Të gjitha matjet, një rresht për datë, me vlerat si numra (null kur mungojnë). */
@@ -129,6 +194,21 @@ async function measurementRows(store: LocalStore): Promise<MeasurementRow[]> {
     date: String(row.date),
     values: Object.fromEntries(METRICS.map((metric) => [metric.key, row[metric.key] === null || row[metric.key] === undefined ? null : Number(row[metric.key])])),
   }))
+}
+
+export interface TimeView {
+  /** Null pa asnjë perimetër me dy matje. */
+  timeline: BodyTimeline | null
+  start: string | null
+  startLabel: string | null
+  startTemplate: string | null
+}
+
+/** Makina e kohës (V52, V230c): ndalesat nga baza te matja e fundit dhe parashikimi. */
+export async function timeView(store: LocalStore): Promise<TimeView> {
+  const [measurements, loaded] = await Promise.all([measurementRows(store), activeProgram(store)])
+  const { start, startLabel, startTemplate } = baseOf(loaded)
+  return { timeline: bodyTimeline(measurements, start), start, startLabel, startTemplate }
 }
 
 export interface MeasureContext {

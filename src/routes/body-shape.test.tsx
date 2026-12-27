@@ -101,6 +101,7 @@ describe('Trupi sipas matjeve', () => {
     expect(java0).toEqual({})
     expect(today.chest).toBeCloseTo(98.6 / 98, 6)
     expect(today.waist).toBeCloseTo(84 / 84.5, 6)
+    expect(screen.getByRole('link', { name: /^Makina e kohës/ })).toHaveAttribute('href', '/progresi/trupi/koha')
     expect(screen.getByRole('link', { name: 'Shto matjen e sotme' })).toHaveAttribute('href', '/progresi/matja')
 
     // Matja e re: lista dhe forma e modelit ndjekin vlerat e reja.
@@ -144,5 +145,34 @@ describe('Trupi sipas matjeve', () => {
     boxes.slice(1).forEach((box, index) => expect(box.top).toBeGreaterThanOrEqual(boxes[index].bottom + 2))
     expect(boxes.at(-1)!.bottom).toBeLessThanOrEqual(zone)
     expect(labels[0].parentElement!.style.height).toBe(`${zone}px`)
+  })
+
+  it('etiketa që rritet më vonë (shkronjat e telefonit, fonti që ngarkohet) matet përsëri', async () => {
+    let tall = 22
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-shape-label') ? tall : 0
+    })
+    const resized: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    onTestFinished(() => {
+      height.mockRestore()
+      vi.unstubAllGlobals()
+    })
+    await renderPage()
+    await screen.findByRole('img', { name: 'Trupi sot, sipas matjes së fundit' })
+    const tops = () => [...document.querySelectorAll<HTMLElement>('[data-shape-label]')].map((label) => parseFloat(label.style.top)).sort((a, b) => a - b)
+    expect(tops()[1] - tops()[0]).toBeLessThan(49)
+    tall = 49
+    act(() => resized.forEach((callback) => callback()))
+    tops().slice(1).forEach((top, index) => expect(top - tops()[index]).toBeGreaterThanOrEqual(51))
   })
 })

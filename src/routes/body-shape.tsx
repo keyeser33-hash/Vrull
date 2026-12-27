@@ -5,6 +5,7 @@ import { baselineKind, SHAPE_MEASURES, type ShapeChange, type ShapeComparison, t
 import type { Tone } from '@/body/model-math'
 import { BodyFigure } from '@/components/body/body-figure'
 import type { Still } from '@/components/body/body-still'
+import { Group, LinkRow } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
@@ -129,6 +130,10 @@ export function BodyShapePage() {
         </ul>
       </section>
 
+      <Group>
+        <LinkRow to="/progresi/trupi/koha" label={t('bodytime.title')} detail={t('bodytime.open')} />
+      </Group>
+
       {add}
     </div>
   )
@@ -207,9 +212,19 @@ function ShapeStage({ comparison, scales, fromAlt }: { comparison: ShapeComparis
   // Me ekran të ngushtë ose shkronja të mëdha etiketa thyhet në dy rreshta (V225b): hapësira ndjek lartësinë e secilës.
   const [heights, setHeights] = useState<Record<string, number>>({})
   const { labels, height } = placeLabels(stills ? comparison.changes : [], stills ?? [], rightX, heights)
+  // Lartësia e etiketës ndryshon edhe pa ndryshuar asgjë te React-i (shkronja që ngarkohen vonë, madhësia e
+  // shkronjave të telefonit), ndaj matet sa herë ndryshon vetë etiketa, përndryshe mbivendosen.
   useLayoutEffect(() => {
-    const spans = stage.current?.querySelectorAll<HTMLElement>('[data-shape-label]') ?? []
-    setHeights(Object.fromEntries([...spans].map((span) => [span.dataset.shapeLabel!, span.offsetHeight])))
+    const spans = [...(stage.current?.querySelectorAll<HTMLElement>('[data-shape-label]') ?? [])]
+    const measure = () => {
+      const next = Object.fromEntries(spans.map((span) => [span.dataset.shapeLabel!, span.offsetHeight]))
+      setHeights((current) => (spans.some((span) => current[span.dataset.shapeLabel!] !== span.offsetHeight) ? next : current))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    spans.forEach((span) => observer.observe(span))
+    return () => observer.disconnect()
   }, [stills, width, i18n.lang])
 
   return (
