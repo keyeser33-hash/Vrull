@@ -1,5 +1,6 @@
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
+import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
@@ -12,8 +13,7 @@ const PARAM = 'ngrohje'
 /** Rreshti i poshtëm te Programi (V229): ngrohja me hapa (V229) ose shtrirja (V191); nuk kërkon program. */
 export function WarmupAndStretch() {
   const { t } = useI18n()
-  const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
+  const [open, show, close] = useSheetParam(PARAM)
   const choices = [
     { to: '/ngrohja', title: t('warmflow.choose.warmup'), caption: t('warmflow.choose.warmupCaption', { minutes: warmupMinutes(pickWarmupMoves([]).length) }) },
     { to: '/shtrirja', title: t('warmflow.choose.stretch'), caption: t('warmflow.choose.stretchCaption') },
@@ -24,19 +24,13 @@ export function WarmupAndStretch() {
         variant="outline"
         aria-haspopup="dialog"
         className="h-12 justify-between rounded-md px-3.5"
-        onClick={() =>
-          setParams((current) => {
-            const next = new URLSearchParams(current)
-            next.set(PARAM, '1')
-            return next
-          })
-        }
+        onClick={() => show()}
       >
         {t('warmflow.programme')}
         <Icon name="hap" size={20} />
       </Button>
-      {params.has(PARAM) ? (
-        <Sheet title={t('warmflow.programme')} onClose={() => navigate(-1)}>
+      {open !== null ? (
+        <Sheet title={t('warmflow.programme')} onClose={() => close()}>
           <div className="flex flex-col gap-2">
             {choices.map((choice) => (
               // `replace`: mbrapa te faqja e zgjedhur kthen te Programi, jo te fleta.
