@@ -122,6 +122,7 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 | `Icon` | Vijë 2 px në rrjetë 24, `currentColor`; ikonat e reja te `icon-paths-vrull.ts` |
 | `Avatar` (`avatar.tsx`, V116) | Rrethi i personit: fotoja kur ka, përndryshe inicialet (`bg-surface-2`, ose `tone="strong"` me bojë); dekorativ, emri vjen nga teksti pranë; te Cilësimet, te miqtë dhe te butoni i profilit pa foto |
 | `VrullMark` (`logo.tsx`) | Shenja e Vrullit: katror `ember` (rreze 14) me V-në dhe dy vijat e shpejtësisë në `on-ember`, si `assets/Logos/vrull-mark.svg`; dekorative |
+| `RhythmDial` (`routes/session-rhythm.tsx`, V228) | Rrethi 152 px në vendin e stepper-it, me të njëjtën lartësi: mbushet me ngritjen dhe zbrazet me uljen, numri i përsëritjes në mes, sekondat e uljes dhe të ngritjes anash. Vetëm bojë dhe gri; me lëvizje të reduktuar rrethi rri dhe mbeten fjala dhe numri |
 | `BarbellSide` (`components/session/barbell.tsx`, V227) | Gjysma e shufrës me disqet e një ane, vetëm bojë dhe gri: disku më i madh pranë mesit, lartësia sipas peshës, numri mbi disqet nga 5 kg; ndryshimi 200 ms, me lëvizje të reduktuar menjëherë. Dekorative: teksti "Për anë: 20 + 1,25" e thotë njësoj |
 | `ExercisePhoto` (`exercise-photo.tsx`) | Foto e ushtrimit sipas `library_id`: bardh e zi, 72 × 48 (`row`) ose 44 (`square`); pa foto "Pa foto", gjatë pritjes vetëm ikona; dekorative pranë emrit |
 

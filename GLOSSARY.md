@@ -103,9 +103,6 @@ _Avoid_: pushim (ai është mes seteve ose dita pa stërvitje), ndalim
 Një javë programi me më pak sete, 90% të peshës dhe RIR 3, që e propozon app-i ose e zgjedh përdoruesi.
 _Avoid_: deload
 
-**Xhiroja**:
-Një kalim i plotë i programit nga blloku i parë; rinisja nis xhiron e dytë.
-
 ## Stërvitja dhe regjistrimi
 
 **Stërvitja**:
@@ -127,6 +124,10 @@ _Avoid_: katalogu (në UI)
 **Ushtrimi yt**:
 Ushtrim që e krijoi përdoruesi me "Krijo ushtrim": emër në anglisht, unik kundrejt bibliotekës; di vetëm grupet e muskujve, si ushtrimet e bibliotekës. Në UI shënohet "I yti".
 _Avoid_: ushtrim i personalizuar
+
+**Hiqe nga biblioteka**:
+Heqja e një **Ushtrimi yt** (V254): nuk del më te lista dhe propozimet, por setet, rekordet dhe programet që e kanë mbeten.
+_Avoid_: fshije ushtrimin
 
 **Superset-i**:
 Dy ushtrime njëra pas tjetrës në një ditë që bëhen me radhë, një set secili, pa pushim mes tyre (V110); me 3–4 ushtrime quhet **qark**. Emri me shkronjën e grupit: "Superset A", "Qark B".
@@ -151,6 +152,10 @@ _Avoid_: njoftimi (ai është i telefonit)
 **Vetëm sot**:
 Ndërrimi i ushtrimit të një sloti vetëm për seancën e hapur (V111); programi nuk ndryshon. Kundër tij: "Për gjithë fazën".
 _Avoid_: zëvendësim i përkohshëm
+
+**Mos e propozo**:
+Një ushtrim që app-i nuk e propozon më te ndërrimet dhe përshtatjet (V243); mbetet te **Biblioteka** dhe kthehet nga faqja e tij.
+_Avoid_: blloko, listë e zezë
 
 **Më vonë**:
 Një ushtrim i seancës së hapur që shkon në fund të radhës (një **Superset** ose qark i tërë), me setet e bëra; programi nuk ndryshon. Te "Peshat e javës" i njëjti buton e lë vendimin e peshave për më vonë.
@@ -418,6 +423,10 @@ _Avoid_: karroca, lista
 **Gatimi**:
 Një ushqim që e gatuan përdoruesi: përbërësit me gramë, dhe pesha pas gatimit ose numri i porcioneve; shënohet si çdo ushqim dhe numëron sa porcione mbeten.
 _Avoid_: receta (është e slotit)
+
+**Ditë ndryshe**:
+Një ditë e javës me vaktet e veta te **Plani im** (V237), në vend të atyre të ditës së stërvitjes ose të pushimit.
+_Avoid_: ditë e lirë, përjashtim
 
 **Dita e plotë**:
 Një ditë ushqimi që hyn te kontrolli javor: të paktën 85% e kalorive të objektivit, ose çdo vakt i planit i mbyllur me të paktën 50%. Ndryshe nga dita "e regjistruar" e qëllimeve.
