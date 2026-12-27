@@ -54,6 +54,11 @@ export const EVERYDAY: [phrases: string[], id: string | null, own?: 'exact' | 'k
   [['nutella', 'krem lajthie', 'hazelnut spread'], 'usda-fdc-168000'],
   [['rrush i thate', 'stafidhe', 'raisins'], 'usda-fdc-168165'],
   [['birre', 'beer'], 'usda-fdc-168746'],
+  // Vera e tavolinës (V248): pa këtë "wine" bëhet verë e shkumëzuar, me gotë 180 g.
+  [['vere', 'wine', 'red wine'], 'usda-fdc-173190'],
+  [['white wine'], 'usda-fdc-174837'],
+  // Orizi në pjatë, jo i pagatuari, edhe te kërkimi.
+  [['oriz', 'rice'], 'usda-fdc-168878', 'kind'],
   [['kapucino', 'cappuccino'], 'usda-fdc-2710472'],
   [['kafe latte', 'latte'], 'usda-fdc-2710386'],
   [['pije energjike', 'energjike', 'energy drink'], 'usda-fdc-2710756'],

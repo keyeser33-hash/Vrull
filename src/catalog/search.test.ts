@@ -218,6 +218,8 @@ describe('fjalët e përditshme te kërkimi (V248)', () => {
     ['picë', 'usda-fdc-170317'],
     ['pica', 'usda-fdc-170317'],
     ['makarona', 'usda-fdc-169737'],
+    ['oriz', 'usda-fdc-168878'],
+    ['rice', 'usda-fdc-168878'],
   ])('"%s" e gjen ushqimin e Kutisë, i pari', (query, id) => expect(first(query)).toBe(id))
 
   it('ushqimi nuk del dy herë, dhe ai që përdoruesi e ka mbetet jashtë', () => {

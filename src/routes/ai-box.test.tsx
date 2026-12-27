@@ -537,6 +537,9 @@ describe('Kutia e AI-së', () => {
   })
 
   it('nga një ditë tjetër e Ushqimit: ushqimet dhe uji pa ditë të thënë shkojnë atje, "dje" mbetet dje (V167a)', async () => {
+    // Mesditë: pas mesnate "dje" është dita e ushqimit që është ende e hapur (V248).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T12:00:00') })
+    onTestFinished(() => void vi.useRealTimers())
     const user = userEvent.setup()
     const PAST = '2026-12-01'
     data.reply = (request) => {

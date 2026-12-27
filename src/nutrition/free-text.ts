@@ -37,8 +37,8 @@ export interface FreeTextContext {
   meals: readonly { key: MealKey; name: string }[]
   /** Orët e suplementeve që nuk janë vakt i ditës (V198): "whey para gjumit". */
   supplementHours?: readonly MealKey[]
-  /** Ora e tanishme (0–23) dhe a ka kaluar mesnata pa ndërruar dita e ushqimit: vlejnë vetëm për "snack" dhe "mbrëmë". */
-  clock?: { hour: number; afterMidnight: boolean }
+  /** Ora e tanishme (0–23): vlen vetëm për "snack". */
+  clock?: { hour: number }
 }
 
 export { EVERYDAY } from '@/catalog/everyday'
@@ -458,19 +458,25 @@ function alcoholGlass(food: CatalogFood | undefined): number | null {
 }
 
 /** Pica: fetë, gjysma ose e tëra (V248). Gramët e së tërës janë të paketës së zakonshme të burimit; feta, 1/8. */
+const PIZZA_ID = 'usda-fdc-170317'
 const PIZZAS: Record<string, { slice: number; whole: number }> = {
   'usda-fdc-170317': { slice: 81, whole: 452 },
   'usda-fdc-172096': { slice: 66.5, whole: 532 },
   'usda-fdc-170373': { slice: 69, whole: 556 },
 }
+/** Pica e paketuar pa asnjë porcion te burimi ("Pica me proshutë"). */
+const PLAIN_PIZZA_G = 400
 const WHOLE_PIZZA = /^1 (medium pizza|pizza|pie)\b/i
 function pizzaSizes(food: CatalogFood | undefined): { slice: number; whole: number } | null {
   if (!food || !/^pizza\b(?! (dough|rolls))/i.test(food.nameEn)) return null
   if (PIZZAS[food.id]) return PIZZAS[food.id]
-  const slice = food.portions.find((portion) => /^1 (slice|piece, medium|piece)\b/i.test(portion.label))?.grams ?? commonPortion(food).grams
-  return { slice, whole: food.portions.find((portion) => WHOLE_PIZZA.test(portion.label))?.grams ?? slice * 8 }
+  const slice = food.portions.find((portion) => /^1 (slice|piece, medium|piece)\b/i.test(portion.label))?.grams
+  const whole = food.portions.find((portion) => WHOLE_PIZZA.test(portion.label))?.grams ?? (slice ? slice * 8 : PLAIN_PIZZA_G)
+  return { slice: slice ?? whole / 8, whole }
 }
 
+/** "E tërë", "e gjithë", "whole": e gjithë pica. Vetëm te pica; te ushqimet e tjera mbeten pjesë e emrit. */
+const ENTIRE = new Set(['tere', 'tera', 'gjithe', 'whole', 'entire'])
 const PIZZA_NAMES = {
   sq: { slice: '1 fetë', slices: 'feta', half: 'gjysma', whole: 'e tëra', wholes: 'të tëra' },
   en: { slice: '1 slice', slices: 'slices', half: 'half', whole: 'whole', wholes: 'whole' },
@@ -523,7 +529,7 @@ const sizePortion = (size: Size, portions: readonly { label: string; grams: numb
 
 const isWhey = (item: Candidate) => (item.food.kind === 'catalog' && item.food.food.id === WHEY_ID) || /whey|pluhur proteine|proteine pluhur|protein powder/.test(normalize(item.name))
 
-function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en', size?: Size, listed?: CatalogFood): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
+function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en', size?: Size, listed?: CatalogFood, entire = false): Pick<TextFood, 'grams' | 'portion' | 'estimated' | 'options'> {
   // Ushqimi i Listës që ky është: ai vetë, ose kopja e tij te ushqimet e tua.
   const source = item.food.kind === 'catalog' ? item.food.food : listed
   const sizes: readonly { label: string; grams: number }[] = listed?.portions ?? item.portions
@@ -543,6 +549,8 @@ function amount(quantity: Quantity, item: Candidate, language: 'sq' | 'en', size
   if (quantity.measure) return { grams: round(count * quantity.measure.factor), portion: '', estimated: false, options: [] }
   // "Një pice" pyet sa (V248): pa "fetë" dhe pa gramë nuk dihet a është një fetë apo e tëra.
   const pizza = pizzaSizes(source)
+  // Sasia u tha si pjesë e së tërës ("gjysmë pice", "e tërë"): nuk pyetet.
+  if (pizza && quantity.unit === null && (entire || count < 1)) return { grams: round(count * pizza.whole), portion: count === 0.5 ? PIZZA_NAMES[language].half : quantity.phrase || PIZZA_NAMES[language].whole, estimated: false, options: [] }
   if (pizza && (quantity.unit === null || quantity.unit.words.includes('porcion')) && count < GRAMS_FROM && !(quantity.count === null && item.known?.lastGrams)) return { grams: null, portion: quantity.phrase, estimated: false, options: pizzaOptions(pizza, count, language) }
   if (pizza && quantity.unit?.words.includes('fete')) return { grams: round(count * pizza.slice), portion: quantity.phrase, estimated: false, options: [] }
   const small = usual.label !== null && !whole && one <= SMALL_PIECE_G
@@ -618,14 +626,14 @@ function mealMarks(plain: readonly string[], context: FreeTextContext): Mark<Mea
   return marks
 }
 
-function dayMarks(plain: readonly string[], context: FreeTextContext): Mark<{ day: 0 | -1; evening: boolean }>[] {
+function dayMarks(plain: readonly string[]): Mark<{ day: 0 | -1; evening: boolean }>[] {
   const marks: Mark<{ day: 0 | -1; evening: boolean }>[] = []
   for (let at = 0; at < plain.length; at++) {
     const entry = DAY_WORDS.find((candidate) => candidate.words.some((phrase) => phraseAt(plain, phrase, at)))
     const phrase = entry?.words.find((candidate) => phraseAt(plain, candidate, at))
     if (!entry || !phrase) continue
-    // Pas mesnate, para se të ndërrohet dita e ushqimit (V46), "dje" dhe "mbrëmë" janë ende dita e hapur (V248).
-    marks.push({ value: { day: context.clock?.afterMidnight ? 0 : entry.day, evening: entry.evening === true }, from: at, to: at + phrase.split(' ').length })
+    // Cila ditë ushqimi është "dje" pas mesnate e zgjidh drafti i kutisë (V248), njësoj për AI-në.
+    marks.push({ value: { day: entry.day, evening: entry.evening === true }, from: at, to: at + phrase.split(' ').length })
   }
   return marks
 }
@@ -646,7 +654,7 @@ function clausesOf(part: string, context: FreeTextContext, last: boolean): Claus
   const list = part.split(/\s+/)
   const plain = list.map((word) => normalize(word))
   const found = mealMarks(plain, context)
-  const days = dayMarks(plain, context)
+  const days = dayMarks(plain)
   // "Pre workout" është vakti kur ka ushqim pranë ose dy pika; vetëm, është emri i një suplementi ("1 lugë pre workout",
   // "pre workout dje"). Të tjerat ("para gjumit", "breakfast") janë gjithnjë vakte, edhe kur i ka një emër suplementi.
   const named = (mark: Mark<MealKey>) => ['pre_workout', 'post_workout'].includes(mark.value) && !/:\s*$/.test(part) && context.supplements.some((item) => ` ${normalize(item.name)} `.includes(` ${plain.slice(mark.from, mark.to).join(' ')} `))
@@ -844,14 +852,19 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
     if (WITHOUT.has(plainRest[0])) return false
     if (said.measure && (said.count ?? 1) * said.measure.factor > MEASURE_MAX_G) return false
     const named = dish?.item ?? bestFood(rest, list)
-    const item = named ?? (size ? bestFood(plainRest, list) : null)
+    const partial = plainRest.filter((word) => !ENTIRE.has(normalize(word)))
+    const entire = partial.length < plainRest.length
+    const item = named ?? (entire ? bestFood(partial, list) : size ? bestFood(plainRest, list) : null)
     if (item) {
       // Kopja e përdoruesit e një ushqimi të Listës ka vetëm një porcion; madhësitë merren nga Lista.
       const { known } = item
       const listed = known
         ? (list.find((other) => other.food.kind === 'catalog' && other.food.food.id === known.catalogId) ?? list.find((other) => other.food.kind === 'catalog' && normalize(other.name) === normalize(item.name)))
         : undefined
-      const found = amount(said, item, context.language, named && !dish ? undefined : size, listed?.food.kind === 'catalog' ? listed.food.food : undefined)
+      const copied = listed?.food.kind === 'catalog' ? listed.food.food : undefined
+      // "Një mollë e tërë" nuk lexohet me hamendje: fjala "e tërë" njihet vetëm te pica.
+      if (!named && entire && !pizzaSizes(item.food.kind === 'catalog' ? item.food.food : copied)) return false
+      const found = amount(said, item, context.language, named && !dish ? undefined : size, copied, entire)
       log.foods.push({ said: own.restore(part), food: item.food, name: item.name, per100: item.per100, ...found, estimated: found.estimated || (dish?.spare === true && found.grams !== null), meal, day })
       return true
     }
@@ -926,8 +939,8 @@ export function readFreeText(text: string, context: FreeTextContext): TextLog {
 }
 
 const SAME_CHOICE: Record<string, string[]> = {
-  gjysma: ['gjysme', 'gjysem'],
-  'e tera': ['tera', 'te tera', 'e gjitha'],
+  gjysma: ['gjysme', 'gjysem', 'gjysmen'],
+  'e tera': ['tera', 'te tera', 'e gjitha', 'e tere', 'tere', 'te teren', 'teren', 'e gjithe', 'te gjithen'],
   half: ['a half'],
   whole: ['all', 'the whole one'],
 }
@@ -972,6 +985,8 @@ export function readsInBox(text: string, supplements: readonly string[] = [], jo
   if (count !== null || measure || unit) return true
   if (rest.length === 0) return false
   if (rest.some(sizeOf) || isWater(rest)) return true
+  // "E gjithë pica": sasi e thënë pa numër.
+  if (rest.some((word) => ENTIRE.has(word)) && rest.some((word) => everyday([word])?.id === PIZZA_ID)) return true
   if (rest.some((word) => SUPPLEMENT_WORDS.includes(word))) return true
   if (supplements.some((name) => rest.every((word) => normalize(name).split(' ').some((other) => sameWord(word, other))))) return true
   const said = ` ${normalize(text)} `
