@@ -1,3 +1,4 @@
+import { restartBlock } from '@/program/engine'
 import { templateById, templateSummary, trainsSameMuscles, type TemplateId } from '@/program/templates'
 import { sameValue } from './field-merge'
 import { createFromTemplate, rowTemplate, type TemplateNames } from './program-editor'
@@ -9,7 +10,7 @@ import type { ProgramWeek } from '@/program/types'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
-import { switchProgram } from './training'
+import { restartProgram, switchProgram } from './training'
 
 // Nisja e çdo programi (V102 hapi 7 "Fillo programin", V103 "Fillo këtë program", V215): programi bëhet
 // aktiv dhe ditët e stërvitjes bëhen ato të tij. Ditët dhe orët e programit që lihet mbahen mend
@@ -76,6 +77,16 @@ export async function startProgramme(store: LocalStore, programId: string, train
   const next = Object.fromEntries(days.map((day) => [String(day), timeOf(day)]))
   const unchanged = sameValue(days, row?.training_days) && sameValue(next, times)
   await switchProgram(store, programId, unchanged ? {} : { training_days: days, training_times: next })
+}
+
+/**
+ * "Rinis nga e para" i një programi të mbaruar (V271b): bëhet aktiv dhe hap një xhiro të re te blloku i parë i vërtetë
+ * (V167b). Vetëm nisja nuk do të mjaftonte: ai do të mbetej i përfunduar dhe programi që po ecën do të ndalej kot.
+ */
+export async function restartFinished(store: LocalStore, programId: string, trainingDays?: number[]) {
+  await startProgramme(store, programId, trainingDays)
+  const blocks = (await store.where('program_blocks', 'program_id', programId)).map((row) => ({ id: row.id, position: Number(row.position), weeks: Number(row.weeks) }))
+  if (blocks.length) await restartProgram(store, restartBlock(blocks).id)
 }
 
 /** Kopjet e shabllonit që janë te "Të mitë", pa aktiven, nga më e reja. */

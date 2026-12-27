@@ -207,7 +207,8 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
       block: { blockName: block.name, blockWeeks: block.weeks, week: weights.week.week, run: pointer.run },
       template: view!.template,
       status,
-      startsOn: current.days.map((day) => reviewDates[day.dayId]).find(Boolean) ?? null,
+      // Data më e hershme, jo e ditës së parë sipas vendit: "Bëje sot këtë" e sjell një tjetër te sot (V271e).
+      startsOn: Object.values(reviewDates).reduce<Date | null>((first, date) => (date && (!first || date < first) ? date : first), null),
       dates: reviewDates,
     }
   }
@@ -268,7 +269,10 @@ export async function weekReview(store: LocalStore, now: Date): Promise<WeekRevi
     // Java para kësaj vlen vetëm kur u bë në këtë xhiro: pas rinisjes nga Faza 1, "Java 0 u mbyll" nuk është e vërtetë (V196).
     previous: before?.days.some((day) => day.status === 'done') ? { blockName: before.blockName, blockWeeks: blockWeeks(before.blockId), week: before.week } : null,
     closed: weights.week.blockId === view.pointer.blockId && weights.week.week === view.pointer.week,
-    days: entry.days.map((day) => ({ dayId: day.dayId, dayNumber: day.dayNumber, name: day.name, date: review.dates[day.dayId] ?? null })),
+    // Me radhën e datave, që e para të jetë ajo që bëhet më parë (V271e); ato pa datë në fund.
+    days: entry.days
+      .map((day) => ({ dayId: day.dayId, dayNumber: day.dayNumber, name: day.name, date: review.dates[day.dayId] ?? null }))
+      .sort((a, b) => (a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity) || 0),
     rows: weights.rows,
     exercises: Object.fromEntries(
       Object.values(view.exercises).map((exercise) => [exercise.id, { name: exercise.name, equipment: exercise.equipment, libraryId: exercise.libraryId }]),

@@ -102,10 +102,13 @@ const keyOf = (blockId: string, week: number, dayId: string) => `${blockId}|${we
 
 /** Intervalet dhe teknikat e një jave, nga planet e ditëve të saj. */
 function weekTarget(plans: SessionPlan[], view: ProgramView): TargetSummary {
+  // Ushtrimi kryesor është i pari i ditës së parë, si te faqja e programit (`blockOutline`, V271c).
+  const lead = plans.map((plan) => plan.slots[0]?.target).find((target) => target?.kind === 'reps' && target.min > 0)
   return targetSummary(
     plans.flatMap((plan) =>
       plan.slots.map((slot) => ({ target: slot.target, technique: slot.technique, groupId: groupsOf((view.exercises[slot.exerciseId]?.primary ?? []).slice(0, 1))[0] ?? null })),
     ),
+    lead,
   )
 }
 
@@ -369,6 +372,29 @@ export interface ClosedStage {
   template: string | null
 }
 
+/**
+ * Kur u mbyll stërvitja: kur u shkrua seti i saj i parë, jo ora që mban ("E bëra, po e shënoj" e vendos te një ditë e
+ * shkuar); pa sete (kapërcimi), ora e mbylljes. Ndryshimet e mëvonshme te historiku nuk e lëvizin.
+ */
+async function closedAt(store: LocalStore, session: LocalRow): Promise<number> {
+  const written = (await store.where('set_logs', 'session_id', session.id)).map((set) => Date.parse(String(set.created_at)))
+  return written.length ? Math.min(...written) : Date.parse(String(session.ended_at ?? session.created_at))
+}
+
+/** Seanca e mbyllur e fundit e javëve; në orë të njëjtë vendos vendi te programi, që të jetë gjithmonë vetëm një. */
+async function lastClosed(store: LocalStore, programId: string, run: number, weeks: ProgramView['overview']['weeks']): Promise<string | null> {
+  const places = new Map(weeks.flatMap((week) => week.days.map((day) => [keyOf(week.blockId, week.week, day.dayId), 0] as const)).map(([key], index) => [key, index]))
+  const rows = await store.where('workout_sessions', 'program_id', programId)
+  const closed = await Promise.all(
+    rows.flatMap((row) => {
+      const place = places.get(keyOf(String(row.block_id), Number(row.week), String(row.day_id)))
+      if (place === undefined || Number(row.run ?? 1) !== run || (row.status !== 'completed' && row.status !== 'skipped')) return []
+      return [closedAt(store, row).then((at) => ({ id: row.id, at, place }))]
+    }),
+  )
+  return closed.sort((a, b) => b.at - a.at || b.place - a.place || b.id.localeCompare(a.id))[0]?.id ?? null
+}
+
 /** Faza (ose programi) që mbylli kjo seancë, për ekranin e mbylljes; null kur seanca nuk është e fundit e saj. */
 export async function closedStage(store: LocalStore, sessionId: string): Promise<ClosedStage | null> {
   const [view, session] = await Promise.all([programView(store), store.get('workout_sessions', sessionId)])
@@ -379,9 +405,8 @@ export async function closedStage(store: LocalStore, sessionId: string): Promise
   const programme = view.pointer.completed && blockId === view.overview.weeks.at(-1)?.blockId
   // Një bllok njëjavor nuk ka pasqyrë, por kur është i fundit (deload) mbyll programin.
   if (!programme && weeks.length < 2) return null
-  // E fundit sipas programit, jo sipas orës: "E bëra" i shënon stërvitjet e një dite të shkuar me të njëjtën orë.
-  const closing = weeks[weeks.length - 1]
-  if (Number(session.week) !== closing.week || String(session.day_id) !== closing.days.at(-1)?.dayId) return null
+  // Ajo që mbylli e fundit, cilado qoftë (V271a): "Bëje sot këtë" e ndryshon radhën e javës së fundit.
+  if ((await lastClosed(store, view.programId, view.pointer.run, weeks)) !== session.id) return null
   return programme ? { kind: 'programme', blockId, name: view.programName, template: view.template } : { kind: 'phase', blockId, name: weeks[0].blockName, template: view.template }
 }
 

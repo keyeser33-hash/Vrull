@@ -232,6 +232,38 @@ describe('ndërtuesi i programeve', () => {
     await switchProgram(data.store, (await programList(data.store)).find((program) => program.name === 'Shortcut to Size')!.id)
   })
 
+  it('programi i mbaruar: "Përfunduar" te "Të mitë", "Rinis nga e para" me xhiro të re dhe "Shiko rezultatin" (V271b)', async () => {
+    const user = userEvent.setup()
+    const view = await upperLower()
+    const { ensureProgramState, switchProgram } = await import('@/data/training')
+    const { programList } = await import('@/data/program-editor')
+    const running = (await programList(data.store)).find((program) => program.active)!
+    await data.store.put('programs', { id: view.id, draft: false })
+    await ensureProgramState(data.store, view.id)
+    const [state] = await data.store.where('program_state', 'program_id', view.id)
+    await data.store.put('program_state', { id: state.id, completed_at: '2026-11-01T18:00:00.000Z' })
+
+    await renderAt('/programet')
+    const row = (await screen.findAllByRole('link', { name: /Upper\/Lower 4 ditë/ })).find((link) => link.getAttribute('href') === `/programi/editori/${view.id}`)!
+    expect(row).toHaveTextContent('Përfunduar · 2 blloqe')
+    act(() => language.set('en'))
+    expect(row).toHaveTextContent('Completed · 2 blocks')
+    cleanup()
+
+    await renderAt(`/programi/editori/${view.id}`)
+    expect(await screen.findByRole('link', { name: 'See results' })).toHaveAttribute('href', `/programi/rezultati?programi=${view.id}`)
+    act(() => language.set('sq'))
+    expect(screen.queryByRole('button', { name: 'Fillo programin' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Rinis nga e para' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Ndërro programin?' })
+    await secondTap()
+    await user.click(within(sheet).getByRole('button', { name: 'Rinis nga e para' }))
+    await waitFor(async () => expect((await data.store.where('program_state', 'program_id', view.id))[0]).toMatchObject({ run: 2, week: 1, completed_at: null }))
+    await waitFor(async () => expect((await data.store.all('user_settings'))[0].active_program_id).toBe(view.id))
+    cleanup()
+    await switchProgram(data.store, running.id)
+  })
+
   it('dita: ushtrimet me recetën dhe blloqet që ndryshojnë; radha me shigjetat dhe me tërheqje', async () => {
     const view = await upperLower()
     const [upperA] = view.days

@@ -246,8 +246,11 @@ export interface TargetSummary {
   techniques: Exclude<Technique['type'], 'none'>[]
 }
 
-/** "12–15 · pulpat 25–30 · + rest-pause": recetat e seancës me intervale përsëritjesh. */
-export function targetSummary(slots: { target: Target; technique: Technique; groupId: string | null }[]): TargetSummary {
+/**
+ * "12–15 · pulpat 25–30 · + rest-pause": recetat e seancës me intervale përsëritjesh. `lead`: intervali i ushtrimit kryesor,
+ * që del i pari edhe kur ndihmësit janë më shumë (harta, V271c).
+ */
+export function targetSummary(slots: { target: Target; technique: Technique; groupId: string | null }[], lead?: Target | null): TargetSummary {
   const ranges = new Map<string, { range: RepRange; count: number; groups: Map<string, number> }>()
   for (const slot of slots) {
     if (slot.target.kind !== 'reps' || slot.target.min <= 0) continue
@@ -259,7 +262,8 @@ export function targetSummary(slots: { target: Target; technique: Technique; gro
     ranges.set(key, entry)
   }
   const entries = [...ranges.values()]
-  const main = entries.reduce<(typeof entries)[number] | null>((top, entry) => (top && top.count >= entry.count ? top : entry), null)
+  const led = lead?.kind === 'reps' ? ranges.get(`${lead.min}-${lead.max}`) : undefined
+  const main = led ?? entries.reduce<(typeof entries)[number] | null>((top, entry) => (top && top.count >= entry.count ? top : entry), null)
   // Një muskul nuk përsëritet (V253h): mbetet te intervali ku ka më shumë ushtrime; në barazim te kryesori.
   const home = new Map<string, (typeof entries)[number]>()
   for (const entry of main ? [main, ...entries] : entries) {
