@@ -104,13 +104,11 @@ export function warmupDue(input: {
   saved: readonly WorkedSet[]
   /** Ushtrimi në ekran; pa të (ose pa muskuj) del vetëm ngrohja e parë. */
   exercise?: WarmupExercise
-  /** Superset-i ose qarku ka nisur: ushtrimet e tij shkojnë pa pushim, ndaj s'ka ngrohje mes raundit. */
-  groupStarted?: boolean
 }): WarmupKind | null {
   const { exercise } = input
   if (input.tracking !== 'weight_reps' || !(input.workKg >= WARMUP_MIN_KG) || input.doneInSlot > 0) return null
   if (!input.saved.some((set) => set.tracking === 'weight_reps' && (set.weightKg ?? 0) >= WARMUP_MIN_KG)) return 'first'
-  if (input.groupStarted || !exercise || !isCompound({ name: exercise.name, secondary: [...exercise.secondary] })) return null
+  if (!exercise || !isCompound({ name: exercise.name, secondary: [...exercise.secondary] })) return null
   const groups = groupsOf([...exercise.primary])
   const warm = warmGroups(input.saved)
   return groups.length && !groups.some((group) => warm.has(group)) ? 'cold' : null

@@ -60,8 +60,8 @@ export function KeepSwapRow({
   const [busy, setBusy] = useState(false)
   const due = useLocalQuery(() => keepQuestion(store, keep), [keep.sessionId, keep.workout, keep.slotId, keep.exerciseId])
   useEffect(() => {
-    if (due) void rememberKeep(store, keep.slotId, keep.sessionId)
-  }, [due, keep.slotId, keep.sessionId])
+    if (due) void rememberKeep(store, keep.slotId, keep.exerciseId, keep.sessionId)
+  }, [due, keep.slotId, keep.exerciseId, keep.sessionId])
   if (!due) return null
 
   async function answer(yes: boolean) {
@@ -72,7 +72,7 @@ export function KeepSwapRow({
       await replaceExerciseForBlock(store, { plan: program, slotId: keep.slotId, exerciseId: keep.exerciseId })
       await swapToday(store, keep)
     }
-    await rememberKeep(store, keep.slotId, yes ? 'yes' : 'no')
+    await rememberKeep(store, keep.slotId, keep.exerciseId, yes ? 'yes' : 'no')
     setBusy(false)
   }
 

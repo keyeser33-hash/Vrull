@@ -151,8 +151,8 @@ describe('ngrohja e muskulit të ftohtë (V245)', () => {
     expect(due(row, [done(bench), done({ ...row, name: 'Pullups' }, null, 'bodyweight_reps')])).toBeNull()
   })
 
-  it('mes një superset-i të nisur nuk del; pas setit të parë të slotit dhe nën 30 kg as', () => {
-    expect(due(row, [done(bench)], { groupStarted: true })).toBeNull()
+  // Edhe anëtari i dytë i një superset-i, që del në ekran vetëm pas setit të të parit.
+  it('pas setit të parë të slotit dhe nën 30 kg nuk del', () => {
     expect(due(row, [done(bench)], { doneInSlot: 1 })).toBeNull()
     expect(due(row, [done(bench)], { workKg: 25 })).toBeNull()
   })

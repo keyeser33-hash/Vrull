@@ -39,6 +39,7 @@ import { adaptedSessions, applyAdapt, forgetAdapt, sessionAdapt, type SessionAda
 import { applyOrder, sessionOrder, type SessionOrder } from './session-order'
 import { leftBehind } from './session-days'
 import { sessionSwaps, swapToday } from './session-swap'
+import { rememberSwap } from './swap-memory'
 import { trainingSaved } from './training-saved'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
@@ -1198,6 +1199,8 @@ export async function swapExerciseToday(
 ): Promise<string> {
   const exerciseId = 'library' in change ? await exerciseFromLibrary(store, change.library) : change.exerciseId
   if (!(await store.get('exercises', exerciseId))) throw new Error('Ushtrimi i zgjedhur nuk është te ushtrimet e përdoruesit.')
+  // Shënimi para ndërrimit: ekrani ndryshon me shkrimin e fundit, dhe fleta mbyllet menjëherë pas tij.
+  await rememberSwap(store, { slotId: change.slotId, sessionId: change.sessionId, exerciseId })
   await swapToday(store, { sessionId: change.sessionId, workout: change.workout, slotId: change.slotId, exerciseId })
   return exerciseId
 }

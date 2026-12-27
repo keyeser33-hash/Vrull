@@ -1,16 +1,38 @@
 import { libraryGroupsOf } from '@/program/exercise-catalog'
 import type { LibraryExercise } from '@/program/library'
 import type { Equipment } from '@/program/types'
-import { adaptedSessions, sessionAdapt } from './session-adapt'
+import { sessionAdapt } from './session-adapt'
 import { settingsRow } from './settings-row'
-import type { LocalRow } from './tables'
 import type { LocalStore } from './store'
-import { programView } from './training'
 
-// Ndërrimi që mbahet mend (V243). Ndërrimet e së shkuarës lexohen nga setet e ruajtura (`set_logs`, ushtrimi i
-// të cilëve nuk është ai i slotit), ndaj vlejnë edhe për ato para këtij versioni. "Mbaje për gjithë fazën?"
-// pyetet një herë për slot, te ndërrimi i dytë i njëjtë; përgjigjja rri te `user_settings.reminders.swap_keep`
-// (slotId → seanca ku u pyet, ose 'no' / 'yes').
+// Ndërrimi që mbahet mend (V243). Një "Vetëm sot" shënohet kur zgjidhet, te `user_settings.reminders.swap_log`
+// (slotId → [seanca, ushtrimi]), që sinkronizohet: programi i sotëm nuk thotë dot se çfarë ishte ndërrim kur u
+// ruajt seti, dhe përshtatja e një telefoni tjetër nuk dallohet nga setet. Peshat dhe datat vijnë nga `set_logs`.
+// "Mbaje për gjithë fazën?" pyetet një herë për slot dhe zëvendësues, te ndërrimi i dytë; përgjigjja rri te
+// `reminders.swap_keep` (slotId:exerciseId → seanca ku u pyet, ose 'no' / 'yes').
+
+const LOG_KEY = 'swap_log'
+const KEY = 'swap_keep'
+/** Ndërrimet e fundit që mbahen për një slot. */
+const LOG_LIMIT = 20
+
+type Entry = [sessionId: string, exerciseId: string]
+
+async function reminder<T>(store: LocalStore, key: string): Promise<Record<string, T>> {
+  const raw = ((await settingsRow(store))?.reminders as Record<string, unknown> | null | undefined)?.[key]
+  return raw && typeof raw === 'object' ? (raw as Record<string, T>) : {}
+}
+
+/** Shënon një "Vetëm sot"; thirret nga `swapExerciseToday`, jo nga "Për gjithë fazën" as nga përshtatja. */
+export async function rememberSwap(store: LocalStore, { slotId, sessionId, exerciseId }: { slotId: string; sessionId: string; exerciseId: string }) {
+  const row = await settingsRow(store)
+  if (!row) return
+  await store.patchKeys('user_settings', row.id, 'reminders', (current) => {
+    const log = (current[LOG_KEY] ?? {}) as Record<string, Entry[]>
+    const others = (log[slotId] ?? []).filter(([session, exercise]) => session !== sessionId || exercise !== exerciseId)
+    return { [LOG_KEY]: { ...log, [slotId]: [...others, [sessionId, exerciseId]].slice(-LOG_LIMIT) } }
+  })
+}
 
 export interface PastSwap {
   exerciseId: string
@@ -21,51 +43,23 @@ export interface PastSwap {
   at: string
 }
 
-/** Ndërrimet e slotit në seancat e tjera, nga më i riu. */
+/** Ndërrimet "Vetëm sot" të slotit që kanë sete, në seancat e tjera, nga më i riu. */
 export async function pastSwaps(store: LocalStore, slotId: string, exceptSession: string | null = null): Promise<PastSwap[]> {
-  const slot = await store.get('program_slots', slotId, { deleted: true })
-  if (!slot) return []
-  const sets = (await store.all('set_logs')).filter((set) => set.slot_id === slotId && set.session_id !== exceptSession)
-  if (!sets.length) return []
-  const [rules, adapted, view, sessions] = await Promise.all([
-    store.where('slot_prescriptions', 'slot_id', slotId),
-    // Setet e një seance të përshtatur ("Përshtate për sot") nuk janë zgjedhje e "Vetëm sot".
-    adaptedSessions(store),
-    programView(store, String(slot.program_id)),
-    store.all('workout_sessions'),
-  ])
-  const byId = new Map(sessions.map((session) => [session.id, session]))
-  const planned = new Map<string, string | null>()
-  const plannedAt = (session: LocalRow) => {
-    const place = `${session.block_id}:${session.week}:${session.day_id}`
-    let exerciseId = planned.get(place)
-    if (exerciseId === undefined) {
-      try {
-        exerciseId = view?.plan(String(session.block_id), Number(session.week), String(session.day_id)).slots.find((entry) => entry.slotId === slotId)?.exerciseId ?? null
-      } catch {
-        // Një javë ose ditë që programi s'e ka më.
-        exerciseId = null
-      }
-      planned.set(place, exerciseId)
-    }
-    return exerciseId
-  }
+  const swapped = new Set(((await reminder<Entry[]>(store, LOG_KEY))[slotId] ?? []).map(([session, exercise]) => `${session}:${exercise}`))
+  if (!swapped.size) return []
+  const sessions = new Set((await store.all('workout_sessions')).map((session) => session.id))
   const found = new Map<string, PastSwap>()
-  for (const set of sets) {
-    const session = byId.get(String(set.session_id))
-    if (!session || adapted.has(session.id)) continue
+  for (const set of await store.all('set_logs')) {
+    const sessionId = String(set.session_id)
     const exerciseId = String(set.exercise_id)
+    const key = `${sessionId}:${exerciseId}`
+    if (set.slot_id !== slotId || sessionId === exceptSession || !sessions.has(sessionId) || !swapped.has(key)) continue
     const at = String(set.logged_at)
-    const own = plannedAt(session) ?? String(slot.exercise_id)
-    // "Për gjithë fazën" e bërë pas këtij seti: seti me ushtrimin e vjetër të programit nuk ishte ndërrim.
-    const replaced = exerciseId === slot.exercise_id && rules.some((rule) => rule.exercise_id && rule.block_id === session.block_id && String(rule.updated_at) > at)
-    if (exerciseId === own || replaced) continue
-    const key = `${session.id}:${exerciseId}`
     const previous = found.get(key)
     const weight = set.weight_kg === null || set.weight_kg === undefined ? null : Number(set.weight_kg)
     found.set(key, {
       exerciseId,
-      sessionId: session.id,
+      sessionId,
       weightKg: weight === null ? (previous?.weightKg ?? null) : Math.max(weight, previous?.weightKg ?? 0),
       at: previous && previous.at > at ? previous.at : at,
     })
@@ -108,13 +102,6 @@ export async function lastSwap(
   return null
 }
 
-const KEY = 'swap_keep'
-
-async function answers(store: LocalStore): Promise<Record<string, string>> {
-  const raw = ((await settingsRow(store))?.reminders as Record<string, unknown> | null | undefined)?.[KEY]
-  return raw && typeof raw === 'object' ? (raw as Record<string, string>) : {}
-}
-
 export interface KeepKey {
   sessionId: string
   workout: string
@@ -123,17 +110,17 @@ export interface KeepKey {
   exerciseId: string
 }
 
-/** A pyetet "Mbaje për gjithë fazën?": ndërrimi i sotëm është bërë edhe një herë, dhe sloti s'u pyet ende. */
+/** A pyetet "Mbaje për gjithë fazën?": ndërrimi i sotëm është bërë edhe një herë, dhe për këtë zëvendësues s'u pyet ende. */
 export async function keepQuestion(store: LocalStore, { sessionId, workout, slotId, exerciseId }: KeepKey): Promise<boolean> {
-  const asked = (await answers(store))[slotId]
+  const asked = (await reminder<string>(store, KEY))[`${slotId}:${exerciseId}`]
   if (asked !== undefined && asked !== sessionId) return false
   if ((await sessionAdapt(store, { sessionId, workout }))?.slots[slotId]?.exerciseId === exerciseId) return false
   return (await pastSwaps(store, slotId, sessionId)).some((swap) => swap.exerciseId === exerciseId)
 }
 
-/** Ruan që sloti u pyet (seanca ku u pa) ose përgjigjen. */
-export async function rememberKeep(store: LocalStore, slotId: string, value: string) {
+/** Ruan që u pyet për këtë zëvendësues (seanca ku u pa) ose përgjigjen. */
+export async function rememberKeep(store: LocalStore, slotId: string, exerciseId: string, value: string) {
   const row = await settingsRow(store)
   if (!row) return
-  await store.patchKeys('user_settings', row.id, 'reminders', (current) => ({ [KEY]: { ...(current[KEY] as object | undefined), [slotId]: value } }))
+  await store.patchKeys('user_settings', row.id, 'reminders', (current) => ({ [KEY]: { ...(current[KEY] as object | undefined), [`${slotId}:${exerciseId}`]: value } }))
 }

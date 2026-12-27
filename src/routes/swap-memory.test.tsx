@@ -41,7 +41,9 @@ async function swappedBefore() {
   const { store } = data
   const dumbbell = await exerciseFromLibrary(store, (await loadLibrary()).find((entry) => entry.id === 'Dumbbell_Bench_Press')!)
   const first = await startWorkout(store)
-  const slot = (await trainingSnapshot(store))!.plan.slots[0]
+  const before = (await trainingSnapshot(store))!
+  const slot = before.plan.slots[0]
+  await swapExerciseToday(store, { sessionId: first, workout: workoutKey(before.pointer), slotId: slot.slotId, exerciseId: dumbbell })
   await saveSet(store, { sessionId: first, slot: { ...slot, exerciseId: dumbbell }, setNumber: 1, weightKg: 30, reps: 10 })
   await finishWorkout(store, first)
   for (let day = 0; day < 3; day++) await skipWorkout(store)
@@ -75,7 +77,7 @@ describe('ndërrimi që mbahet mend', () => {
   })
 
   it('ndërrimi i dytë pyet "Mbaje për gjithë fazën?"; "Jo" mbahet mend', async () => {
-    const { swap, slot } = await swappedBefore()
+    const { swap, slot, dumbbell } = await swappedBefore()
     await swap()
     const user = userEvent.setup()
     await renderApp()
@@ -84,7 +86,7 @@ describe('ndërrimi që mbahet mend', () => {
     await user.click(within(question).getByRole('button', { name: 'Jo' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Mbaje për gjithë fazën?' })).toBeNull())
     const reminders = (await data.store.all('user_settings'))[0].reminders as { swap_keep: Record<string, string> }
-    expect(reminders.swap_keep[slot.slotId]).toBe('no')
+    expect(reminders.swap_keep[`${slot.slotId}:${dumbbell}`]).toBe('no')
     const { trainingSnapshot } = await import('@/data/training')
     expect(Object.keys((await trainingSnapshot(data.store))!.swaps)).toEqual([slot.slotId])
   })

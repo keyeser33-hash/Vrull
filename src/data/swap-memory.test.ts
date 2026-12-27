@@ -1,13 +1,13 @@
 import 'fake-indexeddb/auto'
 import { createDatabase, type LocalDatabase } from './db'
 import { hiddenExercises, setExerciseHidden } from './hidden-exercises'
-import { createFromTemplate } from './program-editor'
+import { createFromTemplate, updateSlot } from './program-editor'
 import { completeOnboarding } from './profile'
-import { writeAdapt } from './session-adapt'
 import { createLocalStore, type LocalStore } from './store'
 import { keepQuestion, lastSwap, pastSwaps, rememberKeep } from './swap-memory'
-import { exerciseFromLibrary, finishWorkout, replaceExerciseForBlock, saveSet, skipWorkout, startWorkout, trainingSnapshot } from './training'
+import { exerciseFromLibrary, finishWorkout, replaceExerciseForBlock, saveSet, skipWorkout, startWorkout, swapExerciseToday, trainingSnapshot } from './training'
 import { loadLibrary } from '@/program/library'
+import type { SessionPlan } from '@/program/types'
 import { workoutKey } from './lighter-day'
 
 // Ndërrimi që mbahet mend (V243): ndërrimet e së shkuarës nga setet, pyetja "Mbaje për gjithë fazën?" një herë
@@ -28,11 +28,12 @@ afterEach(async () => void (await db.delete()))
 
 const libraryExercise = async (id: string) => exerciseFromLibrary(store, (await loadLibrary()).find((entry) => entry.id === id)!)
 
-/** Një seancë e programit me slotin e parë të bërë me `exerciseId` (pa të, me ushtrimin e programit). */
+/** Një seancë e programit me slotin e parë të bërë me `exerciseId` si "Vetëm sot" (pa të, me ushtrimin e programit). */
 async function session(exerciseId?: string, weightKg = 30) {
   const sessionId = await startWorkout(store)
   const snapshot = (await trainingSnapshot(store))!
   const slot = snapshot.plan.slots[0]
+  if (exerciseId) await swapExerciseToday(store, { sessionId, workout: workoutKey(snapshot.pointer), slotId: slot.slotId, exerciseId })
   await saveSet(store, { sessionId, slot: { ...slot, exerciseId: exerciseId ?? slot.exerciseId }, setNumber: 1, weightKg, reps: 8 })
   return { sessionId, slot, workout: workoutKey(snapshot.pointer) }
 }
@@ -68,17 +69,37 @@ describe('ndërrimet e së shkuarës', () => {
     expect(await pastSwaps(store, done.slot.slotId)).toEqual([])
   })
 
-  it('setet e një seance të përshtatur nuk numërohen', async () => {
+  it('një ndryshim i programit për të gjitha fazat nuk e bën ushtrimin e vjetër ndërrim', async () => {
+    const done = await session()
+    await finishWorkout(store, done.sessionId)
+    await updateSlot(store, done.slot.slotId, { exerciseId: await libraryExercise('Dumbbell_Bench_Press') })
+    expect(await pastSwaps(store, done.slot.slotId)).toEqual([])
+  })
+
+  it('as një ndryshim i dytë i të njëjtës fazë', async () => {
+    const { slotId } = (await trainingSnapshot(store))!.plan.slots[0]
+    const change = async (plan: SessionPlan, id: string) => replaceExerciseForBlock(store, { plan, slotId, exerciseId: await libraryExercise(id) })
+    await change((await trainingSnapshot(store))!.plan, 'Dumbbell_Bench_Press')
+    const { plan } = (await trainingSnapshot(store))!
+    const done = await session()
+    await finishWorkout(store, done.sessionId)
+    await change(plan, 'Incline_Dumbbell_Press')
+    expect(await pastSwaps(store, slotId)).toEqual([])
+  })
+
+  // "Përshtate për sot" e shkruan ndërrimin vetëm në telefon; setet e saj sinkronizohen, shënimi i saj jo.
+  it('setet e një ushtrimi tjetër pa "Vetëm sot" (përshtatja e një telefoni tjetër) nuk numërohen', async () => {
     const dumbbell = await libraryExercise('Dumbbell_Bench_Press')
-    const first = await session(dumbbell)
-    await writeAdapt(store, first, { options: { minutes: null, place: 'home', avoid: [] }, slots: {} })
-    await finishWorkout(store, first.sessionId)
-    expect(await pastSwaps(store, first.slot.slotId)).toEqual([])
+    const sessionId = await startWorkout(store)
+    const slot = (await trainingSnapshot(store))!.plan.slots[0]
+    await saveSet(store, { sessionId, slot: { ...slot, exerciseId: dumbbell }, setNumber: 1, weightKg: 30, reps: 8 })
+    await finishWorkout(store, sessionId)
+    expect(await pastSwaps(store, slot.slotId)).toEqual([])
   })
 })
 
 describe('"Mbaje për gjithë fazën?"', () => {
-  it('pyet te ndërrimi i dytë i njëjtë, një herë për slot', async () => {
+  it('pyet te ndërrimi i dytë i njëjtë, një herë për slot dhe zëvendësues', async () => {
     const dumbbell = await libraryExercise('Dumbbell_Bench_Press')
     const first = await session(dumbbell)
     const key = (sessionId: string, workout: string) => ({ sessionId, workout, slotId: first.slot.slotId, exerciseId: dumbbell })
@@ -90,7 +111,7 @@ describe('"Mbaje për gjithë fazën?"', () => {
     expect(await keepQuestion(store, key(second.sessionId, second.workout))).toBe(true)
     // Një ushtrim tjetër nuk është "i njëjti ndërrim".
     expect(await keepQuestion(store, { ...key(second.sessionId, second.workout), exerciseId: 'tjeter' })).toBe(false)
-    await rememberKeep(store, first.slot.slotId, second.sessionId)
+    await rememberKeep(store, first.slot.slotId, dumbbell, second.sessionId)
     expect(await keepQuestion(store, key(second.sessionId, second.workout))).toBe(true)
     await finishWorkout(store, second.sessionId)
     await toSameDay()
@@ -105,8 +126,21 @@ describe('"Mbaje për gjithë fazën?"', () => {
     await finishWorkout(store, first.sessionId)
     await toSameDay()
     const second = await session(dumbbell)
-    await rememberKeep(store, first.slot.slotId, 'no')
+    await rememberKeep(store, first.slot.slotId, dumbbell, 'no')
     expect(await keepQuestion(store, { sessionId: second.sessionId, workout: second.workout, slotId: first.slot.slotId, exerciseId: dumbbell })).toBe(false)
+  })
+})
+
+describe('pyetja për një zëvendësues tjetër', () => {
+  it('një "Jo" për njërin nuk e harxhon pyetjen e slotit për tjetrin', async () => {
+    const dumbbell = await libraryExercise('Dumbbell_Bench_Press')
+    const incline = await libraryExercise('Incline_Dumbbell_Press')
+    const first = await session(incline)
+    await finishWorkout(store, first.sessionId)
+    await toSameDay()
+    await rememberKeep(store, first.slot.slotId, dumbbell, 'no')
+    const second = await session(incline)
+    expect(await keepQuestion(store, { sessionId: second.sessionId, workout: second.workout, slotId: first.slot.slotId, exerciseId: incline })).toBe(true)
   })
 })
 

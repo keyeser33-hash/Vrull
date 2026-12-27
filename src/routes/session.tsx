@@ -724,7 +724,6 @@ function ActiveSession({
       slotId={slot.slotId}
       draftKey={`${session.id}:${stepKey}:${slot.exerciseId}${fromNotification ? `:${opened.id}` : ''}`}
       saved={saved}
-      groupStarted={place !== undefined && sets.some((set) => set.slotId !== null && place.group.keys.includes(set.slotId))}
       exercise={exercise}
       exerciseName={exercise?.name ?? ''}
       todayOnly={slot.slotId in snapshot.swaps}
@@ -903,7 +902,6 @@ function SetView({
   slotId,
   draftKey,
   saved,
-  groupStarted,
   exercise,
   exerciseName,
   todayOnly,
@@ -956,8 +954,6 @@ function SetView({
   draftKey: string
   /** Setet e ruajtura të seancës, me mënyrën dhe muskujt e ushtrimit (ngrohja, V156, V245). */
   saved: readonly WorkedSet[]
-  /** Superset-i i ushtrimit ka një set të ruajtur (V245: pa ngrohje mes raundit). */
-  groupStarted: boolean
   exercise: ExerciseRecord | undefined
   exerciseName: string
   /** Ushtrimi i ndërruar "Vetëm sot" (V111): etiketa e qetë pranë emrit. */
@@ -1093,7 +1089,7 @@ function SetView({
   // Ngrohja (V156): para setit të parë të punës së ushtrimit të parë të rëndë, dhe e shkurtër para një
   // lëvizjeje të përbërë me muskul të ftohtë (V245), nga pesha në stepper, poshtë te hapi i pajisjes; te
   // shufra pret leximin e shufrës, që peshat të mos ndryshojnë pas tij.
-  const warmupOf = (workKg: number) => warmupDue({ tracking, workKg, doneInSlot: done, saved, exercise, groupStarted })
+  const warmupOf = (workKg: number) => warmupDue({ tracking, workKg, doneInSlot: done, saved, exercise })
   const warmupKind = mode === 'set' && !segment && (!onBar || barKg != null) ? warmupOf(weightKg) : null
   const warmup = warmupKind ? warmupSets({ workKg: weightKg, round: (kg) => roundToStep(kg, weightUnit, step), barKg: onBar ? (barKg ?? null) : null, kind: warmupKind }) : []
   const warmupMarks = useWarmupMarks(sessionId, slotId)
