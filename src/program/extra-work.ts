@@ -58,6 +58,15 @@ export function planSetCounts(entries: readonly { slot: Pick<PlannedSlot, 'slotI
   return counts
 }
 
+/**
+ * Numri me të cilin videoja e formës e njeh setin `setNumber` të një vendi: te rreshti i shtuar ai vazhdon numrat që
+ * ushtrimi ka te vendet e tjera të seancës, si `set_logs` (`data/added-sets.ts`).
+ */
+export function videoSetNumber(sets: readonly { slotId: string | null; exerciseId: string; setNumber: number }[], slot: { slotId: string; exerciseId: string }, setNumber: number): number {
+  if (!isFreeSlot(slot.slotId)) return setNumber
+  return setNumber + Math.max(0, ...sets.filter((set) => set.exerciseId === slot.exerciseId && set.slotId !== slot.slotId).map((set) => set.setNumber))
+}
+
 /** Numri i ri i seteve pas "Edhe një set" (1) ose "Hiqe" (−1): kurrë nën setet e bëra ose të planit. */
 export function slotTotal(slot: Pick<PlannedSlot, 'sets' | 'planSets'>, done: number, change: 1 | -1): number {
   return Math.min(FREE_MAX_SETS, Math.max(techniqueSet(slot), done, slot.sets + change))
@@ -92,10 +101,13 @@ export function withExtraWork<S extends ExtraSet>(input: {
   added: (list: readonly FreeExercise[]) => PlannedSlot[]
 }): { slots: PlannedSlot[]; sets: S[] } {
   const { slots, kept, sets } = input
+  // Vendi i ndërruar e merr setin e ushtrimit të programit vetëm kur seti u bë aty (i njëjti `position`): ai i shtuar
+  // përsëri me "Shto ushtrim" ka rreshtin e vet (V270a), edhe pa listën e këtij telefoni.
   const homeOf = (set: S): PlannedSlot | undefined => {
+    const at = input.places.get(set.id)
     const own = slots.filter((slot) => slot.exerciseId === set.exerciseId)
-    const mine = own.length > 0 ? own : slots.filter((slot) => input.swaps[slot.slotId] === set.exerciseId)
-    return mine.find((slot) => slot.position === input.places.get(set.id)) ?? mine.at(-1)
+    if (own.length > 0) return own.find((slot) => slot.position === at) ?? own.at(-1)
+    return slots.find((slot) => input.swaps[slot.slotId] === set.exerciseId && slot.position === at)
   }
   const target = new Map(sets.flatMap((set) => (set.slotId === null ? [[set.id, homeOf(set)?.slotId ?? freeSlotId(set.exerciseId)] as const] : [])))
   const numbers = new Map<string, Generator<number>>()

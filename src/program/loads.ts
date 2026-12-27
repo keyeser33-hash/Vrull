@@ -235,7 +235,8 @@ export function reference(
  * Pesha e drop set-it (§4): ajo e javës 1 të bllokut për këtë ushtrim, në të njëjtën xhiro; ose
  * një përqindje e peshës së setit kur receta e jep. Kur ajo e javës 1 mungon ose s'është nën peshën e setit (një drop
  * set nuk është kurrë më i rëndë se seti, V212): rreth 20% më pak, poshtë sipas hapit (V251d). Null vetëm kur as kjo
- * s'jep një peshë.
+ * s'jep një peshë. Te një ditë më e lehtë (`lighter`) pesha e javës 1 ulet me të njëjtën pjesë 90%, dhe drop set-i është të
+ * paktën 10% nën setin (V270d).
  */
 export function dropWeight(
   history: HistorySet[],
@@ -243,6 +244,7 @@ export function dropWeight(
   setWeightKg: number,
   technique: { percent?: number },
   step: number,
+  lighter = false,
 ): number | null {
   if (technique.percent) return roundDown((setWeightKg * technique.percent) / 100, step)
   const weekOne = setsOf(history, at.exerciseId)
@@ -255,10 +257,11 @@ export function dropWeight(
         set.weightKg !== null,
     )
     .sort((a, b) => a.setNumber - b.setNumber)
-  const weightKg = weekOne[0]?.weightKg ?? null
-  if (weightKg !== null && weightKg < setWeightKg) return weightKg
-  const lighter = roundDown(setWeightKg * 0.8, step)
-  return lighter > 0 && lighter < setWeightKg ? lighter : null
+  const full = weekOne[0]?.weightKg ?? null
+  const weightKg = full !== null && lighter ? roundDown(full * 0.9, step) || full : full
+  if (weightKg !== null && (lighter ? weightKg <= setWeightKg * 0.9 + 1e-9 : weightKg < setWeightKg)) return weightKg
+  const fallback = roundDown(setWeightKg * 0.8, step)
+  return fallback > 0 && fallback < setWeightKg ? fallback : null
 }
 
 /**

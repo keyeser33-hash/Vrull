@@ -83,6 +83,19 @@ describe('shënimi i trajnerit', () => {
     expect(within(card).getByText(/^Herën tjetër: Bench Press \d+(,\d+)? kg × \d+–\d+$/)).toBeInTheDocument()
   })
 
+  it('në lb një shifër pas presjes te të dy rreshtat (V270g)', async () => {
+    const { weightUnit } = await import('@/lib/weight-unit')
+    const sessionId = await weekTwo()
+    weightUnit.set('lb')
+    try {
+      await renderSummary(sessionId)
+      const card = (await screen.findByRole('heading', { name: 'Shënimi i trajnerit' })).closest('section')!
+      expect(within(card).getByText(/^Herën tjetër: Bench Press \d+(,\d)? lb ×/)).toBeInTheDocument()
+    } finally {
+      weightUnit.set('kg')
+    }
+  })
+
   it('12–15 → 9–11 pa rritje të e1RM-së: pa rreshtin e parë; Faza 2 krahasohet me Fazën 1 me emër (V169c)', async () => {
     const { skipWorkout } = await import('@/data/training')
     await onboarded()

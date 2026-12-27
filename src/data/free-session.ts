@@ -3,15 +3,18 @@ import { numberOrNull } from '@/lib/number'
 import { extraSlots } from '@/program/extra-work'
 import { addExercise, type FreeExercise, freeList, freePlan, freeSlotId, lastTimeSets, moveExercise, removeExercise, repeatList, setCount } from '@/program/free-workout'
 import type { LibraryExercise } from '@/program/library'
-import { withinGym } from '@/program/loads'
+import { weightStep, withinGym } from '@/program/loads'
 import { freeNameOf } from '@/progress/free-name'
+import { lighterWeight } from '@/progress/weekly-goals'
 import { givenName } from '@/progress/workout-name'
+import { lighterDay, workoutKey } from './lighter-day'
 import { freeInFront, isFree, openFreeSession } from './session-days'
 import { earlierSets, freeSetOf } from './session-extras'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { closeOpenSession, exerciseFromLibrary, freeDayName, toExercise, toSet, trainingHistory, type TrainingSnapshot, trainingSnapshot } from './training'
 import { type StartRead, withStartWeights, type WorkoutWeight, workoutWeights } from './week-weights'
+import { lighterFirstSession } from './welcome-back'
 
 // Stërvitja e lirë (V231): një seancë pa program (`workout_sessions.program_id` null), që përdor të gjithë ekranin e
 // seancës përmes një `TrainingSnapshot`-i pa program (`sessionSnapshot`). Setet, orët dhe mbyllja sinkronizohen si te çdo
@@ -147,7 +150,29 @@ export async function sessionWeights(store: LocalStore, snapshot: TrainingSnapsh
   if (snapshot.free) return freeWeights(store, snapshot)
   const weights = await workoutWeights(store, snapshot.plan)
   const slots = extraSlots(snapshot.plan.slots)
-  return slots.length > 0 && snapshot.session ? new Map([...weights, ...(await freeWeights(store, { ...snapshot, plan: { ...snapshot.plan, slots } }))]) : weights
+  if (slots.length === 0 || !snapshot.session) return weights
+  const added = await freeWeights(store, { ...snapshot, plan: { ...snapshot.plan, slots } })
+  return new Map([...weights, ...(await followDay(store, snapshot, added))])
+}
+
+/**
+ * Ushtrimi i shtuar ndjek ditën (V270c): te java e lehtë, te kthimi nga pauza dhe te "Seanca më e lehtë" (vetëm pa RIR, si
+ * ushtrimet e planit) pesha është 90%, poshtë sipas hapit; `weekKg` mban të plotën.
+ */
+async function followDay(store: LocalStore, snapshot: TrainingSnapshot, rows: Map<string, WorkoutWeight>): Promise<Map<string, WorkoutWeight>> {
+  const { plan, exercises, pointer } = snapshot
+  const session = await store.get('workout_sessions', snapshot.session!.id)
+  const date = session?.date ? String(session.date).slice(0, 10) : localDate(store.now())
+  const every = plan.light || (await lighterFirstSession(store, date))
+  if (!every && !(await lighterDay(store, workoutKey(pointer), { startedAt: snapshot.session!.startedAt, date }))) return rows
+  const { weightSteps } = await trainingHistory(store)
+  return new Map(
+    [...rows].map(([slotId, row]): [string, WorkoutWeight] => {
+      if (row.weightKg === null || (!every && row.target.kind === 'reps' && row.target.rir)) return [slotId, row]
+      const weightKg = lighterWeight(row.weightKg, weightStep(exercises[row.exerciseId].equipment, weightSteps))
+      return [slotId, { ...row, weightKg, weekKg: weightKg === row.weightKg ? null : row.weightKg }]
+    }),
+  )
 }
 
 /**

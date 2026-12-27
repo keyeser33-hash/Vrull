@@ -40,6 +40,13 @@ describe('applyOrder', () => {
     expect(partial.dropped).toEqual([PLAN[0]])
   })
 
+  it('teknika e setit të fundit nuk kalon te seti i fundit i bërë (V270f)', () => {
+    const plan = [{ ...slot('a', 1), technique: { type: 'drop_set' } }]
+    const at = (done: number) => applyOrder(plan, { later: [], dropped: ['a'] }, new Map([['a', done]])).slots[0]
+    expect(at(1)).toMatchObject({ sets: 1, technique: { type: 'none' } })
+    expect(at(3)).toMatchObject({ sets: 3, technique: { type: 'drop_set' } })
+  })
+
   it('partneri i superset-it vazhdon vetëm; një slot i hequr dhe i çuar më vonë mbetet i hequr', () => {
     expect(ids(apply(['c'], ['b']).slots)).toEqual(['a', 'd', 'c'])
   })

@@ -35,6 +35,8 @@ export function ExtraSetCount({
 }) {
   const { t } = useI18n()
   const { slot, done } = entry
+  // "Jo sot" me sete të bëra (V270f): setet janë të planit, dhe s'ka rresht për t'u hequr.
+  if (dropped.some((other) => other.slotId === slot.slotId)) return null
   if (extraSlots(slots).some((other) => other.slotId === slot.slotId)) return <FreeSetCount sets={slot.sets} done={done} onChange={(sets) => onChange(sets > slot.sets ? 1 : -1)} />
   if (takesAnother(entry, dropped)) return <AnotherSetButton exercise={exercise} onAdd={() => onChange(1)} />
   if (done < techniqueSet(slot)) return null

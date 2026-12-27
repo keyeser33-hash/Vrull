@@ -89,7 +89,8 @@ export function applyOrder<S extends OrderedSlot>(slots: readonly S[], order: Se
     slots: ordered.flatMap((slot) => {
       if (!dropped.has(slot.slotId)) return [slot]
       const done = Math.min(slot.sets, doneBySlot.get(slot.slotId) ?? 0)
-      return done > 0 ? [{ ...slot, sets: done }] : []
+      // Teknika e setit të fundit nuk kalon te seti i fundit i bërë (V270f).
+      return done > 0 ? [{ ...slot, sets: done, ...(done < slot.sets && { technique: { type: 'none' as const } }) }] : []
     }),
     dropped: slots.filter((slot) => dropped.has(slot.slotId)),
   }

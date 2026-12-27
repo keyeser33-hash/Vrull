@@ -200,6 +200,16 @@ describe('pesha e drop set-it', () => {
     expect(dropWeight(history, at, 32, {}, 2.5)).toBe(30)
   })
 
+  it('te një ditë më e lehtë pesha e javës 1 ulet me të njëjtën pjesë dhe drop set-i është të paktën 10% më poshtë (V270d)', () => {
+    const history = [set({ week: 1, setNumber: 1, weightKg: 67.5 })]
+    expect(dropWeight(history, at, 80, {}, 2.5)).toBe(67.5)
+    expect(dropWeight(history, at, 70, {}, 2.5, true)).toBe(60)
+    // Një ditë e zakonshme mbetet te rregulli i §4, edhe kur ajo e javës 1 është afër.
+    expect(dropWeight(history, at, 70, {}, 2.5)).toBe(67.5)
+    // 60,75 → 60 kg është mbi 90% të 65: rreth 20% më pak.
+    expect(dropWeight(history, at, 65, {}, 2.5, true)).toBe(50)
+  })
+
   it('pa javën 1 në histori: rreth 20% më pak, poshtë sipas hapit', () => {
     expect(dropWeight([set({ week: 2 })], at, 60, {}, 2.5)).toBe(47.5)
     expect(dropWeight([], at, 22, {}, 2)).toBe(16)

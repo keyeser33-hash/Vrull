@@ -1,9 +1,10 @@
 import { localDate } from '@/lib/calendar'
-import { slotTracking } from '@/program/engine'
+import { fitSlot, slotTracking } from '@/program/engine'
 import { setSlotId } from '@/program/extra-work'
 import { FREE_SETS, freePlan, lastTimeSets } from '@/program/free-workout'
 import { type LoggedSet, setDefaults } from '@/program/next-set'
 import type { PlannedSlot, Technique, Tracking } from '@/program/types'
+import { storedNumber } from './added-sets'
 import { cancelPostponement } from './day-choice'
 import { sessionWeights } from './free-session'
 import { validChange } from './history'
@@ -22,6 +23,8 @@ const EMPTY_SET: LoggedSet = { id: '', slotId: null, setNumber: 0, weightKg: nul
 export interface AfterSet {
   /** Seti i ruajtur i seancës së hapur: ruajtja ndryshon po atë rresht. */
   id?: string
+  /** Numri i setit kur rreshti mban vetëm një pjesë të seteve të vendit (V270b); pa të, vendi te rreshti. */
+  setNumber?: number
   weightKg: number | null
   reps: number | null
   seconds: number | null
@@ -58,22 +61,41 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
     const exercise = snapshot.exercises[slot.exerciseId]
     if (!exercise) continue
     const weekKg = weights.get(slot.slotId)?.weightKg ?? null
+    // Pas një ndërrimi në mes të ushtrimit (V270b): një rresht për çdo ushtrim të bërë te vendi, me numrat e vet.
+    const logged = (session?.sets ?? []).filter((set) => set.slotId === slot.slotId).sort((a, b) => a.setNumber - b.setNumber)
+    const before = logged.filter((set) => set.exerciseId !== slot.exerciseId)
+    for (const exerciseId of new Set(before.map((set) => set.exerciseId))) {
+      const earlier = snapshot.exercises[exerciseId]
+      if (!earlier) continue
+      const own = before.filter((set) => set.exerciseId === exerciseId)
+      rows.push({
+        // Synimi sipas ushtrimit që u bë: ai i ri mund të matet me sekonda.
+        slot: fitSlot({ ...slot, exerciseId, sets: own.length }, earlier.tracking),
+        exercise: earlier,
+        sets: own.map((set) => ({ id: set.id, setNumber: set.setNumber, weightKg: set.weightKg, reps: set.reps, seconds: set.seconds })),
+        source: 'saved',
+      })
+    }
     let source: AfterRow['source'] = 'plan'
     const sets: AfterSet[] = []
     // Si seanca (`setDefaults`): seti i parë merr peshën e javës dhe kufirin e poshtëm të synimit, të tjerët mbajnë
     // vlerat e setit të mëparshëm; numrat e herës së kaluar nuk hyjnë këtu (V144).
     let previous: LoggedSet | undefined
     const tracking = afterTracking({ slot, exercise })
+    const taken = new Set(before.map((set) => set.setNumber))
+    const numbered = before.length > 0
     for (let setNumber = 1; setNumber <= slot.sets; setNumber++) {
-      const saved = session?.sets.find((set) => set.slotId === slot.slotId && set.setNumber === setNumber)
+      if (taken.has(setNumber)) continue
+      const saved = logged.find((set) => set.setNumber === setNumber)
       if (saved) {
         source = 'saved'
         previous = saved
-        sets.push({ id: saved.id, weightKg: saved.weightKg, reps: saved.reps, seconds: saved.seconds })
+        sets.push({ id: saved.id, ...(numbered && { setNumber }), weightKg: saved.weightKg, reps: saved.reps, seconds: saved.seconds })
         continue
       }
       const values = setDefaults(slot, previous, weekKg)
       const set: AfterSet = {
+        ...(numbered && { setNumber }),
         weightKg: tracking === 'weight_reps' ? (values.weightKg > 0 ? values.weightKg : null) : null,
         reps: tracking === 'timed' ? null : values.reps,
         seconds: tracking === 'timed' ? values.seconds : null,
@@ -81,7 +103,7 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
       sets.push(set)
       previous = { ...EMPTY_SET, slotId: slot.slotId, setNumber, weightKg: set.weightKg, reps: set.reps, seconds: set.seconds, rir: values.rir }
     }
-    rows.push({ slot, exercise, sets, source })
+    if (sets.length > 0) rows.push({ slot, exercise, sets, source })
   }
   return { label: snapshot.label, dayNumber: plan.dayNumber, dayName: plan.dayName, template: snapshot.template, rows }
 }
@@ -97,7 +119,7 @@ type Written = Pick<AfterRow, 'slot' | 'exercise' | 'sets'>
 
 /** Setet me vlera të plota, me numrin e rreshtit të tyre. */
 const wantedSets = (rows: readonly Written[]) =>
-  rows.flatMap((row) => row.sets.map((set, index) => ({ row, set, setNumber: index + 1 })).filter((item) => validAfterSet(item.set, afterTracking(row))))
+  rows.flatMap((row) => row.sets.map((set, index) => ({ row, set, setNumber: set.setNumber ?? index + 1 })).filter((item) => validAfterSet(item.set, afterTracking(row))))
 
 /** Fundi i stërvitjes: tani për sot, mesdita (pas seteve) për një ditë të shkuar. */
 const endFor = (now: Date, date: string, count: number) => (date === localDate(now) ? now.getTime() : noonOf(date) + count * 1000)
@@ -116,7 +138,9 @@ async function writeSets(store: LocalStore, sessionId: string, wanted: ReturnTyp
     const slotId = setSlotId(row.slot, setNumber)
     return (
       logged.find((entry) => entry.id === set.id) ??
-      logged.find((entry) => (entry.slot_id ?? null) === slotId && Number(entry.set_number) === setNumber && (slotId !== null || entry.exercise_id === row.slot.exerciseId))
+      logged.find(
+        (entry) => (entry.slot_id ?? null) === slotId && Number(entry.set_number) === storedNumber(logged, row.slot, setNumber) && (slotId !== null || (entry.exercise_id === row.slot.exerciseId && Number(entry.position) === row.slot.position)),
+      )
     )
   }
   const ids: string[] = []

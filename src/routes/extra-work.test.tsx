@@ -105,6 +105,47 @@ describe('"Shto ushtrim" te "Ushtrimet e sotme"', () => {
   })
 })
 
+describe('videoja e formës te ushtrimi i shtuar përsëri (V270a)', () => {
+  it('seti i parë i rreshtit të ri nuk merr numrin e setit të bërë para ndërrimit', async () => {
+    const { sessionId, plan } = await started(1)
+    const [first] = plan.slots
+    const { exerciseFromLibrary } = await import('@/data/training')
+    const { swapToday } = await import('@/data/session-swap')
+    const { addTodayExercise } = await import('@/data/extra-work')
+    const { workoutKey } = await import('@/data/lighter-day')
+    const original = (await snapshot()).exercises[first.exerciseId]
+    const key = { sessionId, workout: workoutKey((await snapshot()).pointer) }
+    const cable = await exerciseFromLibrary(data.store, library.find((exercise) => exercise.name === 'Cable Crossover')!)
+    await swapToday(data.store, { ...key, slotId: first.slotId, exerciseId: cable })
+    await addTodayExercise(data.store, key, library.find((exercise) => exercise.id === original.libraryId)!)
+    const user = userEvent.setup()
+    await renderApp('/', '/seanca')
+    await user.click(await screen.findByRole('button', { name: /^Ushtrimet e seancës/ }))
+    const list = await screen.findByRole('dialog', { name: 'Ushtrimet e sotme' })
+    await user.click(within(list).getByRole('button', { name: new RegExp(`^${original.name}`) }))
+    await user.click(await screen.findByRole('button', { name: 'Filmo veten' }))
+    expect(await screen.findByText(`${original.name} · Seti 2`)).toBeInTheDocument()
+  })
+})
+
+describe('pas "Jo sot" (V270f)', () => {
+  it('seti i bërë i planit nuk quhet shtesë dhe s\'ka buton "Hiqe"', async () => {
+    const { sessionId, plan } = await started(1)
+    const { dropToday } = await import('@/data/session-order')
+    const { workoutKey } = await import('@/data/lighter-day')
+    await dropToday(data.store, { sessionId, workout: workoutKey((await snapshot()).pointer), slotId: plan.slots[0].slotId })
+    const user = userEvent.setup()
+    await renderApp('/', '/seanca')
+    await user.click(await screen.findByRole('button', { name: /^Ushtrimet e seancës/ }))
+    const list = await screen.findByRole('dialog', { name: 'Ushtrimet e sotme' })
+    await user.click(within(list).getByRole('button', { name: (name) => name.includes('Bench Press') && !name.includes('Incline') && !name.startsWith('Jo sot') && !name.startsWith('Kthe') && !name.startsWith('Hiq') }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByText('Set shtesë, jashtë planit.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Hiqe/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('"Edhe një set"', () => {
   it('te pushimi pas setit të fundit: rreshti i ri, pastaj seti ruhet pa slot', async () => {
     const { sessionId, plan } = await started(null)
