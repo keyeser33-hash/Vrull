@@ -1,6 +1,8 @@
 import { sampleWeek, TODAY, type TestClock } from '@/routes/programme-test-setup'
 import { templateById, type TemplateId } from '@/program/templates'
 import { createDatabase } from './db'
+import { chooseLightWeek, removeLightWeek } from './light-week'
+import { endPause, startPause } from './pause'
 import { closedStage, nextProgrammes, phaseReview, programmeMap, programmeResult } from './programme-map'
 import type { TemplateNames } from './program-editor'
 import { startTemplate } from './program-start'
@@ -33,6 +35,33 @@ const NAMES = {
   day: { squat: 'Squat' },
 } as unknown as TemplateNames
 const start = (id: TemplateId) => startTemplate(store, id, NAMES)
+
+describe('programmeMap: java e lehtë dhe pauza (V258b)', () => {
+  const weeks = async () => (await programmeMap(store, clock.date))!.phases.flatMap((phase) => phase.weeks)
+
+  it('shënon javën e zgjedhur të lehtë, edhe një javë më vonë, dhe e heq me "Hiqe"', async () => {
+    const view = (await programmeMap(store, TODAY))!
+    const place = { programId: view.programId, run: view.run, blockId: view.phases[1].blockId }
+    expect((await weeks()).some((week) => week.light)).toBe(false)
+    await chooseLightWeek(store, { ...place, week: 2 })
+    await chooseLightWeek(store, { ...place, week: 3 })
+    expect((await weeks()).filter((week) => week.light).map((week) => week.week)).toEqual([2, 3])
+    await removeLightWeek(store, { ...place, week: 3 })
+    expect((await weeks()).filter((week) => week.light).map((week) => week.week)).toEqual([2])
+  })
+
+  it('pauza që po zgjat jepet me ditën e kthimit; ajo e nesërme jo', async () => {
+    expect((await programmeMap(store, TODAY))!.pause).toBeNull()
+    await startPause(store, { reason: 'travel', returnsOn: '2026-11-16' })
+    expect((await programmeMap(store, TODAY))!.pause).toEqual({ returnsOn: '2026-11-16' })
+    await endPause(store)
+    expect((await programmeMap(store, TODAY))!.pause).toBeNull()
+    await train(60, 10)
+    // Sot u stërvit: pauza nis nesër, harta ende jo.
+    await startPause(store, { reason: 'other', returnsOn: null })
+    expect((await programmeMap(store, TODAY))!.pause).toBeNull()
+  })
+})
 
 describe('programmeMap', () => {
   it('fazat me javët, datat e vërteta të shkuara dhe të parashikuara sipas ditëve të stërvitjes', async () => {

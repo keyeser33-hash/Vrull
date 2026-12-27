@@ -73,6 +73,47 @@ afterEach(() => {
   language.set('sq')
 })
 
+describe('Harta e programit: java e lehtë dhe pauza (V258b)', () => {
+  const prepare = async () => {
+    const { programmeMap } = await import('@/data/programme-map')
+    const { chooseLightWeek } = await import('@/data/light-week')
+    const { startPause } = await import('@/data/pause')
+    const map = (await programmeMap(data.store, clock.date))!
+    await chooseLightWeek(data.store, { programId: map.programId, run: map.run, blockId: map.phases[1].blockId, week: 2 })
+    await startPause(data.store, { reason: 'travel', returnsOn: '2026-11-16' })
+  }
+
+  it('i thotë me fjalë dhe formë te java e tanishme, edhe për lexuesin e ekranit', async () => {
+    await prepare()
+    await open('/programi/harta')
+    const week = await screen.findByRole('button', { name: /^Java 2, Java e lehtë, Në pauzë deri më 16.nëntor, 9–11 përsëritje/ })
+    expect(within(week).getByText('Java e lehtë')).toBeInTheDocument()
+    expect(within(week).getByText(/Në pauzë deri më/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Në pauzë deri më/)).toHaveLength(2)
+  })
+
+  it('në anglisht, dhe pa datë kthimi nuk fajëson ditët e stërvitjes', async () => {
+    const { startPause } = await import('@/data/pause')
+    await startPause(data.store, { reason: 'other', returnsOn: null })
+    language.set('en')
+    await open('/programi/harta')
+    expect(await screen.findByRole('button', { name: /^Week 2, Paused, / })).toBeInTheDocument()
+    expect(screen.getByText('The pause has no return date, so the workouts ahead have no dates yet.')).toBeInTheDocument()
+  })
+})
+
+describe('Harta e programit: pauza pa datë që nis nesër (V258b)', () => {
+  it('pasi u stërvit sot, fundi i faqes flet për pauzën dhe jo për ditët e stërvitjes, pa shenjë te java', async () => {
+    const { startPause } = await import('@/data/pause')
+    await train(60, 10)
+    await startPause(data.store, { reason: 'illness', returnsOn: null })
+    await open('/programi/harta')
+    expect(await screen.findByText('Pauza s’ka datë kthimi, ndaj stërvitjet që vijnë ende nuk kanë data.')).toBeInTheDocument()
+    expect(screen.queryByText(/Pa ditë stërvitjeje/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Në pauzë')).not.toBeInTheDocument()
+  })
+})
+
 describe('Harta e programit (V183)', () => {
   it('hapet nga karta e blloqeve; java e tanishme është e hapur, një tjetër hapet me prekje dhe mbetet pas kthimit', async () => {
     const user = userEvent.setup()

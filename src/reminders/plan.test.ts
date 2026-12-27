@@ -681,3 +681,81 @@ describe('pas rishikimit të V247: çfarë i duhet telefonit kur app-i nuk hapet
     expect(logged.find((entry) => entry.kind === 'close')!.check?.later).toBeUndefined()
   })
 })
+
+// V258c: pauza me datë kthimi e njofton ditën e kthimit, edhe përtej 7 ditëve të planit. 9 dhjetor është e mërkurë;
+// stërvitje e hënë, e martë, e enjte, e premte.
+describe('dita e kthimit nga pauza (V258c)', () => {
+  const pause = (from: string, to: string | null, endedBy: string | null = null) => ({ from, to, endedBy, reason: 'travel' as const, at: null })
+  const next = { ...base().nextWorkout!, dayName: 'Gjoks, triceps, pulpa' }
+  const paused = (to: string | null, overrides: Partial<ReminderInput> = {}) => base({ days: 7, nextWorkout: next, pauses: [pause('2026-12-09', to)], ...overrides })
+  const returns = (input: ReminderInput, texts = sq) =>
+    planReminders(input, texts)
+      .filter((item) => /Programi vazhdon sot|Your programme carries on today/.test(item.title))
+      .map((item) => `${item.at.getDate()}.${item.at.getMonth() + 1} ${hhmm(item.at)} ${item.title}: ${item.body}`)
+
+  it('një njoftim në ditën e kthimit, në orën e rikujtuesit të stërvitjes, me id brenda kufirit', () => {
+    expect(returns(paused('2026-12-28'))).toEqual(['29.12 07:30 Programi vazhdon sot: gjoks, triceps, pulpa: Stërvitja 18:00'])
+    expect(returns(paused('2026-12-28'), en)[0]).toMatch(/^29\.12 07:30 Your programme carries on today: chest, triceps, calves: Workout at 18:00$/)
+    const item = planReminders(paused('2026-12-28'), sq).find((entry) => entry.title.startsWith('Programi vazhdon'))!
+    expect(item.kind).toBe('training')
+    expect(item.id).toBeGreaterThanOrEqual(5000)
+    expect(item.id).toBeLessThanOrEqual(5199)
+    const ids = planReminders(paused('2026-12-28'), sq).map((entry) => entry.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('brenda 7 ditëve zë vendin e "Sot ke stërvitje", jo krahas tij', () => {
+    const items = planReminders(paused('2026-12-13'), sq).filter((item) => item.kind === 'training' && item.at.getDate() === 14)
+    expect(items.map((item) => `${hhmm(item.at)} ${item.title}`)).toEqual(['07:30 Programi vazhdon sot: gjoks, triceps, pulpa'])
+    // Ditën e nesërme njoftimi është i zakonshmi, pa emrin e përsëritur.
+    expect(lines(paused('2026-12-13'))).toContain('07:30 Sot ke stërvitje: Stërvitja 18:00')
+  })
+
+  it('kur dita e kthimit është pushim, nuk del: as atë ditë, as ditën e parë të stërvitjes pas saj', () => {
+    // Kthimi të shtunën 26 dhjetor; e hëna 28 ka vetëm "Sot ke stërvitje" të zakonshëm.
+    expect(returns(paused('2026-12-25'))).toEqual([])
+    expect(returns(paused('2026-12-25', { from: new Date('2026-12-27T06:00:00') }))).toEqual([])
+    expect(returns(paused('2026-12-28', { trainingDays: [] }))).toEqual([])
+  })
+
+  it('pa datë, me rikujtuesin e stërvitjes të fikur, pa stërvitje të radhës ose me pauzë të mbyllur nga stërvitja: asgjë', () => {
+    expect(returns(paused(null))).toEqual([])
+    expect(returns(paused('2026-12-28', { toggles: { ...base().toggles, training: false } }))).toEqual([])
+    expect(returns(paused('2026-12-28', { nextWorkout: null }))).toEqual([])
+    expect(returns(base({ days: 7, nextWorkout: next, pauses: [pause('2026-12-01', '2026-12-07', '2026-12-08')] }))).toEqual([])
+    // Një pauzë pa datë që nis brenda asaj me datë e mban programin të ndalur.
+    expect(returns(paused('2026-12-28', { pauses: [pause('2026-12-09', '2026-12-28'), pause('2026-12-20', null)] }))).toEqual([])
+  })
+
+  it('pauza e ndryshuar e lëviz; "Kthehu tani" e sjell te dita e sotme kur ajo ka stërvitje', () => {
+    expect(returns(paused('2027-01-03'))[0]).toMatch(/^4\.1 /)
+    // E mbyllur dje, sot e enjte.
+    const back = base({ days: 7, nextWorkout: next, from: new Date('2026-12-10T06:00:00'), pauses: [pause('2026-12-01', '2026-12-09')] })
+    expect(returns(back)).toEqual(['10.12 07:30 Programi vazhdon sot: gjoks, triceps, pulpa: Stërvitja 18:00'])
+    // U stërvit atë ditë: s'ka më çfarë të thuhet. Një stërvitje e lirë nuk hyn te `closedDates`, ndaj programi ende pret.
+    expect(returns({ ...back, closedDates: ['2026-12-10'] })).toEqual([])
+    expect(returns({ ...back, sessionDates: ['2026-12-10'] })).toHaveLength(1)
+    // Dita e kthimit e mërkurë, pushim.
+    expect(returns(base({ days: 7, nextWorkout: next, pauses: [pause('2026-12-01', '2026-12-08')] }))).toEqual([])
+    // Një kthim i vjetër nuk kujtohet më.
+    expect(returns(base({ days: 7, nextWorkout: next, pauses: [pause('2026-11-01', '2026-11-20')] }))).toEqual([])
+  })
+
+  it('kthimi i humbur nuk përsëritet një ditë tjetër stërvitjeje', () => {
+    // Kthimi të hënën 4 janar, pa stërvitje; app-i hapet të martën në 06:00.
+    expect(returns(paused('2027-01-03', { from: new Date('2027-01-05T06:00:00') }))).toEqual([])
+  })
+
+  it('ditën e kthimit, pas orës së njoftimit, nuk përsëritet', () => {
+    expect(returns(paused('2026-12-28', { from: new Date('2026-12-29T08:00:00') }))).toEqual([])
+    expect(returns(paused('2026-12-28', { from: new Date('2026-12-29T06:00:00') }))).toHaveLength(1)
+  })
+
+  it('orët e qeta e shtyjnë dhe kujtesa e kthimit të së njëjtës ditë hiqet', () => {
+    const quiet = { quiet: { from: '07:00', to: '09:00' }, logged: { meals: [], supplements: [], water: {} }, muted: {}, waterTargets: {}, plan: { training: {}, rest: {} }, maxDaily: 5 }
+    expect(returns(paused('2026-12-28', { smart: quiet }))[0]).toMatch(/^29\.12 09:00 /)
+    // Kthimi pikërisht 8 ditë pas hapjes: një njoftim atë ditë, jo dy.
+    const items = planReminders(paused('2026-12-16', { comeback: true }), sq).filter((item) => item.at.getDate() === 17)
+    expect(items.map((item) => item.kind)).toEqual(['training'])
+  })
+})

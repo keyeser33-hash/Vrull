@@ -1,5 +1,8 @@
+import { i18nFor } from '@/i18n'
+import { planReminders } from '@/reminders/plan'
 import { saveDailyState } from './daily-state'
 import { createDatabase } from './db'
+import { endPause, startPause } from './pause'
 import { completeOnboarding } from './profile'
 import { muteIgnored, muteReminders, reminderInput, reminderSettings, setMeasurementDay, setQuietHours, setReminderToggle, unmuteReminders } from './reminders'
 import { createLocalStore } from './store'
@@ -16,6 +19,23 @@ async function setup() {
   await ensureSupplements(store)
   return store
 }
+
+describe('dita e kthimit nga pauza (V258c)', () => {
+  it('pauza tri javë njofton ditën e kthimit; një stërvitje e lirë nuk e mbyll, "Kthehu tani" e lëviz', async () => {
+    let now = new Date('2026-12-09T06:00:00')
+    const store = createLocalStore(createDatabase(`return-${crypto.randomUUID()}`), { userId: () => USER, now: () => now })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-12-01T08:00:00'))
+    const returns = async () => planReminders(await reminderInput(store, now), i18nFor('sq')).filter((item) => item.title.startsWith('Programi vazhdon sot')).map((item) => item.at.toDateString())
+    expect(await returns()).toEqual([])
+    await startPause(store, { reason: 'travel', returnsOn: '2026-12-29' })
+    expect(await returns()).toEqual([new Date('2026-12-29T12:00:00').toDateString()])
+    await store.put('workout_sessions', { date: '2026-12-09', status: 'completed', program_id: null, started_at: now.toISOString(), ended_at: now.toISOString() })
+    expect(await returns()).toEqual([new Date('2026-12-29T12:00:00').toDateString()])
+    now = new Date('2026-12-14T06:00:00')
+    await endPause(store)
+    expect(await returns()).toEqual([new Date('2026-12-14T12:00:00').toDateString()])
+  })
+})
 
 describe('cilësimet e rikujtuesve', () => {
   it('parazgjedhja: të gjitha ndezur, matja të dielën; ndryshimet ruhen', async () => {

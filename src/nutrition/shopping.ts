@@ -1,4 +1,4 @@
-import type { PortionUnit } from './jim'
+import { JIM_MEALS, type PortionUnit } from './jim'
 import { swapListFor } from './pdf-swaps'
 import { VRULL_AISLES, VRULL_FOODS, type VrullAisle, vrullKey } from './vrull-plan'
 
@@ -136,6 +136,44 @@ function planKey(item: ShopItem): string {
   return vrullKey(source) || source.startsWith('pdf:') ? source : item.food
 }
 
+// Gatimet (V240) nuk blihen (V258a): blihen përbërësit e tyre.
+
+/** Gatimi i një ushqimi të planit: pesha e tenxheres (e gatuar, ose shuma) dhe përbërësit me gramët brenda saj. */
+export interface ShopDish {
+  totalG: number
+  parts: readonly ShopItem[]
+}
+
+/** Njësia me të cilën plani e numëron një ushqim, që "300 g" veza të blihen si vezë. */
+function planUnit(key: string): Pick<ShopItem, 'unit' | 'unitGrams'> | null {
+  const vrull = vrullKey(key)
+  if (vrull) return { unit: VRULL_FOODS[vrull].unit, unitGrams: VRULL_FOODS[vrull].unitGrams }
+  const jim = Object.values(JIM_MEALS).flat().find((entry) => entry.food === key)
+  return jim ? { unit: jim.portion.unit, unitGrams: jim.grams / jim.portion.count } : null
+}
+
+/**
+ * Një përbërës si rresht i planit. Orizi (ose mishi) i marrë nga Lista për tenxheren është i njëjti ushqim me atë të
+ * Planit të Vrullit, ndaj mblidhet me të. Çelësi i një rreshti që s'është në gatim nuk ndryshon kurrë.
+ */
+function ingredient(part: ShopItem, share: number): ShopItem {
+  const listed = Object.entries(VRULL_FOODS).find(([, food]) => food.catalogId === part.sourceId)
+  const source = listed ? `vrull:${listed[0]}` : part.sourceId
+  const item = { ...part, sourceId: source, grams: part.grams * share, listed: listed ? undefined : part.listed }
+  return { ...item, ...planUnit(planKey(item)) }
+}
+
+/** Artikulli siç blihet: vetë, ose përbërësit e gatimit sipas pjesës së tenxheres që ha plani. */
+function bought(item: ShopItem, dishes: ReadonlyMap<string, ShopDish>, inside: ReadonlySet<string> = new Set()): ShopItem[] {
+  const dish = dishes.get(item.food)
+  if (!dish || !(dish.totalG > 0)) return [item]
+  // Një gatim brenda vetvetes (dy telefona, ndryshime të kryqëzuara) numërohet një herë.
+  if (inside.has(item.food)) return []
+  const share = item.grams / dish.totalG
+  const seen = new Set([...inside, item.food])
+  return dish.parts.flatMap((part) => (dishes.has(part.food) ? bought({ ...part, grams: part.grams * share }, dishes, seen) : [ingredient(part, share)]))
+}
+
 // Gabimi i pikës lundruese nuk e çon një sasi të plotë (200 g) te hapi tjetër.
 const ceil = (value: number) => Math.ceil(value - 1e-6)
 
@@ -164,10 +202,10 @@ function amountOf(item: ShopItem, grams: number): ShoppingAmount {
  * Lista për radhën e ditëve (`week`, çelësat e planit të 7 ditëve që vijnë) nga artikujt e secilit plan. Grupet sipas
  * `SHOP_AISLES`, brenda grupit sipas emrit; ushqimet pa gramë dhe pluhuri nuk hyjnë.
  */
-export function shoppingList(plans: Readonly<Record<string, readonly ShopItem[]>>, week: readonly string[]): ShoppingLine[] {
+export function shoppingList(plans: Readonly<Record<string, readonly ShopItem[]>>, week: readonly string[], dishes: ReadonlyMap<string, ShopDish> = new Map()): ShoppingLine[] {
   const totals = new Map<string, { item: ShopItem; grams: number }>()
   for (const type of week) {
-    for (const planned of plans[type]) {
+    for (const planned of plans[type].flatMap((entry) => bought(entry, dishes))) {
       const item = { ...planned, food: planKey(planned) }
       if (isPowder(item) || !(item.grams > 0)) continue
       const entry = totals.get(item.food)

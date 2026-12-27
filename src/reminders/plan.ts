@@ -1,5 +1,6 @@
 import type { I18n } from '@/i18n'
 import { foodDayRange } from '@/health/days'
+import { shiftDate } from '@/lib/calendar'
 import { foodName, mealName, missedNo, nameInSentence, programDayName, programDayNameInSentence, programWeekLabel, supplementName } from '@/i18n/domain'
 import { JIM_FOODS, JIM_MEALS } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
@@ -9,7 +10,7 @@ import { type SupplementDef, supplementHoursOf } from '@/nutrition/supplements'
 import type { DayType } from '@/nutrition/targets'
 import { GLASS_ML } from '@/nutrition/water'
 import { isTrainingDay, type MissedInput, missedYesterday } from '@/program/missed-day'
-import { isPaused, type PauseSpan } from '@/program/pause'
+import { isPaused, type PauseSpan, returnsOn } from '@/program/pause'
 import { WEEK_CARD_HOUR } from '@/progress/weekly-goals'
 
 // Rikujtuesit (SPEC §13), pa UI: njoftimet e ditëve të ardhshme sipas orarit të vakteve, të
@@ -184,6 +185,8 @@ export const MONTH_REPORT_HOUR = 9
 const COMEBACK_DAYS = [8, 15, 29] as const
 /** Id-të e tyre, pas grupeve të ditëve (deri në 5159) dhe brenda `REMINDER_IDS`, që plani i ri t'i zëvendësojë. */
 const COMEBACK_FIRST_ID = 5160
+/** Njoftimi i ditës së kthimit nga pauza (V258c), kur ajo bie pas ditëve të planit; një i vetëm, pas kujtesave. */
+const RETURN_ID = 5170
 
 const minutesOf = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
@@ -218,6 +221,13 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     if (moved < when) moved.setDate(moved.getDate() + 1)
     return moved
   }
+  // Dita e kthimit nga pauza (V258c): njoftimi i saj i mëngjesit thotë se programi vazhdon.
+  const returnDate = input.toggles.training && input.nextWorkout ? returnWorkoutDate(missedInput, input.closedDates ?? [], isoDate(input.from)) : null
+  const next = input.nextWorkout
+  const returnTitle = next?.dayName
+    ? t('reminders.notify.returnNamed', { name: programDayNameInSentence(t, next.dayName, next.template ?? null, lang) })
+    : t('reminders.notify.return')
+  let returnPlanned = false
   // Ditët e stërvitjes së planit pa seancë ende: pas tyre treguesi i programit nuk dihet.
   let pending = 0
   // Dita e djeshme vetëm për vaktet pas mesnate që nuk kanë ardhur ende (V46): planifikimi në 00:10
@@ -311,7 +321,9 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       // Emri shkon te njoftimi i parë që tregohet vërtet (V225k): jo te ai që ka kaluar dhe jo te një ditë e bërë.
       const morning = at(day, addMinutes(input.wakeTime, 30))
       const named: boolean = !labelUsed && !done.has(date) && afterQuiet(morning) > input.from
-      const title = named && workoutLabel ? t('reminders.notify.workout', { label: workoutLabel }) : t('reminders.notify.workoutToday')
+      const back = date === returnDate
+      returnPlanned ||= back
+      const title = back ? returnTitle : named && workoutLabel ? t('reminders.notify.workout', { label: workoutLabel }) : t('reminders.notify.workoutToday')
       labelUsed ||= named
       // Ora e stërvitjes me formatin e gjuhës (24 orë në të dyja).
       const trainingAt = fmt.time(at(day, trainingTime))
@@ -540,14 +552,21 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       if (item.at > input.from) reminders.push({ ...item, id: idBase + index })
     })
   }
+  // Kthimi pas ditëve të planit (V258c): njoftimi rri te telefoni edhe kur app-i nuk hapet gjatë gjithë pauzës.
+  if (returnDate && !returnPlanned) {
+    const day = new Date(`${returnDate}T12:00:00`)
+    const when = afterQuiet(at(day, addMinutes(input.wakeTime, 30)))
+    const time = input.trainingTimes?.[day.getDay() || 7] ?? input.trainingTime
+    if (when > input.from) reminders.push({ id: RETURN_ID, at: when, title: returnTitle, body: t('reminders.notify.workoutAt', { time: fmt.time(at(day, time)) }), kind: 'training' })
+  }
   // "Kur app-i nuk hapet" (V176b): çdo hapje e rillogarit planin dhe i shtyn përpara, ndaj vijnë vetëm te kush s'kthehet.
-  const next = input.nextWorkout
   if (input.comeback && input.toggles.training && next) {
     const workout = next.dayName ? programDayName(t, next.dayName, next.template ?? null) : t('today.workoutTitle', { day: next.dayNumber })
     COMEBACK_DAYS.forEach((days, index) => {
       const day = new Date(input.from.getFullYear(), input.from.getMonth(), input.from.getDate() + days)
       const date = isoDate(day)
-      if (paused(date)) return
+      // Ditën e kthimit nga pauza mjafton njoftimi i saj (V258c).
+      if (paused(date) || date === returnDate) return
       const time = input.trainingTimes?.[day.getDay() || 7] ?? input.trainingTime
       reminders.push({
         id: COMEBACK_FIRST_ID + index,
@@ -560,6 +579,21 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     })
   }
   return reminders.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id)
+}
+
+/**
+ * Dita e kthimit nga një pauzë me datë, kur programi vazhdon atë ditë (V258c). Vlen për pauzën që po zgjat, atë që nis
+ * nesër dhe atë që sapo mbaroi ("Kthehu tani"), por jo kur e mbylli një stërvitje. Null pa datë kthimi, kur dita ka
+ * kaluar, kur ajo ditë s'ka stërvitje ose kur stërvitja e programit është bërë tashmë.
+ */
+function returnWorkoutDate(input: MissedInput, closed: readonly string[], today: string): string | null {
+  const pauses = input.pauses ?? []
+  // `to` është dita para kthimit: nga dje e tutje, kthimi nuk ka kaluar.
+  const last = pauses.filter((pause) => pause.endedBy === null && pause.to !== null && pause.from <= pause.to && pause.to >= shiftDate(today, -1) && pause.from <= shiftDate(today, 1)).at(-1)
+  if (!last) return null
+  const back = returnsOn(pauses, last.from)
+  // `closed` ka vetëm stërvitjet e programit: një e lirë nuk e vazhdon programin (V233e).
+  return back !== null && back >= today && isTrainingDay(input, back) && !closed.includes(back) ? back : null
 }
 
 /** Dita e parë e stërvitjes pas `day`, brenda 7 ditëve. */

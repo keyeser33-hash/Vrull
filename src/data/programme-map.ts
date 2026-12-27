@@ -15,9 +15,10 @@ import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSe
 import { type MuscleAverage, trainingWeekAverages } from '@/progress/muscle-weeks'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { muscleMaps } from './muscle-weeks'
-import { lightWeekSessions } from './light-week'
+import { lightWeekSessions, readLightWeeks } from './light-week'
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
+import { pauseViewOn } from './pause'
 import { daySessions } from './session-days'
 import { isFinished, trainedOn } from './programme'
 import { adaptedSessions } from './session-adapt'
@@ -48,6 +49,8 @@ export interface MapWeek {
   to: string | null
   /** Intervalet dhe teknikat e javës. */
   target: TargetSummary
+  /** Javë e lehtë (V234): e zgjedhur, ose e bërë ndonjë stërvitje e lehtë. */
+  light: boolean
 }
 
 export interface MapPhase {
@@ -71,6 +74,10 @@ export interface ProgrammeMap {
   weekNumber: number
   totalWeeks: number
   phases: MapPhase[]
+  /** Pauza që po zgjat sot (V233), me ditën e kthimit; null kur programi ecën (ose pauza nis nesër). */
+  pause: { returnsOn: string | null } | null
+  /** Pauzë pa datë kthimi, edhe ajo që nis nesër: stërvitjet që vijnë s'kanë data për shkak të saj. */
+  openPause: boolean
   /** Dita e stërvitjes së fundit: e parashikuar, ose e vërtetë kur programi mbaroi. */
   endsOn: string | null
   /** Xhirot e mëparshme të këtij programi me stërvitje të bëra, nga e fundit. */
@@ -124,17 +131,20 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
   const view = await programView(store)
   if (!view) return null
   const { overview, pointer } = view
-  const [sessions, [settings], missed, finished, dayRows] = await Promise.all([
+  const [sessions, [settings], missed, finished, dayRows, lightWeeks] = await Promise.all([
     store.where('workout_sessions', 'program_id', view.programId),
     store.all('user_settings'),
     readMissedInput(store),
     finishedRuns(store),
     daySessions(store),
+    readLightWeeks(store, view.programId),
   ])
+  const light = new Set(lightWeeks.filter((entry) => entry.run === pointer.run && entry.days.length > 0).map((entry) => `${entry.blockId}|${entry.week}`))
   const mine = sessions.filter((session) => Number(session.run ?? 1) === pointer.run)
   const doneOn = new Map(mine.filter((session) => session.status === 'completed').map((session) => [keyOf(String(session.block_id), Number(session.week), String(session.day_id)), dateOf(session)]))
   const ahead = pointer.completed ? [] : overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
   const today = localDate(now)
+  const paused = pointer.completed ? null : pauseViewOn(missed.pauses ?? [], today)
   const forecast = upcomingDates({
     count: ahead.length,
     today: now,
@@ -161,6 +171,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
       from: dates[0] ?? null,
       to: dates[dates.length - 1] ?? null,
       target: weekTarget(entry.days.map((day) => view.plan(entry.blockId, entry.week, day.dayId)), view),
+      light: light.has(`${entry.blockId}|${entry.week}`),
     }
   })
   const phases = [...new Set(weeks.map((week) => week.blockId))].map((blockId): MapPhase => {
@@ -186,6 +197,8 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
     weekNumber: counted.indexOf(overview.weeks[overview.currentWeek]) + 1,
     totalWeeks: counted.length,
     phases,
+    pause: paused && !paused.planned ? { returnsOn: paused.returnsOn } : null,
+    openPause: paused !== null && paused.returnsOn === null,
     endsOn: pointer.completed ? (phases.flatMap((phase) => phase.to ?? []).sort().at(-1) ?? null) : (forecast.length === ahead.length ? (forecast.at(-1) ?? null) : null),
     pastRuns: finished.filter((entry) => entry.programId === view.programId && entry.run < pointer.run),
     pastProgrammes: finished.filter((entry) => entry.programId !== view.programId),
