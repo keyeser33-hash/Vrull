@@ -1,0 +1,15 @@
+# Brief-i i përbashkët: Valët 26–28
+
+Vlen për çdo ndërtues të këtyre valëve; brief-i i nisjes jep tiketin.
+
+- **Worktree-ja.** Kontrollo `pwd` dhe `git log --oneline -3`: duhet të shohësh commit-in e skeletit që thotë brief-i i nisjes. Kur nuk je në worktree-n tënde, krijoje: `git worktree add /home/user/<tiketi> -b <dega> claude/project-thread-333dma` dhe `ln -s /home/user/vrull/node_modules /home/user/<tiketi>/node_modules`, dhe puno vetëm aty. Mos prek `/home/user/vrull` dhe worktree-t e të tjerëve.
+- **Lexo:** SPEC §0.3ah (vendimi i tiketit), DESIGN.md (e tërë para UI-së), `docs/MESIMET.md`, termat te GLOSSARY.md. Vendimet janë të ngrira; kur njëri nuk ka kuptim te kodi, zgjidh më të voglën që e mban qëllimin dhe shkruaje te raporti.
+- **Pa SQL, pa varësi të reja, pa kod native.** Cilësim i ri: çelës te `user_settings.reminders` me `store.patchKeys` (modeli `src/data/training-profile.ts`); në telefon vetëm: `store.readDevice`/`writeDevice`. Vlera e një kolone me `check` te migrimet nuk zgjerohet.
+- **Skedarët e përbashkët** janë gati: zona e i18n (`src/i18n/areas/<zona>.ts`, me shqipen dhe anglishten), rruga dhe faqja bosh. Mos ndrysho `sq.ts`, `en.ts`, `router.tsx`; TICKETS, SPEC, GLOSSARY, MESIMET dhe whats-new i mban orkestruesi (propozimet te raporti). Ndërtues të tjerë punojnë njëkohësisht: ndryshimet te skedarët e mëdhenj (`session.tsx`, `today.tsx`, `program.tsx`, `training.ts`) mbaji të vogla dhe në vend, logjikën te skedarë të rinj.
+- **Logjika pa UI me prova para kodit**, me orë të ngrirë (`src/test/clock-guard.test.ts`). Rreshtat e `store.all`/`where` janë të ngrirë. Asnjë ekran nuk pret rrjetin.
+- **UI:** 390 px pa scroll anësor, prekje 44 px, tri temat, anglishtja, `fmt` për numrat, një prush për ekran, lëvizje e reduktuar, asnjë bllok i ri te Sot. Fleta dhe hapat rrinë te adresa kur butoni mbrapa duhet t'i mbyllë (`use-sheet-param`). Shqipja natyrale, me ë/ç, pa terma anglisht përveç emrave të ushtrimeve.
+- **Provat:** vetëm skedarët e prekur (`npx vitest run <skedarët> --maxWorkers=2`), `npm run lint`, `npx tsc -b`. Provën e plotë dhe build-in e bën orkestruesi: makina ka 4 bërthama për të gjithë. Kur ndryshon një tekst që e lexon `scripts/android-smoke.mjs`, ndryshoje edhe atje dhe nis `src/test/smoke-texts.test.ts`.
+- **Shihe në app:** `LIVE_ROOT=/home/user/live/<tiketi>/root LIVE_PROFILE=/home/user/live/<tiketi>/profile LIVE_PORT=<porta jote> bash tools/live-check/build.sh` nga worktree-ja jote, me një kopje të profilit `/home/user/live/base` (6 javë të dhëna, sot = e diel 27.12.2026; `open({ now: '2026-12-27T12:10' })`) ose `/home/user/live/base13` (program i mbaruar). README-ja: `tools/live-check/README.md`. Shiko pamjet me sy (shqip OLED, Ditë, anglisht), ndreq çfarë duket keq, dhe në fund ndale serverin tënd.
+- **Commit** te dega jote me emër skedarësh (`git add <skedarët>`), me rreshtat:
+  `Co-Authored-By: Claude <noreply@anthropic.com>` dhe `Claude-Session: https://claude.ai/code/session_01S97u5CHP2d8FL4jgK3H4Uy`. Pa push.
+- **Raporti** (deri në 300 fjalë): dega dhe commit-i, çfarë u bë, çfarë mbeti, vendimet e tua, rreziqet, tekstet për "Çfarë ka të re", mësimet (deri në 3).

@@ -299,6 +299,24 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
+## Vala 26–28 · Gjithçka që kishte mbetur (V227–V239)
+
+Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërkesa e 27.12.2026: "bej plan qe ti ndertosh te gjitha ne detaje".
+
+| Tiketi | Pjesa | Vendimi | Gjendja |
+|---|---|---|---|
+| W26-A | Karta e setit: shufra që ngarkohet, pajisjet, ritmi, receta "Kohë" | V227, V228 | Në ndërtim |
+| W26-B | Ngrohja me hapa | V229 | Në ndërtim |
+| W26-C | Trupi në kohë: gati për nesër, java që mbushet, Makina e kohës | V230 | Në ndërtim |
+| W26-D | Stërvitja e lirë | V231 | Në ndërtim |
+| W26-E | Mbyllja: muskujt e seancës, karta e rekordit, medaljet 3D | V232 | Në ndërtim |
+| W27-A | Pauza dhe java e lehtë | V233, V234 | Pret |
+| W27-B | Intervalet | V235 | Pret |
+| W27-C | Skedarët: CSV, importi, programi si skedar | V236 | Pret W26-D |
+| W27-D | Pjata, kopjimi i ditës, plani sipas ditës së javës | V237 | Pret |
+| W27-E | Gara e javës, yndyra me shirit, xhiroja e kaluar | V238, V239 | Pret |
+| W28 | Gjetjet e kontrollit të 0.64 dhe ato që mbetën nga Vala 25 | V240 e tutje | Pret kontrollin |
+
 ## Vala 25 · Progresi që përgjigjet, dhe dita e parë (V218–V226)
 
 Version 0.64.0 (SPEC §0.3ag), mbi Valën 24, pa SQL, pa varësi të reja dhe pa kod native. Numrat e gjetjeve (d5, a2…) janë te kontrolli i 0.60; f13 u rrëzua gjatë kontrollit.

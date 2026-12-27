@@ -95,6 +95,17 @@ _Avoid_: progresi, pozicioni
 Një ditë stërvitjeje e kaluar pa seancë; **Treguesi** nuk lëviz, dhe të nesërmen përdoruesi zgjedh nëse e bën stërvitjen sot.
 _Avoid_: dita e kapërcyer (kapërcimi është me dorë)
 
+**Pauza**:
+Ditët kur programi pret me qëllim (udhëtim, sëmundje); treguesi rri aty ku është dhe vargu nuk këputet.
+_Avoid_: pushim (ai është mes seteve ose dita pa stërvitje), ndalim
+
+**Java e lehtë**:
+Një javë programi me më pak sete, 90% të peshës dhe RIR 3, që e propozon app-i ose e zgjedh përdoruesi.
+_Avoid_: deload
+
+**Xhiroja**:
+Një kalim i plotë i programit nga blloku i parë; rinisja nis xhiron e dytë.
+
 ## Stërvitja dhe regjistrimi
 
 **Stërvitja**:
@@ -219,6 +230,24 @@ _Avoid_: përshkrimi, instruksionet
 Një fjali e shkurtër që përdoruesi e mban mend gjatë setit ("Bërrylat rreth 45° nga trupi"); tre të parët dalin te **Seanca**.
 _Avoid_: këshillë, tip
 
+**Stërvitja e lirë**:
+Seancë pa stërvitje programi: ushtrimet zgjidhen gjatë saj dhe treguesi nuk lëviz.
+_Avoid_: stërvitje bosh, quick workout
+
+**Ritmi**:
+Numërimi i uljes dhe i ngritjes gjatë setit, sipas `tempo`-s së udhëzuesit.
+_Avoid_: metronom, tempo (te UI)
+
+**Ngrohja me hapa**:
+Lëvizja e lehtë dhe lëvizjet dinamike para stërvitjes, të numëruara një nga një; ndryshe nga **Setet e ngrohjes**.
+
+**Pajisjet e palestrës**:
+Disqet, hapat e dumbbell-ave, kabllove dhe makinave që ka palestra e përdoruesit; prej tyre pesha e sugjeruar.
+
+**Intervalet**:
+Kardio me punë dhe pushim të matur me kronometër.
+_Avoid_: HIIT (te UI)
+
 ## Forca
 
 **e1RM**:
@@ -316,6 +345,9 @@ Trupi i plotë, përpara dhe i drejtë, në mes të kartës; edhe butoni që kth
 **Karta e muskulit**:
 Karta poshtë majtas mbi modelin 3D te Trupi kur prek një muskul: grupi, **Rikuperimi**, **Volumi javor** dhe ushtrimet e programit për të.
 _Avoid_: çipi (mbetet emri i shiritit sipër te Shtresat dhe te muskujt e ushtrimit)
+
+**Makina e kohës**:
+Trupi 3D matje pas matjeje, nga baza te matja e fundit dhe parashikimi.
 
 ## Ushqimi
 
