@@ -122,6 +122,8 @@ describe('medalja e seancave', () => {
     await onboarded()
     for (let index = 0; index < 49; index++) {
       const day = new Date(2026, 8, 1 + index, 18, 0)
+      // Seanca të bëra në telefon: rreshti krijohet atë ditë (një rresht i shtuar pas mbylljes nuk numërohet, V236b).
+      data.clock = day
       await data.store.put('workout_sessions', {
         id: crypto.randomUUID(),
         date: `2026-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`,

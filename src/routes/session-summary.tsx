@@ -48,6 +48,7 @@ export function SessionSummaryPage() {
   if (summary === undefined) return <div className="min-h-dvh bg-background" />
   if (!summary) return <Navigate to="/" replace />
   if (summary.status === 'in_progress') return <Navigate to="/seanca" replace />
+  if (summary.addedAfter) return <Navigate to={`/progresi/historiku/${summary.id}`} replace />
   return <SummaryView summary={summary} />
 }
 
@@ -64,7 +65,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const medal = closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const weightRecordText = useWeightRecordText()
-  const label = t('session.summary.workoutLabel', { label: programWeekLabel(t, summary, summary.template), day: String(summary.dayNumber) })
+  // Stërvitja e lirë (V231f): pa javë dhe pa numër dite, me emrin nga muskujt.
+  const label = summary.free ? t('free.title') : t('session.summary.workoutLabel', { label: programWeekLabel(t, summary, summary.template), day: String(summary.dayNumber) })
   const seconds = summary.durationSeconds
   // Rreshti poshtë pllakave (V169b): ndryshimi i volumit kundrejt të njëjtit plan, me emrin e javës kur s'është
   // hera e fundit; pa të njëjtin plan thuhet "me këto përsëritje", pa minus.
@@ -105,8 +107,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             <RecordHero record={top} />
           ) : medal ? null : (
             <div className="flex flex-col gap-1">
-              <h1 className="type-display-l">{t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
-              <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName, summary.template)}</p>
+              <h1 className="type-display-l">{summary.free ? programDayName(t, summary.dayName, null) : t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
+              {summary.free ? null : <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName, summary.template)}</p>}
             </div>
           )}
 
@@ -126,7 +128,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
               />
             ) : null}
           </div>
-          {summary.load && !summary.load.adapted ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
+          {summary.load && !summary.load.adapted && !summary.free ? <p className="type-caption text-muted-foreground tabular-nums">{volumeLine()}</p> : null}
 
           {/* Synimi (V186c) dhe pjesa tjetër e mbylljes: ajo që ai priste vjen para fazës, trajnerit dhe arritjeve. */}
           <ReachedGoals sessionId={summary.id} />

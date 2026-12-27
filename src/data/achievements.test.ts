@@ -1,6 +1,7 @@
 import { createFakeRemote, pullOnce } from '@/test/fake-remote'
 import { achievementId, achievementsView, awardAchievements, newAchievements, sessionAchievements } from './achievements'
 import { createDatabase } from './db'
+import { startFreeSession } from './free-session'
 import { dayTargets } from './nutrition'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
@@ -263,5 +264,25 @@ describe('dy telefona', () => {
     await a.fullSync.run()
     expect((await a.store.get('achievements', id))?.earned_on).toBe('2026-11-02')
     expect(remote.rows('achievements').map((row) => [row.id === id, row.earned_on])).toEqual([[true, '2026-11-02']])
+  })
+})
+
+describe('stërvitja e lirë (V231) dhe importi (V236b)', () => {
+  it('seancat e sjella të mbyllura prej kohësh nuk japin asnjë arritje; një e lirë e bërë po', async () => {
+    const context = await started()
+    context.setClock(at('2026-11-02', '12:00'))
+    for (let index = 0; index < 30; index++) {
+      const date = `2026-0${1 + Math.floor(index / 5)}-1${index % 5}`
+      await context.store.put('workout_sessions', { program_id: null, date, status: 'completed', started_at: at(date, '18:00').toISOString(), ended_at: at(date, '19:00').toISOString() })
+    }
+    expect(await awardAchievements(context.store)).toEqual([])
+    expect((await achievementsView(context.store)).achievements.find((entry) => entry.key === 'sessions_25')!.progress.current).toBe(0)
+    context.setClock(at('2026-11-02', '18:00'))
+    const sessionId = await startFreeSession(context.store)
+    const [exercise] = await context.store.all('exercises')
+    await saveSet(context.store, { sessionId, slot: { slotId: null, exerciseId: exercise.id, position: 0 }, setNumber: 1, weightKg: 20, reps: 10 })
+    context.setClock(at('2026-11-02', '18:30'))
+    await finishWorkout(context.store, sessionId)
+    expect(await awardAchievements(context.store)).toEqual(['first_session'])
   })
 })

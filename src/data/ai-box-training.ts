@@ -1,8 +1,10 @@
 import { templateOf } from './program-template'
 import type { ContextWorkout, DraftExercise } from '../../supabase/functions/log-parse/shared'
-import { liveSessions } from './session-days'
+import { freeExercises } from './free-session'
+import { freeInFront, isAddedAfter, isFree, liveSessions } from './session-days'
 import type { LocalStore } from './store'
-import { activeProgram, exerciseFromLibrary, finishWorkout, saveSet, sessionForNext, trainingHistory } from './training'
+import type { LocalRow } from './tables'
+import { activeProgram, exerciseFromLibrary, finishWorkout, freeDayName, saveSet, sessionForNext, trainingHistory } from './training'
 import type { I18n } from '@/i18n'
 import { programDayName } from '@/i18n/domain'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -26,7 +28,8 @@ interface WorkoutRef {
   sessionId: string | null
   date: string | null
   label: string
-  slots: { slotId: string; exerciseId: string; position: number }[]
+  /** `slotId` null: ushtrim i një stërvitjeje të lirë (V231). */
+  slots: { slotId: string | null; exerciseId: string; position: number }[]
 }
 
 export interface TrainingRefs {
@@ -35,7 +38,7 @@ export interface TrainingRefs {
     string,
     {
       workoutRef: string
-      slotId: string
+      slotId: string | null
       exerciseId: string
       position: number
       name: string
@@ -45,17 +48,44 @@ export interface TrainingRefs {
 
 const daysBefore = (date: string, days: number) => shiftDate(date, -days)
 
-/** Stërvitjet e kontekstit: seancat e bëra ose të hapura të 7 ditëve dhe e radha kur s'është nisur. */
+/**
+ * Stërvitjet e kontekstit: seancat e bëra ose të hapura të 7 ditëve dhe e radha kur s'është nisur. Me një stërvitje të lirë
+ * të hapur (V231e) e radha nuk jepet: setet do të hapnin një seancë të dytë.
+ */
 export async function workoutContext(store: LocalStore, today: string, { t }: I18n): Promise<{ workouts: ContextWorkout[]; refs: TrainingRefs }> {
   const refs: TrainingRefs = { workouts: new Map(), exercises: new Map() }
   const workouts: ContextWorkout[] = []
+  const from = daysBefore(today, DAYS_BACK)
+  const recent = (sessions: LocalRow[]) =>
+    sessions
+      .filter((session) => (session.status === 'completed' || session.status === 'in_progress') && String(session.date) >= from && String(session.date) <= today)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .slice(0, 7)
+  const push = (workout: WorkoutRef, status: ContextWorkout['status'], nameOf: (exerciseId: string) => string) => {
+    const ref = `w${workouts.length + 1}`
+    refs.workouts.set(ref, workout)
+    const list = workout.slots.map((slot) => {
+      const exerciseRef = `e${refs.exercises.size + 1}`
+      const name = nameOf(slot.exerciseId)
+      refs.exercises.set(exerciseRef, { workoutRef: ref, ...slot, name })
+      return { ref: exerciseRef, name }
+    })
+    workouts.push({ ref, date: workout.date, label: workout.label, status, exercises: list })
+  }
+  const free = await freeInFront(store, null)
+  const freeRows = recent((await store.all('workout_sessions')).filter((session) => isFree(session) && !isAddedAfter(session) && (session.status === 'completed' || session.id === free?.id)))
+  if (freeRows.length > 0) {
+    const names = new Map((await store.all('exercises')).map((row) => [row.id, String(row.name)]))
+    for (const session of freeRows) {
+      const slots = (await freeExercises(store, session.id)).map((entry, position) => ({ slotId: null, exerciseId: entry.exerciseId, position }))
+      const label = programDayName(t, await freeDayName(store, session.id), null)
+      push({ sessionId: session.id, date: String(session.date), label, slots }, session.status === 'completed' ? 'done' : 'open', (id) => names.get(id) ?? '')
+    }
+  }
   const loaded = await activeProgram(store)
   if (!loaded) return { workouts, refs }
   const { row, engine, pointer, exercises } = loaded
-  const from = daysBefore(today, DAYS_BACK)
-  const sessions = (await liveSessions(store, await store.where('workout_sessions', 'program_id', row.id)))
-    .filter((session) => (session.status === 'completed' || session.status === 'in_progress') && String(session.date) >= from && String(session.date) <= today)
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+  const sessions = recent(await liveSessions(store, await store.where('workout_sessions', 'program_id', row.id)))
   const add = (sessionId: string | null, date: string | null, status: ContextWorkout['status'], at: Pointer) => {
     let plan
     try {
@@ -63,27 +93,15 @@ export async function workoutContext(store: LocalStore, today: string, { t }: I1
     } catch {
       return
     }
-    const ref = `w${workouts.length + 1}`
     const label = `${t('history.workout', { n: plan.dayNumber })} · ${programDayName(t, plan.dayName, templateOf(row))}`
-    const slots = plan.slots.map((slot) => ({
-      slotId: slot.slotId,
-      exerciseId: slot.exerciseId,
-      position: slot.position,
-    }))
-    refs.workouts.set(ref, { sessionId, date, label, slots })
-    const list = slots.map((slot) => {
-      const exerciseRef = `e${refs.exercises.size + 1}`
-      const name = exercises[slot.exerciseId]?.name ?? ''
-      refs.exercises.set(exerciseRef, { workoutRef: ref, ...slot, name })
-      return { ref: exerciseRef, name }
-    })
-    workouts.push({ ref, date, label, status, exercises: list })
+    const slots = plan.slots.map((slot) => ({ slotId: slot.slotId, exerciseId: slot.exerciseId, position: slot.position }))
+    push({ sessionId, date, label, slots }, status, (id) => exercises[id]?.name ?? '')
   }
   const nextOpen = sessions.find(
     (session) => session.status === 'in_progress' && session.block_id === pointer.blockId && session.week === pointer.week && session.day_id === pointer.dayId,
   )
-  if (!pointer.completed && !nextOpen) add(null, null, 'next', pointer)
-  for (const session of sessions.slice(0, 7)) {
+  if (!pointer.completed && !nextOpen && !free) add(null, null, 'next', pointer)
+  for (const session of sessions) {
     add(session.id, String(session.date), session.status === 'completed' ? 'done' : 'open', {
       run: Number(session.run ?? 1),
       blockId: String(session.block_id),
@@ -103,7 +121,7 @@ export interface BoxExercise {
   date: string
   workoutLabel: string
   /** null: nuk është te stërvitja; pret "Po, si shtesë". */
-  slot: { slotId: string; exerciseId: string; position: number } | null
+  slot: { slotId: string | null; exerciseId: string; position: number } | null
   exerciseName: string
   sets: { reps: number; weightKg: number | null; rir: number | null }[]
   /** Ushtrimi shtesë i pranuar nga përdoruesi. */

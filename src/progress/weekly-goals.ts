@@ -58,6 +58,10 @@ export interface GoalSession {
   status: 'completed' | 'skipped' | 'in_progress'
   /** Blloku i programit si çelës (xhiroja dhe blloku, `blockKey`); null kur mungon. */
   block: string | null
+  /** Stërvitje e lirë (V231): te javët e programit nuk numërohet te objektivi, por e mban vargun. */
+  free?: true
+  /** E shtuar pasi kishte mbaruar (importi, V236b): dita është e bërë, por as objektivi as vargu nuk e numërojnë. */
+  addedAfter?: true
 }
 
 export interface TrainingInput {
@@ -68,6 +72,8 @@ export interface TrainingInput {
   pointerBlock: string | null
   /** Dita e ushqimit e hapave të parë: pas mesnate ajo i takon ende javës së djeshme. */
   firstDay?: string | null
+  /** Nga kur deri kur vlen programi aktiv (`until` null: ende); null ose pa të, vetëm javët me seancë programi janë të tij. */
+  programme?: { from: string | null; until: string | null } | null
 }
 
 export interface TrainingWeek {
@@ -76,8 +82,10 @@ export interface TrainingWeek {
   trainingDates: string[]
   /** Objektivi: ditët e stërvitjes, të shumtën sa ditë ka profili (dita e humbur e zhvendosur nuk e rrit). */
   target: number
-  /** Seancat e mbyllura të javës. */
+  /** Seancat e mbyllura të javës; të lirat (V231c) vetëm kur java s'është e një programi. */
   done: number
+  /** Stërvitjet e lira që nuk hyjnë te `done`: java është e programit. Mungon pa asnjë. */
+  free?: number
   /** Blloku i javës: i seancës së fundit të saj; pa seancë, i seancës pas saj; pa të, i treguesit. */
   block: string | null
   /** Java mbaroi (sot është pas së dielës së saj). */
@@ -100,16 +108,24 @@ const chronological = (a: GoalSession, b: GoalSession) => a.date.localeCompare(b
 function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: string) {
   const sunday = shiftDate(monday, 6)
   const { days } = input
-  const inWeek = ordered.filter((entry) => entry.date >= monday && entry.date <= sunday)
+  const all = ordered.filter((entry) => entry.date >= monday && entry.date <= sunday)
+  // Stërvitja e lirë (V231c) nuk numërohet te "4 nga 4" e një jave programi; pa program aktiv numërohet si çdo tjetër.
+  const own = all.filter((entry) => !entry.free)
+  const { programme } = input
+  const ofProgramme = own.length > 0 || (!!programme && (programme.from === null || programme.from <= sunday) && (programme.until === null || programme.until >= monday))
+  const inWeek = ofProgramme ? own : all
+  const free = ofProgramme ? all.filter((entry) => entry.free && entry.status === 'completed').length : 0
   // Dita e hapave të parë hyn te java kur atë ditë mbyllet një stërvitje (V143): `done` e numëron, ndaj edhe objektivi.
   const closedOn = new Set(inWeek.filter((entry) => entry.status === 'completed').map((entry) => entry.date))
   const trainingDates = weekDates(monday).filter((date) => (days.startedOn === null || date >= days.startedOn || closedOn.has(date)) && isTrainingDay(days, date))
-  const block = inWeek.length > 0 ? inWeek[inWeek.length - 1].block : (ordered.find((entry) => entry.date > sunday)?.block ?? input.pointerBlock)
+  // Java vetëm me stërvitje të lira s'ka bllok, ndaj nuk ia merr ditën rezervë programit që vjen.
+  const block = inWeek.length > 0 ? inWeek[inWeek.length - 1].block : (ordered.find((entry) => entry.date > sunday && !entry.free)?.block ?? input.pointerBlock)
   return {
     monday,
     trainingDates,
     target: Math.min(trainingDates.length, days.trainingDays.length),
     done: inWeek.filter((entry) => entry.status === 'completed').length,
+    ...(free > 0 ? { free } : {}),
     block,
     inWeek,
   }
@@ -122,7 +138,7 @@ function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: stri
  * `today` mbetet e hapur (pa ditë rezervë).
  */
 export function trainingLedger(input: TrainingInput, today: string): TrainingLedger {
-  const ordered = [...input.sessions].sort(chronological)
+  const ordered = input.sessions.filter((entry) => !entry.addedAfter).sort(chronological)
   const current = mondayOf(today)
   // Java e hapave të parë hyn gjithnjë, edhe kur ata u bënë të dielën (`startedOn` është dita pas tyre): ka përmbledhje.
   const first = [input.firstDay, input.days.startedOn, ordered[0]?.date].filter((date): date is string => !!date).sort()[0]
@@ -147,21 +163,28 @@ export function trainingLedger(input: TrainingInput, today: string): TrainingLed
 }
 
 /**
- * Vargu te java e dhënë: javët e mbyllura rresht me qëllimin e stërvitjes (me ditën rezervë), plus
- * java e hapur kur e ka arritur qëllimin para të dielës. Një javë pa ditë stërvitjeje nuk e ndërpret.
+ * A e mban java vargun: qëllimi i arritur, ose po aq stërvitje me të lirat (V231c: ato hyjnë te vargu, jo te "4 nga 4").
+ * Null pa ditë stërvitjeje.
+ */
+export const holdsStreak = (week: Pick<TrainingWeek, 'met' | 'done' | 'free' | 'target'>): boolean | null =>
+  week.met === false ? week.done + (week.free ?? 0) >= week.target : week.met
+
+/**
+ * Vargu te java e dhënë: javët e mbyllura rresht që e mbajnë (`holdsStreak`), plus java e hapur kur
+ * e ka arritur qëllimin para të dielës. Një javë pa ditë stërvitjeje nuk e ndërpret.
  */
 export function streakAt(weeks: readonly TrainingWeek[], monday: string): number {
   let index = weeks.findIndex((week) => week.monday === monday)
   if (index < 0) return 0
   let streak = 0
   if (!weeks[index].closed) {
-    if (weeks[index].met) streak += 1
+    if (holdsStreak(weeks[index])) streak += 1
     index -= 1
   }
   for (; index >= 0; index--) {
-    const { met } = weeks[index]
-    if (met === null) continue
-    if (!met) break
+    const held = holdsStreak(weeks[index])
+    if (held === null) continue
+    if (!held) break
     streak += 1
   }
   return streak

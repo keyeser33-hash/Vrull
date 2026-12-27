@@ -25,6 +25,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { morphFrom } from '@/lib/page-motion'
 import { undoNotice } from '@/lib/undo-notice'
+import { FreeWorkoutRow } from './free-workout-sheet'
 import { useStartWorkout } from './start-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
@@ -62,6 +63,7 @@ export function ProgramPage() {
           {t('programme.programmes')}
           <Icon name="hap" size={20} />
         </Link>
+        <FreeWorkoutRow />
         <StretchLink />
       </div>
     )
@@ -104,6 +106,7 @@ export function ProgramPage() {
         {t('programme.allProgrammes')}
         <Icon name="hap" size={20} />
       </Link>
+      <FreeWorkoutRow programme={!home.completed} />
       <StretchLink />
     </div>
   )

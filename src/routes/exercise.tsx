@@ -36,6 +36,7 @@ import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { CueList, GuideHistory, GuideSections, SESSION_CUES } from './exercise-guide'
 import { FormVideosSection } from './form-video'
 import { goalDate } from './goal-format'
+import { dayDate, dayText } from './history-format'
 import { capitalize, dotted, groupList, weekShort } from './programme-format'
 import { fitted, phaseSpans } from './exercise-phases'
 import { ChangeExerciseSheet } from './session-sheets'
@@ -370,7 +371,7 @@ function Records({
               </span>
               {gain !== null && records.since ? (
                 <span className="ml-auto pb-0.5 text-[15px] font-semibold text-data tabular-nums">
-                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, gain, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: programWeekLabel(t, records.since, records.since.template ?? null) })}
+                  {t('programme.gainSince', { gain: formatWeightNumber(fmt, gain, weightUnit, { maxDigits: 1 }), unit: weightUnit, week: weekText(i18n, records.since) })}
                 </span>
               ) : null}
             </div>
@@ -394,9 +395,16 @@ function Records({
   )
 }
 
+/** "Faza 1 · Java 2"; java e stërvitjeve të lira (V231) me datën e saj, dhe me vitin kur s'është ky. */
+function weekText({ t, fmt }: I18n, entry: WeekE1rm): string {
+  if (!entry.day) return programWeekLabel(t, entry, entry.template ?? null)
+  return dayText(fmt, entry.day, localDate(store.now()))
+}
+
 /** Vija e e1RM-së sipas javës: pikat me vlerën sipër dhe javën poshtë; e fundit me shkronja të forta. */
 function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
-  const { t, fmt } = useI18n()
+  const i18n = useI18n()
+  const { t, fmt } = i18n
   const weightUnit = useWeightUnit()
   const width = 326
   const values = weeks.map((entry) => entry.e1rmKg)
@@ -404,7 +412,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
   const x = (index: number) => 30 + (index * (width - 60)) / (weeks.length - 1)
   const y = (value: number) => (max === min ? 40 : 66 - ((value - min) / (max - min)) * 44)
   const value = (entry: WeekE1rm) => formatWeightNumber(fmt, entry.e1rmKg, weightUnit, { minDigits: 1, maxDigits: 1 })
-  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${programWeekLabel(t, entry, entry.template ?? null)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
+  const label = t('programme.chartLabel', { points: weeks.map((entry) => `${weekText(i18n, entry)} ${formatWeight(fmt, Math.round(entry.e1rmKg * 10) / 10, weightUnit)}`).join(', ') })
   const phases = phaseSpans(
     weeks.map((entry, index) => ({ ...entry, x: x(index), name: programBlockName(t, entry.blockName, entry.template ?? null) })),
     width,
@@ -435,7 +443,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
       {weeks.map((entry, index) => {
         const last = index === weeks.length - 1
         return (
-          <g key={`${entry.run}-${entry.blockPosition}-${entry.week}`}>
+          <g key={entry.at}>
             <circle cx={x(index)} cy={y(entry.e1rmKg)} r={last ? 5 : 4} className="fill-ember" />
             <text
               x={x(index)}
@@ -446,7 +454,7 @@ function E1rmChart({ weeks }: { weeks: WeekE1rm[] }) {
               {value(entry)}
             </text>
             <text x={x(index)} y={93} textAnchor="middle" className="fill-muted-foreground font-sans text-xs">
-              {entry.blockWeeks === 1 ? fitted(weekShort(t, entry, entry.template ?? null), 52) : weekShort(t, entry, entry.template ?? null)}
+              {entry.day ? fmt.date(dayDate(entry.day), { weekday: false, short: true }) : entry.blockWeeks === 1 ? fitted(weekShort(t, entry, entry.template ?? null), 52) : weekShort(t, entry, entry.template ?? null)}
             </text>
           </g>
         )
@@ -470,7 +478,7 @@ function History({ sets, exerciseId }: { sets: HistorySet[]; exerciseId: string 
         {sessions.map((session) => (
           <li key={session.sessionId} className="flex min-h-row flex-col justify-center border-b border-border py-2 last:border-b-0">
             <span className="type-body-strong tabular-nums">{setsLine(session, fmt, weightUnit)}</span>
-            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at)), fmt.locale), programWeekLabel(t, session, session.template ?? null)])}</span>
+            <span className="type-caption text-muted-foreground">{dotted([capitalize(fmt.date(new Date(session.at), { year: session.at.slice(0, 4) !== localDate(store.now()).slice(0, 4) }), fmt.locale), session.day ? t('free.title') : programWeekLabel(t, session, session.template ?? null)])}</span>
           </li>
         ))}
       </ul>

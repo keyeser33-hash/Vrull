@@ -7,7 +7,8 @@ import { currentFoodDate, nutritionDay } from '@/data/nutrition'
 import type { AppPhase } from '@/data/phase'
 import { appliedLog } from '@/data/reminder-actions'
 import { todayView } from '@/data/today'
-import { closeForgottenSessions, startWorkout, trainingSnapshot } from '@/data/training'
+import { sessionSnapshot } from '@/data/free-session'
+import { closeForgottenSessions, startWorkout } from '@/data/training'
 import { currentI18n, language } from '@/i18n'
 import { nativeHomeWidget } from '@/lib/home-widget'
 import { prepareRestNotifications, restNotificationsPrompt } from '@/lib/rest-alarm'
@@ -76,7 +77,9 @@ export function useHomeWidget(phase: AppPhase) {
         // Si te Sot: seanca e harruar e djeshme mbyllet (V97a), dhe një e hapur pa sete e rinis orën (`startWorkout`).
         openSession: async () => {
           await closeForgottenSessions(store)
-          return (await trainingSnapshot(store))?.session ? startWorkout(store) : null
+          const open = await sessionSnapshot(store)
+          if (!open?.session) return null
+          return open.free ? open.session.id : startWorkout(store)
         },
         canStart: async () => (await todayView(store)).mode === 'train',
         needsRestChoice: async () => (await store.readDevice(REST_CHOICE_KEY)) === undefined && (await restNotificationsPrompt()),

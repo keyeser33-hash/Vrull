@@ -1,4 +1,4 @@
-import type { HistorySet } from '@/program/loads'
+import { e1rmRecord, type HistorySet } from '@/program/loads'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import type { Target, Technique } from '@/program/types'
 import {
@@ -51,6 +51,25 @@ const weekTwo = () =>
 const round1 = (value: number | undefined) => (value === undefined ? undefined : Math.round(value * 10) / 10)
 
 describe('rekordet në kohën kur u bënë', () => {
+  it('një kalim i vetëm mbi historinë jep po ato që jep `e1rmRecord` set pas seti, edhe me vite të sjella (V236)', () => {
+    const history = Array.from({ length: 240 }, (_, index) =>
+      set({
+        exerciseId: `e${index % 5}`,
+        sessionId: `s${Math.floor(index / 10)}`,
+        weightKg: index % 17 === 0 ? null : 40 + ((index * 7) % 23),
+        reps: 4 + ((index * 5) % 14),
+        isWarmup: index % 11 === 0,
+        loggedAt: new Date(Date.UTC(2024, 0, 1, 0, index * 97)).toISOString(),
+      }),
+    )
+    const expected = history.flatMap((entry, index) => {
+      const record = e1rmRecord(entry, history.slice(0, index))
+      return record ? [[entry.id, record] as const] : []
+    })
+    expect(expected.length).toBeGreaterThan(5)
+    expect(recordsAtTheTime([...history].reverse())).toEqual(new Map(expected))
+  })
+
   it('seti i parë i ushtrimit dhe setet e barabarta nuk janë rekord; Java 1 dhe Java 2 po', () => {
     const j0 = weekZero()
     const j1 = weekOne()

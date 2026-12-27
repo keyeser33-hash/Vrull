@@ -45,8 +45,12 @@ export function sessionDateText(t: T, fmt: Format, lang: Language, date: string,
   if (date === today) return t('history.todayDate', { date: short })
   const yesterday = new Date(dayDate(today).getTime() - 86_400_000)
   if (date === `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`) return t('history.yesterdayDate', { date: short })
-  return capitalize(fmt.date(at), lang)
+  // Një seancë e një viti tjetër e thotë vitin: "e hënë, 4 mars" do të lexohej si e këtij viti.
+  return capitalize(fmt.date(at, { year: date.slice(0, 4) !== today.slice(0, 4) }), lang)
 }
+
+/** "22 dhjetor"; me vitin kur s'është ai i sotëm. */
+export const dayText = (fmt: Format, date: string, today: string) => fmt.date(dayDate(date), { weekday: false, year: date.slice(0, 4) !== today.slice(0, 4) })
 
 /** "nëntor" / "November": emri i muajit nga data e app-it ("1 nëntor"), pa ditën. */
 export function monthName(fmt: Format, year: number, monthIndex: number): string {

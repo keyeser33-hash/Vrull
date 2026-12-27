@@ -1,5 +1,6 @@
 import { templateOf } from '@/data/program-template'
 import type { LocalStore } from '@/data/store'
+import { freeDayName } from '@/data/training'
 import type { TrainingSaved } from '@/data/training-saved'
 import { currentI18n } from '@/i18n'
 import { programDayName } from '@/i18n/domain'
@@ -18,6 +19,8 @@ export async function writeTrainingToHealth(plugin: HealthConnectPlugin | null, 
   if (event.kind === 'cardio') return writeCardioToHealth(plugin, userId, event.entry, t(`cardio.kind.${event.entry.kind}`))
   const day = event.dayId ? await store.get('program_days', event.dayId) : undefined
   const program = day ? await store.get('programs', String(day.program_id)) : undefined
-  const dayName = programDayName(t, typeof day?.name === 'string' ? day.name : null, templateOf(program))
+  // Stërvitja e lirë (V231d) s'ka ditë programi: emri vjen nga muskujt.
+  const name = event.dayId ? day?.name : await freeDayName(store, event.sessionId)
+  const dayName = programDayName(t, typeof name === 'string' ? name : null, templateOf(program))
   return writeSessionToHealth(plugin, userId, { id: event.sessionId, startedAt: event.startedAt, endedAt: event.endedAt }, dayName)
 }

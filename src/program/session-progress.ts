@@ -1,3 +1,4 @@
+import { isFreeSlot } from './free-workout'
 import { supersetPlaces } from './supersets'
 import type { PlannedSlot, SessionPlan } from './types'
 
@@ -72,6 +73,8 @@ export function sessionProgress(
  * njoftimi i seancës e marrin nga këtu, që pushimi të jetë i njëjtë.
  */
 export function restAfterSet(plan: Pick<SessionPlan, 'slots'>, after: { slotId: string | null }[], slot: PlannedSlot): number {
+  // Stërvitja e lirë (V231) s'ka set të fundit derisa të mbyllet: pas tij mund të vijë një ushtrim tjetër.
+  if (isFreeSlot(slot.slotId)) return slot.restSeconds
   const progress = sessionProgress(plan, after)
   if (progress.current === null) return 0
   const place = supersetPlaces(plan.slots, (entry) => entry.slotId).get(slot.slotId)

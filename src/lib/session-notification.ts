@@ -1,10 +1,11 @@
 import type { LocalStore } from '@/data/store'
+import { sessionSnapshot, sessionWeights } from '@/data/free-session'
 import { skippedSegments } from '@/data/session-skips'
-import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
-import { workoutWeights } from '@/data/week-weights'
+import { saveSet, trainingHistory, type TrainingHistory, type TrainingSnapshot } from '@/data/training'
 import { adjustedWeight, firstTime } from '@/program/start-weight'
 import type { I18n } from '@/i18n'
 import { language, type Language } from '@/i18n/language'
+import { storedSlotId } from '@/program/free-workout'
 import { dropWeight, weightStep } from '@/program/loads'
 import { formatWeightNumber, type WeightUnit, weightUnit } from '@/lib/weight-unit'
 import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults, soleSet } from '@/program/next-set'
@@ -223,7 +224,7 @@ export const sessionView = {
   },
 }
 
-type SessionSnapshot = Pick<TrainingSnapshot, 'plan' | 'exercises'> & { session: NonNullable<TrainingSnapshot['session']> }
+type SessionSnapshot = Pick<TrainingSnapshot, 'plan' | 'exercises' | 'free'> & { session: NonNullable<TrainingSnapshot['session']> }
 
 const MAX_STEPS = 40
 
@@ -418,7 +419,8 @@ export function notificationState(
     sessionId: snapshot.session.id,
     startedAt: Date.parse(snapshot.session.startedAt),
     complete,
-    texts: notificationTexts(texts),
+    // Stërvitja e lirë (V231) nuk mbaron vetë: pa set të radhës, njoftimi thotë që ushtrimet shtohen te app-i.
+    texts: { ...notificationTexts(texts), ...(snapshot.free ? { allDone: t('free.title'), allDoneText: t('free.notify.text') } : {}) },
     steps: steps.map(({ needsWeight, ...step }) => {
       const { sets } = step
       const exercise = snapshot.exercises[step.exerciseId]?.name ?? ''
@@ -449,8 +451,10 @@ export async function applyNotificationAction(store: LocalStore, action: Notific
   const session = await store.get('workout_sessions', action.sessionId)
   if (!session || session.status !== 'in_progress') return 'closed'
   if (action.type === 'skip_rest') return 'applied'
+  // Te stërvitja e lirë (V231) `slot_id` është null dhe seti njihet nga ushtrimi, si te `saveSet`.
+  const slotId = storedSlotId(action.slotId)
   const existing = (await store.where('set_logs', 'session_id', action.sessionId)).find(
-    (row) => row.slot_id === action.slotId && Number(row.set_number) === action.setNumber,
+    (row) => (row.slot_id ?? null) === slotId && (slotId !== null || row.exercise_id === action.exerciseId) && Number(row.set_number) === action.setNumber,
   )
   if (action.segment) {
     // Segmenti i shtohet setit të vet; pa të (p.sh. seti u fshi) nuk ka ku të shkojë.
@@ -519,9 +523,9 @@ export function createSessionNotifier(deps: {
   }
 
   async function compute(): Promise<NotificationState | null> {
-    const snapshot = await trainingSnapshot(store)
+    const snapshot = await sessionSnapshot(store)
     if (!snapshot?.session) return null
-    const [history, weights] = await Promise.all([trainingHistory(store), workoutWeights(store, snapshot.plan)])
+    const [history, weights] = await Promise.all([trainingHistory(store), sessionWeights(store, snapshot)])
     const session = { ...snapshot, session: snapshot.session }
     const skipped = await skippedSegments(store, session.session.id)
     return notificationState(session, notificationSteps({ snapshot: session, history, weights, view, skipped }), deps.i18n())

@@ -12,7 +12,8 @@ import { readMissedInput } from '@/data/missed-day'
 import { type MealSlot, type NutritionDay, type SupplementHour, logTemplateMeal, sessionsOfDay } from '@/data/nutrition'
 import { readSchedule, setMealSkipped, trainingTimeOn } from '@/data/schedule-settings'
 import { setSupplementTaken } from '@/data/supplements'
-import { trainingSnapshot } from '@/data/training'
+import { isFree } from '@/data/session-days'
+import { freeDayName, trainingSnapshot } from '@/data/training'
 import { foodName, mealName, nameInSentence, portionText, programDayName, programWeekLabel, supplementName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -383,7 +384,7 @@ async function dayWorkout(date: string, trainingDay: boolean): Promise<DayWorkou
     minutes,
     // `date` e ka mbaruar apo jo e vendos rreshti; këtu pyetet si e shihte dita pas saj.
     missable: open && isMissed(await readMissedInput(store), date, shiftDate(date, 1)) && (await readDailyChoice(store, date))?.choice !== 'tomorrow',
-    session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: index >= 0 ? String(days[index].name) : null, template: templateOf(program) } : null,
+    session: row ? { id: row.id, done: row === done, dayNumber: index >= 0 ? index + 1 : null, dayName: isFree(row) ? await freeDayName(store, row.id) : index >= 0 ? String(days[index].name) : null, template: templateOf(program) } : null,
     skipped: skipped ? index + 1 : null,
     next: open ? { ...snapshot.plan, template: snapshot.template } : null,
   }

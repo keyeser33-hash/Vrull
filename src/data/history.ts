@@ -23,8 +23,10 @@ import type { LocalRow } from './tables'
 import type { CardioEntry } from './cardio'
 import { goalDate, toCardioEntry } from './cardio'
 import { readProfile } from './profile'
+import { freeNameOf } from '@/progress/free-name'
 import { mondayOf } from '@/progress/weekly-goals'
 import { shiftDate } from '@/lib/calendar'
+import { isFree } from './session-days'
 import { programModel, reopensAfterDelete, trainingHistory } from './training'
 import { trainingSaved } from './training-saved'
 import { numberOrNull } from '@/lib/number'
@@ -55,8 +57,12 @@ export interface HistorySession {
   /** "Java 0", "Faza 1"; null kur blloku nuk ekziston më. */
   blockName: string | null
   blockWeeks: number
+  /** Null te stërvitja e lirë dhe kur dita nuk ekziston më. */
   dayNumber: number | null
+  /** Te stërvitja e lirë, shenja e emrit nga muskujt (V231d), që e thotë `programDayName`. */
   dayName: string | null
+  /** Stërvitje e lirë (V231). */
+  free: boolean
   /** Setet e punës (pa ngrohjet); segmentet e rest-pause janë pjesë e setit. */
   workSets: number
   /** Dita ishte "Seanca më e lehtë" (V50): shënimi "Më e lehtë". */
@@ -72,12 +78,19 @@ export interface HistoryWeek {
   blockName: string | null
   blockWeeks: number
   week: number
-  /** Stërvitjet e mbyllura të javës dhe ditët e programit ("1 nga 4"). */
+  /** Stërvitjet e mbyllura të programit në javë dhe ditët e tij ("1 nga 4"); të lirat nuk numërohen (V231c). */
   done: number
   days: number
+  /** Seancat e javës, më e reja e para, me stërvitjet e lira të atyre ditëve. */
   sessions: HistorySession[]
   /** Kardio e javës së programit (V112): nga dita ku nis java deri para javës tjetër. */
   cardio: CardioEntry[]
+}
+
+export interface LooseWeek {
+  monday: string
+  sessions: HistorySession[]
+  entries: CardioEntry[]
 }
 
 export interface HistoryOverview {
@@ -92,8 +105,8 @@ export interface HistoryOverview {
   /** Dita e javës kur nis java e programit: 0 = e diel … 6 = e shtunë. */
   weekStart: number
   weeks: HistoryWeek[]
-  /** Kardio e javëve pa stërvitje të mbyllur, sipas javës kalendarike (hëna), nga më e reja. */
-  cardioWeeks: { monday: string; entries: CardioEntry[] }[]
+  /** Stërvitjet e lira dhe kardio jashtë javëve të programit, sipas javës kalendarike (hëna), nga më e reja. */
+  looseWeeks: LooseWeek[]
   /** Seancat dhe rekordet e çdo date, për kalendarin e muajit. */
   byDate: Record<string, { sessions: number; records: number }>
 }
@@ -107,8 +120,12 @@ async function activeProgramId(store: LocalStore) {
 
 interface Context {
   history: HistorySet[]
+  /** Setet e punës të çdo seance. */
+  work: Map<string, HistorySet[]>
   records: Map<string, SetRecord>
   names: Map<string, string>
+  /** Muskujt kryesorë të çdo ushtrimi, për emrin e stërvitjes së lirë. */
+  primary: Map<string, string[]>
   blocks: Map<string, LocalRow>
   days: Map<string, LocalRow[]>
   /** Seancat e ndërmarra si më të lehta (V50). */
@@ -129,12 +146,21 @@ async function context(store: LocalStore): Promise<Context & { sessions: LocalRo
   ])
   const days = new Map<string, LocalRow[]>()
   for (const day of [...dayRows].sort(byPosition)) days.set(String(day.program_id), [...(days.get(String(day.program_id)) ?? []), day])
+  const work = new Map<string, HistorySet[]>()
+  for (const set of history.sets) {
+    if (set.isWarmup) continue
+    const sets = work.get(set.sessionId)
+    if (sets) sets.push(set)
+    else work.set(set.sessionId, [set])
+  }
   return {
     sessions,
     programs,
     history: history.sets,
+    work,
     records: recordsAtTheTime(history.sets),
     names: new Map(exercises.map((row) => [row.id, String(row.name)])),
+    primary: new Map(exercises.map((row) => [row.id, (row.primary_muscles as string[] | undefined) ?? []])),
     blocks: new Map(blocks.map((row) => [row.id, row])),
     days,
     lighter,
@@ -146,7 +172,8 @@ function toSession(row: LocalRow, data: Context): HistorySession {
   const block = row.block_id ? data.blocks.get(String(row.block_id)) : undefined
   const days = data.days.get(String(row.program_id)) ?? []
   const dayIndex = days.findIndex((day) => day.id === row.day_id)
-  const sets = data.history.filter((entry) => entry.sessionId === row.id && !entry.isWarmup)
+  const sets = data.work.get(row.id) ?? []
+  const free = isFree(row)
   return {
     id: row.id,
     programId: (row.program_id as string | null) ?? null,
@@ -161,7 +188,8 @@ function toSession(row: LocalRow, data: Context): HistorySession {
     blockName: block ? String(block.name) : null,
     blockWeeks: Number(block?.weeks ?? 1),
     dayNumber: dayIndex >= 0 ? dayIndex + 1 : null,
-    dayName: dayIndex >= 0 ? String(days[dayIndex].name) : null,
+    dayName: free ? freeNameOf(sets, data.primary) : dayIndex >= 0 ? String(days[dayIndex].name) : null,
+    free,
     workSets: sets.length,
     lighter: data.lighter.has(row.id),
     records: sessionRecords(data.history, row.id, data.records).map((record) => ({
@@ -177,24 +205,34 @@ const completed = (row: LocalRow) => row.status === 'completed' && Boolean(row.e
 const dayOfWeek = (date: string) => new Date(`${date}T12:00:00`).getDay()
 
 /**
- * Kardio te java e programit ku bie (V112): java nis te dita `weekStart` e seancës së parë të saj dhe vazhdon 7 ditë.
- * Ato që nuk bien te asnjë javë me stërvitje kthehen sipas javës kalendarike (hëna).
+ * Kardio (V112) dhe stërvitja e lirë (V231) te java e programit ku bien: java nis te dita `weekStart` e seancës së parë të saj
+ * dhe vazhdon 7 ditë. Ato që nuk bien te asnjë javë programi kthehen sipas javës kalendarike (hëna).
  */
-function attachCardio(weeks: HistoryWeek[], entries: CardioEntry[], weekStart: number, wake: string): HistoryOverview['cardioWeeks'] {
+function attachLoose(weeks: HistoryWeek[], free: HistorySession[], entries: CardioEntry[], weekStart: number, wake: string): LooseWeek[] {
   const windows = weeks.map((week) => {
     const first = week.sessions.map((session) => session.date).sort()[0]
     const start = shiftDate(first, -((dayOfWeek(first) - weekStart + 7) % 7))
     return { week, start, end: shiftDate(start, 7) }
   })
-  const orphans = new Map<string, CardioEntry[]>()
+  const loose = new Map<string, LooseWeek>()
+  const weekOf = (date: string) => windows.find((window) => date >= window.start && date < window.end)?.week
+  const looseOf = (date: string) => {
+    const monday = mondayOf(date)
+    const week = loose.get(monday) ?? { monday, sessions: [], entries: [] }
+    loose.set(monday, week)
+    return week
+  }
+  for (const session of free) (weekOf(session.date) ?? looseOf(session.date)).sessions.push(session)
   for (const entry of [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.loggedAt.localeCompare(b.loggedAt))) {
     // Data si te qëllimet e javës (V145): kardio pas mesnate të hënën bie te java e re, si një stërvitje në të njëjtën orë.
     const date = goalDate(entry, wake)
-    const hit = windows.find((window) => date >= window.start && date < window.end)
-    if (hit) hit.week.cardio.push(entry)
-    else orphans.set(mondayOf(date), [...(orphans.get(mondayOf(date)) ?? []), entry])
+    const week = weekOf(date)
+    if (week) week.cardio.push(entry)
+    else looseOf(date).entries.push(entry)
   }
-  return [...orphans].map(([monday, list]) => ({ monday, entries: list })).sort((a, b) => b.monday.localeCompare(a.monday))
+  const found = [...loose.values()]
+  for (const { sessions } of [...weeks, ...found]) sessions.sort((a, b) => b.endedAt.localeCompare(a.endedAt))
+  return found.sort((a, b) => b.monday.localeCompare(a.monday))
 }
 
 /** Seancat e mbyllura sipas javës së programit, për ekranin Historiku. */
@@ -203,7 +241,7 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
   const activeId = await activeProgramId(store)
   const programs = new Map(data.programs.map((row) => [row.id, String(row.name)]))
   const sessions = data.sessions.filter(completed).map((row) => toSession(row, data))
-  const weeks = byProgramWeek(sessions).map(({ key, sessions: list }): HistoryWeek => {
+  const weeks = byProgramWeek(sessions.filter((session) => !session.free)).map(({ key, sessions: list }): HistoryWeek => {
     const [newest] = list
     return {
       key,
@@ -230,7 +268,8 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
   // Java e programit nis ditën kur nisi programi (Shortcut to Size: e diela e Javës 0).
   const startedAt = (state?.started_at as string | null | undefined) ?? sessions.map((session) => session.startedAt).filter(Boolean).sort()[0] ?? null
   const weekStart = startedAt ? new Date(startedAt).getDay() : 1
-  const cardioWeeks = attachCardio(weeks, (await store.all('cardio_logs')).map(toCardioEntry), weekStart, (await readProfile(store)).wakeTime)
+  const free = sessions.filter((session) => session.free)
+  const looseWeeks = attachLoose(weeks, free, (await store.all('cardio_logs')).map(toCardioEntry), weekStart, (await readProfile(store)).wakeTime)
   return {
     programName: activeId ? (programs.get(activeId) ?? null) : null,
     programId: activeId,
@@ -239,7 +278,7 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
     first: dates[0] ?? null,
     weekStart,
     weeks,
-    cardioWeeks,
+    looseWeeks,
     byDate,
   }
 }

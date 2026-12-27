@@ -9,7 +9,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { friendsRemote, useAuth } from '@/data/app-data'
 import { forgetFriend } from '@/data/friends'
-import { cardTemplate, weekCount } from '@/friends/card'
+import { cardTemplate, shownDayName, weekCount } from '@/friends/card'
 import { programDayName, programName, programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -108,7 +108,7 @@ export function FriendProfilePage() {
           <ul className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
             {card.sessions.slice(0, 5).map((session, index) => (
               <li key={`${session.date}-${index}`} className="flex flex-col border-b border-subtle px-3.5 py-2.5 last:border-b-0">
-                <span className="type-body-strong">{programDayName(t, session.dayName, cardTemplate(session.template))}</span>
+                <span className="type-body-strong">{programDayName(t, shownDayName(session), cardTemplate(session.template))}</span>
                 <span className="type-caption text-muted-foreground tabular-nums">
                   {day(session.date)} · {session.minutes === null ? t('friends.profile.sessionNoTime', { sets: session.sets }) : t('friends.profile.session', { minutes: session.minutes, sets: session.sets })}
                 </span>

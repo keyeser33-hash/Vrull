@@ -1,3 +1,4 @@
+import { sessionSnapshot } from './free-session'
 import { nutritionDay } from './nutrition'
 import { pastSession } from './history'
 import { readProfile } from './profile'
@@ -47,6 +48,13 @@ export async function coachFacts(store: LocalStore, now: Date, { t, fmt }: I18n)
     )
   }
 
+  // Stërvitja e lirë e hapur (V231) është ajo që po bëhet tani, edhe kur programi pret.
+  const open = await sessionSnapshot(store)
+  if (open?.free) {
+    const exercises = open.plan.slots.map((slot) => `${open.exercises[slot.exerciseId]?.name ?? '?'} ${slot.sets} sets`)
+    lines.push(`Free workout in progress now, outside the programme: ${exercises.join('; ') || 'no exercises yet'}.`)
+  }
+
   const done = (await store.all('workout_sessions'))
     .filter((session) => session.status === 'completed')
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
@@ -58,7 +66,7 @@ export async function coachFacts(store: LocalStore, now: Date, { t, fmt }: I18n)
       const top = [...exercise.sets].filter((set) => set.weightKg && set.reps).sort((a, b) => (b.weightKg ?? 0) - (a.weightKg ?? 0))[0]
       return top ? `${exercise.name} ${fmt.number(top.weightKg!)} kg × ${top.reps}` : exercise.name
     })
-    lines.push(`Done ${past.date}: ${past.dayNumber ? t('history.workout', { n: past.dayNumber }) : 'workout'}. ${best.join('; ')}.`)
+    lines.push(`Done ${past.date}: ${past.dayNumber ? t('history.workout', { n: past.dayNumber }) : past.free ? `free workout, ${programDayName(t, past.dayName, null)}` : 'workout'}. ${best.join('; ')}.`)
   }
   return lines.join('\n')
 }
