@@ -1,7 +1,8 @@
 import { normalize } from '@/catalog/words'
 
 // "Kërko te historiku" (V263b): sipas ushtrimit, muskulit dhe emrit të stërvitjes, pa shenja dhe pa dallim shkronjash.
-// Çdo fjalë duhet të nisë një fjalë të ndonjë fushe; fjalë të ndryshme mund të bien te fusha të ndryshme. Treguesi
+// Çdo fjalë duhet të nisë një fjalë të ndonjë fushe. Kur disa fjalë gjenden të gjitha te emri i një ushtrimi ("leg
+// extension"), dalin vetëm seancat me të; përndryshe fjalët mund të bien te fusha të ndryshme. Treguesi
 // ndërtohet një herë për historinë, dhe çdo shkronjë vetëm e lexon.
 
 export interface SearchExercise {
@@ -46,6 +47,7 @@ export function searchHistory(index: readonly Indexed[], query: string): SearchH
   const words = normalize(query).split(' ').filter(Boolean).map((word) => ` ${word}`)
   if (words.length === 0) return []
   const hits: SearchHit[] = []
+  const named: SearchHit[] = []
   for (const session of index) {
     if (!words.every((word) => session.all.includes(word))) continue
     const matched = session.exercises
@@ -53,6 +55,8 @@ export function searchHistory(index: readonly Indexed[], query: string): SearchH
       .filter((exercise) => exercise.count > 0)
       .sort((a, b) => b.count - a.count)
     hits.push({ id: session.id, exerciseIds: matched.map((exercise) => exercise.id) })
+    const whole = words.length > 1 ? matched.filter((exercise) => exercise.count === words.length) : []
+    if (whole.length > 0) named.push({ id: session.id, exerciseIds: whole.map((exercise) => exercise.id) })
   }
-  return hits
+  return named.length > 0 ? named : hits
 }

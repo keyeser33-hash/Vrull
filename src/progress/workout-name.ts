@@ -4,9 +4,7 @@ import { freeThemes } from './free-name'
 // tjetër (V236b), te të tjerat ai që shkroi përdoruesi me "Emërtoje". Rreshtat pas tij janë shënimi i importit dhe nuk
 // preken. Rresht i parë bosh: pa emër, del emri nga muskujt (V231d).
 
-/** Sa shenja pranon fusha "Emërtoje". */
-export const NAME_INPUT_MAX = 60
-/** Sa shenja tregohen nga një titull i gjatë i një app-i tjetër. */
+/** Sa shenja pranon fusha "Emërtoje" dhe sa tregohen nga një titull i gjatë i një app-i tjetër. */
 export const NAME_MAX = 80
 
 const lines = (notes: unknown) => (typeof notes === 'string' ? notes.split(/\r?\n/) : [])

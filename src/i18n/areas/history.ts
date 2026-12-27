@@ -107,7 +107,7 @@ export const sq = {
 
   // Kërkimi, muajt dhe emri (V263).
   'history.search.label': 'Kërko te historiku',
-  'history.search.clear': 'Fshij kërkimin',
+  'history.search.clear': 'Fshi kërkimin',
   'history.search.found': { one: '{count} seancë', other: '{count} seanca' },
   'history.search.empty': 'Asnjë seancë për “{query}”. Kërko një ushtrim, një muskul ose emrin e stërvitjes.',
   'history.search.more': 'Shfaq më shumë',

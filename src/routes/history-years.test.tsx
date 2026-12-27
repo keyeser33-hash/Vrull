@@ -37,6 +37,25 @@ async function seed() {
   await workout('new', '2026-11-05', 'bench', 80)
 }
 
+/** Seanca me disa sete te një ushtrim, dhe një javë programi e vitit të kaluar; vetëm për provat e fundit. */
+async function seedMore() {
+  await seed()
+  await data.store.put('exercises', { id: 'ext', library_id: null, name: 'Leg Extension', equipment: 'machine', tracking: 'weight_reps', primary_muscles: ['rectus_femoris'], secondary_muscles: [] })
+  await data.store.put('exercises', { id: 'curl', library_id: null, name: 'Leg Curl', equipment: 'machine', tracking: 'weight_reps', primary_muscles: ['biceps_femoris'], secondary_muscles: [] })
+  await workout('sets', '2026-10-01', 'ext', 25)
+  const set = (id: string, exerciseId: string, number: number, weight: number, reps: number, rir: number | null = null) =>
+    data.store.put('set_logs', { id, session_id: 'sets', slot_id: null, exercise_id: exerciseId, position: 0, set_number: number, weight_kg: weight, reps, rir, is_warmup: false, logged_at: '2026-10-01T17:10:00.000Z' })
+  await set('sets-1', 'ext', 1, 25, 12)
+  await set('sets-2', 'ext', 2, 40, 20)
+  await set('sets-3', 'curl', 1, 50, 15, 3)
+  await set('sets-4', 'curl', 2, 50, 16, 0)
+  await data.store.put('program_blocks', { id: 'block', program_id: 'program', position: 0, name: 'Faza 1', weeks: 3 })
+  await data.store.put('workout_sessions', {
+    id: 'year', program_id: 'program', run: 1, block_id: 'block', week: 1, day_id: null, status: 'completed', date: '2025-06-10',
+    started_at: '2025-06-10T17:00:00.000Z', ended_at: '2025-06-10T18:00:00.000Z', notes: null,
+  })
+}
+
 async function renderAt(path: string) {
   const { HistoryPage, PastSessionPage } = await import('./history')
   const router = createMemoryRouter(
@@ -132,6 +151,33 @@ describe('muajt (V263c)', () => {
   })
 })
 
+describe('muajt: adresa (V263c)', () => {
+  // Mbrapa + `replace` humbet te shfletuesi (View Transitions): fleta zëvendëson hyrjen e vet.
+  it('zgjedhja nuk kthehet mbrapa, dhe "mbrapa" pas saj jep pamjen e mëparshme pa fletë', async () => {
+    const user = userEvent.setup()
+    const router = await renderAt('/progresi/historiku')
+    await user.click(await screen.findByRole('button', { name: 'Nëntor 2026' }))
+    const actions: string[] = []
+    const stop = router.subscribe((state) => actions.push(state.historyAction))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Mars 2025, 1 seancë' }))
+    await screen.findByRole('region', { name: 'Mars 2025' })
+    stop()
+    expect(actions).not.toContain('POP')
+    await act(() => router.navigate(-1))
+    expect(await screen.findByRole('region', { name: 'Nëntor 2026' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(router.state.location.search).toBe('')
+  })
+
+  it('pas zgjedhjes shigjetat lëvizin edhe listën', async () => {
+    const user = userEvent.setup()
+    const router = await renderAt('/progresi/historiku?muaji=2025-03&nga=2025-03')
+    await user.click(await screen.findByRole('button', { name: /^Muaji tjetër|Prill 2025$/ }))
+    await screen.findByRole('region', { name: 'Prill 2025' })
+    expect(router.state.location.search).toBe('?muaji=2025-04&nga=2025-04')
+  })
+})
+
 describe('emri (V263a)', () => {
   it('"Emërtoje" e emërton, e ndryshon dhe e heq; anglisht', async () => {
     language.set('en')
@@ -148,5 +194,35 @@ describe('emri (V263a)', () => {
     await user.click(screen.getByRole('button', { name: 'Rename' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove name' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Legs' })).toBeInTheDocument()
+  })
+})
+
+describe('seti më i mirë dhe viti (V263 b, c)', () => {
+  it('nga disa sete del më i forti, edhe mbi 15 përsëritje', async () => {
+    await seedMore()
+    await renderAt('/progresi/historiku?kerko=leg')
+    const found = () => rows().find((row) => row.textContent?.includes('Leg Curl'))
+    await waitFor(() => expect(found()).toBeDefined())
+    expect(found()).toHaveTextContent('Leg Extension · 40 × 20')
+    expect(found()).toHaveTextContent('Leg Curl · 50 × 16')
+  })
+
+  it('java e programit e një viti tjetër e thotë vitin', async () => {
+    await seedMore()
+    await renderAt('/progresi/historiku')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Faza 1 · Java 1 · 2025' })).toBeInTheDocument()
+  })
+
+  it('një titull i gjatë i importuar ruhet pas ndryshimit', async () => {
+    await seed()
+    const title = 'Push day with a very long imported title from the other application ok'
+    await workout('long', '2026-08-01', 'bench', 60, title)
+    const user = userEvent.setup()
+    await renderAt('/progresi/historiku/long')
+    await user.click(await screen.findByRole('button', { name: 'Ndrysho emrin' }))
+    const field = within(await screen.findByRole('dialog')).getByRole('textbox')
+    expect(field).toHaveAttribute('maxlength', '80')
+    await user.type(field, '{Backspace}{Enter}')
+    expect(await screen.findByRole('heading', { level: 1, name: title.slice(0, -1) })).toBeInTheDocument()
   })
 })

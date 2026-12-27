@@ -131,9 +131,12 @@ export interface SessionExercise {
   best: { weightKg: number | null; reps: number | null; seconds: number | null }
 }
 
-/** Më i miri sipas e1RM-së; pa të (mbi 15 përsëritje, pa peshë, me kohë) sipas peshës, përsëritjeve, sekondave. */
+/**
+ * Më i miri sipas formulës së Epley-t, pa kufirin 15 të e1RM-së dhe pa RIR: një set me peshë dhe përsëritje jo më të
+ * vogla fiton gjithmonë. Pa peshë ose me kohë: sipas peshës, përsëritjeve, sekondave.
+ */
 function betterSet(a: HistorySet, b: HistorySet): HistorySet {
-  const order = (set: HistorySet) => [e1rm(set.weightKg, set.reps, set.rir) ?? 0, set.weightKg ?? 0, set.reps ?? 0, set.seconds ?? 0]
+  const order = (set: HistorySet) => [(set.weightKg ?? 0) * (1 + (set.reps ?? 0) / 30), set.weightKg ?? 0, set.reps ?? 0, set.seconds ?? 0]
   const [mine, theirs] = [order(a), order(b)]
   const differs = mine.findIndex((value, index) => value !== theirs[index])
   return differs >= 0 && theirs[differs] > mine[differs] ? b : a

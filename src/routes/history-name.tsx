@@ -9,7 +9,7 @@ import { type PastSession, renameWorkout } from '@/data/history'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { NAME_INPUT_MAX } from '@/progress/workout-name'
+import { NAME_MAX } from '@/progress/workout-name'
 
 // "Emërtoje" (V263a) te faqja e një stërvitjeje të lirë: emri i vet, ose ndryshimi dhe heqja e tij.
 
@@ -82,7 +82,7 @@ function NameSheet({ session, onClose }: { session: PastSession; onClose: () => 
           autoComplete="off"
           autoCapitalize="sentences"
           enterKeyHint="done"
-          maxLength={NAME_INPUT_MAX}
+          maxLength={NAME_MAX}
           value={text}
           placeholder={programDayName(t, session.muscleName, null)}
           aria-describedby={`${id}-hint`}

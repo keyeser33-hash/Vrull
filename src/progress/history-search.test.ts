@@ -47,4 +47,23 @@ describe('kërkimi te historiku (V263b)', () => {
   it('pa fjalë nuk gjen asgjë', () => {
     expect(found('  ')).toEqual([])
   })
+
+  it('kur një ushtrim i ka në emër të gjitha fjalët, dalin vetëm seancat me të', () => {
+    const legs = buildSearchIndex([
+      { id: 'legs', names: ['Legs'], exercises: [{ id: 'ext', name: 'Leg Extension', muscles: ['Quads', 'legs'] }] },
+      {
+        id: 'chest',
+        names: ['Chest'],
+        exercises: [
+          { id: 'triceps', name: 'Dumbbell Overhead Triceps Extension', muscles: ['Triceps'] },
+          { id: 'calf', name: 'Calf Raise', muscles: ['Calves', 'legs'] },
+        ],
+      },
+    ])
+    expect(searchHistory(legs, 'leg extension')).toEqual([{ id: 'legs', exerciseIds: ['ext'] }])
+    // Asnjë emër s'i ka të dyja: fushat përzihen si më parë.
+    expect(searchHistory(legs, 'calf chest')).toEqual([{ id: 'chest', exerciseIds: ['calf'] }])
+    // Një fjalë e vetme gjen edhe sipas muskulit.
+    expect(searchHistory(legs, 'leg').map((hit) => hit.id)).toEqual(['legs', 'chest'])
+  })
 })

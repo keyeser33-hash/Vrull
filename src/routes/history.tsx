@@ -218,6 +218,7 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
   const current = today.slice(0, 7)
   const first = (overview.first ?? today).slice(0, 7)
   const [months, showMonths, closeMonths] = useSheetParam('muajt')
+  const location = useLocation()
   const asked = params.get(MONTH_PARAM)
   const month = asked && /^\d{4}-\d{2}$/.test(asked) && asked >= first && asked <= current ? asked : current
   const { year, monthIndex } = parseMonth(month)
@@ -241,22 +242,30 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
       (now) => {
         const next = new URLSearchParams(now)
         next.set(MONTH_PARAM, key)
+        // Pas një zgjedhjeje te fleta lista shkon me kalendarin.
+        if (next.has(FROM_PARAM)) {
+          next.delete(WEEKS_PARAM)
+          if (key === current) next.delete(FROM_PARAM)
+          else next.set(FROM_PARAM, key)
+        }
         return next
       },
       { replace: true },
     )
   const counts = new Map<string, number>()
   for (const [date, entry] of Object.entries(overview.byDate)) counts.set(date.slice(0, 7), (counts.get(date.slice(0, 7)) ?? 0) + entry.sessions)
-  // Zgjedhja e çon aty kalendarin dhe listën.
-  const pick = async (key: string) => {
-    await closeMonths()
+  // Zgjedhja e çon aty kalendarin dhe listën. Hyrja e fletës zëvendësohet: me "mbrapa" dhe pastaj `replace`,
+  // kalimi (View Transition) i kthimit vendoste pas tyre adresën e vjetër dhe zgjedhja humbte.
+  const pick = (key: string) => {
     const next = new URLSearchParams(params)
     next.delete('muajt')
     next.delete(WEEKS_PARAM)
     next.set(MONTH_PARAM, key)
     if (key === current) next.delete(FROM_PARAM)
     else next.set(FROM_PARAM, key)
-    setParams(next, { replace: true })
+    const state = { ...(location.state as Record<string, unknown> | null) }
+    delete state['sheet:muajt']
+    setParams(next, { replace: true, state })
   }
 
   return (
@@ -336,7 +345,7 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
           <span>{t(`history.weekStart.${overview.weekStart}` as 'history.weekStart.0')}</span>
         </div>
       </section>
-      {months ? <MonthsSheet first={first} current={current} selected={month} counts={counts} onPick={(key) => void pick(key)} onClose={() => void closeMonths()} /> : null}
+      {months ? <MonthsSheet first={first} current={current} selected={month} counts={counts} onPick={pick} onClose={() => void closeMonths()} /> : null}
     </>
   )
 }
