@@ -72,7 +72,7 @@
     <!-- Widget-i i vogël "Uji dhe proteina" (V255): numri si titulli, synimi si rreshtat. Kutitë kanë lartësi të fiksuar
          dhe teksti zvogëlohet vetë (Android 8+) që "1,75" ose shkronjat e mëdha të telefonit të mos priten; kufiri i
          poshtëm është në dp, që të mos rritet bashkë me to.
-         Butoni duket 28 dp, por preket e gjithë gjysma e ujit. -->
+         Butoni i kolonave duket 28 dp, por preket e gjithë gjysma e ujit; te pamja e ulët ai është 44 dp (Button.Key). -->
     <style name="VrullWidget.Fuel">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">16dp</item>

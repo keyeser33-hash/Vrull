@@ -15,16 +15,18 @@ import java.util.Map;
 /**
  * Widget-i i vogël "Uji dhe proteina" (V255, SPEC §0.3ah), 2 × 1: uji i sotëm me synimin dhe "+250 ml" majtas, proteina
  * e ditës me synimin djathtas. Pamjen, radhën e gotave dhe çdo rivizatim i mban HomeWidgetProvider ({@code renderAll});
- * këtu është vetëm vizatimi. Gjysma e ujit shënon një gotë pa hapur app-in, gjysma e proteinës hap Ushqimin. Pa ujë te
- * pamja (pa hyrje, para hapave të parë, ose pas një dite pa app-in) del vetëm teksti që thotë çfarë duhet, si te
- * "Vrull sot", dhe prekja hap app-in.
+ * këtu është vetëm vizatimi. Te kolonat gjysma e ujit shënon një gotë pa hapur app-in, gjysma e proteinës hap Ushqimin.
+ * Te pamja e ulët dy rreshtat janë tepër afër njëri-tjetrit për dy prekje të ndryshme (rreth 25 dp): ujin e shënon vetëm
+ * butoni "+250", dhe pjesa majtas hap e gjitha Ushqimin. Pa ujë te pamja (pa hyrje, para hapave të parë, ose pas një
+ * dite pa app-in) del vetëm teksti që thotë çfarë duhet, si te "Vrull sot", dhe prekja hap app-in.
  */
 public class FuelWidgetProvider extends AppWidgetProvider {
 
     /** Nga kjo lartësi (dp) dy kolona me "+250 ml" poshtë; nën të (telefoni shtrirë, rrjeta të dendura) dy rreshta. */
     private static final int TALL_MIN_DP = 84;
-    /** Nga kjo gjerësi (dp) butoni thotë "+250 ml", jo "+250". */
+    /** Nga këto gjerësi (dp) butoni thotë "+250 ml", jo "+250": te kolonat, dhe te rreshtat, ku ndan vendin me numrat. */
     private static final int WIDE_MIN_DP = 160;
+    private static final int ROWS_WIDE_MIN_DP = 200;
     /** Gjerësia dhe lartësia më e vogël te res/xml/widget_fuel_info.xml. */
     private static final int MIN_WIDTH_DP = 110;
     private static final int MIN_HEIGHT_DP = 40;
@@ -41,9 +43,10 @@ public class FuelWidgetProvider extends AppWidgetProvider {
 
     static void render(Context context, AppWidgetManager manager, int id, HomeWidgetState.View view) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Launcher-i zgjedh pamjen më të madhe që hyn; çdo madhësi do një RemoteViews të vetin.
+            // Launcher-i zgjedh, nga ato që hyjnë, pamjen më të afërt me madhësinë: çdo gjerësi ka të dyja lartësitë, që një
+            // widget i lartë të mos marrë rreshtat. Çdo madhësi do një RemoteViews të vetin.
             Map<SizeF, RemoteViews> sizes = new HashMap<>();
-            for (int width : new int[] { MIN_WIDTH_DP, WIDE_MIN_DP }) {
+            for (int width : new int[] { MIN_WIDTH_DP, WIDE_MIN_DP, ROWS_WIDE_MIN_DP }) {
                 for (int height : new int[] { MIN_HEIGHT_DP, TALL_MIN_DP }) {
                     sizes.put(new SizeF((float) width, (float) height), build(context, view, width, height));
                 }
@@ -79,33 +82,49 @@ public class FuelWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), tall ? R.layout.widget_fuel_tall : R.layout.widget_fuel_short);
         views.setOnClickPendingIntent(android.R.id.background, HomeWidgetProvider.openIntent(context, HomeWidgetState.ACTION_OPEN));
 
+        HomeWidgetProvider.line(views, R.id.widget_message, view.water == null ? view.title : null);
+        if (tall) columns(context, views, view);
+        else rows(context, views, view);
+        views.setTextViewText(R.id.widget_water_add, width >= (tall ? WIDE_MIN_DP : ROWS_WIDE_MIN_DP) ? view.waterLabel : view.waterShort);
+        return views;
+    }
+
+    /** Dy kolona: çdo gjysmë preket e gjitha, dhe lexuesi i ekranit e thotë të tërë. */
+    private static void columns(Context context, RemoteViews views, HomeWidgetState.View view) {
         boolean ready = view.water != null;
-        HomeWidgetProvider.line(views, R.id.widget_message, ready ? null : view.title);
-        views.setViewVisibility(R.id.widget_water_area, ready ? View.VISIBLE : View.GONE);
-        views.setViewVisibility(R.id.widget_protein_area, ready && view.proteinText != null ? View.VISIBLE : View.GONE);
-        if (!tall) views.setViewVisibility(R.id.widget_water_add, ready ? View.VISIBLE : View.GONE);
-        if (!ready) return views;
-
-        if (tall) {
-            views.setTextViewText(R.id.widget_water_value, view.waterValue);
-            HomeWidgetProvider.line(views, R.id.widget_water_goal, view.waterGoal);
-            views.setTextViewText(R.id.widget_protein_value, text(view.proteinValue));
-            HomeWidgetProvider.line(views, R.id.widget_protein_goal, view.proteinGoal);
-            views.setTextViewText(R.id.widget_protein_label, text(view.proteinLabel));
-        } else {
-            views.setTextViewText(R.id.widget_water_value, joined(view.waterValue, view.waterGoal));
-            views.setTextViewText(R.id.widget_protein_value, joined(view.proteinValue, view.proteinGoal));
-        }
-        views.setTextViewText(R.id.widget_water_add, width >= WIDE_MIN_DP ? view.waterLabel : view.waterShort);
-
-        // Lexuesi i ekranit e thotë gjysmën të tërë: "Uji 1,5 nga 3,5 L. Shto 250 ml ujë", "Proteina 120 nga 180 g".
+        show(views, R.id.widget_water_area, ready);
+        show(views, R.id.widget_protein_area, ready && view.proteinText != null);
+        if (!ready) return;
+        views.setTextViewText(R.id.widget_water_value, view.waterValue);
+        HomeWidgetProvider.line(views, R.id.widget_water_goal, view.waterGoal);
+        views.setTextViewText(R.id.widget_protein_value, text(view.proteinValue));
+        HomeWidgetProvider.line(views, R.id.widget_protein_goal, view.proteinGoal);
+        views.setTextViewText(R.id.widget_protein_label, text(view.proteinLabel));
+        // "Uji 1,5 nga 3,5 L. Shto 250 ml ujë" dhe "Proteina 120 nga 180 g".
         views.setContentDescription(R.id.widget_water_area, view.water + ". " + view.waterSpoken);
         views.setContentDescription(R.id.widget_protein_area, text(view.proteinText));
         views.setOnClickPendingIntent(R.id.widget_water_area, HomeWidgetProvider.waterIntent(context));
         views.setOnClickPendingIntent(R.id.widget_protein_area, HomeWidgetProvider.openIntent(context, HomeWidgetState.ACTION_NUTRITION));
-        // Te kolonat butoni është brenda gjysmës së ujit; te rreshtat rri veçmas, djathtas.
-        if (!tall) views.setOnClickPendingIntent(R.id.widget_water_add, HomeWidgetProvider.waterIntent(context));
-        return views;
+    }
+
+    /** Dy rreshta dhe butoni djathtas, vetëm dy zona prekjeje. */
+    private static void rows(Context context, RemoteViews views, HomeWidgetState.View view) {
+        boolean ready = view.water != null;
+        show(views, R.id.widget_food_area, ready);
+        show(views, R.id.widget_water_add, ready);
+        if (!ready) return;
+        views.setTextViewText(R.id.widget_water_value, joined(view.waterValue, view.waterGoal));
+        show(views, R.id.widget_protein_row, view.proteinText != null);
+        views.setTextViewText(R.id.widget_protein_value, joined(view.proteinValue, view.proteinGoal));
+        // "Uji 1,5 nga 3,5 L. Proteina 120 nga 180 g", pastaj butoni "Shto 250 ml ujë".
+        views.setContentDescription(R.id.widget_food_area, joined(view.water + ".", view.proteinText));
+        views.setContentDescription(R.id.widget_water_add, view.waterSpoken);
+        views.setOnClickPendingIntent(R.id.widget_food_area, HomeWidgetProvider.openIntent(context, HomeWidgetState.ACTION_NUTRITION));
+        views.setOnClickPendingIntent(R.id.widget_water_add, HomeWidgetProvider.waterIntent(context));
+    }
+
+    private static void show(RemoteViews views, int id, boolean visible) {
+        views.setViewVisibility(id, visible ? View.VISIBLE : View.GONE);
     }
 
     private static String joined(@Nullable String value, @Nullable String goal) {

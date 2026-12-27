@@ -12,11 +12,12 @@ import { nativeRest } from './session-notification-native'
 // e zëvendëson. Gjatë pushimit, i njëjti alarm tregon njoftimin "Pushimi" me "Kapërce pushimin".
 
 export const nativeRestAlarm: RestAlarm = {
-  schedule(at, body) {
+  schedule(at, body, continued = false) {
     const { t } = currentI18n()
     void nativeRest
       .schedule({
         at: at.getTime(),
+        continued,
         title: t('session.notify.title'),
         body,
         channel: t('settings.restTimer'),

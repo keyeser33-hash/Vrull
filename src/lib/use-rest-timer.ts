@@ -67,6 +67,6 @@ export function useRestTimer(sessionId: string, onFinished?: () => void) {
 
 // Alarmi lexohet në momentin e thirrjes, që regjistrimi pas nisjes të vlejë edhe për timer-ët ekzistues.
 const proxyAlarm: RestAlarm = {
-  schedule: (at, body) => alarm?.schedule(at, body),
+  schedule: (...rest) => alarm?.schedule(...rest),
   cancel: () => alarm?.cancel(),
 }

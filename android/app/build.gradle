@@ -95,6 +95,11 @@ dependencies {
     // ListenableFuture e `MediaController.buildAsync()`; media3 e ka si varësi, por e shpallim që importi të mos varet nga tranzitivja (si te :wear).
     implementation "com.google.guava:guava:33.8.0-android"
     implementation project(':capacitor-cordova-android-plugins')
+
+    // Provat JVM të logjikës native pa Android (HomeWidgetState, RestState), me të njëjtat varësi si :wear.
+    testImplementation "junit:junit:$junitVersion"
+    // org.json i Android-it është cung te provat JVM; ky është zbatimi i vërtetë.
+    testImplementation "org.json:json:20260814"
 }
 
 apply from: 'capacitor.build.gradle'

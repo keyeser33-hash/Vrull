@@ -176,16 +176,15 @@ final class SessionNotifier {
 
     // ---- Pushimi ----
 
-    /** Pushimi deri në `endsAt`: alarmi i saktë për "Pushimi mbaroi" dhe njoftimi me kronometrin. */
-    static void startRest(Context context, long endsAt, String title, String body, String channel, String channelText) {
-        JSONObject rest = new JSONObject();
-        put(rest, "endsAt", endsAt);
-        put(rest, "title", title);
-        put(rest, "body", body);
-        put(rest, "channel", channel);
-        put(rest, "channelText", channelText);
+    /**
+     * Pushimi deri në `endsAt`: alarmi i saktë për "Pushimi mbaroi" dhe njoftimi me kronometrin. `continued`: JS-i merr ose
+     * zgjat atë që po numëron, ndaj një njoftim i hequr me dorë mbetet i hequr (RestState.start).
+     */
+    static void startRest(Context context, long endsAt, boolean continued, String title, String body, String channel, String channelText) {
         synchronized (LOCK) {
-            prefs(context).edit().putString(KEY_REST, rest.toString()).commit();
+            SharedPreferences prefs = prefs(context);
+            JSONObject rest = RestState.start(object(prefs.getString(KEY_REST, null)), endsAt, continued, title, body, channel, channelText);
+            prefs.edit().putString(KEY_REST, rest.toString()).commit();
         }
         NotificationManagerCompat.from(context).cancel(ID_REST_DONE);
         scheduleAlarm(context, endsAt);
@@ -294,6 +293,7 @@ final class SessionNotifier {
             startRest(
                 context,
                 restEndsAt,
+                false,
                 texts.optString("restDoneTitle"),
                 texts.optString("restDoneBody"),
                 texts.optString("restChannel"),
@@ -402,15 +402,14 @@ final class SessionNotifier {
 
     /**
      * Përdoruesi e hoqi pushimin nga shiriti i gjendjes (V256, vetëm "Live Update"): nuk rivendoset nga një ndryshim i
-     * këngës ose i seancës. `key` është fundi i atij pushimi, që heqja e një pushimi të vjetër të mos prekë të riun.
+     * këngës ose i seancës, as nga hapja e app-it ose +15 s. `key` është fundi i atij pushimi, që heqja e një pushimi të
+     * vjetër të mos prekë të riun.
      */
     static void onRestDismissed(Context context, String key) {
         synchronized (LOCK) {
             SharedPreferences prefs = prefs(context);
             JSONObject rest = object(prefs.getString(KEY_REST, null));
-            if (!key.equals(String.valueOf(rest.optLong("endsAt")))) return;
-            put(rest, "dismissed", true);
-            prefs.edit().putString(KEY_REST, rest.toString()).commit();
+            if (RestState.dismiss(rest, key)) prefs.edit().putString(KEY_REST, rest.toString()).commit();
         }
     }
 
@@ -437,7 +436,7 @@ final class SessionNotifier {
             // Pushimi pa tekstet e njoftimit (JS-i s'e ka dërguar ende gjendjen): vetëm alarmi.
             if (state == null || endsAt <= System.currentTimeMillis() || !manager.areNotificationsEnabled()) manager.cancel(ID_REST);
             // "Live Update" që u hoq me dorë nuk kthehet deri te pushimi tjetër (onRestDismissed, vetëm Android 16+).
-            else if (!rest.optBoolean("dismissed")) notify(context, ID_REST, restNotification(context, state, endsAt));
+            else if (!RestState.dismissed(rest)) notify(context, ID_REST, restNotification(context, state, endsAt));
         }
         publishWatch(context);
     }

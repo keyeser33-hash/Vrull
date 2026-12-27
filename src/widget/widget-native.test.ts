@@ -1,7 +1,9 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { currentI18n } from '@/i18n'
 import { type OpenDeps, openRoute } from './widget-sync'
+import { type FrameInput, widgetSnapshotOf } from './widget-state'
 
 // Roja e widget-eve të Android-it, "Vrull sot" (V155) dhe "Uji dhe proteina" (V255): një burim që mungon, një tekst pa
 // anglishte, një pamje që launcher-i nuk e vizaton dot ose një widget që nuk rivizatohet duken vetëm në telefon.
@@ -26,6 +28,16 @@ function resources(type: string): Set<string> {
   return new Set([...files, ...values])
 }
 const ids = (layout: string) => new Set([...read(`res/layout/${layout}.xml`).matchAll(/"@\+id\/(\w+)"/g)].map((match) => match[1]))
+
+/** Trupi i një metode (4 hapësira para saj). */
+const method = (source: string, signature: RegExp) => source.match(new RegExp(`${signature.source}[\\s\\S]*?\\n {4}\\}`))?.[0] ?? ''
+const fuelSource = code(java('FuelWidgetProvider'))
+const fuel = {
+  source: fuelSource,
+  build: method(fuelSource, /private static RemoteViews build\(/),
+  columns: method(fuelSource, /private static void columns\(/),
+  rows: method(fuelSource, /private static void rows\(/),
+}
 
 const manifest = parse('AndroidManifest.xml')
 const widgets = [...manifest.querySelectorAll('receiver')].flatMap((receiver) => {
@@ -78,12 +90,59 @@ describe('widget-et te Android-i', () => {
     }
   })
 
-  it('id-të që plotëson FuelWidgetProvider janë te të dy layout-et; ato vetëm te kolonat, vetëm atje', () => {
-    const source = code(java('FuelWidgetProvider'))
-    const used = new Set([...source.matchAll(/R\.id\.(\w+)/g)].map((match) => match[1]).filter((id) => id !== 'background'))
-    const onlyTall = ['widget_water_goal', 'widget_protein_goal', 'widget_protein_label']
-    expect([...ids('widget_fuel_tall')].sort()).toEqual([...used].sort())
-    expect([...ids('widget_fuel_short')].sort()).toEqual([...used].filter((id) => !onlyTall.includes(id)).sort())
+  it('id-të që plotëson FuelWidgetProvider janë saktësisht ato të layout-it të vet: kolonat dhe rreshtat', () => {
+    const used = (...bodies: string[]) => [...new Set(bodies.flatMap((body) => [...body.matchAll(/[^.]R\.id\.(\w+)/g)].map((match) => match[1])))].sort()
+    expect(used(fuel.build, fuel.columns)).toEqual([...ids('widget_fuel_tall')].sort())
+    expect(used(fuel.build, fuel.rows)).toEqual([...ids('widget_fuel_short')].sort())
+    expect(fuel.build).toMatch(/tall \? R\.layout\.widget_fuel_tall : R\.layout\.widget_fuel_short/)
+    expect(fuel.build).toMatch(/if \(tall\) columns\([^)]*\);\s+else rows\(/)
+  })
+
+  it('"Uji dhe proteina": çdo zonë bën punën e vet, dhe te rreshtat ujin e shënon vetëm butoni', () => {
+    const clicks = (body: string) => Object.fromEntries([...body.matchAll(/setOnClickPendingIntent\((?:android\.)?R\.id\.(\w+), HomeWidgetProvider\.(\w+)\(context(?:, HomeWidgetState\.(\w+))?\)\)/g)].map((match) => [match[1], match[3] ?? match[2]]))
+    expect(clicks(fuel.build)).toEqual({ background: 'ACTION_OPEN' })
+    expect(clicks(fuel.columns)).toEqual({ widget_water_area: 'waterIntent', widget_protein_area: 'ACTION_NUTRITION' })
+    expect(clicks(fuel.rows)).toEqual({ widget_water_add: 'waterIntent', widget_food_area: 'ACTION_NUTRITION' })
+    expect(fuel.source.match(/setOnClickPendingIntent/g)).toHaveLength(5)
+  })
+
+  it('"Uji dhe proteina": çdo zonë që preket ka 44 dp, dhe çdo numër ikonën e vet', () => {
+    const dp = (element: Element, name: string) => Number((android(element, name) ?? '').replace('dp', ''))
+    const styled = (name: string, item: string) => [...parse('res/values/widget_styles.xml').querySelectorAll('style')].find((style) => style.getAttribute('name') === name)?.querySelector(`item[name="android:${item}"]`)?.textContent
+    const short = parse('res/layout/widget_fuel_short.xml')
+    const byId = (document: Document, id: string) => [...document.querySelectorAll('*')].find((element) => android(element, 'id') === `@+id/${id}`)!
+    // Pjesa majtas merr tërë lartësinë e widget-it, butoni 44 dp në të dyja drejtimet.
+    expect([android(byId(short, 'widget_food_area'), 'layout_height'), android(byId(short, 'widget_food_area'), 'layout_weight')]).toEqual(['match_parent', '1'])
+    const add = byId(short, 'widget_water_add')
+    expect([add.getAttribute('style'), android(add, 'layout_height'), styled('VrullWidget.Button', 'layout_height')]).toEqual(['@style/VrullWidget.Button.Key', null, '44dp'])
+    expect(dp(add, 'minWidth')).toBeGreaterThanOrEqual(44)
+    for (const layout of ['widget_fuel_short', 'widget_fuel_tall', 'widget_fuel_preview']) {
+      expect([...parse(`res/layout/${layout}.xml`).querySelectorAll('ImageView')].map((icon) => android(icon, 'src')), layout).toEqual(['@drawable/ic_widget_water', '@drawable/ic_widget_protein'])
+    }
+  })
+
+  // Provën e vetë pjesës native (HomeWidgetStateTest.java) e nis Gradle te prova e Android-it; këtu ruhet që pamja e saj të jetë ajo e JS-it.
+  it('pamja që provon pjesa native është ajo që shkruan JS-i sot', () => {
+    const day = Date.UTC(2026, 11, 27, 9)
+    const hours = (count: number) => day + count * 3_600_000
+    const frame: FrameInput = {
+      from: day,
+      until: hours(14),
+      mode: 'train',
+      dayName: 'Gjoks, triceps, pulpa',
+      dayNumber: 1,
+      template: 'shortcut_to_size',
+      trainingTime: '18:00',
+      loggedSets: 0,
+      sets: 30,
+      protein: { eatenG: 120, targetG: 180 },
+      water: { date: '2026-12-27', from: hours(-6), until: hours(18), totalMl: 1500, targetMl: 3500 },
+    }
+    const snapshot = widgetSnapshotOf(currentI18n(), [
+      frame,
+      { ...frame, from: hours(14), until: hours(42), mode: 'rest', protein: { eatenG: 30, targetG: null }, water: { date: '2026-12-28', from: hours(14), until: hours(42), totalMl: 0, targetMl: null } },
+    ])
+    expect(JSON.parse(readFileSync(join(process.cwd(), 'android/app/src/test/resources/widget-v1.json'), 'utf8'))).toEqual(snapshot)
   })
 
   it('tekstet native: çdo tekst që përkthehet është në të dyja gjuhët', () => {
@@ -108,6 +167,20 @@ describe('pushimi te shiriti i gjendjes (V256)', () => {
     for (const call of ['.setContentTitle(', '.setOngoing(true)', '.setWhen(endsAt)', '.setUsesChronometer(true)', '.setChronometerCountDown(true)']) expect(live, call).toContain(call)
     // Një tekst i shkurtër do ta zëvendësonte orën te shiriti.
     expect(live).not.toMatch(/setCustom|setStyle|setColorized|setGroupSummary|setShortCriticalText/)
+  })
+
+  it('i hequr me dorë mbetet i hequr deri te pushimi tjetër: heqja vjen, ruhet, lexohet dhe kalon te vazhdimi', () => {
+    // Rregullat e vetë gjendjes: RestStateTest.java. Këtu ruhet që SessionNotifier t'i përdorë.
+    expect(live).toContain('.setDeleteIntent(broadcast(context, ACTION_REST_DISMISSED, String.valueOf(endsAt)))')
+    expect(code(java('SessionActionReceiver'))).toMatch(/case SessionNotifier\.ACTION_REST_DISMISSED:\s+if \(key != null\) SessionNotifier\.onRestDismissed\(context, key\);/)
+    expect(method(notifier, /static void onRestDismissed\(/)).toContain('if (RestState.dismiss(rest, key)) prefs.edit().putString(KEY_REST, rest.toString()).commit();')
+    expect(notifier.match(/notify\(context, ID_REST, /g)).toHaveLength(1)
+    expect(method(notifier, /static void render\(/)).toMatch(/else if \(!RestState\.dismissed\(rest\)\) notify\(context, ID_REST, /)
+    // Leximi i të mëparshmit dhe shkrimi i të riut nën të njëjtin LOCK.
+    expect(method(notifier, /static void startRest\(/)).toMatch(/synchronized \(LOCK\) \{[^}]*RestState\.start\(object\(prefs\.getString\(KEY_REST, null\)\), endsAt, continued,[^}]*putString\(KEY_REST, rest\.toString\(\)\)\.commit\(\);\s+\}/)
+    // "Ruaj setin" nis gjithnjë një pushim të ri; JS-i thotë vetë kur vazhdon të njëjtin (lib/rest-alarm.ts).
+    expect(method(notifier, /private static void save\(/)).toMatch(/startRest\(\s+context,\s+restEndsAt,\s+false,/)
+    expect(code(java('SessionNotificationPlugin'))).toMatch(/SessionNotifier\.startRest\(\s+getContext\(\),\s+at,\s+Boolean\.TRUE\.equals\(call\.getBoolean\("continued", false\)\),/)
   })
 
   it('ka të njëjtin veprim me njoftimin e zakonshëm', () => {
