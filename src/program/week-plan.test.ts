@@ -93,3 +93,23 @@ describe('llojet e ditëve të zgjedhura me dorë (V214)', () => {
     expect(dates({ '2026-11-16': 'rest' })).toEqual([13, 17, 19])
   })
 })
+
+describe('datat gjatë pauzës (V233)', () => {
+  const pause = (from: string, to: string | null) => ({ from, to, reason: 'travel' as const, at: null, endedBy: null })
+  const dates = (pauses: ReturnType<typeof pause>[], count = 3) =>
+    upcomingDates({ count, trainingDays: [1, 2, 4, 5], today: new Date(2026, 11, 28, 10), trainedToday: false, pauses }).map((date) => `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`)
+
+  it('radha nis pas kthimit, edhe kur viti ndërrohet', () => {
+    expect(dates([pause('2026-12-28', '2027-01-04')])).toEqual(['2027-1-5', '2027-1-7', '2027-1-8'])
+  })
+
+  it('një pauzë pa datë kthimi nuk ka data që vijnë; ato para saj mbeten', () => {
+    expect(dates([pause('2026-12-28', null)], 60)).toEqual([])
+    expect(dates([pause('2026-12-31', null)], 60)).toEqual(['2026-12-28', '2026-12-29'])
+  })
+
+  it('një ditë e zgjedhur me dorë brenda pauzës nuk hyn', () => {
+    const list = upcomingDates({ count: 1, trainingDays: [1], today: new Date(2026, 11, 28, 10), trainedToday: false, dayTypes: { '2026-12-29': 'training' }, pauses: [pause('2026-12-28', '2026-12-30')] })
+    expect(list.map((date) => date.getDate())).toEqual([4])
+  })
+})

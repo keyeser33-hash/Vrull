@@ -169,19 +169,22 @@ export function byProgramWeek<S extends { programId: string | null; run: number;
 export interface DayMark {
   date: string
   day: number
-  kind: 'session' | 'rest' | 'future'
+  kind: 'session' | 'rest' | 'pause' | 'future'
   today: boolean
   /** Dita e parë e javës së programit (etiketat 1, 8, 15… poshtë shiritave). */
   weekStart: boolean
 }
 
-/** Ditët e muajit (monthIndex 0–11) për kalendarin e historikut; weekStartDay 0 = e diel … 6 = e shtunë. */
-export function monthMarks(year: number, monthIndex: number, sessionDates: Set<string>, today: string, weekStartDay: number): DayMark[] {
+/**
+ * Ditët e muajit (monthIndex 0–11) për kalendarin e historikut; weekStartDay 0 = e diel … 6 = e shtunë. `paused`: ditët
+ * në pauzë (V233), që nuk janë thjesht pushim.
+ */
+export function monthMarks(year: number, monthIndex: number, sessionDates: Set<string>, today: string, weekStartDay: number, paused: (date: string) => boolean = () => false): DayMark[] {
   const days = new Date(year, monthIndex + 1, 0).getDate()
   return Array.from({ length: days }, (_, index) => {
     const at = new Date(year, monthIndex, index + 1)
     const date = localDate(at)
-    const kind = sessionDates.has(date) ? 'session' : date > today ? 'future' : 'rest'
+    const kind = sessionDates.has(date) ? 'session' : date > today ? 'future' : paused(date) ? 'pause' : 'rest'
     return { date, day: index + 1, kind, today: date === today, weekStart: at.getDay() === weekStartDay }
   })
 }

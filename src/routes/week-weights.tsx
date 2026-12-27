@@ -21,6 +21,7 @@ import type { Equipment } from '@/program/types'
 import { oneRmSource } from '@/progress/exercise-records'
 import { daySummary, rowChange } from '@/progress/week-review'
 import { fromKg, postpone, reproposed, shownKg, weekAccepted, type WeekWeightRow } from '@/progress/week-weights'
+import { WeightsLightWeek } from './light-week-parts'
 import { dotted, rangeText, techniqueName, weekLabel, weekShort } from './programme-format'
 
 // Peshat e javës (bordi "Sugjerimi", V2-E1-09; SPEC §7, V23): për javën që shqyrtohet, çdo ushtrim me
@@ -47,11 +48,13 @@ export function WeekWeightsPage() {
     )
   }
 
+  // Java e lehtë (V234): 90% e peshës, pa asnjë vendim për të marrë.
+  const light = review.rows.length > 0 && review.rows.every((row) => row.light)
   // Të gjitha të pranuara (ose të ndryshuara me dorë): java është e vendosur dhe faqja e thotë (V196).
   const accepted = weekAccepted(review.rows)
   // "Më vonë" del vetëm kur ndryshon ndonjë peshë: me intervale të reja ai do të mbante po ato që propozohen (V168g).
   const later = postpone(review.rows).some((decision) => decision.weightKg !== review.rows.find((row) => row.slotId === decision.slotId)?.proposal.weightKg)
-  const editing = review.rows.find((row) => row.slotId === params.get('ndrysho'))
+  const editing = review.rows.find((row) => !row.light && row.slotId === params.get('ndrysho'))
   const decide = async (action: typeof acceptWeekWeights) => {
     setBusy(true)
     try {
@@ -65,7 +68,8 @@ export function WeekWeightsPage() {
   return (
     <div className="flex flex-col gap-2.5">
       {header}
-      <Intro review={review} />
+      <Intro review={review} light={light} />
+      {light ? <WeightsLightWeek week={review.week} /> : null}
       {review.rows.length === 0 ? <p className="type-body text-muted-foreground">{t('programme.weights.none')}</p> : null}
       {review.days.map((day, index) => (
         <DaySection
@@ -78,8 +82,10 @@ export function WeekWeightsPage() {
         />
       ))}
 
+      {light ? null : <WeightsLightWeek week={review.week} />}
+
       {/* Pa asnjë propozim (përdorues i ri te Java 0) "Prano peshat" nuk do të ruante gjë. */}
-      {accepted || review.rows.some((row) => row.proposal.weightKg !== null) ? (
+      {!light && (accepted || review.rows.some((row) => row.proposal.weightKg !== null)) ? (
         <div ref={pageFoot} className="sticky bottom-0 -mx-4 -mb-[calc(var(--safe-bottom)+24px)] mt-1 flex flex-col gap-2 border-t border-border bg-background px-4 pt-2.5 pb-[calc(var(--safe-bottom)+20px)]">
           {accepted ? (
             <span className="flex min-h-touch items-center gap-2 text-[15px] leading-[1.4] font-semibold">
@@ -110,7 +116,7 @@ export function WeekWeightsPage() {
 }
 
 /** "Faza 1 · Java 3, nga 15 nëntor. 6–8 përsëritje, drop set te seti i fundit." dhe llogaria. */
-function Intro({ review }: { review: WeekReview }) {
+function Intro({ review, light }: { review: WeekReview; light: boolean }) {
   const i18n = useI18n()
   const unit = useWeightUnit()
   const { t, fmt } = i18n
@@ -137,7 +143,7 @@ function Intro({ review }: { review: WeekReview }) {
         </b>
         {plan ? ` ${plan}` : null}
       </p>
-      {review.rows.length > 0 ? (
+      {review.rows.length > 0 && !light ? (
         <InsightCard icon="rritje">
           <span className="flex flex-col gap-1.5">
             <span className="text-[15px] leading-[1.4]">{lead}</span>
@@ -298,9 +304,13 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
     <li aria-label={spoken} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-border py-1.5 last:border-b-0">
       <ExercisePhoto libraryId={review.exercises[row.exerciseId]?.libraryId ?? null} size="square" className="row-span-2" />
       <span className="min-w-0 type-body-strong">{name}</span>
-      <Button variant="outline" aria-label={t('programme.weights.changeFor', { name })} className="row-span-2 rounded-sm px-3 text-[17px]" onClick={onChange}>
-        {t('programme.weights.change')}
-      </Button>
+      {row.light ? (
+        <span className="row-span-2" />
+      ) : (
+        <Button variant="outline" aria-label={t('programme.weights.changeFor', { name })} className="row-span-2 rounded-sm px-3 text-[17px]" onClick={onChange}>
+          {t('programme.weights.change')}
+        </Button>
+      )}
       <span aria-hidden className="col-start-2 flex items-baseline gap-2 tabular-nums">
         {from !== null ? (
           <>
@@ -323,6 +333,7 @@ function WeightRow({ review, row, name, onChange }: { review: WeekReview; row: W
 
 /** Llogaria e peshës (§7), si te bordi: "87,5 ÷ 1,267 = 69,1 → 67,5 · 1RM më 8 nëntor". */
 function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit: WeightUnit): string {
+  if (row.light) return t('lightweek.row', { count: row.sets })
   if (row.decision?.status === 'changed') return t('programme.weights.changed', { weight: shownWeight(row.proposal.weightKg ?? row.weightKg ?? 0, unit), unit })
   const basis = row.proposal.basis
   const one = (value: number) => formatWeightNumber(fmt, value, unit, { minDigits: 1, maxDigits: 1 })

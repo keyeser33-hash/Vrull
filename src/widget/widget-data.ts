@@ -35,10 +35,12 @@ async function frameInput(store: LocalStore, from: number, until: number, wakeTi
   const water = await waterDay(store, view.date)
   const range = foodDayRange(view.date, wakeTime)
   const plan = view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null
+  const paused = view.paused && !view.paused.planned ? view.paused : null
   return {
     from,
     until,
-    mode: view.mode,
+    mode: paused ? 'paused' : view.mode,
+    returnsOn: paused?.returnsOn ?? null,
     dayName: plan?.dayName ?? null,
     template: view.snapshot?.template ?? null,
     dayNumber: plan?.dayNumber ?? null,

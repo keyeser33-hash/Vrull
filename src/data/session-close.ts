@@ -53,7 +53,7 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
     const now = store.now()
     const today = localDate(now)
     const trainedToday = rows.some((row) => closesDay(row.status) && day(row.date) === today)
-    const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday, dayTypes: days.dayTypes })
+    const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday, dayTypes: days.dayTypes, pauses: days.pauses })
     next = { date: first ? localDate(first) : null, dayNumber: plan.dayNumber, dayName: plan.dayName, template: templateOf(loaded.row) }
   }
   return {

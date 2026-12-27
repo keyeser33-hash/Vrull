@@ -1,3 +1,5 @@
+import type { LightWeek } from './light-week'
+
 // Modeli i programit (SPEC §4): blloqe me javë, ditë që përsëriten çdo javë, slote me radhë.
 // Një slot ka vlerat e veta; rreshtat e `slot_prescriptions` i ndryshojnë për një bllok,
 // për një javë ose për të dyja. Recetat dhe teknikat ruhen si JSON te Supabase.
@@ -111,6 +113,8 @@ export interface Program {
    * nuk ka rregull më vete në asnjë nivel. Null ose mungon: pa rregull.
    */
   progression?: ProgressionRule | null
+  /** Javët e lehta të këtij programi (V234): `planSession` i jep ditët e tyre me më pak sete dhe RIR 3. */
+  light?: readonly LightWeek[]
 }
 
 /** Treguesi "stërvitja e radhës": blloku, java brenda bllokut, dita. */
@@ -164,6 +168,8 @@ export interface SessionPlan {
   dayName: string
   /** Numri i ditës në javë, nga 1 ("Stërvitja 3"). */
   dayNumber: number
+  /** Stërvitje e një jave të lehtë (V234). */
+  light?: true
   slots: PlannedSlot[]
 }
 

@@ -18,6 +18,7 @@ import { setLighterFirstSession } from '@/data/welcome-back'
 import { FirstWeekCard, useWelcomeStarts } from './today-first-week'
 import { DayLine } from './day-line'
 import { MissedDayCard } from './missed-day-card'
+import { PauseCard, PauseClosedNotice } from './pause-parts'
 import { ReadinessSuggestion } from './readiness-suggestion'
 import { useStrengths, useSuggestionPending } from './readiness-suggestion-state'
 import { strengthLine } from './readiness-suggestion-text'
@@ -132,6 +133,8 @@ export function TodayPage() {
         <NoProgramme />
       ) : view.mode === 'completed' ? (
         <ProgrammeCompleted snapshot={view.snapshot!} skipped={view.skipped} />
+      ) : view.paused ? (
+        <PausedCard view={view} />
       ) : view.mode === 'skipped' ? (
         <SkippedCard view={view} />
       ) : back ? (
@@ -145,6 +148,7 @@ export function TodayPage() {
       {/* Njoftimet dhe kontrolli javor pas stërvitjes (V175a), që "Fillo stërvitjen" të mbetet pa lëvizur faqen (V143). */}
       <WeeklyCheckCard date={view.date} />
       <AutoClosedNotice />
+      <PauseClosedNotice />
       <UpdateNotice />
       {/* Kardio (V112) nuk varet nga programi: edhe pa program ose pas tij. */}
       <TodayCardio view={view} />
@@ -299,6 +303,7 @@ function WorkoutCard({ view, starter }: { view: TodayView; starter: WorkoutStart
         </span>
       )}
       {workout.first ? <p className="relative max-w-[210px] type-body text-foreground tabular-nums">{targetLine(i18n, workout.first)}</p> : null}
+      {plan.light ? <p className="relative max-w-[210px] type-caption text-muted-foreground tabular-nums">{t('lightweek.today')}</p> : null}
       {workout.focus && workout.recovery ? (
         <p className="relative flex items-center gap-1.5 type-caption text-muted-foreground">
           <span aria-hidden className={cn('size-2 shrink-0 rounded-pill', workout.recovery === 'gati' ? 'bg-success' : 'bg-sand')} />
@@ -356,7 +361,9 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
             </span>
           ) : null}
         </div>
-        <label className="flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-border pt-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground">
+        {/* Te një javë e lehtë (V234) pesha është 90% tashmë: çelësi nuk do të ndryshonte gjë. */}
+        {plan.light ? <p className="type-caption text-muted-foreground tabular-nums">{t('lightweek.today')}</p> : null}
+        <label hidden={plan.light} className="flex min-h-[52px] cursor-pointer items-center gap-3 border-t border-border pt-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="type-body-strong">{t('today.back.lighter')}</span>
             <span className="type-caption text-muted-foreground tabular-nums">{detail}</span>
@@ -452,6 +459,18 @@ function SkippedCard({ view }: { view: TodayView }) {
       <RestoreButton sessionId={sessionId} />
       <NextWorkoutRow view={view} embedded />
     </section>
+  )
+}
+
+/** Pauza (V233) në vend të kartës së stërvitjes: deri kur, dhe ku vazhdon programi. Pa prush: sot nuk ka stërvitje. */
+function PausedCard({ view }: { view: TodayView }) {
+  const { t } = useI18n()
+  const { plan, template } = view.snapshot!
+  const workout = [t('today.workoutTitle', { day: plan.dayNumber }), programDayName(t, plan.dayName, template)].filter(Boolean).join(' · ')
+  return (
+    <PauseCard pause={view.paused!}>
+      <p className="type-body">{t('pause.next', { workout })}</p>
+    </PauseCard>
   )
 }
 

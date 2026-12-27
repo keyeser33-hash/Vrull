@@ -1,7 +1,7 @@
 import { templateOf } from './program-template'
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
-import { advance, advanceOpen, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
+import { advance, advanceOpen, basePlan, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { HELD_LIBRARY_IDS, type LibraryExercise, libraryTracking, muscleKeys } from '@/program/library'
@@ -34,6 +34,7 @@ import type { LocalRow } from './tables'
 import { numberOrNull } from '@/lib/number'
 import { type CloseSession, type CloseSet, compareVolume, type VolumeComparison, workoutOrdinal } from '@/progress/close-stats'
 import { lightenPlan } from '@/readiness/lighter-session'
+import { lightWeekSessions, readLightWeeks } from './light-week'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
 import { adaptedSessions, applyAdapt, forgetAdapt, sessionAdapt, type SessionAdapt } from './session-adapt'
 import { applyOrder, sessionOrder, type SessionOrder } from './session-order'
@@ -256,7 +257,7 @@ async function ensureExercises(store: LocalStore) {
 
 /** Programi si model i motorit (blloqe, ditë, slote, rregulla), edhe pa tregues: për editorin. */
 export async function programModel(store: LocalStore, programId: string) {
-  const [program, blocks, days, slots, overrides, exerciseRows, [state]] = await Promise.all([
+  const [program, blocks, days, slots, overrides, exerciseRows, [state], light] = await Promise.all([
     store.get('programs', programId),
     store.where('program_blocks', 'program_id', programId),
     store.where('program_days', 'program_id', programId),
@@ -264,6 +265,7 @@ export async function programModel(store: LocalStore, programId: string) {
     store.where('slot_prescriptions', 'program_id', programId),
     store.all('exercises'),
     store.where('program_state', 'program_id', programId),
+    readLightWeeks(store, programId),
   ])
   if (!program) return null
   const exercises = Object.fromEntries(exerciseRows.map((row) => [row.id, toExercise(row)]))
@@ -295,6 +297,7 @@ export async function programModel(store: LocalStore, programId: string) {
     ),
     exercises,
     progression: (program.progression as ProgressionRule | null | undefined) ?? null,
+    ...(light.length > 0 && { light }),
   }
   return { row: program, state: state as LocalRow | undefined, engine, exercises }
 }
@@ -583,6 +586,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     done: setsBySlot(sets),
   })
   const plan = { ...planned, slots: today.slots }
+  const recipe = new Map(planned.light ? basePlan(engine, pointer).slots.map((slot) => [slot.slotId, slot.target]) : [])
   return {
     programId: row.id,
     programName: String(row.name),
@@ -596,7 +600,8 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     exercises,
     session: session ? { id: session.id, startedAt: String(session.started_at), sets } : null,
     swaps: today.swaps,
-    lastRun: lastRunOf(engine, pointer, today.slots, store.now()),
+    // Java e lehtë (V234) krahasohet me recetën e javës, jo me RIR 3 të saj.
+    lastRun: lastRunOf(engine, pointer, planned.light ? today.slots.map((slot) => ({ ...slot, target: recipe.get(slot.slotId) ?? slot.target })) : today.slots, store.now()),
     dropped: today.dropped,
   }
 }
@@ -1396,7 +1401,7 @@ export interface SessionSummary {
    * Volumi i seteve të punës me peshë (kg) dhe krahasimi me të njëjtin plan (V151, V169b); null pa sete me
    * peshë. `week` është java e referencës kur ajo s'është hera e fundit, që ekrani ta quajë me emër.
    */
-  load: (VolumeComparison & { week: ProgramWeek | null; /** U përshtat (V181): volumi nuk krahasohet. */ adapted: boolean }) | null
+  load: (VolumeComparison & { week: ProgramWeek | null; /** U përshtat (V181), ose ishte e një jave të lehtë (V234): volumi nuk krahasohet. */ adapted: boolean }) | null
 }
 
 /** Grupi kryesor i seancës (`sessionVolume` i historikut), me volumin e javës deri te mbyllja e saj. */
@@ -1415,7 +1420,7 @@ function weekVolume(history: HistorySet[], sessionId: string, exercises: LocalRo
 /** Firma e planit të stërvitjes së një seance (V169b): slotet, setet dhe intervalet, pa ushtrimet dhe sekondat. */
 function planSignature(program: Program, session: LocalRow): string | null {
   if (!program.blocks.some((block) => block.id === session.block_id) || !program.days.some((day) => day.id === session.day_id)) return null
-  const plan = planSession(program, { run: 1, blockId: String(session.block_id), week: Number(session.week ?? 1), dayId: String(session.day_id), completed: false })
+  const plan = basePlan(program, { run: 1, blockId: String(session.block_id), week: Number(session.week ?? 1), dayId: String(session.day_id), completed: false })
   return plan.slots
     .map(({ slotId, sets, target }) => `${slotId}:${sets}:${target.kind}:${target.kind === 'reps' ? `${target.min}-${target.max}` : target.kind === 'timed' ? '' : target.reps}`)
     .join('|')
@@ -1423,8 +1428,8 @@ function planSignature(program: Program, session: LocalRow): string | null {
 
 /** Krahasimi i volumit me firmën e çdo seance të së njëjtës ditë dhe emrin e javës së referencës (V169b). */
 async function closeLoad(store: LocalStore, sessions: LocalRow[], closeSessions: CloseSession[], setsBySession: Record<string, CloseSet[]>, session: LocalRow): Promise<SessionSummary['load']> {
-  const [model, lighter, adaptedIds] = await Promise.all([session.program_id ? programModel(store, String(session.program_id)) : null, lighterSessions(store), adaptedSessions(store)])
-  const adapted = adaptedIds.has(session.id)
+  const [model, lighter, adaptedIds, lightWeek] = await Promise.all([session.program_id ? programModel(store, String(session.program_id)) : null, lighterSessions(store), adaptedSessions(store), lightWeekSessions(store)])
+  const adapted = adaptedIds.has(session.id) || lightWeek.has(session.id)
   // Plani lexohet një herë për çdo (bllok, javë), jo për çdo seancë të historisë.
   const signatures = new Map<string, string | null>()
   const signatureOf = (row: LocalRow) => {
@@ -1440,7 +1445,7 @@ async function closeLoad(store: LocalStore, sessions: LocalRow[], closeSessions:
     session.id,
   )
   if (!load) return null
-  // Një stërvitje e shkurtuar ose me ushtrime të tjera (V181) tregon volumin e saj, pa e krahasuar me një të plotë.
+  // Një stërvitje e shkurtuar, me ushtrime të tjera (V181) ose e një jave të lehtë (V234) tregon volumin e saj, pa e krahasuar me një të plotë.
   if (adapted) return { ...load, previousKg: null, deltaKg: null, reference: null, lastTime: false, adapted, week: null }
   const reference = load.reference && !load.lastTime ? rows.get(load.reference) : undefined
   const block = reference ? model?.engine.blocks.find((candidate) => candidate.id === reference.block_id) : undefined

@@ -262,7 +262,9 @@ function blockEndsOn(context: TrainingContext, key: string, now: Date): string |
   const remaining = openWorkouts(loaded.engine, loaded.pointer, context.closed).filter((at) => at.blockId === loaded.pointer.blockId).length
   const today = localDate(now)
   const trainedToday = input.sessions.some((entry) => closesDay(entry.status) && entry.date === today)
-  const last = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes }).at(-1)
+  const dates = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes, pauses: input.days.pauses })
+  // Një pauzë pa datë kthimi e ndal listën (V233): fundi i bllokut nuk dihet.
+  const last = dates.length === remaining ? dates.at(-1) : undefined
   return last ? shiftDate(mondayOf(localDate(last)), 6) : null
 }
 
@@ -310,7 +312,7 @@ async function nextWorkout(store: LocalStore, context: TrainingContext, from: st
   if (!loaded || loaded.pointer.completed) return null
   const plan = planSession(loaded.engine, loaded.pointer)
   const trainedToday = from === today && context.input.sessions.some((entry) => closesDay(entry.status) && entry.date === today)
-  const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes })
+  const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes, pauses: context.input.days.pauses })
   const date = first ? localDate(first) : null
   return { date, time: date ? trainingTimeOn(await readSchedule(store), date) : null, plan, template: templateOf(loaded.row), minutes: workoutMinutes(plan.slots) }
 }

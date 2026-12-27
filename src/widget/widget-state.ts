@@ -57,12 +57,14 @@ export interface WidgetSnapshot {
 }
 
 /** Gjendja e Sot që i duhet widget-it (nga `todayView`, data/today.ts). */
-export type WidgetMode = 'train' | 'session' | 'rest' | 'done' | 'skipped' | 'completed' | 'none'
+export type WidgetMode = 'train' | 'session' | 'rest' | 'done' | 'skipped' | 'paused' | 'completed' | 'none'
 
 export interface FrameInput {
   from: number
   until: number
   mode: WidgetMode
+  /** Dita e kthimit nga pauza (V233), YYYY-MM-DD; null pa datë ose jashtë pauzës. */
+  returnsOn?: string | null
   /** Emri i ditës së programit ("Gjoks, triceps, pulpa") dhe numri i saj, për stërvitjen e radhës. */
   dayName: string | null
   /** `programs.template` i programit: emri përkthehet vetëm kur vjen nga një shabllon. */
@@ -86,7 +88,7 @@ function dayTitle({ t }: I18n, input: FrameInput): string {
 }
 
 function title(i18n: I18n, input: FrameInput): string {
-  const { t } = i18n
+  const { t, fmt } = i18n
   switch (input.mode) {
     case 'train':
       return t('widget.train', { day: dayTitle(i18n, input), time: input.trainingTime })
@@ -98,6 +100,8 @@ function title(i18n: I18n, input: FrameInput): string {
       return t('widget.done')
     case 'skipped':
       return t('widget.skipped')
+    case 'paused':
+      return input.returnsOn ? t('pause.widget.until', { date: fmt.date(new Date(`${input.returnsOn}T12:00:00`), { weekday: false }) }) : t('pause.widget.open')
     case 'completed':
       return t('widget.completed')
     case 'none':

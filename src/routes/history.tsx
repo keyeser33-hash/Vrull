@@ -48,6 +48,7 @@ import { muscleName, programDayNameInSentence, programName } from '@/i18n/domain
 import { EditSetSheet } from './set-edit-sheet'
 import { undoNotice } from '@/lib/undo-notice'
 import { cardioLine } from './cardio-format'
+import type { PastPause } from '@/program/pause'
 import type { CardioEntry } from '@/data/cardio'
 import { HeartSummaryLine } from '@/watch/heart-line'
 
@@ -120,6 +121,7 @@ export function HistoryPage() {
           at: week.entries.reduce((latest, entry) => (entry.date > latest ? entry.date : latest), week.monday),
           node: <CardioWeekSection key={`kardio-${week.monday}`} monday={week.monday} entries={week.entries} />,
         })),
+        ...overview.pauses.map((pause) => ({ key: `pauza-${pause.from}`, at: pause.to, node: <PauseSection key={`pauza-${pause.from}`} pause={pause} /> })),
       ]
         .sort((a, b) => b.at.localeCompare(a.at))
         .map((section) => section.node)}
@@ -138,7 +140,8 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
   const month = asked && /^\d{4}-\d{2}$/.test(asked) && asked >= first && asked <= current ? asked : current
   const { year, monthIndex } = parseMonth(month)
   const dates = Object.keys(overview.byDate).filter((date) => date.startsWith(month))
-  const marks = monthMarks(year, monthIndex, new Set(dates), today, overview.weekStart)
+  const marks = monthMarks(year, monthIndex, new Set(dates), today, overview.weekStart, (date) => overview.pauses.some((pause) => date >= pause.from && date <= pause.to))
+  const paused = marks.filter((mark) => mark.kind === 'pause').length
   const records = dates.reduce((total, date) => total + overview.byDate[date].records, 0)
   const sessions = dates.reduce((total, date) => total + overview.byDate[date].sessions, 0)
   const name = (key: string) => {
@@ -148,6 +151,7 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
   const days = marks.filter((mark) => mark.kind === 'session').map((mark) => fmt.number(mark.day))
   const spoken = [
     days.length ? t('history.calendar.sessions', { days: `${listText(t, days)} ${name(month)}` }) : t('history.calendar.none'),
+    ...(paused > 0 ? [t('pause.calendar', { count: paused })] : []),
     ...(today.startsWith(month) ? [t('history.calendar.today', { date: fmt.date(dayDate(today), { weekday: false }) })] : []),
   ].join('; ')
   const go = (key: string) => setParams({ muaji: key }, { replace: true })
@@ -179,6 +183,7 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
                 'min-w-0 flex-1 rounded-[3px]',
                 mark.kind === 'session' && 'h-7 bg-ember',
                 mark.kind === 'rest' && 'h-2 bg-subtle',
+                mark.kind === 'pause' && 'h-4 bg-muted-foreground/50',
                 mark.kind === 'future' && 'h-2 border border-subtle',
                 mark.today && 'outline-2 outline-offset-2 outline-foreground',
               )}
@@ -202,6 +207,12 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
           <span className="h-1.5 w-2 rounded-[2px] bg-subtle" />
           {t('history.legend.rest')}
         </span>
+        {paused > 0 ? (
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-2 rounded-[2px] bg-muted-foreground/50" />
+            {t('pause.title')}
+          </span>
+        ) : null}
         <span className="flex items-center gap-1.5">
           <span className="h-3.5 w-2 rounded-[2px] bg-ember outline-2 outline-offset-1 outline-foreground" />
           {t('history.legend.today')}
@@ -249,6 +260,25 @@ function CardioWeekSection({ monday, entries }: { monday: string; entries: Cardi
       <ul className="flex flex-col border-t border-border">
         <CardioRows entries={entries} />
       </ul>
+    </section>
+  )
+}
+
+/** Pauza (V233) si ditë gri me emër: arsyeja, datat dhe sa ditë zgjati. */
+function PauseSection({ pause }: { pause: PastPause }) {
+  const { t, fmt } = useI18n()
+  const day = (date: string) => fmt.date(dayDate(date), { weekday: false })
+  const range = pause.open ? t('pause.history.sinceOpen', { from: day(pause.from) }) : pause.from === pause.to ? day(pause.from) : t('pause.history.range', { from: day(pause.from), to: day(pause.to) })
+  return (
+    <section aria-label={t('pause.title')} className="flex min-h-12 items-center gap-3 border-y border-border py-2 text-muted-foreground">
+      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-surface-2">
+        <Icon name="pauze" size={18} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="type-body">{pause.reason === 'other' ? t('pause.title') : t('pause.history', { reason: t(`pause.reason.${pause.reason}`) })}</span>
+        <span className="type-caption tabular-nums">{range}</span>
+      </span>
+      <span className="shrink-0 type-caption tabular-nums">{t('pause.history.days', { count: pause.days })}</span>
     </section>
   )
 }

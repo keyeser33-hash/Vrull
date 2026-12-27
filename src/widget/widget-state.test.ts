@@ -52,6 +52,13 @@ describe('rreshtat e widget-it', () => {
     expect(titles).toEqual(['Ditë pushimi', 'U krye për sot', 'Pa program të hapur', 'Programi u përfundua'])
   })
 
+  it('pauza (V233): deri kur, ose pa datë; edhe në anglisht', () => {
+    expect(widgetFrame(currentI18n(), input({ mode: 'paused', returnsOn: '2027-01-05' }))).toMatchObject({ title: 'Në pauzë deri më 5 janar', action: 'open' })
+    expect(widgetFrame(currentI18n(), input({ mode: 'paused', returnsOn: null })).title).toBe('Programi në pauzë')
+    language.set('en')
+    expect(widgetFrame(currentI18n(), input({ mode: 'paused', returnsOn: '2027-01-05' })).title).toBe('Paused until 5 January')
+  })
+
   it('proteina e arritur mbyllet; pa objektiv (pa peshë) rreshti mungon, si edhe objektivi i ujit', () => {
     expect(widgetFrame(currentI18n(), input({ protein: { eatenG: 180, targetG: 176 } })).protein).toBe('Proteina u mbyll')
     // 175,6 g mbeten 0: rrumbullakimi nuk thotë "mbeten 0 g".

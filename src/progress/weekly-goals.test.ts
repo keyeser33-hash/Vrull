@@ -377,3 +377,40 @@ describe('java e nisjes dhe kufiri tjetër (Vala 25)', () => {
     expect(next('2026-12-28T09:00:00')).toEqual(new Date('2026-12-29T00:00:00'))
   })
 })
+
+describe('pauza (V233c)', () => {
+  const pause = (from: string, to: string | null) => ({ from, to, reason: 'travel' as const, at: null, endedBy: null })
+
+  it('qëllimi është sa ditët e stërvitjes që mbeten jashtë pauzës', () => {
+    // E hënë, e martë, e enjte, e premte; pauza e premte–e diel.
+    const { weeks } = trainingLedger(input(week(W1, [0, 1, 3]), { pauses: [pause('2026-11-06', '2026-11-08')] }), W2)
+    expect(weeks[0]).toMatchObject({ target: 3, done: 3, met: true, spare: null, pausedDays: 3 })
+  })
+
+  it('tri ditë pauzë nuk e këputin vargun dhe nuk harxhojnë ditën rezervë; dy ditë po', () => {
+    const sessions = [...week(W1, [0, 1, 3, 4]), session(W2), ...week(W3, [0, 1, 3, 4])]
+    const paused = trainingLedger(input(sessions, { pauses: [pause('2026-11-13', '2026-11-15')] }), W4)
+    expect(paused.weeks[1]).toMatchObject({ target: 3, done: 1, met: null, spare: null })
+    expect(paused.spareUsed.size).toBe(0)
+    expect(streakAt(paused.weeks, W3)).toBe(2)
+    const short = trainingLedger(input(sessions, { pauses: [pause('2026-11-14', '2026-11-15')] }), W4)
+    expect(short.weeks[1]).toMatchObject({ target: 4, done: 1, met: false })
+    expect(streakAt(short.weeks, W3)).toBe(1)
+  })
+
+  it('një muaj pauzë mes dy viteve: vargu vazhdon', () => {
+    const before = '2026-12-14'
+    const after = '2027-01-18'
+    const sessions = [...week(before, [0, 1, 3, 4]), ...week(after, [0, 1, 3, 4])]
+    const { weeks } = trainingLedger(input(sessions, { startedOn: before, pauses: [pause('2026-12-21', '2027-01-17')] }), '2027-01-25')
+    expect(weeks.filter((entry) => entry.pausedDays === 7).map((entry) => entry.met)).toEqual([null, null, null, null])
+    expect(streakAt(weeks, after)).toBe(2)
+  })
+
+  it('java e hapur me pauzë: pushim te ditët e saj, asnjë e humbur', () => {
+    const plan = input(week(W1, [0]), { pauses: [pause('2026-11-03', null)] })
+    const { weeks } = trainingLedger(plan, '2026-11-05')
+    expect(weeks[0]).toMatchObject({ target: 1, done: 1, met: true, pausedDays: 6 })
+    expect(trainingDays(plan, weeks[0], { foodToday: '2026-11-05', programmeOpen: true }).map((day) => day.state)).toEqual(['done', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'])
+  })
+})

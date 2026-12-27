@@ -1,3 +1,4 @@
+import { isLightDay, lightSlot } from './light-week'
 import { resolveRow } from './rules'
 import type { ExerciseInfo, Pointer, Prescription, Program, SessionPlan, SlotOverride, Target, Technique, Tracking } from './types'
 
@@ -160,7 +161,17 @@ function techniqueFor(technique: Technique | undefined, target: Target, exercise
   return technique
 }
 
+/** Stërvitja siç bëhet: plani i programit, me më pak sete dhe RIR 3 kur java e saj është e lehtë (V234). */
 export function planSession(program: Program, pointer: Pointer): SessionPlan {
+  const plan = basePlan(program, pointer)
+  return program.light && isLightDay(program.light, pointer) ? { ...plan, light: true, slots: plan.slots.map(lightSlot) } : plan
+}
+
+/**
+ * Plani i programit pa javën e lehtë: për editorin, krahasimin e javëve dhe propozimin e peshave, që duan recetën dhe jo
+ * stërvitjen e një jave të caktuar.
+ */
+export function basePlan(program: Program, pointer: Pointer): SessionPlan {
   const block = program.blocks.find((candidate) => candidate.id === pointer.blockId)
   const day = program.days.find((candidate) => candidate.id === pointer.dayId)
   if (!block || !day) throw new Error('Treguesi i programit nuk gjen bllokun ose ditën.')

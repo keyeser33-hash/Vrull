@@ -9,6 +9,7 @@ import { weekAccepted, type WeekRef, type WeekWeightRow } from '@/progress/week-
 import { firstMissedSinceLastSession, readMissedInput } from './missed-day'
 import { daySessions } from './session-days'
 import { currentFoodDate } from './nutrition'
+import { type PauseView, pauseViewOn } from './pause'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { programView, type TrainingHistory, trainingHistory, trainingSnapshot } from './training'
@@ -80,8 +81,11 @@ export interface ActiveProgramHome {
     startsOn: Date | null
     /** Datat e parashikuara të ditëve të asaj jave. */
     dates: Record<string, Date | null>
-    status: 'pending' | 'accepted' | 'postponed'
+    /** `light`: çdo ditë e saj është e lehtë (V234), pa vendim për të marrë. */
+    status: 'pending' | 'accepted' | 'postponed' | 'light'
   } | null
+  /** Pauza e sotme (V233) ose ajo që nis nesër; null kur programi ecën. */
+  paused: PauseView | null
 }
 
 export const isFinished = (status: DayStatus) => status === 'done' || status === 'skipped'
@@ -111,6 +115,8 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   // Dita e humbur ndjek ditën e ushqimit si te Sot (V46, V207); pas një stërvitjeje me datën e sotme, kalendarin.
   const missedUntil = trainedToday ? today : await currentFoodDate(store, now)
   const trainingDays = (settings?.training_days as number[] | undefined) ?? []
+  const pause = pauseViewOn(missed.pauses ?? [], today)
+  const paused = pause !== null && !pause.planned
 
   const blocks = [...new Map(overview.weeks.map((entry) => [entry.blockId, entry])).values()].map((first) => {
     const weeks = overview.weeks.filter((entry) => entry.blockId === first.blockId)
@@ -127,7 +133,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
   const keyOf = (blockId: string, week: number, dayId: string) => `${blockId}|${week}|${dayId}`
   const open = overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
   const ahead = current.days.filter((day) => !isFinished(day.status))
-  const dates = pointer.completed ? [] : upcomingDates({ count: open.length, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes })
+  const dates = pointer.completed ? [] : upcomingDates({ count: open.length, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes, pauses: missed.pauses })
   const days: ProgrammeDay[] = current.days.map((day) => {
     const plan = view.plan(current.blockId, current.week, day.dayId)
     const names = plan.slots.map((slot) => exercises[slot.exerciseId]?.name ?? '')
@@ -157,7 +163,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     next = {
       dayId: pointer.dayId,
       inProgress: snapshot.session !== null,
-      missedOn: snapshot.session ? null : firstMissedSinceLastSession(missed, missedUntil),
+      missedOn: snapshot.session || paused ? null : firstMissedSinceLastSession(missed, missedUntil),
       first: lines[0] ?? null,
       exercises: lines,
     }
@@ -184,6 +190,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     doneDays: current.days.filter((day) => day.status === 'done').length,
     next,
     review: await reviewOf(),
+    paused: pointer.completed ? null : pause,
   }
 
   /** Peshat e javës që shqyrtohet: e treguesit kur ai është te dita e parë, përndryshe java pas saj. */
@@ -194,7 +201,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     // nuk tregohen; leximi i radhës sjell programin e ri të tërë.
     const block = blocks.find((candidate) => candidate.id === weights?.week.blockId)
     if (!weights || weights.programId !== programId || !block || weights.rows.length === 0) return null
-    const status = weights.rows.some((row) => row.decision?.status === 'postponed') ? 'postponed' : weekAccepted(weights.rows) ? 'accepted' : 'pending'
+    const status = weights.rows.every((row) => row.light) ? 'light' : weights.rows.some((row) => row.decision?.status === 'postponed') ? 'postponed' : weekAccepted(weights.rows) ? 'accepted' : 'pending'
     const reviewDates = Object.fromEntries(current.days.map((day) => [day.dayId, dates[open.indexOf(keyOf(weights.week.blockId, weights.week.week, day.dayId))] ?? null]))
     return {
       week: weights.week,

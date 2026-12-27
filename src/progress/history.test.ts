@@ -253,6 +253,11 @@ describe('kalendari i muajit', () => {
     expect(marks.some((mark) => mark.kind === 'future' || mark.today)).toBe(false)
     expect(marks.filter((mark) => mark.weekStart).map((mark) => mark.day)).toEqual([5, 12, 19, 26])
   })
+
+  it('ditët në pauzë (V233) janë të vetat; stërvitja fiton, dhe e ardhmja mbetet e hapur', () => {
+    const marks = monthMarks(2026, 10, new Set(['2026-11-05']), '2026-11-08', 0, (date) => date >= '2026-11-05')
+    expect(marks.slice(3, 9).map((mark) => mark.kind)).toEqual(['rest', 'session', 'pause', 'pause', 'pause', 'future'])
+  })
 })
 
 describe('përmbledhja e recetave të seancës', () => {

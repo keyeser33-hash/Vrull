@@ -171,6 +171,17 @@ describe('peshat e javës (V23, §7)', () => {
       expect(rows[0]).toMatchObject({ weightKg: 22, proposal: { basis: { kind: 'one_rm', reps: 10 } } })
     })
 
+    it('java e kaluar ishte e lehtë (V234): krahasohet me javën e plotë para saj', () => {
+      const ladder: Program = {
+        ...custom,
+        blocks: [{ id: 'b1', position: 0, name: 'Blloku 1', weeks: 3 }],
+        overrides: [{ ...custom.overrides[0], prescription: { type: 'rep_ladder', ladder: [{ min: 8, max: 12 }, { min: 6, max: 10 }, { min: 8, max: 12 }] } }, custom.overrides[1]],
+      }
+      const third = (light?: Program['light']) => weekWeights(input({ program: { ...ladder, light }, week: { blockId: 'b1', week: 3 }, history: [press(12, 2), press(12, 2)] }))[0]
+      expect(third().proposal.basis?.kind).toBe('one_rm')
+      expect(third([{ programId: 'custom', run: 1, blockId: 'b1', week: 2, on: '2026-11-01', days: ['d1'] }])).toMatchObject({ weightKg: 22, sets: 3, proposal: { basis: { kind: 'progression', topReps: 12, earned: true } } })
+    })
+
     it('java e kaluar pa kufi të sipërm ("10+"): krahasohet me kufirin e poshtëm', () => {
       const open: Program = {
         ...custom,

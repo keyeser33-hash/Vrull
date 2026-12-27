@@ -1,7 +1,7 @@
 import { localDate, localDay, shiftDate } from '@/lib/calendar'
 import { templateOf } from './program-template'
 import { typedName } from '@/i18n/domain'
-import { planSession } from '@/program/engine'
+import { basePlan } from '@/program/engine'
 import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
 import { type LibraryExercise, libraryTracking, loadLibrary, muscleKeys } from '@/program/library'
@@ -847,7 +847,7 @@ export async function programEditor(store: LocalStore, programId: string): Promi
   const [state] = states
   const at = state && !state.completed_at ? blocks.find((block) => block.id === state.block_id) : undefined
   const current = at ? { blockId: at.id, week: Math.min(Math.max(Number(state.week), 1), at.weeks) } : { blockId: blocks[0]?.id ?? '', week: 1 }
-  const plan = (blockId: string, week: number, dayId: string) => planSession(engine, { run: 1, blockId, week, dayId, completed: false })
+  const plan = (blockId: string, week: number, dayId: string) => basePlan(engine, { run: 1, blockId, week, dayId, completed: false })
   return {
     id: programId,
     name: String(model.row.name),

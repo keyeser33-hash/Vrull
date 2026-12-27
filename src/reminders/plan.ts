@@ -7,7 +7,8 @@ import { type MealPlan, mealSchedule } from '@/nutrition/schedule'
 import { type SupplementDef, supplementHoursOf } from '@/nutrition/supplements'
 import type { DayType } from '@/nutrition/targets'
 import { GLASS_ML } from '@/nutrition/water'
-import { type MissedInput, missedYesterday } from '@/program/missed-day'
+import { isTrainingDay, type MissedInput, missedYesterday } from '@/program/missed-day'
+import { isPaused, type PauseSpan } from '@/program/pause'
 import { WEEK_CARD_HOUR } from '@/progress/weekly-goals'
 
 // Rikujtuesit (SPEC §13), pa UI: njoftimet e ditëve të ardhshme sipas orarit të vakteve, të
@@ -92,6 +93,8 @@ export interface ReminderInput {
   /** E nesërmja e nisjes së programit (V214): para saj asnjë ditë e humbur. */
   programmeFrom?: string | null
   sessionDates?: readonly string[]
+  /** Pauzat (V233): ditët e tyre nuk kanë njoftim stërvitjeje, pyetje për ditën e humbur ose kujtesë kthimi. */
+  pauses?: readonly PauseSpan[]
   /** Datat ku stërvitja u mbyll (u bë ose u kapërcye) pa një seancë tjetër të hapur: atë ditë s'ka njoftim stërvitjeje. */
   closedDates?: readonly string[]
   /**
@@ -173,10 +176,10 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   const { smart } = input
   const reminders: Reminder[] = []
   let labelUsed = false
-  const isTraining = (date: string, weekday: number) => (input.dayTypes[date] ?? (input.trainingDays.includes(weekday) ? 'training' : 'rest')) === 'training'
   const done = new Set(input.sessionDates ?? [])
   const closed = new Set(input.closedDates ?? [])
-  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes }
+  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes, pauses: input.pauses }
+  const paused = (date: string) => isPaused(input.pauses ?? [], date)
   const loggedMeals = new Set(smart?.logged.meals ?? [])
   const loggedSupplements = new Set(smart?.logged.supplements ?? [])
   // Orët e qeta që zgjedh përdoruesi: njoftimi bie në fund të intervalit.
@@ -200,7 +203,9 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const late = offset < 0
     const date = isoDate(day)
     const weekday = day.getDay() || 7
-    const training = isTraining(date, weekday)
+    const workout = isTrainingDay(missedInput, date)
+    // Vaktet ndjekin Ushqimin: një ditë e zgjedhur me dorë vlen edhe në pauzë (V233).
+    const training = workout || input.dayTypes[date] === 'training'
     // Ora "vetëm sot" (V76) fiton mbi orën e ditës së javës.
     const trainingTime = (input.mealPlan?.training?.date === date ? input.mealPlan.training.time : undefined) ?? input.trainingTimes?.[weekday] ?? input.trainingTime
     const plan = input.mealPlan && input.mealPlan.from !== null && date < input.mealPlan.from ? (input.mealPlan.previous ?? undefined) : input.mealPlan
@@ -221,7 +226,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       const known = input.nextWorkout && (offset === 0 ? 0 : pending - 1) === 0 ? input.nextWorkout : null
       if (smart) {
         const time = fmt.time(at(day, trainingTime))
-        const next = nextTrainingDay(day, (candidate) => isTraining(isoDate(candidate), candidate.getDay() || 7))
+        const next = nextTrainingDay(day, (candidate) => isTrainingDay(missedInput, isoDate(candidate)))
         const ask = known
           ? known.dayName
             ? t('reminders.notify.missedAsk', { day: String(known.dayNumber), name: programDayNameInSentence(t, known.dayName, known.template ?? null, lang), time })
@@ -277,8 +282,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
         data: { date: `${month}-01` },
       })
     }
-    if (training && !done.has(date) && !late) pending += 1
-    if (input.toggles.training && training && !late && !closed.has(date)) {
+    if (workout && !done.has(date) && !late) pending += 1
+    if (input.toggles.training && workout && !late && !closed.has(date)) {
       // Emri shkon te njoftimi i parë që tregohet vërtet (V225k): jo te ai që ka kaluar dhe jo te një ditë e bërë.
       const morning = at(day, addMinutes(input.wakeTime, 30))
       const named: boolean = !labelUsed && !done.has(date) && afterQuiet(morning) > input.from
@@ -489,6 +494,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     COMEBACK_DAYS.forEach((days, index) => {
       const day = new Date(input.from.getFullYear(), input.from.getMonth(), input.from.getDate() + days)
       const date = isoDate(day)
+      if (paused(date)) return
       const time = input.trainingTimes?.[day.getDay() || 7] ?? input.trainingTime
       reminders.push({
         id: COMEBACK_FIRST_ID + index,
