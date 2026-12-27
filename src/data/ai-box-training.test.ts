@@ -1,6 +1,7 @@
 import { boxedToast, logBoxDraft, undoBox } from './ai-box'
 import { closestName, logSets, resolveSets, workoutContext } from './ai-box-training'
 import { createDatabase } from './db'
+import { setExerciseRemoved } from './own-exercises'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
@@ -47,6 +48,16 @@ describe('stërvitjet e kontekstit', () => {
 })
 
 describe('setet', () => {
+  it('një ushtrim i hequr nga biblioteka nuk zgjidhet: vlen ai i bibliotekës (V254)', async () => {
+    const { store } = await setup()
+    const removed = (await store.put('exercises', { library_id: null, name: 'Squat Test', equipment: 'barbell', tracking: 'weight_reps', primary_muscles: [], secondary_muscles: [] })).id
+    await setExerciseRemoved(store, removed, true)
+    const { refs } = await workoutContext(store, '2026-11-17', sq)
+    const { exercises } = await resolveSets(store, [{ said: 'squat 3x5', workoutRef: 'w2', exerciseRef: null, exerciseName: 'squat', sets: [{ reps: 5, weightKg: 80, rir: null }], day: -1 }], refs, '2026-11-17')
+    expect(exercises[0].match!.exerciseId).not.toBe(removed)
+    expect(exercises[0].exerciseName).not.toBe('Squat Test')
+  })
+
   it('bench dje: rekordi kundrejt historisë, setet vazhdojnë pas setit të ruajtur; dips pret "Po, si shtesë"', async () => {
     const { store, sessionId, first } = await setup()
     const { workouts, refs } = await workoutContext(store, '2026-11-17', sq)

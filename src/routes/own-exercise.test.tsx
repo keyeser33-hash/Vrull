@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { UndoNotice } from '@/components/layout/undo-notice'
@@ -83,7 +83,7 @@ describe('1RM me dorë dhe ushtrimet e mia', () => {
     await user.click(save)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const records = screen.getByRole('region', { name: 'Rekordet e tua' })
-    await waitFor(() => expect(records).toHaveTextContent('1RM me dorëVlen për peshat derisa një set të japë më shumë105 kg'))
+    await waitFor(() => expect(records).toHaveTextContent('1RM me dorëPër peshat që llogariten nga 1RM-ja, derisa një set të japë më shumë105 kg'))
     // Te rekordet mbeten setet: vlera me dorë nuk është rekord.
     expect(records).toHaveTextContent('86kge1RM')
 
@@ -94,6 +94,36 @@ describe('1RM me dorë dhe ushtrimet e mia', () => {
     expect(within(english).getByRole('button', { name: 'Save' })).toBeDisabled()
     await user.click(within(english).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(records).toHaveTextContent('Set your 1RM'))
+  })
+
+  it('një vlerë e re merr datën e sotme, përveç kur data zgjidhet vetë', async () => {
+    const user = userEvent.setup()
+    const id = await benchId()
+    const { manualOneRm, removeManualOneRm, setManualOneRm } = await import('@/data/one-rm')
+    // 120 kg e matur një muaj para seteve të javës, që japin 86 kg.
+    await setManualOneRm(data.store, id, 120, '2026-10-01')
+    await renderAt(`/ushtrimi/${id}`)
+    const open = async () => {
+      await user.click(await screen.findByRole('button', { name: /1RM me dorë/ }))
+      return screen.findByRole('dialog', { name: '1RM-ja jote' })
+    }
+    const typeWeight = async (sheet: HTMLElement, value: string) => {
+      await user.clear(within(sheet).getByLabelText('Pesha (kg)'))
+      await user.type(within(sheet).getByLabelText('Pesha (kg)'), value)
+      await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+
+    await typeWeight(await open(), '70')
+    expect(await manualOneRm(data.store, id)).toEqual({ kg: 70, setAt: data.clock.date.toISOString() })
+    // Setet para saj nuk e ngrenë më.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Rekordet e tua' })).toHaveTextContent('derisa një set të japë më shumë70 kg'))
+
+    const sheet = await open()
+    fireEvent.change(within(sheet).getByLabelText('Data'), { target: { value: '2026-10-02' } })
+    await typeWeight(sheet, '75')
+    expect(await manualOneRm(data.store, id)).toEqual({ kg: 75, setAt: new Date('2026-10-02T23:59:59').toISOString() })
+    await removeManualOneRm(data.store, id)
   })
 
   it('një ushtrim yti hiqet me “Zhbëj”, kthehet nga faqja e vet, dhe ndryshohet', async () => {

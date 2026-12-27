@@ -66,7 +66,8 @@ function Form({ name, manual, rowId, onClose }: { name: string; manual: ManualOn
   }))
   const [weight, setWeight] = useState(first.weight)
   const [reps, setReps] = useState(first.reps)
-  const [date, setDate] = useState(first.date)
+  // Data e zgjedhur me dorë; null derisa përdoruesi ta prekë.
+  const [picked, setPicked] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -74,6 +75,8 @@ function Form({ name, manual, rowId, onClose }: { name: string; manual: ManualOn
   const times = reps.trim() === '' ? 1 : /^\d{1,2}$/.test(reps.trim()) ? Number(reps.trim()) : 0
   const untouched = manual !== null && weight === first.weight && times === 1
   const kg = untouched ? manual.kg : /^\d{1,4}(\.\d{1,2})?$/.test(typed) ? manualOneRmKg(toKg(Number(typed), unit), times) : null
+  // Një vlerë e re është matje e sotme: me datën e vjetër, setet pas saj do ta mbulonin (V254).
+  const date = picked ?? (untouched ? first.date : today)
   const changed = !untouched || date !== first.date
 
   async function write(save: () => Promise<unknown>) {
@@ -128,7 +131,7 @@ function Form({ name, manual, rowId, onClose }: { name: string; manual: ManualOn
         shown={fmt.date(new Date(`${date}T12:00:00`), { weekday: false })}
         date={date}
         max={today}
-        onDate={(next) => setDate(next && next <= today ? next : today)}
+        onDate={(next) => setPicked(next && next <= today ? next : today)}
         className="bg-surface-2"
       />
       <p className="type-caption text-muted-foreground">{t('programme.manual.hint')}</p>

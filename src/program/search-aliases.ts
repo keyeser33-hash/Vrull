@@ -3,12 +3,13 @@
 // kërkimit, prandaj kur emri i shkruar vlen edhe vetë, është mes tyre.
 
 const PRESS = ['overhead press', 'barbell shoulder press', 'standing military press', 'shoulder press', 'military press']
-const DEADLIFT = ['deadlift']
+const DEADLIFT = ['romanian deadlift', 'deadlift']
 const SPLIT = ['split squat', 'one leg barbell squat']
 const ROLLOUT = ['ab roller', 'ab rollout']
 const NORDIC = ['glute ham raise']
-const PUSHUP = ['push up', 'pushup']
-const PULLUP = ['pull up', 'pullup']
+// Shumësi është emri i saktë te biblioteka ("Pushups"), që del i pari.
+const PUSHUP = ['pushups', 'push up', 'pushup']
+const PULLUP = ['pullups', 'pull up', 'pullup']
 const FARMER = ['farmer s walk']
 
 export const SEARCH_ALIASES: Record<string, string[]> = {
@@ -55,9 +56,9 @@ export const SEARCH_ALIASES: Record<string, string[]> = {
   fleksione: PUSHUP,
   terheqje: PULLUP,
   mbledhjebarku: ['crunch', 'sit up'],
-  uljengritje: ['squat'],
+  uljengritje: ['barbell squat', 'squat'],
   ngritjevdekjeprurese: DEADLIFT,
   derrasa: ['plank'],
-  shtytjengabanka: ['bench press'],
+  shtytjengabanka: ['dumbbell bench press', 'bench press'],
   shtytjemekembe: ['leg press'],
 }

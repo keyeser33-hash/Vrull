@@ -56,7 +56,7 @@ describe('kërkimi me emrat e palestrës (V254)', () => {
   })
 
   it.each(CASES)('"%s" gjen %s', (query, expected) => {
-    expect(search(query)).toContain(expected)
+    expect(search(query).slice(0, 5)).toContain(expected)
   })
 
   it('emrat që njerëzit shkruajnë më shpesh dalin në krye', () => {
