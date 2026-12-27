@@ -168,7 +168,6 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Ora: refuzo lejen e sensorit; del rreshti "Lejo sensorin" (i lexueshëm i tëri në orë të rrumbullakët, me prekje të lehtë) që hap cilësimet e app-it. Jepe lejen: rreshti ikën dhe ritmi matet. Nëse dialogu mbyllet pa përgjigje, ora pyet përsëri.
 - [ ] Vetëm me Android 7: përditësimi brenda app-it nis instalimin dhe app-i nuk mbyllet pas tij.
 
-
 ## 19. Gjithçka që mbetej (0.65.0, 10 min)
 
 - [ ] Cilësimet › "Pajisjet e palestrës": zgjidh disqet dhe hapin e dumbbell-ave të palestrës sate. Te seti me shufër disqet e vizatuara janë ato që vë vërtet.
@@ -181,3 +180,16 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Programi › "Bëj pauzë" me datë kthimi: asnjë njoftim stërvitjeje deri atë ditë; "Kthehu tani" i kthen.
 - [ ] Ushqimi: krijo një gatim me barkod ose me kërkim, shënoje me gramë dhe shiko porcionet që mbeten.
 - [ ] Me dy telefona, ndryshoje të njëjtin set në të dy, pastaj sinkronizoji: mbetet ndryshimi i fundit (kërkon Supabase të ndezur).
+
+## 20. Widget-i i vogël dhe pushimi te shiriti i gjendjes (0.65.0, 5 min)
+
+Emulatori kontrollon vetëm që widget-i i dytë njihet nga sistemi dhe që njoftimi i pushimit nuk prish gjë nën Android 16; vizatimi shihet këtu.
+
+- [ ] Mbaj gishtin mbi ekranin kryesor › Widget-et › Vrull: dalin "Vrull sot" dhe "Uji dhe proteina". Shtoje të dytin: zë 2 × 1, me litrat, synimin dhe "+250" majtas, proteinën me synimin djathtas, pa numra të prerë. Zgjeroje në 3 × 1: mbetet i rregullt.
+- [ ] Me app-in të mbyllur, prek ujin te widget-i i vogël: app-i nuk hapet, dhe uji rritet te të dy widget-et. Prek pllakën "+250 ml ujë" dhe "Piva një gotë" te rikujtuesi: rriten përsëri të dy. Hap app-in: Sot ka çdo gotë një herë.
+- [ ] Prek proteinën: hapet Ushqimi i sotëm. Shëno një vakt dhe dil me Home: proteina ndryshon te widget-i.
+- [ ] Ktheje ekranin kryesor shtrirë (ose zgjidh një rrjetë të dendur): dalin dy rreshta me pikën dhe pjatën, pa numra të prerë. Ujin e shënon vetëm butoni "+250"; çdo prekje majtas tij, edhe mbi ujin, hap Ushqimin dhe nuk shton gotë.
+- [ ] Ndërro gjuhën në anglisht: "of 3.5 L", "Protein". Të nesërmen, pa e hapur app-in, uji dhe proteina nisin nga zero. Dil nga llogaria: widget-i thotë "Hape Vrullin për të nisur".
+- [ ] Android 16 me përditësimin e parë (16 QPR1) ose më i ri: ruaj një set dhe dil te app-i i muzikës. Koha që mbetet numërohet te shiriti i gjendjes; te ekrani i kyçur njoftimi "Pushimi" ka kohën dhe "Kapërce pushimin", që e mbyll. +15 s te seanca e zgjat edhe kohën te shiriti; në fund ajo ikën vetë dhe vjen "Pushimi mbaroi".
+- [ ] Po aty: hiqe njoftimin e pushimit me gisht dhe ndërro këngën. Pastaj mbylle app-in nga lista e të fundit, ruaj një set te ekrani i kyçur, hiqe përsëri njoftimin, hap app-in para se të mbarojë pushimi dhe shtyp +15 s. Njoftimi nuk kthehet deri te pushimi tjetër; në fund të kohës vjen "Pushimi mbaroi".
+- [ ] Ndaloji "Live Updates" (Përditësimet e drejtpërdrejta) te njoftimet e Vrullit, ose provo një telefon nën Android 16: pushimi është njoftimi i zakonshëm "Pushimi mbaron për …", si deri tani.

@@ -1427,6 +1427,10 @@ try {
     await waitForNotificationTitle(4200, 'Incline Bench Press · Seti 1 nga 2')
     await waitFor(() => notification(4202), 'njoftimi i pushimit (4202)', 10_000)
     check('ekrani i kyçur: "Ruaj setin" kalon te seti tjetër dhe nis pushimin, pa shkyçur', keyguardShowing() !== false, notification(4202)?.title)
+    // V256: pushimi si "Live Update" kërkohet vetëm nga Android 16 (API 36); në këtë emulator (API 35) njoftimi mbetet ai i zakonshmi.
+    const api = Number(shell('getprop ro.build.version.sdk'))
+    const live = /requestPromotedOngoing/.test(notification(4202)?.block ?? '')
+    check('pushimi: nën Android 16 njoftimi i zakonshëm, pa kërkesë për shiritin e gjendjes', api >= 36 || (notification(4202) !== null && !live), `API ${api}, ${live ? 'Live Update' : 'i zakonshëm'}`)
     screenshot('ekrani-kycur-pas')
     const lockRest = sessionPrefs().rest
     await sleepScreen()
@@ -2093,6 +2097,10 @@ try {
     }, 'pamja e widget-it pa gotën e radhës', 30_000)
     const frame = prefs.snapshot.frames[0]
     check('widget-i: pamja shqip nga app-i', prefs.snapshot.label === 'Vrull sot' && typeof frame?.title === 'string' && frame.title.length > 0, frame?.title)
+    // "Uji dhe proteina" (V255): sistemi e njeh widget-in e dytë, dhe pamja i ka tekstet e tij. Vizatimi: docs/PROVA-NE-TELEFON.md.
+    const providers = shell('dumpsys appwidget')
+    check('widget-i i vogël: të dy widget-et janë te sistemi', ['HomeWidgetProvider', 'FuelWidgetProvider'].every((name) => providers.includes(`${PKG}/${PKG}.${name}`)))
+    check('widget-i i vogël: proteina e ditës dhe synimi i ujit te pamja', /^Proteina \d/.test(frame?.proteinDay?.text ?? '') && typeof frame?.water?.goal === 'string', JSON.stringify(frame?.proteinDay ?? null))
     const { water_logs: water } = await readDb(page, ['water_logs'])
     const glasses = water.filter((row) => !row.deleted_at && row.logged_at === new Date(tapAt).toISOString())
     check('widget-i: "+250 ml" i radhës zbatohet një herë, me orën e prekjes', glasses.length === 1 && Number(glasses[0].ml) === 250, JSON.stringify(glasses.map((row) => row.ml)))
@@ -2112,6 +2120,9 @@ try {
     await waitForPath(page, '/', 20_000)
     check('widget-i: "Hap" çon te Sot', true)
     screenshot('widget-sot')
+    adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`, '-a', 'al.traininghub.app.widget.OPEN', '--es', 'vrull.widget.action', 'nutrition')
+    await waitForPath(page, '/ushqimi', 20_000)
+    check('widget-i i vogël: prekja e proteinës hap Ushqimin', true)
     // V247: një prekje vepron një herë. Si kur Android-i e hap app-in nga lista e të fundit (i njëjti intent me
     // FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY): "Fillo" i vjetër nuk nis stërvitje.
     const openSessions = async () => (await readDb(page, ['workout_sessions'])).workout_sessions.filter((row) => !row.deleted_at && row.status === 'in_progress').length

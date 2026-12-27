@@ -79,7 +79,7 @@ public class SessionNotificationPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Pushimi i nisur te app-i (lib/rest-alarm.ts): alarmi i saktë dhe njoftimi "Pushimi". */
+    /** Pushimi i nisur, i marrë ose i zgjatur te app-i (lib/rest-alarm.ts): alarmi i saktë dhe njoftimi "Pushimi". */
     @PluginMethod
     public void scheduleRest(PluginCall call) {
         Long at = CallNumbers.longOf(call, "at");
@@ -90,6 +90,7 @@ public class SessionNotificationPlugin extends Plugin {
         SessionNotifier.startRest(
             getContext(),
             at,
+            Boolean.TRUE.equals(call.getBoolean("continued", false)),
             call.getString("title", ""),
             call.getString("body", ""),
             call.getString("channel", ""),

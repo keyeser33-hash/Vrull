@@ -16,8 +16,8 @@ import org.json.JSONObject;
 /**
  * Ura e widget-it "Vrull sot" (V155) me JS-in (src/lib/home-widget.ts). Pamja, radha e gotave dhe vizatimi jetojnë te
  * HomeWidgetProvider, që punon edhe pa këtë plugin; plugin-i i përcjell, i thotë JS-it kur vjen një "+250 ml" ("action")
- * dhe mban butonin e prekur të widget-it ("start", "resume", "open") ose shkurtoren e ikonës ("start", "food", "weigh",
- * "photo", V193, nga ShortcutActivity) deri sa JS-i ta marrë një herë (`consumeOpen`).
+ * dhe mban prekjen e widget-it ("start", "resume", "open", "nutrition" te "Uji dhe proteina", V255) ose shkurtoren e
+ * ikonës ("start", "food", "weigh", "photo", V193, nga ShortcutActivity) deri sa JS-i ta marrë një herë (`consumeOpen`).
  */
 @CapacitorPlugin(name = "HomeWidget")
 public class HomeWidgetPlugin extends Plugin {

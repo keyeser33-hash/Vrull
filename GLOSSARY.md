@@ -199,6 +199,10 @@ Koha mes seteve të një sloti, që mat timer-i; te rest-pause është 15 s.
 Njoftimi i Android-it gjatë një **Seance** të hapur: seti i radhës me peshën dhe përsëritjet e propozuara, "Ruaj setin", −/+, "Ndrysho" dhe **Pushimi**; punon edhe me ekran të kyçur. "Seti nga njoftimi" është seti i ruajtur prej tij. "Rreshti i muzikës" nën "Ruaj setin" tregon këngën që luan me kontrollet e app-it të muzikës (si "Trupi në ritëm", pa tempon, që mbetet te seanca).
 _Avoid_: widget, njoftimi i pushimit (është "Pushimi mbaroi")
 
+**Widget-i**:
+Vrulli te ekrani kryesor i telefonit: "Vrull sot" (stërvitja, kaloritë, uji) dhe "Uji dhe proteina" (i vogli, V255). Të dy lexojnë të njëjtën gjendje.
+_Avoid_: miniaplikacioni
+
 **Shkurtorja**:
 Një nga katër veprimet që dalin kur mbahet shtypur ikona e app-it: Fillo stërvitjen, Shto ushqim, Shëno peshën, Foto progresi (V193).
 _Avoid_: shkurtesa, menyja e ikonës

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "label": "Vrull sot",
+  "decimal": ",",
+  "waterMl": 250,
+  "waterLabel": "+250 ml",
+  "waterShort": "+250",
+  "waterSpoken": "Shto 250 ml ujë",
+  "frames": [
+    {
+      "from": 1798362000000,
+      "until": 1798412400000,
+      "title": "Gjoks, triceps, pulpa · 18:00",
+      "protein": "Proteina: mbeten 60 g",
+      "proteinDay": {
+        "label": "Proteina",
+        "text": "Proteina 120 nga 180 g",
+        "value": "120",
+        "goal": "nga 180 g"
+      },
+      "water": {
+        "date": "2026-12-27",
+        "from": 1798340400000,
+        "until": 1798426800000,
+        "totalMl": 1500,
+        "text": "Uji 1,5 nga 3,5 L",
+        "template": "Uji {total} nga 3,5 L",
+        "goal": "nga 3,5 L"
+      },
+      "action": "start",
+      "actionLabel": "Fillo"
+    },
+    {
+      "from": 1798412400000,
+      "until": 1798513200000,
+      "title": "Ditë pushimi",
+      "protein": null,
+      "proteinDay": {
+        "label": "Proteina",
+        "text": "Proteina 30 g",
+        "value": "30 g",
+        "goal": null
+      },
+      "water": {
+        "date": "2026-12-28",
+        "from": 1798412400000,
+        "until": 1798513200000,
+        "totalMl": 0,
+        "text": "Uji 0,0 L",
+        "template": "Uji {total} L",
+        "goal": null
+      },
+      "action": "open",
+      "actionLabel": "Hap"
+    }
+  ],
+  "stale": {
+    "title": "Hape Vrullin për ditën e re",
+    "actionLabel": "Hap"
+  }
+}
