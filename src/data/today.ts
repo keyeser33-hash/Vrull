@@ -1,7 +1,7 @@
 import { localDate, weekRange } from '@/lib/calendar'
 import { dayTheme, type DayTheme } from '@/progress/history'
 import { MUSCLE_GROUPS, type MuscleGroup } from '@/program/muscles'
-import { isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
+import { daysOn, inGap, isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
 import { isPaused, type PauseSpan } from '@/program/pause'
 import { recoveryFor, type RecoveryStatus } from '@/program/recovery'
 import { upcomingDates, workoutMinutes } from '@/program/week-plan'
@@ -63,6 +63,8 @@ export function calendarWeek(
   dayTypes: Readonly<Record<string, 'training' | 'rest'>> = {},
   /** Ditë e lirë: e kaluar, para nisjes së programit (V214). */
   free: (date: string) => boolean = () => false,
+  /** Ditët e stërvitjes që vlenin në një datë (V253c). */
+  daysFor: (date: string) => readonly number[] = () => trainingDays,
 ): TodayWeekDay[] {
   const [monday] = weekRange(now)
   const today = localDate(now)
@@ -75,7 +77,7 @@ export function calendarWeek(
       date: key,
       weekday,
       day: date.getDate(),
-      state: done.has(key) ? 'done' : free(key) ? 'rest' : missed(key) ? 'missed' : (dayTypes[key] ? dayTypes[key] === 'training' : trainingDays.includes(weekday)) ? 'planned' : 'rest',
+      state: done.has(key) ? 'done' : free(key) ? 'rest' : missed(key) ? 'missed' : (dayTypes[key] ? dayTypes[key] === 'training' : daysFor(key).includes(weekday)) ? 'planned' : 'rest',
       today: key === today,
       sessionId: done.get(key) ?? null,
     }
@@ -291,7 +293,8 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     (date) => programmeOpen && isMissed(missedInput, date, eatingDate),
     missedInput.dayTypes,
     // Para nisjes së programit, ose para hapave të parë të një përdoruesi të ri, s'kishte stërvitje; as në pauzë (V233).
-    (date) => isPaused(pauses, date) || (date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from)),
+    (date) => isPaused(pauses, date) || (missedInput.dayTypes[date] === undefined && inGap(missedInput.gaps, date)) || (date < eatingDate && [missedInput.programmeFrom, missedInput.startedOn].some((from) => !!from && date < from)),
+    (date) => daysOn(missedInput, date),
   )
   const question = programmeOpen && !snapshot.session && !isPaused(pauses, today) ? missedYesterday(missedInput, eatingDate) : null
   // Orët brenda ditës së ushqimit: pas orës së gjumit nuk pyetet; pas orës së stërvitjes "Po" do të thotë tani.

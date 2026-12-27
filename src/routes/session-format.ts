@@ -11,14 +11,14 @@ import type { Target, Tracking } from '@/program/types'
 
 type Texts = Pick<I18n, 't' | 'fmt'>
 
-/** "9–11", "20+"; për recetat me një numër: "5", "5+". Null për setet me kohë. */
-export function rangeText(target: Target, fmt: Format): string | null {
+/** "9–11", "20+"; për recetat me një numër: "5", "5+" (AMRAP vetëm te seti i fundit, `last`). Null për setet me kohë. */
+export function rangeText(target: Target, fmt: Format, last = true): string | null {
   switch (target.kind) {
     case 'reps':
       // "Deri në dështim" e thotë receta (`targetText`), jo shenja "+".
       return repRangeText({ min: target.min, max: target.max }, fmt.number)
     case 'percent_1rm':
-      return `${fmt.number(target.reps)}${target.amrap ? '+' : ''}`
+      return `${fmt.number(target.reps)}${target.amrap && last ? '+' : ''}`
     case 'linear':
       return fmt.number(target.reps)
     case 'timed':
@@ -27,7 +27,7 @@ export function rangeText(target: Target, fmt: Format): string | null {
 }
 
 /** Receta e setit: "9–11 përsëritje", "60 sekonda", "5+ përsëritje me 75%". */
-export function targetText(target: Target, { t, fmt }: Texts): string {
+export function targetText(target: Target, { t, fmt }: Texts, last = true): string {
   switch (target.kind) {
     case 'reps':
       if (target.min === 0 && target.max === null) return t('session.target.free')
@@ -35,16 +35,16 @@ export function targetText(target: Target, { t, fmt }: Texts): string {
     case 'timed':
       return t('session.target.seconds', { count: target.seconds })
     case 'percent_1rm':
-      return t('session.target.percent', { reps: rangeText(target, fmt)!, percent: target.percent })
+      return t('session.target.percent', { reps: rangeText(target, fmt, last)!, percent: target.percent })
     case 'linear':
       return t('session.target.reps', { count: target.reps })
   }
 }
 
 /** Seti që vjen: "62,5 × 9–11"; pa peshë vetëm receta. */
-export function loadText(weightKg: number | null, target: Target, texts: Texts): string {
-  const range = rangeText(target, texts.fmt)
-  if (!weightKg || range === null || (target.kind === 'reps' && target.min === 0 && target.max === null)) return targetText(target, texts)
+export function loadText(weightKg: number | null, target: Target, texts: Texts, last = true): string {
+  const range = rangeText(target, texts.fmt, last)
+  if (!weightKg || range === null || (target.kind === 'reps' && target.min === 0 && target.max === null)) return targetText(target, texts, last)
   return `${formatWeightNumber(texts.fmt, weightKg, weightUnit.get())} × ${range}`
 }
 

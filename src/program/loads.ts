@@ -1,3 +1,4 @@
+import { localDate, shiftDate } from '@/lib/calendar'
 import { capDumbbell } from './gym'
 import { BAR_KG, loadableBelow } from './plates'
 import type { Equipment, ProgressionRule, Target, Tracking } from './types'
@@ -153,9 +154,28 @@ type BlockRef = { id: string; position: number }
 /** A janë setet të bllokut: sipas id-së, ose sipas pozicionit te setet pa të. */
 export const inBlock = (set: HistorySet, block: BlockRef) => (set.blockId === undefined ? set.blockPosition === block.position : set.blockId === block.id)
 
-/** Setet e javës së krahasimit vlejnë deri në kaq ditë (V168a). */
+/** Setet e javës së krahasimit vlejnë deri në kaq ditë (V168a), sipas kalendarit (V253a). */
 const COMPARE_DAYS = 84
-export const compareSince = (now: Date) => new Date(now.getTime() - COMPARE_DAYS * DAY_MS).toISOString()
+const dayOf = (at: string | Date) => localDate(new Date(at))
+export const compareSince = (now: Date) => shiftDate(localDate(now), -COMPARE_DAYS)
+/** A është seti brenda kufirit: data e tij nga `compareSince` e tutje. */
+export const comparable = (set: Pick<HistorySet, 'loggedAt'>, since: string) => dayOf(set.loggedAt) >= since
+
+/**
+ * A vlen ende xhiroja e kaluar (V253a): 84 ditët maten nga fundi i saj deri te nisja e xhiros `run` (deri sot kur ajo
+ * s'ka ende sete), jo nga sot te çdo set. Faza e parë e një programi 12-javor bie ndryshe gjithmonë jashtë.
+ */
+export function lastRunCounts(history: readonly HistorySet[], program: readonly BlockRef[], run: number, now: Date): boolean {
+  let end = ''
+  let start = localDate(now)
+  for (const set of history) {
+    if ((set.run !== run - 1 && set.run !== run) || !program.some((block) => inBlock(set, block))) continue
+    const date = dayOf(set.loggedAt)
+    if (set.run === run) start = date < start ? date : start
+    else end = date > end ? date : end
+  }
+  return end !== '' && shiftDate(end, COMPARE_DAYS) >= start
+}
 
 /** Ku kërkohet java e krahasimit te xhiroja e kaluar e programit (V196). */
 export interface LastRun {
@@ -163,7 +183,6 @@ export interface LastRun {
   blocks: readonly BlockRef[]
   /** Të gjitha blloqet e programit. */
   program: readonly BlockRef[]
-  since: string
 }
 
 /** Një set me përsëritje ose me sekonda. */
@@ -177,7 +196,7 @@ export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run
   const mine = history.filter((set) => set.exerciseId === at.exerciseId && !set.isWarmup).sort(latestFirst)
   const elsewhere = mine.find((set) => !lastRun.program.some((block) => inBlock(set, block)))
   for (const block of lastRun.blocks) {
-    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && measured(set) && set.loggedAt >= lastRun.since)
+    const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && measured(set))
     if (last) return elsewhere && elsewhere.loggedAt > last.loggedAt ? [] : mine.filter((set) => set.sessionId === last.sessionId && measured(set))
   }
   return []

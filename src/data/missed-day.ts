@@ -7,9 +7,11 @@ import { isPaused, type PauseSpan } from '@/program/pause'
 import { currentFoodDate, setDayType } from './nutrition'
 import { readPauses } from './pause'
 import { readProfile } from './profile'
+import { readGaps } from './programme-gap'
 import { programmeStart } from './programme-start'
 import { daySessions } from './session-days'
 import { settingsRow } from './settings-row'
+import { readTargetsProfile } from './targets-profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
@@ -40,6 +42,8 @@ export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
     sessionDates: [...new Set(sessions.flatMap((row) => [sessionFoodDate(row, profile.wakeTime), String(row.date).slice(0, 10)]))],
     dayTypes: chosenDayTypes(targets, choices, pauses),
     pauses,
+    gaps: await readGaps(store),
+    pastDays: (await readTargetsProfile(store)).past,
   }
 }
 

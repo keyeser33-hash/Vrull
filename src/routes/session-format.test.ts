@@ -25,6 +25,13 @@ const set = (values: Partial<SetRecord>): SetRecord => ({
 const reps = (min: number, max: number | null, beyond = false) => ({ kind: 'reps' as const, min, max, beyond })
 
 describe('tekstet e seancës në dy gjuhët', () => {
+  it('"+" i AMRAP-it del vetëm te seti i fundit (V253h)', () => {
+    const amrap = { kind: 'percent_1rm' as const, percent: 85, reps: 5, amrap: true }
+    expect(targetText(amrap, sq, false)).toBe('5 përsëritje me 85%')
+    expect(targetText(amrap, sq, true)).toBe('5+ përsëritje me 85%')
+    expect(loadText(60, amrap, sq, false)).toBe('60 × 5')
+  })
+
   it('intervali dhe receta e setit', () => {
     expect(rangeText(reps(9, 11), sq.fmt)).toBe('9–11')
     expect(rangeText(reps(20, null), sq.fmt)).toBe('20+')

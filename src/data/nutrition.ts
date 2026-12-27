@@ -13,6 +13,8 @@ import { readDailyChoice } from './daily-state'
 import { planServingText } from './foods'
 import { naturalId } from './natural-id'
 import { readPauses } from './pause'
+import { readGaps } from './programme-gap'
+import { inGap } from '@/program/missed-day'
 import { readProfile } from './profile'
 import { isFree, liveSessions } from './session-days'
 import { plannedWorkoutMinutes } from './training'
@@ -173,7 +175,8 @@ export async function sessionsOfDay(store: LocalStore, date: string) {
 
 async function autoDayType(store: LocalStore, date: string, trainingDays: number[], ignorePause: boolean): Promise<DayType> {
   // Ditët e pauzës janë pushim (V233); një stërvitje e bërë e mbyll pauzën vetë (`readPauses`).
-  if (trainingDays.includes(isoWeekday(date)) && (ignorePause || !isPaused(await readPauses(store), date))) return 'training'
+  // Edhe ditët mes dy programeve janë pushim (V253d).
+  if (trainingDays.includes(isoWeekday(date)) && (ignorePause || (!isPaused(await readPauses(store), date) && !inGap(await readGaps(store), date)))) return 'training'
   const sessions = await sessionsOfDay(store, date)
   return sessions.some((row) => row.status === 'completed' || row.status === 'in_progress') ? 'training' : 'rest'
 }

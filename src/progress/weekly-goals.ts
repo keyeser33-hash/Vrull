@@ -2,7 +2,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { dayWeight } from '@/nutrition/targets'
 import type { Weight } from '@/nutrition/weekly-check'
 import { roundDown } from '@/program/loads'
-import { isMissed, isTrainingDay, type MissedInput } from '@/program/missed-day'
+import { daysOn, inGap, isMissed, isTrainingDay, type MissedInput } from '@/program/missed-day'
 import { KEEPS_WEEK_DAYS, pausedDays } from '@/program/pause'
 
 // Qëllimet e javës (V43, SPEC §0.3c, V2-E2-20), pa UI dhe pa bazë. Java është kalendarike, e hënë–e
@@ -122,13 +122,19 @@ function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: stri
   const free = ofProgramme ? all.filter((entry) => entry.free && entry.status === 'completed').length : 0
   // Dita e hapave të parë hyn te java kur atë ditë mbyllet një stërvitje (V143): `done` e numëron, ndaj edhe objektivi.
   const closedOn = new Set(inWeek.filter((entry) => entry.status === 'completed').map((entry) => entry.date))
-  const trainingDates = weekDates(monday).filter((date) => (days.startedOn === null || date >= days.startedOn || closedOn.has(date)) && isTrainingDay(days, date))
+  const counts = (date: string, input: MissedInput) => (days.startedOn === null || date >= days.startedOn || closedOn.has(date)) && isTrainingDay(input, date)
+  const dates = weekDates(monday)
+  let trainingDates = dates.filter((date) => counts(date, days))
+  // Javë e tëra pa program (V253d): pa objektiv; me stërvitje të lira (V231c) numërohen si ditët e profilit.
+  const between = dates.every((date) => inGap(days.gaps, date))
+  if (between && trainingDates.length === 0 && closedOn.size > 0) trainingDates = dates.filter((date) => counts(date, { ...days, gaps: undefined }))
   // Java vetëm me stërvitje të lira s'ka bllok, ndaj nuk ia merr ditën rezervë programit që vjen.
   const block = inWeek.length > 0 ? inWeek[inWeek.length - 1].block : (ordered.find((entry) => entry.date > sunday && !entry.free)?.block ?? input.pointerBlock)
   return {
     monday,
     trainingDates,
-    target: Math.min(trainingDates.length, days.trainingDays.length),
+    target: Math.min(trainingDates.length, daysOn(days, sunday).length),
+    between,
     done: inWeek.filter((entry) => entry.status === 'completed').length,
     ...(free > 0 ? { free } : {}),
     pausedDays: days.pauses?.length ? pausedDays(days.pauses, monday, sunday) : 0,
@@ -153,12 +159,14 @@ export function trainingLedger(input: TrainingInput, today: string): TrainingLed
   const spareUsed = new Map<string, string>()
   const weeks: TrainingWeek[] = []
   for (let monday = start; monday <= current; monday = shiftDate(monday, 7)) {
-    const { inWeek, ...week } = weekTraining(input, ordered, monday)
+    const { inWeek, between, ...week } = weekTraining(input, ordered, monday)
     const closed = shiftDate(monday, 6) < today
     let met: boolean | null = week.target > 0 ? week.done >= week.target : null
     let spare: TrainingWeek['spare'] = null
     // Pauza (V233c): java me tri ditë pauzë a më shumë kapërcehet, pa ditë rezervë; e arritura numërohet si zakonisht.
     if (closed && met === false && week.pausedDays >= KEEPS_WEEK_DAYS) met = null
+    // Mes programeve vargu nuk këputet (V253d).
+    if (between && met === false) met = null
     // Vetëm një stërvitje mungon, dhe të paktën një u bë: një javë pa asnjë seancë nuk mbulohet (rishikimi i 0.23).
     if (closed && met === false && week.done > 0 && week.done === week.target - 1 && week.block !== null && !spareUsed.has(week.block)) {
       const trained = new Set(inWeek.filter((entry) => entry.status === 'completed').map((entry) => entry.date))

@@ -472,3 +472,40 @@ describe('pauza (V233c)', () => {
     expect(trainingDays(plan, weeks[0], { foodToday: '2026-11-05', programmeOpen: true }).map((day) => day.state)).toEqual(['done', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'])
   })
 })
+
+describe('javët e mbyllura mbajnë ditët e tyre dhe mes programeve janë pushim (V253c, d)', () => {
+  const full = [...week(W1, [0, 1, 3, 4]), ...week(W2, [0, 1, 3, 4])]
+
+  it('ndërrimi i ditëve nuk rishkruan javët e mbyllura', () => {
+    const changed = input(full, { trainingDays: [1, 2, 3, 4, 5, 6], pastDays: [{ until: W3, trainingDays: [1, 2, 4, 5] }] })
+    const { weeks } = trainingLedger(changed, W3)
+    expect(weeks.slice(0, 2).map((entry) => [entry.done, entry.target, entry.met])).toEqual([[4, 4, true], [4, 4, true]])
+    expect(weeks[2].target).toBe(6)
+    expect(streakAt(weeks, W3)).toBe(2)
+    expect(trainingDays(changed, weeks[0], { foodToday: W3, programmeOpen: true }).map((day) => day.state)).toEqual(['done', 'done', 'rest', 'done', 'done', 'rest', 'rest'])
+  })
+
+  // Programi mbaroi të premten e javës 2; javët 3 dhe 4 s'kanë program.
+  const gaps = [{ from: shiftDate(W2, 5), until: null }]
+
+  it('javët pa program nuk kanë objektiv dhe nuk e këpusin vargun', () => {
+    const { weeks } = trainingLedger(input(full, { gaps }), shiftDate(W4, 1))
+    expect(weeks.map((entry) => [entry.target, entry.met])).toEqual([[4, true], [4, true], [0, null], [0, null]])
+    expect(streakAt(weeks, W4)).toBe(2)
+  })
+
+  it('stërvitjet e lira numërohen mes programeve, por kurrë nuk e këpusin vargun', () => {
+    const free = (date: string): GoalSession => ({ ...session(date, null), free: true })
+    const one = trainingLedger(input([...full, free(W3)], { gaps }), W4).weeks
+    expect([one[2].done, one[2].target, one[2].met]).toEqual([1, 4, null])
+    expect(streakAt(one, W4)).toBe(2)
+    const four = trainingLedger(input([...full, ...[0, 1, 2, 3].map((offset) => free(shiftDate(W3, offset)))], { gaps }), W4).weeks
+    expect(four[2].met).toBe(true)
+    expect(streakAt(four, W4)).toBe(3)
+  })
+
+  it('programi i ri në mes të javës: vetëm ditët prej tij numërohen', () => {
+    const { weeks } = trainingLedger(input(full, { gaps: [{ from: shiftDate(W2, 5), until: shiftDate(W3, 2) }] }), W4)
+    expect([weeks[2].target, weeks[2].met]).toEqual([2, false])
+  })
+})

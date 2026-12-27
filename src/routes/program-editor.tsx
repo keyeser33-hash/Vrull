@@ -46,7 +46,7 @@ import {
 import { readProfile } from '@/data/profile'
 import { savedDays } from '@/data/program-days'
 import { proposedDays, resumePoint, startProgramme } from '@/data/program-start'
-import { programBlockName, programDayName, programName, programProgress, programWeekLabel } from '@/i18n/domain'
+import { programBlockName, programDayName, programName, programProgress, programWeekLabel, weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { progressionIncrement } from '@/program/loads'
@@ -73,7 +73,8 @@ import { stopsAt } from './programme-format'
 import { SwitchSheet } from './program-switch'
 import { fitPrescription, heldRange, HOLD_SECONDS } from '@/program/engine'
 import { DEFAULT_PRESCRIPTION, recipeForTracking } from './prescription-form'
-import { useEditorPaths, useSheet } from './editor-nav'
+import { undoNotice } from '@/lib/undo-notice'
+import { type OnboardingBuild, useEditorPaths, useSheet } from './editor-nav'
 import { clock } from './training-format'
 
 // Ndërtuesi i programeve (V2-E1-10; bordet "Programet", "Ndërto", "Dita", "Hyrja · Programi"): Programet
@@ -492,6 +493,7 @@ export function ProgramEditorPage() {
           ) : null}
           {footer === 'save' ? (
             <>
+              {paths.onboarding && !empty ? <BuildDays onboarding={paths.onboarding} count={view.days.length} template={view.template} /> : null}
               <Button variant="primary" size="xl" disabled={busy || empty} aria-describedby={empty ? emptyId : undefined} onClick={() => void save(view)}>
                 {busy ? t('builder.saving') : t('builder.save')}
               </Button>
@@ -561,7 +563,8 @@ export function ProgramEditorPage() {
           action={t('builder.more.delete')}
           onClose={close}
           onConfirm={async () => {
-            await deleteProgram(store, view.id)
+            const undo = await deleteProgram(store, view.id)
+            undoNotice.show(t('builder.more.deleted', { name: programName(t, view.name, view.template) }), undo)
             navigate(paths.programmes, { replace: true })
           }}
         />
@@ -1196,5 +1199,22 @@ function SlotList({ items, to, onReorder }: { items: SlotItem[]; to: (slotId: st
         {announcement}
       </p>
     </>
+  )
+}
+
+/** "Ndërto timin" te hapat e parë (V253f): ditët që merr me këtë program, të thëna para ruajtjes. */
+function BuildDays({ onboarding, count, template }: { onboarding: OnboardingBuild; count: number; template: string | null }) {
+  const { t, lang } = useI18n()
+  const days = onboarding.days(count, template)
+  if (days.join() === [...onboarding.chosen].sort((a, b) => a - b).join()) return null
+  return (
+    <div className="flex flex-col items-start">
+      <p role="status" className="type-caption text-muted-foreground">
+        {`${t('entry.programme.days', { count: days.length, days: days.map((day) => weekdayInSentence(t, lang, day)).join(', ') })}.`}
+      </p>
+      <button type="button" onClick={() => onboarding.editDays(count, template)} className="flex min-h-touch items-center type-body-strong text-ember-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+        {t('programs.switch.editDays')}
+      </button>
+    </div>
   )
 }

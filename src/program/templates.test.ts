@@ -6,7 +6,7 @@ import { SHORTCUT_TO_SIZE } from './shortcut-to-size'
 import { advance, planSession as plan } from './engine'
 import { linkSupersets, pairBicepsTriceps, PROGRAM_TEMPLATES, TEMPLATE_BLOCKS, TEMPLATE_DAYS, templateById, templateSummary } from './templates'
 import { supersetGroups } from './supersets'
-import { blockOutline, sessionMinutes, templateMuscles, weeklySets } from './template-facts'
+import { blockOutline, blockWeek, sessionMinutes, templateMuscles, weeklySets } from './template-facts'
 
 // Shabllonet e ndërtuesit (V2-E1-10, bordi "Programet"): Shortcut to Size, Full body 3 ditë dhe
 // Upper/Lower 4 ditë si të dhëna. Ushtrimet e dy të fundit vijnë nga biblioteka (free-exercise-db).
@@ -314,5 +314,13 @@ describe('superset-et te shabllonet (V110)', () => {
 
   it('kohëzgjatja e seancës mbetet brenda 40–55 minutave edhe me grupet', () => {
     for (const template of LIBRARY_TEMPLATES) expect(sessionMinutes(template), template.id).toBeGreaterThanOrEqual(40)
+  })
+})
+
+describe('faqja e Shortcut to Size përshkruan Fazën 1, jo javën e teknikës (V253h)', () => {
+  it('minutat dhe javët vijnë nga blloku i parë me më shumë se një javë', () => {
+    const sts = templateById('shortcut_to_size')
+    expect(blockWeek(sts)).toEqual(blockWeek(sts, 1))
+    expect(sessionMinutes(sts)).toBeGreaterThanOrEqual(60)
   })
 })

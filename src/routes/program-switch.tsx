@@ -30,6 +30,8 @@ export interface SwitchSheetProps {
   onDays: (days: number[]) => void
   onEditDays: () => void
   onConfirm: () => void
+  /** "Nis nga e para" (V253e), kur "Vazhdo nga …" është veprimi kryesor. */
+  onFresh?: () => void
   onClose: () => void
 }
 
@@ -83,6 +85,11 @@ export function SwitchSheet(props: SwitchSheetProps) {
           <Button variant="primary" size="xl" disabled={props.busy || days.length === 0} onClick={settled(props.onConfirm)}>
             {props.resume ? t('programs.switch.resume', { week: props.resume }) : t('programs.switch.confirm')}
           </Button>
+          {props.resume && props.onFresh ? (
+            <Button variant="outline" size="lg" className="w-full" disabled={props.busy || days.length === 0} onClick={settled(props.onFresh)}>
+              {t('programs.switch.fresh')}
+            </Button>
+          ) : null}
           <Button variant="outline" size="lg" className="w-full" onClick={settled(props.onClose)}>
             {t('programs.switch.cancel')}
           </Button>
