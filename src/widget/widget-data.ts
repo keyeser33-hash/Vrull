@@ -35,7 +35,8 @@ async function frameInput(store: LocalStore, from: number, until: number, wakeTi
   const water = await waterDay(store, view.date)
   const range = foodDayRange(view.date, wakeTime)
   const plan = view.snapshot && !view.snapshot.completed ? view.snapshot.plan : null
-  const paused = view.paused && !view.paused.planned ? view.paused : null
+  // Pas fundit të programit ose pa program, widget-i thotë atë, jo pauzën.
+  const paused = plan && view.paused && !view.paused.planned ? view.paused : null
   return {
     from,
     until,

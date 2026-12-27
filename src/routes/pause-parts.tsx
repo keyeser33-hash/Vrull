@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/icons'
 import { Segmented } from '@/components/ui/segmented'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { dismissPauseNotice, endPause, pauseNotice, type PauseView, startPause, trainedToday } from '@/data/pause'
+import { dismissPauseNotice, endPause, pauseNotice, pauseView, type PauseView, startPause, trainedToday } from '@/data/pause'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -88,6 +88,12 @@ export function PauseCard({ pause, children }: { pause: PauseView; children?: Re
   )
 }
 
+/** Te Programi pa program aktiv: një pauzë e ruajtur mbyllet edhe pa të, sepse Ushqimi e ndjek ende. */
+export function StoredPauseCard() {
+  const pause = useLocalQuery(() => pauseView(store), [])
+  return pause ? <PauseCard pause={pause} /> : null
+}
+
 function PauseSheet({ pause, onClose }: { pause: PauseView | null; onClose: () => unknown }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
@@ -163,7 +169,7 @@ function Choice({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** "Pauza u mbyll dje, sepse sot u stërvite" (V233e): një rresht te Sot, që hiqet me "Në rregull". */
+/** "Pauza u mbyll, sepse sot u stërvite" (V233e): një rresht te Sot, që hiqet me "Në rregull". */
 export function PauseClosedNotice() {
   const i18n = useI18n()
   const { t } = i18n

@@ -193,7 +193,10 @@ export interface TodayView {
    * `nextDate` nesër) deri në "Ktheje për sot". Nuk vlen pasi seanca ka nisur.
    */
   postponed: boolean
-  /** Pauza (V233), sot ose nga nesër pas një stërvitjeje: karta e saj zë vendin e stërvitjes. Null me seancë të hapur. */
+  /**
+   * Pauza (V233), sot ose nga nesër pas një stërvitjeje: karta e saj zë vendin e stërvitjes, ose del mbi kartën e programit
+   * të mbaruar. Null me seancë të hapur.
+   */
   paused: PauseView | null
   /**
    * Peshat e reja të javës së stërvitjes së radhës që presin vendimin (V23); 0 jashtë ditës së pushimit ose të
@@ -298,9 +301,9 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   // Me seancën të hapur "Mirë se u ktheve" matet në datën e saj, si peshat (`workoutWeights`).
   const openRow = snapshot?.session ? await store.get('workout_sessions', snapshot.session.id) : undefined
   const openDate = openRow && (await measuresOn(store, openRow)) ? openRow.date : null
-  // Pauza (V233): me një seancë të nisur sot, ose me sete, ajo mbetet karta e ditës.
-  const pause = programmeOpen ? pauseViewOn(pauses, today) : null
-  const paused = snapshot?.session && (snapshot.session.sets.length > 0 || String(openRow?.date).slice(0, 10) === today) ? null : pause
+  // Pauza (V233): me një seancë të nisur sot, ose me sete, ajo mbetet karta e ditës. Vlen edhe pas fundit të programit
+  // dhe pa program, sepse Ushqimi e ndjek ende dhe vetëm karta e mbyll.
+  const paused = snapshot?.session && (snapshot.session.sets.length > 0 || String(openRow?.date).slice(0, 10) === today) ? null : pauseViewOn(pauses, today)
   const pausedToday = isPaused(pauses, today)
   const back = programmeOpen && !pausedToday ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
   // Pa seancë të nisur dhe pa stërvitje të bërë sot, "Shtyje për nesër" vlen; stërvitja e radhës është nesër.

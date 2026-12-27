@@ -34,7 +34,7 @@ import type { LocalRow } from './tables'
 import { numberOrNull } from '@/lib/number'
 import { type CloseSession, type CloseSet, compareVolume, type VolumeComparison, workoutOrdinal } from '@/progress/close-stats'
 import { lightenPlan } from '@/readiness/lighter-session'
-import { lightWeekSessions, readLightWeeks } from './light-week'
+import { lightWeekSessions, markLightSession, readLightWeeks } from './light-week'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
 import { adaptedSessions, applyAdapt, forgetAdapt, sessionAdapt, type SessionAdapt } from './session-adapt'
 import { applyOrder, sessionOrder, type SessionOrder } from './session-order'
@@ -580,7 +580,8 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
   const key = session ? { sessionId: session.id, workout } : null
   const today = todayPlan(planned.slots, exercises, {
     swaps: key ? await sessionSwaps(store, { ...key, planned: planned.slots, sets }) : {},
-    lighter: await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null),
+    // Java e lehtë (V234) ka tashmë më pak sete dhe RIR 3: "Seanca më e lehtë" nuk i ul përsëri.
+    lighter: !planned.light && (await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)),
     adapt: key ? await sessionAdapt(store, key) : null,
     order: key ? await sessionOrder(store, key.sessionId, workout) : NO_ORDER,
     done: setsBySlot(sets),
@@ -716,14 +717,17 @@ export interface SetInput {
 
 export async function saveSet(store: LocalStore, input: SetInput) {
   // Një set për seancë, slot dhe numër: një prekje e dytë ose një ekran i vonuar e ndryshon, nuk e dyfishon.
+  const logged = await store.where('set_logs', 'session_id', input.sessionId)
   const existing = input.id
     ? await store.get('set_logs', input.id)
-    : (await store.where('set_logs', 'session_id', input.sessionId)).find(
+    : logged.find(
         (row) =>
           (row.slot_id ?? null) === input.slot.slotId &&
           (input.slot.slotId !== null || row.exercise_id === input.slot.exerciseId) &&
           Number(row.set_number) === input.setNumber,
       )
+  // Java e lehtë (V234): seti i parë vendos nëse seanca bëhet e lehtë.
+  if (logged.length === 0) await markLightSession(store, input.sessionId)
   return toSet(
     await store.put('set_logs', {
       id: existing?.id ?? input.id ?? input.newId,

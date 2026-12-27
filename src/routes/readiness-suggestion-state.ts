@@ -43,7 +43,8 @@ function choiceFor(choice: DailyChoice | null, snapshot: TrainingSnapshot | null
 }
 
 /**
- * Karta del kur sot ka stërvitje pa set të ruajtur, gatishmëria është e ulët dhe vendimi s'është marrë;
+ * Karta del kur sot ka stërvitje pa set të ruajtur, gatishmëria është e ulët dhe vendimi s'është marrë; te një javë e
+ * lehtë (V234) jo, sepse stërvitja është tashmë më e lehtë ("Shtyje për nesër" mbetet te ora e stërvitjes);
  * stërvitja e shtyrë del deri sa të kthehet; "lighter" kur seanca më e lehtë është zgjedhur dhe stërvitja ekziston.
  */
 export function suggestionOf(view: TodayView, ready: ReadinessView, decision: DailyChoice | null): Suggestion {
@@ -55,6 +56,7 @@ export function suggestionOf(view: TodayView, ready: ReadinessView, decision: Da
     : NO_COST
   const base = { date: view.date, cost, beforeFirstSet: before }
   if (view.postponed) return { ...base, kind: 'postponed', reasons: [] }
+  if (plan?.plan.light) return { ...base, kind: null, reasons: [] }
   if (choice === 'lighter' && isTrainingMode(view)) return { ...base, kind: 'lighter', reasons: [] }
   if (!(before && choice === null && ready.state && ready.readiness?.level === 'low')) return { ...base, kind: null, reasons: [] }
   const focus = view.workout?.focus
@@ -94,7 +96,7 @@ export async function sessionSuggestionFor(db: LocalStore, snapshot: TrainingSna
   const date = await decisionDate(db, snapshot.session)
   const choice = choiceFor(await readDailyChoice(db, date), snapshot)
   if (choice === null && !started) return suggestionFor(db)
-  if (choice !== 'lighter') return { kind: null, date, reasons: [], cost: NO_COST, beforeFirstSet: false }
+  if (choice !== 'lighter' || snapshot.plan.light) return { kind: null, date, reasons: [], cost: NO_COST, beforeFirstSet: false }
   const trackings = Object.fromEntries(Object.entries(snapshot.exercises).map(([id, exercise]) => [id, exercise.tracking]))
   const back = await welcomeBack(db)
   return { kind: 'lighter', date, reasons: [], cost: lighterCost(snapshot.plan.slots, trackings, { keepWeight: back?.lighter ?? false }), beforeFirstSet: !started }

@@ -5,7 +5,7 @@ import type { Messages, TranslationOf } from '../translate'
 
 export const sq = {
   'lightweek.title': 'Java e lehtë',
-  'lightweek.what': 'Rreth një e treta më pak sete, 90% e peshës dhe RIR 3. Pas saj peshat vazhdojnë nga ato para javës së lehtë.',
+  'lightweek.what': 'Rreth një të tretën më pak sete, 90% e peshës dhe RIR 3. Pas saj peshat vazhdojnë nga ato para javës së lehtë.',
   'lightweek.reason.stall': '{exercises} nuk kanë përparuar prej tri javësh.',
   'lightweek.reason.readiness': 'Gatishmëria ishte e ulët {count} nga 7 ditët e fundit.',
   'lightweek.for': 'Për cilën javë',
@@ -28,6 +28,7 @@ export const sq = {
   'lightweek.row': { one: '90% e peshës së javës · {count} set', other: '90% e peshës së javës · {count} sete' },
   'lightweek.today': 'Java e lehtë · 90% e peshës',
   'lightweek.session': 'Java e lehtë · 90% e peshës, RIR 3',
+  'lightweek.next': 'Herën tjetër, javë e lehtë: {exercise} {load}',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -55,4 +56,5 @@ export const en: TranslationOf<typeof sq> = {
   'lightweek.row': { one: '90% of the week weight · {count} set', other: '90% of the week weight · {count} sets' },
   'lightweek.today': 'Light week · 90% of the weight',
   'lightweek.session': 'Light week · 90% of the weight, RIR 3',
+  'lightweek.next': 'Next time, light week: {exercise} {load}',
 }

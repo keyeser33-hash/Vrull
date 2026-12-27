@@ -46,7 +46,8 @@ async function readBase(store: LocalStore): Promise<Base | null> {
   const loaded = await activeProgram(store)
   if (!loaded || loaded.pointer.completed) return null
   const { row, engine, pointer, exercises } = loaded
-  const planned = planSession(engine, pointer).slots
+  const plan = planSession(engine, pointer)
+  const planned = plan.slots
   const session = await openSession(store, row.id, pointer)
   const workout = workoutKey(pointer)
   const key = session ? { sessionId: session.id, workout } : null
@@ -57,7 +58,7 @@ async function readBase(store: LocalStore): Promise<Base | null> {
     swaps: key ? await storedSwaps(store, key.sessionId, workout) : {},
     order: key ? await sessionOrder(store, key.sessionId, workout) : { later: [], dropped: [] },
   }
-  const lighter = await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null)
+  const lighter = !plan.light && (await lighterDay(store, workout, session ? { startedAt: session.started_at as string | null, date: session.date as string } : null))
   const current = adapt && chosen(adapt.options) ? adapt.options : null
   // Fleta pyet sa kohë ka MBETUR: 30 minutat e zgjedhura në fillim, pas 10 minutash punë, janë 20.
   let minutes = current?.minutes ?? null

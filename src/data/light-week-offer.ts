@@ -1,6 +1,6 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { openWorkouts } from '@/program/engine'
-import { LIGHT_WINDOW_DAYS, type LightPlace, lightReason, type LightReason, lightRefusal, lightWeekKey, LIGHT_EVERY_DAYS, remainingDays } from '@/program/light-week'
+import { isLightDay, LIGHT_WINDOW_DAYS, type LightPlace, lightReason, type LightReason, lightRefusal, lightWeekKey, LIGHT_EVERY_DAYS, remainingDays } from '@/program/light-week'
 import type { ProgramWeek } from '@/program/types'
 import { mainLifts } from '@/progress/main-lifts'
 import { LOW_BELOW } from '@/readiness/readiness'
@@ -58,7 +58,6 @@ async function readView(store: LocalStore): Promise<(LightWeekView & { loaded: L
     if (!at || !block) continue
     const place: LightPlace = { programId: row.id, run: at.run, blockId: at.blockId, week: at.week }
     const open = remainingDays(engine.days.map((day) => day.id), await sessionsOfWeek(store, place))
-    const light = engine.light?.find((week) => lightWeekKey(week) === lightWeekKey(place))?.days ?? []
     const entry: LightChoice = {
       ...place,
       current: at === pointer,
@@ -66,7 +65,7 @@ async function readView(store: LocalStore): Promise<(LightWeekView & { loaded: L
       template: templateOf(row),
       workouts: open.length,
     }
-    if (open.some((day) => light.includes(day))) chosen.push(entry)
+    if (open.some((dayId) => isLightDay(engine.light ?? [], { ...at, dayId }))) chosen.push(entry)
     else if (open.length > 0) {
       const refusal = lightRefusal(engine, at, { last, today })
       if (refusal === null) choices.push(entry)

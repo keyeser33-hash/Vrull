@@ -84,7 +84,7 @@ export interface ActiveProgramHome {
     /** `light`: çdo ditë e saj është e lehtë (V234), pa vendim për të marrë. */
     status: 'pending' | 'accepted' | 'postponed' | 'light'
   } | null
-  /** Pauza e sotme (V233) ose ajo që nis nesër; null kur programi ecën. */
+  /** Pauza e sotme (V233) ose ajo që nis nesër, edhe kur programi mbaroi; null kur programi ecën. */
   paused: PauseView | null
 }
 
@@ -190,7 +190,7 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
     doneDays: current.days.filter((day) => day.status === 'done').length,
     next,
     review: await reviewOf(),
-    paused: pointer.completed ? null : pause,
+    paused: pause,
   }
 
   /** Peshat e javës që shqyrtohet: e treguesit kur ai është te dita e parë, përndryshe java pas saj. */

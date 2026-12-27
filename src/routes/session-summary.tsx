@@ -290,7 +290,7 @@ function CoachNoteCard({ note }: { note: CoachNote }) {
       {progress ? <p className="type-body-strong tabular-nums">{progress}</p> : null}
       {next ? (
         <p className="type-body text-muted-foreground tabular-nums">
-          {t('coach.next', { exercise: next.exerciseName, load: range ? `${weight(next.weightKg)} × ${range}` : weight(next.weightKg) })}
+          {t(next.light ? 'lightweek.next' : 'coach.next', { exercise: next.exerciseName, load: range ? `${weight(next.weightKg)} × ${range}` : weight(next.weightKg) })}
         </p>
       ) : null}
     </section>
