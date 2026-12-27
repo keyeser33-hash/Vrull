@@ -2,6 +2,7 @@ import { en as domainEn, sq as domainSq } from '@/i18n/areas/domain'
 import { en as programmeEn, sq as programmeSq } from '@/i18n/areas/programme'
 import { GROUP_KEYS, type LibraryExercise, muscleKeys } from './library'
 import { MUSCLE_GROUPS } from './muscles'
+import { SEARCH_ALIASES } from './search-aliases'
 import type { Equipment } from './types'
 
 // Biblioteka e ekranit (V2-E1-09, bordi "Biblioteka"): ushtrimet e free-exercise-db bashkë me ato që
@@ -34,6 +35,8 @@ export interface CatalogItem {
   secondary: string[]
   /** I krijuar nga përdoruesi ("I yti"): as nga biblioteka, as nga një program i gatshëm. */
   own: boolean
+  /** I yti dhe i hequr nga biblioteka (V254): s'del te lista dhe te zgjedhjet, historiku e mban. */
+  removed?: boolean
 }
 
 /** Emri pa dallim shkronjash dhe hapësirash të tepërta: "Bench  press " = "bench press". */
@@ -127,14 +130,37 @@ const fold = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-/** Shkurtimet e palestrës (V216); fjala e shkurtër nuk kërkohet vetë ("rdl" nuk është "hurdle"). */
-const SHORTCUTS: Record<string, string[]> = {
-  rdl: ['romanian deadlift'],
-  // Dy emrat e saktë dalin si "emri i saktë", pra në krye.
-  ohp: ['barbell shoulder press', 'standing military press', 'overhead press', 'shoulder press', 'military press'],
-  bb: ['barbell'],
-  db: ['dumbbell'],
+const joined = (words: string[]) => words.join('')
+
+/** Sa fjalë rresht mund të jenë një emër i njohur ("bulgarian split squat"). */
+const ALIAS_WORDS = 3
+
+/**
+ * Kërkimi me emrat e njohur të zëvendësuar (V216, V254): "db press" → "dumbbell press"; "overhead press" jep disa variante.
+ * Grupi më i gjatë i fjalëve fiton, dhe fjalët e ngjitura njihen njësoj si të ndara.
+ */
+function expand(words: string[]): string[] {
+  let variants = ['']
+  for (let start = 0; start < words.length; ) {
+    let length = Math.min(ALIAS_WORDS, words.length - start)
+    while (length > 1 && !Object.hasOwn(SEARCH_ALIASES, joined(words.slice(start, start + length)))) length -= 1
+    const part = words.slice(start, start + length)
+    const options = Object.hasOwn(SEARCH_ALIASES, joined(part)) ? SEARCH_ALIASES[joined(part)] : [part[0]]
+    variants = variants.flatMap((head) => options.map((next) => (head ? `${head} ${next}` : next)))
+    start += length
+  }
+  return variants
 }
+
+/** Fjalët e ngjitura kundrejt emrit: nis te një fjalë e emrit ("latpull" te "Lat Pulldown"), jo në mes të saj ("tbar" te "Straight Bar"). */
+const JOINED_MIN = 5
+const startsJoined = (name: string, query: string) => {
+  const words = name.split(' ')
+  return words.some((_, index) => joined(words.slice(index)).startsWith(query))
+}
+
+/** Fjala e kërkimit te teksti; kur ka dy pjesë ("t bar"), duhet të nisë te një fjalë. */
+const holds = (text: string, word: string) => (word.includes(' ') ? ` ${text}`.includes(` ${word}`) : text.includes(word))
 
 /** Trajtat e tjera të emrave të zonave, përveç emrit te filtri ("Këmbët"): kërkimi i gjen edhe me to. */
 const AREA_FORMS: Record<LibraryArea, string> = {
@@ -176,13 +202,15 @@ function searchable(item: CatalogItem) {
  */
 export function filterCatalog(items: CatalogItem[], { query = '', area = null, equipment = null }: CatalogFilter): CatalogItem[] {
   const words = fold(query).split(' ').filter(Boolean)
-  // "db press" → ["dumbbell press"]; "ohp" jep disa variante.
-  const variants = words.reduce<string[]>((all, word) => all.flatMap((head) => (SHORTCUTS[word] ?? [word]).map((next) => (head ? `${head} ${next}` : next))), [''])
-  const terms = variants.map((variant) => variant.split(' ').filter(Boolean))
+  const variants = expand(words)
+  const together = joined(words).length >= JOINED_MIN ? joined(words) : null
+  // Një shkronjë e vetme rri me fjalën pas saj: "t bar" nuk është "straight bar".
+  const terms = variants.map((variant) => variant.match(/(?:(?<!\S)\S )?\S+/g) ?? [])
   const areaKeys = area ? new Set(keysOf([...(LIBRARY_AREAS.find((entry) => entry.id === area)?.groups ?? [])])) : null
   const kinds = equipment ? EQUIPMENT_OF[equipment] : null
   const found: { item: CatalogItem; rank: number }[] = []
   for (const item of items) {
+    if (item.removed) continue
     if (kinds && !kinds.includes(item.equipment)) continue
     if (areaKeys && !item.primary.some((key) => areaKeys.has(key))) continue
     if (!words.length) {
@@ -192,15 +220,16 @@ export function filterCatalog(items: CatalogItem[], { query = '', area = null, e
     const { names, muscles, text } = searchable(item)
     // Në një kërkim me disa fjalë shumësi anglisht gjen edhe njëjësin ("leg raises" = "Leg Raise"), jo "press".
     const singular = (word: string) => (words.length > 1 && word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word)
-    if (!terms.some((term) => term.every((word) => text.includes(singular(word))))) continue
+    const glued = together !== null && names.some((name) => startsJoined(name, together))
+    if (!glued && !terms.some((term) => term.every((word) => holds(text, singular(word))))) continue
     // Me disa fjalë, ato që plotësohen vetëm nga zona ("leg" te "Legs") vijnë pas atyre me fjalët te emri ose muskuli.
     // Te muskuli vlen fillimi i fjalës: "arm" nuk është te "forearms". Një fjalë e vetme kërkon zonën: renditja e zakonshme.
     const direct = (word: string) => names.some((name) => name.includes(word)) || muscles.includes(` ${word}`)
-    if (words.length > 1 && !terms.some((term) => term.every((word) => direct(singular(word))))) {
+    if (!glued && words.length > 1 && !terms.some((term) => term.every((word) => direct(singular(word))))) {
       found.push({ item, rank: item.active || item.own ? 4 : 5 })
       continue
     }
-    const exact = variants.some((variant) => names.includes(variant))
+    const exact = variants.some((variant) => names.includes(variant)) || (together !== null && names.some((name) => joined(name.split(' ')) === together))
     const starts = () => variants.some((variant) => names.some((name) => name.startsWith(variant)))
     // Disa fjalë njëra pas tjetrës te emri ("Hanging Leg Raise") para atyre të shpërndara ("One-Leg Calf Raise").
     const phrase = () => words.length > 1 && terms.some((term) => names.some((name) => name.includes(term.map(singular).join(' '))))

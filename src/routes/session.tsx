@@ -1,5 +1,5 @@
 import { type PointerEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { ExerciseVideoSheet } from '@/components/ui/exercise-video'
 import { ExerciseMotion } from '@/components/ui/exercise-motion'
@@ -1149,7 +1149,7 @@ function SetView({
       {tracking === 'bodyweight_reps' && !segment ? <p className="type-caption text-muted-foreground">{t('session.extraWeight')}</p> : null}
       {rir === null || segment ? null : <RirPicker ground="card" value={rir} onChange={setRir} />}
       <ActiveNote row={rows.find((row) => row.state === 'active')} dropTo={dropTo} restPauseSeconds={restPauseSeconds} />
-      {segment ? null : <SetHints previous={previous} basis={basis} note={note} range={range} hint={hint} weightKg={weightKg} />}
+      {segment ? null : <SetHints previous={previous} basis={basis} note={note} range={range} hint={hint} weightKg={weightKg} exerciseId={exercise?.id ?? null} />}
       {/* Vendi i pragut të rekordit, që vjen me peshën. */}
       {pending && previous && !segment && tracking === 'weight_reps' ? <div aria-hidden className="h-[30px] border-t border-border" /> : null}
     </div>
@@ -1404,19 +1404,26 @@ function ActiveHeader({
  * Poshtë numrave të setit aktiv: pa referencë, si të zgjidhet pesha; kur hapi i pajisjes është i madh, përsëritjet që sjellin
  * shtesën (V168g); pastaj pragu i rekordit (`recordHint`) me kupën (0.23, §0.3c).
  */
-function SetHints({ previous, basis, note, range, hint, weightKg }: { previous: Reference | null; basis: WeightBasis | null; note: string | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
+function SetHints({ previous, basis, note, range, hint, weightKg, exerciseId }: { exerciseId: string | null; previous: Reference | null; basis: WeightBasis | null; note: string | null; range: string | null; hint: RecordHint | null; weightKg: number }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
-  const choose = !previous && !note ? (basis?.kind === 'choose' && range ? t('session.choose', { range }) : basis?.kind === 'needs_one_rm' ? t('session.needsOneRm') : null) : null
+  const choose = !previous && !note && basis?.kind === 'choose' && range ? t('session.choose', { range }) : null
+  // Pa 1RM java me përqindje s'ka peshë (V254): udhëzimi hap fletën te faqja e ushtrimit dhe mbrapa kthen këtu.
+  const needsOneRm = basis?.kind === 'needs_one_rm' && exerciseId
   const goal =
     (basis?.kind === 'phase' || basis?.kind === 'progression') && basis.repsFirst && basis.repsTarget && basis.lastKg === weightKg
       ? t('session.repsFirst', { reps: basis.repsTarget, increment: formatWeight(fmt, basis.incrementKg, weightUnit) })
       : null
-  if (!choose && !goal && !hint) return null
+  if (!choose && !needsOneRm && !goal && !hint) return null
   const e1rm = hint ? formatWeight(fmt, hint.e1rmKg, weightUnit, { maxDigits: 1 }) : ''
   return (
     <section aria-label={previous?.kind === 'previous_block' ? t('later.rows', { reference: referenceLabel(previous, t) }) : t('session.rows')} className="flex flex-col gap-1 border-t border-border pt-2.5 text-sm leading-[1.35]">
       {choose ? <p className="text-muted-foreground">{choose}</p> : null}
+      {needsOneRm ? (
+        <Link to={`/ushtrimi/${exerciseId}?ndrysho=1rm`} className="flex min-h-touch items-center font-semibold text-ember-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+          {t('session.needsOneRm')}
+        </Link>
+      ) : null}
       {goal ? <p className="text-muted-foreground tabular-nums">{goal}</p> : null}
       {hint ? (
         <p className="flex items-center justify-between gap-3">

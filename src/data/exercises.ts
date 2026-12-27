@@ -1,3 +1,4 @@
+import { removedExercises } from './own-exercises'
 import { templateOf } from './program-template'
 import {
   buildCatalog,
@@ -50,8 +51,9 @@ async function activeExerciseIds(store: LocalStore): Promise<Set<string>> {
 }
 
 export async function exerciseCatalog(store: LocalStore): Promise<ExerciseCatalog> {
-  const [library, rows, active] = await Promise.all([loadLibrary(), catalogRows(store), activeExerciseIds(store)])
-  return { items: buildCatalog(library, rows, PROGRAM_NAMES, active), libraryCount: library.length, taken: takenNames(library, rows) }
+  const [library, rows, active, removed] = await Promise.all([loadLibrary(), catalogRows(store), activeExerciseIds(store), removedExercises(store)])
+  const items = buildCatalog(library, rows, PROGRAM_NAMES, active).map((item) => (item.own && item.key in removed ? { ...item, removed: true } : item))
+  return { items, libraryCount: library.length, taken: takenNames(library, rows) }
 }
 
 /** Një ushtrim i zgjedhshëm: çka i duhet editorit (`LibraryExercise`) dhe rreshti i katalogut për kërkimin. */

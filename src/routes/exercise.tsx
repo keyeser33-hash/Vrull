@@ -38,6 +38,8 @@ import { CueList, GuideHistory, GuideSections, SESSION_CUES } from './exercise-g
 import { FormVideosSection } from './form-video'
 import { goalDate } from './goal-format'
 import { HideExercise } from './hide-exercise'
+import { OneRmRow, OneRmSheet } from './one-rm-sheet'
+import { OwnExercise } from './own-exercise'
 import { capitalize, dotted, groupList, weekShort } from './programme-format'
 import { fitted, phaseSpans } from './exercise-phases'
 import { ChangeExerciseSheet } from './session-sheets'
@@ -112,7 +114,7 @@ export function ExercisePage() {
   const muscles = <Muscles detail={detail} onRotate={() => open('muskujt')} />
   const progress = (
     <>
-      <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} lift={lift ?? null} today={today} onGoal={() => open('synimi')} />
+      <Records sets={sets} exerciseId={detail.exerciseId} tracking={detail.tracking} lift={lift ?? null} today={today} onGoal={() => open('synimi')} onOneRm={() => open('1rm')} />
       <History sets={sets} exerciseId={detail.exerciseId} />
     </>
   )
@@ -146,6 +148,7 @@ export function ExercisePage() {
       <ExplainMore subject={explainSubject(detail, guide, i18n)} />
       <UserVideo detail={detail} onWatch={() => open('videoja')} onEdit={() => open('video')} />
       {detail.libraryId ? <HideExercise libraryId={detail.libraryId} /> : null}
+      {detail.own && detail.exerciseId ? <OwnExercise exerciseId={detail.exerciseId} name={detail.name} /> : null}
       {plan && slot ? (
         <Button variant="outline" className="w-full" onClick={() => open('ushtrimi')}>
           {t('programme.changeForBlock', { block: programBlockName(t, plan.blockName, view!.template) })}
@@ -161,6 +164,9 @@ export function ExercisePage() {
       ) : null}
       {sheet === 'videoja' && chosen ? <ExerciseVideoSheet chosen={chosen} name={detail.name} onClose={() => navigate(-1)} /> : null}
       {sheet === 'shenimi' ? <ExerciseNoteSheet name={detail.name} note={detail.note} exerciseId={() => exerciseRowFor(store, detail)} onClose={() => navigate(-1)} /> : null}
+      {sheet === '1rm' && detail.tracking === 'weight_reps' ? (
+        <OneRmSheet name={detail.name} exerciseId={detail.exerciseId} rowId={() => exerciseRowFor(store, detail)} onClose={() => navigate(-1)} />
+      ) : null}
       {sheet === 'synimi' && lift && detail.tracking === 'weight_reps' ? (
         <ExerciseGoalSheet
           name={detail.name}
@@ -339,6 +345,7 @@ function Records({
   lift,
   today,
   onGoal,
+  onOneRm,
 }: {
   sets: HistorySet[]
   exerciseId: string | null
@@ -346,6 +353,7 @@ function Records({
   lift: Lift | null
   today: string
   onGoal: () => void
+  onOneRm: () => void
 }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
@@ -398,6 +406,7 @@ function Records({
           ) : null}
         </>
       )}
+      <OneRmRow sets={sets} exerciseId={exerciseId} onOpen={onOneRm} />
       {lift ? <GoalRow outlook={lift.outlook} today={today} onOpen={onGoal} /> : null}
     </section>
   )
