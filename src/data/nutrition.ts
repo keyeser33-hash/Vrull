@@ -145,7 +145,9 @@ export async function dayTypeFor(store: LocalStore, date: string, trainingDays: 
   const [target] = await store.where('nutrition_targets', 'date', date)
   if (target?.is_manual) return { dayType: target.day_type as DayType, manual: true, saved: target }
   const saved = target
-  const auto = await autoDayType(store, date, trainingDays)
+  // Një ditë e kaluar merr llojin sipas ditëve të stërvitjes së asaj kohe (V252).
+  const then = (await readTargetsProfile(store)).past?.find((entry) => date < entry.until)
+  const auto = await autoDayType(store, date, then?.trainingDays ?? trainingDays)
   return { dayType: auto, manual: false, saved: saved?.day_type === auto ? saved : undefined }
 }
 

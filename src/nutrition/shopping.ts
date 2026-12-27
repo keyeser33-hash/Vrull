@@ -93,7 +93,28 @@ const GROUP_AISLE: readonly [RegExp, ShopAisle][] = [
   [/vegetable|fruit|potato|apple|banana|melon|berr|broccoli|lettuce|spinach|carrot|tomato|cabbage|onion|corn\b|string beans|mango|peach|pear|mushroom/i, 'produce'],
 ]
 
-const aisleOfGroup = (group: string): ShopAisle => GROUP_AISLE.find(([pattern]) => pattern.test(group))?.[1] ?? 'other'
+// Grupet ku fjalët gabojnë: emri i plotë i grupit → rafti, me përjashtime sipas emrit anglisht të ushqimit.
+const NUTS = /\b(almond|walnut|hazelnut|cashew|pistachio|pecan|peanut|macadamia|pine nut|brazil nut|seed)s?\b/i
+const GROUP_EXACT: Readonly<Record<string, ShopAisle | ((nameEn: string) => ShopAisle)>> = {
+  'Fruits and Fruit Juices': (name) => (/\b(juice|nectar|drink)\b/i.test(name) ? 'other' : 'produce'),
+  'fruits, vegetables, legumes and nuts': (name) => (NUTS.test(name) ? 'pantry' : 'produce'),
+  'meat, egg and fish': (name) => (/^eggs?\b/i.test(name) ? 'dairy' : 'meat'),
+  'White potatoes, baked or boiled': 'produce',
+  'Vegetables on a sandwich': 'produce',
+  Oatmeal: 'pantry',
+  Popcorn: 'pantry',
+  'Potato chips': 'pantry',
+  'Tortilla, corn, other chips': 'pantry',
+  'Egg rolls, dumplings, sushi': 'other',
+  'Fried rice and lo/chow mein': 'other',
+  'Stir-fry and soy-based sauce mixtures': 'other',
+}
+
+function aisleOfListed({ group, nameEn }: { group: string; nameEn: string }): ShopAisle {
+  const exact = Object.hasOwn(GROUP_EXACT, group) ? GROUP_EXACT[group] : undefined
+  if (exact) return typeof exact === 'function' ? exact(nameEn) : exact
+  return GROUP_AISLE.find(([pattern]) => pattern.test(group))?.[1] ?? 'other'
+}
 
 const COOKED = /\b(cooked|roasted|baked|boiled|grilled|broiled|fried|steamed|stewed|braised|saut(e|é)ed|poached|microwaved|simmered)\b/i
 // Ushqimet e PDF-së që plani i mat të gatuara (`PDF_FOODS`).
@@ -162,7 +183,7 @@ export function shoppingList(plans: Readonly<Record<string, readonly ShopItem[]>
     // Plani e ka orizin, fasulet dhe mishin të gatuar; blihen të thata ose të papjekura.
     const vrull = vrullKey(item.food)
     const buy = vrull ? (VRULL_FOODS[vrull] as { buy?: number }).buy : undefined
-    const aisle = item.listed ? aisleOfGroup(item.listed.group) : aisleOf(item.food)
+    const aisle = item.listed ? aisleOfListed(item.listed) : aisleOf(item.food)
     return { food: item.food, name: item.name, sourceId: item.sourceId, aisle, amount: amountOf(item, buy ? grams * buy : grams), raw: buy !== undefined, cooked: isCooked(item, aisle) }
   })
   return lines.sort((a, b) => SHOP_AISLES.indexOf(a.aisle) - SHOP_AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, 'sq'))

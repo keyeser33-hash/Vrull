@@ -154,7 +154,8 @@ function scoopsPerDose({ doseUnit, doseAmount }: Pick<Supplement, 'doseAmount' |
 
 /**
  * Shenja "E mora" e një rreshti pluhuri. Zakonisht është te vakti i rreshtit; pas "Zhvendos" te një vakt ku suplementi
- * nuk merret ajo mbetet te koha e vet, pa rresht aty.
+ * nuk merret ajo mbetet te koha e vet, pa rresht aty. Një shenjë te një vakt me pluhurin e planit nuk ka rresht sepse
+ * rri me atë pluhur (V39), jo me këtë.
  */
 export async function markOfPowderRow(store: LocalStore, row: LocalRow, supplementId: string): Promise<LocalRow[]> {
   const day = await store.where('supplement_logs', 'date', String(row.date))
@@ -162,11 +163,33 @@ export async function markOfPowderRow(store: LocalStore, row: LocalRow, suppleme
   const same = marks.filter((log) => log.timing === row.meal)
   if (same.length > 0) return same
   const others = (await store.where('diary_entries', 'date', String(row.date))).filter((entry) => entry.id !== row.id && entry.food_id === row.food_id)
-  return marks.filter((log) => !others.some((entry) => entry.meal === log.timing)).slice(0, 1)
+  for (const log of marks) {
+    if (others.some((entry) => entry.meal === log.timing) || (await mealPowder(store, String(row.date), log.timing as MealKey)).plan) continue
+    return [log]
+  }
+  return []
+}
+
+/**
+ * Shenjat e proteinës që rrinë me një rresht të pluhurit të planit që po lëviz (V252): ato të vaktit të tij, përveç kur
+ * aty mbetet një pluhur tjetër (i planit ose i vetë suplementit). `moving`: rreshtat që lëvizin bashkë.
+ */
+export async function markOfPlanPowderRow(store: LocalStore, row: LocalRow, moving: ReadonlySet<string>): Promise<LocalRow[]> {
+  const food = row.food_id ? await store.get('foods', String(row.food_id)) : undefined
+  if (food?.source !== 'template' || food.source_id !== PLAN_POWDER) return []
+  const staying = (await store.where('diary_entries', 'date', String(row.date))).filter((entry) => entry.meal === row.meal && !moving.has(entry.id))
+  const left = await Promise.all(staying.map(async (entry) => (await store.get('foods', String(entry.food_id)))?.source_id as string | null | undefined))
+  if (left.includes(PLAN_POWDER)) return []
+  const protein = new Set((await supplementList(store)).filter((item) => item.kind === 'protein' || supplementByName(item.name)?.key === 'protein').map((item) => item.id))
+  return (await store.where('supplement_logs', 'date', String(row.date))).filter(
+    (log) => log.timing === row.meal && protein.has(String(log.supplement_id)) && !left.includes(`${SUPPLEMENT_FOOD}${String(log.supplement_id)}`),
+  )
 }
 
 /** Rreshti i pluhurit që i takon shenjës së kësaj kohe, kur "Zhvendos" e la te një vakt pa shenjë. */
-async function movedPowderRows(store: LocalStore, date: string, supplementId: string, foodId: string): Promise<LocalRow[]> {
+async function movedPowderRows(store: LocalStore, date: string, meal: MealKey, supplementId: string, foodId: string): Promise<LocalRow[]> {
+  // Shenja e një vakti me pluhurin e planit nuk ka pasur rresht: rreshtat e tjerë janë të shënuar veç.
+  if ((await mealPowder(store, date, meal)).plan) return []
   const marks = (await store.where('supplement_logs', 'date', date)).filter((log) => log.supplement_id === supplementId)
   const rows = (await store.where('diary_entries', 'date', date)).filter((entry) => entry.food_id === foodId)
   return rows.filter((entry) => !marks.some((log) => log.timing === entry.meal)).slice(0, 1)
@@ -240,7 +263,7 @@ export async function setSupplementTaken(
   const serving = supplement ? servingOf(supplement) : null
   const foodId = serving && supplement ? await supplementFood(store, supplement.id, { name: supplement.name, scoopG: supplement.scoopG!, macros: supplement.macros! }) : null
   let entries = foodId ? (await store.where('diary_entries', 'date', input.date)).filter((row) => row.meal === input.meal && row.food_id === foodId) : []
-  if (existing && foodId && entries.length === 0) entries = await movedPowderRows(store, input.date, input.supplementId, foodId)
+  if (existing && foodId && entries.length === 0) entries = await movedPowderRows(store, input.date, input.meal, input.supplementId, foodId)
   if (!taken) {
     const marked = existing ? [{ table: 'supplement_logs' as const, id: existing.id }] : []
     await store.setDeleted([...marked, ...entries.map((row) => ({ table: 'diary_entries' as const, id: row.id }))], true)

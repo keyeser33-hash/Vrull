@@ -4,10 +4,11 @@ import { moveDiaryEntries } from './meal-move'
 import { type MyPlanItem, pdfFoodOptions, jimFoodOptions, userFoodItem, userFoodOptions, vrullFoodOptions } from './my-plan'
 import { nutritionDay, saveTargets, takeOffDiaryEntry } from './nutrition'
 import { addWeekday, saveWeekdayMeal } from './plan-week'
-import { completeOnboarding } from './profile'
+import { completeOnboarding, updateProfile } from './profile'
 import { logQuickMacros } from './quick-food'
 import { shoppingData } from './shopping'
 import { createLocalStore } from './store'
+import { switchProgram } from './training'
 import { saveSupplement, setSupplementTaken, supplementList } from './supplements'
 import { EMPTY_TARGETS_PROFILE, saveTargetsProfile, setTargetsChoice } from './targets-profile'
 import { savePlanBase } from './plan-base'
@@ -63,6 +64,20 @@ describe('(b) "Ndërro": vetëm e njëjta punë, me sasi që hahen', () => {
   it('zëvendësimet e Jimit dhe të PDF-së mbeten brenda kufirit', () => {
     const apple: MyPlanItem = { food: 'apple', name: 'Mollë', sourceId: 'jim:apple', unit: 'piece', unitGrams: 182, step: 1, grams: 364, count: 2, per100: { kcal: 52, proteinG: 0.3, carbsG: 14, fatG: 0.2 } }
     for (const option of [...jimFoodOptions(apple), ...pdfFoodOptions(apple, () => true, false)]) expect(option.grams, option.food).toBeLessThanOrEqual(364)
+  })
+
+  it('perimet e tua: pa pije, qumësht e fruta; patëllxhani i pjekur mbetet', async () => {
+    const store = await setup()
+    for (const [name, kcal, protein, carbs] of [['Spec', 31, 1, 6], ['Patëllxhan i pjekur', 60, 1, 9], ['Luleshtrydhe', 32, 0.7, 7.7], ['Qumesht pa yndyre', 35, 3.4, 5], ['Coca-Cola', 42, 0, 10.6], ['Lëng domate', 17, 0.8, 3.5]] as const) {
+      await store.put('foods', { source: 'custom', name, kcal, protein_g: protein, carbs_g: carbs, fat_g: 0.2 })
+    }
+    expect((await userFoodOptions(store, item('tomato', 120))).map((option) => option.name).sort()).toEqual(['Patëllxhan i pjekur', 'Spec'])
+    expect((await userFoodOptions(store, item('rice', 350))).map((option) => option.name)).toEqual([])
+  })
+
+  it('pjepri ndërrohet me fruta, jo me perime', () => {
+    const melon: MyPlanItem = { food: 'cantaloupe', name: 'Pjepër', sourceId: 'jim:cantaloupe', unit: 'gram', unitGrams: 1, step: 10, grams: 270, count: 270, per100: { kcal: 34, proteinG: 0.8, carbsG: 8, fatG: 0.2 } }
+    expect(keys(vrullFoodOptions(melon))).toEqual(['apple', 'banana'])
   })
 
   it('ushqimet e tua: pa makro të shpejta dhe pa perime te orizi; me kërkim dalin, me sasi që hahet', async () => {
@@ -131,6 +146,51 @@ describe('(c) "Zhvendos" e merr me vete shenjën "E mora"', () => {
   })
 })
 
+describe('(c) pluhuri i planit dhe ai i shënuar me dorë', () => {
+  const jim = async (store: Store, date = WEDNESDAY) => (await store.put('foods', { source: 'template', source_id: 'jim:protein', name: 'Pluhur proteine', kcal: 400, protein_g: 80, carbs_g: 8, fat_g: 5, id: undefined, date })).id
+  const planRow = async (store: Store, foodId: string, meal: 'breakfast_1' | 'lunch') =>
+    (await store.put('diary_entries', { date: WEDNESDAY, meal, food_id: foodId, grams: 30, kcal: 120, protein_g: 24, carbs_g: 2, fat_g: 1, logged_at: at(WEDNESDAY, '08:00').toISOString() })).id
+  const marks = async (store: Store) => (await store.all('supplement_logs')).map((log) => `${String(log.date)} ${String(log.timing)}`).sort()
+
+  /** Mëngjesi ka pluhurin e planit dhe whey-n e shënuar (pa rresht); whey-ja shënohet me dorë edhe te dreka. */
+  async function setupMarked() {
+    const store = await setup()
+    const id = await saveSupplement(store, { name: 'Impact Whey', kind: 'protein', doseAmount: 1, doseUnit: 'scoop', scoopG: 25, timing: ['breakfast_1'], macros: { kcal: 103, proteinG: 21, carbsG: 1, fatG: 2 }, countsAsFood: true })
+    const plan = await planRow(store, await jim(store), 'breakfast_1')
+    await setSupplementTaken(store, { date: WEDNESDAY, supplementId: id, meal: 'breakfast_1' }, true)
+    const [whey] = (await store.all('foods')).filter((row) => row.source_id === `supplement:${id}`)
+    const hand = await planRow(store, whey.id, 'lunch')
+    return { store, id, plan, hand }
+  }
+
+  it('fshirja e rreshtit të drekës nuk e heq shenjën e mëngjesit', async () => {
+    const { store, hand } = await setupMarked()
+    await takeOffDiaryEntry(store, hand)
+    expect(await marks(store)).toEqual([`${WEDNESDAY} breakfast_1`])
+  })
+
+  it('zhvendosja e rreshtit të drekës nuk e zhvendos shenjën e mëngjesit', async () => {
+    const { store, hand } = await setupMarked()
+    await moveDiaryEntries(store, [hand], { date: '2026-12-08', meal: 'lunch' })
+    expect(await marks(store)).toEqual([`${WEDNESDAY} breakfast_1`])
+  })
+
+  it('heqja e shenjës së mëngjesit nuk e fshin rreshtin e drekës', async () => {
+    const { store, id, hand } = await setupMarked()
+    await setSupplementTaken(store, { date: WEDNESDAY, supplementId: id, meal: 'breakfast_1' }, false)
+    expect(await marks(store)).toEqual([])
+    expect((await store.where('diary_entries', 'date', WEDNESDAY)).map((row) => row.id)).toContain(hand)
+  })
+
+  it('zhvendosja e pluhurit të planit e merr me vete shenjën, dhe "Zhbëj" e kthen', async () => {
+    const { store, plan } = await setupMarked()
+    const { undo } = await moveDiaryEntries(store, [plan], { date: '2026-12-08', meal: 'breakfast_1' })
+    expect(await marks(store)).toEqual(['2026-12-08 breakfast_1'])
+    await undo()
+    expect(await marks(store)).toEqual([`${WEDNESDAY} breakfast_1`])
+  })
+})
+
 describe('(e) lista e blerjeve', () => {
   const salmon = catalogFood({ id: 'usda-fdc-1', nameEn: 'Fish, salmon, Atlantic, farmed, cooked, dry heat', group: 'Finfish and Shellfish Products' })
 
@@ -172,6 +232,28 @@ describe('(g) çdo ditë e kaluar mban objektivin që kishte', () => {
     await saveTargets(store, '2026-12-03', 'rest', true)
     // E mërkura 2 dhjetor, pushim, me profilin e asaj kohe.
     expect(await targetsOf(store, '2026-12-03')).toEqual(await targetsOf(store, '2026-12-02'))
+  })
+
+  it('ndryshimi i ditëve të stërvitjes nuk i prek ditët e kaluara, as pa objektiva personale', async () => {
+    for (const personal of [true, false]) {
+      const store = await setup()
+      if (personal) await saveTargetsProfile(store, profile, '2026-12-01')
+      // E enjtja 3 dhjetor ishte ditë stërvitjeje; e mërkura 9 është sot.
+      const before = await targetsOf(store, '2026-12-03')
+      await updateProfile(store, { trainingDays: [1, 2] }, () => at(WEDNESDAY, '21:00'))
+      expect(await targetsOf(store, '2026-12-03')).toEqual(before)
+      expect((await nutritionDay(store, '2026-12-03', at(WEDNESDAY, '21:00'))).dayType).toBe('training')
+      expect((await nutritionDay(store, '2026-12-10', at(WEDNESDAY, '21:00'))).dayType).toBe('rest')
+    }
+  })
+
+  it('edhe ndërrimi i programit me ditë të reja', async () => {
+    const store = await setup()
+    await saveTargetsProfile(store, profile, '2026-12-01')
+    const before = await targetsOf(store, '2026-12-03')
+    const [program] = await store.all('programs')
+    await switchProgram(store, program.id, { training_days: [1, 2] })
+    expect(await targetsOf(store, '2026-12-03')).toEqual(before)
   })
 
   it('kalimi te "Plani i Jimit" nuk i prek ditët e kaluara; kolonat e vjetra mbeten ato të sotmet', async () => {

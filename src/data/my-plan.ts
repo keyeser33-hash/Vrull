@@ -1,3 +1,5 @@
+import { foodIconFromNames } from '@/catalog/food-icon-map'
+import type { FoodIconKey } from '@/catalog/food-icons'
 import { MAX_PORTION_KCAL } from '@/catalog/portion'
 import { JIM_FOODS, type JimFoodKey, type PortionUnit } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
@@ -131,17 +133,28 @@ export function swapGrams(item: MyPlanItem, per100: Macros, usual: number): numb
   return fits ? grams : usual
 }
 
-type FoodJob = 'protein' | 'carbs' | 'veg' | 'fat'
+type FoodJob = 'protein' | 'carbs' | 'veg' | 'fat' | 'fruit' | 'other'
 
-/** Puna e një ushqimi në vakt sipas vlerave për 100 g. Vezët (35% proteinë) janë proteinë, byreku jo. */
-function jobByMacros(per100: Macros): FoodJob {
+const VEG_ICONS: ReadonlySet<FoodIconKey> = new Set(['domate', 'karote', 'sallate', 'brokoli', 'kastravec', 'kerpudhe', 'qepe', 'spec'])
+const FRUIT_ICONS: ReadonlySet<FoodIconKey> = new Set(['ananas', 'agrum', 'limon', 'molle', 'banane', 'rrush', 'luleshtrydhe', 'pjeshke', 'dardhe', 'shalqi'])
+/** Perimet: deri kaq kcal për 100 g (edhe të pjekurat me pak vaj). */
+const VEG_MAX_KCAL = 100
+/** Nën këtë një ushqim që s'njihet si perime nuk është as karbohidrat (frutë e freskët, pije, qumësht). */
+const LIGHT_MAX_KCAL = 45
+
+/**
+ * Puna e një ushqimi në vakt sipas vlerave për 100 g dhe emrit. Vezët (35% proteinë) janë proteinë, byreku jo. Perime
+ * është vetëm ajo që njihet nga emri: kaloritë e pakta i kanë edhe pijet, qumështi dhe frutat.
+ */
+function jobByMacros(per100: Macros, name: string): FoodJob {
   if (isProteinFood({ per100 }) || (per100.proteinG >= 10 && (per100.proteinG * 4) / per100.kcal >= 0.3)) return 'protein'
   if (per100.kcal > 0 && (per100.fatG * 9) / per100.kcal >= 0.5) return 'fat'
-  return per100.kcal <= VEG_MAX_KCAL ? 'veg' : 'carbs'
+  const icon = foodIconFromNames([name])
+  // Patatja e ëmbël ka ikonën e karotës, por punën e karbohidratit.
+  if (icon && VEG_ICONS.has(icon) && !/potato|patate/i.test(name) && per100.kcal <= VEG_MAX_KCAL) return 'veg'
+  if (per100.kcal > LIGHT_MAX_KCAL) return 'carbs'
+  return icon && FRUIT_ICONS.has(icon) ? 'fruit' : 'other'
 }
-
-/** Perimet e freskëta: deri kaq kcal për 100 g. */
-const VEG_MAX_KCAL = 45
 
 /** Puna e një artikulli të planit: e ushqimit të Vrullit ose të Jimit, përndryshe sipas vlerave. */
 function jobOf(item: MyPlanItem): FoodJob {
@@ -151,7 +164,7 @@ function jobOf(item: MyPlanItem): FoodJob {
     return role === 'fixed' ? 'veg' : role === 'sweet' ? 'carbs' : role
   }
   if (isJimKey(item.food) && JIM_GROUPS[item.food] !== 'produce') return JIM_GROUPS[item.food] as FoodJob
-  return jobByMacros(item.per100)
+  return jobByMacros(item.per100, item.name)
 }
 
 /**
@@ -171,7 +184,7 @@ export async function userFoodOptions(store: LocalStore, item: MyPlanItem | null
       !isQuickFood(row.source_id) &&
       Number(row.kcal) > 0 &&
       (!needle || fold(String(row.name)).includes(needle)) &&
-      (!job || jobByMacros({ kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }) === job),
+      (!job || jobByMacros({ kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }, String(row.name)) === job),
   )
   const ratio = (per100: Macros) => (per100.kcal > 0 ? (per100.proteinG * 4) / per100.kcal : 0)
   const options = rows.map((row) => {
@@ -252,6 +265,7 @@ function sameJob(from: MyPlanItem, key: VrullFoodKey): boolean {
   const role = VRULL_FOODS[key].role
   if (own && VRULL_FOODS[own].role === 'sweet') return role === 'sweet' || key === 'banana'
   const job = jobOf(from)
+  if (job === 'fruit') return key === 'apple' || key === 'banana'
   return job === 'veg' ? role === 'fixed' : role === job
 }
 

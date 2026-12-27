@@ -3,7 +3,7 @@ import { type MyPlanItem, myPlanOn, savePlanMeal, userFoodItem } from './my-plan
 import { dayTypeFor, type MealSlot, type NutritionDay, nearestMeal, nutritionDay, planFoodId, saveTargets } from './nutrition'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
-import { isSupplementSource, markOfPowderRow, supplementIdOf, supplementList } from './supplements'
+import { isSupplementSource, markOfPlanPowderRow, markOfPowderRow, supplementIdOf, supplementList } from './supplements'
 import type { LocalRow } from './tables'
 
 // Zhvendosja e një vakti të regjistruar dhe "ruaje si të zakonshmin" (V73). Regjistrimet nuk
@@ -51,12 +51,13 @@ async function movePowderMarks(store: LocalStore, rows: readonly LocalRow[], to:
   const removed: string[] = []
   const added: string[] = []
   const supplements = await supplementList(store)
+  const moving = new Set(rows.map((row) => row.id))
   for (const row of rows) {
     const food = row.food_id ? await store.get('foods', String(row.food_id)) : undefined
     const sourceId = (food?.source_id as string | null | undefined) ?? null
-    if (!isSupplementSource(sourceId)) continue
-    const id = supplementIdOf(sourceId!)
-    for (const mark of await markOfPowderRow(store, row, id)) {
+    const marks = isSupplementSource(sourceId) ? await markOfPowderRow(store, row, supplementIdOf(sourceId!)) : await markOfPlanPowderRow(store, row, moving)
+    for (const mark of marks) {
+      const id = String(mark.supplement_id)
       const timing = supplements.find((item) => item.id === id)?.timing.includes(to.meal) ? to.meal : String(mark.timing)
       if (removed.includes(mark.id) || (mark.date === to.date && mark.timing === timing)) continue
       const there = (await store.where('supplement_logs', 'date', to.date)).some((log) => log.supplement_id === id && log.timing === timing)

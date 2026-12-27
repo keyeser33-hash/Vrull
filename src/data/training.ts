@@ -41,6 +41,7 @@ import { leftBehind } from './session-days'
 import { sessionSwaps, swapToday } from './session-swap'
 import { rememberSwap } from './swap-memory'
 import { trainingSaved } from './training-saved'
+import { keepPastTrainingDays } from './targets-profile'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
 // programit (src/program) llogarit; ky modul lexon dhe shkruan rreshtat përmes store-it.
@@ -1148,6 +1149,7 @@ export async function switchProgram(store: LocalStore, programId: string, values
   for (const { session, sets } of await leftOpen(store, programId)) {
     if (sets.length > 0) await closeAsDone(store, session, (await lastSetAt(store, session.id))!)
   }
+  if (values.training_days) await keepPastTrainingDays(store, values.training_days, localDate(store.now()))
   const row = await settings(store)
   await store.put('user_settings', { id: row?.id, active_program_id: programId, ...values })
   await markProgrammeStart(store, programId, localDate(store.now()))

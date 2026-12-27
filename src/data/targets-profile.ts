@@ -45,6 +45,8 @@ export interface TargetsProfile {
 export interface PastTargets {
   until: string
   sessionsPerWeek: number
+  /** Ditët e stërvitjes së atëhershme, për llojin e ditës. */
+  trainingDays?: number[]
   profile: Omit<TargetsProfile, 'adjustments' | 'past' | 'goalWeight'>
 }
 
@@ -142,6 +144,7 @@ const pastTargetsOf = (row: Record<string, unknown>): PastTargets[] =>
         {
           until: key.slice(PAST_PREFIX.length),
           sessionsPerWeek: numberOrNull(raw.sessions) ?? 4,
+          ...(Array.isArray(raw.days) ? { trainingDays: raw.days.map(Number) } : {}),
           profile: {
             sex: oneOf(SEXES, raw.sex),
             birthYear: numberOrNull(raw.birthYear),
@@ -167,12 +170,26 @@ const pastTargetsOf = (row: Record<string, unknown>): PastTargets[] =>
  */
 async function keepPastTargets(store: LocalStore, current: TargetsProfile, next: Partial<TargetsProfile>, today: string) {
   const row = await settingsRow(store)
-  if (!row || current.past?.some((entry) => entry.until === today)) return
+  if (!row) return
   const changed = TARGET_FIELDS.some((field) => (field in next ? next[field] !== current[field] : false))
   if (!changed || (current.from === null && current.choice === null && next.choice !== 'jim')) return
+  await keepSnapshot(store, row, current, today)
+}
+
+/** E njëjta për ditët e stërvitjes (V252): vlen edhe pa objektiva personale, se lloji i ditës i ndryshon. */
+export async function keepPastTrainingDays(store: LocalStore, nextDays: readonly number[], today: string) {
+  const row = await settingsRow(store)
+  if (!row || !Array.isArray(row.training_days)) return
+  const same = (days: readonly unknown[]) => days.map(Number).sort().join()
+  if (same(row.training_days) === same(nextDays)) return
+  await keepSnapshot(store, row, await readTargetsProfile(store), today)
+}
+
+async function keepSnapshot(store: LocalStore, row: LocalRow, current: TargetsProfile, today: string) {
+  if (current.past?.some((entry) => entry.until === today)) return
   const kept = Object.fromEntries([...TARGET_FIELDS, 'from' as const].map((field) => [field, current[field]]))
-  const sessions = Array.isArray(row.training_days) ? row.training_days.length : 4
-  await store.patchKeys('user_settings', row.id, 'reminders', { [`${PAST_PREFIX}${today}`]: { ...kept, sessions } })
+  const days = Array.isArray(row.training_days) ? row.training_days : undefined
+  await store.patchKeys('user_settings', row.id, 'reminders', { [`${PAST_PREFIX}${today}`]: { ...kept, sessions: days?.length ?? 4, days } })
 }
 
 const choiceOf = (row: Record<string, unknown> | undefined): TargetsChoice | null => {

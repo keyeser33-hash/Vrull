@@ -1,6 +1,7 @@
 import { localDate } from '@/lib/calendar'
 import type { LocalStore } from './store'
 import { settingsRow } from './settings-row'
+import { keepPastTrainingDays } from './targets-profile'
 import { ensureProgramState, ensureShortcutToSize } from './training'
 
 // Profili i stërvitjes (SPEC §3a): pesha, ditët dhe ora e stërvitjes, zgjimi dhe gjumi,
@@ -120,6 +121,7 @@ export async function updateProfile(store: LocalStore, patch: Partial<Profile>, 
     patch.trainingTime !== undefined && patch.trainingTime !== current.trainingTime && !current.timesVary
       ? timesFor(days, patch.trainingTime)
       : Object.fromEntries(days.map((day) => [String(day), kept(day) ?? first]))
+  await keepPastTrainingDays(store, days, localDate(now()))
   await store.put('user_settings', {
     id: settings.id,
     training_days: days,
