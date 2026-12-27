@@ -52,6 +52,17 @@ describe('kopjimi i një dite (V237b)', () => {
     expect(await rows(store, TODAY)).toEqual(['lunch 80 104'])
   })
 
+  it('shënon vaktet që sot kanë tashmë ushqime, pa suplementet', async () => {
+    const { store } = await setup()
+    expect((await copyMeals(store, MONDAY, TODAY)).meals.map((meal) => [meal.meal, meal.loggedToday])).toEqual([
+      ['breakfast_1', false],
+      ['lunch', true],
+    ])
+    const powder = (await store.all('foods')).find((food) => food.source_id === 'supplement:abc')!
+    await logFood(store, { date: TODAY, meal: 'breakfast_1', foodId: powder.id, grams: 30 })
+    expect((await copyMeals(store, MONDAY, TODAY)).meals[0].loggedToday).toBe(false)
+  })
+
   it('kopjon vetëm vaktet e zgjedhura', async () => {
     const { store } = await setup()
     expect((await copyDay(store, MONDAY, TODAY, ['breakfast_1'])).meals).toBe(1)

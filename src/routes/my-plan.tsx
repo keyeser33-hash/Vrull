@@ -10,7 +10,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { hasCustomPlan, type MyPlanItem, myPlanTotals, resetMyPlan, saveMyPlanMeal, switchPlanBase } from '@/data/my-plan'
 import { type PlanBase, readPlanBase } from '@/data/plan-base'
 import { type MealSlot, type NutritionDay, planDay, weekdayPlanDay } from '@/data/nutrition'
-import { addWeekday, planWeekdays, removeWeekday, saveWeekdayMeal, WEEKDAYS, weekdayKey } from '@/data/plan-week'
+import { addWeekday, clearWeekdayMeal, hasWeekdayMeals, planWeekdays, removeWeekday, saveWeekdayMeal, WEEKDAYS, weekdayKey } from '@/data/plan-week'
 import { readProfile } from '@/data/profile'
 import { readSchedule } from '@/data/schedule-settings'
 import { foodName, mealName, nameInSentence, portionText } from '@/i18n/domain'
@@ -49,8 +49,8 @@ export function MyPlanPage() {
     // Një ditë e javës pa plan (e hequr, ose adresë e vjetër) bie te ditët e stërvitjes.
     const weekday = weekdays.includes(asked) ? asked : null
     const [day, profile, base, custom] = await Promise.all([weekday === null ? planDay(store, dayType, now) : weekdayPlanDay(store, weekday, now), readProfile(store), readPlanBase(store), hasCustomPlan(store)])
-    const changed = weekday !== null && Object.keys(plan[weekdayKey(weekday)] ?? {}).length > 0
-    return { day, weekday, weekdays, changed, training: profile.trainingDays.length > 0, base, custom }
+    const own = weekday === null ? [] : Object.keys(plan[weekdayKey(weekday)] ?? {})
+    return { day, weekday, weekdays, own, weekdayMeals: hasWeekdayMeals(plan), training: profile.trainingDays.length > 0, base, custom }
   }, [dayType, asked, now])
   const header = <BackHeader title={t('food.plan.title')} back={t('tab.food')} fallback="/ushqimi" />
   if (!data) {
@@ -101,7 +101,7 @@ export function MyPlanPage() {
         {t('food.schedule.title')}
       </Link>
       {weekday === null && day.planCustom ? <ResetPlan dayType={day.dayType} base={vrullBase ? 'vrull' : 'jim'} /> : null}
-      {weekday === null ? null : <RemoveDay key={weekday} weekday={weekday} changed={data.changed} onRemoved={() => setParams({}, { replace: true })} />}
+      {weekday === null ? null : <RemoveDay key={weekday} weekday={weekday} changed={data.own.length > 0} onRemoved={() => setParams({}, { replace: true })} />}
       {weekday === null && vrullBase ? <BackToJim custom={custom} onConfirm={() => open({ kalo: 'jim' })} /> : null}
       {params.get('shto-dite') === '1' ? (
         <AddDaySheet
@@ -110,13 +110,14 @@ export function MyPlanPage() {
           onPick={(next) => void addWeekday(store, next).then(() => setParams({ dita: String(next) }, { replace: true }))}
         />
       ) : null}
-      {params.get('kalo') === 'vrull' || params.get('kalo') === 'jim' ? <SwitchSheet to={params.get('kalo') as PlanBase} onClose={() => navigate(-1)} /> : null}
+      {params.get('kalo') === 'vrull' || params.get('kalo') === 'jim' ? <SwitchSheet to={params.get('kalo') as PlanBase} weekdayMeals={data.weekdayMeals} onClose={() => navigate(-1)} /> : null}
       {opened ? (
         <MealSheet
           key={`${weekday ?? day.dayType}-${opened.meal}`}
           day={day}
           weekday={weekday}
           slot={opened}
+          own={data.own.includes(opened.meal)}
           swap={params.get('nderro')}
           onSwap={(index) => open({ nderro: index === null ? ADD : String(index) })}
           onClose={() => navigate(-1)}
@@ -344,13 +345,13 @@ function BackToJim({ custom, onConfirm }: { custom: boolean; onConfirm: () => vo
   )
 }
 
-function SwitchSheet({ to, onClose }: { to: PlanBase; onClose: () => void }) {
+function SwitchSheet({ to, weekdayMeals, onClose }: { to: PlanBase; weekdayMeals: boolean; onClose: () => void }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   return (
     <Sheet
       title={t('food.plan.switch.title')}
-      description={t(to === 'vrull' ? 'food.plan.switch.toVrull' : 'food.plan.switch.toJim')}
+      description={t(weekdayMeals ? (to === 'vrull' ? 'plate.switch.toVrull' : 'plate.switch.toJim') : to === 'vrull' ? 'food.plan.switch.toVrull' : 'food.plan.switch.toJim')}
       onClose={onClose}
       footer={
         <div className="flex gap-2">
@@ -405,6 +406,7 @@ function MealSheet({
   day,
   weekday,
   slot,
+  own,
   swap,
   onSwap,
   onClose,
@@ -413,6 +415,8 @@ function MealSheet({
   /** Dita e javës që po ndryshohet (V237c); null = lloji i ditës. */
   weekday: number | null
   slot: MealSlot
+  /** Dita e javës e ka këtë vakt të ndryshuar: mund të kthehet te plani i zakonshëm. */
+  own: boolean
   /** `nderro` nga adresa: numri i artikullit, `shto`, ose null kur fleta e ndërrimit është e mbyllur. */
   swap: string | null
   onSwap: (index: number | null) => void
@@ -524,7 +528,34 @@ function MealSheet({
         <Icon name="plus" size={20} />
         {t('food.plan.add')}
       </Button>
+      {weekday !== null && own ? <BackToUsual weekday={weekday} meal={slot.meal} onDone={onClose} /> : null}
     </Sheet>
+  )
+}
+
+/** Heq vetëm ndryshimin e këtij vakti te dita e javës (V237c). */
+function BackToUsual({ weekday, meal, onDone }: { weekday: number; meal: MealSlot['meal']; onDone: () => void }) {
+  const { t } = useI18n()
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming) {
+    return (
+      <Button variant="ghost" className="shrink-0 self-center text-[15px] font-normal text-muted-foreground underline underline-offset-[3px]" onClick={() => setConfirming(true)}>
+        {t('plate.week.back')}
+      </Button>
+    )
+  }
+  return (
+    <div role="group" aria-label={t('plate.week.back')} className="flex shrink-0 flex-col gap-3 border-t border-border pt-3">
+      <p className="text-sm leading-5">{t('plate.week.backConfirm')}</p>
+      <div className="flex gap-2">
+        <Button variant="secondary" ground="card" className="flex-1" onClick={() => void clearWeekdayMeal(store, weekday, meal).then(onDone)}>
+          {t('plate.week.backYes')}
+        </Button>
+        <Button variant="ghost" className="flex-1" onClick={() => setConfirming(false)}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </div>
   )
 }
 

@@ -6,7 +6,10 @@ import type { LocalStore } from './store'
 
 // Plani sipas ditës së javës (V237c): një ditë e javës mund të ketë vaktet e veta, mbi planin e ditës së stërvitjes ose
 // të pushimit. Ruhet te `user_settings.meal_plan`, një çelës për ditë (`weekday_1` … `weekday_7`), që dy telefona të
-// bashkohen ditë për ditë. Vetëm vaktet e ndryshuara ruhen (si te V202); `{}` = dita ekziston pa ndryshime. Dita e javës
+// bashkohen ditë për ditë. Kufiri, si te `byDay` (V208): versioni i mëparshëm nuk i njeh këta çelësa dhe i heq kur
+// shkruan `meal_plan` (p.sh. "E kapërceva"), që sinkronizimi i fshin edhe këtu; ditët e veçanta mbeten vetëm kur të dy
+// telefonat janë përditësuar.
+// Vetëm vaktet e ndryshuara ruhen (si te V202); `{}` = dita ekziston pa ndryshime. Dita e javës
 // është ajo e datës së ditës së ushqimit (V46), jo e kalendarit pas mesnate. Kush lexon "çfarë vaktesh ka kjo datë" shkon
 // te `myPlanOn` (`my-plan.ts`).
 
@@ -50,6 +53,16 @@ export async function saveWeekdayMeal(store: LocalStore, weekday: number, meal: 
     else delete now[meal]
     await patch(store, { [key]: before ? now : undefined })
   }
+}
+
+/** Një vakt kthehet te plani i zakonshëm; vaktet e tjera të asaj dite dhe vetë dita mbeten. */
+export async function clearWeekdayMeal(store: LocalStore, weekday: number, meal: MealKey) {
+  const key = weekdayKey(weekday)
+  const day = (await readSchedule(store)).plan[key]
+  if (!day?.[meal]) return
+  const next = { ...day }
+  delete next[meal]
+  await patch(store, { [key]: next })
 }
 
 /** Vaktet e ndryshuara të ditëve të veçanta kthehen te baza (V106); ditët mbeten. */

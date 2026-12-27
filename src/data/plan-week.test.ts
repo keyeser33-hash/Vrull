@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { currentI18n } from '@/i18n'
 import { planReminders } from '@/reminders/plan'
 import { createDatabase } from './db'
+import { mergeServerRow, trackChanges } from './field-merge'
 import { saveMealAsUsual } from './meal-move'
 import { hasCustomPlan, myPlanTotals, savePlanMeal, switchPlanBase, userFoodItem } from './my-plan'
 import { logTemplateMeal, nutritionDay, planDay, weekdayPlanDay } from './nutrition'
-import { addWeekday, removeWeekday, saveWeekdayMeal } from './plan-week'
+import { addWeekday, clearWeekdayMeal, removeWeekday, saveWeekdayMeal } from './plan-week'
 import { completeOnboarding } from './profile'
 import { reminderInput } from './reminders'
 import { readSchedule, saveSchedule, setMealSkipped } from './schedule-settings'
@@ -88,6 +89,27 @@ describe('plani sipas ditës së javës (V237c)', () => {
     await saveSchedule(store, { wakeTime: current.wakeTime, sleepTime: current.sleepTime, trainingTimes: current.trainingTimes, plan: { removed: ['snack_am'], times: {} } }, WEDNESDAY)
     await setMealSkipped(store, WEDNESDAY, 'lunch', true)
     expect(await foods(store, SUNDAY)).toEqual(['food:f-chicken'])
+  })
+
+  it('një vakt kthehet te plani i zakonshëm pa prekur të tjerët, dhe dita mbetet', async () => {
+    const { store } = await setup()
+    const usual = await foods(store, WEDNESDAY)
+    await saveWeekdayMeal(store, 7, 'lunch', [chicken])
+    await saveWeekdayMeal(store, 7, 'dinner', [chicken])
+    await clearWeekdayMeal(store, 7, 'lunch')
+    expect(await foods(store, SUNDAY)).toEqual(usual)
+    expect(await foods(store, SUNDAY, 'dinner')).toEqual(['food:f-chicken'])
+    await clearWeekdayMeal(store, 7, 'dinner')
+    expect((await readSchedule(store)).plan.weekday_7).toEqual({})
+  })
+
+  // Kufiri i njohur (si `byDay` te V208): versioni i mëparshëm nuk i njeh `weekday_*` dhe i heq kur shkruan `meal_plan`.
+  it('një shkrim i versionit të mëparshëm i heq ditët e veçanta edhe nga telefoni i ri', () => {
+    const synced = { id: 's', user_id: USER, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z', deleted_at: null, _dirty: 0 as const, meal_plan: { skipped: {}, weekday_7: { lunch: [] } } }
+    const old = trackChanges('user_settings', synced, { ...synced, updated_at: '2026-12-02T08:00:00Z', _dirty: 1, meal_plan: { skipped: { '2026-12-02': ['lunch'] } } })
+    expect(old._changed).toContain('meal_plan.weekday_7')
+    const merged = mergeServerRow(old, synced, '2026-12-02T09:00:00Z', 'user_settings')
+    expect(merged.meal_plan).not.toHaveProperty('weekday_7')
   })
 
   it('lista e blerjeve dhe rikujtuesit e ndjekin', async () => {

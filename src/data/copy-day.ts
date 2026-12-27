@@ -27,6 +27,8 @@ export interface CopyMeal {
   /** Emrat si ruhen, me burimin, për t'i përkthyer në ekran. */
   foods: { name: string | null; sourceId: string | null }[]
   kcal: number
+  /** Vakti i ditës ku kopjohet ka tashmë ushqime (pa suplementet): në fletë nis i pazgjedhur. */
+  loggedToday: boolean
 }
 
 /** Ditët e shkuara (para `today`) me ushqime të kopjueshme, nga më e reja. */
@@ -47,9 +49,11 @@ export async function copySources(store: LocalStore, today: string): Promise<Cop
 }
 
 /** Vaktet e një dite me ushqime, siç i tregon Ushqimi (një regjistrim pa vakt atë ditë rri te më i afërti). */
-export async function copyMeals(store: LocalStore, date: string): Promise<{ day: NutritionDay; meals: CopyMeal[] }> {
+export async function copyMeals(store: LocalStore, date: string, to?: string): Promise<{ day: NutritionDay; meals: CopyMeal[] }> {
   const day = await nutritionDay(store, date, store.now())
-  const meals = day.meals.flatMap((slot) => {
+  const target = to === undefined ? null : await nutritionDay(store, to, store.now())
+  const logged = new Set(target?.meals.filter((slot) => slot.entries.some((entry) => !isSupplementSource(entry.sourceId))).map((slot) => slot.meal))
+  const found = day.meals.flatMap((slot) => {
     const entries = slot.entries.filter((entry) => !isSupplementSource(entry.sourceId))
     if (entries.length === 0) return []
     return [
@@ -62,6 +66,7 @@ export async function copyMeals(store: LocalStore, date: string): Promise<{ day:
       },
     ]
   })
+  const meals = await Promise.all(found.map(async (meal) => ({ ...meal, loggedToday: to !== undefined && logged.has(await sameMealOn(store, to, meal)) })))
   return { day, meals }
 }
 

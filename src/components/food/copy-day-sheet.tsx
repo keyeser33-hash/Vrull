@@ -3,7 +3,7 @@ import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
-import { copyDay, copyMeals, copySources } from '@/data/copy-day'
+import { copyDay, type CopyMeal, copyMeals, copySources } from '@/data/copy-day'
 import { foodName, mealName, nameInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -11,7 +11,7 @@ import type { MealKey } from '@/nutrition/meals'
 import { kcalText } from '@/routes/nutrition-format'
 import type { ShowToast } from './meal-sheet'
 
-// Kopjo një ditë (V237b): pa `from`, zgjidhet dita; me të, vaktet (të gjitha të zgjedhura). Prushi vetëm te butoni i
+// Kopjo një ditë (V237b): pa `from`, zgjidhet dita; me të, vaktet (të zgjedhura, përveç atyre që sot kanë ushqime). Prushi vetëm te butoni i
 // kopjimit. Pas tij njoftimi ka "Zhbëj", si te vaktet.
 
 const atNoon = (date: string) => new Date(`${date}T12:00:00`)
@@ -46,15 +46,11 @@ function SourceSheet({ today, onPick, onClose }: { today: string; onPick: (date:
 function MealsSheet({ today, from, onClose, onCopied, onToast }: { today: string; from: string; onClose: () => void; onCopied: () => void; onToast: ShowToast }) {
   const i18n = useI18n()
   const { t, fmt, lang } = i18n
-  const data = useLocalQuery(() => copyMeals(store, from), [from])
-  const [left, setLeft] = useState<ReadonlySet<MealKey>>(new Set())
+  const data = useLocalQuery(() => copyMeals(store, from, today), [from, today])
+  const [picked, setPicked] = useState<Partial<Record<MealKey, boolean>>>({})
   const [busy, setBusy] = useState(false)
-  const chosen = data?.meals.filter((meal) => !left.has(meal.meal)) ?? []
-  const toggle = (meal: MealKey) => {
-    const next = new Set(left)
-    if (!next.delete(meal)) next.add(meal)
-    setLeft(next)
-  }
+  const checked = (meal: CopyMeal) => picked[meal.meal] ?? !meal.loggedToday
+  const chosen = data?.meals.filter(checked) ?? []
   async function copy() {
     setBusy(true)
     try {
@@ -84,9 +80,10 @@ function MealsSheet({ today, from, onClose, onCopied, onToast }: { today: string
           return (
             <li key={meal.meal} className="border-t border-border first:border-t-0">
               <label className="flex min-h-16 cursor-pointer items-center gap-3 py-2">
-                <input type="checkbox" checked={!left.has(meal.meal)} onChange={() => toggle(meal.meal)} className="size-5 shrink-0 accent-current" />
-                <span className={cn('flex min-w-0 flex-1 flex-col gap-0.5', left.has(meal.meal) && 'text-muted-foreground')}>
+                <input type="checkbox" checked={checked(meal)} onChange={() => setPicked({ ...picked, [meal.meal]: !checked(meal) })} className="size-5 shrink-0 accent-current" />
+                <span className={cn('flex min-w-0 flex-1 flex-col gap-0.5', !checked(meal) && 'text-muted-foreground')}>
                   <span className="type-body-strong">{name}</span>
+                  {meal.loggedToday ? <span className="text-[13px] leading-[1.35] text-muted-foreground">{t('plate.copy.logged')}</span> : null}
                   <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{foods}</span>
                 </span>
                 <span className="shrink-0 text-sm text-muted-foreground">{`${kcalText(i18n, meal.kcal)} kcal`}</span>
