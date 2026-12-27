@@ -4,10 +4,12 @@ import { i18nFor } from '@/i18n'
 import { widgetSnapshot } from '@/widget/widget-data'
 import { plannedWorkout } from './day-detail'
 import { completeOnboarding } from './profile'
+import { reminderInput } from './reminders'
 import { startTemplate } from './program-start'
 import { createLocalStore } from './store'
 import {
   AUTO_CLOSED_KEY,
+  doneTodayMinutes,
   closeForgottenSessions,
   ensureShortcutToSize,
   exerciseFromLibrary,
@@ -218,11 +220,17 @@ describe('V267d: orët e vakteve pas stërvitjes së bërë (KG9)', () => {
     await startTemplate(store, 'home_basics_3', { program: { home_basics_3: 'Bazat' } as never, block: {}, day: {} })
     advanceMinutes(24 * 60)
     const before = await plannedWorkoutMinutes(store)
+    expect(await doneTodayMinutes(store)).toBeNull()
     const sessionId = await startWorkout(store)
+    expect(await doneTodayMinutes(store)).toBeNull()
     await doneWorkout(store, sessionId)
-    expect(await plannedWorkoutMinutes(store)).toBe(before)
+    expect(await doneTodayMinutes(store)).toBe(before)
+    expect((await reminderInput(store, store.now())).doneWorkout).toMatchObject({ minutes: before })
+    // Ajo që vjen ruan zgjatjen e vet, për ditët e tjera.
+    const next = await plannedWorkoutMinutes(store)
+    expect(next).not.toBe(before)
     advanceMinutes(24 * 60)
-    expect(await plannedWorkoutMinutes(store)).not.toBe(before)
+    expect(await doneTodayMinutes(store)).toBeNull()
   })
 })
 

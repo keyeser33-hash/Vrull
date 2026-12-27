@@ -717,6 +717,16 @@ describe('V267a: seti i parë i dështuar që app-i e uli nuk e ngre javën tjet
     expect(propose(session([[60, 3], [50, 7], [50, 7], [50, 7]]))).toMatchObject({ weightKg: 52.5, basis: { kind: 'progression', lastKg: 50, earned: true } })
   })
 
+  it('pa rregull progresi: seti i dështuar nuk e ngre peshën as përmes 1RM-së', () => {
+    const history = session([[60, 3], [50, 5], [50, 5], [50, 5], [50, 5]])
+    expect(propose(history, false)).toMatchObject({ weightKg: 50, basis: { kind: 'held' } })
+  })
+
+  it('pa rregull progresi: as pas seancës së dytë seti i dështuar nuk kthehet te 1RM-ja', () => {
+    const history = [...session([[60, 3], [50, 5], [50, 5], [50, 5]], 'first', 10), ...session([[50, 5], [50, 5], [50, 5]], 'second', 3)]
+    expect(propose(history, false)).toMatchObject({ weightKg: 50 })
+  })
+
   it('pa rregull progresi: seti i dështuar nuk e rrëzon peshën e dëshmuar nga setet e tjera', () => {
     expect(propose(session([[60, 4], [57.5, 5], [57.5, 5]]), false)).toMatchObject({ weightKg: 57.5, basis: { kind: 'held' } })
   })
@@ -758,6 +768,18 @@ describe('V267b: shtesa javë pas jave mbetet e plotë në lb', () => {
         progression: { rule: { minRir: 0, incrementKg: toKg(5) }, topReps: 7 },
       }).weightKg!
       expect((kg / 0.45359237).toFixed(1)).toBe((135 + week * 5).toFixed(1))
+    }
+  })
+})
+
+describe('V267b: receta lineare mbetet e plotë në lb', () => {
+  it('20 seanca +5 lb nga 135 lb', () => {
+    const toKg = (lb: number) => Math.round(lb * 0.45359237 * 100) / 100
+    const recipe = { startKg: toKg(135), incrementKg: toKg(5), failuresBeforeDeload: 3, deloadPercent: 10 }
+    let kg = linearWeight(recipe, [], 5 * 0.45359237)
+    for (let session = 1; session <= 20; session++) {
+      kg = linearWeight(recipe, [{ weightKg: kg, allRepsDone: true }], 5 * 0.45359237)
+      expect((kg / 0.45359237).toFixed(1)).toBe((135 + session * 5).toFixed(1))
     }
   })
 })

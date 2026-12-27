@@ -17,7 +17,7 @@ import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { settingsRow } from './settings-row'
 import { supplementFoodIds, supplementList } from './supplements'
-import { plannedWorkoutMinutes, queuedPlan, trainingSnapshot } from './training'
+import { doneTodayMinutes, plannedWorkoutMinutes, queuedPlan, trainingSnapshot } from './training'
 import { weatherExtraOn } from './weather-days'
 import { weekWithData } from './weekly-goals'
 
@@ -118,7 +118,7 @@ export async function setMeasurementDay(store: LocalStore, day: number) {
 
 /** Gjithçka që i duhet planit të rikujtuesve për 7 ditët nga `now`, me rikujtuesit e zgjuar (V37). */
 export async function reminderInput(store: LocalStore, now: Date): Promise<ReminderInput> {
-  const [profile, settings, supplements, snapshot, schedule, missed, workoutMinutes] = await Promise.all([
+  const [profile, settings, supplements, snapshot, schedule, missed, workoutMinutes, doneMinutes] = await Promise.all([
     readProfile(store),
     reminderSettings(store),
     supplementList(store),
@@ -126,6 +126,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     readSchedule(store),
     readMissedInput(store),
     plannedWorkoutMinutes(store),
+    doneTodayMinutes(store),
   ])
   // Ditët me check-in (V50): rikujtuesi i stërvitjes shton "Si ndihesh?" vetëm në ditët pa të.
   const today = localDate(now)
@@ -144,6 +145,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     sleepTime: profile.sleepTime,
     trainingTime: profile.trainingTime,
     workoutMinutes,
+    doneWorkout: doneMinutes === null ? null : { date: localDate(store.now()), minutes: doneMinutes },
     trainingDays: profile.trainingDays,
     toggles: settings.toggles,
     measurementDay: settings.measurementDay,

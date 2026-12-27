@@ -329,7 +329,7 @@ export function linearWeight(
 ): number {
   const [last] = previous
   if (!last) return target.startKg
-  if (last.allRepsDone) return last.weightKg + target.incrementKg
+  if (last.allRepsDone) return plusKg(last.weightKg, target.incrementKg, step)
   const failures = previous.slice(0, target.failuresBeforeDeload)
   if (failures.length === target.failuresBeforeDeload && failures.every((session) => !session.allRepsDone)) {
     return roundDown(last.weightKg * (1 - target.deloadPercent / 100), step)
@@ -441,15 +441,21 @@ function workingWeight(sets: HistorySet[]): { weightKg: number; atWeight: Histor
 const mean = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length
 
 /**
- * Pa setin e parë që dështoi te hera e parë e një ushtrimi, kur seti pas tij në po atë vend u bë më lehtë (V212):
- * app-i e uli vetë, ndaj ai nuk ishte pesha e punës (V267a). Uljet me qëllim (piramida, back-off) mbeten.
+ * Seti i parë që dështoi te hera e parë e një ushtrimi, kur seti pas tij në po atë vend u bë më lehtë (V212): app-i e
+ * uli vetë, ndaj ai nuk ishte pesha e punës (V267a). Uljet me qëllim (piramida, back-off) mbeten.
  */
-function withoutCorrected(history: HistorySet[], sets: HistorySet[], min: number): HistorySet[] {
+function correctedSet(history: readonly HistorySet[], sets: readonly HistorySet[], min: number): HistorySet | undefined {
   const [first, ...rest] = [...sets].sort((a, b) => compareText(a.loggedAt, b.loggedAt))
-  if (!first || (first.reps ?? min) >= min) return sets
+  if (!first || (first.reps ?? min) >= min) return undefined
   const next = rest.find((set) => set.slotId === first.slotId)
-  if (!next || (next.weightKg ?? 0) >= (first.weightKg ?? 0)) return sets
-  return setsOf(history, first.exerciseId).some((set) => !set.isWarmup && set.sessionId !== first.sessionId) ? sets : sets.filter((set) => set !== first)
+  if (!next || (next.weightKg ?? 0) >= (first.weightKg ?? 0)) return undefined
+  const earlier = setsOf(history, first.exerciseId).some((set) => !set.isWarmup && set.sessionId !== first.sessionId && set.loggedAt < first.loggedAt)
+  return earlier ? undefined : first
+}
+
+function withoutCorrected(history: HistorySet[], sets: HistorySet[], min: number): HistorySet[] {
+  const corrected = correctedSet(history, sets, min)
+  return corrected ? sets.filter((set) => set !== corrected) : sets
 }
 
 /** Shuma e dy peshave në kg. Në lb mblidhen numrat që shihen, që dy shifrat e kg të mos grumbullohen te 140,1 (V267b). */
@@ -645,11 +651,14 @@ function proposedWeight(input: WeightInput): WeightProposal {
     if (previous.length === 0 && weightKg <= 0) return { weightKg: null, basis: { kind: 'choose', min: target.reps, max: target.reps } }
     return { weightKg, basis: { kind: 'linear' } }
   }
-  const oneRmKg = currentOneRm(input.history, input.exerciseId, input.now, input.override)
+  // As 1RM-ja nuk e merr setin e dështuar që app-i e uli (V267a), që pesha të mos ngrihet prej tij.
+  const corrected = target.kind === 'reps' ? correctedSet(input.history, setsOf(input.history, input.exerciseId).filter((set) => !set.isWarmup), target.min) : undefined
+  const strength = corrected ? { ...input, history: input.history.filter((set) => set !== corrected) } : input
+  const oneRmKg = currentOneRm(strength.history, input.exerciseId, input.now, input.override)
   // Rregulli i progresit (V9) ka përparësi; pastaj faza e kaluar (V168); pa javë krahasimi, §7.
   if (input.phase && target.kind === 'reps') {
     const sets = withoutCorrected(input.history, input.phase.sets, target.min)
-    const phased = phaseWeight({ ...input.phase, sets, min: target.min, max: target.max, stepKg, oneRmKg, recentOneRmKg: recentOneRm(input), rir: target.rir?.min })
+    const phased = phaseWeight({ ...input.phase, sets, min: target.min, max: target.max, stepKg, oneRmKg, recentOneRmKg: recentOneRm(strength), rir: target.rir?.min })
     // Xhiroja e kaluar është javë më parë: një peshë më e rëndë që u mbajt pas saj (Java 0 e kësaj xhiroje) fiton (V196).
     const provenKg = input.phase.lastRun ? provenWeight(input, target.min, target.rir?.min ?? 0) : null
     if (phased && provenKg !== null && provenKg > phased.weightKg!) return { weightKg: provenKg, basis: { kind: 'held', weightKg: provenKg, min: target.min } }

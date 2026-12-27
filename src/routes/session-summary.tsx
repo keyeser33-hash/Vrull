@@ -71,10 +71,16 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const light = useLocalQuery(async () => (await lightWeekSessions(store)).has(summary.id), [summary.id])
   // Java e vetë stërvitjes (V267e): e shënuar pas faktit për një ditë të shkuar, nuk numërohet "e sotmja" as me radhë.
   const day = summary.endedAt ? localDate(new Date(summary.endedAt)) : null
-  const otherWeek = day && mondayOf(day) !== mondayOf(localDate(store.now())) ? weekRangeText({ fmt }, mondayOf(day)) : null
-  const loggedEarlier = !!day && day < localDate(store.now()) && summary.startedAt === summary.endedAt
-  const heading = !loggedEarlier ? t('session.summary.ordinal', { count: summary.ordinal }) : otherWeek && t('session.summary.otherWeek', { range: otherWeek })
-  const medal = loggedEarlier ? null : closeMedal(summary.ordinal, achievements)
+  const today = localDate(store.now())
+  const monday = day && mondayOf(day)
+  // Java e një viti tjetër thuhet me vit (V263c).
+  const otherYear = !!monday && [monday, shiftDate(monday, 6)].some((date) => date.slice(0, 4) !== today.slice(0, 4))
+  const otherWeek = monday && monday !== mondayOf(today) ? weekRangeText({ fmt }, monday, { year: otherYear }) : null
+  const loggedEarlier = !!day && day < today && summary.startedAt === summary.endedAt
+  // Brenda së njëjtës javë numri rendor dhe medalja mbeten; fshihet vetëm "e para".
+  const uncounted = loggedEarlier && (!!otherWeek || summary.ordinal === 1)
+  const heading = !uncounted ? t('session.summary.ordinal', { count: summary.ordinal }) : otherWeek && t('session.summary.otherWeek', { range: otherWeek })
+  const medal = uncounted ? null : closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const weightRecordText = useWeightRecordText()
   // Stërvitja e lirë (V231f): pa javë dhe pa numër dite, me emrin nga muskujt.

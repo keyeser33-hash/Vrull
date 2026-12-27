@@ -94,6 +94,8 @@ export interface ReminderInput {
   foodDayTypes?: Readonly<Record<string, DayType>>
   /** Kohëzgjatja e vlerësuar e stërvitjes (V62), për orën e vaktit pas stërvitjes; pa të, 60 min. */
   workoutMinutes?: number | null
+  /** Stërvitja e bërë sot (V267d): zgjatja e saj vlen vetëm për datën e saj, jo për ditët e tjera. */
+  doneWorkout?: { date: string; minutes: number } | null
   /** Ora e stërvitjes sipas ditës ISO (V35); pa të, `trainingTime` për çdo ditë. */
   trainingTimes?: Record<number, string>
   /** Plani i vakteve (V35): vlen nga `from`, para saj `previous`; `training`: ora e stërvitjes vetëm për një datë (V76). */
@@ -363,7 +365,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     const withSupplements = input.toggles.supplements && !smart?.muted.supplements
     const myPlan = smart?.dated?.[date] ?? smart?.plan[training ? 'training' : 'rest']
     const candidates: (Omit<Reminder, 'id'> & { priority: number })[] = []
-    const scheduleInput = { wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.workoutMinutes, plan }
+    const scheduleInput = { wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.doneWorkout?.date === date ? input.doneWorkout.minutes : input.workoutMinutes, plan }
     const dayMeals = mealSchedule(scheduleInput)
     // Vaktet, pastaj orët e suplementeve që nuk janë vakt (V198): pa ushqim dhe jashtë "Mbyll ditën". Një orë me një
     // suplement që shtoi përdoruesi mban vendin e saj te përparësia e §13; ajo vetëm me listën e planit vjen pas

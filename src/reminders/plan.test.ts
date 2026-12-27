@@ -759,3 +759,15 @@ describe('dita e kthimit nga pauza (V258c)', () => {
     expect(items.map((item) => item.kind)).toEqual(['training'])
   })
 })
+
+describe('V267d: zgjatja e stërvitjes së bërë vlen vetëm për ditën e saj', () => {
+  it('nesër darka ndjek stërvitjen që vjen', () => {
+    const dinners = (overrides: Partial<ReminderInput>) =>
+      planReminders(base({ from: new Date('2026-12-07T06:00:00'), days: 2, ...overrides }), sq)
+        .filter((item) => item.title === 'Darka')
+        .map((item) => hhmm(item.at))
+    const [today, tomorrow] = [dinners({ workoutMinutes: 30 })[0], dinners({ workoutMinutes: 90 })[1]]
+    expect(dinners({ workoutMinutes: 90, doneWorkout: { date: '2026-12-07', minutes: 30 } })).toEqual([today, tomorrow])
+    expect(dinners({ workoutMinutes: 90 })[0]).not.toBe(today)
+  })
+})
