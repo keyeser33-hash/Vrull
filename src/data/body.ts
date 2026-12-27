@@ -2,7 +2,7 @@ import { templateOf } from './program-template'
 import { keyLoad, lastWorked, loadLevel, muscleLoad, recoveryAt, workSetsOfWeek } from '@/body/body-map'
 import { nextStart, READY_HORIZON_HOURS, recoveryStops, weekDaysUpTo } from '@/body/body-scrub'
 import { type BodyTimeline, bodyTimeline } from '@/body/body-time'
-import { type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
+import { baseline, type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
 import { DEEP_ENTRIES, programRoles } from '@/body/layers'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { localDate, localDay } from '@/lib/calendar'
@@ -176,7 +176,7 @@ export async function layersView(store: LocalStore, now: Date): Promise<LayerEnt
 
 export interface ShapeView {
   comparison: ShapeComparison | null
-  /** Dita kur nisi programi aktiv (Java 0); null pa program ose para stërvitjes së parë. */
+  /** Data e matjes që mban emrin e programit aktiv ("Java 0"); null kur asnjë matje s'i përket nisjes së tij. */
   start: string | null
   /** Emri i bllokut të parë të programit ("Java 0"); null pa program. */
   startLabel: string | null
@@ -216,11 +216,26 @@ function baseOf(loaded: Awaited<ReturnType<typeof activeProgram>>) {
   return { start: startedAt ? localDay(startedAt) : null, startLabel: first?.name ?? null, startTemplate: templateOf(loaded?.row) }
 }
 
-/** Trupi sipas matjeve (V12, V2-E1-14): perimetrat nga Java 0 te matja e fundit. */
+/**
+ * Matja që mban emrin e programit (V262a): një ndalesë (datë me centimetra te një zonë me dy matje), jo më larg se
+ * 7 ditë nga nisja; e fundit deri atë ditë, ose e para pas saj. Krahasimi dhe ndalesat nisin gjithnjë me matjen e parë;
+ * programi vetëm i jep emër njërës.
+ */
+function namedDate(timeline: BodyTimeline | null, start: string | null): string | null {
+  if (!start || !timeline) return null
+  const near = timeline.stops
+    .filter((stop) => stop.kind === 'measured' && Math.abs(Date.parse(stop.date) - Date.parse(start)) <= 7 * 86_400_000)
+    .map((stop) => ({ date: stop.date, value: 0 }))
+  return baseline(near, start)?.date ?? null
+}
+
+/** Trupi sipas matjeve (V12, V2-E1-14): perimetrat nga matja e parë te e fundit. */
 export async function shapeView(store: LocalStore): Promise<ShapeView> {
   const [measurements, loaded] = await Promise.all([measurementRows(store), activeProgram(store)])
-  const { start, startLabel, startTemplate } = baseOf(loaded)
-  const comparison = shapeComparison(measurements, start)
+  const { start: startedOn, startLabel, startTemplate } = baseOf(loaded)
+  // Dita e sotme i duhet vetëm parashikimit, që këtu nuk numërohet.
+  const start = namedDate(bodyTimeline(measurements, null, ''), startedOn)
+  const comparison = shapeComparison(measurements, null)
   const weights = measurements.filter((row) => row.values.weight_kg !== null && row.values.weight_kg !== undefined).sort((a, b) => a.date.localeCompare(b.date))
   const hasCircumference = measurements.some((row) => METRICS.some((metric) => metric.key !== 'weight_kg' && row.values[metric.key] !== null && row.values[metric.key] !== undefined))
   return { comparison, start, startLabel, startTemplate, scales: shapeScales(comparison), weightKg: weights.at(-1)?.values.weight_kg ?? null, hasCircumference, bodyFat: bodyFatOf(measurements) }
@@ -243,11 +258,12 @@ export interface TimeView {
   startTemplate: string | null
 }
 
-/** Makina e kohës (V52, V230c): ndalesat nga baza te matja e fundit dhe parashikimi. */
+/** Makina e kohës (V52, V230c): një ndalesë për çdo datë me matje dhe parashikimi. */
 export async function timeView(store: LocalStore, now: Date): Promise<TimeView> {
   const [measurements, loaded] = await Promise.all([measurementRows(store), activeProgram(store)])
   const { start, startLabel, startTemplate } = baseOf(loaded)
-  return { timeline: bodyTimeline(measurements, start, localDate(now)), start, startLabel, startTemplate }
+  const timeline = bodyTimeline(measurements, null, localDate(now))
+  return { timeline, start: namedDate(timeline, start), startLabel, startTemplate }
 }
 
 export interface MeasureContext {

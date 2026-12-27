@@ -112,6 +112,32 @@ describe('intervalet', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Pushim')
   })
 
+  it('dalja me kronometrin të ndalur: teksti e thotë, ai mbetet i ndalur dhe "Vazhdo" e nis (V262e)', async () => {
+    const router = await open()
+    await start()
+    await pass(5)
+    await user.click(screen.getByRole('button', { name: 'Pauzë' }))
+    await user.click(screen.getByRole('button', { name: 'Ndalo ose dil' }))
+    let sheet = screen.getByRole('dialog', { name: 'Intervalet nuk kanë mbaruar' })
+    expect(sheet).toHaveTextContent('Kronometri është i ndalur dhe mbetet i ndalur kur del.')
+    expect(sheet).not.toHaveTextContent('ora vazhdon')
+    act(() => language.set('en'))
+    expect(sheet).toHaveTextContent('The timer is paused and stays paused when you leave.')
+    expect(within(sheet).getByRole('button', { name: 'Leave' })).toBeInTheDocument()
+    act(() => language.set('sq'))
+    await user.click(within(sheet).getByRole('button', { name: 'Vazhdo' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect((await run())!.pausedAt).toBeNull()
+    expect(screen.getByRole('button', { name: 'Pauzë' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Pauzë' }))
+    await user.click(screen.getByRole('button', { name: 'Ndalo ose dil' }))
+    sheet = screen.getByRole('dialog', { name: 'Intervalet nuk kanë mbaruar' })
+    await user.click(within(sheet).getByRole('button', { name: 'Dil' }))
+    expect(router.state.location.pathname).toBe('/')
+    expect((await run())!.pausedAt).not.toBeNull()
+  })
+
   it('mbrapa pyet; dalja pa ndalur e lë orën të ecë dhe rikthimi gjen fazën', async () => {
     const router = await open()
     await start()

@@ -74,8 +74,9 @@ export function muscleWeeks({ sets, primary, secondary, group, today, marks = we
     const sum = load.get(monday)
     if (sum === undefined) continue
     load.set(monday, sum + setShare(set.exerciseId, group, primary, secondary))
+    // Faza është e stërvitjes së programit: një stërvitje e lirë s'ka bllok dhe nuk e nxjerr javën prej saj (V262b).
     const last = latest.get(monday)
-    if (!last || last.loggedAt <= set.loggedAt) latest.set(monday, set)
+    if (set.blockName && (!last || last.loggedAt <= set.loggedAt)) latest.set(monday, set)
   }
   return mondays.map((monday) => {
     const set = latest.get(monday)
@@ -85,7 +86,7 @@ export function muscleWeeks({ sets, primary, secondary, group, today, marks = we
       current: monday === current,
       beforeStart: start === null || monday < start,
       mark: marks.get(monday) ?? null,
-      phase: set?.blockName ? { key: set.blockId ?? set.blockName, name: set.blockName, template: set.template ?? null } : null,
+      phase: set ? { key: set.blockId ?? set.blockName, name: set.blockName, template: set.template ?? null } : null,
     }
   })
 }

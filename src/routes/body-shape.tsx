@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link } from 'react-router'
-import { baselineKind, SHAPE_MEASURES, type ShapeChange, type ShapeComparison, type ShapeScales } from '@/body/body-shape'
+import { SHAPE_MEASURES, type ShapeChange, type ShapeComparison, type ShapeScales } from '@/body/body-shape'
 import type { Tone } from '@/body/model-math'
 import { BodyFigure } from '@/components/body/body-figure'
 import type { Still } from '@/components/body/body-still'
@@ -19,6 +19,7 @@ import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
 import { oneDecimal, signedDecimal } from './body-format'
 import { BodyFatSection } from './body-fat'
+import { useDayText } from './use-day-text'
 
 // Trupi sipas matjeve (V12, V2-E1-14; bordi "Trupi sipas matjeve"). Dy pamje të modelit 3D, Java 0
 // dhe sot, ku muskujt e çdo zone ndjekin raportin e perimetrit (body/body-shape.ts); në mes, ndryshimi
@@ -41,9 +42,9 @@ type WhereKey = Extract<Parameters<I18n['t']>[0], `bodyModel.shape.where.${strin
 /** Katër perimetrat e matjes së parë, me radhën e formës "Shto matjen". */
 const FIRST_MEASURES = ['arm', 'chest', 'waist', 'thigh'] as const
 const BodyModel = lazy(() => import('@/components/body/body-model'))
-const dayText = ({ fmt }: I18n, date: string) => fmt.date(new Date(`${date}T12:00:00`), { weekday: false })
 
 export function BodyShapePage() {
+  const day = useDayText()
   const i18n = useI18n()
   const { t } = i18n
   const view = useLocalQuery(() => shapeView(store), [])
@@ -87,9 +88,9 @@ export function BodyShapePage() {
       </div>
     )
   }
-  const label = baselineKind(comparison.from, view.start) === 'start' && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : t('bodyModel.shape.first')
-  const from = dayText(i18n, comparison.from)
-  const to = dayText(i18n, comparison.to)
+  const label = comparison.from === view.start && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : t('bodyModel.shape.first')
+  const from = day(comparison.from)
+  const to = day(comparison.to)
 
   return (
     <div className="flex flex-col gap-2.5">

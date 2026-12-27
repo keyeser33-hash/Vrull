@@ -163,6 +163,14 @@ Një ushtrim i seancës së hapur që shkon në fund të radhës (një **Superse
 **Jo sot**:
 Një ushtrim i hequr nga plani i seancës së hapur, me "Kthe" te lista; setet e bëra mbeten dhe programi nuk ndryshon.
 
+**Set shtesë**:
+Një set i një ushtrimi të shtuar me "Shto ushtrim" te seanca e hapur (V241), pa slot në program; hyn te vëllimi, historia dhe rekordet, por programi dhe **Treguesi** nuk ndryshojnë.
+_Avoid_: ushtrim ekstra, bonus
+
+**Bëje sot këtë**:
+Një stërvitje tjetër e së njëjtës javë, e zgjedhur për sot (V242); të tjerat mbeten me radhë dhe asnjëra nuk humbet.
+_Avoid_: ndërro ditën, zhvendose
+
 **Përshtate për sot**:
 Stërvitja e sotme sipas kohës, vendit dhe një vendi që dhemb (V181), me një fletë para ose gjatë seancës; programi nuk ndryshon dhe "Kthe planin e plotë" e heq. Ndryshimet e saj ruhen si **Vetëm sot** dhe **Jo sot**.
 _Avoid_: stërvitje e personalizuar, gjenero stërvitje

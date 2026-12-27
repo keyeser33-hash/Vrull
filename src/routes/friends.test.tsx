@@ -245,6 +245,68 @@ describe('Miqtë', () => {
     expect(screen.getByText('End of the lane: 1 record.')).toBeInTheDocument()
   })
 
+  /** Një seancë pa asnjë set nuk mbyllet (V251b). */
+  async function oneSet(sessionId: string) {
+    const [exercise] = await data.store.all('exercises')
+    await data.store.put('set_logs', { session_id: sessionId, exercise_id: exercise.id, position: 0, set_number: 1, is_warmup: false, weight_kg: 60, reps: 10, logged_at: data.store.now().toISOString() })
+  }
+
+  it('kur numri im ndryshon nga "Kjo javë", rreshti im thotë sa janë të lira (V262d)', async () => {
+    const { startWorkout, finishWorkout } = await import('@/data/training')
+    const { startFreeSession } = await import('@/data/free-session')
+    const programme = await startWorkout(data.store)
+    await oneSet(programme)
+    await finishWorkout(data.store, programme)
+    const free = await startFreeSession(data.store)
+    await oneSet(free)
+    await finishWorkout(data.store, free)
+    const [settings] = await data.store.all('user_settings')
+    await data.store.put('user_settings', { id: settings.id, display_name: 'Andi' })
+    try {
+      await renderAt('/miqte')
+      const mine = await screen.findByRole('link', { name: /: Ti, 2 stërvitje të mbyllura, me 1 të lirë\./ })
+      expect(mine).toHaveTextContent('me 1 të lirë')
+      expect(screen.getByRole('link', { name: /: Arbri, / })).not.toHaveTextContent('të lirë')
+      act(() => language.set('en'))
+      expect(screen.getByRole('link', { name: /: You, 2 workouts completed, including 1 free\./ })).toHaveTextContent('including 1 free')
+    } finally {
+      await data.store.remove('workout_sessions', programme)
+      await data.store.remove('workout_sessions', free)
+    }
+  })
+
+  it('të lirat te rreshti im s\'janë kurrë më shumë se ndryshimi nga "Kjo javë" (V262d)', async () => {
+    const { startWorkout, finishWorkout } = await import('@/data/training')
+    const { startFreeSession } = await import('@/data/free-session')
+    const { friendsRemote } = await import('@/data/app-data')
+    const made: string[] = []
+    const train = async (start: typeof startFreeSession) => {
+      const id = await start(data.store)
+      await oneSet(id)
+      await finishWorkout(data.store, id)
+      made.push(id)
+    }
+    await train(startWorkout)
+    await train(startFreeSession)
+    const [settings] = await data.store.all('user_settings')
+    await data.store.put('user_settings', { id: settings.id, display_name: 'Andi' })
+    const offline = vi.spyOn(friendsRemote, 'cards')
+    try {
+      await renderAt('/miqte')
+      await screen.findByRole('link', { name: /: Ti, 2 stërvitje të mbyllura, me 1 të lirë\./ })
+      cleanup()
+      // Pa rrjet: kopja e Miqve ka ende 2, ndërsa në telefon u mbyllën edhe dy të lira.
+      offline.mockRejectedValue(new Error('pa rrjet'))
+      await train(startFreeSession)
+      await train(startFreeSession)
+      await renderAt('/miqte')
+      expect(await screen.findByRole('link', { name: /: Ti, 2 stërvitje të mbyllura, me 1 të lirë\./ })).toHaveTextContent('me 1 të lirë')
+    } finally {
+      offline.mockRestore()
+      for (const id of made) await data.store.remove('workout_sessions', id)
+    }
+  })
+
   it('me një person të vetëm mbetet rreshti i zakonshëm, pa korsi (V238)', async () => {
     data.rows = [friend('a', 'Arbri', ['2026-12-09'], 3)]
     await renderAt('/miqte')

@@ -9,7 +9,8 @@ import { Avatar } from '@/components/ui/avatar'
 import { inputClass } from '@/components/ui/field-styles'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
-import { friendsRemote, store, useAuth } from '@/data/app-data'
+import { friendsRemote, store, useAuth, useLocalQuery } from '@/data/app-data'
+import { weekGoalsView } from '@/data/weekly-goals'
 import { cardTemplate, cleanName, NAME_MAX, rankWeek } from '@/friends/card'
 import { challengeScore, cheersFor, type FriendEvent, recentEvents } from '@/friends/challenge'
 import { programDayName } from '@/i18n/domain'
@@ -72,6 +73,7 @@ export function FriendsPage() {
     ranked.map((row) => ({ userId: row.card.userId, count: row.count })),
     view?.source === 'live' && !view.removedSelf,
   )
+  const goals = useLocalQuery(() => weekGoalsView(store), [])
   const header = (
     <ScreenHeader
       title={t('tab.friends')}
@@ -144,6 +146,8 @@ export function FriendsPage() {
   const today = localDate(store.now())
   // Kopja e një jave të kaluar (V180): java ka mbaruar, ndaj s'ka as ditë të mbetura, as "edhe 2 dhe e mbyll".
   const over = view.monday < mondayOf(today)
+  // Grupi numëron edhe stërvitjet e lira, "Kjo javë" jo kur java është e programit: rreshti im e thotë ndryshimin (V262d).
+  const free = challenge.kind === 'training' && !over && mine && goals && mine.count > goals.training.done ? Math.min(goals.training.free ?? 0, mine.count - goals.training.done) : 0
   const daysLeft = Math.max(0, Math.round((Date.parse(`${shiftDate(view.monday, 6)}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / 86_400_000))
   const sentence = [
     done >= target ? t('friends.challenge.done') : over ? null : t('friends.challenge.toGo', { count: target - done }),
@@ -191,24 +195,29 @@ export function FriendsPage() {
         </h2>
         {ranked.length > 0 ? (
           <ol className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
-            {ranked.map((row) => (
-              <li key={row.card.userId} className="border-b border-subtle last:border-b-0">
-                <Link
-                  to={`/miqte/${row.card.userId}`}
-                  aria-label={t('friends.rowScore', { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count, unit: unitFor(row.count) })}
-                  className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
-                >
-                  <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>
-                  {race ? null : <Avatar name={row.card.name} src={row.card.avatar} tone={row.me ? 'strong' : 'neutral'} className="size-10 text-sm" />}
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate type-body-strong">{row.me ? t('friends.you') : row.card.name}</span>
-                    {race ? <RaceLane name={row.card.name} avatar={row.card.avatar} me={row.me} count={row.count} target={target} from={raceFrom?.(row.card.userId, row.count)} /> : null}
-                    <span className="type-caption text-muted-foreground tabular-nums">{row.card.streakWeeks > 0 ? t('friends.streak', { count: row.card.streakWeeks }) : t('friends.noStreak')}</span>
-                  </span>
-                  <span className="type-display-s tabular-nums">{row.count}</span>
-                </Link>
-              </li>
-            ))}
+            {ranked.map((row) => {
+              const extra = row.me && free > 0 ? t('friends.withFree', { count: free }) : null
+              const score = { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count, unit: unitFor(row.count) }
+              const streak = row.card.streakWeeks > 0 ? t('friends.streak', { count: row.card.streakWeeks }) : t('friends.noStreak')
+              return (
+                <li key={row.card.userId} className="border-b border-subtle last:border-b-0">
+                  <Link
+                    to={`/miqte/${row.card.userId}`}
+                    aria-label={extra ? t('friends.rowScoreFree', { ...score, free: extra }) : t('friends.rowScore', score)}
+                    className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+                  >
+                    <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>
+                    {race ? null : <Avatar name={row.card.name} src={row.card.avatar} tone={row.me ? 'strong' : 'neutral'} className="size-10 text-sm" />}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate type-body-strong">{row.me ? t('friends.you') : row.card.name}</span>
+                      {race ? <RaceLane name={row.card.name} avatar={row.card.avatar} me={row.me} count={row.count} target={target} from={raceFrom?.(row.card.userId, row.count)} /> : null}
+                      <span className="type-caption text-muted-foreground tabular-nums">{extra ? `${streak} · ${extra}` : streak}</span>
+                    </span>
+                    <span className="type-display-s tabular-nums">{row.count}</span>
+                  </Link>
+                </li>
+              )
+            })}
           </ol>
         ) : null}
         {race ? <p className="type-caption text-muted-foreground tabular-nums">{t(`race.goal.${challenge.kind}`, { count: target })}</p> : null}

@@ -324,7 +324,19 @@ function Running({ run, update, sound }: { run: IntervalRun; update: (next: Inte
           onClose={() => blocker.reset()}
           footer={
             <div className="flex flex-col gap-2">
-              <Button variant="primary" size="lg" className="w-full" onClick={() => blocker.reset()}>
+              <Button
+                variant="primary"
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  blocker.reset()
+                  // I ndalur me "Pauzë": "Vazhdo" e nis, jo vetëm e mbyll fletën (V262e).
+                  if (view.paused) {
+                    unlockSound()
+                    act(resumeRun)
+                  }
+                }}
+              >
                 {t('intervals.resume')}
               </Button>
               <Button
@@ -339,12 +351,12 @@ function Running({ run, update, sound }: { run: IntervalRun; update: (next: Inte
                 {t('intervals.leave.stop')}
               </Button>
               <Button variant="ghost" size="lg" className="w-full" onClick={() => blocker.proceed()}>
-                {t('intervals.leave.go')}
+                {t(view.paused ? 'intervals.leave.goPaused' : 'intervals.leave.go')}
               </Button>
             </div>
           }
         >
-          <p className="type-body">{t('intervals.leave.text')}</p>
+          <p className="type-body">{t(view.paused ? 'intervals.leave.pausedText' : 'intervals.leave.text')}</p>
         </Sheet>
       ) : null}
     </div>

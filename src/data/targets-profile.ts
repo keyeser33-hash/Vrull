@@ -142,7 +142,7 @@ const bodyFatCheckedOf = (row: Record<string, unknown>): boolean => {
 
 // Historiku (V252): një çelës për datë ndryshimi te i njëjti jsonb, që dy telefona të mos e mbishkruajnë njëri-tjetrin.
 // Kolonat mbajnë gjithmonë profilin e sotëm; versioni i mëparshëm i app-it i lexon ato dhe nuk i prek këta çelësa.
-const PAST_PREFIX = 'targets_before:'
+export const PAST_TARGETS_PREFIX = 'targets_before:'
 
 /** Fushat e profilit që ndryshojnë objektivat. */
 const TARGET_FIELDS = ['sex', 'birthYear', 'heightCm', 'activity', 'goal', 'ratePct', 'proteinGPerKg', 'fatGPerKg', 'bodyFatPct', 'maintenanceKcal', 'choice'] as const
@@ -150,11 +150,11 @@ const TARGET_FIELDS = ['sex', 'birthYear', 'heightCm', 'activity', 'goal', 'rate
 const pastTargetsOf = (row: Record<string, unknown>): PastTargets[] =>
   Object.entries((row.reminders ?? {}) as Record<string, unknown>)
     .flatMap(([key, value]) => {
-      if (!key.startsWith(PAST_PREFIX) || !value || typeof value !== 'object') return []
+      if (!key.startsWith(PAST_TARGETS_PREFIX) || !value || typeof value !== 'object') return []
       const raw = value as Record<string, unknown>
       return [
         {
-          until: key.slice(PAST_PREFIX.length),
+          until: key.slice(PAST_TARGETS_PREFIX.length),
           sessionsPerWeek: numberOrNull(raw.sessions) ?? 4,
           ...(Array.isArray(raw.days) ? { trainingDays: raw.days.map(Number) } : {}),
           profile: {
@@ -199,9 +199,22 @@ export async function keepPastTrainingDays(store: LocalStore, nextDays: readonly
 
 async function keepSnapshot(store: LocalStore, row: LocalRow, current: TargetsProfile, today: string) {
   if (current.past?.some((entry) => entry.until === today)) return
+  await store.patchKeys('user_settings', row.id, 'reminders', { [`${PAST_TARGETS_PREFIX}${today}`]: snapshotOf(row, current) })
+}
+
+function snapshotOf(row: Record<string, unknown>, current: TargetsProfile) {
   const kept = Object.fromEntries([...TARGET_FIELDS, 'from' as const].map((field) => [field, current[field]]))
   const days = Array.isArray(row.training_days) ? row.training_days : undefined
-  await store.patchKeys('user_settings', row.id, 'reminders', { [`${PAST_PREFIX}${today}`]: { ...kept, sessions: days?.length ?? 4, days } })
+  return { ...kept, sessions: days?.length ?? 4, days }
+}
+
+/**
+ * Profili i një rreshti cilësimesh si objektiva të kaluar për ditët para `until` (rikthimi te një llogari tjetër, V262f);
+ * null kur ai rresht s'ka zgjedhur asgjë.
+ */
+export function pastTargetsEntry(row: Record<string, unknown>, until: string): [string, unknown] | null {
+  const profile = profileOf(row)
+  return profile.from === null && profile.choice === null ? null : [`${PAST_TARGETS_PREFIX}${until}`, snapshotOf(row, profile)]
 }
 
 const choiceOf = (row: Record<string, unknown> | undefined): TargetsChoice | null => {
@@ -228,7 +241,10 @@ export async function setTargetsChoice(store: LocalStore, choice: 'jim' | 'perso
 
 export async function readTargetsProfile(store: LocalStore): Promise<TargetsProfile> {
   const [row, adjustments] = await Promise.all([settingsRow(store), readAdjustments(store)])
-  if (!row) return { ...EMPTY_TARGETS_PROFILE, adjustments }
+  return row ? { ...profileOf(row), adjustments } : { ...EMPTY_TARGETS_PROFILE, adjustments }
+}
+
+function profileOf(row: Record<string, unknown>): TargetsProfile {
   const past = pastTargetsOf(row)
   return {
     ...(past.length > 0 ? { past } : {}),
@@ -246,7 +262,7 @@ export async function readTargetsProfile(store: LocalStore): Promise<TargetsProf
     maintenanceKcal: numberOrNull(row.maintenance_kcal),
     goalWeight: goalWeightOf(row),
     from: typeof row.targets_from === 'string' ? row.targets_from.slice(0, 10) : null,
-    adjustments,
+    adjustments: [],
   }
 }
 

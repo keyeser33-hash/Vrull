@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { store, useLocalQuery } from '@/data/app-data'
+import { calendarDays, headerWeek } from '@/data/header-week'
 import { trainingSnapshot } from '@/data/training'
 import { programWeekLabel } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -58,8 +59,11 @@ export function ProgressTabs({ active, className }: { active: ProgressTab; class
 export function ProgressHeader({ active, actions }: { active: ProgressTab; actions?: ReactNode }) {
   const { t, fmt } = useI18n()
   const today = useToday()
-  const snapshot = useLocalQuery(() => trainingSnapshot(store), [])
-  const label = snapshot && !snapshot.completed ? programWeekLabel(t, snapshot.plan, snapshot.template) : undefined
+  const programWeek = useLocalQuery(async () => {
+    const [snapshot, sessions] = await Promise.all([trainingSnapshot(store), store.all('workout_sessions')])
+    return (await headerWeek(store, snapshot, sessions, calendarDays(today))).programWeek
+  }, [today])
+  const label = programWeek ? programWeekLabel(t, programWeek, programWeek.template) : undefined
   const date = fmt.date(new Date(`${today}T12:00:00`))
   const line = date.charAt(0).toLocaleUpperCase() + date.slice(1) + (label ? ` · ${label}` : '')
   return (

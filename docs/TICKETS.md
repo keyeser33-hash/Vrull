@@ -319,11 +319,11 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W28-B | Android: setet nga njoftimi, prekjet e widget-it, rikujtuesit, ora, pllaka e ujit | V247 | Ndërtuar, rishikuar |
 | W28-C | Ndërrimi që mbahet mend, ngrohja e çdo muskuli të ftohtë | V243, V245 | Ndërtuar, rishikuar |
 | W28-D | Setet për muskul ndër javë, fibra | V244, V246 | Ndërtuar, rishikuar |
-| W28-E | Shto te stërvitja e sotme, "Bëje sot këtë" | V241, V242 | Në ndërtim |
+| W28-E | Shto te stërvitja e sotme, "Bëje sot këtë" | V241, V242 | Ndërtuar, rishikuar |
 | W28-F | Kutia dhe kërkimi | V248 | Ndërtuar, rishikuar |
 | W28-G | Sinkronizimi, kopja, rekordet | V249 | Ndërtuar, rishikuar |
 | W28-H | Tekste dhe pamje | V250 | Ndërtuar, rishikuar |
-| W28-I | Seanca: setet, anulimi, pesha e nisjes, treguesi | V251 | Në ndërtim |
+| W28-I | Seanca: setet, anulimi, pesha e nisjes, treguesi | V251 | Ndërtuar, rishikuar |
 | W28-J | Ushqimi: doza, ndërrimet, zhvendosja, objektivat | V252 | Ndërtuar, rishikuar |
 | W28-K | Programi, xhiroja, koha mes programeve | V253 | Ndërtuar, rishikuar |
 | W28-L | 1RM me dorë, ushtrimet e mia, kërkimi i ushtrimeve | V254 | Ndërtuar, rishikuar |
@@ -333,9 +333,9 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W30-A | Gatimi dhe Kutia: një vlerë kudo | V259 | Ndërtuar, rishikuar |
 | W30-B | Ushqimi: java, kopja, pjata, rikujtuesit | V260 | Ndërtuar, rishikuar |
 | W30-C | Stërvitja: java e lehtë, pauza dhe e lira bashkë | V261 | Ndërtuar, rishikuar |
-| W30-D | Progresi, intervalet, kopja dhe bashkimi | V262 | Në ndërtim |
+| W30-D | Progresi, intervalet, kopja dhe bashkimi | V262 | Ndërtuar, rishikuar |
 | W31-A | Historiku me vite: emrat, kërkimi, muajt | V263 (a)–(c) | Gati për ndërtim |
-| W31-B | Shpejtësia me shumë histori | V263 (d) | Në ndërtim |
+| W31-B | Shpejtësia me shumë histori | V263 (d) | Ndërtuar, rishikuar |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
 

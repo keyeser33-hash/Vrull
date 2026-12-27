@@ -15,10 +15,27 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 // - data, ora e nisjes dhe e mbylljes së një seance janë të telefonit që e mbylli, jo të atij që ia rinisi orën ose e anuloi;
 // - një fushë që ka të njëjtën vlerë në të dy nuk është më ndryshim; po ashtu ajo që u kthye te vlera e mëparshme, përveç
 //   kur kthimi është më i ri se rreshti i serverit (atëherë është ndryshimi i fundit).
-// Te `reminders` dhe `meal_plan` të `user_settings` fusha është çelësi i nivelit të parë (`reminders.plan_base`).
+// Te `reminders`, `meal_plan` dhe `weight_steps` të `user_settings` fusha është çelësi i nivelit të parë (`reminders.plan_base`).
+// Disa çelësa të `reminders` mbajnë një listë të tërë (`MERGED_MAPS`): kur të dy e ndryshuan, bashkohet zë për zë (V262g).
+// `_at` mban për to edhe kohën e çdo zëri të prekur (`reminders.gym/maxDumbbellKg`), që një kthim te vlera e mëparshme të
+// jetë ndryshim si çdo tjetër (V249a).
 
 /** Kolonat jsonb ku ndryshimi shënohet sipas çelësit të nivelit të parë. */
-export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_settings: ['reminders', 'meal_plan'] }
+export const KEYED_JSON: Partial<Record<TableName, readonly string[]>> = { user_settings: ['reminders', 'meal_plan', 'weight_steps'] }
+
+/** Fushat që mbajnë një listë zërash me emër: "Mos e propozo", të hequrat, ndërrimet e mbajtura mend, pajisjet. */
+const MERGED_MAPS: Partial<Record<TableName, readonly string[]>> = {
+  user_settings: ['reminders.hidden_exercises', 'reminders.removed_exercises', 'reminders.swap_log', 'reminders.swap_keep', 'reminders.gym'],
+}
+
+const isMergedMap = (table: TableName | undefined, key: string) => !!table && (MERGED_MAPS[table]?.includes(key) ?? false)
+
+/** Kohët e zërave te `_at`, vetëm të fushave që plotësojnë `keep`. */
+const entryTimes = (at: Record<string, string> | undefined, keep: (field: string) => boolean = () => true) =>
+  Object.fromEntries(Object.entries(at ?? {}).filter(([key]) => key.includes('/') && keep(key.slice(0, key.indexOf('/')))))
+
+/** Ndërrimet e fundit që mbahen për një slot (`swap_log`). */
+export const SWAP_LOG_LIMIT = 20
 
 /** Fushat që kanë kuptim vetëm bashkë: orët e vakteve ndahen te `times` dhe `byDay` (V208) dhe merren nga e njëjta anë. */
 const JOINT: Partial<Record<TableName, readonly (readonly string[])[]>> = {
@@ -85,6 +102,38 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return a === b
 }
 
+/** Dy lista ndërrimesh të të njëjtit slot: të gjitha, me ato të telefonit më të ri në fund. */
+export function mergeSwapLists(older: readonly unknown[], newer: readonly unknown[]): unknown[] {
+  const rest = older.filter((entry) => !newer.some((other) => sameValue(entry, other)))
+  return [...rest, ...newer].slice(-SWAP_LOG_LIMIT)
+}
+
+/**
+ * Bashkim në tri anë i dy listave me emër, zë për zë, kundrejt vlerës `base` para ndryshimeve: merret zëri që ndryshoi ky
+ * telefon, përndryshe i serverit; kur e ndryshuan të dy, më i riu (listat e `swap_log` bashkohen). Një zë që mungon por
+ * ishte te `base` është hequr.
+ */
+function mergeEntries(base: unknown, mine: unknown, theirs: unknown, entryNewer: (entry: string) => boolean | undefined, fieldNewer: boolean, lists: boolean): Record<string, unknown> {
+  const [was, here, there] = [base, mine, theirs].map((value) => (isObject(value) ? value : {}))
+  const merged: Record<string, unknown> = {}
+  for (const entry of new Set([...Object.keys(there), ...Object.keys(here)])) {
+    const changedHere = !sameValue(was[entry], here[entry])
+    const changedThere = !sameValue(was[entry], there[entry])
+    const [a, b] = [here[entry], there[entry]]
+    const mineNewer = entryNewer(entry) ?? fieldNewer
+    // U prek këtu dhe u kthye te vlera e mëparshme, pas rreshtit të serverit: ndryshimi i fundit (V249a).
+    const reverted = !changedHere && entryNewer(entry) === true
+    let value: unknown
+    if (reverted) value = a
+    else if (!changedHere) value = b === undefined && !changedThere ? a : b
+    else if (!changedThere) value = a
+    else if (lists && Array.isArray(a) && Array.isArray(b)) value = mineNewer ? mergeSwapLists(b, a) : mergeSwapLists(a, b)
+    else value = mineNewer ? a : b
+    if (value !== undefined) merged[entry] = value
+  }
+  return merged
+}
+
 /** `reminders.plan_base` → kolona dhe çelësi; `weight_kg` → vetëm kolona. */
 function split(key: string): [string, string | null] {
   const dot = key.indexOf('.')
@@ -129,6 +178,7 @@ export function trackChanges(table: TableName, before: LocalRow | undefined, aft
   const base: Record<string, unknown> = carried ? { ...before._base } : {}
   // Kur u bë ndryshimi i fundit i çdo fushe; një rresht që priste pa këto kohë i ka në datën e vet.
   const at: Record<string, string> = Object.fromEntries(changed.map((key) => [key, before!._at?.[key] ?? before!.updated_at]))
+  if (carried) Object.assign(at, entryTimes(before._at))
   const mark = (key: string, previous: unknown) => {
     at[key] = next.updated_at
     if (changed.includes(key)) return
@@ -148,7 +198,12 @@ export function trackChanges(table: TableName, before: LocalRow | undefined, aft
     const keyed = KEYED_JSON[table]?.includes(column) ?? false
     if (keyed && isObject(was) && isObject(now) && !changed.includes(column)) {
       for (const sub of new Set([...Object.keys(was), ...Object.keys(now)])) {
-        if (!sameValue(was[sub], now[sub])) mark(`${column}.${sub}`, was[sub])
+        const key = `${column}.${sub}`
+        if (sameValue(was[sub], now[sub])) continue
+        mark(key, was[sub])
+        if (!isMergedMap(table, key)) continue
+        const [old, fresh] = [was[sub], now[sub]].map((value) => (isObject(value) ? value : {}))
+        for (const entry of new Set([...Object.keys(old), ...Object.keys(fresh)])) if (!sameValue(old[entry], fresh[entry])) at[`${key}/${entry}`] = next.updated_at
       }
       continue
     }
@@ -167,6 +222,29 @@ export function trackChanges(table: TableName, before: LocalRow | undefined, aft
       continue
     }
     mark(column, was)
+  }
+  return { ...next, _changed: changed, _base: base, _at: at }
+}
+
+/**
+ * Rreshti i kopjes që fiton te rikthimi, me zërat e telefonit që i shtohen (V262f). Si ndryshime shënohen edhe fushat ku
+ * ai ndryshon nga telefoni (në datën e kopjes, që një server më i ri t'i mbajë të vetat) dhe shtesat mbi rreshtin e
+ * skedarit (në datën e rikthimit). Te listat me emër baza janë zërat që i kanë të dy, që asnjë anë të mos humbë të vetët.
+ */
+export function trackRestore(table: TableName, phone: LocalRow, file: Row, next: LocalRow): LocalRow {
+  const whole = trackChanges(table, phone, next)
+  const added = trackChanges(table, { ...file, _dirty: CLEAN }, next)
+  // Rresht që pret dërgimin pa `_changed` (para V119): dërgohet i tëri.
+  if (!whole._changed) return whole
+  const changed = [...new Set([...whole._changed, ...(added._changed ?? [])])]
+  const base: Record<string, unknown> = { ...whole._base }
+  const at: Record<string, string> = { ...whole._at, ...added._at }
+  for (const key of changed) {
+    if (!added._changed?.includes(key)) at[key] = whole._at?.[key] === next.updated_at ? file.updated_at : (whole._at?.[key] ?? file.updated_at)
+    else if (!whole._changed.includes(key)) base[key] = added._base?.[key]
+    if (!isMergedMap(table, key)) continue
+    const [mine, theirs] = [read(phone, key), read(file, key)].map((value) => (isObject(value) ? value : {}))
+    base[key] = Object.fromEntries(Object.entries(mine).filter(([entry]) => entry in theirs))
   }
   return { ...next, _changed: changed, _base: base, _at: at }
 }
@@ -215,8 +293,20 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
     return mine === theirs ? null : mine
   }
   const recipe = recipeSide()
+  const maps = new Map<string, unknown>(
+    changed
+      .filter((key) => isMergedMap(table, key))
+      .map((key) => {
+        const entryNewer = (entry: string) => {
+          const time = local._at?.[`${key}/${entry}`]
+          return time === undefined ? undefined : instant(time) > instant(server.updated_at)
+        }
+        return [key, mergeEntries(base[key], read(local, key), read(server, key), entryNewer, newer(key), key === 'reminders.swap_log')]
+      }),
+  )
   const kept = changed.filter((key) => {
     if (undone.includes(key)) return false
+    if (maps.has(key)) return !sameValue(maps.get(key), read(server, key))
     if (recipe !== null && jointOf(key).includes('source_id')) return recipe && !sameValue(read(local, key), read(server, key))
     if (closedThere && CLOSED_CLOCK.has(key)) return false
     const keys = jointOf(key)
@@ -271,7 +361,7 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
   }
   const merged = withoutLocal(server) as LocalRow
   if (kept.length === 0) return { ...merged, _dirty: CLEAN }
-  for (const key of kept) write(merged, key, read(local, key))
+  for (const key of kept) write(merged, key, maps.has(key) ? maps.get(key) : read(local, key))
   const later = instant(local.updated_at) >= instant(server.updated_at) ? local.updated_at : server.updated_at
   return {
     ...merged,
@@ -279,6 +369,6 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
     _dirty: PENDING,
     _changed: kept,
     _base: Object.fromEntries(kept.map((key) => [key, read(server, key)])),
-    _at: Object.fromEntries(kept.map((key) => [key, local._at?.[key] ?? latest])),
+    _at: { ...entryTimes(local._at, (field) => kept.includes(field)), ...Object.fromEntries(kept.map((key) => [key, local._at?.[key] ?? latest])) },
   }
 }
