@@ -1,3 +1,4 @@
+import { storedNumber } from './added-sets'
 import { templateOf } from './program-template'
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
@@ -803,6 +804,7 @@ export async function saveSet(store: LocalStore, input: SetInput) {
   const slotId = setSlotId(input.slot, input.setNumber)
   // Një set për seancë, slot dhe numër: një prekje e dytë ose një ekran i vonuar e ndryshon, nuk e dyfishon.
   const logged = await store.where('set_logs', 'session_id', input.sessionId)
+  const number = storedNumber(logged, input.slot, input.setNumber)
   const existing = input.id
     ? await store.get('set_logs', input.id)
     : logged.find(
@@ -810,7 +812,7 @@ export async function saveSet(store: LocalStore, input: SetInput) {
           (row.slot_id ?? null) === slotId &&
           // Pa slot, i njëjti numër mund të jetë te dy vende të ushtrimit (V270a): vendi i dallon.
           (slotId !== null || (row.exercise_id === input.slot.exerciseId && Number(row.position) === input.slot.position)) &&
-          Number(row.set_number) === input.setNumber,
+          Number(row.set_number) === number,
       )
   // Java e lehtë (V234): seti i parë vendos nëse seanca bëhet e lehtë.
   if (logged.length === 0) await markLightSession(store, input.sessionId)
@@ -821,7 +823,7 @@ export async function saveSet(store: LocalStore, input: SetInput) {
       slot_id: slotId,
       exercise_id: input.slot.exerciseId,
       position: input.slot.position,
-      set_number: input.setNumber,
+      set_number: number,
       weight_kg: input.weightKg ?? null,
       reps: input.reps ?? null,
       seconds: input.seconds ?? null,

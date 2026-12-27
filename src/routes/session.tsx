@@ -46,7 +46,7 @@ import { openedAt, openedSet, sessionView } from '@/lib/session-notification'
 import { useRestTimer } from '@/lib/use-rest-timer'
 import { HeartRateLine } from '@/watch/heart-line'
 import { CueList } from './exercise-guide'
-import { takesAnother, techniqueSet } from '@/program/extra-work'
+import { takesAnother, techniqueSet, videoSetNumber } from '@/program/extra-work'
 import { freeSlotId } from '@/program/free-workout'
 import type { LibraryExercise } from '@/program/library'
 import { type Hold, holdAt, holdKey, holds } from '@/program/hold-clock'
@@ -339,7 +339,7 @@ function ActiveSession({
   // Seti në ekran; gjatë pushimit, seti që vjen. Videoja e formës regjistrohet për të (V2-E1-13).
   const setNumber = current ? (segment ? segment.set.setNumber : Math.min(current.done + 1, current.slot.sets)) : 0
   const videoTarget: FormVideoTarget | null =
-    slot && exercise ? { exerciseId: slot.exerciseId, exerciseName: exercise.name, sessionId: session.id, setNumber } : null
+    slot && exercise ? { exerciseId: slot.exerciseId, exerciseName: exercise.name, sessionId: session.id, setNumber: videoSetNumber(sets, slot, setNumber) } : null
 
   // Muzika "Trupi në ritëm" (V2-E1-12): ikona te kreu (0.23), ekrani i plotë dhe lidhja, mbi seancën.
   const beat = useSessionBeat({ slots: plan.slots, exercises, phase: rest.running ? 'rest' : 'set' })

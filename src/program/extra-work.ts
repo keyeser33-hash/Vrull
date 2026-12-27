@@ -58,6 +58,15 @@ export function planSetCounts(entries: readonly { slot: Pick<PlannedSlot, 'slotI
   return counts
 }
 
+/**
+ * Numri me të cilin videoja e formës e njeh setin `setNumber` të një vendi: te rreshti i shtuar ai vazhdon numrat që
+ * ushtrimi ka te vendet e tjera të seancës, si `set_logs` (`data/added-sets.ts`).
+ */
+export function videoSetNumber(sets: readonly { slotId: string | null; exerciseId: string; setNumber: number }[], slot: { slotId: string; exerciseId: string }, setNumber: number): number {
+  if (!isFreeSlot(slot.slotId)) return setNumber
+  return setNumber + Math.max(0, ...sets.filter((set) => set.exerciseId === slot.exerciseId && set.slotId !== slot.slotId).map((set) => set.setNumber))
+}
+
 /** Numri i ri i seteve pas "Edhe një set" (1) ose "Hiqe" (−1): kurrë nën setet e bëra ose të planit. */
 export function slotTotal(slot: Pick<PlannedSlot, 'sets' | 'planSets'>, done: number, change: 1 | -1): number {
   return Math.min(FREE_MAX_SETS, Math.max(techniqueSet(slot), done, slot.sets + change))

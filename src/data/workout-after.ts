@@ -1,9 +1,10 @@
 import { localDate } from '@/lib/calendar'
-import { slotTracking } from '@/program/engine'
+import { fitSlot, slotTracking } from '@/program/engine'
 import { setSlotId } from '@/program/extra-work'
 import { FREE_SETS, freePlan, lastTimeSets } from '@/program/free-workout'
 import { type LoggedSet, setDefaults } from '@/program/next-set'
 import type { PlannedSlot, Technique, Tracking } from '@/program/types'
+import { storedNumber } from './added-sets'
 import { cancelPostponement } from './day-choice'
 import { sessionWeights } from './free-session'
 import { validChange } from './history'
@@ -68,7 +69,8 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
       if (!earlier) continue
       const own = before.filter((set) => set.exerciseId === exerciseId)
       rows.push({
-        slot: { ...slot, exerciseId, sets: own.length },
+        // Synimi sipas ushtrimit që u bë: ai i ri mund të matet me sekonda.
+        slot: fitSlot({ ...slot, exerciseId, sets: own.length }, earlier.tracking),
         exercise: earlier,
         sets: own.map((set) => ({ id: set.id, setNumber: set.setNumber, weightKg: set.weightKg, reps: set.reps, seconds: set.seconds })),
         source: 'saved',
@@ -137,7 +139,7 @@ async function writeSets(store: LocalStore, sessionId: string, wanted: ReturnTyp
     return (
       logged.find((entry) => entry.id === set.id) ??
       logged.find(
-        (entry) => (entry.slot_id ?? null) === slotId && Number(entry.set_number) === setNumber && (slotId !== null || (entry.exercise_id === row.slot.exerciseId && Number(entry.position) === row.slot.position)),
+        (entry) => (entry.slot_id ?? null) === slotId && Number(entry.set_number) === storedNumber(logged, row.slot, setNumber) && (slotId !== null || (entry.exercise_id === row.slot.exerciseId && Number(entry.position) === row.slot.position)),
       )
     )
   }

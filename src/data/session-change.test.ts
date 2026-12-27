@@ -3,7 +3,7 @@ import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
 import { applyAdaptation } from './adapt'
 import { createDatabase } from './db'
-import { addTodayExercise } from './extra-work'
+import { addTodayExercise, changeSets, removeTodayExercise } from './extra-work'
 import { sessionSnapshot, sessionWeights } from './free-session'
 import { workoutKey } from './lighter-day'
 import { chooseLightWeek } from './light-week'
@@ -13,7 +13,7 @@ import { swapToday } from './session-swap'
 import { createLocalStore, type LocalStore } from './store'
 import { createSync } from './sync'
 import { ensureShortcutToSize, exerciseFromLibrary, finishWorkout, saveSet, startWorkout, switchProgram, trainingHistory, trainingSnapshot } from './training'
-import { saveWorkoutAfter, workoutAfter } from './workout-after'
+import { afterTracking, saveWorkoutAfter, validAfterSet, workoutAfter } from './workout-after'
 
 // Seanca kur ndryshon në mes (V270): ndërrim dhe shtim i të njëjtit ushtrim, tabela pas faktit, dhe ushtrimi i shtuar te
 // një ditë e lehtë. Shortcut to Size, nëntor 2026.
@@ -70,7 +70,12 @@ async function swapAndAddBack(before: { extra?: boolean } = {}) {
   const [first] = (await snap()).plan.slots
   const original = (await snap()).exercises[first.exerciseId]
   await log(first.slotId, { weightKg: 22, reps: 6 })
-  if (before.extra) for (let set = 1; set < first.sets + 1; set++) await log(first.slotId, { weightKg: 22, reps: 6 })
+  if (before.extra) {
+    // Setet e planit, pastaj "Edhe një set": ai ruhet pa slot.
+    for (let set = 1; set < first.sets; set++) await log(first.slotId, { weightKg: 22, reps: 6 })
+    await changeSets(store, await keyOf(), first, first.sets, 1)
+    await log(first.slotId, { weightKg: 22, reps: 6 })
+  }
   const cable = await exerciseFromLibrary(store, pick('Cable Crossover'))
   await swapToday(store, { ...(await keyOf()), slotId: first.slotId, exerciseId: cable })
   const added = await addTodayExercise(store, await keyOf(), library.find((exercise) => exercise.id === original.libraryId)!)
@@ -152,6 +157,47 @@ describe('ushtrimi i ndërruar dhe i shtuar përsëri (V270a)', () => {
   })
 })
 
+describe('numrat e seteve të rreshtit të shtuar (V270a)', () => {
+  const stored = async (exerciseId: string, sessionId?: string) =>
+    (await store.where('set_logs', 'session_id', sessionId ?? (await snap()).session!.id))
+      .filter((row) => row.exercise_id === exerciseId)
+      .map((row) => Number(row.set_number))
+      .sort((a, b) => a - b)
+
+  it('vazhdojnë ato të ushtrimit te seanca, që videoja ta njohë setin e vet', async () => {
+    const { original, added } = await swapAndAddBack()
+    await log(added, { weightKg: 20, reps: 12 })
+    await log(added, { weightKg: 20, reps: 12 })
+    expect(await stored(original.id)).toEqual([1, 2, 3])
+    // Një prekje e dytë për të njëjtin set e ndryshon, nuk e dyfishon.
+    const { plan, session } = await snap()
+    const slot = plan.slots.find((entry) => entry.slotId === added)!
+    await saveSet(store, { sessionId: session!.id, slot, setNumber: 2, weightKg: 25, reps: 8 })
+    expect(await stored(original.id)).toEqual([1, 2, 3])
+    expect(await onSlot(added)).toEqual([`${original.name} 20×12`, `${original.name} 25×8`])
+  })
+
+  it('njësoj pas ruajtjes nga "E bëra, po e shënoj"', async () => {
+    const { original, added } = await swapAndAddBack()
+    await log(added, { weightKg: 20, reps: 12 })
+    const sessionId = (await snap()).session!.id
+    pass()
+    await saveWorkoutAfter(store, '2026-11-02', (await workoutAfter(store))!.rows)
+    const numbers = await stored(original.id, sessionId)
+    expect(new Set(numbers).size).toBe(numbers.length)
+  })
+
+  it('heqja e rreshtit të shtuar e lë setin shtesë të bërë para ndërrimit', async () => {
+    const { original, first, added } = await swapAndAddBack({ extra: true })
+    await log(added, { weightKg: 20, reps: 12 })
+    expect((await store.where('set_logs', 'session_id', (await snap()).session!.id)).filter((row) => !row.slot_id && row.exercise_id === original.id)).toHaveLength(2)
+    await removeTodayExercise(store, await keyOf(), original.id)
+    expect(await stored(original.id)).toHaveLength(first.sets + 1)
+    expect(await onSlot(first.slotId)).toHaveLength(first.sets + 1)
+    expect((await snap()).plan.slots.some((entry) => entry.slotId === added)).toBe(false)
+  })
+})
+
 describe('"E bëra, po e shënoj" pas një ndërrimi në mes të ushtrimit (V270b)', () => {
   it('një rresht për ushtrim të bërë, dhe "të gjitha njësoj" prek vetëm setet e veta', async () => {
     await startWorkout(store)
@@ -172,6 +218,17 @@ describe('"E bëra, po e shënoj" pas një ndërrimi në mes të ushtrimit (V270
       [original.id, 1, 22, 6],
       ...Array.from({ length: first.sets - 1 }, (_, index) => [cable, index + 2, 30, 10]),
     ])
+  })
+
+  it('pas ndërrimit me një ushtrim me kohë, seti i bërë mban përsëritjet', async () => {
+    await startWorkout(store)
+    const [first] = (await snap()).plan.slots
+    await log(first.slotId, { weightKg: 22, reps: 6 })
+    const plank = await exerciseFromLibrary(store, pick('Plank'))
+    await swapToday(store, { ...(await keyOf()), slotId: first.slotId, exerciseId: plank })
+    const [earlier] = (await workoutAfter(store))!.rows.filter((row) => row.slot.slotId === first.slotId)
+    expect(afterTracking(earlier)).toBe('weight_reps')
+    expect(validAfterSet(earlier.sets[0], afterTracking(earlier))).toBe(true)
   })
 
   it('kur të gjitha setet u bënë para ndërrimit, ushtrimi i ri s\'ka rresht', async () => {
