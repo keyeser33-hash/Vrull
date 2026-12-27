@@ -106,6 +106,7 @@ export function WarmupFlowPage() {
       {steps ? (
         <WarmupTimer
           steps={steps}
+          session={plan?.session ?? false}
           open={counting}
           onReopen={() => setCounting(true)}
           onClose={() => navigate(-1)}

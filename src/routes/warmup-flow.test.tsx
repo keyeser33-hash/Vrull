@@ -115,9 +115,20 @@ describe('Ngrohja me hapa', () => {
     await user.click(view.getByRole('button', { name: 'Vazhdo' }))
     for (let skip = view.queryByRole('button', { name: 'Kaloje' }); skip; skip = view.queryByRole('button', { name: 'Kaloje' })) await user.click(skip)
     expect(view.getByRole('heading', { name: 'Ngrohja mbaroi' })).toBeInTheDocument()
+    // Pa seancë nuk ka sete që presin.
+    expect(view.queryByText('Vazhdo me setet e para.')).toBeNull()
     expect((await data.store.all('set_logs')).length).toBe(before)
     await user.click(view.getByRole('button', { name: 'Gati' }))
     expect(await screen.findByRole('heading', { name: 'Seanca' })).toBeInTheDocument()
+  })
+
+  it('nga seanca, fundi thotë të vazhdosh me setet', async () => {
+    await open()
+    await list()
+    await user.click(screen.getByRole('button', { name: 'Nis' }))
+    const view = within(await screen.findByRole('dialog'))
+    for (let skip = view.queryByRole('button', { name: 'Kaloje' }); skip; skip = view.queryByRole('button', { name: 'Kaloje' })) await user.click(skip)
+    expect(view.getByText('Vazhdo me setet e para.')).toBeInTheDocument()
   })
 
   it('mbrapa gjatë numërimit pyet; "Dil" mbetet te lista', async () => {

@@ -1086,6 +1086,7 @@ function SetView({
   const note = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg })
   // Rreshti i kreut është ai i peshës së propozuar: kur numri ndryshon fshihet, por vendin e mban (V217).
   const startSource = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg: fromKg })
+  const guided = mode === 'set' && !segment && saved.length === 0
   const subtitle = segment
     ? t(segment === 'drop_set' ? 'session.segment.dropSet' : 'session.segment.restPause', { set: setNumber, sets })
     : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts) })
@@ -1181,9 +1182,9 @@ function SetView({
         </div>
 
         {exercise?.note ? <NoteLine note={exercise.note} onOpen={onNote} className="-my-2" /> : null}
-        {mode === 'set' && !segment && saved.length === 0 ? <WarmupFlowRow sessionId={sessionId} /> : null}
-        {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
-        {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg')} /> : null}
+        {guided ? <WarmupFlowRow sessionId={sessionId} joined={warmup.length > 0 || warmupHeld} /> : null}
+        {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} joined={guided} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
+        {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg', guided && 'rounded-t-none border-t-border')} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
         {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
 

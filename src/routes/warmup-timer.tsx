@@ -12,6 +12,8 @@ import { AlternatingPhoto } from './warmup-photo'
 
 export interface WarmupTimerProps {
   steps: WarmupStep[]
+  /** Plani është i seancës së hapur: vetëm atëherë ka sete që presin. */
+  session: boolean
   open: boolean
   onReopen: () => void
   onClose: () => void
@@ -19,7 +21,7 @@ export interface WarmupTimerProps {
   onDone: () => void
 }
 
-export function WarmupTimer({ steps, open, onReopen, onClose, onEnd, onDone }: WarmupTimerProps) {
+export function WarmupTimer({ steps, session, open, onReopen, onClose, onEnd, onDone }: WarmupTimerProps) {
   const { t } = useI18n()
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
@@ -57,7 +59,7 @@ export function WarmupTimer({ steps, open, onReopen, onClose, onEnd, onDone }: W
             <h1 id={titleId} className="type-display-l">
               {t('warmflow.done.title')}
             </h1>
-            <p className="type-body-l">{t('warmflow.done.text')}</p>
+            {session ? <p className="type-body-l">{t('warmflow.done.text')}</p> : null}
           </main>
         )}
         <div className="shrink-0 px-4 pt-2.5 pb-5">
