@@ -3,6 +3,7 @@ import { localDate } from '@/lib/calendar'
 import { lightTarget } from '@/program/adapt'
 import { basePlan, fitTarget } from '@/program/engine'
 import { capDumbbell } from '@/program/gym'
+import { setsOf } from '@/program/history-index'
 import { isLightDay } from '@/program/light-week'
 import { lastWeight, weightFor, weightStep } from '@/program/loads'
 import { type StartBody, type StartWeight, startWeight, strengthSources } from '@/program/start-weight'
@@ -211,7 +212,7 @@ export interface StartRead {
 /** Shton peshat e nisjes te rreshtat pa asnjë peshë të njohur. */
 export async function withStartWeights(store: LocalStore, { history, exercises, openId }: StartRead, rows: Map<string, WorkoutWeight>): Promise<Map<string, WorkoutWeight>> {
   // Një set me peshë jashtë seancës së hapur (edhe i një seance më të lehtë) është peshë e njohur.
-  const known = (exerciseId: string) => history.sets.some((set) => set.exerciseId === exerciseId && set.sessionId !== openId && !set.isWarmup && (set.weightKg ?? 0) > 0)
+  const known = (exerciseId: string) => setsOf(history.sets, exerciseId).some((set) => set.sessionId !== openId && !set.isWarmup && (set.weightKg ?? 0) > 0)
   const unknown = [...rows.values()].filter(
     (row) => row.weightKg === null && row.proposal.basis?.kind === 'choose' && row.target.kind === 'reps' && exercises[row.exerciseId] && !known(row.exerciseId),
   )

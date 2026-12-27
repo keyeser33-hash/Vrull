@@ -1,4 +1,6 @@
+import { compareText } from '@/lib/compare-text'
 import { advance } from '@/program/engine'
+import { setsOf } from '@/program/history-index'
 import { e1rm, type HistorySet } from '@/program/loads'
 import type { Pointer, Program, ProgramWeek, Target } from '@/program/types'
 
@@ -70,9 +72,9 @@ function comparisons(history: readonly HistorySet[], sessionId: string, rangeOf:
   return exerciseIds.flatMap((exerciseId): Comparison[] => {
     const today = mine.filter((set) => set.exerciseId === exerciseId)
     const firstAt = today[0].loggedAt
-    const earlier = history
-      .filter((set) => set.exerciseId === exerciseId && set.sessionId !== sessionId && working(set) && set.loggedAt < firstAt)
-      .sort((a, b) => b.loggedAt.localeCompare(a.loggedAt))
+    const earlier = setsOf(history, exerciseId)
+      .filter((set) => set.sessionId !== sessionId && working(set) && set.loggedAt < firstAt)
+      .sort((a, b) => compareText(b.loggedAt, a.loggedAt))
     if (earlier.length === 0) return []
     const range = rangeOf(today[0])
     const same = earlier.find((set) => rangeOf(set) === range)
@@ -133,7 +135,7 @@ export function sessionProgress(history: readonly HistorySet[], sessionId: strin
 
 /** Pesha më e rëndë e ushtrimit në seancë (setet e punës). */
 const topOf = (history: readonly HistorySet[], sessionId: string, exerciseId: string) =>
-  lift(history.filter((set) => set.sessionId === sessionId && set.exerciseId === exerciseId && working(set))).topKg
+  lift(setsOf(history, exerciseId).filter((set) => set.sessionId === sessionId && working(set))).topKg
 
 /**
  * Herën tjetër që vjen kjo ditë e programit, në këtë xhiro: treguesi pas kësaj stërvitjeje që bie sërish

@@ -1,5 +1,6 @@
 import { GROUP_KEYS } from './library'
 import { capDumbbell } from './gym'
+import { setsOf } from './history-index'
 import { e1rm, type HistorySet, roundDown, roundToRange } from './loads'
 import type { LoggedSet } from './next-set'
 import type { Level } from './templates'
@@ -346,7 +347,7 @@ export function adjustedWeight(input: {
 
 /** Asnjë set pune i ushtrimit para kësaj seance, kudo që erdhi pesha e setit të parë. */
 export function firstTime(history: readonly HistorySet[], exerciseId: string, sessionId: string): boolean {
-  return !history.some((set) => set.exerciseId === exerciseId && set.sessionId !== sessionId && !set.isWarmup)
+  return !setsOf(history, exerciseId).some((set) => set.sessionId !== sessionId && !set.isWarmup)
 }
 
 /** Ushtrimet ku mbahet një dumbbell i vetëm me dy duar: aty "një dumbbell" nuk ka çfarë të sqarojë. */

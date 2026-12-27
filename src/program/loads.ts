@@ -1,5 +1,7 @@
 import { localDate, shiftDate } from '@/lib/calendar'
+import { compareText } from '@/lib/compare-text'
 import { capDumbbell } from './gym'
+import { setsOf } from './history-index'
 import { BAR_KG, loadableBelow } from './plates'
 import type { Equipment, ProgressionRule, Target, Tracking } from './types'
 
@@ -48,16 +50,15 @@ const setE1rm = (set: HistorySet) => (set.isWarmup ? null : e1rm(set.weightKg, s
  * dorë vlen derisa një set pas saj të japë më shumë.
  */
 export function currentOneRm(
-  history: HistorySet[],
+  history: readonly HistorySet[],
   exerciseId: string,
   now: Date,
   override?: { oneRmKg: number; setAt: string } | null,
 ): number | null {
-  const known = history
-    .filter((set) => set.exerciseId === exerciseId)
+  const known = setsOf(history, exerciseId)
     .map((set) => ({ at: set.loggedAt, value: setE1rm(set) }))
     .filter((entry): entry is { at: string; value: number } => entry.value !== null)
-    .sort((a, b) => b.at.localeCompare(a.at))
+    .sort((a, b) => compareText(b.at, a.at))
   if (override) {
     const after = known.filter((entry) => entry.at > override.setAt).map((entry) => entry.value)
     return Math.max(override.oneRmKg, ...after)
@@ -71,7 +72,7 @@ export function currentOneRm(
 /** Forca e tanishme e dëshmuar: vlera me dorë ose setet e 28 ditëve të fundit; null pa to (pushimi nuk e provon rënien). */
 function recentOneRm(input: Pick<WeightInput, 'history' | 'exerciseId' | 'now' | 'override'>): number | null {
   const since = new Date(input.now.getTime() - WINDOW_DAYS * DAY_MS).toISOString()
-  const recent = input.history.filter((set) => set.loggedAt >= since)
+  const recent = setsOf(input.history, input.exerciseId).filter((set) => set.loggedAt >= since)
   return currentOneRm(input.override ? input.history : recent, input.exerciseId, input.now, input.override)
 }
 
@@ -131,7 +132,7 @@ export interface Reference {
   seconds?: number
 }
 
-const latestFirst = (a: HistorySet, b: HistorySet) => b.loggedAt.localeCompare(a.loggedAt)
+const latestFirst = (a: HistorySet, b: HistorySet) => compareText(b.loggedAt, a.loggedAt)
 
 /**
  * Seti i `setNumber`-t i seancës sipas radhës, si te Historiku (V222a: pas "Fshi setin" numrat e ruajtur kanë vrima),
@@ -195,7 +196,7 @@ const measured = (set: HistorySet) => !set.extra && (set.reps !== null || (set.s
  * `blocks` që ka të tilla. Bosh kur ushtrimi është bërë më pas te një program tjetër: atëherë forca lexohet prej tij.
  */
 export function lastRunSets(history: HistorySet[], at: { exerciseId: string; run: number; week: number }, lastRun: LastRun): HistorySet[] {
-  const mine = history.filter((set) => set.exerciseId === at.exerciseId && !set.isWarmup).sort(latestFirst)
+  const mine = setsOf(history, at.exerciseId).filter((set) => !set.isWarmup).sort(latestFirst)
   const elsewhere = mine.find((set) => !lastRun.program.some((block) => inBlock(set, block)))
   for (const block of lastRun.blocks) {
     const last = mine.find((set) => set.run === at.run - 1 && set.week === at.week && inBlock(set, block) && measured(set))
@@ -213,7 +214,7 @@ export function reference(
   history: HistorySet[],
   at: { exerciseId: string; blockPosition: number; week: number; setNumber: number; sessionId?: string; run?: number; lastRun?: LastRun; slotId?: string },
 ): Reference | null {
-  const mine = history.filter((set) => set.exerciseId === at.exerciseId && set.sessionId !== at.sessionId).sort(latestFirst)
+  const mine = setsOf(history, at.exerciseId).filter((set) => set.sessionId !== at.sessionId).sort(latestFirst)
   const { run, lastRun } = at
   const before = lastRun?.program.find((block) => block.position === at.blockPosition - 1)
   const previous =
@@ -243,10 +244,9 @@ export function dropWeight(
   step: number,
 ): number | null {
   if (technique.percent) return roundDown((setWeightKg * technique.percent) / 100, step)
-  const weekOne = history
+  const weekOne = setsOf(history, at.exerciseId)
     .filter(
       (set) =>
-        set.exerciseId === at.exerciseId &&
         set.run === at.run &&
         set.blockPosition === at.blockPosition &&
         set.week === 1 &&
@@ -275,7 +275,7 @@ export function e1rmGain(value: number | null, best: number, earlier: boolean): 
  */
 export function personalRecords(set: HistorySet, history: HistorySet[]): { weightForReps: boolean; e1rm: boolean } {
   const none = { weightForReps: false, e1rm: false }
-  const previous = history.filter((other) => other.exerciseId === set.exerciseId && other.id !== set.id && !other.isWarmup)
+  const previous = setsOf(history, set.exerciseId).filter((other) => other.id !== set.id && !other.isWarmup)
   if (set.isWarmup || !previous.some((other) => other.sessionId !== set.sessionId) || !set.weightKg || !set.reps) return none
   const weight = set.weightKg
   const reps = set.reps
@@ -290,8 +290,8 @@ export function personalRecords(set: HistorySet, history: HistorySet[]): { weigh
 export function e1rmRecord(set: HistorySet, history: HistorySet[]): { e1rmKg: number; previousBestKg: number; gainKg: number } | null {
   let best = 0
   let earlier = false
-  for (const other of history) {
-    if (other.exerciseId !== set.exerciseId || other.id === set.id || other.isWarmup) continue
+  for (const other of setsOf(history, set.exerciseId)) {
+    if (other.id === set.id || other.isWarmup) continue
     const value = setE1rm(other)
     if (value === null) continue
     best = Math.max(best, value)
@@ -308,8 +308,9 @@ export function recordThreshold(
   history: HistorySet[],
   at: { exerciseId: string; weightKg: number; min: number; max: number | null; /** Seanca e hapur: setet e saj vetëm s'mjaftojnë (V249c). */ sessionId?: string },
 ): { reps: number; e1rmKg: number } | null {
-  if (!history.some((set) => set.exerciseId === at.exerciseId && set.sessionId !== at.sessionId && setE1rm(set) !== null)) return null
-  const best = Math.max(0, ...history.filter((set) => set.exerciseId === at.exerciseId).map((set) => setE1rm(set) ?? 0))
+  const mine = setsOf(history, at.exerciseId)
+  if (!mine.some((set) => set.sessionId !== at.sessionId && setE1rm(set) !== null)) return null
+  const best = Math.max(0, ...mine.map((set) => setE1rm(set) ?? 0))
   if (best === 0) return null
   const top = at.max ?? at.min
   for (let reps = 1; reps <= 15; reps++) {
@@ -416,7 +417,7 @@ export interface WeightInput {
 
 /** Setet e punës me peshë të seancës më të fundit të ushtrimit, i fundit i pari. */
 export function lastSessionSets(history: HistorySet[], exerciseId: string): HistorySet[] {
-  const working = history.filter((set) => set.exerciseId === exerciseId && !set.isWarmup && !set.extra && (set.weightKg ?? 0) > 0).sort(latestFirst)
+  const working = setsOf(history, exerciseId).filter((set) => !set.isWarmup && !set.extra && (set.weightKg ?? 0) > 0).sort(latestFirst)
   return working.filter((set) => set.sessionId === working[0]?.sessionId)
 }
 
@@ -609,7 +610,7 @@ function proposedWeight(input: WeightInput): WeightProposal {
   const stepKg = weightStep(input.exercise.equipment, input.steps ?? {})
   if (target.kind === 'linear') {
     const sessions = new Map<string, HistorySet[]>()
-    for (const set of input.history.filter((entry) => entry.exerciseId === input.exerciseId && !entry.isWarmup).sort(latestFirst)) {
+    for (const set of setsOf(input.history, input.exerciseId).filter((entry) => !entry.isWarmup).sort(latestFirst)) {
       sessions.set(set.sessionId, [...(sessions.get(set.sessionId) ?? []), set])
     }
     const previous = [...sessions.values()].map((sets) => ({

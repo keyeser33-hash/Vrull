@@ -1,4 +1,5 @@
 import { localDate } from '@/lib/calendar'
+import { compareText } from '@/lib/compare-text'
 import { e1rm, e1rmGain, type HistorySet } from '@/program/loads'
 import type { MuscleGroup } from '@/program/muscles'
 import type { Target, Technique } from '@/program/types'
@@ -13,10 +14,18 @@ export interface SetRecord {
   gainKg: number
 }
 
-const chronological = (a: HistorySet, b: HistorySet) => a.loggedAt.localeCompare(b.loggedAt) || a.id.localeCompare(b.id)
+const chronological = (a: HistorySet, b: HistorySet) => compareText(a.loggedAt, b.loggedAt) || compareText(a.id, b.id)
 
-/** Rekordi i e1RM-së i çdo seti në kohën kur u bë: krahasuar vetëm me setet e ushtrimit para tij. */
+const knownRecords = new WeakMap<readonly HistorySet[], Map<string, SetRecord>>()
+
+/** Rekordi i e1RM-së i çdo seti në kohën kur u bë: krahasuar vetëm me setet e ushtrimit para tij. Një herë për çdo listë. */
 export function recordsAtTheTime(history: HistorySet[]): Map<string, SetRecord> {
+  let records = knownRecords.get(history)
+  if (!records) knownRecords.set(history, (records = findRecords(history)))
+  return records
+}
+
+function findRecords(history: HistorySet[]): Map<string, SetRecord> {
   // Për çdo ushtrim: më i miri deri këtu, seanca e parë me e1RM dhe a ka pasur një të dytë.
   const exercises = new Map<string, { best: number; session: string; several: boolean }>()
   const records = new Map<string, SetRecord>()

@@ -1,3 +1,5 @@
+import { compareText } from '@/lib/compare-text'
+import { setsOf } from '@/program/history-index'
 import { e1rm, e1rmRecord, type HistorySet, personalRecords, recordThreshold } from '@/program/loads'
 import { type ExerciseRecord, sameExercises, sessionRecords } from './history'
 
@@ -44,14 +46,15 @@ export function setRecord(set: HistorySet, history: HistorySet[]): SetRecordResu
 
 export const isRecord = (set: HistorySet, history: HistorySet[]) => setRecord(set, history) !== null
 
-const chronological = (a: HistorySet, b: HistorySet) => a.loggedAt.localeCompare(b.loggedAt) || a.id.localeCompare(b.id)
+const chronological = (a: HistorySet, b: HistorySet) => compareText(a.loggedAt, b.loggedAt) || compareText(a.id, b.id)
 
 /** Çdo set i seancës me rekordin e tij në kohën kur u bë: krahasuar vetëm me setet para tij. */
 function atTheirTime(history: HistorySet[], sessionId: string): { set: HistorySet; record: SetRecordResult }[] {
   const sorted = sameExercises(history, sessionId).sort(chronological)
-  return sorted.flatMap((set, index) => {
+  return sorted.flatMap((set) => {
     if (set.sessionId !== sessionId || set.isWarmup) return []
-    const record = setRecord(set, sorted.slice(0, index))
+    const mine = setsOf(sorted, set.exerciseId)
+    const record = setRecord(set, mine.slice(0, mine.indexOf(set)))
     return record ? [{ set, record }] : []
   })
 }

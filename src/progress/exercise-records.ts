@@ -1,5 +1,7 @@
 import { localDay } from '@/lib/calendar'
+import { compareText } from '@/lib/compare-text'
 import { NO_BLOCK } from '@/program/free-workout'
+import { setsOf } from '@/program/history-index'
 import { e1rm, type HistorySet } from '@/program/loads'
 import { mondayOf } from './weekly-goals'
 
@@ -24,7 +26,7 @@ export interface WeekE1rm {
 const freeDay = (set: HistorySet) => (set.blockPosition === NO_BLOCK ? localDay(set.loggedAt) : null)
 
 const work = (history: HistorySet[], exerciseId: string) =>
-  history.filter((set) => set.exerciseId === exerciseId && !set.isWarmup).sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))
+  setsOf(history, exerciseId).filter((set) => !set.isWarmup).sort((a, b) => compareText(a.loggedAt, b.loggedAt))
 
 /** e1RM më e mirë e çdo jave të programit (xhiroja, blloku, java), me radhën kohore; jashtë tij, e çdo jave kalendarike. */
 export function e1rmByWeek(history: HistorySet[], exerciseId: string): WeekE1rm[] {

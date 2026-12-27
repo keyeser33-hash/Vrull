@@ -1,4 +1,5 @@
 import { basePlan, openWorkouts } from '@/program/engine'
+import { setsOf } from '@/program/history-index'
 import { comparable, compareSince, type HistorySet, inBlock, type LastRun, lastRunCounts, lastRunSets, lastSessionSets, lastWeight, weightFor, type WeightProposal } from '@/program/loads'
 import { isLightDay, lighten } from '@/program/light-week'
 import type { Equipment, PlannedSlot, Pointer, Program, SessionPlan, Target } from '@/program/types'
@@ -234,16 +235,15 @@ export function lastRunOf(program: Program, at: { run: number; week: number }, s
  * xhiro s'ka një të tillë (faza e parë e një rinisjeje), blloqet e xhiros së kaluar, nga i fundit (V196).
  * Kthen setet e seancës së fundit të asaj jave; null kur s'ka.
  */
-function comparisonSets(input: WeekWeightsInput, plans: Plans, slot: PlannedSlot): { sets: HistorySet[]; lastRun: boolean } | null {
+function comparisonSets(input: WeekWeightsInput, plans: Plans, slot: PlannedSlot, lastRunHolds: () => boolean): { sets: HistorySet[]; lastRun: boolean } | null {
   const { program, week, run } = input
   const since = compareSince(input.now)
   const position = program.blocks.find((block) => block.id === week.blockId)?.position ?? 0
   const blocks = sameWeekBlocks(program, plans, week.week, slot, (other) => Boolean(other.blockIncreaseKg) && rirOf(other.target) === null)
   for (const block of blocks.filter((candidate) => candidate.position < position)) {
-    const sets = input.history.filter(
+    const sets = setsOf(input.history, slot.exerciseId).filter(
       (set) =>
         set.run === run &&
-        set.exerciseId === slot.exerciseId &&
         inBlock(set, block) &&
         set.week === input.week.week &&
         !set.isWarmup &&
@@ -256,9 +256,9 @@ function comparisonSets(input: WeekWeightsInput, plans: Plans, slot: PlannedSlot
     const last = sets.reduce((latest, set) => (set.loggedAt > latest.loggedAt ? set : latest))
     return { sets: sets.filter((set) => set.sessionId === last.sessionId), lastRun: false }
   }
-  if (!lastRunCounts(input.history, program.blocks, run, input.now)) return null
+  if (!lastRunHolds()) return null
   const sets = lastRunSets(
-    input.history.filter((set) => (set.weightKg ?? 0) > 0),
+    setsOf(input.history, slot.exerciseId).filter((set) => (set.weightKg ?? 0) > 0),
     { exerciseId: slot.exerciseId, run, week: week.week },
     { blocks, program: program.blocks },
   )
@@ -281,6 +281,9 @@ export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
   const startedAt = input.weekStartedAt
   const earlier = startedAt ? history.filter((set) => set.loggedAt < startedAt) : history
   const plans = plansOf(program)
+  // Një herë për gjithë javën: kalon çdo set të historisë (V263d).
+  let holds: boolean | undefined
+  const lastRunHolds = () => (holds ??= input.run > 1 && lastRunCounts(history, program.blocks, input.run, now))
   return [...program.days].sort(byPosition).flatMap((day) => {
     const plan = plans(week, day.id)
     // Java me të cilën krahason rregulli i progresit: ajo para, pa javët e lehta (V234), që s'kanë sete në histori.
@@ -291,7 +294,7 @@ export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
     return weighted.map((slot) => {
       const exercise = program.exercises[slot.exerciseId]
       const last = compareWeek ? plans(compareWeek, day.id).slots.find((other) => other.slotId === slot.slotId) : undefined
-      const compared = slot.blockIncreaseKg ? comparisonSets(input, plans, slot) : null
+      const compared = slot.blockIncreaseKg ? comparisonSets(input, plans, slot, lastRunHolds) : null
       const proposal = weightFor({
         exerciseId: slot.exerciseId,
         target: slot.target,

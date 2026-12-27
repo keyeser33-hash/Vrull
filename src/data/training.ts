@@ -8,7 +8,7 @@ import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { HELD_LIBRARY_IDS, type LibraryExercise, libraryTracking, muscleKeys } from '@/program/library'
 import { setSlotId } from '@/program/extra-work'
-import { NO_BLOCK } from '@/program/free-workout'
+import { setsOf } from '@/program/history-index'
 import type { HistorySet, LastRun } from '@/program/loads'
 import type { WorkedSession } from '@/program/recovery'
 import { freeNameOf } from '@/progress/free-name'
@@ -32,6 +32,7 @@ import type {
   Tracking,
 } from '@/program/types'
 import { localDate, shiftDate } from '@/lib/calendar'
+import { compareText } from '@/lib/compare-text'
 import { markProgrammeStart } from './programme-start'
 import { keepingSeconds } from './slot-seconds'
 import type { LocalStore } from './store'
@@ -41,6 +42,7 @@ import { type CloseSession, type CloseSet, compareVolume, type VolumeComparison,
 import { lightenPlan } from '@/readiness/lighter-session'
 import { lightWeekSessions, markLightSession, readLightWeeks } from './light-week'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
+import { historyBuilder } from './history-sets'
 import { adaptedSessions, applyAdapt, forgetAdapt, forgetToday, sessionAdapt, type SessionAdapt } from './session-adapt'
 import { applyExtras, forgetExtras } from './session-extras'
 import { applyOrder, sessionOrder, type SessionOrder } from './session-order'
@@ -1380,6 +1382,8 @@ export interface TrainingHistory {
   bars?: Record<string, number>
 }
 
+const builders = new WeakMap<LocalStore, ReturnType<typeof historyBuilder>>()
+
 /** Historia e të gjitha stërvitjeve, për 1RM-në, referencat, rekordet dhe rikuperimin. */
 export async function trainingHistory(store: LocalStore): Promise<TrainingHistory> {
   const [sessions, blocks, setRows, exerciseRows, overrideRows, row, programs] = await Promise.all([
@@ -1391,60 +1395,17 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
     settings(store),
     store.all('programs'),
   ])
-  const templates = new Map(programs.map((program) => [program.id, templateOf(program)]))
-  const sessionById = new Map(sessions.map((session) => [session.id, session]))
-  const blockById = new Map(blocks.map((block) => [block.id, block]))
-  const primary = new Map(exerciseRows.map((exercise) => [exercise.id, (exercise.primary_muscles as string[] | undefined) ?? []]))
-  const sets: HistorySet[] = []
-  for (const set of setRows) {
-    const session = sessionById.get(String(set.session_id))
-    if (!session) continue
-    const block = blockById.get(String(session.block_id))
-    sets.push({
-      id: set.id,
-      exerciseId: String(set.exercise_id),
-      slotId: (set.slot_id as string | null | undefined) ?? null,
-      sessionId: session.id,
-      run: Number(session.run ?? 1),
-      blockId: session.block_id ? String(session.block_id) : undefined,
-      blockPosition: isFree(session) ? NO_BLOCK : Number(block?.position ?? 0),
-      blockName: String(block?.name ?? ''),
-      template: templates.get(String(session.program_id)) ?? null,
-      blockWeeks: Number(block?.weeks ?? 1),
-      week: Number(session.week ?? 1),
-      setNumber: Number(set.set_number),
-      weightKg: numberOrNull(set.weight_kg),
-      reps: numberOrNull(set.reps),
-      seconds: numberOrNull(set.seconds),
-      rir: numberOrNull(set.rir),
-      isWarmup: Boolean(set.is_warmup),
-      loggedAt: String(set.logged_at),
-    })
-  }
-  const slotted = new Set(sets.flatMap((set) => (set.slotId ? [`${set.sessionId}:${set.exerciseId}`] : [])))
-  for (const set of sets) if (!set.slotId && slotted.has(`${set.sessionId}:${set.exerciseId}`)) set.extra = true
-  sets.sort((a, b) => a.loggedAt.localeCompare(b.loggedAt))
-  const musclesOf = new Map<string, Set<string>>()
-  for (const set of sets) {
-    const keys = musclesOf.get(set.sessionId) ?? new Set<string>()
-    for (const key of primary.get(set.exerciseId) ?? []) keys.add(key)
-    musclesOf.set(set.sessionId, keys)
-  }
-  const worked = sessions
-    .filter((session) => session.status === 'completed' && session.ended_at)
-    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
-    .map((session) => ({
-      endedAt: String(session.ended_at),
-      primaryKeys: [...(musclesOf.get(session.id) ?? [])],
-    }))
+  let build = builders.get(store)
+  if (!build) builders.set(store, (build = historyBuilder()))
+  const { sets, worked } = build({ sessions, blocks, sets: setRows, exercises: exerciseRows, programs })
   const overrides: TrainingHistory['overrides'] = {}
-  for (const override of overrideRows.sort((a, b) => String(a.set_at).localeCompare(String(b.set_at)))) {
+  for (const override of overrideRows.sort((a, b) => compareText(String(a.set_at), String(b.set_at)))) {
     overrides[String(override.exercise_id)] = { oneRmKg: Number(override.one_rm_kg), setAt: String(override.set_at) }
   }
   const gym = parseGym(row?.reminders)
   const unit = weightUnit.get()
-  const known = new Set([...sets.map((set) => set.exerciseId), ...Object.keys(overrides)])
-  const onBar = exerciseRows.filter((exercise) => exercise.equipment === 'barbell' && known.has(exercise.id))
+  const known = (id: string) => setsOf(sets, id).length > 0 || !!overrides[id]
+  const onBar = exerciseRows.filter((exercise) => exercise.equipment === 'barbell' && known(exercise.id))
   const bars = Object.fromEntries(await Promise.all(onBar.map(async (exercise) => [exercise.id, await exerciseBar(store, exercise.id)] as const)))
   return {
     sets,

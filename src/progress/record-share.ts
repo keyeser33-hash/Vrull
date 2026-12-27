@@ -1,3 +1,5 @@
+import { compareText } from '@/lib/compare-text'
+import { setsOf } from '@/program/history-index'
 import { e1rm, type HistorySet } from '@/program/loads'
 
 // Rekordi që ndahet me kartë (V232b): seti me e1RM më të lartë të ushtrimit (ose seti i dhënë, kur vjen
@@ -13,13 +15,13 @@ export interface SharedRecord {
 }
 
 export function shareRecord(history: HistorySet[], exerciseId: string, setId?: string | null): SharedRecord | null {
-  const sets = history
-    .filter((set) => set.exerciseId === exerciseId && !set.isWarmup && (set.weightKg ?? 0) > 0)
+  const sets = setsOf(history, exerciseId)
+    .filter((set) => !set.isWarmup && (set.weightKg ?? 0) > 0)
     .flatMap((set) => {
       const value = e1rm(set.weightKg, set.reps, set.rir)
       return value === null ? [] : [{ set, value }]
     })
-    .sort((a, b) => a.set.loggedAt.localeCompare(b.set.loggedAt))
+    .sort((a, b) => compareText(a.set.loggedAt, b.set.loggedAt))
   if (!sets.length) return null
   const best = sets.find((entry) => entry.set.id === setId) ?? sets.reduce((top, entry) => (entry.value > top.value ? entry : top))
   const startedAt = sets.find((entry) => entry.set.sessionId === best.set.sessionId)!.set.loggedAt
