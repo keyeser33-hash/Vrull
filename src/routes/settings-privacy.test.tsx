@@ -69,7 +69,7 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'What is stored and where' }).parentElement).toHaveTextContent('asks GitHub, without sending your data')
     // Faqja e AI-së e pronarit merr emrin dhe email-in (V250b).
-    expect(screen.getByRole('heading', { level: 2, name: 'What is stored and where' }).parentElement).toHaveTextContent('in the app he sees your name and email')
+    expect(screen.getByRole('heading', { level: 2, name: 'What is stored and where' }).parentElement).toHaveTextContent('in the app they see your name and email')
     expect(screen.getByRole('heading', { level: 2, name: 'The copy on your phone' }).parentElement).toHaveTextContent('Documents/Vrull')
     expect(screen.getByRole('heading', { level: 2, name: 'What friends see' }).parentElement).toHaveTextContent('never shown')
     expect(screen.getByRole('heading', { level: 2, name: 'What is sent to the AI and when' }).parentElement).toHaveTextContent('Anthropic')
