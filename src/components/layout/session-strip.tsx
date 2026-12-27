@@ -33,16 +33,16 @@ export function SessionStrip({ session }: { session: { id: string; startedAt: st
           <span className="flex shrink-0 items-center gap-2">
             <Ring ratio={state.ratio} size={36} stroke={4} ground="page" />
             <span className="flex flex-col">
-              <span className="type-caption text-muted-foreground">{t('shell.strip.rest')}</span>
-              <span className="type-body-l tabular-nums text-foreground">{time}</span>
+              <span className="type-caption leading-tight text-muted-foreground">{t('shell.strip.rest')}</span>
+              <span className="type-body-l leading-tight tabular-nums text-foreground">{time}</span>
             </span>
           </span>
         ) : (
           <span className="flex shrink-0 items-center gap-2">
             <Icon name="programi" size={22} className="text-foreground" />
             <span className="flex flex-col">
-              <span className="type-caption text-muted-foreground">{t('shell.strip.open')}</span>
-              <span className="type-body-l tabular-nums text-foreground">{t('shell.strip.minutes', { count: state.minutes })}</span>
+              <span className="type-caption leading-tight text-muted-foreground">{t('shell.strip.open')}</span>
+              <span className="type-body-l leading-tight tabular-nums text-foreground">{t('shell.strip.minutes', { count: state.minutes })}</span>
             </span>
           </span>
         )}

@@ -39,8 +39,8 @@ export function FoodHeader({ day, today, lateUntil, onGo }: { day?: NutritionDay
     <header className="flex flex-col gap-1.5">
       <ScreenHeader title={t('tab.food')} />
       {day && today && onGo ? (
-        <div className="-mt-3 -mb-1 -ml-3 flex flex-wrap items-center justify-between gap-x-2">
-          <span className="flex items-center">
+        <div className="-mt-3 -mb-1 flex flex-wrap items-center justify-between gap-x-2">
+          <span className="-ml-3 flex items-center">
             <button type="button" aria-label={t('foodday.prevDay')} onClick={() => onGo(shift(day.date, -1))} className={arrow}>
               <Icon name="poshte" size={20} className="rotate-90" />
             </button>
