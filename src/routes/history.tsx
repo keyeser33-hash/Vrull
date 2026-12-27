@@ -629,7 +629,7 @@ function VolumeCard({ session }: { session: PastSession }) {
       </div>
       <dl className="flex flex-wrap gap-2">
         {session.volume.slice(0, 4).map((entry) => (
-          <div key={entry.groupId} className="flex min-w-min flex-1 basis-0 flex-col-reverse gap-0.5">
+          <div key={entry.groupId} className="flex min-w-min flex-1 basis-0 flex-col-reverse justify-end gap-0.5">
             <dt className="break-words text-[13px] leading-[1.3] text-muted-foreground">{muscleName(t, entry.groupId)}</dt>
             <dd className="font-display text-3xl leading-none font-extrabold tabular-nums">{fmt.number(entry.sets)}</dd>
           </div>
