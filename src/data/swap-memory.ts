@@ -1,6 +1,7 @@
 import { libraryGroupsOf } from '@/program/exercise-catalog'
 import type { LibraryExercise } from '@/program/library'
 import type { Equipment } from '@/program/types'
+import { SWAP_LOG_LIMIT } from './field-merge'
 import { sessionAdapt } from './session-adapt'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
@@ -13,8 +14,6 @@ import type { LocalStore } from './store'
 
 const LOG_KEY = 'swap_log'
 const KEY = 'swap_keep'
-/** Ndërrimet e fundit që mbahen për një slot. */
-const LOG_LIMIT = 20
 
 type Entry = [sessionId: string, exerciseId: string]
 
@@ -30,7 +29,7 @@ export async function rememberSwap(store: LocalStore, { slotId, sessionId, exerc
   await store.patchKeys('user_settings', row.id, 'reminders', (current) => {
     const log = (current[LOG_KEY] ?? {}) as Record<string, Entry[]>
     const others = (log[slotId] ?? []).filter(([session, exercise]) => session !== sessionId || exercise !== exerciseId)
-    return { [LOG_KEY]: { ...log, [slotId]: [...others, [sessionId, exerciseId]].slice(-LOG_LIMIT) } }
+    return { [LOG_KEY]: { ...log, [slotId]: [...others, [sessionId, exerciseId]].slice(-SWAP_LOG_LIMIT) } }
   })
 }
 

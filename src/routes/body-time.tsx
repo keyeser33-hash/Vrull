@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { baselineKind } from '@/body/body-shape'
 import { type BodyTimeline, CHANGE_STEPS, changeLevel, FORECAST, latestUpTo, MUSCLE_ZONE, scalesAt, type StopZone, type TimeStop, weeksBetween, type ZoneBase } from '@/body/body-time'
 import type { Tone } from '@/body/model-math'
 import { BodyFigure } from '@/components/body/body-figure'
@@ -104,9 +103,13 @@ function TimeMachine({ view, timeline, days }: { view: TimeView; timeline: BodyT
   const stop = stops[index]
   const forecast = stop.kind === 'forecast'
 
-  const label = baselineKind(stops[0].date, view.start) === 'start' && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : t('bodyModel.shape.first')
+  // Programi është vetëm një ndalesë me emër (V262a): baza mbetet matja e parë.
+  const programme = view.start && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : null
+  const label = stops[0].date === view.start && programme ? programme : t('bodyModel.shape.first')
+  const named = (item: TimeStop) => (item.kind === 'measured' && item !== stops[0] && item.date === view.start ? programme : null)
   const date = dayText(i18n, stop.date)
-  const when = forecast ? t('bodytime.ahead', { count: weeksBetween(stops[today].date, stop.date) }) : t('bodytime.since', { count: weeksBetween(stops[0].date, stop.date), label })
+  const since = forecast ? t('bodytime.ahead', { count: weeksBetween(stops[today].date, stop.date) }) : t('bodytime.since', { count: weeksBetween(stops[0].date, stop.date), label })
+  const when = [since, named(stop)].filter(Boolean).join(' · ')
   const modelLabel = forecast ? t('bodytime.modelForecast', { date }) : t('bodytime.model', { date })
 
   const scales = useMemo(() => scalesAt(stops, at, emphasis ? EMPHASIS : 1), [stops, at, emphasis])
@@ -165,7 +168,7 @@ function TimeMachine({ view, timeline, days }: { view: TimeView; timeline: BodyT
       <TimeScrub
         stops={stops.map((item) => ({
           key: item.date + item.kind,
-          word: item.kind === 'forecast' ? t('bodytime.forecastStop', { date: dayText(i18n, item.date) }) : dayText(i18n, item.date),
+          word: item.kind === 'forecast' ? t('bodytime.forecastStop', { date: dayText(i18n, item.date) }) : [dayText(i18n, item.date), named(item)].filter(Boolean).join(' · '),
           forecast: item.kind === 'forecast',
         }))}
         position={at}

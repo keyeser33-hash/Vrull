@@ -10,6 +10,7 @@ import type { MealKey } from '@/nutrition/meals'
 import { weekCardMonday } from '@/progress/weekly-goals'
 import { weekWithData } from './weekly-goals'
 import { readDailyChoice } from './daily-state'
+import { headerWeek } from './header-week'
 import { readMissedInput } from './missed-day'
 import { type PauseView, pauseViewOn } from './pause'
 import { minutesInFoodDay } from '@/nutrition/food-day'
@@ -18,7 +19,7 @@ import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import { isFree } from './session-days'
 import type { LocalStore } from './store'
-import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
+import { type skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
 import { pendingWeights } from '@/progress/week-weights'
 import { weekWeightsView, workoutWeights } from './week-weights'
 import { type WelcomeBack, measuresOn, welcomeBack } from './welcome-back'
@@ -317,31 +318,8 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const back = programmeOpen && !pausedToday ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
   // Pa seancë të nisur dhe pa stërvitje të bërë sot, "Shtyje për nesër" vlen; stërvitja e radhës është nesër.
   const postponed = postponedHere && !pausedToday && programmeOpen && !snapshot.session && !programmeDone
-  // Me seancë të hapur ose pas një stërvitjeje të bërë sot, kapërcimi nuk është më lajmi i ditës.
-  const skipped = !snapshot || snapshot.session || programmeDone ? null : await skippedToday(store)
+  const { skipped, programWeek } = await headerWeek(store, snapshot, sessions, { today, monday: week[0].date, sunday: week[6].date })
   const nextDate = nextTrainingDate(now, profile.trainingDays, missedInput.dayTypes, pauses)
-  // Vetëm seancat e xhiros së tanishme të programit aktiv.
-  const lastDone = sessions
-    .filter(
-      (row) =>
-        row.status === 'completed' &&
-        !!snapshot &&
-        row.program_id === snapshot.programId &&
-        Number(row.run ?? 1) === snapshot.pointer.run &&
-        String(row.date) >= week[0].date &&
-        String(row.date) <= week[6].date,
-    )
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.ended_at).localeCompare(String(b.ended_at)))
-    .at(-1)
-  const doneBlock = lastDone ? await store.get('program_blocks', String(lastDone.block_id)) : undefined
-  // Programi i mbaruar nuk ka javë; pas kapërcimit kreu mban javën e sotme, jo atë të stërvitjes që vjen (V210).
-  const programWeek: TodayView['programWeek'] = skipped
-    ? { ...skipped.plan, template: skipped.template }
-    : !snapshot || snapshot.completed
-      ? null
-      : doneBlock
-        ? { blockId: doneBlock.id, blockName: String(doneBlock.name), blockWeeks: Number(doneBlock.weeks), week: Number(lastDone!.week ?? 1), run: snapshot.pointer.run, template: snapshot.template }
-        : { ...snapshot.plan, template: snapshot.template }
   const base = {
     skipped,
     now,

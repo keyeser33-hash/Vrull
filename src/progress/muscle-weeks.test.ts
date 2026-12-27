@@ -45,6 +45,11 @@ describe('muscleWeeks', () => {
     expect(weekMarks().size).toBe(0)
   })
 
+  it('një stërvitje e lirë pas asaj të programit nuk ia heq javës fazën (V262b)', () => {
+    const result = weeks([...sets('2026-12-14', 3, { blockId: 'b2', blockName: 'Faza 2' }), ...sets('2026-12-18', 2, { blockId: undefined, blockName: '' })])
+    expect(result.find((week) => week.monday === '2026-12-14')).toMatchObject({ sets: 5, phase: { key: 'b2', name: 'Faza 2' } })
+  })
+
   it('faza e javës është ajo e setit të fundit të saj; java pa stërvitje nuk ka', () => {
     const result = weeks([...sets('2026-12-01', 1), ...sets('2026-12-15', 1, { blockId: 'b2', blockName: 'Faza 2' })])
     expect(result.find((week) => week.monday === '2026-11-30')!.phase).toEqual({ key: 'b1', name: 'Faza 1', template: null })

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { Link } from 'react-router'
-import { baselineKind, SHAPE_MEASURES, type ShapeChange, type ShapeComparison, type ShapeScales } from '@/body/body-shape'
+import { SHAPE_MEASURES, type ShapeChange, type ShapeComparison, type ShapeScales } from '@/body/body-shape'
 import type { Tone } from '@/body/model-math'
 import { BodyFigure } from '@/components/body/body-figure'
 import type { Still } from '@/components/body/body-still'
@@ -87,7 +87,7 @@ export function BodyShapePage() {
       </div>
     )
   }
-  const label = baselineKind(comparison.from, view.start) === 'start' && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : t('bodyModel.shape.first')
+  const label = comparison.from === view.start && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : t('bodyModel.shape.first')
   const from = dayText(i18n, comparison.from)
   const to = dayText(i18n, comparison.to)
 

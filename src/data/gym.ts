@@ -13,7 +13,12 @@ export async function readGym(store: LocalStore): Promise<Gym> {
 export async function saveGym(store: LocalStore, patch: Partial<Gym>) {
   const row = await settingsRow(store)
   if (!row) return
-  await store.patchKeys('user_settings', row.id, 'reminders', (current) => ({ gym: { ...parseGym(current), ...patch } }))
+  // Ruhet vetëm ajo që u zgjodh: një parazgjedhje e shkruar do të mbulonte zgjedhjen e telefonit tjetër (V262g). Pa asnjë
+  // zgjedhje mbetet shenja bosh, që `gymKnown` ta dijë se pajisjet u prekën.
+  await store.patchKeys('user_settings', row.id, 'reminders', (current) => {
+    const next = { ...(current.gym as object | undefined), ...patch }
+    return { gym: Object.keys(next).length ? next : { maxDumbbellKg: null } }
+  })
 }
 
 export async function saveGymStep(store: LocalStore, equipment: Extract<Equipment, 'dumbbell' | 'cable' | 'machine'>, step: number) {

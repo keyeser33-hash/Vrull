@@ -245,6 +245,28 @@ describe('Miqtë', () => {
     expect(screen.getByText('End of the lane: 1 record.')).toBeInTheDocument()
   })
 
+  it('kur numri im ndryshon nga "Kjo javë", rreshti im thotë sa janë të lira (V262d)', async () => {
+    const { startWorkout, finishWorkout } = await import('@/data/training')
+    const { startFreeSession } = await import('@/data/free-session')
+    const programme = await startWorkout(data.store)
+    await finishWorkout(data.store, programme)
+    const free = await startFreeSession(data.store)
+    await finishWorkout(data.store, free)
+    const [settings] = await data.store.all('user_settings')
+    await data.store.put('user_settings', { id: settings.id, display_name: 'Andi' })
+    try {
+      await renderAt('/miqte')
+      const mine = await screen.findByRole('link', { name: /: Ti, 2 stërvitje të mbyllura, me 1 të lirë\./ })
+      expect(mine).toHaveTextContent('me 1 të lirë')
+      expect(screen.getByRole('link', { name: /: Arbri, / })).not.toHaveTextContent('të lirë')
+      act(() => language.set('en'))
+      expect(screen.getByRole('link', { name: /: You, 2 workouts completed, including 1 free\./ })).toHaveTextContent('including 1 free')
+    } finally {
+      await data.store.remove('workout_sessions', programme)
+      await data.store.remove('workout_sessions', free)
+    }
+  })
+
   it('me një person të vetëm mbetet rreshti i zakonshëm, pa korsi (V238)', async () => {
     data.rows = [friend('a', 'Arbri', ['2026-12-09'], 3)]
     await renderAt('/miqte')

@@ -4,6 +4,7 @@ import type { LocalDatabase } from './db'
 import { nextTimestamp, trackChanges } from './field-merge'
 import { naturalId } from './natural-id'
 import { isNaturalTable, isUniqueTable, naturalRowId, sameUniqueKey } from './natural-keys'
+import { withFileHistory, withPhoneHistory } from './restore-settings'
 import { PENDING, type LocalRow, type Row, TABLES, USER_TABLES, type UserTableName } from './tables'
 
 // Rikthimi nga një eksport (V114, SPEC §0.3l): vetëm bashkon, nuk fshin. Rreshti që mungon shtohet; rreshti që ekziston
@@ -94,12 +95,11 @@ const UUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi
 
 const later = (a: unknown, b: unknown) => Date.parse(String(a)) > Date.parse(String(b))
 
-/** Rreshti i cilësimeve i telefonit me çelësat `program_days:*` të skedarit që i mungojnë; null kur s'mungon asnjë. */
-function withSavedDays(current: LocalRow, file: Row, now: string): LocalRow | null {
-  const mine = isRecord(current.reminders) ? current.reminders : {}
-  const missing = Object.entries(isRecord(file.reminders) ? file.reminders : {}).filter(([key]) => key.startsWith('program_days:') && !(key in mine))
-  if (!missing.length || current.deleted_at !== null) return null
-  const next: LocalRow = { ...current, reminders: { ...mine, ...Object.fromEntries(missing) }, updated_at: nextTimestamp(now, current.updated_at), _dirty: PENDING }
+/** Rreshti i cilësimeve i telefonit me historikët e skedarit që i mungojnë (V249b, V262f); null kur s'mungon asnjë. */
+function withHistory(current: LocalRow, file: Row, now: string, options: { exportedAt: string; sameAccount: boolean }): LocalRow | null {
+  const reminders = current.deleted_at === null ? withFileHistory(current, file, options) : null
+  if (!reminders) return null
+  const next: LocalRow = { ...current, reminders, updated_at: nextTimestamp(now, current.updated_at), _dirty: PENDING }
   delete next._error
   return trackChanges('user_settings', current, next)
 }
@@ -183,11 +183,13 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
           result.added++
         } else if (later(row.updated_at, current.updated_at)) {
           // Rreshti i skedarit është më i ri (edhe kur lokali është fshirë më herët): kursori i serverit mbetet.
-          write.push({ ...row, ...(current.server_updated_at ? { server_updated_at: current.server_updated_at } : {}), _dirty: PENDING })
+          // Te cilësimet historikët që i ka vetëm telefoni nuk humbin (V262f).
+          const reminders = table === 'user_settings' && current.deleted_at === null ? { reminders: withPhoneHistory(row, current) } : {}
+          write.push({ ...row, ...reminders, ...(current.server_updated_at ? { server_updated_at: current.server_updated_at } : {}), _dirty: PENDING })
           result.updated++
         } else {
-          // Cilësimet e telefonit mbeten; ditët e ruajtura të programeve që s'i ka shtohen (V249b).
-          const merged = table === 'user_settings' ? withSavedDays(current, row, options.now().toISOString()) : null
+          // Cilësimet e telefonit mbeten; historikët e skedarit që s'i ka shtohen (V249b, V262f).
+          const merged = table === 'user_settings' ? withHistory(current, row, options.now().toISOString(), { exportedAt: file.exported_at, sameAccount }) : null
           if (merged) {
             write.push(merged)
             result.updated++
