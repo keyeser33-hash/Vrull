@@ -327,6 +327,7 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W28-J | Ushqimi: doza, ndërrimet, zhvendosja, objektivat | V252 | Pret W27-D |
 | W28-K | Programi, xhiroja, koha mes programeve | V253 | Pret W27-A |
 | W28-L | 1RM me dorë, ushtrimet e mia, kërkimi i ushtrimeve | V254 | Pret W28-C |
+| W29-A | Widget-i i vogël, pushimi te shiriti i gjendjes | V255, V256 | Në ndërtim |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
 
