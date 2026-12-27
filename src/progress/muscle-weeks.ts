@@ -1,5 +1,6 @@
 import { setShare, WEEKLY_TARGET } from '@/body/body-map'
-import { localDay, shiftDate } from '@/lib/calendar'
+import { shiftDate } from '@/lib/calendar'
+import { dayOfSet } from '@/program/history-index'
 import type { MuscleGroup } from '@/program/muscles'
 import { mondayOf } from '@/progress/weekly-goals'
 
@@ -55,7 +56,7 @@ interface Counted {
   set: MuscleSet
 }
 
-const workSets = (sets: readonly MuscleSet[]): Counted[] => sets.filter((set) => !set.isWarmup).map((set) => ({ date: localDay(set.loggedAt), set }))
+const workSets = (sets: readonly MuscleSet[]): Counted[] => sets.filter((set) => !set.isWarmup).map((set) => ({ date: dayOfSet(set), set }))
 
 const earliest = (list: readonly Counted[]) => list.reduce<string | null>((first, entry) => (first === null || entry.date < first ? entry.date : first), null)
 

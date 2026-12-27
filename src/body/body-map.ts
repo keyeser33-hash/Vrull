@@ -2,7 +2,8 @@ import { type LibraryExercise, muscleKeys } from '@/program/library'
 import type { HistorySet } from '@/program/loads'
 import type { MuscleGroup } from '@/program/muscles'
 import { recoveryStatus, type RecoveryStatus, type WorkedSession } from '@/program/recovery'
-import { localDay, weekRange } from '@/lib/calendar'
+import { weekRange } from '@/lib/calendar'
+import { dayOfSet } from '@/program/history-index'
 
 // Harta e trupit (SPEC §11): volumi i javës për çdo grup (kryesori 1 set, ndihmësi 0,5) dhe
 // gjendja e rikuperimit sipas orëve nga seanca e fundit ku grupi ishte kryesor.
@@ -11,7 +12,7 @@ import { localDay, weekRange } from '@/lib/calendar'
 export function workSetsOfWeek(sets: HistorySet[], now: Date) {
   const [start, end] = weekRange(now)
   return sets.filter((set) => {
-    const date = localDay(set.loggedAt)
+    const date = dayOfSet(set)
     return !set.isWarmup && date >= start && date < end
   })
 }

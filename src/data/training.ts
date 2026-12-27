@@ -8,7 +8,7 @@ import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { HELD_LIBRARY_IDS, type LibraryExercise, libraryTracking, muscleKeys } from '@/program/library'
 import { setSlotId } from '@/program/extra-work'
-import { setsOf } from '@/program/history-index'
+import { checkZone, setsOf } from '@/program/history-index'
 import type { HistorySet, LastRun } from '@/program/loads'
 import type { WorkedSession } from '@/program/recovery'
 import { freeNameOf } from '@/progress/free-name'
@@ -1395,6 +1395,7 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
     settings(store),
     store.all('programs'),
   ])
+  checkZone(store.now())
   let build = builders.get(store)
   if (!build) builders.set(store, (build = historyBuilder()))
   const { sets, worked } = build({ sessions, blocks, sets: setRows, exercises: exerciseRows, programs })

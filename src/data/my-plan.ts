@@ -110,9 +110,20 @@ export async function savePlanMeal(store: LocalStore, date: string, dayType: Day
 async function basePlan(store: LocalStore, meals: readonly MealKey[], targets: Macros | null): Promise<MyPlanMeal[]> {
   if (!targets) return named(jimPlan(meals))
   // Plani i Vrullit me tri grupet dhe kufijtë e porcioneve (`scaleVrullPlan`); i Jimit me dy faktorët e V34.
-  const scaled = (await readPlanBase(store)) === 'vrull' ? scaleVrullPlan(vrullPlan(meals), targets) : scalePlan(jimPlan(meals), targets)
-  return named(scaled.meals)
+  if ((await readPlanBase(store)) !== 'vrull') return named(scalePlan(jimPlan(meals), targets).meals)
+  // Kërkimi i faktorëve provon mijëra çifte, dhe Sot e Ushqimi e lexojnë planin me çdo ndryshim: i njëjti plan për të
+  // njëjtat vakte dhe objektiva llogaritet një herë.
+  const key = JSON.stringify([meals, targets.kcal, targets.proteinG, targets.carbsG, targets.fatG])
+  let scaled = scaledPlans.get(key)
+  if (!scaled) {
+    if (scaledPlans.size >= SCALED_KEPT) scaledPlans.clear()
+    scaledPlans.set(key, (scaled = scaleVrullPlan(vrullPlan(meals), targets).meals))
+  }
+  return named(scaled)
 }
+
+const SCALED_KEPT = 40
+const scaledPlans = new Map<string, PlanMeal[]>()
 
 export const myPlanTotals = (meals: readonly MyPlanMeal[]): Macros => planTotals(meals)
 

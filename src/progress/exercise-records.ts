@@ -1,7 +1,6 @@
-import { localDay } from '@/lib/calendar'
 import { compareText } from '@/lib/compare-text'
 import { NO_BLOCK } from '@/program/free-workout'
-import { setsOf } from '@/program/history-index'
+import { dayOfSet, setsOf } from '@/program/history-index'
 import { e1rm, type HistorySet } from '@/program/loads'
 import { mondayOf } from './weekly-goals'
 
@@ -23,7 +22,7 @@ export interface WeekE1rm {
 }
 
 /** Dita e një seti jashtë programit; null brenda tij. */
-const freeDay = (set: HistorySet) => (set.blockPosition === NO_BLOCK ? localDay(set.loggedAt) : null)
+const freeDay = (set: HistorySet) => (set.blockPosition === NO_BLOCK ? dayOfSet(set) : null)
 
 const work = (history: HistorySet[], exerciseId: string) =>
   setsOf(history, exerciseId).filter((set) => !set.isWarmup).sort((a, b) => compareText(a.loggedAt, b.loggedAt))

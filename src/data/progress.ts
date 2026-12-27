@@ -8,7 +8,8 @@ import { e1rmSeries, type StrengthRow, strengthSummary } from '@/progress/streng
 import type { HistorySet } from '@/program/loads'
 import type { Equipment, Tracking } from '@/program/types'
 import { type RecordRow, recordBoard } from '@/progress/record-board'
-import { localDate, localDay } from '@/lib/calendar'
+import { localDate } from '@/lib/calendar'
+import { dayOfSet } from '@/program/history-index'
 import { type LiftData, liftChanges, liftData } from './exercise-goals'
 import { dayTargets } from './nutrition'
 import type { LocalStore } from './store'
@@ -156,7 +157,7 @@ export function liftCandidates(exercises: readonly LocalRow[], sets: HistorySet[
     if (!order.includes(set.exerciseId)) order.push(set.exerciseId)
     const days = places.get(set.exerciseId) ?? new Map<string, number>()
     places.set(set.exerciseId, days)
-    const date = localDay(set.loggedAt)
+    const date = dayOfSet(set)
     days.set(date, Math.min(days.get(date) ?? Infinity, order.indexOf(set.exerciseId)))
   }
   return exercises.map((row) => ({

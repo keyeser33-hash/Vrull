@@ -1,3 +1,4 @@
+import { localDay } from '@/lib/calendar'
 import type { HistorySet } from './loads'
 
 // Setet e një ushtrimi pa kaluar gjithë historinë (V263d). Peshat e një jave pyesin për dyzet ushtrime, disa herë secilin;
@@ -20,4 +21,22 @@ export function setsOf(history: readonly HistorySet[], exerciseId: string): read
     indexes.set(history, index)
   }
   return index.get(exerciseId) ?? NONE
+}
+
+let zone = NaN
+let days = new WeakMap<object, string>()
+
+/** Dita vendore e një seti, e llogaritur një herë: setet e historisë mbeten të njëjtat objekte. Një zonë tjetër orare i nis nga e para. */
+export function dayOfSet(set: { loggedAt: string }): string {
+  let day = days.get(set)
+  if (!day) days.set(set, (day = localDay(set.loggedAt)))
+  return day
+}
+
+/** Thirret kur ndërtohet historia: telefoni mund të ketë ndërruar zonën orare ndërkohë. */
+export function checkZone(now = new Date()) {
+  const offset = now.getTimezoneOffset()
+  if (offset === zone) return
+  zone = offset
+  days = new WeakMap()
 }
