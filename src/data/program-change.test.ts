@@ -73,7 +73,8 @@ describe('ndërrimi i programit me një seancë të hapur', () => {
     // Si e linte versioni i vjetër: seanca e programit të lënë ende e hapur.
     await store.put('workout_sessions', { id, status: 'in_progress', ended_at: null })
     expect((await settings(store)).active_program_id).toBe(other)
-    expect(await openSessionStrip(store)).toBeNull()
+    // Me sete dhe e nisur para më pak se 12 orësh ajo vjen para programit aktiv (V264c).
+    expect((await openSessionStrip(store))?.id).toBe(id)
 
     clock.now = new Date('2026-12-10T09:00:00')
     await closeForgottenSessions(store)

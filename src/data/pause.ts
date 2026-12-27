@@ -85,7 +85,14 @@ export async function startPause(store: LocalStore, input: { reason: PauseReason
   const last = input.returnsOn === null ? null : shiftDate(input.returnsOn, -1)
   if (last !== null && last < first) throw new Error('Kthimi para fillimit të pauzës')
   const at = (current && (await storedPauses(store)).find((pause) => pause.from === from)?.at) ?? store.now().toISOString()
-  await patch(store, { [pauseKey(from)]: stored({ to: last, reason: input.reason, at }) })
+  // Dy telefona mund të kenë nisur secili një pauzë (V264g): data e re vlen për çdo tjetër që mbulon ditën, ose pas saj.
+  const others = (await readPauses(store)).filter((pause) => pause.from !== from && (pause.to === null || pause.to >= first))
+  const kept = await storedPauses(store)
+  const cut = others.map((pause) => {
+    const own = kept.find((entry) => entry.from === pause.from)!
+    return [pauseKey(pause.from), last !== null && pause.from > last ? undefined : stored({ ...own, to: last })]
+  })
+  await patch(store, { ...Object.fromEntries(cut), [pauseKey(from)]: stored({ to: last, reason: input.reason, at }) })
   if (from <= today) await dropTodayPick(store)
   for (const row of await store.all('nutrition_targets')) {
     const date = String(row.date).slice(0, 10)

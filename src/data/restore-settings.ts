@@ -4,13 +4,14 @@ import { pastTargetsEntry, PAST_TARGETS_PREFIX } from './targets-profile'
 import type { Row } from './tables'
 
 // Cilësimet te rikthimi (V249b, V262f). Rreshti i cilësimeve mbetet ai me datën më të re, por `reminders` mban edhe
-// historikë: seancat dhe javët e lehta, pauzat, objektivat e kaluar, gatimet, ditët e ruajtura të programeve dhe listat
+// historikë: seancat dhe javët e lehta, pauzat, objektivat e kaluar, gatimet, ditët e ruajtura të programeve, importet,
+// programet e hequra, pushimet mes programeve (V264d) dhe listat
 // "Mos e propozo", të hequrat dhe ndërrimet. Këto merren nga të dy rreshtat; për të njëjtin çelës fiton rreshti që mbetet.
 // Te e njëjta llogari një telefon me cilësime më të reja s'i merr nga kopja ato që heqja i fshin (të fshehurat, të
 // hequrat, javët e lehta): mungesa e tyre është zgjedhje e përdoruesit.
 
 /** Një çelës për zë: ai që mungon shtohet. */
-const ENTRY_PREFIXES = ['program_days:', 'light_sessions:', 'light_weeks:', 'pauses:', 'dish:', PAST_TARGETS_PREFIX]
+const ENTRY_PREFIXES = ['program_days:', 'light_sessions:', 'light_weeks:', 'pauses:', 'dish:', 'workout_import:', 'program_removed:', 'programme_gap:', PAST_TARGETS_PREFIX]
 
 /** Një çelës me një listë të tërë: bashkohet zë për zë. */
 const MAPS = ['hidden_exercises', 'removed_exercises', 'swap_log', 'swap_keep']

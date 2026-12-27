@@ -60,8 +60,11 @@ interface Meta {
   since: string
   weighed: boolean
   pot: number | null
-  /** [nga kur, pesha e përgjithshme]: një regjistrim pjesëtohet me peshën që vlente kur u shënua. */
-  totals: [string, number][]
+  /**
+   * [nga kur, pesha e përgjithshme, receta e saj]: një regjistrim pjesëtohet me peshën që vlente kur u shënua. Receta
+   * mungon te gatimet e ruajtura para V264e.
+   */
+  totals: [string, number, string?][]
   /** "Gatuaje sërish" u shtyp: një ditë para tij i përket tenxheres së vjetër. */
   again?: boolean
 }
@@ -98,6 +101,9 @@ function leftOf(food: LocalRow, recipe: LocalRow, meta: Meta | undefined, { entr
   const servings = Number(recipe.servings ?? 0)
   const total = Number(recipe.total_weight_g ?? 0)
   if (!(servings > 0) || !(total > 0)) return null
+  // Pesha e fundit e një recete tjetër (telefoni tjetër e ndryshoi gatimin, V264e) nuk vlen: vlen ajo e recetës.
+  const last = meta?.totals.at(-1)
+  const stale = last?.[2] !== undefined && last[2] !== recipe.id
   const since = Date.parse(meta?.since ?? String(food.created_at))
   const firstDay = meta?.again ? foodDate(new Date(since), wakeTime) : ''
   let share = 0
@@ -105,7 +111,7 @@ function leftOf(food: LocalRow, recipe: LocalRow, meta: Meta | undefined, { entr
     const at = Date.parse(String(entry.logged_at))
     if (entry.food_id !== food.id || !(at >= since) || String(entry.date) < firstDay) continue
     const then = meta?.totals.findLast(([from]) => Date.parse(from) <= at) ?? meta?.totals[0]
-    share += Number(entry.grams ?? 0) / (then?.[1] ?? total)
+    share += Number(entry.grams ?? 0) / (stale && then === last ? total : (then?.[1] ?? total))
   }
   return portionsLeft(servings, share)
 }
@@ -204,13 +210,13 @@ export async function saveDish(store: LocalStore, input: DishInput, portionText:
   const meta = (await readMeta(store))(id)
   const since = meta?.since ?? createdAt
   const total = round1(values.totalG)
-  const totals = meta?.totals ?? [[since, Number(oldTotal ?? total)]]
+  const totals: Meta['totals'] = meta?.totals ?? [[since, Number(oldTotal ?? total), oldRecipe ?? recipeId]]
   await writeMeta(store, id, {
     ...meta,
     since,
     weighed: input.cookedG !== null,
     pot: input.cookedG === null ? null : input.potG,
-    totals: totals.at(-1)?.[1] === total ? totals : [...totals, [store.now().toISOString(), total]],
+    totals: totals.at(-1)?.[1] === total ? totals : [...totals, [store.now().toISOString(), total, recipeId]],
   })
   return id
 }
@@ -229,7 +235,7 @@ export async function cookAgain(store: LocalStore, id: string): Promise<void> {
   if (!dish) return
   const total = Number((await store.get('recipes', dish.recipeId))?.total_weight_g)
   const since = store.now().toISOString()
-  await writeMeta(store, id, { since, weighed: dish.cookedG !== null, pot: dish.potG, totals: [[since, total]], again: true })
+  await writeMeta(store, id, { since, weighed: dish.cookedG !== null, pot: dish.potG, totals: [[since, total, dish.recipeId]], again: true })
 }
 
 /**

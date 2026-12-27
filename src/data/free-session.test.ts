@@ -299,13 +299,13 @@ describe('mbyllja', () => {
     expect((await store.get('workout_sessions', empty))!.started_at).toBe(clock.toISOString())
   })
 
-  it('"Hiqe" fshin një stërvitje pa sete', async () => {
+  it('"Hiqe" anulon një stërvitje pa sete, pa e fshirë rreshtin (V264b)', async () => {
     const { store } = phone()
     const sessionId = await startFreeSession(store)
     await add(store, sessionId, 'Barbell Curl')
     await discardFreeSession(store, sessionId)
     expect(await sessionSnapshot(store)).toBeNull()
-    expect(await store.all('workout_sessions')).toEqual([])
+    expect((await store.all('workout_sessions')).map((row) => row.id)).toEqual([sessionId])
     const next = await startFreeSession(store)
     const curl = await add(store, next, 'Barbell Curl')
     await log(store, curl)

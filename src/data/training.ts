@@ -53,7 +53,8 @@ import { trainingSaved } from './training-saved'
 import { keepGap } from './programme-gap'
 import { markShortcutCopies } from './shortcut-copies'
 import { keepPastTrainingDays } from './targets-profile'
-import { dropTodayPick, todayPointer } from './today-pick'
+import { markRemoved } from './removed-programs'
+import { dropTodayPick, runningSession, todayPointer } from './today-pick'
 
 // Programi aktiv, treguesi i radhës dhe stërvitjet, mbi bazën lokale (SPEC §4, §6). Motori i
 // programit (src/program) llogarit; ky modul lexon dhe shkruan rreshtat përmes store-it.
@@ -375,9 +376,19 @@ async function loadProgram(store: LocalStore, programId: string) {
   return queue && { ...model, state, queue, pointer: await todayPointer(store, programId, queue, model.engine.days) }
 }
 
+/**
+ * Programi i ekranit: ai i seancës së hapur me sete (V264c, `runningSession`), përndryshe programi aktiv. Ndryshojnë vetëm
+ * kur telefoni tjetër nisi një program ndërsa këtu stërvitej.
+ */
+async function frontProgramId(store: LocalStore): Promise<string | undefined> {
+  const active = (await settings(store))?.active_program_id as string | undefined
+  const running = (await runningSession(store))?.program_id as string | undefined
+  return running && running !== active && (await store.get('programs', running)) ? running : active
+}
+
 /** Programi aktiv si model i motorit, me treguesin; null pa program aktiv. */
 export async function activeProgram(store: LocalStore) {
-  const programId = (await settings(store))?.active_program_id as string | undefined
+  const programId = await frontProgramId(store)
   if (!programId) return null
   return loadProgram(store, programId)
 }
@@ -387,7 +398,7 @@ export async function activeProgram(store: LocalStore) {
  * stërvitjes nuk i duhet planit, dhe "Po përgatis seancën" nuk pret më leximin e gjithë programit.
  */
 async function activePointer(store: LocalStore) {
-  const programId = (await settings(store))?.active_program_id as string | undefined
+  const programId = await frontProgramId(store)
   if (!programId) return null
   const [row, [state], blocks, days] = await Promise.all([
     store.get('programs', programId),
@@ -513,15 +524,12 @@ async function markFinished(store: LocalStore) {
 
 /** Seancat "in_progress" te treguesi i tanishëm, edhe ato bosh të lëna. */
 async function pointerSessions(store: LocalStore, programId: string, pointer: Pointer) {
-  const sessions = await store.where('workout_sessions', 'program_id', programId)
-  return sessions.filter(
-    (row) =>
-      row.status === 'in_progress' &&
-      row.run === pointer.run &&
-      row.block_id === pointer.blockId &&
-      row.week === pointer.week &&
-      row.day_id === pointer.dayId,
+  const here = (await store.where('workout_sessions', 'program_id', programId)).filter(
+    (row) => row.run === pointer.run && row.block_id === pointer.blockId && row.week === pointer.week && row.day_id === pointer.dayId,
   )
+  // Telefoni tjetër mund ta ketë shënuar "e kapërcyer" seancën që këtu po bëhet (V264c).
+  const running = here.some((row) => row.status === 'skipped') ? (await runningSession(store))?.id : undefined
+  return here.filter((row) => row.status === 'in_progress' || row.id === running)
 }
 
 /** Seanca e hapur e treguesit të tanishëm, nëse ka: ajo me sete, ose një bosh që s'është lënë (`leftBehind`). */
@@ -692,6 +700,8 @@ export async function startWorkout(store: LocalStore): Promise<string> {
   const current = await openSession(store, row.id, pointer)
   const open = current ?? (await pointerSessions(store, row.id, pointer))[0]
   if (open) {
+    // E kapërcyera nga telefoni tjetër me sete këtu (V264c) bëhet sërish e hapur.
+    if (open.status === 'skipped') await store.put('workout_sessions', { id: open.id, status: 'in_progress', ended_at: null })
     // Një seancë bosh e lënë, ose e nisur para më shumë se 12 orësh (V97a), rinis orën: kohëzgjatja nuk numëron orët e harruara.
     const now = store.now()
     const started = open.started_at ? Date.parse(String(open.started_at)) : NaN
@@ -881,11 +891,13 @@ export function closedWorkouts(sessions: readonly LocalRow[], run: number): (at:
 /** Mbyll stërvitjen dhe e çon treguesin te e radha; e lira (V231c) mbyllet pa e lëvizur, edhe pa program aktiv. */
 export async function finishWorkout(store: LocalStore, sessionId: string, endedAt?: Date) {
   const session = await store.get('workout_sessions', sessionId)
-  if (!session || session.status !== 'in_progress') return
+  // Edhe ajo që telefoni tjetër e shënoi "e kapërcyer" ndërsa këtu stërvitej (V264c).
+  if (!session || (session.status !== 'in_progress' && session.status !== 'skipped')) return
   // Pa asnjë set nuk ka çfarë të mbyllet si e bërë (V251b): ajo anulohet ose kapërcehet.
   if (!(await lastSetAt(store, sessionId))) return
   const free = isFree(session)
-  const loaded = free ? null : await activeProgram(store)
+  // Programi i vetë seancës: telefoni tjetër mund të ketë nisur një tjetër ndërkohë (V264c).
+  const loaded = free ? null : await loadProgram(store, String(session.program_id))
   if (!free && !loaded) return
   const at = store.now()
   // "E bëra, po e shënoj" e jep vetë orën (V251a: "Dje" është dje edhe te njoftimi).
@@ -1208,6 +1220,9 @@ async function justRestarted(store: LocalStore, { row, state, queue: pointer }: 
 }
 
 async function restartRun(store: LocalStore, blockId: string) {
+  // Seanca në ekran (V264c) mbyllet para xhiros së re, si te ndërrimi i programit; ndryshe do të mbetej para saj.
+  const running = await runningSession(store)
+  if (running) await closeOpenSession(store, running.id)
   const loaded = await activeProgram(store)
   if (!loaded) return
   const next = restart(loaded.engine, loaded.pointer, blockId)
@@ -1271,7 +1286,10 @@ export async function switchProgram(store: LocalStore, programId: string, values
   }
   if (values.training_days) await keepPastTrainingDays(store, values.training_days, localDate(store.now()))
   const row = await settings(store)
+  // Programi i nisur, dhe ai që lihet (ishte në përdorim), nuk janë më "të hequr" (V264a).
+  const leaving = row?.active_program_id
   await store.put('user_settings', { id: row?.id, active_program_id: programId, ...values })
+  for (const id of new Set([programId, leaving])) if (id) await markRemoved(store, String(id), false)
   await markProgrammeStart(store, programId, localDate(store.now()))
 }
 

@@ -124,6 +124,7 @@ export function WorkoutImportPage() {
         <section className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-3.5')}>
           <h2 className="type-title">{t('files.import.chooseTitle')}</h2>
           <p className="type-body text-muted-foreground">{t('files.import.chooseText')}</p>
+          <p className="type-body">{t('files.import.otherPhone')}</p>
           {phase.problem ? (
             <p role="alert" className="type-body text-danger">
               {t(`files.import.problem.${phase.problem}`, { size: fmt.unit(MAX_BYTES / (1024 * 1024), 'MB') })}

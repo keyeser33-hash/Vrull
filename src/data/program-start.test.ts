@@ -100,12 +100,12 @@ describe('ndërrimi i programit ruan ditët e tua (V215)', () => {
     expect(await resumePoint(store, old.id)).toBeNull()
   })
 
-  it('fshirja e programit heq ditët e tij të ruajtura', async () => {
+  it('programi i hequr i mban ditët e tij të ruajtura, për "Zhbëj" dhe për telefonin që e nisi (V264a)', async () => {
     const store = await setup()
     const old = await shortcut(store)
     await startTemplate(store, 'full_body_3', NAMES)
     expect(await savedDays(store, old.id)).not.toBeNull()
     await deleteProgram(store, old.id)
-    expect(await savedDays(store, old.id)).toBeNull()
+    expect(await savedDays(store, old.id)).not.toBeNull()
   })
 })

@@ -182,7 +182,8 @@ describe('një tjetër është e hapur (V231e)', () => {
     expect(question).toHaveTextContent('s’ka ende asnjë set')
     await user.click(within(question).getByRole('button', { name: 'Hiqe dhe nis këtë' }))
     await waitFor(() => expect(path(router)).toBe('/seanca'))
-    expect(await data.store.get('workout_sessions', free)).toBeUndefined()
+    // Anulohet, pa e fshirë rreshtin (V264b).
+    expect((await data.store.get('workout_sessions', free))?.ended_at).toBeTruthy()
   })
 })
 
@@ -298,7 +299,7 @@ describe('seanca e lirë', () => {
     expect(screen.getByRole('button', { name: /^Session exercises, Free workout · / })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel workout' }))
     await waitFor(() => expect(path(router)).toBe('/programi'))
-    expect(await data.store.get('workout_sessions', sessionId)).toBeUndefined()
+    expect(await data.store.get('workout_sessions', sessionId)).toMatchObject({ status: 'in_progress', ended_at: expect.any(String) })
   })
 
   it('mbyllja nuk zëvendësohet nga një seancë e programit e hapur pa sete', async () => {

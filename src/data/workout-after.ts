@@ -217,18 +217,31 @@ export async function saveFreeAfter(store: LocalStore, date: string, rows: reado
   if (wanted.length === 0) return null
   const end = endFor(store.now(), date, wanted.length)
   const at = new Date(end).toISOString()
-  const session = await store.put('workout_sessions', {
-    program_id: null,
-    run: OWN_RUN,
-    block_id: null,
-    week: null,
-    day_id: null,
-    date,
-    status: 'completed',
-    started_at: at,
-    ended_at: at,
-  })
-  await writeSets(store, session.id, wanted, end)
-  trainingSaved({ kind: 'session', sessionId: session.id, dayId: null, startedAt: at, endedAt: at })
-  return session.id
+  const id = crypto.randomUUID()
+  // Një transaksion i vetëm (V264f): app-i i mbyllur në mes nuk lë gjysmë stërvitjeje.
+  await store.insertTables([
+    { table: 'workout_sessions', rows: [{ id, program_id: null, run: OWN_RUN, block_id: null, week: null, day_id: null, date, status: 'completed', started_at: at, ended_at: at }] },
+    {
+      table: 'set_logs',
+      // Te stërvitja e lirë s'ka slot, ndaj rreshti i setit është si te `saveSet` me `slot_id` bosh.
+      rows: wanted.map(({ row, set, setNumber }, index) => ({
+        session_id: id,
+        slot_id: null,
+        exercise_id: row.slot.exerciseId,
+        position: row.slot.position,
+        set_number: setNumber,
+        weight_kg: afterTracking(row) === 'weight_reps' ? set.weightKg : null,
+        reps: afterTracking(row) === 'timed' ? null : set.reps,
+        seconds: afterTracking(row) === 'timed' ? set.seconds : null,
+        rir: null,
+        rpe: null,
+        technique: 'none',
+        segments: null,
+        notes: null,
+        logged_at: new Date(end - (wanted.length - index) * 1000).toISOString(),
+      })),
+    },
+  ])
+  trainingSaved({ kind: 'session', sessionId: id, dayId: null, startedAt: at, endedAt: at })
+  return id
 }

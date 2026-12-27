@@ -690,6 +690,7 @@ describe('fillimi i stërvitjes (V97c)', () => {
     for (const heavy of ['all:exercises', 'where:program_slots', 'where:slot_prescriptions', 'all:set_logs']) {
       expect(calls).not.toContain(heavy)
     }
-    expect(calls.length).toBeLessThan(25)
+    // Secili lexim i programit kontrollon edhe seancën e hapur me sete (V264c), nga kujtesa.
+    expect(calls.length).toBeLessThan(32)
   })
 })

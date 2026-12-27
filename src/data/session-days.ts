@@ -13,7 +13,8 @@ import { todayPointer } from './today-pick'
 //   "Ktheje"), e lënë dikur dhe sërish te treguesi (`leftBehind`), ose e nisur dhe "e kapërcyer" te stërvitja që është
 //   sërish e radhës. Nuk fshihet, sepse një telefon tjetër
 //   mund t'i ketë setet e saj pa i dërguar ende; kur vijnë, numërohet si çdo tjetër;
-// - stërvitja e lirë (V231) pa asnjë set, e lënë ose e nisur para më shumë se 12 orësh (`openFreeSession`);
+// - stërvitja e lirë (V231) pa asnjë set, e anuluar ("Hiqe", V264b), e lënë ose e nisur para më shumë se 12 orësh
+//   (`openFreeSession`);
 // - kapërcimi me datën e sotme i një programi të lënë ose i një xhiroje të vjetër: nuk thotë asgjë për stërvitjen e radhës.
 
 /**
