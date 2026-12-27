@@ -81,6 +81,15 @@ describe('importi nga Hevy dhe Strong', () => {
     expect(await data.store.all('exercises')).toEqual([])
   })
 
+  it('rreshtat mbi 200 përsëritje thuhen veç, edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    await renderAt('/cilesimet/importo')
+    await user.upload(screen.getByLabelText('Skedari CSV'), csv(`${CSV}2026-10-07 18:00:00,Pull,50m,Barbell Squat,2,20,500\n`))
+    expect(await screen.findByText('1 rresht me mbi 200 përsëritje nuk hyn')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('1 row with more than 200 reps is left out')).toBeInTheDocument()
+  })
+
   it('një skedar tjetër e thotë pse, edhe në anglisht', async () => {
     const user = userEvent.setup()
     await renderAt('/cilesimet/importo')

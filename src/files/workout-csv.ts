@@ -33,6 +33,7 @@ export interface ImportedWorkout {
   key: string
   startedAt: Date
   endedAt: Date
+  title: string
   notes: string | null
   exercises: { name: string; sets: ImportedSet[] }[]
 }
@@ -43,6 +44,8 @@ export interface ParsedWorkouts {
   workouts: ImportedWorkout[]
   /** Rreshtat pa përsëritje e pa kohë, ose pa datë: nuk hyjnë. */
   skipped: number
+  /** Rreshtat me mbi 200 përsëritje dhe pa kohë: baza nuk i mban. */
+  tooManyReps: number
   /** Skedari nuk e thotë njësinë e peshës (Strong i vjetër): peshat janë ende numrat e skedarit. */
   unitUnknown: boolean
 }
@@ -53,6 +56,8 @@ export type ParseProblem = 'unknown' | 'empty'
 export const MAX_ROWS = 60_000
 const MAX_WORKOUT_MS = 24 * 3_600_000
 const MILE_KM = 1.609344
+const MAX_REPS = 200
+const MAX_SECONDS = 3600
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -102,17 +107,31 @@ function number(text: string | undefined): number | null {
 const clean = (text: string | undefined, most = 2000) => (text ?? '').trim().slice(0, most) || null
 const positive = (value: number | null) => (value !== null && value > 0 ? value : null)
 
-/** Kufijtë e bazës (`set_logs`): pesha e padurueshme ose negative (ndihma te tërheqjet) nuk hyn. */
-function setValues(weight: number | null, reps: number | null, seconds: number | null, rpe: number | null) {
+/**
+ * Kufijtë e bazës (`set_logs`): pesha e padurueshme ose negative nuk hyn; koha mbi një orë pritet te kufiri dhe e
+ * vërteta shkon te shënimi (`extra`); mbi 200 përsëritje s'ka vlerë të saktë për t'u ruajtur. Te ushtrimet
+ * "(Assisted)" kilogramët janë ndihmë, jo peshë e ngritur (Strong i shkruan edhe negativë): vetëm te shënimi.
+ */
+function setValues(exercise: string, weight: number | null, reps: number | null, seconds: number | null, rpe: number | null) {
   const whole = reps === null ? null : Math.round(reps)
   const time = positive(seconds)
+  const assisted = /\(assisted\)\s*$/i.test(exercise)
+  const extra: string[] = []
+  if (assisted && weight !== null && weight !== 0) extra.push(`−${Math.round(Math.abs(weight) * 100) / 100} kg`)
+  if (time !== null && time > MAX_SECONDS) extra.push(`${Math.round(time / 60)} min`)
   return {
-    weightKg: weight !== null && weight >= 0 && weight < 10_000 ? Math.round(weight * 100) / 100 : null,
-    reps: whole !== null && whole > 0 && whole <= 200 ? whole : null,
-    seconds: time !== null && time <= 3600 ? Math.round(time) : null,
-    rpe: rpe !== null && rpe >= 1 && rpe <= 10 ? Math.round(rpe * 10) / 10 : null,
+    values: {
+      weightKg: !assisted && weight !== null && weight >= 0 && weight < 10_000 ? Math.round(weight * 100) / 100 : null,
+      reps: whole !== null && whole > 0 && whole <= MAX_REPS ? whole : null,
+      seconds: time === null ? null : Math.min(Math.round(time), MAX_SECONDS),
+      rpe: rpe !== null && rpe >= 1 && rpe <= 10 ? Math.round(rpe * 10) / 10 : null,
+    },
+    extra,
+    tooManyReps: whole !== null && whole > MAX_REPS && time === null,
   }
 }
+
+const joined = (parts: (string | null)[]) => parts.filter(Boolean).join(' · ') || null
 
 interface Line {
   startedAt: Date
@@ -121,6 +140,7 @@ interface Line {
   workoutNote: string | null
   exercise: string
   set: ImportedSet | null
+  tooManyReps: boolean
   exerciseNote: string | null
 }
 
@@ -155,7 +175,7 @@ function hevyLines(header: string[], rows: string[][]): { lines: (Line | null)[]
     const pounds = number(row[at.lbs])
     const kg = number(row[at.kg]) ?? (pounds === null ? null : toKg(pounds, 'lb'))
     const km = number(row[at.km]) ?? scaled(number(row[at.miles]), MILE_KM) ?? scaled(number(row[at.meters]), 0.001)
-    const values = setValues(kg, number(row[at.reps]), number(row[at.seconds]), number(row[at.rpe]))
+    const { values, extra, tooManyReps } = setValues(exercise, kg, number(row[at.reps]), number(row[at.seconds]), number(row[at.rpe]))
     return {
       startedAt,
       endedAt: parseDate(row[at.end] ?? '') ?? startedAt,
@@ -163,7 +183,8 @@ function hevyLines(header: string[], rows: string[][]): { lines: (Line | null)[]
       workoutNote: clean(row[at.description]),
       exercise,
       exerciseNote: clean(row[at.exerciseNote]),
-      set: hasEffort(values) ? { ...values, kind: kinds[(row[at.type] ?? '').trim().toLowerCase()] ?? 'normal', note: distanceNote(km) } : null,
+      set: hasEffort(values) ? { ...values, kind: kinds[(row[at.type] ?? '').trim().toLowerCase()] ?? 'normal', note: joined([distanceNote(km), ...extra]) } : null,
+      tooManyReps,
     }
   })
   return { lines, unitUnknown: false }
@@ -207,7 +228,7 @@ function strongLines(header: string[], rows: string[][], unit: WeightUnit | null
     const distanceUnit = (row[at.distanceUnit] ?? '').trim().toLowerCase()
     // Distanca pa njësi e Strong-ut të vjetër merret si numri i vet, pa emër njësie.
     const km = distance === null ? null : meters || distanceUnit === 'm' ? distance / 1000 : distanceUnit.startsWith('mi') ? distance * MILE_KM : distanceUnit === 'km' ? distance : null
-    const values = setValues(weight === null ? null : toKg(weight, own), number(row[at.reps]), number(row[at.seconds]), number(row[at.rpe]))
+    const { values, extra, tooManyReps } = setValues(exercise, weight === null ? null : toKg(weight, own), number(row[at.reps]), number(row[at.seconds]), number(row[at.rpe]))
     const kind: ImportedKind = order === 'w' ? 'warmup' : order === 'd' ? 'drop' : order === 'f' ? 'failure' : 'normal'
     const note = clean(row[at.notes])
     return {
@@ -218,7 +239,8 @@ function strongLines(header: string[], rows: string[][], unit: WeightUnit | null
       exercise,
       exerciseNote: null,
       // Rreshtat "Note" të Strong-ut mbajnë vetëm shënimin.
-      set: order !== 'note' && hasEffort(values) ? { ...values, kind, note: [note, distanceNote(km)].filter(Boolean).join(' · ') || null } : null,
+      set: order !== 'note' && hasEffort(values) ? { ...values, kind, note: joined([note, distanceNote(km), ...extra]) } : null,
+      tooManyReps,
       ...(order === 'note' ? { exerciseNote: note } : {}),
     }
   })
@@ -246,6 +268,7 @@ export function parseWorkoutCsv(text: string, unit: WeightUnit | null = null): P
   const workouts = new Map<string, ImportedWorkout>()
   const exerciseNotes = new Map<ImportedWorkout['exercises'][number], Set<string>>()
   let skipped = 0
+  let tooManyReps = 0
   for (const line of read.lines) {
     if (line === 'other') continue
     if (!line) {
@@ -257,13 +280,12 @@ export function parseWorkoutCsv(text: string, unit: WeightUnit | null = null): P
     if (!workout) {
       const length = line.endedAt.getTime() - line.startedAt.getTime()
       const endedAt = length >= 0 && length <= MAX_WORKOUT_MS ? line.endedAt : line.startedAt
-      workout = { key, startedAt: line.startedAt, endedAt, notes: line.workoutNote, exercises: [] }
+      workout = { key, startedAt: line.startedAt, endedAt, title: line.title, notes: line.workoutNote, exercises: [] }
       workouts.set(key, workout)
     }
-    if (!line.set && line.exerciseNote === null) {
-      skipped++
-      continue
-    }
+    if (!line.set && line.tooManyReps) tooManyReps++
+    else if (!line.set && line.exerciseNote === null) skipped++
+    if (!line.set && line.exerciseNote === null) continue
     let exercise = workout.exercises.find((entry) => entry.name === line.exercise)
     if (!exercise) {
       exercise = { name: line.exercise, sets: [] }
@@ -283,5 +305,5 @@ export function parseWorkoutCsv(text: string, unit: WeightUnit | null = null): P
   for (const workout of workouts.values()) workout.exercises = workout.exercises.filter((exercise) => exercise.sets.length > 0)
   const list = [...workouts.values()].filter((workout) => workout.exercises.length > 0).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
   if (list.length === 0) return { ok: false, problem: 'empty' }
-  return { ok: true, source, workouts: list, skipped, unitUnknown: read.unitUnknown }
+  return { ok: true, source, workouts: list, skipped, tooManyReps, unitUnknown: read.unitUnknown }
 }

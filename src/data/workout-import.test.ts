@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { type ImportedWorkout, parseWorkoutCsv } from '@/files/workout-csv'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { createDatabase } from './db'
@@ -76,7 +76,7 @@ describe('importi', () => {
     expect(sessions.every(isAddedAfter)).toBe(true)
     expect(sessions.map((row) => [row.program_id, row.status, row.date]).sort()).toEqual([[null, 'completed', '2026-10-05'], [null, 'completed', '2026-10-07']])
     const first = sessions.find((row) => row.date === '2026-10-05')!
-    expect(first).toMatchObject({ started_at: new Date(2026, 9, 5, 18, 0).toISOString(), ended_at: new Date(2026, 9, 5, 19, 0).toISOString(), notes: 'Mirë' })
+    expect(first).toMatchObject({ started_at: new Date(2026, 9, 5, 18, 0).toISOString(), ended_at: new Date(2026, 9, 5, 19, 0).toISOString(), notes: 'Push\nMirë' })
     const sets = (await store.where('set_logs', 'session_id', first.id)).sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
     expect(sets.map((row) => [row.set_number, row.is_warmup, row.weight_kg, row.reps, row.rir, row.position])).toEqual([
       [1, true, 40, 10, null, 0],
@@ -109,6 +109,59 @@ describe('importi', () => {
     expect(await run(store, workouts)).toEqual({ workouts: 2, sets: 5, exercises: 1 })
     expect(await counts(store)).toEqual({ sessions: 3, sets: 6, exercises: 2 })
     expect(await importedSummary(store)).toEqual({ workouts: 2, sets: 5 })
+  })
+
+  it('"(Assisted)" nuk merr kurrë një ushtrim me peshë si propozim', async () => {
+    const { items } = await exerciseCatalog(phone())
+    for (const name of ['Triceps Dip (Assisted)', 'Pull Up (Assisted)', 'Chest Dip (Assisted)']) {
+      const { proposal } = matchName(name, items)
+      expect(proposal?.name ?? 'assisted', name).toMatch(/assisted/i)
+    }
+  })
+
+  it('titulli i stërvitjes mbetet si rreshti i parë i shënimit', async () => {
+    const store = phone()
+    await run(store, workoutsOf(CSV))
+    const notes = (await store.all('workout_sessions')).map((row) => row.notes).sort()
+    expect(notes).toEqual(['Pull', 'Push\nMirë'])
+  })
+
+  it('një stërvitje e mbyllur me të njëjtin fillim nuk shtohet, edhe kur s’ka ardhur nga importi (eksporti i Vrull)', async () => {
+    const store = phone()
+    const started = new Date(2026, 9, 5, 18, 0, 0, 420).toISOString()
+    const own = await store.put('workout_sessions', { program_id: null, date: '2026-10-05', status: 'completed', started_at: started, ended_at: started })
+    await store.put('set_logs', { session_id: own.id, exercise_id: crypto.randomUUID(), position: 0, set_number: 1, weight_kg: 80, reps: 5, is_warmup: false, logged_at: started })
+    const workouts = workoutsOf(CSV)
+    expect(await alreadyImported(store, workouts)).toBe(1)
+    expect(await run(store, workouts)).toMatchObject({ workouts: 1, sets: 2 })
+    await removeImport(store)
+    expect(await counts(store)).toMatchObject({ sessions: 1, sets: 1 })
+  })
+
+  it('një import i vrarë në mes nuk lë stërvitje pa sete', async () => {
+    const db = createDatabase(`import-${crypto.randomUUID()}`)
+    const store = createLocalStore(db, { userId: () => USER, now: () => NOW })
+    const broken = vi.spyOn(db.set_logs, 'bulkPut').mockImplementation(() => {
+      throw new Error('vdiq')
+    })
+    await expect(run(store, workoutsOf(CSV))).rejects.toThrow('vdiq')
+    expect(await db.workout_sessions.toArray()).toEqual([])
+    broken.mockRestore()
+  })
+
+  it('çdo skedar ka shënimin e vet te reminders, që sinkronizimi i dy telefonave t’i mbajë të dy', async () => {
+    const store = phone()
+    const other = `Date,Workout Name,Exercise Name,Set Order,Weight,Reps
+2026-09-01 10:00:00,Legs,Barbell Squat,1,100,5
+`
+    await run(store, workoutsOf(CSV))
+    await run(store, workoutsOf(other))
+    const reminders = (await store.all('user_settings'))[0].reminders as Record<string, unknown>
+    expect(Object.keys(reminders).filter((key) => key.startsWith('workout_import:'))).toHaveLength(2)
+    expect(await importedSummary(store)).toEqual({ workouts: 3, sets: 6 })
+    await removeImport(store)
+    expect(await counts(store)).toMatchObject({ sessions: 0, sets: 0 })
+    expect(await importedSummary(store)).toBeNull()
   })
 
   it('5 000 sete hyjnë me pjesë, me ecurinë', async () => {

@@ -12,8 +12,9 @@ import type { TableName } from './tables'
 
 // Importi nga Hevy dhe Strong te baza lokale (V236b). Seancat hyjnë si stërvitje të lira (V231) me `created_at` të
 // kohës së importit, ndaj `isAddedAfter` i lë jashtë qëllimeve, vargut dhe arritjeve; rekordet dalin nga setet. Id-të
-// vijnë nga përmbajtja: i njëjti skedar dy herë nuk shton asgjë. `user_settings.reminders.workout_import` mban çfarë
-// krijoi importi, që "Hiqe importin" t'i heqë pikërisht ato.
+// vijnë nga përmbajtja: i njëjti skedar dy herë nuk shton asgjë. `user_settings.reminders` mban çfarë krijoi importi,
+// një çelës për skedar (`workout_import:<id>`, V119: dy telefona nuk mbishkruajnë njëri-tjetrin), që "Hiqe importin"
+// t'i heqë pikërisht ato.
 
 const KEY = 'workout_import'
 /** Sete për transaksion: ekrani mbetet i gjallë dhe tregon sa kanë mbetur. */
@@ -98,13 +99,16 @@ export function matchName(name: string, items: CatalogItem[]): Omit<NameMatch, '
   const wanted = new Set([plain(name), full])
   const exact = items.filter((item) => !item.removed && [item.name, item.alias].some((entry) => entry && wanted.has(plain(entry))))
   const result = { name, equipment: equipment ?? ('other' as Equipment) }
+  // "(Assisted)": asnjë ushtrim me peshë s'propozohet; vetëm ata që e thonë vetë se janë me ndihmë.
+  const assisted = word === 'assisted'
+  const offered = (item: CatalogItem) => !assisted || plain(item.name).split(' ').includes('assisted')
   // I yti ose ai në telefon para atij të bibliotekës, që historia të mbetet bashkë.
   if (exact.length > 0) return { ...result, exact: exact.find((item) => item.exerciseId) ?? exact[0], proposal: null }
   const common = items.find((item) => item.libraryId === COMMON[plain(name)])
-  if (common) return { ...result, exact: null, proposal: common }
+  if (common && offered(common)) return { ...result, exact: null, proposal: common }
   const words = full.split(' ')
   for (const query of [full, plain(base)]) {
-    const found = filterCatalog(items, { query }).slice(0, 12)
+    const found = filterCatalog(items, { query }).filter(offered).slice(0, 12)
     if (found.length === 0) continue
     // Nga më të afërtit, ai me më pak fjalë të tepërta dhe me pajisjen e emrit.
     const extra = (item: CatalogItem) => plain(item.name).split(' ').filter((entry) => !words.includes(entry)).length + (equipment && item.equipment !== equipment ? 3 : 0) - (item.exerciseId ? 1 : 0)
@@ -136,27 +140,49 @@ interface ImportRecord {
 
 const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [])
 
-function parseRecord(reminders: unknown): ImportRecord {
-  const value = reminders && typeof reminders === 'object' ? (reminders as Record<string, unknown>)[KEY] : null
+const isKey = (key: string) => key === KEY || key.startsWith(`${KEY}:`)
+
+/** Të gjitha importet bashkë; çelësat e tyre veç, që të hiqen. */
+function parseRecords(reminders: unknown): ImportRecord & { keys: string[] } {
+  const all = reminders && typeof reminders === 'object' ? (reminders as Record<string, unknown>) : {}
+  const keys = Object.keys(all).filter(isKey)
+  const records = keys.map((key) => parseRecord(all[key]))
+  return { keys, sessions: records.flatMap((record) => record.sessions), exercises: records.flatMap((record) => record.exercises) }
+}
+
+function parseRecord(value: unknown): ImportRecord {
   const { sessions, exercises } = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   return { sessions: texts(sessions), exercises: texts(exercises) }
 }
 
-async function saveRecord(store: LocalStore, next: (current: ImportRecord) => ImportRecord | undefined) {
+async function patchReminders(store: LocalStore, patch: (current: Record<string, unknown>) => Record<string, unknown>) {
   const row = (await settingsRow(store)) ?? (await store.put('user_settings', {}))
-  await store.patchKeys('user_settings', row.id, 'reminders', (reminders) => ({ [KEY]: next(parseRecord(reminders)) }))
+  await store.patchKeys('user_settings', row.id, 'reminders', patch)
 }
 
 const sessionId = (userId: string, workout: ImportedWorkout) => naturalId(['import', userId, workout.key])
 
-/** Sa nga stërvitjet e skedarit janë tashmë këtu. */
-export async function alreadyImported(store: LocalStore, workouts: ImportedWorkout[]): Promise<number> {
+const second = (time: string) => Math.floor(Date.parse(time) / 1000)
+
+/**
+ * Stërvitjet e skedarit që mungojnë këtu, me id-në e tyre. Mungon ajo që s'ka as seancën e këtij importi, as një
+ * stërvitje të mbyllur me të njëjtin fillim (eksporti i vetë Vrull, ose i njëjti stërvitje nga app-i tjetër).
+ */
+async function missing(store: LocalStore, workouts: ImportedWorkout[]) {
   const userId = store.userId() ?? ''
   const [sessions, sets] = await Promise.all([store.all('workout_sessions'), store.all('set_logs')])
+  // Një seancë me sete është e plotë: mbetet siç e ka përdoruesi.
   const withSets = new Set(sets.map((row) => String(row.session_id)))
-  const here = new Set(sessions.filter((row) => withSets.has(row.id)).map((row) => row.id))
-  const ids = await Promise.all(workouts.map((workout) => sessionId(userId, workout)))
-  return ids.filter((id) => here.has(id)).length
+  const complete = sessions.filter((row) => withSets.has(row.id))
+  const ids = new Set(complete.map((row) => row.id))
+  const starts = new Set(complete.filter((row) => row.status === 'completed').map((row) => second(String(row.started_at ?? `${String(row.date).slice(0, 10)}T12:00:00`))))
+  const all = await Promise.all(workouts.map(async (workout) => ({ id: await sessionId(userId, workout), workout })))
+  return all.filter((entry) => !ids.has(entry.id) && !starts.has(second(entry.workout.startedAt.toISOString())))
+}
+
+/** Sa nga stërvitjet e skedarit janë tashmë këtu. */
+export async function alreadyImported(store: LocalStore, workouts: ImportedWorkout[]): Promise<number> {
+  return workouts.length - (await missing(store, workouts)).length
 }
 
 /** Mënyra e regjistrimit të një ushtrimi të ri, nga setet e tij te skedari. */
@@ -193,15 +219,14 @@ export async function importWorkouts(
 ): Promise<ImportResult> {
   const userId = store.userId() ?? ''
   const byLibrary = new Map(library.map((entry) => [entry.id, entry]))
-  const [sessionRows, setRows, exerciseRows] = await Promise.all([store.all('workout_sessions'), store.all('set_logs'), store.all('exercises')])
-  // Një seancë me sete është e plotë: mbetet siç e ka përdoruesi. Pa sete mbetet vetëm pas një importi të ndërprerë.
-  const withSets = new Set(setRows.map((row) => String(row.session_id)))
-  const complete = new Set(sessionRows.filter((row) => withSets.has(row.id)).map((row) => row.id))
+  const [fresh, exerciseRows] = await Promise.all([missing(store, workouts), store.all('exercises')])
+  const used = new Set(fresh.flatMap(({ workout }) => workout.exercises.map((exercise) => exercise.name)))
   const haveExercise = new Set(exerciseRows.map((row) => row.id))
 
   const exerciseIds = new Map<string, string>()
   const made: string[] = []
   for (const match of matches) {
+    if (!used.has(match.name)) continue
     const item = choices.get(match.name) ?? null
     let id: string
     if (item?.exerciseId) id = item.exerciseId
@@ -225,9 +250,7 @@ export async function importWorkouts(
     id: string
   }
   const pending: { session: Row; sets: Row[] }[] = []
-  for (const workout of workouts) {
-    const id = await sessionId(userId, workout)
-    if (complete.has(id)) continue
+  for (const { id, workout } of fresh) {
     // Mbyllja rri para kohës së importit, që `isAddedAfter` ta njohë edhe kur ora e app-it tjetër ishte përpara.
     const startedAt = Math.min(workout.startedAt.getTime(), now - 1000)
     const endedAt = Math.min(Math.max(workout.endedAt.getTime(), startedAt), now - 1000)
@@ -273,7 +296,8 @@ export async function importWorkouts(
         date: localDate(new Date(startedAt)),
         started_at: new Date(startedAt).toISOString(),
         ended_at: new Date(endedAt).toISOString(),
-        notes: workout.notes,
+        // Titulli i Hevy dhe Strong s'ka kolonë të vetën: rreshti i parë i shënimit.
+        notes: [workout.title, workout.notes].filter(Boolean).join('\n') || null,
       },
       sets,
     })
@@ -281,10 +305,17 @@ export async function importWorkouts(
 
   // Shënimi i importit para rreshtave: një import i ndërprerë hiqet ose plotësohet.
   if (pending.length > 0 || made.length > 0) {
-    await saveRecord(store, (current) => ({
-      sessions: [...new Set([...current.sessions, ...pending.map((entry) => entry.session.id)])],
-      exercises: [...new Set([...current.exercises, ...made])],
-    }))
+    const file = await naturalId(['import-file', userId, ...workouts.map((workout) => workout.key)])
+    const key = `${KEY}:${file}`
+    await patchReminders(store, (reminders) => {
+      const current = parseRecord(reminders[key])
+      return {
+        [key]: {
+          sessions: [...new Set([...current.sessions, ...pending.map((entry) => entry.session.id)])],
+          exercises: [...new Set([...current.exercises, ...made])],
+        },
+      }
+    })
   }
   const total = pending.reduce((sum, entry) => sum + entry.sets.length, 0)
   let done = 0
@@ -294,8 +325,13 @@ export async function importWorkouts(
     let end = start
     const sets: Row[] = []
     while (end < pending.length && sets.length < CHUNK) sets.push(...pending[end++].sets)
-    await store.insertMany('workout_sessions', pending.slice(start, end).map((entry) => entry.session), { revive: true })
-    await store.insertMany('set_logs', sets, { revive: true })
+    await store.insertTables(
+      [
+        { table: 'workout_sessions', rows: pending.slice(start, end).map((entry) => entry.session) },
+        { table: 'set_logs', rows: sets },
+      ],
+      { revive: true },
+    )
     start = end
     done += sets.length
     progress(done, total)
@@ -308,7 +344,7 @@ export async function importWorkouts(
 
 /** Sa stërvitje dhe sete të importuara janë ende këtu; null kur s'ka asnjë. */
 export async function importedSummary(store: LocalStore): Promise<{ workouts: number; sets: number } | null> {
-  const record = parseRecord((await settingsRow(store))?.reminders)
+  const record = parseRecords((await settingsRow(store))?.reminders)
   if (record.sessions.length === 0) return null
   const mine = new Set(record.sessions)
   const workouts = (await store.all('workout_sessions')).filter((row) => mine.has(row.id)).length
@@ -321,7 +357,7 @@ const USES: readonly TableName[] = ['set_logs', 'program_slots', 'slot_prescript
 
 export async function removeImport(store: LocalStore) {
   const settings = await settingsRow(store)
-  const record = parseRecord(settings?.reminders)
+  const record = parseRecords(settings?.reminders)
   const sessions = new Set(record.sessions)
   const [sessionRows, exerciseRows, ...uses] = await Promise.all([store.all('workout_sessions'), store.all('exercises'), ...USES.map((table) => store.all(table))])
   const gone = [
@@ -331,10 +367,10 @@ export async function removeImport(store: LocalStore) {
   const goneIds = new Set(gone.map((row) => row.id))
   const used = new Set(uses.flat().filter((row) => !goneIds.has(row.id)).map((row) => String(row.exercise_id)))
   // Qëllimet e forcës rrinë te cilësimet me id-në e ushtrimit.
-  const kept = JSON.stringify({ ...((settings?.reminders ?? {}) as object), [KEY]: undefined })
+  const kept = JSON.stringify(Object.fromEntries(Object.entries((settings?.reminders ?? {}) as object).filter(([key]) => !isKey(key))))
   const made = new Set(record.exercises)
   const unused = exerciseRows.filter((row) => made.has(row.id) && !used.has(row.id) && !kept.includes(row.id) && !row.notes && !row.video_url)
   await store.setDeleted([...gone, ...unused.map((row) => ({ table: 'exercises' as TableName, id: row.id }))], true)
-  await saveRecord(store, () => undefined)
+  await patchReminders(store, () => Object.fromEntries(record.keys.map((key) => [key, undefined])))
 }
 

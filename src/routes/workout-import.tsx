@@ -161,6 +161,7 @@ export function WorkoutImportPage() {
             </p>
             {phase.here > 0 ? <p className="type-body">{t('files.import.here', { count: phase.here })}</p> : null}
             {phase.parsed.skipped > 0 ? <p className="type-caption text-muted-foreground">{t('files.import.skipped', { count: phase.parsed.skipped })}</p> : null}
+            {phase.parsed.tooManyReps > 0 ? <p className="type-caption text-muted-foreground">{t('files.import.tooManyReps', { count: phase.parsed.tooManyReps })}</p> : null}
             {phase.parsed.unitUnknown ? (
               <div className="flex flex-col gap-1.5 pt-1.5">
                 <span className="type-caption text-muted-foreground">{t('files.import.unit')}</span>

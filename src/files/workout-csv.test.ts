@@ -101,6 +101,26 @@ describe('Strong', () => {
   })
 })
 
+describe('ndreqjet e rishikimit', () => {
+  it('te ushtrimet "(Assisted)" kilogramët janë ndihmë: s’janë peshë e ngritur, mbeten te shënimi', () => {
+    const hevy = parsed('title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\nA,2026-02-10 10:00:00,2026-02-10 11:00:00,Pull Up (Assisted),0,normal,40,8\n')
+    expect(sets(hevy)[0]).toMatchObject({ weightKg: null, reps: 8, note: '−40 kg' })
+    const strong = parsed('Date,Exercise Name,Set Order,Weight,Reps,Notes\n2025-06-03 20:23:00,Triceps Dip (Assisted),1,-35,8,ngadalë\n')
+    expect(sets(strong)[0]).toMatchObject({ weightKg: null, note: 'ngadalë · −35 kg' })
+  })
+
+  it('koha mbi një orë pritet te kufiri dhe e vërteta mbetet te shënimi; mbi 200 përsëritje numërohen veç', () => {
+    const result = parsed(
+      'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps,duration_seconds\n' +
+        'A,2026-02-10 10:00:00,2026-02-10 12:00:00,Treadmill,0,normal,,,4500\n' +
+        'A,2026-02-10 10:00:00,2026-02-10 12:00:00,Jump Rope,0,normal,,500,\n' +
+        'A,2026-02-10 10:00:00,2026-02-10 12:00:00,Jump Rope,1,normal,,,\n',
+    )
+    expect(sets(result)[0]).toMatchObject({ seconds: 3600, note: '75 min' })
+    expect(result).toMatchObject({ skipped: 1, tooManyReps: 1 })
+  })
+})
+
 describe('skedarë që nuk janë asnjëra', () => {
   it.each([
     ['', 'empty'],
