@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
+import { PhotoThumb as Thumb } from '@/components/photos/photo-thumb'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { photos, useLocalQuery } from '@/data/app-data'
@@ -13,7 +14,6 @@ import { cn } from '@/lib/cn'
 import { useToday } from '@/lib/use-today'
 import { comparablePoses, firstMissingPose } from '@/progress/photo-compare'
 import { PhotoCameraScreen } from './photo-camera'
-import { usePhotoUrl } from './use-photo-url'
 
 // Fotot e progresit (SPEC §8, TH-12; në Vrull me V2-E1-16b): para, anash, mbrapa. Pozat bosh hapin
 // kamerën me hijen (?kamera=<poza>, V192: `photo-camera.tsx`); një foto e bërë hapet në fletë (?foto=id) me
@@ -22,14 +22,6 @@ import { usePhotoUrl } from './use-photo-url'
 
 /** "8 nëntor" / "8 November"; me ditën e javës te titujt e ditëve. */
 const dayText = (fmt: Format, date: string, weekday = false) => fmt.date(new Date(`${date}T12:00:00`), { weekday })
-
-function Thumb({ photo, className }: { photo: PhotoRef; className?: string }) {
-  const { t } = useI18n()
-  const url = usePhotoUrl(photo)
-  if (url === undefined) return <span aria-hidden className={cn('block bg-surface-2', className)} />
-  if (url === null) return <span className={cn('flex items-center justify-center p-2 text-center type-caption text-muted-foreground', className)}>{t('photos.waiting')}</span>
-  return <img src={url} alt="" className={cn('object-cover', className)} />
-}
 
 /**
  * Fotot e fundit për çdo pozë, me shtimin e fotos së sotme, në krye të faqes së fotove (që nga 0.23

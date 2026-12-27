@@ -2,18 +2,21 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BodyFigure } from '@/components/body/body-figure'
 import { MuscleCard } from '@/components/body/muscle-card'
+import { TimeScrub } from '@/components/body/time-scrub'
 import { ProgressHeader } from '@/components/layout/progress-tabs'
 import { Sheet } from '@/components/layout/sheet'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { type BodyGroup, bodyView } from '@/data/body'
+import { type BodyGroup, type BodyScrubView, bodyScrubView } from '@/data/body'
 import { libraryExercisesFor, WEEKLY_TARGET } from '@/body/body-map'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { equipmentName, muscleName } from '@/i18n/domain'
+import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
+import { onAppResume } from '@/lib/app-visibility'
 import { cn } from '@/lib/cn'
 import { useToday } from '@/lib/use-today'
 import { webglAvailable } from '@/lib/webgl'
@@ -22,6 +25,7 @@ import {
   cardRecovery,
   cardWeek,
   groupRole,
+  joinNames,
   keyName,
   LEVEL_STYLE,
   levelLabel,
@@ -32,6 +36,7 @@ import {
   setsText,
   sinceText,
   targetText,
+  untilText,
   volumeNote,
 } from './body-format'
 import { MuscleWeeksButton } from './muscle-weeks'
@@ -74,7 +79,20 @@ export function BodyPage() {
   const { t } = i18n
   const today = useToday()
   const now = new Date(`${today}T12:00:00`)
-  const groups = useLocalQuery(() => bodyView(store, new Date()), [today])
+  // "Tani" dhe ora e stërvitjes së radhës vjetrohen edhe brenda ditës: rillogariten kur app-i kthehet përpara.
+  const [resumed, setResumed] = useState(0)
+  const view = useLocalQuery(() => bodyScrubView(store, new Date()), [today, resumed])
+  // Ndalesat e rrëshqitësit (V230): orët që vijnë te Rikuperimi ("Tani" te 0), ditët e javës te Volumi (null: sot).
+  const [hourAt, setHourAt] = useState(0)
+  const [dayAt, setDayAt] = useState<number | null>(null)
+  useEffect(
+    () =>
+      onAppResume(() => {
+        setHourAt(0)
+        setResumed((count) => count + 1)
+      }),
+    [],
+  )
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const mode: BodyMode = params.get('pamja') === 'volumi' ? 'volumi' : 'rikuperimi'
@@ -82,6 +100,11 @@ export function BodyPage() {
   // Muskuli i prekur te modeli 3D: grupi theksohet dhe kamera i afrohet.
   // `request` rritet me çdo prekje, që e njëjta zgjedhje pas një rrotullimi ta afrojë përsëri kamerën.
   const [focus, setFocus] = useState<{ id: string; request: number } | null>(null)
+  const hour = view ? Math.min(hourAt, view.ready.stops.length - 1) : 0
+  const day = view ? Math.min(dayAt ?? view.week.length - 1, view.week.length - 1) : 0
+  // Dita e kaluar e zgjedhur te Volumi: setet dhe tekstet janë vetëm deri atëherë.
+  const until = view && mode === 'volumi' && day < view.week.length - 1 ? view.week[day].date : undefined
+  const groups = view ? (mode === 'volumi' ? view.week[day].groups : view.ready.stops[hour].groups) : undefined
   const byId = useMemo(() => new Map((groups ?? []).map((entry) => [entry.group.id, entry])), [groups])
   const entryOf = useCallback((keys: string[]) => byId.get(groupOf(keys)?.id ?? ''), [byId])
   // Ngjyra e çdo çelësi te modeli 3D; funksion i ri vetëm kur ndryshojnë të dhënat, pamja ose gjuha.
@@ -92,7 +115,7 @@ export function BodyPage() {
     },
     [entryOf, mode, i18n],
   )
-  if (!groups) {
+  if (!view || !groups) {
     return (
       <div className="flex flex-col gap-2.5">
         <BodyHeader />
@@ -106,11 +129,14 @@ export function BodyPage() {
   const mapLabel = mode === 'volumi' ? t('bodyModel.map.volume') : t('bodyModel.map.recovery')
   const setMode = (next: BodyMode) => setParams((current) => (current.set('pamja', next), current), { replace: true })
   const opened = byId.get(params.get('muskuli') ?? '')
-  const sorted = [...groups].sort((a, b) =>
+  // Radha është ajo e tanishme: gjatë luajtjes ndryshojnë vlerat, jo vendi i rreshtave.
+  const sorted = [...view.groups].sort((a, b) =>
     mode === 'volumi'
       ? b.load - a.load || a.group.name.localeCompare(b.group.name)
       : RECOVERY_ORDER.indexOf(a.recovery) - RECOVERY_ORDER.indexOf(b.recovery) || (a.hours ?? 1e9) - (b.hours ?? 1e9),
-  )
+  ).map((entry) => byId.get(entry.group.id)!)
+  // Te një ndalesë tjetër nga "Tani", fleta e thotë për cilin çast është rikuperimi.
+  const later = mode === 'rikuperimi' && hour > 0 ? stopWord(i18n, view.ready.stops[hour].at, hour) : null
   const legend =
     mode === 'volumi'
       ? LEVEL_STYLE.map((style, level) => ({ key: style.swatch, swatch: style.swatch, label: levelLabel(i18n, level as 0 | 1 | 2 | 3) }))
@@ -167,7 +193,7 @@ export function BodyPage() {
                   <MuscleCard
                     title={muscleName(t, focused.group.id)}
                     swatch={modeStyle(i18n, mode, focused).swatch}
-                    lines={[cardRecovery(i18n, focused), cardWeek(i18n, focused)]}
+                    lines={[cardRecovery(i18n, focused), cardWeek(i18n, focused, until)]}
                     more={program?.first ?? t('bodyModel.card.more')}
                     others={program?.others}
                     moreLabel={t('bodyModel.chip.more', { name: muscleName(t, focused.group.id) })}
@@ -200,6 +226,23 @@ export function BodyPage() {
           />
         )}
       </section>
+
+      {mode === 'volumi' ? (
+        <TimeScrub
+          key="java"
+          stops={view.week.map((entry, index) => ({
+            key: entry.date,
+            word: index === view.week.length - 1 ? t('bodytime.week.today') : capitalize(i18n.fmt.date(new Date(`${entry.date}T12:00:00`))),
+          }))}
+          position={day}
+          onPosition={(next) => setDayAt(Math.round(next))}
+          label={t('bodytime.week.slider')}
+          playLabel={t('bodytime.week.play')}
+          stopMs={500}
+        />
+      ) : (
+        <ReadyScrub view={view} index={hour} onIndex={setHourAt} />
+      )}
 
       <ul aria-label={t('bodyModel.legend')} className="flex flex-wrap gap-x-3 gap-y-1.5 type-caption">
         {legend.map((item) => (
@@ -239,17 +282,56 @@ export function BodyPage() {
                 i18n,
                 groups.map((entry) => ({ id: entry.group.id, load: entry.load })),
                 now,
+                until,
               )
             : t('bodyModel.recoveryNote')}
         </p>
       </section>
 
-      {opened ? <MuscleSheet entry={opened} onClose={() => navigate(-1)} /> : null}
+      {opened ? <MuscleSheet entry={opened} later={later} until={until} onClose={() => navigate(-1)} /> : null}
     </div>
   )
 }
 
-function MuscleSheet({ entry, onClose }: { entry: BodyGroup; onClose: () => void }) {
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** "Tani", pastaj "E hënë, 18:00". */
+const stopWord = ({ t, fmt }: I18n, at: Date, index: number) => (index === 0 ? t('bodytime.ready.now') : `${capitalize(fmt.weekday(at))}, ${fmt.time(at)}`)
+
+/** Gati për nesër (V230a): rrëshqitësi nga "Tani" te stërvitja e radhës dhe fjalia e ndalesës. */
+function ReadyScrub({ view, index, onIndex }: { view: BodyScrubView; index: number; onIndex: (index: number) => void }) {
+  const i18n = useI18n()
+  const { t, lang } = i18n
+  const { stops, workout } = view.ready
+  const { groups } = stops[index]
+  const waiting = workout.filter((id) => groups.find((entry) => entry.group.id === id)?.recovery !== 'gati')
+  return (
+    <div className="flex flex-col">
+      <TimeScrub
+        stops={stops.map((stop, order) => ({ key: stop.at.toISOString(), word: stopWord(i18n, stop.at, order) }))}
+        position={index}
+        onPosition={(next) => onIndex(Math.round(next))}
+        label={t('bodytime.ready.slider')}
+        playLabel={t('bodytime.ready.play')}
+        stopMs={300}
+      />
+      <p className="type-caption text-muted-foreground tabular-nums">
+        <span className="font-semibold text-foreground">
+          {t('bodytime.ready.summary', { when: stopWord(i18n, stops[index].at, index), ready: groups.filter((entry) => entry.recovery === 'gati').length, total: groups.length })}
+        </span>
+        {workout.length > 0 ? (
+          <span className="block">
+            {waiting.length > 0
+              ? t('bodytime.ready.waiting', { names: joinNames(i18n, waiting.map((id) => muscleName(t, id).toLocaleLowerCase(lang))) })
+              : t('bodytime.ready.all')}
+          </span>
+        ) : null}
+      </p>
+    </div>
+  )
+}
+
+function MuscleSheet({ entry, later, until, onClose }: { entry: BodyGroup; later: string | null; until?: string; onClose: () => void }) {
   const i18n = useI18n()
   const { t } = i18n
   const [library, setLibrary] = useState<LibraryExercise[] | null>(null)
@@ -270,14 +352,14 @@ function MuscleSheet({ entry, onClose }: { entry: BodyGroup; onClose: () => void
       <p className="type-body-l">{groupRole(i18n, entry.group.id)}</p>
       <dl className="flex flex-col tabular-nums">
         <div className={row}>
-          <dt className="type-body">{t('bodyModel.sheet.recovery')}</dt>
+          <dt className="type-body">{later ? t('bodytime.ready.sheet', { when: later }) : t('bodyModel.sheet.recovery')}</dt>
           <dd className="text-right type-caption text-muted-foreground">
             <span className="block font-semibold text-foreground">{t(`bodyModel.recovery.${entry.recovery}`)}</span>
-            {sinceText(i18n, entry.hours)}
+            {later ? null : sinceText(i18n, entry.hours)}
           </dd>
         </div>
         <div className={row}>
-          <dt className="type-body">{t('bodyModel.sheet.week')}</dt>
+          <dt className="type-body">{until ? t('bodytime.week.upTo', { date: untilText(i18n, until) }) : t('bodyModel.sheet.week')}</dt>
           <dd className="text-right type-caption text-muted-foreground">
             <span className="block font-semibold text-foreground">{setsText(i18n, entry.load)}</span>
             {t('bodyModel.sheet.target', { status: targetText(i18n, entry.load), min: WEEKLY_TARGET.min, max: WEEKLY_TARGET.max })}
@@ -287,7 +369,7 @@ function MuscleSheet({ entry, onClose }: { entry: BodyGroup; onClose: () => void
       <MuscleWeeksButton group={entry.group.id} />
       {entry.parts.length > 1 ? (
         <>
-          <h3 className="type-label text-muted-foreground">{t('bodyModel.sheet.parts')}</h3>
+          <h3 className="type-label text-muted-foreground">{until ? t('bodytime.week.partsUpTo', { date: untilText(i18n, until) }) : t('bodyModel.sheet.parts')}</h3>
           <ul className="flex flex-col tabular-nums">
             {entry.parts.map((part) => (
               <li key={part.key} className={cn(row, 'min-h-11')}>
