@@ -42,7 +42,7 @@ async function renderRow() {
     const view = useLocalQuery(() => todayView(store), [])
     return view ? <TodayCardio view={view} /> : null
   }
-  const router = createMemoryRouter([{ path: '/', element: <Host /> }], { initialEntries: ['/'] })
+  const router = createMemoryRouter([{ path: '/', element: <Host /> }, { path: '/kardio/intervale', element: null }], { initialEntries: ['/'] })
   render(<RouterProvider router={router} />)
   return router
 }
@@ -73,7 +73,17 @@ describe('kardio te Sot', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Ruaj' }))
     await waitFor(async () => expect(await day()).toMatchObject([{ kind: 'walk', minutes: 30, distanceKm: 2.4, intensity: 'moderate' }]))
     expect(await screen.findByRole('button', { name: /Kardio sot: 30 min · Ecje/ })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('fleta çon te intervalet (V235), në vend të hyrjes së saj; te ndryshimi i një shënimi jo', async () => {
+    const user = userEvent.setup()
+    await setup()
+    const router = await renderRow()
+    await user.click(await screen.findByRole('button', { name: /Shto kardio/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Intervale me orë/ }))
+    expect(router.state.location.pathname).toBe('/kardio/intervale')
+    expect(router.state.historyAction).toBe('REPLACE')
   })
 
   it('distanca del vetëm për llojet me distancë; vrapimi bën intensitetin e fortë; minutat me hap 5 dhe me tastierë', async () => {

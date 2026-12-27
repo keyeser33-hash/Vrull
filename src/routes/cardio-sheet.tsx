@@ -4,6 +4,7 @@ import { ValueStepper } from '@/components/forms/value-stepper'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field-styles'
+import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
 import {
   addCardio,
@@ -23,6 +24,7 @@ import {
   removeCardio,
   updateCardio,
 } from '@/data/cardio'
+import { readRun } from '@/data/intervals'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { CARDIO_DATE_PARAM, CARDIO_ID_PARAM, CARDIO_SHEET, SHEET } from './sheet-params'
@@ -108,6 +110,8 @@ export function CardioSheet({ date, entry, onClose }: { date: string; entry: Car
         </div>
       }
     >
+      {entry ? null : <IntervalsLink />}
+
       <div role="group" aria-label={t('cardio.sheet.kind')} className="flex shrink-0 flex-wrap gap-2">
         {CARDIO_KINDS.map((item) => (
           <button key={item} type="button" aria-pressed={kind === item} onClick={() => pick(item)} className={chipClass(kind === item)}>
@@ -167,5 +171,25 @@ export function CardioSheet({ date, entry, onClose }: { date: string; entry: Car
         ))}
       </div>
     </Sheet>
+  )
+}
+
+/** Intervalet (V235). Zëvendëson hyrjen e fletës, që "mbrapa" prej tyre të kthejë te faqja nën fletë. */
+function IntervalsLink() {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const run = useLocalQuery(() => readRun(store), [])
+  return (
+    <button
+      type="button"
+      onClick={() => navigate('/kardio/intervale', { replace: true })}
+      className="flex min-h-row w-full shrink-0 items-center gap-3 rounded-lg border border-border px-4 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="type-body-strong">{t(run ? 'intervals.sheet.resume' : 'intervals.sheet.open')}</span>
+        <span className="type-caption text-muted-foreground">{t('intervals.sheet.hint')}</span>
+      </span>
+      <Icon name="hap" size={18} className="shrink-0 text-muted-foreground" />
+    </button>
   )
 }
