@@ -301,7 +301,8 @@ describe('drop set-i i një dite më të lehtë te njoftimi (V270d)', () => {
     const past = { id: 'w1', sessionId: 's0', blockName: 'Faza 1', blockWeeks: 4, slotId: null, exerciseId: first.exerciseId, run: plan.run, blockPosition: plan.blockPosition, week: 1, setNumber: 1, weightKg: 67.5, reps: 6, rir: null, isWarmup: false, loggedAt: at('2026-10-26').toISOString() }
     const segment = (weekKg: number | null) =>
       notificationSteps({ snapshot: open, history: { sets: [past], weightSteps: {}, maxDumbbellKg: null }, weights: new Map([[first.slotId, { weightKg: 70, weekKg }]]) }).steps.find((step) => step.segment)?.weightKg
-    expect(segment(null)).toBe(55)
+    // Një ditë e zakonshme: pesha e javës 1 (§4), edhe kur është afër.
+    expect(segment(null)).toBe(67.5)
     expect(segment(80)).toBe(60)
   })
 })
