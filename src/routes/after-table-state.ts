@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MAX_REPS, MAX_SECONDS } from '@/data/history'
 import { type AfterRow, type AfterSet, afterTracking, validAfterSet } from '@/data/workout-after'
 import { useI18n } from '@/i18n/use-i18n'
 import { shownWeight, toKg, useWeightUnit } from '@/lib/weight-unit'
@@ -27,6 +28,15 @@ export function parseAfter(text: string, max: number): number | null {
   return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= max ? value : null
 }
 
+/** Sa përsëritje ose sekonda mban një set te serveri. */
+export const maxAmount = (timed: boolean) => (timed ? MAX_SECONDS : MAX_REPS)
+
+/** Përsëritjet ose sekondat e shkruara: numër i plotë, nga 1 deri te kufiri; përndryshe null. */
+export function parseAmount(text: string, timed: boolean): number | null {
+  const value = parseAfter(text, maxAmount(timed))
+  return value !== null && value > 0 && Number.isInteger(value) ? value : null
+}
+
 const uniform = (sets: readonly Draft[]) => sets.every((set) => set.weight === sets[0].weight && set.reps === sets[0].reps)
 
 /** Gjendja e tabelës. Rreshtat lexohen një herë, kur hapet: një rilexim i bazës nuk i prish ato që po shkruhen. */
@@ -53,9 +63,9 @@ export function useAfterTable(rows: readonly AfterRow[]) {
     sets.map((set, at) => {
       // Një fushë e paprekur mban vlerën e saktë: te lb teksti i rrumbullakosur do ta ndryshonte peshën.
       if (row.sets[at] && set.weight === initial[at]?.weight && set.reps === initial[at]?.reps) return row.sets[at]
-      const amount = parseAfter(set.reps, 999)
       const tracking = afterTracking(row)
-      return { weightKg: tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: tracking === 'timed' ? null : amount, seconds: tracking === 'timed' ? amount : null }
+      const amount = parseAmount(set.reps, tracking === 'timed')
+      return { id: row.sets[at]?.id, weightKg: tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: tracking === 'timed' ? null : amount, seconds: tracking === 'timed' ? amount : null }
     })
   const update = (index: number, change: (item: AfterItem) => AfterItem) => setItems((current) => current.map((item, at) => (at === index ? change(item) : item)))
   const done = items.filter((item) => item.done)

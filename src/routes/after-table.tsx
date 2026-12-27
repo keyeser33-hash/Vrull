@@ -5,7 +5,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { afterTracking } from '@/data/workout-after'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { type AfterTableState, parseAfter } from './after-table-state'
+import { type AfterTableState, maxAmount, parseAmount } from './after-table-state'
 import { EditorFooter } from './builder-parts'
 import { dotted, setsText } from './programme-format'
 import { FreeSetCount } from './session-free'
@@ -23,7 +23,8 @@ export function AfterTable({ table, counted = false }: { table: AfterTableState;
         const { row } = state
         const tracking = afterTracking(row)
         const weighted = tracking === 'weight_reps'
-        const amountLabel = tracking === 'timed' ? t('after.seconds') : t('after.reps')
+        const timed = tracking === 'timed'
+        const amountLabel = timed ? t('after.seconds') : t('after.reps')
         const name = row.exercise.name
         return (
           <li key={row.slot.slotId} className={cn(surfaceClass, 'flex flex-col gap-2 rounded-lg p-3', state.done ? null : 'opacity-60')}>
@@ -63,8 +64,11 @@ export function AfterTable({ table, counted = false }: { table: AfterTableState;
                   const draft = state.sets[set ?? 0]
                   const key = `${index}:${set ?? 'all'}`
                   const which = set === null ? name : t('after.setOf', { exercise: name, set: set + 1 })
+                  const wrong = table.touched.has(`${key}:reps`) && parseAmount(draft.reps, timed) === null
+                  // Një numër i shkruar jashtë kufirit: thuhet pse nuk ruhet; një fushë bosh e thotë vetë.
+                  const limit = wrong && draft.reps.trim() !== '' ? `after-limit-${key}` : undefined
                   return (
-                    <div key={set ?? 'all'} className="flex items-center gap-2">
+                    <div key={set ?? 'all'} className="flex flex-wrap items-center gap-2">
                       <span className="w-14 shrink-0 type-caption text-muted-foreground tabular-nums">{set === null ? t('after.allSets', { count: state.sets.length }) : t('session.setLabel', { set: String(set + 1) })}</span>
                       {weighted ? (
                         <label className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -87,7 +91,8 @@ export function AfterTable({ table, counted = false }: { table: AfterTableState;
                         <input
                           inputMode="numeric"
                           aria-label={t('after.amountFor', { amount: amountLabel, exercise: which })}
-                          aria-invalid={(table.touched.has(`${key}:reps`) && !parseAfter(draft.reps, 999)) || undefined}
+                          aria-invalid={wrong || undefined}
+                          aria-describedby={limit}
                           value={draft.reps}
                           onBlur={() => table.touch(`${key}:reps`)}
                           onChange={(event) => {
@@ -96,8 +101,13 @@ export function AfterTable({ table, counted = false }: { table: AfterTableState;
                           }}
                           className={cn(inputClass, 'min-w-0 px-2 text-center font-display text-xl font-extrabold')}
                         />
-                        <span className="type-caption text-muted-foreground">{tracking === 'timed' ? 's' : t('after.repsShort')}</span>
+                        <span className="type-caption text-muted-foreground">{timed ? 's' : t('after.repsShort')}</span>
                       </label>
+                      {limit ? (
+                        <p id={limit} className="w-full type-caption text-danger">
+                          {t(timed ? 'extra.after.secondsLimit' : 'extra.after.repsLimit', { max: maxAmount(timed) })}
+                        </p>
+                      ) : null}
                     </div>
                   )
                 })}

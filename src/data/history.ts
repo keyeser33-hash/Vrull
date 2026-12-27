@@ -458,11 +458,15 @@ export interface SetChange {
   rir: number | null
 }
 
+/** Kufijtë e `set_logs` për një set të shkruar me dorë. */
+export const MAX_REPS = 200
+export const MAX_SECONDS = 3600
+
 /** Kufijtë e kolonave të `set_logs` (numeric(6,2), smallint 0–200, RIR 0–10). */
-function validChange({ weightKg, reps, seconds, rir }: SetChange): boolean {
+export function validChange({ weightKg, reps, seconds, rir }: SetChange): boolean {
   const weightOk = weightKg === null || (Number.isFinite(weightKg) && weightKg >= 0 && weightKg <= 9999.99)
-  const repsOk = reps === null ? typeof seconds === 'number' : Number.isInteger(reps) && reps >= 1 && reps <= 200
-  const secondsOk = seconds === undefined || seconds === null || (Number.isInteger(seconds) && seconds >= 1 && seconds <= 3600)
+  const repsOk = reps === null ? typeof seconds === 'number' : Number.isInteger(reps) && reps >= 1 && reps <= MAX_REPS
+  const secondsOk = seconds === undefined || seconds === null || (Number.isInteger(seconds) && seconds >= 1 && seconds <= MAX_SECONDS)
   const rirOk = rir === null || (Number.isInteger(rir) && rir >= 0 && rir <= 10)
   return weightOk && repsOk && secondsOk && rirOk
 }

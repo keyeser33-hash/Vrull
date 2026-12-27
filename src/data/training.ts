@@ -42,7 +42,7 @@ import { lightenPlan } from '@/readiness/lighter-session'
 import { lightWeekSessions, markLightSession, readLightWeeks } from './light-week'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
 import { adaptedSessions, applyAdapt, forgetAdapt, sessionAdapt, type SessionAdapt } from './session-adapt'
-import { applyExtras } from './session-extras'
+import { applyExtras, forgetExtras } from './session-extras'
 import { applyOrder, sessionOrder, type SessionOrder } from './session-order'
 import { FORGOTTEN_AFTER_HOURS, freeInFront, isAddedAfter, isFree, leftBehind } from './session-days'
 import { sessionSwaps, swapToday } from './session-swap'
@@ -641,6 +641,13 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
   }
 }
 
+/** Seanca bosh `open` rinis në `date`: përshtatja (V181) nuk vlen më, dhe puna shtesë (V241) ishte vetëm për ditën e vet. */
+async function forgetDay(store: LocalStore, open: LocalRow, pointer: Pointer, date: string) {
+  const key = { sessionId: open.id, workout: workoutKey(pointer) }
+  await forgetAdapt(store, key)
+  if (String(open.date).slice(0, 10) !== date) await forgetExtras(store, key)
+}
+
 /** Nis stërvitjen e radhës, ose kthen atë që është nisur. */
 export async function startWorkout(store: LocalStore): Promise<string> {
   const loaded = await activePointer(store)
@@ -654,8 +661,7 @@ export async function startWorkout(store: LocalStore): Promise<string> {
     const started = open.started_at ? Date.parse(String(open.started_at)) : NaN
     if ((!current || now.getTime() - started > FORGOTTEN_AFTER_HOURS * 3_600_000) && (await store.where('set_logs', 'session_id', open.id)).length === 0) {
       await store.put('workout_sessions', { id: open.id, date: localDate(now), started_at: now.toISOString() })
-      // Përshtatja ishte për atë ditë (V181).
-      await forgetAdapt(store, { sessionId: open.id, workout: workoutKey(pointer) })
+      await forgetDay(store, open, pointer, localDate(now))
     }
     return open.id
   }
@@ -692,7 +698,7 @@ export async function sessionForNext(store: LocalStore, date: string): Promise<s
     // Një seancë bosh e lënë ose e një dite tjetër merr datën e thënë: setet nuk shkojnë te dita e vjetër.
     if ((!current || String(open.date).slice(0, 10) !== date) && (await store.where('set_logs', 'session_id', open.id)).length === 0) {
       await store.put('workout_sessions', { id: open.id, ...freshClock(store, date) })
-      await forgetAdapt(store, { sessionId: open.id, workout: workoutKey(pointer) })
+      await forgetDay(store, open, pointer, date)
     }
     return open.id
   }
@@ -1533,7 +1539,7 @@ async function closeLoad(store: LocalStore, sessions: LocalRow[], closeSessions:
   )
   if (!load) return null
   // Një stërvitje e shkurtuar, me ushtrime të tjera (V181) ose e një jave të lehtë (V234) tregon volumin e saj, pa e krahasuar me një të plotë.
-  if (adapted) return { ...load, previousKg: null, deltaKg: null, reference: null, lastTime: false, adapted, week: null }
+  if (adapted) return { ...load, previousKg: null, deltaKg: null, planOnly: false, reference: null, lastTime: false, adapted, week: null }
   const reference = load.reference && !load.lastTime ? rows.get(load.reference) : undefined
   const block = reference ? model?.engine.blocks.find((candidate) => candidate.id === reference.block_id) : undefined
   return {
@@ -1568,7 +1574,7 @@ export async function sessionSummary(store: LocalStore, sessionId: string, optio
   const setsBySession: Record<string, CloseSet[]> = {}
   for (const row of allSets) {
     const key = String(row.session_id)
-    ;(setsBySession[key] ??= []).push({ weightKg: numberOrNull(row.weight_kg), reps: numberOrNull(row.reps), seconds: numberOrNull(row.seconds), isWarmup: Boolean(row.is_warmup) })
+    ;(setsBySession[key] ??= []).push({ weightKg: numberOrNull(row.weight_kg), reps: numberOrNull(row.reps), seconds: numberOrNull(row.seconds), isWarmup: Boolean(row.is_warmup), extra: (row.slot_id ?? null) === null })
   }
   const closeSessions: CloseSession[] = allSessions.map((row) => ({
     id: row.id,

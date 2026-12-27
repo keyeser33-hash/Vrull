@@ -102,6 +102,18 @@ describe('stërvitja e shënuar më pas', () => {
     expect((await sessionSummary(store, id))?.durationSeconds).toBeNull()
   })
 
+  it('merr vetëm vlera që i pranon edhe serveri: numra të plotë, deri në 200 përsëritje dhe 3600 sekonda', async () => {
+    const set = (reps: number | null, seconds: number | null = null, weightKg: number | null = 40) => ({ weightKg, reps, seconds })
+    expect([1, 200, 0, 201, 300, 8.5].map((reps) => validAfterSet(set(reps), 'weight_reps'))).toEqual([true, true, false, false, false, false])
+    expect([1, 3600, 0, 3601, 40.5].map((seconds) => validAfterSet(set(null, seconds, null), 'timed'))).toEqual([true, true, false, false, false])
+    expect([validAfterSet(set(12, null, null), 'bodyweight_reps'), validAfterSet(set(12, null, null), 'weight_reps'), validAfterSet(set(12, null, 0), 'weight_reps')]).toEqual([true, false, false])
+
+    const { store } = await setup()
+    const [bench] = (await workoutAfter(store))!.rows
+    const sessionId = (await saveWorkoutAfter(store, '2026-12-07', [{ ...bench, sets: [set(10), set(300), set(8.5)] }]))!
+    expect((await store.where('set_logs', 'session_id', sessionId)).map((row) => row.reps)).toEqual([10])
+  })
+
   it('pa asnjë set të plotë nuk ruhet asgjë', async () => {
     const { store } = await setup()
     const view = (await workoutAfter(store))!

@@ -3,6 +3,7 @@ import { effectivePauses, parsePauses, type Pause, pauseKey, pauseOn, type Pause
 import { isFree } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
+import { dropTodayPick } from './today-pick'
 
 // Pauza në bazë (V233): pauzat e `user_settings.reminders`, të prera nga stërvitja e parë brenda tyre. Rregullat jetojnë
 // te `program/pause.ts`. Skedar pa varësi nga training.ts dhe nutrition.ts, që ata ta lexojnë pa cikël.
@@ -74,7 +75,7 @@ async function patch(store: LocalStore, changes: Record<string, unknown>) {
 /**
  * "Bëj pauzë", dhe ndryshimi i arsyes ose i datës kur pauza ka nisur. `returnsOn`: dita e parë me stërvitje; null pa datë.
  * Një ditë stërvitjeje e zgjedhur me dorë brenda pauzës (edhe e nesërmja e "Shtyje për nesër") kthehet te e vetja, që
- * Ushqimi të jetë pushim.
+ * Ushqimi të jetë pushim. Me një pauzë nga sot, "Bëje sot këtë" (V242) nuk vlen më: programi vazhdon te radha.
  */
 export async function startPause(store: LocalStore, input: { reason: PauseReason; returnsOn: string | null }) {
   const today = localDate(store.now())
@@ -85,6 +86,7 @@ export async function startPause(store: LocalStore, input: { reason: PauseReason
   if (last !== null && last < first) throw new Error('Kthimi para fillimit të pauzës')
   const at = (current && (await storedPauses(store)).find((pause) => pause.from === from)?.at) ?? store.now().toISOString()
   await patch(store, { [pauseKey(from)]: stored({ to: last, reason: input.reason, at }) })
+  if (from <= today) await dropTodayPick(store)
   for (const row of await store.all('nutrition_targets')) {
     const date = String(row.date).slice(0, 10)
     if (row.is_manual && row.day_type === 'training' && date >= first && (last === null || date <= last)) await store.put('nutrition_targets', { id: row.id, is_manual: false })

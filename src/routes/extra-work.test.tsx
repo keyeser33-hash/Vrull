@@ -192,6 +192,31 @@ describe('stërvitja e lirë e një dite të shkuar', () => {
     expect(await rowsOf(session.id)).toHaveLength(4)
   })
 
+  it('një numër që serveri nuk e mban nuk ruhet, dhe rreshti e thotë; në të dyja gjuhët', async () => {
+    const user = userEvent.setup()
+    await renderApp('/programi/shenoje?lira=1')
+    await user.click(await screen.findByRole('button', { name: 'Shto ushtrim' }))
+    await choose(user, 'barbell curl', 'Barbell Curl')
+    await user.type(await screen.findByLabelText('Pesha në kg, Barbell Curl'), '30')
+    const reps = screen.getByLabelText('Përsëritjet, Barbell Curl')
+    const save = screen.getByRole('button', { name: 'Ruaj dhe mbyll stërvitjen' })
+    for (const wrong of ['300', '8,5']) {
+      await user.clear(reps)
+      expect(screen.queryByText(/numër i plotë/)).not.toBeInTheDocument()
+      await user.type(reps, wrong)
+      expect(reps).toHaveAccessibleDescription('Përsëritjet: numër i plotë, nga 1 deri në 200.')
+      expect(reps).toBeInvalid()
+      expect(save).toBeDisabled()
+    }
+    act(() => language.set('en'))
+    expect(await screen.findByText('Reps: a whole number from 1 to 200.')).toBeInTheDocument()
+    act(() => language.set('sq'))
+    await user.clear(reps)
+    await user.type(reps, '200')
+    expect(reps).toBeValid()
+    expect(save).toBeEnabled()
+  })
+
   it('merr ushtrimet e një të bëre më parë, në anglisht', async () => {
     const { freeAfterRow, saveFreeAfter } = await import('@/data/workout-after')
     const { exerciseFromLibrary } = await import('@/data/training')

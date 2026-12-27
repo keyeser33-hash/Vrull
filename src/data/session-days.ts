@@ -107,11 +107,10 @@ export async function liveSessions(store: LocalStore, sessions: readonly LocalRo
     const state = states.find((entry) => entry.program_id === row.program_id)
     const run = Number(row.run ?? 1)
     if (row.status === 'skipped' && String(row.date).slice(0, 10) === today && !(active && run === Number(state?.run ?? 1))) continue
-    // Radha, ose stërvitja e zgjedhur për sot (V242).
-    const picked = active && state && run === Number(state.run ?? 1) ? await pickedDay(store, state) : null
-    const atPointer =
-      !!state && !state.completed_at && run === Number(state.run ?? 1) && row.block_id === state.block_id && Number(row.week) === Number(state.week) && (row.day_id === state.day_id || row.day_id === picked)
-    const leftover = row.status === 'in_progress' ? !(active && atPointer) || leftBehind(row, every, settings) : atPointer && !!row.started_at
+    const inWeek = !!state && !state.completed_at && run === Number(state.run ?? 1) && row.block_id === state.block_id && Number(row.week) === Number(state.week)
+    // E sotmja: ajo e zgjedhur për sot (V242), përndryshe radha. Me një zgjedhje, seanca bosh e radhës pret sa të kthehet ajo.
+    const isToday = inWeek && active && row.day_id === (await pickedDay(store, state))
+    const leftover = row.status === 'in_progress' ? !isToday || leftBehind(row, every, settings) : inWeek && (isToday || row.day_id === state.day_id) && !!row.started_at
     if (leftover && !(await hasSets(store, row.id))) continue
     kept.push(row)
   }

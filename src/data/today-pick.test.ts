@@ -1,5 +1,6 @@
 import { currentI18n } from '@/i18n'
 import { localDate } from '@/lib/calendar'
+import { pauseKey } from '@/program/pause'
 import { todayPickKey } from '@/program/today-pick'
 import { planReminders } from '@/reminders/plan'
 import { widgetSnapshot } from '@/widget/widget-data'
@@ -7,6 +8,7 @@ import { createDatabase } from './db'
 import { pickToday, postponeWorkout, unpickToday } from './day-choice'
 import { plannedWorkout } from './day-detail'
 import { nutritionDay, setDayType } from './nutrition'
+import { endPause, startPause } from './pause'
 import { completeOnboarding } from './profile'
 import { activeProgramHome } from './programme'
 import { programmeMap } from './programme-map'
@@ -270,6 +272,72 @@ describe('"Bëje sot këtë"', () => {
     expect(await pickToday(store, (await places())[2])).toBe(true)
     const keys = Object.keys((await store.all('user_settings'))[0].reminders as object).filter((key) => key.startsWith('today_pick:'))
     expect(keys).toEqual(['today_pick:2026-11-05'])
+  })
+})
+
+describe('zgjedhja dhe pauza', () => {
+  const trainingToday = async (date: string) => planReminders(await reminderInput(store, clock), currentI18n()).filter((item) => item.kind === 'training' && localDate(item.at) === date)
+  const beforeWorkout = async (date: string) => planReminders(await reminderInput(store, clock), currentI18n()).filter((item) => localDate(item.at) === date && item.key?.endsWith('|pre_workout'))
+
+  it('një pauzë nga sot e heq zgjedhjen: ushqimi, rikujtuesit dhe "programi vazhdon me"', async () => {
+    const [first, , , fourth] = await places()
+    clock = at(4, 9)
+    await pickToday(store, fourth)
+    expect((await beforeWorkout('2026-11-04')).length).toBeGreaterThan(0)
+    await startPause(store, { reason: 'illness', returnsOn: '2026-11-09' })
+    expect((await nutritionDay(store, '2026-11-04', clock)).dayType).toBe('rest')
+    expect(await beforeWorkout('2026-11-04')).toEqual([])
+    expect(await trainingToday('2026-11-04')).toEqual([])
+    const view = await todayView(store)
+    expect([view.paused?.returnsOn, view.trainingDay, view.snapshot!.pointer.dayId]).toEqual(['2026-11-09', false, first.dayId])
+    // Kthimi po atë ditë: e mërkura është sërish pushim, me radhën e programit.
+    await endPause(store)
+    expect((await todayView(store)).mode).toBe('rest')
+  })
+
+  it('një pauzë që vjen nga telefoni tjetër vlen mbi zgjedhjen e këtij', async () => {
+    const [, , , fourth] = await places()
+    for (const day of [4, 5]) {
+      clock = at(day, 9)
+      await pickToday(store, fourth)
+      const [settings] = await store.all('user_settings')
+      await store.patchKeys('user_settings', settings.id, 'reminders', { [pauseKey(localDate(clock))]: { to: null, reason: 'illness', at: clock.toISOString() } })
+      expect((await nutritionDay(store, localDate(clock), clock)).dayType).toBe('rest')
+      expect(await beforeWorkout(localDate(clock))).toEqual([])
+      await store.patchKeys('user_settings', settings.id, 'reminders', { [pauseKey(localDate(clock))]: undefined })
+    }
+  })
+
+  it('një pauzë që nis nesër e lë stërvitjen e sotme', async () => {
+    const [, , , fourth] = await places()
+    clock = at(4, 9)
+    await pickToday(store, fourth)
+    const sessionId = await startWorkout(store)
+    await addSet(sessionId)
+    await startPause(store, { reason: 'travel', returnsOn: null })
+    expect((await trainingSnapshot(store))!.session?.id).toBe(sessionId)
+    expect((await nutritionDay(store, '2026-11-04', clock)).dayType).toBe('training')
+  })
+})
+
+describe('zgjedhja me seancën e radhës të hapur bosh', () => {
+  const reminder = async () => planReminders(await reminderInput(store, clock), currentI18n()).filter((item) => item.kind === 'training' && localDate(item.at) === '2026-11-02')
+
+  it('rikujtuesi i stërvitjes së zgjedhur vjen, deri sa ajo niset', async () => {
+    const [first, , , fourth] = await places()
+    const empty = await startWorkout(store)
+    expect(await reminder()).toEqual([])
+    clock = at(2, 9, 5)
+    await pickToday(store, fourth)
+    expect(await daySessions(store)).toEqual([])
+    expect(await reminder()).toHaveLength(1)
+    // "Kthehu te radha": seanca bosh është sërish ajo e sotmja.
+    await unpickToday(store)
+    expect((await daySessions(store)).map((row) => [row.id, row.day_id])).toEqual([[empty, first.dayId]])
+    await pickToday(store, fourth)
+    const picked = await startWorkout(store)
+    expect((await daySessions(store)).map((row) => row.id)).toEqual([picked])
+    expect(await reminder()).toEqual([])
   })
 })
 

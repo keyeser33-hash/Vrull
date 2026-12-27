@@ -5,6 +5,7 @@ import { type LoggedSet, setDefaults } from '@/program/next-set'
 import type { PlannedSlot, Tracking } from '@/program/types'
 import { cancelPostponement } from './day-choice'
 import { sessionWeights } from './free-session'
+import { validChange } from './history'
 import { OWN_RUN } from './session-days'
 import { earlierSets } from './session-extras'
 import type { LocalStore } from './store'
@@ -18,6 +19,8 @@ import { trainingSaved } from './training-saved'
 const EMPTY_SET: LoggedSet = { id: '', slotId: null, setNumber: 0, weightKg: null, reps: null, seconds: null, rir: null, technique: 'none', segments: [] }
 
 export interface AfterSet {
+  /** Seti i ruajtur i seancës së hapur: ruajtja ndryshon po atë rresht. */
+  id?: string
   weightKg: number | null
   reps: number | null
   seconds: number | null
@@ -65,7 +68,7 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
       if (saved) {
         source = 'saved'
         previous = saved
-        sets.push({ weightKg: saved.weightKg, reps: saved.reps, seconds: saved.seconds })
+        sets.push({ id: saved.id, weightKg: saved.weightKg, reps: saved.reps, seconds: saved.seconds })
         continue
       }
       const values = setDefaults(slot, previous, weekKg)
@@ -82,11 +85,11 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
   return { label: snapshot.label, dayNumber: plan.dayNumber, dayName: plan.dayName, template: snapshot.template, rows }
 }
 
-/** A mund të ruhet seti: përsëritje (ose sekonda) mbi zero, dhe peshë kur ushtrimi matet me peshë. */
-export function validAfterSet(set: AfterSet, tracking: Tracking): boolean {
-  if (tracking === 'timed') return (set.seconds ?? 0) > 0
-  if ((set.reps ?? 0) <= 0) return false
-  return tracking !== 'weight_reps' || (set.weightKg ?? 0) > 0
+/** A mund të ruhet seti: vlera që i pranon edhe serveri (`validChange`), dhe peshë kur ushtrimi matet me peshë. */
+export function validAfterSet({ weightKg, reps, seconds }: AfterSet, tracking: Tracking): boolean {
+  if (tracking === 'timed') return validChange({ weightKg: null, reps: null, seconds, rir: null })
+  if (tracking === 'weight_reps' && !weightKg) return false
+  return validChange({ weightKg: tracking === 'weight_reps' ? weightKg : null, reps, seconds: null, rir: null })
 }
 
 type Written = Pick<AfterRow, 'slot' | 'exercise' | 'sets'>
@@ -100,8 +103,11 @@ const endFor = (now: Date, date: string, count: number) => (date === localDate(n
 
 /** Setet marrin orë njëra pas tjetrës deri te `end`, që radha e tyre të mbetet ajo e tabelës. */
 async function writeSets(store: LocalStore, sessionId: string, wanted: ReturnType<typeof wantedSets>, end: number) {
+  // Numri dhe vendi i një seti shtesë te baza mund të jenë ndryshe nga ata të rreshtit (V241): njihet nga id-ja.
+  const saved = new Set((await store.where('set_logs', 'session_id', sessionId)).map((row) => row.id))
   for (const [index, { row, set, setNumber }] of wanted.entries()) {
     await saveSet(store, {
+      id: set.id && saved.has(set.id) ? set.id : undefined,
       sessionId,
       slot: row.slot,
       setNumber,

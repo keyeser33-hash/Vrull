@@ -25,6 +25,11 @@ export const sq = {
   'extra.after.empty': 'Zgjidh ditën dhe ushtrimet që bëre. Radha e programit nuk lëviz.',
   'extra.after.intro': 'Ushtrimet që ke bërë më parë vijnë me vlerat e herës së fundit. Ndrysho vetëm çfarë ndryshoi.',
   'extra.after.date': 'Data',
+  'extra.after.repsLimit': 'Përsëritjet: numër i plotë, nga 1 deri në {max}.',
+  'extra.after.secondsLimit': 'Sekondat: numër i plotë, nga 1 deri në {max}.',
+
+  // Mbyllja: krahasimi i volumit kur njëra stërvitje ka punë shtesë (V241c).
+  'extra.volume.plan': 'vetëm setet e planit',
 
   // "Bëje sot këtë" (V242): faqja e stërvitjes dhe "Kapërce" te Sot.
   'extra.pick.title': 'Bëje sot këtë',
@@ -71,6 +76,10 @@ export const en: TranslationOf<typeof sq> = {
   'extra.after.empty': 'Pick the day and the exercises you did. Your programme stays where it is.',
   'extra.after.intro': 'Exercises you have done before come with their last values. Change only what changed.',
   'extra.after.date': 'Date',
+  'extra.after.repsLimit': 'Reps: a whole number from 1 to {max}.',
+  'extra.after.secondsLimit': 'Seconds: a whole number from 1 to {max}.',
+
+  'extra.volume.plan': 'plan sets only',
 
   'extra.pick.title': 'Do this one today',
   'extra.pick.today': 'Today: {workout}.',

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { RirPicker } from '@/components/ui/rir-picker'
 import { Stepper } from '@/components/ui/stepper'
 import { store } from '@/data/app-data'
-import { editSet, type SetChange } from '@/data/history'
+import { editSet, MAX_REPS, MAX_SECONDS, type SetChange } from '@/data/history'
 import { useI18n } from '@/i18n/use-i18n'
 import { formatWeight, shownWeight, stepWeight, useWeightUnit } from '@/lib/weight-unit'
 import type { HistorySet } from '@/program/loads'
@@ -17,8 +17,6 @@ import { TypeValue } from './type-value'
 // e hapur, pushimi dhe "Kontrollo setet". Ruajtja shkon te `editSet` (në telefon së pari, pastaj sinkronizimi).
 
 const MAX_WEIGHT = 500
-const MAX_REPS = 200
-const MAX_SECONDS = 3600
 
 /** Seti që ndryshohet: vlerat e ruajtura dhe nëse ishte rekord në kohën e vet. */
 export interface EditableSet {

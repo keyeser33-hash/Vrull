@@ -71,7 +71,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const seconds = summary.durationSeconds
   // Rreshti poshtë pllakave (V169b): ndryshimi i volumit kundrejt të njëjtit plan, me emrin e javës kur s'është
   // hera e fundit; pa të njëjtin plan thuhet "me këto përsëritje", pa minus.
-  const volumeLine = () => {
+  const volumeDelta = () => {
     const load = summary.load
     if (!load || load.deltaKg === null) return t(load?.hasHistory ? 'phase.volume.first' : 'session.summary.volumeFirst')
     const delta = load.deltaKg
@@ -81,6 +81,8 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
     if (week) return t(delta > 0 ? 'phase.volume.more' : 'phase.volume.less', { amount, week })
     return t(delta > 0 ? 'session.summary.volumeMore' : 'session.summary.volumeLess', { amount })
   }
+  // Pllaka ka gjithë volumin; me punë shtesë (V241) krahasimi thotë që është vetëm i planit.
+  const volumeLine = () => [volumeDelta(), summary.load?.planOnly ? t('extra.volume.plan') : null].filter(Boolean).join(' · ')
   const hours = seconds === null ? null : `${Math.floor(seconds / 3600)}:${pad(Math.floor((seconds % 3600) / 60))}`
   // Me tri pllaka "1:04 orë" nuk hyn në një të tretën e 390 px: ora mbetet "1:04", fjala e plotë është te `aria-label`.
   const duration =

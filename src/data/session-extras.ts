@@ -35,6 +35,11 @@ export async function changeExtras(store: LocalStore, key: ExtraKey, next: (work
   await store.writeDevice(EXTRA_WORK_KEY, { ...key, ...next(await sessionExtras(store, key)) })
 }
 
+/** Seanca pa sete që rinis: puna shtesë ishte vetëm për atë ditë. */
+export async function forgetExtras(store: LocalStore, key: ExtraKey) {
+  if ((await sessionExtras(store, key)) !== NO_EXTRA) await store.writeDevice(EXTRA_WORK_KEY, null)
+}
+
 /** Një rresht i `set_logs` për logjikën e ushtrimeve të lira. */
 export const freeSetOf = (row: LocalRow) => ({
   exerciseId: String(row.exercise_id),

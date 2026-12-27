@@ -11,14 +11,16 @@ import { addTodayExercise, changeSets, removeTodayExercise } from './extra-work'
 import { sessionSnapshot, sessionWeights } from './free-session'
 import { pastSession } from './history'
 import { completeOnboarding } from './profile'
+import { startTemplate } from './program-start'
 import { workoutKey } from './lighter-day'
 import { dropToday } from './session-order'
 import { swapToday } from './session-swap'
 import { createLocalStore, type LocalStore } from './store'
 import { createSync } from './sync'
 import { todayView } from './today'
-import { finishWorkout, saveSet, sessionSummary, startWorkout, trainingHistory, trainingSnapshot } from './training'
+import { finishWorkout, saveSet, sessionForNext, sessionSummary, skipWorkout, startWorkout, trainingHistory, trainingSnapshot } from './training'
 import { workoutWeights } from './week-weights'
+import { saveWorkoutAfter, workoutAfter } from './workout-after'
 
 // "Shto ushtrim" dhe "Edhe një set" te një stërvitje e programit (V241) mbi bazën. Shortcut to Size, nëntor 2026.
 
@@ -188,6 +190,26 @@ describe('"Edhe një set"', () => {
     expect(past.exercises[0].bestE1rmKg).toBeGreaterThan(90)
   })
 
+  it('hyn te volumi i mbylljes, por i njëjti plan nuk del si rënie herën tjetër', async () => {
+    // Një program me të njëjtin plan çdo javë.
+    await startTemplate(store, 'upper_lower_4', { program: { upper_lower_4: 'Sipër dhe poshtë' } as never, block: {}, day: {} })
+    const week = async (extra: boolean) => {
+      pass(60 * 24 * 7)
+      const sessionId = await startWorkout(store)
+      for (const slot of (await snap()).plan.slots) await finishSlot(slot.slotId)
+      if (extra) await finishSlot(await addTodayExercise(store, await keyOf(), pick('Hammer Curls')))
+      pass()
+      await finishWorkout(store, sessionId)
+      for (let day = 0; day < 3; day++) await skipWorkout(store)
+      return (await sessionSummary(store, sessionId))!.load!
+    }
+    const more = await week(true)
+    const next = await week(false)
+    expect(more.volumeKg - next.volumeKg).toBe(3 * 600)
+    expect(next).toMatchObject({ deltaKg: 0, planOnly: true, lastTime: true })
+    expect(await week(false)).toMatchObject({ deltaKg: 0, planOnly: false })
+  })
+
   it('pushimi pas setit të fundit të fundit të stërvitjes nuk nis, edhe kur ushtrimi i fundit është i shtuar', async () => {
     await startWorkout(store)
     const { plan } = await snap()
@@ -215,6 +237,63 @@ describe('"Edhe një set"', () => {
     expect(now.plan.slots).toHaveLength(plan.slots.length)
     expect(now.plan.slots[0]).toMatchObject({ exerciseId: curl, sets: first.sets + 2 })
     expect(now.session!.sets.every((set) => set.slotId === first.slotId)).toBe(true)
+  })
+})
+
+describe('puna shtesë vetëm për sot', () => {
+  it('një seancë bosh që rinis të nesërmen harron ushtrimin dhe setet e shtuara dje', async () => {
+    const sessionId = await startWorkout(store)
+    const { plan } = await snap()
+    await addTodayExercise(store, await keyOf(), pick('Hammer Curls'))
+    await changeSets(store, await keyOf(), plan.slots[0], 0, 1)
+    expect((await snap()).plan.slots).toHaveLength(plan.slots.length + 1)
+    clock = new Date(2026, 10, 3, 18, 0)
+    expect(await startWorkout(store)).toBe(sessionId)
+    expect(await store.get('workout_sessions', sessionId)).toMatchObject({ date: '2026-11-03' })
+    expect((await snap()).plan.slots).toEqual(plan.slots)
+  })
+
+  it('njësoj kur seanca bosh merr një datë tjetër nga kutia ose nga tabela pas faktit', async () => {
+    const sessionId = await startWorkout(store)
+    const { plan } = await snap()
+    await addTodayExercise(store, await keyOf(), pick('Hammer Curls'))
+    expect(await sessionForNext(store, '2026-11-01')).toBe(sessionId)
+    expect((await snap()).plan.slots).toEqual(plan.slots)
+  })
+})
+
+describe('"E bëra, po e shënoj" me sete mbi planin', () => {
+  /** Tabela e hapur, me përsëritjet e çdo seti të ruajtur +1, dhe setet e ushtrimit pas ruajtjes. */
+  async function rewrite(slotId: string, sessionId: string) {
+    const row = (await workoutAfter(store))!.rows.find((entry) => entry.slot.slotId === slotId)!
+    await saveWorkoutAfter(store, '2026-11-02', [{ ...row, sets: row.sets.map((set) => ({ ...set, weightKg: 60, reps: (set.reps ?? 0) + 1 })) }])
+    return (await store.where('set_logs', 'session_id', sessionId)).filter((set) => set.exercise_id === row.exercise.id).sort((a, b) => Number(a.set_number) - Number(b.set_number))
+  }
+
+  it('një set i ruajtur me vendin e planit mbi setet e tij nuk dyfishohet', async () => {
+    const sessionId = await startWorkout(store)
+    const [first] = (await snap()).plan.slots
+    // Kutia e AI-së: të gjitha setet me `slot_id`.
+    for (let setNumber = 1; setNumber <= first.sets + 1; setNumber++) await saveSet(store, { sessionId, slot: first, setNumber, weightKg: 60, reps: 10 })
+    const rows = await rewrite(first.slotId, sessionId)
+    expect(rows.map((row) => [row.set_number, row.reps])).toEqual(Array.from({ length: first.sets + 1 }, (_, index) => [index + 1, 11]))
+  })
+
+  it('as një set pa vend që ekrani e tregon me një numër tjetër', async () => {
+    const sessionId = await startWorkout(store)
+    const curl = await addTodayExercise(store, await keyOf(), pick('Hammer Curls'))
+    await log(curl)
+    await log(curl)
+    const { plan, pointer } = await snap()
+    const [first] = plan.slots
+    await log(first.slotId)
+    const exerciseId = plan.slots.at(-1)!.exerciseId
+    // I shtuari bëhet ushtrimi i një vendi të planit: setet e tij dalin aty, pas atij të bërë.
+    await swapToday(store, { sessionId, workout: workoutKey(pointer), slotId: first.slotId, exerciseId })
+    const before = (await snap()).session!.sets.filter((set) => set.slotId === first.slotId)
+    expect(before).toHaveLength(3)
+    await rewrite(first.slotId, sessionId)
+    expect((await store.where('set_logs', 'session_id', sessionId)).length).toBe(Math.max(3, first.sets))
   })
 })
 

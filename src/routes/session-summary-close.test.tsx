@@ -14,7 +14,7 @@ vi.mock('@/data/app-data', async () => {
   return { store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
 
-type Spec = { weight: number | null; reps: number | null; warmup?: boolean; seconds?: number }
+type Spec = { weight: number | null; reps: number | null; warmup?: boolean; seconds?: number; /** Set shtesë, jashtë planit (V241). */ extra?: boolean }
 
 let base: Record<string, unknown> | null = null
 let counter = 0
@@ -45,6 +45,7 @@ async function closed(day: number, sets: Spec[], extra: Record<string, unknown> 
     await data.store.put('set_logs', {
       id: crypto.randomUUID(),
       session_id: id,
+      slot_id: set.extra ? null : '33333333-3333-4333-8333-333333333333',
       exercise_id: '22222222-2222-4222-8222-222222222222',
       position: 0,
       set_number: position,
@@ -149,6 +150,20 @@ describe('mbyllja e stërvitjes · numri dhe volumi', () => {
     await renderSummary(next)
     expect(await screen.findByText('+200 kg since last time')).toBeInTheDocument()
     expect(counter).toBeGreaterThan(0)
+  })
+
+  it('puna shtesë hyn te volumi, jo te krahasimi (V241c); në të dyja gjuhët', async () => {
+    await closed(24, [{ weight: 50, reps: 10 }, { weight: 40, reps: 30, extra: true }], { started_at: new Date(2026, 10, 24, 19, 0).toISOString(), ended_at: new Date(2026, 10, 24, 20, 0).toISOString() })
+    const plain = await closed(25, [{ weight: 50, reps: 10 }])
+    await renderSummary(plain)
+    expect(await screen.findByText('Njëlloj si herën e kaluar · vetëm setet e planit')).toBeInTheDocument()
+    cleanup()
+    const more = await closed(26, [{ weight: 55, reps: 10 }, { weight: 10, reps: 20, extra: true }])
+    await renderSummary(more)
+    expect(await screen.findByText('750')).toBeInTheDocument()
+    expect(screen.getByText('+50 kg nga herën e kaluar · vetëm setet e planit')).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(await screen.findByText('+50 kg since last time · plan sets only')).toBeInTheDocument()
   })
 
   it('volumi krahasohet me të njëjtin plan dhe e quan javën (V169b), në të dyja gjuhët', async () => {
