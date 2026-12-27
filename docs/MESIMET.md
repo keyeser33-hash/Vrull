@@ -329,3 +329,9 @@ Një mësim ngjitet sa herë përsëritet, sepse rregulli që ekzistonte nuk mja
 - Vala 29: provat që lexojnë kodin native si tekst kaluan edhe me kodin e prishur → llogaritë native dalin në një klasë pa Android me prova JUnit, që CI-ja i nis bashkë me APK-në.
 - Vala 29: emrat e ushqimeve me fjalë të përbashkëta ("mish", "gjizë") e çuan leximin e tekstit te ushqime të rralla → një burim i ri emrash krahasohet para dhe pas me rreth 180 fraza të vërteta, jo vetëm me provat e tij.
 - Vala 30: java e lehtë vlente te plani, por "Përshtate për sot" e llogariste ushtrimin e ri nga e para dhe e kthente të rëndë → një rregull i javës provohet edhe mbi çdo shtresë që vjen pas tij.
+- Vala 28: një fletë e hapur nga butoni i shiritit të fiksuar doli nën tab-bar, sepse u vizatua brenda tij (z-10); jsdom nuk e kap → fleta rri te faqja, jashtë shiritit, dhe çdo fletë e re shihet live.
+- Vala 28: një rresht që nuk fshihet më por ripërdoret me të njëjtën id mbante radhën dhe ndërrimet e stërvitjes së anuluar → kur një id ripërdoret, kërkohen të gjithë lexuesit e gjërave të ruajtura sipas saj.
+- Vala 28: "pa sete nuk mbyllet" rrëzoi 16 prova që mbyllnin seanca bosh, dhe dy të tjera pas bashkimit me një degë paralele → një rregull i ri te një funksion i përbashkët kërkohet edhe te provat e degëve që s'janë bashkuar ende.
+- Vala 28: një skript që zgjidhte konfliktet me regex e vendosi të njëjtin tekst te dy vende të skedarit → numërohen konfliktet para dhe pas, dhe secili zgjidhet më vete.
+- Vala 31: çdo ekran krahasonte 16 000 sete me `localeCompare` dhe i lexonte datat nga teksti për çdo rresht (2,3 s te Trupi me CPU 4×) → shpejtësia matet me një profil me vite të dhënash, dhe historia, dita e setit dhe rekordet llogariten një herë për çdo ndryshim.
+- Vala 31: prova e jetës me orën para seancave ekzistuese të profilit jep gabime të rreme → `NOW` vjen pas seancës së fundit të mbjellë.
