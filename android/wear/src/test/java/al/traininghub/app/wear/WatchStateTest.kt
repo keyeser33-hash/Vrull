@@ -156,12 +156,12 @@ class WatchStateTest {
 
     @Test fun saveOncePerKey() {
         val st = state(json(key = "s2"))
-        assertEquals(WatchAction("save", "s2"), st.save(0))
+        assertEquals(WatchAction("save", "s2", at = 0L), st.save(0))
         assertNull(st.save(1000))
         // Telefoni ende s'e ka ndryshuar setin pas 15 s: lejohet një provë e re.
-        assertEquals(WatchAction("save", "s2"), st.save(16000))
+        assertEquals(WatchAction("save", "s2", at = 16000L), st.save(16000))
         st.update(WatchProtocol.parse(json(key = "s3")), 17000)
-        assertEquals(WatchAction("save", "s3"), st.save(17001))
+        assertEquals(WatchAction("save", "s3", at = 17001L), st.save(17001))
     }
 
     @Test fun skipRestOnlyDuringRest() {
@@ -265,6 +265,12 @@ class WatchStateTest {
         // `keySet()` nuk ekziston te org.json i Android-it, që del para org.json:json në classpath-in e provave
         assertEquals(setOf("type", "key"), o.keys().asSequence().toSet())
         assertEquals("s2", o.getString("key"))
+    }
+
+    @Test fun saveCarriesTheTapTime() {
+        // Telefoni e merr orën e prekjes, jo të mbërritjes (V247): mesazhi mund të presë në radhë.
+        val o = org.json.JSONObject(state(json(), now = 0).save(12_345L)!!.toJson())
+        assertEquals(12_345L, o.getLong("at"))
     }
 
     @Test fun staleAfterThreeHoursWithoutPhoneChange() {

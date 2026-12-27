@@ -74,6 +74,9 @@ final class SessionNotifier {
     private static final String KEY_ADJUST = "adjust";
     private static final String KEY_REST = "rest";
     private static final String KEY_DISMISSED = "dismissed";
+    // Gjendja e seancës së fundit të mbyllur dhe −/+ e saj: seti i orës që pret mund të vijë pas mbylljes (V247).
+    private static final String KEY_LAST = "last";
+    private static final String KEY_LAST_ADJUST = "lastAdjust";
 
     private static final String CHANNEL_SESSION = "seanca";
     // I njëjti kanal me njoftimin e pushimit të v1 (LocalNotifications): zgjedhjet e përdoruesit mbeten.
@@ -115,7 +118,10 @@ final class SessionNotifier {
                 String key = steps.optJSONObject(i).optString("key");
                 if (adjust.has(key)) put(kept, key, adjust.optInt(key));
             }
-            SharedPreferences.Editor editor = prefs.edit().putString(KEY_STATE, state.toString()).putString(KEY_ADJUST, kept.toString());
+            SharedPreferences.Editor editor = prefs.edit();
+            // Seancë tjetër pa hide() mes tyre: e vjetra ruhet për orën.
+            if (!state.optString("sessionId").equals(object(prefs.getString(KEY_STATE, null)).optString("sessionId"))) keepLast(prefs, editor);
+            editor.putString(KEY_STATE, state.toString()).putString(KEY_ADJUST, kept.toString());
             // Njoftimi i hequr nga përdoruesi mbetet i hequr vetëm për atë seancë.
             if (!state.optString("sessionId").equals(prefs.getString(KEY_DISMISSED, ""))) editor.remove(KEY_DISMISSED);
             editor.commit();
@@ -126,7 +132,10 @@ final class SessionNotifier {
     /** Pa seancë të hapur: njoftimi dhe pushimi hiqen; radha mbetet derisa JS-i ta zbrazë. */
     static void hide(Context context) {
         synchronized (LOCK) {
-            prefs(context).edit().remove(KEY_STATE).remove(KEY_ADJUST).remove(KEY_DISMISSED).commit();
+            SharedPreferences prefs = prefs(context);
+            SharedPreferences.Editor editor = prefs.edit();
+            keepLast(prefs, editor);
+            editor.remove(KEY_STATE).remove(KEY_ADJUST).remove(KEY_DISMISSED).commit();
         }
         cancelRest(context);
         NotificationManagerCompat.from(context).cancel(ID_SESSION);
@@ -136,6 +145,11 @@ final class SessionNotifier {
         if (row != null) row.showing(context, false);
         // Seanca u mbyll: ora kthehet te "Nis seancën te telefoni" (DataItem-i fshihet).
         WatchBridge.INSTANCE.publish(context, null);
+    }
+
+    private static void keepLast(SharedPreferences prefs, SharedPreferences.Editor editor) {
+        String state = prefs.getString(KEY_STATE, null);
+        if (state != null) editor.putString(KEY_LAST, state).putString(KEY_LAST_ADJUST, prefs.getString(KEY_ADJUST, "{}"));
     }
 
     static JSONArray pending(Context context) {
@@ -225,6 +239,37 @@ final class SessionNotifier {
      * para se të vizatohet njoftimi i ri) nuk bën asgjë: i njëjti set nuk ruhet dy herë.
      */
     static void onSave(Context context, String key) {
+        save(context, key, System.currentTimeMillis());
+    }
+
+    /**
+     * "Ruaj setin" nga ora: `tappedAt` është çasti i prekjes atje (0 = e panjohur), se mesazhi mund të vijë me orë vonesë.
+     * Kur seanca është mbyllur ndërkohë, seti hyn te radha nga gjendja e saj e fundit, me `delayed` (V247).
+     */
+    static void onWatchSave(Context context, String key, long tappedAt) {
+        long now = System.currentTimeMillis();
+        boolean late;
+        synchronized (LOCK) {
+            SharedPreferences prefs = prefs(context);
+            State state = State.load(prefs);
+            late = state == null || !key.startsWith(state.sessionId + ":");
+            if (late) {
+                State last = State.last(prefs);
+                int index = last == null ? -1 : last.unsaved(key);
+                if (index < 0 || !last.steps.optJSONObject(index).optBoolean("canSave")) return;
+                // Pa orën e prekjes merret fillimi i seancës, që mbarimi i saj të mos lëvizë.
+                long at = tappedAt > 0 ? Math.min(tappedAt, now) : last.startedAt;
+                JSONObject action = saveAction(last, index, at, 0);
+                put(action, "delayed", true);
+                last.queue.put(action);
+                last.save(prefs);
+            }
+        }
+        if (late) SessionNotificationPlugin.emitAction();
+        else save(context, key, tappedAt > 0 ? Math.min(tappedAt, now) : now);
+    }
+
+    private static void save(Context context, String key, long at) {
         long restEndsAt = 0;
         JSONObject texts;
         synchronized (LOCK) {
@@ -233,24 +278,10 @@ final class SessionNotifier {
             if (index < 0) return;
             JSONObject step = state.steps.optJSONObject(index);
             if (!key.equals(step.optString("key")) || !step.optBoolean("canSave")) return;
-            long now = System.currentTimeMillis();
             int restSeconds = step.optInt("restAfter");
-            if (restSeconds > 0) restEndsAt = now + restSeconds * 1000L;
-            boolean timed = "timed".equals(step.optString("tracking"));
-            int count = state.count(index);
-            JSONObject action = new JSONObject();
-            put(action, "id", UUID.randomUUID().toString());
-            put(action, "type", "save");
-            put(action, "at", now);
-            put(action, "sessionId", state.sessionId);
-            for (String field : new String[] { "key", "slotId", "exerciseId", "position", "setNumber", "segment", "technique", "weightKg", "rir" }) {
-                put(action, field, step.opt(field));
-            }
-            put(action, "reps", timed ? JSONObject.NULL : count);
-            put(action, "seconds", timed ? count : JSONObject.NULL);
-            put(action, "restEndsAt", restSeconds > 0 ? restEndsAt : JSONObject.NULL);
-            put(action, "restSeconds", restSeconds > 0 ? restSeconds : JSONObject.NULL);
-            state.queue.put(action);
+            // Një prekje e vonuar e orës s'nis një pushim që ka mbaruar.
+            if (restSeconds > 0 && at + restSeconds * 1000L > System.currentTimeMillis()) restEndsAt = at + restSeconds * 1000L;
+            state.queue.put(saveAction(state, index, at, restEndsAt));
             state.adjust.remove(key);
             state.save(prefs(context));
             texts = state.texts;
@@ -273,19 +304,48 @@ final class SessionNotifier {
         SessionNotificationPlugin.emitAction();
     }
 
-    /** −/+ ndryshojnë përsëritjet (ose sekondat me 5) e setit në njoftim; ruhen vetëm me "Ruaj setin". */
+    private static JSONObject saveAction(State state, int index, long at, long restEndsAt) {
+        JSONObject step = state.steps.optJSONObject(index);
+        boolean timed = "timed".equals(step.optString("tracking"));
+        int count = state.count(index);
+        JSONObject action = new JSONObject();
+        put(action, "id", UUID.randomUUID().toString());
+        put(action, "type", "save");
+        put(action, "at", at);
+        put(action, "sessionId", state.sessionId);
+        for (String field : new String[] { "key", "slotId", "exerciseId", "position", "setNumber", "segment", "technique", "weightKg", "rir" }) {
+            put(action, field, step.opt(field));
+        }
+        put(action, "reps", timed ? JSONObject.NULL : count);
+        put(action, "seconds", timed ? count : JSONObject.NULL);
+        put(action, "restEndsAt", restEndsAt > 0 ? restEndsAt : JSONObject.NULL);
+        put(action, "restSeconds", restEndsAt > 0 ? step.optInt("restAfter") : JSONObject.NULL);
+        return action;
+    }
+
+    /**
+     * −/+ ndryshojnë përsëritjet (ose sekondat me 5) e setit në njoftim; ruhen vetëm me "Ruaj setin". Ato të orës që
+     * vijnë pas mbylljes prekin gjendjen e fundit, para setit të saj.
+     */
     static void onAdjust(Context context, String key, int direction) {
         synchronized (LOCK) {
-            State state = State.load(prefs(context));
-            int index = state == null ? -1 : state.current();
+            SharedPreferences prefs = prefs(context);
+            State state = State.load(prefs);
+            int index;
+            if (state != null && key.startsWith(state.sessionId + ":")) {
+                index = state.current();
+                if (index >= 0 && !key.equals(state.steps.optJSONObject(index).optString("key"))) return;
+            } else {
+                state = State.last(prefs);
+                index = state == null ? -1 : state.unsaved(key);
+            }
             if (index < 0) return;
             JSONObject step = state.steps.optJSONObject(index);
-            if (!key.equals(step.optString("key"))) return;
             boolean timed = "timed".equals(step.optString("tracking"));
             int next = state.count(index) + direction * (timed ? 5 : 1);
             next = timed ? Math.max(5, Math.min(3600, next)) : Math.max(1, Math.min(999, next));
             put(state.adjust, key, next);
-            state.save(prefs(context));
+            state.save(prefs);
         }
         render(context);
     }
@@ -717,9 +777,12 @@ final class SessionNotifier {
         final JSONArray queue;
         final JSONObject adjust;
         private final String raw;
+        /** E mbyllur (KEY_LAST) ose e hapur: ku shkruhet përsëri. */
+        private final boolean closed;
 
-        private State(String raw, JSONObject state, JSONArray queue, JSONObject adjust) {
+        private State(String raw, boolean closed, JSONObject state, JSONArray queue, JSONObject adjust) {
             this.raw = raw;
+            this.closed = closed;
             this.sessionId = state.optString("sessionId");
             this.startedAt = state.optLong("startedAt");
             this.complete = state.optBoolean("complete", true);
@@ -733,10 +796,32 @@ final class SessionNotifier {
 
         @Nullable
         static State load(SharedPreferences prefs) {
-            String raw = prefs.getString(KEY_STATE, null);
+            return load(prefs, false);
+        }
+
+        /** Seanca e fundit e mbyllur. */
+        @Nullable
+        static State last(SharedPreferences prefs) {
+            return load(prefs, true);
+        }
+
+        @Nullable
+        private static State load(SharedPreferences prefs, boolean closed) {
+            String raw = prefs.getString(closed ? KEY_LAST : KEY_STATE, null);
             JSONObject state = object(raw);
             if (state.optString("sessionId").isEmpty()) return null;
-            return new State(raw, state, array(prefs.getString(KEY_QUEUE, null)), object(prefs.getString(KEY_ADJUST, null)));
+            JSONObject adjust = object(prefs.getString(closed ? KEY_LAST_ADJUST : KEY_ADJUST, null));
+            return new State(raw, closed, state, array(prefs.getString(KEY_QUEUE, null)), adjust);
+        }
+
+        /** Indeksi i setit me këtë çelës që s'është ende te radha; -1 përndryshe. */
+        int unsaved(String key) {
+            if (queuedKeys().contains(key)) return -1;
+            for (int i = 0; i < steps.length(); i++) {
+                JSONObject step = steps.optJSONObject(i);
+                if (step != null && key.equals(step.optString("key"))) return i;
+            }
+            return -1;
         }
 
         void save(SharedPreferences prefs) {
@@ -746,7 +831,12 @@ final class SessionNotifier {
                 for (int i = queue.length() - MAX_QUEUE; i < queue.length(); i++) recent.put(queue.opt(i));
                 queue = recent;
             }
-            prefs.edit().putString(KEY_STATE, raw).putString(KEY_QUEUE, queue.toString()).putString(KEY_ADJUST, adjust.toString()).commit();
+            prefs
+                .edit()
+                .putString(closed ? KEY_LAST : KEY_STATE, raw)
+                .putString(KEY_QUEUE, queue.toString())
+                .putString(closed ? KEY_LAST_ADJUST : KEY_ADJUST, adjust.toString())
+                .commit();
         }
 
         /** Setet e kësaj seance që janë te radha (të ruajtura nga njoftimi, ende pa i marrë JS-i). */

@@ -136,8 +136,13 @@ export interface Reminder {
 export interface ReminderCheck {
   /** Vaktet që numëron teksti i "Mbyll ditën". */
   meals?: MealKey[]
-  /** Uji: gotat e radhës brenda [from, until); me `enoughMl` ose më shumë, njoftimi s'ka punë. */
-  water?: { from: number; until: number; enoughMl: number }
+  /** Vaktet e hapura që s'u ka ardhur ora: kur `meals` u përgjigjën të gjitha, ky tekst zë vendin e njoftimit. */
+  later?: { meals: MealKey[]; title: string; body: string }
+  /**
+   * Uji: gotat e radhës brenda [from, until); me `enoughMl` ose më shumë, njoftimi s'ka punë. `once`: një në ditë,
+   * pra s'del kur një njoftim me të njëjtin çelës është treguar tashmë.
+   */
+  water?: { from: number; until: number; enoughMl: number; once?: boolean }
   alt?: { title: string; body: string; done?: Reminder['done'] }
 }
 
@@ -419,6 +424,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       // Numërohen vetëm vaktet që ora e tyre ka ardhur (V96b): vakti para gjumit nuk është ende "pa shënuar".
       const due = (entry: { minutes: number }) => entry.minutes <= sleepMinute - CLOSE_BEFORE_SLEEP
       const dueMeals = open.filter(due).map((entry) => entry.meal)
+      const laterMeals = open.filter((entry) => !due(entry)).map((entry) => entry.meal)
       const count = dueMeals.length
       const planned = ready.filter(due).map((entry) => entry.meal)
       dayItems.push({
@@ -432,6 +438,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
           ? {
               check: {
                 meals: dueMeals,
+                // Vaktet që s'kanë ardhur ende (V96b): me të tjerat të shënuara, telefoni tregon tekstin pa numër.
+                ...(laterMeals.length > 0 ? { later: { meals: laterMeals, title: t('reminders.notify.close'), body: t('reminders.notify.closeTextNone') } } : {}),
                 alt: {
                   title: t('reminders.notify.close'),
                   body: t('reminders.notify.closeTextSome'),
@@ -450,7 +458,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     }
 
     // Uji sipas ritmit (V37): vetëm kur je prapa, një herë në ditë. Një pikë që ka kaluar, ku ishe
-    // prapa, e mori rikujtuesin e ditës; pas saj nuk vjen tjetër.
+    // prapa, e mori rikujtuesin e ditës; pas saj nuk vjen tjetër. Pikat që vijnë planifikohen të gjitha (V247):
+    // me app-in të mbyllur telefoni mund ta heshtë të parën, dhe `once` s'e lë të dalë e dyta pas një të treguare.
     const waterTarget = smart?.waterTargets[date]
     // "Në mbrëmje" (V209): pa njoftime vaktesh, "me çdo vakt" vepron si "kur jam prapa".
     const waterMode = smart?.water === 'meals' && smart.closeDay?.only ? 'behind' : (smart?.water ?? 'behind')
@@ -505,7 +514,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
           actions: [{ id: 'drank', title: t('reminders.notify.drank') }],
           done: { drank: { title: t('reminders.notify.waterDone'), body: t('reminders.notify.waterDoneText', { total: litres(total + GLASS_ML), target: litres(waterTarget) }) } },
           check: {
-            water: { from: range.start.getTime(), until: range.end.getTime(), enoughMl: waterTarget * share - GLASS_ML - total },
+            water: { from: range.start.getTime(), until: range.end.getTime(), enoughMl: waterTarget * share - GLASS_ML - total, once: true },
             alt: {
               title: t('reminders.notify.waterEveryTitle'),
               body: t('reminders.notify.waterText'),
@@ -513,7 +522,6 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
             },
           },
         })
-        break
       }
     }
 

@@ -165,6 +165,6 @@ Emulatori ka vetëm kamerën e pasme dhe e merr foton pa kohëmatës; hija mbi t
 - [ ] Pas "Mbyll stërvitjen", "Pushimi mbaroi" nuk mbetet te paneli.
 - [ ] Cilësimet › Stërvitja ime › "Ekrani i ndezur gjatë stërvitjes": te seanca ekrani nuk fiket; me Home ose te një faqe tjetër fiket si zakonisht.
 - [ ] Shto pllakën "+250 ml ujë" te paneli i shpejtë. Prek me ekran të kyçur: nëntitulli (Android 10+) rritet dhe, pas hapjes së app-it, Sot ka gotën një herë.
-- [ ] Ora: refuzo lejen e sensorit; del rreshti "Lejo sensorin e zemrës" që hap cilësimet e app-it. Jepe lejen: rreshti ikën dhe ritmi matet. Nëse dialogu mbyllet pa përgjigje, ora pyet përsëri.
+- [ ] Ora: refuzo lejen e sensorit; del rreshti "Lejo sensorin" (i lexueshëm i tëri në orë të rrumbullakët, me prekje të lehtë) që hap cilësimet e app-it. Jepe lejen: rreshti ikën dhe ritmi matet. Nëse dialogu mbyllet pa përgjigje, ora pyet përsëri.
 - [ ] Vetëm me Android 7: përditësimi brenda app-it nis instalimin dhe app-i nuk mbyllet pas tij.
 

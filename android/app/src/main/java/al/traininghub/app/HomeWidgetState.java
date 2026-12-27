@@ -107,7 +107,7 @@ final class HomeWidgetState {
         return litres(total, snapshot.optString("decimal", ".")) + "\u00A0L";
     }
 
-    /** Gotat e radhës brenda ditës së ushqimit të pamjes. */
+    /** Gotat që presin brenda ditës së ushqimit të pamjes: me `date` (rikujtuesit) sipas ditës, përndryshe sipas orës. */
     private static int added(JSONObject water, @Nullable JSONArray taps) {
         long from = water.optLong("from");
         long until = water.optLong("until", Long.MAX_VALUE);
@@ -116,7 +116,8 @@ final class HomeWidgetState {
             JSONObject tap = taps.optJSONObject(i);
             if (tap == null) continue;
             long at = tap.optLong("at");
-            if (at >= from && at < until) added += tap.optInt("ml");
+            boolean today = tap.has("date") ? tap.optString("date").equals(water.optString("date")) : at >= from && at < until;
+            if (today) added += tap.optInt("ml");
         }
         return added;
     }

@@ -139,3 +139,18 @@ describe('setet e radhës native dhe seanca e harruar (N1)', () => {
     expect(fake.queue).toEqual([])
   })
 })
+
+describe('seti i orës që vjen pas mbylljes (V247a)', () => {
+  it('i prekur para mbylljes, por i mbërritur pas saj (`delayed`): ruhet me orën e prekjes, mbarimi nuk lëviz', async () => {
+    const { store, sessionId, bench, jump } = await openWithOneSet()
+    jump(NEXT_DAY)
+    await closeForgottenAfterDrain(store, null, rest)
+    const endedAt = (await row(store, sessionId)).ended_at
+    const early = new Date(START.getTime() + 500)
+    const fake = fakePort([{ ...save(sessionId, bench, early), delayed: true } as NotificationAction])
+    await createSessionNotifier({ store, port: fake.port, rest, i18n: currentI18n }).drain()
+    expect(await numbers(store, sessionId)).toEqual([1, 2])
+    expect((await row(store, sessionId)).ended_at).toBe(endedAt)
+    expect(fake.queue).toEqual([])
+  })
+})

@@ -142,6 +142,8 @@ export type NotificationAction =
       /** Fundi i pushimit që nisi njoftimi pas setit (ms) dhe gjatësia e tij, kur nisi një. */
       restEndsAt: number | null
       restSeconds: number | null
+      /** Seti i orës që mbërriti pasi telefoni e kishte mbyllur seancën: s'u pa kurrë te radha (V247). */
+      delayed?: boolean
     }
   | { id: string; type: 'skip_rest'; at: number; sessionId: string }
 
@@ -445,20 +447,23 @@ export type ApplyResult = 'applied' | 'late' | 'duplicate' | 'closed' | 'stale'
 /**
  * Zbaton një prekje të njoftimit te baza lokale, një herë: një set që ekziston (nga një prekje e
  * dytë, ose i ruajtur te app-i ndërkohë) nuk ndryshohet. Një seancë e mbyllur merr vetëm setet e
- * prekura pas mbarimit të saj (V247, p.sh. e mbyllur vetë si e harruar): seti ruhet dhe mbarimi
- * lëviz te ora e prekjes; çdo veprim tjetër mbi të hidhet ('closed').
+ * prekura pas mbarimit të saj (V247, p.sh. e mbyllur vetë si e harruar) dhe ato që ora i solli me
+ * vonesë (`delayed`): seti ruhet, dhe mbarimi lëviz vetëm kur prekja është pas tij; çdo veprim tjetër
+ * mbi të hidhet ('closed').
  */
 export async function applyNotificationAction(store: LocalStore, action: NotificationAction): Promise<ApplyResult> {
   const session = await store.get('workout_sessions', action.sessionId)
   if (!session) return 'closed'
   if (session.status === 'in_progress') return action.type === 'skip_rest' ? 'applied' : applySave(store, action)
   const endedAt = session.ended_at ? Date.parse(String(session.ended_at)) : NaN
-  if (action.type !== 'save' || session.status !== 'completed' || !(action.at > endedAt)) return 'closed'
+  if (action.type !== 'save' || session.status !== 'completed') return 'closed'
+  const after = action.at > endedAt
+  if (!after && !action.delayed) return 'closed'
   const result = await applySave(store, action)
-  if (result === 'stale') return result
+  if (result === 'stale' || (result === 'duplicate' && !after)) return result
   // Pas setit, jo para: kur seti nuk shkruhet, prekja mbetet "pas mbylljes" për herën tjetër.
-  const moved = new Date(action.at).toISOString()
-  await store.put('workout_sessions', { id: session.id, ended_at: moved })
+  const moved = after ? new Date(action.at).toISOString() : String(session.ended_at)
+  if (after) await store.put('workout_sessions', { id: session.id, ended_at: moved })
   trainingSaved({
     kind: 'session',
     sessionId: session.id,
