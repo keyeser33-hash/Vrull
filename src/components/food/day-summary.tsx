@@ -8,7 +8,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { foodStreak } from '@/data/food-streak'
 import type { NutritionDay } from '@/data/nutrition'
-import { setDayType } from '@/data/nutrition'
+import { chooseDayType } from '@/data/day-choice'
 import { waterDay } from '@/data/water'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -56,7 +56,7 @@ export function FoodHeader({ day, today, lateUntil, onGo }: { day?: NutritionDay
           <button
             type="button"
             aria-label={t(training ? 'food.dayType.toRest' : 'food.dayType.toTraining')}
-            onClick={() => void setDayType(store, day.date, training ? 'rest' : 'training')}
+            onClick={() => void chooseDayType(store, day.date, training ? 'rest' : 'training')}
             className="flex min-h-touch items-center gap-1.5 rounded-pill border border-subtle py-0 pr-3 pl-2.5 text-sm leading-5 font-semibold whitespace-nowrap"
           >
             <Icon name={training ? 'programi' : 'pauze'} size={16} className="text-muted-foreground" />

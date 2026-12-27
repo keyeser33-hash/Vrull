@@ -167,6 +167,24 @@ describe('Sot · sugjerimi i gatishmërisë së ulët', () => {
     expect(await card()).toHaveTextContent('Sot më lehtë?')
   })
 
+  it('e shtyrë, me një stërvitje të lirë të bërë: dita dhe objektivat janë të stërvitjes, si te Ushqimi (V231c); anglisht', async () => {
+    await setup(null)
+    const { postponeWorkout } = await import('@/data/day-choice')
+    const { closeBefore, startFreeSession } = await import('@/data/free-session')
+    await postponeWorkout(data.store)
+    const free = await startFreeSession(data.store)
+    const [exercise] = await data.store.all('exercises')
+    await data.store.put('set_logs', { session_id: free, exercise_id: exercise.id, slot_id: null, position: 0, set_number: 1, weight_kg: 30, reps: 10, seconds: null, rir: null, is_warmup: false, technique: 'none', segments: [], logged_at: data.clock.toISOString() })
+    await closeBefore(data.store, free)
+    await renderToday()
+    const postponed = await screen.findByRole('region', { name: 'Ditë stërvitjeje sot' })
+    expect(postponed).toHaveTextContent('kalon nesër, e hënë 9 nëntor.')
+    expect(postponed).toHaveTextContent(/Objektivat e sotme janë të ditës së stërvitjes: [\d\s]+ kcal\./)
+    expect(postponed).not.toHaveTextContent(/pushim|Ritëm i butë/)
+    act(() => language.set('en'))
+    expect(await screen.findByRole('region', { name: 'Training day today' })).toHaveTextContent(/Today’s targets are training-day targets: [\d,]+ kcal\./)
+  })
+
   it('stërvitja e shtyrë në anglisht', async () => {
     await setup(LOW)
     act(() => language.set('en'))

@@ -86,6 +86,8 @@ export interface TrainingWeek {
   done: number
   /** Stërvitjet e lira që nuk hyjnë te `done`: java është e programit. Mungon pa asnjë. */
   free?: number
+  /** Java s'është e një programi (V231c): `done` numëron çdo stërvitje. Mungon te javët e programit. */
+  loose?: true
   /** Blloku i javës: i seancës së fundit të saj; pa seancë, i seancës pas saj; pa të, i treguesit. */
   block: string | null
   /** Java mbaroi (sot është pas së dielës së saj). */
@@ -126,6 +128,7 @@ function weekTraining(input: TrainingInput, ordered: GoalSession[], monday: stri
     target: Math.min(trainingDates.length, days.trainingDays.length),
     done: inWeek.filter((entry) => entry.status === 'completed').length,
     ...(free > 0 ? { free } : {}),
+    ...(ofProgramme ? {} : { loose: true as const }),
     block,
     inWeek,
   }

@@ -49,6 +49,11 @@ export const sq = {
   'free.open.resume': 'Vazhdo atë',
   'free.open.close': 'Mbylle dhe nis këtë',
   'free.open.discard': 'Hiqe dhe nis këtë',
+  // Qëllimet e javës, kur java s'është e një programi.
+  'free.goals.rule': { one: '{count} stërvitje', other: '{count} stërvitje' },
+  // Karta e stërvitjes së shtyrë te Sot, kur një e lirë e bëri ditën stërvitjeje.
+  'free.postponed.title': 'Ditë stërvitjeje sot',
+  'free.postponed.food': 'Objektivat e sotme janë të ditës së stërvitjes: {kcal} kcal.',
   // Historiku: javët jashtë programit.
   'free.history.week': 'Java që nis më {date}',
   'free.history.older': 'Trego më të vjetrat',
@@ -97,6 +102,9 @@ export const en: TranslationOf<typeof sq> = {
   'free.open.resume': 'Continue that one',
   'free.open.close': 'Finish it and start this one',
   'free.open.discard': 'Remove it and start this one',
+  'free.goals.rule': { one: '{count} workout', other: '{count} workouts' },
+  'free.postponed.title': 'Training day today',
+  'free.postponed.food': 'Today’s targets are training-day targets: {kcal} kcal.',
   'free.history.week': 'Week of {date}',
   'free.history.older': 'Show older',
   'free.recordFrom': 'from {previous} on {label} ({set})',

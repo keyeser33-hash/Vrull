@@ -103,6 +103,26 @@ describe('Qëllimet e javës', () => {
     }
   })
 
+  it('pa program aktiv edhe të lirat numërohen, dhe rregulli nuk flet për programin (V231c); anglisht', async () => {
+    const context = await freshStore()
+    await trainedWeeks(context)
+    const { closeBefore, startFreeSession } = await import('@/data/free-session')
+    const [settings] = await context.store.all('user_settings')
+    await context.store.put('user_settings', { id: settings.id, active_program_id: null })
+    // E hënë 9 nëntor, java pas programit: një e lirë me një set.
+    context.setClock(at(9, 11, 9))
+    const sessionId = await startFreeSession(context.store)
+    const [exercise] = await context.store.all('exercises')
+    await context.store.put('set_logs', { session_id: sessionId, exercise_id: exercise.id, slot_id: null, position: 0, set_number: 1, weight_kg: 30, reps: 10, seconds: null, rir: null, is_warmup: false, technique: 'none', segments: [], logged_at: at(9, 11, 9).toISOString() })
+    await closeBefore(context.store, sessionId)
+    await renderGoals()
+    const training = await screen.findByRole('region', { name: 'Stërvitja' })
+    expect(training).toHaveTextContent('1 nga 4')
+    expect(within(training).getByRole('img')).toHaveTextContent(/^4 stërvitje(?!t)/)
+    act(() => language.set('en'))
+    expect(within(region('Workouts')).getByRole('img')).toHaveTextContent(/^4 workouts/)
+  })
+
   it('"Sot" kthehet aty nga erdhi përdoruesi', async () => {
     await trainedWeeks(await freshStore())
     const router = await renderGoals()

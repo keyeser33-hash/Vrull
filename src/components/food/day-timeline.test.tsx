@@ -40,8 +40,26 @@ async function train(from: Date, to: Date) {
   return sessionId
 }
 
+/** Një stërvitje e lirë (V231) me një set krahësh; pa `to` mbetet e hapur. */
+async function trainFree(from: Date, to?: Date) {
+  const { addFreeExercise, sessionSnapshot, startFreeSession } = await import('@/data/free-session')
+  const { finishWorkout, saveSet } = await import('@/data/training')
+  const { loadLibrary } = await import('@/program/library')
+  data.clock = from
+  const sessionId = await startFreeSession(data.store)
+  await addFreeExercise(data.store, sessionId, (await loadLibrary()).find((item) => item.name === 'Barbell Curl')!)
+  await saveSet(data.store, { sessionId, slot: (await sessionSnapshot(data.store))!.plan.slots[0], setNumber: 1, weightKg: 30, reps: 10 })
+  if (to) {
+    data.clock = to
+    await finishWorkout(data.store, sessionId)
+  }
+  return sessionId
+}
+
 /** Rreshti i stërvitjes i ditës së ushqimit `date`, ose null. */
-async function workoutRow(date: string) {
+const workoutRow = async (date: string) => (await workoutRows(date))[0] ?? null
+
+async function workoutRows(date: string) {
   cleanup()
   const { DayTimeline } = await import('./day-timeline')
   const { nutritionDay } = await import('@/data/nutrition')
@@ -51,7 +69,7 @@ async function workoutRow(date: string) {
   // Vaktet dalin menjëherë; rreshti i stërvitjes pas leximit të vet.
   await screen.findByRole('list')
   await new Promise((resolve) => setTimeout(resolve, 100))
-  return screen.queryAllByRole('listitem').find((item) => /Stërvitja|Workout/.test(item.textContent ?? '') && !/(Para|Pas) stërvitjes/.test(item.textContent ?? '')) ?? null
+  return screen.queryAllByRole('listitem').filter((item) => /Stërvitja|Workout/.test(item.textContent ?? '') && !/(Para|Pas) stërvitjes/.test(item.textContent ?? ''))
 }
 
 describe('rreshti i stërvitjes te "Dita"', () => {
@@ -185,6 +203,67 @@ describe('rreshti i stërvitjes te "Dita"', () => {
     expect(before).toHaveTextContent('Stërvitja')
     expect(before).not.toHaveTextContent('nuk u bë')
     expect((await workoutRow('2026-11-12'))!).toHaveTextContent('Stërvitja nuk u bë')
+  })
+
+  it('stërvitja e lirë ka rreshtin e vet, dhe ajo e programit mbetet për më vonë, si te Sot (V207, V231c); anglisht', async () => {
+    await onboard(8)
+    const open = await trainFree(at(9, 10))
+    data.clock = at(9, 10, 30)
+    const [now, later] = await workoutRows('2026-11-09')
+    expect(now).toHaveTextContent(/^10:00Stërvitja.*Krahë · e nisur$/)
+    expect(within(now).getByRole('link')).toHaveAttribute('href', '/seanca')
+    expect(later).toHaveTextContent(/^18:00Stërvitja 1/)
+
+    const { finishWorkout } = await import('@/data/training')
+    data.clock = at(9, 11)
+    await finishWorkout(data.store, open)
+    data.clock = at(9, 12)
+    const rows = await workoutRows('2026-11-09')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/^10:00Stërvitja.*Krahë · e bërë$/)
+    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', `/seanca/mbyllja/${open}`)
+    expect(rows[1]).toHaveTextContent(/^18:00Stërvitja 1.*pas 6 orë$/)
+    expect(within(rows[1]).queryByRole('link')).not.toBeInTheDocument()
+    language.set('en')
+    const english = await workoutRows('2026-11-09')
+    expect(english[0]).toHaveTextContent(/^10:00Workout.*Arms · done$/)
+    expect(english[1]).toHaveTextContent(/^18:00Workout 1/)
+    language.set('sq')
+
+    // Edhe ajo e programit u bë: të dyja, sipas orës.
+    const own = await train(at(9, 18), at(9, 19))
+    const both = await workoutRows('2026-11-09')
+    expect(both.map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual([`/seanca/mbyllja/${open}`, `/seanca/mbyllja/${own}`])
+  })
+
+  it('e lira në ditë pushimi, në një ditë të shtyrë dhe në një ditë që kaloi: vetëm rreshti i saj (V231c)', async () => {
+    await onboard(8)
+    const { postponeWorkout } = await import('@/data/day-choice')
+    data.clock = at(9, 9)
+    await postponeWorkout(data.store)
+    await trainFree(at(9, 10), at(9, 11))
+    await trainFree(at(11, 10), at(11, 11))
+    await trainFree(at(12, 10), at(12, 11))
+    data.clock = at(11, 12)
+    for (const date of ['2026-11-09', '2026-11-11']) {
+      const rows = await workoutRows(date)
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toHaveTextContent(/^10:00Stërvitja.*Krahë · e bërë$/)
+    }
+    data.clock = at(13, 12)
+    expect(await workoutRows('2026-11-12')).toHaveLength(1)
+  })
+
+  it('e kapërcyer dhe pastaj një e lirë: të dyja (V210, V231)', async () => {
+    await onboard(8)
+    const { skipWorkout } = await import('@/data/training')
+    data.clock = at(9, 9)
+    await skipWorkout(data.store)
+    await trainFree(at(9, 10), at(9, 11))
+    const rows = await workoutRows('2026-11-09')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/^10:00.*Krahë · e bërë$/)
+    expect(rows[1]).toHaveTextContent(/^18:00Stërvitja 1 u kapërcye$/)
   })
 
   it('stërvitja e kapërcyer thotë "u kapërcye", jo tjetrën për atë mbrëmje (V210); anglisht', async () => {

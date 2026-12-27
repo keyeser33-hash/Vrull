@@ -127,7 +127,7 @@ export function TodayPage() {
       <DayLine view={view} />
       <ReadinessSuggestion view={view} />
       {back ? null : <MissedDayCard view={view} />}
-      {view.mode === 'done' || view.mode === 'completed' || view.freeDone ? <DoneTodayRow view={view} /> : null}
+      {view.mode === 'done' || view.mode === 'completed' || view.freeDone ? view.doneToday.map((id) => <DoneTodayRow key={id} id={id} />) : null}
       {view.mode === 'none' ? (
         <NoProgramme />
       ) : view.mode === 'completed' ? (
@@ -455,11 +455,10 @@ function SkippedCard({ view }: { view: TodayView }) {
   )
 }
 
-/** "E bërë sot" (V175b): seanca e fundit e mbyllur e sotme, me dy seanca e fundit; hap mbylljen e saj. */
-function DoneTodayRow({ view }: { view: TodayView }) {
+/** "E bërë sot" (V175b): një seancë e mbyllur e sotme (`doneToday`); hap mbylljen e saj. */
+function DoneTodayRow({ id }: { id: string }) {
   const { t } = useI18n()
-  const id = view.week.find((day) => day.today)?.sessionId ?? null
-  const summary = useLocalQuery(async () => (id ? sessionSummary(store, id) : null), [id])
+  const summary = useLocalQuery(() => sessionSummary(store, id), [id])
   if (!summary) return null
   // Pa kohëzgjatje të matur (V74) vetëm setet.
   const minutes = summary.durationSeconds === null ? null : t('comeback.doneMinutes', { minutes: Math.max(1, Math.round(summary.durationSeconds / 60)) })

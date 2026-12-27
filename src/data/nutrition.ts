@@ -7,10 +7,11 @@ import { VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 import { mealSchedule } from '@/nutrition/schedule'
 import { type DoseUnit, doseForMeal, type Evidence, supplementHoursOf } from '@/nutrition/supplements'
 import { bodyweightForTargets, type DayType, JIM_RANGE_KG, JIM_WEIGHT_KG, type Macros } from '@/nutrition/targets'
+import { readDailyChoice } from './daily-state'
 import { planServingText } from './foods'
 import { naturalId } from './natural-id'
 import { readProfile } from './profile'
-import { liveSessions } from './session-days'
+import { isFree, liveSessions } from './session-days'
 import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
 import { myPlan, type MyPlanItem } from './my-plan'
@@ -139,10 +140,20 @@ const isoWeekday = (date: string) => new Date(`${date}T12:00:00`).getDay() || 7
 
 export async function dayTypeFor(store: LocalStore, date: string, trainingDays: number[]): Promise<{ dayType: DayType; manual: boolean; saved?: LocalRow }> {
   const [target] = await store.where('nutrition_targets', 'date', date)
-  if (target?.is_manual) return { dayType: target.day_type as DayType, manual: true, saved: target }
+  if (target?.is_manual && !(target.day_type === 'rest' && (await freeAfterPostponing(store, date)))) return { dayType: target.day_type as DayType, manual: true, saved: target }
   const saved = target
   const auto = await autoDayType(store, date, trainingDays)
   return { dayType: auto, manual: false, saved: saved?.day_type === auto ? saved : undefined }
+}
+
+/**
+ * "Shtyje për nesër" (V50) e shkruan ditën pushim, por një stërvitje e lirë e bën ditë stërvitjeje (V231c). Pushimi që e
+ * zgjodhi vetë përdoruesi, para shtyrjes ose më pas te Ushqimi (`chooseDayType`), rri te vendimi si `prevToday` dhe mbetet.
+ */
+export async function freeAfterPostponing(store: LocalStore, date: string): Promise<boolean> {
+  const choice = await readDailyChoice(store, date)
+  if (choice?.choice !== 'tomorrow' || choice.prevToday === 'rest') return false
+  return (await sessionsOfDay(store, date)).some((row) => isFree(row) && row.status !== 'skipped')
 }
 
 /** Seancat e një dite ushqimi (V46, V207): ato të datës dhe ato të nisura pas mesnate, para ndërrimit të ditës. */

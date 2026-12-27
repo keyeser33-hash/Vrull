@@ -1,7 +1,7 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { type DailyChoice, type DayType, readDailyChoice, setReadinessChoice } from './daily-state'
 import { workoutKey } from './lighter-day'
-import { setDayType } from './nutrition'
+import { freeAfterPostponing, setDayType } from './nutrition'
 import type { LocalStore } from './store'
 import { activeProgram, openSession } from './training'
 
@@ -37,6 +37,16 @@ async function restoreType(store: LocalStore, date: string, previous: DayType | 
   if (previous) return setDayType(store, date, previous)
   const [row] = await store.where('nutrition_targets', 'date', date)
   if (row?.is_manual) await store.put('nutrition_targets', { id: row.id, is_manual: false })
+}
+
+/**
+ * Lloji i ditës që zgjedh përdoruesi te Ushqimi. Në ditën e shtyrë me një stërvitje të lirë (V231c) zgjedhja ruhet edhe te
+ * vendimi: përndryshe pushimi i tij do të lexohej si ai që shkroi shtyrja.
+ */
+export async function chooseDayType(store: LocalStore, date: string, dayType: DayType) {
+  const choice = (await freeAfterPostponing(store, date)) ? await readDailyChoice(store, date) : null
+  if (choice) await setReadinessChoice(store, date, choice.choice, { ...choice, prevToday: dayType })
+  await setDayType(store, date, dayType)
 }
 
 /** Sa sete ka seanca e hapur e stërvitjes së radhës (0 pa seancë). */

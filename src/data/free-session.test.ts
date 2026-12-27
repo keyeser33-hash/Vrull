@@ -3,6 +3,7 @@ import { type LibraryExercise, loadLibrary } from '@/program/library'
 import { freeSlotId, NO_BLOCK } from '@/program/free-workout'
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
 import { createDatabase } from './db'
+import { addFormVideo, exerciseVideos } from './form-videos'
 import {
   addFreeExercise,
   closeBefore,
@@ -185,6 +186,43 @@ describe('seanca e lirë', () => {
       [2, 30],
       [3, 35],
     ])
+  })
+
+  it('videot ndjekin setin e tyre kur një tjetër fshihet; e setit të fshirë mbetet te ushtrimi, pa set', async () => {
+    const { db, store } = phone()
+    const sessionId = await startFreeSession(store)
+    const curl = await add(store, sessionId, 'Barbell Curl')
+    const film = async (setNumber: number) => {
+      pass()
+      return addFormVideo(store, db, { exerciseId: curl, sessionId, setNumber, date: '2026-11-01', data: new Uint8Array(8).buffer, type: 'video/mp4', durationS: 5 })
+    }
+    const seen = async () => Object.fromEntries((await exerciseVideos(store, curl)).map((video) => [video.id, [video.setNumber, video.set?.weightKg ?? null]]))
+    const first = await log(store, curl, { weightKg: 31 })
+    await log(store, curl, { weightKg: 32 })
+    await log(store, curl, { weightKg: 33 })
+    const [ofFirst, ofSecond, coming] = [await film(1), await film(2), await film(4)]
+
+    await removeFreeSet(store, first.id)
+    expect(await seen()).toEqual({ [ofFirst]: [null, null], [ofSecond]: [1, 32], [coming]: [3, null] })
+    // Videoja e re e setit 2 nuk ia zë vendin asaj të një tjetri.
+    const ofThird = await film(2)
+    expect(await seen()).toEqual({ [ofFirst]: [null, null], [ofSecond]: [1, 32], [ofThird]: [2, 33], [coming]: [3, null] })
+
+    pass()
+    await finishWorkout(store, sessionId)
+    expect(await seen()).toMatchObject({ [ofFirst]: [null, null], [ofSecond]: [1, 32], [ofThird]: [2, 33] })
+  })
+
+  it('ushtrimi i hequr dhe i shtuar sërish nuk i merr videot e seteve të fshira', async () => {
+    const { db, store } = phone()
+    const sessionId = await startFreeSession(store)
+    const curl = await add(store, sessionId, 'Barbell Curl')
+    await log(store, curl, { weightKg: 31 })
+    const id = await addFormVideo(store, db, { exerciseId: curl, sessionId, setNumber: 1, date: '2026-11-01', data: new Uint8Array(8).buffer, type: 'video/mp4', durationS: 5 })
+    await removeFreeExercise(store, sessionId, curl)
+    await add(store, sessionId, 'Barbell Curl')
+    await log(store, curl, { weightKg: 40 })
+    expect((await exerciseVideos(store, curl)).map((video) => [video.id, video.setNumber, video.set])).toEqual([[id, null, null]])
   })
 
   it('app-i i vrarë: lista mbetet; telefoni i dytë sheh ushtrimet me sete dhe vazhdon seancën', async () => {
