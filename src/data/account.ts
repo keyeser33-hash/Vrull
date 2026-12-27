@@ -1,4 +1,5 @@
 import { HEALTH_CONSENT_KEY } from '@/health/consent'
+import { DRAFT_KEY as DISH_DRAFT_KEY } from './dish-draft'
 import { safeStorage } from '@/lib/safe-storage'
 import type { LocalMusicBridge } from '@/music-local/types'
 import { localMusicPlugin } from '@/music-local/native'
@@ -165,10 +166,10 @@ export async function adoptAccount(
 
 /**
  * Kopjet e llogarisë në localStorage, jashtë bazës lokale: fotoja e profilit, kartat e miqve, shporta, lista e blerjeve,
- * teksti i kutisë së AI-së, njësia e peshës dhe pëlqimi për Health Connect (`health/consent.ts`: i përket llogarisë që shtypi "Lidhe"). Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
+ * teksti i kutisë së AI-së, drafti i gatimit, njësia e peshës dhe pëlqimi për Health Connect (`health/consent.ts`: i përket llogarisë që shtypi "Lidhe"). Pas fshirjes hiqen, që një llogari e re në të njëjtin telefon të mos i shohë.
  * Parapëlqimet e telefonit (tema, gjuha, sfondi) mbeten.
  */
-export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.friends.readAt', 'vrull.friends.challenge', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', FEEDBACK_DRAFT_KEY, HEALTH_CONSENT_KEY] as const
+export const ACCOUNT_PHONE_KEYS = ['vrull.avatar', 'vrull.profile.name', 'vrull.friends.cards', 'vrull.friends.readAt', 'vrull.friends.challenge', 'vrull.basket', 'vrull.shopping.checked', 'vrull.box.text', 'th-weight-unit', FEEDBACK_DRAFT_KEY, HEALTH_CONSENT_KEY, DISH_DRAFT_KEY] as const
 
 export function clearAccountPhoneKeys(storage: Pick<Storage, 'removeItem'> = safeStorage) {
   for (const key of ACCOUNT_PHONE_KEYS) storage.removeItem(key)

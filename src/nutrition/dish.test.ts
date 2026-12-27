@@ -23,10 +23,10 @@ describe('vlerat e gatimit', () => {
 })
 
 describe('porcionet e mbetura', () => {
-  it('zbriten gramët e ngrënë me madhësinë e porcionit, jo nën zero', () => {
-    expect(portionsLeft(5, 400, 800)).toBe(3)
-    expect(portionsLeft(5, 400, 200)).toBe(4.5)
-    expect(portionsLeft(3, 666.7, 666.7)).toBe(2)
-    expect(portionsLeft(2, 400, 2000)).toBe(0)
+  it('zbritet pjesa e ngrënë e tenxheres, jo nën zero', () => {
+    expect(portionsLeft(5, 800 / 2000)).toBe(3)
+    expect(portionsLeft(5, 200 / 2000)).toBe(4.5)
+    expect(portionsLeft(3, 666.7 / 2000)).toBe(2)
+    expect(portionsLeft(2, 2.5)).toBe(0)
   })
 })

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { surfaceClass } from '@/components/ui/surface'
+import { isDishFood } from '@/data/dish-source'
 import { store, useLocalQuery } from '@/data/app-data'
 import { addItem, loadBasket, saveBasket } from '@/data/basket'
 import { fillView, proposalBasketItems } from '@/data/fill-foods'
@@ -74,7 +75,7 @@ export function FillMacrosPage() {
   const itemName = (item: FillItem) => (item.food.source === 'supplement' ? supplementName(t, item.food.name) : foodName(t, item.food))
   const itemAmount = (item: FillItem) => {
     const grams = gramsText(i18n, item.grams)
-    const amount = item.food.unit ? portionText(t, fmt, { count: item.count, unit: item.food.unit }) : portionLabel(i18n, { grams: item.grams, servings: null, servingG: item.food.servingG, servingLabel: item.food.servingLabel })
+    const amount = item.food.unit ? portionText(t, fmt, { count: item.count, unit: item.food.unit }) : portionLabel(i18n, { grams: item.grams, servings: null, servingG: item.food.servingG, servingLabel: item.food.servingLabel, sourceId: isDishFood(item.food.sourceId) ? item.food.sourceId : null })
     return amount === grams ? grams : t('foodday.fill.itemAmount', { amount, grams })
   }
 

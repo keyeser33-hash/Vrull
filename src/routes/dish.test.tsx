@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { ACCOUNT_PHONE_KEYS } from '@/data/account'
 import { DRAFT_KEY } from '@/data/dish-draft'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
@@ -100,3 +101,44 @@ it('gatimi i ruajtur në anglisht: porcionet, përbërësit me tekst, heqja dhe 
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
   expect(await screen.findByText('4 of 4 portions left')).toBeInTheDocument()
 }, 40000)
+
+it('drafti i gatimit hiqet bashkë me kopjet e llogarisë', () => {
+  expect(ACCOUNT_PHONE_KEYS).toContain(DRAFT_KEY)
+})
+
+it('një draft me përbërës që nuk gjendet më thotë pse nuk ruhet', async () => {
+  const item = { key: 'a', foodId: '33333333-3333-4333-8333-333333333333', name: 'Qepë', sourceId: null, grams: '100', per100: { kcal: 40, proteinG: 1, carbsG: 9, fatG: 0 } }
+  localStorage.setItem(DRAFT_KEY, JSON.stringify({ 'i-ri': { name: 'Supë', items: [item], cooked: '', pot: '', servings: '' } }))
+  const user = userEvent.setup()
+  await renderPage()
+  await user.click(await screen.findByRole('button', { name: 'Ruaj gatimin' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nuk gjendet më: Qepë.')
+})
+
+it('ndryshimet e paruajtura thuhen, edhe kur gatimi u ndryshua ndërkohë', async () => {
+  const id = await beans()
+  const { saveDish } = await import('@/data/dishes')
+  const input = { name: 'Gjellë', items: [{ foodId: id, grams: 400 }], cookedG: null, potG: null, servings: 4 }
+  const dish = await saveDish(data.store, input, '1 porcion')
+  const user = userEvent.setup()
+  const first = await renderPage([`/ushqimi/gatimi/${dish}`])
+  await user.type(await screen.findByLabelText('Gramët e Fasule të thata'), '0')
+  expect(screen.getByText('Ke ndryshime të paruajtura.')).toBeInTheDocument()
+  first.unmount()
+  // Një telefon tjetër e ruan gatimin.
+  await saveDish(data.store, { ...input, id: dish, items: [{ foodId: id, grams: 600 }] }, '1 porcion')
+  await renderPage([`/ushqimi/gatimi/${dish}`])
+  expect(await screen.findByText(/Gatimi u ruajt ndërkohë/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Hidh ndryshimet' }))
+  expect(screen.getByLabelText('Gramët e Fasule të thata')).toHaveValue('600')
+  expect(screen.queryByText(/Gatimi u ruajt ndërkohë/)).not.toBeInTheDocument()
+})
+
+it('fleta e sasisë e një gatimi e thotë porcionin në gjuhën e app-it', async () => {
+  language.set('en')
+  const { AmountSheet } = await import('@/components/food/amount-sheet')
+  const item = { foodId: 'x', name: 'Fasule', source: 'custom' as const, sourceId: 'dish:r1', per100: { kcal: 80, proteinG: 5, carbsG: 14, fatG: 0 }, servingG: 400, servingLabel: '1 porcion', grams: 400, servings: null }
+  render(<AmountSheet item={item} mode="add" left={null} onClose={() => {}} onSubmit={() => {}} />)
+  expect(await screen.findByRole('button', { name: /serving.*400/ })).toBeInTheDocument()
+  expect(screen.queryByText(/porcion/)).not.toBeInTheDocument()
+})

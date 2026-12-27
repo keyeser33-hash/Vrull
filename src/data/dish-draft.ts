@@ -17,6 +17,8 @@ export interface DraftItem {
 }
 
 export interface DishDraft {
+  /** Receta mbi të cilën nisën ndryshimet; mungon te një gatim i ri. */
+  base?: string
   name: string
   items: DraftItem[]
   /** Pesha e peshuar; me tenxhere kur `pot` është plot. */
@@ -67,6 +69,7 @@ export function checkDraft(draft: DishDraft): { values: DishValues | null; probl
 /** Gatimi i ruajtur si draft, me numrat në shkrimin e gjuhës. */
 export function draftOf(dish: Dish, shown: (value: number) => string): DishDraft {
   return {
+    base: dish.recipeId,
     name: dish.name,
     items: dish.items.map((item, index) => ({ key: `${index}:${item.foodId}`, foodId: item.foodId, name: item.name, sourceId: item.sourceId, grams: shown(item.grams), per100: item.per100 })),
     cooked: dish.cookedG === null ? '' : shown(Math.round((dish.cookedG + (dish.potG ?? 0)) * 10) / 10),

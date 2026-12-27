@@ -10,7 +10,7 @@ import { inputClass } from '@/components/ui/field-styles'
 import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
 import { checkDraft, type DishDraft, type DraftItem, draftOf, EMPTY_DRAFT, loadDraft, saveDraft } from '@/data/dish-draft'
-import { cookAgain, type Dish, readDish, removeDish, saveDish } from '@/data/dishes'
+import { cookAgain, type Dish, MissingIngredientError, readDish, removeDish, saveDish } from '@/data/dishes'
 import { foodById } from '@/data/foods'
 import { foodName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -77,6 +77,7 @@ function DishEditor({ dishId, dish, onRemoved }: { dishId: string; dish: Dish | 
   const [note, setNote] = useState<string | null>(null)
   const [recooked, setRecooked] = useState(false)
   const [newName, setNewName] = useState('')
+  const [missing, setMissing] = useState<string | null>(null)
   const { values, problem, input } = checkDraft(draft)
 
   const change = (next: (current: DishDraft) => DishDraft) =>
@@ -107,11 +108,13 @@ function DishEditor({ dishId, dish, onRemoved }: { dishId: string; dish: Dish | 
 
   async function save() {
     setTried(true)
+    setMissing(null)
     if (busy || !input) return
     setBusy(true)
     try {
       const id = await saveDish(store, { ...input, id: dish?.id }, t('dish.portionLabel'))
       saveDraft(dishId, null)
+      setStored(null)
       const from = (location.state as { from?: string } | null)?.from
       if (!dish && from) {
         const [path, search] = from.split('?')
@@ -122,6 +125,9 @@ function DishEditor({ dishId, dish, onRemoved }: { dishId: string; dish: Dish | 
       } else if (!dish) navigate(`/ushqimi/gatimi/${id}`, { replace: true })
       else if (location.key === 'default') navigate('/ushqimi', { replace: true })
       else navigate(-1)
+    } catch (error) {
+      if (!(error instanceof MissingIngredientError)) throw error
+      setMissing(draft.items.filter((item) => error.foodIds.includes(item.foodId)).map((item) => foodName(t, item)).join(', '))
     } finally {
       setBusy(false)
     }
@@ -132,6 +138,11 @@ function DishEditor({ dishId, dish, onRemoved }: { dishId: string; dish: Dish | 
 
   return (
     <>
+      {dish && stored && !busy ? (
+        <p role="status" className="type-caption text-muted-foreground">
+          {t(stored.base === dish.recipeId ? 'dish.unsaved' : 'dish.stale')}
+        </p>
+      ) : null}
       {dish && dish.left !== null && dish.servings !== null ? (
         <section className="flex flex-col gap-3 rounded-lg border border-surface-border bg-surface p-4">
           <p className="type-title tabular-nums">{t('dish.left', { left: fmt.number(dish.left, { maxDigits: 1 }), servings: fmt.number(dish.servings, { maxDigits: 2 }) })}</p>
@@ -278,6 +289,11 @@ function DishEditor({ dishId, dish, onRemoved }: { dishId: string; dish: Dish | 
       {tried && problem ? (
         <p role="alert" className="type-caption text-danger">
           {t(`dish.error.${problem}`)}
+        </p>
+      ) : null}
+      {missing ? (
+        <p role="alert" className="type-caption text-danger">
+          {t('dish.error.missing', { names: missing })}
         </p>
       ) : null}
       <div className="flex flex-col gap-2 pb-2">

@@ -28,7 +28,7 @@ export function dishValues(parts: readonly DishPart[], cookedG: number | null, s
   return { totalG, weighed: cookedG !== null, per100: per(100), portionG, perPortion: portionG === null ? null : per(portionG) }
 }
 
-/** Porcionet që mbeten, me një shifër pas presjes (gramët e porcionit janë të rrumbullakosur). */
-export function portionsLeft(servings: number, portionG: number, eatenG: number): number {
-  return Math.max(0, Math.round((servings - eatenG / portionG) * 10) / 10)
+/** Porcionet që mbeten kur u hëngër pjesa `eatenShare` e tenxheres, me një shifër pas presjes. */
+export function portionsLeft(servings: number, eatenShare: number): number {
+  return Math.max(0, Math.round(servings * (1 - eatenShare) * 10) / 10)
 }

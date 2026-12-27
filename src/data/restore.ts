@@ -106,7 +106,7 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
       return id ? value.slice(0, colon + 1) + id : value
     }
     if (Array.isArray(value)) return value.map(remap)
-    if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, remap(inner)]))
+    if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [isDishFood(key) ? (remap(key) as string) : key, remap(inner)]))
     return value
   }
   const prepare = (row: Row): Row => {

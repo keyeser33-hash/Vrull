@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/icons'
 import { ProgressTrack } from '@/components/ui/progress-bar'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BasketItem, itemMacros } from '@/data/basket'
+import { isDishFood } from '@/data/dish-source'
 import { favoriteFoods, setFavorite } from '@/data/quick-food'
 import { foodName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -54,7 +55,8 @@ export function AmountSheet({ item, mode, left, dish, photo, actions, onClose, o
   const hasServing = quick || item.servingG !== null
   const [state, setState] = useState(() => startOf(item))
   const { unit, count } = state
-  const noun = (quick ? null : unitNoun(item.servingLabel)) ?? t('foodsearch.unit.serving')
+  // Etiketa "1 porcion" e një gatimi është ruajtur në gjuhën e atëhershme (V240).
+  const noun = (quick || isDishFood(item.sourceId) ? null : unitNoun(item.servingLabel)) ?? t('foodsearch.unit.serving')
   const servingG = item.servingG ?? 100
   const grams = unit === 'gram' ? count : count * servingG
   const result: BasketItem = quick ? { ...item, servings: count } : { ...item, grams: round1(grams) }

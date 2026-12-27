@@ -38,7 +38,7 @@ describe('drafti i gatimit', () => {
   })
 
   it('gatimi i ruajtur kthehet me peshën me tenxhere', () => {
-    const dish = { id: 'x', name: 'Fasule', items: [], cookedG: 2000, potG: 1500.5, servings: null, left: null }
+    const dish = { id: 'x', recipeId: 'r', name: 'Fasule', items: [], cookedG: 2000, potG: 1500.5, servings: null, left: null }
     expect(draftOf(dish, (value) => String(value).replace('.', ','))).toMatchObject({ cooked: '3500,5', pot: '1500,5', servings: '' })
   })
 })
