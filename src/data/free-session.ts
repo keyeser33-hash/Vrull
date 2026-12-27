@@ -1,9 +1,10 @@
 import { localDate } from '@/lib/calendar'
-import { numberOrNull } from '@/lib/number'
+import { extraSlots } from '@/program/extra-work'
 import { addExercise, type FreeExercise, freeList, freePlan, freeSlotId, lastTimeSets, moveExercise, removeExercise, repeatList, setCount } from '@/program/free-workout'
 import type { LibraryExercise } from '@/program/library'
 import { freeNameOf } from '@/progress/free-name'
 import { freeInFront, isFree, openFreeSession } from './session-days'
+import { earlierSets, freeSetOf } from './session-extras'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { closeOpenSession, exerciseFromLibrary, freeDayName, toExercise, toSet, trainingHistory, type TrainingSnapshot, trainingSnapshot } from './training'
@@ -42,44 +43,22 @@ async function keptList(store: LocalStore, sessionId: string): Promise<FreeExerc
 
 const writeList = (store: LocalStore, sessionId: string, exercises: FreeExercise[]) => store.writeDevice(FREE_LIST_KEY, { sessionId, exercises } satisfies StoredList)
 
-const setOf = (row: LocalRow) => ({
-  exerciseId: String(row.exercise_id),
-  sessionId: String(row.session_id),
-  position: Number(row.position),
-  setNumber: Number(row.set_number),
-  weightKg: numberOrNull(row.weight_kg),
-  reps: numberOrNull(row.reps),
-  seconds: numberOrNull(row.seconds),
-  isWarmup: Boolean(row.is_warmup),
-  loggedAt: String(row.logged_at),
-})
-
 async function currentList(store: LocalStore, sessionId: string): Promise<FreeExercise[]> {
   const [kept, sets] = await Promise.all([keptList(store, sessionId), store.where('set_logs', 'session_id', sessionId)])
-  return freeList(kept, sets.map(setOf))
+  return freeList(kept, sets.map(freeSetOf))
 }
 
 /** Ushtrimet e një stërvitjeje të lirë: të hapurës me listën e telefonit, të mbyllurës vetëm ato me sete. */
 export async function freeExercises(store: LocalStore, sessionId: string): Promise<FreeExercise[]> {
   const session = await store.get('workout_sessions', sessionId)
   if (session?.status === 'in_progress') return currentList(store, sessionId)
-  return freeList([], (await store.where('set_logs', 'session_id', sessionId)).map(setOf))
-}
-
-/** Setet e mëparshme të ushtrimeve të listës, pa këtë seancë dhe pa ato të seancave të fshira. */
-async function earlierSets(store: LocalStore, exerciseIds: readonly string[], sessionId: string) {
-  const sessions = new Set((await store.all('workout_sessions')).map((row) => row.id))
-  const rows = await Promise.all(exerciseIds.map((id) => store.where('set_logs', 'exercise_id', id)))
-  return rows
-    .flat()
-    .filter((row) => row.session_id !== sessionId && sessions.has(String(row.session_id)))
-    .map(setOf)
+  return freeList([], (await store.where('set_logs', 'session_id', sessionId)).map(freeSetOf))
 }
 
 async function freeSnapshot(store: LocalStore, session: LocalRow): Promise<TrainingSnapshot> {
   const [rows, kept, exerciseRows] = await Promise.all([store.where('set_logs', 'session_id', session.id), keptList(store, session.id), store.all('exercises')])
   const exercises = Object.fromEntries(exerciseRows.map((row) => [row.id, toExercise(row)]))
-  const list = freeList(kept, rows.map(setOf))
+  const list = freeList(kept, rows.map(freeSetOf))
   const history = await earlierSets(store, list.map((entry) => entry.exerciseId), session.id)
   const plan = freePlan(list, exercises, history)
   const sets = rows.map(toSet).map((set) => ({ ...set, slotId: freeSlotId(set.exerciseId) }))
@@ -151,9 +130,13 @@ async function freeWeights(store: LocalStore, snapshot: TrainingSnapshot): Promi
   return withStartWeights(store, { history: await trainingHistory(store), exercises, openId: session!.id } satisfies StartRead, rows)
 }
 
-/** Pesha e propozuar e çdo vendi të seancës: ajo e javës te programi, ajo e herës së fundit te stërvitja e lirë. */
-export const sessionWeights = (store: LocalStore, snapshot: TrainingSnapshot): Promise<Map<string, WorkoutWeight>> =>
-  snapshot.free ? freeWeights(store, snapshot) : workoutWeights(store, snapshot.plan)
+/** Pesha e propozuar e çdo vendi të seancës: ajo e javës te programi, ajo e herës së fundit te stërvitja e lirë dhe te ushtrimi i shtuar sot (V241). */
+export async function sessionWeights(store: LocalStore, snapshot: TrainingSnapshot): Promise<Map<string, WorkoutWeight>> {
+  if (snapshot.free) return freeWeights(store, snapshot)
+  const weights = await workoutWeights(store, snapshot.plan)
+  const slots = extraSlots(snapshot.plan.slots)
+  return slots.length > 0 && snapshot.session ? new Map([...weights, ...(await freeWeights(store, { ...snapshot, plan: { ...snapshot.plan, slots } }))]) : weights
+}
 
 /** Nis një stërvitje të lirë, bosh ose me ushtrimet e një tjetre. Një bosh e hapur merret sërish me orë të re, pa shtuar rresht. */
 export async function startFreeSession(store: LocalStore, exercises: readonly FreeExercise[] = []): Promise<string> {
@@ -273,7 +256,7 @@ export async function freeWorkouts(store: LocalStore): Promise<FreeWorkout[]> {
   const found: FreeWorkout[] = []
   const seen = new Set<string>()
   for (const session of closed) {
-    const sets = (await store.where('set_logs', 'session_id', session.id)).map(setOf).filter((set) => !set.isWarmup && primary.has(set.exerciseId))
+    const sets = (await store.where('set_logs', 'session_id', session.id)).map(freeSetOf).filter((set) => !set.isWarmup && primary.has(set.exerciseId))
     const exercises = repeatList(sets)
     const key = exercises.map((entry) => entry.exerciseId).sort().join()
     if (exercises.length === 0 || seen.has(key)) continue

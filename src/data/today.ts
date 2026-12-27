@@ -1,5 +1,6 @@
 import { localDate, weekRange } from '@/lib/calendar'
 import { dayTheme, type DayTheme } from '@/progress/history'
+import { planSetCounts } from '@/program/extra-work'
 import { MUSCLE_GROUPS, type MuscleGroup } from '@/program/muscles'
 import { isMissed, isTrainingDay, missedYesterday } from '@/program/missed-day'
 import { isPaused, type PauseSpan } from '@/program/pause'
@@ -10,6 +11,7 @@ import type { MealKey } from '@/nutrition/meals'
 import { weekCardMonday } from '@/progress/weekly-goals'
 import { weekWithData } from './weekly-goals'
 import { readDailyChoice } from './daily-state'
+import { sessionWeights } from './free-session'
 import { readMissedInput } from './missed-day'
 import { type PauseView, pauseViewOn } from './pause'
 import { minutesInFoodDay } from '@/nutrition/food-day'
@@ -20,7 +22,7 @@ import { isFree } from './session-days'
 import type { LocalStore } from './store'
 import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
 import { pendingWeights } from '@/progress/week-weights'
-import { weekWeightsView, workoutWeights } from './week-weights'
+import { weekWeightsView } from './week-weights'
 import { type WelcomeBack, measuresOn, welcomeBack } from './welcome-back'
 
 // Ekrani Sot (V2-E1-06, bordi "Sot"): çfarë i duhet nga baza lokale, në një vend. Java kalendarike
@@ -133,8 +135,10 @@ export interface TodayWorkout {
   exercises: number
   sets: number
   minutes: number
-  /** Setet e ruajtura te seanca e hapur. */
+  /** Setet e ruajtura te seanca e hapur, edhe ato shtesë. */
   loggedSets: number
+  /** Setet shtesë të bëra (V241): `sets` numëron vetëm planin. */
+  extraSets: number
   /** Muskujt kryesorë të gjithë stërvitjes (modeli 3D). */
   primary: string[]
   focus: FocusGroup | null
@@ -390,10 +394,11 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const recovery = focus ? (recoveryFor([focus.group], primary, history.worked, now)[0]?.status ?? null) : null
   const logged = (slotId: string) => session?.sets.filter((set) => set.slotId === slotId).length ?? 0
   const current = plan.slots.find((slot) => logged(slot.slotId) < slot.sets) ?? plan.slots[0]
+  const counts = planSetCounts(plan.slots.map((slot) => ({ slot, done: logged(slot.slotId) })))
   let first: TodayExercise | null = null
   if (current) {
     const exercise = exercises[current.exerciseId]
-    const weight = (await workoutWeights(store, plan)).get(current.slotId)
+    const weight = (await sessionWeights(store, snapshot)).get(current.slotId)
     first = {
       name: exercise?.name ?? '',
       tracking: exercise?.tracking ?? 'weight_reps',
@@ -413,9 +418,10 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     workout: {
       theme: dayTheme(exercises[plan.slots[0]?.exerciseId ?? '']?.primary ?? []),
       exercises: plan.slots.length,
-      sets: plan.slots.reduce((total, slot) => total + slot.sets, 0),
+      sets: counts.total,
       minutes: workoutMinutes(plan.slots),
       loggedSets: session?.sets.length ?? 0,
+      extraSets: counts.extra,
       primary,
       focus,
       recovery,

@@ -22,6 +22,7 @@ import { isSupplementSource, markOfPowderRow, supplementIdOf, mealPowder, type S
 import { readTargetsProfile, targetsFor, type TargetsSource } from './targets-profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
+import { pickedDate } from './today-pick'
 
 // Dita e ushqimit (SPEC §9, TH-14 dhe TH-16): objektivat sipas peshës dhe llojit të ditës, vaktet
 // me orë, shablloni i Jimit për çdo vakt dhe regjistrimet e ditarit. Makrot e një regjistrimi
@@ -163,6 +164,8 @@ export async function sessionsOfDay(store: LocalStore, date: string) {
 async function autoDayType(store: LocalStore, date: string, trainingDays: number[], ignorePause: boolean): Promise<DayType> {
   // Ditët e pauzës janë pushim (V233); një stërvitje e bërë e mbyll pauzën vetë (`readPauses`).
   if (trainingDays.includes(isoWeekday(date)) && (ignorePause || !isPaused(await readPauses(store), date))) return 'training'
+  // Stërvitja e zgjedhur për sot (V242) e bën ditën ditë stërvitjeje.
+  if ((await pickedDate(store)) === date) return 'training'
   const sessions = await sessionsOfDay(store, date)
   return sessions.some((row) => row.status === 'completed' || row.status === 'in_progress') ? 'training' : 'rest'
 }

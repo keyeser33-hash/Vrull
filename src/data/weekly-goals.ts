@@ -271,7 +271,7 @@ function blockEndsOn(context: TrainingContext, key: string, now: Date): string |
   if (!loaded || loaded.pointer.completed || blockKey(loaded.pointer.run, loaded.pointer.blockId) !== key) return null
   if (!loaded.engine.blocks.some((block) => block.id === loaded.pointer.blockId) || !loaded.engine.days.some((day) => day.id === loaded.pointer.dayId)) return null
   // Vetëm stërvitjet e hapura të fazës: pas një kthimi, të mbyllurat pas treguesit nuk numërohen prapë.
-  const remaining = openWorkouts(loaded.engine, loaded.pointer, context.closed).filter((at) => at.blockId === loaded.pointer.blockId).length
+  const remaining = openWorkouts(loaded.engine, loaded.queue, context.closed).filter((at) => at.blockId === loaded.pointer.blockId).length
   const today = localDate(now)
   const trainedToday = programmeDone(input.sessions, today)
   const dates = upcomingDates({ count: remaining, trainingDays: [...input.days.trainingDays], today: now, trainedToday, dayTypes: input.days.dayTypes, pauses: input.days.pauses })
@@ -322,10 +322,11 @@ export async function weekGoalsView(store: LocalStore): Promise<WeekGoalsView> {
 async function nextWorkout(store: LocalStore, context: TrainingContext, from: string, today: string): Promise<NextWorkout | null> {
   const { loaded } = context
   if (!loaded || loaded.pointer.completed) return null
-  const plan = planSession(loaded.engine, loaded.pointer)
   const trainedToday = from === today && programmeDone(context.input.sessions, today)
   const [first] = upcomingDates({ count: 1, trainingDays: [...context.input.days.trainingDays], today: noon(from), trainedToday, dayTypes: context.input.days.dayTypes, pauses: context.input.days.pauses })
   const date = first ? localDate(first) : null
+  // Zgjedhja e sotme (V242) vlen vetëm sot.
+  const plan = planSession(loaded.engine, date === today ? loaded.pointer : loaded.queue)
   return { date, time: date ? trainingTimeOn(await readSchedule(store), date) : null, plan, template: templateOf(loaded.row), minutes: workoutMinutes(plan.slots) }
 }
 

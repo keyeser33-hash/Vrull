@@ -50,7 +50,7 @@ async function frameInput(store: LocalStore, from: number, until: number, wakeTi
     template: free ? null : (view.snapshot?.template ?? null),
     dayNumber: plan?.dayNumber ?? null,
     trainingTime: view.trainingTime,
-    loggedSets: free ? free.session!.sets.length : (view.workout?.loggedSets ?? 0),
+    loggedSets: free ? free.session!.sets.length : view.workout ? view.workout.loggedSets - view.workout.extraSets : 0,
     sets: free ? free.plan.slots.reduce((total, slot) => total + slot.sets, 0) : (view.workout?.sets ?? 0),
     protein: view.protein,
     water: { date: view.date, from: range.start.getTime(), until: range.end.getTime(), totalMl: water.totalMl, targetMl: water.targetMl },

@@ -13,6 +13,7 @@ import { type ProgrammeBlock, type ProgrammeDay, type ActiveProgramHome, activeP
 import { programmeMap } from '@/data/programme-map'
 import { readSchedule, trainingTimeOn, type ScheduleSettings } from '@/data/schedule-settings'
 import { pastSession } from '@/data/history'
+import { todayOffer } from '@/data/today-workout'
 import { programView, restoreSkipped, type WorkoutPlace, workoutRecord } from '@/data/training'
 import { supersetPlaces } from '@/program/supersets'
 import { setsDetail } from './session-format'
@@ -29,6 +30,7 @@ import { FreeWorkoutRow } from './free-workout-sheet'
 import { ProgrammeLightWeek } from './light-week-parts'
 import { PauseCard, PauseLink, StoredPauseCard } from './pause-parts'
 import { useStartWorkout } from './start-workout'
+import { DoTodayButton, PickedForToday } from './today-workout'
 import { TrainingTimeButton } from './training-time'
 import { editorPath } from './editor-nav'
 import { WarmupAndStretch } from './program-warmup'
@@ -313,9 +315,9 @@ export function WorkoutPage() {
   const { blockId = '', week = '1', dayId = '' } = useParams()
   const view = useLocalQuery(() => programView(store), [])
   const upcoming = useLocalQuery(async () => {
-    const [home, schedule, map] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store), programmeMap(store, store.now())])
-    return { home, schedule, map }
-  }, [])
+    const [home, schedule, map, offer] = await Promise.all([activeProgramHome(store, store.now()), readSchedule(store), programmeMap(store, store.now()), todayOffer(store, { blockId, week: Number(week), dayId })])
+    return { home, schedule, map, offer }
+  }, [blockId, week, dayId])
   const starter = useStartWorkout()
   // E bëra dhe e kapërcyera (V210): seanca e vet, jo plani i sotëm.
   const record = useLocalQuery(async () => {
@@ -343,6 +345,7 @@ export function WorkoutPage() {
       home={home ?? null}
       schedule={upcoming.schedule}
       starter={starter}
+      picked={upcoming.offer?.kind === 'picked'}
     />
   ) : null
   const places = supersetPlaces(plan.slots, (slot) => slot.slotId)
@@ -403,7 +406,12 @@ export function WorkoutPage() {
           )
         })}
       </ol>
+      {/* "Bëje sot këtë" (V242), ose rruga pas kur është kjo e zgjedhura. */}
+      {upcoming?.offer?.kind === 'picked' ? <PickedForToday offer={upcoming.offer} /> : null}
       {turn}
+      {upcoming?.offer && upcoming.offer.kind !== 'picked' ? (
+        <DoTodayButton offer={upcoming.offer} place={{ blockId, week: Number(week), dayId }} foot={(button) => <WorkoutFooter>{button}</WorkoutFooter>} />
+      ) : null}
       {skipped?.found?.status === 'skipped' ? <RestoreTurn target={skipped.found.sessionId ?? { blockId, week: Number(week), dayId }} canRestore={skipped.found.canRestore} later={skipped.found.later} /> : null}
     </div>
   )
@@ -479,8 +487,8 @@ function WorkoutFooter({ children }: { children: ReactNode }) {
 }
 
 /**
- * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1"):
- * prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë vetëm data e parashikuar e hartës (V214), pa
+ * "Fillo stërvitjen" vetëm te stërvitja e radhës sipas programit (V2-E3-30; bordi "Programi · Stërvitja 1") ose te
+ * ajo e zgjedhur për sot (V242): prush në fund të ekranit, me kur vjen. Te të tjerat që s'janë bërë vetëm data e parashikuar e hartës (V214), pa
  * buton, që radha e programit të mos prishet nga një prekje e gabuar; ato të bëra nuk kanë asgjë.
  */
 function WorkoutTurn({
@@ -489,6 +497,7 @@ function WorkoutTurn({
   home,
   schedule,
   starter,
+  picked,
 }: {
   dayStatus: DayStatus
   /** Data e parashikuar e kësaj stërvitjeje te harta. */
@@ -496,6 +505,8 @@ function WorkoutTurn({
   home: ActiveProgramHome | null
   schedule: ScheduleSettings
   starter: ReturnType<typeof useStartWorkout>
+  /** E zgjedhura vetëm për sot (V242), jo e radhës së programit. */
+  picked: boolean
 }) {
   const { t, fmt } = useI18n()
   const next = home?.next
@@ -507,13 +518,15 @@ function WorkoutTurn({
     const iso = date ? localDate(date) : null
     const when = !date || !iso ? null : iso === today ? t('programme.next.today') : iso === shiftDate(today, 1) ? t('programme.next.tomorrow') : fmt.date(date)
     return (
-      <WorkoutFooter>
-        {when && iso ? <p className="type-caption text-muted-foreground tabular-nums">{t('programme.next.when', { when: `${when}, ${trainingTimeOn(schedule, iso)}` })}</p> : null}
-        <Button variant="primary" size="xl" className="w-full" {...starter.buttonProps}>
-          {starter.label(next.inProgress ? t('programme.resume') : t('programme.start'))}
-        </Button>
+      <>
+        <WorkoutFooter>
+          {when && iso ? <p className="type-caption text-muted-foreground tabular-nums">{t(picked ? 'extra.pick.when' : 'programme.next.when', { when: `${when}, ${trainingTimeOn(schedule, iso)}` })}</p> : null}
+          <Button variant="primary" size="xl" className="w-full" {...starter.buttonProps}>
+            {starter.label(next.inProgress ? t('programme.resume') : t('programme.start'))}
+          </Button>
+        </WorkoutFooter>
         {starter.sheet}
-      </WorkoutFooter>
+      </>
     )
   }
   if (dayStatus !== 'upcoming' || !planned) return null
