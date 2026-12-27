@@ -389,10 +389,10 @@ const closing = new WeakMap<LocalStore, Promise<void>>()
  * Seancat e harruara të programit aktiv (V97a); e thërrasin Sot kur hapet dhe "Fillo stërvitjen" nga widget-i ose
  * shkurtorja (V193). Dy thirrje njëherësh ndajnë të njëjtën punë, që mbyllja të njoftohet një herë.
  */
-export function closeForgottenSessions(store: LocalStore): Promise<void> {
+export function closeForgottenSessions(store: LocalStore, keep: ReadonlySet<string> = new Set()): Promise<void> {
   const running = closing.get(store)
   if (running) return running
-  const work = closeForgotten(store).finally(() => closing.delete(store))
+  const work = closeForgotten(store, keep).finally(() => closing.delete(store))
   closing.set(store, work)
   return work
 }
@@ -432,7 +432,7 @@ async function closeAsDone(store: LocalStore, session: LocalRow, lastSet: string
  * (§4), dhe "Vazhdo stërvitjen" e rinis orën e saj (`startWorkout`). Niset nga Sot dhe nga widget-i (`closeForgottenSessions`),
  * jo nga leximet e programit, që "E bëra, po e shënoj" dhe sinkronizimi të mos e nisin në mes të punës së tyre.
  */
-async function closeForgotten(store: LocalStore) {
+async function closeForgotten(store: LocalStore, keep: ReadonlySet<string>) {
   const now = store.now()
   const limit = FORGOTTEN_AFTER_HOURS * 3_600_000
   const open = (await store.all('workout_sessions'))
@@ -440,6 +440,8 @@ async function closeForgotten(store: LocalStore) {
     .sort((a, b) => String(a.started_at ?? a.created_at).localeCompare(String(b.started_at ?? b.created_at)))
   const closed: AutoClosed[] = []
   for (const session of open) {
+    // Ka sete që presin te radha native (V247): nuk është harruar.
+    if (keep.has(session.id)) continue
     const lastSet = await lastSetAt(store, session.id)
     if (!lastSet || now.getTime() - new Date(endOf(session, lastSet)).getTime() <= limit) continue
     await closeAsDone(store, session, lastSet)

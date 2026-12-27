@@ -1,11 +1,12 @@
 import { useGatedQuery } from '@/components/layout/page-gate'
 import { useState } from 'react'
-import { Group, LinkRow, ChoiceRow, Row } from '@/components/layout/list-group'
+import { Group, LinkRow, ChoiceRow, Row, SwitchRow } from '@/components/layout/list-group'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { activeProgramHome } from '@/data/programme'
 import { store, useLocalQuery } from '@/data/app-data'
+import { readScreenOn, saveScreenOn } from '@/data/screen-on'
 import { settingsRow } from '@/data/settings-row'
 import { readTrainingProfile, saveTrainingProfile } from '@/data/training-profile'
 import { programBlockName, programName } from '@/i18n/domain'
@@ -35,9 +36,9 @@ export function SexRow({ onOpen }: { onOpen: () => void }) {
 /** Seksioni "Stërvitja ime": programi, java, niveli, qëllimi, vendi dhe shënimi. */
 export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => void }) {
   const { t } = useI18n()
-  const state = useGatedQuery(async () => ({ home: await activeProgramHome(store, store.now()), profile: await readTrainingProfile(store) }), [])
+  const state = useGatedQuery(async () => ({ home: await activeProgramHome(store, store.now()), profile: await readTrainingProfile(store), screenOn: await readScreenOn(store) }), [])
   if (!state) return null
-  const { home, profile } = state
+  const { home, profile, screenOn } = state
   const chosen = (key: 'level' | 'goal' | 'place') => (profile ? t(`programs.${key}.${profile[key]}` as 'programs.level.beginner') : t('mytraining.choose'))
   return (
     <div id="stervitja" className="flex scroll-mt-4 flex-col gap-2">
@@ -58,6 +59,7 @@ export function TrainingGroup({ onOpen }: { onOpen: (editor: TrainingEditor) => 
         <Row label={t('mytraining.level')} value={chosen('level')} onClick={() => onOpen('niveli')} />
         <Row label={t('mytraining.goal')} value={chosen('goal')} onClick={() => onOpen('qellimi')} />
         <Row label={t('mytraining.place')} value={chosen('place')} onClick={() => onOpen('vendi')} />
+        <SwitchRow label={t('mytraining.screenOn')} detail={t('mytraining.screenOnDetail')} checked={screenOn} onChange={(on) => void saveScreenOn(store, on)} />
       </Group>
       <p className="px-1 type-caption text-muted-foreground">{t('mytraining.note')}</p>
     </div>

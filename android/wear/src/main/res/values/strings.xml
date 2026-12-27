@@ -6,6 +6,7 @@
     <string name="channel_session">Session</string>
     <string name="heart_permission">Vrull reads your heart rate during the session</string>
     <string name="allow">Allow</string>
+    <string name="allow_sensor">Allow the heart sensor</string>
     <string name="waiting">Start the session on your phone</string>
     <string name="phone_unreachable">Phone not reachable</string>
     <string name="update_watch_app">Update the watch app</string>

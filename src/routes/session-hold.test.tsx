@@ -225,3 +225,24 @@ describe('synimi ndjek ushtrimin e sotëm (V211)', () => {
     expect(after.plan.slots.find((entry) => entry.slotId === other.slotId)!.target).toEqual({ kind: 'timed', seconds: 30 })
   })
 })
+
+describe('"Ekrani i ndezur gjatë stërvitjes" (V247)', () => {
+  beforeEach(reset)
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it.each([false, true])('seanca e mban ekranin ndezur vetëm kur është ndezur (%s)', async (on) => {
+    const awake = await import('@/lib/keep-awake')
+    const used = vi.spyOn(awake, 'useKeepAwake')
+    const { saveScreenOn } = await import('@/data/screen-on')
+    await saveScreenOn(data.store, on)
+    const { startWorkout } = await import('@/data/training')
+    await startWorkout(data.store)
+    await renderApp()
+    await screen.findByRole('button', { name: /^Ushtrimet e seancës/ })
+    await waitFor(() => expect(used.mock.calls.some(([value]) => value)).toBe(on))
+  })
+})

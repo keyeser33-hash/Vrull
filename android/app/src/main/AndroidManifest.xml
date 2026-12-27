@@ -110,6 +110,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- Rikujtuesit ndjekin orën e vendit ku je, edhe pa hapur app-in (V247). -->
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
         <!-- App-i në orë (V129–V131): mesazhet e orës (`/vrull/action`, `/vrull/hr`, `/vrull/hello`) zgjojnë shërbimin edhe me procesin e vrarë.
@@ -133,6 +135,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_home_info" />
         </receiver>
+        <!-- Pllaka "+250 ml" te paneli i shpejtë (V247): e njëjta radhë uji me widget-in, edhe me ekran të kyçur. -->
+        <service
+            android:name=".WaterTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_water"
+            android:label="@string/tile_water_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Skaneri i barkodit i Google Play Services (scan(), pa leje kamere); moduli shkarkohet me instalimin. -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
     </application>

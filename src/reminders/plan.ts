@@ -1,4 +1,5 @@
 import type { I18n } from '@/i18n'
+import { foodDayRange } from '@/health/days'
 import { foodName, mealName, missedNo, nameInSentence, programDayName, programDayNameInSentence, programWeekLabel, supplementName } from '@/i18n/domain'
 import { JIM_FOODS, JIM_MEALS } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
@@ -124,6 +125,20 @@ export interface Reminder {
   done?: Partial<Record<ReminderActionId, { title: string; body: string }>>
   /** "lloji|data|vakti": njoftimi dhe shtyrja e tij hiqen sapo regjistrohet. */
   key?: string
+  /** Çfarë shikon telefoni kur njoftimi bie me përgjigje që app-i s'i ka marrë ende (V247). */
+  check?: ReminderCheck
+}
+
+/**
+ * "Mbyll ditën" dhe uji (V247): para se njoftimi të dalë, telefoni (ReminderNotifier.java) sheh radhët e butonave,
+ * të widget-it dhe të pllakës. Kur s'mbetet asgjë, njoftimi nuk del; kur mbetet më pak, del me `alt`, pa numra.
+ */
+export interface ReminderCheck {
+  /** Vaktet që numëron teksti i "Mbyll ditën". */
+  meals?: MealKey[]
+  /** Uji: gotat e radhës brenda [from, until); me `enoughMl` ose më shumë, njoftimi s'ka punë. */
+  water?: { from: number; until: number; enoughMl: number }
+  alt?: { title: string; body: string; done?: Reminder['done'] }
 }
 
 /** Id-të e rikujtuesve: 5000–5199 (timer-i i pushimit ka 4201). */
@@ -403,7 +418,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       const sleepMinute = sleep <= minutesOf(input.wakeTime) ? sleep + 1440 : sleep
       // Numërohen vetëm vaktet që ora e tyre ka ardhur (V96b): vakti para gjumit nuk është ende "pa shënuar".
       const due = (entry: { minutes: number }) => entry.minutes <= sleepMinute - CLOSE_BEFORE_SLEEP
-      const count = open.filter(due).length
+      const dueMeals = open.filter(due).map((entry) => entry.meal)
+      const count = dueMeals.length
       const planned = ready.filter(due).map((entry) => entry.meal)
       dayItems.push({
         at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, sleepMinute - CLOSE_BEFORE_SLEEP),
@@ -412,6 +428,18 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
         kind: 'close',
         key: `close|${date}|`,
         data: planned.length > 0 ? { date, meals: planned } : { date },
+        ...(count > 0
+          ? {
+              check: {
+                meals: dueMeals,
+                alt: {
+                  title: t('reminders.notify.close'),
+                  body: t('reminders.notify.closeTextSome'),
+                  ...(planned.length > 0 ? { done: { plan: { title: t('reminders.notify.closeDoneSome'), body: t('comeback.allPlanDoneText') } } } : {}),
+                },
+              },
+            }
+          : {}),
         ...(planned.length > 0
           ? {
               actions: [{ id: 'plan' as const, title: t('comeback.allPlan') }],
@@ -433,6 +461,9 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       const wake = minutesOf(input.wakeTime)
       const span = (minutesOf(input.sleepTime) - wake + 1440) % 1440 || 1440
       if (total < waterTarget) {
+        // Teksti s'ka numra: mjafton të dihet kur gotat e radhës e mbyllin objektivin.
+        const range = foodDayRange(date, input.wakeTime)
+        const check = { water: { from: range.start.getTime(), until: range.end.getTime(), enoughMl: waterTarget - total } }
         for (let minute = WATER_EVERY_MINUTES; minute <= span - 60; minute += WATER_EVERY_MINUTES) {
           dayItems.push({
             at: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, wake + minute),
@@ -444,6 +475,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
             data: { date, ml: GLASS_ML },
             actions: [{ id: 'drank', title: t('reminders.notify.drank') }],
             done: { drank: { title: t('reminders.notify.waterDone'), body: t('reminders.notify.waterEveryDone', { target: litres(waterTarget) }) } },
+            check,
           })
         }
       }
@@ -462,6 +494,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
           continue
         }
         if (!behind(total)) continue
+        const range = foodDayRange(date, input.wakeTime)
         dayItems.push({
           at: checkAt,
           title: t('reminders.notify.water', { total: litres(total), target: litres(waterTarget) }),
@@ -471,6 +504,14 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
           data: { date, ml: GLASS_ML },
           actions: [{ id: 'drank', title: t('reminders.notify.drank') }],
           done: { drank: { title: t('reminders.notify.waterDone'), body: t('reminders.notify.waterDoneText', { total: litres(total + GLASS_ML), target: litres(waterTarget) }) } },
+          check: {
+            water: { from: range.start.getTime(), until: range.end.getTime(), enoughMl: waterTarget * share - GLASS_ML - total },
+            alt: {
+              title: t('reminders.notify.waterEveryTitle'),
+              body: t('reminders.notify.waterText'),
+              done: { drank: { title: t('reminders.notify.waterDone'), body: t('reminders.notify.waterEveryDone', { target: litres(waterTarget) }) } },
+            },
+          },
         })
         break
       }

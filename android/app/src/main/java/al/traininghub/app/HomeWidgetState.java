@@ -92,6 +92,35 @@ final class HomeWidgetState {
         return view;
     }
 
+    /**
+     * Uji i ditës për pllakën "+250 ml" (V247): null kur s'ka ku të shtohet (app-i s'është nisur ose pa hyrje, si te
+     * widget-i pa butonin e ujit); "" kur totali s'dihet (app-i s'u hap këtë ditë); përndryshe "1,75 L".
+     */
+    @Nullable
+    static String tileTotal(@Nullable JSONObject snapshot, @Nullable JSONArray taps, long now) {
+        if (snapshot == null || snapshot.optInt("version") != 1) return null;
+        JSONObject frame = frameAt(snapshot.optJSONArray("frames"), now);
+        if (frame == null) return "";
+        JSONObject water = frame.optJSONObject("water");
+        if (water == null) return null;
+        int total = water.optInt("totalMl") + added(water, taps);
+        return litres(total, snapshot.optString("decimal", ".")) + "\u00A0L";
+    }
+
+    /** Gotat e radhës brenda ditës së ushqimit të pamjes. */
+    private static int added(JSONObject water, @Nullable JSONArray taps) {
+        long from = water.optLong("from");
+        long until = water.optLong("until", Long.MAX_VALUE);
+        int added = 0;
+        for (int i = 0; taps != null && i < taps.length(); i++) {
+            JSONObject tap = taps.optJSONObject(i);
+            if (tap == null) continue;
+            long at = tap.optLong("at");
+            if (at >= from && at < until) added += tap.optInt("ml");
+        }
+        return added;
+    }
+
     @Nullable
     static JSONObject frameAt(@Nullable JSONArray frames, long now) {
         for (int i = 0; frames != null && i < frames.length(); i++) {
@@ -103,15 +132,7 @@ final class HomeWidgetState {
 
     /** "Uji 1,75 nga 3,5 L": shuma e pamjes dhe gotat e radhës brenda ditës së ushqimit të saj. */
     static String waterText(JSONObject water, @Nullable JSONArray taps, String decimal) {
-        long from = water.optLong("from");
-        long until = water.optLong("until", Long.MAX_VALUE);
-        int added = 0;
-        for (int i = 0; taps != null && i < taps.length(); i++) {
-            JSONObject tap = taps.optJSONObject(i);
-            if (tap == null) continue;
-            long at = tap.optLong("at");
-            if (at >= from && at < until) added += tap.optInt("ml");
-        }
+        int added = added(water, taps);
         if (added == 0) return water.optString("text");
         return water.optString("template").replace("{total}", litres(water.optInt("totalMl") + added, decimal));
     }

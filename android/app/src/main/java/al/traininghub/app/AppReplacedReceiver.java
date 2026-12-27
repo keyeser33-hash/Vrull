@@ -38,7 +38,10 @@ public class AppReplacedReceiver extends BroadcastReceiver {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (manager == null) return;
         Context texts = inLanguage(context, AppUpdaterPlugin.language(context));
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, texts.getString(R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT));
+        // Kanalet ekzistojnë nga Android 8; app-i punon nga Android 7.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(new NotificationChannel(CHANNEL, texts.getString(R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT));
+        }
         String version;
         try {
             version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
@@ -61,7 +64,7 @@ public class AppReplacedReceiver extends BroadcastReceiver {
     }
 
     /** Burimet në gjuhën e app-it, jo në atë të telefonit: "sq" merr res/values, "en" res/values-en. */
-    private static Context inLanguage(Context context, String language) {
+    static Context inLanguage(Context context, String language) {
         Configuration config = new Configuration(context.getResources().getConfiguration());
         config.setLocale(Locale.forLanguageTag(language));
         return context.createConfigurationContext(config);

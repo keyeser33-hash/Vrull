@@ -600,3 +600,48 @@ describe('rikujtuesit që thonë atë që bëjnë (V209)', () => {
     expect(planReminders(input, en).find((item) => item.kind === 'water')).toMatchObject({ title: 'Time for water', done: { drank: { body: 'Today’s target: 2.8 L' } } })
   })
 })
+
+describe('çfarë shikon telefoni kur përgjigjet s’kanë hyrë ende në app (V247)', () => {
+  const noLog = { meals: [], supplements: [], water: {} }
+  const smart = (overrides: Partial<NonNullable<ReminderInput['smart']>> = {}): NonNullable<ReminderInput['smart']> => ({
+    maxDaily: 5,
+    logged: noLog,
+    quiet: null,
+    muted: {},
+    waterTargets: { '2026-12-09': 3000 },
+    plan: {},
+    ...overrides,
+  })
+  const range = { from: new Date('2026-12-09T03:00:00').getTime(), until: new Date('2026-12-10T03:00:00').getTime() }
+  const water = (input: ReminderInput) => planReminders(input, sq).filter((item) => item.kind === 'water')
+
+  it('uji kur je prapa: sa ml mjaftojnë që të mos dalë, dhe teksti pa numra', () => {
+    const [item] = water(base({ smart: smart({ logged: { ...noLog, water: { '2026-12-09': [{ ml: 250, at: range.from + 1 }] } } }) }))
+    // Gjysma e ditës: prapa nën 1500 − 250 ml; 250 u pinë, mbeten 1000.
+    expect(item.check?.water).toMatchObject({ enoughMl: 1000 })
+    expect(item.check?.water!.from).toBeLessThan(item.at.getTime())
+    expect(item.check?.water!.until).toBeGreaterThan(item.at.getTime())
+    expect(item.check?.alt).toMatchObject({ title: 'Koha për ujë', done: { drank: { body: 'Objektivi i ditës: 3,0 L' } } })
+    expect(`${item.check?.alt?.title} ${item.check?.alt?.body}`).not.toMatch(/\d/)
+    const english = planReminders(base({ smart: smart() }), en).find((entry) => entry.kind === 'water')!
+    expect(english.check?.alt?.title).toBe('Time for water')
+  })
+
+  it('uji çdo 2 orë: mjafton mbyllja e objektivit; teksti s’ka numra, ndaj pa tekst të dytë', () => {
+    const items = water(base({ smart: smart({ water: 'hours' }) }))
+    expect(items.length).toBeGreaterThan(1)
+    expect(items[0].check?.water?.enoughMl).toBe(3000)
+    expect(items[0].check?.alt).toBeUndefined()
+  })
+
+  it('"Mbyll ditën": vaktet e numëruara dhe teksti i dytë pa numra, edhe në anglisht', () => {
+    const plan = { training: {}, rest: { lunch: { items: [{ name: 'Ton', sourceId: null }], kcal: 500, proteinG: 40 } } }
+    const input = base({ smart: smart({ plan, closeDay: { only: false } }) })
+    const item = planReminders(input, sq).find((entry) => entry.kind === 'close')!
+    expect(item.check?.meals).toContain('lunch')
+    expect(item.body).toContain(String(item.check!.meals!.length))
+    expect(item.check?.alt).toMatchObject({ title: 'Mbyll ditën', body: 'Ke ende vakte pa shënuar. Mbylle ditën tani.', done: { plan: { title: 'Vaktet u regjistruan' } } })
+    const english = planReminders(input, en).find((entry) => entry.kind === 'close')!
+    expect(english.check?.alt?.body).toBe('Some meals are still not logged. Close the day now.')
+  })
+})

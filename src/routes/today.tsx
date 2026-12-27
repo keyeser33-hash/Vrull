@@ -23,7 +23,7 @@ import { useStrengths, useSuggestionPending } from './readiness-suggestion-state
 import { strengthLine } from './readiness-suggestion-text'
 import { WeeklyCheckCard } from './weekly-check-card'
 import { AiBoxDock } from './ai-box-dock'
-import { AUTO_CLOSED_KEY, type AutoClosed, closeForgottenSessions, restartProgram, restoreBlocked, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
+import { AUTO_CLOSED_KEY, type AutoClosed, restartProgram, restoreBlocked, restoreSkipped, sessionSummary, skipWorkout, type TrainingSnapshot } from '@/data/training'
 import type { I18n } from '@/i18n'
 import { muscleName, programBlockName, programDayName, programName, programWeekLabel } from '@/i18n/domain'
 import { weekShort } from './programme-format'
@@ -33,6 +33,9 @@ import { facesBack } from '@/body/model-focus'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import { webglAvailable } from '@/lib/webgl'
+import { closeForgottenAfterDrain, onPhone } from '@/lib/close-forgotten'
+import { nativeSessionPort } from '@/lib/session-notification-native'
+import { restControl } from '@/lib/use-rest-timer'
 import { UpdateNotice } from './app-update'
 import { useStartWorkout, type WorkoutStarter } from './start-workout'
 import { TrainingTimeButton } from './training-time'
@@ -192,7 +195,7 @@ function AutoClosedNotice() {
   const { t, fmt } = useI18n()
   // Seancat e harruara mbyllen kur hapet Sot (V97a), jo brenda leximeve të programit.
   useEffect(() => {
-    void closeForgottenSessions(store)
+    void closeForgottenAfterDrain(store, onPhone(nativeSessionPort), restControl)
   }, [])
   const closed = useLocalQuery(async () => ((await store.readDevice(AUTO_CLOSED_KEY)) as AutoClosed[] | undefined) ?? [], [])
   const last = closed?.at(-1)

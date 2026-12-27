@@ -40,6 +40,9 @@ data class WatchTexts(
 
         fun allow(language: String?): String = if (language == "en") "Allow" else "Lejo"
 
+        /** Rreshti i vogël pas refuzimit të lejes: hap cilësimet e app-it. */
+        fun allowSensor(language: String?): String = if (language == "en") "Allow the heart sensor" else "Lejo sensorin e zemrës"
+
         /** Prekja pret në radhë: telefoni s'arrihet. */
         fun phoneUnreachable(language: String?): String = if (language == "en") "Phone not reachable" else "Telefoni s'arrihet"
 

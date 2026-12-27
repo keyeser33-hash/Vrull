@@ -130,6 +130,8 @@ final class SessionNotifier {
         }
         cancelRest(context);
         NotificationManagerCompat.from(context).cancel(ID_SESSION);
+        // "Pushimi mbaroi" s'ka kuptim pas mbylljes së stërvitjes (V247).
+        NotificationManagerCompat.from(context).cancel(ID_REST_DONE);
         MusicRow row = musicRow;
         if (row != null) row.showing(context, false);
         // Seanca u mbyll: ora kthehet te "Nis seancën te telefoni" (DataItem-i fshihet).

@@ -1753,8 +1753,8 @@ try {
     await clickButton(page, 'Mbyll stërvitjen')
     await waitFor(async () => (await page.evaluate('location.pathname')).startsWith('/seanca/mbyllja/'), 'mbyllja e seancës')
     screenshot('mbyllja')
-    await waitFor(() => !notification(4200) && !notification(4202), 'njoftimi i seancës i hequr', 15_000)
-    check('"Mbyll stërvitjen" heq njoftimin e seancës', true)
+    await waitFor(() => !notification(4200) && !notification(4201) && !notification(4202), 'njoftimet e seancës të hequra', 15_000)
+    check('"Mbyll stërvitjen" heq njoftimin e seancës dhe "Pushimi mbaroi"', true)
     await clickButton(page, 'Mbaro')
     await waitForPath(page, '/')
   })
@@ -2050,6 +2050,31 @@ try {
     await waitForPath(page, '/', 20_000)
     check('widget-i: "Hap" çon te Sot', true)
     screenshot('widget-sot')
+    // V247: një prekje vepron një herë. Si kur Android-i e hap app-in nga lista e të fundit (i njëjti intent me
+    // FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY): "Fillo" i vjetër nuk nis stërvitje.
+    const openSessions = async () => (await readDb(page, ['workout_sessions'])).workout_sessions.filter((row) => !row.deleted_at && row.status === 'in_progress').length
+    const before = await openSessions()
+    page.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    adb('shell', 'am', 'start', '-f', '0x00100000', '-n', `${PKG}/.MainActivity`, '-a', 'al.traininghub.app.widget.OPEN', '--es', 'vrull.widget.action', 'start')
+    page = await connect()
+    await waitForPath(page, '/')
+    await sleep(4000)
+    check('widget-i: "Fillo" i rikthyer nga lista e të fundit nuk nis stërvitje', (await page.evaluate('location.pathname')) === '/' && (await openSessions()) === before)
+    // Pllaka "+250 ml" te paneli i shpejtë (V247): e njëjta radhë uji; app-i i hapur e zbaton menjëherë.
+    const glassCount = async () => (await readDb(page, ['water_logs'])).water_logs.filter((row) => !row.deleted_at && Number(row.ml) === 250).length
+    const glassesBefore = await glassCount()
+    const tile = `${PKG}/${PKG}.WaterTileService`
+    adb('shell', 'cmd', 'statusbar', 'add-tile', tile)
+    try {
+      await sleep(2000)
+      adb('shell', 'cmd', 'statusbar', 'click-tile', tile)
+      await waitFor(async () => (await glassCount()) === glassesBefore + 1, 'gota e pllakës te uji', 20_000)
+      check('pllaka "+250 ml": një prekje shton një gotë', true)
+    } finally {
+      adb('shell', 'cmd', 'statusbar', 'remove-tile', tile)
+      adb('shell', 'cmd', 'statusbar', 'collapse')
+    }
   })
 
   // E2b. Shkurtoret e ikonës (V193): sistemi i lexon të katërta nga APK-ja; secila e gjen app-in siç ishte (një shenjë te

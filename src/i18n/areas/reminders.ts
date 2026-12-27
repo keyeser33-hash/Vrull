@@ -77,6 +77,9 @@ export const sq = {
   'reminders.notify.close': 'Mbyll ditën',
   'reminders.notify.closeTextNone': 'Shëno çfarë ngrëve sot dhe mbylle ditën me një prekje.',
   'reminders.notify.closeText': { one: '{count} vakt pa shënuar. Mbylle me një prekje.', other: '{count} vakte pa shënuar. Mbylli me nga një prekje.' },
+  // Kur disa vakte janë shënuar nga njoftimi me app-in të mbyllur (V247): pa numra.
+  'reminders.notify.closeTextSome': 'Ke ende vakte pa shënuar. Mbylle ditën tani.',
+  'reminders.notify.closeDoneSome': 'Vaktet u regjistruan',
   'reminders.lead': 'Sa më parë',
   'reminders.leadHint': 'Për vaktet dhe për njoftimin e dytë të stërvitjes.',
   'reminders.leadHintEvening': 'Për suplementet dhe për njoftimin e dytë të stërvitjes.',
@@ -187,6 +190,8 @@ export const en: TranslationOf<typeof sq> = {
   'reminders.notify.close': 'Close the day',
   'reminders.notify.closeTextNone': 'Log what you ate today and close the day with one tap.',
   'reminders.notify.closeText': { one: '{count} meal not logged. Close it with one tap.', other: '{count} meals not logged. Close each with one tap.' },
+  'reminders.notify.closeTextSome': 'Some meals are still not logged. Close the day now.',
+  'reminders.notify.closeDoneSome': 'Meals logged',
   'reminders.lead': 'How early',
   'reminders.leadHint': 'For meals and the second workout reminder.',
   'reminders.leadHintEvening': 'For supplements and the second workout reminder.',
