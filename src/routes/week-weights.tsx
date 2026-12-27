@@ -343,6 +343,10 @@ function explain(review: WeekReview, row: WeekWeightRow, { t, fmt }: I18n, unit:
       return t('programme.weights.percent', { percent: basis.percent, oneRm: one(basis.oneRmKg), exact: one(basis.exactKg), weight: formatWeightNumber(fmt, row.proposal.weightKg ?? 0, unit) })
     case 'last_weight':
       return t('programme.weights.lastWeight')
+    case 'gym_max':
+      return t('gym.heaviest')
+    case 'gym_step':
+      return t('programme.weights.gymStep', { from: shownWeight(basis.fromKg, unit), weight: shownWeight(basis.weightKg, unit), unit })
     case 'held':
       return t('programme.weights.held', { last: shownWeight(basis.weightKg, unit), min: basis.min, unit })
     case 'progression':

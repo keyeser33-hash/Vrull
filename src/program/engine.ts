@@ -55,6 +55,9 @@ export function fitTarget(target: Target, tracking: Tracking | undefined, fallba
   return fallback ?? (tracking === 'timed' ? { kind: 'timed', seconds: HOLD_SECONDS } : FREE_REPS)
 }
 
+/** Si regjistrohet seti i një sloti: një recetë "Kohë" e vënë vetë te një ushtrim me përsëritje jep sekonda (V228e). */
+export const slotTracking = (tracking: Tracking, target: Target): Tracking => (target.kind === 'timed' ? 'timed' : tracking)
+
 /** Receta me përsëritje që zë vendin e një me sekonda dhe i mban ato për kur ushtrimi me kohë kthehet (V211). */
 export const repsKeeping = (seconds: number): Prescription => ({ type: 'rir', reps: { min: 8, max: 12 }, rir: { min: 2, max: 2 }, holdSeconds: seconds })
 

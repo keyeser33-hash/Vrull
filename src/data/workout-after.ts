@@ -1,6 +1,7 @@
 import { localDate } from '@/lib/calendar'
+import { slotTracking } from '@/program/engine'
 import { type LoggedSet, setDefaults } from '@/program/next-set'
-import type { PlannedSlot } from '@/program/types'
+import type { PlannedSlot, Tracking } from '@/program/types'
 import { cancelPostponement } from './day-choice'
 import type { LocalStore } from './store'
 import { type ExerciseRecord, finishWorkout, saveSet, sessionForNext, trainingSnapshot } from './training'
@@ -25,6 +26,9 @@ export interface AfterRow {
   /** Nga vijnë vlerat: seanca e hapur ose synimi i sotëm. */
   source: 'saved' | 'plan'
 }
+
+/** Si matet rreshti: një recetë "Kohë" te një ushtrim me përsëritje matet me sekonda (V228e). */
+export const afterTracking = (row: Pick<AfterRow, 'slot' | 'exercise'>): Tracking => slotTracking(row.exercise.tracking, row.slot.target)
 
 export interface WorkoutAfter {
   /** "Java 0" ose "Faza 1 · Java 2". */
@@ -51,6 +55,7 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
     // Si seanca (`setDefaults`): seti i parë merr peshën e javës dhe kufirin e poshtëm të synimit, të tjerët mbajnë
     // vlerat e setit të mëparshëm; numrat e herës së kaluar nuk hyjnë këtu (V144).
     let previous: LoggedSet | undefined
+    const tracking = afterTracking({ slot, exercise })
     for (let setNumber = 1; setNumber <= slot.sets; setNumber++) {
       const saved = session?.sets.find((set) => set.slotId === slot.slotId && set.setNumber === setNumber)
       if (saved) {
@@ -61,9 +66,9 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
       }
       const values = setDefaults(slot, previous, weekKg)
       const set: AfterSet = {
-        weightKg: exercise.tracking === 'weight_reps' ? (values.weightKg > 0 ? values.weightKg : null) : null,
-        reps: exercise.tracking === 'timed' ? null : values.reps,
-        seconds: exercise.tracking === 'timed' ? values.seconds : null,
+        weightKg: tracking === 'weight_reps' ? (values.weightKg > 0 ? values.weightKg : null) : null,
+        reps: tracking === 'timed' ? null : values.reps,
+        seconds: tracking === 'timed' ? values.seconds : null,
       }
       sets.push(set)
       previous = { ...EMPTY_SET, slotId: slot.slotId, setNumber, weightKg: set.weightKg, reps: set.reps, seconds: set.seconds, rir: values.rir }
@@ -74,7 +79,7 @@ export async function workoutAfter(store: LocalStore): Promise<WorkoutAfter | nu
 }
 
 /** A mund të ruhet seti: përsëritje (ose sekonda) mbi zero, dhe peshë kur ushtrimi matet me peshë. */
-export function validAfterSet(set: AfterSet, tracking: ExerciseRecord['tracking']): boolean {
+export function validAfterSet(set: AfterSet, tracking: Tracking): boolean {
   if (tracking === 'timed') return (set.seconds ?? 0) > 0
   if ((set.reps ?? 0) <= 0) return false
   return tracking !== 'weight_reps' || (set.weightKg ?? 0) > 0
@@ -86,7 +91,7 @@ export function validAfterSet(set: AfterSet, tracking: ExerciseRecord['tracking'
  * seancës, ose null kur s'ka asnjë set për të ruajtur ose s'ka stërvitje të radhës.
  */
 export async function saveWorkoutAfter(store: LocalStore, date: string, rows: readonly Pick<AfterRow, 'slot' | 'exercise' | 'sets'>[]): Promise<string | null> {
-  const wanted = rows.flatMap((row) => row.sets.map((set, index) => ({ row, set, setNumber: index + 1 })).filter((item) => validAfterSet(item.set, row.exercise.tracking)))
+  const wanted = rows.flatMap((row) => row.sets.map((set, index) => ({ row, set, setNumber: index + 1 })).filter((item) => validAfterSet(item.set, afterTracking(row))))
   if (wanted.length === 0) return null
   const now = store.now()
   const today = date === localDate(now)
@@ -101,9 +106,9 @@ export async function saveWorkoutAfter(store: LocalStore, date: string, rows: re
       sessionId,
       slot: row.slot,
       setNumber,
-      weightKg: row.exercise.tracking === 'weight_reps' ? set.weightKg : null,
-      reps: row.exercise.tracking === 'timed' ? null : set.reps,
-      seconds: row.exercise.tracking === 'timed' ? set.seconds : null,
+      weightKg: afterTracking(row) === 'weight_reps' ? set.weightKg : null,
+      reps: afterTracking(row) === 'timed' ? null : set.reps,
+      seconds: afterTracking(row) === 'timed' ? set.seconds : null,
       technique: 'none',
       loggedAt: new Date(end - (wanted.length - index) * 1000).toISOString(),
     })

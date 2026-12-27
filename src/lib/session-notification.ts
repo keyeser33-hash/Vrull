@@ -1,4 +1,5 @@
 import type { LocalStore } from '@/data/store'
+import { slotTracking } from '@/program/engine'
 import { skippedSegments } from '@/data/session-skips'
 import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { trainingSaved } from '@/data/training-saved'
@@ -238,7 +239,7 @@ const MAX_STEPS = 40
  */
 export function notificationSteps(input: {
   snapshot: SessionSnapshot
-  history: Pick<TrainingHistory, 'sets' | 'weightSteps'>
+  history: Pick<TrainingHistory, 'sets' | 'weightSteps' | 'maxDumbbellKg'>
   weights: ReadonlyMap<string, { weightKg: number | null; start?: { weightKg: number } | null }>
   view?: SessionView | null
   /** Setet me segment të kapërcyer (V217, `data/session-skips.ts`), edhe pa ekran të hapur. */
@@ -304,7 +305,7 @@ export function notificationSteps(input: {
     }
     const { slot, done } = progress.slots[progress.current]
     const setNumber = done + 1
-    const tracking = exercises[slot.exerciseId]?.tracking ?? 'weight_reps'
+    const tracking = slotTracking(exercises[slot.exerciseId]?.tracking ?? 'weight_reps', slot.target)
     const row = weights.get(slot.slotId)
     const last = lastInSlot(sets, slot)
     const info = exercises[slot.exerciseId]
@@ -316,6 +317,7 @@ export function notificationSteps(input: {
           exercise: info,
           stepKg: weightStep(info.equipment, history.weightSteps),
           fresh: firstTime(history.sets, slot.exerciseId, session.id),
+          maxDumbbellKg: history.maxDumbbellKg,
         })
       : null
     const values = setDefaults(slot, last, row?.weightKg ?? row?.start?.weightKg ?? null, adjusted)

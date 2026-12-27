@@ -40,14 +40,17 @@ export function warmupSets({
   round,
   barKg = null,
   kind = 'first',
+  gymPlates,
 }: {
   workKg: number
   round: (kg: number) => number
   barKg?: number | null
   kind?: WarmupKind
+  /** Disqet e palestrës (V227c). */
+  gymPlates?: readonly number[]
 }): WarmupSet[] {
   if (!Number.isFinite(workKg) || workKg < WARMUP_MIN_KG) return []
-  const plates = (weightKg: number) => (barKg === null ? null : (platesPerSide(weightKg, barKg)?.plates ?? null))
+  const plates = (weightKg: number) => (barKg === null ? null : (platesPerSide(weightKg, barKg, gymPlates)?.plates ?? null))
   const sets: WarmupSet[] = []
   for (const step of kind === 'cold' ? WARMUP_STEPS.slice(1) : WARMUP_STEPS) {
     const weightKg = round((workKg * step.percent) / 100)

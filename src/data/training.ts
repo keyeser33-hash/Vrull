@@ -2,6 +2,8 @@ import { templateOf } from './program-template'
 import { muscleLoad } from '@/body/body-map'
 import { stepsKgFor, weightUnit } from '@/lib/weight-unit'
 import { advance, advanceOpen, blockWeekLabel, fitSlot, isLater, openWorkouts, planSession, restart } from '@/program/engine'
+import { exerciseBar } from './exercise-bar'
+import { gymKnown, parseGym, stepsWithGym } from '@/program/gym'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { programOverview, type ProgramOverview, type SessionMark } from '@/program/overview'
 import { HELD_LIBRARY_IDS, type LibraryExercise, libraryTracking, muscleKeys } from '@/program/library'
@@ -1251,6 +1253,13 @@ export interface TrainingHistory {
   worked: WorkedSession[]
   overrides: Record<string, { oneRmKg: number; setAt: string }>
   weightSteps: Partial<Record<Equipment, number>>
+  /** Dumbbell-i më i rëndë i palestrës (V227d). */
+  maxDumbbellKg?: number | null
+  /** Pajisjet e palestrës janë thënë (V227d). */
+  gymKnown?: boolean
+  /** Disqet e palestrës (vetëm në kg) dhe shufra e zgjedhur e ushtrimeve me histori (V227d). */
+  plates?: number[]
+  bars?: Record<string, number>
 }
 
 /** Historia e të gjitha stërvitjeve, për 1RM-në, referencat, rekordet dhe rikuperimin. */
@@ -1306,7 +1315,20 @@ export async function trainingHistory(store: LocalStore): Promise<TrainingHistor
   for (const override of overrideRows.sort((a, b) => String(a.set_at).localeCompare(String(b.set_at)))) {
     overrides[String(override.exercise_id)] = { oneRmKg: Number(override.one_rm_kg), setAt: String(override.set_at) }
   }
-  return { sets, worked, overrides, weightSteps: stepsKgFor(weightUnit.get(), (row?.weight_steps as TrainingHistory['weightSteps'] | undefined) ?? {}) }
+  const gym = parseGym(row?.reminders)
+  const unit = weightUnit.get()
+  const known = new Set([...sets.map((set) => set.exerciseId), ...Object.keys(overrides)])
+  const onBar = exerciseRows.filter((exercise) => exercise.equipment === 'barbell' && known.has(exercise.id))
+  const bars = Object.fromEntries(await Promise.all(onBar.map(async (exercise) => [exercise.id, await exerciseBar(store, exercise.id)] as const)))
+  return {
+    sets,
+    worked,
+    overrides,
+    weightSteps: stepsKgFor(unit, stepsWithGym(row)),
+    maxDumbbellKg: gym.maxDumbbellKg,
+    gymKnown: gymKnown(row?.reminders),
+    ...(unit === 'kg' ? { plates: gym.plates, bars } : {}),
+  }
 }
 
 export interface ProgramView {

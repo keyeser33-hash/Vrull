@@ -2,6 +2,7 @@ import { templateOf } from './program-template'
 import { localDate } from '@/lib/calendar'
 import { lightTarget } from '@/program/adapt'
 import { fitTarget, planSession } from '@/program/engine'
+import { capDumbbell } from '@/program/gym'
 import { lastWeight, weightFor, weightStep } from '@/program/loads'
 import { type StartBody, type StartWeight, startWeight, strengthSources } from '@/program/start-weight'
 import type { ProgramWeek } from '@/program/types'
@@ -83,6 +84,10 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
     now: store.now(),
     overrides: history.overrides,
     steps: history.weightSteps,
+    maxDumbbellKg: history.maxDumbbellKg,
+    gymKnown: history.gymKnown,
+    plates: history.plates,
+    bars: history.bars,
     decisions: saved.map(
       (row): WeekWeightDecision => ({
         slotId: String(row.slot_id),
@@ -141,6 +146,10 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
       now: store.now(),
       override: read.history.overrides[exerciseId] ?? null,
       steps: read.history.weightSteps,
+      maxDumbbellKg: read.history.maxDumbbellKg,
+      gymKnown: read.history.gymKnown,
+      plates: read.history.plates,
+      barKg: read.history.bars?.[exerciseId],
     })
     return [
       {
@@ -206,7 +215,7 @@ async function withStartWeights(store: LocalStore, read: WeekRead, rows: Map<str
       sources,
       body,
     })
-    rows.set(row.slotId, { ...row, start })
+    rows.set(row.slotId, { ...row, start: start && { ...start, weightKg: capDumbbell(start.weightKg, exercise.equipment, history.maxDumbbellKg) } })
   }
   return rows
 }

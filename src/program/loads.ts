@@ -1,3 +1,5 @@
+import { capDumbbell } from './gym'
+import { BAR_KG, loadableBelow } from './plates'
 import type { Equipment, ProgressionRule, Target, Tracking } from './types'
 
 // 1RM dhe pesha e sugjeruar (SPEC §7). Funksione të pastra mbi historinë e seteve.
@@ -314,6 +316,10 @@ export type WeightBasis =
   | { kind: 'percent_1rm'; oneRmKg: number; percent: number; exactKg: number; stepKg: number }
   /** %1RM pa 1RM: përdoruesi e vendos me dorë. */
   | { kind: 'needs_one_rm' }
+  /** Propozimi e kalonte dumbbell-in më të rëndë të palestrës (V227d): pesha mbetet te ai. */
+  | { kind: 'gym_max'; maxKg: number }
+  /** Pesha e mbajtur ose e fundit nuk bëhet me pajisjet e palestrës (V227d): vlen ajo që bëhet, poshtë saj. */
+  | { kind: 'gym_step'; fromKg: number; weightKg: number }
   /** Progresion çdo seancë (§4): nga seancat e mëparshme të ushtrimit. */
   | { kind: 'linear' }
   /**
@@ -356,6 +362,13 @@ export interface WeightInput {
   now: Date
   override?: { oneRmKg: number; setAt: string } | null
   steps?: Partial<Record<Equipment, number>>
+  /** Dumbbell-i më i rëndë i palestrës (V227d); null ose mungon: pa kufi. */
+  maxDumbbellKg?: number | null
+  /** Pajisjet janë thënë: pesha e propozuar bie te ajo që bëhet. Pa këtë, 17,5 kg e bërë mbetet 17,5 kg. */
+  gymKnown?: boolean
+  /** Disqet e palestrës dhe shufra e ushtrimit (V227d); pa disqe (lb), vlen vetëm hapi. */
+  plates?: readonly number[]
+  barKg?: number
   /**
    * Rregulli i progresit të slotit, kufiri i sipërm i intervalit të javës së kaluar (V9) dhe setet që
    * lexon rregulli: ato para javës që shqyrtohet (V2-E1-18); pa to, gjithë `history`.
@@ -505,8 +518,48 @@ export function phaseWeight(input: PhaseInput): WeightProposal | null {
   return { weightKg, basis: { ...basis, incrementKg: Math.round((weightKg - lastKg) * 100) / 100, ...(light ? { light: true as const } : {}) } }
 }
 
-/** Pesha e propozuar për slotin, me llogarinë që e jep (§7). */
+/**
+ * Pesha që pajisja mund të ngarkojë, jo mbi `weightKg` (V227d): shufra me disqet e palestrës; dumbbell dhe EZ (dhe
+ * shufra pa disqe të njohura, ose nën peshën e shufrës) te rrjeta e hapit. Kabllot, makinat dhe të tjerat mbeten.
+ */
+function loadableWeight(weightKg: number, input: WeightInput): number {
+  const { equipment } = input.exercise
+  if (equipment !== 'barbell' && equipment !== 'ez_bar' && equipment !== 'dumbbell') return weightKg
+  const onPlates = equipment === 'barbell' && input.plates ? loadableBelow(weightKg, input.barKg ?? BAR_KG, input.plates) : null
+  const step = weightStep(equipment, input.steps ?? {})
+  // Një cent tolerancë: hapat e lb nuk janë numra të plotë kg.
+  const loaded = onPlates ?? (Math.round(Math.max(1, Math.floor((weightKg + 0.01) / step)) * step * 100) / 100)
+  return Math.abs(loaded - weightKg) < 0.015 || weightKg <= 0 ? weightKg : loaded
+}
+
+/** Llogaria që shoqëron peshën e ulur te ajo që bëhet: teksti nuk thotë një peshë tjetër nga numri. */
+function loadedBasis(basis: WeightBasis | null, weightKg: number): WeightBasis | null {
+  const from = (fromKg: number): WeightBasis => ({ kind: 'gym_step', fromKg, weightKg })
+  const gain = (lastKg: number) => Math.round((weightKg - lastKg) * 100) / 100
+  switch (basis?.kind) {
+    case 'held':
+    case 'last_weight':
+      return from(basis.weightKg)
+    case 'progression':
+      return basis.earned ? { ...basis, incrementKg: gain(basis.lastKg) } : from(basis.lastKg)
+    case 'phase':
+      return basis.held ? from(basis.lastKg) : { ...basis, incrementKg: gain(basis.lastKg) }
+    default:
+      return basis
+  }
+}
+
+/** Pesha e propozuar për slotin, me llogarinë që e jep (§7), brenda asaj që ka palestra (V227d). */
 export function weightFor(input: WeightInput): WeightProposal {
+  const proposal = proposedWeight(input)
+  if (proposal.weightKg === null) return proposal
+  const capped = capDumbbell(proposal.weightKg, input.exercise.equipment, input.maxDumbbellKg)
+  if (capped !== proposal.weightKg) return { weightKg: capped, basis: { kind: 'gym_max', maxKg: capped } }
+  const weightKg = input.gymKnown ? loadableWeight(capped, input) : capped
+  return weightKg === capped ? proposal : { weightKg, basis: loadedBasis(proposal.basis, weightKg) }
+}
+
+function proposedWeight(input: WeightInput): WeightProposal {
   const { target } = input
   if (target.kind === 'timed') return { weightKg: null, basis: null }
   const progressed = progressionWeight(input)

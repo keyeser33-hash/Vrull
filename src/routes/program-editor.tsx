@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react'
+import { stepsWithGym } from '@/program/gym'
 import { formatWeight, incrementOptions, shownWeight, stepKg, useWeightUnit } from '@/lib/weight-unit'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { LibraryPicker } from '@/components/forms/library-picker'
@@ -51,7 +52,7 @@ import { cn } from '@/lib/cn'
 import { progressionIncrement } from '@/program/loads'
 import { slotRules } from '@/program/rules'
 import { isTemplateId } from '@/program/templates'
-import type { Equipment, ProgressionRule, Tracking } from '@/program/types'
+import type { ProgressionRule, Tracking } from '@/program/types'
 import { prescriptionValue, rirText, secondsRange, slotSummary, useTemplateNames } from './builder-format'
 import {
   ConfirmSheet,
@@ -86,7 +87,7 @@ const RIR_OPTIONS = [0, 1, 2, 3, 4]
 
 /** Hapi i dumbbell-it nga cilësimet, për fjalinë "Me dumbbell shtesa është +2 kg". */
 function useWeightSteps() {
-  return useLocalQuery(async () => ((await store.all('user_settings'))[0]?.weight_steps as Partial<Record<Equipment, number>> | undefined) ?? {}, [])
+  return useLocalQuery(async () => stepsWithGym((await store.all('user_settings'))[0]), [])
 }
 
 /** "javët 1–4", "java 9": javët e bllokut te programi. */

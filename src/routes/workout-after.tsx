@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/icons'
 import { Segmented } from '@/components/ui/segmented'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
-import { type AfterRow, type AfterSet, saveWorkoutAfter, validAfterSet, workoutAfter, type WorkoutAfter } from '@/data/workout-after'
+import { type AfterRow, type AfterSet, afterTracking, saveWorkoutAfter, validAfterSet, workoutAfter, type WorkoutAfter } from '@/data/workout-after'
 import { programDayName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate, shiftDate } from '@/lib/calendar'
@@ -82,7 +82,7 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
   const initial = useMemo<RowState[]>(
     () =>
       view.rows.map((row) => {
-        const sets = row.sets.map((set) => ({ weight: weightText(set.weightKg), reps: text(row.exercise.tracking === 'timed' ? set.seconds : set.reps) }))
+        const sets = row.sets.map((set) => ({ weight: weightText(set.weightKg), reps: text(afterTracking(row) === 'timed' ? set.seconds : set.reps) }))
         return { done: true, open: !uniform(sets), sets }
       }),
     // Vlerat fillestare lexohen një herë: një rilexim i bazës nuk i prish ato që po shkruhen.
@@ -99,9 +99,10 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
   const values = (row: AfterRow, state: RowState): AfterSet[] =>
     state.sets.map((set) => {
       const amount = parse(set.reps, 999)
-      return { weightKg: row.exercise.tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: row.exercise.tracking === 'timed' ? null : amount, seconds: row.exercise.tracking === 'timed' ? amount : null }
+      const tracking = afterTracking(row)
+      return { weightKg: tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: tracking === 'timed' ? null : amount, seconds: tracking === 'timed' ? amount : null }
     })
-  const invalid = (index: number) => rows[index].done && values(view.rows[index], rows[index]).some((set) => !validAfterSet(set, view.rows[index].exercise.tracking))
+  const invalid = (index: number) => rows[index].done && values(view.rows[index], rows[index]).some((set) => !validAfterSet(set, afterTracking(view.rows[index])))
   const done = rows.filter((row) => row.done).length
   const changed = rows.filter((row, index) => row.done && JSON.stringify(row.sets) !== JSON.stringify(initial[index].sets)).length
   const missing = rows.filter((_, index) => invalid(index)).length
@@ -141,8 +142,9 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
       <ul className="flex flex-col gap-2">
         {view.rows.map((row, index) => {
           const state = rows[index]
-          const weighted = row.exercise.tracking === 'weight_reps'
-          const amountLabel = row.exercise.tracking === 'timed' ? t('after.seconds') : t('after.reps')
+          const tracking = afterTracking(row)
+          const weighted = tracking === 'weight_reps'
+          const amountLabel = tracking === 'timed' ? t('after.seconds') : t('after.reps')
           const name = row.exercise.name
           return (
             <li key={row.slot.slotId} className={cn(surfaceClass, 'flex flex-col gap-2 rounded-lg p-3', state.done ? null : 'opacity-60')}>
@@ -215,7 +217,7 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
                             }}
                             className={cn(inputClass, 'min-w-0 px-2 text-center font-display text-xl font-extrabold')}
                           />
-                          <span className="type-caption text-muted-foreground">{row.exercise.tracking === 'timed' ? 's' : t('after.repsShort')}</span>
+                          <span className="type-caption text-muted-foreground">{tracking === 'timed' ? 's' : t('after.repsShort')}</span>
                         </label>
                       </div>
                     )
