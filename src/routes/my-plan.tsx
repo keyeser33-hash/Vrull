@@ -258,12 +258,13 @@ function PlanTotals({ day }: { day: NutritionDay }) {
       </div>
       <dl className="grid grid-cols-3 tabular-nums">
         {rows.map((row, index) => (
-          <div key={row.key} className={cn('flex min-w-0 flex-col gap-0.5', index > 0 && 'border-l border-border pl-3')}>
+          <div key={row.key} className={cn('flex min-w-0 flex-col gap-0.5 pr-2', index > 0 && 'border-l border-border pl-3')}>
             <dt className="truncate text-[13px] text-muted-foreground">{row.label}</dt>
             <dd className="font-display text-[22px] font-extrabold">
               {row.target ? (
                 <>
                   {fmt.number(Math.round(row.value))}
+                  <wbr />
                   <span className="text-sm font-semibold text-muted-foreground">{`/${fmt.unit(Math.round(row.target), 'g')}`}</span>
                 </>
               ) : (

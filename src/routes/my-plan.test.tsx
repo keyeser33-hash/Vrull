@@ -89,6 +89,26 @@ describe('Plani im', () => {
     expect(await data.store.all('meal_templates')).toHaveLength(0)
   })
 
+  it('te "Ndërro" rreshtat që s\'e mbajnë proteinën thonë sa ndryshon; të tjerët jo (V260d)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(await screen.findByRole('button', { name: /Dreka/ }))
+    await user.click(screen.getByRole('button', { name: 'Ndërro' }))
+    const swap = screen.getByRole('dialog', { name: 'Ndërro ton albacore në ujë' })
+    expect(swap).toHaveTextContent('kur sasia hahet')
+    const rows = await within(swap).findAllByRole('button', { name: /g proteinë/ })
+    const target = Number(swap.textContent!.match(/e njëjtë, (\d+)\s?g/)![1])
+    let off = 0
+    for (const row of rows) {
+      const protein = Number(row.textContent!.match(/(\d+)\sg proteinë ·/)![1])
+      const said = /g proteinë (më pak|më shumë)/.test(row.textContent!)
+      if (Math.abs(protein - target) > Math.max(4, target * 0.1)) expect(said, row.textContent!).toBe(true)
+      if (Math.abs(protein - target) <= 2) expect(said, row.textContent!).toBe(false)
+      if (said) off += 1
+    }
+    expect(off).toBeGreaterThan(0)
+  })
+
   it('ndërrimi i tonit me salmon mban proteinën; "Shto ushqim" shton një ushqim tëndin', async () => {
     const user = userEvent.setup()
     await renderPage()

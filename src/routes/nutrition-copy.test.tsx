@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -86,5 +86,30 @@ describe('Ushqimi › Kopjo një ditë', () => {
     expect(within(sheet).getByRole('checkbox', { name: /Has food today/ })).not.toBeChecked()
     await user.click(breakfast)
     expect(within(sheet).getByRole('button', { name: 'Copy 2 meals to today' })).toBeEnabled()
+  })
+
+  it('pas mesnate fleta dhe butoni thonë datën ku shkojnë vaktet, jo "sot" (V260b); edhe në anglisht', async () => {
+    const user = userEvent.setup()
+    for (const row of await todayRows()) await data.store.remove('diary_entries', row.id)
+    vi.setSystemTime(new Date('2026-12-10T00:30:00'))
+    try {
+      await renderPage()
+      await user.click(await screen.findByRole('button', { name: 'Kopjo një ditë' }))
+      await user.click(await within(await screen.findByRole('dialog', { name: 'Kopjo një ditë' })).findByRole('button', { name: /7 dhjetor/ }))
+      const sheet = await screen.findByRole('dialog', { name: 'Kopjo te 9 dhjetor' })
+      expect(sheet).toHaveTextContent('që ke shënuar te 9 dhjetor')
+      expect(sheet).not.toHaveTextContent(/\bsot\b/i)
+      expect(await within(sheet).findByRole('button', { name: 'Kopjo 2 vakte te 9 dhjetor' })).toBeEnabled()
+      act(() => language.set('en'))
+      await user.click(within(sheet).getByRole('button', { name: 'Copy 2 meals to 9 December' }))
+      expect(await screen.findByText(/2 meals copied to 9 December/)).toBeInTheDocument()
+      await waitFor(async () => expect(await todayRows()).toHaveLength(2))
+      // Te një ditë e shkuar edhe butoni i faqes thotë datën.
+      cleanup()
+      await renderPage('/ushqimi?data=2026-12-07')
+      expect(await screen.findByRole('button', { name: 'Copy to 9 December' })).toBeInTheDocument()
+    } finally {
+      vi.setSystemTime(new Date('2026-12-09T12:40:00'))
+    }
   })
 })

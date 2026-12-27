@@ -43,7 +43,7 @@ export function DayRhythm({ view }: { view: TodayView }) {
   const [drag, setDrag] = useState<{ meal: MealKey; move: MealMove | null; from: number } | null>(null)
   const [announce, setAnnounce] = useState('')
 
-  const rhythm = rhythmOf({ wakeTime: view.wakeTime, sleepTime: view.sleepTime, meals: view.meals, workout: workoutPoint(view), nowMinutes: view.nowMinutes })
+  const rhythm = rhythmOf({ wakeTime: view.wakeTime, sleepTime: view.sleepTime, meals: view.meals, workout: workoutPoint(view), free: view.freeWorkouts, nowMinutes: view.nowMinutes })
   const span = rhythm.endMinutes - rhythm.startMinutes
 
   useEffect(() => {
@@ -57,7 +57,8 @@ export function DayRhythm({ view }: { view: TodayView }) {
   const nowLabel = useRef<HTMLSpanElement>(null)
   const sleepLabel = useRef<HTMLSpanElement>(null)
   const [place, setPlace] = useState<{ center: number; hideSleep: boolean } | null>(null)
-  const workoutFraction = rhythm.points.find((point) => point.kind === 'workout')?.fraction ?? null
+  // Ora e tanishme shmang ikonën e stërvitjes më të afërt me të.
+  const workoutFraction = nearestPoint(rhythm.points.filter((point) => point.kind === 'workout'), rhythm.nowFraction)?.fraction ?? null
   useLayoutEffect(() => {
     const width = area.current?.getBoundingClientRect().width ?? 0
     const nowWidth = nowLabel.current?.getBoundingClientRect().width ?? 0
@@ -87,6 +88,7 @@ export function DayRhythm({ view }: { view: TodayView }) {
   }
   const open = (point: RhythmPoint) => {
     if (point.kind === 'meal') navigate(`/ushqimi?vakti=${point.id}`)
+    else if (point.sessionId) navigate(`/seanca/mbyllja/${point.sessionId}`)
     else openWorkout(point.done)
   }
   const spoken = (point: RhythmPoint) =>

@@ -13,9 +13,10 @@ import { readDailyChoice } from './daily-state'
 import { readMissedInput } from './missed-day'
 import { type PauseView, pauseViewOn } from './pause'
 import { minutesInFoodDay } from '@/nutrition/food-day'
-import { currentFoodDate, dayTargets, nutritionDay } from './nutrition'
+import { currentFoodDate, dayTargets, nutritionDay, sessionsOfDay } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
+import { workoutTime } from './workout-time'
 import { isFree } from './session-days'
 import type { LocalStore } from './store'
 import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
@@ -196,6 +197,8 @@ export interface TodayView {
   postponed: boolean
   /** Një stërvitje e lirë u mbyll sot (V231): rreshti "E bërë" del edhe kur stërvitja e programit pret ende. */
   freeDone: boolean
+  /** Stërvitjet e lira të mbyllura të ditës së ushqimit, me orën e nisjes, për vijën e ditës (V260g). */
+  freeWorkouts: { sessionId: string; time: string }[]
   /** Rreshtat "E bërë sot", sipas mbylljes: stërvitja e fundit e programit dhe e fundit e lirë (V231c). */
   doneToday: string[]
   /**
@@ -372,6 +375,11 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     postponed,
     paused,
     freeDone,
+    freeWorkouts: await Promise.all(
+      (await sessionsOfDay(store, eatingDate))
+        .filter((row) => isFree(row) && row.status === 'completed')
+        .map(async (row) => ({ sessionId: row.id, time: (await workoutTime(store, schedule, eatingDate, row)).time })),
+    ),
     doneToday: doneHere.filter((session, index) => !doneHere.slice(index + 1).some((later) => later.free === session.free)).map((session) => session.id),
   }
   if (!snapshot) return { ...base, pendingWeights: 0, mode: 'none', workout: null }

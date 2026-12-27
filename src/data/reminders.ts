@@ -5,11 +5,10 @@ import { mondayOf } from '@/progress/weekly-goals'
 import { ignoredStreaks, MUTE_AFTER_DAYS, type ReminderLogEntry } from '@/reminders/ignored'
 import type { MutableKind, ReminderInput, ReminderToggles, SmartInput, WaterMode } from '@/reminders/plan'
 import type { DayType } from '@/nutrition/targets'
-import { isTrainingDay, type MissedInput } from '@/program/missed-day'
 import { dailyStates } from './daily-state'
 import { readMissedInput } from './missed-day'
 import { daySessions, isFree } from './session-days'
-import { type NutritionDay, nutritionDay, planDay, targetsWeight } from './nutrition'
+import { dayTypeFor, type NutritionDay, nutritionDay, planDay, targetsWeight } from './nutrition'
 import { planWeekdays, weekdayOf } from './plan-week'
 import { readProfile } from './profile'
 import { readSchedule, type StoredMealPlan } from './schedule-settings'
@@ -134,6 +133,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
   // E diela e vetme e planit është e kësaj jave. Pa asgjë për t'u përmbledhur (kushti i rrethit te Sot) nuk
   // njoftohet; çdo shkrim i ri e rinovon planin.
   const monday = mondayOf(today)
+  const foodDayTypes = await foodTypes(store, now, profile.trainingDays)
   const withData = await weekWithData(store, monday)
   return {
     from: now,
@@ -159,6 +159,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
         : null,
     supplements,
     dayTypes,
+    foodDayTypes,
     trainingTimes: schedule.trainingTimes,
     mealPlan: schedule.plan,
     startedOn: missed.startedOn,
@@ -169,8 +170,16 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     checkedIn,
     comeback: true,
     emptyWeeks: withData ? [] : [monday],
-    smart: await smartInput(store, now, settings, missed, schedule.plan),
+    smart: await smartInput(store, now, settings, foodDayTypes, schedule.plan),
   }
+}
+
+/** Datat e planit: nga dita e djeshme, se vaktet pas mesnate i përkasin asaj. */
+const planDates = (now: Date) => Array.from({ length: 8 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + index - 1)))
+
+/** Lloji i çdo dite siç e tregon Ushqimi (V260f): i zgjedhuri me dorë, ditët e stërvitjes jashtë pauzës, ose një stërvitje e bërë. */
+async function foodTypes(store: LocalStore, now: Date, trainingDays: number[]): Promise<Record<string, DayType>> {
+  return Object.fromEntries(await Promise.all(planDates(now).map(async (date) => [date, (await dayTypeFor(store, date, trainingDays)).dayType] as const)))
 }
 
 /** Datat (kalendari) me një stërvitje programi të bërë ose të kapërcyer dhe pa seancë të hapur (V210, V231c). */
@@ -191,11 +200,10 @@ async function smartInput(
   store: LocalStore,
   now: Date,
   settings: ReminderSettings,
-  missed: MissedInput,
+  types: Readonly<Record<string, DayType>>,
   { skipped, logging, ...mealPlan }: StoredMealPlan,
 ): Promise<SmartInput> {
-  // Nga dita e djeshme: vaktet pas mesnate i përkasin asaj.
-  const dates = Array.from({ length: 8 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + index - 1)))
+  const dates = planDates(now)
   const [diary, supplementLogs, water, weightKg, trainingDay, restDay, supplementFoods, weatherExtras] = await Promise.all([
     Promise.all(dates.map((date) => store.where('diary_entries', 'date', date))),
     Promise.all(dates.map((date) => store.where('supplement_logs', 'date', date))),
@@ -214,8 +222,6 @@ async function smartInput(
         { items: meal.template.map((line) => ({ name: line.name, sourceId: line.sourceId })), kcal: meal.templateTotals.kcal, proteinG: meal.templateTotals.proteinG },
       ]),
     )
-  // Si te Ushqimi: lloji i zgjedhur me dorë, përndryshe dita e stërvitjes jashtë pauzës (V233).
-  const typeOf = (date: string) => missed.dayTypes[date] ?? (isTrainingDay(missed, date) ? 'training' : 'rest')
   // Datat që ndjekin ditën e javës (V237c) kanë vaktet e veta.
   const own = planWeekdays(mealPlan)
   const dated = await Promise.all(dates.filter((date) => own.includes(weekdayOf(date))).map(async (date) => [date, planOf(await nutritionDay(store, date, now))] as const))
@@ -247,7 +253,7 @@ async function smartInput(
     closeDay: { only: logging === 'evening' },
     quiet: settings.quiet,
     muted: Object.fromEntries(Object.keys(settings.muted).map((kind) => [kind, true])),
-    waterTargets: weightKg === null ? {} : Object.fromEntries(dates.map((date, index) => [date, waterTargetMl(weightKg, typeOf(date), weatherExtras[index])])),
+    waterTargets: weightKg === null ? {} : Object.fromEntries(dates.map((date, index) => [date, waterTargetMl(weightKg, types[date], weatherExtras[index])])),
     plan: { training: planOf(trainingDay), rest: planOf(restDay) },
     dated: Object.fromEntries(dated),
   }

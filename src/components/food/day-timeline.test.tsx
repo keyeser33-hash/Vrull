@@ -72,6 +72,18 @@ async function workoutRows(date: string) {
   return screen.queryAllByRole('listitem').filter((item) => /Stërvitja|Workout/.test(item.textContent ?? '') && !/(Para|Pas) stërvitjes/.test(item.textContent ?? ''))
 }
 
+describe('ikonat e vaktit (V260e)', () => {
+  afterEach(cleanup)
+  it('kalojnë në rresht të ri në vend që të mbulojnë numrat', async () => {
+    await onboard(8)
+    data.clock = at(11, 14)
+    for (let i = 0; i < 6; i += 1) await data.store.put('diary_entries', { date: '2026-11-11', meal: 'lunch', kcal: 100, protein_g: 15, name: 'Vezë', logged_at: at(11, 13).toISOString() })
+    await workoutRows('2026-11-11')
+    const row = screen.getByRole('button', { name: /^Dreka/ })
+    expect(row.querySelector('[aria-hidden].flex')).toHaveClass('flex-wrap')
+  })
+})
+
 describe('rreshti i stërvitjes te "Dita"', () => {
   afterEach(() => {
     cleanup()

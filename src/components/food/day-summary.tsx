@@ -155,8 +155,8 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
                   aria-label={t(over ? 'ui.progress.spokenOver' : 'ui.progress.spoken', { label: row.label, value: row.value, target: row.target, unit: row.unitName })}
                   className="flex min-w-0 flex-col gap-1.5"
                 >
-                  <span aria-hidden className="flex min-w-0 items-baseline justify-between gap-2">
-                    <span className="truncate text-[13px] leading-[1.35] text-muted-foreground">{row.label}</span>
+                  <span aria-hidden className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <span className="text-[13px] leading-[1.35] text-muted-foreground">{row.label}</span>
                     <span className="font-display text-[18px] leading-none font-extrabold whitespace-nowrap tabular-nums">
                       <RollingNumber value={row.value} format={row.key === 'kcal' ? (value) => kcalText(i18n, value) : undefined} />
                       <span className="font-text text-xs font-normal text-muted-foreground"> / {row.unit ? fmt.unit(row.target, 'g') : kcalText(i18n, row.target)}</span>

@@ -22,13 +22,17 @@ export interface RhythmInput {
   meals: readonly RhythmMeal[]
   /** Stërvitja e sotme: ora e fillimit dhe nëse u bë; null kur sot s'ka stërvitje. */
   workout: { time: string; done: boolean } | null
+  /** Stërvitjet e lira të mbyllura (V260g): një pikë e bërë për secilën. */
+  free?: readonly { sessionId: string; time: string }[]
   /** Çasti i tanishëm, në minuta nga mesnata e ditës së ushqimit. */
   nowMinutes: number
 }
 
 export interface RhythmPoint {
-  /** Çelësi i vaktit, ose "workout". */
-  id: MealKey | 'workout'
+  /** Çelësi i vaktit, "workout" (programi) ose "free:<seanca>". */
+  id: MealKey | 'workout' | `free:${string}`
+  /** Seanca e një stërvitjeje të lirë. */
+  sessionId?: string
   kind: 'meal' | 'workout'
   minutes: number
   time: string
@@ -107,21 +111,13 @@ export function rhythmOf(input: RhythmInput): Rhythm {
     }),
   )
   const points = [...meals]
-  if (input.workout) {
-    let minutes = toMinutes(input.workout.time)
+  const addWorkout = (id: RhythmPoint['id'], time: string, done: boolean, sessionId?: string) => {
+    let minutes = toMinutes(time)
     if (minutes < startMinutes - 60) minutes += 1440
-    points.push({
-      id: 'workout',
-      kind: 'workout',
-      minutes,
-      time: input.workout.time,
-      fraction: fractionOf(minutes),
-      done: input.workout.done,
-      past: minutes < nowMinutes,
-      kcal: 0,
-      proteinG: 0,
-    })
+    points.push({ id, kind: 'workout', minutes, time, fraction: fractionOf(minutes), done, past: minutes < nowMinutes, kcal: 0, proteinG: 0, ...(sessionId ? { sessionId } : {}) })
   }
+  if (input.workout) addWorkout('workout', input.workout.time, input.workout.done)
+  for (const free of input.free ?? []) addWorkout(`free:${free.sessionId}`, free.time, true, free.sessionId)
   points.sort((a, b) => a.minutes - b.minutes)
 
   const next = meals.find((point) => !point.done && point.minutes >= nowMinutes - MEAL_GRACE_MINUTES) ?? null

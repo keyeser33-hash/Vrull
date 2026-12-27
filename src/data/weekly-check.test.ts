@@ -44,6 +44,23 @@ describe('kontrolli javor', () => {
     expect(await store.all('weekly_checks')).toMatchObject([{ week_start: '2026-11-09', status: 'accepted', kcal: 90, applies_from: '2026-11-16', logged_days: 6, average_kcal: 2800 }])
   })
 
+  it('qëllimi i ndryshuar pas javës: java gjykohet me atë që vlente atëherë dhe pa sugjerim kalorish (V260a)', async () => {
+    const store = await setup()
+    const before = (await readWeeklyCheck(store, '2026-11-16'))!
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'lose' }, '2026-11-16')
+    const view = (await readWeeklyCheck(store, '2026-11-16'))!
+    expect(view).toMatchObject({ goal: 'gain', changed: true, training: null, rest: null, goalKg: before.goalKg })
+    expect(view.result).toMatchObject({ kind: 'proposal', kcal: 0, atFloor: false, plannedChangeKg: 0.22 })
+  })
+
+  it('një ndryshim që nuk prek kaloritë (proteina) e mban sugjerimin (V260a)', async () => {
+    const store = await setup()
+    await saveTargetsProfile(store, { ...EMPTY_TARGETS_PROFILE, sex: 'male', heightCm: 185, activity: 'sedentary', goal: 'gain', proteinGPerKg: 2.2 }, '2026-11-16')
+    const view = (await readWeeklyCheck(store, '2026-11-16'))!
+    expect(view.changed).toBe(false)
+    expect(view.result).toMatchObject({ kind: 'proposal', kcal: 90 })
+  })
+
   it('vlerat jashtë kufijve të serverit ruhen bosh; vendimi i dytë ndryshon të njëjtin rresht', async () => {
     const store = await setup()
     const read = (await readWeeklyCheck(store, '2026-11-16'))!

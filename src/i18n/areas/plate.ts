@@ -6,6 +6,8 @@ import type { Messages, TranslationOf } from '../translate'
 export const sq = {
   'plate.title': 'Pjata',
   'plate.line': '{grams} g · {percent}%',
+  'plate.other': 'Alkool ose tjetër',
+  'plate.percent': '{percent}%',
   'plate.sheet.logged': '{kcal} kcal',
   'plate.sheet.planned': 'Në plan · {kcal} kcal',
   // Kopjimi i një dite.
@@ -18,6 +20,12 @@ export const sq = {
   'plate.copy.done': { one: '{count} vakt u kopjua te sot · {kcal} kcal', other: '{count} vakte u kopjuan te sot · {kcal} kcal' },
   'plate.copy.logged': 'Sot ka ushqime',
   'plate.copy.empty': 'Kjo ditë nuk ka ushqime për t’u kopjuar.',
+  // Pas mesnate dita e ushqimit s'është "sot" e kalendarit: thuhet data (V260b).
+  'plate.copy.toDate': 'Kopjo te {date}',
+  'plate.copy.fromDate': 'Nga {date}. Ushqimet shtohen te ato që ke shënuar te {target}. Uji dhe suplementet nuk kopjohen.',
+  'plate.copy.confirmDate': { '=0': 'Zgjidh një vakt', one: 'Kopjo {count} vakt te {date}', other: 'Kopjo {count} vakte te {date}' },
+  'plate.copy.doneDate': { one: '{count} vakt u kopjua te {date} · {kcal} kcal', other: '{count} vakte u kopjuan te {date} · {kcal} kcal' },
+  'plate.copy.loggedDate': 'Te {date} ka ushqime',
   // Plani sipas ditës së javës.
   'plate.week.add': 'Një ditë ndryshe',
   'plate.week.addHint': 'Kjo ditë e javës merr vaktet e veta. Vaktet që nuk i ndryshon ndjekin planin e zakonshëm.',
@@ -51,6 +59,8 @@ export const sq = {
 export const en: TranslationOf<typeof sq> = {
   'plate.title': 'The plate',
   'plate.line': '{grams} g · {percent}%',
+  'plate.other': 'Alcohol or other',
+  'plate.percent': '{percent}%',
   'plate.sheet.logged': '{kcal} kcal',
   'plate.sheet.planned': 'Planned · {kcal} kcal',
   'plate.copy.toToday': 'Copy to today',
@@ -62,6 +72,11 @@ export const en: TranslationOf<typeof sq> = {
   'plate.copy.done': { one: '{count} meal copied to today · {kcal} kcal', other: '{count} meals copied to today · {kcal} kcal' },
   'plate.copy.logged': 'Has food today',
   'plate.copy.empty': 'This day has no foods to copy.',
+  'plate.copy.toDate': 'Copy to {date}',
+  'plate.copy.fromDate': 'From {date}. The foods are added to what you have logged on {target}. Water and supplements are not copied.',
+  'plate.copy.confirmDate': { '=0': 'Choose a meal', one: 'Copy {count} meal to {date}', other: 'Copy {count} meals to {date}' },
+  'plate.copy.doneDate': { one: '{count} meal copied to {date} · {kcal} kcal', other: '{count} meals copied to {date} · {kcal} kcal' },
+  'plate.copy.loggedDate': 'Has food on {date}',
   'plate.week.add': 'A day that differs',
   'plate.week.addHint': 'This weekday gets its own meals. Meals you don’t change follow the usual plan.',
   'plate.week.note': 'Meals you change here apply {every}. The others follow the training day plan.',
