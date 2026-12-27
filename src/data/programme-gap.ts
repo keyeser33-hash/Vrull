@@ -1,5 +1,6 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import type { GapSpan } from '@/program/missed-day'
+import { programmeStart } from './programme-start'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -10,10 +11,16 @@ import type { LocalRow } from './tables'
 
 const PREFIX = 'programme_gap:'
 
-/** Data e parë pa program pas mbarimit: e nesërmja e ditës së fundit. */
+/**
+ * Data e parë pa program pas mbarimit: e nesërmja e ditës së fundit. Kur programi i mbaruar u zgjodh sërish më vonë,
+ * boshllëku nis nga ajo ditë: ditët ndërmjet ishin të programit tjetër.
+ */
 function openFrom(settings: LocalRow | undefined, states: readonly LocalRow[]): string | null {
   const ended = states.find((row) => row.program_id === settings?.active_program_id)?.completed_at
-  return ended ? shiftDate(localDate(new Date(String(ended))), 1) : null
+  if (!ended) return null
+  const after = shiftDate(localDate(new Date(String(ended))), 1)
+  const since = programmeStart(settings)
+  return since && since > after ? since : after
 }
 
 export function gapSpans(settings: LocalRow | undefined, states: readonly LocalRow[]): GapSpan[] {

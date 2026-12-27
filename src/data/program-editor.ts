@@ -10,7 +10,7 @@ import { type Scope, slotRules, type SlotRules } from '@/program/rules'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supersets'
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
-import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
+import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, SlotOverride, Technique } from '@/program/types'
 import { forgetDays, rememberDays, savedDays } from './program-days'
 import { hiddenIds } from './hidden-exercises'
 import { markRemoved, removedIds } from './removed-programs'
@@ -601,6 +601,20 @@ export async function createFromTemplate(store: LocalStore, templateId: Template
 }
 
 /**
+ * Një rregull për çdo slot, bllok dhe javë: vlera e parë jo-null e çdo fushe mbetet, si te motori. Dy shkrime të të njëjtit
+ * rresht do ta shënonin kopjen e re si të ndryshuar (V253e).
+ */
+function onePerLevel(overrides: readonly SlotOverride[]): SlotOverride[] {
+  const merged = new Map<string, SlotOverride>()
+  for (const row of overrides) {
+    const key = `${row.slotId}|${row.blockId}|${row.week}`
+    const earlier = merged.get(key)
+    merged.set(key, earlier ? { ...row, ...(Object.fromEntries(Object.entries(earlier).filter(([, value]) => value !== null && value !== undefined)) as SlotOverride) } : row)
+  }
+  return [...merged.values()]
+}
+
+/**
  * Blloqet, ditët, slotet dhe rregullat e një programi të motorit (shablloni, PDF-ja) te programi
  * `programId`, me id të reja; `exerciseIds` kthen ushtrimet e përkufizimit në rreshtat e `exercises`.
  */
@@ -638,7 +652,7 @@ export async function insertProgramParts(
   const slotId = new Map(definition.slots.map((slot, index) => [slot.id, slotRows[index].id]))
   await store.insertMany(
     'slot_prescriptions',
-    definition.overrides.map((row) => ({
+    onePerLevel(definition.overrides).map((row) => ({
       program_id: programId,
       slot_id: slotId.get(row.slotId),
       block_id: row.blockId ? blockId.get(row.blockId) : null,

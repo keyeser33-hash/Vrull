@@ -239,28 +239,33 @@ export interface TargetSummary {
 
 /** "12–15 · pulpat 25–30 · + rest-pause": recetat e seancës me intervale përsëritjesh. */
 export function targetSummary(slots: { target: Target; technique: Technique; groupId: string | null }[]): TargetSummary {
-  const ranges = new Map<string, { range: RepRange; count: number; groupIds: string[] }>()
+  const ranges = new Map<string, { range: RepRange; count: number; groups: Map<string, number> }>()
   for (const slot of slots) {
     if (slot.target.kind !== 'reps' || slot.target.min <= 0) continue
     const range = { min: slot.target.min, max: slot.target.max }
     const key = `${range.min}-${range.max}`
-    const entry = ranges.get(key) ?? { range, count: 0, groupIds: [] }
+    const entry = ranges.get(key) ?? { range, count: 0, groups: new Map<string, number>() }
     entry.count += 1
-    if (slot.groupId && !entry.groupIds.includes(slot.groupId)) entry.groupIds.push(slot.groupId)
+    if (slot.groupId) entry.groups.set(slot.groupId, (entry.groups.get(slot.groupId) ?? 0) + 1)
     ranges.set(key, entry)
   }
   const entries = [...ranges.values()]
-  // Një muskul që ka më shumë se një interval nuk përsëritet: mbetet vetëm te intervali kryesor i rreshtit (V253h).
-  const repeated = new Set(entries.flatMap((entry) => entry.groupIds).filter((id, index, all) => all.indexOf(id) !== index))
   const main = entries.reduce<(typeof entries)[number] | null>((top, entry) => (top && top.count >= entry.count ? top : entry), null)
+  // Një muskul nuk përsëritet (V253h): mbetet te intervali ku ka më shumë ushtrime; në barazim te kryesori.
+  const home = new Map<string, (typeof entries)[number]>()
+  for (const entry of main ? [main, ...entries] : entries) {
+    for (const [id, count] of entry.groups) if (count > (home.get(id)?.groups.get(id) ?? 0)) home.set(id, entry)
+  }
   const techniques = [...new Set(slots.map((slot) => slot.technique.type))].filter((type): type is TargetSummary['techniques'][number] => type !== 'none')
   return {
     main: main?.range ?? null,
     others: entries
       .filter((entry) => entry !== main)
-      .map((entry) => ({ groupIds: entry.groupIds.filter((id) => !repeated.has(id)), range: entry.range, grouped: entry.groupIds.length > 0 }))
-      .filter((entry) => !entry.grouped || entry.groupIds.length > 0)
-      .map(({ groupIds, range }) => ({ groupIds, range })),
+      .flatMap((entry) => {
+        const groupIds = [...entry.groups.keys()].filter((id) => home.get(id) === entry)
+        // Një interval që i humbi të gjithë muskujt nuk shfaqet.
+        return entry.groups.size > 0 && groupIds.length === 0 ? [] : [{ groupIds, range: entry.range }]
+      }),
     techniques,
   }
 }

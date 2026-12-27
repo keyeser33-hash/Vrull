@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createDatabase } from './db'
 import { keepGap, readGaps } from './programme-gap'
 import { deleteProgram, programList, type TemplateNames } from './program-editor'
-import { startTemplate } from './program-start'
+import { startProgramme, startTemplate } from './program-start'
+import { PROGRAM_TEMPLATES } from '@/program/templates'
 import { completeOnboarding, updateProfile } from './profile'
 import { dayTypeFor } from './nutrition'
 import { reminderInput } from './reminders'
@@ -19,7 +20,7 @@ import { currentI18n } from '@/i18n'
 // Mes dy programeve, ditët e ndryshuara dhe fshirja e një programi (V253b, c, d, i).
 
 const USER = '11111111-1111-4111-8111-111111111111'
-const NAMES = { program: { full_body_3: 'Full body 3' }, block: {}, day: {} } as unknown as TemplateNames
+const NAMES = { program: Object.fromEntries(PROGRAM_TEMPLATES.map((template) => [template.id, template.id])), block: {}, day: {} } as unknown as TemplateNames
 
 beforeAll(() => vi.useRealTimers())
 
@@ -79,6 +80,32 @@ describe('pas programit të mbaruar (V253d)', () => {
     expect(await readGaps(store)).toEqual([{ from: '2026-12-08', until: '2026-12-27' }])
   })
 
+  it('kthimi te programi i mbaruar nuk i kthen në pushim javët e programit tjetër', async () => {
+    const { store, clock, sts } = await setup()
+    await finishProgramme(store)
+    clock.now = new Date('2026-12-14T09:00:00')
+    await startTemplate(store, 'full_body_3', NAMES, [1, 3, 5])
+    clock.now = new Date('2026-12-14T18:00:00')
+    await train(store)
+    clock.now = new Date('2027-01-11T09:00:00')
+    await startProgramme(store, sts)
+    expect(await readGaps(store)).toEqual([
+      { from: '2026-12-08', until: '2026-12-13' },
+      { from: '2027-01-11', until: null },
+    ])
+    expect((await dayTypeFor(store, '2026-12-23', [1, 3, 5])).dayType).toBe('training')
+    expect((await weekSummary(store, '2026-12-21'))!.goals.training).toMatchObject({ done: 0, target: 3, met: false })
+
+    // Rinisja më vonë ruan vetëm ditët pas kthimit.
+    clock.now = new Date('2027-01-18T09:00:00')
+    const [first] = (await store.where('program_blocks', 'program_id', sts)).sort((a, b) => Number(a.position) - Number(b.position))
+    await restartProgram(store, first.id)
+    expect(await readGaps(store)).toEqual([
+      { from: '2026-12-08', until: '2026-12-13' },
+      { from: '2027-01-11', until: '2027-01-17' },
+    ])
+  })
+
   it('pa boshllëk kur programi ende vazhdon', async () => {
     const { store } = await setup()
     await keepGap(store)
@@ -97,6 +124,30 @@ describe('javët e mbyllura mbajnë ditët e tyre (V253c)', () => {
     await updateProfile(store, { trainingDays: [1, 2, 3, 4, 5, 6] }, () => clock.now)
     expect((await weekSummary(store, '2026-12-07'))!.goals.training).toMatchObject({ done: 4, target: 4, met: true })
     expect((await weekGoalsView(store)).streak).toBe(1)
+  })
+})
+
+describe('rripi i javës pas ndërrimit të ditëve (V253c)', () => {
+  it('një ditë e kaluar që atëherë ishte pushim nuk del "e planifikuar"', async () => {
+    const { store, clock } = await setup([1, 3, 5])
+    clock.now = new Date('2026-12-17T09:00:00')
+    await updateProfile(store, { trainingDays: [2, 4, 6] }, () => clock.now)
+    const states = (await todayView(store)).week.map((day) => day.state)
+    // E martë 15: atëherë ditët ishin e hënë, e mërkurë, e premte.
+    expect(states[1]).toBe('rest')
+    expect(states[3]).toBe('planned')
+  })
+})
+
+describe('kopja e paprekur ripërdoret (V253e)', () => {
+  it.each(PROGRAM_TEMPLATES.map((template) => template.id))('%s', async (id) => {
+    const { store, sts } = await setup()
+    // Kopja e parë e Shortcut to Size është ajo e hapave të parë; hiqet, që shablloni të krijojë një të re.
+    await startTemplate(store, id === 'full_body_3' ? 'upper_lower_4' : 'full_body_3', NAMES)
+    await deleteProgram(store, sts)
+    const first = await startTemplate(store, id, NAMES)
+    await startTemplate(store, id === 'full_body_3' ? 'upper_lower_4' : 'full_body_3', NAMES)
+    expect(await startTemplate(store, id, NAMES)).toBe(first)
   })
 })
 

@@ -300,7 +300,16 @@ describe('përmbledhja e recetave të seancës', () => {
     const slot = (min: number, max: number, groupId: string) => ({ target: reps(min, max), technique: { type: 'none' as const }, groupId })
     const summary = targetSummary([slot(10, 12, 'kurrizi'), slot(10, 12, 'kurrizi'), slot(10, 12, 'gjoksi'), slot(8, 15, 'gjoksi'), slot(8, 12, 'gjoksi'), slot(12, 15, 'bicepsi'), slot(8, 10, 'barku'), slot(10, 10, 'barku')])
     expect(summary.main).toEqual({ min: 10, max: 12 })
-    expect(summary.others).toEqual([{ groupIds: ['bicepsi'], range: { min: 12, max: 15 } }])
+    expect(summary.others).toEqual([
+      { groupIds: ['bicepsi'], range: { min: 12, max: 15 } },
+      { groupIds: ['barku'], range: { min: 8, max: 10 } },
+    ])
+  })
+
+  it('muskuli me dy intervale jashtë kryesorit mbetet te ai me më shumë ushtrime (V253h)', () => {
+    const slot = (min: number, max: number, groupId: string) => ({ target: reps(min, max), technique: { type: 'none' as const }, groupId })
+    const summary = targetSummary([slot(10, 12, 'kurrizi'), slot(10, 12, 'kurrizi'), slot(10, 12, 'kurrizi'), slot(6, 8, 'gjoksi'), slot(8, 10, 'gjoksi'), slot(8, 10, 'gjoksi')])
+    expect(summary.others).toEqual([{ groupIds: ['gjoksi'], range: { min: 8, max: 10 } }])
   })
 
   it('pa receta me përsëritje: bosh', () => {
