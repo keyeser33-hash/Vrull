@@ -8,6 +8,7 @@ import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
+import { foodDate } from '@/nutrition/food-day'
 import type { MealKey } from '@/nutrition/meals'
 import { untilText } from './until-text'
 import { canMoveMeal, clockText, type MealMove, moveMeals, nearestPoint, nowLabelPlace, type RhythmPoint, rhythmOf } from '@/today/rhythm'
@@ -37,7 +38,8 @@ function workoutPoint(view: TodayView) {
   if (view.date !== localDate(view.now)) {
     if (view.doneBefore) return { time: view.doneBefore.time, done: true }
     const started = view.snapshot?.session?.startedAt
-    if (!started || localDate(new Date(started)) !== view.date) return null
+    // Dita e ushqimit, jo e kalendarit (V207): e nisura në 00:10 është ende e djeshmes.
+    if (!started || foodDate(new Date(started), view.wakeTime) !== view.date) return null
   }
   return isTrainingMode(view) || view.mode === 'done' ? { time: view.trainingTime, done: view.mode === 'done' } : null
 }

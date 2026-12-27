@@ -5,9 +5,12 @@ import { readDailyChoice } from './daily-state'
 import { liveSessions } from './session-days'
 import { createLocalStore, type LocalStore } from './store'
 import { createSync } from './sync'
+import { dropToday } from './session-order'
+import { swapToday } from './session-swap'
+import { onTrainingSaved, type TrainingSaved } from './training-saved'
 import { completeOnboarding } from './profile'
 import { todayView } from './today'
-import { cancelWorkout, finishWorkout, programView, saveSet, skipWorkout, startWorkout, trainingSnapshot } from './training'
+import { cancelWorkout, closeForgottenSessions, finishWorkout, programView, saveSet, skipWorkout, startWorkout, trainingSnapshot } from './training'
 import { saveWorkoutAfter, workoutAfter } from './workout-after'
 
 // "Seanca nuk humb dhe nuk numëron gabim" (V251), me dy telefona pa internet. Shortcut to Size; nëntor 2026: e hënë 2.
@@ -296,5 +299,140 @@ describe('stërvitja e mbyllur pas mesnatës (V251f)', () => {
     expect(view.doneBefore).toEqual({ sessionId: id, time: '23:50' })
     a.clock = local(3, 12)
     expect((await todayView(a.store)).doneBefore).toBeNull()
+  })
+})
+
+describe('anulimi te njëri telefon nuk e zgjat stërvitjen që mbylli tjetri (V251b)', () => {
+  describe.each(ORDERS)('sinkronizimi %s', (order) => {
+    it.each([
+      ['"Anulo stërvitjen"', cancelWorkout],
+      ['"Shtyje për nesër"', (store: LocalStore) => postponeWorkout(store)],
+    ] as const)('%s: mbeten orët e mbylljes', async (_, leave) => {
+      const { a, b } = await setup()
+      a.clock = local(2, 18)
+      const id = await startWorkout(a.store)
+      await a.sync.run()
+      b.clock = local(2, 18, 1)
+      await b.sync.run()
+      await logSet(b, id)
+      b.clock = local(2, 19)
+      await finishWorkout(b.store, id)
+      a.clock = local(2, 23)
+      await leave(a.store, id)
+      await syncBoth(order, a, b)
+      for (const at of [a, b]) {
+        const row = (await at.store.get('workout_sessions', id))!
+        expect(row.status).toBe('completed')
+        expect(Date.parse(String(row.ended_at))).toBe(local(2, 19).getTime())
+      }
+    })
+  })
+})
+
+describe('"Jo sot" dhe "Vetëm sot" nuk mbijetojnë anulimin dhe shtyrjen (V251b)', () => {
+  const slotIds = async (a: Phone) => (await trainingSnapshot(a.store))!.plan.slots.map((slot) => [slot.slotId, slot.exerciseId])
+
+  it.each([
+    ['"Anulo stërvitjen"', cancelWorkout],
+    ['"Shtyje për nesër"', (store: LocalStore) => postponeWorkout(store)],
+  ] as const)('%s: nisja e nesërme ka planin e plotë', async (_, leave) => {
+    const { a } = await setup()
+    a.clock = local(2, 18)
+    const planned = await slotIds(a)
+    const id = await startWorkout(a.store)
+    const snapshot = (await trainingSnapshot(a.store))!
+    const workout = `${snapshot.plan.blockId}|${snapshot.plan.week}|${snapshot.plan.dayId}`
+    await dropToday(a.store, { sessionId: id, workout, slotId: planned[0][0] })
+    await swapToday(a.store, { sessionId: id, workout, slotId: planned[1][0], exerciseId: planned[2][1] })
+    expect(await slotIds(a)).not.toEqual(planned)
+    a.clock = local(2, 18, 5)
+    await leave(a.store, id)
+    a.clock = local(4, 18)
+    expect(await startWorkout(a.store)).toBe(id)
+    expect(await slotIds(a)).toEqual(planned)
+  })
+
+  it('edhe te telefoni tjetër, kur e anuluara i vjen me sinkronizim', async () => {
+    const { a, b } = await setup()
+    a.clock = local(2, 18)
+    const planned = await slotIds(a)
+    const id = await startWorkout(a.store)
+    await a.sync.run()
+    b.clock = local(2, 18, 1)
+    await b.sync.run()
+    const snapshot = (await trainingSnapshot(b.store))!
+    await dropToday(b.store, { sessionId: id, workout: `${snapshot.plan.blockId}|${snapshot.plan.week}|${snapshot.plan.dayId}`, slotId: planned[0][0] })
+    a.clock = local(2, 18, 5)
+    await cancelWorkout(a.store, id)
+    await a.sync.run()
+    b.clock = local(4, 18)
+    await b.sync.run()
+    expect(await startWorkout(b.store)).toBe(id)
+    expect(await slotIds(b)).toEqual(planned)
+  })
+})
+
+describe('stërvitja e nisur pas mesnate (V251f, V207)', () => {
+  it('i përket ditës së ushqimit', async () => {
+    const { a } = await setup()
+    a.clock = local(3, 0, 10)
+    const id = await startWorkout(a.store)
+    await logSet(a, id)
+    await finishWorkout(a.store, id)
+    const view = await todayView(a.store)
+    expect(view.date).toBe('2026-11-02')
+    expect(view.doneBefore).toEqual({ sessionId: id, time: '00:10' })
+  })
+})
+
+describe('programi i mbaruar me dy telefona (V251g)', () => {
+  describe.each(ORDERS)('sinkronizimi %s', (order) => {
+    it('hapja e Sot e shënon të mbaruar, një herë', async () => {
+      const { a, b } = await setup()
+      const [state] = await a.store.all('program_state')
+      const byPosition = (x: Record<string, unknown>, y: Record<string, unknown>) => Number(x.position) - Number(y.position)
+      const block = (await a.store.where('program_blocks', 'program_id', state.program_id)).sort(byPosition).at(-1)!
+      const days = (await a.store.where('program_days', 'program_id', state.program_id)).sort(byPosition)
+      await a.store.put('program_state', { id: state.id, block_id: block.id, week: Number(block.weeks), day_id: days.at(-2)!.id })
+      await a.sync.run()
+      await b.sync.run()
+      a.clock = local(2, 18)
+      await workout(a)
+      a.clock = local(3, 18)
+      await workout(a)
+      b.clock = local(4, 18)
+      await workout(b)
+      await syncBoth(order, a, b)
+      for (const at of [a, b]) {
+        at.clock = local(5, 9)
+        expect((await trainingSnapshot(at.store))!.completed).toBe(true)
+        await closeForgottenSessions(at.store)
+        const [after] = await at.store.all('program_state')
+        expect(after.completed_at).toBeTruthy()
+        at.clock = local(6, 9)
+        await closeForgottenSessions(at.store)
+        expect((await at.store.all('program_state'))[0].completed_at).toBe(after.completed_at)
+      }
+    })
+  })
+})
+
+describe('"Dje" te Health Connect (V251a)', () => {
+  it('njoftimi i mbylljes mban ditën dhe orën e rreshtit', async () => {
+    const { a } = await setup()
+    a.clock = local(3, 9)
+    const id = await startWorkout(a.store)
+    a.clock = local(3, 10)
+    const events: TrainingSaved[] = []
+    const off = onTrainingSaved((event) => events.push(event))
+    const view = (await workoutAfter(a.store))!
+    const rows = view.rows.slice(0, 1).map((row) => ({ ...row, sets: row.sets.map((set) => ({ ...set, weightKg: set.weightKg ?? 40, reps: set.reps ?? 8 })) }))
+    await saveWorkoutAfter(a.store, '2026-11-02', rows)
+    off()
+    const row = (await a.store.get('workout_sessions', id))!
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ kind: 'session', startedAt: row.started_at, endedAt: row.ended_at })
+    expect(new Date(String(row.ended_at)).getDate()).toBe(2)
+    expect(row.date).toBe('2026-11-02')
   })
 })

@@ -11,7 +11,7 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 //   stërvitja dhe programi (me blloqet, ditët, vendet): fshirja fiton, se fëmijët e fshirë s'do të ktheheshin me ta;
 // - rreshti i bashkuar merr datën 1 ms pas më të riut nga të dy, kurrë orën e sinkronizimit (V249a): përndryshe një
 //   ndryshim i vjetër do të dukej më i ri se ai që telefoni tjetër bëri pas tij dhe s'e ka dërguar ende;
-// - data dhe ora e nisjes së një seance janë të telefonit që e mbylli, jo të atij që vetëm ia rinisi orën;
+// - data, ora e nisjes dhe e mbylljes së një seance janë të telefonit që e mbylli, jo të atij që ia rinisi orën ose e anuloi;
 // - një fushë që ka të njëjtën vlerë në të dy nuk është më ndryshim; po ashtu ajo që u kthye te vlera e mëparshme, përveç
 //   kur kthimi është më i ri se rreshti i serverit (atëherë është ndryshimi i fundit).
 // Te `reminders` dhe `meal_plan` të `user_settings` fusha është çelësi i nivelit të parë (`reminders.plan_base`).
@@ -39,6 +39,8 @@ export const SCRUBBED_ON_DELETE: Partial<Record<TableName, readonly string[]>> =
 
 /** Dita dhe ora e nisjes së një seance: rinisen vetëm sa kohë seanca është e hapur kudo. */
 const SESSION_CLOCK = new Set(['date', 'started_at'])
+/** Kur njëra anë e mbylli seancën, edhe `ended_at` është i saj: tjetra vetëm e anuloi a e shtyu (V251). */
+const CLOSED_CLOCK = new Set([...SESSION_CLOCK, 'ended_at'])
 
 /** Kolonat e sinkronizimit: nuk shënohen si ndryshim. */
 const NOT_TRACKED = new Set(['id', 'user_id', 'created_at', 'updated_at', 'server_updated_at'])
@@ -196,7 +198,7 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
   const undone = overruled ? ['deleted_at', ...((table && SCRUBBED_ON_DELETE[table]) || [])] : []
   const kept = changed.filter((key) => {
     if (undone.includes(key)) return false
-    if (closedThere && SESSION_CLOCK.has(key)) return false
+    if (closedThere && CLOSED_CLOCK.has(key)) return false
     const keys = jointOf(key)
     const mine = keys.map((part) => read(local, part))
     // Një pjesë e paprekur këtu e ka vlerën bazë te vetë telefoni.
@@ -221,7 +223,7 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
     }
   }
   if (closedHere && kept.includes('status')) {
-    for (const key of SESSION_CLOCK) if (!kept.includes(key) && !sameValue(read(local, key), read(server, key))) kept.push(key)
+    for (const key of CLOSED_CLOCK) if (!kept.includes(key) && !sameValue(read(local, key), read(server, key))) kept.push(key)
   }
   // Rreshti u fshi në server ndërsa telefoni e ndryshonte: fiton më i riu. Një ndryshim më i ri e kthen rreshtin
   // (deleted_at mbetet i telefonit); një fshirje më e re i hedh ndryshimet e telefonit.

@@ -146,3 +146,43 @@ it.each([
   expect(await screen.findByText(caption)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: point })).toBeInTheDocument()
 })
+
+it.each([
+  ['sq', /Stërvitja, /],
+  ['en', /Workout, /],
+] as const)('%s: stërvitja e nisur pas mesnate ka pikën në vijën e ditës, e hapur dhe e mbyllur', async (lang, point) => {
+  await act(() => language.set(lang))
+  at(8, 0, 10)
+  const id = await start()
+  await logSet(id)
+  await render_('/')
+  expect(await screen.findByRole('button', { name: point })).toBeInTheDocument()
+  const { finishWorkout } = await import('@/data/training')
+  await act(() => finishWorkout(data.store, id))
+  await waitFor(() => expect(screen.getByRole('button', { name: point }).textContent).toContain('00:10'))
+})
+
+it('me lb: ndryshimi i përsëritjeve nuk e prek peshën (V251a)', async () => {
+  const user = userEvent.setup()
+  const { weightUnit } = await import('@/lib/weight-unit')
+  const { saveSet, trainingSnapshot } = await import('@/data/training')
+  const id = await start()
+  const snapshot = (await trainingSnapshot(data.store))!
+  const [slot] = snapshot.plan.slots
+  await saveSet(data.store, { sessionId: id, slot, setNumber: 1, weightKg: 62.5, reps: 8 })
+  act(() => weightUnit.set('lb'))
+  try {
+    await render_('/programi/shenoje')
+    const [row, ...others] = await screen.findAllByRole('listitem')
+    for (const other of others) await user.click(within(other).getByRole('checkbox'))
+    const reps = within(row).getByRole('textbox', { name: `Përsëritjet, ${snapshot.exercises[slot.exerciseId].name}` })
+    await user.clear(reps)
+    await user.type(reps, '7')
+    await user.click(screen.getByRole('button', { name: /^Ruaj/ }))
+    await waitFor(async () => expect((await data.store.get('workout_sessions', id))!.status).toBe('completed'))
+    const set = (await data.store.where('set_logs', 'session_id', id)).find((entry) => Number(entry.set_number) === 1 && entry.slot_id === slot.slotId)!
+    expect(set).toMatchObject({ weight_kg: 62.5, reps: 7 })
+  } finally {
+    act(() => weightUnit.set('kg'))
+  }
+})

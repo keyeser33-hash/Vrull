@@ -135,11 +135,11 @@ export async function saveWorkoutAfter(store: LocalStore, date: string, rows: re
     saved.push(written.id)
   }
   if (!today) await moveToDay(store, sessionId, saved, noon)
-  await finishWorkout(store, sessionId)
   // Një stërvitje e mbyllur nga tabela nuk ka kohëzgjatje të matur, edhe kur seanca ishte hapur më parë: fillimi
   // dhe mbyllja marrin të njëjtën orë, dhe përmbledhja e fsheh kohëzgjatjen.
-  const at = new Date(end).toISOString()
-  await store.put('workout_sessions', { id: sessionId, started_at: at, ended_at: at, ...(today ? {} : { date }) })
+  // Dita dhe ora hyjnë para mbylljes, që edhe Health Connect t'i marrë ato të rreshtit (V251a).
+  await store.put('workout_sessions', { id: sessionId, started_at: new Date(end).toISOString(), ...(today ? {} : { date }) })
+  await finishWorkout(store, sessionId, new Date(end))
   return sessionId
 }
 

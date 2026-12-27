@@ -144,6 +144,17 @@ export async function forgetAdapt(store: LocalStore, key: AdaptKey) {
   await writeSwaps(store, key, swaps)
 }
 
+/**
+ * Seanca pa sete anulohet ose shtyhet (V251b): "Jo sot", "Më vonë", "Vetëm sot" dhe përshtatja bien me të. Shkruan vetëm
+ * kur vlerat e telefonit janë të kësaj seance, që të mos mbishkruajë ato të një tjetre.
+ */
+export async function forgetToday(store: LocalStore, key: AdaptKey) {
+  await forgetAdapt(store, key)
+  const order = await sessionOrder(store, key.sessionId, key.workout)
+  if (order.later.length > 0 || order.dropped.length > 0) await writeOrder(store, key, { later: [], dropped: [] })
+  if (Object.keys(await storedSwaps(store, key.sessionId, key.workout)).length > 0) await writeSwaps(store, key, {})
+}
+
 /** "Kthe" për një ushtrim të sotëm; kur e hoqi përshtatja, ajo e harron, që një "Jo sot" i mëvonshëm të mbetet i përdoruesit. */
 export async function restoreSlot(store: LocalStore, input: OrderChange) {
   await restoreToday(store, input)

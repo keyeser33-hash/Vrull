@@ -12,7 +12,7 @@ import { weekWithData } from './weekly-goals'
 import { readDailyChoice } from './daily-state'
 import { readMissedInput } from './missed-day'
 import { type PauseView, pauseViewOn } from './pause'
-import { minutesInFoodDay } from '@/nutrition/food-day'
+import { minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
 import { currentFoodDate, dayTargets, nutritionDay } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
@@ -259,10 +259,10 @@ const clockMinutes = (time: string) => {
   return hours * 60 + minutes
 }
 
-/** Stërvitja e fundit e mbyllur e asaj date, me orën e nisjes si te Ushqimi. */
-function doneOn(sessions: readonly LocalRow[], date: string): TodayView['doneBefore'] {
+/** Stërvitja e fundit e mbyllur e asaj dite ushqimi (V207), me orën e nisjes si te Ushqimi. */
+function doneOn(sessions: readonly LocalRow[], date: string, wakeTime: string): TodayView['doneBefore'] {
   const last = sessions
-    .filter((row) => row.status === 'completed' && String(row.date).slice(0, 10) === date)
+    .filter((row) => row.status === 'completed' && sessionFoodDate(row, wakeTime) === date)
     .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
     .at(-1)
   if (!last) return null
@@ -384,7 +384,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     welcomeBack: back,
     postponed,
     freeDone: completed.some((session) => session.date === today && session.free),
-    doneBefore: eatingDate === today ? null : doneOn(sessions, eatingDate),
+    doneBefore: eatingDate === today ? null : doneOn(sessions, eatingDate, profile.wakeTime),
     paused,
   }
   if (!snapshot) return { ...base, pendingWeights: 0, mode: 'none', workout: null }

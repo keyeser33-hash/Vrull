@@ -117,10 +117,13 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
     try {
       const today = localDate(store.now())
       // Një fushë e paprekur mbart vlerën e saj të saktë: te lb teksti i rrumbullakosur do ta ndryshonte peshën (V251a).
-      const untouched = (index: number, at: number) => JSON.stringify(rows[index].sets[at]) === JSON.stringify(initial[index].sets[at])
-      const picked = view.rows.flatMap((row, index) =>
-        rows[index].done ? [{ ...row, sets: values(row, rows[index]).map((set, at) => (untouched(index, at) ? row.sets[at] : set)) }] : [],
-      )
+      const exact = (row: AfterRow, index: number) =>
+        values(row, rows[index]).map((set, at): AfterSet => {
+          const [now, was, saved] = [rows[index].sets[at], initial[index].sets[at], row.sets[at]]
+          const amount = now.reps === was.reps ? saved : set
+          return { weightKg: now.weight === was.weight ? saved.weightKg : set.weightKg, reps: amount.reps, seconds: amount.seconds }
+        })
+      const picked = view.rows.flatMap((row, index) => (rows[index].done ? [{ ...row, sets: exact(row, index) }] : []))
       const sessionId = await saveWorkoutAfter(store, yesterday ? shiftDate(today, -1) : today, picked)
       if (sessionId) navigate(`/seanca/mbyllja/${sessionId}`, { replace: true })
     } finally {
