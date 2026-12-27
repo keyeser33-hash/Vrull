@@ -11,7 +11,7 @@ import { e1rm, type HistorySet } from '@/program/loads'
 import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { mainLifts } from '@/progress/main-lifts'
-import { type MuscleAverage, muscleAverages, weekMarks } from '@/progress/muscle-weeks'
+import { type MuscleAverage, monthMuscleAverages, weekMarks } from '@/progress/muscle-weeks'
 import { METRICS, type MetricKey } from '@/progress/metrics'
 import { average, mondayOf } from '@/progress/weekly-goals'
 
@@ -197,15 +197,7 @@ async function monthTraining(store: LocalStore, first: string, until: string, to
       }
     })
 
-  const muscles = muscleAverages({
-    sets: history.sets,
-    ...muscleMaps(exercises),
-    groups: MUSCLE_GROUPS,
-    from: first,
-    to: until,
-    today,
-    marks: weekMarks(),
-  })
+  const muscles = monthMuscleAverages({ sets: history.sets, ...muscleMaps(exercises), groups: MUSCLE_GROUPS, ...monthBounds(first.slice(0, 7)), today, marks: weekMarks() })
 
   return {
     muscles,

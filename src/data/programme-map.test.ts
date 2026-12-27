@@ -85,6 +85,30 @@ describe('phaseReview', () => {
     expect(review.weightsReady).toBe(false)
   })
 
+  it('setet për muskul (V244): java e programit në vazhdim lihet jashtë, ajo e mbyllur hyn atë ditë', async () => {
+    const block = (await programmeMap(store, TODAY))!.phases[1]
+    const chest = async () => (await phaseReview(store, block.blockId))!.muscles.find((muscle) => muscle.group === 'gjoksi')?.sets
+    /** Java e radhës e fazës: një stërvitje me dy sete bench, të tjerat të kapërcyera. */
+    const week = async (date: Date) => {
+      clock.date = date
+      const sessionId = await startWorkout(store)
+      const [slot] = (await trainingSnapshot(store))!.plan.slots
+      for (const setNumber of [1, 2]) await saveSet(store, { sessionId, slot, setNumber, weightKg: 60, reps: 10, rir: null })
+      await finishWorkout(store, sessionId)
+      for (let day = 0; day < 3; day++) await skipWorkout(store)
+    }
+    // Java 2 është e nisur: numërohet vetëm java 1 (një set).
+    await train(66, 11)
+    expect(await chest()).toBe(1)
+    for (let day = 0; day < 3; day++) await skipWorkout(store)
+    await week(new Date(2026, 10, 18, 18, 0))
+    // E premte 27 nëntor, faza sapo mbaroi: 1 + 1 + 2 + 2 sete në 4 javë.
+    await week(new Date(2026, 10, 27, 18, 0))
+    expect((await phaseReview(store, block.blockId))!.finished).toBe(true)
+    expect(await chest()).toBe(1.5)
+    expect((await programmeResult(store))!.muscles.find((muscle) => muscle.group === 'gjoksi')?.sets).toBeGreaterThan(0)
+  })
+
   it('setet e lehta të një dite të përshtatur (V181) nuk e masin forcën', async () => {
     const block = (await programmeMap(store, TODAY))!.phases[1]
     const sessionId = await startWorkout(store)

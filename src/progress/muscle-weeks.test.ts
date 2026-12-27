@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MUSCLE_GROUPS } from '@/program/muscles'
-import { muscleAverages, muscleWeeks, type MuscleSet, type WeekMark, weekMarks, weeksSummary } from './muscle-weeks'
+import { monthMuscleAverages, muscleWeeks, type MuscleSet, trainedGroups, trainingWeekAverages, type WeekMark, weekMarks, weeksSummary } from './muscle-weeks'
 
 // Setet për muskul ndër javë (V244).
 
@@ -53,27 +53,62 @@ describe('muscleWeeks', () => {
   })
 })
 
-describe('muscleAverages', () => {
-  const groups = MUSCLE_GROUPS
-  const average = (list: MuscleSet[], from: string, to: string, marks?: ReadonlyMap<string, WeekMark>) => muscleAverages({ sets: list, primary, secondary, groups, from, to, today, marks })
+describe('monthMuscleAverages', () => {
+  const december = (list: MuscleSet[], day = '2026-12-27', marks?: ReadonlyMap<string, WeekMark>) =>
+    monthMuscleAverages({ sets: list, primary, secondary, groups: MUSCLE_GROUPS, first: '2026-12-01', last: '2026-12-31', today: day, marks })
 
-  it('mesatarja javore e periudhës, nga më e madhja; vetëm grupet me sete', () => {
-    const list = [...sets('2026-11-30', 10), ...sets('2026-12-07', 5), ...sets('2026-12-07', 4, { exerciseId: 'dips' })]
-    expect(average(list, '2026-11-30', '2026-12-13')).toEqual([
-      { group: 'gjoksi', sets: 8.5 },
-      { group: 'tricepsi', sets: 2 },
+  it('javët e plota të muajit sipas të enjtes, nga më e madhja; vetëm grupet me sete', () => {
+    const list = [...sets('2026-11-30', 10), ...sets('2026-12-07', 5), ...sets('2026-12-07', 4, { exerciseId: 'dips' }), ...sets('2026-12-14', 9)]
+    expect(december(list)).toEqual([
+      { group: 'gjoksi', sets: 8.7 },
+      { group: 'tricepsi', sets: 1.3 },
     ])
   })
 
-  it('lë jashtë javën e papërfunduar kur ka javë të plota para saj', () => {
-    const list = [...sets('2026-12-14', 10), ...sets('2026-12-21', 2)]
-    expect(average(list, '2026-12-14', '2026-12-27')).toEqual([{ group: 'gjoksi', sets: 10 }])
-    expect(average(list, '2026-12-21', '2026-12-27')).toEqual([{ group: 'gjoksi', sets: 2 }])
+  it('java në vazhdim nuk hyn; javët para stërvitjes së parë dhe të shënuarat as', () => {
+    const list = [...sets('2026-12-07', 6), ...sets('2026-12-14', 2), ...sets('2026-12-21', 1)]
+    expect(december(list)).toEqual([{ group: 'gjoksi', sets: 4 }])
+    expect(december(list, '2026-12-27', weekMarks([['2026-12-14', 'pause']]))).toEqual([{ group: 'gjoksi', sets: 6 }])
+    expect(december(list, '2026-12-13')).toEqual([])
+    expect(december([])).toEqual([])
   })
 
-  it('nuk i numëron javët para stërvitjes së parë dhe as ato të shënuara', () => {
-    const list = [...sets('2026-12-07', 6), ...sets('2026-12-14', 2)]
-    expect(average(list, '2026-11-01', '2026-12-20')).toEqual([{ group: 'gjoksi', sets: 4 }])
-    expect(average(list, '2026-12-07', '2026-12-20', weekMarks([['2026-12-14', 'pause']]))).toEqual([{ group: 'gjoksi', sets: 6 }])
+  it('java me të enjten te muaji tjetër nuk është e këtij', () => {
+    expect(monthMuscleAverages({ sets: sets('2026-09-28', 8), primary, secondary, groups: MUSCLE_GROUPS, first: '2026-09-01', last: '2026-09-30', today })).toEqual([])
+  })
+})
+
+describe('trainingWeekAverages', () => {
+  const session = (id: string, week: string, date: string, dayId = 'd1') => ({ id, week, date, dayId })
+  const logged = (sessionId: string, count: number) => sets('2026-12-01', count, { sessionId })
+  const average = (sessions: ReturnType<typeof session>[], list: MuscleSet[], pending: string[] = [], marks?: ReadonlyMap<string, WeekMark>) =>
+    trainingWeekAverages({ sets: list, sessions, pending: new Set(pending), primary, secondary, groups: MUSCLE_GROUPS, marks })[0]?.sets
+
+  it('ndan me javët e programit, edhe kur ato nisin në mes të javës së kalendarit', () => {
+    const sessions = [session('a', 'w1', '2026-12-02'), session('b', 'w1', '2026-12-07', 'd2'), session('c', 'w2', '2026-12-09')]
+    expect(average(sessions, [...logged('a', 6), ...logged('b', 4), ...logged('c', 8), ...logged('jashtë', 50)])).toBe(9)
+  })
+
+  it('java me stërvitje ende pa bërë del jashtë vetëm kur ka javë të mbyllura', () => {
+    const sessions = [session('a', 'w1', '2026-12-02'), session('b', 'w2', '2026-12-09')]
+    const list = [...logged('a', 10), ...logged('b', 2)]
+    expect(average(sessions, list, ['w2'])).toBe(10)
+    expect(average(sessions, list, ['w1', 'w2'])).toBe(6)
+    expect(average(sessions, list)).toBe(6)
+  })
+
+  it('java e përsëritur numërohet dy herë, ajo e shënuar asnjëherë', () => {
+    const sessions = [session('a', 'w1', '2026-12-02'), session('b', 'w1', '2026-12-09')]
+    const list = [...logged('a', 10), ...logged('b', 6)]
+    expect(average(sessions, list)).toBe(8)
+    expect(average([...sessions, session('c', 'w2', '2026-12-16')], [...list, ...logged('c', 3)], [], weekMarks([['2026-12-07', 'light']]))).toBe(3)
+  })
+})
+
+describe('trainedGroups', () => {
+  it('çdo grup me sete në 12 javët e fundit', () => {
+    const of = (date: string) => [...trainedGroups({ sets: sets(date, 1), primary, secondary, groups: MUSCLE_GROUPS, today })]
+    expect(of('2026-10-05')).toEqual(['gjoksi'])
+    expect(of('2026-10-04')).toEqual([])
   })
 })

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { NutritionDay } from '@/data/nutrition'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
+import { AmountSheet } from './amount-sheet'
 import { CustomFoodSheet } from './custom-food-sheet'
 import { DayHero } from './day-summary'
 import { MemoryRouter } from 'react-router'
@@ -49,7 +50,7 @@ describe('Fibra', () => {
     const kos = await createCustomFood(data.store, { name: 'Kos', ...values })
     await logFood(data.store, { date: TODAY, meal: 'lunch', foodId: bread, grams: 200 })
     await logFood(data.store, { date: TODAY, meal: 'lunch', foodId: kos, grams: 150 })
-    const day: NutritionDay = await nutritionDay(data.store, TODAY, new Date())
+    const day: NutritionDay = await nutritionDay(data.store, TODAY, new Date('2026-12-09T12:00:00'))
     render(
       <MemoryRouter>
         <DayHero day={day} onToast={() => {}} />
@@ -60,5 +61,18 @@ describe('Fibra', () => {
     act(() => language.set('en'))
     expect(screen.getByText('Fibre: 12 g')).toBeInTheDocument()
     expect(screen.getByText('1 entry without a fibre value: Kos')).toBeInTheDocument()
+  })
+
+  it('faqja e sasisë tregon fibrën e porcionit dhe e ndryshon me sasinë', async () => {
+    const user = userEvent.setup()
+    const { createCustomFood } = await import('@/data/foods')
+    const id = await createCustomFood(data.store, { name: 'Tërshërë', kcal: 370, proteinG: 13, carbsG: 60, fatG: 7, fiberG: 10 })
+    const item = { foodId: id, name: 'Tërshërë', source: 'custom' as const, sourceId: null, grams: 80, servings: null, servingG: null, servingLabel: null, per100: { kcal: 370, proteinG: 13, carbsG: 60, fatG: 7 } }
+    render(<AmountSheet item={item} mode="add" left={null} onClose={() => {}} onSubmit={() => {}} />)
+    expect(await screen.findByText('Fibra: 8 g')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '10 g më shumë' }))
+    expect(screen.getByText('Fibra: 9 g')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('Fibre: 9 g')).toBeInTheDocument()
   })
 })

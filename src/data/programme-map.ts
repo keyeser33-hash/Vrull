@@ -1,6 +1,5 @@
 import { templateOf } from './program-template'
-import { localDate, shiftDate } from '@/lib/calendar'
-import { mondayOf } from '@/progress/weekly-goals'
+import { localDate } from '@/lib/calendar'
 import { upcomingDates } from '@/program/week-plan'
 import { groupsOf } from '@/program/exercise-catalog'
 import { restartBlock } from '@/program/engine'
@@ -13,7 +12,7 @@ import { targetSummary, type TargetSummary } from '@/progress/history'
 import { dayWeight } from '@/nutrition/targets'
 import { type MetricKey, type Point } from '@/progress/metrics'
 import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSession } from '@/progress/stage-review'
-import { type MuscleAverage, muscleAverages, weekMarks } from '@/progress/muscle-weeks'
+import { type MuscleAverage, trainingWeekAverages, weekMarks } from '@/progress/muscle-weeks'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { muscleMaps } from './muscle-weeks'
 import { lighterSessions } from './lighter-day'
@@ -255,7 +254,10 @@ export interface PhaseReview extends StageReview {
   weightsReady: boolean
 }
 
-async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Promise<(StageReview & { body: BodyLine[]; muscles: MuscleAverage[] }) | null> {
+/** Javët e programit me stërvitje ende pa bërë; asnjë te një xhiro e mbaruar. */
+const pendingWeeks = (weeks: ProgramView['overview']['weeks']) => new Set(weeks.filter((week) => !week.days.every((day) => isFinished(day.status))).map((week) => `${week.blockId}|${week.week}`))
+
+async function stageOf(store: LocalStore, rows: LocalRow[], planned: number, pending: ReadonlySet<string>): Promise<(StageReview & { body: BodyLine[]; muscles: MuscleAverage[] }) | null> {
   const [history, lighter, adapted, exercises] = await Promise.all([trainingHistory(store), lighterSessions(store), adaptedSessions(store), store.all('exercises')])
   const sessions = rows
     .filter((row) => row.status === 'completed' || row.status === 'skipped')
@@ -272,15 +274,13 @@ async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Pr
     )
   const review = stageReview({ sessions, planned, sets: history.sets, names: new Map(exercises.map((row) => [row.id, String(row.name ?? '')])) })
   if (!review) return null
-  // Mesatarja javore për muskul (V244): setet e seancave të kësaj pjese, mbi javët e saj.
-  const ids = new Set(sessions.filter((session) => session.status === 'completed').map((session) => session.id))
-  const muscles = muscleAverages({
-    sets: history.sets.filter((set) => ids.has(set.sessionId)),
+  // Mesatarja për muskul (V244): setet e seancave të kësaj pjese, mbi javët e programit ku u bënë.
+  const muscles = trainingWeekAverages({
+    sets: history.sets,
+    sessions: rows.filter((row) => row.status === 'completed').map((row) => ({ id: row.id, date: dateOf(row), week: `${row.block_id}|${row.week}`, dayId: String(row.day_id) })),
+    pending,
     ...muscleMaps(exercises),
     groups: MUSCLE_GROUPS,
-    from: mondayOf(review.first),
-    to: shiftDate(mondayOf(review.last), 6),
-    today: localDate(store.now()),
     marks: weekMarks(),
   })
   return { ...review, body: await bodyLines(store, review.first, review.last), muscles }
@@ -302,7 +302,7 @@ export async function phaseReview(store: LocalStore, blockId: string): Promise<P
   const weeks = view?.overview.weeks.filter((week) => week.blockId === blockId) ?? []
   if (!view || weeks.length === 0) return null
   const rows = (await store.where('workout_sessions', 'program_id', view.programId)).filter((row) => Number(row.run ?? 1) === view.pointer.run && String(row.block_id) === blockId)
-  const stage = await stageOf(store, rows, plannedCount(weeks, rows))
+  const stage = await stageOf(store, rows, plannedCount(weeks, rows), view.pointer.completed ? new Set() : pendingWeeks(weeks))
   if (!stage) return null
   const all = view.overview.weeks
   const after = all[all.indexOf(weeks[weeks.length - 1]) + 1]
@@ -384,7 +384,8 @@ export async function programmeResult(store: LocalStore, asked: { programId?: st
   const used = new Set(rows.map((row) => String(row.block_id)))
   const intro = introBlock(view)
   const weeks = view.overview.weeks.filter((week) => week.blockId !== intro || used.has(week.blockId))
-  const stage = await stageOf(store, rows, plannedCount(weeks, rows))
+  const completed = run < view.pointer.run || view.pointer.completed
+  const stage = await stageOf(store, rows, plannedCount(weeks, rows), completed ? new Set() : pendingWeeks(weeks))
   if (!stage) return null
   return {
     ...stage,
@@ -392,7 +393,7 @@ export async function programmeResult(store: LocalStore, asked: { programId?: st
     programName: view.programName,
     template: view.template,
     run,
-    completed: run < view.pointer.run || view.pointer.completed,
+    completed,
     weeks: view.overview.weeks.filter((week) => !isTechniqueBlock(week.blockName)).length,
   }
 }
