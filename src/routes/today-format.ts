@@ -1,5 +1,5 @@
 import type { TodayExercise } from '@/data/today'
-import { formatWeightNumber, weightUnit } from '@/lib/weight-unit'
+import { formatWeight, formatWeightNumber, weightUnit } from '@/lib/weight-unit'
 import type { I18n } from '@/i18n'
 import { repRangeText } from '@/program/rep-range'
 import type { Target } from '@/program/types'
@@ -32,6 +32,6 @@ export function targetLine({ t, fmt }: Pick<I18n, 't' | 'fmt'>, exercise: TodayE
   if (tracking === 'weight_reps' && weightKg !== null) return t('today.target.weight', { exercise: name, weight: formatWeightNumber(fmt, weightKg, weightUnit.get()), reps })
   if (tracking !== 'weight_reps') return t('today.target.reps', { exercise: name, reps })
   if (target.kind === 'percent_1rm') return t('today.target.percent', { exercise: name, reps, percent: target.percent })
-  if (startKg !== null) return t('today.target.start', { exercise: name, weight: formatWeightNumber(fmt, startKg, weightUnit.get()), reps })
+  if (startKg !== null) return t('today.target.start', { exercise: name, weight: formatWeight(fmt, startKg, weightUnit.get()), reps })
   return t('today.target.choose', { exercise: name, reps })
 }

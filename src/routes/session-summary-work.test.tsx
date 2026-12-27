@@ -104,3 +104,24 @@ describe('mbyllja që tregon punën (V232)', () => {
     expect(await data.store.readDevice('record_card_name')).toBe(true)
   })
 })
+
+describe('mbyllja e një stërvitjeje të shënuar për një javë tjetër (V267e, KG12)', () => {
+  /** E shënuar pas faktit: fillimi dhe mbyllja në të njëjtën orë, në javën 26 tetor – 1 nëntor. */
+  async function logged() {
+    const id = crypto.randomUUID()
+    const at = new Date('2026-10-28T12:00:00').toISOString()
+    await data.store.put('workout_sessions', { id, date: '2026-10-28', run: 1, status: 'completed', started_at: at, ended_at: at })
+    await data.store.put('set_logs', { id: crypto.randomUUID(), session_id: id, exercise_id: BENCH, position: 0, set_number: 1, weight_kg: 50, reps: 8, is_warmup: false, logged_at: at })
+    return id
+  }
+
+  it('thotë atë javë, jo "këtë javë", dhe nuk quhet e para; në të dyja gjuhët', async () => {
+    await renderAt(`/seanca/${await logged()}/mbyllja`)
+    expect(await screen.findByRole('heading', { name: /^Gjoksi, 26 tetor/ })).toBeInTheDocument()
+    expect(screen.getByText(/^Shënuar për javën 26 tetor/)).toBeInTheDocument()
+    expect(screen.queryByText(/Stërvitja jote e/)).not.toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(screen.getByRole('heading', { name: /^Chest, 26 October/ })).toBeInTheDocument()
+    expect(screen.getByText(/^Logged for the week of 26 October/)).toBeInTheDocument()
+  })
+})

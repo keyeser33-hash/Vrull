@@ -572,6 +572,28 @@ export async function skippedToday(store: LocalStore): Promise<{ sessionId: stri
 }
 
 /**
+ * Zgjatja e stërvitjes së programit të bërë sot, që ora e darkës të mos kalojë te ajo që vjen (V267d): sipas planit të
+ * saj; e përshtatur (V181), vetëm me setet që u bënë. 0 kur sot s'u bë asnjë.
+ */
+async function doneTodayMinutes(store: LocalStore, { engine, row, pointer }: NonNullable<Awaited<ReturnType<typeof activeProgram>>>): Promise<number> {
+  const today = localDate(store.now())
+  const last = (await store.where('workout_sessions', 'program_id', row.id))
+    .filter((session) => session.status === 'completed' && String(session.date).slice(0, 10) === today)
+    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
+    .at(-1)
+  if (!last) return 0
+  const at = placeOf(last)
+  if (!engine.blocks.some((block) => block.id === at.blockId && at.week <= block.weeks) || !engine.days.some((day) => day.id === at.dayId)) return 0
+  let { slots } = planSession(engine, { ...pointer, ...at, completed: false })
+  if ((await adaptedSessions(store)).has(last.id)) {
+    const sets = await store.where('set_logs', 'session_id', last.id)
+    const done = setsBySlot(sets.map((set) => ({ slotId: (set.slot_id as string | null) ?? null })))
+    slots = slots.flatMap((slot) => (done.has(slot.slotId) ? [{ ...slot, sets: done.get(slot.slotId)! }] : []))
+  }
+  return workoutMinutes(slots)
+}
+
+/**
  * Kohëzgjatja e vlerësuar e stërvitjes së radhës (si "~45 min" te editori), për orën e vaktit pas
  * stërvitjes (V62); null pa program aktiv, pa stërvitje të mbetur ose pa ushtrime. Një stërvitje e përshtatur
  * (V181) zgjat aq sa u përshtat.
@@ -580,6 +602,8 @@ export async function plannedWorkoutMinutes(store: LocalStore): Promise<number |
   const loaded = await activeProgram(store)
   if (!loaded) return null
   const session = loaded.pointer.completed ? undefined : await openSession(store, loaded.row.id, loaded.pointer)
+  const done = session ? 0 : await doneTodayMinutes(store, loaded)
+  if (done) return done
   // Pas kapërcimit orët e vakteve të sotme mbeten siç ishin (V210): vlen ende stërvitja e kapërcyer.
   const skipped = session ? null : await skippedTodayRow(store, loaded)
   if (skipped) return workoutMinutes(planSession(loaded.engine, { ...loaded.pointer, ...placeOf(skipped), completed: false }).slots) || null

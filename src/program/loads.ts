@@ -1,4 +1,5 @@
 import { localDate, shiftDate } from '@/lib/calendar'
+import { KG_PER_LB } from '@/lib/weight-unit'
 import { compareText } from '@/lib/compare-text'
 import { capDumbbell } from './gym'
 import { setsOf } from './history-index'
@@ -440,11 +441,31 @@ function workingWeight(sets: HistorySet[]): { weightKg: number; atWeight: Histor
 const mean = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length
 
 /**
+ * Pa setin e parë që dështoi te hera e parë e një ushtrimi, kur seti pas tij në po atë vend u bë më lehtë (V212):
+ * app-i e uli vetë, ndaj ai nuk ishte pesha e punës (V267a). Uljet me qëllim (piramida, back-off) mbeten.
+ */
+function withoutCorrected(history: HistorySet[], sets: HistorySet[], min: number): HistorySet[] {
+  const [first, ...rest] = [...sets].sort((a, b) => compareText(a.loggedAt, b.loggedAt))
+  if (!first || (first.reps ?? min) >= min) return sets
+  const next = rest.find((set) => set.slotId === first.slotId)
+  if (!next || (next.weightKg ?? 0) >= (first.weightKg ?? 0)) return sets
+  return setsOf(history, first.exerciseId).some((set) => !set.isWarmup && set.sessionId !== first.sessionId) ? sets : sets.filter((set) => set !== first)
+}
+
+/** Shuma e dy peshave në kg. Në lb mblidhen numrat që shihen, që dy shifrat e kg të mos grumbullohen te 140,1 (V267b). */
+function plusKg(weightKg: number, addKg: number, stepKg: number): number {
+  const lbStep = stepKg / KG_PER_LB
+  if (Math.abs(lbStep - Math.round(lbStep)) > 1e-6) return Math.round((weightKg + addKg) * 100) / 100
+  const tenths = (kg: number) => Math.round((kg / KG_PER_LB) * 10)
+  return Math.round(((tenths(weightKg) + tenths(addKg)) / 10) * KG_PER_LB * 100) / 100
+}
+
+/**
  * Pesha që seanca e fundit e provoi për këtë interval (V196): mesatarisht të paktën kufiri i poshtëm, me RIR-in e
  * synuar kur targeti e ka (i paregjistruar vlen 0). Null kur s'ka të tillë, ose kur 1RM-ja me dorë erdhi pas saj.
  */
 function provenWeight(input: WeightInput, min: number, rir: number): number | null {
-  const last = workingWeight(lastSessionSets(input.history, input.exerciseId))
+  const last = workingWeight(withoutCorrected(input.history, lastSessionSets(input.history, input.exerciseId), min))
   if (!last || (input.override && last.atWeight.every((set) => set.loggedAt <= input.override!.setAt))) return null
   const held = mean(last.atWeight.map((set) => set.reps!)) >= min && mean(last.atWeight.map((set) => set.rir ?? 0)) >= rir
   return held ? last.weightKg : null
@@ -474,10 +495,12 @@ function progressionWeight(input: WeightInput): WeightProposal | null {
   const topReps = input.progression?.topReps ?? null
   // Intervali i javës që shqyrtohet ndryshon nga ai i javës së kaluar (V105): rregulli nuk vlen.
   if (input.target.kind !== 'reps' || topReps !== (input.target.max ?? input.target.min)) return null
-  const last = lastSessionSets(input.progression?.history ?? input.history, input.exerciseId)
+  const history = input.progression?.history ?? input.history
+  const last = withoutCorrected(history, lastSessionSets(history, input.exerciseId), input.target.min)
   if (!rule || topReps === null || last.length === 0) return null
   const lastKg = Math.max(...last.map((set) => set.weightKg ?? 0))
-  const incrementKg = progressionIncrement(rule.incrementKg, weightStep(input.exercise.equipment, input.steps ?? {}))
+  const stepKg = weightStep(input.exercise.equipment, input.steps ?? {})
+  const incrementKg = progressionIncrement(rule.incrementKg, stepKg)
   // RIR-i i paregjistruar vlen 0, si te e1RM-ja (§7).
   const reached = (reps: number) => last.every((set) => (set.reps ?? 0) >= reps && (set.rir ?? 0) >= rule.minRir)
   // Shtesa mbi 10% të peshës (kabllo 20 kg + 5, V105, ACSM 2–10%): progresion i dyfishtë. Pesha mbetet
@@ -487,7 +510,7 @@ function progressionWeight(input: WeightInput): WeightProposal | null {
   const earned = reached(repsTarget)
   const repsFirst = big && !earned && reached(topReps)
   return {
-    weightKg: earned ? Math.round((lastKg + incrementKg) * 100) / 100 : lastKg,
+    weightKg: earned ? plusKg(lastKg, incrementKg, stepKg) : lastKg,
     basis: {
       kind: 'progression',
       lastKg,
@@ -535,7 +558,7 @@ export function phaseWeight(input: PhaseInput): WeightProposal | null {
   const { weightKg: lastKg, atWeight } = work
   const least = progressionIncrement(increaseKg.min, stepKg)
   const basis = { kind: 'phase' as const, blockName, blockWeeks, week, lastKg, incrementKg: least, min, held: false, ...(working[0].template ? { template: working[0].template } : {}) }
-  const plus = (kg: number) => Math.round((lastKg + kg) * 100) / 100
+  const plus = (kg: number) => plusKg(lastKg, kg, stepKg)
   if (mean(atWeight.map((set) => set.reps!)) < min) return { weightKg: lastKg, basis: { ...basis, held: true } }
   const top = max ?? min
   const topped = working.every((set) => set.reps! >= top)
@@ -625,7 +648,8 @@ function proposedWeight(input: WeightInput): WeightProposal {
   const oneRmKg = currentOneRm(input.history, input.exerciseId, input.now, input.override)
   // Rregulli i progresit (V9) ka përparësi; pastaj faza e kaluar (V168); pa javë krahasimi, §7.
   if (input.phase && target.kind === 'reps') {
-    const phased = phaseWeight({ ...input.phase, min: target.min, max: target.max, stepKg, oneRmKg, recentOneRmKg: recentOneRm(input), rir: target.rir?.min })
+    const sets = withoutCorrected(input.history, input.phase.sets, target.min)
+    const phased = phaseWeight({ ...input.phase, sets, min: target.min, max: target.max, stepKg, oneRmKg, recentOneRmKg: recentOneRm(input), rir: target.rir?.min })
     // Xhiroja e kaluar është javë më parë: një peshë më e rëndë që u mbajt pas saj (Java 0 e kësaj xhiroje) fiton (V196).
     const provenKg = input.phase.lastRun ? provenWeight(input, target.min, target.rir?.min ?? 0) : null
     if (phased && provenKg !== null && provenKg > phased.weightKg!) return { weightKg: provenKg, basis: { kind: 'held', weightKg: provenKg, min: target.min } }

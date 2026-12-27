@@ -106,6 +106,27 @@ describe('shënimi i trajnerit', () => {
     expect(await screen.findByText('Bench Press: +2.5 kg on Phase 1 · Week 1')).toBeInTheDocument()
   })
 
+  it('me lb asnjë peshë me dy shifra pas presjes (V267b, KG5)', async () => {
+    const { weightUnit } = await import('@/lib/weight-unit')
+    const { skipWorkout } = await import('@/data/training')
+    await onboarded()
+    data.clock = at('2026-11-02', '08:00')
+    for (let day = 0; day < 4; day++) await skipWorkout(data.store) // Java 0
+    await train('2026-11-09', [[54.43, 13]])
+    for (let day = 0; day < 3; day++) await skipWorkout(data.store)
+    // 130 lb dhe 130 lb: propozimet e kg me dy shifra dilnin "…,99 lb" ose "…,01 lb".
+    const sessionId = await train('2026-11-16', [[58.97, 12], [58.97, 11]])
+    weightUnit.set('lb')
+    try {
+      await renderSummary(sessionId)
+      const card = (await screen.findByRole('heading', { name: 'Shënimi i trajnerit' })).closest('section')!
+      expect(card).toHaveTextContent(/lb/)
+      expect(card).not.toHaveTextContent(/\d,\d\d/)
+    } finally {
+      weightUnit.set('kg')
+    }
+  })
+
   it('anglisht', async () => {
     const sessionId = await weekTwo()
     await act(() => language.set('en'))

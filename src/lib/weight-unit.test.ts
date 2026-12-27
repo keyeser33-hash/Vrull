@@ -80,3 +80,29 @@ describe('njësia e peshës (V115)', () => {
     expect(createWeightUnitStore().get()).toBe('lb')
   })
 })
+
+describe('V267b: lb ecin mbi vlera të plota të hapit (KG2)', () => {
+  it.each([0, 45, 135, 225])('20 prekje lart dhe poshtë nga %i lb, me çdo hap', (start) => {
+    for (const step of [2.5, 5, 10]) {
+      let kg = toKg(start, 'lb')
+      for (let tap = 1; tap <= 20; tap++) {
+        kg = stepWeight(kg, 1, step, 'lb')
+        expect(fromKg(kg, 'lb').toFixed(1)).toBe((start + tap * step).toFixed(1))
+      }
+      for (let tap = 19; tap >= 0; tap--) {
+        kg = stepWeight(kg, -1, step, 'lb')
+        expect(fromKg(kg, 'lb').toFixed(1).replace('-', '')).toBe((start + tap * step).toFixed(1))
+      }
+    }
+  })
+
+  it('një vlerë e rrëshqitur më parë (140,1) kthehet te hapi', () => {
+    const drifted = toKg(140.1, 'lb')
+    expect(fromKg(stepWeight(drifted, 1, 10, 'lb'), 'lb').toFixed(1)).toBe('150.0')
+    expect(fromKg(stepWeight(toKg(109.9, 'lb'), -1, 5, 'lb'), 'lb').toFixed(1)).toBe('105.0')
+  })
+
+  it('një vlerë e shkruar me dorë larg hapit mbetet', () => {
+    expect(fromKg(stepWeight(toKg(137.5, 'lb'), 1, 5, 'lb'), 'lb').toFixed(1)).toBe('142.5')
+  })
+})

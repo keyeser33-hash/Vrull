@@ -4,6 +4,7 @@ import { i18nFor } from '@/i18n'
 import { widgetSnapshot } from '@/widget/widget-data'
 import { plannedWorkout } from './day-detail'
 import { completeOnboarding } from './profile'
+import { startTemplate } from './program-start'
 import { createLocalStore } from './store'
 import {
   AUTO_CLOSED_KEY,
@@ -207,6 +208,21 @@ describe('një stërvitje', () => {
     await skipWorkout(store)
     expect((await trainingSnapshot(store))?.plan.dayNumber).toBe(2)
     expect((await db.workout_sessions.toArray()).map((session) => session.status)).toEqual(['skipped'])
+  })
+})
+
+describe('V267d: orët e vakteve pas stërvitjes së bërë (KG9)', () => {
+  it('sot vlen zgjatja e stërvitjes së bërë, jo e asaj që vjen', async () => {
+    const { store, advanceMinutes } = await onboarded()
+    // Ditët e "Home basics" zgjasin ndryshe (rreth 30 dhe 35 minuta).
+    await startTemplate(store, 'home_basics_3', { program: { home_basics_3: 'Bazat' } as never, block: {}, day: {} })
+    advanceMinutes(24 * 60)
+    const before = await plannedWorkoutMinutes(store)
+    const sessionId = await startWorkout(store)
+    await doneWorkout(store, sessionId)
+    expect(await plannedWorkoutMinutes(store)).toBe(before)
+    advanceMinutes(24 * 60)
+    expect(await plannedWorkoutMinutes(store)).not.toBe(before)
   })
 })
 
