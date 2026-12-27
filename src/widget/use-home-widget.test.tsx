@@ -68,6 +68,17 @@ vi.mock('@/lib/home-widget', () => ({
   },
 }))
 
+// Radha e njoftimit të seancës (dhe e orës), bosh përveç kur prova e mbush.
+const queued = vi.hoisted(() => ({ actions: [] as import('@/lib/session-notification').NotificationAction[] }))
+vi.mock('@/lib/session-notification-native', () => ({
+  nativeSessionPort: {
+    pending: async () => [...queued.actions],
+    ack: async (ids: string[]) => {
+      queued.actions = queued.actions.filter((action) => !ids.includes(action.id))
+    },
+  },
+}))
+
 // Faza ndryshon gjatë provës si te porta e app-it (hyrja, pastaj gati).
 let setPhase: (phase: AppPhase) => void = () => {}
 function Gate({ first }: { first: AppPhase }) {
@@ -220,6 +231,25 @@ describe('shkurtoret e ikonës (V193)', () => {
       [false, 'in_progress', '2026-12-21'],
       [true, 'completed', '2026-12-20'],
     ])
+  })
+
+  it('"Fillo stërvitjen" me një set nga njoftimi ende te radha: seti hyn para se seanca të mbyllet (V247)', async () => {
+    await onboard()
+    await hoisted.store.writeDevice('rest-notify-choice', 'declined')
+    const old = await startWorkout(hoisted.store)
+    await addSet(old)
+    const [first] = await hoisted.store.where('set_logs', 'session_id', old)
+    const at = hoisted.now + 600_000
+    queued.actions = [
+      { id: 'q1', type: 'save', at, sessionId: old, key: 'k', slotId: String(first.slot_id), exerciseId: String(first.exercise_id), position: 1, setNumber: 9, segment: null, technique: 'none', weightKg: 60, reps: 8, seconds: null, rir: null, restEndsAt: null, restSeconds: null },
+    ]
+    hoisted.now += 23 * 3_600_000
+    const { router } = renderAt('ready', '/progresi')
+    await tap('start')
+    await waitFor(() => expect(url(router)).toBe('/seanca'))
+    expect(await hoisted.store.where('set_logs', 'session_id', old)).toHaveLength(2)
+    expect(await hoisted.store.get('workout_sessions', old)).toMatchObject({ status: 'completed', ended_at: new Date(at).toISOString() })
+    expect(queued.actions).toEqual([])
   })
 
   it('"Fillo stërvitjen" mbi një seancë të djeshme pa sete e rinis orën e saj', async () => {

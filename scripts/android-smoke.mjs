@@ -1750,11 +1750,16 @@ try {
     // 0.41 (V58): "Kontrollo setet" para mbylljes, me setet e çdo ushtrimi; "Mbyll stërvitjen" e mbyll.
     await waitForHeading(page, 'Kontrollo setet')
     screenshot('kontrollo-setet')
+    // Një pushim 2 s, që "Pushimi mbaroi" të jetë vërtet te paneli kur mbyllet stërvitja (V247f).
+    await page.evaluate(
+      `window.Capacitor.nativePromise('SessionNotification', 'scheduleRest', { at: Date.now() + 2000, title: 'Pushimi mbaroi', body: 'Prova', channel: 'Pushimi', channelText: '' })`,
+    )
+    await waitFor(() => notification(4201), '"Pushimi mbaroi" para mbylljes', 30_000)
     await clickButton(page, 'Mbyll stërvitjen')
     await waitFor(async () => (await page.evaluate('location.pathname')).startsWith('/seanca/mbyllja/'), 'mbyllja e seancës')
     screenshot('mbyllja')
-    await waitFor(() => !notification(4200) && !notification(4202), 'njoftimi i seancës i hequr', 15_000)
-    check('"Mbyll stërvitjen" heq njoftimin e seancës', true)
+    await waitFor(() => !notification(4200) && !notification(4201) && !notification(4202), 'njoftimet e seancës të hequra', 15_000)
+    check('"Mbyll stërvitjen" heq njoftimin e seancës dhe "Pushimi mbaroi"', true)
     await clickButton(page, 'Mbaro')
     await waitForPath(page, '/')
   })
@@ -1777,7 +1782,8 @@ try {
       undo: 'Kthe mbrapsht',
     })
     ensurePin()
-    const scheduleAndKill = async (template, snoozeMinutes) => {
+    // `extra`: rikujtues të tjerë në të njëjtin planifikim, secili `after` ms pas tani.
+    const scheduleAndKill = async (template, snoozeMinutes, extra = []) => {
       // Planifikimi i app-it (1,5 s pas çdo shkrimi, hapjeje ose sinkronizimi) mund ta zëvendësojë listën
       // e provës para se procesi të vritet: pas vrasjes lista kontrollohet, dhe provohet sërish.
       let item = template
@@ -1793,8 +1799,9 @@ try {
           last = now
         }
         item = { ...template, at: Date.now() + 8000 }
+        const others = extra.map(({ after, ...other }) => ({ ...other, at: Date.now() + after }))
         await page.evaluate(
-          `window.Capacitor.nativePromise('Reminders', 'schedule', ${JSON.stringify({ reminders: [item], channel: { name: 'Rikujtuesit', description: 'Prova' }, cancelKeys: [], snoozeMinutes })})`,
+          `window.Capacitor.nativePromise('Reminders', 'schedule', ${JSON.stringify({ reminders: [item, ...others], channel: { name: 'Rikujtuesit', description: 'Prova' }, cancelKeys: [], snoozeMinutes })})`,
         )
         page.close()
         // Vrasja menjëherë (si sistemi kur i duhet kujtesa), para se app-i të planifikojë sërish; alarmet mbeten.
@@ -1941,6 +1948,60 @@ try {
     await sleep(4000)
     const reopened = await page.evaluate('location.pathname')
     check('kthimi pas një procesi të vrarë nuk e hap njoftimin e vjetër', reopened === '/', reopened)
+
+    // 7. (V247c) Përgjigjet që presin te radha, me procesin e vrarë: "Mbyll ditën" dhe uji që bien pas tyre nuk dalin.
+    // Rikujtuesi pa `check`, në të njëjtën orë, tregon se alarmet ranë.
+    const range = { from: Date.now() - 3_600_000, until: Date.now() + 3_600_000 }
+    const answered = [
+      { ...reminder(5196, 'water', null, [{ id: 'drank', title: 'Piva një gotë' }], { drank: { title: 'U shtua një gotë', body: '' } }), key: `water|${today}|para`, after: 8000 },
+      { ...closeReminder(5197), key: `close|${today}|prova`, check: { meals: ['lunch'] }, after: 75_000 },
+      { ...reminder(5198, 'water', null, [], {}), key: `water|${today}|prova`, check: { water: { ...range, enoughMl: 250 } }, after: 75_000 },
+      { ...reminder(5199, 'meal', 'dinner', [], {}), title: 'Kontrolli', after: 75_000 },
+    ]
+    await scheduleAndKill(
+      reminder(5195, 'meal', 'lunch', [{ id: 'ate', title: 'Hëngra si në plan' }], { ate: { title: 'Dreka u regjistrua', body: '' } }),
+      undefined,
+      answered,
+    )
+    await tapNotificationButton('Hëngra si në plan', 'Dreka')
+    await waitForNotificationTitle(5195, 'Dreka u regjistrua')
+    await tapNotificationButton('Piva një gotë', 'Uji: 0,5 nga 3,0 L')
+    await waitForNotificationTitle(5196, 'U shtua një gotë')
+    collapseShade()
+    await waitFor(() => notification(5199), 'rikujtuesi i kontrollit', 120_000)
+    await sleep(3000)
+    check(
+      '"Mbyll ditën" dhe uji me përgjigjet te radha nuk dalin, me procesin e vrarë',
+      !notification(5197) && !notification(5198),
+      JSON.stringify([notification(5197)?.title, notification(5198)?.title, reminderPrefs().queue]),
+    )
+    await unlock()
+    page = await open()
+    await waitFor(() => reminderPrefs().queue.length === 0, 'radha e zbrazur pas përgjigjeve', 45_000)
+
+    // 8. (V247d) Ndërrimi i zonës orare me procesin e vrarë: alarmi mbetet në të njëjtën orë të vendit.
+    const zone = adb('shell', 'getprop', 'persist.sys.timezone').trim() || 'GMT'
+    const away = zone === 'Asia/Kolkata' ? 'Europe/London' : 'Asia/Kolkata'
+    const clock = (at, timeZone) => new Intl.DateTimeFormat('en-GB', { timeZone, day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(at)
+    await scheduleAndKill(reminder(5188, 'water', null, [], {}), undefined, [
+      { ...reminder(5189, 'meal', 'dinner', [], {}), key: `meal|${today}|zona`, after: 26 * 3_600_000 },
+    ])
+    collapseShade()
+    const far = () => reminderPrefs().list.find((entry) => entry.key === `meal|${today}|zona`)?.at
+    const before8 = far()
+    const autoZone = adb('shell', 'settings', 'get', 'global', 'auto_time_zone').trim()
+    try {
+      adb('shell', 'settings', 'put', 'global', 'auto_time_zone', '0')
+      adb('shell', 'cmd', 'alarm', 'set-timezone', away)
+      const moved = await waitFor(() => (far() !== before8 ? far() : null), 'alarmi i rillogaritur pas ndërrimit të zonës', 60_000)
+      check('pas ndërrimit të zonës orare alarmi mban orën e vendit', clock(moved, away) === clock(before8, zone), `${zone} ${clock(before8, zone)}, ${away} ${clock(moved, away)}`)
+      info('alarmet pas ndërrimit të zonës', JSON.stringify(alarmLines()))
+    } finally {
+      adb('shell', 'cmd', 'alarm', 'set-timezone', zone)
+      if (autoZone === '1') adb('shell', 'settings', 'put', 'global', 'auto_time_zone', '1')
+    }
+    await unlock()
+    page = await open()
   })
 
   // ==== E. Trupi 3D, butoni mbrapa dhe tema ====
@@ -2050,6 +2111,31 @@ try {
     await waitForPath(page, '/', 20_000)
     check('widget-i: "Hap" çon te Sot', true)
     screenshot('widget-sot')
+    // V247: një prekje vepron një herë. Si kur Android-i e hap app-in nga lista e të fundit (i njëjti intent me
+    // FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY): "Fillo" i vjetër nuk nis stërvitje.
+    const openSessions = async () => (await readDb(page, ['workout_sessions'])).workout_sessions.filter((row) => !row.deleted_at && row.status === 'in_progress').length
+    const before = await openSessions()
+    page.close()
+    adb('shell', 'am', 'force-stop', PKG)
+    adb('shell', 'am', 'start', '-f', '0x00100000', '-n', `${PKG}/.MainActivity`, '-a', 'al.traininghub.app.widget.OPEN', '--es', 'vrull.widget.action', 'start')
+    page = await connect()
+    await waitForPath(page, '/')
+    await sleep(4000)
+    check('widget-i: "Fillo" i rikthyer nga lista e të fundit nuk nis stërvitje', (await page.evaluate('location.pathname')) === '/' && (await openSessions()) === before)
+    // Pllaka "+250 ml" te paneli i shpejtë (V247): e njëjta radhë uji; app-i i hapur e zbaton menjëherë.
+    const glassCount = async () => (await readDb(page, ['water_logs'])).water_logs.filter((row) => !row.deleted_at && Number(row.ml) === 250).length
+    const glassesBefore = await glassCount()
+    const tile = `${PKG}/${PKG}.WaterTileService`
+    adb('shell', 'cmd', 'statusbar', 'add-tile', tile)
+    try {
+      await sleep(2000)
+      adb('shell', 'cmd', 'statusbar', 'click-tile', tile)
+      await waitFor(async () => (await glassCount()) === glassesBefore + 1, 'gota e pllakës te uji', 20_000)
+      check('pllaka "+250 ml": një prekje shton një gotë', true)
+    } finally {
+      adb('shell', 'cmd', 'statusbar', 'remove-tile', tile)
+      adb('shell', 'cmd', 'statusbar', 'collapse')
+    }
   })
 
   // E2b. Shkurtoret e ikonës (V193): sistemi i lexon të katërta nga APK-ja; secila e gjen app-in siç ishte (një shenjë te

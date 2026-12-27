@@ -31,7 +31,7 @@ class WatchListenerService : WearableListenerService() {
         // Procesi mund të ketë nisur nga ky mesazh, pa WebView: rreshti i muzikës regjistrohet këtu, si te SessionActionReceiver.
         SessionMusic.install()
         when (body.optString("type")) {
-            "save" -> if (key.isNotEmpty()) SessionNotifier.onSave(applicationContext, key)
+            "save" -> if (key.isNotEmpty()) SessionNotifier.onWatchSave(applicationContext, key, body.optLong("at", 0L))
             "lower" -> if (key.isNotEmpty()) SessionNotifier.onAdjust(applicationContext, key, -1)
             "raise" -> if (key.isNotEmpty()) SessionNotifier.onAdjust(applicationContext, key, 1)
             "skipRest" -> SessionNotifier.onSkipRest(applicationContext, body.optLong("endsAt", 0L))

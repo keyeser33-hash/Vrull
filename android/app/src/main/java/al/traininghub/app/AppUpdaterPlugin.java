@@ -81,13 +81,16 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void canInstall(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("value", getContext().getPackageManager().canRequestPackageInstalls());
+        // Para Android 8 s'ka leje për çdo app: dritaren e instalimit e jep vetë sistemi.
+        result.put("value", Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getContext().getPackageManager().canRequestPackageInstalls());
         call.resolve(result);
     }
 
     @PluginMethod
     public void openInstallSettings(PluginCall call) {
-        Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+        Intent intent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()))
+            : new Intent(Settings.ACTION_SECURITY_SETTINGS);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(intent);
         call.resolve();

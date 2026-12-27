@@ -23,4 +23,6 @@
     <string name="shortcut_weigh_long">Log weight</string>
     <string name="shortcut_photo_short">Photo</string>
     <string name="shortcut_photo_long">Progress photo</string>
+    <!-- Pllaka "+250 ml" te paneli i shpejtë (V247, WaterTileService). -->
+    <string name="tile_water_label">+250 ml water</string>
 </resources>

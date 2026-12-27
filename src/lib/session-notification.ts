@@ -1,6 +1,7 @@
 import type { LocalStore } from '@/data/store'
 import { skippedSegments } from '@/data/session-skips'
 import { saveSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
+import { trainingSaved } from '@/data/training-saved'
 import { workoutWeights } from '@/data/week-weights'
 import { adjustedWeight, firstTime } from '@/program/start-weight'
 import type { I18n } from '@/i18n'
@@ -141,6 +142,8 @@ export type NotificationAction =
       /** Fundi i pushimit që nisi njoftimi pas setit (ms) dhe gjatësia e tij, kur nisi një. */
       restEndsAt: number | null
       restSeconds: number | null
+      /** Seti i orës që mbërriti pasi telefoni e kishte mbyllur seancën: s'u pa kurrë te radha (V247). */
+      delayed?: boolean
     }
   | { id: string; type: 'skip_rest'; at: number; sessionId: string }
 
@@ -438,17 +441,40 @@ export function notificationState(
   }
 }
 
-export type ApplyResult = 'applied' | 'duplicate' | 'closed' | 'stale'
-
+/** 'late': seti i ruajtur te një seancë tashmë e mbyllur. */
+export type ApplyResult = 'applied' | 'late' | 'duplicate' | 'closed' | 'stale'
 
 /**
  * Zbaton një prekje të njoftimit te baza lokale, një herë: një set që ekziston (nga një prekje e
- * dytë, ose i ruajtur te app-i ndërkohë) nuk ndryshohet; një seancë e mbyllur nuk merr sete.
+ * dytë, ose i ruajtur te app-i ndërkohë) nuk ndryshohet. Një seancë e mbyllur merr vetëm setet e
+ * prekura pas mbarimit të saj (V247, p.sh. e mbyllur vetë si e harruar) dhe ato që ora i solli me
+ * vonesë (`delayed`): seti ruhet, dhe mbarimi lëviz vetëm kur prekja është pas tij; çdo veprim tjetër
+ * mbi të hidhet ('closed').
  */
 export async function applyNotificationAction(store: LocalStore, action: NotificationAction): Promise<ApplyResult> {
   const session = await store.get('workout_sessions', action.sessionId)
-  if (!session || session.status !== 'in_progress') return 'closed'
-  if (action.type === 'skip_rest') return 'applied'
+  if (!session) return 'closed'
+  if (session.status === 'in_progress') return action.type === 'skip_rest' ? 'applied' : applySave(store, action)
+  const endedAt = session.ended_at ? Date.parse(String(session.ended_at)) : NaN
+  if (action.type !== 'save' || session.status !== 'completed') return 'closed'
+  const after = action.at > endedAt
+  if (!after && !action.delayed) return 'closed'
+  const result = await applySave(store, action)
+  if (result === 'stale' || (result === 'duplicate' && !after)) return result
+  // Pas setit, jo para: kur seti nuk shkruhet, prekja mbetet "pas mbylljes" për herën tjetër.
+  const moved = after ? new Date(action.at).toISOString() : String(session.ended_at)
+  if (after) await store.put('workout_sessions', { id: session.id, ended_at: moved })
+  trainingSaved({
+    kind: 'session',
+    sessionId: session.id,
+    dayId: session.day_id ? String(session.day_id) : null,
+    startedAt: session.started_at ? String(session.started_at) : null,
+    endedAt: moved,
+  })
+  return 'late'
+}
+
+async function applySave(store: LocalStore, action: Extract<NotificationAction, { type: 'save' }>): Promise<ApplyResult> {
   const existing = (await store.where('set_logs', 'session_id', action.sessionId)).find(
     (row) => row.slot_id === action.slotId && Number(row.set_number) === action.setNumber,
   )
@@ -485,6 +511,56 @@ export async function applyNotificationAction(store: LocalStore, action: Notific
     loggedAt: new Date(action.at).toISOString(),
   })
   return 'applied'
+}
+
+/** Zbrazjet e radhës që po vazhdojnë, sipas bazës: njoftimi dhe mbyllja e seancës së harruar nuk e zbatojnë njëkohësisht. */
+const draining = new WeakMap<LocalStore, Promise<unknown>>()
+
+/**
+ * Zbaton veprimet e radhës native me radhë dhe i heq ato të zbatuara ose të hedhura. `beforeAck` rifreskon
+ * njoftimin para heqjes nga radha.
+ */
+export function drainSessionActions(
+  store: LocalStore,
+  port: SessionNotificationPort,
+  { rest, now = () => Date.now(), beforeAck }: { rest: (sessionId: string) => RestControl; now?: () => number; beforeAck?: () => Promise<void> },
+): Promise<void> {
+  const run = async () => {
+    const actions = await port.pending()
+    if (actions.length === 0) return
+    const handled: string[] = []
+    const seen = new Set<string>()
+    for (const action of actions) {
+      if (!seen.has(action.id)) {
+        let result: ApplyResult
+        try {
+          result = await applyNotificationAction(store, action)
+        } catch {
+          // Baza nuk u shkrua: veprimi dhe ata pas tij mbeten në radhë, me radhë, për herën tjetër.
+          break
+        }
+        seen.add(action.id)
+        if (result === 'applied') {
+          if (action.type === 'skip_rest') rest(action.sessionId).skip()
+          else if (action.restEndsAt && action.restEndsAt > now()) {
+            rest(action.sessionId).adopt(action.restEndsAt, action.restSeconds ?? Math.ceil((action.restEndsAt - action.at) / 1000))
+          } else {
+            // Seti i ri e mbyll pushimin, si te ekrani: brenda raundit të superset-it (V110) ose pas pushimit që mbaroi
+            // nuk nis tjetër, ndaj pushimi i vjetër nuk mbetet në app.
+            rest(action.sessionId).skip()
+          }
+        }
+      }
+      handled.push(action.id)
+    }
+    // Njoftimi i ri para heqjes nga radha: native-i kapërcen setet që janë ende në radhë, ndaj
+    // seti i sapo ruajtur nuk rishfaqet për një çast.
+    await beforeAck?.()
+    if (handled.length) await port.ack(handled)
+  }
+  const next = (draining.get(store) ?? Promise.resolve()).catch(() => undefined).then(run)
+  draining.set(store, next)
+  return next
 }
 
 export interface SessionNotifier {
@@ -536,39 +612,7 @@ export function createSessionNotifier(deps: {
     shown = json
   }
 
-  async function drainNow() {
-    const actions = await port.pending()
-    if (actions.length === 0) return
-    const handled: string[] = []
-    const seen = new Set<string>()
-    for (const action of actions) {
-      if (!seen.has(action.id)) {
-        let result: ApplyResult
-        try {
-          result = await applyNotificationAction(store, action)
-        } catch {
-          // Baza nuk u shkrua: veprimi dhe ata pas tij mbeten në radhë, me radhë, për herën tjetër.
-          break
-        }
-        seen.add(action.id)
-        if (result === 'applied') {
-          if (action.type === 'skip_rest') deps.rest(action.sessionId).skip()
-          else if (action.restEndsAt && action.restEndsAt > now()) {
-            deps.rest(action.sessionId).adopt(action.restEndsAt, action.restSeconds ?? Math.ceil((action.restEndsAt - action.at) / 1000))
-          } else {
-            // Seti i ri e mbyll pushimin, si te ekrani: brenda raundit të superset-it (V110) ose pas pushimit që mbaroi
-            // nuk nis tjetër, ndaj pushimi i vjetër nuk mbetet në app.
-            deps.rest(action.sessionId).skip()
-          }
-        }
-      }
-      handled.push(action.id)
-    }
-    // Njoftimi i ri para heqjes nga radha: native-i kapërcen setet që janë ende në radhë, ndaj
-    // seti i sapo ruajtur nuk rishfaqet për një çast.
-    await syncNow()
-    if (handled.length) await port.ack(handled)
-  }
+  const drainNow = () => drainSessionActions(store, port, { rest: deps.rest, now, beforeAck: syncNow })
 
   return {
     sync: () => serial(syncNow),

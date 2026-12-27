@@ -17,6 +17,7 @@ import { skippedSegments, skipSegment } from '@/data/session-skips'
 import { dropToday, moveLater } from '@/data/session-order'
 import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, trainingSnapshot, type TrainingSnapshot } from '@/data/training'
 import { type WorkoutWeight, workoutWeights } from '@/data/week-weights'
+import { readScreenOn } from '@/data/screen-on'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { dropWeight, type HistorySet, type Reference, reference, type WeightBasis } from '@/program/loads'
@@ -60,6 +61,7 @@ import { SessionLoading } from './session-loading'
 import { useScrollTop } from './session-scroll'
 import { WeightRecordLine } from './session-weight-record'
 import { setDrafts } from '@/lib/set-draft'
+import { useKeepAwake } from '@/lib/keep-awake'
 import { type LocalChange, setKey, settled, useTapGuard, withLocal } from './session-local'
 import { AdaptSheet } from './adapt-sheet'
 import { ChangeExerciseSheet, ExerciseListSheet, SwapBadge } from './session-sheets'
@@ -234,6 +236,8 @@ function ActiveSession({
   // Banderola e rekordit (0.23): seti i sapo ruajtur që dha rekord, deri sa banderola të ikë.
   const [banner, setBanner] = useState<BannerRecord | null>(null)
   const rest = useRestTimer(session.id, () => void restFinishedInApp())
+  // Ekrani i ndezur sa kohë seanca është në ekran, kur përdoruesi e ndezi (V247). Flamuri i dritares nuk vlen në sfond.
+  useKeepAwake(useLocalQuery(() => readScreenOn(store), []) === true)
   // "Ndrysho" te njoftimi i seancës (V2-E1-08): ushtrimi i setit dhe vlerat e zgjedhura atje.
   // Vlen vetëm hapja e re: një fletë te adresa ose zgjedhja nga lista e lënë gjendjen e njoftimit te historia, dhe
   // "mbrapa" e kthen, por seti i nisur nuk rifillon.

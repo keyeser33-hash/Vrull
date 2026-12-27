@@ -4,6 +4,7 @@
     <string name="channel_session">Seanca</string>
     <string name="heart_permission">Vrull lexon ritmin e zemrës gjatë seancës</string>
     <string name="allow">Lejo</string>
+    <string name="allow_sensor">Lejo sensorin</string>
     <string name="waiting">Nis seancën te telefoni</string>
     <string name="phone_unreachable">Telefoni s\'arrihet</string>
     <string name="update_watch_app">Përditëso app-in e orës</string>

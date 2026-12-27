@@ -34,4 +34,6 @@
     <string name="shortcut_weigh_long">Shëno peshën</string>
     <string name="shortcut_photo_short">Foto</string>
     <string name="shortcut_photo_long">Foto progresi</string>
+    <!-- Pllaka "+250 ml" te paneli i shpejtë (V247, WaterTileService). -->
+    <string name="tile_water_label">+250 ml ujë</string>
 </resources>

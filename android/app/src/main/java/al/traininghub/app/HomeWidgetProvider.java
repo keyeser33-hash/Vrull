@@ -67,7 +67,7 @@ public class HomeWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
         if (ACTION_WATER.equals(action)) {
-            onWater(context);
+            addWater(context);
             return;
         }
         if (ACTION_REFRESH.equals(action)) {
@@ -79,8 +79,8 @@ public class HomeWidgetProvider extends AppWidgetProvider {
 
     // ---- Radha dhe pamja, për HomeWidgetPlugin -----------------------------------------------
 
-    /** "+250 ml": prekja hyn në radhë, widget-i e tregon menjëherë, dhe JS-i merr vesh kur jeton. */
-    private static void onWater(Context context) {
+    /** "+250 ml" i widget-it ose i pllakës: prekja hyn në radhë, widget-i e tregon menjëherë, dhe JS-i merr vesh kur jeton. */
+    static void addWater(Context context) {
         synchronized (LOCK) {
             SharedPreferences prefs = prefs(context);
             JSONObject snapshot = snapshot(prefs);
@@ -122,6 +122,38 @@ public class HomeWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** Uji i ditës për pllakën e panelit të shpejtë (V247); shih HomeWidgetState.tileTotal. */
+    @Nullable
+    static String tileTotal(Context context) {
+        JSONObject snapshot;
+        JSONArray queue;
+        synchronized (LOCK) {
+            SharedPreferences prefs = prefs(context);
+            snapshot = snapshot(prefs);
+            queue = array(prefs.getString(KEY_QUEUE, null));
+        }
+        return HomeWidgetState.tileTotal(snapshot, withReminderGlasses(context, queue), System.currentTimeMillis());
+    }
+
+    /**
+     * Radha e widget-it dhe gotat "Piva një gotë" të rikujtuesve që presin (V247), me ditën e tyre: JS-i i regjistron
+     * te dita e njoftimit, jo sipas orës së prekjes.
+     */
+    private static JSONArray withReminderGlasses(Context context, JSONArray taps) {
+        JSONArray reminders = ReminderNotifier.pending(context);
+        for (int i = 0; i < reminders.length(); i++) {
+            JSONObject entry = reminders.optJSONObject(i);
+            JSONObject data = entry == null ? null : entry.optJSONObject("data");
+            if (data == null || !"drank".equals(entry.optString("action"))) continue;
+            try {
+                taps.put(new JSONObject().put("ml", data.optInt("ml", 250)).put("date", data.optString("date")));
+            } catch (JSONException ignored) {
+                // Emrat janë fiksë: put nuk dështon.
+            }
+        }
+        return taps;
+    }
+
     // ---- Vizatimi -------------------------------------------------------------------------------
 
     static void renderAll(Context context) {
@@ -150,7 +182,7 @@ public class HomeWidgetProvider extends AppWidgetProvider {
             context.getString(R.string.widget_water_add_short),
             context.getString(R.string.widget_water_spoken)
         );
-        return HomeWidgetState.view(snapshot, queue, System.currentTimeMillis(), defaults);
+        return HomeWidgetState.view(snapshot, withReminderGlasses(context, queue), System.currentTimeMillis(), defaults);
     }
 
     private static void render(Context context, AppWidgetManager manager, int id, HomeWidgetState.View view) {

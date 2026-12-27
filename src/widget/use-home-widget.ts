@@ -7,11 +7,14 @@ import { currentFoodDate, nutritionDay } from '@/data/nutrition'
 import type { AppPhase } from '@/data/phase'
 import { appliedLog } from '@/data/reminder-actions'
 import { todayView } from '@/data/today'
-import { closeForgottenSessions, startWorkout, trainingSnapshot } from '@/data/training'
+import { startWorkout, trainingSnapshot } from '@/data/training'
 import { currentI18n, language } from '@/i18n'
+import { closeForgottenAfterDrain } from '@/lib/close-forgotten'
 import { nativeHomeWidget } from '@/lib/home-widget'
 import { prepareRestNotifications, restNotificationsPrompt } from '@/lib/rest-alarm'
 import { safeStorage } from '@/lib/safe-storage'
+import { nativeSessionPort } from '@/lib/session-notification-native'
+import { restControl } from '@/lib/use-rest-timer'
 import { addFoodNowPath } from '@/nutrition/food-route'
 import { REST_CHOICE_KEY } from '@/routes/start-workout'
 import { createWidgetSync, openRoute, openStep } from './widget-sync'
@@ -75,7 +78,7 @@ export function useHomeWidget(phase: AppPhase) {
       const route = await openRoute(action, {
         // Si te Sot: seanca e harruar e djeshme mbyllet (V97a), dhe një e hapur pa sete e rinis orën (`startWorkout`).
         openSession: async () => {
-          await closeForgottenSessions(store)
+          await closeForgottenAfterDrain(store, nativeSessionPort, restControl)
           return (await trainingSnapshot(store))?.session ? startWorkout(store) : null
         },
         canStart: async () => (await todayView(store)).mode === 'train',
