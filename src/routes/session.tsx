@@ -1090,7 +1090,7 @@ function SetView({
     : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts) })
   const range = rangeText(target, fmt)
   const bounds = target.kind === 'reps' ? { min: target.min, max: target.max } : target.kind === 'timed' ? null : { min: target.reps, max: target.reps }
-  const hint = !segment && tracking === 'weight_reps' && bounds ? recordHint(history, { exerciseId: exercise?.id ?? '', weightKg, ...bounds }) : null
+  const hint = !segment && tracking === 'weight_reps' && bounds ? recordHint(history, { exerciseId: exercise?.id ?? '', weightKg, sessionId, ...bounds }) : null
   const keypadFor = t('session.keypad.for', { exercise: exerciseName, set: setNumber })
   const ready = useTapGuard()
   const swipe = useSwipe(onSwipe)

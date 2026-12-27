@@ -11,7 +11,7 @@ import {
   durationMinutes,
   type ExerciseRecord,
   recordsAtTheTime,
-  sessionRecords,
+  recordsBySession,
   sessionVolume,
   type SetRecord,
   targetSummary,
@@ -108,6 +108,8 @@ async function activeProgramId(store: LocalStore) {
 interface Context {
   history: HistorySet[]
   records: Map<string, SetRecord>
+  /** Rekordet e çdo seance, me një kalim (V249d). */
+  bySession: ReturnType<typeof recordsBySession>
   names: Map<string, string>
   blocks: Map<string, LocalRow>
   days: Map<string, LocalRow[]>
@@ -129,11 +131,13 @@ async function context(store: LocalStore): Promise<Context & { sessions: LocalRo
   ])
   const days = new Map<string, LocalRow[]>()
   for (const day of [...dayRows].sort(byPosition)) days.set(String(day.program_id), [...(days.get(String(day.program_id)) ?? []), day])
+  const records = recordsAtTheTime(history.sets)
   return {
     sessions,
     programs,
     history: history.sets,
-    records: recordsAtTheTime(history.sets),
+    records,
+    bySession: recordsBySession(history.sets, records),
     names: new Map(exercises.map((row) => [row.id, String(row.name)])),
     blocks: new Map(blocks.map((row) => [row.id, row])),
     days,
@@ -164,7 +168,7 @@ function toSession(row: LocalRow, data: Context): HistorySession {
     dayName: dayIndex >= 0 ? String(days[dayIndex].name) : null,
     workSets: sets.length,
     lighter: data.lighter.has(row.id),
-    records: sessionRecords(data.history, row.id, data.records).map((record) => ({
+    records: (data.bySession.get(row.id) ?? []).map((record) => ({
       exerciseId: record.exerciseId,
       name: data.names.get(record.exerciseId) ?? '',
       e1rmKg: record.e1rmKg,
@@ -320,7 +324,7 @@ export async function pastSession(store: LocalStore, id: string): Promise<PastSe
     .filter((set) => !set.is_warmup)
     .sort((a, b) => Number(a.position) - Number(b.position) || String(a.logged_at).localeCompare(String(b.logged_at)))
   const order = [...new Set(working.map((set) => String(set.exercise_id)))]
-  const records = sessionRecords(data.history, id, data.records)
+  const records = data.bySession.get(id) ?? []
 
   const list = order.map((exerciseId): PastExercise => {
     const exercise = exercises.get(exerciseId)

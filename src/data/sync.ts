@@ -16,8 +16,8 @@ import { CLEAN, INDEXES, type LocalRow, PENDING, REJECTED, type Row, TABLES, typ
 //    nuk preken); rreshtat me të njëjtat kolona shkojnë bashkë, sepse upsert-i i PostgREST u jep kolonave që
 //    mungojnë te një rresht vlerën e parazgjedhur. Serveri nuk pranon një version më të vjetër se i tiji
 //    (trigger-i sync_touch), dhe rreshti i tij vjen me marrjen e radhës.
-// 3. Konflikti (V119 (1), field-merge.ts): një rresht me `_changed` bëhet versioni i serverit + fushat e veta të
-//    ndryshuara, dhe dërgohet përsëri; pa `_changed` (rreshta të shkruar para V119) fiton updated_at më i ri.
+// 3. Konflikti (V119 (1), V249a, field-merge.ts): një rresht me `_changed` bëhet versioni i serverit + fushat e veta të
+//    ndryshuara, dhe dërgohet përsëri me datën e ndryshimit, jo të sinkronizimit; pa `_changed` (rreshta të shkruar para V119) fiton updated_at më i ri.
 // 4. Çelësi unik (V119 (3)): një rresht që serveri e refuzon me 23505 bashkohet me rreshtin e serverit me të njëjtin
 //    çelës; rreshtat që e tregonin kalojnë te ai, dhe kopja fshihet nga baza lokale.
 
@@ -183,12 +183,14 @@ export function createSync(options: SyncOptions) {
       let joined: LocalRow
       if (current && current._dirty !== CLEAN) {
         // Rreshti i serverit ka edhe ndryshimet e veta në këtë telefon: fushat e kopjes shtohen mbi to.
-        const onTop = mergeServerRow(mine, current, at, table)
+        const onTop = mergeServerRow(mine, current, table)
         if (onTop._dirty === CLEAN) joined = current
-        else if (current._changed) joined = { ...onTop, _changed: [...new Set([...current._changed, ...(onTop._changed ?? [])])], _base: { ...onTop._base, ...current._base } }
-        else joined = { ...onTop, _changed: undefined, _base: undefined }
+        else if (current._changed) {
+          const times = Object.fromEntries(current._changed.map((field) => [field, current._at?.[field] ?? current.updated_at]))
+          joined = { ...onTop, _changed: [...new Set([...current._changed, ...(onTop._changed ?? [])])], _base: { ...onTop._base, ...current._base }, _at: { ...times, ...onTop._at } }
+        } else joined = { ...onTop, _changed: undefined, _base: undefined, _at: undefined }
       } else {
-        joined = mergeServerRow(mine, found, at, table)
+        joined = mergeServerRow(mine, found, table)
       }
       for (const { table: child, column } of children) {
         const pointing = INDEXES[child].includes(column)
@@ -266,7 +268,6 @@ export function createSync(options: SyncOptions) {
 
   async function merge(table: TableName, rows: Row[]) {
     let applied = 0
-    const at = now().toISOString()
     await db.transaction('rw', db[table], async () => {
       for (const row of rows) {
         const local = await db[table].get(row.id)
@@ -274,7 +275,9 @@ export function createSync(options: SyncOptions) {
         if (local && local._dirty !== CLEAN) {
           // V119 (1): versioni i serverit + fushat e ndryshuara të telefonit; pret përsëri dërgimin.
           if (local._changed) {
-            await db[table].put(mergeServerRow(local, row, at, table))
+            // Marrja fillon pak para kursorit dhe e sjell përsëri të njëjtin version: s'ka çfarë të bashkohet.
+            if (local.server_updated_at && local.server_updated_at === row.server_updated_at) continue
+            await db[table].put(mergeServerRow(local, row, table))
             applied += 1
             continue
           }

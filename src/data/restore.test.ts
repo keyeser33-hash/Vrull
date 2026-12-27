@@ -1,7 +1,9 @@
 import { createDatabase } from './db'
 import { buildExport } from './export'
+import { lighterSessions, workoutKey } from './lighter-day'
 import { naturalId } from './natural-id'
 import { naturalRowId } from './natural-keys'
+import { rememberDays, savedDays } from './program-days'
 import { parseExport, restoreExport, restorePreview } from './restore'
 import { createLocalStore } from './store'
 import { PENDING } from './tables'
@@ -158,6 +160,46 @@ describe('restoreExport', () => {
     const own = fresh()
     await restoreExport(own, extra as never, { userId: OLD, now: () => NOW })
     expect(await own.progress_photos.count()).toBe(1)
+  })
+
+  it('llogari tjetër: seanca më e lehtë dhe ditët e ruajtura të programit mbeten (V249b)', async () => {
+    const db = fresh()
+    const store = storeFor(db, OLD, new Date('2026-11-20T08:00:00.000Z'))
+    const settings = await store.put('user_settings', { wake_time: '07:00', reminders: { meals: true } })
+    const program = await store.put('programs', { name: 'Imi' })
+    await rememberDays(store, program.id, { days: [1, 4], times: { '4': '07:30' } })
+    const block = await store.put('program_blocks', { program_id: program.id, position: 0, name: 'A', weeks: 4 })
+    const day = await store.put('program_days', { program_id: program.id, position: 0, name: 'A' })
+    const session = await store.put('workout_sessions', { date: '2026-11-20', started_at: '2026-11-20T08:00:00.000Z', program_id: program.id, block_id: block.id, week: 2, day_id: day.id })
+    await store.put('daily_choices', { date: '2026-11-20', choice: 'lighter', workout: workoutKey({ blockId: block.id, week: 2, dayId: day.id }) })
+    expect([...(await lighterSessions(store))]).toEqual([session.id])
+    expect(settings.id).toBeTruthy()
+    const file = await buildExport(db, { version: '0.1.0', userId: OLD, now: () => NOW })
+
+    const other = fresh()
+    await restoreExport(other, file, { userId: NEW, now: () => NOW })
+    const restored = storeFor(other, NEW)
+    const [newProgram] = await restored.all('programs')
+    const [newSession] = await restored.all('workout_sessions')
+    expect(newProgram.id).not.toBe(program.id)
+    expect([...(await lighterSessions(restored))]).toEqual([newSession.id])
+    expect(await savedDays(restored, newProgram.id)).toEqual({ days: [1, 4], times: { '4': '07:30' } })
+    const [row] = await restored.all('user_settings')
+    expect(Object.keys(row.reminders as object).sort()).toEqual(['meals', `program_days:${newProgram.id}`])
+  })
+
+  it('llogari tjetër: ushqimi i një suplementi tregon ende suplementin e vet', async () => {
+    const db = fresh()
+    const store = storeFor(db, OLD)
+    const supplement = await store.put('supplements', { name: 'Kreatina' })
+    await store.put('diary_entries', { date: '2026-11-20', source_id: `supplement:${supplement.id}` })
+    await store.put('diary_entries', { date: '2026-11-20', source_id: 'jim:chicken' })
+    const file = await buildExport(db, { version: '0.1.0', userId: OLD, now: () => NOW })
+
+    const other = fresh()
+    await restoreExport(other, file, { userId: NEW, now: () => NOW })
+    const [restored] = await other.supplements.toArray()
+    expect((await other.diary_entries.toArray()).map((row) => row.source_id).sort()).toEqual(['jim:chicken', `supplement:${restored.id}`])
   })
 
   it('tabelat e përjashtuara nuk rikthehen', async () => {

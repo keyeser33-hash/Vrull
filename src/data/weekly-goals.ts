@@ -4,7 +4,7 @@ import { planSession } from '@/program/engine'
 import type { ProgramWeek, SessionPlan } from '@/program/types'
 import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { openWorkouts } from '@/program/engine'
-import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { durationMinutes, recordsBySession } from '@/progress/history'
 import {
   average,
   blockKey,
@@ -344,9 +344,9 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
     store.all('body_measurements'),
   ])
   const ids = new Set(completed.map((row) => row.id))
-  const records = recordsAtTheTime(history.sets)
+  const records = recordsBySession(history.sets)
   const names = new Map(exercises.map((row) => [row.id, String(row.name)]))
-  const weekly = weekRecords(completed.flatMap((row) => sessionRecords(history.sets, row.id, records)))
+  const weekly = weekRecords(completed.flatMap((row) => records.get(row.id) ?? []))
   const lastBlock = completed.at(-1)?.block_id ? context.blocks.get(String(completed.at(-1)!.block_id)) : undefined
   const pointer = context.programmeOpen ? context.loaded!.pointer : null
   const open = !!pointer && pointer.blockId === lastBlock?.id && pointer.week === Number(completed.at(-1)!.week ?? 1) && pointer.run === Number(completed.at(-1)!.run ?? 1)

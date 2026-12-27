@@ -205,7 +205,7 @@ describe('pesha e drop set-it', () => {
 })
 
 describe('rekordet personale', () => {
-  const history = [set({ weightKg: 50, reps: 12 }), set({ weightKg: 55, reps: 8 })]
+  const history = [set({ sessionId: 's0', weightKg: 50, reps: 12 }), set({ sessionId: 's0', weightKg: 55, reps: 8 })]
 
   it('pesha më e madhe për këtë numër përsëritjesh ose më shumë', () => {
     expect(personalRecords(set({ weightKg: 52.5, reps: 12 }), history).weightForReps).toBe(true)
@@ -222,7 +222,7 @@ describe('rekordet personale', () => {
   })
 
   it('rekordi i e1RM-së me shtesën: Bench Press 62,5 × 12 pas 60 × 13 → 87,5, +1,5', () => {
-    const java1 = [set({ weightKg: 60, reps: 13, week: 1, loggedAt: daysAgo(7) })]
+    const java1 = [set({ sessionId: 's0', weightKg: 60, reps: 13, week: 1, loggedAt: daysAgo(7) })]
     const record = e1rmRecord(set({ weightKg: 62.5, reps: 12, week: 2, loggedAt: daysAgo(0) }), java1)
     expect(record?.e1rmKg).toBeCloseTo(87.5, 5)
     expect(record?.previousBestKg).toBeCloseTo(86, 5)
@@ -230,7 +230,7 @@ describe('rekordet personale', () => {
   })
 
   it('seti i ruajtur, që është tashmë te historia, krahasohet me të tjerët, jo me veten', () => {
-    const java1 = [set({ weightKg: 60, reps: 13, loggedAt: daysAgo(7) })]
+    const java1 = [set({ sessionId: 's0', weightKg: 60, reps: 13, loggedAt: daysAgo(7) })]
     const saved = set({ weightKg: 62.5, reps: 12, loggedAt: daysAgo(0) })
     expect(e1rmRecord(saved, [...java1, saved])?.gainKg).toBeCloseTo(1.5, 5)
   })

@@ -2,7 +2,7 @@ import { cleanName, type FriendCard, type FriendProgramme, type FriendRecord, ty
 import { type Challenge, type Cheer, DEFAULT_CHALLENGE, parseChallenge, parseCheer } from '@/friends/challenge'
 import { isAvatar } from '@/lib/avatar'
 import { localDate, shiftDate } from '@/lib/calendar'
-import { recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { recordsBySession } from '@/progress/history'
 import { mondayOf } from '@/progress/weekly-goals'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
@@ -37,9 +37,9 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const completed = rows.filter((row) => row.status === 'completed').sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
   const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id, { history, withLoad: false })))).filter((summary) => summary !== null)
   const dateOf = new Map(completed.map((row) => [row.id, String(row.date).slice(0, 10)]))
-  // Rekord është vetëm një më i mirë i thyer: seti i parë i një ushtrimi nuk numërohet.
-  const atTheTime = recordsAtTheTime(history.sets)
-  const beaten = (id: string) => sessionRecords(history.sets, id, atTheTime).filter((record) => record.previousBestKg > 0).length
+  // I njëjti numër si te Historiku, muaji dhe viti (V249c).
+  const bySession = recordsBySession(history.sets)
+  const beaten = (id: string) => bySession.get(id)?.length ?? 0
   const recordsTotal = completed.reduce((sum, row) => sum + beaten(row.id), 0)
   const sunday = shiftDate(monday, 6)
   const avatar = settings?.avatar
@@ -68,7 +68,7 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
     })),
     records: summaries
       .flatMap((summary) =>
-        summary.records.filter((record) => record.previousBestKg > 0).map((record) => ({ exercise: record.exerciseName, weightKg: record.weightKg, reps: record.reps, e1rmKg: Math.round(record.e1rmKg * 10) / 10, date: dateOf.get(summary.id) ?? today })),
+        summary.records.map((record) => ({ exercise: record.exerciseName, weightKg: record.weightKg, reps: record.reps, e1rmKg: Math.round(record.e1rmKg * 10) / 10, date: dateOf.get(summary.id) ?? today })),
       )
       .slice(0, MAX_RECORDS),
   }

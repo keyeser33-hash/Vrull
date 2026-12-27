@@ -235,13 +235,22 @@ export function dropWeight(
 }
 
 /**
+ * Rregulli i vetëm i rekordit (§0.3a, V249c): hera e parë e një ushtrimi nuk është rekord. `best` është e1RM-ja më e lartë
+ * e seteve të mëparshme të ushtrimit (edhe të kësaj seance), `earlier` thotë që ndonjë prej tyre është e një seance
+ * tjetër: brenda seancës së parë, dhe për e1RM-në e parë pas 30 përsëritjeve (që s'kanë e1RM), nuk ka rekord.
+ */
+export function e1rmGain(value: number | null, best: number, earlier: boolean): { e1rmKg: number; previousBestKg: number; gainKg: number } | null {
+  return value !== null && earlier && best > 0 && value > best ? { e1rmKg: value, previousBestKg: best, gainKg: value - best } : null
+}
+
+/**
  * Rekordet në moment (§6): pesha më e madhe për këtë numër përsëritjesh (asnjë set i mëparshëm me
- * aq ose më shumë përsëritje nuk e arriti) dhe e1RM më e lartë. Seti i parë i ushtrimit nuk është rekord.
+ * aq ose më shumë përsëritje nuk e arriti) dhe e1RM më e lartë. Asnjë herën e parë të ushtrimit (V249c).
  */
 export function personalRecords(set: HistorySet, history: HistorySet[]): { weightForReps: boolean; e1rm: boolean } {
   const none = { weightForReps: false, e1rm: false }
   const previous = history.filter((other) => other.exerciseId === set.exerciseId && other.id !== set.id && !other.isWarmup)
-  if (set.isWarmup || previous.length === 0 || !set.weightKg || !set.reps) return none
+  if (set.isWarmup || !previous.some((other) => other.sessionId !== set.sessionId) || !set.weightKg || !set.reps) return none
   const weight = set.weightKg
   const reps = set.reps
   const weightForReps = previous.every((other) => (other.reps ?? 0) < reps || (other.weightKg ?? 0) < weight)
@@ -250,17 +259,19 @@ export function personalRecords(set: HistorySet, history: HistorySet[]): { weigh
 
 /**
  * Rekordi i e1RM-së për setin, me sa e kalon më të mirin e mëparshëm ("rekord +1,5"); null kur
- * seti nuk e kalon. Seti i parë i ushtrimit nuk është rekord.
+ * seti nuk e kalon, ose herën e parë të ushtrimit (`e1rmGain`).
  */
 export function e1rmRecord(set: HistorySet, history: HistorySet[]): { e1rmKg: number; previousBestKg: number; gainKg: number } | null {
-  const previous = history.filter((other) => other.exerciseId === set.exerciseId && other.id !== set.id && !other.isWarmup)
-  const value = setE1rm(set)
-  if (value === null || previous.length === 0) return null
-  const best = Math.max(0, ...previous.map((other) => setE1rm(other) ?? 0))
-  // Rekordi kërkon një e1RM të mëparshme për të kaluar (§0.3a): pulpat me 30 përsëritje nuk kanë e1RM,
-  // ndaj e1RM-ja e parë me 15 nuk është "rekord +105 kg". Seanca dhe historiku e marrin nga këtu.
-  if (best <= 0) return null
-  return value > best ? { e1rmKg: value, previousBestKg: best, gainKg: value - best } : null
+  let best = 0
+  let earlier = false
+  for (const other of history) {
+    if (other.exerciseId !== set.exerciseId || other.id === set.id || other.isWarmup) continue
+    const value = setE1rm(other)
+    if (value === null) continue
+    best = Math.max(best, value)
+    earlier ||= other.sessionId !== set.sessionId
+  }
+  return e1rmGain(setE1rm(set), best, earlier)
 }
 
 /**
@@ -269,8 +280,9 @@ export function e1rmRecord(set: HistorySet, history: HistorySet[]): { e1rmKg: nu
  */
 export function recordThreshold(
   history: HistorySet[],
-  at: { exerciseId: string; weightKg: number; min: number; max: number | null },
+  at: { exerciseId: string; weightKg: number; min: number; max: number | null; /** Seanca e hapur: setet e saj vetëm s'mjaftojnë (V249c). */ sessionId?: string },
 ): { reps: number; e1rmKg: number } | null {
+  if (!history.some((set) => set.exerciseId === at.exerciseId && set.sessionId !== at.sessionId && setE1rm(set) !== null)) return null
   const best = Math.max(0, ...history.filter((set) => set.exerciseId === at.exerciseId).map((set) => setE1rm(set) ?? 0))
   if (best === 0) return null
   const top = at.max ?? at.min

@@ -9,7 +9,7 @@ import { PENDING, type LocalRow, type Row, TABLES, USER_TABLES, type UserTableNa
 // mbetet ai me `updated_at` më të ri. Një eksport i një llogarie tjetër merr id të reja (`naturalId`), që rreshtat të mos
 // përplasen me ato të serverit; një rresht me çelës unik (cilësimet, matja e datës, arritja…) që telefoni e ka tashmë merr
 // id-në e rreshtit të telefonit dhe bashkohet me të, dhe një rresht i tabelave natyrore merr id-në natyrore të llogarisë së re.
-// Id-të brenda jsonb (`food:<id>` te vaktet e Planit tim) rimapohen; fotot e progresit dhe videot e formës të një llogarie
+// Id-të brenda jsonb (`food:<id>` te vaktet e Planit tim, `program_days:<id>` te çelësat) dhe te teksti i stërvitjes së vendimit të ditës rimapohen; fotot e progresit dhe videot e formës të një llogarie
 // tjetër nuk rikthehen, se skedarët e tyre janë te dosja e asaj llogarie. Rreshtat e rikthyer presin dërgimin si çdo shkrim lokal.
 
 /** Kufiri i skedarit (V114): mbi këtë madhësi skedari nuk lexohet fare. */
@@ -105,14 +105,18 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
       return id ? value.slice(0, colon + 1) + id : value
     }
     if (Array.isArray(value)) return value.map(remap)
-    if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, remap(inner)]))
+    // Id-ja është edhe te çelësi (`program_days:<id>`, V215).
+    if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, inner]) => [String(remap(key)), remap(inner)]))
     return value
   }
-  const prepare = (row: Row): Row => {
+  const prepare = (row: Row, table: UserTableName): Row => {
     const next: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(row)) {
       if (key.startsWith('_') || key === 'server_updated_at') continue
-      if (key !== 'user_id' && key.endsWith('_id') && typeof value === 'string') next[key] = mapping.get(value) ?? value
+      // `source_id` mund të jetë `supplement:<id>`; `remap` prek vetëm id-të e skedarit.
+      if (key !== 'user_id' && key.endsWith('_id') && typeof value === 'string') next[key] = remap(value)
+      // `daily_choices.workout` mban tri id në një tekst: "blloku|java|dita" (`workoutKey`).
+      else if (table === 'daily_choices' && key === 'workout' && typeof value === 'string') next[key] = value.split('|').map((part) => mapping.get(part) ?? part).join('|')
       else next[key] = isRecord(value) || Array.isArray(value) ? remap(value) : value
     }
     next.id = mapping.get(row.id) ?? row.id
@@ -141,7 +145,7 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
       if (!isUniqueTable(table)) continue
       const live = (await db[table].toArray()).filter((row) => (row.deleted_at ?? null) === null)
       for (const row of fileRows(table)) {
-        const candidate = { ...prepare(row), deleted_at: null }
+        const candidate = { ...prepare(row, table), deleted_at: null }
         const match = live.find((other) => sameUniqueKey(table, other, candidate))
         const natural = !match && isNaturalTable(table) ? await naturalRowId(table, candidate) : null
         if (match ?? natural) mapping.set(row.id, match?.id ?? natural!)
@@ -150,7 +154,7 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
   }
 
   const result: RestoreResult = { added: 0, updated: 0, skipped: 0 }
-  const prepared = RESTORED_TABLES.map((table) => ({ table, rows: tableRows(table).map(prepare) }))
+  const prepared = RESTORED_TABLES.map((table) => ({ table, rows: tableRows(table).map((row) => prepare(row, table)) }))
   const invalid = RESTORED_TABLES.reduce((sum, table) => sum + ((file.tables[table] ?? []) as unknown[]).length - fileRows(table).length, 0)
   result.skipped += invalid + foreign
 
