@@ -78,6 +78,16 @@ export function setsDetail(sets: Pick<SetRecord, 'weightKg' | 'reps' | 'seconds'
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
+/**
+ * Setet e një sloti sipas ushtrimit me të cilin u bënë (V251e): pas një ndërrimi në mes, ato të ushtrimit të mëparshëm
+ * mbeten nën emrin e tij. I fundit është ushtrimi i slotit, me ose pa sete; të tjerët me radhën e setit të parë.
+ */
+export function setsByExercise<T extends { exerciseId: string; setNumber: number }>(exerciseId: string, sets: readonly T[]): { exerciseId: string; sets: T[] }[] {
+  const ordered = [...sets].sort((a, b) => a.setNumber - b.setNumber)
+  const ids = [...new Set(ordered.map((set) => set.exerciseId).filter((id) => id !== exerciseId)), exerciseId]
+  return ids.map((id) => ({ exerciseId: id, sets: ordered.filter((set) => set.exerciseId === id) }))
+}
+
 /** Koha e seancës te kreu: "06:10", "1:06:10". */
 export function elapsedText(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds))

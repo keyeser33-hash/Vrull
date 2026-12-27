@@ -1,7 +1,7 @@
 import { localDate } from '@/lib/calendar'
 import { slotTracking } from '@/program/engine'
 import { type LoggedSet, setDefaults } from '@/program/next-set'
-import type { PlannedSlot, Tracking } from '@/program/types'
+import type { PlannedSlot, Technique, Tracking } from '@/program/types'
 import { cancelPostponement } from './day-choice'
 import type { LocalStore } from './store'
 import { type ExerciseRecord, finishWorkout, saveSet, sessionForNext, trainingSnapshot } from './training'
@@ -99,24 +99,58 @@ export async function saveWorkoutAfter(store: LocalStore, date: string, rows: re
   if (today) await cancelPostponement(store)
   const sessionId = await sessionForNext(store, date)
   if (!sessionId) return null
-  // Setet marrin orë njëra pas tjetrës, që radha e tyre të mbetet ajo e tabelës; dje bien në mesditë.
-  const end = today ? now.getTime() : new Date(`${date}T12:00:00`).getTime() + wanted.length * 1000
-  for (const [index, { row, set, setNumber }] of wanted.entries()) {
-    await saveSet(store, {
-      sessionId,
-      slot: row.slot,
-      setNumber,
+  // Setet e ruajtura te seanca (V251a): të pandryshuarat mbeten siç janë, të ndryshuarat mbajnë RIR-in, teknikën, shënimin
+  // dhe ushtrimin me të cilin u bënë.
+  const logged = await store.where('set_logs', 'session_id', sessionId)
+  const savedOf = ({ row, setNumber }: (typeof wanted)[number]) => logged.find((set) => set.slot_id === row.slot.slotId && Number(set.set_number) === setNumber)
+  // Setet e reja marrin orë njëra pas tjetrës, që radha e tyre të mbetet ajo e tabelës; dje bien në mesditë.
+  const noon = new Date(`${date}T12:00:00`).getTime()
+  const end = today ? now.getTime() : noon + Math.max(wanted.length, logged.length + wanted.length) * 1000
+  const saved: string[] = []
+  for (const [index, item] of wanted.entries()) {
+    const { row, set, setNumber } = item
+    const existing = savedOf(item)
+    const values = {
       weightKg: afterTracking(row) === 'weight_reps' ? set.weightKg : null,
       reps: afterTracking(row) === 'timed' ? null : set.reps,
       seconds: afterTracking(row) === 'timed' ? set.seconds : null,
-      technique: 'none',
+    }
+    // Null te `values`: kjo fushë nuk matet te ky ushtrim.
+    const same = (kept: unknown, value: number | null) => value === null || kept === value
+    if (existing && same(existing.weight_kg, values.weightKg) && same(existing.reps, values.reps) && same(existing.seconds, values.seconds)) {
+      saved.push(existing.id)
+      continue
+    }
+    const written = await saveSet(store, {
+      sessionId,
+      slot: existing ? { ...row.slot, exerciseId: String(existing.exercise_id), position: Number(existing.position) } : row.slot,
+      setNumber,
+      ...values,
+      rir: (existing?.rir as number | null | undefined) ?? null,
+      rpe: (existing?.rpe as number | null | undefined) ?? null,
+      technique: (existing?.technique as Technique['type'] | undefined) ?? 'none',
+      notes: (existing?.notes as string | null | undefined) ?? null,
       loggedAt: new Date(end - (wanted.length - index) * 1000).toISOString(),
     })
+    saved.push(written.id)
   }
+  if (!today) await moveToDay(store, sessionId, saved, noon)
   await finishWorkout(store, sessionId)
   // Një stërvitje e mbyllur nga tabela nuk ka kohëzgjatje të matur, edhe kur seanca ishte hapur më parë: fillimi
   // dhe mbyllja marrin të njëjtën orë, dhe përmbledhja e fsheh kohëzgjatjen.
   const at = new Date(end).toISOString()
-  await store.put('workout_sessions', { id: sessionId, started_at: at, ended_at: at })
+  await store.put('workout_sessions', { id: sessionId, started_at: at, ended_at: at, ...(today ? {} : { date }) })
   return sessionId
+}
+
+/** "Dje" (V251a): gjithë seanca shkon te ajo ditë. Setet jashtë tabelës të parat, pastaj ato të tabelës me radhën e saj. */
+async function moveToDay(store: LocalStore, sessionId: string, table: readonly string[], noon: number) {
+  const all = await store.where('set_logs', 'session_id', sessionId)
+  const others = all
+    .filter((set) => !table.includes(set.id))
+    .sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
+    .map((set) => set.id)
+  for (const [index, id] of [...others, ...table].entries()) {
+    await store.put('set_logs', { id, logged_at: new Date(noon + index * 1000).toISOString() })
+  }
 }

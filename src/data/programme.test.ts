@@ -14,6 +14,15 @@ import { setLighterFirstSession } from './welcome-back'
 const USER = '11111111-1111-4111-8111-111111111111'
 const profile = { weightKg: 80, trainingDays: [7, 1, 2, 4], trainingTime: '17:15', wakeTime: '07:00', sleepTime: '23:00' }
 
+/** Një seancë pa asnjë set nuk mbyllet (V251b): kur prova s'ka shënuar asgjë, shënohet një set. */
+async function doneWorkout(store: Parameters<typeof finishWorkout>[0], sessionId: string) {
+  if ((await store.where('set_logs', 'session_id', sessionId)).length === 0) {
+    const [slot] = (await trainingSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 20, reps: 10 })
+  }
+  await finishWorkout(store, sessionId)
+}
+
 async function atPhaseOneWeekTwo() {
   let clock = new Date(2026, 9, 25, 17, 0)
   const store = createLocalStore(createDatabase(`programme-${crypto.randomUUID()}`), { userId: () => USER, now: () => clock })
@@ -23,7 +32,7 @@ async function atPhaseOneWeekTwo() {
   const sessionId = await startWorkout(store)
   const [bench] = (await trainingSnapshot(store))!.plan.slots
   await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 13 })
-  await finishWorkout(store, sessionId)
+  await doneWorkout(store, sessionId)
   for (let day = 0; day < 3; day++) await skipWorkout(store)
   clock = new Date(2026, 10, 8, 9, 0)
   return { store, now: () => clock, setClock: (date: Date) => (clock = date) }
@@ -85,7 +94,7 @@ describe('Programi', () => {
     const { store, now, setClock } = await atPhaseOneWeekTwo()
     const sessionId = await startWorkout(store)
     expect((await activeProgramHome(store, now()))!.next?.inProgress).toBe(true)
-    await finishWorkout(store, sessionId)
+    await doneWorkout(store, sessionId)
     setClock(new Date(2026, 10, 8, 19, 0))
     const home = (await activeProgramHome(store, now()))!
     expect(home.doneDays).toBe(1)
@@ -98,7 +107,7 @@ describe('Programi', () => {
     setClock(new Date(2026, 10, 8, 23, 0))
     const sessionId = await startWorkout(store)
     setClock(new Date(2026, 10, 9, 0, 20))
-    await finishWorkout(store, sessionId)
+    await doneWorkout(store, sessionId)
     // E hëna është ditë stërvitjeje: e radha bie sot, jo të martën.
     expect((await activeProgramHome(store, now()))!.days[1].date?.toDateString()).toBe(new Date(2026, 10, 9).toDateString())
   })
@@ -136,7 +145,7 @@ describe('Programi', () => {
 
   it('java pas treguesit: dita e parë e saj vjen pas ditëve që mbeten', async () => {
     const { store, now, setClock } = await atPhaseOneWeekTwo()
-    await finishWorkout(store, await startWorkout(store))
+    await doneWorkout(store, await startWorkout(store))
     setClock(new Date(2026, 10, 9, 9, 0))
     const review = (await weekReview(store, now()))!
     expect(review).toMatchObject({ block: { week: 3 }, previous: { week: 2 }, closed: false, headline: { target: { min: 6, max: 8 }, technique: { type: 'drop_set' } } })
@@ -150,7 +159,7 @@ describe('Programi', () => {
     setClock(new Date(2026, 10, 8, 17, 0))
     const sessionId = await startWorkout(store)
     expect((await activeProgramHome(store, now()))!.next).toMatchObject({ inProgress: true, missedOn: null })
-    await finishWorkout(store, sessionId)
+    await doneWorkout(store, sessionId)
     expect((await activeProgramHome(store, now()))!.next).toMatchObject({ missedOn: null })
   })
 

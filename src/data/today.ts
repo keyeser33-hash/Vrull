@@ -18,6 +18,7 @@ import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import { isFree } from './session-days'
 import type { LocalStore } from './store'
+import type { LocalRow } from './tables'
 import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
 import { pendingWeights } from '@/progress/week-weights'
 import { weekWeightsView, workoutWeights } from './week-weights'
@@ -207,6 +208,11 @@ export interface TodayView {
    * reja" hap peshat e javës (§0.3f).
    */
   pendingWeights: number
+  /**
+   * Pas mesnate, sa kohë dita e ushqimit është ende ajo e djeshme (V251f): stërvitja e mbyllur e asaj dite, që vija e ditës
+   * dhe rreshti "E bërë" të flasin për të njëjtën ditë si ushqimi; null përndryshe.
+   */
+  doneBefore: { sessionId: string; time: string } | null
 }
 
 /** Një vakt i orarit të ditës së ushqimit, për ritmin e ditës dhe segmentet e proteinës. */
@@ -251,6 +257,17 @@ export const isTrainingMode = (view: Pick<TodayView, 'mode'>) => view.mode === '
 const clockMinutes = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
   return hours * 60 + minutes
+}
+
+/** Stërvitja e fundit e mbyllur e asaj date, me orën e nisjes si te Ushqimi. */
+function doneOn(sessions: readonly LocalRow[], date: string): TodayView['doneBefore'] {
+  const last = sessions
+    .filter((row) => row.status === 'completed' && String(row.date).slice(0, 10) === date)
+    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
+    .at(-1)
+  if (!last) return null
+  const started = new Date(String(last.started_at ?? last.ended_at))
+  return { sessionId: last.id, time: `${String(started.getHours()).padStart(2, '0')}:${String(started.getMinutes()).padStart(2, '0')}` }
 }
 
 export async function todayView(store: LocalStore): Promise<TodayView> {
@@ -367,6 +384,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     welcomeBack: back,
     postponed,
     freeDone: completed.some((session) => session.date === today && session.free),
+    doneBefore: eatingDate === today ? null : doneOn(sessions, eatingDate),
     paused,
   }
   if (!snapshot) return { ...base, pendingWeights: 0, mode: 'none', workout: null }

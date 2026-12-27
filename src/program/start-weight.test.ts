@@ -299,3 +299,30 @@ it('mungesa e gjinisë ose e nivelit nuk e ul një forcë të njohur: tavani mer
   // Profili i plotë e mban tavanin.
   expect(run('Dumbbell Bench Press', { weightKg: 60, sex: 'female', level: 'beginner' })!).toBeLessThan(run('Dumbbell Bench Press', null)!)
 })
+
+describe('V251c: emrat e Shortcut to Size dhe shpina', () => {
+  const sts = (name: string): StartExercise => SHORTCUT_TO_SIZE.exercises.find((entry) => entry.name === name)!
+  const source = (entry: StartExercise, e1rmKg: number, day = '01'): StartSource => ({ exerciseId: entry.name, exercise: entry, e1rmKg, at: `2026-12-${day}T10:00:00.000Z` })
+  const run = (target: string, sources: StartSource[]) => startWeight({ exercise: exercise(target), target: { min: 10, max: 12, rir: 1 }, stepKg: 2, sources, body: null })
+
+  it('tricepsi mbi kokë me një dumbbell është me dy duar edhe me emrin e Shortcut to Size', () => {
+    const own = sts('Dumbbell Overhead Triceps Extension')
+    const library = exercise('Standing Dumbbell Triceps Extension')
+    expect(loadFactor(own)).toBe(loadFactor(library))
+    expect(perDumbbell(own)).toBe(false)
+    expect(run('Lying Dumbbell Tricep Extension', [source(own, 28)])?.weightKg).toBe(run('Lying Dumbbell Tricep Extension', [source(library, 28)])?.weightKg)
+    expect(run('Lying Dumbbell Tricep Extension', [source(own, 28)])?.weightKg).toBe(8)
+  })
+
+  it('"lats" dhe "middle back" janë një muskul kur kërkohet forca, në të dyja anët', () => {
+    expect(run('One-Arm Dumbbell Row', [source(sts('Seated Cable Row'), 78)])?.from).toEqual({ kind: 'exercise', name: 'Seated Cable Row' })
+    expect(run('Wide-Grip Lat Pulldown', [source(exercise('Bent Over Barbell Row'), 78)])?.from).toEqual({ kind: 'exercise', name: 'Bent Over Barbell Row' })
+  })
+
+  it('e njëjta lëvizje vjen para pajisjes dhe datës', () => {
+    const row = source(sts('Seated Cable Row'), 78, '01')
+    const pulldown = source(exercise('Wide-Grip Lat Pulldown'), 70, '09')
+    expect(run('Bent Over Barbell Row', [pulldown, row])?.from).toEqual({ kind: 'exercise', name: 'Seated Cable Row' })
+    expect(run('Full Range-Of-Motion Lat Pulldown', [row, pulldown])?.from).toEqual({ kind: 'exercise', name: 'Wide-Grip Lat Pulldown' })
+  })
+})

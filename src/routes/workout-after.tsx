@@ -116,7 +116,11 @@ function AfterForm({ view: opened }: { view: WorkoutAfter }) {
     setBusy(true)
     try {
       const today = localDate(store.now())
-      const picked = view.rows.flatMap((row, index) => (rows[index].done ? [{ ...row, sets: values(row, rows[index]) }] : []))
+      // Një fushë e paprekur mbart vlerën e saj të saktë: te lb teksti i rrumbullakosur do ta ndryshonte peshën (V251a).
+      const untouched = (index: number, at: number) => JSON.stringify(rows[index].sets[at]) === JSON.stringify(initial[index].sets[at])
+      const picked = view.rows.flatMap((row, index) =>
+        rows[index].done ? [{ ...row, sets: values(row, rows[index]).map((set, at) => (untouched(index, at) ? row.sets[at] : set)) }] : [],
+      )
       const sessionId = await saveWorkoutAfter(store, yesterday ? shiftDate(today, -1) : today, picked)
       if (sessionId) navigate(`/seanca/mbyllja/${sessionId}`, { replace: true })
     } finally {

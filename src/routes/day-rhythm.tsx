@@ -6,6 +6,7 @@ import { moveMealTimes } from '@/data/schedule-settings'
 import { isTrainingMode, type TodayView } from '@/data/today'
 import { mealName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
+import { localDate } from '@/lib/calendar'
 import { cn } from '@/lib/cn'
 import type { MealKey } from '@/nutrition/meals'
 import { untilText } from './until-text'
@@ -31,6 +32,13 @@ const WORKOUT_TODO = 'bg-background text-ember-text'
 const leftOf = (fraction: number) => `calc(${PAD}px + (100% - ${PAD * 2}px) * ${fraction})`
 
 function workoutPoint(view: TodayView) {
+  // Pas mesnate vija është ende e ditës së djeshme, si vaktet (V251f): stërvitja e mbyllur e saj, ose seanca e nisur
+  // atë ditë; jo stërvitja e ditës së re.
+  if (view.date !== localDate(view.now)) {
+    if (view.doneBefore) return { time: view.doneBefore.time, done: true }
+    const started = view.snapshot?.session?.startedAt
+    if (!started || localDate(new Date(started)) !== view.date) return null
+  }
   return isTrainingMode(view) || view.mode === 'done' ? { time: view.trainingTime, done: view.mode === 'done' } : null
 }
 
@@ -78,6 +86,7 @@ export function DayRhythm({ view }: { view: TodayView }) {
 
   // Stërvitja (V175c): karta në faqe → rrëshqet te ajo; e bërë dhe pa kartë → mbyllja e saj; përndryshe faqja e saj te Programi.
   const openWorkout = (done: boolean) => {
+    if (done && view.doneBefore) return navigate(`/seanca/mbyllja/${view.doneBefore.sessionId}`)
     const card = document.getElementById('sot-workout')
     if (card) return card.scrollIntoView({ block: 'center' })
     const sessionId = view.week.find((day) => day.today)?.sessionId

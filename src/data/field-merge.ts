@@ -211,6 +211,15 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: 
     return keys.some((part) => changed.includes(part) && newer(part))
   })
   for (const key of [...kept]) for (const part of jointOf(key)) if (!kept.includes(part)) kept.push(part)
+  // Një telefon e anuloi seancën (V251), tjetri që s'e dinte ia rinisi orën: vlen nisja e re. Përndryshe serveri do ta
+  // refuzonte rreshtin (`ended_at >= started_at`).
+  if (session) {
+    const merged = (key: string) => (kept.includes(key) ? read(local, key) : read(server, key))
+    if (merged('status') === 'in_progress' && instant(merged('ended_at')) < instant(merged('started_at'))) {
+      local = { ...local, ended_at: null }
+      if (!kept.includes('ended_at')) kept.push('ended_at')
+    }
+  }
   if (closedHere && kept.includes('status')) {
     for (const key of SESSION_CLOCK) if (!kept.includes(key) && !sameValue(read(local, key), read(server, key))) kept.push(key)
   }

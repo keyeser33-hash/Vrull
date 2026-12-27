@@ -18,7 +18,7 @@ import { restoreSlot } from '@/data/session-adapt'
 import { skippedSegments, skipSegment } from '@/data/session-skips'
 import { dropToday, moveLater } from '@/data/session-order'
 import { addFreeExercise, discardFreeSession, moveFreeExercise, removeFreeExercise, removeFreeSet, sessionSnapshot, sessionWeights, setFreeSets } from '@/data/free-session'
-import { type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, type TrainingSnapshot } from '@/data/training'
+import { cancelWorkout, type ExerciseRecord, finishWorkout, saveSet, type SetRecord, undoSet, trainingHistory, type TrainingHistory, type TrainingSnapshot } from '@/data/training'
 import type { WorkoutWeight } from '@/data/week-weights'
 import { readScreenOn } from '@/data/screen-on'
 import type { I18n } from '@/i18n'
@@ -52,7 +52,7 @@ import { ExerciseNoteSheet, NoteLine } from './exercise-note'
 import { FormVideoScreen, type FormVideoTarget } from './form-video'
 import { type BeatContext, BodyBeatScreen, MusicButton, MusicConnectScreen, TapSheet } from './music'
 import { useSessionBeat } from './music-beat'
-import { editable, elapsedText, loadText, previousText, rangeText, referenceLabel, setValue, spokenDuration, targetShort, targetText } from './session-format'
+import { editable, elapsedText, loadText, previousText, rangeText, referenceLabel, setsByExercise, setValue, spokenDuration, targetShort, targetText } from './session-format'
 import { startNote } from './session-start'
 import { type BannerRecord, RecordBanner } from './session-banner'
 import { countdownBeat, recordPulse, savePulse, useRestCountdown } from './session-motion'
@@ -355,9 +355,17 @@ function ActiveSession({
   // "Ndrysho" (V197): sloti i rreshtit vjen te adresa, jo ushtrimi i ekranit poshtë. Një ushtrim me të
   // gjitha setet e bëra nuk ndërrohet, që setet e tij të mos marrin emrin e një tjetri.
   const changing = progress.slots.find((entry) => entry.slot.slotId === params.get('ndrysho') && entry.done < entry.slot.sets)?.slot
+  /** "Anulo stërvitjen" (V251b): seanca pa asnjë set lihet, stërvitja mbetet e radhës. */
+  const cancel = () => {
+    setBusy(true)
+    rest.skip()
+    holds.clear(session.id)
+    onClosing(session.id, '/')
+    void enqueue(() => cancelWorkout(store, session.id))
+  }
   const finish = () => {
-    // E lira që mbeti pa asnjë set hiqet: Historiku nuk mban një stërvitje bosh.
-    if (snapshot.free && sets.length === 0) return discard()
+    // Pa asnjë set nuk mbyllet si e bërë: e lira hiqet, ajo e programit anulohet.
+    if (sets.length === 0) return snapshot.free ? discard() : cancel()
     setBusy(true)
     rest.skip()
     holds.clear(session.id)
@@ -576,6 +584,7 @@ function ActiveSession({
           onRestore={(slotId) => void enqueue(() => restoreSlot(store, orderChange(slotId)))}
           onAdapt={() => setParams({ pershtate: '1' }, { replace: true })}
           onFinish={() => setParams({ kontrollo: '1' }, { replace: true })}
+          onCancel={cancel}
           free={
             snapshot.free
               ? {
@@ -697,6 +706,7 @@ function ActiveSession({
         minutes={Math.max(0, Math.round(elapsed / 60))}
         busy={busy}
         notice={notice}
+        free={Boolean(snapshot.free)}
         onEdit={openEdit}
         onFinish={finish}
         onAdd={snapshot.free && !params.has('kontrollo') ? () => openPicker('1') : undefined}
@@ -1609,6 +1619,7 @@ function ReviewView({
   onFinish,
   onAdd,
   onBack,
+  free,
 }: {
   progress: SessionProgress
   sets: SetRecord[]
@@ -1620,6 +1631,7 @@ function ReviewView({
   notice: ReactNode
   onEdit: (set: SetRecord) => void
   onFinish: () => void
+  free: boolean
   /** Stërvitja e lirë me të gjitha setet e bëra: veprimi kryesor është ushtrimi tjetër, jo mbyllja. */
   onAdd?: () => void
   onBack: () => void
@@ -1629,7 +1641,19 @@ function ReviewView({
   const bests = sessionBests(history, sessionId)
   const weightRecords = sessionWeightRecords(history, sessionId)
   const recordIds = new Set(bests.map((record) => record.setId))
-  const worked = progress.slots.filter((entry) => entry.done > 0).length
+  // Ushtrimet e bëra, si te Historiku: edhe ai që u ndërrua në mes (V251e).
+  const worked = new Set(sets.map((set) => set.exerciseId)).size
+  // Pa asnjë set seanca e programit nuk mbyllet si e bërë (V251b).
+  const cancels = sets.length === 0 && !free && !onAdd
+  const sections = progress.slots.flatMap((entry, index) => {
+    const parts = setsByExercise(
+      entry.slot.exerciseId,
+      sets.filter((set) => set.slotId === entry.slot.slotId),
+    )
+    // Ushtrimi i slotit del edhe pa sete, përveç kur sloti u mbush me të mëparshmin.
+    const shown = parts.filter((part, at) => part.sets.length > 0 || at < parts.length - 1 || parts.length === 1 || entry.done < entry.slot.sets)
+    return shown.map((part, at) => ({ key: `${entry.slot.slotId}:${part.exerciseId}`, number: at === 0 ? index + 1 : null, name: exercises[part.exerciseId]?.name ?? '', mine: part.sets }))
+  })
   const remaining = progress.totalSets - progress.doneSets
   return (
     <>
@@ -1648,15 +1672,13 @@ function ReviewView({
           </span>
         </p>
         <ol className="flex flex-col gap-2.5">
-          {progress.slots.map((entry, index) => {
-            const name = exercises[entry.slot.exerciseId]?.name ?? ''
-            const mine = sets.filter((set) => set.slotId === entry.slot.slotId).sort((a, b) => a.setNumber - b.setNumber)
+          {sections.map(({ key, number, name, mine }) => {
             return (
-              <li key={entry.slot.slotId}>
+              <li key={key}>
                 <section aria-label={name} className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-lg')}>
                   <div className="flex items-baseline justify-between gap-2 px-3 pt-2.5 pb-1.5">
                     <h2 className="min-w-0 type-title">
-                      <span className="mr-2 text-muted-foreground tabular-nums">{fmt.number(index + 1)}</span>
+                      {number === null ? null : <span className="mr-2 text-muted-foreground tabular-nums">{fmt.number(number)}</span>}
                       {name}
                     </h2>
                     <span className="shrink-0 type-caption text-muted-foreground tabular-nums">{mine.length ? t('session.sets', { count: mine.length }) : t('session.review.noSets')}</span>
@@ -1706,8 +1728,8 @@ function ReviewView({
       </main>
       <SessionFooter>
         {notice}
-        <Button variant="primary" size="xl" disabled={busy} onClick={onAdd ?? onFinish}>
-          {t(onAdd ? 'free.add' : 'session.finish')}
+        <Button variant={cancels ? 'secondary' : 'primary'} size="xl" disabled={busy} onClick={onAdd ?? onFinish}>
+          {t(onAdd ? 'free.add' : cancels ? 'session.cancel' : 'session.finish')}
         </Button>
         <Button variant="secondary" ground="page" size="lg" disabled={busy} onClick={onAdd ? onFinish : onBack}>
           {t(onAdd ? 'session.finish' : 'session.review.back')}

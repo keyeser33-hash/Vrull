@@ -58,6 +58,8 @@ export const sq = {
   'session.allDone': 'Të gjitha setet u bënë',
   'session.allDoneText': 'Mbyll stërvitjen që treguesi të kalojë te e radha.',
   'session.finish': 'Mbyll stërvitjen',
+  'session.cancel': 'Anulo stërvitjen',
+  'session.cancel.hint': 'Nuk ka asnjë set. Po ta anulosh, stërvitja mbetet e radhës.',
 
   // Sekondat (setet me kohë).
   'session.seconds.unit': { one: 'sekondë', other: 'sekonda' },
@@ -281,6 +283,8 @@ export const en: TranslationOf<typeof sq> = {
   'session.allDone': 'All sets done',
   'session.allDoneText': 'Finish the workout to move on to the next one.',
   'session.finish': 'Finish workout',
+  'session.cancel': 'Cancel workout',
+  'session.cancel.hint': 'No sets yet. If you cancel, this workout stays next.',
 
   'session.seconds.unit': { one: 'second', other: 'seconds' },
   'session.seconds.summary': { one: 'Set {set}: {count} second', other: 'Set {set}: {count} seconds' },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { formatWeight, useWeightUnit } from '@/lib/weight-unit'
 import { LibraryPicker } from '@/components/forms/library-picker'
 import { Sheet } from '@/components/layout/sheet'
@@ -22,7 +22,7 @@ import { type SupersetGroup, supersetPlaces } from '@/program/supersets'
 import type { PlannedSlot, SessionPlan } from '@/program/types'
 import { cn } from '@/lib/cn'
 import { AdaptRow } from './adapt-sheet'
-import { rangeText, setsDetail, setValue, targetText } from './session-format'
+import { rangeText, setsByExercise, setsDetail, setValue, targetText } from './session-format'
 import { useLastSwap } from './swap-last-hook'
 import { LastSwapRow } from './swap-rows'
 import { FreeExerciseList, type FreeListActions } from './session-free'
@@ -49,6 +49,7 @@ export function ExerciseListSheet({
   onRestore,
   onAdapt,
   onFinish,
+  onCancel,
   free = null,
 }: {
   snapshot: TrainingSnapshot
@@ -70,6 +71,8 @@ export function ExerciseListSheet({
   onRestore: (slotId: string) => void
   onAdapt: () => void
   onFinish: () => void
+  /** "Anulo stërvitjen" (V251b): seanca e programit pa asnjë set. */
+  onCancel: () => void
   /** Stërvitja e lirë (V231): ushtrimet shtohen, lëvizin dhe hiqen, në vend të "Përshtate", "Më vonë" dhe "Jo sot". */
   free?: FreeListActions | null
 }) {
@@ -80,8 +83,24 @@ export function ExerciseListSheet({
 
   const places = supersetPlaces(snapshot.plan.slots, (slot) => slot.slotId)
   const renderRow = (entry: SlotProgress, index: number) => {
+    // Setet e bëra me një ushtrim tjetër para ndërrimit rrinë nën emrin e tij (V251e).
+    const parts = setsByExercise(
+      entry.slot.exerciseId,
+      sets.filter((set) => set.slotId === entry.slot.slotId),
+    )
+    const row = slotRow(entry, index, parts.at(-1)!.sets)
+    if (parts.length === 1) return row
+    return (
+      <Fragment key={entry.slot.slotId}>
+        {parts.slice(0, -1).map((part) => (
+          <EarlierRow key={part.exerciseId} name={snapshot.exercises[part.exerciseId]?.name ?? ''} sets={part.sets} />
+        ))}
+        {row}
+      </Fragment>
+    )
+  }
+  const slotRow = (entry: SlotProgress, index: number, slotSets: SetRecord[]) => {
       const name = snapshot.exercises[entry.slot.exerciseId]?.name ?? ''
-      const slotSets = sets.filter((set) => set.slotId === entry.slot.slotId)
       const libraryId = snapshot.exercises[entry.slot.exerciseId]?.libraryId ?? null
       const select = () => {
         onSelect(entry.slot.slotId)
@@ -130,8 +149,9 @@ export function ExerciseListSheet({
     else rows.push({ group, items: [{ entry, index }] })
   })
 
-  // E lira pa asnjë set nuk mbyllet: ajo hiqet, që Historiku të mos mbajë një stërvitje bosh.
-  const empty = free !== null && progress.doneSets === 0
+  // Pa asnjë set seanca nuk mbyllet: e lira hiqet (V231), ajo e programit anulohet (V251b).
+  const empty = free !== null && sets.length === 0
+  const cancels = free === null && sets.length === 0
   // "Mbyll stërvitjen" mbetet me kontur derisa të ruhen të gjitha setet, pastaj bëhet veprimi kryesor (§0.3a).
   const footer =
     confirm && remaining > 0 ? (
@@ -145,6 +165,13 @@ export function ExerciseListSheet({
             {t(empty ? 'free.discard.yes' : 'session.list.confirmFinish')}
           </Button>
         </div>
+      </div>
+    ) : cancels ? (
+      <div className="flex flex-col gap-2.5">
+        <p className="type-caption text-muted-foreground">{t('session.cancel.hint')}</p>
+        <Button variant="outline" size="lg" className={cn('w-full', SHEET_OUTLINE)} disabled={busy} onClick={onCancel}>
+          {t('session.cancel')}
+        </Button>
       </div>
     ) : empty ? (
       <Button variant="outline" size="lg" className={cn('w-full', SHEET_OUTLINE)} disabled={busy} onClick={() => (remaining > 0 ? setConfirm(true) : free.onDiscard())}>
@@ -216,6 +243,17 @@ export function ExerciseListSheet({
         </section>
       ) : null}
     </Sheet>
+  )
+}
+
+/** Ushtrimi i mëparshëm i një sloti të ndërruar në mes (V251e): setet e tij, vetëm për t'u parë. */
+function EarlierRow({ name, sets }: { name: string; sets: SetRecord[] }) {
+  const texts = useI18n()
+  return (
+    <li className="flex min-h-row flex-col justify-center gap-0.5 py-1.5 pr-3 pl-10">
+      <span className="type-body-strong">{name}</span>
+      <span className="type-caption text-muted-foreground tabular-nums">{setsDetail(sets, texts)}</span>
+    </li>
   )
 }
 

@@ -131,7 +131,7 @@ export function TodayPage() {
       <DayLine view={view} />
       <ReadinessSuggestion view={view} />
       {back ? null : <MissedDayCard view={view} />}
-      {view.mode === 'done' || view.mode === 'completed' || view.freeDone ? <DoneTodayRow view={view} /> : null}
+      {view.mode === 'done' || view.mode === 'completed' || view.freeDone || view.doneBefore ? <DoneTodayRow view={view} /> : null}
       {/* Pas fundit të programit ose pa program, pauza e ruajtur mbyllet ende këtu (V233). */}
       {!programme && view.paused ? <PauseCard pause={view.paused} /> : null}
       {view.mode === 'none' ? (
@@ -222,9 +222,10 @@ function TodayWorkout({ view }: { view: TodayView }) {
   return (
     <>
       <WorkoutCard view={view} starter={starter} />
-      {view.mode === 'session' ? null : (
+      {/* Me seancë të hapur "Kapërce" mbetet deri te seti i parë (V251b). */}
+      {view.mode === 'session' && view.workout!.loggedSets > 0 ? null : (
         <div className="-my-2 -ml-2 flex flex-wrap items-center gap-x-3">
-          <AdaptWorkout starter={starter} />
+          {view.mode === 'session' ? null : <AdaptWorkout starter={starter} />}
           <SkipWorkout view={view} />
         </div>
       )}
@@ -482,7 +483,9 @@ function PausedCard({ view }: { view: TodayView }) {
 /** "E bërë sot" (V175b): seanca e fundit e mbyllur e sotme, me dy seanca e fundit; hap mbylljen e saj. */
 function DoneTodayRow({ view }: { view: TodayView }) {
   const { t } = useI18n()
-  const id = view.week.find((day) => day.today)?.sessionId ?? null
+  const todays = view.week.find((day) => day.today)?.sessionId ?? null
+  // Pas mesnate, stërvitja e ditës së ushqimit (V251f).
+  const id = todays ?? view.doneBefore?.sessionId ?? null
   const summary = useLocalQuery(async () => (id ? sessionSummary(store, id) : null), [id])
   if (!summary) return null
   // Pa kohëzgjatje të matur (V74) vetëm setet.
@@ -491,7 +494,7 @@ function DoneTodayRow({ view }: { view: TodayView }) {
     <Link to={`/seanca/mbyllja/${summary.id}`} className={ROW_CLASS}>
       <WorkoutRowBody
         done
-        caption={t('comeback.done')}
+        caption={t(todays ? 'comeback.done' : 'today.doneYesterday')}
         title={programDayName(t, summary.dayName, summary.template) || t('term.workout')}
         detail={[minutes, t('comeback.doneSets', { count: summary.workSets })].filter(Boolean).join(' · ')}
       />
@@ -603,8 +606,8 @@ function SkipWorkout({ view }: { view: TodayView }) {
   const [busy, setBusy] = useState(false)
   const open = params.get('veprim') === 'kaperce'
   const close = () => navigate(-1)
-  // Me seancë të hapur lidhja s'del fare; e shtyra nuk shtyhet dy herë (karta e saj s'e ka lidhjen).
-  const canPostpone = view.mode === 'train' && !view.postponed
+  // Vetëm para setit të parë; e shtyra nuk shtyhet dy herë (karta e saj s'e ka lidhjen).
+  const canPostpone = (view.mode === 'train' || (view.mode === 'session' && view.date === localDate(view.now))) && !view.postponed
   const run = (work: () => Promise<unknown>) => {
     setBusy(true)
     void work()
