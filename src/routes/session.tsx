@@ -14,6 +14,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseBar } from '@/data/exercise-bar'
 import { addTodayExercise, changeSets, removeTodayExercise } from '@/data/extra-work'
 import { readGym } from '@/data/gym'
+import { MAX_REPS } from '@/data/history'
 import { workoutKey } from '@/data/lighter-day'
 import { restoreSlot } from '@/data/session-adapt'
 import { skippedSegments, skipSegment } from '@/data/session-skips'
@@ -1278,6 +1279,7 @@ function SetView({
         previous={segment ? null : previous}
         weightKg={timed || pending ? null : weightKg}
         tracking={tracking}
+        lighter={weekKg !== null}
         source={startSource}
         sourceHidden={note === null}
         action={
@@ -1310,7 +1312,7 @@ function SetView({
           canLowerWeight={weightKg > 0}
           canLowerReps={reps > 1}
           onWeightStep={(direction) => setWeight((value) => clamp(stepWeight(value, direction, step, weightUnit)))}
-          onRepsStep={(direction) => setReps((value) => clamp(value + direction))}
+          onRepsStep={(direction) => setReps((value) => clamp(value + direction, MAX_REPS))}
           onEditWeight={() => edit('pesha')}
           onEditReps={() => edit('perseritjet')}
           className={barbell ? 'gap-2.5' : undefined}
@@ -1484,7 +1486,7 @@ function SetView({
           onSave={(value) => {
             if (editing === 'pesha') setWeight(clamp(value))
             else if (editing === 'sekondat') changeSeconds(clamp(Math.round(value), 3600))
-            else setReps(clamp(Math.round(value)))
+            else setReps(clamp(Math.round(value), MAX_REPS))
             navigate(-1)
           }}
           onClose={() => navigate(-1)}
@@ -1555,6 +1557,7 @@ function ActiveHeader({
   previous,
   weightKg,
   tracking,
+  lighter,
   source,
   sourceHidden,
   action,
@@ -1565,6 +1568,8 @@ function ActiveHeader({
   previous: Reference | null
   weightKg: number | null
   tracking: Tracking
+  /** Seancë ose javë e lehtë: pesha është ulur me qëllim, ndaj "−5 kg" nuk është lajm. */
+  lighter: boolean
   source: string | null
   sourceHidden: boolean
 }) {
@@ -1572,7 +1577,8 @@ function ActiveHeader({
   const weightUnit = useWeightUnit()
   const value = previousText(previous, tracking, fmt)
   const name = referenceLabel(previous, t)
-  const diff = weightKg && previous?.weightKg ? Math.round((weightKg - previous.weightKg) * 100) / 100 : 0
+  const change = weightKg && previous?.weightKg ? Math.round((weightKg - previous.weightKg) * 100) / 100 : 0
+  const diff = lighter && change < 0 ? 0 : change
   const label = segment
     ? t('session.review.setTag', { set: setNumber, technique: t(segment === 'drop_set' ? 'session.chip.dropSet' : 'session.chip.restPause') })
     : t('session.setLabel', { set: setNumber })

@@ -91,6 +91,8 @@ describe('seanca më e lehtë', () => {
     expect(bar.closest('[role="status"]')).toContainElement(screen.getByRole('button', { name: 'Kthe si zakonisht' }))
     await waitFor(() => expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toContain('Seti 1: 55 kg, 9 përsëritje'))
     expect(screen.getByText('ishte 62,5 kg')).toBeInTheDocument()
+    // Pesha e ulur me qëllim s'krahasohet me herën e kaluar.
+    expect(screen.queryByText(/^−[\d,]+\s?kg$/)).toBeNull()
     expect(screen.getByRole('progressbar', { name: 'Progresi i seancës' })).toHaveAttribute('aria-valuetext', `0 nga ${total - fewer} sete`)
 
     await user.click(screen.getByRole('button', { name: 'Kthe si zakonisht' }))
