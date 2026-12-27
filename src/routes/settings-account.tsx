@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Group, Row, rowClass } from '@/components/layout/list-group'
+import { Group, LinkRow, Row, rowClass } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { useSheetParam } from '@/components/layout/use-sheet-param'
 import type { DeleteAccountResult } from '@/data/account'
 import { deleteMyAccount, restoreFromExport, store, useAuth, useLocalQuery } from '@/data/app-data'
 import { AUTO_COPY_KEY, type CopyState } from '@/data/auto-copy'
-import { shareExport } from '@/data/share-export'
+import { shareCsv, shareExport } from '@/data/share-export'
 import { useI18n } from '@/i18n/use-i18n'
 import { APP_NAME } from '@/lib/app-name'
 import { cn } from '@/lib/cn'
@@ -24,6 +24,8 @@ export function AccountPage() {
   const [deleting, openDelete, closeDelete] = useSheetParam('llogaria')
   const [exporting, setExporting] = useState(false)
   const [exportProblem, setExportProblem] = useState(false)
+  const [csvBusy, setCsvBusy] = useState(false)
+  const [csvProblem, setCsvProblem] = useState(false)
   const restore = useRestoreFile()
 
   async function exportData() {
@@ -35,6 +37,18 @@ export function AccountPage() {
       setExportProblem(true)
     } finally {
       setExporting(false)
+    }
+  }
+
+  async function exportCsv() {
+    setCsvBusy(true)
+    setCsvProblem(false)
+    try {
+      await shareCsv()
+    } catch {
+      setCsvProblem(true)
+    } finally {
+      setCsvBusy(false)
     }
   }
 
@@ -64,6 +78,18 @@ export function AccountPage() {
             {t('settings.exportFailed')}
           </p>
         ) : null}
+        <Row
+          label={csvBusy ? t('settings.exporting') : t('files.csv.row')}
+          detail={t('files.csv.hint')}
+          disabled={csvBusy}
+          onClick={() => void exportCsv()}
+        />
+        {csvProblem ? (
+          <p role="alert" className="border-t border-border px-4 py-3 type-caption text-danger">
+            {t('files.csv.failed')}
+          </p>
+        ) : null}
+        <LinkRow to="/cilesimet/importo" label={t('files.import.row')} detail={t('files.import.rowHint')} />
         <Row
           label={restore.reading ? t('account.restore.reading') : t('account.restore.row')}
           detail={t('account.restore.hint')}

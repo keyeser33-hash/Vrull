@@ -1,7 +1,7 @@
 import type { Draft, Target } from '../../supabase/functions/program-import/shared'
 import { repsKeeping } from './engine'
 import { HELD_LIBRARY_IDS, type LibraryExercise } from './library'
-import type { Equipment, Prescription, Program, RepRange, SlotOverride, Technique, Tracking } from './types'
+import type { Equipment, Prescription, Program, ProgressionRule, RepRange, SlotOverride, Technique, Tracking } from './types'
 
 // Importi i programit nga PDF me AI (V2-E1-11; bordi "Importo nga PDF"), pa UI dhe pa bazë. Drafti vjen
 // nga funksioni program-import (skema dhe tipi jetojnë te logic.ts i funksionit) dhe këtu:
@@ -25,7 +25,11 @@ export interface OwnExercise {
 export type Choice =
   | ({ kind: 'own' } & OwnExercise)
   | { kind: 'library'; exercise: LibraryExercise }
-  | { kind: 'new'; name: string; equipment: Equipment; muscles: string[]; timed: boolean }
+  /**
+   * `keys` dhe `libraryId`: programi si skedar (V236c) i jep muskujt si çelësa dhe e mban emrin e vet edhe për një
+   * ushtrim të bibliotekës ("Bench Press").
+   */
+  | { kind: 'new'; name: string; equipment: Equipment; muscles: string[]; timed: boolean; keys?: { primary: string[]; secondary: string[] }; libraryId?: string | null }
 
 /** "A është kjo X?": Po (sugjerimi), alternativa, ose Tjetër (kërkimi te biblioteka). */
 export interface ExerciseQuestion {
@@ -161,6 +165,9 @@ export interface ImportedProgram {
   /** Blloqet `b0…`, ditët `d0…`, slotet `d0-s0…`, ushtrimet `x<indeksi i draftit>`. */
   program: Program
   exercises: Record<string, ImportedExercise>
+  /** Nga programi si skedar (V236c); PDF-ja s'i ka. */
+  template?: string | null
+  progression?: ProgressionRule | null
 }
 
 function exerciseInfo(choice: Choice, timed: boolean): Omit<ImportedExercise, 'choice'> {

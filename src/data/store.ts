@@ -38,8 +38,9 @@ export interface LocalStore {
    * Shumë rreshta të rinj në një transaksion, me një njoftim të vetëm (p.sh. një program i plotë). Rreshtat me të njëjtin çelës
    * natyror bëhen një (vlera e parë jo-null e çdo fushe); një çelës që ekziston ndryshohet ose ringjallet, si te `put`.
    * `replacing`: rreshta të së njëjtës tabelë që fshihen (butë) në të njëjtin transaksion, para shtimit.
+   * `revive`: id-të e dhëna mund të ekzistojnë (importi, V236b): rreshti i fshirë kthehet si i ri, i gjalli ndryshohet.
    */
-  insertMany(table: TableName, rows: Values[], options?: { replacing?: readonly string[] }): Promise<LocalRow[]>
+  insertMany(table: TableName, rows: Values[], options?: { replacing?: readonly string[]; revive?: boolean }): Promise<LocalRow[]>
   /**
    * Ndryshon (pjesërisht) disa rreshta që ekzistojnë, në një transaksion dhe me një njoftim të vetëm: një radhë e re lexohet
    * e tëra ose aspak, kurrë me dy rreshta në të njëjtin vend. Një id që mungon ose është fshirë kapërcehet.
@@ -163,14 +164,14 @@ export function createLocalStore(db: LocalDatabase, options: StoreOptions): Loca
       return row
     },
 
-    async insertMany(table, values, { replacing = [] } = {}) {
+    async insertMany(table, values, { replacing = [], revive = false } = {}) {
       const userId = requireUser()
       const timestamp = now()
       const prepared = await Promise.all(
         values.map(async (row) => {
           const changes = ownValues(row)
           const natural = row.id ? null : await naturalRowId(table, { ...changes, user_id: userId })
-          return { changes, id: row.id ?? natural ?? uuid(), natural: natural !== null }
+          return { changes, id: row.id ?? natural ?? uuid(), natural: natural !== null || (revive && row.id !== undefined) }
         }),
       )
       const rows = await db.transaction('rw', db[table], async () => {

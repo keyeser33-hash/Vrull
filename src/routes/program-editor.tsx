@@ -67,6 +67,7 @@ import {
   TemplateList,
   TemplateSheet,
 } from './builder-parts'
+import { ProgramFileSheet, ShareProgramAction, useProgramFile } from './program-file'
 import { ProgramLibrary } from './program-library'
 import { stopsAt } from './programme-format'
 import { SwitchSheet } from './program-switch'
@@ -105,6 +106,7 @@ export function ProgramsPage() {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const active = programs?.find((program) => program.active) ?? null
+  const file = useProgramFile()
   const mine = programs?.filter((program) => !program.active) ?? []
   // Një draft bosh nga "Ndërto program" (përdoruesi doli pa shtuar asnjë ushtrim) nuk mbetet te "Të mitë".
   useEffect(() => {
@@ -135,6 +137,17 @@ export function ProgramsPage() {
           {t('ai.entry.import')}
         </Button>
       </div>
+      <Button variant="ghost" size="lg" className="-mt-1.5 w-full text-xl" disabled={file.reading} onClick={file.choose}>
+        <Icon name="skedari" size={20} />
+        {t('files.program.open')}
+      </Button>
+      {file.problem ? (
+        <p role="alert" className="type-caption text-danger">
+          {t(`files.program.problem.${file.problem}`)}
+        </p>
+      ) : null}
+      <input {...file.inputProps} />
+      {file.file ? <ProgramFileSheet file={file.file} onClose={file.close} /> : null}
 
       {programs === undefined ? (
         <div aria-hidden className="h-40 rounded-xl bg-surface" />
@@ -531,6 +544,7 @@ export function ProgramEditorPage() {
                 .finally(() => setBusy(false))
             }}
           />
+          <ShareProgramAction programId={view.id} />
           <SheetAction
             label={t('builder.more.delete')}
             detail={view.active ? t('builder.more.deleteActive') : t('builder.more.deleteText')}
