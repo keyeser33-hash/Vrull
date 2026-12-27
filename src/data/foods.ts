@@ -6,6 +6,7 @@ import { commonPortion } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { currentI18n } from '@/i18n'
 import { numberOrNull } from '@/lib/number'
+import { isDishFood } from './dish-source'
 import { isQuickFood } from './quick-food'
 import { isSupplementSource } from './supplements'
 import { planServing } from '@/nutrition/plan-serving'
@@ -130,7 +131,7 @@ export async function ownFoodNamed(store: LocalStore, name: string, exceptId?: s
 }
 
 /** Ushqimet që përdoruesi i ndryshon dhe i heq (V204): të krijuarat prej tij, jo pluhuri i një suplementi. */
-export const isEditableFood = (food: Pick<Food, 'source' | 'sourceId'>) => food.source === 'custom' && !isSupplementSource(food.sourceId) && !isRemovedFood(food.sourceId)
+export const isEditableFood = (food: Pick<Food, 'source' | 'sourceId'>) => food.source === 'custom' && !isDishFood(food.sourceId) && !isSupplementSource(food.sourceId) && !isRemovedFood(food.sourceId)
 
 /** Të gjitha ushqimet e tua, pa të hequrat: kutia i njeh edhe ato që s'janë ndër të fundit (V206). */
 export const keptFoods = async (store: LocalStore): Promise<Food[]> => (await store.all('foods')).map(toFood).filter((food) => !isRemovedFood(food.sourceId))

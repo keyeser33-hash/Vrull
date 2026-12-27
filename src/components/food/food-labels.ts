@@ -1,4 +1,5 @@
 import { sourceLabelOfId } from '@/catalog/names'
+import { isDishFood } from '@/data/dish-source'
 import { isQuickFood } from '@/data/quick-food'
 import { isSupplementSource } from '@/data/supplements'
 import type { BasketItem } from '@/data/basket'
@@ -26,6 +27,7 @@ export const catalogSourceKey = (label: keyof typeof CATALOG_SOURCE_KEYS): Messa
 export function sourceKey(food: { source: string | null; sourceId: string | null }): MessageKey {
   const id = food.sourceId
   if (food.source === 'template' || id?.startsWith('jim:') || id?.startsWith('pdf:')) return 'foodsearch.source.plan'
+  if (isDishFood(id)) return 'dish.tag'
   if (isQuickFood(id)) return 'foodsearch.source.quick'
   if (id?.startsWith('label:')) return 'foodsearch.source.label'
   if (isSupplementSource(id)) return 'foodsearch.source.supplement'
@@ -60,6 +62,11 @@ export function portionLabel(i18n: Texts, portion: { grams: number | null; servi
   if (plan) {
     const count = servingCount(portion.grams, plan.grams)
     return count !== null ? i18n.t(`food.serving.${plan.name}`, { count }) : gramsText(i18n, portion.grams)
+  }
+  // Porcionet e një gatimi (V240) me shumësin e gjuhës: "2 porcione".
+  if (isDishFood(portion.sourceId)) {
+    const count = servingCount(portion.grams, portion.servingG)
+    return count !== null ? i18n.t('foodsearch.unit.quick', { count }) : gramsText(i18n, portion.grams)
   }
   const noun = unitNoun(portion.servingLabel)
   const count = noun ? servingCount(portion.grams, portion.servingG) : null

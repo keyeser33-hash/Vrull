@@ -73,12 +73,15 @@ export async function mealPortions(store: LocalStore, date: string, meal: MealKe
   return items
 }
 
+/** Rreshtat e `recipes` që janë vakte: një gatim (V240) ka gjithmonë peshë totale, një vakt i imi kurrë. */
+const mealRecipes = async (store: LocalStore) => (await store.all('recipes')).filter((recipe) => (recipe.total_weight_g ?? null) === null)
+
 /**
  * Vaktet e ruajtura sipas emrit; ushqimet e fshira hiqen dhe një vakt pa asnjë ushqim nuk del. Një emër ka një vakt: kur dy
  * telefona e ruajtën pa rrjet, del ruajtja më e re e tëra, jo bashkimi i të dyjave.
  */
 export async function ownMeals(store: LocalStore): Promise<OwnMeal[]> {
-  const [recipes, rows, foods] = await Promise.all([store.all('recipes'), store.all('recipe_items'), store.all('foods')])
+  const [recipes, rows, foods] = await Promise.all([mealRecipes(store), store.all('recipe_items'), store.all('foods')])
   const byId = new Map(foods.map((food) => [food.id, food]))
   const meals = recipes
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || a.id.localeCompare(b.id))
@@ -97,7 +100,7 @@ export async function ownMeals(store: LocalStore): Promise<OwnMeal[]> {
 }
 
 /** Rreshtat e vakteve me këtë emër: ai që del te lista, dhe ruajtja e një telefoni tjetër që ai e mbuloi. */
-const namesakes = async (store: LocalStore, name: string) => (await store.all('recipes')).filter((recipe) => sameMealName(String(recipe.name), name))
+const namesakes = async (store: LocalStore, name: string) => (await mealRecipes(store)).filter((recipe) => sameMealName(String(recipe.name), name))
 
 /** Heq një rresht të `recipes` me ushqimet e tij; kthen rikthimin e të njëjtëve rreshta. */
 async function removeRecipe(store: LocalStore, id: string): Promise<() => Promise<void>> {
