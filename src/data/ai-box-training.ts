@@ -192,7 +192,7 @@ export async function resolveSets(store: LocalStore, sets: DraftExercise[], refs
       : 0
     // Rregulli i rekordit vetëm te e1rmRecord (MESIMET): seti më i mirë i mesazhit kundrejt historisë.
     const top = item.sets.reduce<DraftSetRow | null>((winner, set) => ((e1rm(set.weightKg, set.reps, set.rir) ?? 0) > (winner ? (e1rm(winner.weightKg, winner.reps, winner.rir) ?? 0) : 0) ? set : winner), null)
-    const record = exerciseId && top ? e1rmRecord({ ...BOX_SET, exerciseId, weightKg: top.weightKg, reps: top.reps, rir: top.rir }, history) : null
+    const record = exerciseId && top ? e1rmRecord({ ...BOX_SET, sessionId: workout.sessionId ?? BOX_SET.sessionId, exerciseId, weightKg: top.weightKg, reps: top.reps, rir: top.rir }, history) : null
     exercises.push({
       key: `exercise-${++nextKey}`,
       said: item.said,

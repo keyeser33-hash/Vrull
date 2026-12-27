@@ -1,8 +1,11 @@
 import { createFakeRemote, type FakeRemote } from '@/test/fake-remote'
 import { createDatabase } from './db'
+import { deleteSession } from './history'
+import { deleteProgram } from './program-editor'
 import { createLocalStore } from './store'
 import { createSync } from './sync'
 import { CLEAN } from './tables'
+import { closeForgottenSessions } from './training'
 
 // V249 (a): kur dy telefona ndryshojnë të njëjtin rresht, fiton ndryshimi i fundit sipas orës kur u bë, jo sipas orës
 // kur u sinkronizua. Ora lëviz mes ndryshimit dhe sinkronizimit, të dyja radhët, edhe me orë të gabuar.
@@ -155,6 +158,105 @@ describe('fiton ndryshimi i fundit, jo sinkronizimi i fundit (V249a)', () => {
     await run(a, '04 09:00')
 
     await everywhere(remote, [a], id, { measurement_day: 1, updated_at: '2026-12-02T10:00:00.000Z' })
+  })
+
+  it.each([['a', 'b'], ['b', 'a']])('kthimi te vlera e mëparshme si ndryshimi i fundit (%s, %s)', async (first, second) => {
+    const phones = { a: phone(remote), b: phone(remote) }
+    const id = await seeded(remote, [phones.a, phones.b], { wake_time: '07:00' })
+    phones.a.at('02 08:00')
+    await phones.a.store.put('user_settings', { id, wake_time: '05:00' })
+    phones.b.at('02 10:00')
+    await phones.b.store.put('user_settings', { id, wake_time: '09:00' })
+    phones.a.at('02 12:00')
+    await phones.a.store.put('user_settings', { id, wake_time: '07:00' })
+
+    await syncAll([first, second].map((name) => phones[name as 'a']), [phones.a, phones.b])
+
+    // Kur a sinkronizon i pari, serveri ka përsëri vlerën që b njihte dhe s'mban kohë për fushë: ndryshimi i b-së duket i
+    // vetmi (kufiri te SPEC V249a).
+    await everywhere(remote, [phones.a, phones.b], id, { wake_time: first === 'b' ? '07:00' : '09:00' })
+  })
+
+  it.each([['a', 'b'], ['b', 'a']])('seti merret i tëri nga njëri telefon, jo pjesë nga të dy (%s, %s)', async (first, second) => {
+    const phones = { a: phone(remote), b: phone(remote) }
+    const set = await phones.a.store.put('set_logs', { session_id: null, weight_kg: 50, reps: 10, rir: 2 })
+    await run(phones.a, '01 09:00')
+    await run(phones.b, '01 09:00')
+    phones.b.at('02 10:00')
+    await phones.b.store.put('set_logs', { id: set.id, weight_kg: 65 })
+    phones.a.at('02 11:00')
+    await phones.a.store.put('set_logs', { id: set.id, weight_kg: 60, reps: 8 })
+    phones.b.at('02 12:00')
+    await phones.b.store.put('set_logs', { id: set.id, reps: 6 })
+
+    await syncAll([first, second].map((name) => phones[name as 'a']), [phones.a, phones.b])
+
+    expect(remote.rows('set_logs')[0]).toMatchObject({ weight_kg: 65, reps: 6, rir: 2 })
+    for (const device of [phones.a, phones.b]) expect(await device.db.set_logs.get(set.id)).toMatchObject({ weight_kg: 65, reps: 6, _dirty: CLEAN })
+  })
+
+  it.each([['a', 'b'], ['b', 'a']])('stërvitja e fshirë nuk kthehet bosh kur telefoni tjetër e mbyll vetë më vonë (%s, %s)', async (first, second) => {
+    const phones = { a: phone(remote), b: phone(remote) }
+    phones.a.at('01 18:00')
+    const session = await phones.a.store.put('workout_sessions', { date: '2026-12-01', status: 'in_progress', started_at: '2026-12-01T18:00:00.000Z', program_id: null })
+    await phones.a.store.put('set_logs', { session_id: session.id, weight_kg: 60, reps: 8, logged_at: '2026-12-01T18:10:00.000Z' })
+    await run(phones.a, '01 18:20')
+    await run(phones.b, '01 18:21')
+    phones.a.at('01 19:00')
+    await phones.a.store.put('workout_sessions', { id: session.id, status: 'completed', ended_at: '2026-12-01T19:00:00.000Z' })
+    phones.a.at('01 19:05')
+    await deleteSession(phones.a.store, session.id)
+    phones.b.at('02 12:00')
+    await closeForgottenSessions(phones.b.store)
+    expect(await phones.b.store.get('workout_sessions', session.id)).toMatchObject({ status: 'completed' })
+
+    await syncAll([first, second].map((name) => phones[name as 'a']), [phones.a, phones.b])
+
+    expect(remote.rows('workout_sessions')[0].deleted_at).not.toBeNull()
+    for (const device of [phones.a, phones.b]) {
+      expect(await device.store.get('workout_sessions', session.id)).toBeUndefined()
+      expect(await device.db.workout_sessions.get(session.id)).toMatchObject({ _dirty: CLEAN })
+    }
+  })
+
+  it.each([['a', 'b'], ['b', 'a']])('programi i fshirë nuk kthehet bosh kur telefoni tjetër e riemërton më vonë (%s, %s)', async (first, second) => {
+    const phones = { a: phone(remote), b: phone(remote) }
+    const program = await phones.a.store.put('programs', { name: 'Imi' })
+    const block = await phones.a.store.put('program_blocks', { program_id: program.id, position: 0, name: 'A', weeks: 4 })
+    const day = await phones.a.store.put('program_days', { program_id: program.id, position: 0, name: 'A' })
+    await run(phones.a, '01 09:00')
+    await run(phones.b, '01 09:00')
+    phones.a.at('02 10:00')
+    await deleteProgram(phones.a.store, program.id)
+    phones.b.at('03 10:00')
+    await phones.b.store.put('programs', { id: program.id, name: 'Imi 2' })
+    await phones.b.store.put('program_blocks', { id: block.id, name: 'B' })
+    await phones.b.store.put('program_days', { id: day.id, name: 'B' })
+
+    await syncAll([first, second].map((name) => phones[name as 'a']), [phones.a, phones.b])
+
+    for (const table of ['programs', 'program_blocks', 'program_days'] as const) {
+      expect(remote.rows(table)[0].deleted_at).not.toBeNull()
+      for (const device of [phones.a, phones.b]) expect(await device.store.all(table)).toEqual([])
+    }
+  })
+
+  it.each([['a', 'b'], ['b', 'a']])('"Zhbëj" i fshirjes së sinkronizuar e kthen stërvitjen (%s, %s)', async (first, second) => {
+    const phones = { a: phone(remote), b: phone(remote) }
+    const session = await phones.a.store.put('workout_sessions', { date: '2026-12-01', status: 'completed', program_id: null })
+    await run(phones.a, '01 09:00')
+    await run(phones.b, '01 09:00')
+    phones.a.at('02 10:00')
+    const rows = [{ table: 'workout_sessions' as const, id: session.id }]
+    await phones.a.store.setDeleted(rows, true)
+    await run(phones.a, '02 10:01')
+    phones.a.at('02 10:02')
+    await phones.a.store.setDeleted(rows, false)
+
+    await syncAll([first, second].map((name) => phones[name as 'a']), [phones.a, phones.b])
+
+    expect(remote.rows('workout_sessions')[0].deleted_at).toBeNull()
+    for (const device of [phones.a, phones.b]) expect(await device.store.get('workout_sessions', session.id)).toBeDefined()
   })
 
   describe.each([

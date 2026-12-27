@@ -4,6 +4,7 @@ import { lighterSessions, workoutKey } from './lighter-day'
 import { naturalId } from './natural-id'
 import { naturalRowId } from './natural-keys'
 import { rememberDays, savedDays } from './program-days'
+import { completeOnboarding } from './profile'
 import { parseExport, restoreExport, restorePreview } from './restore'
 import { createLocalStore } from './store'
 import { PENDING } from './tables'
@@ -186,6 +187,29 @@ describe('restoreExport', () => {
     expect(await savedDays(restored, newProgram.id)).toEqual({ days: [1, 4], times: { '4': '07:30' } })
     const [row] = await restored.all('user_settings')
     expect(Object.keys(row.reminders as object).sort()).toEqual(['meals', `program_days:${newProgram.id}`])
+  })
+
+  it('llogari tjetër pas hapave të parë: cilësimet e reja mbeten, ditët e ruajtura të programit shtohen (V249b)', async () => {
+    const db = fresh()
+    const store = storeFor(db, OLD, new Date('2026-11-20T08:00:00.000Z'))
+    await store.put('user_settings', { wake_time: '05:00', reminders: { meals: true } })
+    const program = await store.put('programs', { name: 'Imi' })
+    await rememberDays(store, program.id, { days: [1, 4], times: { '4': '07:30' } })
+    const file = await buildExport(db, { version: '0.1.0', userId: OLD, now: () => NOW })
+
+    const other = fresh()
+    const restored = storeFor(other, NEW)
+    await completeOnboarding(restored, { weightKg: 88, trainingDays: [1, 2, 4, 5], trainingTime: '21:00', wakeTime: '08:20', sleepTime: '01:00' }, () => NOW)
+    const [before] = await restored.all('user_settings')
+    await restoreExport(other, file, { userId: NEW, now: () => NOW })
+
+    const newProgram = (await other.programs.toArray()).find((row) => row.name === 'Imi')!
+    const after = (await other.user_settings.toArray())[0]
+    expect(after.wake_time).toBe(before.wake_time)
+    expect(after.reminders).not.toHaveProperty('meals')
+    expect((after.reminders as Record<string, unknown>)[`program_days:${newProgram.id}`]).toEqual({ days: [1, 4], times: { '4': '07:30' } })
+    expect(after._dirty).toBe(PENDING)
+    expect(Date.parse(after.updated_at)).toBeGreaterThan(Date.parse(before.updated_at))
   })
 
   it('llogari tjetër: ushqimi i një suplementi tregon ende suplementin e vet', async () => {

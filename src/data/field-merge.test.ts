@@ -47,8 +47,13 @@ describe('bashkimi në nivel fushe', () => {
   })
 
   it('kur asnjë fushë e telefonit nuk mbetet, rreshti është ai i serverit, i sinkronizuar', () => {
-    const merged = mergeServerRow(local({ weight_kg: 82, waist_cm: 84 }, ['weight_kg', 'waist_cm'], { weight_kg: 80, waist_cm: 84 }), server({ weight_kg: 82, waist_cm: 85 }))
+    const merged = mergeServerRow(local({ weight_kg: 82, waist_cm: 84 }, ['weight_kg', 'waist_cm'], { weight_kg: 80, waist_cm: 84 }, '2026-12-01T08:00:00.000Z'), server({ weight_kg: 82, waist_cm: 85 }))
     expect(merged).toEqual({ ...server({ weight_kg: 82, waist_cm: 85 }), _dirty: CLEAN })
+  })
+
+  it('kthimi te vlera e mëparshme, i bërë pas rreshtit të serverit, mbetet (V249a)', () => {
+    const merged = mergeServerRow(local({ waist_cm: 84 }, ['waist_cm'], { waist_cm: 84 }), server({ waist_cm: 85 }))
+    expect(merged).toMatchObject({ waist_cm: 84, _dirty: PENDING, _changed: ['waist_cm'] })
   })
 
   it('jsonb: çelësat e ndryshuar kalojnë mbi objektin e serverit; një çelës i hequr hiqet', () => {

@@ -1,6 +1,7 @@
 import { APP_NAME } from '@/lib/app-name'
 import type { ExportFile } from './export'
 import type { LocalDatabase } from './db'
+import { nextTimestamp, trackChanges } from './field-merge'
 import { naturalId } from './natural-id'
 import { isNaturalTable, isUniqueTable, naturalRowId, sameUniqueKey } from './natural-keys'
 import { PENDING, type LocalRow, type Row, TABLES, USER_TABLES, type UserTableName } from './tables'
@@ -91,6 +92,16 @@ export function restorePreview(file: ExportFile): RestorePreview {
 
 const later = (a: unknown, b: unknown) => Date.parse(String(a)) > Date.parse(String(b))
 
+/** Rreshti i cilësimeve i telefonit me çelësat `program_days:*` të skedarit që i mungojnë; null kur s'mungon asnjë. */
+function withSavedDays(current: LocalRow, file: Row, now: string): LocalRow | null {
+  const mine = isRecord(current.reminders) ? current.reminders : {}
+  const missing = Object.entries(isRecord(file.reminders) ? file.reminders : {}).filter(([key]) => key.startsWith('program_days:') && !(key in mine))
+  if (!missing.length || current.deleted_at !== null) return null
+  const next: LocalRow = { ...current, reminders: { ...mine, ...Object.fromEntries(missing) }, updated_at: nextTimestamp(now, current.updated_at), _dirty: PENDING }
+  delete next._error
+  return trackChanges('user_settings', current, next)
+}
+
 export async function restoreExport(db: LocalDatabase, file: ExportFile, options: { userId: string; now: () => Date }): Promise<RestoreResult> {
   const { userId } = options
   const sameAccount = file.user_id === userId
@@ -172,7 +183,12 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
           write.push({ ...row, ...(current.server_updated_at ? { server_updated_at: current.server_updated_at } : {}), _dirty: PENDING })
           result.updated++
         } else {
-          result.skipped++
+          // Cilësimet e telefonit mbeten; ditët e ruajtura të programeve që s'i ka shtohen (V249b).
+          const merged = table === 'user_settings' ? withSavedDays(current, row, options.now().toISOString()) : null
+          if (merged) {
+            write.push(merged)
+            result.updated++
+          } else result.skipped++
         }
       }
       if (write.length) await db[table].bulkPut(write)
