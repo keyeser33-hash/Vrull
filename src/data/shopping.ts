@@ -1,8 +1,9 @@
 import type { CatalogFood } from '@/catalog/types'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { safeStorage } from '@/lib/safe-storage'
-import { type ShoppingLine, type ShopItem, shoppingList } from '@/nutrition/shopping'
+import { type ShopDish, type ShoppingLine, type ShopItem, shoppingList } from '@/nutrition/shopping'
 import type { DayType } from '@/nutrition/targets'
+import { readDish } from './dishes'
 import { dayTypeFor, nutritionDay } from './nutrition'
 import { planWeekdays, weekdayOf } from './plan-week'
 import { readSchedule } from './schedule-settings'
@@ -23,6 +24,26 @@ export interface ShoppingData {
   rest: number
   /** Data e sotme e kalendarit, dita e parë e listës (ora e shenjave "E mora"). */
   start: string
+}
+
+/**
+ * Gatimet (V240) te artikujt e planit, edhe ato brenda tyre, me përbërësit e sotëm. Njihen nga ushqimi (`food:<id>`),
+ * jo nga burimi i ruajtur te plani, sepse çdo ruajtje e gatimit ndërron recetën. Një gatim i hequr s'ka recetë.
+ */
+async function dishesIn(store: LocalStore, items: readonly ShopItem[], catalog: ReadonlyMap<string, ShopItem['listed']>): Promise<Map<string, ShopDish>> {
+  const dishes = new Map<string, ShopDish>()
+  const queue = items.map((item) => item.food)
+  const seen = new Set<string>()
+  for (const key of queue) {
+    if (seen.has(key) || !key.startsWith('food:')) continue
+    seen.add(key)
+    const dish = await readDish(store, key.slice('food:'.length))
+    if (!dish) continue
+    const parts = dish.items.map((part) => ({ food: `food:${part.foodId}`, name: part.name, sourceId: part.sourceId, grams: part.grams, unit: 'gram' as const, unitGrams: 1, listed: catalog.get(part.sourceId ?? '') }))
+    dishes.set(key, { totalG: dish.cookedG ?? parts.reduce((sum, part) => sum + part.grams, 0), parts })
+    queue.push(...parts.map((part) => part.food))
+  }
+  return dishes
 }
 
 /** `listed`: rreshtat e Listës së Vrullit në telefon, për raftin e ushqimeve të shtuara prej saj; bosh sa ajo ngarkohet. */
@@ -50,8 +71,9 @@ export async function shoppingData(store: LocalStore, listed: readonly CatalogFo
     const day = await nutritionDay(store, date, now)
     plans[key] = day.meals.flatMap((meal) => meal.template.map(({ item }) => ({ food: item.food, name: item.name, sourceId: item.sourceId, grams: item.grams, unit: item.unit, unitGrams: item.unitGrams, listed: catalog.get(item.sourceId ?? '') })))
   }
+  const dishes = await dishesIn(store, Object.values(plans).flat(), catalog)
   return {
-    lines: shoppingList(plans, week),
+    lines: shoppingList(plans, week, dishes),
     training: types.filter((type) => type === 'training').length,
     rest: types.filter((type) => type === 'rest').length,
     start,

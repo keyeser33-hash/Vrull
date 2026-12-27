@@ -1,4 +1,6 @@
 import { createDatabase } from './db'
+import { saveDish } from './dishes'
+import { saveMyPlanMeal, userFoodItem } from './my-plan'
 import { savePlanBase } from './plan-base'
 import { completeOnboarding } from './profile'
 import { loadChecked, saveChecked, shoppingData } from './shopping'
@@ -40,6 +42,25 @@ describe('lista e blerjeve (të dhënat)', () => {
     const data = await shoppingData(await setup('vrull', '01:00'))
     expect(data.start).toBe('2026-12-09')
     expect(data.training + data.rest).toBe(7)
+  })
+
+  it('gatimi te plani zbërthehet në përbërës, edhe pasi është ndryshuar (V258a)', async () => {
+    const store = await setup('vrull')
+    const rice = await store.put('foods', { source: 'template', source_id: 'vrull:rice', name: 'Oriz', kcal: 130, protein_g: 2.7, carbs_g: 27.8, fat_g: 0.3 })
+    const leek = await store.put('foods', { source: 'custom', name: 'Presh', kcal: 61, protein_g: 1.5, carbs_g: 14, fat_g: 0.3 })
+    const input = { name: 'Oriz me presh', cookedG: 1000, potG: null, servings: 4 }
+    const id = await saveDish(store, { ...input, items: [{ foodId: rice.id, grams: 100 }, { foodId: leek.id, grams: 100 }] }, '1 porcion')
+    const stored = (await store.get('foods', id))!
+    const item = userFoodItem({ id, name: input.name, sourceId: String(stored.source_id), per100: { kcal: 100, proteinG: 3, carbsG: 20, fatG: 1 } }, 500)
+    for (const dayType of ['training', 'rest'] as const) await saveMyPlanMeal(store, dayType, 'lunch', [item])
+    // Ndryshimi pas vendosjes te plani: receta është tjetër, gatimi i njëjti.
+    await saveDish(store, { ...input, id, items: [{ foodId: rice.id, grams: 400 }, { foodId: leek.id, grams: 200 }] }, '1 porcion')
+    const data = await shoppingData(store)
+    const foods = data.lines.map((line) => line.food)
+    expect(foods).not.toContain(`food:${id}`)
+    // Gjysma e tenxheres në ditë, 7 ditë: 700 g presh.
+    expect(data.lines.find((line) => line.food === `food:${leek.id}`)?.amount).toEqual({ kind: 'mass', grams: 700 })
+    expect(foods.filter((food) => food === 'vrull:rice')).toHaveLength(1)
   })
 
   it('shenjat "E mora" mbeten 7 ditë nga dita kur u shënuan, edhe kur ndërron java', () => {
