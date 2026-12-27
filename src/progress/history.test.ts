@@ -123,8 +123,8 @@ describe('ndryshimi i një seti rillogarit rekordet', () => {
     const j1 = weekOne()
     const edited = [...j0, ...j1].map((entry) => (entry.id === j0[1].id ? { ...entry, weightKg: 60 } : entry))
     const records = recordsAtTheTime(edited)
-    // 60 × 14 me RIR 2 = 92,0: tani seti 2 i Javës 0 është rekord dhe 86,0 i Javës 1 jo më.
-    expect(records.has(j0[1].id)).toBe(true)
+    // 60 × 14 me RIR 2 = 92,0: 86,0 i Javës 1 jo më është rekord; as seti 2 i Javës 0, se është hera e parë (V249c).
+    expect(records.has(j0[1].id)).toBe(false)
     expect(j1.some((entry) => records.has(entry.id))).toBe(false)
   })
 

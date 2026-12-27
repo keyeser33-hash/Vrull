@@ -91,7 +91,7 @@ export interface StoreOptions {
 }
 
 // Fushat që i vendos vetëm store-i (ose serveri), jo thirrësi.
-const PROTECTED = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at', '_dirty', '_error', '_changed', '_base']
+const PROTECTED = ['user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at', '_dirty', '_error', '_changed', '_base', '_at']
 // Kolonat që mbeten kur një rresht i fshirë ringjallet si rresht i ri.
 const KEPT_ON_REBIRTH = new Set(['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'server_updated_at'])
 

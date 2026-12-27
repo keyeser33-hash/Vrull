@@ -1,5 +1,5 @@
 import { e1rm, type HistorySet } from '@/program/loads'
-import { durationMinutes, recordsAtTheTime, sessionRecords } from './history'
+import { durationMinutes, recordsBySession } from './history'
 
 // Pasqyra e një pjese të programit (V184, V185, SPEC §0.3aa), pa UI dhe pa bazë: një fazë, ose e gjithë xhiroja.
 // Çdo numër vjen nga seancat e saj: sa u bënë, sa sete, sa rekorde, dhe sa ndryshoi forca e çdo ushtrimi nga hera e
@@ -84,7 +84,7 @@ export function stageReview({ sessions, planned, sets, names }: StageInput): Sta
   if (closed.length === 0) return null
   const ids = new Set(closed.map((session) => session.id))
   const history = [...sets]
-  const records = recordsAtTheTime(history)
+  const records = recordsBySession(history)
   const gain = (lift: StageLift) => lift.toKg / lift.fromKg - 1
   // Sipas përqindjes që shfaqet: një "+1%" nuk rri nën "Mbetën në vend", dhe nën 1% është brenda gabimit të vlerësimit.
   const grew = (lift: StageLift) => liftPercent(lift) >= 1
@@ -96,7 +96,7 @@ export function stageReview({ sessions, planned, sets, names }: StageInput): Sta
     planned,
     minutes: closed.reduce((total, session) => total + (durationMinutes(session.startedAt, session.endedAt) ?? 0), 0),
     workSets: history.filter((set) => ids.has(set.sessionId) && !set.isWarmup).length,
-    records: closed.reduce((total, session) => total + sessionRecords(history, session.id, records).length, 0),
+    records: closed.reduce((total, session) => total + (records.get(session.id)?.length ?? 0), 0),
     stronger: lifts.filter(grew),
     same: lifts.filter((lift) => !grew(lift)),
   }

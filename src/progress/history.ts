@@ -1,10 +1,10 @@
 import { localDate } from '@/lib/calendar'
-import { e1rm, type HistorySet } from '@/program/loads'
+import { e1rm, e1rmGain, type HistorySet } from '@/program/loads'
 import type { MuscleGroup } from '@/program/muscles'
 import type { Target, Technique } from '@/program/types'
 
 // Historiku i seancave (V2-E1-15), pa UI dhe pa bazë. Rekordet nuk ruhen: llogariten nga setet,
-// secili kundrejt vetëm seteve para tij (`e1rmRecord` i §0.3a), ndaj ndryshimi i një seti të kaluar
+// secili kundrejt vetëm seteve para tij (`e1rmGain` i §0.3a, me një kalim të vetëm, V249d), ndaj ndryshimi i një seti të kaluar
 // i rillogarit vetë, edhe rekordet që vijnë pas tij.
 
 export interface SetRecord {
@@ -17,16 +17,21 @@ const chronological = (a: HistorySet, b: HistorySet) => a.loggedAt.localeCompare
 
 /** Rekordi i e1RM-së i çdo seti në kohën kur u bë: krahasuar vetëm me setet e ushtrimit para tij. */
 export function recordsAtTheTime(history: HistorySet[]): Map<string, SetRecord> {
-  const best = new Map<string, number>()
+  // Për çdo ushtrim: më i miri deri këtu, seanca e parë me e1RM dhe a ka pasur një të dytë.
+  const exercises = new Map<string, { best: number; session: string; several: boolean }>()
   const records = new Map<string, SetRecord>()
   for (const entry of [...history].sort(chronological)) {
     const value = setE1rm(entry)
     if (value === null) continue
-    // Si `e1rmRecord` (§0.3a: pa një e1RM të mëparshme s'ka rekord), por me më të mirën që ecën: një kalim i vetëm, që
-    // vitet e sjella nga një app tjetër (V236) të mos e ngadalësojnë.
-    const previousBestKg = best.get(entry.exerciseId) ?? 0
-    if (previousBestKg > 0 && value > previousBestKg) records.set(entry.id, { e1rmKg: value, previousBestKg, gainKg: value - previousBestKg })
-    if (value > previousBestKg) best.set(entry.exerciseId, value)
+    const state = exercises.get(entry.exerciseId)
+    if (!state) {
+      exercises.set(entry.exerciseId, { best: value, session: entry.sessionId, several: false })
+      continue
+    }
+    const record = e1rmGain(value, state.best, state.several || state.session !== entry.sessionId)
+    if (record) records.set(entry.id, record)
+    state.best = Math.max(state.best, value)
+    state.several ||= state.session !== entry.sessionId
   }
   return records
 }
@@ -49,64 +54,65 @@ export interface ExerciseRecord {
   exerciseId: string
   setId: string
   e1rmKg: number
-  /** Më i miri para seancës (0 kur setet e mëparshme s'kanë e1RM). */
+  /** Më i miri para seancës; gjithmonë mbi 0, se hera e parë s'është rekord (V249c). */
   previousBestKg: number
   gainKg: number
   /** Seti që mbante më të mirin para seancës ("50 × 14, RIR 2" i Javës 0). */
   previous: HistorySet | null
 }
 
-interface HistoryIndex {
-  bySession: ReadonlyMap<string, HistorySet[]>
-  byExercise: ReadonlyMap<string, HistorySet[]>
-}
-
-function indexOf(history: HistorySet[]): HistoryIndex {
-  const bySession = new Map<string, HistorySet[]>()
-  const byExercise = new Map<string, HistorySet[]>()
-  const add = (map: Map<string, HistorySet[]>, key: string, entry: HistorySet) => void (map.get(key)?.push(entry) ?? map.set(key, [entry]))
+/**
+ * Rekordet e çdo seance me një kalim të vetëm (V249d): për çdo ushtrim të seancës, seti me e1RM-në më të lartë nga ata
+ * që thyen rekord, me shtesën kundrejt më të mirit para seancës. Radha brenda seancës: si ushtrimet në të. Një seancë
+ * pa rekorde mungon. Kush numëron shumë seanca e thërret një herë, jo `sessionRecords` për secilën.
+ */
+export function recordsBySession(history: HistorySet[], records = recordsAtTheTime(history)): Map<string, ExerciseRecord[]> {
+  // Më i miri i çdo ushtrimi nga setet para çastit të tanishëm; setet e të njëjtit çast presin te `waiting`.
+  const tops = new Map<string, HistorySet>()
+  let waiting: HistorySet[] = []
+  const sessions = new Map<string, Map<string, { previous: HistorySet | null; best: HistorySet | null }>>()
+  // I fundit nga më të mirët e barabartë: referenca më e afërt në kohë.
+  const flush = () => {
+    for (const entry of waiting) {
+      const top = tops.get(entry.exerciseId)
+      if (!top || setE1rm(top)! <= setE1rm(entry)!) tops.set(entry.exerciseId, entry)
+    }
+    waiting = []
+  }
   for (const entry of [...history].sort(chronological)) {
     if (entry.isWarmup) continue
-    add(bySession, entry.sessionId, entry)
-    if (setE1rm(entry) !== null) add(byExercise, entry.exerciseId, entry)
+    if (waiting.length && waiting[0].loggedAt !== entry.loggedAt) flush()
+    let mine = sessions.get(entry.sessionId)
+    if (!mine) sessions.set(entry.sessionId, (mine = new Map()))
+    let exercise = mine.get(entry.exerciseId)
+    // Para setit të parë të ushtrimit në seancë asnjë set i saj s'ka hyrë ende te `tops`.
+    if (!exercise) mine.set(entry.exerciseId, (exercise = { previous: tops.get(entry.exerciseId) ?? null, best: null }))
+    if (records.has(entry.id) && (!exercise.best || setE1rm(exercise.best)! < setE1rm(entry)!)) exercise.best = entry
+    if (setE1rm(entry) !== null) waiting.push(entry)
   }
-  return { bySession, byExercise }
+  const out = new Map<string, ExerciseRecord[]>()
+  for (const [sessionId, mine] of sessions) {
+    const found = [...mine].flatMap(([exerciseId, { previous, best }]) => {
+      if (!best || !previous) return []
+      const e1rmKg = setE1rm(best)!
+      const previousBestKg = setE1rm(previous)!
+      return [{ exerciseId, setId: best.id, e1rmKg, previousBestKg, gainKg: e1rmKg - previousBestKg, previous }]
+    })
+    if (found.length) out.set(sessionId, found)
+  }
+  return out
 }
 
-// Kush i lexon rekordet e çdo seance (Historiku, viti, arritjet) jep të njëjtat `records` çdo herë: radhitja bëhet një herë
-// për to, jo një herë për seancë.
-const indexes = new WeakMap<Map<string, SetRecord>, HistoryIndex>()
-
-function indexFor(history: HistorySet[], records: Map<string, SetRecord>): HistoryIndex {
-  const known = indexes.get(records)
-  if (known) return known
-  const index = indexOf(history)
-  indexes.set(records, index)
-  return index
+/** Vetëm setet e ushtrimeve të kësaj seance: rekordi i një seti s'varet nga ushtrimet e tjera. */
+export function sameExercises(history: HistorySet[], sessionId: string): HistorySet[] {
+  const mine = new Set(history.filter((set) => set.sessionId === sessionId).map((set) => set.exerciseId))
+  return history.filter((set) => mine.has(set.exerciseId))
 }
 
-/**
- * Rekordi i çdo ushtrimi të seancës: seti me e1RM-në më të lartë nga ata që thyen rekord, me
- * shtesën kundrejt më të mirit para seancës. Radha: si ushtrimet në seancë. `records` janë ato të së njëjtës `history`.
- */
-export function sessionRecords(history: HistorySet[], sessionId: string, records = recordsAtTheTime(history)): ExerciseRecord[] {
-  const index = indexFor(history, records)
-  const mine = index.bySession.get(sessionId) ?? []
-  const exerciseIds = [...new Set(mine.map((entry) => entry.exerciseId))]
-  return exerciseIds.flatMap((exerciseId) => {
-    const sets = mine.filter((entry) => entry.exerciseId === exerciseId)
-    const best = sets
-      .filter((entry) => records.has(entry.id))
-      .reduce<HistorySet | null>((top, entry) => (top && (setE1rm(top) ?? 0) >= (setE1rm(entry) ?? 0) ? top : entry), null)
-    if (!best) return []
-    const firstAt = sets[0].loggedAt
-    const before = (index.byExercise.get(exerciseId) ?? []).filter((entry) => entry.sessionId !== sessionId && entry.loggedAt < firstAt)
-    // I fundit nga më të mirët e barabartë: referenca më e afërt në kohë.
-    const previous = before.reduce<HistorySet | null>((top, entry) => (top && (setE1rm(top) ?? 0) > (setE1rm(entry) ?? 0) ? top : entry), null)
-    const e1rmKg = setE1rm(best)!
-    const previousBestKg = previous ? setE1rm(previous)! : 0
-    return [{ exerciseId, setId: best.id, e1rmKg, previousBestKg, gainKg: e1rmKg - previousBestKg, previous }]
-  })
+/** Rekordet e një seance të vetme. */
+export function sessionRecords(history: HistorySet[], sessionId: string, records?: Map<string, SetRecord>): ExerciseRecord[] {
+  const own = sameExercises(history, sessionId)
+  return recordsBySession(own, records ?? recordsAtTheTime(own)).get(sessionId) ?? []
 }
 
 /** Setet e seancës për çdo grup (kryesori 1, ndihmësi 0,5, si te Volumi javor), nga më i madhi. */

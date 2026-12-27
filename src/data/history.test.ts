@@ -204,9 +204,9 @@ describe('ndryshimi i një seti', () => {
   it('krijon një rekord kur seti kalon më të mirin e mëparshëm, dhe e heq kur nuk e kalon', async () => {
     const { store, chest, weekZero } = await trained()
     const [, , third] = (await pastSession(store, weekZero[0]))!.exercises[0].sets
-    // 50 × 15 me RIR 2 = 78,3: kalon 76,7 të dy seteve të para të Javës 0.
+    // 50 × 15 me RIR 2 = 78,3: kalon 76,7 të dy seteve të para të Javës 0, por është hera e parë e ushtrimit (V249c).
     await editSet(store, third.id, { weightKg: 50, reps: 15, rir: 2 })
-    expect((await pastSession(store, weekZero[0]))!.recordsCount).toBe(1)
+    expect((await pastSession(store, weekZero[0]))!.recordsCount).toBe(0)
     // 86,0 i Javës 1 mbetet rekord, por tani kundrejt 78,3.
     expect(round1((await pastSession(store, chest))!.exercises[0].record?.gainKg)).toBe(7.7)
     await editSet(store, third.id, { weightKg: 50, reps: 14, rir: 2 })

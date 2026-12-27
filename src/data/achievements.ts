@@ -12,7 +12,7 @@ import {
   orderAchievements,
   type StreakWeek,
 } from '@/progress/achievements'
-import { recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { recordsBySession } from '@/progress/history'
 import type { IntakeDay } from '@/progress/weekly-goals'
 import { quizHistory } from './learn-history'
 import { readMissedInput } from './missed-day'
@@ -145,10 +145,10 @@ async function computeStates(store: LocalStore, saved: Map<string, string>) {
   const sessions = sessionRows.map(toSession)
   const firstDay = await firstFoodDay(store)
   // Rekordet si te Historiku: një për ushtrim në çdo seancë, secili kundrejt seteve para tij.
-  const atTheTime = recordsAtTheTime(history.sets)
+  const bySession = recordsBySession(history.sets)
   const records = sessions
     .filter((session) => session.status === 'completed' && !session.addedAfter)
-    .flatMap((session) => sessionRecords(history.sets, session.id, atTheTime).map(() => ({ sessionId: session.id })))
+    .flatMap((session) => (bySession.get(session.id) ?? []).map(() => ({ sessionId: session.id })))
   const programmes: AchievementProgramme[] = programs.map((program) => ({
     id: program.id,
     blocks: blocks

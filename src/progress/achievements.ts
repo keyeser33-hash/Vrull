@@ -22,8 +22,8 @@ import {
 // Arritjet (V43, SPEC §0.3c, V2-E2-21; medaljet e seancave V159), pa UI dhe pa bazë: katërmbëdhjetë shenja me rregull të qartë, secila
 // jepet një herë. Për çdo arritje: kur u plotësua rregulli për herë të parë sipas historisë (data e
 // ngjarjes, jo "sot", që rillogaritja të japë gjithmonë të njëjtën datë) dhe sa mungon. Qëllimet e javës,
-// dita rezervë dhe vargu vijnë nga `weekly-goals.ts`; rekordet nga `sessionRecords` (vetëm me një e1RM të
-// mëparshme, `e1rmRecord`); "Kuizi 4 javë" (§0.3e) nga javët e kuizit (`learn/quiz.ts`). Ruajtja (një herë, pa
+// dita rezervë dhe vargu vijnë nga `weekly-goals.ts`; rekordet nga `recordsBySession` (hera e parë e një
+// ushtrimi s'është rekord, `e1rmGain`); "Kuizi 4 javë" (§0.3e) nga javët e kuizit (`learn/quiz.ts`). Ruajtja (një herë, pa
 // ndryshuar datën) është te `data/achievements.ts`.
 
 /** Çelësat e arritjeve, me radhën e SPEC-ut (forma e kolonës `key`: ^[a-z0-9_]{1,40}$). */
@@ -98,7 +98,7 @@ export interface AchievementInput {
   /** Nga kur deri kur vlen programi aktiv, si te qëllimet e javës (`TrainingInput.programme`). */
   programme?: { from: string | null; until: string | null } | null
   sessions: readonly AchievementSession[]
-  /** Një rresht për çdo rekord të e1RM-së (seancë × ushtrim, `sessionRecords`), si te Historiku. */
+  /** Një rresht për çdo rekord të e1RM-së (seancë × ushtrim, `recordsBySession`), si te Historiku. */
   records: readonly { sessionId: string }[]
   programmes: readonly AchievementProgramme[]
   activeProgrammeId: string | null

@@ -161,7 +161,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
                   <ListRow
                     key={record.exerciseId}
                     name={record.exerciseName}
-                    detail={t(record.previousBestKg > 0 ? 'session.summary.otherRecord' : 'session.summary.otherRecordFirst', {
+                    detail={t('session.summary.otherRecord', {
                       e1rm: formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 }),
                       gain: formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 }),
                     })}
@@ -507,10 +507,8 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
   }, [])
   const e1rm = formatWeight(fmt, record.e1rmKg, weightUnit, { maxDigits: 1 })
   const gain = formatWeight(fmt, record.gainKg, weightUnit, { maxDigits: 1 })
-  // Pa më të mirë para seancës (ushtrim i ri) s'ka "rekord të kaluar" për të krahasuar.
-  const beaten = record.previousBestKg > 0
   return (
-    <section aria-label={t(beaten ? 'session.summary.recordSpoken' : 'session.summary.recordSpokenFirst', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
+    <section aria-label={t('session.summary.recordSpoken', { exercise: record.exerciseName, e1rm, gain })} className="flex flex-col items-center gap-1 text-center">
       <h1 className="type-display-l">{t('session.summary.record')}</h1>
       <div aria-hidden className="relative h-[200px] w-full max-w-[358px]">
         {sparkle ? (
@@ -540,7 +538,7 @@ export function RecordHero({ record }: { record: SessionSummary['records'][numbe
       <span className="type-body-strong tabular-nums">
         {t('session.summary.recordSet', { exercise: record.exerciseName, set: record.setNumber, value: `${formatWeightNumber(fmt, record.weightKg, weightUnit)} × ${fmt.number(record.reps)}` })}
       </span>
-      {beaten ? <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span> : null}
+      <span className="font-semibold text-data tabular-nums">{t('session.summary.gain', { gain })}</span>
     </section>
   )
 }

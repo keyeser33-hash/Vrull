@@ -19,7 +19,8 @@ export async function buildExport(
 ): Promise<ExportFile> {
   const tables = {} as Record<UserTableName, Row[]>
   for (const table of USER_TABLES) {
-    const rows = await db[table].filter((row) => row.deleted_at === null).toArray()
+    // Tabela lexohet njëherësh: `filter` i Dexie-s ecën rresht për rresht me kursor (V195).
+    const rows = (await db[table].toArray()).filter((row) => row.deleted_at === null)
     tables[table] = rows.map(
       (row) => Object.fromEntries(Object.entries(row).filter(([key]) => !key.startsWith('_'))) as Row,
     )

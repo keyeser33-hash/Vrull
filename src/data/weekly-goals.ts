@@ -4,7 +4,7 @@ import { planSession } from '@/program/engine'
 import type { ProgramWeek, SessionPlan } from '@/program/types'
 import { closesDay, upcomingDates, workoutMinutes } from '@/program/week-plan'
 import { openWorkouts } from '@/program/engine'
-import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { durationMinutes, recordsBySession } from '@/progress/history'
 import {
   average,
   blockKey,
@@ -358,9 +358,9 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
     store.all('body_measurements'),
   ])
   const ids = new Set(completed.map((row) => row.id))
-  const records = recordsAtTheTime(history.sets)
+  const records = recordsBySession(history.sets)
   const names = new Map(exercises.map((row) => [row.id, String(row.name)]))
-  const weekly = weekRecords(completed.flatMap((row) => sessionRecords(history.sets, row.id, records)))
+  const weekly = weekRecords(completed.flatMap((row) => records.get(row.id) ?? []))
   // Java e programit është e stërvitjes së fundit të tij: një e lirë pas saj s'ka javë (V231).
   const lastOwn = completed.filter((row) => !isFree(row)).at(-1)
   const lastBlock = lastOwn?.block_id ? context.blocks.get(String(lastOwn.block_id)) : undefined

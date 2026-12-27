@@ -8,7 +8,7 @@ import { waterDay } from '@/data/water'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { isLoggedDay } from '@/nutrition/weekly-check'
 import { e1rm, type HistorySet } from '@/program/loads'
-import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { durationMinutes, recordsBySession } from '@/progress/history'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { mainLifts } from '@/progress/main-lifts'
 import { type MuscleAverage, monthMuscleAverages, weekMarks } from '@/progress/muscle-weeks'
@@ -158,7 +158,7 @@ async function monthTraining(store: LocalStore, first: string, until: string, to
   const changes = liftChanges(data, until)
   const order = new Map(sessions.map((row, index) => [row.id, index]))
   const work = history.sets.filter((set) => order.has(set.sessionId) && !set.isWarmup)
-  const records = recordsAtTheTime(history.sets)
+  const records = recordsBySession(history.sets)
 
   // Për çdo ushtrim: setet e punës dhe e1RM-ja më e mirë e çdo seance, me radhën e seancave.
   const byExercise = new Map<string, { sets: number; best: Map<number, number> }>()
@@ -205,7 +205,7 @@ async function monthTraining(store: LocalStore, first: string, until: string, to
     workSets: work.length,
     minutes: sessions.reduce((total, row) => total + (durationMinutes((row.started_at as string | null) ?? null, (row.ended_at as string | null) ?? null) ?? 0), 0),
     volumeKg: Math.round(work.reduce((total, set) => total + (set.weightKg ?? 0) * (set.reps ?? 0), 0)),
-    records: sessions.reduce((total, row) => total + sessionRecords(history.sets, row.id, records).length, 0),
+    records: sessions.reduce((total, row) => total + (records.get(row.id)?.length ?? 0), 0),
     lifts,
   }
 }

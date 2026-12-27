@@ -130,7 +130,7 @@ describe('gatimi', () => {
     await db.user_settings.put(synced)
     await cookAgain(store, fasule)
     const local = (await db.user_settings.get(row.id))!
-    const merged = mergeServerRow(local, server, NOON.toISOString(), 'user_settings')
+    const merged = mergeServerRow(local, server, 'user_settings')
     expect(merged.reminders).toMatchObject({ [`dish:${fasule}`]: { again: true }, [`dish:${supe}`]: { pot: 900 } })
   })
 

@@ -5,10 +5,15 @@ import { CLEAN, type LocalRow, PENDING, type Row, type TableName } from './table
 // telefon dhe grumbullohen sa kohë rreshti pret dërgimin. Kur vjen një version i serverit për një rresht të tillë, rreshti bëhet
 // versioni i serverit dhe sipër tij fushat e veta të ndryshuara:
 // - një fushë që serveri nuk e preku (vlera e tij = `_base`) mbetet e telefonit;
-// - një fushë që e ndryshuan të dy: fiton më e reja (updated_at i rreshtit, jo koha e fushës: serveri s'mban kohë për fushë);
-// - rreshti i fshirë në server dhe i ndryshuar në telefon: fiton më i riu (një ndryshim më i ri e kthen rreshtin);
+// - një fushë që e ndryshuan të dy: fiton ndryshimi i bërë më vonë (V249a). Telefoni mban te `_at` kur e ndryshoi secilën
+//   fushë; serveri s'mban kohë për fushë, ndaj për të vlen updated_at i rreshtit;
+// - rreshti i fshirë në njërin dhe i ndryshuar në tjetrin: fiton më i riu (një ndryshim më i ri e kthen rreshtin). Përjashtim
+//   stërvitja dhe programi (me blloqet, ditët, vendet): fshirja fiton, se fëmijët e fshirë s'do të ktheheshin me ta;
+// - rreshti i bashkuar merr datën 1 ms pas më të riut nga të dy, kurrë orën e sinkronizimit (V249a): përndryshe një
+//   ndryshim i vjetër do të dukej më i ri se ai që telefoni tjetër bëri pas tij dhe s'e ka dërguar ende;
 // - data dhe ora e nisjes së një seance janë të telefonit që e mbylli, jo të atij që vetëm ia rinisi orën;
-// - një fushë që u kthye te vlera e mëparshme, ose që ka të njëjtën vlerë në të dy, nuk është më ndryshim.
+// - një fushë që ka të njëjtën vlerë në të dy nuk është më ndryshim; po ashtu ajo që u kthye te vlera e mëparshme, përveç
+//   kur kthimi është më i ri se rreshti i serverit (atëherë është ndryshimi i fundit).
 // Te `reminders` dhe `meal_plan` të `user_settings` fusha është çelësi i nivelit të parë (`reminders.plan_base`).
 
 /** Kolonat jsonb ku ndryshimi shënohet sipas çelësit të nivelit të parë. */
@@ -19,7 +24,15 @@ const JOINT: Partial<Record<TableName, readonly (readonly string[])[]>> = {
   user_settings: [['meal_plan.times', 'meal_plan.byDay']],
   // Treguesi i programit: blloku nga njëra anë dhe dita nga tjetra do të jepnin një stërvitje që s'e zgjodhi askush.
   program_state: [['run', 'block_id', 'week', 'day_id', 'completed_at']],
+  // Seti: pesha nga njëri telefon dhe përsëritjet nga tjetri do të jepnin një set që s'e bëri askush.
+  set_logs: [['weight_kg', 'reps', 'rir']],
 }
+
+/**
+ * Prindërit e një fshirjeje me shumë rreshta (`deleteSession`, `deleteProgram`, `removeDay`…): një ndryshim më i ri i
+ * prindit s'i kthen fëmijët, ndaj rreshti do të kthehej bosh. Fshirja fiton; vetëm "Zhbëj" e kthen.
+ */
+const DELETION_WINS = new Set<TableName>(['workout_sessions', 'programs', 'program_blocks', 'program_days', 'program_slots'])
 
 /** Kolonat që një fshirje i pastron te rreshti (`store.remove` me `scrub`); `cycle.test.ts` e krahason me `SCRUBBED` te `cycle.ts`. */
 export const SCRUBBED_ON_DELETE: Partial<Record<TableName, readonly string[]>> = { cycle_logs: ['start_date', 'end_date'] }
@@ -103,13 +116,16 @@ function withoutLocal(row: Row | LocalRow): Row {
  * pa të: dërgohet i tëri dhe vlen rregulli i rreshtit.
  */
 export function trackChanges(table: TableName, before: LocalRow | undefined, after: LocalRow): LocalRow {
-  const { _changed: _ignoredChanged, _base: _ignoredBase, ...row } = after
+  const { _changed: _ignoredChanged, _base: _ignoredBase, _at: _ignoredAt, ...row } = after
   const next = row as LocalRow
   if (before && before._dirty !== CLEAN && !before._changed) return next
   const carried = before && before._dirty !== CLEAN
   const changed = carried ? [...(before._changed ?? [])] : []
   const base: Record<string, unknown> = carried ? { ...before._base } : {}
+  // Kur u bë ndryshimi i fundit i çdo fushe; një rresht që priste pa këto kohë i ka në datën e vet.
+  const at: Record<string, string> = Object.fromEntries(changed.map((key) => [key, before!._at?.[key] ?? before!.updated_at]))
   const mark = (key: string, previous: unknown) => {
+    at[key] = next.updated_at
     if (changed.includes(key)) return
     changed.push(key)
     base[key] = previous
@@ -117,7 +133,7 @@ export function trackChanges(table: TableName, before: LocalRow | undefined, aft
 
   if (!before) {
     for (const key of Object.keys(next)) if (tracked(key)) mark(key, undefined)
-    return { ...next, _changed: changed, _base: base }
+    return { ...next, _changed: changed, _base: base, _at: at }
   }
 
   for (const column of new Set([...Object.keys(before), ...Object.keys(next)])) {
@@ -140,24 +156,29 @@ export function trackChanges(table: TableName, before: LocalRow | undefined, aft
         write(original, key, base[key])
         changed.splice(changed.indexOf(key), 1)
         delete base[key]
+        delete at[key]
       }
       mark(column, original[column])
       continue
     }
     mark(column, was)
   }
-  return { ...next, _changed: changed, _base: base }
+  return { ...next, _changed: changed, _base: base, _at: at }
 }
 
 /** Të gjitha fushat e rreshtit si të ndryshuara, pa vlerë bazë (një rresht pa `_changed` që bashkohet pas 23505). */
 export function allChanged(row: LocalRow): LocalRow {
-  return { ...row, _changed: Object.keys(row).filter(tracked), _base: {} }
+  return { ...row, _changed: Object.keys(row).filter(tracked), _base: {}, _at: {} }
 }
 
 /** Versioni i serverit + fushat e ndryshuara të telefonit që mbeten; pa asnjë të tillë, rreshti i serverit i sinkronizuar. */
-export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: string, table?: TableName): LocalRow {
+export function mergeServerRow(local: LocalRow, server: Row | LocalRow, table?: TableName): LocalRow {
   const base = local._base ?? {}
-  const localNewer = instant(local.updated_at) > instant(server.updated_at)
+  const changed = local._changed ?? []
+  const changedAt = (key: string) => local._at?.[key] ?? local.updated_at
+  const newer = (key: string) => instant(changedAt(key)) > instant(server.updated_at)
+  // Ndryshimi i fundit i këtij telefoni në këtë rresht (updated_at mund të mbajë orën e një bashkimi të mëparshëm).
+  const latest = changed.map(changedAt).reduce((top, at) => (instant(at) > instant(top) ? at : top), changed.length ? changedAt(changed[0]) : local.updated_at)
   // Seanca u mbyll në njërin telefon ndërsa tjetri, me seancën ende të hapur, ia rinisi orën (`startWorkout`, V97a): vlejnë dita
   // dhe ora e mbylljes. Përndryshe stërvitja e djeshme do të kalonte te sot, ose serveri do ta refuzonte (`ended_at >= started_at`).
   const session = table === 'workout_sessions'
@@ -166,21 +187,28 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
   const reopenedHere = !!local._changed?.includes('status') && base.status !== undefined && base.status !== 'in_progress' && server.status === base.status
   const closedThere = session && local.status === 'in_progress' && server.status !== 'in_progress' && !reopenedHere
   const closedHere = session && local.status !== 'in_progress' && server.status === 'in_progress'
-  const changed = local._changed ?? []
   const jointOf = (key: string) => (table && JOINT[table]?.find((keys) => keys.includes(key))) || [key]
+  const deletionWins = !!table && DELETION_WINS.has(table)
+  // Fshirë këtu, por ndryshuar më vonë në server: fshirja bie, bashkë me pastrimin që bëri (datat e ciklit).
+  const overruled =
+    !deletionWins &&
+    changed.includes('deleted_at') && (local.deleted_at ?? null) !== null && (server.deleted_at ?? null) === null && instant(server.updated_at) > instant(changedAt('deleted_at'))
+  const undone = overruled ? ['deleted_at', ...((table && SCRUBBED_ON_DELETE[table]) || [])] : []
   const kept = changed.filter((key) => {
+    if (undone.includes(key)) return false
     if (closedThere && SESSION_CLOCK.has(key)) return false
     const keys = jointOf(key)
     const mine = keys.map((part) => read(local, part))
     // Një pjesë e paprekur këtu e ka vlerën bazë te vetë telefoni.
     const was = keys.map((part) => (changed.includes(part) ? base[part] : read(local, part)))
-    // U kthye te vlera e mëparshme (ose null te një rresht i ri): s'ka ndryshim për të mbajtur.
-    if (sameValue(mine, was)) return false
+    // U kthye te vlera e mëparshme (ose null te një rresht i ri, pa vlerë bazë): s'ka ndryshim për të mbajtur, veç kur
+    // kthimi u bë pas rreshtit të serverit.
+    if (sameValue(mine, was) && !keys.some((part) => changed.includes(part) && base[part] !== undefined && newer(part))) return false
     const theirs = keys.map((part) => read(server, part))
     if (sameValue(theirs, mine)) return false
     // Serveri s'e preku: mbetet e telefonit. Përndryshe e ndryshuan të dy: fiton më e reja.
     if (sameValue(theirs, was)) return true
-    return localNewer
+    return keys.some((part) => changed.includes(part) && newer(part))
   })
   for (const key of [...kept]) for (const part of jointOf(key)) if (!kept.includes(part)) kept.push(part)
   if (closedHere && kept.includes('status')) {
@@ -190,14 +218,16 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
   // (deleted_at mbetet i telefonit); një fshirje më e re i hedh ndryshimet e telefonit.
   const deletedThere = (server.deleted_at ?? null) !== null && (local.deleted_at ?? null) === null
   if (deletedThere && kept.length > 0) {
-    if (localNewer) {
+    // "Zhbëj" këtu i një fshirjeje që dihej: kthim i shprehur, jo një ndryshim që s'e pa fshirjen.
+    const restoredHere = changed.includes('deleted_at') && (base.deleted_at ?? null) !== null
+    if (instant(latest) > instant(server.updated_at) && (!deletionWins || restoredHere)) {
       // Rreshti kthehet i plotë (V147): kolonat që fshirja i pastroi te serveri (datat e ciklit) marrin vlerat e telefonit, që
       // rreshti i kthyer të mos bjerë te CHECK-u. Vetëm ato: një fushë tjetër e serverit mund të jetë ndryshim i telefonit tjetër.
       for (const key of (table && SCRUBBED_ON_DELETE[table]) || []) {
         if (kept.includes(key)) continue
         if (!sameValue(read(local, key), read(server, key))) kept.push(key)
       }
-      kept.push('deleted_at')
+      if (!kept.includes('deleted_at')) kept.push('deleted_at')
     } else kept.length = 0
   }
   const merged = withoutLocal(server) as LocalRow
@@ -206,9 +236,10 @@ export function mergeServerRow(local: LocalRow, server: Row | LocalRow, now: str
   const later = instant(local.updated_at) >= instant(server.updated_at) ? local.updated_at : server.updated_at
   return {
     ...merged,
-    updated_at: nextTimestamp(now, later),
+    updated_at: nextTimestamp(later, later),
     _dirty: PENDING,
     _changed: kept,
     _base: Object.fromEntries(kept.map((key) => [key, read(server, key)])),
+    _at: Object.fromEntries(kept.map((key) => [key, local._at?.[key] ?? latest])),
   }
 }

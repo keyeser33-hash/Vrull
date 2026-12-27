@@ -88,6 +88,8 @@ export interface LocalColumns {
   _changed?: string[]
   /** Vlera e secilës fushë të `_changed` para ndryshimit të parë (e fundit e njohur e serverit). */
   _base?: Record<string, unknown>
+  /** Kur u ndryshua për herë të fundit secila fushë e `_changed` (V249a). */
+  _at?: Record<string, string>
 }
 
 export type Row = SyncColumns & Record<string, unknown>

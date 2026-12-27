@@ -108,7 +108,7 @@ describe('plani sipas ditës së javës (V237c)', () => {
     const synced = { id: 's', user_id: USER, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z', deleted_at: null, _dirty: 0 as const, meal_plan: { skipped: {}, weekday_7: { lunch: [] } } }
     const old = trackChanges('user_settings', synced, { ...synced, updated_at: '2026-12-02T08:00:00Z', _dirty: 1, meal_plan: { skipped: { '2026-12-02': ['lunch'] } } })
     expect(old._changed).toContain('meal_plan.weekday_7')
-    const merged = mergeServerRow(old, synced, '2026-12-02T09:00:00Z', 'user_settings')
+    const merged = mergeServerRow(old, synced, 'user_settings')
     expect(merged.meal_plan).not.toHaveProperty('weekday_7')
   })
 

@@ -79,3 +79,18 @@ describe('firstWeek', () => {
     expect(card.link).toBe('programme')
   })
 })
+
+describe('ndërrimi i orës (V249e): ditët mes dy datave janë ditë kalendarike', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each(['Europe/London', 'Europe/Tirane'])('%s: nesër mbetet nesër dhe karta del 7 ditë', (zone) => {
+    vi.stubEnv('TZ', zone)
+    const noon = (month: number, day: number) => new Date(2027, month - 1, day, 12)
+    const when = (today: Date, date: string) => firstWeek({ ...base, onboardedAt: today.toISOString(), now: today, workout: { ...base.workout!, date } })!.workout!.when.kind
+    expect(when(noon(3, 27), '2027-03-28')).toBe('tomorrow')
+    expect(when(noon(3, 27), '2027-03-29')).toBe('weekday')
+    expect(when(noon(10, 30), '2027-10-31')).toBe('tomorrow')
+    expect(inFirstWeek(noon(3, 24).toISOString(), noon(3, 30))).toBe(true)
+    expect(inFirstWeek(noon(3, 24).toISOString(), noon(3, 31))).toBe(false)
+  })
+})
