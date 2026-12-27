@@ -16,6 +16,7 @@ import { MUSCLE_GROUPS } from '@/program/muscles'
 import { equipmentName, muscleName } from '@/i18n/domain'
 import type { I18n } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
+import { onAppResume } from '@/lib/app-visibility'
 import { cn } from '@/lib/cn'
 import { useToday } from '@/lib/use-today'
 import { webglAvailable } from '@/lib/webgl'
@@ -35,6 +36,7 @@ import {
   setsText,
   sinceText,
   targetText,
+  untilText,
   volumeNote,
 } from './body-format'
 
@@ -76,10 +78,20 @@ export function BodyPage() {
   const { t } = i18n
   const today = useToday()
   const now = new Date(`${today}T12:00:00`)
-  const view = useLocalQuery(() => bodyScrubView(store, new Date()), [today])
+  // "Tani" dhe ora e stërvitjes së radhës vjetrohen edhe brenda ditës: rillogariten kur app-i kthehet përpara.
+  const [resumed, setResumed] = useState(0)
+  const view = useLocalQuery(() => bodyScrubView(store, new Date()), [today, resumed])
   // Ndalesat e rrëshqitësit (V230): orët që vijnë te Rikuperimi ("Tani" te 0), ditët e javës te Volumi (null: sot).
   const [hourAt, setHourAt] = useState(0)
   const [dayAt, setDayAt] = useState<number | null>(null)
+  useEffect(
+    () =>
+      onAppResume(() => {
+        setHourAt(0)
+        setResumed((count) => count + 1)
+      }),
+    [],
+  )
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const mode: BodyMode = params.get('pamja') === 'volumi' ? 'volumi' : 'rikuperimi'
@@ -89,6 +101,8 @@ export function BodyPage() {
   const [focus, setFocus] = useState<{ id: string; request: number } | null>(null)
   const hour = view ? Math.min(hourAt, view.ready.stops.length - 1) : 0
   const day = view ? Math.min(dayAt ?? view.week.length - 1, view.week.length - 1) : 0
+  // Dita e kaluar e zgjedhur te Volumi: setet dhe tekstet janë vetëm deri atëherë.
+  const until = view && mode === 'volumi' && day < view.week.length - 1 ? view.week[day].date : undefined
   const groups = view ? (mode === 'volumi' ? view.week[day].groups : view.ready.stops[hour].groups) : undefined
   const byId = useMemo(() => new Map((groups ?? []).map((entry) => [entry.group.id, entry])), [groups])
   const entryOf = useCallback((keys: string[]) => byId.get(groupOf(keys)?.id ?? ''), [byId])
@@ -178,7 +192,7 @@ export function BodyPage() {
                   <MuscleCard
                     title={muscleName(t, focused.group.id)}
                     swatch={modeStyle(i18n, mode, focused).swatch}
-                    lines={[cardRecovery(i18n, focused), cardWeek(i18n, focused)]}
+                    lines={[cardRecovery(i18n, focused), cardWeek(i18n, focused, until)]}
                     more={program?.first ?? t('bodyModel.card.more')}
                     others={program?.others}
                     moreLabel={t('bodyModel.chip.more', { name: muscleName(t, focused.group.id) })}
@@ -267,12 +281,13 @@ export function BodyPage() {
                 i18n,
                 groups.map((entry) => ({ id: entry.group.id, load: entry.load })),
                 now,
+                until,
               )
             : t('bodyModel.recoveryNote')}
         </p>
       </section>
 
-      {opened ? <MuscleSheet entry={opened} later={later} onClose={() => navigate(-1)} /> : null}
+      {opened ? <MuscleSheet entry={opened} later={later} until={until} onClose={() => navigate(-1)} /> : null}
     </div>
   )
 }
@@ -315,7 +330,7 @@ function ReadyScrub({ view, index, onIndex }: { view: BodyScrubView; index: numb
   )
 }
 
-function MuscleSheet({ entry, later, onClose }: { entry: BodyGroup; later: string | null; onClose: () => void }) {
+function MuscleSheet({ entry, later, until, onClose }: { entry: BodyGroup; later: string | null; until?: string; onClose: () => void }) {
   const i18n = useI18n()
   const { t } = i18n
   const [library, setLibrary] = useState<LibraryExercise[] | null>(null)
@@ -343,7 +358,7 @@ function MuscleSheet({ entry, later, onClose }: { entry: BodyGroup; later: strin
           </dd>
         </div>
         <div className={row}>
-          <dt className="type-body">{t('bodyModel.sheet.week')}</dt>
+          <dt className="type-body">{until ? t('bodytime.week.upTo', { date: untilText(i18n, until) }) : t('bodyModel.sheet.week')}</dt>
           <dd className="text-right type-caption text-muted-foreground">
             <span className="block font-semibold text-foreground">{setsText(i18n, entry.load)}</span>
             {t('bodyModel.sheet.target', { status: targetText(i18n, entry.load), min: WEEKLY_TARGET.min, max: WEEKLY_TARGET.max })}
@@ -352,7 +367,7 @@ function MuscleSheet({ entry, later, onClose }: { entry: BodyGroup; later: strin
       </dl>
       {entry.parts.length > 1 ? (
         <>
-          <h3 className="type-label text-muted-foreground">{t('bodyModel.sheet.parts')}</h3>
+          <h3 className="type-label text-muted-foreground">{until ? t('bodytime.week.partsUpTo', { date: untilText(i18n, until) }) : t('bodyModel.sheet.parts')}</h3>
           <ul className="flex flex-col tabular-nums">
             {entry.parts.map((part) => (
               <li key={part.key} className={cn(row, 'min-h-11')}>

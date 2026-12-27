@@ -142,7 +142,8 @@ describe('rrëshqitësi i kohës (V230)', () => {
     expect(stops.at(-1)!.at).toEqual(new Date('2026-12-08T18:00:00'))
     const chest = (index: number) => stops.at(index)!.groups.find((entry) => entry.group.id === 'gjoksi')!
     expect(chest(0).recovery).toBe('i_lodhur')
-    expect(chest(-1).hours).toBe(24)
+    // "para …" numërohet nga tani te çdo ndalesë, jo nga çasti i saj.
+    expect(chest(-1).hours).toBe(chest(0).hours)
     expect(view.ready.workout.length).toBeGreaterThan(0)
   })
 
@@ -166,10 +167,10 @@ describe('rrëshqitësi i kohës (V230)', () => {
 
   it('makina e kohës: një ndalesë për çdo matje, nga Java 0; pa dy matje, asnjë vijë', async () => {
     const store = await trained()
-    expect((await timeView(store)).timeline).toBeNull()
+    expect((await timeView(store, new Date('2026-12-09T12:00:00'))).timeline).toBeNull()
     await saveMeasurement(store, '2026-12-07', { arm_right_cm: 34, chest_cm: 98 })
     await saveMeasurement(store, '2026-12-14', { arm_right_cm: 34.4, chest_cm: 98.6 })
-    const view = await timeView(store)
+    const view = await timeView(store, new Date('2026-12-14T12:00:00'))
     expect(view.timeline!.stops.map((stop) => [stop.date, stop.kind])).toEqual([
       ['2026-12-07', 'measured'],
       ['2026-12-14', 'measured'],

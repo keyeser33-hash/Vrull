@@ -13,9 +13,12 @@ const START = '2026-10-25'
 
 const zone = (timeline: NonNullable<ReturnType<typeof bodyTimeline>>, stop: number, id: string) => timeline.stops[stop].zones.find((entry) => entry.id === id)
 
+// Sot për provat: pas matjes së fundit, para çdo date parashikimi.
+const TODAY = '2026-11-20'
+
 describe('vija e kohës', () => {
   it('një ndalesë për çdo datë me matje, nga baza te matja e fundit', () => {
-    const timeline = bodyTimeline([nov8, java0, nov1], START)!
+    const timeline = bodyTimeline([nov8, java0, nov1], START, TODAY)!
     expect(timeline.stops.map((stop) => [stop.date, stop.kind])).toEqual([
       ['2026-10-25', 'measured'],
       ['2026-11-01', 'measured'],
@@ -36,7 +39,7 @@ describe('vija e kohës', () => {
   })
 
   it('një zonë e pamatur në një datë mban vlerën e fundit dhe thotë nga cila matje vjen', () => {
-    const timeline = bodyTimeline([java0, nov1, nov8], START)!
+    const timeline = bodyTimeline([java0, nov1, nov8], START, TODAY)!
     expect(zone(timeline, 2, 'chest')).toMatchObject({ value: 99.4, delta: 1.4, measuredOn: '2026-11-08' })
     expect(zone(timeline, 2, 'arm')).toMatchObject({ value: 34.4, delta: 0.4, measuredOn: '2026-11-01' })
   })
@@ -44,7 +47,7 @@ describe('vija e kohës', () => {
   it('ndalesa e fundit e matur përputhet me "Trupi sipas matjeve"', () => {
     const rows = [java0, nov1, nov8, row('2026-11-15', { arm_right_cm: 34.9, arm_left_cm: 34.1, waist_cm: 83.6 }), row('2026-11-22', { arm_left_cm: 34.5, neck_cm: 38 })]
     const comparison = shapeComparison(rows, START)!
-    const timeline = bodyTimeline(rows, START)!
+    const timeline = bodyTimeline(rows, START, TODAY)!
     const last = timeline.stops.filter((stop) => stop.kind === 'measured').at(-1)!
     expect(last.date).toBe(comparison.to)
     expect(timeline.stops[0].date).toBe(comparison.from)
@@ -56,14 +59,14 @@ describe('vija e kohës', () => {
 
   it('baza: matja e fundit deri në nisjen e programit; matjet para saj nuk janë ndalesa', () => {
     const rows = [row('2026-10-10', { chest_cm: 96 }), row('2026-10-24', { chest_cm: 97.5 }), row('2026-10-28', { chest_cm: 98 }), row('2026-11-08', { chest_cm: 99 })]
-    const timeline = bodyTimeline(rows, START)!
+    const timeline = bodyTimeline(rows, START, TODAY)!
     expect(timeline.stops.map((stop) => stop.date)).toEqual(['2026-10-24', '2026-10-28', '2026-11-08'])
     expect(timeline.base).toEqual([{ id: 'chest', keys: ['chest_cm'], date: '2026-10-24', value: 97.5 }])
   })
 
   it('një zonë që nis më vonë hyn te ndalesa e matjes së saj të parë, pa ndryshim', () => {
     const rows = [java0, nov1, row('2026-11-08', { neck_cm: 38 }), row('2026-11-15', { neck_cm: 38.4 })]
-    const timeline = bodyTimeline(rows, START)!
+    const timeline = bodyTimeline(rows, START, TODAY)!
     expect(zone(timeline, 0, 'neck')).toBeUndefined()
     expect(zone(timeline, 1, 'neck')).toBeUndefined()
     expect(zone(timeline, 2, 'neck')).toMatchObject({ value: 38, delta: 0, ratio: 1, measuredOn: '2026-11-08' })
@@ -76,7 +79,7 @@ describe('vija e kohës', () => {
       row('2026-11-01', { arm_right_cm: 34.4, arm_left_cm: 33.6 }),
       row('2026-11-08', { arm_right_cm: 34.6, arm_left_cm: 34 }),
     ]
-    const timeline = bodyTimeline(rows, START)!
+    const timeline = bodyTimeline(rows, START, TODAY)!
     expect(timeline.base).toEqual([{ id: 'arm', keys: ['arm_right_cm', 'arm_left_cm'], date: '2026-10-25', value: 33.8 }])
     expect(zone(timeline, 0, 'arm')).toMatchObject({ value: 33.8, delta: 0 })
     expect(zone(timeline, 1, 'arm')).toMatchObject({ value: 34, delta: 0.2 })
@@ -84,19 +87,19 @@ describe('vija e kohës', () => {
   })
 
   it('pa dy matje me data të ndryshme nuk ka vijë kohe', () => {
-    expect(bodyTimeline([], START)).toBeNull()
-    expect(bodyTimeline([java0], START)).toBeNull()
-    expect(bodyTimeline([row('2026-10-25', { weight_kg: 80 }), row('2026-11-01', { weight_kg: 80.4 })], START)).toBeNull()
+    expect(bodyTimeline([], START, TODAY)).toBeNull()
+    expect(bodyTimeline([java0], START, TODAY)).toBeNull()
+    expect(bodyTimeline([row('2026-10-25', { weight_kg: 80 }), row('2026-11-01', { weight_kg: 80.4 })], START, TODAY)).toBeNull()
   })
 
   it('pa program, baza është matja e parë', () => {
-    const timeline = bodyTimeline([java0, nov1], null)!
+    const timeline = bodyTimeline([java0, nov1], null, TODAY)!
     expect(timeline.stops.map((stop) => stop.date)).toEqual(['2026-10-25', '2026-11-01'])
   })
 })
 
 describe('forma mes dy ndalesave', () => {
-  const timeline = bodyTimeline([java0, nov1, nov8], START)!
+  const timeline = bodyTimeline([java0, nov1, nov8], START, TODAY)!
 
   it('në një ndalesë: raporti i saj; në mes: përzierja e dy fqinjëve', () => {
     expect(scalesAt(timeline.stops, 0)).toEqual({ arm: 1, chest: 1, waist: 1, thigh: 1 })
@@ -121,7 +124,7 @@ describe('forma mes dy ndalesave', () => {
 
   it('një zonë që mungon te njëra ndalesë përzihet me 1', () => {
     const rows = [java0, nov1, row('2026-11-08', { neck_cm: 38 }), row('2026-11-15', { neck_cm: 39.9 })]
-    const stops = bodyTimeline(rows, START)!.stops
+    const stops = bodyTimeline(rows, START, TODAY)!.stops
     expect(scalesAt(stops, 2.5).neck).toBeCloseTo((1 + 39.9 / 38) / 2, 6)
     expect(scalesAt(stops, 1.5).neck).toBe(1)
   })
@@ -180,7 +183,7 @@ describe('parashikimi', () => {
 
   it('ndalesa e parashikimit: jo më larg se sa gjatë është matur, deri në 4 javë', () => {
     const rows = [34, 34.2, 34.4, 34.6].map((arm, index) => row(['2026-10-25', '2026-11-01', '2026-11-08', '2026-11-15'][index], { arm_right_cm: arm, chest_cm: index < 2 ? 98 + index : undefined } as Record<string, number>))
-    const timeline = bodyTimeline(rows, START)!
+    const timeline = bodyTimeline(rows, START, TODAY)!
     const last = timeline.stops.at(-1)!
     // Matur 21 ditë: parashikimi 21 ditë pas matjes së fundit.
     expect(last).toMatchObject({ kind: 'forecast', date: '2026-12-06' })
@@ -194,12 +197,25 @@ describe('parashikimi', () => {
     expect(chest.range).toBeUndefined()
     expect(chest.value).toBe(99)
 
-    const longer = bodyTimeline([...rows, row('2026-11-22', { arm_right_cm: 34.8 }), row('2026-11-29', { arm_right_cm: 35 })], START)!
+    const longer = bodyTimeline([...rows, row('2026-11-22', { arm_right_cm: 34.8 }), row('2026-11-29', { arm_right_cm: 35 })], START, TODAY)!
     expect(longer.stops.at(-1)).toMatchObject({ kind: 'forecast', date: '2026-12-27' })
   })
 
+  it('një parashikim me datë që s\'është pas sotit nuk shtohet, dhe vija e thotë', () => {
+    const rows = [34, 34.2, 34.4, 34.6].map((arm, index) => row(['2026-10-25', '2026-11-01', '2026-11-08', '2026-11-15'][index], { arm_right_cm: arm }))
+    // Ndalesa do të binte më 6 dhjetor.
+    for (const today of ['2026-12-06', '2026-12-27']) {
+      const stale = bodyTimeline(rows, START, today)!
+      expect(stale.stops.every((stop) => stop.kind === 'measured')).toBe(true)
+      expect(stale.expired).toBe(true)
+    }
+    const ahead = bodyTimeline(rows, START, '2026-12-05')!
+    expect(ahead.stops.at(-1)).toMatchObject({ kind: 'forecast', date: '2026-12-06' })
+    expect(ahead.expired).toBe(false)
+  })
+
   it('pa asnjë zonë me mjaft matje, vija mbaron te matja e fundit', () => {
-    const timeline = bodyTimeline([java0, nov1, nov8], START)!
+    const timeline = bodyTimeline([java0, nov1, nov8], START, TODAY)!
     expect(timeline.stops.every((stop) => stop.kind === 'measured')).toBe(true)
   })
 })

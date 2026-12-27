@@ -207,6 +207,7 @@ describe('Makina e kohës', () => {
   })
 
   it('me katër matje në tri javë, ndalesa e fundit është parashikimi me interval', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T10:00:00') })
     const { saveMeasurement } = await import('@/data/progress')
     data.now = new Date('2026-11-15T08:00:00')
     await saveMeasurement(data.store, '2026-11-08', { chest_cm: 99.4, arm_right_cm: 34.4 })
@@ -229,6 +230,16 @@ describe('Makina e kohës', () => {
     expect(screen.getByText(/Intervali mbulon 8 nga 10 raste/)).toBeInTheDocument()
     expect(model.shape.arm).toBeGreaterThan(34.6 / 34)
     expect(model.shape.chest).toBeCloseTo(99.4 / 98, 6)
+  })
+
+  it('kur data e parashikimit ka kaluar, nuk ka ndalesë parashikimi dhe fjalia kërkon një matje të re', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-27T10:00:00') })
+    await renderPage()
+    await screen.findByRole('region', { name: 'Perimetrat · 15 nëntor' })
+    expect(slider()).toHaveAttribute('max', '3')
+    expect(screen.getByText('Parashikimi i fundit ka kaluar. Një matje e re e hap sërish.')).toBeInTheDocument()
+    act(() => language.set('en'))
+    expect(screen.getByText('The last forecast date has passed. A new measurement opens it again.')).toBeInTheDocument()
   })
 
   it('pa WebGL: figura 2D me të njëjtat ngjyra, pa "Shiko mbrapa"', async () => {

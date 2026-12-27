@@ -129,7 +129,9 @@ export async function bodyScrubView(store: LocalStore, now: Date): Promise<BodyS
     date,
     groups: index === days.length - 1 ? groups : composeGroups(source, source.history.sets.filter((set) => localDay(set.loggedAt) <= date), now, now),
   }))
-  const stops = recoveryStops(now, next.at).map((at, index) => ({ at, groups: index === 0 ? groups : composeGroups(source, source.history.sets, now, at) }))
+  // Rikuperimi është i çastit të ndalesës; "para …" (`hours`) mbetet nga tani, që lista dhe karta të mos thonë orë të së ardhmes.
+  const groupsAt = (at: Date) => composeGroups(source, source.history.sets, now, at).map((entry, index) => ({ ...entry, hours: groups[index].hours }))
+  const stops = recoveryStops(now, next.at).map((at, index) => ({ at, groups: index === 0 ? groups : groupsAt(at) }))
   return { groups, week, ready: { stops, workout: next.workout } }
 }
 
@@ -205,10 +207,10 @@ export interface TimeView {
 }
 
 /** Makina e kohës (V52, V230c): ndalesat nga baza te matja e fundit dhe parashikimi. */
-export async function timeView(store: LocalStore): Promise<TimeView> {
+export async function timeView(store: LocalStore, now: Date): Promise<TimeView> {
   const [measurements, loaded] = await Promise.all([measurementRows(store), activeProgram(store)])
   const { start, startLabel, startTemplate } = baseOf(loaded)
-  return { timeline: bodyTimeline(measurements, start), start, startLabel, startTemplate }
+  return { timeline: bodyTimeline(measurements, start, localDate(now)), start, startLabel, startTemplate }
 }
 
 export interface MeasureContext {

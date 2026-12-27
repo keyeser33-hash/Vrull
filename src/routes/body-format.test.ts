@@ -111,6 +111,15 @@ describe('tekstet e Trupit', () => {
     expect(cardWeek(en, calves)).toBe('This week no sets · below target')
   })
 
+  it('te një ditë e kaluar, karta dhe fjalia thonë deri kur janë setet', () => {
+    const chest = { load: 14.5 }
+    expect(cardWeek(sq, chest, '2026-12-21')).toBe('Deri më 21 dhjetor 14,5 sete · në objektiv')
+    expect(cardWeek(en, chest, '2026-12-21')).toBe('Up to 21 December 14.5 sets · on target')
+    const note = (until: string) => volumeNote(sq, [{ id: 'gjoksi', load: 12 }], new Date('2026-12-03T10:00:00'), until)
+    expect(note('2026-11-30')).toMatch(/^30 nëntor, /)
+    expect(note('2026-12-02')).toMatch(/^30 nëntor – 2 dhjetor, /)
+  })
+
   it('karta e muskulit: ushtrimet e programit, i pari me emër dhe të tjerët me numër', () => {
     expect(programSummary(sq, ['Bench Press', 'Incline Bench Press', 'Incline Dumbbell Flye', 'Cable Crossover'])).toEqual({ first: 'Bench Press', others: 'dhe 3 të tjera' })
     expect(programSummary(sq, ['Bench Press', 'Cable Crossover'])).toEqual({ first: 'Bench Press', others: 'dhe 1 tjetër' })

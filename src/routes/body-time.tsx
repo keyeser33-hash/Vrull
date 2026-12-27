@@ -18,6 +18,7 @@ import type { I18n } from '@/i18n'
 import { programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
+import { useToday } from '@/lib/use-today'
 import { webglAvailable } from '@/lib/webgl'
 import { oneDecimal, signedDecimal } from './body-format'
 
@@ -52,7 +53,8 @@ const ignorePick = () => {}
 
 export function BodyTimePage() {
   const { t } = useI18n()
-  const view = useLocalQuery(() => timeView(store), [])
+  const today = useToday()
+  const view = useLocalQuery(() => timeView(store, new Date()), [today])
   const days = useLocalQuery(() => photos.timeline(), [])
   const header = <BackHeader title={t('bodytime.title')} subtitle={t('bodytime.intro')} back={t('common.back')} fallback="/progresi/trupi/matjet" />
   const add = (
@@ -207,7 +209,9 @@ function TimeMachine({ view, timeline, days }: { view: TimeView; timeline: BodyT
             ? t('bodytime.forecastNote')
             : stops[last].kind === 'forecast'
               ? null
-              : t('bodytime.forecastHint', { count: FORECAST.minPoints, weeks: FORECAST.minSpanDays / 7 })}
+              : timeline.expired
+                ? t('bodytime.forecastExpired')
+                : t('bodytime.forecastHint', { count: FORECAST.minPoints, weeks: FORECAST.minSpanDays / 7 })}
         </p>
       </section>
 

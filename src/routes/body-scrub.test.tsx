@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
 import { language } from '@/i18n'
@@ -56,6 +56,44 @@ describe('rrëshqitësi i kohës te Trupi', () => {
     const sheet = screen.getByRole('dialog', { name: 'Gjoksi' })
     expect(sheet).toHaveTextContent('Rikuperimi · E enjte, 18:00')
     expect(sheet).not.toHaveTextContent('Stërvitja e fundit')
+  })
+
+  it('te një ndalesë e ardhme, "para …" në listë numërohet nga tani, jo nga çasti i ndalesës', async () => {
+    await renderPage()
+    await screen.findByText(/^Tani: /)
+    expect(row(/^Gjoksi, /)).toHaveTextContent(/Para\s2\sditësh/)
+    goTo('Koha deri te stërvitja e radhës', 5)
+    expect(row(/^Gjoksi, /)).toHaveTextContent(/Para\s2\sditësh/)
+  })
+
+  it('te një ditë e kaluar e javës, fjalia dhe fleta thonë deri kur janë setet', async () => {
+    await renderPage('/progresi/trupi?pamja=volumi')
+    await screen.findByRole('region', { name: 'Muskujt' })
+    expect(screen.getByText(/^7–13 dhjetor, setet e punës/)).toBeInTheDocument()
+    goTo('Dita e javës', 1)
+    expect(screen.getByText(/^7–8 dhjetor, setet e punës/)).toBeInTheDocument()
+    goTo('Dita e javës', 0)
+    expect(screen.getByText(/^7 dhjetor, setet e punës/)).toBeInTheDocument()
+    fireEvent.click(row(/^Gjoksi, /))
+    const sheet = screen.getByRole('dialog', { name: 'Gjoksi' })
+    expect(sheet).toHaveTextContent(/Deri më 7 dhjetor/)
+    expect(sheet).not.toHaveTextContent(/Këtë javë|Pjesët këtë javë/)
+  })
+
+  it('kur app-i kthehet në plan të parë, "Tani" dhe ndalesat llogariten nga ora e re', async () => {
+    await renderPage()
+    await screen.findByText(/^Tani: /)
+    expect(slider('Koha deri te stërvitja e radhës')).toHaveAttribute('max', '5')
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    visibility.mockReturnValue('hidden')
+    fireEvent(document, new Event('visibilitychange'))
+    vi.setSystemTime(new Date('2026-12-09T19:00:00'))
+    visibility.mockReturnValue('visible')
+    fireEvent(document, new Event('visibilitychange'))
+    // E mërkurë 19:00 → e enjte 18:00: 23 orë, me ndalesa 6 orë.
+    await waitFor(() => expect(slider('Koha deri te stërvitja e radhës')).toHaveAttribute('max', '4'))
+    visibility.mockRestore()
+    vi.setSystemTime(new Date('2026-12-09T12:00:00'))
   })
 
   it('java që mbushet: hapet te sot; një ditë për ndalesë, dhe "Luaj javën" e mbush ditë pas dite', async () => {

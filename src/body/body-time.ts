@@ -40,6 +40,8 @@ export interface BodyTimeline {
   base: ZoneBase[]
   /** E para është baza; e fundit mund të jetë parashikimi. */
   stops: TimeStop[]
+  /** Ka mjaft matje, por data e parashikimit s'është pas sotit, ndaj nuk ka ndalesë parashikimi. */
+  expired: boolean
 }
 
 const DAY_MS = 86_400_000
@@ -145,9 +147,10 @@ export function forecastPoint(points: ShapePoint[], date: string): Forecast | nu
 
 /**
  * Vija e kohës nga baza (`start`: dita kur nisi programi; null pa program) te matja e fundit, me
- * ndalesën e parashikimit në fund kur të paktën një zonë e ka. Null pa asnjë zonë me dy matje.
+ * ndalesën e parashikimit në fund kur të paktën një zonë e ka dhe data e saj është pas `today`. Null pa
+ * asnjë zonë me dy matje.
  */
-export function bodyTimeline(rows: MeasurementRow[], start: string | null): BodyTimeline | null {
+export function bodyTimeline(rows: MeasurementRow[], start: string | null, today: string): BodyTimeline | null {
   const zones = zonesOf(rows, start)
   if (zones.length === 0) return null
   const dates = [...new Set(zones.flatMap((zone) => zone.sides.flatMap((side) => [side.from.date, ...side.after.map((point) => point.date)])))].sort()
@@ -166,9 +169,10 @@ export function bodyTimeline(rows: MeasurementRow[], start: string | null): Body
     const base = zones.find((zone) => zone.id === current.id)!.value
     return { ...current, value: forecast.value, delta: round1(forecast.value - base), ratio: forecast.value / base, range: [forecast.low, forecast.high] }
   })
-  if (forecasts > 0) stops.push({ date: target, kind: 'forecast', zones: ahead })
+  const expired = forecasts > 0 && target <= today
+  if (forecasts > 0 && !expired) stops.push({ date: target, kind: 'forecast', zones: ahead })
 
-  return { base: zones.map(({ id, keys, date, value }) => ({ id, keys, date, value })), stops }
+  return { base: zones.map(({ id, keys, date, value }) => ({ id, keys, date, value })), stops, expired }
 }
 
 /**
