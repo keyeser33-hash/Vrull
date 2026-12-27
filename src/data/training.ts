@@ -652,7 +652,7 @@ export async function trainingSnapshot(store: LocalStore): Promise<TrainingSnaps
     done: setsBySlot(sets),
   })
   // Ushtrimet dhe setet e shtuara vetëm për sot (V241), pas planit.
-  const extra = key ? await applyExtras(store, key, { ...today, planned: planned.slots, rows, sets, exercises }) : { slots: today.slots, sets }
+  const extra = key ? await applyExtras(store, key, { ...today, planned: planned.slots, rows, sets, exercises, light: planned.light }) : { slots: today.slots, sets }
   const plan = { ...planned, slots: extra.slots }
   const recipe = new Map(planned.light ? basePlan(engine, pointer).slots.map((slot) => [slot.slotId, slot.target]) : [])
   return {
@@ -808,7 +808,8 @@ export async function saveSet(store: LocalStore, input: SetInput) {
     : logged.find(
         (row) =>
           (row.slot_id ?? null) === slotId &&
-          (slotId !== null || row.exercise_id === input.slot.exerciseId) &&
+          // Pa slot, i njëjti numër mund të jetë te dy vende të ushtrimit (V270a): vendi i dallon.
+          (slotId !== null || (row.exercise_id === input.slot.exerciseId && Number(row.position) === input.slot.position)) &&
           Number(row.set_number) === input.setNumber,
       )
   // Java e lehtë (V234): seti i parë vendos nëse seanca bëhet e lehtë.

@@ -21,13 +21,14 @@ export async function addTodayExercise(store: LocalStore, key: ExtraKey, library
   const exerciseId = await exerciseFromLibrary(store, library)
   const snapshot = await trainingSnapshot(store)
   const slots = snapshot?.session?.id === key.sessionId ? snapshot.plan.slots : []
-  const there = slots.find((slot) => slot.exerciseId === exerciseId)
-  if (there) return there.slotId
+  // I hequri me "Jo sot" vjen i pari: me një set të bërë mbetet edhe te plani, i mbyllur (V270e).
   const dropped = snapshot?.session?.id === key.sessionId ? snapshot.dropped.find((slot) => slot.exerciseId === exerciseId) : undefined
   if (dropped) {
     await restoreSlot(store, { ...key, slotId: dropped.slotId })
     return dropped.slotId
   }
+  const there = slots.find((slot) => slot.exerciseId === exerciseId)
+  if (there) return there.slotId
   await changeExtras(store, key, (work) => ({ ...work, exercises: addExercise(work.exercises, exerciseId) }))
   return freeSlotId(exerciseId)
 }

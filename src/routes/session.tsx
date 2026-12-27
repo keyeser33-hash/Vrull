@@ -662,7 +662,7 @@ function ActiveSession({
   const lastSaved = slot ? lastInSlot(sets, slot) : undefined
   const week = slot ? weekOf(slot) : undefined
   const drop = (base: number) =>
-    slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg) : null
+    slot ? dropWeight(live, { exerciseId: slot.exerciseId, run: plan.run, blockPosition: plan.blockPosition }, base, slot.technique.type === 'drop_set' ? slot.technique : {}, dropStepKg, week?.weekKg != null) : null
   // Ushtrimi pa histori (V212): pesha e nisjes para setit të parë, dhe ndreqja e setit të dytë prej të parit.
   const fresh = slot ? firstTime(history.sets, slot.exerciseId, session.id) : false
   const adjusted =

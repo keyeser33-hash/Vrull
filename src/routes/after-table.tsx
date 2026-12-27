@@ -5,7 +5,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { afterTracking } from '@/data/workout-after'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
-import { type AfterTableState, maxAmount, parseAmount } from './after-table-state'
+import { afterKey, type AfterTableState, maxAmount, parseAmount } from './after-table-state'
 import { EditorFooter } from './builder-parts'
 import { dotted, setsText } from './programme-format'
 import { FreeSetCount } from './session-free'
@@ -27,7 +27,7 @@ export function AfterTable({ table, counted = false }: { table: AfterTableState;
         const amountLabel = timed ? t('after.seconds') : t('after.reps')
         const name = row.exercise.name
         return (
-          <li key={row.slot.slotId} className={cn(surfaceClass, 'flex flex-col gap-2 rounded-lg p-3', state.done ? null : 'opacity-60')}>
+          <li key={afterKey(row)} className={cn(surfaceClass, 'flex flex-col gap-2 rounded-lg p-3', state.done ? null : 'opacity-60')}>
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -63,13 +63,14 @@ export function AfterTable({ table, counted = false }: { table: AfterTableState;
                 {(state.open ? state.sets.map((_, set) => set) : [null]).map((set) => {
                   const draft = state.sets[set ?? 0]
                   const key = `${index}:${set ?? 'all'}`
-                  const which = set === null ? name : t('after.setOf', { exercise: name, set: set + 1 })
+                  const number = set === null ? 0 : (row.sets[set]?.setNumber ?? set + 1)
+                  const which = set === null ? name : t('after.setOf', { exercise: name, set: number })
                   const wrong = table.touched.has(`${key}:reps`) && parseAmount(draft.reps, timed) === null
                   // Një numër i shkruar jashtë kufirit: thuhet pse nuk ruhet; një fushë bosh e thotë vetë.
                   const limit = wrong && draft.reps.trim() !== '' ? `after-limit-${key}` : undefined
                   return (
                     <div key={set ?? 'all'} className="flex flex-wrap items-center gap-2">
-                      <span className="w-14 shrink-0 type-caption text-muted-foreground tabular-nums">{set === null ? t('after.allSets', { count: state.sets.length }) : t('session.setLabel', { set: String(set + 1) })}</span>
+                      <span className="w-14 shrink-0 type-caption text-muted-foreground tabular-nums">{set === null ? t('after.allSets', { count: state.sets.length }) : t('session.setLabel', { set: String(number) })}</span>
                       {weighted ? (
                         <label className="flex min-w-0 flex-1 items-center gap-1.5">
                           <input
@@ -130,7 +131,7 @@ export function AfterFooter({ table, busy, onSave }: { table: AfterTableState; b
       <p aria-live="polite" className="type-caption text-muted-foreground tabular-nums">
         {missing > 0 ? t('after.missing', { count: missing }) : dotted([t('after.count', { done, total: table.items.length }), changed > 0 ? t('after.changed', { count: changed }) : null])}
       </p>
-      <Button variant="primary" size="xl" className="w-full" disabled={busy || done === 0 || missing > 0} onClick={onSave}>
+      <Button variant="primary" size="xl" className="h-auto min-h-14 w-full py-2 text-center whitespace-normal" disabled={busy || done === 0 || missing > 0} onClick={onSave}>
         {t('after.save')}
       </Button>
     </EditorFooter>

@@ -92,10 +92,13 @@ export function withExtraWork<S extends ExtraSet>(input: {
   added: (list: readonly FreeExercise[]) => PlannedSlot[]
 }): { slots: PlannedSlot[]; sets: S[] } {
   const { slots, kept, sets } = input
+  // Vendi i ndërruar e merr setin e ushtrimit të programit vetëm kur seti u bë aty (i njëjti `position`): ai i shtuar
+  // përsëri me "Shto ushtrim" ka rreshtin e vet (V270a), edhe pa listën e këtij telefoni.
   const homeOf = (set: S): PlannedSlot | undefined => {
+    const at = input.places.get(set.id)
     const own = slots.filter((slot) => slot.exerciseId === set.exerciseId)
-    const mine = own.length > 0 ? own : slots.filter((slot) => input.swaps[slot.slotId] === set.exerciseId)
-    return mine.find((slot) => slot.position === input.places.get(set.id)) ?? mine.at(-1)
+    if (own.length > 0) return own.find((slot) => slot.position === at) ?? own.at(-1)
+    return slots.find((slot) => input.swaps[slot.slotId] === set.exerciseId && slot.position === at)
   }
   const target = new Map(sets.flatMap((set) => (set.slotId === null ? [[set.id, homeOf(set)?.slotId ?? freeSlotId(set.exerciseId)] as const] : [])))
   const numbers = new Map<string, Generator<number>>()

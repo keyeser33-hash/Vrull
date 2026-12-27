@@ -88,10 +88,18 @@ describe('withExtraWork', () => {
   it('keeps an extra set with its place after the exercise is swapped', () => {
     const swapped = [{ ...plan[0], exerciseId: 'press' }, plan[1]]
     const sets = [...[1, 2, 3].map((n) => set(`a${n}`, 's1', 'bench', n)), set('x', null, 'bench', 4)]
-    const today = withExtraWork({ ...base, slots: swapped, swaps: { s1: 'bench' }, sets, kept: { exercises: [], sets: { s1: 5 } } })
+    const today = withExtraWork({ ...base, slots: swapped, swaps: { s1: 'bench' }, sets, places: new Map([['x', 0]]), kept: { exercises: [], sets: { s1: 5 } } })
     expect(today.slots).toHaveLength(2)
     expect(today.slots[0]).toMatchObject({ exerciseId: 'press', sets: 5, planSets: 3 })
     expect(today.sets.at(-1)?.slotId).toBe('s1')
+  })
+
+  it('gives the swapped-out exercise its own row when it was added back (V270a)', () => {
+    const swapped = [{ ...plan[0], exerciseId: 'press' }, plan[1]]
+    const sets = [set('x', null, 'bench', 1)]
+    const today = withExtraWork({ ...base, slots: swapped, swaps: { s1: 'bench' }, sets, places: new Map([['x', 2]]) })
+    expect(today.slots.map((entry) => entry.slotId)).toEqual(['s1', 's2', 'free-bench'])
+    expect(today.sets[0].slotId).toBe('free-bench')
   })
 
   it('closes a dropped exercise at the sets it has', () => {

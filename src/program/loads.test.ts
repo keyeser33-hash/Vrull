@@ -197,7 +197,17 @@ describe('pesha e drop set-it', () => {
     const history = [set({ week: 1, setNumber: 1, weightKg: 30 })]
     expect(dropWeight(history, at, 24, {}, 2.5)).toBe(17.5)
     expect(dropWeight(history, at, 30, {}, 2.5)).toBe(22.5)
-    expect(dropWeight(history, at, 32, {}, 2.5)).toBe(30)
+    // 30 nën 32 është vetëm 6% më pak: një drop set është të paktën 10% nën setin (V270d).
+    expect(dropWeight(history, at, 32, {}, 2.5)).toBe(25)
+    expect(dropWeight(history, at, 34, {}, 2.5)).toBe(30)
+  })
+
+  it('te një ditë më e lehtë pesha e javës 1 ulet me të njëjtën pjesë, edhe e përqindja nuk kalon 90% (V270d)', () => {
+    const history = [set({ week: 1, setNumber: 1, weightKg: 67.5 })]
+    expect(dropWeight(history, at, 80, {}, 2.5)).toBe(67.5)
+    expect(dropWeight(history, at, 70, {}, 2.5, true)).toBe(60)
+    expect(dropWeight(history, at, 70, {}, 2.5)).toBe(55)
+    expect(dropWeight(history, at, 60, { percent: 100 }, 2.5)).toBe(52.5)
   })
 
   it('pa javën 1 në histori: rreth 20% më pak, poshtë sipas hapit', () => {

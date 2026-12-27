@@ -247,7 +247,7 @@ const MAX_STEPS = 40
 export function notificationSteps(input: {
   snapshot: SessionSnapshot
   history: Pick<TrainingHistory, 'sets' | 'weightSteps' | 'maxDumbbellKg'>
-  weights: ReadonlyMap<string, { weightKg: number | null; start?: { weightKg: number } | null }>
+  weights: ReadonlyMap<string, { weightKg: number | null; weekKg?: number | null; start?: { weightKg: number } | null }>
   view?: SessionView | null
   /** Setet me segment të kapërcyer (V217, `data/session-skips.ts`), edhe pa ekran të hapur. */
   skipped?: readonly string[]
@@ -279,6 +279,7 @@ export function notificationSteps(input: {
               set.weightKg ?? 0,
               slot.technique.type === 'drop_set' ? slot.technique : {},
               weightStep(exercise.equipment, history.weightSteps),
+              weights.get(slot.slotId)?.weekKg != null,
             )
           : null
       const values = segmentDefaults(set, dropTo)
@@ -489,7 +490,10 @@ async function applySave(store: LocalStore, action: Extract<NotificationAction, 
   // Te stërvitja e lirë (V231) `slot_id` është null dhe seti njihet nga ushtrimi, si te `saveSet`.
   const slotId = storedSlotId(action.slotId)
   const existing = (await store.where('set_logs', 'session_id', action.sessionId)).find(
-    (row) => (row.slot_id ?? null) === slotId && (slotId !== null || row.exercise_id === action.exerciseId) && Number(row.set_number) === action.setNumber,
+    (row) =>
+      (row.slot_id ?? null) === slotId &&
+      (slotId !== null || (row.exercise_id === action.exerciseId && Number(row.position) === action.position)) &&
+      Number(row.set_number) === action.setNumber,
   )
   if (action.segment) {
     // Segmenti i shtohet setit të vet; pa të (p.sh. seti u fshi) nuk ka ku të shkojë.

@@ -37,6 +37,9 @@ export function parseAmount(text: string, timed: boolean): number | null {
   return value !== null && value > 0 && Number.isInteger(value) ? value : null
 }
 
+/** Një vend ka dy rreshta pas një ndërrimi në mes të ushtrimit (V270b). */
+export const afterKey = (row: AfterRow) => `${row.slot.slotId}:${row.exercise.id}`
+
 const uniform = (sets: readonly Draft[]) => sets.every((set) => set.weight === sets[0].weight && set.reps === sets[0].reps)
 
 /** Gjendja e tabelës. Rreshtat lexohen një herë, kur hapet: një rilexim i bazës nuk i prish ato që po shkruhen. */
@@ -66,7 +69,7 @@ export function useAfterTable(rows: readonly AfterRow[]) {
       const tracking = afterTracking(row)
       const timed = tracking === 'timed'
       const amount = parseAmount(set.reps, timed)
-      const typed: AfterSet = { id: kept?.id, weightKg: tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: timed ? null : amount, seconds: timed ? amount : null }
+      const typed: AfterSet = { id: kept?.id, ...(kept?.setNumber && { setNumber: kept.setNumber }), weightKg: tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: timed ? null : amount, seconds: timed ? amount : null }
       if (!kept) return typed
       const weightKg = set.weight === initial[at]?.weight ? kept.weightKg : typed.weightKg
       return set.reps === initial[at]?.reps ? { ...kept, weightKg } : { ...typed, weightKg }
@@ -88,7 +91,7 @@ export function useAfterTable(rows: readonly AfterRow[]) {
     /** Një set më shumë merr vlerat e të fundit. */
     setCount: (index: number, count: number) => update(index, (item) => ({ ...item, sets: Array.from({ length: count }, (_, at) => item.sets[at] ?? item.sets.at(-1)!) })),
     append: (added: readonly AfterRow[]) =>
-      setItems((current) => [...current, ...added.filter((row) => !current.some((item) => item.row.slot.slotId === row.slot.slotId)).map(toItem)]),
+      setItems((current) => [...current, ...added.filter((row) => !current.some((item) => afterKey(item.row) === afterKey(row))).map(toItem)]),
     done: done.length,
     changed: done.filter((item) => JSON.stringify(item.sets) !== JSON.stringify(item.initial)).length,
     /** Ushtrimet "Bërë" me një vlerë që mungon. */

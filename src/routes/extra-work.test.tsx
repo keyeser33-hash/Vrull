@@ -105,6 +105,24 @@ describe('"Shto ushtrim" te "Ushtrimet e sotme"', () => {
   })
 })
 
+describe('pas "Jo sot" (V270f)', () => {
+  it('seti i bërë i planit nuk quhet shtesë dhe s\'ka buton "Hiqe"', async () => {
+    const { sessionId, plan } = await started(1)
+    const { dropToday } = await import('@/data/session-order')
+    const { workoutKey } = await import('@/data/lighter-day')
+    await dropToday(data.store, { sessionId, workout: workoutKey((await snapshot()).pointer), slotId: plan.slots[0].slotId })
+    const user = userEvent.setup()
+    await renderApp('/', '/seanca')
+    await user.click(await screen.findByRole('button', { name: /^Ushtrimet e seancës/ }))
+    const list = await screen.findByRole('dialog', { name: 'Ushtrimet e sotme' })
+    await user.click(within(list).getByRole('button', { name: (name) => name.includes('Bench Press') && !name.includes('Incline') && !name.startsWith('Jo sot') && !name.startsWith('Kthe') && !name.startsWith('Hiq') }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByText('Set shtesë, jashtë planit.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Hiqe/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('"Edhe një set"', () => {
   it('te pushimi pas setit të fundit: rreshti i ri, pastaj seti ruhet pa slot', async () => {
     const { sessionId, plan } = await started(null)

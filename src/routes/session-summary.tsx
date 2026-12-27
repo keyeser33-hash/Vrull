@@ -279,7 +279,8 @@ function MedalHero({ medal, earnedOn, dayName, heading: Heading }: { medal: { ke
 function CoachNoteCard({ note }: { note: CoachNote }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
-  const weight = (kg: number) => formatWeight(fmt, kg, weightUnit, { maxDigits: 2 })
+  // Në lb një shifër, si "Peshat e javës" (V270g).
+  const weight = (kg: number) => formatWeight(fmt, kg, weightUnit, weightUnit === 'lb' ? undefined : { maxDigits: 2 })
   const progress = (() => {
     const entry = note.progress
     if (!entry) return null

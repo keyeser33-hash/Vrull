@@ -1,6 +1,7 @@
 import { numberOrNull } from '@/lib/number'
 import { type ExtraWork, NO_EXTRA, withExtraWork } from '@/program/extra-work'
 import { type FreeExercise, type FreeExerciseInfo, freePlan, type FreeSet, lastTimeSets } from '@/program/free-workout'
+import { lightTargetOf } from '@/program/light-week'
 import type { PlannedSlot } from '@/program/types'
 import { lighterSessions } from './lighter-day'
 import { adaptedSessions } from './session-adapt'
@@ -92,6 +93,8 @@ export async function applyExtras<S extends { id: string; slotId: string | null;
     rows: readonly LocalRow[]
     sets: S[]
     exercises: Readonly<Record<string, FreeExerciseInfo | undefined>>
+    /** Java e lehtë (V234): ushtrimi i shtuar ka RIR 3 si të tjerët (V270c). */
+    light?: boolean
   },
 ): Promise<{ slots: PlannedSlot[]; sets: S[] }> {
   const kept = await sessionExtras(store, key)
@@ -104,6 +107,9 @@ export async function applyExtras<S extends { id: string; slotId: string | null;
     dropped: input.dropped.map((slot) => slot.slotId),
     places: new Map(loose.map((row) => [row.id, Number(row.position)])),
     kept,
-    added: (list) => freePlan(list, input.exercises, history).slots,
+    added: (list) => {
+      const { slots } = freePlan(list, input.exercises, history)
+      return input.light ? slots.map((slot) => ({ ...slot, target: lightTargetOf(slot.target), lightDay: true as const })) : slots
+    },
   })
 }
