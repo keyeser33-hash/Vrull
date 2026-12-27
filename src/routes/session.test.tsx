@@ -793,7 +793,7 @@ describe('seanca e re: "Zhbëj", ndryshimi i çdo seti, rrëshqitja dhe lista (V
     // Lista: Bench Press i bërë, me miniaturën dhe shenjën, hapet për t'u parë.
     await user.click(screen.getByRole('button', { name: /^Ushtrimet e seancës/ }))
     const list = screen.getByRole('dialog', { name: 'Ushtrimet e sotme' })
-    expect(within(list).getByText('Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbetën 26 sete.')).toBeInTheDocument()
+    expect(within(list).getByText('Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbeten 26 sete.')).toBeInTheDocument()
     await user.click(within(list).getByRole('button', { name: /^E bërëBench Press/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
     expect(screen.getByText('4 nga 4 sete të ruajtura · 9–11 përsëritje')).toBeInTheDocument()

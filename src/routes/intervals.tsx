@@ -133,7 +133,7 @@ export function IntervalsPage() {
 
 function ProtocolCard({ id, protocol, selected, onSelect }: { id: ProtocolId; protocol: IntervalProtocol; selected: boolean; onSelect: () => void }) {
   const { t, fmt } = useI18n()
-  const key: MessageKey = protocol.rest === 0 || protocol.rounds === 1 ? 'intervals.detail.noRest' : id === 'fourByFour' ? 'intervals.detail.easy' : 'intervals.detail'
+  const key: MessageKey = protocol.rest === 0 || protocol.rounds === 1 ? 'intervals.detail.noRest' : easyRest(id) ? 'intervals.detail.easy' : 'intervals.detail'
   const detail = t(key, { rounds: protocol.rounds, work: spoken(fmt, protocol.work), rest: spoken(fmt, protocol.rest), total: spoken(fmt, totalSeconds(protocol)) })
   return (
     <button
@@ -190,8 +190,11 @@ function CustomFields({ value, onChange }: { value: IntervalProtocol; onChange: 
   )
 }
 
-/** Emri i fazës; pushimi i 4 × 4 është "Lehtë" (lëvizje e lehtë, jo ndalim). */
-const phaseKey = (run: IntervalRun, phase: Phase): MessageKey => (phase.kind === 'rest' && run.id === 'fourByFour' ? 'intervals.phase.easy' : `intervals.phase.${phase.kind}`)
+/** Te 4 × 4 dhe 30/30 pushimi është "Lehtë": lëvizje e lehtë, jo ndalim, si te shënimi i tyre. */
+const easyRest = (id: ProtocolId) => id === 'fourByFour' || id === 'thirty'
+
+/** Emri i fazës. */
+const phaseKey = (run: IntervalRun, phase: Phase): MessageKey => (phase.kind === 'rest' && easyRest(run.id) ? 'intervals.phase.easy' : `intervals.phase.${phase.kind}`)
 
 /** Tingulli dhe dridhja te 3, 2, 1, te çdo ndërrim dhe në fund; hapja e faqes në mes nuk lëshon gjë. */
 function useCues(view: IntervalView, sound: boolean) {

@@ -50,7 +50,7 @@ export const sq = {
   'today.recovery': '{group}: {status}',
   'today.recovery.gati': 'gati',
   'today.recovery.pothuajse_gati': 'pothuajse gati',
-  'today.recovery.i_lodhur': 'i lodhur',
+  'today.recovery.i_lodhur': 'lodhur',
   'today.muscles': 'Muskujt kryesorë të stërvitjes',
   'today.start': 'Fillo stërvitjen',
   'today.startFirst': 'Fillo stërvitjen e parë',

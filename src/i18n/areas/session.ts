@@ -114,6 +114,7 @@ export const sq = {
     one: 'Mbetet {count} set pa bërë. Stërvitja mbyllet me ato që ke regjistruar.',
     other: 'Mbeten {count} sete pa bërë. Stërvitja mbyllet me ato që ke regjistruar.',
   },
+  'session.list.keep': 'Vazhdo stërvitjen',
   'session.list.confirmFinish': 'Po, mbyll',
   'session.change.title': 'Ndrysho ushtrimin',
   'session.change.text': 'Zëvendëson {exercise} në {block}. Fazat e tjera dhe seancat e kaluara nuk ndryshojnë.',
@@ -228,8 +229,8 @@ export const sq = {
   'session.review.setTag': 'Seti {set} · {technique}',
   'session.review.back': 'Kthehu te seanca',
   'session.list.hint': {
-    one: 'Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbeti {count} set.',
-    other: 'Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbetën {count} sete.',
+    one: 'Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbetet {count} set.',
+    other: 'Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbeten {count} sete.',
   },
   'session.list.hintDone': 'Prek një ushtrim për ta parë dhe për të ndryshuar setet.',
 } as const satisfies Messages
@@ -334,6 +335,7 @@ export const en: TranslationOf<typeof sq> = {
     one: '{count} set is still to do. The workout is finished with what you have logged.',
     other: '{count} sets are still to do. The workout is finished with what you have logged.',
   },
+  'session.list.keep': 'Keep going',
   'session.list.confirmFinish': 'Yes, finish',
   'session.change.title': 'Change exercise',
   'session.change.text': 'Replaces {exercise} in {block}. Other phases and past sessions stay the same.',

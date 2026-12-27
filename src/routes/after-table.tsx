@@ -128,7 +128,7 @@ export function AfterFooter({ table, busy, onSave }: { table: AfterTableState; b
   return (
     <EditorFooter>
       <p aria-live="polite" className="type-caption text-muted-foreground tabular-nums">
-        {missing > 0 ? t('after.missing', { count: missing }) : dotted([t('after.count', { done, total: table.items.length }), changed > 0 ? t('after.changed', { count: changed }) : null])}
+        {missing > 0 ? t('after.missing', { count: missing }) : dotted([t('after.count', { done, count: table.items.length }), changed > 0 ? t('after.changed', { count: changed }) : null])}
       </p>
       <Button variant="primary" size="xl" className="w-full" disabled={busy || done === 0 || missing > 0} onClick={onSave}>
         {t('after.save')}

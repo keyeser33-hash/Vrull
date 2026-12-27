@@ -19,7 +19,7 @@ export const sq = {
   'intervals.detail.noRest': '{rounds} × {work} punë · {total}',
   'intervals.note.tabata': 'Te studimi i Tabatës (1996), 20 sekonda shumë fort dhe 10 pushim, për 6 javë në biçikletë, rritën VO2max dhe aftësinë anaerobe. Ngrohu para se të nisësh.',
   'intervals.note.thirty': '30 sekonda fort, 30 lehtë. Ngrohu para se të nisësh.',
-  'intervals.note.fourByFour': 'Te studimi i Helgerud (2007), 4 herë 4 minuta vrap me 90–95 % të pulsit maksimal rritën VO2max më shumë se vrapimi i qetë. Ngrohu para se të nisësh.',
+  'intervals.note.fourByFour': 'Te studimi i Helgerud (2007), 4 herë 4 minuta vrap me 90–95% të pulsit maksimal rritën VO2max më shumë se vrapimi i qetë. Ngrohu para se të nisësh.',
   'intervals.custom.work': 'Puna',
   'intervals.custom.rest': 'Pushimi',
   'intervals.custom.rounds': 'Sa herë',

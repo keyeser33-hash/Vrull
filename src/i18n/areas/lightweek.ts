@@ -53,7 +53,7 @@ export const en: TranslationOf<typeof sq> = {
   'lightweek.chosen': 'Light week chosen',
   'lightweek.removed': 'Light week removed',
   'lightweek.weights': '90% of the weight',
-  'lightweek.row': { one: '90% of the week weight · {count} set', other: '90% of the week weight · {count} sets' },
+  'lightweek.row': { one: '90% of the week’s weight · {count} set', other: '90% of the week’s weight · {count} sets' },
   'lightweek.today': 'Light week · 90% of the weight',
   'lightweek.session': 'Light week · 90% of the weight, RIR 3',
   'lightweek.next': 'Next time, light week: {exercise} {load}',

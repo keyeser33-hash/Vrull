@@ -26,6 +26,7 @@ import { RaceLane } from './friend-race'
 import { FriendsAgain, FriendsCopyNote } from './friends-copy'
 import { useFriends } from './use-friends'
 import { useRaceStart } from './use-race-start'
+import { capitalize } from './week-format'
 
 // Miqtë: java bashkë (V85–V88, V89–V93; bordi "17 · Miqtë: java bashkë" te kanavaca "Vrull - Propozimi UX"). Sfida e
 // javës (pa zgjedhje, "4 stërvitje këtë javë"), renditja e grupit sipas saj, "Së fundi" me "Bravo" dhe hyrja te
@@ -243,7 +244,7 @@ export function FriendsPage() {
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="type-body">{line}</span>
                     <span className="type-caption text-muted-foreground tabular-nums">
-                      {fmt.date(new Date(`${event.date}T12:00:00`))}
+                      {capitalize(fmt.date(new Date(`${event.date}T12:00:00`)))}
                       {own && cheers.count > 0 ? ` · ${t('friends.cheered', { count: cheers.count })}` : ''}
                     </span>
                   </span>

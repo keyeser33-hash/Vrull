@@ -284,7 +284,7 @@ export const sq = {
     one: 'Mënyra nuk ndryshohet: ke {count} set të regjistruar, që do të lexohej gabim.',
     other: 'Mënyra nuk ndryshohet: ke {count} sete të regjistruara, që do të lexoheshin gabim.',
   },
-  'programme.mine.lockProgramme': 'Nuk kalon te ose nga “Me kohë”: ushtrimi është te {places}, me targete që do të prisheshin.',
+  'programme.mine.lockProgramme': 'Nuk kalon te ose nga “Me kohë”: ushtrimi është te {places}, me synime që do të prisheshin.',
   'programme.mine.nameRemoved': 'Ke hequr një ushtrim me këtë emër.',
   'programme.mine.openRemoved': 'Hape për ta kthyer',
 } as const satisfies Messages

@@ -109,7 +109,7 @@ describe('Ngrohja me hapa', () => {
     const first = frames()
     pass(1)
     expect(frames()).not.toBe(first)
-    await user.click(view.getByRole('button', { name: 'Ndalo' }))
+    await user.click(view.getByRole('button', { name: 'Pauzë' }))
     pass(20)
     expect(view.getByRole('timer')).toHaveTextContent('29')
     await user.click(view.getByRole('button', { name: 'Vazhdo' }))

@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import type { MealKey } from '@/nutrition/meals'
 import { kcalText } from '@/routes/nutrition-format'
+import { capitalize } from '@/routes/week-format'
 import type { ShowToast } from './meal-sheet'
 
 // Kopjo një ditë (V237b): pa `from`, zgjidhet dita; me të, vaktet (të zgjedhura, përveç atyre që sot kanë ushqime). Prushi vetëm te butoni i
@@ -31,7 +32,7 @@ function SourceSheet({ today, onPick, onClose }: { today: string; onPick: (date:
           <li key={source.date} className="border-t border-border first:border-t-0">
             <button type="button" onClick={() => onPick(source.date)} className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="type-body-strong">{fmt.date(atNoon(source.date))}</span>
+                <span className="type-body-strong">{capitalize(fmt.date(atNoon(source.date)))}</span>
                 <span className="text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{t('plate.copy.dayDetail', { count: source.meals, kcal: kcalText(i18n, source.kcal) })}</span>
               </span>
               <Icon name="poshte" size={18} className="-rotate-90 text-muted-foreground" />

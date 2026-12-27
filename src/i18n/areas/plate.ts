@@ -11,13 +11,13 @@ export const sq = {
   'plate.sheet.logged': '{kcal} kcal',
   'plate.sheet.planned': 'Në plan · {kcal} kcal',
   // Kopjimi i një dite.
-  'plate.copy.toToday': 'Kopjo te sot',
+  'plate.copy.toToday': 'Kopjo në ditën e sotme',
   'plate.copy.day': 'Kopjo një ditë',
   'plate.copy.pick': 'Zgjidh ditën që do të kopjosh.',
   'plate.copy.dayDetail': { one: '{count} vakt · {kcal} kcal', other: '{count} vakte · {kcal} kcal' },
   'plate.copy.from': 'Nga {date}. Ushqimet shtohen te ato që ke shënuar sot. Uji dhe suplementet nuk kopjohen.',
-  'plate.copy.confirm': { '=0': 'Zgjidh një vakt', one: 'Kopjo {count} vakt te sot', other: 'Kopjo {count} vakte te sot' },
-  'plate.copy.done': { one: '{count} vakt u kopjua te sot · {kcal} kcal', other: '{count} vakte u kopjuan te sot · {kcal} kcal' },
+  'plate.copy.confirm': { '=0': 'Zgjidh një vakt', one: 'Kopjo {count} vakt për sot', other: 'Kopjo {count} vakte për sot' },
+  'plate.copy.done': { one: '{count} vakt u kopjua për sot · {kcal} kcal', other: '{count} vakte u kopjuan për sot · {kcal} kcal' },
   'plate.copy.logged': 'Sot ka ushqime',
   'plate.copy.empty': 'Kjo ditë nuk ka ushqime për t’u kopjuar.',
   // Pas mesnate dita e ushqimit s'është "sot" e kalendarit: thuhet data (V260b).

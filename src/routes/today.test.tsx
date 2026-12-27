@@ -567,7 +567,7 @@ describe('Sot', () => {
     await renderToday()
     const card = await screen.findByRole('region', { name: 'Stërvitja e sotme' })
     expect(banner()).toHaveTextContent('E hënë, 9 nëntor · Faza 1 · Java 3')
-    expect(within(card).getByText('Gjoksi: i lodhur')).toBeInTheDocument()
+    expect(within(card).getByText('Gjoksi: lodhur')).toBeInTheDocument()
     expect(emberButtons().map((button) => button.textContent)).toEqual(['Fillo stërvitjen'])
     act(() => language.set('en'))
     expect(screen.getByText('Chest: tired')).toBeInTheDocument()

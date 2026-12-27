@@ -190,7 +190,7 @@ export function ExerciseListSheet({
         <p className="type-body">{empty ? t('free.discard.text') : t('session.list.confirm', { count: remaining })}</p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="lg" className={SHEET_OUTLINE} onClick={() => setConfirm(false)}>
-            {t('common.cancel')}
+            {t('session.list.keep')}
           </Button>
           <Button variant="outline" size="lg" className={SHEET_OUTLINE} disabled={busy} onClick={empty ? free.onDiscard : onFinish}>
             {t(empty ? 'free.discard.yes' : 'session.list.confirmFinish')}
