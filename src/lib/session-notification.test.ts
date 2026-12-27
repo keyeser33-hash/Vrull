@@ -278,10 +278,12 @@ describe('njoftimi i seancës: çfarë tregon', () => {
   })
 
   it('pa seancë të hapur njoftimi hiqet', async () => {
-    const { store, sessionId } = await openSessionAtWeekTwo()
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
     const fake = fakePort()
     const notify = notifier(store, fake.port)
     await notify.sync()
+    // Pa asnjë set seanca nuk mbyllet (V251b).
+    await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 10 })
     await finishWorkout(store, sessionId)
     await notify.sync()
     expect(fake.last()).toBeNull()
@@ -380,17 +382,19 @@ describe('veprimet e njoftimit', () => {
   })
 
   it('seanca e mbyllur ndërkohë: veprimi hidhet, asnjë set nuk shtohet dhe njoftimi hiqet', async () => {
-    const { store, sessionId } = await openSessionAtWeekTwo()
+    const { store, sessionId, bench } = await openSessionAtWeekTwo()
     const before = fakePort()
     await notifier(store, before.port).sync()
     const state = before.last()!
+    // Pa asnjë set seanca nuk mbyllet (V251b).
+    await saveSet(store, { sessionId, slot: bench, setNumber: 1, weightKg: 60, reps: 10 })
     await finishWorkout(store, sessionId)
     const fake = fakePort([saveFrom(state, state.steps[0]), { id: 'kapercim', type: 'skip_rest', at: Date.UTC(2026, 10, 8, 16, 26), sessionId }])
     const spy = restSpy()
     const stop = notifier(store, fake.port, spy.rest).start()
     await vi.waitFor(() => expect(fake.queue).toHaveLength(0))
     stop()
-    expect(await setsOf(store, sessionId)).toHaveLength(0)
+    expect(await setsOf(store, sessionId)).toHaveLength(1)
     expect(fake.last()).toBeNull()
     expect(spy.skipped).toEqual([])
   })

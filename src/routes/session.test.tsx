@@ -274,7 +274,8 @@ describe('seanca (V2-E1-07)', () => {
     expect(within(list).getByRole('button', { name: /^Bench Press/ })).toHaveAttribute('aria-current', 'step')
     expect(within(list).getByText('Tani: seti 1 nga 4 · 9–11')).toBeInTheDocument()
     expect(within(list).getByRole('button', { name: 'Ndrysho ushtrimin' })).toBeInTheDocument()
-    expect(within(list).getByText('Prek një ushtrim për ta parë dhe për të ndryshuar setet. Mbetën 30 sete.')).toBeInTheDocument()
+    // Pa asnjë set nuk mbyllet: vetëm anulohet (V251b).
+    expect(within(list).getByRole('button', { name: 'Anulo stërvitjen' })).toBeInTheDocument()
     await user.click(within(list).getByRole('button', { name: /^Standing Calf Raise/ }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Standing Calf Raise' })).toBeInTheDocument()
     expect(await setGroup('Seti 1: 70 kg, 15 përsëritje')).toBeInTheDocument()

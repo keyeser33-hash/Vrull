@@ -231,8 +231,9 @@ export function reference(
 
 /**
  * Pesha e drop set-it (§4): ajo e javës 1 të bllokut për këtë ushtrim, në të njëjtën xhiro; ose
- * një përqindje e peshës së setit kur receta e jep. Pa sugjerim kur ajo e javës 1 s'është nën peshën e setit:
- * një drop set nuk është kurrë më i rëndë se seti (pesha e ndrequr, V212).
+ * një përqindje e peshës së setit kur receta e jep. Kur ajo e javës 1 mungon ose s'është nën peshën e setit (një drop
+ * set nuk është kurrë më i rëndë se seti, V212): rreth 20% më pak, poshtë sipas hapit (V251d). Null vetëm kur as kjo
+ * s'jep një peshë.
  */
 export function dropWeight(
   history: HistorySet[],
@@ -254,7 +255,9 @@ export function dropWeight(
     )
     .sort((a, b) => a.setNumber - b.setNumber)
   const weightKg = weekOne[0]?.weightKg ?? null
-  return weightKg !== null && weightKg < setWeightKg ? weightKg : null
+  if (weightKg !== null && weightKg < setWeightKg) return weightKg
+  const lighter = roundDown(setWeightKg * 0.8, step)
+  return lighter > 0 && lighter < setWeightKg ? lighter : null
 }
 
 /**

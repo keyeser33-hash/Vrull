@@ -17,21 +17,33 @@ import { todayPointer } from './today-pick'
 // - kapërcimi me datën e sotme i një programi të lënë ose i një xhiroje të vjetër: nuk thotë asgjë për stërvitjen e radhës.
 
 /**
+ * E anuluar ("Anulo stërvitjen" ose "Shtyje për nesër" para setit të parë, V251): mbetet "e hapur" me orën e mbylljes. Nuk
+ * fshihet dhe nuk merr status tjetër, që një telefon tjetër t'i sjellë setet e veta: me sete ajo numërohet si çdo e hapur.
+ */
+export const isCancelled = (row: LocalRow): boolean =>
+  row.status === 'in_progress' && !!row.ended_at && !(Date.parse(String(row.ended_at)) < Date.parse(String(row.started_at)))
+
+const samePlace = (a: LocalRow, b: LocalRow) =>
+  a.program_id === b.program_id && a.run === b.run && a.block_id === b.block_id && a.week === b.week && a.day_id === b.day_id
+
+/**
  * A u la kjo seancë e hapur pas nisjes së saj: një tjetër u mbyll më vonë ("Ktheje" dhe stërvitja e kthyer), programi
  * u zgjodh sërish në një ditë më pas, ose u nis më vonë një e lirë në vend të saj të programit, a anasjelltas (V231e). Pa sete ajo s'quhet më e hapur, edhe kur treguesi kthehet te ajo; "Fillo
  * stërvitjen" e merr me orë të re. Kush e thërret kontrollon vetë që s'ka sete. `sessions`: të gjitha seancat.
  */
 export function leftBehind(row: LocalRow, sessions: readonly LocalRow[], settings: LocalRow | undefined): boolean {
+  if (isCancelled(row)) return true
   const since = programmeStart(settings)
   if (since && row.program_id === settings?.active_program_id && String(row.date).slice(0, 10) < since) return true
   const started = Date.parse(String(row.started_at))
-  return sessions.some(
-    (other) =>
-      other.id !== row.id &&
-      (other.status === 'in_progress'
-        ? isFree(other) !== isFree(row) && Date.parse(String(other.started_at)) > started
-        : Date.parse(String(other.ended_at)) > started),
-  )
+  return sessions.some((other) => {
+    if (other.id === row.id) return false
+    // E anuluara e së njëjtës stërvitje e lë edhe kopjen bosh që telefoni tjetër e nisi vetë.
+    if (isCancelled(other)) return samePlace(other, row) && Date.parse(String(other.ended_at)) >= started
+    return other.status === 'in_progress'
+      ? isFree(other) !== isFree(row) && Date.parse(String(other.started_at)) > started
+      : Date.parse(String(other.ended_at)) > started
+  })
 }
 
 /** Stërvitje e lirë (V231): seancë pa program. Programet fshihen butë, ndaj seancat e tyre e mbajnë `program_id`. */

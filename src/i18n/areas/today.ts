@@ -97,6 +97,7 @@ export const sq = {
   'today.skipConfirm': 'Kapërce',
   'today.skip.postpone': 'Shtyje për nesër',
   'today.skip.postponeText': 'Mbetet stërvitja e radhës. E bën nesër, {date}, dhe sot bëhet ditë pushimi.',
+  'today.doneYesterday': 'E bërë dje',
   'today.skippedTitle': 'Stërvitja {day} u kapërcye',
   'today.undoSkip': 'Ktheje',
 
@@ -240,6 +241,7 @@ export const en: TranslationOf<typeof sq> = {
   'today.skipConfirm': 'Skip',
   'today.skip.postpone': 'Move to tomorrow',
   'today.skip.postponeText': 'It stays your next workout. You do it tomorrow, {date}, and today becomes a rest day.',
+  'today.doneYesterday': 'Done yesterday',
   'today.skippedTitle': 'Workout {day} skipped',
   'today.undoSkip': 'Undo',
 

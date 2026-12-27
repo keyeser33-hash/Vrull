@@ -5,7 +5,7 @@ import { workoutKey } from './lighter-day'
 import { freeAfterPostponing, setDayType } from './nutrition'
 import type { LocalStore } from './store'
 import { dropTodayPick, readTodayPick, writeTodayPick } from './today-pick'
-import { activeProgram, closedWorkouts, openSession, type WorkoutPlace } from './training'
+import { activeProgram, cancelWorkout, closedWorkouts, openSession, type WorkoutPlace } from './training'
 
 // Zgjedhjet e kartës së sugjerimit (V50, V2-E3-06; SPEC §0.3d) mbi gjendjen e ditës: "Seanca më e lehtë", "Jo sot",
 // "Kthe si zakonisht", "Shtyje për nesër" dhe "Ktheje për sot". Programi nuk ndryshon: treguesi mbetet te stërvitja
@@ -63,7 +63,7 @@ async function loggedSets(store: LocalStore): Promise<{ sessionId: string | null
 /**
  * "Shtyje për nesër": sot bëhet ditë pushimi dhe nesër ditë stërvitjeje (që objektivat e ushqimit dhe rikujtuesit
  * ta ndjekin, si zgjedhja me dorë e llojit të ditës), dhe vendimi ruhet. Vlen vetëm para setit të parë; një seancë e
- * hapur pa sete hiqet. Kthen false kur seanca ka sete.
+ * hapur pa sete anulohet. Kthen false kur seanca ka sete.
  */
 export async function postponeWorkout(store: LocalStore, date = localDate(store.now())): Promise<boolean> {
   const open = await loggedSets(store)
@@ -75,7 +75,8 @@ export async function postponeWorkout(store: LocalStore, date = localDate(store.
   await setReadinessChoice(store, date, 'tomorrow', { workout: await currentWorkout(store), ...previous })
   await setDayType(store, date, 'rest')
   await setDayType(store, tomorrow, 'training')
-  if (open.sessionId) await store.remove('workout_sessions', open.sessionId)
+  // Lihet, nuk fshihet (V251g): telefoni tjetër mund t'i ketë setet e saj pa i dërguar ende.
+  if (open.sessionId) await cancelWorkout(store, open.sessionId)
   return true
 }
 

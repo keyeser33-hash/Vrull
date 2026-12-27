@@ -121,8 +121,9 @@ describe('Harta e programit (V183)', () => {
     // "Java 2 nga 12" mbetet në emrin e lidhjes: aria-label nuk e zëvendëson.
     expect(await screen.findByRole('link', { name: 'Harta e programit, java 2 nga 12' })).toBeInTheDocument()
     await user.click(await screen.findByRole('link', { name: /^Harta e programit, java/ }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Harta e programit' })).toBeInTheDocument()
+    // Më parë përmbajtja: titulli i skeletit zëvendësohet me atë të faqes.
     expect(await screen.findByText('Java 2 nga 12')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Harta e programit' })).toBeInTheDocument()
     expect(screen.getByText(/mbaron rreth datës 21 janar 2027/).textContent).toContain('21\u00A0janar\u00A02027')
     const first = screen.getByRole('region', { name: 'Faza 1' })
     const current = within(first).getByRole('button', { name: 'Java 2, 9–11 përsëritje · 8–12 nëntor, 0 nga 4 stërvitje të bëra' })

@@ -1,8 +1,9 @@
 import { localDate } from '@/lib/calendar'
 import { slotTracking } from '@/program/engine'
+import { setSlotId } from '@/program/extra-work'
 import { FREE_SETS, freePlan, lastTimeSets } from '@/program/free-workout'
 import { type LoggedSet, setDefaults } from '@/program/next-set'
-import type { PlannedSlot, Tracking } from '@/program/types'
+import type { PlannedSlot, Technique, Tracking } from '@/program/types'
 import { cancelPostponement } from './day-choice'
 import { sessionWeights } from './free-session'
 import { validChange } from './history'
@@ -99,30 +100,72 @@ const wantedSets = (rows: readonly Written[]) =>
   rows.flatMap((row) => row.sets.map((set, index) => ({ row, set, setNumber: index + 1 })).filter((item) => validAfterSet(item.set, afterTracking(row))))
 
 /** Fundi i stërvitjes: tani për sot, mesdita (pas seteve) për një ditë të shkuar. */
-const endFor = (now: Date, date: string, count: number) => (date === localDate(now) ? now.getTime() : new Date(`${date}T12:00:00`).getTime() + count * 1000)
+const endFor = (now: Date, date: string, count: number) => (date === localDate(now) ? now.getTime() : noonOf(date) + count * 1000)
 
-/** Setet marrin orë njëra pas tjetrës deri te `end`, që radha e tyre të mbetet ajo e tabelës. */
-async function writeSets(store: LocalStore, sessionId: string, wanted: ReturnType<typeof wantedSets>, end: number) {
+const noonOf = (date: string) => new Date(`${date}T12:00:00`).getTime()
+
+/**
+ * Shkruan setet e tabelës dhe kthen id-të sipas radhës së saj. Të rejat marrin orë njëra pas tjetrës deri te `end`, që kjo
+ * radhë të mbetet. Setet e ruajtura te seanca (V251a): të pandryshuarat mbeten siç janë, të ndryshuarat mbajnë RIR-in,
+ * teknikën, shënimin dhe ushtrimin me të cilin u bënë.
+ */
+async function writeSets(store: LocalStore, sessionId: string, wanted: ReturnType<typeof wantedSets>, end: number): Promise<string[]> {
+  const logged = await store.where('set_logs', 'session_id', sessionId)
   // Numri dhe vendi i një seti shtesë te baza mund të jenë ndryshe nga ata të rreshtit (V241): njihet nga id-ja.
-  const saved = new Set((await store.where('set_logs', 'session_id', sessionId)).map((row) => row.id))
-  for (const [index, { row, set, setNumber }] of wanted.entries()) {
-    await saveSet(store, {
-      id: set.id && saved.has(set.id) ? set.id : undefined,
-      sessionId,
-      slot: row.slot,
-      setNumber,
+  const savedOf = ({ row, set, setNumber }: (typeof wanted)[number]) => {
+    const slotId = setSlotId(row.slot, setNumber)
+    return (
+      logged.find((entry) => entry.id === set.id) ??
+      logged.find((entry) => (entry.slot_id ?? null) === slotId && Number(entry.set_number) === setNumber && (slotId !== null || entry.exercise_id === row.slot.exerciseId))
+    )
+  }
+  const ids: string[] = []
+  for (const [index, item] of wanted.entries()) {
+    const { row, set, setNumber } = item
+    const existing = savedOf(item)
+    const values = {
       weightKg: afterTracking(row) === 'weight_reps' ? set.weightKg : null,
       reps: afterTracking(row) === 'timed' ? null : set.reps,
       seconds: afterTracking(row) === 'timed' ? set.seconds : null,
-      technique: 'none',
+    }
+    // Null te `values`: kjo fushë nuk matet te ky ushtrim.
+    const same = (kept: unknown, value: number | null) => value === null || kept === value
+    if (existing && same(existing.weight_kg, values.weightKg) && same(existing.reps, values.reps) && same(existing.seconds, values.seconds)) {
+      ids.push(existing.id)
+      continue
+    }
+    const written = await saveSet(store, {
+      id: existing?.id,
+      sessionId,
+      slot: existing ? { ...row.slot, exerciseId: String(existing.exercise_id), position: Number(existing.position) } : row.slot,
+      setNumber,
+      ...values,
+      rir: (existing?.rir as number | null | undefined) ?? null,
+      rpe: (existing?.rpe as number | null | undefined) ?? null,
+      technique: (existing?.technique as Technique['type'] | undefined) ?? 'none',
+      notes: (existing?.notes as string | null | undefined) ?? null,
       loggedAt: new Date(end - (wanted.length - index) * 1000).toISOString(),
     })
+    ids.push(written.id)
+  }
+  return ids
+}
+
+/** "Dje" (V251a): gjithë seanca shkon te ajo ditë. Setet jashtë tabelës të parat, pastaj ato të tabelës me radhën e saj. */
+async function moveToDay(store: LocalStore, sessionId: string, table: readonly string[], noon: number) {
+  const all = await store.where('set_logs', 'session_id', sessionId)
+  const others = all
+    .filter((set) => !table.includes(set.id))
+    .sort((a, b) => String(a.logged_at).localeCompare(String(b.logged_at)))
+    .map((set) => set.id)
+  for (const [index, id] of [...others, ...table].entries()) {
+    await store.put('set_logs', { id, logged_at: new Date(noon + index * 1000).toISOString() })
   }
 }
 
 /**
  * Ruan ushtrimet e shënuara "Bërë" dhe mbyll stërvitjen në `date` (sot ose dje, V75). Setet pa vlerë të plotë
- * kapërcehen. Seti i fundit ruhet pa teknikë (rest-pause, drop set): segmentet nuk shënohen këtu. Kthen id-në e
+ * kapërcehen. Një set i ri i fundit ruhet pa teknikë (rest-pause, drop set): segmentet nuk shënohen këtu. Kthen id-në e
  * seancës, ose null kur s'ka asnjë set për të ruajtur ose s'ka stërvitje të radhës.
  */
 export async function saveWorkoutAfter(store: LocalStore, date: string, rows: readonly Written[]): Promise<string | null> {
@@ -134,13 +177,15 @@ export async function saveWorkoutAfter(store: LocalStore, date: string, rows: re
   if (today) await cancelPostponement(store)
   const sessionId = await sessionForNext(store, date)
   if (!sessionId) return null
-  const end = endFor(now, date, wanted.length)
-  await writeSets(store, sessionId, wanted, end)
-  await finishWorkout(store, sessionId)
+  const logged = (await store.where('set_logs', 'session_id', sessionId)).length
+  const end = endFor(now, date, logged + wanted.length)
+  const table = await writeSets(store, sessionId, wanted, end)
+  if (!today) await moveToDay(store, sessionId, table, noonOf(date))
   // Një stërvitje e mbyllur nga tabela nuk ka kohëzgjatje të matur, edhe kur seanca ishte hapur më parë: fillimi
   // dhe mbyllja marrin të njëjtën orë, dhe përmbledhja e fsheh kohëzgjatjen.
-  const at = new Date(end).toISOString()
-  await store.put('workout_sessions', { id: sessionId, started_at: at, ended_at: at })
+  // Dita dhe ora hyjnë para mbylljes, që edhe Health Connect t'i marrë ato të rreshtit (V251a).
+  await store.put('workout_sessions', { id: sessionId, started_at: new Date(end).toISOString(), ...(today ? {} : { date }) })
+  await finishWorkout(store, sessionId, new Date(end))
   return sessionId
 }
 

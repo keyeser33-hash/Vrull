@@ -2,13 +2,14 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { oldPickKeys, parseTodayPick, pickedWorkout, type TodayPick, todayPickKey } from '@/program/today-pick'
 import type { Pointer } from '@/program/types'
 import { workoutKey } from './lighter-day'
+import { isCancelled } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
 // "Bëje sot këtë" në bazë (V242): çelësi i datës te `user_settings.reminders` dhe pyetja e vetme "cila është stërvitja e
-// sotme" (`todayPointer`). Radha e ruajtur (`program_state`) nuk preket. Skedar pa varësi nga training.ts, që ai dhe
-// session-days.ts ta lexojnë pa cikël; butoni dhe fleta: `today-workout.ts`.
+// sotme" (`todayPointer`). Radha e ruajtur (`program_state`) nuk preket. Skedar pa varësi nga training.ts, që ai
+// ta lexojë pa cikël; butoni dhe fleta: `today-workout.ts`.
 
 /** Sa kohë pas mesnate një seancë e zgjedhur dhe e nisur pa asnjë set mbetet ajo e sotmja. */
 const EMPTY_HOLDS_MS = 4 * 3_600_000
@@ -56,7 +57,7 @@ export async function todayPointer(store: LocalStore, programId: string, queue: 
     if (await withSets(open)) return at
     if (await withSets(openAt(queue))) return queue
     if (sessions.some((row) => row.status === 'completed' && String(row.date).slice(0, 10) === today)) return queue
-    if (index === 0 || open.some((row) => now.getTime() - Date.parse(String(row.started_at)) < EMPTY_HOLDS_MS)) return at
+    if (index === 0 || open.some((row) => !isCancelled(row) && now.getTime() - Date.parse(String(row.started_at)) < EMPTY_HOLDS_MS)) return at
   }
   return queue
 }

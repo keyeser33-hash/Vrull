@@ -296,7 +296,7 @@ describe('seanca e lirë', () => {
     const router = await renderApp('/', '/seanca')
     expect(await screen.findByText('Add the first exercise. Weight and reps come from the last time you did it.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Session exercises, Free workout · / })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Remove the workout' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel workout' }))
     await waitFor(() => expect(path(router)).toBe('/programi'))
     expect(await data.store.get('workout_sessions', sessionId)).toBeUndefined()
   })

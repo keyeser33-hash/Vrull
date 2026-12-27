@@ -61,11 +61,15 @@ export function useAfterTable(rows: readonly AfterRow[]) {
 
   const values = ({ row, sets, initial }: AfterItem): AfterSet[] =>
     sets.map((set, at) => {
-      // Një fushë e paprekur mban vlerën e saktë: te lb teksti i rrumbullakosur do ta ndryshonte peshën.
-      if (row.sets[at] && set.weight === initial[at]?.weight && set.reps === initial[at]?.reps) return row.sets[at]
+      // Një fushë e paprekur mban vlerën e saktë: te lb teksti i rrumbullakosur do ta ndryshonte peshën (V251a).
+      const kept: AfterSet | undefined = row.sets[at]
       const tracking = afterTracking(row)
-      const amount = parseAmount(set.reps, tracking === 'timed')
-      return { id: row.sets[at]?.id, weightKg: tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: tracking === 'timed' ? null : amount, seconds: tracking === 'timed' ? amount : null }
+      const timed = tracking === 'timed'
+      const amount = parseAmount(set.reps, timed)
+      const typed: AfterSet = { id: kept?.id, weightKg: tracking === 'weight_reps' ? kgOf(set.weight) : null, reps: timed ? null : amount, seconds: timed ? amount : null }
+      if (!kept) return typed
+      const weightKg = set.weight === initial[at]?.weight ? kept.weightKg : typed.weightKg
+      return set.reps === initial[at]?.reps ? { ...kept, weightKg } : { ...typed, weightKg }
     })
   const update = (index: number, change: (item: AfterItem) => AfterItem) => setItems((current) => current.map((item, at) => (at === index ? change(item) : item)))
   const done = items.filter((item) => item.done)

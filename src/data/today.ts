@@ -14,13 +14,14 @@ import { readDailyChoice } from './daily-state'
 import { sessionWeights } from './free-session'
 import { readMissedInput } from './missed-day'
 import { type PauseView, pauseViewOn } from './pause'
-import { minutesInFoodDay } from '@/nutrition/food-day'
+import { minutesInFoodDay, sessionFoodDate } from '@/nutrition/food-day'
 import { currentFoodDate, dayTargets, nutritionDay, sessionsOfDay } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
 import { workoutTime } from './workout-time'
 import { isFree } from './session-days'
 import type { LocalStore } from './store'
+import type { LocalRow } from './tables'
 import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
 import { pendingWeights } from '@/progress/week-weights'
 import { weekWeightsView } from './week-weights'
@@ -218,6 +219,11 @@ export interface TodayView {
    * reja" hap peshat e javës (§0.3f).
    */
   pendingWeights: number
+  /**
+   * Pas mesnate, sa kohë dita e ushqimit është ende ajo e djeshme (V251f): stërvitja e mbyllur e asaj dite, që vija e ditës
+   * dhe rreshti "E bërë" të flasin për të njëjtën ditë si ushqimi; null përndryshe.
+   */
+  doneBefore: { sessionId: string; time: string } | null
 }
 
 /** Një vakt i orarit të ditës së ushqimit, për ritmin e ditës dhe segmentet e proteinës. */
@@ -262,6 +268,17 @@ export const isTrainingMode = (view: Pick<TodayView, 'mode'>) => view.mode === '
 const clockMinutes = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
   return hours * 60 + minutes
+}
+
+/** Stërvitja e fundit e mbyllur e asaj dite ushqimi (V207), e programit para së lirës, me orën e nisjes si te Ushqimi. */
+function doneOn(sessions: readonly LocalRow[], date: string, wakeTime: string): TodayView['doneBefore'] {
+  const done = sessions
+    .filter((row) => row.status === 'completed' && sessionFoodDate(row, wakeTime) === date)
+    .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
+  const last = done.findLast((row) => !isFree(row)) ?? done.at(-1)
+  if (!last) return null
+  const started = new Date(String(last.started_at ?? last.ended_at))
+  return { sessionId: last.id, time: `${String(started.getHours()).padStart(2, '0')}:${String(started.getMinutes()).padStart(2, '0')}` }
 }
 
 export async function todayView(store: LocalStore): Promise<TodayView> {
@@ -380,6 +397,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     missed,
     welcomeBack: back,
     postponed,
+    doneBefore: eatingDate === today ? null : doneOn(sessions, eatingDate, profile.wakeTime),
     paused,
     freeDone,
     freeWorkouts: await Promise.all(

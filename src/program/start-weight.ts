@@ -126,7 +126,7 @@ const VARIANTS: readonly [RegExp, number][] = [
  * Një peshë e vetme e mbajtur me dy duar (goblet, pullover, triceps mbi kokë): pesha e saj është sa dy "një
  * dorë". "Bent-Over Two-Arm" mban dy dumbbell, dhe "Around the World" po ashtu.
  */
-const TWO_HANDS = /goblet|pullover|sumo|pli[eé]|single dumbbell|^(?!.*bent[- ]over).*two[- ]arm dumbbell tricep|seated triceps press|standing dumbbell triceps extension|kettlebell overhead triceps/i
+const TWO_HANDS = /goblet|pullover|sumo|pli[eé]|single dumbbell|^(?!.*bent[- ]over).*two[- ]arm dumbbell tricep|seated triceps press|standing dumbbell triceps extension|dumbbell overhead triceps extension|kettlebell overhead triceps/i
 const HANDHELD: readonly Equipment[] = ['dumbbell', 'kettlebell']
 
 /** Me kabllo, makinë ose shufër, një krah a një këmbë mban gjysmën. Dumbbell-i është gjithnjë për një dorë. */
@@ -203,28 +203,37 @@ function sourceFactor(source: StartExercise, target: StartExercise): number {
 
 const MOVEMENTS = [/squat/i, /good morning/i, /deadlift/i, /lunge|step[- ]?up/i, /pulldown/i, /face pull|rear[- ]delt rows?/i, /row/i, /skull|jm press/i, /press/i, /curl/i, /raise|lateral|scaption/i, /fly|flye|crossover|butterfly/i, /extension|pushdown|kickback/i, /pullover/i, /crunch/i]
 
+const movementOf = (name: string) => MOVEMENTS.findIndex((pattern) => pattern.test(name))
+
+/** Kur kërkohet forca, "lats" dhe "middle back" janë një muskul (V251c); te biblioteka dhe te trupi mbeten dy. */
+const strengthGroup = (primary: StartExercise['primary']) => {
+  const group = muscleGroup(primary)
+  return group === 'middle back' ? 'lats' : group
+}
+
 /** E njëjta lëvizje me të njëjtën pajisje, e njëanshme ose jo: vetëm atëherë forca kalon pa tavanin e trupit. */
 function sameMovement(a: StartExercise, b: StartExercise): boolean {
-  const movement = (name: string) => MOVEMENTS.findIndex((pattern) => pattern.test(name))
-  const found = movement(a.name)
-  return a.equipment === b.equipment && found >= 0 && found === movement(b.name) && ONE_SIDE.test(a.name) === ONE_SIDE.test(b.name)
+  const found = movementOf(a.name)
+  return a.equipment === b.equipment && found >= 0 && found === movementOf(b.name) && ONE_SIDE.test(a.name) === ONE_SIDE.test(b.name)
 }
 const closeness = (a: Equipment, b: Equipment) => (a === b ? 0 : FREE.includes(a) && FREE.includes(b) ? 1 : 2)
 
 /**
- * Forca që i duhet ushtrimit: ushtrimi tjetër me të njëjtin muskul kryesor, më i afërti sipas pajisjes, pastaj më i
- * riu. Një lëvizje me një nyje nuk vlerëson një të përbërë: nga flye te bench numri del shumë i lartë.
+ * Forca që i duhet ushtrimit: ushtrimi tjetër me të njëjtin muskul kryesor, i së njëjtës lëvizje (rresht te rresht,
+ * tërheqje te tërheqje), pastaj më i afërti sipas pajisjes, pastaj më i riu. Një lëvizje me një nyje nuk vlerëson një të përbërë: nga flye te bench numri del shumë i lartë.
  */
 function sourceFor(exercise: StartExercise, sources: readonly StartSource[]): StartSource | null {
   const usable = sources.filter(
     (source) =>
       source.exercise.name !== exercise.name &&
-      muscleGroup(source.exercise.primary) === muscleGroup(exercise.primary) &&
+      strengthGroup(source.exercise.primary) === strengthGroup(exercise.primary) &&
       loadFactor(source.exercise) !== null &&
       (isCompound(source.exercise) || !isCompound(exercise)),
   )
+  const movement = movementOf(exercise.name)
+  const other = (source: StartSource) => Number(movement < 0 || movementOf(source.exercise.name) !== movement)
   return (
-    [...usable].sort((a, b) => closeness(a.exercise.equipment, exercise.equipment) - closeness(b.exercise.equipment, exercise.equipment) || b.at.localeCompare(a.at))[0] ?? null
+    [...usable].sort((a, b) => other(a) - other(b) || closeness(a.exercise.equipment, exercise.equipment) - closeness(b.exercise.equipment, exercise.equipment) || b.at.localeCompare(a.at))[0] ?? null
   )
 }
 
