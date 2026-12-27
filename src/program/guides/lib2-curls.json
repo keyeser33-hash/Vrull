@@ -1,0 +1,1594 @@
+{
+  "group": "lib2-curls",
+  "guides": [
+    {
+      "exercise": "EZ-Bar_Curl",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro në këmbë dhe kape shufrën EZ te pjesët e pjerrëta, me pëllëmbët lart e pak të kthyera drejt njëra-tjetrës.",
+            "en": "Stand and grip the EZ bar on its angled sections, palms up and turned slightly towards each other."
+          },
+          {
+            "sq": "Kjo kapje është mes kapjes neutrale dhe asaj me pëllëmbët plotësisht lart.",
+            "en": "This grip sits halfway between a neutral grip and a fully underhand one."
+          },
+          {
+            "sq": "Forco barkun, mbaj shpatullat pas e poshtë dhe bërrylat pranë trupit.",
+            "en": "Brace your core, keep your shoulders back and down and your elbows by your sides."
+          }
+        ],
+        "sources": [
+          "nasm",
+          "marcolin",
+          "st_qa"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul bërrylat dhe ngrije shufrën drejt shpatullave.",
+            "en": "Bend your elbows and curl the bar towards your shoulders."
+          },
+          {
+            "sq": "Mbaj bërrylat pranë trupit gjatë gjithë ngritjes.",
+            "en": "Keep your elbows by your sides all the way up."
+          },
+          {
+            "sq": "Ule shufrën me kontroll deri te lartësia e ijëve dhe ndalo pak para shtrirjes së plotë të krahëve.",
+            "en": "Lower the bar with control back to hip height, stopping just short of fully straight arms."
+          }
+        ],
+        "sources": [
+          "nasm"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          },
+          {
+            "sq": "Nxirre frymën kur e ngre peshën dhe merre kur e ul.",
+            "en": "Breathe out as you curl the weight up and breathe in as you lower it."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_curl44"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Bërrylat pranë trupit",
+            "en": "Elbows by your sides"
+          },
+          {
+            "sq": "Shpatullat pas dhe poshtë",
+            "en": "Shoulders back and down"
+          },
+          {
+            "sq": "Pa lëkundje",
+            "en": "No swinging"
+          },
+          {
+            "sq": "Barku i forcuar",
+            "en": "Brace your core"
+          },
+          {
+            "sq": "Ule me kontroll",
+            "en": "Lower with control"
+          }
+        ],
+        "sources": [
+          "nasm"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Peshë aq e rëndë sa vrulli i trupit merr përsipër dhe forma prishet.",
+            "en": "A load so heavy that body momentum takes over and your form breaks down."
+          },
+          {
+            "sq": "Lëkundja e shufrës në vend të ngritjes së kontrolluar.",
+            "en": "Swinging the bar instead of curling it under control."
+          },
+          {
+            "sq": "Bërrylat largohen nga trupi gjatë ngritjes.",
+            "en": "Letting your elbows drift away from your body."
+          },
+          {
+            "sq": "Ulje pa kontroll: muskuli kalon më pak kohë nën tension.",
+            "en": "An uncontrolled lowering: the muscle spends less time under tension."
+          }
+        ],
+        "sources": [
+          "nasm"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Marcolin dhe kolegët, 2018 · PeerJ",
+          "text": {
+            "sq": "Te 12 burra të stërvitur, me 65% të 1RM-së, curl-i me shufër EZ ishte më i miri në përgjithësi për bicepsin dhe brachioradialis. Dallimi me shufrën e drejtë ishte i vogël, ndaj zgjidh sipas rehatisë së kapjes.",
+            "en": "In 12 trained men at 65% of 1RM, the EZ-bar curl was the best overall for the biceps and brachioradialis. The difference from the straight bar was small, so choose by how comfortable the grip feels."
+          },
+          "sources": [
+            "marcolin"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, rishikimi rekomandon një amplitudë lëvizjeje që e vë theksin te gjatësitë e gjata të muskulit dhe një përsëritje me 2 deri në 8 s.",
+            "en": "For muscle growth, the review recommends a range that emphasises long muscle lengths and a rep lasting 2 to 8 s."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Zgjidh një peshë që e mban nën kontroll, pa lëkundje.",
+            "en": "Choose a load you can control without swinging."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "nasm",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_curl44": {
+          "label": "ACE, Seated Biceps Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/",
+          "checked": "2026-12-27"
+        },
+        "nasm": {
+          "label": "NASM, Barbell Bicep Curl",
+          "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "st_qa": {
+          "label": "Jim Stoppani, PhD, Building Bigger Biceps (Live Training Q&A)",
+          "url": "https://www.jimstoppani.com/training/building-bigger-biceps-live-training-qa-transcript",
+          "checked": "2026-12-27"
+        },
+        "marcolin": {
+          "label": "Marcolin dhe kolegët, 2018, PeerJ",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6047503",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Cable_Hammer_Curls_-_Rope_Attachment",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Lidh tirantin te kasneci i poshtëm i kabllos dhe qëndro drejt, përballë saj.",
+            "en": "Attach the rope to the low cable and stand tall facing it."
+          },
+          {
+            "sq": "Kap dy skajet e tirantit me pëllëmbët përballë njëra-tjetrës.",
+            "en": "Hold the two ends of the rope with your palms facing each other."
+          },
+          {
+            "sq": "Mund t’i mbash këmbët paralel ose njërën pak përpara; forco barkun, shpatullat poshtë e pas.",
+            "en": "You can stand with your feet level or one slightly forward; brace your core, shoulders down and back."
+          },
+          {
+            "sq": "Krahët e sipërm mbeten paralel me trupin.",
+            "en": "Your upper arms stay in line with your torso."
+          }
+        ],
+        "sources": [
+          "coratella",
+          "hk_cable",
+          "ace_hammer"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul bërrylat dhe ngrije tirantin, me pëllëmbët përballë njëra-tjetrës gjatë gjithë kohës.",
+            "en": "Bend your elbows and curl the rope up, palms facing each other throughout."
+          },
+          {
+            "sq": "Mos i lër bërrylat të shkojnë përpara dhe mbaje trupin drejt.",
+            "en": "Don’t let your elbows drift forward, and keep your torso upright."
+          },
+          {
+            "sq": "Ule tirantin ngadalë derisa bërrylat të shtrihen plotësisht.",
+            "en": "Lower the rope slowly until your elbows are fully extended."
+          }
+        ],
+        "sources": [
+          "coratella",
+          "ace_hammer"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          },
+          {
+            "sq": "Nxirre frymën kur e ngre peshën dhe merre kur e ul.",
+            "en": "Breathe out as you curl the weight up and breathe in as you lower it."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_hammer"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Pëllëmbët përballë",
+            "en": "Palms facing each other"
+          },
+          {
+            "sq": "Bërrylat mos shkojnë përpara",
+            "en": "Elbows don’t drift forward"
+          },
+          {
+            "sq": "Trupi drejt",
+            "en": "Stay upright"
+          },
+          {
+            "sq": "Mos i ngri shpatullat",
+            "en": "Don’t shrug"
+          },
+          {
+            "sq": "Kyçet drejt",
+            "en": "Wrists straight"
+          }
+        ],
+        "sources": [
+          "ace_hammer",
+          "coratella"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Lëkundja e trupit para-mbrapa për ta ngritur peshën.",
+            "en": "Rocking your torso back and forth to move the weight."
+          },
+          {
+            "sq": "Bërrylat shkojnë përpara gjatë ngritjes.",
+            "en": "Elbows drifting forward as you curl."
+          },
+          {
+            "sq": "Ngritja e shpatullave.",
+            "en": "Shrugging your shoulders."
+          },
+          {
+            "sq": "Harkimi i belit.",
+            "en": "Arching your lower back."
+          }
+        ],
+        "sources": [
+          "ace_hammer",
+          "coratella"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Building Bigger Biceps)",
+          "text": {
+            "sq": "Sipas tij, curl-i me kapje neutrale (hammer curl) e vë theksin më shumë te koka e gjatë e bicepsit, e cila merr pjesën kryesore të punës.",
+            "en": "According to him, a neutral-grip (hammer) curl puts more focus on the long head of the biceps, which takes on the main part of the work."
+          },
+          "sources": [
+            "st_qa"
+          ]
+        },
+        {
+          "who": "Coratella dhe kolegët, 2023 · Sports",
+          "text": {
+            "sq": "Te 10 bodybuilder-ë, kapja neutrale me tirant e aktivizoi brachioradialis më pak se kapja me pëllëmbët lart dhe e aktivizoi më shumë shpatullën e përparme gjatë ngritjes.",
+            "en": "In 10 bodybuilders, the neutral rope grip activated the brachioradialis less than the palms-up grip and involved the front shoulder more on the way up."
+          },
+          "sources": [
+            "coratella"
+          ]
+        },
+        {
+          "who": "Nick Tumminello · Strength Zone Training (Human Kinetics)",
+          "text": {
+            "sq": "Te curl-i me kabllo, disa parapëlqejnë njërën këmbë pak përpara, sepse ashtu ndihmohen më pak me belin.",
+            "en": "On cable curls, some people prefer one foot slightly forward because it makes them less likely to cheat with the lower back."
+          },
+          "sources": [
+            "hk_cable"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mos e harko belin për të ngritur më shumë peshë.",
+            "en": "Don’t arch your lower back to lift more weight."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "ace_hammer",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_hammer": {
+          "label": "ACE, Hammer Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/10/hammer-curl/",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "hk_cable": {
+          "label": "Nick Tumminello, Strength Zone Training (Human Kinetics), Cable EZ-Bar Biceps Curl",
+          "url": "https://us.humankinetics.com/blogs/excerpt/build-strength-with-the-cable-ez-bar-biceps-curl",
+          "checked": "2026-12-27"
+        },
+        "st_qa": {
+          "label": "Jim Stoppani, PhD, Building Bigger Biceps (Live Training Q&A)",
+          "url": "https://www.jimstoppani.com/training/building-bigger-biceps-live-training-qa-transcript",
+          "checked": "2026-12-27"
+        },
+        "coratella": {
+          "label": "Coratella dhe kolegët, 2023, Sports",
+          "url": "https://www.mdpi.com/2075-4663/11/3/64/html",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Machine_Bicep_Curl",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu te makina me krahët mbi jastëkun e pjerrët.",
+            "en": "Sit in the machine with your arms over the angled pad."
+          },
+          {
+            "sq": "Rregullo sediljen që bërrylat të jenë në një vijë me boshtin e rrotullimit të makinës.",
+            "en": "Adjust the seat so your elbows line up with the machine’s pivot point."
+          },
+          {
+            "sq": "Kap dorezat fort, me kyçet neutrale dhe bërrylat të shtrirë por jo të bllokuar.",
+            "en": "Take a full grip on the handles, wrists neutral, elbows extended but not locked."
+          },
+          {
+            "sq": "Forco barkun dhe tërhiq shpatullat pas e poshtë.",
+            "en": "Brace your core and pull your shoulder blades back and down."
+          }
+        ],
+        "sources": [
+          "ace_machine"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul bërrylat dhe sill dorezat drejt gjoksit, pa lëvizur trupin.",
+            "en": "Bend your elbows and bring the handles towards your chest without moving your torso."
+          },
+          {
+            "sq": "Shko aq sa përkulen bërrylat dhe ndalo pak.",
+            "en": "Curl as far as your elbows can bend and pause briefly."
+          },
+          {
+            "sq": "Ule ngadalë derisa krahët të jenë gati të drejtë dhe pjesa e pasme e parakrahëve të prekë lehtë jastëkun.",
+            "en": "Lower slowly until your arms are nearly straight and the backs of your forearms lightly touch the pad."
+          }
+        ],
+        "sources": [
+          "ace_machine"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          },
+          {
+            "sq": "Nxirre frymën kur e ngre peshën dhe merre kur e ul.",
+            "en": "Breathe out as you curl the weight up and breathe in as you lower it."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_machine"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Bërrylat te boshti i makinës",
+            "en": "Elbows level with the pivot"
+          },
+          {
+            "sq": "Trupi i palëvizur",
+            "en": "Torso still"
+          },
+          {
+            "sq": "Kyçet neutrale",
+            "en": "Neutral wrists"
+          },
+          {
+            "sq": "Shpatullat pas dhe poshtë",
+            "en": "Shoulders back and down"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          }
+        ],
+        "sources": [
+          "ace_machine"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Lëkundja e trupit mbrapa: mund ta ngarkojë belin.",
+            "en": "Swinging your torso back: it can stress your lower back."
+          },
+          {
+            "sq": "Sedilje e parregulluar, me bërrylat jashtë vijës së boshtit të makinës.",
+            "en": "A badly set seat, with your elbows out of line with the machine’s pivot."
+          },
+          {
+            "sq": "Bllokimi i bërrylave në fillim të lëvizjes.",
+            "en": "Locking your elbows at the start of the movement."
+          },
+          {
+            "sq": "Kyçet që përkulen gjatë ngritjes.",
+            "en": "Letting your wrists bend as you curl."
+          }
+        ],
+        "sources": [
+          "ace_machine"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE, Seated Biceps Curl",
+          "text": {
+            "sq": "Mund ta bësh edhe me një krah në herë.",
+            "en": "You can also do it one arm at a time."
+          },
+          "sources": [
+            "ace_machine"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, rishikimi rekomandon një amplitudë lëvizjeje që e vë theksin te gjatësitë e gjata të muskulit.",
+            "en": "For muscle growth, the review recommends a range that emphasises long muscle lengths."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mbaje belin të palëvizur dhe mos e hidh trupin mbrapa.",
+            "en": "Keep your lower back still and don’t throw your torso back."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "ace_machine",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_machine": {
+          "label": "ACE, Seated Biceps Curl (makinë)",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/184/seated-biceps-curl/",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Reverse_Barbell_Curl",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro në këmbë dhe kape shufrën me pëllëmbët poshtë, me duart sa gjerësia e shpatullave.",
+            "en": "Stand and grip the bar with your palms facing down, hands shoulder-width apart."
+          },
+          {
+            "sq": "Vendosi kyçet në një vijë me shpatullat dhe bërrylat.",
+            "en": "Keep your wrists in line with your shoulders and elbows."
+          }
+        ],
+        "sources": [
+          "ace_reverse"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul bërrylat dhe ngrije shufrën drejt shpatullave.",
+            "en": "Bend your elbows and lift the bar towards your shoulders."
+          },
+          {
+            "sq": "Mbaji krahët e sipërm pranë trupit.",
+            "en": "Keep your upper arms close to your sides."
+          },
+          {
+            "sq": "Ule shufrën ngadalë në pozicionin fillestar.",
+            "en": "Lower the bar slowly to the start."
+          }
+        ],
+        "sources": [
+          "ace_reverse"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Pëllëmbët poshtë",
+            "en": "Palms facing down"
+          },
+          {
+            "sq": "Krahët e sipërm pranë trupit",
+            "en": "Upper arms by your sides"
+          },
+          {
+            "sq": "Kyçet në vijë",
+            "en": "Wrists in line"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          }
+        ],
+        "sources": [
+          "ace_reverse"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Krahët e sipërm largohen nga trupi.",
+            "en": "Letting your upper arms move away from your sides."
+          },
+          {
+            "sq": "Kyçet dalin nga vija me shpatullat dhe bërrylat.",
+            "en": "Letting your wrists fall out of line with your shoulders and elbows."
+          },
+          {
+            "sq": "Shufra bie shpejt gjatë uljes.",
+            "en": "Dropping the bar quickly on the way down."
+          },
+          {
+            "sq": "Peshë aq e rëndë sa duhet vrull trupi për ta ngritur.",
+            "en": "A load so heavy that you need body momentum to lift it."
+          }
+        ],
+        "sources": [
+          "ace_reverse",
+          "nasm"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Building Bigger Biceps)",
+          "text": {
+            "sq": "Kapjen nga sipër ai e quan zgjedhjen më të mirë për brachialis: bicepsi është më pak i fortë në këtë kapje, ndaj brachialis merr më shumë punë.",
+            "en": "He calls the overhand grip your best bet for the brachialis: the biceps is weaker in this grip, so the brachialis takes on more of the work."
+          },
+          "sources": [
+            "st_qa"
+          ]
+        },
+        {
+          "who": "Coratella dhe kolegët, 2023 · Sports",
+          "text": {
+            "sq": "Te 10 bodybuilder-ë, me dorezë kablloje, kapja me pëllëmbët poshtë e aktivizoi bicepsin dhe brachioradialis më pak se ajo me pëllëmbët lart gjatë ngritjes.",
+            "en": "In 10 bodybuilders using a cable bar, the palms-down grip activated the biceps and brachioradialis less than the palms-up grip on the way up."
+          },
+          "sources": [
+            "coratella"
+          ]
+        },
+        {
+          "who": "ACE, 10-minute Biceps Workout",
+          "text": {
+            "sq": "Te reverse curl-i me dumbbell, ACE këshillon t’i mbash krahët e sipërm të palëvizur dhe ta theksosh uljen e ngadaltë.",
+            "en": "For the dumbbell reverse curl, ACE advises keeping your upper arms still and emphasising a slow lowering."
+          },
+          "sources": [
+            "ace_blog"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Zgjidh një peshë që e mban nën kontroll; pesha e tepërt e prish formën.",
+            "en": "Choose a load you can control; too much weight breaks your form."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "nasm",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_reverse": {
+          "label": "ACE, Reverse Bicep Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/310/reverse-bicep-curl/",
+          "checked": "2026-12-27"
+        },
+        "ace_blog": {
+          "label": "ACE, 10-minute Biceps Workout",
+          "url": "https://www.acefitness.org/resources/everyone/blog/5605/10-minute-biceps-workout/",
+          "checked": "2026-12-27"
+        },
+        "nasm": {
+          "label": "NASM, Barbell Bicep Curl",
+          "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bicep-curl",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "st_qa": {
+          "label": "Jim Stoppani, PhD, Building Bigger Biceps (Live Training Q&A)",
+          "url": "https://www.jimstoppani.com/training/building-bigger-biceps-live-training-qa-transcript",
+          "checked": "2026-12-27"
+        },
+        "coratella": {
+          "label": "Coratella dhe kolegët, 2023, Sports",
+          "url": "https://www.mdpi.com/2075-4663/11/3/64/html",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Zottman_Curl",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro në këmbë me një dumbbell në çdo dorë, krahët anash.",
+            "en": "Stand holding a dumbbell in each hand at your sides."
+          },
+          {
+            "sq": "Ktheji pëllëmbët përpara.",
+            "en": "Turn your palms to face forward."
+          }
+        ],
+        "sources": [
+          "st_zott"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ngriji të dy dumbbell-et me kontroll, me pëllëmbët përpara.",
+            "en": "Curl both dumbbells up under control, keeping your palms forward."
+          },
+          {
+            "sq": "Ndalo 1–2 s lart dhe shtrëngo bicepsin.",
+            "en": "Pause for 1–2 s at the top and squeeze your biceps."
+          },
+          {
+            "sq": "Rrotulloji pëllëmbët poshtë dhe uli dumbbell-et ngadalë derisa bërrylat të shtrihen plotësisht.",
+            "en": "Turn your palms down and lower the dumbbells slowly until your elbows are fully extended."
+          },
+          {
+            "sq": "Poshtë ktheji pëllëmbët përsëri përpara dhe përsërit.",
+            "en": "At the bottom turn your palms forward again and repeat."
+          }
+        ],
+        "sources": [
+          "st_zott"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          },
+          {
+            "sq": "Nxirre frymën kur e ngre peshën dhe merre kur e ul.",
+            "en": "Breathe out as you curl the weight up and breathe in as you lower it."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_curl44"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Lart me pëllëmbët përpara",
+            "en": "Up with palms forward"
+          },
+          {
+            "sq": "Shtrëngo lart",
+            "en": "Squeeze at the top"
+          },
+          {
+            "sq": "Poshtë me pëllëmbët poshtë",
+            "en": "Down with palms down"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          },
+          {
+            "sq": "Mos zgjidh peshë shumë të rëndë",
+            "en": "Don’t go too heavy"
+          }
+        ],
+        "sources": [
+          "st_zott"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Peshë shumë e rëndë: ulja nuk kontrollohet dot.",
+            "en": "Going too heavy: you cannot control the lowering."
+          },
+          {
+            "sq": "Ulje e shpejtë: pikërisht faza e uljes i punon parakrahët.",
+            "en": "Lowering fast: the lowering phase is the one that trains the forearms."
+          },
+          {
+            "sq": "Ulje me pëllëmbët lart që nga seti i parë: ashtu është curl i zakonshëm, që Stoppani e përdor vetëm kur ulja nuk kontrollohet më.",
+            "en": "Lowering with palms up from the start: that is a standard curl, which Stoppani uses only once the lowering can no longer be controlled."
+          }
+        ],
+        "sources": [
+          "st_zott"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Zottman Curl Master Class)",
+          "text": {
+            "sq": "Zgjidh një peshë me të cilën do të bëje 10–15 përsëritje curl të zakonshëm. Te shembulli i tij i stërvitjes bën 3 sete me 8–10 përsëritje, pas ushtrimit të fundit të bicepsit.",
+            "en": "Pick a weight you could use for 10–15 standard curls. In his sample workout it is 3 sets of 8–10 reps, after the last biceps exercise."
+          },
+          "sources": [
+            "st_zott"
+          ]
+        },
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Zottman Curl Master Class)",
+          "text": {
+            "sq": "Kur nuk e kontrollon më uljen, vazhdo edhe pak përsëritje si curl i zakonshëm, me pëllëmbët përpara. Mund ta bësh edhe me radhë, një krah për çdo përsëritje.",
+            "en": "When you can no longer control the lowering, add a few reps as standard curls with palms forward. You can also alternate arms rep by rep."
+          },
+          "sources": [
+            "st_zott"
+          ]
+        },
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (How To Get A Better Biceps Peak)",
+          "text": {
+            "sq": "Rrotullimi i duarve lart e kalon ngarkesën te brachialis dhe brachioradialis gjatë uljes.",
+            "en": "Rotating your hands at the top shifts the load to the brachialis and brachioradialis during the lowering."
+          },
+          "sources": [
+            "st_peak"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mos shko shumë rëndë: ulja duhet të mbetet nën kontroll.",
+            "en": "Don’t go too heavy: the lowering must stay under control."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "st_zott",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_curl44": {
+          "label": "ACE, Seated Biceps Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "st_zott": {
+          "label": "Jim Stoppani, PhD, Zottman Curl Master Class",
+          "url": "https://www.jimstoppani.com/training/zottman-curl-master-class",
+          "checked": "2026-12-27"
+        },
+        "st_peak": {
+          "label": "Jim Stoppani, PhD, How To Get A Better Biceps Peak",
+          "url": "https://www.jimstoppani.com/training/jim-gem-a-better-biceps-peak",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Standing_Biceps_Cable_Curl",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro drejt përballë kabllos, me dorezën të lidhur poshtë lartësisë së gjunjëve.",
+            "en": "Stand tall facing the cable column, with the handle attached below knee height."
+          },
+          {
+            "sq": "Kape dorezën me pëllëmbët lart. Me dorezë EZ, kape te pjesët e pjerrëta.",
+            "en": "Grip the handle with your palms up. With an EZ-bar handle, hold it on the angled parts."
+          },
+          {
+            "sq": "Krahët anash, me bërrylat pak të përkulur.",
+            "en": "Arms at your sides, elbows slightly bent."
+          },
+          {
+            "sq": "Këmbët paralel ose njëra pak përpara, si të duash.",
+            "en": "Feet level or one slightly forward, as you prefer."
+          }
+        ],
+        "sources": [
+          "hk_cable",
+          "coratella"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul bërrylat dhe ngrije dorezën drejt shpatullave, pa i lënë bërrylat të shkojnë përpara.",
+            "en": "Bend your elbows and curl the handle towards your shoulders without letting them move forward."
+          },
+          {
+            "sq": "Mos e lëkund trupin dhe mos ndihmo me këmbë.",
+            "en": "Don’t sway your torso or help with your legs."
+          },
+          {
+            "sq": "Kur duart arrijnë shpatullat, ule dorezën ngadalë derisa krahët të jenë gati të drejtë.",
+            "en": "Once your hands reach shoulder height, lower slowly until your arms are almost straight."
+          }
+        ],
+        "sources": [
+          "hk_cable",
+          "coratella"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          },
+          {
+            "sq": "Nxirre frymën kur e ngre peshën dhe merre kur e ul.",
+            "en": "Breathe out as you curl the weight up and breathe in as you lower it."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_curl44"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Bërrylat mos shkojnë përpara",
+            "en": "Elbows don’t drift forward"
+          },
+          {
+            "sq": "Trupi i palëvizur",
+            "en": "Torso still"
+          },
+          {
+            "sq": "Mos i ngri shpatullat",
+            "en": "Don’t shrug"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          }
+        ],
+        "sources": [
+          "hk_cable",
+          "coratella"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Bërrylat shkojnë përpara gjatë ngritjes.",
+            "en": "Elbows moving forward as you curl."
+          },
+          {
+            "sq": "Ndihma me bel për ta ngritur peshën.",
+            "en": "Cheating with your lower back to move the weight."
+          },
+          {
+            "sq": "Lëvizja e këmbëve ose lëkundja e trupit.",
+            "en": "Moving your legs or swaying your torso."
+          },
+          {
+            "sq": "Ngritja e tepruar e shpatullave.",
+            "en": "Lifting your shoulders too much."
+          }
+        ],
+        "sources": [
+          "hk_cable",
+          "coratella"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Nick Tumminello · Strength Zone Training (Human Kinetics)",
+          "text": {
+            "sq": "Nëse priresh të ndihmohesh me bel, provo njërën këmbë pak përpara: disa e parapëlqejnë pikërisht për këtë.",
+            "en": "If you tend to cheat with your lower back, try one foot slightly forward: some people prefer it for that reason."
+          },
+          "sources": [
+            "hk_cable"
+          ]
+        },
+        {
+          "who": "Coratella dhe kolegët, 2023 · Sports",
+          "text": {
+            "sq": "Te 10 bodybuilder-ë që bënin curl me kabllo, kapja me pëllëmbët lart e aktivizoi bicepsin më shumë se ajo me pëllëmbët poshtë gjatë ngritjes.",
+            "en": "In 10 bodybuilders doing cable curls, the palms-up grip activated the biceps more than the palms-down grip on the way up."
+          },
+          "sources": [
+            "coratella"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, rishikimi rekomandon një amplitudë lëvizjeje që e vë theksin te gjatësitë e gjata të muskulit.",
+            "en": "For muscle growth, the review recommends a range that emphasises long muscle lengths."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mos u ndihmo me bel për ta ngritur peshën.",
+            "en": "Don’t use your lower back to move the weight."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "hk_cable",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_curl44": {
+          "label": "ACE, Seated Biceps Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "hk_cable": {
+          "label": "Nick Tumminello, Strength Zone Training (Human Kinetics), Cable EZ-Bar Biceps Curl",
+          "url": "https://us.humankinetics.com/blogs/excerpt/build-strength-with-the-cable-ez-bar-biceps-curl",
+          "checked": "2026-12-27"
+        },
+        "coratella": {
+          "label": "Coratella dhe kolegët, 2023, Sports",
+          "url": "https://www.mdpi.com/2075-4663/11/3/64/html",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Incline_Hammer_Curls",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendose mbështetësen e stolit pjerrët dhe ulu me shpinën, kokën dhe vithet të mbështetura, me këmbët të sheshta në dysheme.",
+            "en": "Set the bench backrest on an incline and sit with your back, head and glutes against it, feet flat on the floor."
+          },
+          {
+            "sq": "Mbaj një dumbbell në çdo dorë, me pëllëmbët përballë njëra-tjetrës, si te Hammer Curl.",
+            "en": "Hold a dumbbell in each hand, palms facing each other, as in the hammer curl."
+          },
+          {
+            "sq": "Lëri krahët të varen; krahët e sipërm qëndrojnë pas vijës së trupit, ndryshe nga varianti ulur drejt.",
+            "en": "Let your arms hang; your upper arms stay behind your torso, unlike the upright seated version."
+          },
+          {
+            "sq": "Tërhiq shpatullat poshtë e pas.",
+            "en": "Pull your shoulder blades down and back."
+          }
+        ],
+        "sources": [
+          "ace_curl44",
+          "ace_hammer",
+          "st_three"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul bërrylat dhe ngriji dumbbell-et, me pëllëmbët gjithnjë përballë njëra-tjetrës.",
+            "en": "Bend your elbows and curl the dumbbells, palms facing each other throughout."
+          },
+          {
+            "sq": "Mos i lër bërrylat të shkojnë përpara dhe mos e harko shpinën.",
+            "en": "Don’t let your elbows drift forward and don’t arch your back."
+          },
+          {
+            "sq": "Uli ngadalë derisa bërrylat të shtrihen plotësisht.",
+            "en": "Lower slowly until your elbows are fully extended."
+          }
+        ],
+        "sources": [
+          "ace_hammer",
+          "ace_curl44"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          },
+          {
+            "sq": "Nxirre frymën kur e ngre peshën dhe merre kur e ul.",
+            "en": "Breathe out as you curl the weight up and breathe in as you lower it."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_hammer"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Pëllëmbët përballë",
+            "en": "Palms facing each other"
+          },
+          {
+            "sq": "Bërrylat mbrapa",
+            "en": "Elbows stay back"
+          },
+          {
+            "sq": "Shpina te stoli",
+            "en": "Back against the bench"
+          },
+          {
+            "sq": "Mos i ngri shpatullat",
+            "en": "Don’t shrug"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          }
+        ],
+        "sources": [
+          "ace_hammer",
+          "ace_curl44",
+          "st_three"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Bërrylat shkojnë përpara gjatë ngritjes.",
+            "en": "Elbows drifting forward as you curl."
+          },
+          {
+            "sq": "Shpina shkëputet nga stoli dhe harkohet.",
+            "en": "Your back arches off the bench."
+          },
+          {
+            "sq": "Ngritja e shpatullave.",
+            "en": "Shrugging your shoulders."
+          },
+          {
+            "sq": "Kyçet që përkulen.",
+            "en": "Letting your wrists bend."
+          }
+        ],
+        "sources": [
+          "ace_hammer",
+          "ace_curl44"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (3 Biceps Exercises)",
+          "text": {
+            "sq": "Ai e rendit curl-in në stol të pjerrët te curl-et me krahët pas trupit: gjithë puna është që krahu i sipërm të qëndrojë mbrapa.",
+            "en": "He lists the incline dumbbell curl among the behind-the-body curls: the key is that the upper arm stays behind your torso."
+          },
+          "sources": [
+            "st_three"
+          ]
+        },
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Full, Fast, Extended Live Video Transcript)",
+          "text": {
+            "sq": "Te curl-i në stol të pjerrët ai përdor set të zgjatur: kur arrin dështimin, ngrihet në këmbë dhe nxjerr edhe disa përsëritje.",
+            "en": "On the incline curl he uses an extended set: at failure he stands up and gets a few more reps."
+          },
+          "sources": [
+            "st_ext"
+          ]
+        },
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Building Bigger Biceps)",
+          "text": {
+            "sq": "Sipas tij, curl-i me kapje neutrale (hammer curl) e vë theksin më shumë te koka e gjatë e bicepsit, e cila merr pjesën kryesore të punës.",
+            "en": "According to him, a neutral-grip (hammer) curl puts more focus on the long head of the biceps, which takes on the main part of the work."
+          },
+          "sources": [
+            "st_qa"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Poshtë mbaji dumbbell-et në pozicionin më të rehatshëm, me kyçet drejt me parakrahët.",
+            "en": "At the bottom, hold the dumbbells wherever is most comfortable and keeps your wrists straight with your forearms."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "ace_hammer",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_curl44": {
+          "label": "ACE, Seated Biceps Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/",
+          "checked": "2026-12-27"
+        },
+        "ace_hammer": {
+          "label": "ACE, Hammer Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/10/hammer-curl/",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "st_qa": {
+          "label": "Jim Stoppani, PhD, Building Bigger Biceps (Live Training Q&A)",
+          "url": "https://www.jimstoppani.com/training/building-bigger-biceps-live-training-qa-transcript",
+          "checked": "2026-12-27"
+        },
+        "st_three": {
+          "label": "Jim Stoppani, PhD, 3 Biceps Exercises for Bigger, More Complete Arms",
+          "url": "https://www.jimstoppani.com/training/3-biceps-exercises-for-bigger-arms",
+          "checked": "2026-12-27"
+        },
+        "st_ext": {
+          "label": "Jim Stoppani, PhD, Full, Fast, Extended Live Video Transcript",
+          "url": "https://www.jimstoppani.com/training/full-fast-extended-live-transcript",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Seated_Dumbbell_Curl",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu në stol me shpinën, kokën dhe vithet te mbështetësja dhe me këmbët të sheshta në dysheme.",
+            "en": "Sit on a bench with your back, head and glutes against the backrest and your feet flat on the floor."
+          },
+          {
+            "sq": "Mbaj një dumbbell në çdo dorë, me pëllëmbët përpara dhe krahët të varur anash.",
+            "en": "Hold a dumbbell in each hand, palms facing forward, arms hanging at your sides."
+          },
+          {
+            "sq": "Tërhiq shpatullat poshtë e pas.",
+            "en": "Pull your shoulder blades down and back."
+          }
+        ],
+        "sources": [
+          "ace_curl44"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul të dy bërrylat njëherësh dhe sill dumbbell-et drejt gjoksit.",
+            "en": "Bend both elbows together and bring the dumbbells towards your chest."
+          },
+          {
+            "sq": "Mos e harko shpinën dhe mos i lër bërrylat të shkojnë përpara.",
+            "en": "Don’t arch your back or let your elbows drift forward."
+          },
+          {
+            "sq": "Ktheji dumbbell-et ngadalë në pozicionin fillestar.",
+            "en": "Return the dumbbells slowly to the start."
+          }
+        ],
+        "sources": [
+          "ace_curl44"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Ule peshën 2 s dhe ngrije 1 s: ulja më e ngadaltë me ngritje më të shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Lower the weight for 2 s and lift it for 1 s: a slower lowering with a faster lift looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje nga 2 deri në 8 s hyn te kufijtë që rekomandon rishikimi për rritjen e muskulit.",
+            "en": "A rep of 2 to 8 s sits within the range the review recommends for muscle growth."
+          },
+          {
+            "sq": "Nxirre frymën kur e ngre peshën dhe merre kur e ul.",
+            "en": "Breathe out as you curl the weight up and breathe in as you lower it."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_curl44"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shpina te mbështetësja",
+            "en": "Back against the backrest"
+          },
+          {
+            "sq": "Bërrylat mos shkojnë përpara",
+            "en": "Elbows don’t drift forward"
+          },
+          {
+            "sq": "Kyçet drejt",
+            "en": "Wrists straight"
+          },
+          {
+            "sq": "Mos i ngri shpatullat",
+            "en": "Don’t shrug"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          }
+        ],
+        "sources": [
+          "ace_curl44"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Harkimi i shpinës për ta ngritur peshën.",
+            "en": "Arching your back to lift the weight."
+          },
+          {
+            "sq": "Bërrylat shkojnë përpara.",
+            "en": "Elbows drifting forward."
+          },
+          {
+            "sq": "Ngritja e shpatullave.",
+            "en": "Shrugging your shoulders."
+          },
+          {
+            "sq": "Përkulja e kyçeve.",
+            "en": "Bending your wrists."
+          }
+        ],
+        "sources": [
+          "ace_curl44"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (How To Get A Better Biceps Peak)",
+          "text": {
+            "sq": "Rrëshqite dorën te doreza nga ana e gishtit të madh, që ana e gishtit të vogël të rëndojë më shumë. Nis me pëllëmbën anash dhe ktheje lart gjatë ngritjes.",
+            "en": "Slide your hand towards the thumb side of the handle so the little-finger side is heavier. Start with your palm facing in and turn it up as you curl."
+          },
+          "sources": [
+            "st_peak"
+          ]
+        },
+        {
+          "who": "ACE, Seated Biceps Curl",
+          "text": {
+            "sq": "Si variant, nis me pëllëmbët anash, rrotulloji përpara gjatë ngritjes dhe lëri bërrylat të dalin përpara; kështu punon edhe një pjesë e shpatullës së përparme.",
+            "en": "As a variation, start with your palms facing your sides, rotate them forward as you curl and let your elbows move forward; part of the front shoulder then joins in."
+          },
+          "sources": [
+            "ace_curl44"
+          ]
+        },
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Building Bigger Biceps)",
+          "text": {
+            "sq": "Me dumbbell mund ta ulësh peshën deri në fund.",
+            "en": "With dumbbells you can go all the way down."
+          },
+          "sources": [
+            "st_qa"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Zgjidh një pozicion të dumbbell-eve që i lë kyçet drejt me parakrahët.",
+            "en": "Choose a dumbbell position that keeps your wrists straight with your forearms."
+          },
+          {
+            "sq": "Dhimbje e mprehtë ose e papritur gjatë setit: ndalo ushtrimin dhe vendos nëse vazhdon.",
+            "en": "Sharp or sudden pain during a set: stop the exercise and decide whether to continue."
+          }
+        ],
+        "sources": [
+          "ace_curl44",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_curl44": {
+          "label": "ACE, Seated Biceps Curl",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-27"
+        },
+        "st_qa": {
+          "label": "Jim Stoppani, PhD, Building Bigger Biceps (Live Training Q&A)",
+          "url": "https://www.jimstoppani.com/training/building-bigger-biceps-live-training-qa-transcript",
+          "checked": "2026-12-27"
+        },
+        "st_peak": {
+          "label": "Jim Stoppani, PhD, How To Get A Better Biceps Peak",
+          "url": "https://www.jimstoppani.com/training/jim-gem-a-better-biceps-peak",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485",
+          "checked": "2026-12-27"
+        }
+      }
+    }
+  ]
+}

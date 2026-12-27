@@ -1,0 +1,1036 @@
+{
+  "group": "lib2-abs",
+  "guides": [
+    {
+      "exercise": "Ab_Roller",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Gjunjëzohu me fytyrë nga rrota.",
+            "en": "Kneel facing the wheel."
+          },
+          {
+            "sq": "Kapi dorezat me duart rreth gjerësisë së shpatullave.",
+            "en": "Hold the handles with your hands about shoulder-width apart."
+          }
+        ],
+        "sources": [
+          "ace_roll",
+          "nasm_abs"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Shtyj ijët përpara, mbaje shpinën të drejtë dhe lëre rrotën të largohet nga trupi.",
+            "en": "Keep your hips pressed forward and your back straight as the wheel rolls away from your body."
+          },
+          {
+            "sq": "Shko vetëm aq larg sa arrin ta mbash belin pa u harkuar: sa më larg trupi, aq më shumë duhet të punojë bërthama.",
+            "en": "Go only as far as you can stop your lower back from extending: the further out your body goes, the harder your core has to work."
+          },
+          {
+            "sq": "Pa e ndryshuar pozicionin e trupit, tërhiqe me krahë rrotën drejt teje dhe kthehu në fillim.",
+            "en": "Without changing your trunk position, pull down with your arms to bring the wheel back and return to the start."
+          }
+        ],
+        "sources": [
+          "ace_roll",
+          "nasm_abs"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Rrokullise përpara për 2 s, tërhiqe për 1 s: faza ekscentrike më e ngadaltë dhe ajo koncentrike më e shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Roll out for 2 s, pull back for 1 s: a slower eccentric phase with a faster concentric phase looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes rrokullisjes dhe tërheqjes është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the roll-out and the pull is up to you."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Ijët përpara",
+            "en": "Hips forward"
+          },
+          {
+            "sq": "Shpina e drejtë",
+            "en": "Back straight"
+          },
+          {
+            "sq": "Mos e lër belin të harkohet",
+            "en": "No lower-back arching"
+          },
+          {
+            "sq": "Tërhiqe me krahë",
+            "en": "Pull back with your arms"
+          }
+        ],
+        "sources": [
+          "ace_roll",
+          "nasm_abs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Lëshimi i belit drejt dyshemesë: detyra e bërthamës këtu është të mos e lërë belin të harkohet.",
+            "en": "Letting your lower back sag: the core's job here is to prevent lumbar extension."
+          },
+          {
+            "sq": "Ijët që mbeten mbrapa: ACE kërkon t'i mbash të shtyra përpara gjatë rrokullisjes.",
+            "en": "Leaving your hips behind: ACE asks you to keep them pressed forward as you roll out."
+          },
+          {
+            "sq": "Rrokullisja më larg se sa e kontrollon: sa më larg shtrihet trupi, aq më shumë duhet të punojë bërthama.",
+            "en": "Rolling further than you can control: the further your body extends, the harder the core has to work."
+          }
+        ],
+        "sources": [
+          "ace_roll",
+          "nasm_abs"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE · studim EMG (ProSource, 2014)",
+          "text": {
+            "sq": "Në këtë studim, ab wheel i aktivizoi obliquet e jashtme dukshëm më shumë se kruncha klasike, por pjesën e sipërme të rectus abdominis më pak.",
+            "en": "In this study the ab wheel worked the external obliques significantly more than the traditional crunch, but the upper rectus abdominis less."
+          },
+          "sources": [
+            "ace_abs14"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "NASM e rezervon këtë ushtrim për ata që kanë mjaft qëndrueshmëri të trungut dhe vetëdije për trupin.",
+            "en": "NASM reserves this exercise for people who show enough trunk stability and body awareness."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "Ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "Stop any exercise that causes you pain."
+          }
+        ],
+        "sources": [
+          "nasm_abs",
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_roll": {
+          "label": "ACE, Roll Out",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/309/roll-out/",
+          "checked": "2026-12-27"
+        },
+        "nasm_abs": {
+          "label": "NASM, Best Abs Exercises",
+          "url": "https://www.nasm.org/resource-center/blog/training/best-abs-exercises",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-11-15"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-11-15"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        },
+        "ace_abs14": {
+          "label": "ACE, ProSource: Abs, Abs, Abs (2014)",
+          "url": "https://www.acefitness.org/continuing-education/prosource/april-2014/3764/abs-abs-abs/",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Russian_Twist",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu në dysheme me gjunjët të përkulur dhe këmbët të sheshta në tokë ose pak të ngritura.",
+            "en": "Sit on the floor with your knees bent and your feet flat on the ground or slightly raised."
+          },
+          {
+            "sq": "Mbaje një peshë ose medicine ball me të dy duart në lartësinë e gjoksit; fillestarët nisin vetëm me peshën e trupit.",
+            "en": "Hold a weight or medicine ball at chest height with both hands; beginners start with bodyweight only."
+          },
+          {
+            "sq": "Anohu pak mbrapa, me trungun të drejtë.",
+            "en": "Lean back slightly, keeping your torso upright."
+          }
+        ],
+        "sources": [
+          "nasm_twist"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Rrotullo trungun në njërën anë dhe çoje peshën përpara trupit në një hark të kontrolluar.",
+            "en": "Rotate your torso to one side, moving the weight across your body in a controlled arc."
+          },
+          {
+            "sq": "Kalo përsëri nga qendra dhe vazhdo në anën tjetër me një lëvizje të rrjedhshme.",
+            "en": "Come back through the centre and carry on to the other side in one smooth motion."
+          },
+          {
+            "sq": "Vazhdo duke i ndërruar anët.",
+            "en": "Keep alternating sides."
+          }
+        ],
+        "sources": [
+          "nasm_twist"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Rrotullo në anë për 1 s, kthehu në qendër për 2 s. Mbaje ritmin të kontrolluar: rrotullimet e vrullshme e ulin kohën nën tension.",
+            "en": "Rotate to the side for 1 s, come back to the centre for 2 s. Keep a controlled rhythm: jerky rotations reduce time under tension."
+          }
+        ],
+        "sources": [
+          "nasm_twist"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Rrotullo trungun",
+            "en": "Rotate your torso"
+          },
+          {
+            "sq": "Shtyllë e drejtë",
+            "en": "Keep your spine tall"
+          },
+          {
+            "sq": "Shtrëngo bërthamën",
+            "en": "Brace your core"
+          },
+          {
+            "sq": "Pa vrull",
+            "en": "No momentum"
+          }
+        ],
+        "sources": [
+          "nasm_twist"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Vrulli i tepërt: pesha tundet vetë në vend që ta drejtojë rrotullimi i kontrolluar.",
+            "en": "Too much momentum: the weight swings instead of being moved by a controlled rotation."
+          },
+          {
+            "sq": "Kërrusja e shpinës ose humbja e qëndrimit.",
+            "en": "Rounding your spine or losing your posture."
+          },
+          {
+            "sq": "Rrotullimi i cunguar, pa lëvizje të plotë.",
+            "en": "Cutting the rotation short of a full range of motion."
+          },
+          {
+            "sq": "Bërthama e lëshuar: rrit ngarkesën mbi belin.",
+            "en": "A weak brace: it can increase the strain on your lower back."
+          }
+        ],
+        "sources": [
+          "nasm_twist"
+        ]
+      },
+      "tips": [
+        {
+          "who": "NASM · Russian Twist",
+          "text": {
+            "sq": "Mëso formën pa peshë, pastaj shto pak peshë; forma vjen para ngarkesës. Për forcë me peshë, NASM sugjeron 3 sete me 8–12 përsëritje për anë.",
+            "en": "Learn the form with no weight, then add a light one; form comes before load. For strength with added weight, NASM suggests 3 sets of 8–12 reps per side."
+          },
+          "sources": [
+            "nasm_twist"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Forcoje bërthamën gjatë gjithë setit: kur ajo lëshon, ngarkesa mbi belin mund të rritet.",
+            "en": "Keep your core engaged for the whole set: when it lets go, lower back strain can increase."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "Ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "Stop any exercise that causes you pain."
+          }
+        ],
+        "sources": [
+          "nasm_twist",
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "nasm_twist": {
+          "label": "NASM, Russian Twist",
+          "url": "https://www.nasm.org/resource-center/exercise-library/russian-twist",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-11-15"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Reverse_Crunch",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Shtrihu në shpinë mbi një tapet, me gjunjët të përkulur, këmbët të sheshta dhe krahët anash me pëllëmbët poshtë.",
+            "en": "Lie on your back on a mat with your knees bent, feet flat and arms out to the sides, palms down."
+          },
+          {
+            "sq": "Forco barkun, nxirre ajrin dhe ngri këmbët derisa gjunjët të jenë mbi ijë, të përkulur në 90°.",
+            "en": "Brace your core, breathe out and lift your feet until your knees are above your hips, bent at 90°."
+          }
+        ],
+        "sources": [
+          "ace_rev"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Forco barkun dhe rrotulloji ijët lart nga tapeti, drejt kafazit të kraharorit, pa e ndryshuar këndin e gjunjëve.",
+            "en": "Tighten your abs and roll your hips off the mat towards your rib cage, without changing the angle of your knees."
+          },
+          {
+            "sq": "Ngrihu derisa shtylla kurrizore të mos rrotullohet më dhe ndalo pak.",
+            "en": "Curl up until your spine cannot roll any further and pause."
+          },
+          {
+            "sq": "Ule shpinën ngadalë, derisa shtylla kurrizore dhe legeni të prekin tapetin dhe kofshët të jenë sërish mbi ijë.",
+            "en": "Lower your spine slowly until your spine and pelvis touch the mat and your thighs are back over your hips."
+          }
+        ],
+        "sources": [
+          "ace_rev"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Nxirre ajrin ndërsa i ngre ijët dhe merre ndërsa i ul.",
+            "en": "Breathe out as you lift your hips and in as you lower them."
+          },
+          {
+            "sq": "Poshtë 2 s, lart 1 s: faza e uljes më e ngadaltë dhe ajo e ngritjes më e shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Down 2 s, up 1 s: a slower lowering phase with a faster lifting phase looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes uljes dhe ngritjes është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between lowering and lifting is up to you."
+          }
+        ],
+        "sources": [
+          "ace_rev",
+          "wilk",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Ngri ijët, mos i tund këmbët",
+            "en": "Lift your hips, don't swing"
+          },
+          {
+            "sq": "Legeni drejt kafazit",
+            "en": "Pelvis towards your ribs"
+          },
+          {
+            "sq": "Gjunjët mbeten në 90°",
+            "en": "Keep your knees at 90°"
+          },
+          {
+            "sq": "Mbaj tensionin kur ul ijët",
+            "en": "Stay tight on the way down"
+          }
+        ],
+        "sources": [
+          "ace_rev",
+          "nasm_abs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Tundja e këmbëve në vend të ngritjes së ijëve.",
+            "en": "Swinging your legs instead of lifting your hips."
+          },
+          {
+            "sq": "Ndryshimi i këndit të gjunjëve gjatë ngritjes.",
+            "en": "Changing the angle of your knees as you curl up."
+          },
+          {
+            "sq": "Gjunjët që kalojnë matanë ijëve gjatë uljes.",
+            "en": "Letting your knees travel past your hips on the way down."
+          },
+          {
+            "sq": "Lëshimi i tensionit gjatë uljes.",
+            "en": "Letting the tension go while lowering."
+          }
+        ],
+        "sources": [
+          "ace_rev",
+          "nasm_abs"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (jimstoppani.com)",
+          "text": {
+            "sq": "Stoppani e vendos reverse crunch, bashkë me hanging leg raise, te ushtrimet që synojnë më shumë barkun e poshtëm.",
+            "en": "Stoppani places the reverse crunch, along with the hanging leg raise, among the exercises that focus more on the lower abs."
+          },
+          "sources": [
+            "stoppani_abs"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Forma e saktë ka rëndësi: ACE thotë se ajo parandalon ngarkesën e tepërt mbi belin.",
+            "en": "Good form matters: ACE says it prevents excessive stress on your lower back."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "Ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "Stop any exercise that causes you pain."
+          }
+        ],
+        "sources": [
+          "ace_rev",
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_rev": {
+          "label": "ACE, Reverse Crunch",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/76/reverse-crunch/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-11-15"
+        },
+        "nasm_abs": {
+          "label": "NASM, Best Abs Exercises",
+          "url": "https://www.nasm.org/resource-center/blog/training/best-abs-exercises",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-11-15"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        },
+        "stoppani_abs": {
+          "label": "Jim Stoppani, PhD, Ab and Core Exercises and Workouts",
+          "url": "https://www.jimstoppani.com/training/ab-and-core-workouts",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Decline_Crunch",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Është crunch në stol me pjerrësi poshtë: këmbët dhe shputat i bllokon te mbajtëset me role të stolit, jo të sheshta në dysheme.",
+            "en": "It is a crunch on a decline bench: your legs and feet are locked into the bench's leg rollers instead of resting flat on the floor."
+          },
+          {
+            "sq": "Duart pas kokës, shpatullat të tërhequra drejt njëra-tjetrës dhe bërrylat mbrapa, pa e harkuar belin.",
+            "en": "Hands behind your head, shoulder blades drawn together and elbows back, without arching your lower back."
+          }
+        ],
+        "sources": [
+          "ace_time",
+          "ace_crunch"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Nxirre ajrin, forco barkun dhe përkule trupin ngadalë drejt kofshëve.",
+            "en": "Breathe out, brace your abs and slowly curl your torso towards your thighs."
+          },
+          {
+            "sq": "Ngri pjesën e sipërme të shpinës nga stoli dhe ndalo pak.",
+            "en": "Lift your upper back off the bench and pause briefly."
+          },
+          {
+            "sq": "Merr frymë dhe kthehu ngadalë, me kontroll.",
+            "en": "Breathe in and lower yourself slowly and under control."
+          }
+        ],
+        "sources": [
+          "ace_crunch"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Nxirre ajrin ndërsa ngrihesh dhe merre ndërsa ulesh.",
+            "en": "Breathe out as you curl up and in as you lower."
+          },
+          {
+            "sq": "Poshtë 2 s, lart 1 s: faza e uljes më e ngadaltë dhe ajo e ngritjes më e shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Down 2 s, up 1 s: a slower lowering phase with a faster lifting phase looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes uljes dhe ngritjes është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between lowering and lifting is up to you."
+          }
+        ],
+        "sources": [
+          "ace_crunch",
+          "wilk",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Kafazi drejt legenit",
+            "en": "Ribs towards your pelvis"
+          },
+          {
+            "sq": "Qafa e relaksuar",
+            "en": "Neck relaxed"
+          },
+          {
+            "sq": "Ngrihu ngadalë, pa vrull",
+            "en": "Rise slowly, no momentum"
+          }
+        ],
+        "sources": [
+          "ace_crunch"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Përsëritje shumë e shpejtë, me fleksorët e ijeve që ndihmojnë: legeni anon përpara dhe rritet ngarkesa në bel.",
+            "en": "Rushing the rep so the hip flexors help: the pelvis tilts forward and the load on the lower back rises."
+          },
+          {
+            "sq": "Qafa dhe shpatullat e tensionuara: përqendrohu te afrimi i kafazit me legenin.",
+            "en": "Tensing your neck and shoulders: focus on bringing your rib cage towards your pelvis."
+          },
+          {
+            "sq": "Harkimi i belit ndërsa i hap bërrylat mbrapa.",
+            "en": "Arching your lower back as you open your elbows."
+          }
+        ],
+        "sources": [
+          "ace_crunch"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE · studim EMG (ProSource, 2014)",
+          "text": {
+            "sq": "Në këtë studim, curl-up në stol me pjerrësi i aktivizoi obliquet e jashtme dukshëm më shumë se kruncha klasike, por edhe rectus femoris te kofsha punoi më shumë.",
+            "en": "In this study the decline bench curl-up worked the external obliques significantly more than the traditional crunch, but the rectus femoris in the thigh also worked harder."
+          },
+          "sources": [
+            "ace_abs14"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Përsëritjet e shpejta me ndihmën e fleksorëve të ijeve e rrisin ngarkesën në bel: ngadalëso.",
+            "en": "Fast reps with the hip flexors helping raise the load on your lower back: slow down."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "Ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "Stop any exercise that causes you pain."
+          }
+        ],
+        "sources": [
+          "ace_crunch",
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_time": {
+          "label": "ACE, Crunch Time: An Evidence-based Approach to Training the Abs",
+          "url": "https://www.acefitness.org/resources/pros/expert-articles/8989/crunch-time-an-evidence-based-approach-to-training-the-abs/",
+          "checked": "2026-12-27"
+        },
+        "ace_crunch": {
+          "label": "ACE, Crunch",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/52/crunch/",
+          "checked": "2026-11-15"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-11-15"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-11-15"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        },
+        "ace_abs14": {
+          "label": "ACE, ProSource: Abs, Abs, Abs (2014)",
+          "url": "https://www.acefitness.org/continuing-education/prosource/april-2014/3764/abs-abs-abs/",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Exercise_Ball_Crunch",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu mbi një top stërvitjeje të fryrë mirë dhe ec përpara me këmbë derisa shpatullat, shpina dhe bishti i shtyllës të mbështeten mbi top.",
+            "en": "Sit on a properly inflated ball and walk your feet out until your shoulders, back and tailbone rest on it."
+          },
+          {
+            "sq": "Gjunjët në 90° dhe këmbët të sheshta në dysheme.",
+            "en": "Knees bent at 90° and feet flat on the floor."
+          },
+          {
+            "sq": "Duart pas kokës, shpatullat të tërhequra drejt njëra-tjetrës dhe bërrylat mbrapa, pa e harkuar belin.",
+            "en": "Hands behind your head, shoulder blades squeezed together and elbows back, without arching your lower back."
+          }
+        ],
+        "sources": [
+          "ace_ball"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Forco barkun dhe përkule trupin drejt kofshëve derisa pjesa e sipërme e shpinës të ngrihet nga topi.",
+            "en": "Brace your core and curl your torso towards your thighs until your upper back lifts off the ball."
+          },
+          {
+            "sq": "Bishti i shtyllës dhe beli mbeten gjithë kohën në kontakt me topin.",
+            "en": "Your tailbone and lower back stay in contact with the ball at all times."
+          },
+          {
+            "sq": "Ulu ngadalë dhe me kontroll, me këmbët të ngulura.",
+            "en": "Lower slowly and under control, keeping your feet planted."
+          }
+        ],
+        "sources": [
+          "ace_ball"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Nxirre ajrin ndërsa ngrihesh dhe merre ndërsa ulesh.",
+            "en": "Breathe out as you curl up and in as you lower."
+          },
+          {
+            "sq": "Poshtë 2 s, lart 1 s: faza e uljes më e ngadaltë dhe ajo e ngritjes më e shpejtë duket kombinimi më i mirë për muskulin.",
+            "en": "Down 2 s, up 1 s: a slower lowering phase with a faster lifting phase looks like the best combination for muscle."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes uljes dhe ngritjes është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between lowering and lifting is up to you."
+          }
+        ],
+        "sources": [
+          "ace_ball",
+          "wilk",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Beli mbetet mbi top",
+            "en": "Lower back stays on the ball"
+          },
+          {
+            "sq": "Këmbët të ngulura",
+            "en": "Feet planted"
+          },
+          {
+            "sq": "Mos e tërhiq qafën",
+            "en": "Don't pull on your neck"
+          },
+          {
+            "sq": "Zbrit me kontroll",
+            "en": "Lower with control"
+          }
+        ],
+        "sources": [
+          "ace_ball",
+          "nasm_abs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Tërheqja e qafës me duar.",
+            "en": "Pulling on your neck with your hands."
+          },
+          {
+            "sq": "Vrulli i tepërt për t'u ngritur.",
+            "en": "Using too much momentum to come up."
+          },
+          {
+            "sq": "Largimi i belit ose i bishtit të shtyllës nga topi.",
+            "en": "Letting your lower back or tailbone leave the ball."
+          },
+          {
+            "sq": "Harkimi i belit kur i mban bërrylat mbrapa.",
+            "en": "Arching your lower back as you hold your elbows back."
+          }
+        ],
+        "sources": [
+          "ace_ball",
+          "nasm_abs"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE · Stability Ball Sit-Ups & Crunches",
+          "text": {
+            "sq": "Për më shumë mbështetje dhe ekuilibër, hapi këmbët më gjerë; për ta vështirësuar, afroji ato.",
+            "en": "For more support, widen your feet; for a greater challenge, bring them together."
+          },
+          "sources": [
+            "ace_ball"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "Ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "Stop any exercise that causes you pain."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_ball": {
+          "label": "ACE, Stability Ball Sit-Ups & Crunches",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/68/stability-ball-sit-ups-crunches/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-11-15"
+        },
+        "nasm_abs": {
+          "label": "NASM, Best Abs Exercises",
+          "url": "https://www.nasm.org/resource-center/blog/training/best-abs-exercises",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-11-15"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Pallof_Press",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendose rrotullën e kabllos rreth lartësisë së gjoksit, drejtpërdrejt në të djathtë të trupit.",
+            "en": "Set the cable pulley at about chest height, directly to the right of your body."
+          },
+          {
+            "sq": "Qëndro me këmbët në gjerësinë e ijëve, ijët drejt dhe gjunjët pak të përkulur.",
+            "en": "Stand with your feet hip-width apart, hips straight and knees slightly bent."
+          },
+          {
+            "sq": "Kape dorezën me të dy duart, me gishtat e ndërthurur dhe bërrylat pranë trupit.",
+            "en": "Hold the handle with both hands, fingers laced together and elbows in by your sides."
+          }
+        ],
+        "sources": [
+          "ace_pallof"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Me shpinën drejt, shtyje dorezën përpara; kur e largon, kablloja duhet të jetë paralele me gjoksin.",
+            "en": "Keeping your back straight and tall, press the handle forward; as you press it away, the cable should run parallel to your chest."
+          },
+          {
+            "sq": "Mbaje 2–3 s.",
+            "en": "Hold for 2–3 s."
+          },
+          {
+            "sq": "Tërhiqi ngadalë bërrylat prapa, pranë trupit.",
+            "en": "Slowly draw your elbows back to your sides."
+          },
+          {
+            "sq": "Pas disa përsëritjesh, ndërro anën.",
+            "en": "After several reps, switch sides."
+          }
+        ],
+        "sources": [
+          "ace_pallof",
+          "ace_kovar"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Shtyje për 1 s, mbaje 2–3 s, pastaj ktheje për 2 s, me bërrylat pranë trupit në fund.",
+            "en": "Press for 1 s, hold for 2–3 s, then return over 2 s, finishing with your elbows by your sides."
+          }
+        ],
+        "sources": [
+          "ace_pallof"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Mos u rrotullo drejt kabllos",
+            "en": "Don't rotate towards the cable"
+          },
+          {
+            "sq": "Brinjët mbi legen",
+            "en": "Ribs stacked over your pelvis"
+          },
+          {
+            "sq": "Shpina drejt",
+            "en": "Back straight and tall"
+          },
+          {
+            "sq": "Kthehu ngadalë",
+            "en": "Return slowly"
+          }
+        ],
+        "sources": [
+          "ace_pallof",
+          "nasm_abs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Rrotullimi drejt rezistencës: qëllimi i ushtrimit është të ndalosh lëvizjen, jo ta krijosh.",
+            "en": "Rotating towards the resistance: the goal of the exercise is to prevent movement, not create it."
+          },
+          {
+            "sq": "Brinjët që dalin nga vija mbi legen.",
+            "en": "Letting your ribs drift out of line over your pelvis."
+          },
+          {
+            "sq": "Shpina që humb qëndrimin e drejtë gjatë shtytjes.",
+            "en": "Losing your straight, tall back as you press."
+          }
+        ],
+        "sources": [
+          "ace_pallof",
+          "nasm_abs"
+        ]
+      },
+      "tips": [
+        {
+          "who": "ACE",
+          "text": {
+            "sq": "Mund ta bësh edhe në gjunjë mbi një tapet, me duart pranë gjoksit në fillim; hapi i radhës është të kalosh në këmbë.",
+            "en": "You can also do it kneeling on a mat, starting with your hands close to your chest; the progression is to move to standing."
+          },
+          "sources": [
+            "ace_kovar"
+          ]
+        },
+        {
+          "who": "Juan-Recio dhe kolegët, 2025 · Pallof press me llastik",
+          "text": {
+            "sq": "Në mbajtje izometrike me krahët shtrirë, qëndrimi në dysheme me njërën këmbë para tjetrës kërkoi më shumë kontroll të qëndrimit se gjunjëzimi mbi jastëk.",
+            "en": "In isometric holds with the arms extended, standing on the floor with one foot in front of the other demanded more postural control than kneeling on a pad."
+          },
+          "sources": [
+            "pallof_study"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "Ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "Stop any exercise that causes you pain."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_pallof": {
+          "label": "ACE, Standing Anti-rotation Press",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/332/standing-anti-rotation-press/",
+          "checked": "2026-12-27"
+        },
+        "ace_kovar": {
+          "label": "ACE, 7 Exercises to Create an Anti-Rotation Progression Sequence",
+          "url": "https://www.acefitness.org/resources/pros/expert-articles/5625/7-exercises-to-create-an-anti-rotation-progression-sequence/",
+          "checked": "2026-12-27"
+        },
+        "nasm_abs": {
+          "label": "NASM, Best Abs Exercises",
+          "url": "https://www.nasm.org/resource-center/blog/training/best-abs-exercises",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-11-15"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        },
+        "pallof_study": {
+          "label": "Juan-Recio dhe kolegët, 2025, Medicina",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11857476/",
+          "checked": "2026-12-27"
+        }
+      }
+    }
+  ]
+}

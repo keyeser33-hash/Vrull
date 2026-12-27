@@ -1,0 +1,1213 @@
+{
+ "group": "lib2-press",
+ "guides": [
+  {
+   "exercise": "Machine_Bench_Press",
+   "tempo": {
+    "eccentricS": 2,
+    "concentricS": 1
+   },
+   "setup": {
+    "items": [
+     {
+      "sq": "Ulu me shpinën të mbështetur dhe rregullo ndenjësen që dorezat të jenë në lartësinë e mesit të gjoksit.",
+      "en": "Sit with your back supported and adjust the seat so the handles are level with your mid-chest."
+     },
+     {
+      "sq": "Vendosi këmbët të sheshta në dysheme ose te mbështetëset e këmbëve.",
+      "en": "Place your feet flat on the floor or on the footrests."
+     },
+     {
+      "sq": "Kapi dorezat me dorë të mbyllur dhe mbaji kyçet e dorës neutrale.",
+      "en": "Hold the handles with a full grip and keep your wrists neutral."
+     },
+     {
+      "sq": "Forco barkun pa e shtypur belin te mbështetësja dhe tërhiqi shpatullat pas e poshtë.",
+      "en": "Brace your abs without pressing your lower back into the pad, and draw your shoulder blades back and down."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine"
+    ]
+   },
+   "steps": {
+    "items": [
+     {
+      "sq": "Shtyji dorezat përpara me kontroll, me kyçet neutrale dhe kokën në vijë me shtyllën kurrizore.",
+      "en": "Press the handles forward under control, wrists neutral and head in line with your spine."
+     },
+     {
+      "sq": "Ndalo kur bërrylat janë gati të shtrirë, pa i bllokuar, me shpatullat ende te mbështetësja.",
+      "en": "Stop when your elbows are nearly straight, not locked, with your shoulder blades still against the backrest."
+     },
+     {
+      "sq": "Bëj një pauzë të shkurtër, pastaj përkuli bërrylat ngadalë dhe kthehu te pozicioni fillestar.",
+      "en": "Pause briefly, then bend your elbows slowly and return to the start."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine"
+    ]
+   },
+   "breathing": {
+    "items": [
+     {
+      "sq": "Nxirre frymën ndërsa shtyn përpara.",
+      "en": "Breathe out as you press forward."
+     },
+     {
+      "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje kthimin nën kontroll.",
+      "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the return under control."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "korakakis"
+    ]
+   },
+   "cues": {
+    "items": [
+     {
+      "sq": "Shpatullat pas te mbështetësja",
+      "en": "Shoulder blades back on the pad"
+     },
+     {
+      "sq": "Dorezat te mesi i gjoksit",
+      "en": "Handles at mid-chest"
+     },
+     {
+      "sq": "Mos i blloko bërrylat",
+      "en": "Don't lock your elbows"
+     },
+     {
+      "sq": "Kyçet neutrale",
+      "en": "Keep your wrists neutral"
+     },
+     {
+      "sq": "Kthehu ngadalë",
+      "en": "Return slowly"
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine"
+    ]
+   },
+   "mistakes": {
+    "items": [
+     {
+      "sq": "Shpatullat që rrumbullakosen përpara, larg mbështetëses, në fund të shtytjes: ACE u këshillon fillestarëve t'i mbajnë te mbështetësja.",
+      "en": "Shoulders rounding forward, off the backrest, at the end of the press: ACE advises beginners to keep their shoulder blades against it."
+     },
+     {
+      "sq": "Peshë aq e madhe sa prish formën ose të detyron të marrësh vrull.",
+      "en": "A load so heavy that your form breaks down or momentum takes over."
+     },
+     {
+      "sq": "Bërrylat shumë të hapura ose shumë të ngjitura me trupin; NASM i mban rreth 45°.",
+      "en": "Elbows flared too wide or tucked too close; NASM keeps them at about 45°."
+     },
+     {
+      "sq": "Lëvizje e shkurtuar ose me shkundje.",
+      "en": "A shortened range of motion or jerky reps."
+     },
+     {
+      "sq": "Bllokimi i bërrylave në fund të shtytjes.",
+      "en": "Locking your elbows at the end of the press."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine"
+    ]
+   },
+   "tips": [
+    {
+     "who": "ACE · Seated Chest Press",
+     "text": {
+      "sq": "Për ta vështirësuar, shtyj me një krah ose ulu drejt, pa u mbështetur, që trungu të punojë më shumë për t'u mbajtur i qëndrueshëm.",
+      "en": "To make it harder, press with one arm at a time, or sit upright away from the backrest so your trunk works more to stay stable."
+     },
+     "sources": [
+      "ace_seated"
+     ]
+    },
+    {
+     "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+     "text": {
+      "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e lejon muskulin të shtrihet mirë dhe mos e shkurto kthimin.",
+      "en": "For muscle growth, choose a range of motion that lets the muscle stretch well, and don't cut the return short."
+     },
+     "sources": [
+      "korakakis"
+     ]
+    }
+   ],
+   "safety": {
+    "items": [
+     {
+      "sq": "Si fillestar, mbaji shpatullat të sheshta te mbështetësja gjatë gjithë lëvizjes.",
+      "en": "As a beginner, keep your shoulder blades flat against the backrest throughout."
+     },
+     {
+      "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+      "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+     }
+    ],
+    "sources": [
+     "red",
+     "ace_seated"
+    ]
+   },
+   "history": null,
+   "sources": {
+    "ace_seated": {
+     "label": "ACE, Seated Chest Press",
+     "url": "https://www.acefitness.org/resources/everyone/exercise-library/188/seated-chest-press/",
+     "checked": "2026-12-27"
+    },
+    "nasm_machine": {
+     "label": "NASM, Chest Press Machine",
+     "url": "https://www.nasm.org/resource-center/exercise-library/chest-press-machine",
+     "checked": "2026-12-27"
+    },
+    "korakakis": {
+     "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+     "checked": "2026-12-06"
+    },
+    "red": {
+     "label": "NASM, Corrective Exercise Red Flags",
+     "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+     "checked": "2026-12-27"
+    }
+   }
+  },
+  {
+   "exercise": "Leverage_Chest_Press",
+   "tempo": {
+    "eccentricS": 2,
+    "concentricS": 1
+   },
+   "setup": {
+    "items": [
+     {
+      "sq": "Kjo makinë përdoret si shtytje gjoksi ulur. Nëse ngarkohet me disqe, vendosi dhe hiqi me dorë.",
+      "en": "Use this machine as a seated chest press. If it is plate-loaded, put the plates on and take them off by hand."
+     },
+     {
+      "sq": "Ulu me shpinën të mbështetur dhe rregullo ndenjësen që dorezat të jenë në lartësinë e mesit të gjoksit.",
+      "en": "Sit with your back supported and adjust the seat so the handles are level with your mid-chest."
+     },
+     {
+      "sq": "Vendosi këmbët të sheshta në dysheme ose te mbështetëset e këmbëve.",
+      "en": "Place your feet flat on the floor or on the footrests."
+     },
+     {
+      "sq": "Kapi dorezat me dorë të mbyllur, me kyçet neutrale, dhe tërhiqi shpatullat pas e poshtë.",
+      "en": "Hold the handles with a full grip, wrists neutral, and draw your shoulder blades back and down."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine",
+     "nsca_eq"
+    ]
+   },
+   "steps": {
+    "items": [
+     {
+      "sq": "Shtyji dorezat përpara me kontroll, me kyçet neutrale dhe kokën në vijë me shtyllën kurrizore.",
+      "en": "Press the handles forward under control, wrists neutral and head in line with your spine."
+     },
+     {
+      "sq": "Ndalo kur bërrylat janë gati të shtrirë, pa i bllokuar, me shpatullat ende te mbështetësja.",
+      "en": "Stop when your elbows are nearly straight, not locked, with your shoulder blades still against the backrest."
+     },
+     {
+      "sq": "Bëj një pauzë të shkurtër, pastaj përkuli bërrylat ngadalë dhe kthehu te pozicioni fillestar.",
+      "en": "Pause briefly, then bend your elbows slowly and return to the start."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine"
+    ]
+   },
+   "breathing": {
+    "items": [
+     {
+      "sq": "Nxirre frymën ndërsa shtyn përpara.",
+      "en": "Breathe out as you press forward."
+     },
+     {
+      "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje kthimin nën kontroll.",
+      "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the return under control."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "korakakis"
+    ]
+   },
+   "cues": {
+    "items": [
+     {
+      "sq": "Shpatullat pas te mbështetësja",
+      "en": "Shoulder blades back on the pad"
+     },
+     {
+      "sq": "Dorezat te mesi i gjoksit",
+      "en": "Handles at mid-chest"
+     },
+     {
+      "sq": "Mos i blloko bërrylat",
+      "en": "Don't lock your elbows"
+     },
+     {
+      "sq": "Kyçet neutrale",
+      "en": "Keep your wrists neutral"
+     },
+     {
+      "sq": "Kthehu ngadalë",
+      "en": "Return slowly"
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine"
+    ]
+   },
+   "mistakes": {
+    "items": [
+     {
+      "sq": "Shpatullat që rrumbullakosen përpara, larg mbështetëses, në fund të shtytjes: ACE u këshillon fillestarëve t'i mbajnë te mbështetësja.",
+      "en": "Shoulders rounding forward, off the backrest, at the end of the press: ACE advises beginners to keep their shoulder blades against it."
+     },
+     {
+      "sq": "Peshë aq e madhe sa prish formën ose të detyron të marrësh vrull.",
+      "en": "A load so heavy that your form breaks down or momentum takes over."
+     },
+     {
+      "sq": "Bërrylat shumë të hapura ose shumë të ngjitura me trupin; NASM i mban rreth 45°.",
+      "en": "Elbows flared too wide or tucked too close; NASM keeps them at about 45°."
+     },
+     {
+      "sq": "Lëvizje e shkurtuar ose me shkundje.",
+      "en": "A shortened range of motion or jerky reps."
+     },
+     {
+      "sq": "Bllokimi i bërrylave në fund të shtytjes.",
+      "en": "Locking your elbows at the end of the press."
+     }
+    ],
+    "sources": [
+     "ace_seated",
+     "nasm_machine"
+    ]
+   },
+   "tips": [
+    {
+     "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+     "text": {
+      "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e lejon muskulin të shtrihet mirë dhe mos e shkurto kthimin.",
+      "en": "For muscle growth, choose a range of motion that lets the muscle stretch well, and don't cut the return short."
+     },
+     "sources": [
+      "korakakis"
+     ]
+    }
+   ],
+   "safety": {
+    "items": [
+     {
+      "sq": "Kujdes kur vendos ose heq disqet: NSCA shënon se te makinat me disqe ngarkimi dhe shkarkimi e rrisin rrezikun e dëmtimit.",
+      "en": "Take care when loading or unloading plates: the NSCA notes that on plate-loaded machines this raises the risk of injury."
+     },
+     {
+      "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+      "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+     }
+    ],
+    "sources": [
+     "nsca_eq",
+     "red"
+    ]
+   },
+   "history": null,
+   "sources": {
+    "ace_seated": {
+     "label": "ACE, Seated Chest Press",
+     "url": "https://www.acefitness.org/resources/everyone/exercise-library/188/seated-chest-press/",
+     "checked": "2026-12-27"
+    },
+    "nasm_machine": {
+     "label": "NASM, Chest Press Machine",
+     "url": "https://www.nasm.org/resource-center/exercise-library/chest-press-machine",
+     "checked": "2026-12-27"
+    },
+    "nsca_eq": {
+     "label": "NSCA, Essentials of Personal Training, Types of Resistance Training Equipment",
+     "url": "https://www.nsca.com/certification/nsca-cpt/essentials-of-personal-training--3rd-edition/excerpts/types-of-resistance-training-equipment/",
+     "checked": "2026-12-27"
+    },
+    "korakakis": {
+     "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+     "checked": "2026-12-06"
+    },
+    "red": {
+     "label": "NASM, Corrective Exercise Red Flags",
+     "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+     "checked": "2026-12-27"
+    }
+   }
+  },
+  {
+   "exercise": "Smith_Machine_Bench_Press",
+   "tempo": {
+    "eccentricS": 2,
+    "concentricS": 1
+   },
+   "setup": {
+    "items": [
+     {
+      "sq": "Teknika ndjek Bench Press me shufër; ndryshimi është se në Smith shufra lëviz në shina, në vijë të drejtë.",
+      "en": "The technique follows the barbell Bench Press; the difference is that on a Smith machine the bar runs on rails, in a straight line."
+     },
+     {
+      "sq": "Vendos një stol të sheshtë nën shufër dhe shtrihu me shpinën fort te jastëku dhe këmbët të sheshta në dysheme.",
+      "en": "Set a flat bench under the bar and lie with your back firmly against the pad and your feet flat on the floor."
+     },
+     {
+      "sq": "Kap shufrën pak më gjerë se shpatullat.",
+      "en": "Grip the bar slightly wider than shoulder width."
+     },
+     {
+      "sq": "Forco barkun, tërhiq shpatullat pas dhe mbaje shpinën neutrale.",
+      "en": "Brace your core, draw your shoulder blades back and keep a neutral spine."
+     }
+    ],
+    "sources": [
+     "nasm_bench",
+     "ace_bench",
+     "nsca_eq"
+    ]
+   },
+   "steps": {
+    "items": [
+     {
+      "sq": "Ule shufrën ngadalë drejt gjoksit, me krahët rreth 45° nga trupi.",
+      "en": "Lower the bar slowly towards your chest, with your upper arms at about 45° to your torso."
+     },
+     {
+      "sq": "Ndalo pak mbi gjoks, që muskuli të mbetet nën tension.",
+      "en": "Stop just above your chest so the muscle stays under tension."
+     },
+     {
+      "sq": "Shtyj shufrën drejt lart, sipas shinave, dhe ndalo pa i bllokuar bërrylat.",
+      "en": "Press the bar straight up along the rails and stop without locking your elbows."
+     }
+    ],
+    "sources": [
+     "nasm_bench",
+     "nsca_eq",
+     "st_bench"
+    ]
+   },
+   "breathing": {
+    "items": [
+     {
+      "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+      "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the lowering under control."
+     }
+    ],
+    "sources": [
+     "korakakis"
+    ]
+   },
+   "cues": {
+    "items": [
+     {
+      "sq": "Këmbët të forta në dysheme",
+      "en": "Feet firm on the floor"
+     },
+     {
+      "sq": "Shpatullat pas",
+      "en": "Shoulder blades back"
+     },
+     {
+      "sq": "Bërrylat rreth 45° nga trupi",
+      "en": "Elbows about 45° from your body"
+     },
+     {
+      "sq": "Ule shufrën ngadalë",
+      "en": "Lower the bar slowly"
+     },
+     {
+      "sq": "Ndalo pak mbi gjoks",
+      "en": "Stop just above your chest"
+     }
+    ],
+    "sources": [
+     "nasm_bench",
+     "ace_bench",
+     "st_bench"
+    ]
+   },
+   "mistakes": {
+    "items": [
+     {
+      "sq": "Bërrylat shumë larg ose shumë afër trupit.",
+      "en": "Elbows too wide or too close to your body."
+     },
+     {
+      "sq": "Harkim i tepërt i belit për të ngritur më shumë.",
+      "en": "Arching your lower back too much to lift more."
+     },
+     {
+      "sq": "Ulje shumë e shpejtë e shufrës.",
+      "en": "Lowering the bar too quickly."
+     },
+     {
+      "sq": "Bllokimi i plotë i bërrylave në krye.",
+      "en": "Locking your elbows fully at the top."
+     }
+    ],
+    "sources": [
+     "nasm_bench"
+    ]
+   },
+   "tips": [
+    {
+     "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Smith Machine Exercise Guide)",
+     "text": {
+      "sq": "Stoppani përmend një studim ku gjoksi punoi pothuajse njësoj me shufër dhe në Smith, ndërsa shpatulla e mesme punoi dukshëm më shumë me shufër. Ai këshillon ta përdorësh Smith kur do fokus më të mirë te gjoksi.",
+      "en": "Stoppani cites a study in which the chest worked about the same with a barbell and on the Smith machine, while the middle deltoid worked clearly more with the barbell. He advises using the Smith when you want better focus on the chest."
+     },
+     "sources": [
+      "st_smith"
+     ]
+    },
+    {
+     "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Smith Machine Exercise Guide)",
+     "text": {
+      "sq": "Ai shënon se me shufër mund të ngresh më shumë peshë: bëje shtytjen me shufër në fillim të stërvitjes së gjoksit dhe Smith më vonë, kur je i lodhur.",
+      "en": "He notes that you can lift more with a barbell: do the barbell press early in your chest workout and the Smith press later, when you are tired."
+     },
+     "sources": [
+      "st_smith"
+     ]
+    }
+   ],
+   "safety": {
+    "items": [
+     {
+      "sq": "NSCA shënon se shumica e makinave me shina, si Smith, kanë mekanizma sigurie, por një rojë rekomandohet gjithmonë.",
+      "en": "The NSCA notes that most rod machines, such as the Smith machine, have safety mechanisms, but a spotter is always recommended."
+     },
+     {
+      "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+      "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+     }
+    ],
+    "sources": [
+     "nsca_eq",
+     "red"
+    ]
+   },
+   "history": null,
+   "sources": {
+    "st_smith": {
+     "label": "Jim Stoppani, PhD, Jim's Ultimate Smith Machine Exercise Guide",
+     "url": "https://www.jimstoppani.com/training/ultimate-smith-machine-exercise-guide",
+     "checked": "2026-12-27"
+    },
+    "nsca_eq": {
+     "label": "NSCA, Essentials of Personal Training, Types of Resistance Training Equipment",
+     "url": "https://www.nsca.com/certification/nsca-cpt/essentials-of-personal-training--3rd-edition/excerpts/types-of-resistance-training-equipment/",
+     "checked": "2026-12-27"
+    },
+    "nasm_bench": {
+     "label": "NASM, Barbell Bench Press",
+     "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bench-press",
+     "checked": "2026-12-27"
+    },
+    "ace_bench": {
+     "label": "ACE, Chest Press",
+     "url": "https://acefitness.org/resources/everyone/exercise-library/5/chest-press",
+     "checked": "2026-11-15"
+    },
+    "korakakis": {
+     "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+     "checked": "2026-12-06"
+    },
+    "red": {
+     "label": "NASM, Corrective Exercise Red Flags",
+     "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+     "checked": "2026-12-27"
+    },
+    "st_bench": {
+     "label": "Jim Stoppani, PhD, Bench Press Master Class",
+     "url": "https://jimstoppani.com/training/bench-press-master-class",
+     "checked": "2026-12-27"
+    }
+   }
+  },
+  {
+   "exercise": "Cable_Chest_Press",
+   "tempo": {
+    "eccentricS": 2,
+    "concentricS": 1
+   },
+   "setup": {
+    "items": [
+     {
+      "sq": "Ulu me shpinën të mbështetur dhe vendosi dorezat në lartësinë e mesit të gjoksit.",
+      "en": "Sit with your back supported and set the handles level with your mid-chest."
+     },
+     {
+      "sq": "Vendosi këmbët të sheshta dhe forco barkun.",
+      "en": "Plant your feet flat and brace your abs."
+     },
+     {
+      "sq": "Mbaji kyçet e dorës neutrale dhe tërhiqi shpatullat pas e poshtë.",
+      "en": "Keep your wrists neutral and draw your shoulder blades back and down."
+     }
+    ],
+    "sources": [
+     "ace_cable"
+    ]
+   },
+   "steps": {
+    "items": [
+     {
+      "sq": "Shtyji dorezat përpara, në lartësinë e mesit të gjoksit.",
+      "en": "Press the handles forward at mid-chest height."
+     },
+     {
+      "sq": "Ndalo kur bërrylat janë gati të shtrirë, pa i bllokuar.",
+      "en": "Stop when your elbows are nearly straight, without locking them."
+     },
+     {
+      "sq": "Kthehu ngadalë deri pranë gjoksit.",
+      "en": "Return slowly until your hands are close to your chest."
+     }
+    ],
+    "sources": [
+     "ace_cable"
+    ]
+   },
+   "breathing": {
+    "items": [
+     {
+      "sq": "Nxirre frymën ndërsa shtyn përpara.",
+      "en": "Breathe out as you press forward."
+     },
+     {
+      "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje kthimin nën kontroll.",
+      "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the return under control."
+     }
+    ],
+    "sources": [
+     "ace_cable",
+     "korakakis"
+    ]
+   },
+   "cues": {
+    "items": [
+     {
+      "sq": "Shpatullat pas e poshtë",
+      "en": "Shoulder blades down and back"
+     },
+     {
+      "sq": "Ruaj harkun natyral të belit",
+      "en": "Keep your lower back's natural arch"
+     },
+     {
+      "sq": "Mos i blloko bërrylat",
+      "en": "Don't lock your elbows"
+     },
+     {
+      "sq": "Kontrollo drejtimin e duarve",
+      "en": "Control the path of your hands"
+     },
+     {
+      "sq": "Kyçet neutrale",
+      "en": "Keep your wrists neutral"
+     }
+    ],
+    "sources": [
+     "ace_cable"
+    ]
+   },
+   "mistakes": {
+    "items": [
+     {
+      "sq": "Shpatullat që rrumbullakosen përpara.",
+      "en": "Shoulders rounding forward."
+     },
+     {
+      "sq": "Koka që shtyhet përpara.",
+      "en": "Your head pushing forward."
+     },
+     {
+      "sq": "Humbja e harkut natyral të belit.",
+      "en": "Losing the natural arch of your lower back."
+     },
+     {
+      "sq": "Lëvizje pa kontroll: kabllot të japin më shumë liri, prandaj kontrollo shpejtësinë dhe shtrirjen.",
+      "en": "Uncontrolled movement: cables give you more freedom, so control your speed and range."
+     }
+    ],
+    "sources": [
+     "ace_cable"
+    ]
+   },
+   "tips": [
+    {
+     "who": "ACE · Seated Cable Press",
+     "text": {
+      "sq": "Për më shumë punë të trungut, shtyj me një krah ose ulu drejt, pa u mbështetur.",
+      "en": "For more trunk work, press with one arm at a time or sit upright away from the backrest."
+     },
+     "sources": [
+      "ace_cable"
+     ]
+    }
+   ],
+   "safety": {
+    "items": [
+     {
+      "sq": "Zgjidh një peshë me të cilën e kontrollon shpejtësinë, shtrirjen dhe drejtimin e lëvizjes.",
+      "en": "Choose a load that lets you control the speed, range and direction of the movement."
+     },
+     {
+      "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+      "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+     }
+    ],
+    "sources": [
+     "ace_cable",
+     "red"
+    ]
+   },
+   "history": null,
+   "sources": {
+    "ace_cable": {
+     "label": "ACE, Seated Cable Press",
+     "url": "https://www.acefitness.org/resources/everyone/exercise-library/165/seated-cable-press/",
+     "checked": "2026-12-27"
+    },
+    "korakakis": {
+     "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+     "checked": "2026-12-06"
+    },
+    "red": {
+     "label": "NASM, Corrective Exercise Red Flags",
+     "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+     "checked": "2026-12-27"
+    }
+   }
+  },
+  {
+   "exercise": "Incline_Push-Up",
+   "tempo": {
+    "eccentricS": 2,
+    "concentricS": 1
+   },
+   "setup": {
+    "items": [
+     {
+      "sq": "Vendosi duart në një stol ose në mur, pak më gjerë se shpatullat.",
+      "en": "Place your hands on a bench or a wall, slightly wider than shoulder width."
+     },
+     {
+      "sq": "Largoji këmbët nga mbështetja, që trupi të jetë i pjerrët.",
+      "en": "Walk your feet away from the support so your body is at an incline."
+     },
+     {
+      "sq": "Forco barkun dhe mbaje trupin në vijë të drejtë nga koka te thembrat, me shpatullat pas e poshtë.",
+      "en": "Brace your core and keep a straight line from head to heels, shoulders back and down."
+     }
+    ],
+    "sources": [
+     "nasm_incpu"
+    ]
+   },
+   "steps": {
+    "items": [
+     {
+      "sq": "Përkuli bërrylat dhe ule gjoksin gati deri te stoli, me bërrylat rreth 45° nga trupi.",
+      "en": "Bend your elbows and lower your chest almost to the bench, elbows about 45° from your body."
+     },
+     {
+      "sq": "Shtrij bërrylat dhe shtyhu lart, pa i bllokuar në krye.",
+      "en": "Extend your elbows and press back up without locking them at the top."
+     }
+    ],
+    "sources": [
+     "nasm_incpu"
+    ]
+   },
+   "breathing": {
+    "items": [
+     {
+      "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+      "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the lowering under control."
+     }
+    ],
+    "sources": [
+     "korakakis"
+    ]
+   },
+   "cues": {
+    "items": [
+     {
+      "sq": "Trup i drejtë, nga koka te thembrat",
+      "en": "One straight line, head to heels"
+     },
+     {
+      "sq": "Forco barkun",
+      "en": "Brace your core"
+     },
+     {
+      "sq": "Bërrylat rreth 45° nga trupi",
+      "en": "Elbows about 45° from your body"
+     },
+     {
+      "sq": "Gjoksi gati te stoli",
+      "en": "Chest almost to the bench"
+     },
+     {
+      "sq": "Mos i blloko bërrylat",
+      "en": "Don't lock your elbows"
+     }
+    ],
+    "sources": [
+     "nasm_incpu"
+    ]
+   },
+   "mistakes": {
+    "items": [
+     {
+      "sq": "Ijët që lëshohen poshtë.",
+      "en": "Your hips sagging."
+     },
+     {
+      "sq": "Përsëritje me shkundje ose me vrull.",
+      "en": "Jerky or momentum-driven reps."
+     },
+     {
+      "sq": "Bërrylat të hapura anash.",
+      "en": "Flaring your elbows."
+     },
+     {
+      "sq": "Lëvizje e shkurtuar.",
+      "en": "An incomplete range of motion."
+     },
+     {
+      "sq": "Anim i tepërt përpara.",
+      "en": "Leaning too far forward."
+     }
+    ],
+    "sources": [
+     "nasm_incpu"
+    ]
+   },
+   "tips": [
+    {
+     "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Master Chest Workouts)",
+     "text": {
+      "sq": "Sipas studimit që ai përmend, me duart mbi një kuti rreth 30 cm ngarkesa ishte rreth 55% e peshës së trupit, ndërsa me kuti rreth 60 cm rreth 40%. Sa më lart duart, aq më lehtë.",
+      "en": "In the study he cites, with the hands on a box about 30 cm high the load was about 55% of body weight, and with a box about 60 cm high about 40%. The higher your hands, the easier it is."
+     },
+     "sources": [
+      "st_chest"
+     ]
+    },
+    {
+     "who": "NASM · Incline Push-Up",
+     "text": {
+      "sq": "Nis me mbështetje më të lartë dhe ule gradualisht. Kur bën 12–15 përsëritje me formë të mirë pa u lodhur tepër, kalo te push-up në dysheme.",
+      "en": "Start with a higher support and lower it gradually. Once you can do 12–15 reps with good form without excessive fatigue, move to push-ups on the floor."
+     },
+     "sources": [
+      "nasm_incpu"
+     ]
+    }
+   ],
+   "safety": {
+    "items": [
+     {
+      "sq": "Nëse lëvizja është e vështirë, ngriji duart më lart.",
+      "en": "If the movement is hard, raise your hands higher."
+     },
+     {
+      "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+      "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+     }
+    ],
+    "sources": [
+     "nasm_incpu",
+     "red"
+    ]
+   },
+   "history": null,
+   "sources": {
+    "nasm_incpu": {
+     "label": "NASM, Incline Push-Up",
+     "url": "https://www.nasm.org/resource-center/exercise-library/incline-push-up",
+     "checked": "2026-12-27"
+    },
+    "st_chest": {
+     "label": "Jim Stoppani, PhD, Master Chest Workouts",
+     "url": "https://www.jimstoppani.com/training/chest-workouts",
+     "checked": "2026-12-27"
+    },
+    "korakakis": {
+     "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+     "checked": "2026-12-06"
+    },
+    "red": {
+     "label": "NASM, Corrective Exercise Red Flags",
+     "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+     "checked": "2026-12-27"
+    }
+   }
+  },
+  {
+   "exercise": "Decline_Push-Up",
+   "tempo": {
+    "eccentricS": 2,
+    "concentricS": 1
+   },
+   "setup": {
+    "items": [
+     {
+      "sq": "Vendosi këmbët mbi një stol, shkallë ose platformë.",
+      "en": "Put your feet on a bench, step or platform."
+     },
+     {
+      "sq": "Vendosi duart në dysheme, pak më gjerë se shpatullat.",
+      "en": "Place your hands on the floor, slightly wider than shoulder width."
+     },
+     {
+      "sq": "Forco barkun dhe mbaje trupin në vijë të drejtë nga koka te thembrat, me shpinën neutrale.",
+      "en": "Brace your core and keep a straight line from head to heels with a neutral spine."
+     }
+    ],
+    "sources": [
+     "nasm_decpu"
+    ]
+   },
+   "steps": {
+    "items": [
+     {
+      "sq": "Ule trupin derisa gjoksi gati të prekë dyshemenë, me bërrylat rreth 45° nga trupi.",
+      "en": "Lower your body until your chest nearly touches the floor, elbows about 45° from your body."
+     },
+     {
+      "sq": "Shtyhu lart pa i bllokuar bërrylat.",
+      "en": "Press back up without locking your elbows."
+     }
+    ],
+    "sources": [
+     "nasm_decpu"
+    ]
+   },
+   "breathing": {
+    "items": [
+     {
+      "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+      "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the lowering under control."
+     }
+    ],
+    "sources": [
+     "korakakis"
+    ]
+   },
+   "cues": {
+    "items": [
+     {
+      "sq": "Trup i drejtë, nga koka te thembrat",
+      "en": "One straight line, head to heels"
+     },
+     {
+      "sq": "Forco barkun",
+      "en": "Brace your core"
+     },
+     {
+      "sq": "Bërrylat rreth 45° nga trupi",
+      "en": "Elbows about 45° from your body"
+     },
+     {
+      "sq": "Gjoksi gati te dyshemeja",
+      "en": "Chest nearly to the floor"
+     },
+     {
+      "sq": "Mos i blloko bërrylat",
+      "en": "Don't lock your elbows"
+     }
+    ],
+    "sources": [
+     "nasm_decpu"
+    ]
+   },
+   "mistakes": {
+    "items": [
+     {
+      "sq": "Ijët që lëshohen poshtë.",
+      "en": "Your hips sagging."
+     },
+     {
+      "sq": "Përsëritje me shkundje ose me vrull.",
+      "en": "Jerky or momentum-driven reps."
+     },
+     {
+      "sq": "Bërrylat të hapura anash.",
+      "en": "Flaring your elbows."
+     },
+     {
+      "sq": "Anim i tepërt përpara.",
+      "en": "Leaning too far forward."
+     },
+     {
+      "sq": "Mbetja gjithmonë në të njëjtën lartësi, pa përparuar.",
+      "en": "Staying at the same bench height without progressing."
+     }
+    ],
+    "sources": [
+     "nasm_decpu"
+    ]
+   },
+   "tips": [
+    {
+     "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Master Chest Workouts)",
+     "text": {
+      "sq": "Sipas studimit që ai përmend, me këmbët mbi një kuti rreth 30 cm ngarkesa ishte rreth 70% e peshës së trupit, ndërsa me kuti rreth 60 cm rreth 75%.",
+      "en": "In the study he cites, with the feet on a box about 30 cm high the load was about 70% of body weight, and with a box about 60 cm high about 75%."
+     },
+     "sources": [
+      "st_chest"
+     ]
+    },
+    {
+     "who": "Jim Stoppani, PhD · autori i Shortcut to Size (stërvitje gjoksi në shtëpi)",
+     "text": {
+      "sq": "Ai i ngre këmbët rreth 30–60 cm dhe e bën këtë variant të parin, deri në dështim; pastaj i ul këmbët në dysheme dhe vazhdon me push-up të zakonshëm.",
+      "en": "He raises the feet about 30–60 cm and does this variation first, to failure; then he drops the feet to the floor and carries on with regular push-ups."
+     },
+     "sources": [
+      "st_home"
+     ]
+    },
+    {
+     "who": "NASM · Decline Push-Up",
+     "text": {
+      "sq": "Nis me një lartësi të vogël, rreth 15–30 cm, dhe ngrije gradualisht.",
+      "en": "Start with a low elevation, about 15–30 cm, and raise it gradually."
+     },
+     "sources": [
+      "nasm_decpu"
+     ]
+    }
+   ],
+   "safety": {
+    "items": [
+     {
+      "sq": "Nëse nuk e bën dot, nis me push-up të zakonshëm në dysheme.",
+      "en": "If you can't do it yet, start with regular push-ups on the floor."
+     },
+     {
+      "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+      "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+     }
+    ],
+    "sources": [
+     "st_home",
+     "red"
+    ]
+   },
+   "history": null,
+   "sources": {
+    "nasm_decpu": {
+     "label": "NASM, Decline Push-Up",
+     "url": "https://www.nasm.org/resource-center/exercise-library/decline-push-up",
+     "checked": "2026-12-27"
+    },
+    "st_chest": {
+     "label": "Jim Stoppani, PhD, Master Chest Workouts",
+     "url": "https://www.jimstoppani.com/training/chest-workouts",
+     "checked": "2026-12-27"
+    },
+    "st_home": {
+     "label": "Jim Stoppani, PhD, How to train chest at home with no equipment",
+     "url": "https://www.jimstoppani.com/training/at-home-equipment-free-chest-workout",
+     "checked": "2026-12-27"
+    },
+    "korakakis": {
+     "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+     "checked": "2026-12-06"
+    },
+    "red": {
+     "label": "NASM, Corrective Exercise Red Flags",
+     "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+     "checked": "2026-12-27"
+    }
+   }
+  },
+  {
+   "exercise": "Push-Up_Wide",
+   "tempo": {
+    "eccentricS": 2,
+    "concentricS": 1
+   },
+   "setup": {
+    "items": [
+     {
+      "sq": "Ndryshimi nga push-up-i i zakonshëm është hapja e duarve: te studimi i Marcolin ajo ishte dyfishi i gjerësisë së shpatullave.",
+      "en": "What differs from a regular push-up is hand spacing: in the Marcolin study it was double shoulder width."
+     },
+     {
+      "sq": "Vendosi pëllëmbët të sheshta në dysheme, me gishtat përpara ose pak nga brenda, dhe çoji shpatullat mbi duar.",
+      "en": "Put your palms flat on the floor, fingers forward or slightly inward, and bring your shoulders over your hands."
+     },
+     {
+      "sq": "Forco barkun, vithet dhe kofshët dhe mbaje kokën në vijë me shtyllën kurrizore.",
+      "en": "Brace your core, glutes and quads, and keep your head in line with your spine."
+     }
+    ],
+    "sources": [
+     "ace_push",
+     "marcolin"
+    ]
+   },
+   "steps": {
+    "items": [
+     {
+      "sq": "Ule trupin me trungun e ngurtë drejt dyshemesë, pa e lëshuar belin dhe pa ngritur vithet.",
+      "en": "Lower your body towards the floor with a rigid torso, without letting your lower back sag or your hips rise."
+     },
+     {
+      "sq": "Shtyj dyshemenë larg me krahët derisa bërrylat të shtrihen.",
+      "en": "Push the floor away with your arms until your elbows are extended."
+     }
+    ],
+    "sources": [
+     "ace_push"
+    ]
+   },
+   "breathing": {
+    "items": [
+     {
+      "sq": "Një përsëritje prej 2 deri në 8 s duket se mjafton për rritjen e muskulit; mbaje uljen nën kontroll.",
+      "en": "A repetition of 2 to 8 s appears to be enough for muscle growth; keep the lowering under control."
+     }
+    ],
+    "sources": [
+     "korakakis"
+    ]
+   },
+   "cues": {
+    "items": [
+     {
+      "sq": "Duart shumë më gjerë se shpatullat",
+      "en": "Hands well wider than your shoulders"
+     },
+     {
+      "sq": "Trup i drejtë, nga koka te thembrat",
+      "en": "One straight line, head to heels"
+     },
+     {
+      "sq": "Forco barkun dhe vithet",
+      "en": "Brace your core and glutes"
+     },
+     {
+      "sq": "Shtyj dyshemenë larg",
+      "en": "Push the floor away"
+     }
+    ],
+    "sources": [
+     "ace_push",
+     "marcolin"
+    ]
+   },
+   "mistakes": {
+    "items": [
+     {
+      "sq": "Shpina e poshtme që lëshohet gjatë uljes.",
+      "en": "Your lower back sagging on the way down."
+     },
+     {
+      "sq": "Vithet që ngrihen lart.",
+      "en": "Your hips hiking up."
+     },
+     {
+      "sq": "Përkulja në ije ose gjunjë.",
+      "en": "Bending at your hips or knees."
+     },
+     {
+      "sq": "Koka që del nga vija e shtyllës kurrizore.",
+      "en": "Your head coming out of line with your spine."
+     }
+    ],
+    "sources": [
+     "ace_push"
+    ]
+   },
+   "tips": [
+    {
+     "who": "Marcolin dhe kolegët, 2015 · Journal of Athletic Training",
+     "text": {
+      "sq": "Në një studim pilot me tetë veta, tricepsi dhe gjoksi punuan më shumë me duart e bashkuara se me duart gjerë. Nëse do ngarkesën më të lartë për këta muskuj, zgjidh variantin e ngushtë.",
+      "en": "In a pilot study of eight people, the triceps and chest worked harder with the hands together than with the hands wide. If you want the most work for these muscles, choose the narrow variant."
+     },
+     "sources": [
+      "marcolin"
+     ]
+    }
+   ],
+   "safety": {
+    "items": [
+     {
+      "sq": "Dhimbja e mprehtë ose e papritur është sinjal për të ndaluar ushtrimin dhe për të vendosur nëse vazhdon stërvitja; nëse shenjat vazhdojnë, shko te një profesionist shëndetësor.",
+      "en": "Sharp or sudden pain is a signal to stop exercising and decide whether to continue; if the signs persist, see a health professional."
+     }
+    ],
+    "sources": [
+     "red"
+    ]
+   },
+   "history": null,
+   "sources": {
+    "ace_push": {
+     "label": "ACE, Push-up",
+     "url": "https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/",
+     "checked": "2026-12-27"
+    },
+    "marcolin": {
+     "label": "Marcolin dhe kolegët, 2015, Journal of Athletic Training",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4732391",
+     "checked": "2026-12-27"
+    },
+    "korakakis": {
+     "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+     "checked": "2026-12-06"
+    },
+    "red": {
+     "label": "NASM, Corrective Exercise Red Flags",
+     "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+     "checked": "2026-12-27"
+    }
+   }
+  }
+ ]
+}
