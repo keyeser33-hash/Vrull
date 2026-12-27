@@ -82,7 +82,7 @@ export function ProgrammeMapPage() {
           ))}
         </Group>
       ) : null}
-      {map.completed ? null : <p className="type-caption text-muted-foreground">{t(map.endsOn ? 'stage.map.note' : map.pause && map.pause.returnsOn === null ? 'stage.map.pausedOpen' : 'stage.map.noDays')}</p>}
+      {map.completed ? null : <p className="type-caption text-muted-foreground">{t(map.endsOn ? 'stage.map.note' : map.openPause ? 'stage.map.pausedOpen' : 'stage.map.noDays')}</p>}
     </div>
   )
 }

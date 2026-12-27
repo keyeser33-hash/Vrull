@@ -187,8 +187,6 @@ const COMEBACK_DAYS = [8, 15, 29] as const
 const COMEBACK_FIRST_ID = 5160
 /** Njoftimi i ditës së kthimit nga pauza (V258c), kur ajo bie pas ditëve të planit; një i vetëm, pas kujtesave. */
 const RETURN_ID = 5170
-/** Sa ditë pas kthimit kërkohet stërvitja e parë, kur vetë dita e kthimit është pushim; po aq vlen kthimi si lajm. */
-const RETURN_DAYS = 7
 
 const minutesOf = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
@@ -584,24 +582,18 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
 }
 
 /**
- * Dita kur programi vazhdon pas një pauze me datë (V258c): dita e kthimit, ose, kur ajo është pushim, stërvitja e parë pas
- * saj. Vlen për pauzën që po zgjat, atë që nis nesër dhe atë që sapo mbaroi ("Kthehu tani"), por jo kur e mbylli një
- * stërvitje ose kur pas kthimit ka tashmë stërvitje programi. Null pa datë kthimi ose pa ditë stërvitjeje pas saj.
+ * Dita e kthimit nga një pauzë me datë, kur programi vazhdon atë ditë (V258c). Vlen për pauzën që po zgjat, atë që nis
+ * nesër dhe atë që sapo mbaroi ("Kthehu tani"), por jo kur e mbylli një stërvitje. Null pa datë kthimi, kur dita ka
+ * kaluar, kur ajo ditë s'ka stërvitje ose kur stërvitja e programit është bërë tashmë.
  */
 function returnWorkoutDate(input: MissedInput, closed: readonly string[], today: string): string | null {
   const pauses = input.pauses ?? []
-  const recent = pauses.filter((pause) => pause.endedBy === null && pause.to !== null && pause.from <= pause.to && pause.to >= shiftDate(today, -RETURN_DAYS) && pause.from <= shiftDate(today, 1))
-  const last = recent.at(-1)
+  // `to` është dita para kthimit: nga dje e tutje, kthimi nuk ka kaluar.
+  const last = pauses.filter((pause) => pause.endedBy === null && pause.to !== null && pause.from <= pause.to && pause.to >= shiftDate(today, -1) && pause.from <= shiftDate(today, 1)).at(-1)
   if (!last) return null
   const back = returnsOn(pauses, last.from)
-  if (back === null) return null
-  for (let offset = 0; offset < RETURN_DAYS; offset++) {
-    const date = shiftDate(back, offset)
-    if (date < today || !isTrainingDay(input, date)) continue
-    // Vetëm stërvitjet e programit: një e lirë nuk e vazhdon programin (V233e).
-    return closed.some((session) => session >= back && session <= date) ? null : date
-  }
-  return null
+  // `closed` ka vetëm stërvitjet e programit: një e lirë nuk e vazhdon programin (V233e).
+  return back !== null && back >= today && isTrainingDay(input, back) && !closed.includes(back) ? back : null
 }
 
 /** Dita e parë e stërvitjes pas `day`, brenda 7 ditëve. */

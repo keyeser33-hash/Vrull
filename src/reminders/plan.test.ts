@@ -711,10 +711,11 @@ describe('dita e kthimit nga pauza (V258c)', () => {
     expect(lines(paused('2026-12-13'))).toContain('07:30 Sot ke stërvitje: Stërvitja 18:00')
   })
 
-  it('kur dita e kthimit është pushim, njoftimi vjen ditën e parë të stërvitjes pas saj', () => {
-    // Kthimi të shtunën 26 dhjetor: e para stërvitje e hënë 28.
-    expect(returns(paused('2026-12-25'))).toEqual(['28.12 07:30 Programi vazhdon sot: gjoks, triceps, pulpa: Stërvitja 18:00'])
-    expect(returns(paused('2026-12-25', { trainingDays: [] }))).toEqual([])
+  it('kur dita e kthimit është pushim, nuk del: as atë ditë, as ditën e parë të stërvitjes pas saj', () => {
+    // Kthimi të shtunën 26 dhjetor; e hëna 28 ka vetëm "Sot ke stërvitje" të zakonshëm.
+    expect(returns(paused('2026-12-25'))).toEqual([])
+    expect(returns(paused('2026-12-25', { from: new Date('2026-12-27T06:00:00') }))).toEqual([])
+    expect(returns(paused('2026-12-28', { trainingDays: [] }))).toEqual([])
   })
 
   it('pa datë, me rikujtuesin e stërvitjes të fikur, pa stërvitje të radhës ose me pauzë të mbyllur nga stërvitja: asgjë', () => {
@@ -726,17 +727,23 @@ describe('dita e kthimit nga pauza (V258c)', () => {
     expect(returns(paused('2026-12-28', { pauses: [pause('2026-12-09', '2026-12-28'), pause('2026-12-20', null)] }))).toEqual([])
   })
 
-  it('pauza e ndryshuar e lëviz; "Kthehu tani" e sjell te stërvitja e parë që vjen', () => {
+  it('pauza e ndryshuar e lëviz; "Kthehu tani" e sjell te dita e sotme kur ajo ka stërvitje', () => {
     expect(returns(paused('2027-01-03'))[0]).toMatch(/^4\.1 /)
-    // E mbyllur dje, sot e mërkurë pushim: e enjtja.
-    const back = base({ days: 7, nextWorkout: next, pauses: [pause('2026-12-01', '2026-12-08')] })
+    // E mbyllur dje, sot e enjte.
+    const back = base({ days: 7, nextWorkout: next, from: new Date('2026-12-10T06:00:00'), pauses: [pause('2026-12-01', '2026-12-09')] })
     expect(returns(back)).toEqual(['10.12 07:30 Programi vazhdon sot: gjoks, triceps, pulpa: Stërvitja 18:00'])
-    // U stërvit pas kthimit: s'ka më çfarë të thuhet.
-    expect(returns({ ...back, from: new Date('2026-12-11T06:00:00'), closedDates: ['2026-12-10'] })).toEqual([])
-    // Një stërvitje e lirë nuk hyn te `closedDates`, ndaj programi ende pret.
-    expect(returns({ ...back, from: new Date('2026-12-10T06:00:00'), sessionDates: ['2026-12-10'] })).toHaveLength(1)
+    // U stërvit atë ditë: s'ka më çfarë të thuhet. Një stërvitje e lirë nuk hyn te `closedDates`, ndaj programi ende pret.
+    expect(returns({ ...back, closedDates: ['2026-12-10'] })).toEqual([])
+    expect(returns({ ...back, sessionDates: ['2026-12-10'] })).toHaveLength(1)
+    // Dita e kthimit e mërkurë, pushim.
+    expect(returns(base({ days: 7, nextWorkout: next, pauses: [pause('2026-12-01', '2026-12-08')] }))).toEqual([])
     // Një kthim i vjetër nuk kujtohet më.
     expect(returns(base({ days: 7, nextWorkout: next, pauses: [pause('2026-11-01', '2026-11-20')] }))).toEqual([])
+  })
+
+  it('kthimi i humbur nuk përsëritet një ditë tjetër stërvitjeje', () => {
+    // Kthimi të hënën 4 janar, pa stërvitje; app-i hapet të martën në 06:00.
+    expect(returns(paused('2027-01-03', { from: new Date('2027-01-05T06:00:00') }))).toEqual([])
   })
 
   it('ditën e kthimit, pas orës së njoftimit, nuk përsëritet', () => {

@@ -102,6 +102,18 @@ describe('Harta e programit: java e lehtë dhe pauza (V258b)', () => {
   })
 })
 
+describe('Harta e programit: pauza pa datë që nis nesër (V258b)', () => {
+  it('pasi u stërvit sot, fundi i faqes flet për pauzën dhe jo për ditët e stërvitjes, pa shenjë te java', async () => {
+    const { startPause } = await import('@/data/pause')
+    await train(60, 10)
+    await startPause(data.store, { reason: 'illness', returnsOn: null })
+    await open('/programi/harta')
+    expect(await screen.findByText('Pauza s’ka datë kthimi, ndaj stërvitjet që vijnë ende nuk kanë data.')).toBeInTheDocument()
+    expect(screen.queryByText(/Pa ditë stërvitjeje/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Në pauzë')).not.toBeInTheDocument()
+  })
+})
+
 describe('Harta e programit (V183)', () => {
   it('hapet nga karta e blloqeve; java e tanishme është e hapur, një tjetër hapet me prekje dhe mbetet pas kthimit', async () => {
     const user = userEvent.setup()

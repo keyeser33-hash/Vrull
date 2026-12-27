@@ -76,6 +76,8 @@ export interface ProgrammeMap {
   phases: MapPhase[]
   /** Pauza që po zgjat sot (V233), me ditën e kthimit; null kur programi ecën (ose pauza nis nesër). */
   pause: { returnsOn: string | null } | null
+  /** Pauzë pa datë kthimi, edhe ajo që nis nesër: stërvitjet që vijnë s'kanë data për shkak të saj. */
+  openPause: boolean
   /** Dita e stërvitjes së fundit: e parashikuar, ose e vërtetë kur programi mbaroi. */
   endsOn: string | null
   /** Xhirot e mëparshme të këtij programi me stërvitje të bëra, nga e fundit. */
@@ -196,6 +198,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
     totalWeeks: counted.length,
     phases,
     pause: paused && !paused.planned ? { returnsOn: paused.returnsOn } : null,
+    openPause: paused !== null && paused.returnsOn === null,
     endsOn: pointer.completed ? (phases.flatMap((phase) => phase.to ?? []).sort().at(-1) ?? null) : (forecast.length === ahead.length ? (forecast.at(-1) ?? null) : null),
     pastRuns: finished.filter((entry) => entry.programId === view.programId && entry.run < pointer.run),
     pastProgrammes: finished.filter((entry) => entry.programId !== view.programId),
