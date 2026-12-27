@@ -55,7 +55,7 @@ export function ProgrammeMapPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4">
         {header(programName(t, map.programName, map.template))}
         <Status map={map} now={now} />
       </div>

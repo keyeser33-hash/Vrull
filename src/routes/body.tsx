@@ -306,7 +306,7 @@ function ReadyScrub({ view, index, onIndex }: { view: BodyScrubView; index: numb
   const { groups } = stops[index]
   const waiting = workout.filter((id) => groups.find((entry) => entry.group.id === id)?.recovery !== 'gati')
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-1.5">
       <TimeScrub
         stops={stops.map((stop, order) => ({ key: stop.at.toISOString(), word: stopWord(i18n, stop.at, order) }))}
         position={index}
@@ -314,6 +314,8 @@ function ReadyScrub({ view, index, onIndex }: { view: BodyScrubView; index: numb
         label={t('bodytime.ready.slider')}
         playLabel={t('bodytime.ready.play')}
         stopMs={300}
+        // Fjalia poshtë nis me fjalën e ndalesës.
+        hideWord
       />
       <p className="type-caption text-muted-foreground tabular-nums">
         <span className="font-semibold text-foreground">

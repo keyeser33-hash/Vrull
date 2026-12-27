@@ -1262,16 +1262,16 @@ function SetView({
           className={barbell ? 'gap-2.5' : undefined}
         />
       )}
-      {/* Vizatimi me "Për anë" poshtë (V227a): një prekje hap fletën e shufrës; vendi mbahet sa lexohet. */}
+      {/* Vizatimi me "Për anë" në krah (V227a): një prekje hap fletën e shufrës; vendi mbahet sa lexohet. */}
       {barSheetReady && barKg != null ? (
         <button
           type="button"
           aria-haspopup="dialog"
           onClick={() => setParams({ shufra: '1' })}
-          className="-my-3 flex h-11 w-[calc(50%-6px)] shrink-0 flex-col justify-end rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          className="-my-3 flex h-11 w-full shrink-0 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
         >
-          <BarbellSide plates={split?.plates ?? []} />
-          <span className="w-full truncate text-center text-[13px] leading-4 text-muted-foreground tabular-nums">
+          <BarbellSide plates={split?.plates ?? []} className="min-w-0 flex-1" />
+          <span className="min-w-0 flex-1 text-left text-[13px] leading-4 text-muted-foreground tabular-nums">
             {split?.plates.length
               ? t('session.perSide', { plates: split.plates.map((plate) => fmt.number(plate)).join(' + ') })
               : t(split ? 'session.keypad.emptyBar' : weightKg < barKg ? 'session.keypad.belowBar' : 'gym.noLoad')}
