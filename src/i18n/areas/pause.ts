@@ -42,6 +42,10 @@ export const sq = {
     one: '{count} ditë pa programin. Ndodh. Programi të pret aty ku e le.',
     other: '{count} ditë pa programin. Ndodh. Programi të pret aty ku e le.',
   },
+  'pause.welcomeRestarted': {
+    one: '{count} ditë pa programin. Ndodh. Fillo me qetësi.',
+    other: '{count} ditë pa programin. Ndodh. Fillo me qetësi.',
+  },
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -82,5 +86,9 @@ export const en: TranslationOf<typeof sq> = {
   'pause.welcome': {
     one: '{count} day away from your programme. It happens. It is waiting where you left it.',
     other: '{count} days away from your programme. It happens. It is waiting where you left it.',
+  },
+  'pause.welcomeRestarted': {
+    one: '{count} day away from your programme. It happens. Ease back in.',
+    other: '{count} days away from your programme. It happens. Ease back in.',
   },
 }

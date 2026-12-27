@@ -11,6 +11,7 @@ import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { closeOpenSession, exerciseFromLibrary, freeDayName, toExercise, toSet, trainingHistory, type TrainingSnapshot, trainingSnapshot } from './training'
 import { type StartRead, withStartWeights, type WorkoutWeight, workoutWeights } from './week-weights'
+import { returnSessions } from './welcome-back'
 
 // Stërvitja e lirë (V231): një seancë pa program (`workout_sessions.program_id` null), që përdor të gjithë ekranin e
 // seancës përmes një `TrainingSnapshot`-i pa program (`sessionSnapshot`). Setet, orët dhe mbyllja sinkronizohen si te çdo
@@ -72,17 +73,25 @@ export async function freeExercises(store: LocalStore, sessionId: string): Promi
 /**
  * Setet e mëparshme të ushtrimeve të listës, pa këtë seancë dhe pa ato të seancave të fshira. Peshat dhe përsëritjet e një
  * seance të lehtë (java e lehtë, "Seanca më e lehtë") ose të përshtatur nuk janë "hera e fundit" (V261b); merren vetëm
- * kur ushtrimi s'ka të tjera.
+ * kur ushtrimi s'ka të tjera. Seanca e parë pas pushimit (V43) kapërcehet vetëm kur pesha e saj është nën atë para saj.
  */
 async function earlierSets(store: LocalStore, exerciseIds: readonly string[], sessionId: string) {
   const sessions = new Set((await store.all('workout_sessions')).map((row) => row.id))
   const rows = await Promise.all(exerciseIds.map((id) => store.where('set_logs', 'exercise_id', id)))
-  const [lighter, adapted] = await Promise.all([lighterSessions(store), adaptedSessions(store)])
-  return rows.flatMap((own) => {
+  const [lighter, adapted, returns] = await Promise.all([lighterSessions(store), adaptedSessions(store), returnSessions(store)])
+  return rows.flatMap((own, index) => {
     const sets = own.filter((row) => row.session_id !== sessionId && sessions.has(String(row.session_id))).map(setOf)
     const full = sets.filter((set) => !lighter.has(set.sessionId) && !adapted.get(set.sessionId)?.has(set.exerciseId))
-    return full.length > 0 ? full : sets
+    return full.length > 0 ? withoutLighterReturn(full, exerciseIds[index], returns) : sets
   })
+}
+
+/** Pa seancën e kthimit, kur ajo është "hera e fundit" me peshë nën atë të herës para saj. */
+function withoutLighterReturn(sets: ReturnType<typeof setOf>[], exerciseId: string, returns: ReadonlySet<string>) {
+  const last = lastTimeSets(sets, exerciseId)[0]
+  if (!last || !returns.has(last.sessionId)) return sets
+  const rest = sets.filter((set) => set.sessionId !== last.sessionId)
+  return (lastTimeSets(rest, exerciseId)[0]?.weightKg ?? 0) > (last.weightKg ?? 0) ? rest : sets
 }
 
 async function freeSnapshot(store: LocalStore, session: LocalRow): Promise<TrainingSnapshot> {

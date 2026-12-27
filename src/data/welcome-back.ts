@@ -1,5 +1,4 @@
 import { localDate, shiftDate } from '@/lib/calendar'
-import { isPaused } from '@/program/pause'
 import { welcomeBackDays } from '@/progress/weekly-goals'
 import { readPauses } from './pause'
 import { programmeStart } from './programme-start'
@@ -29,18 +28,42 @@ export interface WelcomeBack {
 }
 
 /**
- * Data e seancës së fundit të mbyllur deri sot; null pa asnjë. Një stërvitje e lirë brenda një pauze nuk numërohet
- * (V261c): ajo e la programin në pauzë, ndaj kthimi më i lehtë mbetet.
+ * Seancat e mbyllura deri `today`, nga më e vjetra. `paused`: stërvitje e lirë e bërë pasi nisi një pauzë dhe para
+ * stërvitjes së parë të programit pas saj, edhe ajo e ditës së kthimit (V261c): nuk numërohet, që kthimi më i lehtë
+ * të mbetet.
  */
-async function lastCompletedOn(store: LocalStore, today: string): Promise<{ date: string | null; programmeOnly: boolean }> {
+async function completedSessions(store: LocalStore, today: string) {
   const pauses = await readPauses(store)
   const done = (await store.all('workout_sessions'))
     .filter((row) => row.status === 'completed')
-    .map((row) => ({ date: String(row.date).slice(0, 10), paused: isFree(row) && isPaused(pauses, String(row.date).slice(0, 10)) }))
+    .map((row) => ({ id: row.id, date: String(row.date).slice(0, 10), startedAt: String(row.started_at), free: isFree(row) }))
     .filter((row) => row.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startedAt.localeCompare(b.startedAt))
+  const programme = done.filter((row) => !row.free)
+  return done.map((row) => ({
+    ...row,
+    paused: row.free && pauses.some((pause) => pause.from <= row.date && !programme.some((other) => other.date >= pause.from && other.date < row.date)),
+  }))
+}
+
+/** Data e seancës së fundit që numërohet; null pa asnjë. */
+async function lastCompletedOn(store: LocalStore, today: string): Promise<{ date: string | null; programmeOnly: boolean }> {
+  const done = await completedSessions(store, today)
   const date = done.filter((row) => !row.paused).at(-1)?.date ?? null
   return { date, programmeOnly: date !== null && done.some((row) => row.paused && row.date > date) }
+}
+
+/**
+ * Seancat e programit që ishin "seanca e parë pas pushimit" (V43). Nuk ruhen: dalin nga datat, ndaj vlejnë njësoj në
+ * të dy telefonat. Çelësi i fikur mbahet vetëm për datën e fundit ku u prek (`LIGHTER_KEY`).
+ */
+export async function returnSessions(store: LocalStore): Promise<Set<string>> {
+  const counted = (await completedSessions(store, localDate(store.now()))).filter((row) => !row.paused)
+  const found = new Set<string>()
+  for (const [index, row] of counted.entries()) {
+    if (!row.free && welcomeBackDays(counted[index - 1]?.date ?? null, row.date) !== null && (await lighterOn(store, row.date))) found.add(row.id)
+  }
+  return found
 }
 
 /**

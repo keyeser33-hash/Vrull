@@ -12,7 +12,7 @@ import { completeOnboarding } from './profile'
 import { createLocalStore, type LocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
 import { weekGoalsView } from './weekly-goals'
-import { welcomeBack } from './welcome-back'
+import { setLighterFirstSession, welcomeBack } from './welcome-back'
 import { workoutWeights } from './week-weights'
 
 // Java e lehtë, pauza dhe stërvitja e lirë bashkë (V261). Shortcut to Size, stërvitje të hënën, të martën, të enjten dhe
@@ -144,6 +144,29 @@ describe('pesha e stërvitjes së lirë (V261b)', () => {
     expect((await freeProposal(plan.slots[0].exerciseId)).weightKg).toBe(50)
   })
 
+  it('nuk nis nga seanca e parë më e lehtë pas pushimit', async () => {
+    await beforeWeekTwo()
+    const { plan } = await train('2026-11-26', 45)
+    clock = at('2026-11-27', '10:00')
+    expect((await freeProposal(plan.slots[0].exerciseId)).weightKg).toBe(50)
+  })
+
+  it('pas pushimit, me "Seanca e parë më e lehtë" të fikur, pesha e ulur me dorë vlen', async () => {
+    await beforeWeekTwo()
+    clock = at('2026-11-26', '10:00')
+    await setLighterFirstSession(store, false)
+    const { plan } = await train('2026-11-26', 45)
+    clock = at('2026-11-27', '10:00')
+    expect((await freeProposal(plan.slots[0].exerciseId)).weightKg).toBe(45)
+  })
+
+  it('pas pushimit, një peshë që nuk u ul mbetet "hera e fundit"', async () => {
+    await beforeWeekTwo()
+    const { plan } = await train('2026-11-26', 52)
+    clock = at('2026-11-27', '10:00')
+    expect((await freeProposal(plan.slots[0].exerciseId)).weightKg).toBe(52)
+  })
+
   it('kur vetëm seanca e lehtë ekziston, merret ajo', async () => {
     await beforeWeekTwo()
     await chooseLightWeek(store, await placeNow())
@@ -167,6 +190,29 @@ describe('kthimi pas pauzës (V261c)', () => {
     clock = at('2026-11-23', '10:00')
     await endPause(store)
     expect(await welcomeBack(store)).toMatchObject({ days: 13, lighter: true, programmeOnly: true })
+  })
+
+  it('as ajo e ditës së kthimit, para "Kthehu tani"', async () => {
+    await train('2026-11-10')
+    clock = at('2026-11-12', '10:00')
+    await startPause(store, { reason: 'travel', returnsOn: null })
+    const [curl] = await exerciseIds('Dumbbell Bicep Curl')
+    clock = at('2026-11-23', '09:00')
+    await freeWorkout({ [curl]: 10 })
+    await endPause(store)
+    expect(await welcomeBack(store)).toMatchObject({ days: 13, lighter: true })
+  })
+
+  it('pasi bëhet një stërvitje e programit, e lira numërohet përsëri', async () => {
+    await train('2026-11-02')
+    clock = at('2026-11-03', '10:00')
+    await startPause(store, { reason: 'travel', returnsOn: '2026-11-05' })
+    await train('2026-11-05')
+    const [curl] = await exerciseIds('Dumbbell Bicep Curl')
+    clock = at('2026-11-12')
+    await freeWorkout({ [curl]: 10 })
+    clock = at('2026-11-14', '10:00')
+    expect(await welcomeBack(store)).toBeNull()
   })
 
   it('jashtë pauzës stërvitja e lirë numërohet si çdo seancë', async () => {

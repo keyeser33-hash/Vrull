@@ -356,7 +356,7 @@ function WelcomeBackCard({ view }: { view: TodayView }) {
         <h2 id="today-back" className="type-display-m">
           {t('today.back.title')}
         </h2>
-        <p className="type-body-l text-foreground">{t(back.programmeOnly ? 'pause.welcome' : back.restarted ? 'today.back.textRestarted' : 'today.back.text', { count: back.days })}</p>
+        <p className="type-body-l text-foreground">{t(back.restarted ? (back.programmeOnly ? 'pause.welcomeRestarted' : 'today.back.textRestarted') : back.programmeOnly ? 'pause.welcome' : 'today.back.text', { count: back.days })}</p>
         <div className="flex flex-col gap-1">
           <span className="type-caption text-muted-foreground tabular-nums">{whenLine(view, i18n)}</span>
           <span className="type-title">{programDayName(t, plan.dayName, view.snapshot!.template)}</span>
