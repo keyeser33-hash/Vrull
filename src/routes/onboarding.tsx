@@ -451,7 +451,7 @@ function LanguageAndWeight({
   const sexErrorId = useId()
   // Teksti gjatë shkrimit; jashtë fokusit numri shfaqet sipas gjuhës (80,5 / 80.5).
   const [draft, setDraft] = useState<string | null>(null)
-  const shown = draft ?? (weight === null ? '' : fmt.number(shownWeight(weight, unit), { minDigits: 1 }))
+  const shown = draft ?? (weight === null ? '' : fmt.number(shownWeight(weight, unit), { minDigits: 1, maxDigits: 1 }))
 
   function commit() {
     if (draft === null) return

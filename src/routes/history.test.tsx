@@ -377,12 +377,12 @@ describe('Historiku', () => {
     await user.click(screen.getByRole('button', { name: 'Ndrysho setin 1 të Bench Press: 132,3 × 13' }))
     const sheet = screen.getByRole('dialog', { name: 'Ndrysho setin 1' })
     expect(within(sheet).getByText('e1RM 189,6 lb · rekord +20,6 lb')).toBeInTheDocument()
-    // Hapi i shufrës në lb: 5; 132,3 − 5 = 127,3 lb → 57,73 kg.
+    // Hapi i shufrës në lb: 5; 132,3 − 5 = 127,3 lb → 57,74 kg.
     await user.click(within(sheet).getByRole('button', { name: 'Ul peshën me 5 lb' }))
     await user.click(within(sheet).getByRole('button', { name: 'Ruaj ndryshimin' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const [row] = (await data.store.where('set_logs', 'session_id', weekOne)).filter((set) => set.set_number === 1 && set.reps === 13)
-    expect(row).toMatchObject({ weight_kg: 57.73, reps: 13 })
+    expect(row).toMatchObject({ weight_kg: 57.74, reps: 13 })
     await user.click(screen.getByRole('button', { name: 'Mbaro' }))
     expect(router.state.location.search).toBe('')
   })
