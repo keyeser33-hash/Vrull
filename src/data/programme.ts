@@ -1,6 +1,6 @@
 import { localDate } from '@/lib/calendar'
 import { groupsOf } from '@/program/exercise-catalog'
-import type { DayStatus } from '@/program/overview'
+import { type DayStatus, openOrder } from '@/program/overview'
 import type { HistorySet } from '@/program/loads'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import type { Equipment, ProgramWeek, Target, Technique } from '@/program/types'
@@ -131,13 +131,12 @@ export async function activeProgramHome(store: LocalStore, now: Date): Promise<A
 
   // Çdo stërvitje e hapur me radhë, si te harta: e para janë ato që mbeten këtë javë, pastaj java e peshave.
   const keyOf = (blockId: string, week: number, dayId: string) => `${blockId}|${week}|${dayId}`
-  const open = overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
-  const ahead = current.days.filter((day) => !isFinished(day.status))
+  const open = openOrder(overview)
   const dates = pointer.completed ? [] : upcomingDates({ count: open.length, trainingDays, today: now, trainedToday, dayTypes: missed.dayTypes, pauses: missed.pauses })
   const days: ProgrammeDay[] = current.days.map((day) => {
     const plan = view.plan(current.blockId, current.week, day.dayId)
     const names = plan.slots.map((slot) => exercises[slot.exerciseId]?.name ?? '')
-    const index = ahead.indexOf(day)
+    const index = open.indexOf(keyOf(current.blockId, current.week, day.dayId))
     return {
       dayId: day.dayId,
       dayNumber: day.dayNumber,

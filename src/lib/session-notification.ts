@@ -7,7 +7,8 @@ import { trainingSaved } from '@/data/training-saved'
 import { adjustedWeight, firstTime } from '@/program/start-weight'
 import type { I18n } from '@/i18n'
 import { language, type Language } from '@/i18n/language'
-import { storedSlotId } from '@/program/free-workout'
+import { placeOf, setSlotId, techniqueSet } from '@/program/extra-work'
+import { freeSlotId, storedSlotId } from '@/program/free-workout'
 import { dropWeight, weightStep } from '@/program/loads'
 import { formatWeightNumber, type WeightUnit, weightUnit } from '@/lib/weight-unit'
 import { lastInSlot, type LoggedSet, pendingSegment, segmentDefaults, setDefaults, soleSet } from '@/program/next-set'
@@ -210,6 +211,11 @@ export function openedSet(state: unknown): OpenedSet | null {
   return { id: value.id ?? '', slotId: value.slotId, setNumber: value.setNumber, values: value.values ?? {} }
 }
 
+/** Seti i hapur me vendin e tij te plani i sotëm: një set shtesë (V241) vjen me vendin e lirë. */
+export function openedAt(slots: readonly PlannedSlot[], opened: OpenedSet | null): OpenedSet | null {
+  return opened && { ...opened, slotId: placeOf(slots, opened)?.slotId ?? opened.slotId }
+}
+
 // Çfarë tregon ekrani i seancës (ushtrimi i zgjedhur, segmenti i kapërcyer), për njoftimin. Ekrani e
 // shkruan, njoftimi e lexon; pa ekran të hapur njoftimi ndjek radhën e programit.
 let currentView: SessionView | null = null
@@ -322,12 +328,13 @@ export function notificationSteps(input: {
         })
       : null
     const values = setDefaults(slot, last, row?.weightKg ?? row?.start?.weightKg ?? null, adjusted)
-    const technique: Technique = setNumber === slot.sets ? slot.technique : { type: 'none' }
+    const technique: Technique = setNumber === techniqueSet(slot) ? slot.technique : { type: 'none' }
     const timed = tracking === 'timed'
     const key = keyOf(slot.slotId, setNumber)
     const step: NotificationStep = {
       key,
-      slotId: slot.slotId,
+      // Një set shtesë (V241) ruhet pa slot: vendi i lirë e thotë këtë edhe kur e ruan njoftimi ose ora.
+      slotId: setSlotId(slot, setNumber) ?? freeSlotId(slot.exerciseId),
       exerciseId: slot.exerciseId,
       position: slot.position,
       setNumber,
@@ -429,7 +436,7 @@ export function notificationState(
     steps: steps.map(({ needsWeight, ...step }) => {
       const { sets } = step
       const exercise = snapshot.exercises[step.exerciseId]?.name ?? ''
-      const slot = snapshot.plan.slots.find((candidate) => candidate.slotId === step.slotId)
+      const slot = placeOf(snapshot.plan.slots, step)
       const title = step.segment
         ? t(step.segment === 'drop_set' ? 'notify.segment.dropSet' : 'notify.segment.restPause', { exercise, set: step.setNumber })
         : t('notify.title', { exercise, set: step.setNumber, sets })

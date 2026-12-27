@@ -221,10 +221,14 @@ function attachLoose(weeks: HistoryWeek[], free: HistorySession[], entries: Card
   const windows = weeks.map((week) => {
     const first = week.sessions.map((session) => session.date).sort()[0]
     const start = shiftDate(first, -((dayOfWeek(first) - weekStart + 7) % 7))
-    return { week, start, end: shiftDate(start, 7) }
+    return { week, first, start, end: shiftDate(start, 7) }
   })
   const loose = new Map<string, LooseWeek>()
-  const weekOf = (date: string) => windows.find((window) => date >= window.start && date < window.end)?.week
+  // Dy javë të programit në të njëjtat 7 ditë (e para e javës së re u bë më herët): vlen ajo që kishte nisur atë ditë.
+  const weekOf = (date: string) => {
+    const around = windows.filter((window) => date >= window.start && date < window.end)
+    return (around.find((window) => window.first <= date) ?? around.at(-1))?.week
+  }
   const looseOf = (date: string) => {
     const monday = mondayOf(date)
     const week = loose.get(monday) ?? { monday, sessions: [], entries: [] }
@@ -394,7 +398,7 @@ export async function pastSession(store: LocalStore, id: string): Promise<PastSe
           record: data.records.get(set.id) ?? null,
         }
       })
-    const planned = slots.get(String(working.find((set) => set.exercise_id === exerciseId)?.slot_id))
+    const planned = slots.get(String(working.find((set) => set.exercise_id === exerciseId && set.slot_id)?.slot_id))
     const values = sets.map((set) => set.e1rmKg).filter((value): value is number => value !== null)
     return {
       exerciseId,
@@ -454,11 +458,15 @@ export interface SetChange {
   rir: number | null
 }
 
+/** Kufijtë e `set_logs` për një set të shkruar me dorë. */
+export const MAX_REPS = 200
+export const MAX_SECONDS = 3600
+
 /** Kufijtë e kolonave të `set_logs` (numeric(6,2), smallint 0–200, RIR 0–10). */
-function validChange({ weightKg, reps, seconds, rir }: SetChange): boolean {
+export function validChange({ weightKg, reps, seconds, rir }: SetChange): boolean {
   const weightOk = weightKg === null || (Number.isFinite(weightKg) && weightKg >= 0 && weightKg <= 9999.99)
-  const repsOk = reps === null ? typeof seconds === 'number' : Number.isInteger(reps) && reps >= 1 && reps <= 200
-  const secondsOk = seconds === undefined || seconds === null || (Number.isInteger(seconds) && seconds >= 1 && seconds <= 3600)
+  const repsOk = reps === null ? typeof seconds === 'number' : Number.isInteger(reps) && reps >= 1 && reps <= MAX_REPS
+  const secondsOk = seconds === undefined || seconds === null || (Number.isInteger(seconds) && seconds >= 1 && seconds <= MAX_SECONDS)
   const rirOk = rir === null || (Number.isInteger(rir) && rir >= 0 && rir <= 10)
   return weightOk && repsOk && secondsOk && rirOk
 }
@@ -473,6 +481,39 @@ export async function editSet(store: LocalStore, id: string, change: SetChange) 
   const row = await store.get('set_logs', id)
   if (!row) throw new Error('Seti nuk ekziston.')
   await store.put('set_logs', { id, weight_kg: change.weightKg, reps: change.reps, rir: change.rir, ...(change.seconds === undefined ? {} : { seconds: change.seconds }) })
+}
+
+/**
+ * "Shto set" te një stërvitje e mbyllur (V241d): seti vjen pas atyre të ushtrimit dhe me kohën e tyre, ndaj mbyllja,
+ * rekordet dhe arritjet e lexojnë si të bërë atëherë. Kur plani i asaj dite kishte ende sete të pabëra te ushtrimi, ai i
+ * plotëson; përndryshe ruhet pa slot, si çdo set shtesë.
+ */
+export async function addSet(store: LocalStore, sessionId: string, exerciseId: string, change: SetChange): Promise<string> {
+  if (!validChange(change)) throw new Error('Vlerat e setit nuk vlejnë.')
+  const session = await store.get('workout_sessions', sessionId)
+  if (!session || !completed(session)) throw new Error('Seti i shtohet vetëm një stërvitjeje të mbyllur.')
+  const mine = (await store.where('set_logs', 'session_id', sessionId)).filter((set) => set.exercise_id === exerciseId && !set.is_warmup)
+  if (mine.length === 0) throw new Error('Ushtrimi nuk është te kjo stërvitje.')
+  const last = mine.reduce((latest, set) => (String(set.logged_at) > String(latest.logged_at) ? set : latest))
+  const slotId = (mine.find((set) => set.slot_id)?.slot_id as string | undefined) ?? null
+  const planned = slotId && session.program_id ? (plannedSlots(await programModel(store, String(session.program_id)), session).get(slotId)?.sets ?? 0) : 0
+  const row = await store.put('set_logs', {
+    session_id: sessionId,
+    slot_id: mine.filter((set) => set.slot_id === slotId).length < planned ? slotId : null,
+    exercise_id: exerciseId,
+    position: last.position,
+    set_number: Math.max(...mine.map((set) => Number(set.set_number))) + 1,
+    weight_kg: change.weightKg,
+    reps: change.reps,
+    seconds: change.seconds ?? null,
+    rir: change.rir,
+    rpe: null,
+    technique: 'none',
+    segments: null,
+    notes: null,
+    logged_at: new Date(Date.parse(String(last.logged_at)) + 1).toISOString(),
+  })
+  return row.id
 }
 
 /** "Zhbëj" i një fshirjeje. */

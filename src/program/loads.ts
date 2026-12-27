@@ -10,6 +10,8 @@ export interface HistorySet {
   exerciseId: string
   /** Vendi i ditës ku u bë; null te ushtrimi shtesë. */
   slotId?: string | null
+  /** Set pas atyre të planit (V241): hyn te forca dhe rekordet, por jo te pesha e punës që lexon rregulli i progresit. */
+  extra?: true
   sessionId: string
   run: number
   /** Blloku i programit: dy programe kanë blloqe me të njëjtin pozicion (V168a). */
@@ -186,7 +188,7 @@ export interface LastRun {
 }
 
 /** Një set me përsëritje ose me sekonda. */
-const measured = (set: HistorySet) => set.reps !== null || (set.seconds ?? null) !== null
+const measured = (set: HistorySet) => !set.extra && (set.reps !== null || (set.seconds ?? null) !== null)
 
 /**
  * Setet e punës së një ushtrimi te e njëjta javë e xhiros së kaluar (V196): seanca e fundit e bllokut të parë te
@@ -411,7 +413,7 @@ export interface WeightInput {
 
 /** Setet e punës me peshë të seancës më të fundit të ushtrimit, i fundit i pari. */
 export function lastSessionSets(history: HistorySet[], exerciseId: string): HistorySet[] {
-  const working = history.filter((set) => set.exerciseId === exerciseId && !set.isWarmup && (set.weightKg ?? 0) > 0).sort(latestFirst)
+  const working = history.filter((set) => set.exerciseId === exerciseId && !set.isWarmup && !set.extra && (set.weightKg ?? 0) > 0).sort(latestFirst)
   return working.filter((set) => set.sessionId === working[0]?.sessionId)
 }
 

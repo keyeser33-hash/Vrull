@@ -144,6 +144,8 @@ export interface PlannedSlot {
   position: number
   exerciseId: string
   sets: number
+  /** Setet e planit, kur sot ushtrimi ka edhe sete shtesë (V241); `sets` i numëron të gjitha. */
+  planSets?: number
   restSeconds: number
   target: Target
   /** Teknika e setit të fundit. */

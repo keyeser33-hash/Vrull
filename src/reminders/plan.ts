@@ -84,6 +84,8 @@ export interface ReminderInput {
   measurementDay: number
   /** Stërvitja e radhës, për ditën e parë të stërvitjes. */
   nextWorkout: NextWorkout | null
+  /** Radha e programit nga nesër, kur `nextWorkout` u zgjodh vetëm për sot (V242). */
+  queuedWorkout?: NextWorkout | null
   /** `custom`: i shtuar nga përdoruesi, që njoftohet te çdo kohë e tij edhe jashtë vakteve (V198). */
   supplements: (Omit<SupplementDef, 'key'> & { id: string; enabled: boolean; custom?: boolean })[]
   /** Llojet e ditëve të ndryshuara me dorë, sipas datës. */
@@ -201,9 +203,8 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   const lower = (name: string) => nameInSentence(name, lang)
   const sentence = (names: string[]) => names.map((name, index) => (index === 0 ? name : lower(name))).join(', ')
   const litres = (ml: number) => fmt.number(ml / 1000, { minDigits: 1, maxDigits: 2 })
-  const workoutLabel = input.nextWorkout
-    ? t('reminders.notify.workoutLabel', { week: programWeekLabel(t, input.nextWorkout, input.nextWorkout.template ?? null), day: String(input.nextWorkout.dayNumber) })
-    : null
+  const workoutOn = (date: string) => (date === isoDate(input.from) ? input.nextWorkout : (input.queuedWorkout ?? input.nextWorkout))
+  const labelOf = (workout: NextWorkout | null) => workout && t('reminders.notify.workoutLabel', { week: programWeekLabel(t, workout, workout.template ?? null), day: String(workout.dayNumber) })
   const { smart } = input
   const reminders: Reminder[] = []
   let labelUsed = false
@@ -227,9 +228,9 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   }
   // Dita e kthimit nga pauza (V258c): njoftimi i saj i mëngjesit thotë se programi vazhdon.
   const returnDate = input.toggles.training && input.nextWorkout ? returnWorkoutDate(missedInput, input.closedDates ?? [], isoDate(input.from)) : null
-  const next = input.nextWorkout
-  const returnTitle = next?.dayName
-    ? t('reminders.notify.returnNamed', { name: programDayNameInSentence(t, next.dayName, next.template ?? null, lang) })
+  const returnWorkout = returnDate ? workoutOn(returnDate) : null
+  const returnTitle = returnWorkout?.dayName
+    ? t('reminders.notify.returnNamed', { name: programDayNameInSentence(t, returnWorkout.dayName, returnWorkout.template ?? null, lang) })
     : t('reminders.notify.return')
   let returnPlanned = false
   // Ditët e stërvitjes së planit pa seancë ende: pas tyre treguesi i programit nuk dihet.
@@ -261,7 +262,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     // stërvitje. Kur dje ka ende kohë (një ditë e planit), njoftimi ikën vetë me seancën, sepse plani
     // rillogaritet.
     if (!late && input.toggles.training && input.nextWorkout && missedYesterday(missedInput, date)) {
-      const known = input.nextWorkout && (offset === 0 ? 0 : pending - 1) === 0 ? input.nextWorkout : null
+      const known = (offset === 0 ? 0 : pending - 1) === 0 ? workoutOn(date) : null
       if (smart) {
         const time = fmt.time(at(day, trainingTime))
         const next = nextTrainingDay(day, (candidate) => isTrainingDay(missedInput, isoDate(candidate)))
@@ -325,6 +326,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
       // Emri shkon te njoftimi i parë që tregohet vërtet (V225k): jo te ai që ka kaluar dhe jo te një ditë e bërë.
       const morning = at(day, addMinutes(input.wakeTime, 30))
       const named: boolean = !labelUsed && !done.has(date) && afterQuiet(morning) > input.from
+      const workoutLabel = labelOf(workoutOn(date))
       const back = date === returnDate
       returnPlanned ||= back
       const title = back ? returnTitle : named && workoutLabel ? t('reminders.notify.workout', { label: workoutLabel }) : t('reminders.notify.workoutToday')
@@ -564,6 +566,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     if (when > input.from) reminders.push({ id: RETURN_ID, at: when, title: returnTitle, body: t('reminders.notify.workoutAt', { time: fmt.time(at(day, time)) }), kind: 'training' })
   }
   // "Kur app-i nuk hapet" (V176b): çdo hapje e rillogarit planin dhe i shtyn përpara, ndaj vijnë vetëm te kush s'kthehet.
+  const next = input.queuedWorkout ?? input.nextWorkout
   if (input.comeback && input.toggles.training && next) {
     const workout = next.dayName ? programDayName(t, next.dayName, next.template ?? null) : t('today.workoutTitle', { day: next.dayNumber })
     COMEBACK_DAYS.forEach((days, index) => {

@@ -247,6 +247,7 @@ function comparisonSets(input: WeekWeightsInput, plans: Plans, slot: PlannedSlot
         inBlock(set, block) &&
         set.week === input.week.week &&
         !set.isWarmup &&
+        !set.extra &&
         (set.weightKg ?? 0) > 0 &&
         set.reps !== null &&
         comparable(set, since),

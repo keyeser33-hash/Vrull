@@ -1,6 +1,7 @@
 import { templateOf } from './program-template'
 import { workoutKey } from './lighter-day'
-import { advanceOpen, planSession } from '@/program/engine'
+import { openWorkouts, planSession } from '@/program/engine'
+import { todayFirst } from '@/program/today-pick'
 import { workoutMinutes } from '@/program/week-plan'
 import type { SessionPlan } from '@/program/types'
 import { type Readiness } from '@/readiness/readiness'
@@ -88,15 +89,16 @@ export interface PlannedWorkout {
 export async function plannedWorkout(store: LocalStore, ahead: number): Promise<PlannedWorkout | null> {
   const loaded = await activeProgram(store)
   if (!loaded || loaded.pointer.completed) return null
-  let pointer = loaded.pointer
+  const { queue } = loaded
   // Ato që janë bërë ose kapërcyer përpara (pas një "Ktheje", V210) nuk vijnë sërish.
   const closed = new Set(
     (await store.where('workout_sessions', 'program_id', loaded.row.id))
-      .filter((row) => Number(row.run ?? 1) === pointer.run && (row.status === 'completed' || row.status === 'skipped'))
+      .filter((row) => Number(row.run ?? 1) === queue.run && (row.status === 'completed' || row.status === 'skipped'))
       .map((row) => workoutKey({ blockId: String(row.block_id), week: Number(row.week), dayId: String(row.day_id) })),
   )
-  for (let step = 0; step < ahead; step += 1) pointer = advanceOpen(loaded.engine, pointer, (at) => closed.has(workoutKey(at)))
-  if (pointer.completed) return null
+  // E sotmja e para (V242), pastaj radha e programit.
+  const pointer = todayFirst(openWorkouts(loaded.engine, queue, (at) => closed.has(workoutKey(at))), loaded.pointer)[ahead]
+  if (!pointer) return null
   const plan = planSession(loaded.engine, pointer)
   return {
     plan: { run: plan.run, blockName: plan.blockName, blockWeeks: plan.blockWeeks, week: plan.week, dayName: plan.dayName, dayNumber: plan.dayNumber, template: templateOf(loaded.row) },

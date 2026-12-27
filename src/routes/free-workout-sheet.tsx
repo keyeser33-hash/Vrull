@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Sheet } from '@/components/layout/sheet'
 import { useSheetParam } from '@/components/layout/use-sheet-param'
 import { Button } from '@/components/ui/button'
@@ -44,9 +45,15 @@ function FreeWorkoutSheet({ programme, starter, onStart, onClose }: { programme:
       description={t(programme ? 'free.sheet.textProgramme' : 'free.sheet.text')}
       onClose={onClose}
       footer={
-        <Button variant="primary" size="xl" className="w-full" aria-busy={starter.busy || undefined} onClick={() => onStart()}>
-          {starter.label(t('free.sheet.empty'))}
-        </Button>
+        <div className="flex flex-col gap-1">
+          <Button variant="primary" size="xl" className="w-full" aria-busy={starter.busy || undefined} onClick={() => onStart()}>
+            {starter.label(t('free.sheet.empty'))}
+          </Button>
+          {/* Një ditë e shkuar (V241e); fleta i lë vendin tabelës, që "mbrapa" të kthehet te Programi. */}
+          <Link to="/programi/shenoje?lira=1" replace className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'w-full normal-case')}>
+            {t('after.open')}
+          </Link>
+        </div>
       }
     >
       {workouts?.length ? (

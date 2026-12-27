@@ -13,7 +13,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { isTrainingMode, type TodayView, todayView } from '@/data/today'
 import { weekGoalsView } from '@/data/weekly-goals'
 import { mondayOf } from '@/progress/weekly-goals'
-import { postponeWorkout } from '@/data/day-choice'
+import { postponeWorkout, unpickToday } from '@/data/day-choice'
 import { setLighterFirstSession } from '@/data/welcome-back'
 import { FirstWeekCard, useWelcomeStarts } from './today-first-week'
 import { DayLine } from './day-line'
@@ -270,7 +270,7 @@ function WorkoutCard({ view, starter }: { view: TodayView; starter: WorkoutStart
   const plan = view.snapshot!.plan
   if (!workout) return null
   const upcoming = mode === 'rest' || mode === 'done'
-  const meta = mode === 'session' ? `${whenLine(view, i18n)} · ${t('today.setsLogged', { done: workout.loggedSets, count: workout.sets })}` : whenLine(view, i18n)
+  const meta = mode === 'session' ? `${whenLine(view, i18n)} · ${t('today.setsLogged', { done: workout.loggedSets - workout.extraSets, count: workout.sets })}` : whenLine(view, i18n)
   const model = webglAvailable() && workout.focus !== null
   // "Pas 3 orë 30 min" deri në orën e stërvitjes (bordi "Sot"); pas saj pa pilulë.
   const [hours, minutes] = view.trainingTime.split(':').map(Number)
@@ -618,7 +618,10 @@ function SkipWorkout({ view }: { view: TodayView }) {
       {open ? (
         <Sheet title={t('today.skip')} onClose={close}>
           <div className="flex flex-col gap-4">
-            {canPostpone ? (
+            {view.snapshot?.picked ? (
+              // E zgjedhur vetëm për sot (V242): nesër vjen radha e programit, ndaj kthehet ajo dhe jo shtyrja.
+              <SkipChoice label={t('extra.pick.undo')} text={t('extra.pick.undoText')} disabled={busy} onClick={() => run(() => unpickToday(store))} />
+            ) : canPostpone ? (
               <SkipChoice
                 label={t('today.skip.postpone')}
                 text={t('today.skip.postponeText', { date: fmt.date(atNoon(shiftDate(localDate(view.now), 1))) })}

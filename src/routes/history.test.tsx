@@ -207,7 +207,7 @@ describe('Historiku', () => {
     const router = await renderAt(`/progresi/historiku/${weekOne}`)
     await user.click(await screen.findByRole('button', { name: 'Ndrysho një set' }))
     expect(router.state.location.search).toBe('?ndrysho=1')
-    expect(screen.getByText('Prek setin që do të ndryshosh.')).toBeInTheDocument()
+    expect(screen.getByText('Prek setin që do të ndryshosh, ose shto një.')).toBeInTheDocument()
     // Setet e ushtrimeve të tjera bëhen të prekshme po ashtu.
     expect(screen.getByRole('button', { name: 'Ndrysho setin 1 të Standing Calf Raise: 60 × 28' })).toBeInTheDocument()
 

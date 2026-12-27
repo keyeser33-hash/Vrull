@@ -48,6 +48,7 @@ import {
   weekLabel,
 } from './history-format'
 import { muscleName, programDayNameInSentence, programName } from '@/i18n/domain'
+import { AddSetButton, AddSetSheet } from './past-set-sheet'
 import { EditSetSheet } from './set-edit-sheet'
 import { undoNotice } from '@/lib/undo-notice'
 import { cardioLine } from './cardio-format'
@@ -477,6 +478,9 @@ function PastSessionView({ session, here }: { session: PastSession; here: RefObj
     else navigate(-1)
   }
   const pick = (set: PastSet) => setParams({ ndrysho: '1', seti: set.id }, child)
+  // "Shto set" (V241d): vetëm te një stërvitje e mbyllur, me vlerat e setit të fundit të ushtrimit.
+  const add = session.completed ? (exercise: PastExercise) => setParams({ ndrysho: '1', shto: exercise.exerciseId }, child) : undefined
+  const growing = session.completed ? session.exercises.find((exercise) => exercise.exerciseId === params.get('shto')) : undefined
 
   /** A është adresa ende ajo e fletës nga u prek fshirja. */
   const sheetOpen = () => {
@@ -537,7 +541,7 @@ function PastSessionView({ session, here }: { session: PastSession; here: RefObj
           {editing ? t('history.editDone') : t('history.editSet')}
         </Button>
         <p id={`${exercisesId}-hint`} className="type-caption text-muted-foreground">
-          {editing ? t('history.editPick') : t('history.editHint')}
+          {t(editing ? (add ? 'extra.past.pick' : 'history.editPick') : add ? 'extra.past.hint' : 'history.editHint')}
         </p>
       </div>
 
@@ -552,13 +556,14 @@ function PastSessionView({ session, here }: { session: PastSession; here: RefObj
           </h2>
           <span className="min-w-0 text-right text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{summaryText(t, fmt, lang, session.summary)}</span>
         </div>
-        {featured ? <RecordCard exercise={featured} editing={editing} onPick={pick} /> : null}
+        {featured ? <RecordCard exercise={featured} editing={editing} onPick={pick} onAdd={add} /> : null}
         <ul aria-label={featured ? t('history.otherExercises') : undefined} className={cn('flex flex-col', editing && 'gap-2')}>
           {others.map((exercise) =>
             editing ? (
               <li key={exercise.exerciseId} className={cn(surfaceClass, 'flex flex-col gap-1.5 rounded-lg px-3.5 pt-3 pb-1.5')}>
                 <ExerciseHeader exercise={exercise} />
                 <SetList exercise={exercise} editing onPick={pick} divider="border-border" />
+                <AddSetButton exercise={exercise} onAdd={add} />
               </li>
             ) : (
               <ExerciseRow key={exercise.exerciseId} exercise={exercise} />
@@ -576,6 +581,18 @@ function PastSessionView({ session, here }: { session: PastSession; here: RefObj
           showRir={openSet.set.rir !== null || (openSet.exercise.target?.kind === 'reps' && openSet.exercise.target.rir !== undefined)}
           history={session.history}
           remove={deleteChoice(openSet.set)}
+          onClose={closeSheet}
+        />
+      ) : null}
+
+      {growing ? (
+        <AddSetSheet
+          key={growing.exerciseId}
+          sessionId={session.id}
+          exercise={growing}
+          history={session.history}
+          description={`${growing.name} · ${capitalize(fmt.date(dayDate(session.date)), lang)}`}
+          step={weightStep(growing.equipment, weightUnit, session.weightSteps)}
           onClose={closeSheet}
         />
       ) : null}
@@ -691,7 +708,7 @@ function ExerciseRow({ exercise }: { exercise: PastExercise }) {
 }
 
 /** Karta "Rekord i ri" (bordi): ushtrimi me setet, e1RM e çdo seti dhe shtesa që nga më i miri i mëparshëm. */
-function RecordCard({ exercise, editing, onPick }: { exercise: PastExercise; editing: boolean; onPick: (set: PastSet) => void }) {
+function RecordCard({ exercise, editing, onPick, onAdd }: { exercise: PastExercise; editing: boolean; onPick: (set: PastSet) => void; onAdd?: (exercise: PastExercise) => void }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
   const id = useId()
@@ -713,6 +730,7 @@ function RecordCard({ exercise, editing, onPick }: { exercise: PastExercise; edi
         <E1rmValue value={exercise.bestE1rmKg} size="l" />
       </div>
       <SetList exercise={exercise} editing={editing} onPick={onPick} divider="border-insight-border" />
+      {editing ? <AddSetButton exercise={exercise} onAdd={onAdd} /> : null}
       {previous && record.previousBestKg > 0 ? (
         <p className="border-t border-insight-border pt-1.5 text-sm leading-[1.4] tabular-nums">
           <span className="font-semibold text-data">{`+${formatWeight(fmt, record.gainKg, weightUnit, { minDigits: 1, maxDigits: 1 })}`}</span>{' '}

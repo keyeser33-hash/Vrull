@@ -14,6 +14,7 @@ import { settingsRow } from './settings-row'
 import { readTargetsProfile } from './targets-profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
+import { pickedDate } from './today-pick'
 
 // Dita e humbur (V38, V2-E2-09) në bazë: ditët e stërvitjes nga hapat e para, seancat (të bëra, të
 // kapërcyera ose të hapura) dhe llojet e ditëve të zgjedhura me dorë. "Po" dhe "Jo" ruhen si lloji i
@@ -23,13 +24,14 @@ import type { LocalRow } from './tables'
 const dayAfter = (date: Date) => localDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1))
 
 export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
-  const [profile, settings, sessions, targets, choices, pauses] = await Promise.all([
+  const [profile, settings, sessions, targets, choices, pauses, picked] = await Promise.all([
     readProfile(store),
     settingsRow(store),
     daySessions(store),
     store.all('nutrition_targets'),
     store.all('daily_choices'),
     readPauses(store),
+    pickedDate(store),
   ])
   const started = programmeStart(settings)
   return {
@@ -40,7 +42,8 @@ export async function readMissedInput(store: LocalStore): Promise<MissedInput> {
     // Një seancë pas mesnate ka dy data: ditën e ushqimit që po mbaronte (V207) dhe atë të kalendarit, që Sot e tregon
     // "e bërë". Vlejnë të dyja, që asnjëra ditë të mos quhet e humbur.
     sessionDates: [...new Set(sessions.flatMap((row) => [sessionFoodDate(row, profile.wakeTime), String(row.date).slice(0, 10)]))],
-    dayTypes: chosenDayTypes(targets, choices, pauses),
+    // Stërvitja e zgjedhur për sot (V242), kur dita s'u bë pushim me dorë pas saj dhe s'është në pauzë (V233).
+    dayTypes: { ...(picked && !isPaused(pauses, picked) && { [picked]: 'training' as const }), ...chosenDayTypes(targets, choices, pauses) },
     pauses,
     gaps: await readGaps(store),
     pastDays: (await readTargetsProfile(store)).past,

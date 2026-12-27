@@ -3,6 +3,7 @@ import { programmeStart } from './programme-start'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
+import { todayPointer } from './today-pick'
 
 // Seancat siç i lexojnë ditët (V214): Sot, Programi, harta, qëllimet e javës, rikujtuesit dhe "dita e humbur" nisen
 // nga e njëjta listë, që "u stërvit sot" të jetë kudo e njëjta.
@@ -37,11 +38,19 @@ export function leftBehind(row: LocalRow, sessions: readonly LocalRow[], setting
 export const isFree = (row: LocalRow): boolean => !row.program_id
 
 /**
+ * `workout_sessions.run` i një stërvitjeje të lirë që përdoruesi e shënoi vetë pas faktit (V241e). Te e lira `run` është
+ * bosh dhe s'ka kuptim tjetër (asnjë program, asnjë xhiro); shënimi sinkronizohet pa kolonë të re, dhe `notes` mbetet e
+ * lirë, sepse aty importi ruan shënimin e app-it tjetër.
+ */
+export const OWN_RUN = 1
+
+/**
  * Stërvitje e lirë e shkruar pasi kishte mbaruar: importi nga një app tjetër (V236b). Hyn te Historiku, rekordet, forca,
- * vëllimi dhe viti, por jo te qëllimet e javës, vargu dhe arritjet: ato festojnë çfarë bëhet te Vrull.
+ * vëllimi dhe viti, por jo te qëllimet e javës, vargu dhe arritjet: ato festojnë çfarë bëhet te Vrull. Ajo që përdoruesi
+ * shënon vetë për një ditë të shkuar (`OWN_RUN`) numërohet si çdo stërvitje.
  */
 export const isAddedAfter = (row: LocalRow): boolean =>
-  isFree(row) && row.status === 'completed' && !!row.ended_at && Date.parse(String(row.created_at)) > Date.parse(String(row.ended_at))
+  isFree(row) && (row.run ?? null) === null && row.status === 'completed' && !!row.ended_at && Date.parse(String(row.created_at)) > Date.parse(String(row.ended_at))
 
 /** Pas sa orësh pa set një seancë e hapur konsiderohet e harruar (V97a). */
 export const FORGOTTEN_AFTER_HOURS = 12
@@ -73,6 +82,12 @@ export async function freeInFront(store: LocalStore, programme: { id: string; st
   return String(free.started_at) > String(programme.startedAt) ? free : undefined
 }
 
+/** Dita e zgjedhur për sot (V242) në javën e radhës; ajo e radhës pa zgjedhje. */
+async function pickedDay(store: LocalStore, state: LocalRow): Promise<string> {
+  const queue = { run: Number(state.run ?? 1), blockId: String(state.block_id), week: Number(state.week), dayId: String(state.day_id), completed: Boolean(state.completed_at) }
+  return (await todayPointer(store, String(state.program_id), queue, await store.where('program_days', 'program_id', state.program_id))).dayId
+}
+
 /** Nga këto seanca, ato që numërohen te ditët. */
 export async function liveSessions(store: LocalStore, sessions: readonly LocalRow[]): Promise<LocalRow[]> {
   if (!sessions.some((row) => row.status !== 'completed')) return [...sessions]
@@ -92,9 +107,10 @@ export async function liveSessions(store: LocalStore, sessions: readonly LocalRo
     const state = states.find((entry) => entry.program_id === row.program_id)
     const run = Number(row.run ?? 1)
     if (row.status === 'skipped' && String(row.date).slice(0, 10) === today && !(active && run === Number(state?.run ?? 1))) continue
-    const atPointer =
-      !!state && !state.completed_at && run === Number(state.run ?? 1) && row.block_id === state.block_id && Number(row.week) === Number(state.week) && row.day_id === state.day_id
-    const leftover = row.status === 'in_progress' ? !(active && atPointer) || leftBehind(row, every, settings) : atPointer && !!row.started_at
+    const inWeek = !!state && !state.completed_at && run === Number(state.run ?? 1) && row.block_id === state.block_id && Number(row.week) === Number(state.week)
+    // E sotmja: ajo e zgjedhur për sot (V242), përndryshe radha. Me një zgjedhje, seanca bosh e radhës pret sa të kthehet ajo.
+    const isToday = inWeek && active && row.day_id === (await pickedDay(store, state))
+    const leftover = row.status === 'in_progress' ? !isToday || leftBehind(row, every, settings) : inWeek && (isToday || row.day_id === state.day_id) && !!row.started_at
     if (leftover && !(await hasSets(store, row.id))) continue
     kept.push(row)
   }

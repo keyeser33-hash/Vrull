@@ -727,7 +727,7 @@ describe('Kutia e AI-së', () => {
         await user.click(within(sheet).getByRole('button', { name: 'Më shumë' }))
         expect(within(sheet).getByLabelText('Porcionet')).toHaveValue('1,5')
         await user.click(within(sheet).getByRole('button', { name: 'Gati' }))
-        expect(screen.getByRole('button', { name: 'Ndrysho Krem kaçkavalli' })).toHaveTextContent(/1,5 porcion180\skcal/)
+        expect(screen.getByRole('button', { name: 'Ndrysho Krem kaçkavalli' })).toHaveTextContent(/1,5 porcione180\skcal/)
         await user.click(screen.getByRole('button', { name: 'Regjistro të gjitha' }))
         expect(await screen.findByText('Sot')).toBeInTheDocument()
         expect(await logged()).toEqual(['Bukë shtëpie 60', 'Krem kaçkavalli x1.5'])

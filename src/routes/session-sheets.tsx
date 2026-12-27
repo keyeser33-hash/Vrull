@@ -14,6 +14,7 @@ import { readTrainingProfile } from '@/data/training-profile'
 import { equipmentName, programBlockName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { alternatives } from '@/program/alternatives'
+import { isFreeSlot } from '@/program/free-workout'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
 import type { HistorySet } from '@/program/loads'
 import { sessionBests } from '@/progress/records'
@@ -25,7 +26,7 @@ import { AdaptRow } from './adapt-sheet'
 import { rangeText, setsDetail, setValue, targetText } from './session-format'
 import { useLastSwap } from './swap-last-hook'
 import { LastSwapRow } from './swap-rows'
-import { FreeExerciseList, type FreeListActions } from './session-free'
+import { FreeExerciseList, type FreeListActions, FreeRow } from './session-free'
 import { SetCount, SHEET_OUTLINE, Thumb } from './session-parts'
 
 // Fletët e seancës (bordet "Ushtrimet" dhe, nga 0.41, "Seanca · lista" me miniaturat). Hapen me një
@@ -49,6 +50,8 @@ export function ExerciseListSheet({
   onRestore,
   onAdapt,
   onFinish,
+  onAdd,
+  onRemove,
   free = null,
 }: {
   snapshot: TrainingSnapshot
@@ -70,11 +73,17 @@ export function ExerciseListSheet({
   onRestore: (slotId: string) => void
   onAdapt: () => void
   onFinish: () => void
+  /** "Shto ushtrim" vetëm për sot te një stërvitje e programit (V241), dhe heqja e një të shtuari. */
+  onAdd: () => void
+  onRemove: (exerciseId: string) => void
   /** Stërvitja e lirë (V231): ushtrimet shtohen, lëvizin dhe hiqen, në vend të "Përshtate", "Më vonë" dhe "Jo sot". */
   free?: FreeListActions | null
 }) {
   const { t } = useI18n()
   const [confirm, setConfirm] = useState(false)
+  const [openRow, setOpenRow] = useState<string | null>(null)
+  // Ushtrimi i sapo shtuar del poshtë ekranit: lista shkon te ai.
+  const [opened] = useState(() => new Set(snapshot.plan.slots.map((slot) => slot.slotId)))
   const remaining = progress.totalSets - progress.doneSets
   const records = new Map(sessionBests(history, sessionId).map((record) => [record.exerciseId, record]))
 
@@ -86,6 +95,28 @@ export function ExerciseListSheet({
       const select = () => {
         onSelect(entry.slot.slotId)
         onClose()
+      }
+      if (isFreeSlot(entry.slot.slotId)) {
+        const shown = entry.slot.slotId === shownSlotId
+        return (
+          <FreeRow
+            key={entry.slot.slotId}
+            index={index}
+            last
+            name={name}
+            libraryId={libraryId}
+            entry={entry}
+            shown={shown}
+            fresh={!opened.has(entry.slot.slotId)}
+            open={openRow === entry.slot.slotId}
+            onToggle={() => setOpenRow((current) => (current === entry.slot.slotId ? null : entry.slot.slotId))}
+            onSelect={shown ? onClose : select}
+            onRemove={() => {
+              setOpenRow(null)
+              onRemove(entry.slot.exerciseId)
+            }}
+          />
+        )
       }
       if (entry.done >= entry.slot.sets) {
         return (
@@ -194,6 +225,10 @@ export function ExerciseListSheet({
               ),
             )}
           </ol>
+          <Button variant="outline" size="lg" className={cn('w-full shrink-0', SHEET_OUTLINE)} onClick={onAdd}>
+            <Icon name="plus" size={20} />
+            {t('extra.addExercise')}
+          </Button>
         </>
       )}
       {snapshot.dropped.length ? (

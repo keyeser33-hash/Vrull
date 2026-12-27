@@ -53,7 +53,7 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
   const loaded = await activeProgram(store)
   if (!loaded) return null
   const sessions = await store.where('workout_sessions', 'program_id', loaded.row.id)
-  const target = week ?? weekToReview(loaded.engine, loaded.pointer, closedWorkouts(sessions, loaded.pointer.run))
+  const target = week ?? weekToReview(loaded.engine, loaded.queue, closedWorkouts(sessions, loaded.queue.run))
   const block = loaded.engine.blocks.find((candidate) => candidate.id === target?.blockId)
   if (!target || !block) return null
   const run = loaded.pointer.run

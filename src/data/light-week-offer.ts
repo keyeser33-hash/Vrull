@@ -45,7 +45,7 @@ type Loaded = NonNullable<Awaited<ReturnType<typeof activeProgram>>>
 async function readView(store: LocalStore): Promise<(LightWeekView & { loaded: Loaded }) | null> {
   const loaded = await activeProgram(store)
   if (!loaded || loaded.pointer.completed) return null
-  const { engine, pointer, row } = loaded
+  const { engine, queue: pointer, row } = loaded
   const sessions = await store.where('workout_sessions', 'program_id', row.id)
   const next = openWorkouts(engine, pointer, closedWorkouts(sessions, pointer.run)).find((at) => at.blockId !== pointer.blockId || at.week !== pointer.week)
   const last = await lastLightDate(store)

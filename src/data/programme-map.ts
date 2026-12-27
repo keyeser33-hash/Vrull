@@ -4,7 +4,7 @@ import { localDate } from '@/lib/calendar'
 import { upcomingDates } from '@/program/week-plan'
 import { groupsOf } from '@/program/exercise-catalog'
 import { restartBlock } from '@/program/engine'
-import type { DayStatus } from '@/program/overview'
+import { type DayStatus, openOrder } from '@/program/overview'
 import { isTechniqueBlock } from '@/program/shortcut-to-size'
 import { nextAfter } from '@/program/recommend'
 import { isTemplateId, type TemplateId } from '@/program/templates'
@@ -145,7 +145,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
   const light = new Set(lightWeeks.filter((entry) => entry.run === pointer.run && entry.days.length > 0).map((entry) => `${entry.blockId}|${entry.week}`))
   const mine = sessions.filter((session) => Number(session.run ?? 1) === pointer.run)
   const doneOn = new Map(mine.filter((session) => session.status === 'completed').map((session) => [keyOf(String(session.block_id), Number(session.week), String(session.day_id)), dateOf(session)]))
-  const ahead = pointer.completed ? [] : overview.weeks.flatMap((week) => week.days.filter((day) => !isFinished(day.status)).map((day) => keyOf(week.blockId, week.week, day.dayId)))
+  const ahead = pointer.completed ? [] : openOrder(overview)
   const today = localDate(now)
   const paused = pointer.completed ? null : pauseViewOn(missed.pauses ?? [], today)
   const forecast = upcomingDates({
@@ -348,7 +348,7 @@ export async function phaseReview(store: LocalStore, blockId: string, asked: { r
     template: view.template,
     weeks: weeks.length,
     finished,
-    weightsReady: finished && nextWeeks.length > 0 && nextWeeks[0].days[0]?.status === 'next',
+    weightsReady: finished && nextWeeks.length > 0 && nextWeeks[0].days.every((day) => !isFinished(day.status)) && nextWeeks[0].days.some((day) => day.status === 'next'),
     next: current && after
       ? {
           blockId: after.blockId,

@@ -49,11 +49,12 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
   const index = completed.findIndex((row) => row.id === sessionId)
   let next: CloseWeek['next'] = null
   if (loaded && !loaded.pointer.completed) {
-    const plan = planSession(loaded.engine, loaded.pointer)
     const now = store.now()
     const today = localDate(now)
     const trainedToday = rows.some((row) => closesDay(row.status) && !isFree(row) && day(row.date) === today)
     const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday, dayTypes: days.dayTypes, pauses: days.pauses })
+    // Zgjedhja e sotme (V242) vlen vetëm sot.
+    const plan = planSession(loaded.engine, first && localDate(first) === today ? loaded.pointer : loaded.queue)
     next = { date: first ? localDate(first) : null, dayNumber: plan.dayNumber, dayName: plan.dayName, template: templateOf(loaded.row) }
   }
   return {

@@ -1,3 +1,4 @@
+import { techniqueSet } from './extra-work'
 import { type HistorySet, type LastRun, reference, type Reference } from './loads'
 import type { LoggedSet } from './next-set'
 import type { PlannedSlot } from './types'
@@ -54,7 +55,7 @@ export function setTable<S extends LoggedSet>(input: {
     rows.push({
       setNumber,
       state: isActive ? 'active' : saved ? 'saved' : 'upcoming',
-      technique: setNumber === slot.sets ? technique : null,
+      technique: setNumber === techniqueSet(slot) ? technique : null,
       saved,
       previous: reference(input.history, { ...input.at, setNumber, slotId: slot.slotId }),
       weightKg: saved ? saved.weightKg : weight,

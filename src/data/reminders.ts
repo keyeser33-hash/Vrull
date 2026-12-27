@@ -1,5 +1,6 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { waterTargetMl } from '@/nutrition/water'
+import type { SessionPlan } from '@/program/types'
 import { closesDay } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
 import { ignoredStreaks, MUTE_AFTER_DAYS, type ReminderLogEntry } from '@/reminders/ignored'
@@ -16,7 +17,7 @@ import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { settingsRow } from './settings-row'
 import { supplementFoodIds, supplementList } from './supplements'
-import { plannedWorkoutMinutes, trainingSnapshot } from './training'
+import { plannedWorkoutMinutes, queuedPlan, trainingSnapshot } from './training'
 import { weatherExtraOn } from './weather-days'
 import { weekWithData } from './weekly-goals'
 
@@ -130,6 +131,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
   const today = localDate(now)
   const checkedIn = [...(await dailyStates(store, Array.from({ length: 9 }, (_, index) => shiftDate(today, index - 1)))).keys()]
   const dayTypes: Record<string, DayType> = { ...missed.dayTypes }
+  const queued = await queuedPlan(store)
   // E diela e vetme e planit është e kësaj jave. Pa asgjë për t'u përmbledhur (kushti i rrethit te Sot) nuk
   // njoftohet; çdo shkrim i ri e rinovon planin.
   const monday = mondayOf(today)
@@ -145,18 +147,8 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     trainingDays: profile.trainingDays,
     toggles: settings.toggles,
     measurementDay: settings.measurementDay,
-    nextWorkout:
-      snapshot && !snapshot.pointer.completed
-        ? {
-            blockName: snapshot.plan.blockName,
-            blockWeeks: snapshot.plan.blockWeeks,
-            week: snapshot.plan.week,
-            run: snapshot.plan.run,
-            dayNumber: snapshot.plan.dayNumber,
-            dayName: snapshot.plan.dayName,
-            template: snapshot.template,
-          }
-        : null,
+    nextWorkout: snapshot && !snapshot.pointer.completed ? workoutOf(snapshot.plan, snapshot.template) : null,
+    queuedWorkout: queued && workoutOf(queued, snapshot?.template ?? null),
     supplements,
     dayTypes,
     foodDayTypes,
@@ -174,6 +166,8 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     smart: await smartInput(store, now, settings, foodDayTypes, schedule.plan),
   }
 }
+
+const workoutOf = ({ blockName, blockWeeks, week, run, dayNumber, dayName }: SessionPlan, template: string | null) => ({ blockName, blockWeeks, week, run, dayNumber, dayName, template })
 
 /** Datat e planit: nga dita e djeshme, se vaktet pas mesnate i përkasin asaj. */
 const planDates = (now: Date) => Array.from({ length: 8 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + index - 1)))
