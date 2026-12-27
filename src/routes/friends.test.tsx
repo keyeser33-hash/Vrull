@@ -127,7 +127,7 @@ describe('Miqtë', () => {
     expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').at(-1)).toHaveAccessibleName('Vendi 3: Ti, 0 stërvitje të mbyllura. Hap profilin')
     expect(data.rows.find((row) => row.user_id === ME)).toMatchObject({ name: 'Andi', payload: { program: 'Shortcut to Size · Java 0', sessions: [] } })
     expect(screen.getByRole('link', { name: 'Fto një mik' })).toHaveAttribute('href', '/miqte/fto')
-    expect(screen.getByText('Miqtë shohin stërvitjet, rekordet dhe vargun. Pesha, matjet, fotot, videot dhe ushqimi mbeten të tuat.')).toBeInTheDocument()
+    expect(screen.getByText('Miqtë shohin stërvitjet, rekordet, vargun dhe sa ditë shënove ushqimin, proteinën dhe ujin, kurrë çfarë ose sa hëngre. Pesha, matjet, fotot dhe videot mbeten të tuat.')).toBeInTheDocument()
   })
 
   it('miku (jo pronari) nuk e sheh "Fto një mik"; pa internet dhe pa kopje del mesazhi me "Provo sërish"', async () => {

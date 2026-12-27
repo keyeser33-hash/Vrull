@@ -16,7 +16,7 @@ export const sq = {
   'musicLocal.empty.stay': 'Skedarët mbeten në telefon',
   'musicLocal.empty.stayText': 'Vrull nuk i ngarkon askund; lexon vetëm titullin, artistin dhe kohëzgjatjen.',
   'musicLocal.empty.list': 'Lista nuk sinkronizohet',
-  'musicLocal.empty.listText': 'Ruhet vetëm në këtë telefon dhe fshihet bashkë me të dhënat e llogarisë.',
+  'musicLocal.empty.listText': 'Ruhet vetëm në këtë telefon dhe fshihet me të dhënat e llogarisë. Për të gjetur tempon, titulli dhe artisti dërgohen te shërbimet e tempos.',
   'musicLocal.empty.beat': 'Trupi në ritëm',
   'musicLocal.empty.beatText': 'Kur luan një këngë këtu, trupi pulson me tempon e saj.',
   'musicLocal.list': 'Këngët',
@@ -38,8 +38,8 @@ export const sq = {
   'musicLocal.addMp3': 'Shto MP3',
   'musicLocal.idleMine': 'Luaj një nga këngët e tua dhe trupi pulson me të.',
   'musicLocal.idleAdd': 'Shto skedarë MP3 nga telefoni dhe Vrull i luan vetë, pa app tjetër.',
-  'musicLocal.privacy.title': 'Muzika ime',
-  'musicLocal.privacy.body': 'Skedarët audio mbeten në telefon: Vrull nuk i ngarkon askund. Lista e këngëve (lidhja e skedarit, titulli, artisti, kohëzgjatja) ruhet vetëm në këtë telefon, nuk sinkronizohet me Supabase, nuk hyn te eksporti dhe nuk e shohin miqtë, AI-ja ose mentori. Fshihet bashkë me të dhënat lokale kur fshihet llogaria ose hyn një llogari tjetër.',
+  'musicLocal.privacy.title': 'Muzika',
+  'musicLocal.privacy.body': 'Skedarët audio mbeten në telefon: Vrull nuk i ngarkon askund. Lista e këngëve (lidhja e skedarit, titulli, artisti, kohëzgjatja) ruhet vetëm në këtë telefon, nuk sinkronizohet me Supabase, nuk hyn te eksporti dhe nuk e shohin miqtë, AI-ja ose mentori. Fshihet bashkë me të dhënat lokale kur fshihet llogaria ose hyn një llogari tjetër. Për të gjetur tempon, titulli dhe artisti i këngës që luan dhe i atyre në radhë, edhe nga një app tjetër muzike që ke lidhur, i dërgohen GetSongBPM (përmes serverit të Vrull), MusicBrainz dhe AcousticBrainz.',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -55,7 +55,7 @@ export const en: TranslationOf<typeof sq> = {
   'musicLocal.empty.stay': 'The files stay on your phone',
   'musicLocal.empty.stayText': 'Vrull does not upload them anywhere; it only reads the title, artist and length.',
   'musicLocal.empty.list': 'The list is not synced',
-  'musicLocal.empty.listText': 'It is kept on this phone only and deleted with your account data.',
+  'musicLocal.empty.listText': 'It is kept on this phone only and deleted with your account data. To find the tempo, the title and artist are sent to tempo services.',
   'musicLocal.empty.beat': 'Body in rhythm',
   'musicLocal.empty.beatText': 'When a song plays here, your body pulses with its tempo.',
   'musicLocal.list': 'Tracks',
@@ -77,6 +77,6 @@ export const en: TranslationOf<typeof sq> = {
   'musicLocal.addMp3': 'Add MP3',
   'musicLocal.idleMine': 'Play one of your tracks and your body pulses with it.',
   'musicLocal.idleAdd': 'Add MP3 files from your phone and Vrull plays them itself, with no other app.',
-  'musicLocal.privacy.title': 'My music',
-  'musicLocal.privacy.body': 'The audio files stay on your phone: Vrull does not upload them anywhere. The track list (the file link, title, artist and length) is kept on this phone only, is not synced with Supabase, is not part of the export and is not seen by friends, the AI or the mentor. It is deleted with your local data when the account is deleted or another account signs in.',
+  'musicLocal.privacy.title': 'Music',
+  'musicLocal.privacy.body': 'The audio files stay on your phone: Vrull does not upload them anywhere. The track list (the file link, title, artist and length) is kept on this phone only, is not synced with Supabase, is not part of the export and is not seen by friends, the AI or the mentor. It is deleted with your local data when the account is deleted or another account signs in. To find the tempo, the title and artist of the song playing and of those queued, also from another music app you have connected, are sent to GetSongBPM (through Vrull’s server), MusicBrainz and AcousticBrainz.',
 }

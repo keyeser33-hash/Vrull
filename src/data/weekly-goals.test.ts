@@ -184,7 +184,8 @@ describe('përmbledhja e javës', () => {
     context.setClock(at('2026-11-23', '10:00'))
     const summary = (await weekSummary(context.store, '2026-11-16'))!
     expect(summary.goals.food).toMatchObject({ counted: 1 })
-    expect(summary.food).toEqual({ averageKcal: Math.round((eaten[0] + eaten[1]) / 2), averageProteinG: 130 })
+    // `days`: sa ditë ka brenda mesatarja (V250a), që teksti të mos thotë ditët e qëllimit.
+    expect(summary.food).toEqual({ averageKcal: Math.round((eaten[0] + eaten[1]) / 2), averageProteinG: 130, days: 2 })
   })
 
   it('java e ardhshme dhe java para fillimit: asnjë përmbledhje', async () => {

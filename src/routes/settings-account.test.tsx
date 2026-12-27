@@ -66,7 +66,7 @@ async function exportText() {
   const db = createDatabase(`account-src-${crypto.randomUUID()}`)
   const { createLocalStore } = await import('@/data/store')
   const store = createLocalStore(db, { userId: () => USER, now: () => new Date('2026-11-20T08:00:00.000Z') })
-  const session = await store.put('workout_sessions', { date: '2026-11-20', program_id: null })
+  const session = await store.put('workout_sessions', { date: '2026-11-20', program_id: null, status: 'completed' })
   await store.put('set_logs', { session_id: session.id, exercise_id: null, reps: 8, weight_kg: 60 })
   await store.put('diary_entries', { date: '2026-11-20', name: 'Rice' })
   await store.put('body_measurements', { date: '2026-11-20', weight_kg: 80 })

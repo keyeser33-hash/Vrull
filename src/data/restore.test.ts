@@ -16,7 +16,10 @@ const storeFor = (db: ReturnType<typeof fresh>, userId: string, at = NOW) => cre
 async function sample() {
   const db = fresh()
   const store = storeFor(db, OLD, new Date('2026-11-20T08:00:00.000Z'))
-  const session = await store.put('workout_sessions', { date: '2026-11-20', program_id: null })
+  const session = await store.put('workout_sessions', { date: '2026-11-20', program_id: null, status: 'completed' })
+  // Një e kapërcyer dhe një e hapur nuk janë stërvitje të bëra (V250f).
+  await store.put('workout_sessions', { date: '2026-11-21', program_id: null, status: 'skipped' })
+  await store.put('workout_sessions', { date: '2026-11-22', program_id: null, status: 'in_progress' })
   await store.put('set_logs', { session_id: session.id, exercise_id: null, reps: 8, weight_kg: 60 })
   await store.put('set_logs', { session_id: session.id, exercise_id: null, reps: 8, weight_kg: 62.5 })
   await store.put('diary_entries', { date: '2026-11-20', name: 'Rice' })
@@ -52,7 +55,7 @@ describe('restoreExport', () => {
     const { file, session } = await sample()
     const db = fresh()
     const result = await restoreExport(db, file, { userId: OLD, now: () => NOW })
-    expect(result).toEqual({ added: 7, updated: 0, skipped: 0 })
+    expect(result).toEqual({ added: 9, updated: 0, skipped: 0 })
     const restored = await db.workout_sessions.get(session.id)
     expect(restored).toMatchObject({ user_id: OLD, _dirty: PENDING, created_at: '2026-11-20T08:00:00.000Z' })
     expect(await db.set_logs.filter((row) => row.session_id === session.id).count()).toBe(2)
@@ -65,7 +68,7 @@ describe('restoreExport', () => {
     const [measurement] = await db.body_measurements.toArray()
     // Lokali ndryshon më vonë: skedari nuk e mbishkruan.
     await db.body_measurements.put({ ...measurement, weight_kg: 79, updated_at: '2026-12-01T00:00:00.000Z', server_updated_at: '2026-12-01T00:00:01.000Z' })
-    expect(await restoreExport(db, file, { userId: OLD, now: () => NOW })).toEqual({ added: 0, updated: 0, skipped: 7 })
+    expect(await restoreExport(db, file, { userId: OLD, now: () => NOW })).toEqual({ added: 0, updated: 0, skipped: 9 })
     expect((await db.body_measurements.get(measurement.id))?.weight_kg).toBe(79)
     // Skedari më i ri fiton, me kursorin e serverit të lokalit.
     const newer = { ...file, tables: { ...file.tables, body_measurements: [{ ...file.tables.body_measurements[0], weight_kg: 78, updated_at: '2026-12-05T00:00:00.000Z' }] } }

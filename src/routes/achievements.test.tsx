@@ -203,8 +203,8 @@ describe('mbyllja e seancës: java dhe arritja', () => {
     await renderAt(`/seanca/mbyllja/${sessionId}`)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Rekord i ri' })).toBeInTheDocument()
-    const week = await screen.findByRole('region', { name: 'Java 1' })
-    expect(week).toHaveTextContent('Java 11nga 4 stërvitje')
+    const week = await screen.findByRole('region', { name: 'Këtë javë' })
+    expect(week).toHaveTextContent('Këtë javë1nga 4 stërvitje')
     const segments = within(week).getByRole('img', { name: '1 nga 4 stërvitje, me këtë seancë' })
     expect([...segments.children].map((segment) => segment.hasAttribute('data-this'))).toEqual([true, false, false, false])
     expect(within(week).getByText('Nesër: Stërvitja 2 · Shpinë, biceps, bark. Edhe 3 për qëllimin e stërvitjes.')).toBeInTheDocument()
@@ -222,7 +222,7 @@ describe('mbyllja e seancës: java dhe arritja', () => {
     data.clock = at('2026-11-10', '22:07')
     await renderAt(`/seanca/mbyllja/${plain}`)
 
-    const week = await screen.findByRole('region', { name: 'Week 1' })
+    const week = await screen.findByRole('region', { name: 'This week' })
     expect(within(week).getByRole('img', { name: '2 of 4 workouts, including this session' })).toBeInTheDocument()
     expect(within(week).getByText('Thursday: Workout 3 · Shoulders, traps, calves. 2 more for your training goal.')).toBeInTheDocument()
     expect(week).toHaveTextContent('Food 0 of 5 daysWater 0 of 5 days')

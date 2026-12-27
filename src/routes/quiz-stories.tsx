@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icons'
 import { type StoryPage, StoryViewer } from '@/components/ui/story-viewer'
 import { store } from '@/data/app-data'
-import { quizView, type QuizView, saveQuiz } from '@/data/learn'
+import { quizView, type QuizView, readQuizAnswers, saveQuiz, saveQuizAnswers } from '@/data/learn'
 import { useI18n } from '@/i18n/use-i18n'
 import type { Fact } from '@/learn/facts'
 import { QUIZ_SIZE } from '@/learn/quiz'
@@ -23,12 +23,17 @@ const atNoon = (date: string) => new Date(`${date}T12:00:00`)
 /** Kuizi i së dielës si story. Lexon kuizin një herë kur hapet, që pyetjet të mos ndryshojnë gjatë kuizit. */
 export function QuizStories({ onClose, onLearn }: { onClose: () => void; onLearn: () => void }) {
   const [view, setView] = useState<QuizView | null | undefined>(undefined)
+  const [draft, setDraft] = useState<(number | null)[]>([])
   useEffect(() => {
     let cancelled = false
-    void quizView(store).then(
-      (loaded) => !cancelled && setView(loaded),
-      () => !cancelled && setView(null),
-    )
+    void (async () => {
+      const loaded = await quizView(store)
+      // Një kuiz i lënë në mes vazhdon aty ku mbeti (V250e).
+      const saved = loaded?.facts && !loaded.done ? await readQuizAnswers(store, loaded.monday, loaded.facts) : []
+      if (cancelled) return
+      setDraft(saved)
+      setView(loaded)
+    })().catch(() => !cancelled && setView(null))
     return () => {
       cancelled = true
     }
@@ -41,18 +46,24 @@ export function QuizStories({ onClose, onLearn }: { onClose: () => void; onLearn
   useEffect(() => {
     if (view === null || (view && !view.facts)) close.current()
   }, [view])
-  if (view && view.facts) return <QuizFlow view={view} facts={view.facts} onClose={onClose} onLearn={onLearn} />
+  if (view && view.facts) return <QuizFlow view={view} facts={view.facts} draft={draft} onClose={onClose} onLearn={onLearn} />
   return null
 }
 
 const RESULT = QUIZ_SIZE + 1
 const LETTERS = ['A', 'B', 'C', 'D']
 
-function QuizFlow({ view, facts, onClose, onLearn }: { view: QuizView; facts: Fact[]; onClose: () => void; onLearn: () => void }) {
+function QuizFlow({ view, facts, draft, onClose, onLearn }: { view: QuizView; facts: Fact[]; draft: (number | null)[]; onClose: () => void; onLearn: () => void }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
-  const [answers, setAnswers] = useState<(number | null)[]>(() => facts.map((_, index) => view.done?.answers[index]?.chosen ?? null))
-  const [index, setIndex] = useState(view.done ? RESULT : 0)
+  const [answers, setAnswers] = useState<(number | null)[]>(() => facts.map((_, index) => view.done?.answers[index]?.chosen ?? draft[index] ?? null))
+  // Pyetja e parë pa përgjigje; kur janë përgjigjur të gjitha, e fundit, ku "Tjetra" e ruan.
+  const [index, setIndex] = useState(() => {
+    if (view.done) return RESULT
+    if (!draft.some((chosen) => chosen !== null)) return 0
+    const open = draft.indexOf(null)
+    return open < 0 ? QUIZ_SIZE : open + 1
+  })
   const [result, setResult] = useState<QuizView | null>(view.done ? view : null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -86,7 +97,10 @@ function QuizFlow({ view, facts, onClose, onLearn }: { view: QuizView; facts: Fa
   }
   const answer = (question: number, chosen: number) => {
     if (answers[question] !== null || result) return
-    setAnswers((current) => current.map((value, position) => (position === question ? chosen : value)))
+    const next = answers.map((value, position) => (position === question ? chosen : value))
+    setAnswers(next)
+    // Pa vend ose pa bazë kuizi vazhdon; vetëm nuk mbahet kur del.
+    void saveQuizAnswers(store, view.monday, facts, next).catch(() => {})
   }
 
   const pages: StoryPage[] = [

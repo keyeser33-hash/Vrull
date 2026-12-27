@@ -259,7 +259,27 @@ export async function saveQuiz(store: LocalStore, monday: string, facts: readonl
   )
   const closedOn = localDate(store.now())
   await store.put('learn_events', { id, kind: 'quiz', date: monday, place: null, fact_id: null, dismissed: false, answers, score, closed_on: closedOn < monday ? monday : closedOn }, { revive: true })
+  await store.writeDevice(quizDraftKey(monday), null)
   await awardAchievements(store)
+}
+
+/** Përgjigjet e një kuizi që nuk u mbyll (V250e): vetëm në këtë telefon, me javën dhe pyetjet e saj. */
+const quizDraftKey = (monday: string) => `quiz-answers:${monday}`
+
+export async function saveQuizAnswers(store: LocalStore, monday: string, facts: readonly Fact[], chosen: readonly (number | null)[]): Promise<void> {
+  await store.writeDevice(quizDraftKey(monday), { facts: facts.map((fact) => fact.id), chosen: [...chosen] })
+}
+
+/** Përgjigjet e ruajtura, null ku s'ka; bosh kur janë të pyetjeve të tjera. */
+export async function readQuizAnswers(store: LocalStore, monday: string, facts: readonly Fact[]): Promise<(number | null)[]> {
+  const draft = (await store.readDevice(quizDraftKey(monday))) as { facts?: unknown; chosen?: unknown } | null | undefined
+  const ids = draft?.facts
+  const chosen = draft?.chosen
+  const same = Array.isArray(ids) && ids.length === facts.length && facts.every((fact, index) => ids[index] === fact.id)
+  return facts.map((fact, index) => {
+    const value: unknown = same && Array.isArray(chosen) ? chosen[index] : null
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < fact.quiz.options.length ? value : null
+  })
 }
 
 // --- Faqja Mëso ---

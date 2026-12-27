@@ -139,7 +139,7 @@ export interface WeekSummary {
     records: { count: number; top: WeekRecordLine[] }
   }
   /** Mesatarja e ditës mbi ditët e regjistruara (≥ 50% e objektivit, `isLoggedDay` si kontrolli javor); null pa to. */
-  food: { averageKcal: number | null; averageProteinG: number | null }
+  food: { averageKcal: number | null; averageProteinG: number | null; /** Sa ditë ka brenda mesatarja (V250a). */ days: number }
   /** Mesatarja mbi ditët me ujë të regjistruar, në ml. */
   water: { averageMl: number | null }
   /** Pesha e 7 ditëve deri të dielën (java e hapur: deri sot) dhe ndryshimi javor (`weekWeight`). */
@@ -378,7 +378,7 @@ export async function weekSummary(store: LocalStore, monday: string): Promise<We
       minutes: completed.reduce((total, row) => total + (durationMinutes((row.started_at as string | null) ?? null, (row.ended_at as string | null) ?? null) ?? 0), 0),
       records: { count: weekly.count, top: weekly.top.map((record) => ({ ...record, name: names.get(record.exerciseId) ?? '' })) },
     },
-    food: { averageKcal: round(average(logged.map((day) => day.kcal))), averageProteinG: round(average(logged.map((day) => day.proteinG))) },
+    food: { averageKcal: round(average(logged.map((day) => day.kcal))), averageProteinG: round(average(logged.map((day) => day.proteinG))), days: logged.length },
     water: { averageMl: round(average(intake.days.filter((day) => day.waterMl > 0).map((day) => day.waterMl))) },
     // Java e hapur matet deri sot, që mesatarja të jetë ajo e Progresit (V221c).
     weight: weekWeight(weights, today < sunday ? today : sunday),

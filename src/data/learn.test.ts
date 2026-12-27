@@ -3,7 +3,7 @@ import { shiftDate } from '@/lib/calendar'
 import { pullOnce } from '@/test/fake-remote'
 import { achievementsView } from './achievements'
 import { createDatabase } from './db'
-import { dismissFact, factEventId, factsEnabled, foodFact, learnPage, markFactSeen, quizEventId, quizView, restFact, saveQuiz, setFactsEnabled, todayFact } from './learn'
+import { dismissFact, factEventId, factsEnabled, foodFact, learnPage, markFactSeen, quizEventId, quizView, readQuizAnswers, restFact, saveQuiz, saveQuizAnswers, setFactsEnabled, todayFact } from './learn'
 import { completeOnboarding } from './profile'
 import { createLocalStore } from './store'
 import { todayView } from './today'
@@ -201,6 +201,24 @@ describe('kuizi i së dielës', () => {
       ['2026-11-29', 'ahead'],
       ['2026-12-06', 'ahead'],
     ])
+  })
+
+  it('përgjigjet e një kuizi të lënë në mes mbeten në telefon për javën, deri sa ruhet (V250e)', async () => {
+    const context = await setup()
+    await weekOfFacts(context)
+    context.setClock(at('2026-11-15', '20:30'))
+    const view = (await quizView(context.store))!
+    expect(await readQuizAnswers(context.store, view.monday, view.facts!)).toEqual([null, null, null, null, null])
+    await saveQuizAnswers(context.store, view.monday, view.facts!, [1, null, null, null, null])
+    expect(await readQuizAnswers(context.store, view.monday, view.facts!)).toEqual([1, null, null, null, null])
+    // Një javë tjetër ose pyetje të tjera: nuk vlejnë.
+    expect(await readQuizAnswers(context.store, '2026-11-16', view.facts!)).toEqual([null, null, null, null, null])
+    expect(await readQuizAnswers(context.store, view.monday, [...view.facts!].reverse())).toEqual([null, null, null, null, null])
+    // Një përgjigje jashtë varianteve (skedar i prishur) nuk vlen.
+    await saveQuizAnswers(context.store, view.monday, view.facts!, [9, 0, null, null, null])
+    expect(await readQuizAnswers(context.store, view.monday, view.facts!)).toEqual([null, 0, null, null, null])
+    await saveQuiz(context.store, view.monday, view.facts!, [0, 0, 0, 0, 0])
+    expect(await readQuizAnswers(context.store, view.monday, view.facts!)).toEqual([null, null, null, null, null])
   })
 
   it('rreshtat që serveri pranon (migrimi learn_events): fakti pa përgjigje, kuizi të hënën me 5 përgjigje', async () => {

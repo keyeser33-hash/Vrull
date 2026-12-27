@@ -185,7 +185,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {/* Hapi i radhës (V78): vakti pas stërvitjes, vetëm për një seancë të mbyllur sot. */}
           {summary.endedAt && localDate(new Date(summary.endedAt)) === localDate(store.now()) ? <PostWorkoutMeal /> : null}
 
-          {week ? <CloseWeekSection week={week} summary={summary} /> : null}
+          {week ? <CloseWeekSection week={week} /> : null}
           {achievements ? <CloseAchievements achievements={achievements} /> : null}
         </main>
         {/* Ngjitur poshtë (V217): kartat që vijnë vonë vetëm e zgjasin faqen, "Mbaro" rri në vend. */}
@@ -337,12 +337,11 @@ function StretchLink({ sessionId }: { sessionId: string }) {
 const noon = (date: string) => new Date(`${date}T12:00:00`)
 
 /**
- * "Java 3 · 3 nga 4 stërvitje": një segment për çdo stërvitje të qëllimit, ai i kësaj seance me unazë;
+ * "Këtë javë · 3 nga 4 stërvitje" (java e kalendarit, jo e programit, V250c): një segment për çdo stërvitje të qëllimit, ai i kësaj seance me unazë;
  * pastaj stërvitja e radhës dhe sa mungon për qëllimin, dhe ditët e ushqimit dhe ujit.
  */
-function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: SessionSummary }) {
+function CloseWeekSection({ week }: { week: CloseWeek }) {
   const { t, fmt } = useI18n()
-  const heading = summary.blockWeeks > 1 ? t('plan.week', { week: summary.week }) : programBlockName(t, summary.blockName, summary.template)
   const segments = Math.max(week.target, week.done)
   const sentences: string[] = []
   if (week.next?.date) {
@@ -358,7 +357,7 @@ function CloseWeekSection({ week, summary }: { week: CloseWeek; summary: Session
     <section aria-labelledby="close-week" className="flex flex-col gap-2.5 border-t border-border pt-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="close-week" className="type-label text-muted-foreground">
-          {heading}
+          {t('achievements.close.thisWeek')}
         </h2>
         <p className="flex items-baseline gap-1">
           <span className="font-display text-2xl leading-none font-extrabold tabular-nums">{fmt.number(week.done)}</span>

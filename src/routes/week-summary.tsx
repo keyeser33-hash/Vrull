@@ -189,11 +189,11 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
   const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
   const none = t('week.summary.noData')
-  const { food, water, weight, goals } = summary
+  const { food, water, weight } = summary
   const rows: { label: string; detail?: string; value: ReactNode }[] = [
     {
       label: t('week.summary.foodAverage'),
-      detail: goals.food && !goals.food.met ? t('week.summary.foodDays', { count: goals.food.counted }) : undefined,
+      detail: food.averageKcal === null ? undefined : t('week.summary.foodDays', { count: food.days }),
       value: food.averageKcal === null ? none : t('week.summary.foodValue', { kcal: fmt.number(food.averageKcal), protein: fmt.number(food.averageProteinG ?? 0) }),
     },
     { label: t('week.summary.waterAverage'), value: water.averageMl === null ? none : `${litres(i18n, water.averageMl)} L` },

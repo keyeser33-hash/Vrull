@@ -15,7 +15,7 @@ export const sq = {
   'account.restore.hint': 'Hap një skedar JSON të "Eksporto të dhënat". Bashkon, nuk fshin asgjë.',
   'account.restore.reading': 'Po lexohet skedari',
   'account.restore.title': 'Rikthe të dhënat',
-  'account.restore.source': 'Eksporti i {date}, versioni {version}',
+  'account.restore.source': 'Eksporti i datës {date}, versioni {version}',
   'account.restore.workouts': { one: '{count} stërvitje', other: '{count} stërvitje' },
   'account.restore.sets': { one: '{count} set', other: '{count} sete' },
   'account.restore.foodDays': { one: '{count} ditë ushqimi', other: '{count} ditë ushqimi' },

@@ -527,7 +527,7 @@ const comparable = (exercise: PastExercise) => (exercise.record!.previousBestKg 
 function Tile({ label, value, unit, spoken }: { label: string; value: string; unit?: string; spoken: string }) {
   return (
     <div role="group" aria-label={spoken} className={cn(surfaceClass, 'flex min-w-0 flex-col gap-0.5 rounded-lg p-3')}>
-      <span aria-hidden className="truncate text-[13px] leading-[1.35] text-muted-foreground">
+      <span aria-hidden className="break-words text-[13px] leading-[1.35] text-muted-foreground">
         {label}
       </span>
       <span aria-hidden className="flex items-baseline gap-1">
@@ -549,10 +549,10 @@ function VolumeCard({ session }: { session: PastSession }) {
         </h2>
         <span className="text-[13px] text-muted-foreground">{t('history.volumeRule')}</span>
       </div>
-      <dl className="grid grid-cols-4 gap-2">
+      <dl className="flex flex-wrap gap-2">
         {session.volume.slice(0, 4).map((entry) => (
-          <div key={entry.groupId} className="flex min-w-0 flex-col-reverse gap-0.5">
-            <dt className="truncate text-[13px] text-muted-foreground">{muscleName(t, entry.groupId)}</dt>
+          <div key={entry.groupId} className="flex min-w-min flex-1 basis-0 flex-col-reverse gap-0.5">
+            <dt className="break-words text-[13px] leading-[1.3] text-muted-foreground">{muscleName(t, entry.groupId)}</dt>
             <dd className="font-display text-3xl leading-none font-extrabold tabular-nums">{fmt.number(entry.sets)}</dd>
           </div>
         ))}
@@ -582,7 +582,7 @@ function ExerciseHeader({ exercise }: { exercise: PastExercise }) {
     <div className="flex items-center gap-3">
       <ExercisePhoto libraryId={exercise.libraryId} size="square" ground="card" />
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <h3 className="min-w-0 truncate type-body-strong">{exercise.name}</h3>
+        <h3 className="min-w-0 break-words type-body-strong">{exercise.name}</h3>
         {exercise.record ? <Icon name="kupa" size={16} label={t('history.record')} className="text-ember-text" /> : null}
       </span>
       <E1rmValue value={exercise.bestE1rmKg} size="m" />
@@ -599,7 +599,7 @@ function ExerciseRow({ exercise }: { exercise: PastExercise }) {
       <ExercisePhoto libraryId={exercise.libraryId} size="square" />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate type-body-strong">{exercise.name}</span>
+          <span className="min-w-0 break-words type-body-strong">{exercise.name}</span>
           {exercise.record ? <Icon name="kupa" size={16} label={t('history.record')} className="text-ember-text" /> : null}
         </span>
         <span className="type-body tabular-nums">

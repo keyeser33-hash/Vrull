@@ -210,6 +210,11 @@ describe('kohëzgjatja', () => {
     expect(durationMinutes('2026-11-01T17:19:00.000Z', '2026-11-01T16:00:00.000Z')).toBeNull()
     // "Dje bëra…" te kutia: nisja dje në mesditë, mbyllja sot. 32 orë nuk janë kohë stërvitjeje.
     expect(durationMinutes('2026-11-01T11:00:00.000Z', '2026-11-02T19:00:00.000Z')).toBeNull()
+    // "E bëra, po e shënoj" (V74): nisja dhe mbyllja janë e njëjta orë, asgjë nuk u mat (V250c).
+    expect(durationMinutes('2026-11-01T17:00:00.000Z', '2026-11-01T17:00:00.000Z')).toBeNull()
+    expect(durationMinutes('2026-11-01T17:00:00.000Z', '2026-11-01T17:00:00+00:00')).toBeNull()
+    // Një seancë shumë e shkurtër, por e matur, mbetet.
+    expect(durationMinutes('2026-11-01T17:00:00.000Z', '2026-11-01T17:00:20.000Z')).toBe(0)
   })
 })
 
