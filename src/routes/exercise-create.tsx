@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from 'react'
 import { stepsWithGym } from '@/program/gym'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
@@ -8,22 +8,24 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { pageFoot } from '@/lib/page-foot'
 import { store, useLocalQuery } from '@/data/app-data'
-import { createExercise, exerciseCatalog } from '@/data/exercises'
+import { createExercise, type ExerciseDetail, exerciseCatalog, exerciseDetail, type NewExercise } from '@/data/exercises'
+import { exerciseUse, type ExerciseUse, updateExercise } from '@/data/own-exercises'
 import { equipmentName, muscleName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { youtubeId } from '@/lib/youtube'
-import { nameStatus, volumeShare } from '@/program/exercise-catalog'
+import { groupsOf, nameStatus, normalName, volumeShare } from '@/program/exercise-catalog'
+import { trackingLock } from '@/program/own-exercise'
 import { useWeightUnit, weightStep } from '@/lib/weight-unit'
 import type { Equipment, Tracking } from '@/program/types'
 import { Chip } from './programme-parts'
-import { musclesLine } from './programme-format'
+import { musclesLine, programPlaces } from './programme-format'
 
 // "Krijo ushtrim" (bordi "KrijoUshtrim", V2-E1-09): ushtrimi i përdoruesit me emrin në anglisht,
 // pajisjen, muskujt kryesorë dhe ndihmës sipas grupeve (si ushtrimet e bibliotekës që dinë vetëm
 // grupin), mënyrën e regjistrimit dhe videon. Del te biblioteka si "I yti", zgjidhet te editori dhe
 // numërohet te volumi javor: kryesori 1 set, ndihmësi 0,5 (SPEC §11). Foto e ushtrimit të përdoruesit
-// nuk ruhet ende: ushtrimi del me "Pa foto".
+// nuk ruhet ende: ushtrimi del me "Pa foto". Me `?ushtrimi=` është edhe forma ku një ushtrim yti ndryshohet (V254).
 
 // Si te bordi; kettlebell-i dhe të tjerat hyjnë te "Tjetër".
 const EQUIPMENT: Equipment[] = ['barbell', 'dumbbell', 'cable', 'machine', 'bodyweight', 'band', 'other']
@@ -33,23 +35,53 @@ const TRACKING: Tracking[] = ['weight_reps', 'timed', 'bodyweight_reps']
 
 type Role = 'primary' | 'secondary'
 
+interface Editing {
+  detail: ExerciseDetail
+  use: ExerciseUse
+}
+
 export function CreateExercisePage() {
+  const [params] = useSearchParams()
+  const editId = params.get('ushtrimi')
+  // Forma e ndryshimit pret ushtrimin, që fushat të nisin me vlerat e tij.
+  const editing = useLocalQuery(async (): Promise<Editing | null> => {
+    const detail = editId ? await exerciseDetail(store, editId) : null
+    return detail?.own && detail.exerciseId ? { detail, use: await exerciseUse(store, detail.exerciseId) } : null
+  }, [editId])
+  const { t } = useI18n()
+  if (editId && editing === undefined) return <h1 className="sr-only">{t('programme.mine.editTitle')}</h1>
+  return <ExerciseForm key={editId ?? 'new'} editing={editId ? (editing ?? null) : null} />
+}
+
+function ExerciseForm({ editing }: { editing: Editing | null }) {
   const { t, fmt } = useI18n()
   const unit = useWeightUnit()
   const navigate = useNavigate()
   const catalog = useLocalQuery(() => exerciseCatalog(store), [])
   const steps = useLocalQuery(async () => stepsWithGym((await store.all('user_settings'))[0]), [])
-  const [name, setName] = useState('')
-  const [equipment, setEquipment] = useState<Equipment>('barbell')
-  const [tracking, setTracking] = useState<Tracking>('weight_reps')
-  const [roles, setRoles] = useState<Record<string, Role>>({})
-  const [video, setVideo] = useState('')
+  const old = editing?.detail
+  const [name, setName] = useState(old?.name ?? '')
+  const [equipment, setEquipment] = useState<Equipment>(old?.equipment ?? 'barbell')
+  const [tracking, setTracking] = useState<Tracking>(old?.tracking ?? 'weight_reps')
+  // Mënyra që e vendosi pajisja ("Pesha e trupit" → "Pa peshë") kthehet bashkë me të; ajo e zgjedhur me dorë jo.
+  const [automatic, setAutomatic] = useState(old ? old.equipment === 'bodyweight' && old.tracking === 'bodyweight_reps' : false)
+  const [roles, setRoles] = useState<Record<string, Role>>(() =>
+    old
+      ? Object.fromEntries([...groupsOf(old.secondary).map((group) => [group, 'secondary' as const]), ...groupsOf(old.primary).map((group) => [group, 'primary' as const])])
+      : {},
+  )
+  const [video, setVideo] = useState(old?.videoUrl ?? '')
   const [tried, setTried] = useState(false)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const ids = { name: useId(), nameHint: useId(), muscles: useId(), video: useId(), preview: useId() }
 
-  const status = catalog ? nameStatus(name, catalog.taken) : 'empty'
+  const kept = old !== undefined && normalName(name) === normalName(old.name)
+  const status = kept ? 'new' : catalog ? nameStatus(name, catalog.taken) : 'empty'
+  const removedNamesake = status === 'taken' ? catalog?.items.find((item) => item.removed && normalName(item.name) === normalName(name)) : undefined
+  const lockOf = (option: Tracking) => (editing ? trackingLock(editing.detail.tracking, option, { sets: editing.use.sets, planned: editing.use.programs.length > 0 }) : null)
+  const locks = TRACKING.map(lockOf)
+  const places = programPlaces(t, editing?.use)
   const primary = GROUPS.filter((group) => roles[group] === 'primary')
   const secondary = GROUPS.filter((group) => roles[group] === 'secondary')
   const videoBad = video.trim() !== '' && !youtubeId(video.trim())
@@ -71,15 +103,18 @@ export function CreateExercisePage() {
     setBusy(true)
     setFailed(false)
     try {
-      const id = await createExercise(store, {
+      const input: NewExercise = {
         name: cleanName,
         equipment,
         tracking,
         primaryGroups: primary,
         secondaryGroups: secondary,
         videoUrl: video.trim() || null,
-      })
-      navigate(`/ushtrimi/${id}`, { replace: true })
+      }
+      if (old?.exerciseId) {
+        await updateExercise(store, old.exerciseId, input)
+        navigate(-1)
+      } else navigate(`/ushtrimi/${await createExercise(store, input)}`, { replace: true })
     } catch {
       setFailed(true)
     } finally {
@@ -95,8 +130,12 @@ export function CreateExercisePage() {
   const previewDetail = musclesLine(t, primary, secondary)
 
   return (
-    <form aria-label={t('programme.createTitle')} noValidate onSubmit={(event) => void save(event)} className="flex flex-col gap-3.5">
-      <BackHeader title={t('programme.createTitle')} back={t('programme.backToLibrary')} fallback="/programi/biblioteka" />
+    <form aria-label={t(editing ? 'programme.mine.editTitle' : 'programme.createTitle')} noValidate onSubmit={(event) => void save(event)} className="flex flex-col gap-3.5">
+      {old ? (
+        <BackHeader title={t('programme.mine.editTitle')} back={t('common.back')} fallback={`/ushtrimi/${old.key}`} />
+      ) : (
+        <BackHeader title={t('programme.createTitle')} back={t('programme.backToLibrary')} fallback="/programi/biblioteka" />
+      )}
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor={ids.name} className="type-label text-muted-foreground">
@@ -119,19 +158,26 @@ export function CreateExercisePage() {
           )}
         />
         <span id={ids.nameHint} className="flex items-center gap-1.5 type-caption text-muted-foreground">
-          {status === 'new' ? (
+          {kept ? null : status === 'new' ? (
             <>
               <Icon name="zgjedhur" size={16} className="text-success" />
               <span>
                 <span className="font-semibold text-success">{t('programme.nameNew')}</span> · {t('programme.nameRule')}
               </span>
             </>
+          ) : removedNamesake ? (
+            <span className="font-semibold text-danger">{t('programme.mine.nameRemoved')}</span>
           ) : status === 'taken' ? (
             <span className="font-semibold text-danger">{t('programme.nameTaken')}</span>
           ) : (
             <span className={cn(tried && 'text-danger')}>{t('programme.nameEmpty')}</span>
           )}
         </span>
+        {removedNamesake ? (
+          <Link to={`/ushtrimi/${removedNamesake.key}`} className="flex min-h-touch items-center gap-1 type-caption text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+            {t('programme.mine.openRemoved')}
+          </Link>
+        ) : null}
       </div>
 
       <fieldset className="flex flex-col gap-2">
@@ -146,7 +192,13 @@ export function CreateExercisePage() {
               className="px-3"
               onClick={() => {
                 setEquipment(option)
-                if (option === 'bodyweight' && tracking === 'weight_reps') setTracking('bodyweight_reps')
+                if (option === 'bodyweight' && tracking === 'weight_reps' && !lockOf('bodyweight_reps')) {
+                  setTracking('bodyweight_reps')
+                  setAutomatic(true)
+                } else if (option !== 'bodyweight' && automatic && !lockOf('weight_reps')) {
+                  setTracking('weight_reps')
+                  setAutomatic(false)
+                }
               }}
             >
               {equipmentName(t, option)}
@@ -239,9 +291,13 @@ export function CreateExercisePage() {
                 type="button"
                 role="radio"
                 aria-checked={checked}
-                onClick={() => setTracking(option)}
+                disabled={lockOf(option) !== null}
+                onClick={() => {
+                  setTracking(option)
+                  setAutomatic(false)
+                }}
                 className={cn(
-                  'flex h-15 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                  'flex h-15 flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
                   checked ? 'border-foreground bg-foreground text-background' : 'border-border bg-surface text-foreground',
                 )}
               >
@@ -254,6 +310,11 @@ export function CreateExercisePage() {
           })}
         </div>
         <span className="type-caption text-muted-foreground">{t(`programme.trackingHint.${tracking}`)}</span>
+        {locks.includes('sets') ? (
+          <span className="type-caption text-muted-foreground">{t('programme.mine.lockSets', { count: editing!.use.sets })}</span>
+        ) : locks.includes('programme') ? (
+          <span className="type-caption text-muted-foreground">{t('programme.mine.lockProgramme', { places })}</span>
+        ) : null}
       </fieldset>
 
       <div className="flex flex-col gap-1.5">
@@ -302,7 +363,7 @@ export function CreateExercisePage() {
           </p>
         ) : null}
         <Button type="submit" variant="primary" size="xl" disabled={busy || catalog === undefined}>
-          {t('programme.save')}
+          {t(editing ? 'programme.mine.save' : 'programme.save')}
         </Button>
       </div>
     </form>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
@@ -383,6 +383,16 @@ function NoSuggestion({ rows, name }: { rows: WeekWeightRow[]; name: (row: WeekW
         <div key={explanation} className={cn(surfaceClass, 'flex flex-col gap-0.5 rounded-md px-3 py-2.5')}>
           <span className="text-[15px] font-semibold">{dotted(list.map(name))}</span>
           <span className="text-[13px] leading-[1.4] text-muted-foreground">{explanation}</span>
+          {/* Pa 1RM (V254): një prekje hap fletën te faqja e secilit ushtrim. */}
+          {[...new Map(list.filter((row) => row.proposal.basis?.kind === 'needs_one_rm').map((row) => [row.exerciseId, row])).values()].map((row) => (
+            <Link
+              key={row.exerciseId}
+              to={`/ushtrimi/${row.exerciseId}?ndrysho=1rm`}
+              className="flex min-h-touch items-center text-sm font-semibold text-ember-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            >
+              {t('programme.manual.set')} · {name(row)}
+            </Link>
+          ))}
         </div>
       ))}
     </div>

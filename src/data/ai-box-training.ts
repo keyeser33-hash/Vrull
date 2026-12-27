@@ -1,5 +1,6 @@
 import { templateOf } from './program-template'
 import type { ContextWorkout, DraftExercise } from '../../supabase/functions/log-parse/shared'
+import { removedExercises } from './own-exercises'
 import { liveSessions } from './session-days'
 import type { LocalStore } from './store'
 import { activeProgram, exerciseFromLibrary, finishWorkout, saveSet, sessionForNext, trainingHistory } from './training'
@@ -149,11 +150,15 @@ export function closestName<T extends { name: string }>(items: readonly T[], nam
 }
 
 async function matchExercise(store: LocalStore, name: string): Promise<BoxExercise['match']> {
+  // Të hequrit nga biblioteka (V254) nuk zgjidhen më.
+  const removed = await removedExercises(store)
   const own = closestName(
-    (await store.all('exercises')).map((row) => ({
-      id: row.id,
-      name: String(row.name),
-    })),
+    (await store.all('exercises'))
+      .filter((row) => !removed[row.id])
+      .map((row) => ({
+        id: row.id,
+        name: String(row.name),
+      })),
     name,
   )
   if (own) return { exerciseId: own.id, libraryId: null, name: own.name }
