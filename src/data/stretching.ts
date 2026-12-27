@@ -27,7 +27,7 @@ export interface StretchPlan {
 const strings = (value: unknown) => (Array.isArray(value) ? (value as string[]) : [])
 
 /** Numri i javës (e hënë–e diel): brenda saj lista është e njëjta. 5 janari 1970 ishte e hënë. */
-const weekNumber = (date: string) => Math.floor((Date.parse(`${date}T00:00:00Z`) / 86_400_000 - 4) / 7)
+export const weekNumber = (date: string) => Math.floor((Date.parse(`${date}T00:00:00Z`) / 86_400_000 - 4) / 7)
 
 /** Shtrirjet për muskujt e seancës, sipas seteve të saj; pa seancë (ose pa sete), për gjithë trupin. */
 export async function stretchPlan(store: LocalStore, sessionId: string | null): Promise<StretchPlan> {

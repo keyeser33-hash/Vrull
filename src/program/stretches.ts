@@ -90,18 +90,23 @@ export interface PickOptions {
 }
 
 /**
- * 4–6 shtrirje, një për grup, nga grupi me më shumë sete; të renditura që të mos ngrihesh dhe të mos ulesh pa nevojë. Pa
- * grupe: gjithë trupi. Nën 4 mbetet vetëm kur dhembin aq vende sa nuk ka më çfarë të dalë.
+ * 4–6 lëvizje nga një listë, një për grup, nga grupi me më shumë sete; të renditura sipas `order`. Pa grupe: `wholeBody`.
+ * Nën 4 mbetet vetëm kur dhembin aq vende sa nuk ka më çfarë të dalë. E përdor edhe ngrohja me hapa (V229).
  */
-export function pickStretches(groups: readonly { groupId: string; sets: number }[], { avoid = [], turn = 0 }: PickOptions = {}): Stretch[] {
-  const picked = new Map<string, Stretch>()
+export function pickByGroups<T extends { group: string; joints: readonly Joint[]; order: number }>(
+  all: readonly T[],
+  wholeBody: readonly string[],
+  groups: readonly { groupId: string; sets: number }[],
+  { avoid = [], turn = 0 }: PickOptions = {},
+): T[] {
+  const picked = new Map<string, T>()
   const add = (groupId: string) => {
     const group = groupId === 'qafa' ? 'trapezi' : groupId
     if (picked.has(group)) return
-    const fits = ALL.filter((stretch) => stretch.group === group && !stretch.joints.some((joint) => avoid.includes(joint)))
+    const fits = all.filter((item) => item.group === group && !item.joints.some((joint) => avoid.includes(joint)))
     if (fits.length) picked.set(group, fits[turn % fits.length])
   }
-  const worked = groups.length ? [...groups].sort((a, b) => b.sets - a.sets).map((entry) => entry.groupId) : WHOLE_BODY
+  const worked = groups.length ? [...groups].sort((a, b) => b.sets - a.sets).map((entry) => entry.groupId) : wholeBody
   for (const groupId of worked) if (picked.size < MAX) add(groupId)
   // Fqinjët e parë, pastaj fqinjët e tyre: lista vetë rritet ndërsa lexohet.
   const queue = [...worked]
@@ -114,6 +119,9 @@ export function pickStretches(groups: readonly { groupId: string; sets: number }
   }
   return [...picked.values()].sort((a, b) => a.order - b.order)
 }
+
+/** 4–6 shtrirje për grupet e seancës, që të mos ngrihesh dhe të mos ulesh pa nevojë; pa grupe: gjithë trupi. */
+export const pickStretches = (groups: readonly { groupId: string; sets: number }[], options?: PickOptions): Stretch[] => pickByGroups(ALL, WHOLE_BODY, groups, options)
 
 /** Një shtrirje për gjithë trupin, për ditët pa stërvitje. */
 export const wholeBodyStretches = (options?: PickOptions) => pickStretches([], options)

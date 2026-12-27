@@ -440,7 +440,7 @@ describe('seanca (V2-E1-07)', () => {
     const volume = screen.getByRole('region', { name: 'Gjoksi këtë javë' })
     expect(volume).toHaveTextContent('Në objektiv17nga 10–20 sete pune')
     expect(within(volume).getByRole('img', { name: '17 sete, objektivi 10 deri 20' })).toBeInTheDocument()
-    expect(volume).toHaveTextContent('13 sete sot, 4 më herët këtë javë.')
+    expect(volume).toHaveTextContent('13 sete në këtë stërvitje, 4 më herët gjatë javës.')
 
     // Gjithçka u ruajt vetëm në telefon; sinkronizimi pret rrjetin.
     const sets = await data.store.where('set_logs', 'session_id', sessionId)

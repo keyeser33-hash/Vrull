@@ -14,7 +14,7 @@ import type { WarmupMarks as Marks } from './session-warmup-marks'
 // (`session-warmup-marks.ts`); ngrohja nuk ruhet si set.
 
 /** Rreshti nën nëntitullin e setit: sa sete, sa u bënë, dhe peshat × përsëritjet; prekja hap fletën. */
-export function WarmupRow({ sets, marks, unit, onOpen }: { sets: WarmupSet[]; marks: Marks; unit: WeightUnit; onOpen: () => void }) {
+export function WarmupRow({ sets, marks, unit, joined = false, onOpen }: { sets: WarmupSet[]; marks: Marks; unit: WeightUnit; joined?: boolean; onOpen: () => void }) {
   const { t, fmt } = useI18n()
   const done = sets.filter(marks.isDone).length
   const title =
@@ -27,6 +27,8 @@ export function WarmupRow({ sets, marks, unit, onOpen }: { sets: WarmupSet[]; ma
       className={cn(
         surfaceClass,
         'flex min-h-row w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+        // Nën "Ngrohja me hapa": e njëjta kartë, me një vijë ndarëse.
+        joined && 'rounded-t-none border-t-border',
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col">

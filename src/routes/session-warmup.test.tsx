@@ -176,3 +176,27 @@ describe('ngrohja te seanca', () => {
     expect(await row(/^Warm-up · 1 of 3/)).toBeInTheDocument()
   })
 })
+
+describe('ngrohja me hapa te seanca (V229)', () => {
+  beforeEach(reset)
+
+  it('rreshti mbi setet e ngrohjes çon te /ngrohja me seancën, dhe ikën pas setit të parë të ruajtur', async () => {
+    const { sessionId } = await benchSession()
+    const user = userEvent.setup()
+    const { router } = await renderApp()
+    const link = await screen.findByRole('link', { name: /^Ngrohja me hapa · \d min/ })
+    expect(link).toHaveAttribute('href', `/ngrohja?seanca=${sessionId}`)
+    const warm = await row(/^Ngrohja · 3 sete/)
+    expect(link.compareDocumentPosition(warm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Një kartë me rreshtin e ngrohjes, 44 px dhe pa hapësirë mes tyre: në 390 × 844 butonat e peshës mbeten mbi "Ruaj setin".
+    expect(link).toHaveClass('min-h-touch', '-mb-3', 'rounded-b-none')
+    expect(link).not.toHaveClass('min-h-row')
+    expect(warm).toHaveClass('rounded-t-none')
+    await user.click(link)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ngrohja'))
+    expect(await screen.findByText(/^Para stërvitjes/)).toBeInTheDocument()
+    await act(() => router.navigate(-1))
+    await user.click(await screen.findByRole('button', { name: 'Ruaj setin' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Ngrohja me hapa/ })).toBeNull())
+  })
+})

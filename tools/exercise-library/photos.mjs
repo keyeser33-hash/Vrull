@@ -1,4 +1,4 @@
-// Fotot e ushtrimeve të Shortcut to Size dhe të shablloneve, dhe të shtrirjeve (V191; program/stretches.ts), fillimi 0.jpg dhe
+// Fotot e ushtrimeve të Shortcut to Size dhe të shablloneve, dhe të shtrirjeve (V191; program/stretches.ts) dhe të ngrohjes (V229; program/warmup-moves.ts), fillimi 0.jpg dhe
 // fundi 1.jpg, të paketuara në app që të shfaqen pa internet (SPEC §0.3a, "Fotot e ushtrimeve"; V10). Burimi: free-exercise-db (github.com/yuhonas/free-exercise-db,
 // Unlicense, domain publik), në të njëjtin commit si library.json. Për çdo ushtrim të programit me ID
 // në bibliotekë merret foto e parë (0.jpg, 850 × 567), bëhet bardh e zi dhe 640 px e gjerë (JPEG 72,
@@ -26,7 +26,9 @@ const templates = readFileSync(join(root, 'src/program/templates.ts'), 'utf8')
 const templateIds = [...templates.matchAll(/\['([A-Za-z0-9_()-]+)', \d+, \d+,/g)].map((match) => match[1])
 const { STRETCHES } = await import(join(root, 'src/program/stretches.ts'))
 const stretchIds = STRETCHES.map((stretch) => stretch.id)
-const ids = [...new Set([...SHORTCUT_TO_SIZE.exercises.map((exercise) => exercise.libraryId).filter(Boolean), ...templateIds, ...stretchIds])].sort()
+// Lëvizjet e ngrohjes me hapa (V229); skedari i tij importon vlera pa prapashtesë, ndaj ID-të lexohen nga teksti.
+const warmupIds = [...readFileSync(join(root, 'src/program/warmup-moves.ts'), 'utf8').matchAll(/\{ id: '([A-Za-z0-9_()-]+)', name:/g)].map((match) => match[1])
+const ids = [...new Set([...SHORTCUT_TO_SIZE.exercises.map((exercise) => exercise.libraryId).filter(Boolean), ...templateIds, ...stretchIds, ...warmupIds])].sort()
 
 const out = join(root, 'public/exercise-photos')
 rmSync(out, { recursive: true, force: true })

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Sheet } from '@/components/layout/sheet'
+import { useCallback, useEffect, useId, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { ExercisePhoto } from '@/components/ui/exercise-photo'
 import { Icon } from '@/components/ui/icons'
@@ -9,17 +8,13 @@ import { cardioDateAt } from '@/data/cardio'
 import { saveStretch, stretchWeek } from '@/data/stretching'
 import type { Format } from '@/i18n/format'
 import { useI18n } from '@/i18n/use-i18n'
-import { onAppVisibility } from '@/lib/app-visibility'
-import { useKeepAwake } from '@/lib/keep-awake'
-import { advance, pause, restartOrBack, resume, secondsLeft, skip, startClock, type StretchClock } from '@/program/stretch-clock'
+import { secondsLeft, type StretchClock } from '@/program/stretch-clock'
 import { fullStretches, STRETCH_SECONDS, type StretchStep } from '@/program/stretches'
-import { stretchPulse } from './session-motion'
+import { CountdownControls, LeaveSheet, useCountdown } from './countdown'
 
 // Numërimi i shtrirjes (V191), në gjithë ekranin. Ora vjen nga `program/stretch-clock.ts`; këtu vetëm vizatohet. Ekrani
 // rri ndezur sa numëron, dhe app-i në sfond e ndal. Sekondat e mbajtura ruhen kur mbaron, kur lihet në mes dhe kur app-i
 // kalon në sfond (ku Android-i mund ta mbyllë), nga një shtrirje e plotë e lart.
-
-const TICK_MS = 200
 
 /** "3 min 30 s"; nën një minutë vetëm sekondat. */
 function heldTime(fmt: Format, ms: number) {
@@ -44,12 +39,7 @@ export function StretchTimer({ steps, startedAt, open, onReopen, onClose, onEnd,
   const { t, fmt } = useI18n()
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
-  const [clock, setClock] = useState(() => startClock(Date.now()))
-  const latest = useRef(clock)
   const saved = useRef(0)
-  // Numërimi vizatohet para se adresa e tij të hapet; vetëm pas saj një adresë pa të do të thotë "mbrapa".
-  const [entered, setEntered] = useState(open)
-  if (open && !entered) setEntered(true)
 
   const save = useCallback(
     (at: StretchClock) => {
@@ -61,52 +51,8 @@ export function StretchTimer({ steps, startedAt, open, onReopen, onClose, onEnd,
     },
     [steps, startedAt],
   )
-  const set = useCallback(
-    (next: StretchClock) => {
-      latest.current = next
-      setClock(next)
-      if (next.done) save(next)
-    },
-    [save],
-  )
-
-  const running = clock.since !== null
-  useKeepAwake(running)
-  useEffect(() => {
-    if (!running) return
-    const id = window.setInterval(() => {
-      const next = advance(latest.current, steps.length, Date.now())
-      if (next.index !== latest.current.index) void stretchPulse()
-      set(next)
-    }, TICK_MS)
-    return () => window.clearInterval(id)
-  }, [running, steps, set])
-
-  const hold = useCallback(() => set(pause(latest.current, steps.length, Date.now())), [steps, set])
-  useEffect(
-    () =>
-      onAppVisibility((visible) => {
-        if (visible) return
-        hold()
-        save(latest.current)
-      }),
-    [hold, save],
-  )
-  // Çdo dalje tjetër nga ekrani (edhe një njoftim që hap një faqe) ruan atë që u mbajt.
-  useEffect(() => () => save(pause(latest.current, steps.length, Date.now())), [steps, save])
-
-  // Mbrapa: me diçka të mbajtur pyetet, përndryshe mbyllet menjëherë.
-  const left = entered && !open
-  const asking = left && !clock.done && clock.heldMs > 0
-  const leaving = left && !asking
-  const end = useRef(onEnd)
-  useEffect(() => {
-    end.current = onEnd
-  })
-  useEffect(() => {
-    if (asking) hold()
-    else if (leaving) end.current()
-  }, [asking, leaving, hold])
+  const countdown = useCountdown({ plan: steps.length, open, onEnd, keep: save })
+  const { clock, asking } = countdown
 
   useEffect(() => {
     panel.current?.focus()
@@ -135,24 +81,10 @@ export function StretchTimer({ steps, startedAt, open, onReopen, onClose, onEnd,
         {step ? <Counting clock={clock} steps={steps} step={step} label={label} titleId={titleId} onClose={onClose} /> : <Done titleId={titleId} text={kept ? t('stretch.done.held', { time }) : t('stretch.done.none')} />}
         <div className="shrink-0 px-4 pt-2.5 pb-5">
           {step ? (
-            <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-2">
-              <Button variant="secondary" ground="page" size="lg" className="px-2 text-xl" onClick={() => set(restartOrBack(latest.current, steps.length, Date.now()))}>
-                {t('stretch.previous')}
-              </Button>
-              <Button
-                variant={running ? 'secondary' : 'primary'}
-                ground="page"
-                size="lg"
-                className="px-2"
-                onClick={() => (running ? hold() : set(resume(latest.current, Date.now())))}
-              >
-                <Icon name={running ? 'pauze' : 'luaj'} size={20} />
-                {t(running ? 'stretch.pause' : 'stretch.resume')}
-              </Button>
-              <Button variant="secondary" ground="page" size="lg" className="px-2 text-xl" onClick={() => set(skip(latest.current, steps.length, Date.now()))}>
-                {t('stretch.skip')}
-              </Button>
-            </div>
+            <CountdownControls
+              countdown={countdown}
+              labels={{ previous: t('stretch.previous'), pause: t('stretch.pause'), resume: t('stretch.resume'), skip: t('stretch.skip') }}
+            />
           ) : (
             <Button variant="primary" size="xl" onClick={onDone}>
               {t('stretch.done.action')}
@@ -162,10 +94,13 @@ export function StretchTimer({ steps, startedAt, open, onReopen, onClose, onEnd,
       </div>
       {asking ? (
         <LeaveSheet
+          title={t('stretch.leave.title')}
           text={kept ? t('stretch.leave.saved', { time }) : t('stretch.leave.nothing')}
+          stay={t('stretch.resume')}
+          leave={t('stretch.leave.confirm')}
           onLeave={onEnd}
           onStay={() => {
-            set(resume(latest.current, Date.now()))
+            countdown.resume()
             onReopen()
           }}
         />
@@ -238,27 +173,5 @@ function Done({ titleId, text }: { titleId: string; text: string }) {
       <p className="type-body-l">{text}</p>
       {week?.times ? <p className="type-body text-muted-foreground tabular-nums">{t('stretch.week', { count: week.times, minutes: week.minutes })}</p> : null}
     </main>
-  )
-}
-
-function LeaveSheet({ text, onLeave, onStay }: { text: string; onLeave: () => void; onStay: () => void }) {
-  const { t } = useI18n()
-  return (
-    <Sheet
-      title={t('stretch.leave.title')}
-      onClose={onStay}
-      footer={
-        <div className="flex flex-col gap-2">
-          <Button variant="primary" size="lg" className="w-full" onClick={onStay}>
-            {t('stretch.resume')}
-          </Button>
-          <Button variant="secondary" size="lg" className="w-full" onClick={onLeave}>
-            {t('stretch.leave.confirm')}
-          </Button>
-        </div>
-      }
-    >
-      <p className="type-body">{text}</p>
-    </Sheet>
   )
 }

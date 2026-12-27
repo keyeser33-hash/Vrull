@@ -76,6 +76,7 @@ import { ActiveNote, SetTable } from './session-table'
 import { UndoToast } from './session-undo'
 import { WarmupRow, WarmupSheet } from './session-warmup'
 import { useWarmupMarks } from './session-warmup-marks'
+import { WarmupFlowRow } from './warmup-flow-row'
 import { EditSetSheet } from './set-edit-sheet'
 import { clock } from './training-format'
 
@@ -1125,6 +1126,7 @@ function SetView({
   const note = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg })
   // Rreshti i kreut është ai i peshës së propozuar: kur numri ndryshon fshihet, por vendin e mban (V217).
   const startSource = segment ? null : startNote(texts, weightUnit, { start: startWith, adjusted, weightKg: fromKg })
+  const guided = mode === 'set' && !segment && saved.length === 0
   const subtitle = segment
     ? t(segment === 'drop_set' ? 'session.segment.dropSet' : 'session.segment.restPause', { set: setNumber, sets })
     : t('session.setOf', { set: setNumber, sets, target: targetText(target, texts) })
@@ -1257,8 +1259,9 @@ function SetView({
 
         {exercise?.note ? <NoteLine note={exercise.note} onOpen={onNote} className="-my-2" /> : null}
         {keep}
-        {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
-        {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg')} /> : null}
+        {guided ? <WarmupFlowRow sessionId={sessionId} joined={warmup.length > 0 || warmupHeld} /> : null}
+        {warmup.length ? <WarmupRow sets={warmup} marks={warmupMarks} unit={weightUnit} joined={guided} onOpen={() => setParams({ ngrohja: '1' })} /> : null}
+        {!warmup.length && warmupHeld ? <div aria-hidden data-warmup-held className={cn(surfaceClass, 'h-row shrink-0 rounded-lg', guided && 'rounded-t-none border-t-border')} /> : null}
         {exercise ? <SessionGuide exercise={exercise} folded={folded} onFold={onFold} onVideo={onVideo} /> : null}
         {round && !viewing && !segment ? <p className="type-caption text-muted-foreground tabular-nums">{round}</p> : null}
 
