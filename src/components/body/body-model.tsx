@@ -84,6 +84,8 @@ export interface BodyModelProps {
   leader?: boolean
   label: string
   className?: string
+  /** Modeli u ngarkua (mbyllja e nis ndezjen e muskujve vetëm atëherë, V232a). */
+  onReady?: () => void
 }
 
 export default function BodyModel({
@@ -103,6 +105,7 @@ export default function BodyModel({
   leader = false,
   label,
   className,
+  onReady,
 }: BodyModelProps) {
   const { t } = useI18n()
   const host = useRef<HTMLDivElement>(null)
@@ -112,6 +115,7 @@ export default function BodyModel({
   // Thirren nga dëgjuesit e efektit me vlerat e fundit të prindit, pa e rindërtuar skenën.
   const pick = useEffectEvent((key: string | null) => onPick(key))
   const reportFacing = useEffectEvent((toBack: boolean) => onBackChange?.(toBack))
+  const reportReady = useEffectEvent(() => onReady?.())
   const initialFace = useRef(face)
   // Mënyra e shikuesit nuk ndryshon gjatë jetës së tij: kamera e lirë dhe karta vendosen kur hapet.
   const mode = useRef({ controls, card: overlayAt === 'card' })
@@ -436,6 +440,7 @@ export default function BodyModel({
           },
         }
         setState('ready')
+        reportReady()
       })
       .catch(() => {
         if (!disposed) setState('error')

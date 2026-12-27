@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
 import { formatWeight, formatWeightNumber, useWeightUnit, weightStep, type WeightUnit, shownChangeKg } from '@/lib/weight-unit'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { BodyFigure } from '@/components/body/body-figure'
 import { BackButton } from '@/components/layout/page'
 import { Sheet } from '@/components/layout/sheet'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { inputClass } from '@/components/ui/field-styles'
 import { ExerciseMotion, ExerciseMotionSheet } from '@/components/ui/exercise-motion'
 import { ExerciseVideoSheet, MoreVideos, WatchVideoButton } from '@/components/ui/exercise-video'
@@ -378,6 +379,12 @@ function Records({
             <p className="type-body text-muted-foreground">{t('programme.noE1rm')}</p>
           )}
           {weeks.length > 1 ? <E1rmChart weeks={weeks.slice(-6)} /> : null}
+          {records.bestE1rmKg !== null ? (
+            <Link to={`/progresi/rekordet/${exerciseId}/karta`} className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}>
+              <Icon name="ndaj" size={18} />
+              {t('closing.record.title')}
+            </Link>
+          ) : null}
           {lift?.outlook.stall ? (
             <p className="type-caption text-muted-foreground">{t(lift.losing ? 'goal.stallLosing' : 'goal.stall', { date: goalDate(i18n, lift.outlook.stall.since, today) })}</p>
           ) : null}

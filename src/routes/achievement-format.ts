@@ -1,10 +1,26 @@
+import type { VRULL_ICONS } from '@/components/ui/icon-paths-vrull'
 import type { Achievement } from '@/data/achievements'
 import type { I18n } from '@/i18n'
+import { type SessionMedalKey } from '@/progress/achievements'
 
 // Tekstet e arritjeve (V43): emri, rregulli i shkurtër te pllaka dhe gjendja (data, sa mungon), për
 // faqen Progresi › Arritjet, fletën dhe mbylljen e seancës.
 
 export type Listed = Pick<Achievement, 'key' | 'earnedOn' | 'isNew' | 'progress'>
+
+/** Ikona e çdo arritjeje (`src/components/ui/icons.tsx`); emri e thotë vetë arritjen, ikona vetëm e shoqëron. Edhe medalja 3D (V232c). */
+export const ICON_OF: Record<Exclude<Listed['key'], SessionMedalKey>, keyof typeof VRULL_ICONS> = {
+  first_session: 'luaj',
+  first_record: 'kupa',
+  full_week: 'kalendari',
+  streak_4: 'zjarri',
+  records_10: 'rritje',
+  phase_1: 'zgjedhur',
+  food_7: 'pjata',
+  water_7: 'gota',
+  programme: 'flamuri',
+  quiz_4: 'pyetje',
+}
 
 /** "Seanca e parë" / "First session". */
 export function achievementName({ t }: Pick<I18n, 't'>, key: Achievement['key']): string {
