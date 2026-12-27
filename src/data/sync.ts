@@ -187,7 +187,7 @@ export function createSync(options: SyncOptions) {
         if (onTop._dirty === CLEAN) joined = current
         else if (current._changed) {
           const times = Object.fromEntries(current._changed.map((field) => [field, current._at?.[field] ?? current.updated_at]))
-          joined = { ...onTop, _changed: [...new Set([...current._changed, ...(onTop._changed ?? [])])], _base: { ...onTop._base, ...current._base }, _at: { ...times, ...onTop._at } }
+          joined = { ...onTop, _changed: [...new Set([...current._changed, ...(onTop._changed ?? [])])], _base: { ...onTop._base, ...current._base }, _at: { ...current._at, ...times, ...onTop._at } }
         } else joined = { ...onTop, _changed: undefined, _base: undefined, _at: undefined }
       } else {
         joined = mergeServerRow(mine, found, table)

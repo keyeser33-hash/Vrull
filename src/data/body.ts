@@ -2,7 +2,7 @@ import { templateOf } from './program-template'
 import { allRecovery, keyLoad, loadLevel, muscleLoad } from '@/body/body-map'
 import { nextStart, recoveryStops, weekDaysUpTo } from '@/body/body-scrub'
 import { type BodyTimeline, bodyTimeline } from '@/body/body-time'
-import { baseline, baselineKind, type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
+import { baseline, type MeasurementRow, type ShapeComparison, shapeComparison, type ShapeScales, shapeScales } from '@/body/body-shape'
 import { DEEP_ENTRIES, programRoles } from '@/body/layers'
 import { MUSCLE_INFO } from '@/body/muscle-info'
 import { localDate, localDay } from '@/lib/calendar'
@@ -202,24 +202,24 @@ function baseOf(loaded: Awaited<ReturnType<typeof activeProgram>>) {
 }
 
 /**
- * Matja që mban emrin e programit (V262a): vlera me të cilën nisi programi (e fundit deri atë ditë, ose e para brenda
- * javës së parë). Krahasimi dhe ndalesat nisin gjithnjë me matjen e parë; programi vetëm i jep emër njërës.
+ * Matja që mban emrin e programit (V262a): një ndalesë (datë me centimetra te një zonë me dy matje), jo më larg se
+ * 7 ditë nga nisja; e fundit deri atë ditë, ose e para pas saj. Krahasimi dhe ndalesat nisin gjithnjë me matjen e parë;
+ * programi vetëm i jep emër njërës.
  */
-function namedDate(rows: MeasurementRow[], start: string | null): string | null {
-  if (!start) return null
-  const measured = rows
-    .filter((row) => METRICS.some((metric) => metric.key !== 'weight_kg' && row.values[metric.key] !== null))
-    .map((row) => ({ date: row.date, value: 0 }))
-    .sort((a, b) => a.date.localeCompare(b.date))
-  const found = baseline(measured, start)
-  return found && baselineKind(found.date, start) === 'start' ? found.date : null
+function namedDate(timeline: BodyTimeline | null, start: string | null): string | null {
+  if (!start || !timeline) return null
+  const near = timeline.stops
+    .filter((stop) => stop.kind === 'measured' && Math.abs(Date.parse(stop.date) - Date.parse(start)) <= 7 * 86_400_000)
+    .map((stop) => ({ date: stop.date, value: 0 }))
+  return baseline(near, start)?.date ?? null
 }
 
 /** Trupi sipas matjeve (V12, V2-E1-14): perimetrat nga matja e parë te e fundit. */
 export async function shapeView(store: LocalStore): Promise<ShapeView> {
   const [measurements, loaded] = await Promise.all([measurementRows(store), activeProgram(store)])
   const { start: startedOn, startLabel, startTemplate } = baseOf(loaded)
-  const start = namedDate(measurements, startedOn)
+  // Dita e sotme i duhet vetëm parashikimit, që këtu nuk numërohet.
+  const start = namedDate(bodyTimeline(measurements, null, ''), startedOn)
   const comparison = shapeComparison(measurements, null)
   const weights = measurements.filter((row) => row.values.weight_kg !== null && row.values.weight_kg !== undefined).sort((a, b) => a.date.localeCompare(b.date))
   const hasCircumference = measurements.some((row) => METRICS.some((metric) => metric.key !== 'weight_kg' && row.values[metric.key] !== null && row.values[metric.key] !== undefined))
@@ -247,7 +247,8 @@ export interface TimeView {
 export async function timeView(store: LocalStore, now: Date): Promise<TimeView> {
   const [measurements, loaded] = await Promise.all([measurementRows(store), activeProgram(store)])
   const { start, startLabel, startTemplate } = baseOf(loaded)
-  return { timeline: bodyTimeline(measurements, null, localDate(now)), start: namedDate(measurements, start), startLabel, startTemplate }
+  const timeline = bodyTimeline(measurements, null, localDate(now))
+  return { timeline, start: namedDate(timeline, start), startLabel, startTemplate }
 }
 
 export interface MeasureContext {

@@ -207,3 +207,28 @@ describe('rrëshqitësi i kohës (V230)', () => {
     expect(view.start).toBe('2026-12-07')
   })
 })
+
+describe('emri i programit te ndalesat (V262a)', () => {
+  const fresh = async () => {
+    const store = createLocalStore(createDatabase(`body-${crypto.randomUUID()}`), { userId: () => USER, now: () => new Date('2026-11-09T08:00:00') })
+    await completeOnboarding(store, { weightKg: 80, trainingDays: [1, 2, 4, 5], trainingTime: '18:00', wakeTime: '07:00', sleepTime: '23:00' }, () => new Date('2026-11-09T08:00:00'))
+    await startWorkout(store)
+    return store
+  }
+
+  it('një matje vetëm me yndyrë nuk ia heq emrin shiritit të ditës para nisjes', async () => {
+    const store = await fresh()
+    await saveMeasurement(store, '2026-11-08', { chest_cm: 98 })
+    await saveMeasurement(store, '2026-11-09', { weight_kg: 80, body_fat_pct: 15 })
+    await saveMeasurement(store, '2026-11-20', { chest_cm: 99 })
+    expect((await timeView(store, new Date('2026-11-21T12:00:00'))).start).toBe('2026-11-08')
+  })
+
+  it('një matje shumë para nisjes nuk merr emrin e programit', async () => {
+    const store = await fresh()
+    await saveMeasurement(store, '2026-08-09', { chest_cm: 96 })
+    await saveMeasurement(store, '2026-11-30', { chest_cm: 99 })
+    expect((await timeView(store, new Date('2026-12-01T12:00:00'))).start).toBeNull()
+    expect((await shapeView(store)).start).toBeNull()
+  })
+})

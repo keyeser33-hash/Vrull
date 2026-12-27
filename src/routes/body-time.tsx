@@ -20,6 +20,7 @@ import { cn } from '@/lib/cn'
 import { useToday } from '@/lib/use-today'
 import { webglAvailable } from '@/lib/webgl'
 import { oneDecimal, signedDecimal } from './body-format'
+import { useDayText } from './use-day-text'
 
 // Makina e kohës (V52, V230c; SPEC §11). Modeli 3D rrotullohet në hapësirë dhe lëviz në kohë:
 // rrëshqitësi i përbashkët (TimeScrub) ka një ndalesë për çdo datë me matje, nga baza te matja e fundit, dhe në fund
@@ -46,7 +47,6 @@ const LEVELS: Record<1 | 2 | 3, { fill: string; swatch: string; tone: Tone }> = 
 type MeasureKey = Extract<Parameters<I18n['t']>[0], `bodyModel.measure.${string}`>
 type PairKey = Extract<Parameters<I18n['t']>[0], `bodyModel.pair.${string}`>
 const measureName = ({ t }: I18n, id: string) => t(`bodyModel.measure.${id}` as MeasureKey)
-const dayText = ({ fmt }: I18n, date: string) => fmt.date(new Date(`${date}T12:00:00`), { weekday: false })
 const centimetres = ({ fmt }: I18n, value: number) => fmt.unit(value, 'cm', { minDigits: 1, maxDigits: 1 })
 const ignorePick = () => {}
 
@@ -88,6 +88,7 @@ export function BodyTimePage() {
 }
 
 function TimeMachine({ view, timeline, days }: { view: TimeView; timeline: BodyTimeline; days: PhotoDay[] | null }) {
+  const day = useDayText()
   const i18n = useI18n()
   const { t } = i18n
   const { stops, base } = timeline
@@ -107,7 +108,7 @@ function TimeMachine({ view, timeline, days }: { view: TimeView; timeline: BodyT
   const programme = view.start && view.startLabel ? programBlockName(t, view.startLabel, view.startTemplate) : null
   const label = stops[0].date === view.start && programme ? programme : t('bodyModel.shape.first')
   const named = (item: TimeStop) => (item.kind === 'measured' && item !== stops[0] && item.date === view.start ? programme : null)
-  const date = dayText(i18n, stop.date)
+  const date = day(stop.date)
   const since = forecast ? t('bodytime.ahead', { count: weeksBetween(stops[today].date, stop.date) }) : t('bodytime.since', { count: weeksBetween(stops[0].date, stop.date), label })
   const when = [since, named(stop)].filter(Boolean).join(' · ')
   const modelLabel = forecast ? t('bodytime.modelForecast', { date }) : t('bodytime.model', { date })
@@ -168,7 +169,7 @@ function TimeMachine({ view, timeline, days }: { view: TimeView; timeline: BodyT
       <TimeScrub
         stops={stops.map((item) => ({
           key: item.date + item.kind,
-          word: item.kind === 'forecast' ? t('bodytime.forecastStop', { date: dayText(i18n, item.date) }) : [dayText(i18n, item.date), named(item)].filter(Boolean).join(' · '),
+          word: item.kind === 'forecast' ? t('bodytime.forecastStop', { date: day(item.date) }) : [day(item.date), named(item)].filter(Boolean).join(' · '),
           forecast: item.kind === 'forecast',
         }))}
         position={at}
@@ -229,6 +230,7 @@ function TimeMachine({ view, timeline, days }: { view: TimeView; timeline: BodyT
 
 /** Një perimetër në ndalesën e zgjedhur: nga baza te vlera e asaj dite, ose intervali i parashikimit. */
 function ZoneRow({ zone, base, stop }: { zone: StopZone; base: ZoneBase; stop: TimeStop }) {
+  const day = useDayText()
   const i18n = useI18n()
   const { t } = i18n
   const values = t('bodyModel.shape.values', { from: oneDecimal(i18n, base.value), to: centimetres(i18n, zone.value) })
@@ -239,7 +241,7 @@ function ZoneRow({ zone, base, stop }: { zone: StopZone; base: ZoneBase; stop: T
         : t('bodytime.kept', { value: centimetres(i18n, zone.value) })
       : zone.measuredOn === stop.date
         ? values
-        : t('bodytime.measuredOn', { values, date: dayText(i18n, zone.measuredOn) })
+        : t('bodytime.measuredOn', { values, date: day(zone.measuredOn) })
   const delta = `${signedDecimal(i18n, zone.delta)} cm`
   return (
     <li>
@@ -265,6 +267,7 @@ function ZoneRow({ zone, base, stop }: { zone: StopZone; base: ZoneBase; stop: T
  * Pa asnjë foto, një fjali dhe rruga te fotot.
  */
 function TimePhotos({ days, date }: { days: PhotoDay[]; date: string }) {
+  const day = useDayText()
   const i18n = useI18n()
   const { t } = i18n
   const [pose, setPose] = useState<Pose>('front')
@@ -281,7 +284,7 @@ function TimePhotos({ days, date }: { days: PhotoDay[]; date: string }) {
       </section>
     )
   }
-  const taken = days.flatMap((day) => (day.photos[pose] ? [day.photos[pose]] : []))
+  const taken = days.flatMap((entry) => (entry.photos[pose] ? [entry.photos[pose]] : []))
   const first = taken.reduce<PhotoRef | undefined>((oldest, photo) => (!oldest || photo.date < oldest.date ? photo : oldest), undefined)
   const current = latestUpTo(taken, date)
   return (
@@ -307,8 +310,8 @@ function TimePhotos({ days, date }: { days: PhotoDay[]; date: string }) {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <PhotoTile photo={first} caption={first ? t('bodytime.photoStart', { date: dayText(i18n, first.date) }) : null} missing={t('bodytime.photoNone', { date: dayText(i18n, date) })} />
-        <PhotoTile photo={current} caption={current ? dayText(i18n, current.date) : null} missing={t('bodytime.photoNone', { date: dayText(i18n, date) })} />
+        <PhotoTile photo={first} caption={first ? t('bodytime.photoStart', { date: day(first.date) }) : null} missing={t('bodytime.photoNone', { date: day(date) })} />
+        <PhotoTile photo={current} caption={current ? day(current.date) : null} missing={t('bodytime.photoNone', { date: day(date) })} />
       </div>
     </section>
   )

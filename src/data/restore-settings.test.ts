@@ -1,11 +1,13 @@
 import { parseLightSessions, parseLightWeeks } from '@/program/light-week'
 import { parsePauses } from '@/program/pause'
+import { createFakeRemote } from '@/test/fake-remote'
 import { createDatabase } from './db'
 import { buildExport } from './export'
 import type { ExportFile } from './export'
 import { completeOnboarding } from './profile'
 import { restoreExport } from './restore'
 import { createLocalStore } from './store'
+import { createSync } from './sync'
 import { readTargetsProfile, targetsFor } from './targets-profile'
 
 // V262(f): kopja e rikthyer te një llogari me të dhëna e bashkon atë që jeton te `user_settings.reminders`.
@@ -155,7 +157,7 @@ describe('rikthimi te një llogari me të dhëna (V262f)', () => {
     expect(reminders).toHaveProperty(['pauses:2026-12-08'])
   })
 
-  it('e njëjta llogari me një kopje më të vjetër: zërat bashkohen, pa fotografi të re objektivash', async () => {
+  it('e njëjta llogari me një kopje më të vjetër: të fshehurat e sotme mbeten, pa fotografi të re objektivash', async () => {
     const { db, file } = await oldAccount()
     const [row] = await db.user_settings.toArray()
     const store = storeFor(db, OLD, NOW)
@@ -163,7 +165,89 @@ describe('rikthimi te një llogari me të dhëna (V262f)', () => {
     await restoreExport(db, file, { userId: OLD, now: () => NOW })
 
     const reminders = await remindersOf(db)
-    expect(Object.keys(reminders.hidden_exercises as object).sort()).toEqual(['Barbell_Squat', 'Deadlift', 'Pullups'])
+    expect(Object.keys(reminders.hidden_exercises as object)).toEqual(['Pullups'])
     expect(Object.keys(reminders).filter((key) => key.startsWith('targets_before:'))).toEqual(['targets_before:2026-10-15'])
+  })
+})
+
+describe('rikthimi: ndreqjet e rishikimit (V262f)', () => {
+  it('zërat e telefonit mbeten edhe pas sinkronizimit, kur rreshti i kopjes fiton', async () => {
+    const remote = createFakeRemote()
+    const phone = (start: string) => {
+      const db = fresh()
+      let clock = Date.parse(start)
+      const now = () => new Date((clock += 1000))
+      return { db, store: createLocalStore(db, { userId: () => OLD, now }), sync: createSync({ db, remote, userId: () => OLD, now }), now }
+    }
+    const a = phone('2026-12-01T08:00:00.000Z')
+    await a.store.put('user_settings', { wake_time: '07:00', reminders: {} })
+    await a.sync.run()
+    const b = phone('2026-12-02T08:00:00.000Z')
+    await b.sync.run()
+    const [row] = await a.store.all('user_settings')
+    await a.store.patchKeys('user_settings', row.id, 'reminders', { hidden_exercises: { Deadlift: '2026-12-01' }, 'pauses:2026-12-01': pause('2026-12-02') })
+    await b.store.patchKeys('user_settings', row.id, 'reminders', { hidden_exercises: { Squat: '2026-12-02' } })
+    await b.store.put('user_settings', { id: row.id, wake_time: '06:00' })
+    await b.sync.run()
+    const file = await buildExport(b.db, { version: '0.1.0', userId: OLD, now: b.now })
+    await restoreExport(a.db, file, { userId: OLD, now: () => new Date('2026-12-03T08:00:00.000Z') })
+    for (const device of [a, b, a, b]) await device.sync.run()
+
+    for (const device of [a, b]) {
+      const reminders = await remindersOf(device.db)
+      expect(Object.keys(reminders.hidden_exercises as object).sort()).toEqual(['Deadlift', 'Squat'])
+      expect(reminders).toHaveProperty(['pauses:2026-12-01'])
+      expect((await settings(device.db)).wake_time).toMatch(/^06:00/)
+    }
+  })
+
+  /** Llogaria e re zgjodhi "Plani i Jimit" te hapat e parë: një fotografi bosh në ditën e saj të parë. */
+  const blank = { sex: null, heightCm: null, activity: null, goal: null, from: null, choice: null, sessions: 4 }
+  const day = { weightKg: 85, dayType: 'training' as const, sessionsPerWeek: 4 }
+
+  it('objektivat e fundit të kopjes zëvendësojnë fotografinë bosh të ditës së parë', async () => {
+    const { file } = await oldAccount()
+    const { db, store } = await newAccount({ 'targets_before:2026-12-08': blank })
+    await restoreExport(db, file, { userId: NEW, now: () => NOW })
+    const profile = await readTargetsProfile(store)
+    expect(profile.past!.map((entry) => [entry.until, entry.profile.goal])).toEqual([
+      ['2026-10-15', 'lose'],
+      ['2026-12-08', 'gain'],
+    ])
+    expect(targetsFor(profile, { ...day, date: '2026-11-20' }).source).toBe('personal')
+  })
+
+  it('kufiri është dita e parë e llogarisë: ditët e telefonit para objektivave mbeten të tijat', async () => {
+    const { file } = await oldAccount()
+    const { db, store } = await newAccount({ 'targets_before:2026-12-03': blank })
+    await restoreExport(db, file, { userId: NEW, now: () => NOW })
+    const profile = await readTargetsProfile(store)
+    expect(targetsFor(profile, { ...day, date: '2026-12-05' }).source).toBe('jim')
+    expect(targetsFor(profile, { ...day, date: '2026-11-20' }).source).toBe('personal')
+  })
+
+  it('te një llogari tjetër një pauzë pas ditës së kopjes pritet në atë ditë', async () => {
+    const { db: old } = await oldAccount()
+    const [row] = await old.user_settings.toArray()
+    await storeFor(old, OLD, EXPORTED).patchKeys('user_settings', row.id, 'reminders', { 'pauses:2026-12-03': pause('2027-01-05'), 'pauses:2026-12-20': pause('2026-12-25') })
+    const file = await buildExport(old, { version: '0.1.0', userId: OLD, now: () => EXPORTED })
+    const { db } = await newAccount()
+    await restoreExport(db, file, { userId: NEW, now: () => NOW })
+    const pauses = parsePauses(await remindersOf(db)).map((entry) => [entry.from, entry.to])
+    expect(pauses).toContainEqual(['2026-12-03', '2026-12-05'])
+    expect(pauses.map(([from]) => from)).not.toContain('2026-12-20')
+  })
+
+  it('te e njëjta llogari nuk kthehen të fshehurat, të hequrat dhe javët e lehta që u hoqën pas kopjes', async () => {
+    const { db, file } = await oldAccount()
+    const [row] = await db.user_settings.toArray()
+    const store = storeFor(db, OLD, NOW)
+    const week = Object.keys(row.reminders as object).find((key) => key.startsWith('light_weeks:'))!
+    await store.patchKeys('user_settings', row.id, 'reminders', { hidden_exercises: {}, removed_exercises: {}, [week]: undefined })
+    await restoreExport(db, file, { userId: OLD, now: () => NOW })
+    const reminders = await remindersOf(db)
+    expect(reminders.hidden_exercises).toEqual({})
+    expect(reminders.removed_exercises).toEqual({})
+    expect(reminders).not.toHaveProperty([week])
   })
 })

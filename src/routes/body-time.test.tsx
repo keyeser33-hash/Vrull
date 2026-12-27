@@ -51,6 +51,9 @@ describe('Makina e kohës', () => {
     vi.useRealTimers()
   })
 
+  // Viti i datave shfaqet vetëm kur s'është i sotmi, ndaj ora ngrihet.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T10:00:00') }))
+
   async function renderPage() {
     const { BodyTimePage } = await import('./body-time')
     render(<RouterProvider router={createMemoryRouter([{ path: '/progresi/trupi/koha', element: <BodyTimePage /> }], { initialEntries: ['/progresi/trupi/koha'] })} />)
@@ -204,6 +207,13 @@ describe('Makina e kohës', () => {
     expect(screen.getByRole('switch', { name: /Exaggerate the change/ })).toBeInTheDocument()
     expect(screen.getByText('The forecast opens once an area has 4 measurements across at least 3 weeks.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Add today’s measurement' })).toBeInTheDocument()
+  })
+
+  it('një datë e një viti tjetër shfaqet me vitin', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-03T10:00:00') })
+    await renderPage()
+    expect(await screen.findByRole('region', { name: 'Perimetrat · 8 nëntor 2026' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Trupi më 8 nëntor 2026' })).toBeInTheDocument()
   })
 
   it('me katër matje në tri javë, ndalesa e fundit është parashikimi me interval', async () => {

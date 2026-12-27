@@ -33,7 +33,12 @@ vi.mock('@/components/body/body-still', () => ({
 vi.mock('@/components/body/body-model', () => ({ default: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }))
 
 describe('Trupi sipas matjeve', () => {
-  afterEach(() => language.set('sq'))
+  // Viti i datave shfaqet vetëm kur s'është i sotmi, ndaj ora ngrihet.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T10:00:00') }))
+  afterEach(() => {
+    language.set('sq')
+    vi.useRealTimers()
+  })
 
   async function renderPage() {
     const { BodyShapePage } = await import('./body-shape')
@@ -43,7 +48,7 @@ describe('Trupi sipas matjeve', () => {
   it('pa matje (V2-E3-30): modeli bazë, lista e katër perimetrave të matjes së parë dhe "Shto matjen e sotme"', async () => {
     await import('@/data/app-data')
     await renderPage()
-    expect(await screen.findByText('Me matjen e dytë modeli tregon ndryshimin nga Java 0, me ngjyrë te çdo pjesë.')).toBeInTheDocument()
+    expect(await screen.findByText('Me matjen e dytë modeli tregon ndryshimin nga matja e parë, me ngjyrë te çdo pjesë.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Sipas matjeve' })).toBeInTheDocument()
     expect(screen.getByText('Modeli ndjek perimetrat e tua.')).toBeInTheDocument()
     expect(await screen.findByRole('img', { name: 'Modeli bazë i trupit' })).toBeInTheDocument()
@@ -69,7 +74,7 @@ describe('Trupi sipas matjeve', () => {
     expect(screen.getByText('No tape measurements yet')).toBeInTheDocument()
     const first = screen.getByRole('region', { name: 'First measurement · 4 measures' })
     expect(within(first).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['Armat the widest part', 'Chestunder the armpit', 'Waistafter breathing out', 'Thighat the widest part'])
-    expect(screen.getByText('With the second measurement the model shows the change since Week 0, coloured on each part.')).toBeInTheDocument()
+    expect(screen.getByText('With the second measurement the model shows the change since the first measurement, coloured on each part.')).toBeInTheDocument()
   })
 
   it('yndyra e trupit: vlera e fundit, masa pa yndyrë dhe historia (V239)', async () => {
@@ -129,6 +134,13 @@ describe('Trupi sipas matjeve', () => {
     expect(within(list).getAllByRole('link')[1]).toHaveTextContent('Chest98.0 → 99.4 cm+1.4 cm')
     expect(screen.getByRole('region', { name: 'Comparison: Week 0 and today' })).toHaveTextContent('Today: from the latest measurement, 8 November.')
     expect(screen.getByRole('link', { name: 'Add today’s measurement' })).toBeInTheDocument()
+  })
+
+  it('një datë e një viti tjetër shfaqet me vitin', async () => {
+    vi.setSystemTime(new Date('2027-01-03T10:00:00'))
+    await renderPage()
+    expect(await screen.findByRole('region', { name: 'Perimetrat · 25 tetor 2026 → 8 nëntor 2026' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Krahasimi: Java 0 dhe sot' })).toHaveTextContent('Java 0: 25 tetor 2026. Sot: nga matja e fundit, 8 nëntor 2026.')
   })
 
   // V225b: etiketat lexohen edhe kur thyhen në dy rreshta (360 px, shkronja deri 130%).

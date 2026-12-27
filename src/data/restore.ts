@@ -1,7 +1,7 @@
 import { APP_NAME } from '@/lib/app-name'
 import type { ExportFile } from './export'
 import type { LocalDatabase } from './db'
-import { nextTimestamp, trackChanges } from './field-merge'
+import { nextTimestamp, sameValue, trackChanges, trackRestore } from './field-merge'
 import { naturalId } from './natural-id'
 import { isNaturalTable, isUniqueTable, naturalRowId, sameUniqueKey } from './natural-keys'
 import { withFileHistory, withPhoneHistory } from './restore-settings'
@@ -104,6 +104,20 @@ function withHistory(current: LocalRow, file: Row, now: string, options: { expor
   return trackChanges('user_settings', current, next)
 }
 
+/**
+ * Rreshti i skedarit që fiton mbi atë të telefonit. Te cilësimet historikët që i ka vetëm telefoni nuk humbin (V262f);
+ * atëherë rreshti merr datë të re dhe shënon ndryshimet, që versioni i njëjtë i serverit të mos ia heqë.
+ */
+function fileWins(table: UserTableName, current: LocalRow, row: Row, now: string, sameAccount: boolean): LocalRow {
+  const won: LocalRow = { ...row, ...(current.server_updated_at ? { server_updated_at: current.server_updated_at } : {}), _dirty: PENDING }
+  if (table !== 'user_settings' || current.deleted_at !== null) return won
+  const reminders = withPhoneHistory(row, current, { sameAccount })
+  if (sameValue(reminders, row.reminders ?? {})) return { ...won, reminders }
+  const next: LocalRow = { ...current, ...won, reminders, updated_at: nextTimestamp(now, row.updated_at) }
+  delete next._error
+  return trackRestore(table, current, row, next)
+}
+
 export async function restoreExport(db: LocalDatabase, file: ExportFile, options: { userId: string; now: () => Date }): Promise<RestoreResult> {
   const { userId } = options
   const sameAccount = file.user_id === userId
@@ -183,9 +197,7 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
           result.added++
         } else if (later(row.updated_at, current.updated_at)) {
           // Rreshti i skedarit është më i ri (edhe kur lokali është fshirë më herët): kursori i serverit mbetet.
-          // Te cilësimet historikët që i ka vetëm telefoni nuk humbin (V262f).
-          const reminders = table === 'user_settings' && current.deleted_at === null ? { reminders: withPhoneHistory(row, current) } : {}
-          write.push({ ...row, ...reminders, ...(current.server_updated_at ? { server_updated_at: current.server_updated_at } : {}), _dirty: PENDING })
+          write.push(fileWins(table, current, row, options.now().toISOString(), sameAccount))
           result.updated++
         } else {
           // Cilësimet e telefonit mbeten; historikët e skedarit që s'i ka shtohen (V249b, V262f).

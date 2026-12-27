@@ -103,4 +103,23 @@ describe('listat e cilësimeve bashkohen zë për zë (V262g)', () => {
 
     for (const phone of [a, b]) expect(await readGym(phone.store)).toEqual({ plates: [20, 10], maxDumbbellKg: null })
   })
+
+  it('kthimi te vlera e mëparshme, më i ri se ndryshimi i telefonit tjetër, fiton (V249a)', async () => {
+    const { a, b } = await twoPhones((store) => saveGym(store, { maxDumbbellKg: 30 }))
+    await saveGym(b.store, { maxDumbbellKg: 40 })
+    await setExerciseHidden(b.store, 'Deadlift', true)
+    await b.sync.run()
+    a.later(180)
+    await saveGym(a.store, { maxDumbbellKg: 35 })
+    await saveGym(a.store, { maxDumbbellKg: 30 })
+    await setExerciseHidden(a.store, 'Deadlift', true)
+    await setExerciseHidden(a.store, 'Deadlift', false)
+
+    await settle(a, b)
+
+    for (const phone of [a, b]) {
+      expect((await readGym(phone.store)).maxDumbbellKg).toBe(30)
+      expect(Object.keys(await hiddenExercises(phone.store))).toEqual([])
+    }
+  })
 })

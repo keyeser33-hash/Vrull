@@ -147,7 +147,7 @@ export function FriendsPage() {
   // Kopja e një jave të kaluar (V180): java ka mbaruar, ndaj s'ka as ditë të mbetura, as "edhe 2 dhe e mbyll".
   const over = view.monday < mondayOf(today)
   // Grupi numëron edhe stërvitjet e lira, "Kjo javë" jo kur java është e programit: rreshti im e thotë ndryshimin (V262d).
-  const free = challenge.kind === 'training' && !over && mine && goals && mine.count > goals.training.done ? (goals.training.free ?? 0) : 0
+  const free = challenge.kind === 'training' && !over && mine && goals && mine.count > goals.training.done ? Math.min(goals.training.free ?? 0, mine.count - goals.training.done) : 0
   const daysLeft = Math.max(0, Math.round((Date.parse(`${shiftDate(view.monday, 6)}T12:00:00`) - Date.parse(`${today}T12:00:00`)) / 86_400_000))
   const sentence = [
     done >= target ? t('friends.challenge.done') : over ? null : t('friends.challenge.toGo', { count: target - done }),
