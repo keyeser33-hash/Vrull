@@ -19,7 +19,7 @@ import { readGaps } from './programme-gap'
 import { inGap } from '@/program/missed-day'
 import { readProfile } from './profile'
 import { isFree, liveSessions } from './session-days'
-import { plannedWorkoutMinutes } from './training'
+import { doneTodayMinutes, plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
 import { myPlanOn, type MyPlanItem } from './my-plan'
 import { weekdayOf } from './plan-week'
@@ -227,7 +227,8 @@ export async function nutritionDay(store: LocalStore, date: string, now: Date, o
     wakeTime: profile.wakeTime,
     sleepTime: profile.sleepTime,
     trainingTime: dayType === 'training' ? trainingTimeOn(schedule, date) : null,
-    workoutMinutes: dayType === 'training' ? await plannedWorkoutMinutes(store) : null,
+    // Sot, pas stërvitjes së bërë, vlen zgjatja e saj (V267d); ditët e tjera, ajo që vjen.
+    workoutMinutes: dayType === 'training' ? ((date === localDate(now) ? await doneTodayMinutes(store) : null) ?? (await plannedWorkoutMinutes(store))) : null,
     plan: mealPlanOn(schedule.plan, date),
   }
   const planned = mealSchedule(scheduleInput)

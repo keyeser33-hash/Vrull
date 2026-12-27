@@ -147,6 +147,8 @@ export const sq = {
 
   // Volumi i javës te mbyllja (kryesori 1, ndihmësi 0,5; objektivi 10–20).
   'session.volume.title': '{group} këtë javë',
+  'session.volume.titleWeek': '{group}, {range}',
+  'session.summary.otherWeek': 'Shënuar për javën {range}',
   'session.volume.target': 'nga {min}–{max} sete pune',
   'session.volume.spoken': { one: '{count} set, objektivi {min} deri {max}', other: '{count} sete, objektivi {min} deri {max}' },
   'session.volume.under': 'Nën objektiv',
@@ -366,6 +368,8 @@ export const en: TranslationOf<typeof sq> = {
   'session.summary.done': 'Done',
 
   'session.volume.title': '{group} this week',
+  'session.volume.titleWeek': '{group}, {range}',
+  'session.summary.otherWeek': 'Logged for the week of {range}',
   'session.volume.target': 'of {min}–{max} working sets',
   'session.volume.spoken': { one: '{count} set, target {min} to {max}', other: '{count} sets, target {min} to {max}' },
   'session.volume.under': 'Below target',

@@ -71,3 +71,11 @@ describe('gjatë pauzës (V233)', () => {
     expect(missedYesterday({ ...base, pauses: [pause] }, '2026-11-21')).toEqual({ date: '2026-11-20', streak: 1 })
   })
 })
+
+describe('V267c: stërvitja e programit u bë sot (KG3)', () => {
+  it('pas saj pyetja për djen zhduket; një stërvitje e lirë nuk e hesht', () => {
+    const input = { ...base, sessionDates: ['2026-11-16', '2026-11-18'] }
+    expect(missedYesterday({ ...input, programmeDates: ['2026-11-18'] }, '2026-11-18')).toBeNull()
+    expect(missedYesterday(input, '2026-11-18')).toEqual({ date: '2026-11-17', streak: 1 })
+  })
+})

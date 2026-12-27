@@ -34,6 +34,8 @@ import { ReachedGoals } from './exercise-goal'
 import { PostWorkoutMeal } from './post-workout-meal'
 import { dotted } from './programme-format'
 import { rangeText, spokenDuration } from './session-format'
+import { weekRangeText } from './week-format'
+import { mondayOf } from '@/progress/weekly-goals'
 import { useWeightRecordText } from './session-weight-record'
 import { recordPulse, useRecordBurst } from './session-motion'
 import { CARDIO_DATE_PARAM, CARDIO_SHEET, useOpenSheet } from './sheet-params'
@@ -67,7 +69,18 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
   const stage = useLocalQuery(() => closedStage(store, summary.id), [summary.id])
   // Seanca e javës së lehtë quhet si e tillë, dhe volumi i saj nuk gjykohet (V261d, V244).
   const light = useLocalQuery(async () => (await lightWeekSessions(store)).has(summary.id), [summary.id])
-  const medal = closeMedal(summary.ordinal, achievements)
+  // Java e vetë stërvitjes (V267e): e shënuar pas faktit për një ditë të shkuar, nuk numërohet "e sotmja" as me radhë.
+  const day = summary.endedAt ? localDate(new Date(summary.endedAt)) : null
+  const today = localDate(store.now())
+  const monday = day && mondayOf(day)
+  // Java e një viti tjetër thuhet me vit (V263c).
+  const otherYear = !!monday && [monday, shiftDate(monday, 6)].some((date) => date.slice(0, 4) !== today.slice(0, 4))
+  const otherWeek = monday && monday !== mondayOf(today) ? weekRangeText({ fmt }, monday, { year: otherYear }) : null
+  const loggedEarlier = !!day && day < today && summary.startedAt === summary.endedAt
+  // Brenda së njëjtës javë numri rendor dhe medalja mbeten; fshihet vetëm "e para".
+  const uncounted = loggedEarlier && (!!otherWeek || summary.ordinal === 1)
+  const heading = !uncounted ? t('session.summary.ordinal', { count: summary.ordinal }) : otherWeek && t('session.summary.otherWeek', { range: otherWeek })
+  const medal = uncounted ? null : closeMedal(summary.ordinal, achievements)
   const [top, ...others] = summary.records
   const weightRecordText = useWeightRecordText()
   // Stërvitja e lirë (V231f): pa javë dhe pa numër dite, me emrin nga muskujt.
@@ -104,7 +117,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
       <div className="mx-auto flex w-full max-w-[480px] flex-1 flex-col">
         <main className="flex flex-1 flex-col gap-4 px-4 pt-6 pb-4">
           <div className="flex flex-col gap-0.5">
-            <span className="type-label text-muted-foreground">{t('session.summary.ordinal', { count: summary.ordinal })}</span>
+            {heading ? <span className="type-label text-muted-foreground">{heading}</span> : null}
             <span className="type-caption text-muted-foreground">{dotted([label, light && t('lightweek.title')])}</span>
           </div>
 
@@ -155,7 +168,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
 
           <HeartSummaryLine sessionId={summary.id} />
 
-          {summary.volume ? <VolumeCard volume={summary.volume} light={!!light} /> : null}
+          {summary.volume ? <VolumeCard volume={summary.volume} light={!!light} range={otherWeek} /> : null}
 
           {others.length ? (
             <section aria-labelledby="other-records" className="flex flex-col gap-1">
@@ -279,7 +292,8 @@ function MedalHero({ medal, earnedOn, dayName, heading: Heading }: { medal: { ke
 function CoachNoteCard({ note }: { note: CoachNote }) {
   const { t, fmt } = useI18n()
   const weightUnit = useWeightUnit()
-  const weight = (kg: number) => formatWeight(fmt, kg, weightUnit, { maxDigits: 2 })
+  // Lb mbeten me një shifër, si kudo (V267b); diskat e kg kanë dy.
+  const weight = (kg: number) => formatWeight(fmt, kg, weightUnit, weightUnit === 'lb' ? undefined : { maxDigits: 2 })
   const progress = (() => {
     const entry = note.progress
     if (!entry) return null
@@ -443,7 +457,7 @@ function CloseAchievements({ achievements }: { achievements: SessionAchievements
 const LEVEL_TEXT = ['session.volume.under', 'session.volume.under', 'session.volume.within', 'session.volume.over'] as const
 
 /** "Gjoksi këtë javë": volumi kundrejt objektivit 10–20, me shiritin 0 · 10 · 20 dhe pjesën e sotme. */
-function VolumeCard({ volume, light }: { volume: NonNullable<SessionSummary['volume']>; light: boolean }) {
+function VolumeCard({ volume, light, range }: { volume: NonNullable<SessionSummary['volume']>; light: boolean; range: string | null }) {
   const { t, fmt } = useI18n()
   const { min, max } = WEEKLY_TARGET
   const name = muscleName(t, volume.groupId)
@@ -452,7 +466,7 @@ function VolumeCard({ volume, light }: { volume: NonNullable<SessionSummary['vol
     <section aria-labelledby="week-volume" className={cn(surfaceClass, 'flex flex-col gap-2.5 rounded-lg p-3.5')}>
       <div className="flex items-center justify-between gap-2">
         <h2 id="week-volume" className="type-title">
-          {t('session.volume.title', { group: name })}
+          {range ? t('session.volume.titleWeek', { group: name, range }) : t('session.volume.title', { group: name })}
         </h2>
         <span className="shrink-0 rounded-pill bg-surface-2 px-2.5 py-1 text-[13px] leading-[1.35] font-semibold">{t(light ? 'lightweek.title' : LEVEL_TEXT[loadLevel(volume.week)])}</span>
       </div>

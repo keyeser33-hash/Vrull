@@ -124,7 +124,8 @@ export function fromKg(row: Pick<WeekWeightRow, 'previousKg' | 'proposal' | 'dec
   if (row.light) return row.light.fullKg
   if (reproposed(row)) return row.decision!.weightKg
   const { basis } = row.proposal
-  return basis?.kind === 'phase' ? basis.lastKg : basis?.kind === 'held' ? basis.weightKg : row.previousKg
+  // Edhe rregulli i progresit (V267a): rreshti nuk thotë njëherësh "rritet" dhe "qëndron".
+  return basis?.kind === 'phase' || basis?.kind === 'progression' ? basis.lastKg : basis?.kind === 'held' ? basis.weightKg : row.previousKg
 }
 
 /** "Prano të gjitha": propozimi i çdo rreshti me peshë bëhet pesha e javës; ndryshimet e përdoruesit mbeten. */
@@ -145,7 +146,10 @@ export function acceptAll(rows: WeekWeightRow[]): WeekWeightDecision[] {
 export function postpone(rows: WeekWeightRow[]): WeekWeightDecision[] {
   return decidable(rows).flatMap((row) => {
     if (row.decision && !reproposed(row)) return []
-    const weightKg = row.decision ? row.decision.weightKg : row.sameRange ? (row.previousKg ?? row.proposal.weightKg) : (row.proposal.weightKg ?? row.previousKg)
+    const { basis } = row.proposal
+    // Pas një seti të dështuar ose një uljeje, java e kaluar është pesha nga e cila niset rregulli (V267a).
+    const lastKg = basis?.kind === 'progression' ? basis.lastKg : row.previousKg
+    const weightKg = row.decision ? row.decision.weightKg : row.sameRange ? (lastKg ?? row.proposal.weightKg) : (row.proposal.weightKg ?? lastKg)
     return weightKg === null ? [] : [{ slotId: row.slotId, exerciseId: row.exerciseId, weightKg, status: 'postponed' as const }]
   })
 }

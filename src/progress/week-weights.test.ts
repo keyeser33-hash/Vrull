@@ -208,6 +208,13 @@ describe('peshat e javës (V23, §7)', () => {
       expect(weekWeights(input({ program: custom, week: { blockId: 'b1', week: 2 }, history: [press(12, 2)], weekStartedAt: null }))[0].weightKg).toBe(22)
     })
 
+    it('pas një back-off-i rreshti niset nga pesha e rregullit: asnjë "rritet" me "qëndron" (V267a)', () => {
+      const lifted = (setNumber: number, weightKg: number, reps: number) => set({ exerciseId: 'press', sessionId: 'last', setNumber, weightKg, reps, rir: 2, loggedAt: daysAgo(7 - setNumber / 1000) })
+      const [row] = weekWeights(input({ program: custom, week: { blockId: 'b1', week: 2 }, history: [lifted(1, 24, 9), lifted(2, 20, 12)] }))
+      expect([row.previousKg, fromKg(row), shownKg(row)]).toEqual([20, 24, 24])
+      expect(postpone([row])[0].weightKg).toBe(24)
+    })
+
     it('java e parë e programit: pa javë të kaluar, si §7', () => {
       const rows = weekWeights(input({ program: custom, week: { blockId: 'b1', week: 1 }, history: [press(12, 2)] }))
       expect(rows[0].proposal.basis?.kind).toBe('one_rm')

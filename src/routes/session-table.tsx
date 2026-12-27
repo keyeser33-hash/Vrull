@@ -18,9 +18,10 @@ import { editable, previousText, referenceLabel, setValue, targetShort } from '.
 /** Përsëritjet e një seti të ruajtur me segmentet: "6+5". */
 const repsWithSegments = (set: SetRecord, fmt: Format) => `${fmt.number(set.reps ?? 0)}${set.segments.map((segment) => `+${fmt.number(segment.reps)}`).join('')}`
 
-// Kolona e parë mban numrin dhe etiketën ("rest-pause", "rekord") pa e prerë.
+// Kolona e parë mban numrin dhe etiketën ("rest-pause", "rekord") pa e prerë. Përsëritjet janë në rem, që me shkronja
+// të mëdha "10–12" të mbetet i plotë (V267g); numri i setit ngushtohet i pari, "Herën e kaluar" mban të paktën 44 px.
 const COLUMNS = {
-  weighted: 'grid-cols-[58px_minmax(0,1fr)_54px_minmax(48px,60px)_32px]',
+  weighted: 'grid-cols-[minmax(40px,58px)_minmax(44px,1fr)_minmax(50px,54px)_3.5rem_32px]',
   timed: 'grid-cols-[58px_minmax(0,1fr)_minmax(64px,80px)_32px]',
 }
 
@@ -59,18 +60,18 @@ export function SetTable({
   const reference = rows.find((row) => row.previous)?.previous ?? null
   return (
     <section aria-label={t('session.table.title')} className={cn('flex flex-col', className)}>
-      <div aria-hidden className={cn('grid items-center gap-x-2 px-2 pb-1.5 text-xs leading-tight font-semibold text-muted-foreground', columns)}>
+      <div aria-hidden className={cn('grid items-center gap-x-1.5 px-2 pb-1.5 text-xs leading-tight font-semibold text-muted-foreground', columns)}>
         <span>{t('session.table.set')}</span>
         {/* "Phase 1 · Week 2" nuk zë në një rresht: java kalon poshtë, sepse ajo e thotë krahasimin. */}
         <span className="flex min-w-0 flex-wrap gap-x-1">
           {referenceLabel(reference, t).split(' · ').map((part, index, parts) => (
-            <span key={index} className={index === 0 ? 'max-w-full truncate' : 'whitespace-nowrap'}>
+            <span key={index} className={index === 0 ? 'max-w-full break-words' : 'whitespace-nowrap'}>
               {index < parts.length - 1 ? `${part} ·` : part}
             </span>
           ))}
         </span>
         {timed ? null : <span>{t('session.table.kg', { unit: weightUnit })}</span>}
-        <span className="truncate">{timed ? t('session.table.seconds') : t('session.table.reps')}</span>
+        <span className="min-w-0 break-words">{timed ? t('session.table.seconds') : t('session.table.reps')}</span>
         <span className="flex justify-center">
           <Icon name="zgjedhur" size={14} />
         </span>
@@ -146,17 +147,17 @@ function TableRow({
   else reps = targetShort(target, fmt)
 
   const grid = (
-    <span aria-hidden className={cn('grid w-full items-center gap-x-2 text-left', columns)}>
+    <span aria-hidden className={cn('grid w-full items-center gap-x-1.5 text-left', columns)}>
       <span className="flex min-w-0 flex-col">
         <span className={cn('flex items-center gap-1', record ? 'text-ember-text' : muted ? 'text-muted-foreground' : 'text-foreground')}>
           {record ? <Icon name="kupa" size={14} /> : null}
           <span className={cn(big, current ? 'text-foreground' : null)}>{fmt.number(row.setNumber)}</span>
         </span>
-        {tag ? <span className={cn('truncate text-[11px] leading-tight', record ? 'font-semibold text-ember-text' : 'text-muted-foreground')}>{tag}</span> : null}
+        {tag ? <span className={cn('text-[11px] leading-tight break-words', record ? 'font-semibold text-ember-text' : 'text-muted-foreground')}>{tag}</span> : null}
       </span>
       <span className="truncate text-[13px] leading-[1.35] text-muted-foreground tabular-nums">{previous ?? '–'}</span>
       {timed ? null : <span className={cn(big, muted ? 'text-muted-foreground' : 'text-foreground')}>{weight}</span>}
-      <span className={cn(big, 'truncate', muted ? 'text-muted-foreground' : 'text-foreground')}>{reps}</span>
+      <span className={cn(big, 'min-w-0 break-words', muted ? 'text-muted-foreground' : 'text-foreground')}>{reps}</span>
       <span className="flex justify-center">
         {saved && !now ? (
           <span className="flex size-7 items-center justify-center rounded-pill bg-foreground text-background">

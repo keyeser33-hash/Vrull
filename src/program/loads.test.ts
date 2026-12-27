@@ -698,3 +698,88 @@ describe('kufiri 84-ditor i xhiros së kaluar matet nga fundi i saj (V253a)', ()
     expect(lastRunCounts([], blocks, 2, NOW)).toBe(false)
   })
 })
+
+describe('V267a: seti i parë i dështuar që app-i e uli nuk e ngre javën tjetër (KG1)', () => {
+  const barbell = { equipment: 'barbell' as const, tracking: 'weight_reps' as const }
+  const target = { kind: 'reps' as const, min: 5, max: 7, beyond: false }
+  const rule = { minRir: 0, incrementKg: 2.5 }
+  const session = (sets: [kg: number, reps: number][], sessionId = 'first', loggedAt = 3) =>
+    sets.map(([weightKg, reps], index) => set({ exerciseId: 'press', slotId: 'a', sessionId, setNumber: index + 1, weightKg, reps, rir: 0, loggedAt: daysAgo(loggedAt - index / 1000) }))
+  const propose = (history: HistorySet[], progression = true) =>
+    weightFor({ exerciseId: 'press', target, exercise: barbell, history, now: NOW, ...(progression ? { progression: { rule, topReps: 7 } } : {}) })
+
+  it('130×3, pastaj 110×5 katër herë: java tjetër niset nga 110', () => {
+    const history = session([[60, 3], [50, 5], [50, 5], [50, 5], [50, 5]])
+    expect(propose(history)).toMatchObject({ weightKg: 50, basis: { kind: 'progression', lastKg: 50, earned: false } })
+  })
+
+  it('setet e ulura në kufirin e sipërm: shtesa nga pesha e tyre', () => {
+    expect(propose(session([[60, 3], [50, 7], [50, 7], [50, 7]]))).toMatchObject({ weightKg: 52.5, basis: { kind: 'progression', lastKg: 50, earned: true } })
+  })
+
+  it('pa rregull progresi: seti i dështuar nuk e ngre peshën as përmes 1RM-së', () => {
+    const history = session([[60, 3], [50, 5], [50, 5], [50, 5], [50, 5]])
+    expect(propose(history, false)).toMatchObject({ weightKg: 50, basis: { kind: 'held' } })
+  })
+
+  it('pa rregull progresi: as pas seancës së dytë seti i dështuar nuk kthehet te 1RM-ja', () => {
+    const history = [...session([[60, 3], [50, 5], [50, 5], [50, 5]], 'first', 10), ...session([[50, 5], [50, 5], [50, 5]], 'second', 3)]
+    expect(propose(history, false)).toMatchObject({ weightKg: 50 })
+  })
+
+  it('pa rregull progresi: seti i dështuar nuk e rrëzon peshën e dëshmuar nga setet e tjera', () => {
+    expect(propose(session([[60, 4], [57.5, 5], [57.5, 5]]), false)).toMatchObject({ weightKg: 57.5, basis: { kind: 'held' } })
+  })
+
+  // Uljet me qëllim mbeten si sot.
+  it('piramidë me setin e fundit më të rëndë: pesha më e rëndë', () => {
+    expect(propose(session([[40, 7], [50, 7], [60, 7]]))).toMatchObject({ weightKg: 62.5, basis: { lastKg: 60 } })
+  })
+
+  it('set i rëndë i bërë dhe back-off: pesha e rëndë mbetet', () => {
+    expect(propose(session([[60, 5], [50, 10], [50, 10]]))).toMatchObject({ weightKg: 60, basis: { lastKg: 60, earned: false } })
+  })
+
+  it('ushtrim me histori: një set i dështuar dhe ulja me dorë lënë peshën si sot', () => {
+    const history = [...session([[60, 7]], 'old', 10), ...session([[60, 3], [50, 7]], 'last', 3)]
+    expect(propose(history)).toMatchObject({ weightKg: 60, basis: { lastKg: 60, earned: false } })
+  })
+
+  it('i njëjti ushtrim në dy vende: vendi i lehtë nuk e hedh setin e rëndë', () => {
+    const history = [...session([[60, 4]]), ...session([[40, 12]]).map((entry) => ({ ...entry, slotId: 'b', loggedAt: daysAgo(2) }))]
+    expect(propose(history)).toMatchObject({ weightKg: 60, basis: { lastKg: 60 } })
+  })
+})
+
+describe('V267b: shtesa javë pas jave mbetet e plotë në lb', () => {
+  it('20 javë +5 lb nga 135 lb', () => {
+    const step = 5 * 0.45359237
+    const toKg = (lb: number) => Math.round(lb * 0.45359237 * 100) / 100
+    let kg = toKg(135)
+    for (let week = 1; week <= 20; week++) {
+      const history = [set({ exerciseId: 'press', sessionId: `w${week}`, weightKg: kg, reps: 7, rir: 2 })]
+      kg = weightFor({
+        exerciseId: 'press',
+        target: { kind: 'reps', min: 5, max: 7, beyond: false },
+        exercise: { equipment: 'barbell', tracking: 'weight_reps' },
+        history,
+        now: NOW,
+        steps: { barbell: step },
+        progression: { rule: { minRir: 0, incrementKg: toKg(5) }, topReps: 7 },
+      }).weightKg!
+      expect((kg / 0.45359237).toFixed(1)).toBe((135 + week * 5).toFixed(1))
+    }
+  })
+})
+
+describe('V267b: receta lineare mbetet e plotë në lb', () => {
+  it('20 seanca +5 lb nga 135 lb', () => {
+    const toKg = (lb: number) => Math.round(lb * 0.45359237 * 100) / 100
+    const recipe = { startKg: toKg(135), incrementKg: toKg(5), failuresBeforeDeload: 3, deloadPercent: 10 }
+    let kg = linearWeight(recipe, [], 5 * 0.45359237)
+    for (let session = 1; session <= 20; session++) {
+      kg = linearWeight(recipe, [{ weightKg: kg, allRepsDone: true }], 5 * 0.45359237)
+      expect((kg / 0.45359237).toFixed(1)).toBe((135 + session * 5).toFixed(1))
+    }
+  })
+})
