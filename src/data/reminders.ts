@@ -8,9 +8,10 @@ import type { DayType } from '@/nutrition/targets'
 import { dailyStates } from './daily-state'
 import { readMissedInput } from './missed-day'
 import { daySessions } from './session-days'
-import { type NutritionDay, planDay, targetsWeight } from './nutrition'
+import { type NutritionDay, nutritionDay, planDay, targetsWeight } from './nutrition'
+import { planWeekdays, weekdayOf } from './plan-week'
 import { readProfile } from './profile'
-import { readSchedule } from './schedule-settings'
+import { readSchedule, type StoredMealPlan } from './schedule-settings'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { settingsRow } from './settings-row'
@@ -166,7 +167,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     checkedIn,
     comeback: true,
     emptyWeeks: withData ? [] : [monday],
-    smart: await smartInput(store, now, settings, profile.trainingDays, dayTypes, schedule.plan.skipped, schedule.plan.logging === 'evening'),
+    smart: await smartInput(store, now, settings, profile.trainingDays, dayTypes, schedule.plan),
   }
 }
 
@@ -190,8 +191,7 @@ async function smartInput(
   settings: ReminderSettings,
   trainingDays: readonly number[],
   dayTypes: Record<string, DayType>,
-  skipped: Readonly<Record<string, readonly string[]>>,
-  evening: boolean,
+  { skipped, logging, ...mealPlan }: StoredMealPlan,
 ): Promise<SmartInput> {
   // Nga dita e djeshme: vaktet pas mesnate i përkasin asaj.
   const dates = Array.from({ length: 8 }, (_, index) => localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + index - 1)))
@@ -214,6 +214,9 @@ async function smartInput(
       ]),
     )
   const typeOf = (date: string) => dayTypes[date] ?? (trainingDays.includes(new Date(`${date}T12:00:00`).getDay() || 7) ? 'training' : 'rest')
+  // Datat që ndjekin ditën e javës (V237c) kanë vaktet e veta.
+  const own = planWeekdays(mealPlan)
+  const dated = await Promise.all(dates.filter((date) => own.includes(weekdayOf(date))).map(async (date) => [date, planOf(await nutritionDay(store, date, now))] as const))
   return {
     maxDaily: MAX_DAILY_REMINDERS,
     logged: {
@@ -239,11 +242,12 @@ async function smartInput(
     },
     lead: settings.lead,
     water: settings.water,
-    closeDay: { only: evening },
+    closeDay: { only: logging === 'evening' },
     quiet: settings.quiet,
     muted: Object.fromEntries(Object.keys(settings.muted).map((kind) => [kind, true])),
     waterTargets: weightKg === null ? {} : Object.fromEntries(dates.map((date, index) => [date, waterTargetMl(weightKg, typeOf(date), weatherExtras[index])])),
     plan: { training: planOf(trainingDay), rest: planOf(restDay) },
+    dated: Object.fromEntries(dated),
   }
 }
 

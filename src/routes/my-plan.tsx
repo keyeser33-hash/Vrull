@@ -9,9 +9,12 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { hasCustomPlan, type MyPlanItem, myPlanTotals, resetMyPlan, saveMyPlanMeal, switchPlanBase } from '@/data/my-plan'
 import { type PlanBase, readPlanBase } from '@/data/plan-base'
-import { type MealSlot, type NutritionDay, planDay } from '@/data/nutrition'
+import { type MealSlot, type NutritionDay, planDay, weekdayPlanDay } from '@/data/nutrition'
+import { addWeekday, planWeekdays, removeWeekday, saveWeekdayMeal, WEEKDAYS, weekdayKey } from '@/data/plan-week'
 import { readProfile } from '@/data/profile'
+import { readSchedule } from '@/data/schedule-settings'
 import { foodName, mealName, nameInSentence, portionText } from '@/i18n/domain'
+import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { sumMacros } from '@/nutrition/jim'
@@ -26,7 +29,8 @@ import { kcalText } from './nutrition-format'
 // Ushqimi › Plani im (V34, V2-E2-05, bordet "Plani im", "Vakti" dhe "Ndërro ushqimin"): vaktet e
 // ditës së stërvitjes dhe të pushimit me totalin kundrejt objektivave. Fleta e vaktit (`?vakti=`)
 // ndryshon porcionet me hapin e njësisë dhe ndërron ose shton ushqime (`&nderro=<nr>` ose `shto`);
-// butoni mbrapa i Android-it mbyll fletën e sipërme.
+// butoni mbrapa i Android-it mbyll fletën e sipërme. Një ditë e javës me vaktet e veta (V237c) zgjidhet me `?dita=<1…7>`
+// dhe shtohet te fleta `?shto-dite=1`.
 
 const REST = 'pushimi'
 const ADD = 'shto'
@@ -38,10 +42,16 @@ export function MyPlanPage() {
   const navigate = useNavigate()
   const [now] = useState(() => new Date())
   const dayType: DayType = params.get('dita') === REST ? 'rest' : 'training'
+  const asked = Number(params.get('dita'))
   const data = useLocalQuery(async () => {
-    const [day, profile, base, custom] = await Promise.all([planDay(store, dayType, now), readProfile(store), readPlanBase(store), hasCustomPlan(store)])
-    return { day, training: profile.trainingDays.length > 0, base, custom }
-  }, [dayType, now])
+    const { plan } = await readSchedule(store)
+    const weekdays = planWeekdays(plan)
+    // Një ditë e javës pa plan (e hequr, ose adresë e vjetër) bie te ditët e stërvitjes.
+    const weekday = weekdays.includes(asked) ? asked : null
+    const [day, profile, base, custom] = await Promise.all([weekday === null ? planDay(store, dayType, now) : weekdayPlanDay(store, weekday, now), readProfile(store), readPlanBase(store), hasCustomPlan(store)])
+    const changed = weekday !== null && Object.keys(plan[weekdayKey(weekday)] ?? {}).length > 0
+    return { day, weekday, weekdays, changed, training: profile.trainingDays.length > 0, base, custom }
+  }, [dayType, asked, now])
   const header = <BackHeader title={t('food.plan.title')} back={t('tab.food')} fallback="/ushqimi" />
   if (!data) {
     return (
@@ -52,7 +62,7 @@ export function MyPlanPage() {
       </div>
     )
   }
-  const { day, base, custom } = data
+  const { day, base, custom, weekday, weekdays } = data
   // Baza vlen vetëm me objektivat personale (V106); me "Plani i Jimit" te objektivat asgjë nga kalimi nuk del.
   const personal = day.targetsSource === 'personal'
   // Pa objektiva (pa peshë) plani mbetet i Jimit edhe me bazën e Vrullit, ndaj shënimi i Vrullit nuk del.
@@ -67,40 +77,149 @@ export function MyPlanPage() {
         <Icon name="pjata" size={20} />
         {t('shopping.link')}
       </Link>
-      {data.training ? (
-        <Segmented
-          label={t('food.plan.dayType')}
-          value={day.dayType}
-          onChange={(next) => setParams(next === 'rest' ? { dita: REST } : {}, { replace: true })}
-          options={[
-            { value: 'training', label: t('food.plan.dayTraining') },
-            { value: 'rest', label: t('food.plan.dayRest') },
-          ]}
-        />
-      ) : null}
+      <DaySwitch
+        value={weekday === null ? day.dayType : String(weekday)}
+        training={data.training}
+        weekdays={weekdays}
+        onChange={(next) => setParams(next === 'training' ? {} : { dita: next === 'rest' ? REST : next }, { replace: true })}
+        onAdd={() => open({ 'shto-dite': '1' })}
+      />
+      {weekday === null ? null : (
+        <div className="flex flex-col gap-1">
+          <h2 className="type-title">{t(`plate.week.title.${weekday}` as MessageKey)}</h2>
+          <p className="text-sm leading-[1.4] text-muted-foreground">{t(day.dayType === 'training' ? 'plate.week.note' : 'plate.week.noteRest', { every: t(`plate.week.every.${weekday}` as MessageKey) })}</p>
+        </div>
+      )}
       <PlanTotals day={day} />
-      <p className="text-sm leading-[1.4] text-muted-foreground">
+      {weekday !== null ? null : <p className="text-sm leading-[1.4] text-muted-foreground">
         {t(day.jimChosen ? 'food.plan.noteJimChosen' : day.targetsSource === 'jim' ? 'food.plan.noteJim' : day.planCustom ? 'food.plan.noteCustom' : vrullBase ? 'food.plan.noteVrull' : 'food.plan.note')}
-      </p>
-      {personal && base === 'jim' ? <VrullCard custom={custom} onConfirm={() => open({ kalo: 'vrull' })} /> : null}
+      </p>}
+      {weekday === null && personal && base === 'jim' ? <VrullCard custom={custom} onConfirm={() => open({ kalo: 'vrull' })} /> : null}
       <MealList day={day} onOpen={(meal) => open({ vakti: meal })} />
       <Link to="/ushqimi/oraret" className={cn(buttonVariants({ variant: 'secondary', ground: 'page', size: 'lg' }), 'gap-2')}>
         <Icon name="kalendari" size={20} />
         {t('food.schedule.title')}
       </Link>
-      {day.planCustom ? <ResetPlan dayType={day.dayType} base={vrullBase ? 'vrull' : 'jim'} /> : null}
-      {vrullBase ? <BackToJim custom={custom} onConfirm={() => open({ kalo: 'jim' })} /> : null}
+      {weekday === null && day.planCustom ? <ResetPlan dayType={day.dayType} base={vrullBase ? 'vrull' : 'jim'} /> : null}
+      {weekday === null ? null : <RemoveDay key={weekday} weekday={weekday} changed={data.changed} onRemoved={() => setParams({}, { replace: true })} />}
+      {weekday === null && vrullBase ? <BackToJim custom={custom} onConfirm={() => open({ kalo: 'jim' })} /> : null}
+      {params.get('shto-dite') === '1' ? (
+        <AddDaySheet
+          weekdays={weekdays}
+          onClose={() => navigate(-1)}
+          onPick={(next) => void addWeekday(store, next).then(() => setParams({ dita: String(next) }, { replace: true }))}
+        />
+      ) : null}
       {params.get('kalo') === 'vrull' || params.get('kalo') === 'jim' ? <SwitchSheet to={params.get('kalo') as PlanBase} onClose={() => navigate(-1)} /> : null}
       {opened ? (
         <MealSheet
-          key={`${day.dayType}-${opened.meal}`}
+          key={`${weekday ?? day.dayType}-${opened.meal}`}
           day={day}
+          weekday={weekday}
           slot={opened}
           swap={params.get('nderro')}
           onSwap={(index) => open({ nderro: index === null ? ADD : String(index) })}
           onClose={() => navigate(-1)}
         />
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * Stërvitje · Pushim, dhe ditët e javës me vaktet e veta (V237c). Pa asnjë të tillë mbetet segmenti; me to bëhen çipa
+ * (DESIGN.md: më shumë se tri zgjedhje).
+ */
+function DaySwitch({ value, training, weekdays, onChange, onAdd }: { value: string; training: boolean; weekdays: number[]; onChange: (value: string) => void; onAdd: () => void }) {
+  const { t } = useI18n()
+  const kinds = training
+    ? [
+        { value: 'training', label: t('food.plan.dayTraining') },
+        { value: 'rest', label: t('food.plan.dayRest') },
+      ]
+    : [{ value: 'training', label: t('plate.week.other') }]
+  const options = [...kinds, ...weekdays.map((weekday) => ({ value: String(weekday), label: t(`day.${weekday}` as MessageKey) }))]
+  const selected = !training && value === 'rest' ? 'training' : value
+  return (
+    <div className="flex flex-col gap-2">
+      {weekdays.length === 0 ? (
+        training ? <Segmented label={t('food.plan.dayType')} value={selected} onChange={onChange} options={options} /> : null
+      ) : (
+        <div role="radiogroup" aria-label={t('food.plan.dayType')} className="flex flex-wrap gap-2">
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={option.value === selected}
+              onClick={() => onChange(option.value)}
+              className={cn(
+                'min-h-touch rounded-pill px-4 text-[15px] leading-[1.15] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+                option.value === selected ? 'bg-foreground font-bold text-background' : cn(surfaceClass, 'font-semibold text-muted-foreground'),
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {weekdays.length < WEEKDAYS.length ? (
+        <Button variant="ghost" className="gap-2 self-start px-1 text-ember-text" onClick={onAdd}>
+          <Icon name="plus" size={18} />
+          {t('plate.week.add')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+function AddDaySheet({ weekdays, onPick, onClose }: { weekdays: number[]; onPick: (weekday: number) => void; onClose: () => void }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  return (
+    <Sheet title={t('plate.week.add')} description={t('plate.week.addHint')} onClose={onClose}>
+      <div className="grid shrink-0 grid-cols-2 gap-2">
+        {WEEKDAYS.filter((weekday) => !weekdays.includes(weekday)).map((weekday) => (
+          <Button
+            key={weekday}
+            variant="secondary"
+            ground="card"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              onPick(weekday)
+            }}
+          >
+            {t(`day.${weekday}` as MessageKey)}
+          </Button>
+        ))}
+      </div>
+    </Sheet>
+  )
+}
+
+function RemoveDay({ weekday, changed, onRemoved }: { weekday: number; changed: boolean; onRemoved: () => void }) {
+  const { t } = useI18n()
+  const [confirming, setConfirming] = useState(false)
+  const remove = () => void removeWeekday(store, weekday).then(onRemoved)
+  if (!confirming) {
+    return (
+      <Button variant="ghost" className="self-center text-[15px] font-normal text-muted-foreground underline underline-offset-[3px]" onClick={() => (changed ? setConfirming(true) : remove())}>
+        {t('plate.week.remove')}
+      </Button>
+    )
+  }
+  return (
+    <div role="group" aria-label={t('plate.week.remove')} className={cn(surfaceClass, 'flex flex-col gap-3 rounded-lg p-4')}>
+      <p className="text-sm leading-5">{t('plate.week.removeConfirm')}</p>
+      <div className="flex gap-2">
+        <Button variant="secondary" className="flex-1" onClick={remove}>
+          {t('plate.week.removeYes')}
+        </Button>
+        <Button variant="ghost" className="flex-1" onClick={() => setConfirming(false)}>
+          {t('common.cancel')}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -284,12 +403,15 @@ const sameItems = (a: readonly MyPlanItem[], b: readonly MyPlanItem[]) => a.leng
 
 function MealSheet({
   day,
+  weekday,
   slot,
   swap,
   onSwap,
   onClose,
 }: {
   day: NutritionDay
+  /** Dita e javës që po ndryshohet (V237c); null = lloji i ditës. */
+  weekday: number | null
   slot: MealSlot
   /** `nderro` nga adresa: numri i artikullit, `shto`, ose null kur fleta e ndërrimit është e mbyllur. */
   swap: string | null
@@ -341,7 +463,8 @@ function MealSheet({
     setBusy(true)
     setFailed(false)
     try {
-      await saveMyPlanMeal(store, day.dayType, slot.meal, items)
+      if (weekday === null) await saveMyPlanMeal(store, day.dayType, slot.meal, items)
+      else await saveWeekdayMeal(store, weekday, slot.meal, items)
       onClose()
     } catch {
       setFailed(true)
@@ -352,7 +475,7 @@ function MealSheet({
   return (
     <Sheet
       title={name}
-      description={t('food.plan.mealMeta', { time: slot.time, day: t(day.dayType === 'training' ? 'food.plan.dayTraining' : 'food.plan.dayRest') })}
+      description={t('food.plan.mealMeta', { time: slot.time, day: weekday === null ? t(day.dayType === 'training' ? 'food.plan.dayTraining' : 'food.plan.dayRest') : t(`day.${weekday}` as MessageKey) })}
       onClose={onClose}
       footer={
         <div className="flex flex-col gap-2.5">

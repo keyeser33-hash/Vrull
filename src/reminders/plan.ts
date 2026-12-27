@@ -45,6 +45,8 @@ export interface ReminderToggles {
 export type MutableKind = 'meal' | 'supplements' | 'water'
 
 /** Rikujtuesit e zgjuar (V37, SPEC §13). Pa to, plani mbetet si te 0.20 (çdo vakt, pa butona). */
+type PlannedMeals = Partial<Record<MealKey, { items: readonly { name: string; sourceId: string | null }[]; kcal: number; proteinG: number }>>
+
 export interface SmartInput {
   /** Njoftimet e vakteve dhe suplementeve në ditë; uji (një në ditë), stërvitja dhe matja nuk numërohen. */
   maxDaily: number
@@ -62,7 +64,9 @@ export interface SmartInput {
   /** Objektivi i ujit sipas datës; pa të, pa rikujtues uji. */
   waterTargets: Readonly<Record<string, number>>
   /** Plani im sipas llojit të ditës: artikujt dhe makrot e çdo vakti; pa të, plani i Jimit. */
-  plan: Readonly<Partial<Record<DayType, Partial<Record<MealKey, { items: readonly { name: string; sourceId: string | null }[]; kcal: number; proteinG: number }>>>>>
+  plan: Readonly<Partial<Record<DayType, PlannedMeals>>>
+  /** Plani i datave që ndjekin ditën e javës (V237c); vlen mbi `plan`. */
+  dated?: Readonly<Record<string, PlannedMeals>>
 }
 
 export interface ReminderInput {
@@ -314,7 +318,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
     // Vaktet e hapura me ushqime në plan: vetëm ato i regjistron "Krejt si në plan" (V172c).
     const ready: { meal: MealKey; minutes: number }[] = []
     const withSupplements = input.toggles.supplements && !smart?.muted.supplements
-    const myPlan = smart?.plan[training ? 'training' : 'rest']
+    const myPlan = smart?.dated?.[date] ?? smart?.plan[training ? 'training' : 'rest']
     const candidates: (Omit<Reminder, 'id'> & { priority: number })[] = []
     const scheduleInput = { wakeTime: input.wakeTime, sleepTime: input.sleepTime, trainingTime: training ? trainingTime : null, workoutMinutes: input.workoutMinutes, plan }
     const dayMeals = mealSchedule(scheduleInput)

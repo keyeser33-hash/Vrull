@@ -7,6 +7,8 @@ import type { DayType, Macros } from '@/nutrition/targets'
 import { scaleVrullPlan, VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
 import { isRemovedFood } from './foods'
 import { type PlanBase, readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
+import { clearWeekdayMeals, hasWeekdayMeals, saveWeekdayMeal, weekdayKey, weekdayOf } from './plan-week'
+import { readSchedule } from './schedule-settings'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
@@ -63,6 +65,26 @@ export async function myPlan(store: LocalStore, dayType: DayType, meals: readonl
   if (meals.every((meal) => byMeal.has(meal)) && custom) return { meals: meals.map((meal) => ({ meal, items: byMeal.get(meal)! })), custom }
   const base = await basePlan(store, meals, targets)
   return { meals: base.map((entry) => ({ meal: entry.meal, items: byMeal.get(entry.meal) ?? entry.items })), custom }
+}
+
+/**
+ * Cilat vakte ka kjo datë (V237c): plani i llojit të ditës (`myPlan`) dhe sipër vaktet e ditës së javës, kur ajo ka
+ * planin e vet. `date` është data e ditës së ushqimit; null = vetëm plani i llojit (pamjet "Stërvitje" dhe "Pushim" te
+ * Plani im). Çdo lexues i planit të një date kalon këtu (`nutritionDay`).
+ */
+export async function myPlanOn(store: LocalStore, date: string | null, dayType: DayType, meals: readonly MealKey[], targets: Macros | null): Promise<{ meals: MyPlanMeal[]; custom: boolean; weekday: number | null }> {
+  const plan = await myPlan(store, dayType, meals, targets)
+  const weekday = date === null ? null : weekdayOf(date)
+  const own = weekday === null ? undefined : (await readSchedule(store)).plan[weekdayKey(weekday)]
+  if (!own) return { ...plan, weekday: null }
+  return { meals: plan.meals.map((entry) => ({ meal: entry.meal, items: own[entry.meal] ?? entry.items })), custom: plan.custom || Object.keys(own).length > 0, weekday }
+}
+
+/** Ruan një vakt te plani që vlen për këtë datë: te dita e javës kur ka planin e vet, përndryshe te lloji i ditës. */
+export async function savePlanMeal(store: LocalStore, date: string, dayType: DayType, meal: MealKey, items: MyPlanItem[]): Promise<() => Promise<void>> {
+  const weekday = weekdayOf(date)
+  if ((await readSchedule(store)).plan[weekdayKey(weekday)]) return saveWeekdayMeal(store, weekday, meal, items)
+  return saveMyPlanMeal(store, dayType, meal, items)
 }
 
 async function basePlan(store: LocalStore, meals: readonly MealKey[], targets: Macros | null): Promise<MyPlanMeal[]> {
@@ -147,15 +169,16 @@ export function jimFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
   return (Object.keys(JIM_FOODS) as JimFoodKey[]).map((food) => withName(jimFoodItem(food)))
 }
 
-/** Ndryshimet e Planit tim kudo qofshin (ditë stërvitjeje ose pushimi). */
+/** Ndryshimet e Planit tim kudo qofshin (ditë stërvitjeje, pushimi ose ditë e javës). */
 export async function hasCustomPlan(store: LocalStore): Promise<boolean> {
-  return (await store.all('meal_templates')).some((row) => row.name === MY_PLAN)
+  return (await store.all('meal_templates')).some((row) => row.name === MY_PLAN) || hasWeekdayMeals((await readSchedule(store)).plan)
 }
 
 /** Kalon bazën e Planit tim (V106): heq ndryshimet e të dy llojeve të ditës dhe ruan bazën. */
 export async function switchPlanBase(store: LocalStore, base: PlanBase) {
   await resetMyPlan(store, 'training')
   await resetMyPlan(store, 'rest')
+  await clearWeekdayMeals(store)
   await savePlanBase(store, base)
 }
 

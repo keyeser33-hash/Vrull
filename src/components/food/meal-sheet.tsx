@@ -9,7 +9,7 @@ import { store, useLocalQuery } from '@/data/app-data'
 import { saveMealAsUsual } from '@/data/meal-move'
 import type { BasketItem } from '@/data/basket'
 import { foodById } from '@/data/foods'
-import { type MyPlanItem, myPlanTotals, saveMyPlanMeal } from '@/data/my-plan'
+import { type MyPlanItem, myPlanTotals, savePlanMeal } from '@/data/my-plan'
 import { logPlanList, type MealSlot, type NutritionDay, removeDiaryEntry, takeOffDiaryEntry, updateDiaryAmount } from '@/data/nutrition'
 import { mealPortions, type OwnMealItem, ownMeals } from '@/data/own-meals'
 import { lastMeal, logPortions } from '@/data/quick-food'
@@ -22,10 +22,11 @@ import { cn } from '@/lib/cn'
 import { addFoodPath } from '@/nutrition/food-route'
 import { macrosOf } from '@/nutrition/my-plan'
 import { StepButton } from '@/routes/builder-parts'
-import { kcalText, macrosLine } from '@/routes/nutrition-format'
+import { kcalText } from '@/routes/nutrition-format'
 import { QuickMacrosSheet } from '@/routes/meal-quick'
 import { AmountSheet } from './amount-sheet'
 import { amountText } from './food-labels'
+import { Plate } from './plate'
 import { FoodTile } from './food-tile'
 import { FoodToastBar } from './food-toast'
 import { logWithUndo } from './meal-actions'
@@ -155,10 +156,12 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
   }
   const description =
     meal.entries.length > 0
-      ? t('food.totals', { kcal: kcalText(i18n, meal.totals.kcal), macros: macrosLine(i18n, meal.totals) })
+      ? t('plate.sheet.logged', { kcal: kcalText(i18n, meal.totals.kcal) })
       : planned
-        ? t('foodday.sheet.plan', { kcal: kcalText(i18n, totals.kcal), macros: macrosLine(i18n, totals) })
+        ? t('plate.sheet.planned', { kcal: kcalText(i18n, totals.kcal) })
         : t('food.quick.empty')
+  // Pjata (V237a): ajo që është ngrënë, ose lista që do të regjistrohet.
+  const plate = meal.entries.length > 0 ? meal.totals : planned ? totals : null
   // Tre veprimet e vaktit të ngrënë në një rresht; në 390 px hyjnë në të dyja gjuhët, dhe kalojnë poshtë me shkrim të madh.
   const doneAction = 'px-2 font-text text-sm font-semibold normal-case tracking-normal'
   const action = 'h-16 min-w-0 flex-col gap-1 px-1 text-center font-text text-[13px] leading-[1.1] font-semibold whitespace-normal normal-case tracking-normal'
@@ -204,7 +207,7 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
   }
   const saveToPlan = () => {
     setBusy(true)
-    void saveMyPlanMeal(store, day.dayType, meal.meal, items)
+    void savePlanMeal(store, day.date, day.dayType, meal.meal, items)
       .then((undo) => onToast(t('foodday.usual.toast', { meal: label }), undo))
       .finally(() => setBusy(false))
   }
@@ -246,6 +249,7 @@ export function MealSheet({ day, meal, onClose, onToast, toast, onClearToast }: 
           ) : undefined
         }
       >
+        {plate ? <Plate macros={plate} /> : null}
         {meal.entries.length > 0 ? (
           <ul className="flex shrink-0 flex-col tabular-nums">
             {meal.entries.map((entry) => {

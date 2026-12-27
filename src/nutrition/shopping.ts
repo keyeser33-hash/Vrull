@@ -1,6 +1,5 @@
 import type { PortionUnit } from './jim'
 import { swapListFor } from './pdf-swaps'
-import type { DayType } from './targets'
 import { VRULL_AISLES, VRULL_FOODS, type VrullAisle, vrullKey } from './vrull-plan'
 
 // Lista e blerjeve (V107): gramët e Planit tim për 7 ditët që vijnë, të mbledhur sipas ushqimit, të ndarë sipas dyqanit
@@ -103,10 +102,10 @@ function amountOf(item: ShopItem, grams: number): ShoppingAmount {
 }
 
 /**
- * Lista për radhën e ditëve (`week`, llojet e 7 ditëve që vijnë) nga artikujt e planit për çdo lloj dite. Grupet sipas
+ * Lista për radhën e ditëve (`week`, çelësat e planit të 7 ditëve që vijnë) nga artikujt e secilit plan. Grupet sipas
  * `SHOP_AISLES`, brenda grupit sipas emrit; ushqimet pa gramë dhe pluhuri nuk hyjnë.
  */
-export function shoppingList(plans: Record<DayType, readonly ShopItem[]>, week: readonly DayType[]): ShoppingLine[] {
+export function shoppingList(plans: Readonly<Record<string, readonly ShopItem[]>>, week: readonly string[]): ShoppingLine[] {
   const totals = new Map<string, { item: ShopItem; grams: number }>()
   for (const type of week) {
     for (const item of plans[type]) {

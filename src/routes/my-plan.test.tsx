@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { LocalStore } from '@/data/store'
@@ -261,5 +261,32 @@ describe('Plani im', () => {
     // Pas një ndryshimi të ri me bazë 'vrull': "Back to the base plan".
     await saveMyPlanMeal(data.store, 'training', 'lunch', [])
     expect(await screen.findByRole('button', { name: 'Back to the base plan' })).toBeInTheDocument()
+  })
+
+  it('një ditë e javës merr vaktet e veta, dhe hiqet; edhe në anglisht (V237c)', async () => {
+    const user = userEvent.setup()
+    await renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Një ditë ndryshe' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Një ditë ndryshe' })).getByRole('button', { name: 'E diel' }))
+    expect(await screen.findByRole('heading', { name: 'E diela ndryshe' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'E diel' })).toBeChecked()
+    expect(screen.getByText(/vlejnë çdo të diel\./)).toBeInTheDocument()
+
+    await user.click(lunchRow())
+    const sheet = screen.getByRole('dialog', { name: 'Dreka' })
+    expect(within(sheet).getByText(/· E diel$/)).toBeInTheDocument()
+    await user.click(within(within(sheet).getByRole('group', { name: 'Porcioni: ton albacore në ujë' })).getByRole('button', { name: 'Më shumë ton albacore në ujë' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Ruaj vaktin' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), CLOSES)
+    await waitFor(async () => expect(await data.store.all('meal_templates')).toEqual([]))
+    const { readSchedule } = await import('@/data/schedule-settings')
+    expect((await readSchedule(data.store)).plan.weekday_7?.lunch).toBeDefined()
+
+    act(() => language.set('en'))
+    expect(await screen.findByRole('heading', { name: 'Sunday differs' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove this day’s plan' }))
+    await user.click(screen.getByRole('button', { name: 'Yes, remove' }))
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Sunday' })).not.toBeInTheDocument())
+    expect(screen.getByRole('radio', { name: 'Training day' })).toBeChecked()
   })
 })
