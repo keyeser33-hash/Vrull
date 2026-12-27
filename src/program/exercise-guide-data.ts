@@ -19,7 +19,6 @@ export const LIBRARY_WITHOUT_GUIDE = [
   'Cable_Crunch',
   'Cable_Seated_Lateral_Raise',
   'Dumbbell_Floor_Press',
-  'Dumbbell_Squat',
   'One-Legged_Cable_Kickback',
   'Smith_Machine_Incline_Bench_Press',
   'Split_Squat_with_Dumbbells',

@@ -1,0 +1,1527 @@
+{
+  "group": "lib2-squats",
+  "guides": [
+    {
+      "exercise": "Barbell_Full_Squat",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendose shufrën në raft: NASM thotë rreth lartësisë së gjoksit, ACE pak nën lartësinë e shpatullave. Vendos pinat e sigurisë, ose kërko rojë nëse nuk ke pina.",
+            "en": "Set the bar in the rack: NASM says around chest height, ACE just below shoulder height. Set the safety pins, or use a spotter if you have no pins."
+          },
+          {
+            "sq": "Vendose shufrën mbi shpinën e sipërme: mbi trapezin e sipërm ose pak më poshtë, me kapje më të gjerë se shpatullat.",
+            "en": "Set the bar across your upper back: on the upper traps or a little lower, with a grip wider than your shoulders."
+          },
+          {
+            "sq": "Ngri kraharorin, shtrëngo shpatullat pas dhe hiqe shufrën nga rafti.",
+            "en": "Lift your chest, squeeze your shoulder blades together and take the bar off the rack."
+          },
+          {
+            "sq": "Këmbët: NASM thotë pak më gjerë se ijët, ACE pak më gjerë se shpatullat.",
+            "en": "Feet: NASM says slightly wider than hip-width, ACE says a little wider than shoulder-width."
+          }
+        ],
+        "sources": [
+          "ace_back",
+          "nasm_guide",
+          "stoppani_squat"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Forco barkun dhe nise uljen duke çuar ijët pas dhe duke përkulur gjunjët.",
+            "en": "Brace your core and start the descent by pushing your hips back and bending your knees."
+          },
+          {
+            "sq": "Ule derisa ijët të zbresin nën nivelin e gjunjëve, për aq sa shpina mbetet neutrale dhe thembrat poshtë.",
+            "en": "Lower until your hips drop below the level of your knees, as long as your spine stays neutral and your heels stay down."
+          },
+          {
+            "sq": "Gjunjët ndjekin vijën e gishtave të dytë e të tretë dhe nuk mbyllen nga brenda.",
+            "en": "Your knees track over your second and third toes and do not collapse inward."
+          },
+          {
+            "sq": "Shtyj këmbët në dysheme dhe çoji ijët përpara për t’u ngritur, me kraharorin lart.",
+            "en": "Press your feet into the floor and drive your hips forward to stand, chest up."
+          }
+        ],
+        "sources": [
+          "ace_back",
+          "nasm_guide",
+          "stoppani_squat"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Merr një frymë të thellë para uljes dhe mbaje ndërsa forcon barkun; nxirre fuqishëm gjatë ngritjes.",
+            "en": "Take a deep breath before you descend and hold it as you brace your core; breathe out forcefully as you rise."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "nasm_guide"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shpina neutrale, kraharori lart",
+            "en": "Neutral spine, chest up"
+          },
+          {
+            "sq": "Thembrat në dysheme",
+            "en": "Heels on the floor"
+          },
+          {
+            "sq": "Ijët nën gjunjë",
+            "en": "Hips below knees"
+          },
+          {
+            "sq": "Gjunjët ndjekin gishtat e këmbës",
+            "en": "Knees follow your toes"
+          },
+          {
+            "sq": "Forco barkun para uljes",
+            "en": "Brace before you descend"
+          }
+        ],
+        "sources": [
+          "ace_back",
+          "nasm_guide",
+          "stoppani_squat"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Shpina rrumbullakoset nën peshë: Stoppani e quan shumë të rrezikshme për shtyllën kurrizore.",
+            "en": "Your back rounds under load: Stoppani calls this very dangerous for the spine."
+          },
+          {
+            "sq": "Thembrat ngrihen dhe gjunjët shkojnë shumë përpara: çoji ijët pas dhe mbaji thembrat poshtë.",
+            "en": "Your heels lift and your knees travel too far forward: send your hips back and keep your heels down."
+          },
+          {
+            "sq": "Gjunjët mbyllen nga brenda: mbaji mbi gishtat e dytë e të tretë.",
+            "en": "Your knees collapse inward: keep them over your second and third toes."
+          },
+          {
+            "sq": "Shpejtësi e tepërt para se ta mësosh teknikën: nis me peshë të lehtë dhe lëvize me kontroll.",
+            "en": "Too much speed before you have learned the technique: start light and move with control."
+          }
+        ],
+        "sources": [
+          "stoppani_squat",
+          "nasm_guide",
+          "ace_back"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Squat Master Class)",
+          "text": {
+            "sq": "Shufra e lartë (mbi trapezin e sipërm) e mban trupin më vertikal dhe i jep theksin kuadricepsit; shufra e ulët (pak më poshtë) i jep më shumë punë ijëve dhe pjesës së pasme të kofshës.",
+            "en": "The high bar (on the upper traps) keeps your torso more upright and emphasises the quadriceps; the low bar (a little lower) gives more work to the hips and hamstrings."
+          },
+          "sources": [
+            "stoppani_squat"
+          ]
+        },
+        {
+          "who": "Kubo, Ikebukuro dhe Yata, 2019 · European Journal of Applied Physiology",
+          "text": {
+            "sq": "Në 17 meshkuj, 10 javë squat i plotë ose gjysmë squat e rritën njësoj kuadricepsin (4,9% dhe 4,6%), por squat-i i plotë e rriti më shumë gluteus maximus (6,7% kundrejt 2,2%) dhe adduktorët (6,2% kundrejt 2,7%).",
+            "en": "In 17 men, 10 weeks of full or half squats grew the quadriceps equally (4.9% and 4.6%), but the full squat grew the gluteus maximus more (6.7% versus 2.2%) and the adductors more (6.2% versus 2.7%)."
+          },
+          "sources": [
+            "kubo"
+          ]
+        },
+        {
+          "who": "Hartmann, Wirth dhe Klusemann, 2013 · Sports Medicine",
+          "text": {
+            "sq": "Një rishikim i më shumë se 164 artikujve nuk gjeti se squat-i i thellë e rrit rrezikun e dëmtimit të indeve pasive; autorët e kushtëzojnë me teknikë të mësuar me mbikëqyrje dhe me ngarkesë që rritet gradualisht.",
+            "en": "A review of over 164 articles found that the deep squat does not raise the risk of injury to passive tissues; the authors make this conditional on technique learned under supervision and progressively increasing loads."
+          },
+          "sources": [
+            "hartmann"
+          ]
+        },
+        {
+          "who": "Escamilla, 2001 · Medicine & Science in Sports & Exercise",
+          "text": {
+            "sq": "Ai mendon ndryshe për thellësinë: për gjunjë të shëndetshëm rekomandon squat-in paralel mbi të thellin, sepse rreziku për menisqet dhe ligamentet mund të rritet me thellësinë.",
+            "en": "He takes a different view on depth: for healthy knees he recommends the parallel squat over the deep squat, because the risk to the menisci and ligaments may increase with depth."
+          },
+          "sources": [
+            "escamilla"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Përdor raftin me pina sigurie; pa pina, kërko rojë. NSCA kërkon rojë të vëmendshme bashkë me pajisje si rafti kur pesha mbahet mbi trup.",
+            "en": "Use a rack with safety pins; without pins, ask for a spotter. The NSCA requires attentive spotting, together with equipment such as racks, whenever a weight is held on the trunk."
+          },
+          {
+            "sq": "Roja duhet të qëndrojë pas teje; bisedoni më parë për nivelin e ndihmës që të duhet.",
+            "en": "The spotter should be positioned behind you; talk beforehand about the level of help you need."
+          },
+          {
+            "sq": "Ngroh 5–10 minuta me kardio të lehtë dhe bëj një set 8–10 përsëritjesh me peshë më të lehtë.",
+            "en": "Warm up for 5–10 minutes with light cardio and do a set of 8–10 reps with a lighter weight."
+          },
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          }
+        ],
+        "sources": [
+          "nsca",
+          "nasm_guide",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_back": {
+          "label": "ACE, Back Squat",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/11/back-squat/",
+          "checked": "2026-11-15"
+        },
+        "nasm_guide": {
+          "label": "NASM, The NASM Guide to Squats and Deadlifts",
+          "url": "https://trainer.nasm.org/hubfs/NASM_Free%20Guide_Squats%20and%20Deadlifts.pdf?hsLang=en",
+          "checked": "2026-12-27"
+        },
+        "stoppani_squat": {
+          "label": "Jim Stoppani, PhD, Squat Master Class",
+          "url": "https://www.jimstoppani.com/training/squat-master-class",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nsca": {
+          "label": "NSCA, Strength and Conditioning Professional Standards and Guidelines, 2017, Standard 3.2",
+          "url": "https://dxpprod.nsca.com/globalassets/education/nsca_strength_and_conditioning_professional_standards_and_guidelines.pdf",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "kubo": {
+          "label": "Kubo, Ikebukuro dhe Yata, 2019, European Journal of Applied Physiology",
+          "url": "https://europepmc.org/article/MED/31230110",
+          "checked": "2026-11-15"
+        },
+        "hartmann": {
+          "label": "Hartmann, Wirth dhe Klusemann, 2013, Sports Medicine",
+          "url": "https://europepmc.org/article/MED/23821469",
+          "checked": "2026-12-27"
+        },
+        "escamilla": {
+          "label": "Escamilla, 2001, Medicine & Science in Sports & Exercise",
+          "url": "https://europepmc.org/article/MED/11194098",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Smith_Machine_Squat",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro drejt me shufrën e Smith machine mbi shpinën e sipërme.",
+            "en": "Stand upright with the Smith machine bar across your upper back."
+          },
+          {
+            "sq": "Këmbët në gjerësinë e shpatullave, gishtat pak nga jashtë.",
+            "en": "Feet shoulder-width apart, toes turned out slightly."
+          },
+          {
+            "sq": "Mbaji gjunjët paksa të përkulur.",
+            "en": "Keep your knees slightly bent."
+          }
+        ],
+        "sources": [
+          "stoppani_legs"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ule derisa kofshët të arrijnë të paktën paralel me dyshemenë.",
+            "en": "Lower until your thighs are at least parallel to the floor."
+          },
+          {
+            "sq": "Shtyj me thembra për t’u ngritur.",
+            "en": "Drive through your heels to stand."
+          }
+        ],
+        "sources": [
+          "stoppani_legs"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nga udhëzimi i NASM për squat-in me shufër: merr frymë thellë para uljes, forco barkun dhe nxirre gjatë ngritjes.",
+            "en": "From NASM’s barbell squat guidance: take a deep breath before you descend, brace your core and breathe out as you rise."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "nasm_guide"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shufra mbi shpinën e sipërme",
+            "en": "Bar across your upper back"
+          },
+          {
+            "sq": "Ule të paktën deri në paralel",
+            "en": "Down to at least parallel"
+          },
+          {
+            "sq": "Shtyj me thembra",
+            "en": "Drive through your heels"
+          }
+        ],
+        "sources": [
+          "stoppani_legs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ulje e cekët: Stoppani kërkon që kofshët të arrijnë të paktën paralel.",
+            "en": "A shallow descent: Stoppani asks for thighs at least parallel."
+          },
+          {
+            "sq": "Thembrat që ngrihen: mbaji poshtë dhe shtyj nëpër to.",
+            "en": "Heels coming up: keep them down and drive through them."
+          },
+          {
+            "sq": "Zëvendësimi i squat-it me shufër me Smith machine: Stoppani këshillon të mos e bësh.",
+            "en": "Replacing the barbell squat with the Smith machine: Stoppani advises against it."
+          }
+        ],
+        "sources": [
+          "stoppani_legs",
+          "stoppani_squat"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Exercises for Bigger, Stronger Legs)",
+          "text": {
+            "sq": "Në Smith machine mund t’i vendosësh këmbët më përpara, gjë që nuk bëhet me shufër: theksi kalon te vithet, këndi i kërcirit zvogëlohet dhe gjunjët ndiejnë më pak presion.",
+            "en": "On the Smith machine you can place your feet further forward, which you cannot do with a barbell: the emphasis moves to the glutes, the shin angle gets smaller and the knees take less pressure."
+          },
+          "sources": [
+            "stoppani_legs"
+          ]
+        },
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Squat Master Class)",
+          "text": {
+            "sq": "Ai e thotë hapur se Smith machine është vendi i fundit ku do të bënte squat: mbaje squat-in me shufër si bazë dhe shtoje këtë nga fundi i stërvitjes, si ushtrim për pjesën e pasme të kofshës.",
+            "en": "He says plainly that the Smith machine is the last place you want to squat: keep the barbell squat as your base and add this one later in your workout, as a hamstring exercise."
+          },
+          "sources": [
+            "stoppani_squat"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Nga udhëzimi i NASM për squat-in me shufër: vendosi pinat e sigurisë në lartësinë e duhur; nëse nuk ke pina, kërko rojë.",
+            "en": "From NASM’s barbell squat guidance: set the safety pins at an appropriate height; if you have no pins, use a spotter."
+          },
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "ACSM: ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "ACSM: stop any exercise that causes pain."
+          }
+        ],
+        "sources": [
+          "nasm_guide",
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stoppani_legs": {
+          "label": "Jim Stoppani, PhD, Exercises for Bigger, Stronger Legs",
+          "url": "https://www.jimstoppani.com/training/leg-exercises",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nasm_guide": {
+          "label": "NASM, The NASM Guide to Squats and Deadlifts",
+          "url": "https://trainer.nasm.org/hubfs/NASM_Free%20Guide_Squats%20and%20Deadlifts.pdf?hsLang=en",
+          "checked": "2026-12-27"
+        },
+        "stoppani_squat": {
+          "label": "Jim Stoppani, PhD, Squat Master Class",
+          "url": "https://www.jimstoppani.com/training/squat-master-class",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Box_Squat",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendos pas teje një kuti (ose stol) rreth lartësisë së gjurit, ose aq të ulët sa kofshët të arrijnë paralel me dyshemenë.",
+            "en": "Put a box (or bench) behind you, about knee height, or low enough for your thighs to reach parallel to the floor."
+          },
+          {
+            "sq": "Qëndro me shufrën mbi trapezin e sipërm dhe mbaje me duar.",
+            "en": "Stand with the bar across your upper traps and hold it with your hands."
+          },
+          {
+            "sq": "Vendosi këmbët afërsisht në gjerësinë e shpatullave.",
+            "en": "Place your feet roughly shoulder-width apart."
+          }
+        ],
+        "sources": [
+          "stoppani_legs",
+          "stoppani_squat"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ulu mbrapa drejt kutisë, me kontroll.",
+            "en": "Sit back towards the box, under control."
+          },
+          {
+            "sq": "Prek kutinë me vithe, pa u ulur vërtet mbi të.",
+            "en": "Touch the box with your glutes without really sitting on it."
+          },
+          {
+            "sq": "Sapo ta prekësh, ktheje drejtimin dhe shtyje trupin lart.",
+            "en": "As soon as you touch it, reverse direction and drive back up."
+          }
+        ],
+        "sources": [
+          "stoppani_legs"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nga udhëzimi i NASM për squat-in me shufër: merr frymë thellë para uljes, forco barkun dhe nxirre gjatë ngritjes.",
+            "en": "From NASM’s barbell squat guidance: take a deep breath before you descend, brace your core and breathe out as you rise."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "nasm_guide"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Ulu mbrapa",
+            "en": "Sit back"
+          },
+          {
+            "sq": "Prek kutinë, mos u ulë",
+            "en": "Touch the box, don’t sit"
+          },
+          {
+            "sq": "Kthehu lart menjëherë",
+            "en": "Come straight back up"
+          }
+        ],
+        "sources": [
+          "stoppani_legs"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ulja me gjithë peshën mbi kuti: kutia preket, nuk përdoret si karrige.",
+            "en": "Sitting your whole weight on the box: it is there to be touched, not used as a chair."
+          },
+          {
+            "sq": "Kuti shumë e lartë: kofshët duhet të arrijnë paralel me dyshemenë.",
+            "en": "A box that is too high: your thighs should reach parallel to the floor."
+          },
+          {
+            "sq": "Varësi nga kutia në çdo stërvitje: Stoppani sugjeron ta përdorësh çdo të dytën.",
+            "en": "Relying on the box every workout: Stoppani suggests using it every other workout."
+          }
+        ],
+        "sources": [
+          "stoppani_legs",
+          "stoppani_squat"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Exercises for Bigger, Stronger Legs)",
+          "text": {
+            "sq": "Box squat të mëson të ulesh duke çuar ijët pas. Stoppani e përdor shumë edhe për ta lehtësuar pjesën e poshtme të shpinës së tij, dhe sugjeron ta bësh çdo të dytën stërvitje, që të mos varesh nga kutia.",
+            "en": "The box squat teaches you to sit back as you squat. Stoppani also uses it a lot to take stress off his lower back, and suggests doing it every other workout so you don’t become dependent on the box."
+          },
+          "sources": [
+            "stoppani_legs"
+          ]
+        },
+        {
+          "who": "Sohee Lee, CSCS · Eat. Lift. Thrive. (Human Kinetics)",
+          "text": {
+            "sq": "Për fillim, ajo e jep variantin pa peshë: ulu mbrapa mbi një kuti 28–41 cm, ndalo, pastaj ngrihu duke shtyrë me thembra. Ndryshe nga varianti me shufër sipër, këtu ka ndalesë mbi kuti.",
+            "en": "As a start she gives a bodyweight version: sit back onto a box 11 to 16 inches (28–41 cm) high, pause, then drive through your heels to stand. Unlike the barbell version above, this one pauses on the box."
+          },
+          "sources": [
+            "hk_lee"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Përdor raftin me pina sigurie; pa pina, kërko rojë. NSCA kërkon rojë të vëmendshme bashkë me pajisje si rafti kur pesha mbahet mbi trup.",
+            "en": "Use a rack with safety pins; without pins, ask for a spotter. The NSCA requires attentive spotting, together with equipment such as racks, whenever a weight is held on the trunk."
+          },
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          }
+        ],
+        "sources": [
+          "nsca",
+          "nasm_red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stoppani_legs": {
+          "label": "Jim Stoppani, PhD, Exercises for Bigger, Stronger Legs",
+          "url": "https://www.jimstoppani.com/training/leg-exercises",
+          "checked": "2026-12-27"
+        },
+        "stoppani_squat": {
+          "label": "Jim Stoppani, PhD, Squat Master Class",
+          "url": "https://www.jimstoppani.com/training/squat-master-class",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nasm_guide": {
+          "label": "NASM, The NASM Guide to Squats and Deadlifts",
+          "url": "https://trainer.nasm.org/hubfs/NASM_Free%20Guide_Squats%20and%20Deadlifts.pdf?hsLang=en",
+          "checked": "2026-12-27"
+        },
+        "nsca": {
+          "label": "NSCA, Strength and Conditioning Professional Standards and Guidelines, 2017, Standard 3.2",
+          "url": "https://dxpprod.nsca.com/globalassets/education/nsca_strength_and_conditioning_professional_standards_and_guidelines.pdf",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "hk_lee": {
+          "label": "Lee, Eat. Lift. Thrive. (Human Kinetics)",
+          "url": "https://us.humankinetics.com/blogs/excerpt/learn-basic-squat-form-and-variations",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Bodyweight_Squat",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro me këmbët pak më gjerë se ijët dhe gishtat pak nga jashtë.",
+            "en": "Stand with your feet slightly wider than your hips and your toes turned out a little."
+          },
+          {
+            "sq": "Lëri krahët anash dhe tërhiqi shpatullat poshtë e pas.",
+            "en": "Let your arms rest at your sides and draw your shoulders down and back."
+          },
+          {
+            "sq": "Forco barkun, ngri kraharorin dhe kalo peshën te thembrat.",
+            "en": "Brace your core, lift your chest and shift your weight into your heels."
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Çoji ijët pas e poshtë, që ijët dhe gjunjët të përkulen bashkë.",
+            "en": "Send your hips back and down so your hips and knees bend together."
+          },
+          {
+            "sq": "Mbaje shpinën të sheshtë dhe gjunjët në vijë me gishtin e dytë të këmbës.",
+            "en": "Keep your back flat and your knees tracking over your second toe."
+          },
+          {
+            "sq": "Ule derisa kofshët të jenë rreth paralel me dyshemenë, ose derisa thembrat nisin të ngrihen a trupi të përkulet përpara.",
+            "en": "Lower until your thighs are about parallel to the floor, or until your heels start to lift or your torso starts to round forward."
+          },
+          {
+            "sq": "Shtyj me thembra për t’u ngritur; ijët dhe trupi ngrihen bashkë.",
+            "en": "Push through your heels to stand; your hips and torso rise together."
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Merr frymë gjatë uljes dhe nxirre gjatë ngritjes.",
+            "en": "Breathe in on the way down and out on the way up."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_bw"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Thembrat poshtë",
+            "en": "Heels down"
+          },
+          {
+            "sq": "Kraharori lart",
+            "en": "Chest up"
+          },
+          {
+            "sq": "Ijët pas e poshtë",
+            "en": "Hips back and down"
+          },
+          {
+            "sq": "Gjunjët mbi gishtin e dytë",
+            "en": "Knees over your second toe"
+          },
+          {
+            "sq": "Ijët dhe trupi ngrihen bashkë",
+            "en": "Hips and chest rise together"
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Thembrat që ngrihen: ndalo uljen aty ku thembrat mbeten në dysheme.",
+            "en": "Heels lifting: stop the descent where your heels still stay on the floor."
+          },
+          {
+            "sq": "Trupi që përkulet e rrumbullakoset përpara: mos zbrit përtej asaj pike.",
+            "en": "Your torso rounding forward: don’t go lower than that point."
+          },
+          {
+            "sq": "Ijët që ngrihen para trupit: ngriji të dyja bashkë.",
+            "en": "Hips shooting up before your torso: raise them together."
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "tips": [],
+      "safety": {
+        "items": [
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "ACSM: ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "ACSM: stop any exercise that causes pain."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_bw": {
+          "label": "ACE, Bodyweight Squat",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Dumbbell_Squat",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Mbaj një dumbbell në secilën dorë: ACE e jep këtë si variant të squat-it me stability ball.",
+            "en": "Hold a dumbbell in each hand: ACE gives this as a variation of its stability ball squat."
+          },
+          {
+            "sq": "Qëndrimi është si te squat-i pa peshë i ACE: këmbët pak më gjerë se ijët, gishtat pak nga jashtë.",
+            "en": "The stance is that of ACE’s bodyweight squat: feet slightly wider than your hips, toes turned out a little."
+          },
+          {
+            "sq": "Tërhiqi shpatullat poshtë e pas, ngri kraharorin dhe forco barkun.",
+            "en": "Draw your shoulders down and back, lift your chest and brace your core."
+          }
+        ],
+        "sources": [
+          "ace_beginner",
+          "ace_bw"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Çoji ijët pas e poshtë, duke përkulur bashkë ijët dhe gjunjët.",
+            "en": "Send your hips back and down, bending your hips and knees together."
+          },
+          {
+            "sq": "Ule derisa kofshët të jenë rreth paralel, për aq sa thembrat mbeten poshtë dhe shpina e sheshtë.",
+            "en": "Lower until your thighs are about parallel, as long as your heels stay down and your back stays flat."
+          },
+          {
+            "sq": "Shtyj me thembra dhe ngrihu, me ijët dhe trupin që ngrihen bashkë.",
+            "en": "Push through your heels and stand, with hips and torso rising together."
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Merr frymë gjatë uljes dhe nxirre gjatë ngritjes.",
+            "en": "Breathe in on the way down and out on the way up."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_bw"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Thembrat poshtë",
+            "en": "Heels down"
+          },
+          {
+            "sq": "Kraharori lart",
+            "en": "Chest up"
+          },
+          {
+            "sq": "Shpina e sheshtë",
+            "en": "Flat back"
+          },
+          {
+            "sq": "Gjunjët mbi gishtin e dytë",
+            "en": "Knees over your second toe"
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Thembrat që ngrihen: ndalo uljen aty ku thembrat mbeten në dysheme.",
+            "en": "Heels lifting: stop the descent where your heels still stay on the floor."
+          },
+          {
+            "sq": "Trupi që rrumbullakoset përpara: mos zbrit përtej asaj pike.",
+            "en": "Your torso rounding forward: don’t go lower than that point."
+          },
+          {
+            "sq": "Gjunjët që dalin nga vija: mbaji mbi gishtin e dytë.",
+            "en": "Knees drifting off line: keep them over your second toe."
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "tips": [],
+      "safety": {
+        "items": [
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "ACSM: ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "ACSM: stop any exercise that causes pain."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_bw": {
+          "label": "ACE, Bodyweight Squat",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        },
+        "ace_beginner": {
+          "label": "ACE, Strength Training Workout for Beginners",
+          "url": "https://www.acefitness.org/resources/pros/expert-articles/5047/strength-training-workout-for-beginners/",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Trap_Bar_Deadlift",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro brenda gjashtëkëndëshit të trap bar (hex bar), me dorezat anash trupit.",
+            "en": "Stand inside the hexagon of the trap bar (hex bar), with the handles at your sides."
+          },
+          {
+            "sq": "Këmbët: për deadlift-in me shufër ACE thotë rreth gjerësisë së shpatullave, NASM gjerësia e ijëve; gishtat pak nga jashtë.",
+            "en": "Feet: for the barbell deadlift ACE says about shoulder-width, NASM hip-width; toes slightly out."
+          },
+          {
+            "sq": "Kap të dy dorezat dhe mbaje shpinën të sheshtë e neutrale para se ta ngresh.",
+            "en": "Grip both handles and keep your back flat and neutral before you lift."
+          }
+        ],
+        "sources": [
+          "ace_mccall15",
+          "ace_dl",
+          "nasm_dl"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Lëvizja ndjek deadlift-in: shtyj nëpër gjithë këmbën, duke shtrirë bashkë ijët dhe gjunjët.",
+            "en": "The movement follows the deadlift: drive through your whole foot, extending hips and knees together."
+          },
+          {
+            "sq": "Çoji ijët përpara dhe qëndro drejt me shpatullat pas.",
+            "en": "Drive your hips forward and stand tall with your shoulders back."
+          },
+          {
+            "sq": "Ktheje peshën në dysheme duke u përkulur te ijët dhe gjunjët, me kontroll.",
+            "en": "Return the weight to the floor by hinging at your hips and bending your knees, with control."
+          }
+        ],
+        "sources": [
+          "nasm_dl",
+          "ace_dl"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Qëndro në mes të shufrës",
+            "en": "Stand in the middle of the bar"
+          },
+          {
+            "sq": "Shpina neutrale",
+            "en": "Neutral spine"
+          },
+          {
+            "sq": "Shtyj dyshemenë",
+            "en": "Push the floor away"
+          },
+          {
+            "sq": "Ijët përpara në fund",
+            "en": "Hips forward at the top"
+          },
+          {
+            "sq": "Ule me kontroll",
+            "en": "Lower with control"
+          }
+        ],
+        "sources": [
+          "nasm_dl",
+          "ace_dl",
+          "ace_mccall15"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Shpina e rrumbullakosur gjatë tërheqjes: rrit rrezikun e dëmtimit.",
+            "en": "A rounded back during the pull: it raises the risk of injury."
+          },
+          {
+            "sq": "Lëvizje me shkundje ose vrull i tepërt: ulin forcën dhe sigurinë.",
+            "en": "Jerky movements or excess momentum: they reduce force and safety."
+          },
+          {
+            "sq": "Peshë aq e rëndë sa prish pozicionin e shpinës ose teknikën.",
+            "en": "A load so heavy that it spoils your back position or technique."
+          }
+        ],
+        "sources": [
+          "nasm_dl"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (The Hex Bar)",
+          "text": {
+            "sq": "Ai përmend një studim nga Britania ku me hex bar u ngrit rreth 10% më shumë peshë se me shufër, sepse pesha qëndron më afër trupit: puna kalon më shumë te kuadricepsi dhe beli ngarkohet më pak.",
+            "en": "He cites a UK study in which lifters used about 10% more weight with the hex bar than with a barbell, because the load stays closer to the body: more of the work goes to the quadriceps and the lower back is stressed less."
+          },
+          "sources": [
+            "stoppani_hex"
+          ]
+        },
+        {
+          "who": "Swinton dhe kolegët, 2011 · Journal of Strength and Conditioning Research",
+          "text": {
+            "sq": "Te 19 powerlifter, hex bar e uli momentin maksimal te beli, ijët dhe nyja e këmbës krahasuar me shufrën e drejtë, por e rriti atë te gjuri.",
+            "en": "In 19 powerlifters, the hex bar lowered the peak moment at the lumbar spine, hip and ankle compared with a straight bar, but raised it at the knee."
+          },
+          "sources": [
+            "swinton_hex"
+          ]
+        },
+        {
+          "who": "Pete McCall · ACE, 2015",
+          "text": {
+            "sq": "Hex bar është më e rehatshme për ata që nuk e durojnë shufrën te kërcinjtë. Kur synimi është forcimi i belit, ai thotë të përdoret deadlift-i me shufër.",
+            "en": "The hex bar is more comfortable for people who dislike a bar against their shins. When the goal is strengthening the lower back, he says to use the barbell deadlift."
+          },
+          "sources": [
+            "ace_mccall15"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "ACSM: ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "ACSM: stop any exercise that causes pain."
+          },
+          {
+            "sq": "Nëse nuk e mban dot shpinën neutrale me atë peshë, ule peshën.",
+            "en": "If you cannot keep your spine neutral with that weight, lower it."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "acsm_road",
+          "nasm_dl"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_mccall15": {
+          "label": "ACE, Technique Series: How to Deadlift (Pete McCall), 2015",
+          "url": "https://www.acefitness.org/continuing-education/prosource/september-2015/5579/technique-series-how-to-deadlift/",
+          "checked": "2026-12-27"
+        },
+        "ace_dl": {
+          "label": "ACE, Deadlift",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/6/deadlift",
+          "checked": "2026-12-27"
+        },
+        "nasm_dl": {
+          "label": "NASM, Barbell Deadlift",
+          "url": "https://www.nasm.org/resource-center/exercise-library/barbell-deadlift",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        },
+        "stoppani_hex": {
+          "label": "Jim Stoppani, PhD, The Hex Bar",
+          "url": "https://www.jimstoppani.com/training/the-hex-bar",
+          "checked": "2026-12-27"
+        },
+        "swinton_hex": {
+          "label": "Swinton dhe kolegët, 2011, Journal of Strength and Conditioning Research",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/21659894/",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Zercher_Squats",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendose shufrën në raftin e forcës (power rack), mjaft nën lartësinë e shpatullave.",
+            "en": "Rack the bar in a power rack, well below shoulder height."
+          },
+          {
+            "sq": "Vendose shufrën te gropat e bërrylave, me krahët e përkulur të paktën 90°.",
+            "en": "Set the bar in the crooks of your elbows, with your arms bent at least 90°."
+          },
+          {
+            "sq": "Mbaji parakrahët pothuaj paralelë me trupin.",
+            "en": "Keep your forearms roughly parallel to your torso."
+          }
+        ],
+        "sources": [
+          "stoppani_legs",
+          "nsca_zercher"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ulu mbrapa duke përkulur gjunjët, me shpinën neutrale dhe trupin drejt.",
+            "en": "Sit back and bend your knees, with a neutral back and an upright torso."
+          },
+          {
+            "sq": "Zbrit deri në paralel, ose aq thellë sa të lejon teknika e mirë.",
+            "en": "Go down to parallel, or as deep as good technique allows."
+          },
+          {
+            "sq": "Ngrihu duke shtyrë me gjunjë dhe ijë.",
+            "en": "Stand up by driving through your knees and hips."
+          }
+        ],
+        "sources": [
+          "nsca_zercher"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nga udhëzimi i NASM për squat-in me shufër: merr frymë thellë para uljes, forco barkun dhe nxirre gjatë ngritjes.",
+            "en": "From NASM’s barbell squat guidance: take a deep breath before you descend, brace your core and breathe out as you rise."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "nasm_guide"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shufra te bërrylat",
+            "en": "Bar in your elbow crooks"
+          },
+          {
+            "sq": "Trupi drejt",
+            "en": "Torso upright"
+          },
+          {
+            "sq": "Shpina neutrale",
+            "en": "Neutral back"
+          },
+          {
+            "sq": "Gjunjët nuk bien brenda",
+            "en": "Knees don’t cave in"
+          }
+        ],
+        "sources": [
+          "nsca_zercher"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Shpatullat dhe shpina që rrumbullakosen.",
+            "en": "Rounding your shoulders and back."
+          },
+          {
+            "sq": "Gjunjët që mbyllen nga brenda.",
+            "en": "Knees caving inward."
+          },
+          {
+            "sq": "Thembrat që ngrihen: Stoppani, për squat-in në përgjithësi, thotë t’i mbash në dysheme.",
+            "en": "Heels coming up: Stoppani, on squats in general, says to keep them on the floor."
+          }
+        ],
+        "sources": [
+          "nsca_zercher",
+          "stoppani_squat"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Exercises for Bigger, Stronger Legs)",
+          "text": {
+            "sq": "Ai e vlerëson Zercher squat si variant që e lehtëson pjesën e poshtme të shpinës, sepse shufra mbahet më poshtë dhe shtypja mbi shtyllë është më e vogël.",
+            "en": "He rates the Zercher squat as a variation that takes stress off the lower back, because the bar sits lower and there is less compression on the spine."
+          },
+          "sources": [
+            "stoppani_legs"
+          ]
+        },
+        {
+          "who": "NSCA · Essentials of Tactical Strength and Conditioning",
+          "text": {
+            "sq": "Jepet si alternativë e front squat-it, më afër kushteve të punës në terren për atletët taktikë.",
+            "en": "It is presented as an alternative to the front squat that is closer to field conditions for tactical athletes."
+          },
+          "sources": [
+            "nsca_zercher"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Nga udhëzimi i NASM për squat-in me shufër: vendosi pinat e sigurisë në lartësinë e duhur; nëse nuk ke pina, kërko rojë.",
+            "en": "From NASM’s barbell squat guidance: set the safety pins at an appropriate height; if you have no pins, use a spotter."
+          },
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "ACSM: ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "ACSM: stop any exercise that causes pain."
+          }
+        ],
+        "sources": [
+          "nasm_guide",
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stoppani_legs": {
+          "label": "Jim Stoppani, PhD, Exercises for Bigger, Stronger Legs",
+          "url": "https://www.jimstoppani.com/training/leg-exercises",
+          "checked": "2026-12-27"
+        },
+        "nsca_zercher": {
+          "label": "NSCA, Zercher Squat: Field Alternative for Front Squat (Human Kinetics)",
+          "url": "https://www.nsca.com/education/articles/kinetic-select/zercher-squat-field-alternative-for-front-squat/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nasm_guide": {
+          "label": "NASM, The NASM Guide to Squats and Deadlifts",
+          "url": "https://trainer.nasm.org/hubfs/NASM_Free%20Guide_Squats%20and%20Deadlifts.pdf?hsLang=en",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        },
+        "stoppani_squat": {
+          "label": "Jim Stoppani, PhD, Squat Master Class",
+          "url": "https://www.jimstoppani.com/training/squat-master-class",
+          "checked": "2026-12-27"
+        }
+      }
+    },
+    {
+      "exercise": "Plie_Dumbbell_Squat",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Mbaj një dumbbell me të dy duart, të varur mes këmbëve.",
+            "en": "Hold one dumbbell with both hands, hanging between your legs."
+          },
+          {
+            "sq": "Merr një qëndrim të gjerë, me gishtat e këmbëve nga jashtë rreth 45°.",
+            "en": "Take a wide stance, with your toes pointed out about 45°."
+          },
+          {
+            "sq": "Ngri kraharorin, tërhiqi shpatullat poshtë e pas dhe forco barkun.",
+            "en": "Lift your chest, draw your shoulders down and back and brace your core."
+          }
+        ],
+        "sources": [
+          "ace_variations",
+          "ace_bw"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Ule ijët poshtë, me shpinën të sheshtë.",
+            "en": "Bring your hips low, keeping your back flat."
+          },
+          {
+            "sq": "Mbaji gjunjët në drejtimin e gishtave.",
+            "en": "Keep your knees tracking in line with your toes."
+          },
+          {
+            "sq": "Ngrihu duke shtyrë me thembra dhe shtrëngo vithet në krye.",
+            "en": "Stand by pushing through your heels and squeeze your glutes at the top."
+          }
+        ],
+        "sources": [
+          "ace_variations",
+          "ace_bw"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Si te squat-i pa peshë: merr frymë gjatë uljes dhe nxirre gjatë ngritjes.",
+            "en": "As in the bodyweight squat: breathe in on the way down and out on the way up."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_bw"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Këmbët gjerë, gishtat jashtë",
+            "en": "Wide stance, toes out"
+          },
+          {
+            "sq": "Ijët poshtë",
+            "en": "Hips low"
+          },
+          {
+            "sq": "Kraharori lart",
+            "en": "Chest up"
+          },
+          {
+            "sq": "Shtrëngo vithet në krye",
+            "en": "Squeeze glutes at the top"
+          }
+        ],
+        "sources": [
+          "ace_variations",
+          "ace_bw"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Si te squat-i pa peshë: thembrat që ngrihen janë shenjë që të mos zbresësh më poshtë.",
+            "en": "As in the bodyweight squat: heels lifting is a sign not to go any lower."
+          },
+          {
+            "sq": "Trupi që rrumbullakoset përpara: mos zbrit përtej asaj pike.",
+            "en": "Your torso rounding forward: don’t go lower than that point."
+          },
+          {
+            "sq": "Ijët që ngrihen para trupit: ngriji bashkë.",
+            "en": "Hips rising before your torso: raise them together."
+          }
+        ],
+        "sources": [
+          "ace_bw"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Kelley Vargo · ACE",
+          "text": {
+            "sq": "I njëjti qëndrim bëhet edhe me shufër ose me një kettlebell mes këmbëve.",
+            "en": "The same stance can also be done with a barbell or with a kettlebell between the legs."
+          },
+          "sources": [
+            "ace_variations"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Djegia e muskulit gjatë seteve të forta është e zakonshme; dhimbja e mprehtë ose e papritur është sinjal për të ndalur ushtrimin.",
+            "en": "Muscle burn during hard sets is common; sharp or sudden pain is a signal to stop the exercise."
+          },
+          {
+            "sq": "ACSM: ndalo çdo ushtrim që të shkakton dhimbje.",
+            "en": "ACSM: stop any exercise that causes pain."
+          }
+        ],
+        "sources": [
+          "nasm_red",
+          "acsm_road"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_variations": {
+          "label": "ACE, Squat Variations (Kelley Vargo)",
+          "url": "https://www.acefitness.org/resources/everyone/blog/5564/squat-variations-6-effective-squat-variations-to-try/",
+          "checked": "2026-12-27"
+        },
+        "ace_bw": {
+          "label": "ACE, Bodyweight Squat",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-12-27"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://europepmc.org/article/MED/38249086",
+          "checked": "2026-12-27"
+        },
+        "nasm_red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        },
+        "acsm_road": {
+          "label": "ACSM, Getting Started with an Exercise Program (2019)",
+          "url": "https://www.acsm.org/docs/default-source/files-for-resource-library/a-road-map-to-effective-muscle-recovery.pdf",
+          "checked": "2026-12-27"
+        }
+      }
+    }
+  ]
+}

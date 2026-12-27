@@ -1,0 +1,1213 @@
+{
+  "group": "lib2-pulls",
+  "guides": [
+    {
+      "exercise": "Chin-Up",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Qëndro nën shufër dhe kape me pëllëmbët nga vetja, në gjerësinë e shpatullave ose pak më ngushtë, me gishtin e madh rreth shufrës.",
+            "en": "Stand under the bar and grip it with your palms facing you, at shoulder width or slightly closer, thumbs wrapped around it."
+          },
+          {
+            "sq": "Kryqëzo një këmbë mbi tjetrën, forco barkun dhe mbaji kyçet e duarve neutrale.",
+            "en": "Cross one leg over the other, brace your abs and keep your wrists neutral."
+          },
+          {
+            "sq": "Para se të punojnë krahët, tërhiqi shpatullat poshtë e pas.",
+            "en": "Before your arms take over, pull your shoulder blades down and back."
+          }
+        ],
+        "sources": [
+          "ace_chin",
+          "nasm_chin"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Përkul bërrylat dhe tërhiqu lart, duke i çuar bërrylat drejt e poshtë, drejt dyshemesë.",
+            "en": "Bend your elbows and pull yourself up, driving your elbows directly down towards the floor."
+          },
+          {
+            "sq": "Vazhdo derisa mjekra të vijë në nivelin e shufrës ose të duarve dhe pusho një çast.",
+            "en": "Keep going until your chin is level with the bar or your hands, then pause."
+          },
+          {
+            "sq": "Ule veten ngadalë derisa krahët të shtrihen plotësisht, pa e ndryshuar pozicionin e shpatullave, kyçeve dhe trungut.",
+            "en": "Lower yourself slowly until your arms are fully extended, keeping your shoulder, wrist and trunk position."
+          }
+        ],
+        "sources": [
+          "ace_chin"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit; këtu ulja është kthimi në varje.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth; here the lowering is the return to the hang."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën ngadalë ndërsa tërhiqesh lart.",
+            "en": "Breathe out slowly as you pull up."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_chin"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shpatullat poshtë e pas",
+            "en": "Shoulder blades down and back"
+          },
+          {
+            "sq": "Bërrylat drejt dyshemesë",
+            "en": "Elbows towards the floor"
+          },
+          {
+            "sq": "Pa u lëkundur",
+            "en": "No swinging"
+          },
+          {
+            "sq": "Mjekra në nivelin e shufrës",
+            "en": "Chin level with the bar"
+          },
+          {
+            "sq": "Ule ngadalë deri në fund",
+            "en": "Lower slowly all the way"
+          }
+        ],
+        "sources": [
+          "ace_chin",
+          "nasm_chin"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Lëkundja ose kipping: mbaje trupin vertikal dhe të forcuar.",
+            "en": "Swinging or kipping: keep your body vertical and braced."
+          },
+          {
+            "sq": "Përsëritje të pjesshme: NASM këshillon t'i shmangësh.",
+            "en": "Partial reps: NASM advises avoiding them."
+          },
+          {
+            "sq": "Zgjatja e qafës drejt shufrës.",
+            "en": "Craning your neck towards the bar."
+          }
+        ],
+        "sources": [
+          "ace_chin",
+          "nasm_chin"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Back-Building Workout Breakdown)",
+          "text": {
+            "sq": "Sipas Stoppanit, chin-up-i me pëllëmbët nga vetja synon pjesën e poshtme të lats dhe e punon bicepsin disi më shumë.",
+            "en": "According to Stoppani, the palms-facing-you chin-up targets the lower lats and works the biceps somewhat more."
+          },
+          "sources": [
+            "stop_back"
+          ]
+        },
+        {
+          "who": "NASM · Chin-Ups vs. Pull-Ups",
+          "text": {
+            "sq": "Kur përsëritjet të bëhen të lehta, shto ngarkesë me brez peshash ose me dumbbell.",
+            "en": "Once the reps come easily, add load with a weight belt or a dumbbell."
+          },
+          "sources": [
+            "nasm_chin"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e stërvit muskulin kur është i zgjatur dhe mbaje përsëritjen mes 2 dhe 8 s.",
+            "en": "For muscle growth, choose a range that trains the muscle at long lengths and keep the rep between 2 and 8 s."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Mos e rreziko shpatullën me teknikë të keqe: ndiq pozicionin e përgatitjes për ta ulur stresin mbi të.",
+            "en": "Don't compromise your shoulder with poor form: follow the setup position to reduce stress on it."
+          },
+          {
+            "sq": "Rrite vëllimin gradualisht, pasi të kesh ndërtuar stabilitet në shpatulla, që të shmangësh mbingarkesën, p.sh. irritimin e tendinave te bërryli.",
+            "en": "Increase volume gradually, after building shoulder stability, to avoid overuse such as tendon irritation at the elbow."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për ta ndalur ushtrimin. Dhimbja që vazhdon ose shtohet nga seanca në seancë kërkon ndryshim ose vlerësim.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise. Pain that persists or grows from session to session calls for a change or an assessment."
+          },
+          {
+            "sq": "Mpirje ose ndjesi që përhapet: ndalo stërvitjen dhe kërko vlerësim mjekësor.",
+            "en": "Numbness or radiating sensations: stop training and seek a medical assessment."
+          }
+        ],
+        "sources": [
+          "ace_chin",
+          "nasm_chin",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_chin": {
+          "label": "ACE, Chin-Ups",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/190/chin-ups/",
+          "checked": "2026-12-27"
+        },
+        "nasm_chin": {
+          "label": "NASM, Chin-Ups vs. Pull-Ups",
+          "url": "https://www.nasm.org/resource-center/blog/training/chin-ups-vs-pull-ups-the-difference-the-benefits-muscles-worked",
+          "checked": "2026-12-27"
+        },
+        "stop_back": {
+          "label": "Jim Stoppani, PhD, Back-Building Workout Breakdown",
+          "url": "https://www.jimstoppani.com/training/back-building-workout-breakdown",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-11-15"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Weighted_Pull_Ups",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Teknika është ajo e pull-up-it; ndryshimi është pesha shtesë. Kur përsëritjet pa peshë bëhen të lehta, shtoje me brez peshash.",
+            "en": "The technique is that of the pull-up; the difference is the added weight. Once bodyweight reps come easily, add it with a weight belt."
+          },
+          {
+            "sq": "Kape shufrën me pëllëmbët larg teje, pak më gjerë se shpatullat, me gishtin e madh rreth saj, dhe varu me krahë të shtrirë.",
+            "en": "Grip the bar with your palms facing away, slightly wider than your shoulders, thumbs around it, and hang with straight arms."
+          },
+          {
+            "sq": "Forco barkun dhe mbaji kyçet e duarve neutrale.",
+            "en": "Brace your core and keep your wrists neutral."
+          },
+          {
+            "sq": "Tërhiqi shpatullat poshtë e pas para se të nisësh.",
+            "en": "Pull your shoulder blades down and back before you start."
+          }
+        ],
+        "sources": [
+          "ace_pull",
+          "nasm_pull",
+          "nasm_chin"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Tërhiqu lart duke i çuar bërrylat poshtë, derisa mjekra të kalojë shufrën ose gjoksi t'i afrohet.",
+            "en": "Pull yourself up by driving your elbows down, until your chin clears the bar or your chest nears it."
+          },
+          {
+            "sq": "Mbaje trupin sa më vertikal, pa u lëkundur.",
+            "en": "Keep your body as vertical as you can, without swinging."
+          },
+          {
+            "sq": "Ule veten me kontroll deri te varja me krahë të shtrirë.",
+            "en": "Lower yourself with control to the hang with straight arms."
+          }
+        ],
+        "sources": [
+          "ace_pull",
+          "nasm_pull"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Poshtë 2 s, lart 1 s: ulja më e ngadaltë dhe ngritja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit; këtu ulja është kthimi në varje.",
+            "en": "Down 2 s, up 1 s: a slower lowering with a faster lift looks like the best combination for muscle growth; here the lowering is the return to the hang."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën ngadalë ndërsa tërhiqesh lart.",
+            "en": "Breathe out slowly as you pull up."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_pull"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Shpatullat poshtë e pas",
+            "en": "Shoulder blades down and back"
+          },
+          {
+            "sq": "Bërrylat poshtë",
+            "en": "Drive your elbows down"
+          },
+          {
+            "sq": "Pa u lëkundur",
+            "en": "No swinging"
+          },
+          {
+            "sq": "Mjekra mbi shufër",
+            "en": "Chin over the bar"
+          },
+          {
+            "sq": "Ule me kontroll",
+            "en": "Lower with control"
+          }
+        ],
+        "sources": [
+          "ace_pull",
+          "nasm_pull"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Lëkundja ose kipping: ul angazhimin e muskujve.",
+            "en": "Swinging or kipping: it reduces muscle engagement."
+          },
+          {
+            "sq": "Tërheqja vetëm me krahë në vend të shpinës.",
+            "en": "Pulling with your arms alone instead of your back."
+          },
+          {
+            "sq": "Përsëritje të pjesshme: shpina aktivizohet më pak.",
+            "en": "Partial reps: your back is activated less."
+          },
+          {
+            "sq": "Ulje me hov ose pa kontroll: prish formën dhe rrit rrezikun e dëmtimit.",
+            "en": "A jerky or uncontrolled lowering: it compromises form and increases the risk of injury."
+          }
+        ],
+        "sources": [
+          "nasm_pull"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Back-Building Workout Breakdown)",
+          "text": {
+            "sq": "Stoppani i quan pull-up-et një nga ushtrimet më të mira për madhësinë dhe forcën e përgjithshme të shpinës.",
+            "en": "Stoppani calls pull-ups one of the best exercises for overall back size and strength."
+          },
+          "sources": [
+            "stop_back"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e stërvit muskulin kur është i zgjatur dhe mbaje përsëritjen mes 2 dhe 8 s.",
+            "en": "For muscle growth, choose a range that trains the muscle at long lengths and keep the rep between 2 and 8 s."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Bëje ushtrimin pa e rrezikuar shpatullën: ndiq pozicionin e përgatitjes për ta ulur stresin mbi të.",
+            "en": "Don't compromise your shoulder: follow the setup position to reduce stress on it."
+          },
+          {
+            "sq": "Para se të shtosh vëllim, ndërto stabilitet në shpatulla dhe përparo gradualisht.",
+            "en": "Before adding volume, build shoulder stability and progress gradually."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për ta ndalur ushtrimin. Dhimbja që vazhdon ose shtohet nga seanca në seancë kërkon ndryshim ose vlerësim.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise. Pain that persists or grows from session to session calls for a change or an assessment."
+          },
+          {
+            "sq": "Mpirje ose ndjesi që përhapet: ndalo stërvitjen dhe kërko vlerësim mjekësor.",
+            "en": "Numbness or radiating sensations: stop training and seek a medical assessment."
+          }
+        ],
+        "sources": [
+          "ace_pull",
+          "nasm_chin",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "ace_pull": {
+          "label": "ACE, Pull-Ups",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/",
+          "checked": "2026-12-06"
+        },
+        "nasm_pull": {
+          "label": "NASM, Pull-Up",
+          "url": "https://www.nasm.org/resource-center/exercise-library/pull-up",
+          "checked": "2026-12-06"
+        },
+        "nasm_chin": {
+          "label": "NASM, Chin-Ups vs. Pull-Ups",
+          "url": "https://www.nasm.org/resource-center/blog/training/chin-ups-vs-pull-ups-the-difference-the-benefits-muscles-worked",
+          "checked": "2026-12-27"
+        },
+        "stop_back": {
+          "label": "Jim Stoppani, PhD, Back-Building Workout Breakdown",
+          "url": "https://www.jimstoppani.com/training/back-building-workout-breakdown",
+          "checked": "2026-12-27"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-11-15"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Close-Grip_Front_Lat_Pulldown",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu me vithet mjaft prapa dhe siguroji kofshët poshtë jastëkut, me këmbët në dysheme.",
+            "en": "Sit with your hips well back and your thighs secured under the pad, feet planted."
+          },
+          {
+            "sq": "Kape shufrën nga sipër, më ngushtë se te pulldown-i me kapje të gjerë.",
+            "en": "Take an overhand grip on the bar, narrower than in the wide-grip pulldown."
+          },
+          {
+            "sq": "Mbaje trupin drejt, sa më vertikal; një anim i lehtë prapa (ACE: deri në 30°) pranohet.",
+            "en": "Keep your torso tall and as upright as possible; a slight lean back (ACE: up to 30°) is acceptable."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat",
+          "ace_lat"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Tërhiqi shpatullat poshtë dhe nis tërheqjen.",
+            "en": "Draw your shoulder blades down and start the pull."
+          },
+          {
+            "sq": "Çoji bërrylat poshtë, drejt brinjëve, duke i mbajtur përpara trupit dhe jo të hapura anash.",
+            "en": "Drive your elbows down towards your ribs, keeping them in front of your body rather than flared out."
+          },
+          {
+            "sq": "Sille shufrën përpara kokës drejt kraharorit; Stoppani këshillon ta tërheqësh deri te kraharori.",
+            "en": "Bring the bar down in front of your head to your chest; Stoppani advises pulling it all the way to the chest."
+          },
+          {
+            "sq": "Lëre dorezën të ngrihet ngadalë dhe me kontroll, derisa krahët të shtrihen.",
+            "en": "Let the handle rise slowly and under control until your arms are straight."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat",
+          "ace_lat"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Kthimi 2 s, tërheqja 1 s: kthimi më i ngadaltë dhe tërheqja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Return 2 s, pull 1 s: a slower return with a faster pull looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën ngadalë kur nis tërheqjen.",
+            "en": "Breathe out slowly as you start the pull."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_lat"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Bërrylat përpara trupit",
+            "en": "Elbows in front of your body"
+          },
+          {
+            "sq": "Shufra te kraharori",
+            "en": "Bar to your chest"
+          },
+          {
+            "sq": "Trupi sa më vertikal",
+            "en": "Keep your torso upright"
+          },
+          {
+            "sq": "Shpatullat poshtë",
+            "en": "Shoulders down"
+          },
+          {
+            "sq": "Kthe ngadalë",
+            "en": "Return slowly"
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat",
+          "ace_lat"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ulesh shumë përpara dhe anohesh prapa: pulldown-i bëhet rresht.",
+            "en": "Sitting too far forward and leaning back: the pulldown turns into a row."
+          },
+          {
+            "sq": "Tërheqje kryesisht me krahët në vend të bërrylave.",
+            "en": "Pulling mainly with your arms instead of your elbows."
+          },
+          {
+            "sq": "Shpatulla të ngritura drejt veshëve gjatë tërheqjes.",
+            "en": "Shoulders shrugged towards your ears during the pull."
+          },
+          {
+            "sq": "Lëkundje ose anim i tepërt prapa për të ngritur më shumë peshë.",
+            "en": "Excessive swinging or leaning back to move more weight."
+          },
+          {
+            "sq": "Shtrëngimi shumë i fortë i dorezës: krahët marrin punën e lats.",
+            "en": "Gripping too hard: your arms take over from the lats."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Lat Pulldown)",
+          "text": {
+            "sq": "Sipas Stoppanit, me kapje të ngushtë bërrylat qëndrojnë përpara trupit dhe puna shkon më shumë te pjesa e poshtme e lats.",
+            "en": "According to Stoppani, with a close grip the elbows stay in front of the body and the work shifts towards the lower lats."
+          },
+          "sources": [
+            "stop_lat"
+          ]
+        },
+        {
+          "who": "Andersen dhe kolegët, 2014 · Journal of Strength and Conditioning Research",
+          "text": {
+            "sq": "Në 15 burra, kapja e ngushtë dhe e mesme lejuan pak më shumë peshë se e gjera; aktivizimi i lats ishte i ngjashëm, përveç fazës ekscentrike, ku e gjera dha më shumë se e ngushta.",
+            "en": "In 15 men, the narrow and medium grips allowed slightly more weight than the wide one; lat activation was similar, except in the eccentric phase, where the wide grip gave more than the narrow one."
+          },
+          "sources": [
+            "andersen"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e stërvit muskulin kur është i zgjatur dhe mbaje përsëritjen mes 2 dhe 8 s.",
+            "en": "For muscle growth, choose a range that trains the muscle at long lengths and keep the rep between 2 and 8 s."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Ndalo tërheqjen kur bërrylat nisin të shkojnë prapa në vend që të ulen: vazhdimi i shton stres shpatullës.",
+            "en": "Stop the pull when your elbows start moving back instead of down: going on adds stress to the shoulder."
+          },
+          {
+            "sq": "Mos u ano prapa gjatë tërheqjes më shumë se në fillim dhe mbaje trupin të qëndrueshëm.",
+            "en": "Don't lean further back during the pull than at the start, and keep your torso steady."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për ta ndalur ushtrimin. Dhimbja që vazhdon ose shtohet nga seanca në seancë kërkon ndryshim ose vlerësim.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise. Pain that persists or grows from session to session calls for a change or an assessment."
+          }
+        ],
+        "sources": [
+          "ace_lat",
+          "nasm_lat",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stop_lat": {
+          "label": "Jim Stoppani, PhD, Lat Pulldown",
+          "url": "https://www.jimstoppani.com/training/lat-pulldown",
+          "checked": "2026-12-27"
+        },
+        "nasm_lat": {
+          "label": "NASM, The Biomechanics of the Lat Pulldown",
+          "url": "https://www.nasm.org/resource-center/blog/training/the-biomechanics-of-the-lat-pulldown-muscles-grip-and-form",
+          "checked": "2026-12-27"
+        },
+        "ace_lat": {
+          "label": "ACE, Seated Lat Pulldown",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/",
+          "checked": "2026-11-15"
+        },
+        "andersen": {
+          "label": "Andersen dhe kolegët, 2014, Journal of Strength and Conditioning Research",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/24662157/",
+          "checked": "2026-11-15"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-11-15"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "V-Bar_Pulldown",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Ulu me vithet mjaft prapa dhe siguroji kofshët poshtë jastëkut, me këmbët në dysheme.",
+            "en": "Sit with your hips well back and your thighs secured under the pad, feet planted."
+          },
+          {
+            "sq": "Vendos dorezën V (si ajo e rreshtit me kabllo) dhe kape me pëllëmbët përballë njëra-tjetrës.",
+            "en": "Attach the V handle (the cable row one) and grip it with your palms facing each other."
+          },
+          {
+            "sq": "Mbaje trupin drejt, sa më vertikal; një anim i lehtë prapa (ACE: deri në 30°) pranohet.",
+            "en": "Keep your torso tall and as upright as possible; a slight lean back (ACE: up to 30°) is acceptable."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat",
+          "ace_lat"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Tërhiqi shpatullat poshtë dhe nis tërheqjen me bërrylat.",
+            "en": "Draw your shoulder blades down and start the pull with your elbows."
+          },
+          {
+            "sq": "Çoji bërrylat poshtë, përpara trupit dhe drejt brinjëve, duke e sjellë dorezën drejt pjesës së sipërme të kraharorit.",
+            "en": "Drive your elbows down, in front of your body and towards your ribs, bringing the handle to your upper chest."
+          },
+          {
+            "sq": "Lëre dorezën të ngrihet ngadalë dhe me kontroll, derisa krahët të shtrihen.",
+            "en": "Let the handle rise slowly and under control until your arms are straight."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat",
+          "ace_lat"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Kthimi 2 s, tërheqja 1 s: kthimi më i ngadaltë dhe tërheqja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Return 2 s, pull 1 s: a slower return with a faster pull looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën ngadalë kur nis tërheqjen.",
+            "en": "Breathe out slowly as you start the pull."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_lat"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Pëllëmbët përballë",
+            "en": "Palms facing each other"
+          },
+          {
+            "sq": "Bërrylat poshtë, drejt brinjëve",
+            "en": "Elbows down towards your ribs"
+          },
+          {
+            "sq": "Trupi sa më vertikal",
+            "en": "Keep your torso upright"
+          },
+          {
+            "sq": "Doreza te kraharori i sipërm",
+            "en": "Handle to your upper chest"
+          },
+          {
+            "sq": "Kthe ngadalë",
+            "en": "Return slowly"
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat",
+          "ace_lat"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ulesh shumë përpara dhe anohesh prapa: pulldown-i bëhet rresht.",
+            "en": "Sitting too far forward and leaning back: the pulldown turns into a row."
+          },
+          {
+            "sq": "Tërheqje kryesisht me krahët në vend të bërrylave.",
+            "en": "Pulling mainly with your arms instead of your elbows."
+          },
+          {
+            "sq": "Shpatulla të ngritura drejt veshëve gjatë tërheqjes.",
+            "en": "Shoulders shrugged towards your ears during the pull."
+          },
+          {
+            "sq": "Lëkundje ose anim i tepërt prapa për të ngritur më shumë peshë.",
+            "en": "Excessive swinging or leaning back to move more weight."
+          },
+          {
+            "sq": "Shtrëngimi shumë i fortë i dorezës: krahët marrin punën e lats.",
+            "en": "Gripping too hard: your arms take over from the lats."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Lat Pulldown)",
+          "text": {
+            "sq": "Sipas Stoppanit, me kapje neutrale bërrylat ndjekin të njëjtën rrugë si me kapje të ngushtë dhe theksi shkon te pjesa e poshtme e lats.",
+            "en": "According to Stoppani, with a neutral grip the elbows follow the same path as with a close grip, which emphasises the lower lats."
+          },
+          "sources": [
+            "stop_lat"
+          ]
+        },
+        {
+          "who": "NASM · The Biomechanics of the Lat Pulldown",
+          "text": {
+            "sq": "Kapja neutrale shpesh është varianti më i butë për shpatullat dhe është e rehatshme për ata me lëvizshmëri të kufizuar.",
+            "en": "The neutral grip is often the most shoulder-friendly variation and is comfortable for people with mobility restrictions."
+          },
+          "sources": [
+            "nasm_lat"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e stërvit muskulin kur është i zgjatur dhe mbaje përsëritjen mes 2 dhe 8 s.",
+            "en": "For muscle growth, choose a range that trains the muscle at long lengths and keep the rep between 2 and 8 s."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Ndalo tërheqjen kur bërrylat nisin të shkojnë prapa në vend që të ulen: vazhdimi i shton stres shpatullës.",
+            "en": "Stop the pull when your elbows start moving back instead of down: going on adds stress to the shoulder."
+          },
+          {
+            "sq": "Mos u ano prapa gjatë tërheqjes më shumë se në fillim dhe mbaje trupin të qëndrueshëm.",
+            "en": "Don't lean further back during the pull than at the start, and keep your torso steady."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për ta ndalur ushtrimin. Dhimbja që vazhdon ose shtohet nga seanca në seancë kërkon ndryshim ose vlerësim.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise. Pain that persists or grows from session to session calls for a change or an assessment."
+          }
+        ],
+        "sources": [
+          "ace_lat",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stop_lat": {
+          "label": "Jim Stoppani, PhD, Lat Pulldown",
+          "url": "https://www.jimstoppani.com/training/lat-pulldown",
+          "checked": "2026-12-27"
+        },
+        "nasm_lat": {
+          "label": "NASM, The Biomechanics of the Lat Pulldown",
+          "url": "https://www.nasm.org/resource-center/blog/training/the-biomechanics-of-the-lat-pulldown-muscles-grip-and-form",
+          "checked": "2026-12-27"
+        },
+        "ace_lat": {
+          "label": "ACE, Seated Lat Pulldown",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/",
+          "checked": "2026-11-15"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-11-15"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "One_Arm_Lat_Pulldown",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Lidh një dorezë të vetme (D-handle) te makina e pulldown-it.",
+            "en": "Attach a single handle (D-handle) to the pulldown machine."
+          },
+          {
+            "sq": "Ulu anash në ndenjëse, siç e bën Stoppani; jastëkët e gjunjëve nuk duhen, sepse pesha me një dorë është më e lehtë.",
+            "en": "Sit sideways on the seat, as Stoppani does; you don't need the knee pads, because the one-arm load is lighter."
+          }
+        ],
+        "sources": [
+          "stop_lat"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Me njërën dorë, çoje bërrylin poshtë, drejt brinjëve, si te pulldown-i me dy duar.",
+            "en": "With one hand, drive your elbow down towards your ribs, as in the two-hand pulldown."
+          },
+          {
+            "sq": "Ktheje dorezën lart me kontroll.",
+            "en": "Return the handle upwards with control."
+          },
+          {
+            "sq": "Pastaj bëj të njëjtën punë me krahun tjetër.",
+            "en": "Then do the same work with the other arm."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Kthimi 2 s, tërheqja 1 s: kthimi më i ngadaltë dhe tërheqja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Return 2 s, pull 1 s: a slower return with a faster pull looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "Nxirre frymën ngadalë kur nis tërheqjen.",
+            "en": "Breathe out slowly as you start the pull."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_lat"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Një krah në çdo herë",
+            "en": "One arm at a time"
+          },
+          {
+            "sq": "Bërryli poshtë, drejt brinjëve",
+            "en": "Elbow down towards your ribs"
+          },
+          {
+            "sq": "Kthe me kontroll",
+            "en": "Return with control"
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Tërheqje kryesisht me krahët në vend të bërrylave.",
+            "en": "Pulling mainly with your arms instead of your elbows."
+          },
+          {
+            "sq": "Shpatulla të ngritura drejt veshëve gjatë tërheqjes.",
+            "en": "Shoulders shrugged towards your ears during the pull."
+          },
+          {
+            "sq": "Shtrëngimi shumë i fortë i dorezës: krahët marrin punën e lats.",
+            "en": "Gripping too hard: your arms take over from the lats."
+          },
+          {
+            "sq": "Lëkundje ose anim i tepërt prapa për të ngritur më shumë peshë.",
+            "en": "Excessive swinging or leaning back to move more weight."
+          }
+        ],
+        "sources": [
+          "stop_lat",
+          "nasm_lat"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Lat Pulldown)",
+          "text": {
+            "sq": "Puna me një krah e ngarkon çdo lat veç e veç dhe mund të ndihmojë të ndreqësh ndryshimet mes dy anëve.",
+            "en": "One-arm work overloads each lat separately and can help correct imbalances between your two sides."
+          },
+          "sources": [
+            "stop_lat"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e stërvit muskulin kur është i zgjatur dhe mbaje përsëritjen mes 2 dhe 8 s.",
+            "en": "For muscle growth, choose a range that trains the muscle at long lengths and keep the rep between 2 and 8 s."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për ta ndalur ushtrimin. Dhimbja që vazhdon ose shtohet nga seanca në seancë kërkon ndryshim ose vlerësim.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise. Pain that persists or grows from session to session calls for a change or an assessment."
+          },
+          {
+            "sq": "Mpirje ose ndjesi që përhapet: ndalo stërvitjen dhe kërko vlerësim mjekësor.",
+            "en": "Numbness or radiating sensations: stop training and seek a medical assessment."
+          }
+        ],
+        "sources": [
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stop_lat": {
+          "label": "Jim Stoppani, PhD, Lat Pulldown",
+          "url": "https://www.jimstoppani.com/training/lat-pulldown",
+          "checked": "2026-12-27"
+        },
+        "nasm_lat": {
+          "label": "NASM, The Biomechanics of the Lat Pulldown",
+          "url": "https://www.nasm.org/resource-center/blog/training/the-biomechanics-of-the-lat-pulldown-muscles-grip-and-form",
+          "checked": "2026-12-27"
+        },
+        "ace_lat": {
+          "label": "ACE, Seated Lat Pulldown",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/",
+          "checked": "2026-11-15"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-11-15"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    },
+    {
+      "exercise": "Dumbbell_Incline_Row",
+      "tempo": {
+        "eccentricS": 2,
+        "concentricS": 1
+      },
+      "setup": {
+        "items": [
+          {
+            "sq": "Vendose stolin në pjerrësi, me majën pak poshtë lartësisë së ijëve.",
+            "en": "Set the bench to an incline, with its top just below hip height."
+          },
+          {
+            "sq": "Shtrihu me fytyrë poshtë, me gjoksin të mbështetur, dhe lëri dumbbell-et të varen poshtë shpatullave.",
+            "en": "Lie face down with your chest supported and let the dumbbells hang below your shoulders."
+          },
+          {
+            "sq": "Gjej një lartësi ku stoli të mban pa të shkaktuar siklet te gjoksi ose te mesi i trupit.",
+            "en": "Find a height where the bench supports you without discomfort to your chest or midsection."
+          }
+        ],
+        "sources": [
+          "stop_row",
+          "stop_back"
+        ]
+      },
+      "steps": {
+        "items": [
+          {
+            "sq": "Tërhiqi dumbbell-et drejt ijëve, me bërrylat sa më lart mbi shpinë.",
+            "en": "Pull the dumbbells towards your hips, bringing your elbows as high above your back as you can."
+          },
+          {
+            "sq": "Uli ngadalë derisa të kthehen në pozicionin fillestar.",
+            "en": "Lower them slowly back to the starting position."
+          }
+        ],
+        "sources": [
+          "stop_back",
+          "ace_single"
+        ]
+      },
+      "breathing": {
+        "items": [
+          {
+            "sq": "Kthimi 2 s, tërheqja 1 s: kthimi më i ngadaltë dhe tërheqja më e shpejtë duket kombinimi më i mirë për rritjen e muskulit.",
+            "en": "Return 2 s, pull 1 s: a slower return with a faster pull looks like the best combination for muscle growth."
+          },
+          {
+            "sq": "Një përsëritje zgjat nga 2 deri në 8 s; si e ndan mes dy fazave është zgjedhja jote.",
+            "en": "A rep lasts 2 to 8 s; how you split it between the two phases is up to you."
+          },
+          {
+            "sq": "ACE, te rreshti me një dorë: nxirre frymën kur tërheq dhe merre kur e ul peshën.",
+            "en": "ACE, for the one-arm row: breathe out as you pull and breathe in as you lower the weight."
+          }
+        ],
+        "sources": [
+          "wilk",
+          "korakakis",
+          "ace_single"
+        ]
+      },
+      "cues": {
+        "items": [
+          {
+            "sq": "Gjoksi te stoli",
+            "en": "Chest on the bench"
+          },
+          {
+            "sq": "Tërhiq drejt ijëve",
+            "en": "Pull towards your hips"
+          },
+          {
+            "sq": "Bërrylat lart",
+            "en": "Elbows high"
+          },
+          {
+            "sq": "Ule ngadalë",
+            "en": "Lower slowly"
+          }
+        ],
+        "sources": [
+          "stop_row",
+          "stop_back"
+        ]
+      },
+      "mistakes": {
+        "items": [
+          {
+            "sq": "Ngritja e gjoksit nga mbështetja: Stoppani e lidh, te T-bar row me mbështetje, me një peshë shumë të rëndë.",
+            "en": "Your chest lifting off the support: Stoppani links it, for the chest-supported T-bar row, to too heavy a weight."
+          },
+          {
+            "sq": "Ngritja e shpatullave drejt veshëve: Stoppani e paralajmëron te rreshti në makinë me mbështetje.",
+            "en": "Shrugging your shoulders towards your ears: Stoppani warns against it on the chest-supported machine row."
+          },
+          {
+            "sq": "Bicepsi që merr punën: shumë veta e kanë të vështirë ta ulin ndihmën e tij te rreshtat dhe pulldown-et.",
+            "en": "The biceps taking over: many people find it hard to reduce its involvement in rows and pulldowns."
+          }
+        ],
+        "sources": [
+          "stop_row",
+          "stop_back"
+        ]
+      },
+      "tips": [
+        {
+          "who": "Jim Stoppani, PhD · autori i Shortcut to Size (Back-Building Workout Breakdown)",
+          "text": {
+            "sq": "Sipas Stoppanit, me gjoksin të mbështetur dumbbell-et ngjiten më lart se shufra, dhe kjo mund të stimulojë më shumë fibra të lats, sidomos në pjesën e poshtme.",
+            "en": "According to Stoppani, with your chest supported the dumbbells travel higher than a bar, which can stimulate more lat fibres, especially the lower ones."
+          },
+          "sources": [
+            "stop_back"
+          ]
+        },
+        {
+          "who": "Androulakis Korakakis dhe kolegët, 2023 · Journal of Functional Morphology and Kinesiology",
+          "text": {
+            "sq": "Për rritjen e muskulit, zgjidh një amplitudë që e stërvit muskulin kur është i zgjatur dhe mbaje përsëritjen mes 2 dhe 8 s.",
+            "en": "For muscle growth, choose a range that trains the muscle at long lengths and keep the rep between 2 and 8 s."
+          },
+          "sources": [
+            "korakakis"
+          ]
+        }
+      ],
+      "safety": {
+        "items": [
+          {
+            "sq": "Stoppani shkruan se mbështetja e gjoksit e heq stresin nga pjesa e poshtme e shpinës.",
+            "en": "Stoppani writes that the chest support removes stress from the lower back."
+          },
+          {
+            "sq": "Dhimbja e mprehtë ose e papritur është sinjal për ta ndalur ushtrimin. Dhimbja që vazhdon ose shtohet nga seanca në seancë kërkon ndryshim ose vlerësim.",
+            "en": "Sharp or sudden pain is a signal to stop the exercise. Pain that persists or grows from session to session calls for a change or an assessment."
+          },
+          {
+            "sq": "Mpirje ose ndjesi që përhapet: ndalo stërvitjen dhe kërko vlerësim mjekësor.",
+            "en": "Numbness or radiating sensations: stop training and seek a medical assessment."
+          }
+        ],
+        "sources": [
+          "stop_back",
+          "red"
+        ]
+      },
+      "history": null,
+      "sources": {
+        "stop_back": {
+          "label": "Jim Stoppani, PhD, Back-Building Workout Breakdown",
+          "url": "https://www.jimstoppani.com/training/back-building-workout-breakdown",
+          "checked": "2026-12-27"
+        },
+        "stop_row": {
+          "label": "Jim Stoppani, PhD, 5 Row Alternatives for a Bad Lower Back",
+          "url": "https://www.jimstoppani.com/training/bad-lower-back-row-alternatives",
+          "checked": "2026-12-27"
+        },
+        "ace_single": {
+          "label": "ACE, Single Arm Row",
+          "url": "https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/",
+          "checked": "2026-11-15"
+        },
+        "wilk": {
+          "label": "Wilk, Zając dhe Tufano, 2021, Sports Medicine",
+          "url": "https://europepmc.org/articles/PMC8310485",
+          "checked": "2026-11-15"
+        },
+        "korakakis": {
+          "label": "Androulakis Korakakis dhe kolegët, 2023, Journal of Functional Morphology and Kinesiology",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10801605/",
+          "checked": "2026-11-15"
+        },
+        "red": {
+          "label": "NASM, Corrective Exercise Red Flags",
+          "url": "https://www.nasm.org/resource-center/blog/corrective-exercise-red-flags",
+          "checked": "2026-12-06"
+        }
+      }
+    }
+  ]
+}
