@@ -312,7 +312,7 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W26-E | Mbyllja: muskujt e seancës, karta e rekordit, medaljet 3D | V232 | Ndërtuar, rishikuar |
 | W27-A | Pauza dhe java e lehtë | V233, V234 | Ndërtuar, rishikuar |
 | W27-B | Intervalet | V235 | Ndërtuar, rishikuar |
-| W27-C | Skedarët: CSV, importi, programi si skedar | V236 | Në ndërtim |
+| W27-C | Skedarët: CSV, importi, programi si skedar | V236 | Ndërtuar, rishikuar |
 | W27-D | Pjata, kopjimi i ditës, plani sipas ditës së javës | V237 | Ndërtuar, rishikuar |
 | W27-E | Gara e javës, yndyra me shirit, xhiroja e kaluar | V238, V239 | Ndërtuar, rishikuar |
 | W28-A | Gatimi | V240 | Ndërtuar, rishikuar |
