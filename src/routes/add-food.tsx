@@ -684,6 +684,8 @@ function AmountEntry({ foodId, edit, basket, left, leftNote, onOpenDish, onClose
   const food = useLocalQuery(() => foodById(store, foodId), [foodId])
   const existing = basket.items.find((item) => item.foodId === foodId)
   const item = useMemo(() => (edit ? existing : food ? basketItemFromFood(food) : null), [edit, existing, food])
+  // Sa mbetet te "Sasia" e zbret shportën, si rreshti i faqes (V252); artikulli që ndryshohet nuk numërohet dy herë.
+  const inBasket = basketTotals(edit ? basket.items.filter((entry) => entry.foodId !== foodId) : basket.items)
   // Pjata shqiptare (V65): receta del nga Lista në telefon (pjatat janë te të zakonshmet, ndaj gjenden sa hapet kërkimi).
   const catalog = useCatalog()
   const catalogId = item?.source === 'catalog' ? (item.sourceId ?? null) : null
@@ -701,7 +703,7 @@ function AmountEntry({ foodId, edit, basket, left, leftNote, onOpenDish, onClose
     <AmountSheet
       item={item}
       mode={edit ? 'edit' : 'add'}
-      left={left}
+      left={left && { ...left, kcal: left.kcal - inBasket.kcal, proteinG: left.proteinG - inBasket.proteinG }}
       dish={dish}
       photo={listed?.photo ?? null}
       actions={

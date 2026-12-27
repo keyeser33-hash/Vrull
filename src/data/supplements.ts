@@ -3,6 +3,7 @@ import { type DoseUnit, type Evidence, PERSONAL_SUPPLEMENTS, SUPPLEMENTS, supple
 import type { Macros } from '@/nutrition/targets'
 import { readTargetsProfile } from './targets-profile'
 import type { LocalStore } from './store'
+import type { LocalRow } from './tables'
 
 // Suplementet (SPEC §10, TH-17): lista e planit shtohet një herë; çdo ditë ato dalin te vaktet e
 // tyre si checklist (`supplement_logs`). Përdoruesi mund të çaktivizojë çdo suplement, dhe (V39,
@@ -39,6 +40,8 @@ const numberOr = (value: unknown) => (value === null || value === undefined || v
 const SUPPLEMENT_FOOD = 'supplement:'
 /** Ushqimi i pluhurit të proteinës te plani i Jimit (data/nutrition.ts › templateFood). */
 const PLAN_POWDER = 'jim:protein'
+
+export const supplementIdOf = (sourceId: string) => sourceId.slice(SUPPLEMENT_FOOD.length)
 
 /** Një regjistrim nga "E mora" i një proteine që numërohet te ushqimi, sipas `source_id` të ushqimit. */
 export const isSupplementSource = (sourceId: string | null | undefined) => !!sourceId && sourceId.startsWith(SUPPLEMENT_FOOD)
@@ -138,8 +141,35 @@ export async function supplementList(store: LocalStore): Promise<Supplement[]> {
 /** Një lugë ose dozë e suplementit si ushqim, në gramë; null kur nuk numërohet te ushqimi. */
 function servingOf(supplement: Pick<Supplement, 'countsAsFood' | 'macros' | 'scoopG' | 'doseAmount' | 'doseUnit'>) {
   if (!supplement.countsAsFood || !supplement.macros || !supplement.scoopG) return null
-  const scoops = supplement.doseUnit === 'scoop' ? supplement.doseAmount : 1
+  const scoops = scoopsPerDose(supplement, supplement.scoopG)
   return { grams: supplement.scoopG * scoops, scoops }
+}
+
+/** Sa lugë ka doza (V252): në gramë ose miligramë pjesëtohet me lugën, që 50 g me lugë 25 g të jenë dy. */
+function scoopsPerDose({ doseUnit, doseAmount }: Pick<Supplement, 'doseAmount' | 'doseUnit'>, scoopG: number) {
+  if (doseUnit === 'scoop') return doseAmount
+  if (doseUnit === 'g') return doseAmount / scoopG
+  return doseUnit === 'mg' ? doseAmount / 1000 / scoopG : 1
+}
+
+/**
+ * Shenja "E mora" e një rreshti pluhuri. Zakonisht është te vakti i rreshtit; pas "Zhvendos" te një vakt ku suplementi
+ * nuk merret ajo mbetet te koha e vet, pa rresht aty.
+ */
+export async function markOfPowderRow(store: LocalStore, row: LocalRow, supplementId: string): Promise<LocalRow[]> {
+  const day = await store.where('supplement_logs', 'date', String(row.date))
+  const marks = day.filter((log) => log.supplement_id === supplementId)
+  const same = marks.filter((log) => log.timing === row.meal)
+  if (same.length > 0) return same
+  const others = (await store.where('diary_entries', 'date', String(row.date))).filter((entry) => entry.id !== row.id && entry.food_id === row.food_id)
+  return marks.filter((log) => !others.some((entry) => entry.meal === log.timing)).slice(0, 1)
+}
+
+/** Rreshti i pluhurit që i takon shenjës së kësaj kohe, kur "Zhvendos" e la te një vakt pa shenjë. */
+async function movedPowderRows(store: LocalStore, date: string, supplementId: string, foodId: string): Promise<LocalRow[]> {
+  const marks = (await store.where('supplement_logs', 'date', date)).filter((log) => log.supplement_id === supplementId)
+  const rows = (await store.where('diary_entries', 'date', date)).filter((entry) => entry.food_id === foodId)
+  return rows.filter((entry) => !marks.some((log) => log.timing === entry.meal)).slice(0, 1)
 }
 
 /** Ushqimi i suplementit (për 100 g), që regjistrimet e "E mora" ta kenë si burim. */
@@ -209,7 +239,8 @@ export async function setSupplementTaken(
   const supplement = (await supplementList(store)).find((item) => item.id === input.supplementId)
   const serving = supplement ? servingOf(supplement) : null
   const foodId = serving && supplement ? await supplementFood(store, supplement.id, { name: supplement.name, scoopG: supplement.scoopG!, macros: supplement.macros! }) : null
-  const entries = foodId ? (await store.where('diary_entries', 'date', input.date)).filter((row) => row.meal === input.meal && row.food_id === foodId) : []
+  let entries = foodId ? (await store.where('diary_entries', 'date', input.date)).filter((row) => row.meal === input.meal && row.food_id === foodId) : []
+  if (existing && foodId && entries.length === 0) entries = await movedPowderRows(store, input.date, input.supplementId, foodId)
   if (!taken) {
     const marked = existing ? [{ table: 'supplement_logs' as const, id: existing.id }] : []
     await store.setDeleted([...marked, ...entries.map((row) => ({ table: 'diary_entries' as const, id: row.id }))], true)

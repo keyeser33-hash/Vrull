@@ -1,14 +1,15 @@
 import { MAX_PORTION_KCAL } from '@/catalog/portion'
 import { JIM_FOODS, type JimFoodKey, type PortionUnit } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
-import { isProteinFood, jimFoodItem, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, PLAN_ITEM_MAX_G, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
+import { isPowderUnit, isProteinFood, itemMaxCount, jimFoodItem, JIM_GROUPS, jimPlan, jimSwaps, matchingGrams, pdfFoodItem, pdfSwaps, PLAN_ITEM_MAX_G, type PlanItem, type PlanMeal, planTotals, roundToPortion, scalePlan, stepFor } from '@/nutrition/my-plan'
 import { PDF_FOODS, type PdfFoodKey, pdfKey } from '@/nutrition/pdf-swaps'
 import type { DayType, Macros } from '@/nutrition/targets'
-import { scaleVrullPlan, VRULL_FOODS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
+import { scaleVrullPlan, VRULL_FOODS, VRULL_MEALS, type VrullFoodKey, vrullKey, vrullPlan, VRULL_PREFIX } from '@/nutrition/vrull-plan'
 import { isRemovedFood } from './foods'
 import { type PlanBase, readPlanBase, savedPlanBase, savePlanBase } from './plan-base'
 import { clearWeekdayMeals, hasWeekdayMeals, saveWeekdayMeal, weekdayKey, weekdayOf } from './plan-week'
 import { readSchedule } from './schedule-settings'
+import { isQuickFood } from './quick-food'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 
@@ -130,6 +131,29 @@ export function swapGrams(item: MyPlanItem, per100: Macros, usual: number): numb
   return fits ? grams : usual
 }
 
+type FoodJob = 'protein' | 'carbs' | 'veg' | 'fat'
+
+/** Puna e një ushqimi në vakt sipas vlerave për 100 g. Vezët (35% proteinë) janë proteinë, byreku jo. */
+function jobByMacros(per100: Macros): FoodJob {
+  if (isProteinFood({ per100 }) || (per100.proteinG >= 10 && (per100.proteinG * 4) / per100.kcal >= 0.3)) return 'protein'
+  if (per100.kcal > 0 && (per100.fatG * 9) / per100.kcal >= 0.5) return 'fat'
+  return per100.kcal <= VEG_MAX_KCAL ? 'veg' : 'carbs'
+}
+
+/** Perimet e freskëta: deri kaq kcal për 100 g. */
+const VEG_MAX_KCAL = 45
+
+/** Puna e një artikulli të planit: e ushqimit të Vrullit ose të Jimit, përndryshe sipas vlerave. */
+function jobOf(item: MyPlanItem): FoodJob {
+  const vrull = vrullKey(item.food) ?? vrullKey(item.sourceId)
+  if (vrull) {
+    const { role } = VRULL_FOODS[vrull]
+    return role === 'fixed' ? 'veg' : role === 'sweet' ? 'carbs' : role
+  }
+  if (isJimKey(item.food) && JIM_GROUPS[item.food] !== 'produce') return JIM_GROUPS[item.food] as FoodJob
+  return jobByMacros(item.per100)
+}
+
 /**
  * Ushqimet e përdoruesit (jo të shabllonit), të filtruara me kërkimin. Si ndërrim i një artikulli
  * (V34): porcioni që mban proteinën ose kaloritë, 6 më të afërtat sipas pjesës së proteinës; për
@@ -138,7 +162,17 @@ export function swapGrams(item: MyPlanItem, per100: Macros, usual: number): numb
 export async function userFoodOptions(store: LocalStore, item: MyPlanItem | null, query = ''): Promise<MyPlanItem[]> {
   const fold = (text: string) => text.toLocaleLowerCase('sq').normalize('NFD').replace(/\p{M}/gu, '')
   const needle = fold(query.trim())
-  const rows = (await store.all('foods')).filter((row) => row.source !== 'template' && !isRemovedFood(row.source_id) && Number(row.kcal) > 0 && (!needle || fold(String(row.name)).includes(needle)))
+  // Makrot e shpejta s'kanë gramë (V252). Pa kërkim propozohen vetëm ushqimet me të njëjtën punë si artikulli.
+  const job = item && !needle ? jobOf(item) : null
+  const rows = (await store.all('foods')).filter(
+    (row) =>
+      row.source !== 'template' &&
+      !isRemovedFood(row.source_id) &&
+      !isQuickFood(row.source_id) &&
+      Number(row.kcal) > 0 &&
+      (!needle || fold(String(row.name)).includes(needle)) &&
+      (!job || jobByMacros({ kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }) === job),
+  )
   const ratio = (per100: Macros) => (per100.kcal > 0 ? (per100.proteinG * 4) / per100.kcal : 0)
   const options = rows.map((row) => {
     const per100 = { kcal: Number(row.kcal), proteinG: Number(row.protein_g ?? 0), carbsG: Number(row.carbs_g ?? 0), fatG: Number(row.fat_g ?? 0) }
@@ -154,18 +188,27 @@ export async function userFoodOptions(store: LocalStore, item: MyPlanItem | null
 }
 
 /**
+ * Një ndërrim me sasi që hahet (V252): kur gramët që mbajnë proteinën ose kaloritë e `item` dalin mbi kufirin, ose
+ * pluhuri mbi dy lugë, merret porcioni i zakonshëm (një njësi, ose 100 g).
+ */
+function eatable(item: MyPlanItem, swap: PlanItem): PlanItem {
+  const fits = swapGrams(item, swap.per100, Number.NaN) && (!isPowderUnit(swap.unit) || swap.count <= itemMaxCount(swap))
+  return fits ? swap : { ...swap, ...roundToPortion(swap.unit === 'gram' ? 100 : swap.unitGrams, swap) }
+}
+
+/**
  * Zëvendësimet e PDF-së për një artikull (V34, të parat); pa artikull ("Shto ushqim"), ushqimet e
  * listave që përputhen me kërkimin, vetëm kur ka kërkim (janë 53).
  */
 export function pdfFoodOptions(item: MyPlanItem | null, matches: (option: MyPlanItem) => boolean, searching: boolean): MyPlanItem[] {
-  if (item) return pdfSwaps(item).map(withName).filter(matches)
+  if (item) return pdfSwaps(item).map((swap) => eatable(item, swap)).map(withName).filter(matches)
   if (!searching) return []
   return (Object.keys(PDF_FOODS) as PdfFoodKey[]).map((key) => withName(pdfFoodItem(key))).filter(matches)
 }
 
 /** Ndërrimet nga plani i Jimit për një artikull, ose (pa artikull) çdo ushqim i Jimit me një njësi. */
 export function jimFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
-  if (item) return jimSwaps(item).map(withName)
+  if (item) return jimSwaps(item).map((swap) => eatable(item, swap)).map(withName)
   return (Object.keys(JIM_FOODS) as JimFoodKey[]).map((food) => withName(jimFoodItem(food)))
 }
 
@@ -182,38 +225,45 @@ export async function switchPlanBase(store: LocalStore, base: PlanBase) {
   await savePlanBase(store, base)
 }
 
-/** Lloji i makros së një ushqimi të Vrullit për ndërrimin: proteinë, yndyrë (mbi gjysmën e kalorive) ose karbohidrat. */
-function vrullKind(per100: Macros): 'protein' | 'fat' | 'carbs' {
-  if (isProteinFood({ per100 })) return 'protein'
-  return per100.kcal > 0 && (per100.fatG * 9) / per100.kcal >= 0.5 ? 'fat' : 'carbs'
-}
-
 const vrullPer100 = (key: VrullFoodKey): Macros => {
   const { kcal, proteinG, carbsG, fatG } = VRULL_FOODS[key]
   return { kcal, proteinG, carbsG, fatG }
 }
 
-/** Një ushqim i Vrullit si artikull plani; me `from`, porcioni mban proteinën ose kaloritë e tij. */
+/** Porcioni i zakonshëm i një ushqimi të Vrullit: ai i planit, përndryshe 100 g ose një njësi. */
+function vrullUsual(key: VrullFoodKey): number {
+  const def = VRULL_FOODS[key]
+  const planned = Object.values(VRULL_MEALS).flat().find((entry) => entry.food === key)
+  return planned ? planned.count * def.unitGrams : def.unit === 'gram' ? 100 : def.unitGrams
+}
+
+/** Një ushqim i Vrullit si artikull plani; me `from`, porcioni mban proteinën ose kaloritë e tij, brenda kufirit. */
 function vrullFoodItem(key: VrullFoodKey, from: MyPlanItem | null): MyPlanItem {
   const def = VRULL_FOODS[key]
   const step = stepFor(def.unit, def.unitGrams)
   const per100 = vrullPer100(key)
-  const rounded = roundToPortion(from ? matchingGrams(from, per100) : def.unit === 'gram' ? 100 : def.unitGrams, step)
+  const rounded = roundToPortion(from ? swapGrams(from, per100, vrullUsual(key)) : def.unit === 'gram' ? 100 : def.unitGrams, step)
   return withName({ food: `${VRULL_PREFIX}${key}`, unit: def.unit, per100, ...step, ...rounded })
 }
 
+/** A e bën ushqimi i Vrullit punën e artikullit; molla dhe mjalti (`sweet`) ndërrohen mes tyre dhe me bananen. */
+function sameJob(from: MyPlanItem, key: VrullFoodKey): boolean {
+  const own = vrullKey(from.food)
+  const role = VRULL_FOODS[key].role
+  if (own && VRULL_FOODS[own].role === 'sweet') return role === 'sweet' || key === 'banana'
+  const job = jobOf(from)
+  return job === 'veg' ? role === 'fixed' : role === job
+}
+
 /**
- * Ndërrimet nga Plani i Vrullit për një artikull: ushqimet e tjera me të njëjtin grup dyqani (`aisle`) ose të njëjtin
- * lloj makroje, me porcionin që mban proteinën ose kaloritë; pa artikull ("Shto ushqim"), të gjitha me një njësi.
+ * Ndërrimet nga Plani i Vrullit për një artikull: vetëm ushqimet me të njëjtën punë në vakt (V252), me porcionin që mban
+ * proteinën ose kaloritë; pa artikull ("Shto ushqim"), të gjitha me një njësi.
  */
 export function vrullFoodOptions(item: MyPlanItem | null): MyPlanItem[] {
   const keys = Object.keys(VRULL_FOODS) as VrullFoodKey[]
   if (!item) return keys.map((key) => vrullFoodItem(key, null))
   const own = vrullKey(item.food)
-  const kind = vrullKind(item.per100)
-  return keys
-    .filter((key) => key !== own && (VRULL_FOODS[key].aisle === (own ? VRULL_FOODS[own].aisle : null) || vrullKind(vrullPer100(key)) === kind))
-    .map((key) => vrullFoodItem(key, item))
+  return keys.filter((key) => key !== own && sameJob(item, key)).map((key) => vrullFoodItem(key, item))
 }
 
 /**

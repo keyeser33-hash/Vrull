@@ -77,7 +77,9 @@ describe('profili i objektivave', () => {
     await saveTargetsProfile(store, owner, '2026-12-07')
     await saveTargetsProfile(store, { ...owner, activity: 'light' }, '2026-12-20')
     expect((await readTargetsProfile(store)).from).toBe('2026-12-07')
-    expect((await nutritionDay(store, '2026-12-09', at('2026-12-20', '09:00'))).targets?.kcal).toBe(2820)
+    // Një ditë e kaluar pa shënime mban objektivin që kishte (V252); nga dita e ndryshimit vlejnë të rinjtë.
+    expect((await nutritionDay(store, '2026-12-09', at('2026-12-20', '09:00'))).targets?.kcal).toBe(2630)
+    expect((await nutritionDay(store, '2026-12-23', at('2026-12-23', '09:00'))).targets?.kcal).toBe(2820)
   })
 
   it('një profil pa fushat kryesore nuk zëvendëson objektivat e Jimit', async () => {
@@ -113,9 +115,10 @@ describe('zgjedhja e objektivave', () => {
     await saveTargetsProfile(store, { ...owner, birthYear: 1996, proteinGPerKg: 2.2 }, '2026-12-07')
     const saved = await readTargetsProfile(store)
     await setTargetsChoice(store, 'jim', '2026-12-08')
-    expect(await readTargetsProfile(store)).toEqual({ ...saved, choice: 'jim' })
+    // Ditët para ndryshimit mbajnë objektivat e mëparshëm (`past`, V252).
+    expect(await readTargetsProfile(store)).toEqual({ ...saved, choice: 'jim', past: [expect.objectContaining({ until: '2026-12-08' })] })
     await setTargetsChoice(store, 'personal', '2026-12-08')
-    expect(await readTargetsProfile(store)).toEqual(saved)
+    expect(await readTargetsProfile(store)).toEqual({ ...saved, past: [expect.objectContaining({ until: '2026-12-08' })] })
     expect((await day(store, '2026-12-09')).targets).toMatchObject({ kcal: 2630, proteinG: 194 })
   })
 

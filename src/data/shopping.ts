@@ -1,3 +1,4 @@
+import type { CatalogFood } from '@/catalog/types'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { safeStorage } from '@/lib/safe-storage'
 import { type ShoppingLine, type ShopItem, shoppingList } from '@/nutrition/shopping'
@@ -24,7 +25,8 @@ export interface ShoppingData {
   start: string
 }
 
-export async function shoppingData(store: LocalStore): Promise<ShoppingData> {
+/** `listed`: rreshtat e Listës së Vrullit në telefon, për raftin e ushqimeve të shtuara prej saj; bosh sa ajo ngarkohet. */
+export async function shoppingData(store: LocalStore, listed: readonly CatalogFood[] = []): Promise<ShoppingData> {
   const now = store.now()
   // Nga data e kalendarit: pas mesnate dita e ushqimit është ende dje, por blerjet janë për ditët që vijnë.
   const start = localDate(now)
@@ -42,10 +44,11 @@ export async function shoppingData(store: LocalStore): Promise<ShoppingData> {
     week.push(key)
     if (!firstOf.has(key)) firstOf.set(key, date)
   }
+  const catalog = new Map(listed.map((food) => [food.id, { group: food.group, nameEn: food.nameEn }]))
   const plans: Record<string, ShopItem[]> = {}
   for (const [key, date] of firstOf) {
     const day = await nutritionDay(store, date, now)
-    plans[key] = day.meals.flatMap((meal) => meal.template.map(({ item }) => ({ food: item.food, name: item.name, sourceId: item.sourceId, grams: item.grams, unit: item.unit, unitGrams: item.unitGrams })))
+    plans[key] = day.meals.flatMap((meal) => meal.template.map(({ item }) => ({ food: item.food, name: item.name, sourceId: item.sourceId, grams: item.grams, unit: item.unit, unitGrams: item.unitGrams, listed: catalog.get(item.sourceId ?? '') })))
   }
   return {
     lines: shoppingList(plans, week),

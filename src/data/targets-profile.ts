@@ -37,6 +37,15 @@ export interface TargetsProfile {
    * Të dhënat personale mbeten të ruajtura.
    */
   choice: TargetsChoice | null
+  /** Objektivat e mëparshëm sipas datës (V252), nga më i vjetri; mungon kur s'ka pasur ndryshim. */
+  past?: readonly PastTargets[]
+}
+
+/** Profili që vlente për datat para `until`, me seancat në javë të asaj kohe. */
+export interface PastTargets {
+  until: string
+  sessionsPerWeek: number
+  profile: Omit<TargetsProfile, 'adjustments' | 'past' | 'goalWeight'>
 }
 
 export type TargetsChoice = 'jim'
@@ -48,7 +57,7 @@ export interface TargetAdjustment {
   kcal: number
 }
 
-export type TargetsInput = Omit<TargetsProfile, 'from' | 'adjustments' | 'choice'>
+export type TargetsInput = Omit<TargetsProfile, 'from' | 'adjustments' | 'choice' | 'past'>
 
 /** Kufijtë e vitit të lindjes që pranon llogaritja: nga 100 deri në 14 vjeç. */
 export const birthYearRange = (year: number) => ({ min: year - 100, max: year - 14 })
@@ -117,6 +126,55 @@ const CHOICE_KEY = 'targets_source'
 // Pesha e synuar (V189c), po aty: shkruhet vetëm te `saveTargetsProfile`, bashkë me qëllimin dhe ritmin.
 const GOAL_WEIGHT_KEY = 'goal_weight'
 
+// Historiku (V252): një çelës për datë ndryshimi te i njëjti jsonb, që dy telefona të mos e mbishkruajnë njëri-tjetrin.
+// Kolonat mbajnë gjithmonë profilin e sotëm; versioni i mëparshëm i app-it i lexon ato dhe nuk i prek këta çelësa.
+const PAST_PREFIX = 'targets_before:'
+
+/** Fushat e profilit që ndryshojnë objektivat. */
+const TARGET_FIELDS = ['sex', 'birthYear', 'heightCm', 'activity', 'goal', 'ratePct', 'proteinGPerKg', 'fatGPerKg', 'bodyFatPct', 'maintenanceKcal', 'choice'] as const
+
+const pastTargetsOf = (row: Record<string, unknown>): PastTargets[] =>
+  Object.entries((row.reminders ?? {}) as Record<string, unknown>)
+    .flatMap(([key, value]) => {
+      if (!key.startsWith(PAST_PREFIX) || !value || typeof value !== 'object') return []
+      const raw = value as Record<string, unknown>
+      return [
+        {
+          until: key.slice(PAST_PREFIX.length),
+          sessionsPerWeek: numberOrNull(raw.sessions) ?? 4,
+          profile: {
+            sex: oneOf(SEXES, raw.sex),
+            birthYear: numberOrNull(raw.birthYear),
+            heightCm: numberOrNull(raw.heightCm),
+            activity: oneOf(ACTIVITIES, raw.activity),
+            goal: oneOf(GOALS, raw.goal),
+            ratePct: numberOrNull(raw.ratePct),
+            proteinGPerKg: numberOrNull(raw.proteinGPerKg),
+            fatGPerKg: numberOrNull(raw.fatGPerKg),
+            bodyFatPct: numberOrNull(raw.bodyFatPct),
+            maintenanceKcal: numberOrNull(raw.maintenanceKcal),
+            from: typeof raw.from === 'string' ? raw.from : null,
+            choice: raw.choice === 'jim' ? ('jim' as const) : null,
+          },
+        },
+      ]
+    })
+    .sort((a, b) => a.until.localeCompare(b.until))
+
+/**
+ * Para se profili të ndryshojë: ditët para `today` mbajnë atë që vlente deri tani. Ndryshimi i parë i ditës ruan;
+ * të tjerët e asaj dite nuk e prekin. Pa asnjë zgjedhje të mëparshme ditët e kaluara janë tashmë të Jimit sipas peshës.
+ */
+async function keepPastTargets(store: LocalStore, current: TargetsProfile, next: Partial<TargetsProfile>, today: string) {
+  const row = await settingsRow(store)
+  if (!row || current.past?.some((entry) => entry.until === today)) return
+  const changed = TARGET_FIELDS.some((field) => (field in next ? next[field] !== current[field] : false))
+  if (!changed || (current.from === null && current.choice === null && next.choice !== 'jim')) return
+  const kept = Object.fromEntries([...TARGET_FIELDS, 'from' as const].map((field) => [field, current[field]]))
+  const sessions = Array.isArray(row.training_days) ? row.training_days.length : 4
+  await store.patchKeys('user_settings', row.id, 'reminders', { [`${PAST_PREFIX}${today}`]: { ...kept, sessions } })
+}
+
 const choiceOf = (row: Record<string, unknown> | undefined): TargetsChoice | null => {
   const raw = row?.reminders
   return raw && typeof raw === 'object' && (raw as Record<string, unknown>)[CHOICE_KEY] === 'jim' ? 'jim' : null
@@ -134,6 +192,7 @@ const goalWeightOf = (row: Record<string, unknown>): GoalWeight | null => {
 export async function setTargetsChoice(store: LocalStore, choice: 'jim' | 'personal', today: string) {
   const row = await settingsRow(store)
   if (!row) return
+  await keepPastTargets(store, await readTargetsProfile(store), { choice: choice === 'jim' ? 'jim' : null }, today)
   await store.patchKeys('user_settings', row.id, 'reminders', { [CHOICE_KEY]: choice === 'jim' ? 'jim' : undefined })
   await refreshSavedTargets(store, await readTargetsProfile(store), today)
 }
@@ -141,7 +200,9 @@ export async function setTargetsChoice(store: LocalStore, choice: 'jim' | 'perso
 export async function readTargetsProfile(store: LocalStore): Promise<TargetsProfile> {
   const [row, adjustments] = await Promise.all([settingsRow(store), readAdjustments(store)])
   if (!row) return { ...EMPTY_TARGETS_PROFILE, adjustments }
+  const past = pastTargetsOf(row)
   return {
+    ...(past.length > 0 ? { past } : {}),
     choice: choiceOf(row),
     sex: oneOf(SEXES, row.sex),
     birthYear: numberOrNull(row.birth_year),
@@ -186,6 +247,8 @@ export function targetsFor(
   profile: TargetsProfile,
   input: { weightKg: number; dayType: DayType; date: string; sessionsPerWeek: number },
 ): { macros: Macros; source: TargetsSource } {
+  const then = profile.past?.find((entry) => input.date < entry.until)
+  if (then) return targetsFor({ ...then.profile, goalWeight: null, adjustments: profile.adjustments }, { ...input, sessionsPerWeek: then.sessionsPerWeek })
   // "Plani i Jimit" (V62): totalet e PDF-së (faqja 13), pa peshë dhe pa shkallëzim.
   if (profile.choice === 'jim') return { macros: { ...JIM_TOTALS[input.dayType] }, source: 'jim' }
   const personal = profile.from !== null && input.date >= profile.from ? personalTargets(profile, input) : null
@@ -203,6 +266,7 @@ export async function saveTargetsProfile(store: LocalStore, input: TargetsInput,
   if (!row) return
   const current = await readTargetsProfile(store)
   const from = current.from ?? today
+  await keepPastTargets(store, current, { ...input, choice: null }, today)
   await store.put('user_settings', {
     id: row.id,
     sex: input.sex,

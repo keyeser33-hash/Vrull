@@ -3,7 +3,7 @@ import { type MyPlanItem, myPlanOn, savePlanMeal, userFoodItem } from './my-plan
 import { dayTypeFor, type MealSlot, type NutritionDay, nearestMeal, nutritionDay, planFoodId, saveTargets } from './nutrition'
 import { readProfile } from './profile'
 import type { LocalStore } from './store'
-import { isSupplementSource } from './supplements'
+import { isSupplementSource, markOfPowderRow, supplementIdOf, supplementList } from './supplements'
 import type { LocalRow } from './tables'
 
 // Zhvendosja e një vakti të regjistruar dhe "ruaje si të zakonshmin" (V73). Regjistrimet nuk
@@ -31,12 +31,43 @@ export async function moveDiaryEntries(store: LocalStore, ids: readonly string[]
   const profile = await readProfile(store)
   const { dayType } = await dayTypeFor(store, to.date, profile.trainingDays)
   await saveTargets(store, to.date, dayType, false)
+  const undoMarks = await movePowderMarks(store, rows, to)
   for (const row of rows) await store.put('diary_entries', { id: row.id, date: to.date, meal: to.meal })
   return {
     moved: rows.length,
     undo: async () => {
+      await undoMarks()
       for (const row of rows) await store.put('diary_entries', { id: row.id, date: row.date, meal: row.meal })
     },
+  }
+}
+
+/**
+ * Shenjat "E mora" shkojnë me pluhurin (V252): te data e re, dhe te vakti i ri kur suplementi merret atëherë,
+ * përndryshe te koha e vet. Kur vendi e ka tashmë shenjën, e vjetra vetëm hiqet. Thirret para se rreshtat të lëvizin.
+ * Id-ja e një shenje del nga suplementi, data dhe koha, ndaj rreshti nuk ndryshohet në vend: hiqet dhe shtohet.
+ */
+async function movePowderMarks(store: LocalStore, rows: readonly LocalRow[], to: { date: string; meal: MealKey }) {
+  const removed: string[] = []
+  const added: string[] = []
+  const supplements = await supplementList(store)
+  for (const row of rows) {
+    const food = row.food_id ? await store.get('foods', String(row.food_id)) : undefined
+    const sourceId = (food?.source_id as string | null | undefined) ?? null
+    if (!isSupplementSource(sourceId)) continue
+    const id = supplementIdOf(sourceId!)
+    for (const mark of await markOfPowderRow(store, row, id)) {
+      const timing = supplements.find((item) => item.id === id)?.timing.includes(to.meal) ? to.meal : String(mark.timing)
+      if (removed.includes(mark.id) || (mark.date === to.date && mark.timing === timing)) continue
+      const there = (await store.where('supplement_logs', 'date', to.date)).some((log) => log.supplement_id === id && log.timing === timing)
+      await store.setDeleted([{ table: 'supplement_logs', id: mark.id }], true)
+      removed.push(mark.id)
+      if (!there) added.push((await store.put('supplement_logs', { date: to.date, supplement_id: id, timing, taken_at: mark.taken_at, amount: mark.amount ?? null })).id)
+    }
+  }
+  return async () => {
+    await store.setDeleted(added.map((id) => ({ table: 'supplement_logs' as const, id })), true)
+    await store.setDeleted(removed.map((id) => ({ table: 'supplement_logs' as const, id })), false)
   }
 }
 
