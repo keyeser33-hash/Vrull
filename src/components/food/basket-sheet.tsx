@@ -81,7 +81,7 @@ export function BasketSheet({
               <FoodTile size="md" names={[item.name, name]} />
               <button type="button" aria-label={t('foodsearch.review.quantity', { food: name, quantity })} onClick={() => onEdit(item.foodId)} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center gap-0.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
                 <span className="flex items-center gap-2">
-                  <span className="truncate type-body-strong">{name}</span>
+                  <span className="line-clamp-2 type-body-strong">{name}</span>
                   <span className="shrink-0 text-xs font-semibold text-muted-foreground">{t(sourceKey(item))}</span>
                 </span>
                 <span className="text-sm tabular-nums">
