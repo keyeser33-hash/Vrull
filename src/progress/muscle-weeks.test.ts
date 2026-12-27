@@ -81,8 +81,8 @@ describe('monthMuscleAverages', () => {
 describe('trainingWeekAverages', () => {
   const session = (id: string, week: string, date: string, dayId = 'd1') => ({ id, week, date, dayId })
   const logged = (sessionId: string, count: number) => sets('2026-12-01', count, { sessionId })
-  const average = (sessions: ReturnType<typeof session>[], list: MuscleSet[], pending: string[] = [], marks?: ReadonlyMap<string, WeekMark>) =>
-    trainingWeekAverages({ sets: list, sessions, pending: new Set(pending), primary, secondary, groups: MUSCLE_GROUPS, marks })[0]?.sets
+  const average = (sessions: ReturnType<typeof session>[], list: MuscleSet[], pending: string[] = [], light: string[] = []) =>
+    trainingWeekAverages({ sets: list, sessions, pending: new Set(pending), primary, secondary, groups: MUSCLE_GROUPS, light: new Set(light) })[0]?.sets
 
   it('ndan me javët e programit, edhe kur ato nisin në mes të javës së kalendarit', () => {
     const sessions = [session('a', 'w1', '2026-12-02'), session('b', 'w1', '2026-12-07', 'd2'), session('c', 'w2', '2026-12-09')]
@@ -97,11 +97,12 @@ describe('trainingWeekAverages', () => {
     expect(average(sessions, list)).toBe(6)
   })
 
-  it('java e përsëritur numërohet dy herë, ajo e shënuar asnjëherë', () => {
+  it('java e përsëritur numërohet dy herë, ajo me stërvitje të lehtë asnjëherë', () => {
     const sessions = [session('a', 'w1', '2026-12-02'), session('b', 'w1', '2026-12-09')]
     const list = [...logged('a', 10), ...logged('b', 6)]
     expect(average(sessions, list)).toBe(8)
-    expect(average([...sessions, session('c', 'w2', '2026-12-16')], [...list, ...logged('c', 3)], [], weekMarks([['2026-12-07', 'light']]))).toBe(3)
+    // Dy stërvitje të së njëjtës javë kalendari: del jashtë vetëm java e programit që ishte e lehtë.
+    expect(average([...sessions, session('c', 'w2', '2026-12-11')], [...list, ...logged('c', 3)], [], ['b'])).toBe(3)
   })
 })
 

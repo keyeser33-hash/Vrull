@@ -276,7 +276,7 @@ _Avoid_: sugjerimi automatik
 Pesha dhe përsëritjet e së njëjtës javë në bllokun e mëparshëm, me shtesën që kërkon programi.
 
 **Rekordi personal**:
-Pesha më e madhe për një numër përsëritjesh, ose e1RM-ja më e lartë, për një ushtrim.
+Pesha më e madhe për një numër përsëritjesh, ose e1RM-ja më e lartë, për një ushtrim. Hera e parë e një ushtrimi nuk është rekord.
 _Avoid_: PR, kur shkruhet për përdoruesin
 
 **Pragu i rekordit**:
@@ -416,7 +416,7 @@ Ushqimet e zgjedhura, secili me porcionin e vet, që shtohen njëherësh te një
 _Avoid_: karroca, lista
 
 **Gatimi**:
-Ushqim i përbërë nga përdoruesi: përbërës me gramë, pesha totale dhe porcionet.
+Një ushqim që e gatuan përdoruesi: përbërësit me gramë, dhe pesha pas gatimit ose numri i porcioneve; shënohet si çdo ushqim dhe numëron sa porcione mbeten.
 _Avoid_: receta (është e slotit)
 
 **Dita e plotë**:

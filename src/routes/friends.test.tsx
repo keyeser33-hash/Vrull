@@ -117,7 +117,7 @@ describe('Miqtë', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Emri yt te miqtë' })).toBeInTheDocument()
     expect(screen.getByText('Java · 7 dhjetor – 13 dhjetor')).toBeInTheDocument()
     const ranking = screen.getAllByRole('list')[0]
-    expect(within(ranking).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Arbri, 3 stërvitje të mbyllura. Hap profilin', 'Vendi 2: Dea, 1 stërvitje të mbyllura. Hap profilin'])
+    expect(within(ranking).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Vendi 1: Arbri, 3 stërvitje të mbyllura. Hap profilin', 'Vendi 2: Dea, 1 stërvitje e mbyllur. Hap profilin'])
     await user.type(screen.getByLabelText('Emri'), 'Andi')
     await user.click(screen.getByRole('button', { name: 'Ruaj emrin' }))
     expect(await screen.findByRole('heading', { level: 2, name: '4 stërvitje këtë javë' })).toBeInTheDocument()
@@ -248,7 +248,7 @@ describe('Miqtë', () => {
   it('me një person të vetëm mbetet rreshti i zakonshëm, pa korsi (V238)', async () => {
     data.rows = [friend('a', 'Arbri', ['2026-12-09'], 3)]
     await renderAt('/miqte')
-    expect(await screen.findByRole('link', { name: 'Vendi 1: Arbri, 1 stërvitje të mbyllura. Hap profilin' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Vendi 1: Arbri, 1 stërvitje e mbyllur. Hap profilin' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Renditja e javës · stërvitje të mbyllura' })).toBeInTheDocument()
     expect(document.querySelector('[data-runner]')).toBeNull()
     expect(screen.queryByText(/^Fundi i korsisë/)).not.toBeInTheDocument()
@@ -380,7 +380,7 @@ describe('Miqtë', () => {
       expect(screen.getByText('Java · 7 dhjetor – 13 dhjetor')).toBeInTheDocument()
       expect(within(screen.getAllByRole('list')[0]).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
         'Vendi 1: Arbri, 3 stërvitje të mbyllura. Hap profilin',
-        'Vendi 2: Dea, 1 stërvitje të mbyllura. Hap profilin',
+        'Vendi 2: Dea, 1 stërvitje e mbyllur. Hap profilin',
         'Vendi 3: Ti, 0 stërvitje të mbyllura. Hap profilin',
       ])
       expect(screen.getByRole('heading', { level: 2, name: '2 stërvitje këtë javë' })).toBeInTheDocument()

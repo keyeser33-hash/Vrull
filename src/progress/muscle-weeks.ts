@@ -9,10 +9,7 @@ import { mondayOf } from '@/progress/weekly-goals'
 /** Një javë që shënohet dhe nuk gjykohet. */
 export type WeekMark = 'pause' | 'light'
 
-/**
- * Javët e pauzës dhe javët e lehta sipas të hënës. Bosh derisa të bashkohen modulet e tyre (`data/pause.ts`,
- * `data/light-week.ts`, V233 dhe V234): ata japin çiftet këtu.
- */
+/** Javët e pauzës dhe javët e lehta sipas të hënës (V233, V234); çiftet i jep `calendarMarks` te `data/muscle-weeks.ts`. */
 export function weekMarks(marked: Iterable<readonly [string, WeekMark]> = []): ReadonlyMap<string, WeekMark> {
   return new Map(marked)
 }
@@ -111,7 +108,7 @@ export interface MuscleAverage {
   sets: number
 }
 
-type Averaged = Muscles & { sets: readonly MuscleSet[]; groups: readonly MuscleGroup[]; marks?: ReadonlyMap<string, WeekMark> }
+type Averaged = Muscles & { sets: readonly MuscleSet[]; groups: readonly MuscleGroup[] }
 
 /** Setet e `counted` pjesëtuar me `weeks` javë, nga grupi me më shumë; pa javë, asgjë. */
 function perWeek(counted: readonly MuscleSet[], weeks: number, { groups, primary, secondary }: Averaged): MuscleAverage[] {
@@ -130,7 +127,7 @@ function perWeek(counted: readonly MuscleSet[], weeks: number, { groups, primary
  * muajit ku bie e enjtja e saj, ndaj muaji që nis të martën e mban të hënën para tij. Java në vazhdim, javët para
  * stërvitjes së parë (`sets` mban gjithë historinë) dhe ato të shënuara nuk numërohen; pa asnjë javë, asgjë.
  */
-export function monthMuscleAverages(input: Averaged & { first: string; last: string; today: string }): MuscleAverage[] {
+export function monthMuscleAverages(input: Averaged & { first: string; last: string; today: string; marks?: ReadonlyMap<string, WeekMark> }): MuscleAverage[] {
   const { sets, first, last, today, marks = weekMarks() } = input
   const work = workSets(sets)
   const oldest = earliest(work)
@@ -155,12 +152,13 @@ export interface TrainedSession {
 /**
  * Mesatarja për javë stërvitjeje (java e programit) e një faze ose xhiroje: java e fundit hyn sapo mbyllet, dhe një
  * fazë që nis në mes të javës nuk humb asgjë. Javët me stërvitje ende pa bërë (`pending`) dalin jashtë kur ka javë të
- * mbyllura; ato me një stërvitje në javë të shënuar nuk numërohen. Një javë e përsëritur numërohet sa herë u bë.
+ * mbyllura; ato me një stërvitje të lehtë (`light`, V234) nuk numërohen, dhe pauza nuk i prek, sepse java e programit
+ * vazhdon pas saj. Një javë e përsëritur numërohet sa herë u bë.
  * `sets` kalojnë vetëm nëpër seancat e dhëna.
  */
-export function trainingWeekAverages(input: Averaged & { sessions: readonly TrainedSession[]; pending: ReadonlySet<string> }): MuscleAverage[] {
-  const { sets, sessions, pending, marks = weekMarks() } = input
-  const marked = new Set(sessions.filter((session) => marks.has(mondayOf(session.date))).map((session) => session.week))
+export function trainingWeekAverages(input: Averaged & { sessions: readonly TrainedSession[]; pending: ReadonlySet<string>; light?: ReadonlySet<string> }): MuscleAverage[] {
+  const { sets, sessions, pending, light } = input
+  const marked = new Set(sessions.filter((session) => light?.has(session.id)).map((session) => session.week))
   const unmarked = sessions.filter((session) => !marked.has(session.week))
   const whole = unmarked.filter((session) => !pending.has(session.week))
   const counted = whole.length > 0 ? whole : unmarked

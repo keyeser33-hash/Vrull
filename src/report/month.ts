@@ -1,6 +1,6 @@
 import { liftChanges, liftData } from '@/data/exercise-goals'
 import { currentFoodDate, dayTargets } from '@/data/nutrition'
-import { muscleMaps } from '@/data/muscle-weeks'
+import { calendarMarks, muscleMaps } from '@/data/muscle-weeks'
 import { liftCandidates } from '@/data/progress'
 import type { LocalStore } from '@/data/store'
 import type { LocalRow } from '@/data/tables'
@@ -11,7 +11,7 @@ import { e1rm, type HistorySet } from '@/program/loads'
 import { durationMinutes, recordsBySession } from '@/progress/history'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { mainLifts } from '@/progress/main-lifts'
-import { type MuscleAverage, monthMuscleAverages, weekMarks } from '@/progress/muscle-weeks'
+import { type MuscleAverage, monthMuscleAverages } from '@/progress/muscle-weeks'
 import { METRICS, type MetricKey } from '@/progress/metrics'
 import { average, mondayOf } from '@/progress/weekly-goals'
 
@@ -153,7 +153,7 @@ async function monthTraining(store: LocalStore, first: string, until: string, to
     .filter((row) => row.status === 'completed' && inRange(dateOf(row), first, until))
     .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.ended_at ?? '').localeCompare(String(b.ended_at ?? '')))
   if (sessions.length === 0) return null
-  const [data, exercises] = await Promise.all([liftData(store), store.all('exercises')])
+  const [data, exercises, marks] = await Promise.all([liftData(store), store.all('exercises'), calendarMarks(store, today)])
   const { history } = data
   const changes = liftChanges(data, until)
   const order = new Map(sessions.map((row, index) => [row.id, index]))
@@ -197,7 +197,7 @@ async function monthTraining(store: LocalStore, first: string, until: string, to
       }
     })
 
-  const muscles = monthMuscleAverages({ sets: history.sets, ...muscleMaps(exercises), groups: MUSCLE_GROUPS, ...monthBounds(first.slice(0, 7)), today, marks: weekMarks() })
+  const muscles = monthMuscleAverages({ sets: history.sets, ...muscleMaps(exercises), groups: MUSCLE_GROUPS, ...monthBounds(first.slice(0, 7)), today, marks })
 
   return {
     muscles,

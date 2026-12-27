@@ -121,7 +121,7 @@ export function FriendsPage() {
 
   const { challenge } = view
   const target = challenge.target
-  const unit = t(`friends.challenge.unit.${challenge.kind}`)
+  const unitFor = (count: number) => t(`friends.challenge.unit.${challenge.kind}`, { count })
   // Me një person të vetëm s'ka garë: mbetet rreshti i zakonshëm.
   const race = ranked.length > 1
   const events = recentEvents(view.cards)
@@ -168,7 +168,7 @@ export function FriendsPage() {
           <h2 id="friends-challenge" className="type-display-s">
             {challengeTitle(t, challenge)}
           </h2>
-          <div role="group" aria-label={t('friends.challenge.mineLabel', { done, target, unit })} className="flex flex-col gap-2">
+          <div role="group" aria-label={t('friends.challenge.mineLabel', { done, target, unit: unitFor(target) })} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <span className="type-body-strong">{t('friends.you')}</span>
               <span className="type-display-s text-data tabular-nums">{t('friends.challenge.mine', { done, target })}</span>
@@ -187,7 +187,7 @@ export function FriendsPage() {
 
       <section aria-labelledby="friends-ranking" className="flex flex-col gap-2">
         <h2 id="friends-ranking" className="type-label text-muted-foreground">
-          {t(race ? 'race.title' : 'friends.rankingBy', { unit })}
+          {t(race ? 'race.title' : 'friends.rankingBy', { unit: unitFor(2) })}
         </h2>
         {ranked.length > 0 ? (
           <ol className={cn(surfaceClass, 'flex flex-col overflow-hidden rounded-xl')}>
@@ -195,7 +195,7 @@ export function FriendsPage() {
               <li key={row.card.userId} className="border-b border-subtle last:border-b-0">
                 <Link
                   to={`/miqte/${row.card.userId}`}
-                  aria-label={t('friends.rowScore', { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count, unit })}
+                  aria-label={t('friends.rowScore', { rank: row.rank, name: row.me ? t('friends.you') : row.card.name, count: row.count, unit: unitFor(row.count) })}
                   className="flex min-h-[64px] items-center gap-3 px-3.5 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
                 >
                   <span className="w-5 shrink-0 text-center type-body-strong text-muted-foreground tabular-nums">{row.rank}</span>

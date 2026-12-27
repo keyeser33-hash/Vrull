@@ -12,9 +12,10 @@ import { targetSummary, type TargetSummary } from '@/progress/history'
 import { dayWeight } from '@/nutrition/targets'
 import { type MetricKey, type Point } from '@/progress/metrics'
 import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSession } from '@/progress/stage-review'
-import { type MuscleAverage, trainingWeekAverages, weekMarks } from '@/progress/muscle-weeks'
+import { type MuscleAverage, trainingWeekAverages } from '@/progress/muscle-weeks'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { muscleMaps } from './muscle-weeks'
+import { lightWeekSessions } from './light-week'
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
 import { daySessions } from './session-days'
@@ -262,7 +263,7 @@ export interface PhaseReview extends StageReview {
 const pendingWeeks = (weeks: ProgramView['overview']['weeks']) => new Set(weeks.filter((week) => !week.days.every((day) => isFinished(day.status))).map((week) => `${week.blockId}|${week.week}`))
 
 async function stageOf(store: LocalStore, rows: LocalRow[], planned: number, pending: ReadonlySet<string>): Promise<(StageReview & { body: BodyLine[]; muscles: MuscleAverage[] }) | null> {
-  const [history, lighter, adapted, exercises] = await Promise.all([trainingHistory(store), lighterSessions(store), adaptedSessions(store), store.all('exercises')])
+  const [history, lighter, light, adapted, exercises] = await Promise.all([trainingHistory(store), lighterSessions(store), lightWeekSessions(store), adaptedSessions(store), store.all('exercises')])
   const sessions = rows
     .filter((row) => row.status === 'completed' || row.status === 'skipped')
     .map(
@@ -285,7 +286,7 @@ async function stageOf(store: LocalStore, rows: LocalRow[], planned: number, pen
     pending,
     ...muscleMaps(exercises),
     groups: MUSCLE_GROUPS,
-    marks: weekMarks(),
+    light,
   })
   return { ...review, body: await bodyLines(store, review.first, review.last), muscles }
 }

@@ -299,34 +299,34 @@ Auditimi i 04.12.2026 (katër lexues të pavarur dhe një validator mbi v0.34.0)
 
 **Lëshimi 0.35.0 (06.12.2026, 01:03):** "Po, lësho 0.35.0" i përdoruesit te karta e vendimit. SQL e `friend_removed` e nisur dhe e kontrolluar; CI dhe prova e Android-it të gjelbra te PR #8. `main` u çua përpara pa commit bashkimi dhe versioni u ngrit te 0.35.0.
 
-## Vala 26–28 · Gjithçka që kishte mbetur (V227–V254)
+## Vala 26–28 · Gjithçka që kishte mbetur (V227–V256)
 
 Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërkesa e 27.12.2026: "bej plan qe ti ndertosh te gjitha ne detaje".
 
 | Tiketi | Pjesa | Vendimi | Gjendja |
 |---|---|---|---|
-| W26-A | Karta e setit: shufra që ngarkohet, pajisjet, ritmi, receta "Kohë" | V227, V228 | Në ndërtim |
-| W26-B | Ngrohja me hapa | V229 | Në ndërtim |
-| W26-C | Trupi në kohë: gati për nesër, java që mbushet, Makina e kohës | V230 | Në ndërtim |
-| W26-D | Stërvitja e lirë | V231 | Në ndërtim |
-| W26-E | Mbyllja: muskujt e seancës, karta e rekordit, medaljet 3D | V232 | Në ndërtim |
-| W27-A | Pauza dhe java e lehtë | V233, V234 | Pret |
-| W27-B | Intervalet | V235 | Pret |
-| W27-C | Skedarët: CSV, importi, programi si skedar | V236 | Pret W26-D |
-| W27-D | Pjata, kopjimi i ditës, plani sipas ditës së javës | V237 | Pret |
-| W27-E | Gara e javës, yndyra me shirit, xhiroja e kaluar | V238, V239 | Pret |
-| W28-A | Gatimi | V240 | Në ndërtim |
-| W28-B | Android: setet nga njoftimi, prekjet e widget-it, rikujtuesit, ora, pllaka e ujit | V247 | Në ndërtim |
-| W28-C | Ndërrimi që mbahet mend, ngrohja e çdo muskuli të ftohtë | V243, V245 | Në ndërtim |
-| W28-D | Setet për muskul ndër javë, fibra | V244, V246 | Në ndërtim |
-| W28-E | Shto te stërvitja e sotme, "Bëje sot këtë" | V241, V242 | Pret W26-D |
-| W28-F | Kutia dhe kërkimi | V248 | Në ndërtim |
-| W28-G | Sinkronizimi, kopja, rekordet | V249 | Në ndërtim |
-| W28-H | Tekste dhe pamje | V250 | Në ndërtim |
-| W28-I | Seanca: setet, anulimi, pesha e nisjes, treguesi | V251 | Pret W26-D |
-| W28-J | Ushqimi: doza, ndërrimet, zhvendosja, objektivat | V252 | Pret W27-D |
-| W28-K | Programi, xhiroja, koha mes programeve | V253 | Pret W27-A |
-| W28-L | 1RM me dorë, ushtrimet e mia, kërkimi i ushtrimeve | V254 | Pret W28-C |
+| W26-A | Karta e setit: shufra që ngarkohet, pajisjet, ritmi, receta "Kohë" | V227, V228 | Ndërtuar, rishikuar |
+| W26-B | Ngrohja me hapa | V229 | Ndërtuar, rishikuar |
+| W26-C | Trupi në kohë: gati për nesër, java që mbushet, Makina e kohës | V230 | Ndërtuar, rishikuar |
+| W26-D | Stërvitja e lirë | V231 | Ndërtuar, rishikuar |
+| W26-E | Mbyllja: muskujt e seancës, karta e rekordit, medaljet 3D | V232 | Ndërtuar, rishikuar |
+| W27-A | Pauza dhe java e lehtë | V233, V234 | Ndërtuar, rishikuar |
+| W27-B | Intervalet | V235 | Ndërtuar, rishikuar |
+| W27-C | Skedarët: CSV, importi, programi si skedar | V236 | Në ndërtim |
+| W27-D | Pjata, kopjimi i ditës, plani sipas ditës së javës | V237 | Ndërtuar, rishikuar |
+| W27-E | Gara e javës, yndyra me shirit, xhiroja e kaluar | V238, V239 | Ndërtuar, rishikuar |
+| W28-A | Gatimi | V240 | Ndërtuar, rishikuar |
+| W28-B | Android: setet nga njoftimi, prekjet e widget-it, rikujtuesit, ora, pllaka e ujit | V247 | Ndërtuar, rishikuar |
+| W28-C | Ndërrimi që mbahet mend, ngrohja e çdo muskuli të ftohtë | V243, V245 | Ndërtuar, rishikuar |
+| W28-D | Setet për muskul ndër javë, fibra | V244, V246 | Ndërtuar, rishikuar |
+| W28-E | Shto te stërvitja e sotme, "Bëje sot këtë" | V241, V242 | Në ndërtim |
+| W28-F | Kutia dhe kërkimi | V248 | Ndërtuar, rishikuar |
+| W28-G | Sinkronizimi, kopja, rekordet | V249 | Ndërtuar, rishikuar |
+| W28-H | Tekste dhe pamje | V250 | Ndërtuar, rishikuar |
+| W28-I | Seanca: setet, anulimi, pesha e nisjes, treguesi | V251 | Në ndërtim |
+| W28-J | Ushqimi: doza, ndërrimet, zhvendosja, objektivat | V252 | Ndërtuar, rishikuar |
+| W28-K | Programi, xhiroja, koha mes programeve | V253 | Në ndërtim |
+| W28-L | 1RM me dorë, ushtrimet e mia, kërkimi i ushtrimeve | V254 | Ndërtuar, rishikuar |
 | W29-A | Widget-i i vogël, pushimi te shiriti i gjendjes | V255, V256 | Në ndërtim |
 
 Gjetjet e kontrollit të 0.64 (27.12.2026): shtatë provues dhe lexues, dy verifikues; 71 gjetje, 64 të konfirmuara dhe të reja (S, F, P, G, C, N). Asnjë nga kthesa e vitit.
