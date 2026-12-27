@@ -208,6 +208,18 @@ describe('"Zhbëj" pas kutisë (V201)', () => {
   })
 })
 
+describe('njoftimi me datë (V248)', () => {
+  it('një rresht që shkon te një ditë tjetër e thotë datën', async () => {
+    const store = await setup()
+    const past = await read(store, 'dje në darkë 100 g oriz')
+    const boxed = (await boxedToast(store, past, (await logBoxDraft(store, past)).written))!
+    expect(boxedText(sq.t, boxed, sq.fmt)).toBe(`U shtua te Darka · ${boxed.kcal} kcal · për 8 dhjetor`)
+    const mixed = await read(store, 'dje në darkë 100 g oriz, sot 1 gotë ujë')
+    const both = (await boxedToast(store, mixed, (await logBoxDraft(store, mixed)).written))!
+    expect(boxedText(sq.t, both, sq.fmt)).toBe('U regjistruan 2 rreshta · për 8 dhjetor')
+  })
+})
+
 describe('gjetjet e rishikimit të Valës 23', () => {
   const en = i18nFor('en')
 

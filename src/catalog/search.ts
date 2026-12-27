@@ -1,17 +1,13 @@
+import { everyday } from './everyday'
 import { CATALOG_SOURCES, type CatalogFood } from './types'
+import { normalize, words as contentWords } from './words'
 
 // Kërkimi pa internet te Lista e Vrullit (SPEC §0.3h): shqip dhe anglisht, pa diakritika, me fjalë të pjesshme.
-// Logjikë pa UI. Çdo fjalë e kërkesës duhet të jetë në emër (shqip ose anglisht); rendi: të zakonshmet të parat,
+// Logjikë pa UI. Një emër i përditshëm (`everyday.ts`, V248) sjell ushqimin e tij të parin. Çdo fjalë e kërkesës duhet
+// të jetë në emër (shqip ose anglisht); rendi: të zakonshmet të parat,
 // sipas radhës së tyre (pjatat shqiptare kanë radhën 100), pastaj ata që e kanë kërkesën në fillim të një fjale, pastaj emrat më të shkurtër.
 
-/** Tekst pa shenja dhe pa dallim shkronjash: "Vezë" → "veze", "Çedar" → "cedar"; pikësimi bëhet hapësirë. */
-export function normalize(value: string): string {
-  let text = value.toLowerCase()
-  // NFD vetëm kur ka shkronja jashtë ASCII-t: shumica e emrave anglisht kalojnë pa të.
-  // eslint-disable-next-line no-control-regex
-  if (/[^\u0000-\u007f]/.test(text)) text = text.normalize('NFD').replace(/\p{M}/gu, '')
-  return text.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-}
+export { normalize }
 
 export interface CatalogIndex {
   foods: readonly CatalogFood[]
@@ -74,7 +70,12 @@ export function searchCatalog(index: CatalogIndex, query: string, options: Searc
     // Një fjalë që është vetëm brenda një fjale tjetër ("ausage" te "sausage") shkon pas atyre me fillim fjale, edhe pas të zakonshmeve.
     return a.inside - b.inside || rank(a) - rank(b) || a.score - b.score || a.food.nameEn.length - b.food.nameEn.length || (SOURCE_ORDER.get(a.food.source) ?? 9) - (SOURCE_ORDER.get(b.food.source) ?? 9) || a.food.nameEn.localeCompare(b.food.nameEn)
   })
-  return hits.slice(0, limit).map((hit) => hit.food)
+  const found = hits.map((hit) => hit.food)
+  // Emri i përditshëm i Kutisë ("koka kola", "tranguj"): ushqimi i tij i pari, edhe kur emri i Listës është tjetër.
+  const id = everyday(contentWords(query))?.id
+  const usual = id && !options.exclude?.has(id) ? index.foods.find((food) => food.id === id) : undefined
+  // Pjata që kërkimi e gjen vetë mbetet te radha e saj, pas ushqimit të thjeshtë.
+  return (usual && !(usual.dish && found.includes(usual)) ? [usual, ...found.filter((food) => food !== usual)] : found).slice(0, limit)
 }
 
 // Porcioni i gatshëm ka rregullat e veta (V174); thirrësit e marrin nga këtu si më parë.

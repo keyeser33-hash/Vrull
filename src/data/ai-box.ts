@@ -14,7 +14,7 @@ import { type CatalogIndex, searchCatalog } from '@/catalog/search'
 import type { CatalogFood } from '@/catalog/types'
 import { foodName, mealName, portionText, supplementDose, supplementName } from '@/i18n/domain'
 import { localDate, shiftDate } from '@/lib/calendar'
-import type { I18n } from '@/i18n'
+import { currentI18n, type I18n } from '@/i18n'
 import { type FreeTextContext, readFreeText, type TextLog } from '@/nutrition/free-text'
 import { macrosFor } from '@/nutrition/jim'
 import type { MealKey } from '@/nutrition/meals'
@@ -689,6 +689,8 @@ export interface Boxed {
   /** Kur gjithçka është ushqim te një vakt i vetëm: "U shtua te Darka". */
   meal?: MealKey
   plan?: MealKey[]
+  /** Ditët e tjera (jo dita e ushqimit e tanishme) ku shkuan rreshtat (V248). */
+  dates?: string[]
 }
 
 /** null: asgjë që "Zhbëj" mund ta heqë. */
@@ -698,7 +700,10 @@ export async function boxedToast(store: LocalStore, draft: BoxDraft, written: Bo
   const rows = foods.length + draft.water.length + written.supplement_logs.length + sets
   if (written.diary_entries.length + written.water_logs.length + written.supplement_logs.length + sets === 0) return null
   const oneMeal = rows === foods.length && foods.every((row) => row.meal === foods[0].meal)
+  const today = await currentFoodDate(store, store.now())
+  const dates = [...new Set([...foods, ...draft.water, ...draft.supplements].map((row) => row.date))].filter((date) => date !== today).sort()
   return {
+    ...(dates.length > 0 ? { dates } : {}),
     written,
     rows,
     kcal: Math.round(foods.reduce((sum, row) => sum + row.macros.kcal, 0)),
@@ -706,9 +711,9 @@ export async function boxedToast(store: LocalStore, draft: BoxDraft, written: Bo
   }
 }
 
-export function boxedText(t: I18n['t'], boxed: Boxed): string {
-  if (boxed.meal) return t('foodday.added', { meal: mealName(t, boxed.meal, boxed.plan), kcal: boxed.kcal })
-  return t(boxed.written.setsKept && boxed.written.set_logs.length > 0 ? 'box.logged.setsKept' : 'box.logged', { count: boxed.rows })
+export function boxedText(t: I18n['t'], boxed: Boxed, fmt: I18n['fmt'] = currentI18n().fmt): string {
+  const text = boxed.meal ? t('foodday.added', { meal: mealName(t, boxed.meal, boxed.plan), kcal: boxed.kcal }) : t(boxed.written.setsKept && boxed.written.set_logs.length > 0 ? 'box.logged.setsKept' : 'box.logged', { count: boxed.rows })
+  return boxed.dates ? t('box.logged.onDate', { text, dates: boxed.dates.map((date) => fmt.date(new Date(`${date}T12:00:00`), { weekday: false })).join(', ') }) : text
 }
 
 /** "Regjistro të gjitha": çdo rresht me sasi shkon te ditari; ai që pret përgjigjen mbetet jashtë. */
