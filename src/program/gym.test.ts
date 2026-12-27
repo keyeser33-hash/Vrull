@@ -4,6 +4,7 @@ import { weightFor } from './loads'
 import { adjustedWeight } from './start-weight'
 import { slotTracking } from './engine'
 import { platesPerSide } from './plates'
+import { stepsKgFor } from '@/lib/weight-unit'
 
 // Pajisjet e palestrës (V227c, d): leximi, hapat e motorit dhe kufiri i dumbbell-it.
 
@@ -74,6 +75,52 @@ describe('propozimi brenda pajisjeve (V227d)', () => {
     expect(adjustedWeight(at)!.weightKg).toBeGreaterThan(32)
     expect(adjustedWeight({ ...at, maxDumbbellKg: 32 })).toEqual({ weightKg: 32, was: 'light' })
     expect(adjustedWeight({ ...at, maxDumbbellKg: 30 })).toBeNull()
+  })
+})
+
+describe('propozimi i shufrës me disqet e palestrës (pa 1,25)', () => {
+  const now = new Date('2026-12-21T10:00:00Z')
+  const plates = [25, 20, 15, 10, 5, 2.5]
+  const steps = stepsWithGym({ reminders: { gym: { plates } } })
+  const set = (weightKg: number, reps: number, week = 1) => ({
+    id: 'a', exerciseId: 'press', sessionId: 's', run: 1, blockPosition: 1, blockName: 'Faza 1', blockWeeks: 4, week, setNumber: 1, weightKg, reps, rir: 2, isWarmup: false, loggedAt: '2026-12-14T10:00:00Z',
+  })
+  const reps = { kind: 'reps' as const, min: 6, max: 8, beyond: false }
+  const base = { exerciseId: 'press', target: reps, exercise: { equipment: 'barbell' as const, tracking: 'weight_reps' as const }, now, steps, plates, barKg: 20 }
+  const rule = { incrementKg: 2.5, minRir: 1 }
+  const loadable = (kg: number | null, bar = 20, with_ = plates) => platesPerSide(kg!, bar, with_) !== null
+
+  it('pesha e mbajtur, e fituar, e fundit dhe ajo e rregullit bëhen me disqet', () => {
+    const held = weightFor({ ...base, history: [set(62.5, 8)] })
+    const missed = weightFor({ ...base, history: [set(62.5, 5)], progression: { rule, topReps: 8 } })
+    const earned = weightFor({ ...base, history: [set(62.5, 8)], progression: { rule, topReps: 8 } })
+    const last = weightFor({ ...base, history: [set(62.5, 30)] })
+    for (const proposal of [held, missed, earned, last]) expect(loadable(proposal.weightKg)).toBe(true)
+    expect(missed).toEqual({ weightKg: 60, basis: { kind: 'gym_step', fromKg: 62.5, weightKg: 60 } })
+    expect(last).toEqual({ weightKg: 60, basis: { kind: 'gym_step', fromKg: 62.5, weightKg: 60 } })
+    expect(earned).toMatchObject({ weightKg: 65, basis: { kind: 'progression', earned: true, incrementKg: 2.5 } })
+  })
+
+  it('me shufrën e ushtrimit: 15 kg dhe vetëm disqe 5 kg e lart', () => {
+    const coarse = [20, 10, 5]
+    const proposal = weightFor({ ...base, plates: coarse, barKg: 15, steps: stepsWithGym({ reminders: { gym: { plates: coarse } } }), history: [set(62.5, 30)] })
+    expect(proposal.weightKg).toBe(55)
+    expect(loadable(proposal.weightKg, 15, coarse)).toBe(true)
+  })
+
+  it('nën shufrën pesha nuk ngrihet te shufra', () => {
+    expect(weightFor({ ...base, history: [set(17.5, 30)] }).weightKg).toBe(15)
+  })
+
+  it('dumbbell-i bie te rrjeta e hapit, edhe pas rregullit të progresit', () => {
+    const dumbbell = { ...base, exercise: { equipment: 'dumbbell' as const, tracking: 'weight_reps' as const }, steps: { dumbbell: 2.5 } }
+    expect(weightFor({ ...dumbbell, history: [set(16, 5)], progression: { rule, topReps: 8 } }).weightKg).toBe(15)
+    expect(weightFor({ ...dumbbell, history: [set(16, 10)], progression: { rule, topReps: 8 } })).toMatchObject({ weightKg: 17.5, basis: { incrementKg: 1.5 } })
+  })
+
+  it('me lb, pesha e ruajtur me rrumbullakim nuk humbet një hap', () => {
+    const lb = { ...base, plates: undefined, barKg: undefined, steps: stepsKgFor('lb') }
+    expect(weightFor({ ...lb, history: [set(61.23, 30)] }).weightKg).toBe(61.23)
   })
 })
 

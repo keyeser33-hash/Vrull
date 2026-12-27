@@ -50,7 +50,12 @@ export function useRhythm(at: {
   const sound = chosen.sound ?? saved?.sound ?? false
   const current = stored?.key === key ? stored : null
   const view = current ? rhythmAt(current, now) : null
-  const running = current !== null
+  const running = view !== null
+  // Numërimi mbaroi vetë (ekrani lirohet, numri nuk shkon te stepper-i): harrohet edhe te telefoni.
+  const over = current !== null && view === null
+  useEffect(() => {
+    if (over) rhythms.clear(sessionId)
+  }, [over, sessionId])
 
   useKeepAwake(running)
   useEffect(() => {
@@ -85,10 +90,10 @@ export function useRhythm(at: {
     sound,
     start: () => {
       if (sound) beep()
-      put({ key, ...startRhythm(tempo, liftsFirst(at.name), Date.now()) })
+      put({ key, ...startRhythm(tempo, liftsFirst(at.name), Date.now(), lastRep) })
     },
     stop: () => {
-      const count = current ? rhythmAt(current, Date.now()).reps : 0
+      const count = current ? (rhythmAt(current, Date.now())?.reps ?? 0) : 0
       put(null)
       return count
     },

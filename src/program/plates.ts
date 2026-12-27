@@ -37,3 +37,18 @@ export function platesPerSide(totalKg: number, barKg: number = BAR_KG, plates: r
   }
   return { barKg, perSideKg: perSide / 100, plates: used }
 }
+
+/** Pesha më e madhe jo mbi `totalKg` që del me shufrën dhe disqet (V227d); null nën shufrën. */
+export function loadableBelow(totalKg: number, barKg: number, plates: readonly number[]): number | null {
+  if (totalKg < barKg) return null
+  // Gjysma centi: një peshë e rrumbullakosur (lb → kg) nuk humbet një hap.
+  const limit = Math.floor((cents(totalKg - barKg) + 1) / 2)
+  const sizes = plates.map(cents)
+  const made = [true]
+  let best = 0
+  for (let sum = 1; sum <= limit; sum++) {
+    made[sum] = sizes.some((size) => size <= sum && made[sum - size])
+    if (made[sum]) best = sum
+  }
+  return (cents(barKg) + best * 2) / 100
+}

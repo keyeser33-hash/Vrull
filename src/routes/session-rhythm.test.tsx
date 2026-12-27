@@ -183,4 +183,18 @@ describe('karta e setit', () => {
     await user.click(button('Ruaj setin 1'))
     await waitFor(async () => expect((await data.store.where('set_logs', 'session_id', sessionId)).map((set) => [set.seconds, set.reps])).toEqual([[30, null]]))
   })
+
+  it('ritmi i harruar mbaron vetë, dhe numri i tij nuk shkon te stepper-i', async () => {
+    await start()
+    const user = userEvent.setup()
+    await renderApp()
+    await user.click(await screen.findByRole('button', { name: 'Rrit peshën me 2,5 kg' }))
+    const before = screen.getByRole('button', { name: /^Shkruaj përsëritjet/ }).getAttribute('aria-label')
+    await user.click(button('Ritmi'))
+    pass(600)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ndal ritmin' })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: /^Shkruaj përsëritjet/ })).toHaveAttribute('aria-label', before!)
+    expect(button('Ritmi')).toBeInTheDocument()
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('th:rhythm:'))).toEqual([])
+  })
 })

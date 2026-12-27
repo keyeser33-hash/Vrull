@@ -29,6 +29,9 @@ export interface WeekWeightsInput {
   steps: Partial<Record<Equipment, number>>
   decisions: WeekWeightDecision[]
   maxDumbbellKg?: number | null
+  /** Disqet e palestrës dhe shufra e çdo ushtrimi (V227d). */
+  plates?: readonly number[]
+  bars?: Readonly<Record<string, number>>
   /**
    * Kur nisi seanca e parë e javës që shqyrtohet (null: ende asnjë). Rregulli i progresit krahason
    * javën e kaluar, ndaj lexon vetëm setet para saj: seanca e kësaj jave nuk i shton shtesën vetes.
@@ -277,6 +280,8 @@ export function weekWeights(input: WeekWeightsInput): WeekWeightRow[] {
         override: input.overrides[slot.exerciseId] ?? null,
         steps: input.steps,
         maxDumbbellKg: input.maxDumbbellKg,
+        plates: input.plates,
+        barKg: input.bars?.[slot.exerciseId],
         progression: slot.progression ? { rule: slot.progression, topReps: topReps(last?.target), history: earlier } : null,
         phase: compared && slot.blockIncreaseKg ? { ...compared, increaseKg: slot.blockIncreaseKg } : null,
       })

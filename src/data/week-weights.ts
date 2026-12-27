@@ -85,6 +85,8 @@ async function readWeek(store: LocalStore, week?: WeekRef) {
     overrides: history.overrides,
     steps: history.weightSteps,
     maxDumbbellKg: history.maxDumbbellKg,
+    plates: history.plates,
+    bars: history.bars,
     decisions: saved.map(
       (row): WeekWeightDecision => ({
         slotId: String(row.slot_id),
@@ -144,6 +146,8 @@ async function withTodaySwaps(store: LocalStore, read: WeekRead, rows: WeekWeigh
       override: read.history.overrides[exerciseId] ?? null,
       steps: read.history.weightSteps,
       maxDumbbellKg: read.history.maxDumbbellKg,
+      plates: read.history.plates,
+      barKg: read.history.bars?.[exerciseId],
     })
     return [
       {

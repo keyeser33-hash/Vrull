@@ -108,4 +108,18 @@ describe('stërvitja e shënuar më pas', () => {
     expect(await saveWorkoutAfter(store, '2026-12-07', [view.rows[0]])).toBeNull()
     expect(await store.all('workout_sessions')).toHaveLength(0)
   })
+
+  it('një recetë "Kohë" te një ushtrim me përsëritje: sekonda, jo kg dhe përsëritje (V228e)', async () => {
+    const { store } = await setup()
+    const { editSlot } = await import('./program-editor')
+    const snapshot = (await trainingSnapshot(store))!
+    const slot = snapshot.plan.slots[0]
+    await editSlot(store, slot.slotId, { blockId: snapshot.plan.blockId, week: snapshot.plan.week }, { prescription: { type: 'timed', seconds: 30 } })
+    const bench = (await workoutAfter(store))!.rows[0]
+    expect(bench.sets[0]).toEqual({ weightKg: null, reps: null, seconds: 30 })
+    const sessionId = await saveWorkoutAfter(store, '2026-12-07', [bench])
+    expect(sessionId).not.toBeNull()
+    const sets = await store.where('set_logs', 'session_id', sessionId!)
+    expect(sets.map((set) => [set.weight_kg ?? null, set.reps ?? null, set.seconds])).toEqual(bench.sets.map(() => [null, null, 30]))
+  })
 })

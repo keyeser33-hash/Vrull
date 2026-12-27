@@ -30,18 +30,27 @@ describe('ritmi i setit', () => {
   })
 
   it('përsëritja e papërfunduar nuk numërohet', () => {
-    expect(at(press, 3 + 3 * 4 + 2.9).reps).toBe(4)
+    expect(at(press, 3 + 3 * 4 + 2.9)?.reps).toBe(4)
   })
 
-  it('ora e kthyer prapa nuk jep numra negativë, dhe numri ka tavan', () => {
+  it('ora e kthyer prapa nuk jep numra negativë', () => {
     expect(at(press, -10)).toMatchObject({ phase: 'prep', left: 3, reps: 0 })
-    expect(at(press, 100_000).reps).toBe(RHYTHM.maxReps)
+  })
+
+  it('mbaron vetë pas kufirit të sipërm me një rezervë, ose pas tavanit kur s\'ka kufi', () => {
+    const eight = startRhythm({ downS: 2, upS: 1 }, false, T0, 8)
+    const last = 8 + RHYTHM.extraReps
+    expect(at(eight, 3 + 3 * last - 0.1)).toMatchObject({ reps: last - 1 })
+    expect(at(eight, 3 + 3 * last)).toBeNull()
+    expect(at(press, 3 + 3 * RHYTHM.openReps - 0.1)).not.toBeNull()
+    expect(at(press, 3 + 3 * RHYTHM.openReps)).toBeNull()
+    expect(rhythmAt(retime(eight, { downS: 1, upS: 1 }, T0 + 100_000), T0 + 100_000)).toBeNull()
   })
 
   it('tempo e re vlen që tani, me përsëritjet e bëra dhe pa 3, 2, 1', () => {
     const next = retime(press, { downS: 3, upS: 2 }, T0 + 10_000)
     expect(rhythmAt(next, T0 + 10_000)).toEqual({ phase: 'down', level: 1, reps: 2, turn: expect.any(Number) })
-    expect(rhythmAt(next, T0 + 15_000).reps).toBe(3)
+    expect(rhythmAt(next, T0 + 15_000)?.reps).toBe(3)
   })
 
   it('tempo mbetet 1–5 s, numra të plotë', () => {
@@ -56,6 +65,16 @@ describe('me çfarë nis ushtrimi', () => {
     'Triceps Pushdown', 'Pull-Up', 'Chin-Up', 'Lying Leg Curls', 'Face Pull', 'Barbell Shrug', 'Hip Thrust', 'Cable Crunch', 'Cable Crossover',
     'Standing Calf Raises', 'One-Legged Cable Kickback', 'Upright Row',
   ])('%s: me ngritjen', (name) => expect(liftsFirst(name)).toBe(true))
+
+  it.each([
+    'Lying Triceps Extension', 'Cable Lying Triceps Extension', 'Cable Rope Overhead Triceps Extension', 'Triceps Overhead Extension with Rope',
+    'Incline Barbell Triceps Extension', 'Decline Dumbbell Triceps Extension', 'Standing Dumbbell Triceps Extension', 'Dumbbell One-Arm Triceps Extension',
+    'EZ-Bar Skullcrusher', 'French Press', 'Hyperextensions (Back Extensions)', 'Hyperextensions With No Hyperextension Bench',
+  ])('%s: nga krahët ose trupi i shtrirë, me uljen', (name) => expect(liftsFirst(name)).toBe(false))
+
+  it.each(['Leg Extensions', 'Single-Leg Leg Extension', 'Triceps Pushdown', 'Machine Triceps Extension', 'Reverse Hyperextension'])('%s: ende me ngritjen', (name) =>
+    expect(liftsFirst(name)).toBe(true),
+  )
 
   it.each([
     'Bench Press', 'Barbell Squat', 'Dumbbell Lunges', 'Dips - Chest Version', 'Pushups', 'Push-Up', 'Romanian Deadlift', 'Stiff-Legged Barbell Deadlift',
