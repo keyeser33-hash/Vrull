@@ -110,6 +110,11 @@ export interface ReminderInput {
   /** Datat ku stërvitja u mbyll (u bë ose u kapërcye) pa një seancë tjetër të hapur: atë ditë s'ka njoftim stërvitjeje. */
   closedDates?: readonly string[]
   /**
+   * Datat ku stërvitja e programit nisi ose u mbyll, pa të lirat (V266d): pa njoftimin e dytë dhe pa emrin. Pa këtë
+   * fushë (thirrës të vjetër) vlen `sessionDates`.
+   */
+  programmeDates?: readonly string[]
+  /**
    * Datat që kanë check-in (V50): rikujtuesi i stërvitjes shton "Si ndihesh?" në ditët pa të. Pa këtë fushë
    * (thirrës të vjetër) teksti nuk ndryshon.
    */
@@ -208,7 +213,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   const { smart } = input
   const reminders: Reminder[] = []
   let labelUsed = false
-  const done = new Set(input.sessionDates ?? [])
+  const done = new Set(input.programmeDates ?? input.sessionDates ?? [])
   const closed = new Set(input.closedDates ?? [])
   const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes, pauses: input.pauses, gaps: input.gaps }
   const paused = (date: string) => isPaused(input.pauses ?? [], date)

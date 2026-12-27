@@ -364,7 +364,7 @@ describe('Sot', () => {
     }
     data.clock = at(1, 11)
     const router = await renderToday()
-    const row = await screen.findByRole('link', { name: /^Nesër · e hënë, 2 nëntor · Java 1 · Stërvitja 1/ })
+    const row = await screen.findByRole('link', { name: /^Nesër · e hënë, 2 nëntor · Faza 1 · Java 1 · Stërvitja 1/ })
     expect(row).toHaveAttribute('href', '/programi/peshat')
     expect(row).toHaveTextContent('Gjoks, triceps, pulpa')
     expect(row).toHaveTextContent(/12–\u206015 përsëritje · 4 pesha të reja$/)
@@ -382,7 +382,7 @@ describe('Sot', () => {
     const { blockId } = (await trainingSnapshot(store))!.plan
     await acceptWeekWeights(store, { blockId, week: 1 })
     await renderToday()
-    const plain = await screen.findByRole('button', { name: /^Nesër · e hënë, 2 nëntor · Java 1 · Stërvitja 1/ })
+    const plain = await screen.findByRole('button', { name: /^Nesër · e hënë, 2 nëntor · Faza 1 · Java 1 · Stërvitja 1/ })
     expect(plain).toHaveTextContent('9 ushtrime')
     expect(plain).not.toHaveTextContent('pesha të reja')
   })
@@ -882,5 +882,17 @@ describe('Sot · javën e parë', () => {
     await renderToday()
     await screen.findByRole('list', { name: 'Rrathët e ditës' })
     expect(screen.queryByRole('region', { name: 'Mirë se erdhe' })).not.toBeInTheDocument()
+  })
+
+  it('mes dy fazave karta e radhës thotë edhe fazën (V266f); edhe në anglisht', async () => {
+    const { store } = await boardWeek()
+    const [state] = await store.all('program_state')
+    const current = await store.get('program_blocks', String(state.block_id))
+    const next = (await store.where('program_blocks', 'program_id', String(state.program_id))).find((block) => Number(block.position) === Number(current!.position) + 1)!
+    await store.put('program_state', { id: state.id, block_id: next.id, week: 1 })
+    await renderToday()
+    expect(await screen.findByText(/Faza 2 · Java 1 · Stërvitja/)).toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(await screen.findByText(/Phase 2 · Week 1 · Workout/)).toBeInTheDocument()
   })
 })

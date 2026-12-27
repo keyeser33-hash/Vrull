@@ -154,7 +154,7 @@ export async function programmeMap(store: LocalStore, now: Date): Promise<Progra
     trainingDays: (settings?.training_days as number[] | undefined) ?? [],
     dayTypes: missed.dayTypes,
     pauses: missed.pauses,
-    trainedToday: trainedOn(dayRows, today),
+    trainedToday: trainedOn(dayRows, today, missed.reopened),
   }).map(localDate)
   const expected = new Map(ahead.map((key, index) => [key, forecast[index] ?? null]))
 

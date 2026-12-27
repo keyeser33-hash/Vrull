@@ -182,10 +182,14 @@ function TodayHeader({ view }: { view: TodayView }) {
   return <ScreenHeader title={t('tab.today')} subtitle={<span className="tabular-nums">{line}</span>} />
 }
 
-/** Java e stërvitjes së radhës kur kreu mban ende javën e stërvitjeve të bëra (V214); përndryshe null. */
+/**
+ * Java e stërvitjes së radhës kur kreu mban ende javën e stërvitjeve të bëra (V214); përndryshe null. Në një fazë tjetër
+ * del edhe faza (V266f), që "Java 1" të mos lexohet si kthim mbrapa.
+ */
 function newWeek({ snapshot, programWeek }: TodayView, t: I18n['t']): string | null {
   const plan = snapshot!.plan
   if (programWeek?.blockId === plan.blockId && programWeek.week === plan.week) return null
+  if (programWeek && programWeek.blockId !== plan.blockId) return programWeekLabel(t, plan, snapshot!.template)
   return weekShort(t, { ...plan, blockName: plan.blockName ?? '' }, snapshot!.template)
 }
 

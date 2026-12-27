@@ -4,6 +4,7 @@ import type { Weight } from '@/nutrition/weekly-check'
 import { roundDown } from '@/program/loads'
 import { daysOn, inGap, isMissed, isTrainingDay, type MissedInput } from '@/program/missed-day'
 import { KEEPS_WEEK_DAYS, pausedDays } from '@/program/pause'
+import { closedProgrammeDates } from '@/program/week-plan'
 
 // Qëllimet e javës (V43, SPEC §0.3c, V2-E2-20), pa UI dhe pa bazë. Java është kalendarike, e hënë–e
 // diel, si rripi i Sot. Tri qëllime: stërvitja (seancat e mbyllura kundrejt ditëve të stërvitjes së
@@ -227,6 +228,7 @@ export interface TrainingDay {
  */
 export function trainingDays(input: TrainingInput, week: TrainingWeek, options: { foodToday: string; programmeOpen: boolean }): TrainingDay[] {
   const ordered = [...input.sessions].sort(chronological)
+  const closed = closedProgrammeDates(ordered, input.days.reopened)
   return weekDates(week.monday).map((date) => {
     const training = week.trainingDates.includes(date)
     const sessions = ordered.filter((entry) => entry.date === date)
@@ -235,7 +237,7 @@ export function trainingDays(input: TrainingInput, week: TrainingWeek, options: 
       ? 'done'
       : week.spare?.date === date
         ? 'spare'
-        : sessions.some((entry) => entry.status === 'skipped')
+        : closed.has(date) && sessions.some((entry) => entry.status === 'skipped')
           ? 'skipped'
           : !training
             ? 'rest'

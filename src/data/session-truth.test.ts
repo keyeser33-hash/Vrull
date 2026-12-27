@@ -378,6 +378,8 @@ describe('stërvitja e nisur pas mesnate (V251f, V207)', () => {
     a.clock = local(3, 0, 10)
     const id = await startWorkout(a.store)
     await logSet(a, id)
+    // Mbyllja në të njëjtin çast me nisjen është "e shënuar pas palestrës" (`workoutTime`), pa orë të matur.
+    a.clock = local(3, 0, 40)
     await finishWorkout(a.store, id)
     const view = await todayView(a.store)
     expect(view.date).toBe('2026-11-02')

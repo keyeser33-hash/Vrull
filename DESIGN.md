@@ -116,7 +116,7 @@ OLED (parazgjedhja, e zeza e plotë), Natë dhe Ditë. Në kod emrat e ruajtur m
 | `RollingNumber` (`rolling-number.tsx`) | Numri që ndryshon: `value` dhe `format` (parazgjedhja `fmt.number`); teksti është ai i `fmt`, shifrat që ndryshuan rrotullohen (Lëvizja); lexuesi i ekranit dëgjon vetëm vlerën e fundit. `from` rrotullon që në hyrje nga një vlerë e vjetër (rekordi), me vonesën `--roll-delay` |
 | `InsightCard` | Rekordi ose sugjerimi (`insight`), gatishmëria e ulët (`tired`, me "Prano" dhe "Jo sot"); një në ekran |
 | `FactCard` | "A e dije?" me burim ose "Shpjeguar nga AI" |
-| `WeekStrip` | Java me rrathë 34 px: e bërë prush, sot me unazë `ember-text`, pushim `mark`; çdo rreth e thotë gjendjen; `celebrate` mbush rrathët e bërë një pas një (java e plotë, Lëvizja) |
+| `WeekStrip` | Java me rrathë 34 px: e bërë prush, sot me unazë `ember-text`, pushim `mark`, e kapërcyer `×` në vijë të hollë si te "Kjo javë" (V266g), me legjendë; çdo rreth e thotë gjendjen; `celebrate` mbush rrathët e bërë një pas një (java e plotë, Lëvizja) |
 | `TabBar` | Navigimi 72 px, aktivi `ember-text` 700 me `aria-current="page"` |
 | `QuickAdd` | "Me fjalë", foto e pjatës dhe barkodi; me kufirin e AI-së foto e thotë |
 | `Icon` | Vijë 2 px në rrjetë 24, `currentColor`; ikonat e reja te `icon-paths-vrull.ts` |

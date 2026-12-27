@@ -158,6 +158,24 @@ describe('Përmbledhja e javës', () => {
     expect(within(screen.getByRole('region', { name: 'Training' })).getByText('Time').nextSibling).toHaveAttribute('aria-label', 'No data')
   })
 
+  it('java në pauzë me një stërvitje të lirë i emërton të dyja (V266e); edhe në anglisht', async () => {
+    const context = await freshStore()
+    await trainedWeeks(context)
+    context.setClock(at(9, 11))
+    const { startPause } = await import('@/data/pause')
+    await startPause(context.store, { reason: 'travel', returnsOn: '2026-11-16' })
+    await context.store.put('workout_sessions', { date: '2026-11-11', status: 'completed', program_id: null, run: 1, started_at: at(11, 11, 9).toISOString(), ended_at: at(11, 11, 10).toISOString() })
+    context.setClock(at(15, 11, 20, 5))
+    await renderAt('/progresi/java/2026-11-09')
+    expect(await screen.findByText('E mërkurë: stërvitje e lirë, jashtë qëllimit të programit.')).toBeInTheDocument()
+    expect(screen.getByText('Java në pauzë: 7 ditë.')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Qëllimet e javës' })).toHaveTextContent('në pauzë')
+    expect(screen.queryByText('pa stërvitje')).not.toBeInTheDocument()
+    await act(() => language.set('en'))
+    expect(screen.getByText('Wednesday: free workout, outside the programme goal.')).toBeInTheDocument()
+    expect(screen.getByText('Week paused: 7 days.')).toBeInTheDocument()
+  })
+
   it('një javë para fillimit nuk ka përmbledhje', async () => {
     await trainedWeeks(await freshStore())
     await renderAt('/progresi/java/2026-12-07')

@@ -1,20 +1,20 @@
 import { localDate, shiftDate } from '@/lib/calendar'
 import { waterTargetMl } from '@/nutrition/water'
 import type { SessionPlan } from '@/program/types'
-import { closesDay } from '@/program/week-plan'
+import { closedProgrammeDates } from '@/program/week-plan'
+import { sessionFoodDate } from '@/nutrition/food-day'
 import { mondayOf } from '@/progress/weekly-goals'
 import { ignoredStreaks, MUTE_AFTER_DAYS, type ReminderLogEntry } from '@/reminders/ignored'
 import type { MutableKind, ReminderInput, ReminderToggles, SmartInput, WaterMode } from '@/reminders/plan'
 import type { DayType } from '@/nutrition/targets'
 import { dailyStates } from './daily-state'
 import { readMissedInput } from './missed-day'
-import { daySessions, isFree } from './session-days'
+import { dayMarks, daySessions, isFree } from './session-days'
 import { dayTypeFor, type NutritionDay, nutritionDay, planDay, targetsWeight } from './nutrition'
 import { planWeekdays, weekdayOf } from './plan-week'
 import { readProfile } from './profile'
 import { readSchedule, type StoredMealPlan } from './schedule-settings'
 import type { LocalStore } from './store'
-import type { LocalRow } from './tables'
 import { settingsRow } from './settings-row'
 import { supplementFoodIds, supplementList } from './supplements'
 import { plannedWorkoutMinutes, queuedPlan, trainingSnapshot } from './training'
@@ -137,6 +137,10 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
   const monday = mondayOf(today)
   const foodDayTypes = await foodTypes(store, now, profile.trainingDays)
   const withData = await weekWithData(store, monday)
+  // Vetëm stërvitja e programit (V266d): ajo e mbetur sot pritet edhe pas një të lire ose pas "Bëje sot këtë" (V266c).
+  const own = (await daySessions(store)).filter((row) => !isFree(row))
+  const closedDates = [...closedProgrammeDates(dayMarks(own), missed.reopened)]
+  const programmeDates = [...closedDates, ...own.filter((row) => row.status !== 'skipped').flatMap((row) => [sessionFoodDate(row, profile.wakeTime), String(row.date).slice(0, 10)])]
   return {
     from: now,
     days: 7,
@@ -159,7 +163,8 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     pauses: missed.pauses,
     gaps: missed.gaps,
     sessionDates: missed.sessionDates,
-    closedDates: await closedDates(store),
+    closedDates,
+    programmeDates,
     checkedIn,
     comeback: true,
     emptyWeeks: withData ? [] : [monday],
@@ -175,14 +180,6 @@ const planDates = (now: Date) => Array.from({ length: 8 }, (_, index) => localDa
 /** Lloji i çdo dite siç e tregon Ushqimi (V260f): i zgjedhuri me dorë, ditët e stërvitjes jashtë pauzës, ose një stërvitje e bërë. */
 async function foodTypes(store: LocalStore, now: Date, trainingDays: number[]): Promise<Record<string, DayType>> {
   return Object.fromEntries(await Promise.all(planDates(now).map(async (date) => [date, (await dayTypeFor(store, date, trainingDays)).dayType] as const)))
-}
-
-/** Datat (kalendari) me një stërvitje programi të bërë ose të kapërcyer dhe pa seancë të hapur (V210, V231c). */
-async function closedDates(store: LocalStore): Promise<string[]> {
-  const sessions = (await daySessions(store)).filter((row) => !isFree(row))
-  const dateOf = (row: LocalRow) => String(row.date).slice(0, 10)
-  const open = new Set(sessions.filter((row) => row.status === 'in_progress').map(dateOf))
-  return sessions.filter((row) => closesDay(row.status) && !open.has(dateOf(row))).map(dateOf)
 }
 
 /**

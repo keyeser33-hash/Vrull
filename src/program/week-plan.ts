@@ -46,6 +46,18 @@ const isoWeekday = (date: Date) => ((date.getDay() + 6) % 7) + 1
 export const closesDay = (status: unknown) => status === 'completed' || status === 'skipped'
 
 /**
+ * Datat ku stërvitja e programit s'pret më (V266c): u bë ose u kapërcye dhe s'ka një tjetër të hapur. E lira (V231c) nuk
+ * numërohet. `reopened`: data që "Bëje sot këtë" e hapi sërish pas një kapërcimi; e mbyll vetëm një stërvitje e bërë.
+ * I vetmi rregull për rikujtuesit, rripin, qëllimet e javës dhe datat që vijnë.
+ */
+export function closedProgrammeDates(sessions: readonly { date: string; status: string; free?: boolean }[], reopened: string | null = null): Set<string> {
+  const own = sessions.filter((session) => !session.free)
+  const on = (status: string) => new Set(own.filter((session) => session.status === status).map((session) => session.date))
+  const [open, done] = [on('in_progress'), on('completed')]
+  return new Set(own.filter((session) => closesDay(session.status) && !open.has(session.date) && (session.date !== reopened || done.has(session.date))).map((session) => session.date))
+}
+
+/**
  * Datat e `count` stërvitjeve që vijnë, me radhë: e para sot kur sot është ditë stërvitjeje dhe
  * s'është bërë ende një stërvitje sot, përndryshe dita e parë e stërvitjes që vjen. `dayTypes`: llojet e ditëve të
  * zgjedhura me dorë (edhe shtyrja), sipas datës, mbi ditët e javës (V214): i vetmi burim i datave për çdo faqe. Ditët

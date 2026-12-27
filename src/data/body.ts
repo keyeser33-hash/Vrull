@@ -126,7 +126,7 @@ async function nextWorkout(store: LocalStore, now: Date) {
   if (!snapshot || snapshot.completed) return { at: null, workout: [] as string[] }
   const today = localDate(now)
   const pauses = missed.pauses
-  const dates = upcomingDates({ count: 2, trainingDays: [...missed.trainingDays], today: now, trainedToday: trainedOn(sessions, today), dayTypes: missed.dayTypes, pauses })
+  const dates = upcomingDates({ count: 2, trainingDays: [...missed.trainingDays], today: now, trainedToday: trainedOn(sessions, today, missed.reopened), dayTypes: missed.dayTypes, pauses })
   const at = nextStart(
     dates.map((date) => new Date(`${localDate(date)}T${trainingTimeOn(schedule, localDate(date))}:00`)),
     now,
