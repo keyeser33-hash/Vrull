@@ -1,3 +1,5 @@
+import common from './data/foods-common.json'
+import { decodeFile } from './decode'
 import { buildIndex, commonPortion, normalize, searchCatalog } from './search'
 import type { CatalogFood } from './types'
 
@@ -195,5 +197,35 @@ describe('kërkimi te Lista e vërtetë me pjatat (rishikimi i valës 4)', async
 
   it('"byrek", "tave kosi" dhe "flija" japin pjatën e parë', () => {
     for (const query of ['byrek', 'tave kosi', 'flija']) expect(first(query)?.source, query).toBe('vrull_recipe')
+  })
+})
+
+describe('fjalët e përditshme te kërkimi (V248)', () => {
+  const real = buildIndex(decodeFile(common as unknown as Parameters<typeof decodeFile>[0]))
+  const first = (query: string) => searchCatalog(real, query)[0]?.id
+  it.each([
+    ['koka kola', 'usda-fdc-174852'],
+    ['Koka-Kola', 'usda-fdc-174852'],
+    ['tranguj', 'usda-fdc-2346406'],
+    ['trangull', 'usda-fdc-2346406'],
+    ['kaçkavall', 'usda-fdc-171241'],
+    ['fileto pule', 'usda-fdc-171477'],
+    ['gjevrek', 'usda-fdc-174899'],
+    ['karkaleca', 'usda-fdc-175180'],
+    ['kos i kulluar', 'usda-fdc-2259794'],
+    ['bukë e zezë', 'usda-fdc-335240'],
+    ['kafe turke', 'usda-fdc-171891'],
+    ['picë', 'usda-fdc-170317'],
+    ['pica', 'usda-fdc-170317'],
+    ['makarona', 'usda-fdc-169737'],
+    ['oriz', 'usda-fdc-168878'],
+    ['rice', 'usda-fdc-168878'],
+  ])('"%s" e gjen ushqimin e Kutisë, i pari', (query, id) => expect(first(query)).toBe(id))
+
+  it('ushqimi nuk del dy herë, dhe ai që përdoruesi e ka mbetet jashtë', () => {
+    const found = searchCatalog(real, 'djathë').map((item) => item.id)
+    expect(found[0]).toBe('usda-fdc-173420')
+    expect(new Set(found).size).toBe(found.length)
+    expect(searchCatalog(real, 'koka kola', { exclude: new Set(['usda-fdc-174852']) })).toEqual([])
   })
 })

@@ -127,3 +127,23 @@ describe('porcioni i gatshëm (V174)', () => {
     expect(commonPortion(admin, 'en')).toEqual({ label: '1 tbsp', grams: 21 })
   })
 })
+
+describe('fetat dhe gotat (V248)', () => {
+  const at = (id: string, language: 'sq' | 'en') => commonPortion(byId.get(`usda-fdc-${id}`)!, language)
+  it('buka e thekrës nis me fetën e zakonshme, njësoj në të dy gjuhët', () => {
+    expect(at('172684', 'sq')).toEqual({ label: '1 fetë', grams: 32 })
+    expect(at('172684', 'en')).toEqual({ label: '1 slice, regular', grams: 32 })
+  })
+  it('porcioni "snack-size" nuk del i pari', () => {
+    const food = { ...byId.get('usda-fdc-172684')!, portions: [{ label: '1 slice, snack-size', grams: 7 }, { label: '1 slice, regular', grams: 32 }] }
+    expect(commonPortion(food, 'sq').grams).toBe(32)
+    expect(commonPortion(food, 'en').grams).toBe(32)
+  })
+  it('pica nis me një fetë, si te Kutia', () => expect(at('170317', 'sq')).toEqual({ label: '1 fetë', grams: 81 }))
+  it('salmoni i tymosur nuk matet me filxhan; raki 42 g, vera 147 g', () => {
+    expect(at('173687', 'sq')).toEqual({ label: '1 porcion', grams: 85 })
+    expect(at('174818', 'sq')).toEqual({ label: '1 gotë', grams: 42 })
+    expect(at('173190', 'sq')).toEqual({ label: '1 gotë', grams: 147 })
+    expect(at('174837', 'en')).toEqual({ label: '1 glass', grams: 147 })
+  })
+})
