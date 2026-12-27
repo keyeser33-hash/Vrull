@@ -149,6 +149,29 @@ describe('Sot', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/seanca/mbyllja/${last.id}`))
   })
 
+  it('"E bërë sot": stërvitja e programit dhe e lira e së njëjtës ditë, secila me mbylljen e saj (V231c); anglisht', async () => {
+    const { store, train } = await boardWeek()
+    await train(at(8, 11, 8), [{ weightKg: 60, reps: 10 }])
+    const { closeBefore, startFreeSession } = await import('@/data/free-session')
+    data.clock = at(8, 11, 10)
+    const free = await startFreeSession(store)
+    const curl = (await store.all('exercises')).find((row) => row.name === 'Barbell Curl')!
+    for (const setNumber of [1, 2, 3]) {
+      await store.put('set_logs', { session_id: free, exercise_id: curl.id, slot_id: null, position: 0, set_number: setNumber, weight_kg: 30, reps: 10, seconds: null, rir: null, is_warmup: false, technique: 'none', segments: [], logged_at: at(8, 11, 10, 10 + setNumber).toISOString() })
+    }
+    await closeBefore(store, free)
+    data.clock = at(8, 11, 11)
+    await renderToday()
+    const rows = await screen.findAllByRole('link', { name: /^E bërë sot/ })
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/66 min · 1 set$/)
+    expect(rows[0]).not.toHaveTextContent('Krahë')
+    expect(rows[1]).toHaveTextContent(/Krahë.*3 sete$/)
+    expect(rows[1]).toHaveAttribute('href', `/seanca/mbyllja/${free}`)
+    act(() => language.set('en'))
+    expect(rows[1]).toHaveAccessibleName(/^Done today.*Arms/)
+  })
+
   it('seanca e harruar mbyllet vetë dhe Sot e thotë një herë, në dy gjuhë (V97a)', async () => {
     const store = await onboarded()
     const { saveSet, startWorkout, trainingSnapshot } = await import('@/data/training')

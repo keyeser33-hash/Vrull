@@ -1,8 +1,11 @@
+import { weekCount } from '@/friends/card'
+import { grantHealthConsent } from '@/health/consent'
+import { createFakeHealth } from '@/health/fake-plugin'
 import { writeTrainingToHealth } from '@/health/training-writer'
-import type { HealthConnectPlugin } from '@/health/plugin'
 import { currentI18n } from '@/i18n'
 import { recordsAtTheTime } from '@/progress/history'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
+import { MAX_WORKOUTS } from '../../supabase/functions/log-parse/shared'
 import { achievementsView, newAchievements } from './achievements'
 import { workoutContext } from './ai-box-training'
 import { coachFacts } from './ai-coach'
@@ -10,7 +13,9 @@ import { createDatabase } from './db'
 import { addFreeExercise, freeWorkouts, sessionSnapshot, setFreeSets, startFreeSession } from './free-session'
 import { myCardPayload } from './friends'
 import { historyOverview } from './history'
-import { nutritionDay } from './nutrition'
+import { chooseDayType, postponeWorkout } from './day-choice'
+import { dayTargets, nutritionDay } from './nutrition'
+import { trainingProgress } from './progress'
 import { activeProgramHome } from './programme'
 import { completeOnboarding } from './profile'
 import { reminderInput } from './reminders'
@@ -37,6 +42,7 @@ beforeAll(async () => {
 })
 beforeEach(() => {
   at(1)
+  localStorage.clear()
 })
 
 const phone = () => createLocalStore(createDatabase(`readers-${crypto.randomUUID()}`), { userId: () => '11111111-1111-4111-8111-111111111111', now: () => clock })
@@ -103,6 +109,51 @@ describe('me program aktiv', () => {
     expect((await nutritionDay(store, '2026-11-04', clock)).dayType).toBe('training')
   })
 
+  it('"Shtyje për nesër" dhe pastaj një e lirë: dita bëhet stërvitje te ushqimi, te Sot programi mbetet i shtyrë', async () => {
+    const rest = (await dayTargets(store, '2026-11-02', 'rest'))!
+    const training = (await dayTargets(store, '2026-11-02', 'training'))!
+    expect(training.kcal).not.toBe(rest.kcal)
+    at(3, 9)
+    await postponeWorkout(store)
+    expect((await nutritionDay(store, '2026-11-03', clock)).dayType).toBe('rest')
+    at(3, 10)
+    await free(store)
+    const day = await nutritionDay(store, '2026-11-03', clock)
+    expect(day).toMatchObject({ dayType: 'training', dayTypeManual: false, targets: { kcal: training.kcal } })
+    expect((await dayTargets(store, '2026-11-03'))!.kcal).toBe(training.kcal)
+    expect(await todayView(store)).toMatchObject({ postponed: true, freeDone: true, trainingDay: true })
+    // Edhe grafiku i ushqimit e krahason me objektivat e ditës së stërvitjes.
+    expect((await trainingProgress(store, clock)).compliance.at(-1)).toMatchObject({ date: '2026-11-03', target: training.kcal })
+    // Pushimi që e zgjedh përdoruesi te Ushqimi mbetet, dhe kthehet sërish në stërvitje.
+    await chooseDayType(store, '2026-11-03', 'rest')
+    expect(await nutritionDay(store, '2026-11-03', clock)).toMatchObject({ dayType: 'rest', dayTypeManual: true })
+    await chooseDayType(store, '2026-11-03', 'training')
+    expect((await nutritionDay(store, '2026-11-03', clock)).dayType).toBe('training')
+  })
+
+  it('e lira para shtyrjes njësoj; pushimi i zgjedhur me dorë para shtyrjes ose pa shtyrje mbetet', async () => {
+    // Sot (e hënë 2) e lira u bë para shtyrjes.
+    await postponeWorkout(store)
+    expect((await nutritionDay(store, '2026-11-02', clock)).dayType).toBe('training')
+    at(5, 9)
+    await chooseDayType(store, '2026-11-05', 'rest')
+    at(5, 10)
+    await free(store)
+    expect((await nutritionDay(store, '2026-11-05', clock)).dayType).toBe('rest')
+    await postponeWorkout(store)
+    expect((await nutritionDay(store, '2026-11-05', clock)).dayType).toBe('rest')
+  })
+
+  it('Sot: stërvitja e programit dhe e lira e së njëjtës ditë dalin të dyja; ritmi hap atë të programit', async () => {
+    pass(60)
+    const own = await programmeWorkout(store)
+    pass(60)
+    const later = await free(store)
+    const view = await todayView(store)
+    expect(view.doneToday).toEqual([own, later])
+    expect(view.week.find((day) => day.today)!.sessionId).toBe(own)
+  })
+
   it('Historiku: te java e programit ku ra, pa hyrë te "N nga 4", me emrin nga muskujt', async () => {
     const overview = await historyOverview(store)
     expect(overview).toMatchObject({ total: 2, looseWeeks: [] })
@@ -117,18 +168,41 @@ describe('me program aktiv', () => {
     expect(card).toMatchObject({ dayName: 'Krahë, shpatulla', freeName: 'free:arms,shoulders', sets: 2 })
     expect(await coachFacts(store, clock, currentI18n())).toContain('rahë, shpatulla')
     expect(await sessionStretch(store, sessionId)).not.toBeNull()
-    const written: { title: string }[] = []
-    const plugin = {
-      status: async () => ({ status: 'ready', granted: ['writeExercise'] }),
-      writeExercise: async (input: { title: string }) => void written.push(input),
-    } as unknown as HealthConnectPlugin
-    await writeTrainingToHealth(plugin, store, { kind: 'session', sessionId, dayId: null, startedAt: '2026-11-02T10:00:00.000Z', endedAt: '2026-11-02T11:00:00.000Z' })
-    for (const { title } of written) expect(title).toBe('Krahë, shpatulla')
+    grantHealthConsent(store.userId()!)
+    const health = createFakeHealth({ granted: { steps: true, sleep: true, restingHeartRate: true, writeExercise: true } })
+    const write = vi.spyOn(health, 'writeExercise')
+    expect(await writeTrainingToHealth(health, store, { kind: 'session', sessionId, dayId: null, startedAt: '2026-11-02T10:00:00.000Z', endedAt: '2026-11-02T11:00:00.000Z' })).toBe(true)
+    expect(write.mock.calls).toEqual([[expect.objectContaining({ title: 'Krahë, shpatulla' })]])
   })
 
   it('kutia "Trego me fjalë": setet e së lirës janë te konteksti, pa një vend programi', async () => {
-    const { workouts } = await workoutContext(store, '2026-11-02', currentI18n())
-    expect(JSON.stringify(workouts)).toContain('Barbell Curl')
+    const { workouts, refs } = await workoutContext(store, '2026-11-02', currentI18n())
+    // Edhe stërvitja e radhës e programit ka Barbell Curl: e lira njihet nga emri i saj.
+    const free = workouts.find((workout) => workout.label === 'Krahë, shpatulla')!
+    expect(free).toMatchObject({ date: '2026-11-02', status: 'done', exercises: [{ name: 'Barbell Curl' }, { name: 'Dumbbell Shoulder Press' }] })
+    expect(refs.workouts.get(free.ref)).toMatchObject({ sessionId, slots: [{ slotId: null }, { slotId: null }] })
+  })
+
+  it('kutia: të programit dhe të lirat sipas datës, aq sa lexon serveri, me të radhën', async () => {
+    // Tetë stërvitje në shtatë ditë: më e vjetra (dita 1, e programit) mbetet jashtë, e reja e programit brenda.
+    for (const day of [3, 5, 7]) {
+      at(day, 9)
+      await free(store)
+      at(day, 18)
+      await programmeWorkout(store)
+    }
+    const { workouts, refs } = await workoutContext(store, '2026-11-08', currentI18n())
+    expect(workouts).toHaveLength(MAX_WORKOUTS)
+    expect(workouts[0]).toMatchObject({ ref: 'w1', date: null, status: 'next' })
+    expect(workouts.slice(1).map((workout) => [workout.date, workout.label === 'Krahë, shpatulla'])).toEqual([
+      ['2026-11-07', false], ['2026-11-07', true], ['2026-11-05', false], ['2026-11-05', true], ['2026-11-03', false], ['2026-11-03', true], ['2026-11-02', true],
+    ])
+    expect(workouts.map((workout) => refs.workouts.has(workout.ref))).not.toContain(false)
+  })
+
+  it('Miqtë: e lira numërohet te java e grupit edhe me program aktiv, ndryshe nga "N nga 4" (V89, V231c)', async () => {
+    expect((await weekGoalsView(store)).training).toMatchObject({ done: 0, free: 1 })
+    expect(weekCount(await myCardPayload(store), '2026-11-02')).toBe(1)
   })
 })
 

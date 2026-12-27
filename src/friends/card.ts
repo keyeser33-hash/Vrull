@@ -165,7 +165,10 @@ const addDays = (date: string, days: number) => {
   return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`
 }
 
-/** Stërvitjet e kartës brenda javës që nis të hënën `monday`. */
+/**
+ * Stërvitjet e kartës brenda javës që nis të hënën `monday`. Edhe të lirat (V231c): grupi mat sa herë u stërvit secili (V89),
+ * jo programin e tij, ndaj këtu mund të dalë më shumë se te "N nga 4" i qëllimeve të javës.
+ */
 export function weekCount(card: Pick<FriendCard, 'sessions'>, monday: string): number {
   const sunday = addDays(monday, 6)
   return card.sessions.filter((session) => session.date >= monday && session.date <= sunday).length

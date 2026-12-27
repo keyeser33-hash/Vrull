@@ -193,16 +193,30 @@ export async function setFreeSets(store: LocalStore, sessionId: string, exercise
 export const moveFreeExercise = (store: LocalStore, sessionId: string, exerciseId: string, direction: -1 | 1) =>
   changeList(store, sessionId, (list) => moveExercise(list, exerciseId, direction))
 
+/**
+ * Videot e formës e njohin setin nga numri (`form_videos.set_number`), ndaj ndjekin çdo rinumërim. `null`: seti u fshi;
+ * videoja mbetet te faqja e ushtrimit, pa set, si pas fshirjes te Historiku (V222a).
+ */
+async function moveVideos(store: LocalStore, sessionId: string, exerciseId: string, numberNow: (setNumber: number) => number | null) {
+  const changed = (await store.where('form_videos', 'session_id', sessionId)).flatMap((row) => {
+    const before = row.exercise_id === exerciseId ? numberOrNull(row.set_number) : null
+    const now = before === null ? null : numberNow(before)
+    return before === now ? [] : [{ id: row.id, set_number: now }]
+  })
+  await store.updateMany('form_videos', changed)
+}
+
 /** Heq ushtrimin me setet e tij: pa i fshirë ato, lista do ta kthente. */
 export async function removeFreeExercise(store: LocalStore, sessionId: string, exerciseId: string) {
   const sets = (await store.where('set_logs', 'session_id', sessionId)).filter((row) => row.exercise_id === exerciseId)
   if (sets.length > 0) await store.setDeleted(sets.map((row) => ({ table: 'set_logs' as const, id: row.id })), true)
+  await moveVideos(store, sessionId, exerciseId, () => null)
   await changeList(store, sessionId, (list) => removeExercise(list, exerciseId))
 }
 
 /**
  * Heq një set të bërë të stërvitjes së hapur. Të tjerët rinumërohen: seti i radhës merr numrin pas atyre të bërë, dhe një
- * vrimë do ta shkruante mbi një që ekziston.
+ * vrimë do ta shkruante mbi një që ekziston. Videot ndjekin setin e tyre, edhe ajo e setit të radhës, ende pa u ruajtur.
  */
 export async function removeFreeSet(store: LocalStore, setId: string) {
   const row = await store.get('set_logs', setId)
@@ -211,7 +225,11 @@ export async function removeFreeSet(store: LocalStore, setId: string) {
   const rest = (await store.where('set_logs', 'session_id', row.session_id))
     .filter((other) => other.exercise_id === row.exercise_id)
     .sort((a, b) => Number(a.set_number) - Number(b.set_number) || String(a.logged_at).localeCompare(String(b.logged_at)))
-  for (const [index, other] of rest.entries()) if (Number(other.set_number) !== index + 1) await store.put('set_logs', { id: other.id, set_number: index + 1 })
+  const numbers = new Map<number, number>()
+  for (const [index, other] of rest.entries()) if (!numbers.has(Number(other.set_number))) numbers.set(Number(other.set_number), index + 1)
+  const last = Math.max(Number(row.set_number), ...numbers.keys())
+  await store.updateMany('set_logs', rest.flatMap((other, index) => (Number(other.set_number) === index + 1 ? [] : [{ id: other.id, set_number: index + 1 }])))
+  await moveVideos(store, String(row.session_id), String(row.exercise_id), (before) => numbers.get(before) ?? (before > last ? before - last + rest.length : null))
 }
 
 /** "Hiqe": një stërvitje e lirë pa asnjë set fshihet. Me sete nuk preket: ajo mbyllet, dhe fshihet nga Historiku. */

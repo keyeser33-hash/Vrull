@@ -87,6 +87,7 @@ describe('stërvitja e lirë te java (V231c)', () => {
     const sessions = [free('2026-11-03'), ...week(W2, [1, 3]), free('2026-11-24')]
     const { weeks } = trainingLedger({ ...input(sessions), programme }, '2026-11-30')
     expect(weeks.map((entry) => entry.done)).toEqual([1, 2, 0, 1, 0])
+    expect(weeks.map((entry) => !entry.loose)).toEqual([false, true, true, false, false])
     const during = trainingLedger({ ...input([...week(W2, [1, 3]), free('2026-11-17')]), programme: { from: W2, until: null } }, W4)
     expect(during.weeks[2]).toMatchObject({ done: 0, free: 1, met: false })
   })

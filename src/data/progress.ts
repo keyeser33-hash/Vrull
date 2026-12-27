@@ -10,6 +10,7 @@ import type { Equipment, Tracking } from '@/program/types'
 import { type RecordRow, recordBoard } from '@/progress/record-board'
 import { localDate, localDay } from '@/lib/calendar'
 import { type LiftData, liftChanges, liftData } from './exercise-goals'
+import { dayTargets } from './nutrition'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
 import { trainingHistory } from './training'
@@ -206,15 +207,15 @@ export async function trainingProgress(store: LocalStore, now: Date): Promise<Tr
     main,
     average: strengthAverage(strength, main, today),
     volume: MUSCLE_GROUPS.map((group) => ({ group, thisWeek: thisWeek.get(group.id) ?? 0, lastWeek: lastWeek.get(group.id) ?? 0 })).filter((row) => trained.has(row.group.id)),
-    compliance: days.map((date) => {
-      const target = targets.find((row) => row.date === date)
-      return {
+    compliance: await Promise.all(
+      days.map(async (date) => ({
         date,
         // Pa rrumbullakim: përqindja llogaritet si te Qëllimet e javës (V221b).
         kcal: entries.filter((row) => row.date === date).reduce((total, row) => total + Number(row.kcal ?? 0), 0),
-        target: target ? Number(target.kcal) : null,
-      }
-    }),
+        // Me llojin e ditës që tregon Ushqimi: një stërvitje pas objektivave të ruajtura e ndryshon (V231c).
+        target: targets.some((row) => row.date === date) ? ((await dayTargets(store, date))?.kcal ?? null) : null,
+      })),
+    ),
   }
 }
 

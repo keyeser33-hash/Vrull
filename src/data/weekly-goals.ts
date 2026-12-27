@@ -64,6 +64,8 @@ export interface TrainingGoal {
   met: boolean | null
   /** Stërvitjet e lira që nuk hyjnë te `done`, kur java është e programit (V231c); mungon pa asnjë. */
   free?: number
+  /** Java s'është e një programi: `done` numëron çdo stërvitje. */
+  loose?: true
 }
 
 export interface SpareStatus {
@@ -260,7 +262,7 @@ async function intakeGoals(store: LocalStore, monday: string, foodToday: string)
   }
 }
 
-const trainingGoal = (week: TrainingWeek): TrainingGoal => ({ done: week.done, target: week.target, met: week.met, ...(week.free ? { free: week.free } : {}) })
+const trainingGoal = (week: TrainingWeek): TrainingGoal => ({ done: week.done, target: week.target, met: week.met, ...(week.free ? { free: week.free } : {}), ...(week.loose ? { loose: true } : {}) })
 
 /** Stërvitja e programit u mbyll sot; e lira (V231c) nuk e zë vendin e saj. */
 const programmeDone = (sessions: readonly GoalSession[], today: string) => sessions.some((entry) => closesDay(entry.status) && !entry.free && entry.date === today)

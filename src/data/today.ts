@@ -41,7 +41,7 @@ export interface TodayWeekDay {
   day: number
   state: TodayDayState
   today: boolean
-  /** Seanca e mbyllur e ditës (e fundit, kur janë disa), që prekja e ditës ta hapë te historiku. */
+  /** Seanca e mbyllur e ditës, që prekja e saj ta hapë: e fundit, kur janë disa; e lira (V231) vetëm pa një të programit. */
   sessionId: string | null
 }
 
@@ -57,7 +57,7 @@ const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.
 export function calendarWeek(
   now: Date,
   trainingDays: number[],
-  completed: { date: string; id: string }[],
+  completed: { date: string; id: string; free?: boolean }[],
   missed: (date: string) => boolean = () => false,
   /** Ditë me lloj të zgjedhur (stërvitja e shtyrë, V50): vlen mbi ditët e stërvitjes të profilit. */
   dayTypes: Readonly<Record<string, 'training' | 'rest'>> = {},
@@ -66,7 +66,7 @@ export function calendarWeek(
 ): TodayWeekDay[] {
   const [monday] = weekRange(now)
   const today = localDate(now)
-  const done = new Map(completed.map((session) => [session.date, session.id]))
+  const done = new Map([...completed.filter((session) => session.free), ...completed.filter((session) => !session.free)].map((session) => [session.date, session.id]))
   return Array.from({ length: 7 }, (_, index) => {
     const date = addDays(atNoon(monday), index)
     const key = localDate(date)
@@ -196,6 +196,8 @@ export interface TodayView {
   postponed: boolean
   /** Një stërvitje e lirë u mbyll sot (V231): rreshti "E bërë" del edhe kur stërvitja e programit pret ende. */
   freeDone: boolean
+  /** Rreshtat "E bërë sot", sipas mbylljes: stërvitja e fundit e programit dhe e fundit e lirë (V231c). */
+  doneToday: string[]
   /**
    * Pauza (V233), sot ose nga nesër pas një stërvitjeje: karta e saj zë vendin e stërvitjes, ose del mbi kartën e programit
    * të mbaruar. Null me seancë të hapur.
@@ -271,7 +273,9 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
     .map((row) => ({ date: String(row.date), id: row.id, free: isFree(row) }))
   // E lira (V231c) e bën ditën te rripi, por stërvitja e programit mbetet ajo e radhës.
-  const programmeDone = completed.some((session) => session.date === today && !session.free)
+  const doneHere = completed.filter((session) => session.date === today)
+  const programmeDone = doneHere.some((session) => !session.free)
+  const freeDone = doneHere.some((session) => session.free)
   // Dita e humbur ndjek ditën e ushqimit (V46): dita e stërvitjes nuk ka mbaruar para ndërrimit të saj.
   // Shtyrja lexohet me datën e kalendarit, atë që tregon karta.
   const [choice, missedInput] = await Promise.all([readDailyChoice(store, today), readMissedInput(store)])
@@ -366,8 +370,9 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     missed,
     welcomeBack: back,
     postponed,
-    freeDone: completed.some((session) => session.date === today && session.free),
     paused,
+    freeDone,
+    doneToday: doneHere.filter((session, index) => !doneHere.slice(index + 1).some((later) => later.free === session.free)).map((session) => session.id),
   }
   if (!snapshot) return { ...base, pendingWeights: 0, mode: 'none', workout: null }
 

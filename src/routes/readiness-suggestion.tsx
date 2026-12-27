@@ -95,16 +95,19 @@ function PostponedCard({ view }: { view: TodayView }) {
   if (!plan) return null
   const tomorrow = atNoon(view.nextDate ?? localDate(view.now))
   const date = `${fmt.weekday(tomorrow)} ${fmt.date(tomorrow, { weekday: false })}`
+  // Pas mesnate ushqimi është ende i ditës së djeshme: objektivat e saj nuk janë "të sotmet".
+  const foodToday = view.date === localDate(view.now)
+  // Një stërvitje e lirë e bën ditën stërvitjeje (V231c), edhe kur ajo e programit u shty.
+  const training = foodToday && view.trainingDay
   return (
     <section aria-labelledby="lighter-postponed" className={cn(surfaceClass, 'flex shrink-0 flex-col gap-2 rounded-xl p-4')}>
       <span className="type-caption text-muted-foreground">{t('lighter.postponed.eyebrow')}</span>
       <h2 id="lighter-postponed" className="type-display-s">
-        {t('lighter.postponed.title')}
+        {t(training ? 'free.postponed.title' : 'lighter.postponed.title')}
       </h2>
       <p className="type-body">{t('lighter.postponed.text', { number: plan.dayNumber, day: capitalize(programDayName(t, plan.dayName, view.snapshot?.template ?? null), lang), date })}</p>
-      {/* Pas mesnate ushqimi është ende i ditës së djeshme: objektivat e saj nuk janë "të sotmet". */}
-      {view.food.targetKcal !== null && view.date === localDate(view.now) ? <p className="type-body">{t('lighter.postponed.food', { kcal: kcalText(i18n, view.food.targetKcal) })}</p> : null}
-      <span className="type-caption text-muted-foreground">{t('lighter.postponed.pace')}</span>
+      {view.food.targetKcal !== null && foodToday ? <p className="type-body">{t(training ? 'free.postponed.food' : 'lighter.postponed.food', { kcal: kcalText(i18n, view.food.targetKcal) })}</p> : null}
+      {training ? null : <span className="type-caption text-muted-foreground">{t('lighter.postponed.pace')}</span>}
       {failed ? (
         <p role="alert" className="text-sm text-danger">
           {t('lighter.failed')}
