@@ -4,6 +4,7 @@ import type { LocalDatabase } from './db'
 import { naturalId } from './natural-id'
 import { isNaturalTable, isUniqueTable, naturalRowId, sameUniqueKey } from './natural-keys'
 import { PENDING, type LocalRow, type Row, TABLES, USER_TABLES, type UserTableName } from './tables'
+import { isDishFood } from './dish-source'
 
 // Rikthimi nga një eksport (V114, SPEC §0.3l): vetëm bashkon, nuk fshin. Rreshti që mungon shtohet; rreshti që ekziston
 // mbetet ai me `updated_at` më të ri. Një eksport i një llogarie tjetër merr id të reja (`naturalId`), që rreshtat të mos
@@ -112,7 +113,9 @@ export async function restoreExport(db: LocalDatabase, file: ExportFile, options
     const next: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(row)) {
       if (key.startsWith('_') || key === 'server_updated_at') continue
-      if (key !== 'user_id' && key.endsWith('_id') && typeof value === 'string') next[key] = mapping.get(value) ?? value
+      // `foods.source_id` i një gatimi mban id-në e recetës (V240).
+      if (key === 'source_id' && isDishFood(value)) next[key] = remap(value)
+      else if (key !== 'user_id' && key.endsWith('_id') && typeof value === 'string') next[key] = mapping.get(value) ?? value
       else next[key] = isRecord(value) || Array.isArray(value) ? remap(value) : value
     }
     next.id = mapping.get(row.id) ?? row.id
