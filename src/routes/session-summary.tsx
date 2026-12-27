@@ -105,7 +105,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
           {top ? (
             <>
               <RecordHero record={top} />
-              <Link to={`/progresi/rekordet/${top.exerciseId}/karta`} className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'self-center')}>
+              <Link to={`/progresi/rekordet/${top.exerciseId}/karta?seti=${top.setId}`} className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'self-center')}>
                 <Icon name="ndaj" size={20} />
                 {t('closing.record.title')}
               </Link>

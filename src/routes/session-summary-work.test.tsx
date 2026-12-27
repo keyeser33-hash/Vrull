@@ -81,6 +81,19 @@ describe('mbyllja që tregon punën (V232)', () => {
     expect(screen.queryByRole('switch')).toBeNull()
   })
 
+  it('nga një mbyllje e vjetër karta është e atij dite, jo e rekordit më të fundit', async () => {
+    const later = crypto.randomUUID()
+    const set = crypto.randomUUID()
+    const at = new Date('2026-11-16T17:00:00').toISOString()
+    await data.store.put('workout_sessions', { id: later, date: '2026-11-16', status: 'completed', started_at: at, ended_at: at })
+    await data.store.put('set_logs', { id: set, session_id: later, exercise_id: BENCH, position: 0, set_number: 1, weight_kg: 90, reps: 8, is_warmup: false, logged_at: at })
+    await renderAt(`/seanca/${sessionId}/mbyllja`)
+    await userEvent.click(await screen.findByRole('link', { name: 'Ndaj rekordin' }))
+    expect(await screen.findByRole('img', { name: /^Parapamja e kartës: Bench Press, 1RM e vlerësuar 88,7 kg/ })).toBeInTheDocument()
+    await data.store.remove('set_logs', set)
+    await data.store.remove('workout_sessions', later)
+  })
+
   it('emri del vetëm kur e ndez, dhe mbahet mend', async () => {
     await data.store.put('user_settings', { id: '33333333-3333-4333-8333-333333333333', display_name: 'Arbri' })
     await renderAt(`/progresi/rekordet/${BENCH}/karta`)

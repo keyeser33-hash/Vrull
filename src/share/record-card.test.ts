@@ -28,4 +28,22 @@ describe('karta e rekordit (V232b)', () => {
     expect(figure.x + figure.w).toBeLessThanOrEqual(CARD.width)
     expect(figure.y + figure.h).toBeLessThanOrEqual(CARD.height)
   })
+
+  it('asnjë tekst nuk bie mbi një tjetër: emër i gjatë, emri im dhe shtesa', () => {
+    const names = ['Romanian Deadlift', 'Dumbbell Overhead Triceps Extension', 'Barbell Deficit Romanian Deadlift With Resistance Bands And Pause']
+    for (const lang of ['sq', 'en'] as const) {
+      for (const exerciseName of names) {
+        const data = recordCardContent({ exerciseName, record, userName: 'Arbri' }, i18nFor(lang), { brand: 'Vrull', unit: 'kg' })
+        const boxes = recordCardLayout(data, measure, lang).ops.flatMap((op) => {
+          if (op.kind !== 'text') return []
+          const size = Number(/ (\d+(\.\d+)?)px/.exec(op.font)![1])
+          const w = measure(op.text, op.font)
+          const x = op.align === 'right' ? op.x - w : op.x
+          return [{ text: op.text, x, right: x + w, top: op.y - 0.75 * size, bottom: op.y + 0.05 * size }]
+        })
+        const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.x < b.right && b.x < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${lang}: ${a.text} / ${b.text}`))
+        expect(overlaps).toEqual([])
+      }
+    }
+  })
 })

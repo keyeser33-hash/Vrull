@@ -86,6 +86,8 @@ export interface BodyModelProps {
   className?: string
   /** Modeli u ngarkua (mbyllja e nis ndezjen e muskujve vetëm atëherë, V232a). */
   onReady?: () => void
+  /** Modeli nuk u nis (pa kontekst WebGL ose body.glb dështoi). */
+  onError?: () => void
 }
 
 export default function BodyModel({
@@ -106,6 +108,7 @@ export default function BodyModel({
   label,
   className,
   onReady,
+  onError,
 }: BodyModelProps) {
   const { t } = useI18n()
   const host = useRef<HTMLDivElement>(null)
@@ -116,6 +119,7 @@ export default function BodyModel({
   const pick = useEffectEvent((key: string | null) => onPick(key))
   const reportFacing = useEffectEvent((toBack: boolean) => onBackChange?.(toBack))
   const reportReady = useEffectEvent(() => onReady?.())
+  const reportError = useEffectEvent(() => onError?.())
   const initialFace = useRef(face)
   // Mënyra e shikuesit nuk ndryshon gjatë jetës së tij: kamera e lirë dhe karta vendosen kur hapet.
   const mode = useRef({ controls, card: overlayAt === 'card' })
@@ -461,6 +465,10 @@ export default function BodyModel({
       canvas.remove()
     }
   }, [])
+
+  useEffect(() => {
+    if (state === 'error') reportError()
+  }, [state])
 
   const focusKey = focus?.join(',') ?? ''
   const ghostKey = ghost?.join(',') ?? ''

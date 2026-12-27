@@ -24,8 +24,8 @@ export interface RecordCardData {
   userName: string | null
 }
 
-/** Null kur ushtrimi nuk është. */
-export async function recordCardData(store: LocalStore, exerciseId: string): Promise<RecordCardData | null> {
+/** Null kur ushtrimi nuk është. `setId`: rekordi i atij seti; pa të, më i miri i ushtrimit. */
+export async function recordCardData(store: LocalStore, exerciseId: string, setId?: string | null): Promise<RecordCardData | null> {
   const [exercise, history, settings] = await Promise.all([store.get('exercises', exerciseId), trainingHistory(store), store.all('user_settings')])
   if (!exercise) return null
   const name = String(settings[0]?.display_name ?? '').trim()
@@ -33,7 +33,7 @@ export async function recordCardData(store: LocalStore, exerciseId: string): Pro
     exerciseName: String(exercise.name),
     primary: muscleKeysOf(exercise.primary_muscles),
     secondary: muscleKeysOf(exercise.secondary_muscles),
-    record: shareRecord(history.sets, exerciseId),
+    record: shareRecord(history.sets, exerciseId, setId),
     userName: name || null,
   }
 }

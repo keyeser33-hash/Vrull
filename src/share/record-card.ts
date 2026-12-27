@@ -65,18 +65,6 @@ export function recordCardLayout(content: RecordCardContent, measure: Measure, l
   text(upper(content.brand), PAD + markSize + 8 * S, headMid + 0.36 * 20 * S, font(800, 20 * S, DISPLAY), 'foreground')
   text(content.date, CARD.width - PAD, headMid + 0.36 * 12 * S, font(400, 12 * S, TEXT), 'muted', 'right')
 
-  // Emri i ushtrimit: zvogëlohet derisa të hyjë në tre rreshta brenda gjerësisë.
-  let size = 40 * S
-  const linesAt = () => wrap(upper(content.exercise), INNER, font(800, size, DISPLAY), measure)
-  let lines = linesAt()
-  while (size > 18 * S && (lines.length > 3 || lines.some((line) => measure(line, font(800, size, DISPLAY)) > INNER))) {
-    size *= 0.9
-    lines = linesAt()
-  }
-  let top = PAD + markSize + 16 * S
-  lines.slice(0, 3).forEach((line, index) => text(line, PAD, top + 0.78 * size + index * size, font(800, size, DISPLAY), 'foreground'))
-  top += Math.min(lines.length, 3) * size + 8 * S
-
   const column = Math.round(150 * S)
   /** Zvogëlon një madhësi derisa teksti të hyjë në kolonën e majtë. */
   const fitted = (value: string, weight: number, start: number, family: string) => {
@@ -109,6 +97,22 @@ export function recordCardLayout(content: RecordCardContent, measure: Measure, l
   text(content.big, PAD, y, fitted(content.big, 800, 92 * S, DISPLAY), 'ember')
   y -= 82 * S
   text(content.oneRmLabel, PAD, y, fitted(content.oneRmLabel, 400, 13 * S, TEXT), 'muted')
+  /** Maja e kolonës së majtë: emri nuk zbret poshtë saj. */
+  const stackTop = y - 13 * S
+
+  // Emri i ushtrimit zvogëlohet derisa të hyjë në tre rreshta brenda gjerësisë dhe mbi kolonën e majtë.
+  const top0 = PAD + markSize + 16 * S
+  let size = 40 * S
+  const linesAt = () => wrap(upper(content.exercise), INNER, font(800, size, DISPLAY), measure)
+  let lines = linesAt()
+  const tooBig = () =>
+    lines.length > 3 || lines.some((line) => measure(line, font(800, size, DISPLAY)) > INNER) || top0 + lines.length * size + 8 * S > stackTop
+  while (size > 14 * S && tooBig()) {
+    size *= 0.9
+    lines = linesAt()
+  }
+  lines.slice(0, 3).forEach((line, index) => text(line, PAD, top0 + 0.78 * size + index * size, font(800, size, DISPLAY), 'foreground'))
+  const top = top0 + Math.min(lines.length, 3) * size + 8 * S
 
   const x = PAD + column + Math.round(8 * S)
   const figureTop = Math.max(top, Math.round(120 * S))

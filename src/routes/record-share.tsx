@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { BackHeader } from '@/components/layout/page'
 import { SwitchRow } from '@/components/layout/list-group'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,9 @@ export function RecordSharePage() {
   const { t, lang } = i18n
   const unit = useWeightUnit()
   const { exerciseId = '' } = useParams()
-  const data = useLocalQuery(async () => ({ card: await recordCardData(store, exerciseId), showName: (await store.readDevice(NAME_KEY)) === true }), [exerciseId])
+  // Nga mbyllja e një seance vjen seti i saj (`?seti=`).
+  const setId = useSearchParams()[0].get('seti')
+  const data = useLocalQuery(async () => ({ card: await recordCardData(store, exerciseId, setId), showName: (await store.readDevice(NAME_KEY)) === true }), [exerciseId, setId])
   const [chosen, setChosen] = useState<boolean | null>(null)
   const showName = chosen ?? data?.showName ?? false
   const card = data?.card

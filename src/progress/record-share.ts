@@ -1,7 +1,7 @@
 import { e1rm, type HistorySet } from '@/program/loads'
 
-// Rekordi që ndahet me kartë (V232b): seti me e1RM më të lartë të ushtrimit dhe sa e kaloi më të mirin
-// para seancës së tij.
+// Rekordi që ndahet me kartë (V232b): seti me e1RM më të lartë të ushtrimit (ose seti i dhënë, kur vjen
+// nga mbyllja e një seance) dhe sa e kaloi më të mirin para seancës së tij.
 
 export interface SharedRecord {
   weightKg: number
@@ -12,7 +12,7 @@ export interface SharedRecord {
   at: string
 }
 
-export function shareRecord(history: HistorySet[], exerciseId: string): SharedRecord | null {
+export function shareRecord(history: HistorySet[], exerciseId: string, setId?: string | null): SharedRecord | null {
   const sets = history
     .filter((set) => set.exerciseId === exerciseId && !set.isWarmup && (set.weightKg ?? 0) > 0)
     .flatMap((set) => {
@@ -21,7 +21,7 @@ export function shareRecord(history: HistorySet[], exerciseId: string): SharedRe
     })
     .sort((a, b) => a.set.loggedAt.localeCompare(b.set.loggedAt))
   if (!sets.length) return null
-  const best = sets.reduce((top, entry) => (entry.value > top.value ? entry : top))
+  const best = sets.find((entry) => entry.set.id === setId) ?? sets.reduce((top, entry) => (entry.value > top.value ? entry : top))
   const startedAt = sets.find((entry) => entry.set.sessionId === best.set.sessionId)!.set.loggedAt
   const before = sets.filter((entry) => entry.set.sessionId !== best.set.sessionId && entry.set.loggedAt < startedAt)
   const gain = before.length ? best.value - Math.max(...before.map((entry) => entry.value)) : 0

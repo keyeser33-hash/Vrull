@@ -28,9 +28,13 @@ export function SessionMusclesCard({ sessionId }: { sessionId: string }) {
 
 function Muscles({ steps }: { steps: MuscleStep[] }) {
   const { t } = useI18n()
-  const [three] = useState(webglAvailable)
+  const [webgl] = useState(webglAvailable)
+  // Modeli që nuk niset (pa kontekst, body.glb) bie te figura 2D, si pa WebGL.
+  const [failed, setFailed] = useState(false)
+  const three = webgl && !failed
   const [mounted, setMounted] = useState(false)
-  const [ready, setReady] = useState(!three)
+  const [loaded, setReady] = useState(false)
+  const ready = loaded || !three
   const [lit, setLit] = useState(() => (reducedMotion() ? steps.length : 0))
   // Ndezja nis kur karta duket (në ditë rekordi ajo rri poshtë palosjes).
   const section = useRef<HTMLElement>(null)
@@ -62,6 +66,7 @@ function Muscles({ steps }: { steps: MuscleStep[] }) {
 
   const paint = useCallback((key: string) => (litKeys(steps, lit).has(key) ? LIT : null), [steps, lit])
   const onReady = useCallback(() => setReady(true), [])
+  const onError = useCallback(() => setFailed(true), [])
 
   return (
     <section ref={section} aria-labelledby="session-muscles" data-lit={lit} className={cn(surfaceClass, 'relative flex flex-col gap-1 overflow-hidden rounded-xl p-3.5')}>
@@ -75,7 +80,7 @@ function Muscles({ steps }: { steps: MuscleStep[] }) {
       <div className="pointer-events-none h-[280px]">
         {!mounted ? null : three ? (
           <Suspense fallback={null}>
-            <BodyModel className="h-full" paint={paint} onPick={() => undefined} back={facingAt(steps, lit)} onReady={onReady} label={t('closing.muscles.spoken', { names })} />
+            <BodyModel className="h-full" paint={paint} onPick={() => undefined} back={facingAt(steps, lit)} onReady={onReady} onError={onError} label={t('closing.muscles.spoken', { names })} />
           </Suspense>
         ) : (
           <BodyFigure primary={[]} scale={1.7} className="h-full justify-center" paint={(keys) => (keys.some((key) => litKeys(steps, lit).has(key)) ? 'fill-ember' : null)} />
