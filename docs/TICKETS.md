@@ -334,7 +334,7 @@ Version 0.65.0 (SPEC §0.3ah), mbi 0.64.0, pa SQL dhe pa varësi të reja. Kërk
 | W30-B | Ushqimi: java, kopja, pjata, rikujtuesit | V260 | Ndërtuar, rishikuar |
 | W30-C | Stërvitja: java e lehtë, pauza dhe e lira bashkë | V261 | Ndërtuar, rishikuar |
 | W30-D | Progresi, intervalet, kopja dhe bashkimi | V262 | Ndërtuar, rishikuar |
-| W31-A | Historiku me vite: emrat, kërkimi, muajt | V263 (a)–(c) | Gati për ndërtim |
+| W31-A | Historiku me vite: emrat, kërkimi, muajt | V263 (a)–(c) | Ndërtuar, rishikuar |
 | W31-B | Shpejtësia me shumë histori | V263 (d) | Ndërtuar, rishikuar |
 | W32-A | Dy telefona, pa humbje | V264 | Në ndërtim |
 | W32-B | Kutia, kërkimi dhe blerjet | V265 | Në ndërtim |

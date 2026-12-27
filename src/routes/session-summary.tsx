@@ -120,7 +120,7 @@ function SummaryView({ summary }: { summary: SessionSummary }) {
             </>
           ) : medal ? null : (
             <div className="flex flex-col gap-1">
-              <h1 className="type-display-l">{summary.free ? programDayName(t, summary.dayName, null) : t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
+              <h1 className="type-display-l wrap-anywhere">{summary.free ? programDayName(t, summary.dayName, null) : t('session.summary.workout', { day: String(summary.dayNumber) })}</h1>
               {summary.free ? null : <p className="type-body text-muted-foreground">{programDayName(t, summary.dayName, summary.template)}</p>}
             </div>
           )}
@@ -267,7 +267,7 @@ function MedalHero({ medal, earnedOn, dayName, heading: Heading }: { medal: { ke
       <Heading id="close-medal" className="type-display-s">
         {t('achievements.close.medal', { count: medal.count })}
       </Heading>
-      <p className="type-body text-muted-foreground">{dayName}</p>
+      <p className="type-body wrap-anywhere text-muted-foreground">{dayName}</p>
     </section>
   )
 }

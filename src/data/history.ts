@@ -25,11 +25,12 @@ import type { CardioEntry } from './cardio'
 import { goalDate, toCardioEntry } from './cardio'
 import { readProfile } from './profile'
 import { freeNameOf } from '@/progress/free-name'
+import { givenName, withName } from '@/progress/workout-name'
 import { mondayOf } from '@/progress/weekly-goals'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { type PastPause, pastPauses } from '@/program/pause'
 import { readPauses } from './pause'
-import { isFree } from './session-days'
+import { isAddedAfter, isFree } from './session-days'
 import { programModel, reopensAfterDelete, trainingHistory } from './training'
 import { trainingSaved } from './training-saved'
 import { numberOrNull } from '@/lib/number'
@@ -62,8 +63,11 @@ export interface HistorySession {
   blockWeeks: number
   /** Null te stërvitja e lirë dhe kur dita nuk ekziston më. */
   dayNumber: number | null
-  /** Te stërvitja e lirë, shenja e emrit nga muskujt (V231d), që e thotë `programDayName`. */
+  /** Te stërvitja e lirë emri i dhënë (V263a) ose shenja e emrit nga muskujt (V231d), që i thotë `programDayName`. */
   dayName: string | null
+  /** Vetëm te e lira: emri i dhënë dhe shenja e emrit nga muskujt. */
+  givenName: string | null
+  muscleName: string | null
   /** Stërvitje e lirë (V231). */
   free: boolean
   /** Setet e punës (pa ngrohjet); segmentet e rest-pause janë pjesë e setit. */
@@ -114,6 +118,37 @@ export interface HistoryOverview {
   pauses: PastPause[]
   /** Seancat dhe rekordet e çdo date, për kalendarin e muajit. */
   byDate: Record<string, { sessions: number; records: number }>
+  /** Të gjitha seancat, nga më e reja, dhe ushtrimet e secilës: për kërkimin (V263b). */
+  sessions: HistorySession[]
+  exercises: Map<string, SessionExercise[]>
+}
+
+export interface SessionExercise {
+  id: string
+  name: string
+  primary: string[]
+  /** Seti më i mirë i asaj seance. */
+  best: { weightKg: number | null; reps: number | null; seconds: number | null }
+}
+
+/**
+ * Më i miri sipas formulës së Epley-t, pa kufirin 15 të e1RM-së dhe pa RIR: një set me peshë dhe përsëritje jo më të
+ * vogla fiton gjithmonë. Pa peshë ose me kohë: sipas peshës, përsëritjeve, sekondave.
+ */
+function betterSet(a: HistorySet, b: HistorySet): HistorySet {
+  const order = (set: HistorySet) => [(set.weightKg ?? 0) * (1 + (set.reps ?? 0) / 30), set.weightKg ?? 0, set.reps ?? 0, set.seconds ?? 0]
+  const [mine, theirs] = [order(a), order(b)]
+  const differs = mine.findIndex((value, index) => value !== theirs[index])
+  return differs >= 0 && theirs[differs] > mine[differs] ? b : a
+}
+
+function exercisesOf(sets: readonly HistorySet[], data: Context): SessionExercise[] {
+  const best = new Map<string, HistorySet>()
+  for (const set of sets) {
+    const held = best.get(set.exerciseId)
+    best.set(set.exerciseId, held ? betterSet(held, set) : set)
+  }
+  return [...best].map(([id, set]) => ({ id, name: data.names.get(id) ?? '', primary: data.primary.get(id) ?? [], best: { weightKg: set.weightKg, reps: set.reps, seconds: set.seconds ?? null } }))
 }
 
 const byPosition = (a: LocalRow, b: LocalRow) => Number(a.position) - Number(b.position)
@@ -183,6 +218,8 @@ function toSession(row: LocalRow, data: Context): HistorySession {
   const dayIndex = days.findIndex((day) => day.id === row.day_id)
   const sets = data.work.get(row.id) ?? []
   const free = isFree(row)
+  const muscleName = free ? freeNameOf(sets, data.primary) : null
+  const given = free ? givenName(row.notes) : null
   return {
     id: row.id,
     programId: (row.program_id as string | null) ?? null,
@@ -197,7 +234,9 @@ function toSession(row: LocalRow, data: Context): HistorySession {
     blockName: block ? String(block.name) : null,
     blockWeeks: Number(block?.weeks ?? 1),
     dayNumber: dayIndex >= 0 ? dayIndex + 1 : null,
-    dayName: free ? freeNameOf(sets, data.primary) : dayIndex >= 0 ? String(days[dayIndex].name) : null,
+    dayName: free ? (given ?? muscleName) : dayIndex >= 0 ? String(days[dayIndex].name) : null,
+    givenName: given,
+    muscleName,
     free,
     workSets: sets.length,
     lighter: data.lighter.has(row.id),
@@ -294,6 +333,8 @@ export async function historyOverview(store: LocalStore): Promise<HistoryOvervie
     looseWeeks,
     pauses: pastPauses(await readPauses(store), localDate(store.now())),
     byDate,
+    sessions: [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.endedAt.localeCompare(a.endedAt)),
+    exercises: new Map(sessions.map((session) => [session.id, exercisesOf(data.work.get(session.id) ?? [], data)])),
   }
 }
 
@@ -514,6 +555,20 @@ export async function addSet(store: LocalStore, sessionId: string, exerciseId: s
     logged_at: new Date(Date.parse(String(last.logged_at)) + 1).toISOString(),
   })
   return row.id
+}
+
+/**
+ * "Emërtoje" (V263a): emri i një stërvitjeje të lirë te rreshti i parë i shënimit; bosh e heq. Shënimi i importit mbetet.
+ * Ajo që u bë te Vrull shkruhet sërish te Health Connect me emrin e ri; importi s'u shkrua atje.
+ */
+export async function renameWorkout(store: LocalStore, id: string, name: string) {
+  const session = await store.get('workout_sessions', id)
+  if (!session || !isFree(session) || !completed(session)) throw new Error('Emërtohet vetëm një stërvitje e lirë e mbyllur.')
+  const notes = withName(session.notes, name)
+  if (notes === ((session.notes as string | null | undefined) ?? null)) return
+  await store.put('workout_sessions', { id, notes })
+  if (isAddedAfter(session)) return
+  trainingSaved({ kind: 'session', sessionId: id, dayId: null, startedAt: session.started_at ? String(session.started_at) : null, endedAt: String(session.ended_at) })
 }
 
 /** "Zhbëj" i një fshirjeje. */

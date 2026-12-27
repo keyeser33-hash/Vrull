@@ -5,6 +5,7 @@ import { addExercise, type FreeExercise, freeList, freePlan, freeSlotId, lastTim
 import type { LibraryExercise } from '@/program/library'
 import { withinGym } from '@/program/loads'
 import { freeNameOf } from '@/progress/free-name'
+import { givenName } from '@/progress/workout-name'
 import { freeInFront, isFree, openFreeSession } from './session-days'
 import { earlierSets, freeSetOf } from './session-extras'
 import type { LocalStore } from './store'
@@ -286,7 +287,7 @@ export async function freeWorkouts(store: LocalStore): Promise<FreeWorkout[]> {
     const key = exercises.map((entry) => entry.exerciseId).sort().join()
     if (exercises.length === 0 || seen.has(key)) continue
     seen.add(key)
-    found.push({ id: session.id, date: String(session.date).slice(0, 10), dayName: freeNameOf(sets, primary), exercises, names: exercises.map((entry) => names.get(entry.exerciseId)!) })
+    found.push({ id: session.id, date: String(session.date).slice(0, 10), dayName: givenName(session.notes) ?? freeNameOf(sets, primary), exercises, names: exercises.map((entry) => names.get(entry.exerciseId)!) })
     if (found.length === REPEAT_MOST) break
   }
   return found

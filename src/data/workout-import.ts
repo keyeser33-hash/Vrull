@@ -296,8 +296,9 @@ export async function importWorkouts(
         date: localDate(new Date(startedAt)),
         started_at: new Date(startedAt).toISOString(),
         ended_at: new Date(endedAt).toISOString(),
-        // Titulli i Hevy dhe Strong s'ka kolonë të vetën: rreshti i parë i shënimit.
-        notes: [workout.title, workout.notes].filter(Boolean).join('\n') || null,
+        // Titulli i Hevy dhe Strong s'ka kolonë të vetën: rreshti i parë i shënimit, emri i stërvitjes (V263a). Pa
+        // titull ai rresht mbetet bosh, që shënimi të mos bëhet emër.
+        notes: workout.notes ? `${workout.title.replace(/\s+/g, ' ')}\n${workout.notes}` : workout.title.replace(/\s+/g, ' ') || null,
       },
       sets,
     })

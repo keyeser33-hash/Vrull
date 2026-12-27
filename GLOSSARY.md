@@ -193,6 +193,9 @@ Një seri përsëritjesh (ose sekondash) me një peshë në një slot të seanc�
 **Historiku**:
 Seancat e mbyllura sipas javës së programit, ku një set i kaluar mund të ndryshohet; rekordet rillogariten nga setet.
 
+**Emri i stërvitjes** (i lirë):
+Titulli i app-it tjetër te një import, ose ai që shkruhet me "Emërtoje" (V263a); pa të, emri nga muskujt. Miqtë shohin gjithnjë emrin nga muskujt.
+
 **Seti i ngrohjes**:
 Set që nuk numërohet as për volumin, as për e1RM-në, as për rekordet.
 _Avoid_: set i lehtë

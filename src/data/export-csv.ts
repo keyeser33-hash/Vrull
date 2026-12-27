@@ -1,3 +1,4 @@
+import { noteRest } from '@/progress/workout-name'
 import { foodCsv, localStamp, measurementsCsv, MEASURES, workoutsCsv, type CsvSet } from '@/files/csv-export'
 import { mealName, programDayName } from '@/i18n/domain'
 import type { I18n } from '@/i18n'
@@ -44,7 +45,8 @@ export async function csvFiles(store: LocalStore, i18n: I18n, unit: WeightUnit):
         name: programDayName(i18n.t, stored, templateOf(programById.get(String(day?.program_id)))),
         startedAt: String(session.started_at ?? `${String(session.date).slice(0, 10)}T12:00:00`),
         endedAt: text(session.ended_at),
-        notes: text(session.notes),
+        // Te stërvitja e lirë rreshti i parë është emri (V263a), që del te "Workout Name".
+        notes: session.program_id ? text(session.notes) : noteRest(session.notes),
         sets: ordered.map(
           (set): CsvSet => ({
             exercise: String(names.get(String(set.exercise_id))?.name ?? ''),

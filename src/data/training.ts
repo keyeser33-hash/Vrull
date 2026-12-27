@@ -12,6 +12,7 @@ import { checkZone, setsOf } from '@/program/history-index'
 import type { HistorySet, LastRun } from '@/program/loads'
 import type { WorkedSession } from '@/program/recovery'
 import { freeNameOf } from '@/progress/free-name'
+import { givenName } from '@/progress/workout-name'
 import { sessionVolume } from '@/progress/history'
 import { sessionBests, sessionWeightRecords, standingWeightRecords } from '@/progress/records'
 import { lastRunOf } from '@/progress/week-weights'
@@ -1654,8 +1655,13 @@ export async function sessionSummary(store: LocalStore, sessionId: string, optio
 /** Muskujt kryesorë të çdo ushtrimi, për emrin e stërvitjes së lirë (V231d). */
 const musclesById = (exercises: readonly LocalRow[]) => new Map(exercises.map((row) => [row.id, (row.primary_muscles as string[] | undefined) ?? []]))
 
-/** Emri i stërvitjes së lirë nga setet e saj, si shenjë për `programDayName`. */
+/** Emri i stërvitjes së lirë për `programDayName`: ai i dhënë (V263a), përndryshe shenja e emrit nga muskujt. */
 export async function freeDayName(store: LocalStore, sessionId: string): Promise<string> {
+  return givenName((await store.get('workout_sessions', sessionId))?.notes) ?? freeMuscleName(store, sessionId)
+}
+
+/** Shenja e emrit nga muskujt e seteve (V231d); Miqtë shohin vetëm këtë. */
+export async function freeMuscleName(store: LocalStore, sessionId: string): Promise<string> {
   const [sets, exercises] = await Promise.all([store.where('set_logs', 'session_id', sessionId), store.all('exercises')])
   return freeNameOf(
     sets.map((set) => ({ exerciseId: String(set.exercise_id), loggedAt: String(set.logged_at), isWarmup: Boolean(set.is_warmup) })),

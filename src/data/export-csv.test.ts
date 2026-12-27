@@ -16,7 +16,7 @@ describe('CSV', () => {
   it('stërvitjet me kolonat e Strong-ut, ushqimi dhe matjet, në njësinë e zgjedhur', async () => {
     const s = store()
     const curl = await s.put('exercises', { name: 'Curl, EZ "bar"', equipment: 'ez_bar', tracking: 'weight_reps' })
-    const session = await s.put('workout_sessions', { program_id: null, status: 'completed', date: '2026-11-05', started_at: new Date(2026, 10, 5, 18, 0).toISOString(), ended_at: new Date(2026, 10, 5, 19, 5).toISOString(), notes: 'dy\nrreshta' })
+    const session = await s.put('workout_sessions', { program_id: null, status: 'completed', date: '2026-11-05', started_at: new Date(2026, 10, 5, 18, 0).toISOString(), ended_at: new Date(2026, 10, 5, 19, 5).toISOString(), notes: 'Krahë\ndy\nrreshta' })
     const set = (number: number, extra: Record<string, unknown>) =>
       s.put('set_logs', { session_id: session.id, exercise_id: curl.id, position: 0, set_number: number, weight_kg: 30, reps: 10, is_warmup: false, technique: 'none', logged_at: new Date(2026, 10, 5, 18, number).toISOString(), ...extra })
     await set(1, { is_warmup: true, weight_kg: 10 })
@@ -32,7 +32,8 @@ describe('CSV', () => {
     expect(rows[0]).toEqual(['Workout #', 'Date', 'Workout Name', 'Duration (sec)', 'Exercise Name', 'Set Order', 'Weight (kg)', 'Reps', 'RPE', 'Distance (meters)', 'Seconds', 'Notes', 'Workout Notes'])
     expect(rows.slice(1).map((row) => [row[5], row[6], row[7], row[8]])).toEqual([['W', '10', '10', ''], ['1', '30', '10', '8'], ['2', '30', '10', ''], ['D', '20', '8', '']])
     expect(rows[1].slice(1, 5)).toEqual(['2026-11-05 18:00:00', expect.any(String), '3900', 'Curl, EZ "bar"'])
-    expect(rows[1][12]).toBe('dy\nrreshta')
+    // Rreshti i parë i shënimit të një stërvitjeje të lirë është emri i saj (V263a).
+    expect([rows[1][2], rows[1][12]]).toEqual(['Krahë', 'dy\nrreshta'])
     expect(parseCsv(diary.data)[1]).toEqual(['2026-11-05', 'Dreka', 'Kos, i plotë', '150.5', '', '92.3', '5.2', '7', '4.8'])
     expect(parseCsv(body.data)[1].slice(0, 7)).toEqual(['2026-11-05', '88.4', '', '', '', '', '90.5'])
 
