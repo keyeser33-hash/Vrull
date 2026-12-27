@@ -1,5 +1,6 @@
 import { templateOf } from './program-template'
-import { localDate } from '@/lib/calendar'
+import { localDate, shiftDate } from '@/lib/calendar'
+import { mondayOf } from '@/progress/weekly-goals'
 import { upcomingDates } from '@/program/week-plan'
 import { groupsOf } from '@/program/exercise-catalog'
 import { restartBlock } from '@/program/engine'
@@ -12,6 +13,9 @@ import { targetSummary, type TargetSummary } from '@/progress/history'
 import { dayWeight } from '@/nutrition/targets'
 import { type MetricKey, type Point } from '@/progress/metrics'
 import { bodyChange, type BodyPoint, stageReview, type StageReview, type StageSession } from '@/progress/stage-review'
+import { type MuscleAverage, muscleAverages, weekMarks } from '@/progress/muscle-weeks'
+import { MUSCLE_GROUPS } from '@/program/muscles'
+import { muscleMaps } from './muscle-weeks'
 import { lighterSessions } from './lighter-day'
 import { readMissedInput } from './missed-day'
 import { daySessions } from './session-days'
@@ -241,6 +245,8 @@ export interface PhaseReview extends StageReview {
   template: string | null
   weeks: number
   body: BodyLine[]
+  /** Sete në javë për muskul (V244). */
+  muscles: MuscleAverage[]
   /** Faza tjetër: intervalet e çdo jave dhe ushtrimet që kjo fazë nuk i ka; null te e fundit. */
   next: { blockId: string; name: string; weeks: number; targets: TargetSummary[]; newExercises: string[] } | null
   /** Çdo stërvitje e fazës u bë ose u kapërcye. */
@@ -249,7 +255,7 @@ export interface PhaseReview extends StageReview {
   weightsReady: boolean
 }
 
-async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Promise<(StageReview & { body: BodyLine[] }) | null> {
+async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Promise<(StageReview & { body: BodyLine[]; muscles: MuscleAverage[] }) | null> {
   const [history, lighter, adapted, exercises] = await Promise.all([trainingHistory(store), lighterSessions(store), adaptedSessions(store), store.all('exercises')])
   const sessions = rows
     .filter((row) => row.status === 'completed' || row.status === 'skipped')
@@ -265,7 +271,19 @@ async function stageOf(store: LocalStore, rows: LocalRow[], planned: number): Pr
       }),
     )
   const review = stageReview({ sessions, planned, sets: history.sets, names: new Map(exercises.map((row) => [row.id, String(row.name ?? '')])) })
-  return review ? { ...review, body: await bodyLines(store, review.first, review.last) } : null
+  if (!review) return null
+  // Mesatarja javore për muskul (V244): setet e seancave të kësaj pjese, mbi javët e saj.
+  const ids = new Set(sessions.filter((session) => session.status === 'completed').map((session) => session.id))
+  const muscles = muscleAverages({
+    sets: history.sets.filter((set) => ids.has(set.sessionId)),
+    ...muscleMaps(exercises),
+    groups: MUSCLE_GROUPS,
+    from: mondayOf(review.first),
+    to: shiftDate(mondayOf(review.last), 6),
+    today: localDate(store.now()),
+    marks: weekMarks(),
+  })
+  return { ...review, body: await bodyLines(store, review.first, review.last), muscles }
 }
 
 /**
@@ -352,6 +370,8 @@ export interface ProgrammeResult extends StageReview {
   completed: boolean
   weeks: number
   body: BodyLine[]
+  /** Sete në javë për muskul (V244). */
+  muscles: MuscleAverage[]
 }
 
 /** Rezultati i një xhiroje: pa numër ajo e treguesit, pa program ai aktiv; null kur nuk ka asnjë stërvitje të bërë. */

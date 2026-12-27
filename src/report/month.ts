@@ -1,5 +1,6 @@
 import { liftChanges, liftData } from '@/data/exercise-goals'
 import { currentFoodDate, dayTargets } from '@/data/nutrition'
+import { muscleMaps } from '@/data/muscle-weeks'
 import { liftCandidates } from '@/data/progress'
 import type { LocalStore } from '@/data/store'
 import type { LocalRow } from '@/data/tables'
@@ -8,7 +9,9 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { isLoggedDay } from '@/nutrition/weekly-check'
 import { e1rm, type HistorySet } from '@/program/loads'
 import { durationMinutes, recordsAtTheTime, sessionRecords } from '@/progress/history'
+import { MUSCLE_GROUPS } from '@/program/muscles'
 import { mainLifts } from '@/progress/main-lifts'
+import { type MuscleAverage, muscleAverages, weekMarks } from '@/progress/muscle-weeks'
 import { METRICS, type MetricKey } from '@/progress/metrics'
 import { average, mondayOf } from '@/progress/weekly-goals'
 
@@ -34,6 +37,8 @@ export interface MonthTraining {
    * null dhe `endKg` është 1RM-ja e fundit e muajit.
    */
   lifts: { exerciseId: string; name: string; sets: number; startKg: number | null; endKg: number }[]
+  /** Sete në javë për muskul (V244), nga më e madhja. */
+  muscles: MuscleAverage[]
 }
 
 export interface WeekWeight {
@@ -131,7 +136,7 @@ export async function monthReport(store: LocalStore, month: string, { now }: { n
   const current = month === today.slice(0, 7)
   const until = current ? today : last
   const [training, body, food, cardio, habits, readiness] = await Promise.all([
-    monthTraining(store, first, until),
+    monthTraining(store, first, until, today),
     monthBody(store, first, until),
     monthFood(store, first, until),
     monthCardio(store, first, until),
@@ -143,7 +148,7 @@ export async function monthReport(store: LocalStore, month: string, { now }: { n
 
 const setE1rm = (set: HistorySet) => (set.isWarmup ? null : e1rm(set.weightKg, set.reps, set.rir))
 
-async function monthTraining(store: LocalStore, first: string, until: string): Promise<MonthTraining | null> {
+async function monthTraining(store: LocalStore, first: string, until: string, today: string): Promise<MonthTraining | null> {
   const sessions = (await store.all('workout_sessions'))
     .filter((row) => row.status === 'completed' && inRange(dateOf(row), first, until))
     .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.ended_at ?? '').localeCompare(String(b.ended_at ?? '')))
@@ -192,7 +197,18 @@ async function monthTraining(store: LocalStore, first: string, until: string): P
       }
     })
 
+  const muscles = muscleAverages({
+    sets: history.sets,
+    ...muscleMaps(exercises),
+    groups: MUSCLE_GROUPS,
+    from: first,
+    to: until,
+    today,
+    marks: weekMarks(),
+  })
+
   return {
+    muscles,
     sessions: sessions.length,
     workSets: work.length,
     minutes: sessions.reduce((total, row) => total + (durationMinutes((row.started_at as string | null) ?? null, (row.ended_at as string | null) ?? null) ?? 0), 0),

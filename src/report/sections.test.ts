@@ -91,7 +91,7 @@ describe('tekstet e raportit', () => {
   })
 
   it('pa asnjë krahasim titulli i ushtrimeve thotë vetëm "e1RM"', () => {
-    const report = { ...EMPTY, training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg: null, endKg: 94 }] } }
+    const report = { ...EMPTY, training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, muscles: [], lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg: null, endKg: 94 }] } }
     expect(reportSections(report, sq)[0].rowsTitle).toBe('e1RM')
     expect(reportSections(report, en)[0].rowsTitle).toBe('e1RM')
   })
@@ -99,7 +99,7 @@ describe('tekstet e raportit', () => {
   it('ndryshimi i peshës merr shenjën nga vlera e treguar, në kg dhe në lb', () => {
     const withWeights = (startKg: number, endKg: number, firstKg: number, lastKg: number) => ({
       ...EMPTY,
-      training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg, endKg }] },
+      training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, muscles: [], lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg, endKg }] },
       body: { weight: { first: { monday: '2026-11-02', averageKg: firstKg }, last: { monday: '2026-11-30', averageKg: lastKg } }, measurements: [] },
     })
     const change = (report: ReturnType<typeof withWeights>) => {
@@ -118,12 +118,23 @@ describe('tekstet e raportit', () => {
     expect(change(withWeights(80, 82.7, 88, 86.8)).weight).toBe(`−1,2${_}kg`)
   })
 
+  it('setet në javë për muskul (V244) dalin si pjesë më vete, me gjendjen kundrejt objektivit', () => {
+    const report = { ...EMPTY, training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, lifts: [], muscles: [{ group: 'shpina', sets: 12.5 }, { group: 'bicepsi', sets: 6 }] } }
+    const section = reportSections(report, sq).find((entry) => entry.key === 'muscles')!
+    expect(section.title).toBe('Sete në javë për muskul')
+    expect(section.rows).toEqual([
+      { name: 'Shpina', value: '12,5', detail: 'Në objektiv' },
+      { name: 'Bicepsi', value: '6', detail: 'Nën objektiv' },
+    ])
+    expect(reportSections(report, en).find((entry) => entry.key === 'muscles')!.rows[0]).toEqual({ name: 'Back', value: '12.5', detail: 'On target' })
+  })
+
   it('pjesët pa të dhëna nuk dalin; pjesët e pjesshme vetëm me atë që kanë', () => {
     expect(reportSections(EMPTY, sq)).toEqual([])
     const partial = reportSections(
       {
         ...EMPTY,
-        training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg: 80, endKg: 80 }] },
+        training: { sessions: 1, workSets: 3, minutes: 45, volumeKg: 900, records: 0, muscles: [], lifts: [{ exerciseId: 'bench', name: 'Bench Press', sets: 3, startKg: 80, endKg: 80 }] },
         body: { weight: { first: { monday: '2026-09-07', averageKg: 88 }, last: null }, measurements: [] },
         food: { loggedDays: 0, averageKcal: null, averageProteinG: null, targetKcal: null, targetProteinG: null, waterDays: 1, waterLoggedDays: 2 },
       },

@@ -8,7 +8,8 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { foodStreak } from '@/data/food-streak'
 import type { NutritionDay } from '@/data/nutrition'
-import { setDayType } from '@/data/nutrition'
+import { fibreOfDay, setDayType } from '@/data/nutrition'
+import { foodName } from '@/i18n/domain'
 import { waterDay } from '@/data/water'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -111,7 +112,8 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
   return (
     <div className="flex flex-col gap-3.5">
       {/* Drejtimi A "Qartësi" (05.12.2026): proteina si unazë në të majtë, kaloritë dhe makrot me shiritat në të djathtë, në një kartë. */}
-      <section aria-label={spoken} className={cn(surfaceClass, 'flex items-center gap-4 rounded-xl p-4')}>
+      <section aria-label={spoken} className={cn(surfaceClass, 'flex flex-col gap-3 rounded-xl p-4')}>
+        <div className="flex items-center gap-4">
         <div className="flex shrink-0 flex-col items-center gap-2">
           <div
             role="group"
@@ -172,6 +174,8 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
         ) : (
           <p className="text-sm leading-5 text-muted-foreground">{t('food.noTargets')}</p>
         )}
+        </div>
+        <FibreLine date={day.date} />
       </section>
       <div className={cn('grid gap-2', proteinLeft === null ? 'grid-cols-1' : 'grid-cols-2')}>
         <WaterTile date={day.date} onToast={onToast} />
@@ -190,6 +194,20 @@ export function DayHero({ day, late = false, onToast }: { day: NutritionDay; lat
         )}
       </div>
     </div>
+  )
+}
+
+/** Fibra e ditës (V246): nga ushqimet e shënuara, me sa prej tyre s'e kanë vlerën; pa qëllim dhe pa ngjyrë. */
+function FibreLine({ date }: { date: string }) {
+  const { t, fmt } = useI18n()
+  const fibre = useLocalQuery(() => fibreOfDay(store, date), [date])
+  if (!fibre || (fibre.grams === null && fibre.missing === 0)) return null
+  const listed = fibre.names.map((entry) => foodName(t, entry)).join(', ')
+  return (
+    <p className="border-t border-border pt-2.5 text-[13px] leading-[1.35] text-muted-foreground tabular-nums">
+      <span className="font-semibold text-foreground">{fibre.grams === null ? t('fibre.dayNone') : t('fibre.day', { grams: fmt.unit(Math.round(fibre.grams), 'g') })}</span>
+      {fibre.missing > 0 ? <span className="block">{t('fibre.missing', { count: fibre.missing, names: fibre.more ? t('fibre.more', { names: listed }) : listed })}</span> : null}
+    </p>
   )
 }
 

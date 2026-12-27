@@ -15,6 +15,7 @@ export const NOVEMBER: MonthReport = {
     minutes: 264,
     volumeKg: 11880,
     records: 5,
+    muscles: [],
     lifts: [
       { exerciseId: 'bench', name: 'Bench Press', sets: 7, startKg: 84, endKg: 86.67 },
       { exerciseId: 'squat', name: 'Squat', sets: 5, startKg: 106.67, endKg: 114 },

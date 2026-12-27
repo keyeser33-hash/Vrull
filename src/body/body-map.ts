@@ -26,12 +26,15 @@ export function muscleLoad(
 ): Map<string, number> {
   const load = new Map(groups.map((group) => [group.id, 0]))
   for (const set of workSetsOfWeek(sets, now)) {
-    for (const group of groups) {
-      if ((primary[set.exerciseId] ?? []).some((key) => group.keys.includes(key))) load.set(group.id, load.get(group.id)! + 1)
-      else if ((secondary[set.exerciseId] ?? []).some((key) => group.keys.includes(key))) load.set(group.id, load.get(group.id)! + 0.5)
-    }
+    for (const group of groups) load.set(group.id, load.get(group.id)! + setShare(set.exerciseId, group, primary, secondary))
   }
   return load
+}
+
+/** Sa numërohet një set i një ushtrimi për një grup: kryesori 1, ndihmësi 0,5. */
+export function setShare(exerciseId: string, group: MuscleGroup, primary: Record<string, string[]>, secondary: Record<string, string[]>): 0 | 0.5 | 1 {
+  if ((primary[exerciseId] ?? []).some((key) => group.keys.includes(key))) return 1
+  return (secondary[exerciseId] ?? []).some((key) => group.keys.includes(key)) ? 0.5 : 0
 }
 
 /**

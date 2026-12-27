@@ -10,7 +10,7 @@ import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { type BodyLine, nextProgrammes, phaseReview, type PhaseReview, programmeResult } from '@/data/programme-map'
 import { programView, restartProgram, trainingSnapshot } from '@/data/training'
-import { programBlockName, programName } from '@/i18n/domain'
+import { muscleName, programBlockName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
 import { formatWeight, formatWeightNumber, useWeightUnit } from '@/lib/weight-unit'
@@ -19,6 +19,7 @@ import { restartBlock } from '@/program/engine'
 import { templateById } from '@/program/templates'
 import type { TargetSummary } from '@/progress/history'
 import { liftPercent, type StageLift, type StageReview } from '@/progress/stage-review'
+import type { MuscleAverage } from '@/progress/muscle-weeks'
 import { useTemplateNames, useTemplateText } from './builder-format'
 import { dotted, periodText } from './programme-format'
 
@@ -38,7 +39,7 @@ export function PhaseReviewPage() {
   return (
     <div className="flex flex-col gap-5">
       <BackHeader title={programBlockName(t, review.name, review.template)} subtitle={dotted([period, review.finished ? null : t('stage.soFar')])} back={t('common.back')} fallback="/programi/harta" />
-      <Body review={review} body={review.body} />
+      <Body review={review} body={review.body} muscles={review.muscles} />
       {review.next ? <Next review={review} next={review.next} /> : null}
     </div>
   )
@@ -69,7 +70,7 @@ export function ProgrammeResultPage() {
         back={t('common.back')}
         fallback="/programi/harta"
       />
-      <Body review={result} body={result.body} />
+      <Body review={result} body={result.body} muscles={result.muscles} />
       {ending ? <After /> : null}
     </div>
   )
@@ -99,7 +100,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
+function Body({ review, body, muscles }: { review: StageReview; body: BodyLine[]; muscles: MuscleAverage[] }) {
   const { t, fmt } = useI18n()
   const hours = review.minutes >= 60
   const time = hours ? Math.round(review.minutes / 60) : review.minutes
@@ -137,6 +138,16 @@ function Body({ review, body }: { review: StageReview; body: BodyLine[] }) {
               <Lifts lifts={dropped} />
             </>
           ) : null}
+        </Section>
+      ) : null}
+      {muscles.length ? (
+        <Section title={t('muscleweeks.averageTitle')}>
+          <ul className={cn(surfaceClass, 'flex flex-col rounded-lg px-3.5')}>
+            {muscles.map((muscle) => (
+              <ListRow key={muscle.group} name={muscleName(t, muscle.group)} value={fmt.number(muscle.sets, { maxDigits: 1 })} />
+            ))}
+          </ul>
+          <p className="type-caption text-muted-foreground">{t('muscleweeks.averageNote')}</p>
         </Section>
       ) : null}
       <Section title={t('stage.body')}>

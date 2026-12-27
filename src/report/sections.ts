@@ -1,4 +1,6 @@
+import { loadLevel } from '@/body/body-map'
 import type { I18n } from '@/i18n'
+import { muscleName } from '@/i18n/domain'
 import { formatWeight, formatWeightNumber, fromKg, weightUnit, roundDisplay, shownChangeKg } from '@/lib/weight-unit'
 import { percentOf } from '@/progress/weekly-goals'
 import { metricByKey } from '@/progress/metrics'
@@ -9,7 +11,7 @@ import type { MonthReport } from './month'
 // numrat (vlera dhe emri poshtë saj, si `StatTile`) dhe rreshtat (e1RM, matjet). Numrat me `fmt` sipas gjuhës, peshat
 // në njësinë e përdoruesit (V115); perimetrat mbeten në cm. Një pjesë null nuk del fare.
 
-export type SectionKey = 'training' | 'body' | 'food' | 'cardio' | 'habits' | 'readiness'
+export type SectionKey = 'training' | 'muscles' | 'body' | 'food' | 'cardio' | 'habits' | 'readiness'
 
 export interface ReportStat {
   value: string
@@ -95,6 +97,16 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
           detail: same ? t('report.liftSets', { count: lift.sets }) : t('report.liftChange', { count: lift.sets, change: signed(delta, shown) }),
         }
       }),
+    })
+  }
+
+  if (training && training.muscles.length > 0) {
+    const levels = ['below', 'below', 'on', 'above'] as const
+    sections.push({
+      key: 'muscles',
+      title: t('muscleweeks.averageTitle'),
+      stats: [],
+      rows: training.muscles.map((muscle) => ({ name: muscleName(t, muscle.group), value: fmt.number(muscle.sets, { maxDigits: 1 }), detail: t(`muscleweeks.${levels[loadLevel(muscle.sets)]}`) })),
     })
   }
 
