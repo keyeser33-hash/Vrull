@@ -19,8 +19,8 @@ export interface MissedInput {
   programmeFrom?: string | null
   /** Datat me një seancë (e bërë, e kapërcyer ose e hapur). */
   sessionDates: readonly string[]
-  /** Datat me një stërvitje programi të bërë: pasi njëra është sot, për djen nuk pyetet (V267c). */
-  programmeDates?: readonly string[]
+  /** Datat me një stërvitje të bërë, edhe të lirë: pasi njëra është sot, për djen nuk pyetet (V267c, V275e). */
+  trainedDates?: readonly string[]
   /** Llojet e ditëve të zgjedhura me dorë, sipas datës ("Po" e bën sot stërvitje, "Jo" pushim). */
   dayTypes: Readonly<Record<string, DayType>>
   /** Pauzat siç vlejnë (V233): asnjë ditë e tyre nuk është ditë stërvitjeje, edhe kur u zgjodh me dorë. */
@@ -70,7 +70,7 @@ export function isMissed(input: MissedInput, date: string, today: string): boole
 export function missedYesterday(input: MissedInput, today: string): { date: string; streak: number } | null {
   const yesterday = previous(today)
   if (input.pauses && isPaused(input.pauses, today)) return null
-  if (input.programmeDates?.includes(today)) return null
+  if (input.trainedDates?.includes(today)) return null
   if (!isMissed(input, yesterday, today) || isTrainingDay(input, today) || input.dayTypes[today] !== undefined) return null
   let streak = 0
   for (let date = yesterday; input.startedOn !== null && date >= input.startedOn; date = previous(date)) {

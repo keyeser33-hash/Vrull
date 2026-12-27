@@ -62,3 +62,17 @@ describe('seanca pas mesnate mes dy ditëve stërvitjeje radhazi (V207)', () => 
     expect(firstMissedSinceLastSession(await readMissedInput(store), '2026-11-11')).toBeNull()
   })
 })
+
+describe('një stërvitje e lirë ditën pas asaj të humbur (V275e, KA4)', () => {
+  it('Sot nuk pyet më për djen dhe s\'ka njoftim', async () => {
+    await train(at(9, 18), at(9, 19))
+    // E marta u humb; e mërkura është pushim.
+    clock = at(11, 6)
+    expect((await todayView(store)).missed).not.toBeNull()
+    expect(await notes()).toContain('11 7:30 missed')
+    const free = { program_id: null, run: null, block_id: null, week: null, day_id: null, status: 'completed', date: '2026-11-11', started_at: at(11, 5).toISOString(), ended_at: at(11, 5, 45).toISOString() }
+    await store.put('workout_sessions', free)
+    expect((await todayView(store)).missed).toBeNull()
+    expect(await notes()).not.toContain('11 7:30 missed')
+  })
+})

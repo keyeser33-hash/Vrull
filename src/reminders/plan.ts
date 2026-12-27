@@ -111,6 +111,8 @@ export interface ReminderInput {
   gaps?: MissedInput['gaps']
   /** Datat ku stërvitja u mbyll (u bë ose u kapërcye) pa një seancë tjetër të hapur: atë ditë s'ka njoftim stërvitjeje. */
   closedDates?: readonly string[]
+  /** Datat me një stërvitje të bërë, edhe të lirë (V275e): atë ditë nuk pyetet për djen. */
+  trainedDates?: readonly string[]
   /**
    * Datat ku stërvitja e programit nisi ose u mbyll, pa të lirat (V266d): pa njoftimin e dytë dhe pa emrin. Pa këtë
    * fushë (thirrës të vjetër) vlen `sessionDates`.
@@ -217,7 +219,7 @@ export function planReminders(input: ReminderInput, { t, fmt, lang }: Pick<I18n,
   let labelUsed = false
   const done = new Set(input.programmeDates ?? input.sessionDates ?? [])
   const closed = new Set(input.closedDates ?? [])
-  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes, pauses: input.pauses, gaps: input.gaps }
+  const missedInput: MissedInput = { trainingDays: input.trainingDays, startedOn: input.startedOn ?? null, programmeFrom: input.programmeFrom, sessionDates: input.sessionDates ?? [], dayTypes: input.dayTypes, pauses: input.pauses, gaps: input.gaps, trainedDates: input.trainedDates }
   const paused = (date: string) => isPaused(input.pauses ?? [], date)
   const loggedMeals = new Set(smart?.logged.meals ?? [])
   const loggedSupplements = new Set(smart?.logged.supplements ?? [])

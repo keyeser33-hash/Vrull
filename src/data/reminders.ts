@@ -167,6 +167,7 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
     sessionDates: missed.sessionDates,
     closedDates,
     programmeDates,
+    trainedDates: missed.trainedDates,
     checkedIn,
     comeback: true,
     emptyWeeks: withData ? [] : [monday],
