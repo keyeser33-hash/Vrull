@@ -1,7 +1,7 @@
 import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { useEffect, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useContext, useEffect, useRef } from 'react'
+import { UNSAFE_DataRouterContext as DataRouterContext, useLocation, useNavigate } from 'react-router'
 import { scheduler, store } from '@/data/app-data'
 import { currentFoodDate, nutritionDay } from '@/data/nutrition'
 import type { AppPhase } from '@/data/phase'
@@ -34,10 +34,13 @@ const widgetApplied = appliedLog(safeStorage, 'vrull.widgetTaps')
 export function useHomeWidget(phase: AppPhase) {
   // Te ruteri i të dhënave `navigate` nuk ndryshon mes vizatimeve.
   const navigate = useNavigate()
+  // Ku është app-i kur vjen prekja: gjendja e ruterit, jo ajo e vizatuar, që mbetet pas sa zgjat kalimi mes faqeve.
+  // Përndryshe "Hap" gjatë kalimit Sot → Progresi e gjente app-in ende te Sot dhe nuk bënte asgjë.
+  const router = useContext(DataRouterContext)?.router
   const location = useLocation()
-  const here = useRef(location)
+  const drawn = useRef(location)
   useEffect(() => {
-    here.current = location
+    drawn.current = location
   }, [location])
 
   // Pa app-in gati (hyrja, marrja e të dhënave, hapat e para) prekja hidhet: "Fillo stërvitjen" nuk duhet ta nisë
@@ -95,7 +98,7 @@ export function useHomeWidget(phase: AppPhase) {
           return addFoodNowPath(await nutritionDay(store, await currentFoodDate(store, now), now))
         },
       })
-      const step = openStep(here.current, route)
+      const step = openStep(router?.state.location ?? drawn.current, route)
       if (step !== 'stay') navigate(route, { replace: step === 'replace' })
     }
 
@@ -123,5 +126,5 @@ export function useHomeWidget(phase: AppPhase) {
       void pause.then((handle) => handle.remove())
       void resume.then((handle) => handle.remove())
     }
-  }, [phase, navigate])
+  }, [phase, navigate, router])
 }

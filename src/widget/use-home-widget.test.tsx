@@ -161,6 +161,20 @@ describe('widget-i në app', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
+  it('"Hap" gjatë kalimit te një faqe tjetër, para se ajo të vizatohet, çon te Sot', async () => {
+    const { router } = renderAt('ready', '/')
+    await waitFor(() => expect(native.updates.length).toBeGreaterThan(0))
+    // Pa `act`: ruteri është te Progresi, React-i ende te Sot.
+    const moved = router.navigate('/progresi')
+    native.opens = ['open']
+    native.open?.()
+    await act(async () => {
+      await moved
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(router.state.location.pathname).toBe('/')
+  })
+
   it('në shfletues nuk bën asgjë', async () => {
     native.isNative = false
     renderAt('ready')

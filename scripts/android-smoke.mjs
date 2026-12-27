@@ -978,9 +978,8 @@ const waitForPath = async (page, path, timeout) => {
 }
 // Pret elementin (ekrani mund të jetë ende duke lexuar të dhënat), pastaj e prek.
 const click = async (page, selector) => {
-  const query = `document.querySelector(${JSON.stringify(selector)})`
-  await waitFor(() => page.evaluate(`!!${query}`), selector, 20_000)
-  await page.evaluate(`${query}.click()`)
+  // Gjetja dhe prekja në një hap: mes dy thirrjeve faqja e vjetër mund të largohet me lidhjen e saj.
+  await waitFor(() => page.evaluate(`(() => { const found = document.querySelector(${JSON.stringify(selector)}); found?.click(); return !!found })()`), selector, 20_000)
 }
 // Emrat krahasohen me hapësirat që nuk thyhen si hapësira ("Rrit peshën me 2,5 kg").
 const NORMALIZE = `((text) => (text ?? '').replace(/[\\u00A0\\u202F]/g, ' ').trim())`
@@ -1154,6 +1153,8 @@ const ignoredError = (text) =>
   // CapacitorHttp në build-in debug shkruan çdo refuzim si console.error, edhe kur app-i e kap: kërkimi i
   // tempos (MusicBrainz/AcousticBrainz) mbaron me "offline" kur rrjeti i emulatorit vonon.
   /^\{message: timeout, code: SocketTimeoutException\}/.test(text) ||
+  // Fotot e ushtrimeve vijnë nga GitHub; kur ai nuk përgjigjet, app-i shkruan "Pa foto".
+  /status of (429|5\d\d).*raw\.githubusercontent\.com/.test(text) ||
   // Pjesa "serveri": statusi 540 i projektit të ndalur, i kthyer me qëllim.
   /status of 540/.test(text) ||
   // Kopja e parë (V165): dosja Vrull ende nuk ekziston, app-i e kap dhe e krijon.

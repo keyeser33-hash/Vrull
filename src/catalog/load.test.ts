@@ -1,4 +1,5 @@
 import { buildAppFiles } from '../../tools/food-catalog/app-file.mjs'
+import { nameFile } from '../../tools/food-catalog/names.mjs'
 import { createDatabase } from '@/data/db'
 import { decodeFile } from './decode'
 import { loadCommon, loadRest, type CatalogFiles } from './load'
@@ -55,6 +56,21 @@ describe('ngarkimi i listës', () => {
     expect(second.from).toBe('database')
     expect(calls.rest).toBe(1)
     expect(second.foods).toEqual(first.foods)
+  })
+
+  it('emra të rinj shqip e rilexojnë skedarin, me të njëjtin version të listës (V257)', async () => {
+    const db = createDatabase(`catalog-${crypto.randomUUID()}`)
+    const { source, built } = files()
+    await loadRest(db, source)
+    const names = { 'usda-fdc-2': 'Speltë' }
+    const named = nameFile(built.rest as CatalogFile, built.common as CatalogFile, names)
+    const next: CatalogFiles = { ...source, meta: { ...source.meta, names: { mark: named.names!, count: 1 } }, rest: async () => named }
+    const first = await loadRest(db, next)
+    expect(first.from).toBe('file')
+    expect(first.foods[0].nameSq).toBe('Speltë')
+    const second = await loadRest(db, next)
+    expect(second.from).toBe('database')
+    expect(second.foods[0].nameSq).toBe('Speltë')
   })
 
   it('një version i ri i listës e zëvendëson të vjetrin pa lënë copa të vjetra', async () => {
