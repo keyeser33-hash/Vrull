@@ -17,7 +17,7 @@ export const sq = {
   'phase.coach.weight': '{exercise}: +{kg} nga {week}',
   'phase.coach.e1rm': '{exercise}: e1RM +{kg} nga {week}',
   'phase.coach.held': 'Mbajte peshat si te {week}',
-  'phase.coach.lighter': 'Sot më lehtë se te {week}',
+  'phase.coach.lighter': 'Më lehtë se te {week}',
 } as const satisfies Messages
 
 export const en: TranslationOf<typeof sq> = {
@@ -34,5 +34,5 @@ export const en: TranslationOf<typeof sq> = {
   'phase.coach.weight': '{exercise}: +{kg} on {week}',
   'phase.coach.e1rm': '{exercise}: e1RM +{kg} on {week}',
   'phase.coach.held': 'You kept the weights of {week}',
-  'phase.coach.lighter': 'Lighter today than in {week}',
+  'phase.coach.lighter': 'Lighter than in {week}',
 }

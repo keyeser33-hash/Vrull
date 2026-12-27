@@ -117,7 +117,8 @@ function DayRow({ label, rule, children }: { label: string; rule: string; childr
   )
 }
 
-const circle = 'mx-auto box-border flex size-8 items-center justify-center overflow-hidden rounded-pill'
+// Rrethi merr masën nga kolona e vet, që me shkronja të mëdha të mos mbivendoset (V250d).
+const circle = 'mx-auto box-border flex aspect-square w-full max-w-8 items-center justify-center overflow-hidden rounded-pill'
 
 function TrainingCell({ day }: { day: WeekTrainingDay }) {
   switch (day.state) {

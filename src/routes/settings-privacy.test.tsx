@@ -27,6 +27,12 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Çfarë shohin miqtë' }).parentElement).toHaveTextContent('nuk shihen kurrë')
     const ai = screen.getByRole('heading', { level: 2, name: 'Çfarë i dërgohet AI-së dhe kur' }).parentElement as HTMLElement
     for (const what of ['kutia e ushqimit', 'fotoja e ushqimit', 'PDF-ja e programit', 'trajnerit', 'Anthropic']) expect(ai).toHaveTextContent(what)
+    // V250b: miqtë shohin numrin e ditëve, dhe çfarë del nga telefoni.
+    const friends = screen.getByRole('heading', { level: 2, name: 'Çfarë shohin miqtë' }).parentElement as HTMLElement
+    expect(friends).toHaveTextContent('sa ditë këtë javë shënove ushqimin, proteinën dhe ujin, kurrë çfarë ose sa hëngre')
+    for (const what of ['deri në 80 të fundit', 'suplementet', 'dy të fundit me peshat']) expect(ai).toHaveTextContent(what)
+    expect(screen.getByRole('heading', { level: 2, name: 'Çfarë tjetër del nga telefoni' }).parentElement).toHaveTextContent('Open Food Facts')
+    expect(screen.getByRole('heading', { level: 2, name: 'Muzika' }).parentElement).toHaveTextContent('GetSongBPM')
     // Health Connect (V125): çfarë lexohet dhe pse, çfarë shkruhet, ku mbeten të dhënat.
     const health = screen.getByRole('heading', { level: 2, name: 'Health Connect' }).parentElement as HTMLElement
     for (const what of ['hapat (për Sot dhe Progresin)', 'gjumin (për check-in-in e mëngjesit)', 'zemrën në qetësi (për gatishmërinë)', 'shkruan stërvitjet', 'mbeten në telefon', 'nuk i shohin miqtë, AI-ja ose mentori', 'cilësimet e Health Connect'])
@@ -36,17 +42,18 @@ describe('privatësia', () => {
       'Kopja te telefoni',
       'Çfarë shohin miqtë',
       'Çfarë i dërgohet AI-së dhe kur',
+      'Çfarë tjetër del nga telefoni',
       'Health Connect',
       'Reklama dhe ndjekje',
       'Moti dhe qyteti',
       'Ora',
-      'Muzika ime',
+      'Muzika',
       'Të dhënat e tua',
     ])
     // Ora (V131): mostrat e zemrës mbeten në telefon, pa miqtë, AI-në dhe mentorin.
     expect(screen.getByRole('heading', { level: 2, name: 'Ora' }).parentElement).toHaveTextContent('nuk i shohin miqtë, AI-ja ose mentori')
     // Muzika ime (V137): skedarët mbeten në telefon, lista nuk sinkronizohet dhe fshihet me llogarinë.
-    const music = screen.getByRole('heading', { level: 2, name: 'Muzika ime' }).parentElement as HTMLElement
+    const music = screen.getByRole('heading', { level: 2, name: 'Muzika' }).parentElement as HTMLElement
     for (const what of ['mbeten në telefon', 'nuk sinkronizohet me Supabase', 'nuk hyn te eksporti', 'Fshihet bashkë me të dhënat lokale']) expect(music).toHaveTextContent(what)
     // Moti (V127): vetëm koordinatat e qytetit, jo vendndodhja e telefonit.
     expect(screen.getByRole('heading', { level: 2, name: 'Moti dhe qyteti' }).parentElement).toHaveTextContent('Vendndodhja e telefonit nuk lexohet')
@@ -61,6 +68,8 @@ describe('privatësia', () => {
     await renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'What is stored and where' }).parentElement).toHaveTextContent('asks GitHub, without sending your data')
+    // Faqja e AI-së e pronarit merr emrin dhe email-in (V250b).
+    expect(screen.getByRole('heading', { level: 2, name: 'What is stored and where' }).parentElement).toHaveTextContent('in the app he sees your name and email')
     expect(screen.getByRole('heading', { level: 2, name: 'The copy on your phone' }).parentElement).toHaveTextContent('Documents/Vrull')
     expect(screen.getByRole('heading', { level: 2, name: 'What friends see' }).parentElement).toHaveTextContent('never shown')
     expect(screen.getByRole('heading', { level: 2, name: 'What is sent to the AI and when' }).parentElement).toHaveTextContent('Anthropic')
@@ -68,7 +77,7 @@ describe('privatësia', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('name you type into the city search')
     expect(screen.getByRole('heading', { level: 2, name: 'Weather and city' }).parentElement).toHaveTextContent('never read')
     expect(screen.getByRole('heading', { level: 2, name: 'Watch' }).parentElement).toHaveTextContent('never see them')
-    expect(screen.getByRole('heading', { level: 2, name: 'My music' }).parentElement).toHaveTextContent('not synced with Supabase')
+    expect(screen.getByRole('heading', { level: 2, name: 'Music' }).parentElement).toHaveTextContent('not synced with Supabase')
     expect(screen.getByRole('link', { name: /Delete account/ })).toHaveAttribute('href', '/cilesimet/llogaria')
   })
 })

@@ -119,6 +119,15 @@ describe('YearReviewPage', () => {
     expect(screen.getByText('Qëllimi i javës arrihet kur bën të gjitha stërvitjet e saj.')).toBeInTheDocument()
   })
 
+  it('pa kohë të matur nuk thotë "0 orë në palestër" (V250c)', async () => {
+    data.review = { ...REVIEW, minutes: 0 }
+    renderYear()
+    await screen.findByRole('dialog')
+    next()
+    expect(screen.getByText(/^E para:/)).toBeInTheDocument()
+    expect(screen.queryByText(/orë në palestër/)).not.toBeInTheDocument()
+  })
+
   it('një vit pa stërvitje, ose një adresë që s’është vit', async () => {
     data.review = null
     renderYear('/progresi/viti/2031')

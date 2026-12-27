@@ -83,7 +83,7 @@ describe('Përmbledhja e javës', () => {
     expect(within(training).getByRole('list', { name: 'Rekordet e javës' })).toHaveTextContent(/^Bench Presse1RM .+\skg · \+\d+,\d\skg$/)
 
     const food = screen.getByRole('region', { name: 'Ushqimi, uji, pesha' })
-    expect(food).toHaveTextContent('Mesatarja e ditës0 ditë me të paktën 60% të kalorive.Pa të dhëna')
+    expect(food).toHaveTextContent('Mesatarja e ditësPa të dhëna')
     expect(food).toHaveTextContent(/Pesha e fundit80,4\skg · \+0,4\skg$/)
     expect(screen.getByRole('link', { name: /^Java tjetër · E diel, 8 nëntor · 17:15Faza 1 · Java 2 · Stërvitja 1: Gjoks, triceps, pulpa9 ushtrime · ~\d+ min$/ })).toHaveAttribute('href', '/programi')
     expect(screen.getByText('Karta tregon vetëm stërvitjen.')).toBeInTheDocument()
@@ -93,7 +93,7 @@ describe('Përmbledhja e javës', () => {
     expect(screen.getByText('Phase 1 · Week 1 · 26 October – 1 November')).toBeInTheDocument()
     expect(screen.getByText('One goal of three.')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Weekly goals' })).getAllByRole('listitem')[1]).toHaveTextContent('Food0 of 5 days')
-    expect(screen.getByRole('region', { name: 'Food, water, weight' })).toHaveTextContent('Daily average0 days with at least 60% of your calories.No data')
+    expect(screen.getByRole('region', { name: 'Food, water, weight' })).toHaveTextContent('Daily averageNo data')
     expect(screen.getByRole('button', { name: 'Share your week' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/[ëç]/)
 
@@ -144,6 +144,18 @@ describe('Përmbledhja e javës', () => {
     expect(await time('Koha')).toHaveAttribute('aria-label', '1 orë e 6 minuta')
     act(() => language.set('en'))
     expect(await time('Time')).toHaveAttribute('aria-label', '1 hour 6 minutes')
+  })
+
+  it('stërvitje vetëm të shënuara pas faktit: koha nuk është "0 min" (V250c)', async () => {
+    const context = await freshStore()
+    await trainedWeeks(context)
+    for (const row of await context.store.all('workout_sessions')) await context.store.put('workout_sessions', { ...row, ended_at: row.started_at })
+    await renderAt('/progresi/java/2026-10-26')
+    const time = within(await screen.findByRole('region', { name: 'Stërvitja' })).getByText('Koha').nextSibling
+    expect(time).toHaveTextContent(/^–$/)
+    expect(time).toHaveAttribute('aria-label', 'Pa të dhëna')
+    act(() => language.set('en'))
+    expect(within(screen.getByRole('region', { name: 'Training' })).getByText('Time').nextSibling).toHaveAttribute('aria-label', 'No data')
   })
 
   it('një javë para fillimit nuk ka përmbledhje', async () => {

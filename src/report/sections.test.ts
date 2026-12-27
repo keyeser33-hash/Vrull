@@ -96,6 +96,12 @@ describe('tekstet e raportit', () => {
     expect(reportSections(report, en)[0].rowsTitle).toBe('e1RM')
   })
 
+  it('pa kohë të matur (stërvitje të shënuara pas faktit) nuk ka "0 minuta" (V250c)', () => {
+    const report = { ...EMPTY, training: { sessions: 2, workSets: 6, minutes: 0, volumeKg: 900, records: 0, muscles: [], lifts: [] } }
+    expect(reportSections(report, sq)[0].stats.map((stat) => stat.label)).toEqual(['stërvitje', 'sete pune', 'vëllimi, kg', 'rekorde'])
+    expect(reportSections(report, en)[0].stats.map((stat) => stat.label).join(' ')).not.toMatch(/minute|hour/)
+  })
+
   it('ndryshimi i peshës merr shenjën nga vlera e treguar, në kg dhe në lb', () => {
     const withWeights = (startKg: number, endKg: number, firstKg: number, lastKg: number) => ({
       ...EMPTY,

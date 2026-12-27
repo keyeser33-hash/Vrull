@@ -79,9 +79,14 @@ export function reportSections(report: MonthReport, i18n: Texts): ReportSection[
       stats: [
         { value: fmt.number(training.sessions), label: t('report.sessions', { count: training.sessions }), accent: true },
         { value: fmt.number(training.workSets), label: t('report.workSets', { count: training.workSets }) },
-        training.minutes < 60
-          ? { value: fmt.number(training.minutes), label: t('report.minutes', { count: training.minutes }) }
-          : { value: fmt.number(hours, { maxDigits: 1 }), label: t('report.hours', { count: hours }) },
+        // Pa kohë të matur (stërvitje të shënuara pas faktit) nuk ka "0 minuta" (V250c).
+        ...(training.minutes === 0
+          ? []
+          : [
+              training.minutes < 60
+                ? { value: fmt.number(training.minutes), label: t('report.minutes', { count: training.minutes }) }
+                : { value: fmt.number(hours, { maxDigits: 1 }), label: t('report.hours', { count: hours }) },
+            ]),
         { value: formatWeightNumber(fmt, training.volumeKg, unit, { maxDigits: 0 }), label: t('report.volume', { unit }) },
         { value: fmt.number(training.records), label: t('report.records', { count: training.records }) },
       ],

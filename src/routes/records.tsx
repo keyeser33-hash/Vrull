@@ -68,7 +68,7 @@ function RecordCard({ row }: { row: RecordRow }) {
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="type-body-strong min-w-0 truncate">{row.name}</span>
+          <span className="type-body-strong min-w-0 break-words">{row.name}</span>
           {row.e1rm ? (
             <span className="flex shrink-0 items-baseline gap-1 tabular-nums">
               <span className="font-display text-[28px] leading-none font-extrabold">{formatWeightNumber(fmt, row.e1rm.e1rmKg, unit, { maxDigits: 1 })}</span>

@@ -266,7 +266,7 @@ export function BodyPage() {
                   onClick={() => open(entry.group.id)}
                   className="flex min-h-[46px] w-full items-center justify-between gap-2.5 border-b border-border text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
                 >
-                  <span className="min-w-0 truncate type-body-strong">{name}</span>
+                  <span className="min-w-0 break-words type-body-strong">{name}</span>
                   <span className="flex shrink-0 items-baseline gap-2">
                     <span className="type-caption text-muted-foreground">{style.detail}</span>
                     <span className="font-display text-xl font-bold tabular-nums">{style.value}</span>

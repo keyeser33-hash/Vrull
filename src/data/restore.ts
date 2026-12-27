@@ -83,7 +83,7 @@ export function restorePreview(file: ExportFile): RestorePreview {
   return {
     exportedAt: file.exported_at,
     version: file.version,
-    workouts: rows('workout_sessions').length,
+    workouts: rows('workout_sessions').filter((row) => row.status === 'completed').length,
     sets: rows('set_logs').length,
     foodDays: days.size,
     measurements: rows('body_measurements').length,

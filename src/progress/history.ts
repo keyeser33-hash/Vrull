@@ -141,9 +141,9 @@ export function dayTheme(primary: string[]): DayTheme | null {
 /** Mbi kaq orari nuk është kohë stërvitjeje: "dje bëra…" te kutia nis dje në mesditë dhe mbyllet sot (V97a: 12 orë). */
 const LONGEST_MINUTES = 12 * 60
 
-/** Minutat e seancës, të rrumbullakosura; null pa fillim, pa mbyllje ose mbi 12 orë. */
+/** Minutat e seancës, të rrumbullakosura; null pa fillim, pa mbyllje, mbi 12 orë, ose kur fillimi është mbyllja (e shënuar më pas, V74). */
 export function durationMinutes(startedAt: string | null, endedAt: string | null): number | null {
-  if (!startedAt || !endedAt) return null
+  if (!startedAt || !endedAt || Date.parse(startedAt) === Date.parse(endedAt)) return null
   const minutes = Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 60_000)
   return Number.isFinite(minutes) && minutes >= 0 && minutes < LONGEST_MINUTES ? minutes : null
 }

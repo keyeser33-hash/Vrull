@@ -125,12 +125,17 @@ function Summary({ summary, back }: { summary: WeekSummary; back: ReactNode }) {
         {training.sessions === 0 ? <p className="type-body text-muted-foreground">{t('week.summary.noSessions')}</p> : null}
         <dl className="m-0 grid grid-cols-3 gap-3">
           <Stat label={t('week.summary.sets')} value={fmt.number(training.workSets)} />
-          <Stat
-            label={t('week.summary.time')}
-            value={durationParts(t, Math.round(training.minutes)).value}
-            unit={durationParts(t, Math.round(training.minutes)).unit}
-            spoken={spokenDuration(Math.round(training.minutes) * 60, t)}
-          />
+          {/* Stërvitjet e shënuara pas faktit nuk kanë kohë të matur: jo "0 min" (V250c). */}
+          {training.sessions > 0 && training.minutes === 0 ? (
+            <Stat label={t('week.summary.time')} value="–" spoken={t('week.summary.noData')} />
+          ) : (
+            <Stat
+              label={t('week.summary.time')}
+              value={durationParts(t, Math.round(training.minutes)).value}
+              unit={durationParts(t, Math.round(training.minutes)).unit}
+              spoken={spokenDuration(Math.round(training.minutes) * 60, t)}
+            />
+          )}
           <Stat label={t('week.summary.records')} value={fmt.number(training.records.count)} />
         </dl>
         {shown.length > 0 ? (
@@ -189,11 +194,11 @@ function FoodWaterWeight({ summary }: { summary: WeekSummary }) {
   const weightUnit = useWeightUnit()
   const { t, fmt } = i18n
   const none = t('week.summary.noData')
-  const { food, water, weight, goals } = summary
+  const { food, water, weight } = summary
   const rows: { label: string; detail?: string; value: ReactNode }[] = [
     {
       label: t('week.summary.foodAverage'),
-      detail: goals.food && !goals.food.met ? t('week.summary.foodDays', { count: goals.food.counted }) : undefined,
+      detail: food.averageKcal === null ? undefined : t('week.summary.foodDays', { count: food.days }),
       value: food.averageKcal === null ? none : t('week.summary.foodValue', { kcal: fmt.number(food.averageKcal), protein: fmt.number(food.averageProteinG ?? 0) }),
     },
     { label: t('week.summary.waterAverage'), value: water.averageMl === null ? none : `${litres(i18n, water.averageMl)} L` },
