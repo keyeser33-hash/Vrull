@@ -125,7 +125,7 @@ interface Named {
 }
 
 /** Zëvendësimi i parë që bëhet në vendin e zgjedhur, nuk ngarkon vendin që dhemb dhe nuk përsërit një ushtrim. */
-function replacement(exercise: AdaptExercise, used: readonly Named[], input: { library: LibraryExercise[]; place: AdaptPlace; avoid: readonly Joint[]; homeProfile: boolean }): LibraryExercise | null {
+function replacement(exercise: AdaptExercise, used: readonly Named[], input: { library: LibraryExercise[]; place: AdaptPlace; avoid: readonly Joint[]; homeProfile: boolean; hidden?: ReadonlySet<string> }): LibraryExercise | null {
   const { library, avoid } = input
   // Pa vend të zgjedhur vlen vendi i përdoruesit: kush stërvitet në shtëpi nuk merr një makinë.
   const place = input.place === 'plan' && input.homeProfile ? 'home' : input.place
@@ -133,7 +133,7 @@ function replacement(exercise: AdaptExercise, used: readonly Named[], input: { l
   if (!group) return null
   const ids = new Set(used.map((item) => item.libraryId).filter((id): id is string => id !== null))
   const names = new Set(used.map((item) => normalName(item.name)))
-  const suits = (item: LibraryExercise) => fits(item, place) && !loadsAny({ name: item.name, groups: item.primary }, avoid) && !ids.has(item.id) && !names.has(normalName(item.name))
+  const suits = (item: LibraryExercise) => fits(item, place) && !loadsAny({ name: item.name, groups: item.primary }, avoid) && !ids.has(item.id) && !input.hidden?.has(item.id) && !names.has(normalName(item.name))
   const picks = picksFor(exercise, group)
   const picked = (picks ?? []).map((id) => library.find((item) => item.id === id)).find((item): item is LibraryExercise => item !== undefined && suits(item))
   if (picked) return picked
@@ -259,9 +259,11 @@ export interface AdaptInput {
   homeProfile?: boolean
   /** Emrat e ushtrimeve që përdoruesi i hoqi sot me dorë ("Jo sot"): nuk kthehen si zëvendësim. */
   refused?: readonly string[]
+  /** ID-të e bibliotekës "Mos e propozo" (V243). */
+  hidden?: ReadonlySet<string>
 }
 
-export function adaptWorkout({ slots, exercises, library, options, homeProfile = false, refused = [] }: AdaptInput): AdaptResult {
+export function adaptWorkout({ slots, exercises, library, options, homeProfile = false, refused = [], hidden }: AdaptInput): AdaptResult {
   const { place, avoid } = options
   const named = (exercise: AdaptExercise): Named => ({ name: exercise.name, libraryId: exercise.libraryId })
   const loads = (exercise: AdaptExercise) => loadsAny({ name: exercise.name, groups: primaryGroups(exercise, library) }, avoid)
@@ -284,7 +286,7 @@ export function adaptWorkout({ slots, exercises, library, options, homeProfile =
     const exercise = exercises[slot.exerciseId]
     if (!reason || !exercise) return { ...base, sets: slot.sets, reason: null }
     // I nisur: mbyllet me setet e bëra. Me kohë (plank): biblioteka nuk ka zëvendësim me sekonda.
-    const swap = slot.done > 0 || slot.target.kind === 'timed' ? null : replacement(exercise, used, { library, place, avoid, homeProfile })
+    const swap = slot.done > 0 || slot.target.kind === 'timed' ? null : replacement(exercise, used, { library, place, avoid, homeProfile, hidden })
     if (!swap) return { ...base, sets: slot.done, reason }
     used.push({ name: swap.name, libraryId: swap.id })
     return { ...base, swap, sets: slot.sets, reason, light: lightReason(slot.target, reason) }

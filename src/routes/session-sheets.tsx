@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/icons'
 import { store } from '@/data/app-data'
 import { workoutKey } from '@/data/lighter-day'
 import { revertToday, swapToday } from '@/data/session-swap'
+import { hiddenIds } from '@/data/hidden-exercises'
 import { exerciseFromLibrary, type ExerciseRecord, replaceExerciseForBlock, type SetRecord, swapExerciseToday, type TrainingSnapshot } from '@/data/training'
 import { readTrainingProfile } from '@/data/training-profile'
 import { equipmentName, programBlockName } from '@/i18n/domain'
@@ -22,6 +23,8 @@ import type { PlannedSlot, SessionPlan } from '@/program/types'
 import { cn } from '@/lib/cn'
 import { AdaptRow } from './adapt-sheet'
 import { rangeText, setsDetail, setValue, targetText } from './session-format'
+import { useLastSwap } from './swap-last-hook'
+import { LastSwapRow } from './swap-rows'
 
 // Fletët e seancës (bordet "Ushtrimet" dhe, nga 0.41, "Seanca · lista" me miniaturat). Hapen me një
 // parametër në adresë (?lista, ?ndrysho, ?shkruaj), që butoni mbrapa i Android-it t'i mbyllë pa dalë nga
@@ -378,12 +381,15 @@ export function ChangeExerciseSheet({
   const programPlan: SessionPlan = { ...plan, slots: plan.slots.map((entry) => (swaps[entry.slotId] ? { ...entry, exerciseId: swaps[entry.slotId] } : entry)) }
   const others = plan.slots.filter((entry) => entry.slotId !== slot.slotId).map((entry) => entry.exerciseId)
   const choices = useAlternatives(current, programExerciseId ? [...others, programExerciseId] : others, exercises)
+  // Zëvendësuesi i herës së fundit del i pari (V243), pa e përsëritur poshtë.
+  const last = useLastSwap(slot.slotId, session?.id ?? null, [slot.exerciseId, ...others, ...(programExerciseId ? [programExerciseId] : [])])
   const today = session && snapshot ? { sessionId: session.id, workout: workoutKey(snapshot.pointer), slotId: slot.slotId } : null
 
   const run = (task: () => Promise<unknown>) => {
     setBusy(true)
     void task().then(onClose, () => setBusy(false))
   }
+  const rest = choices?.filter((item) => item.id !== last?.exercise.id)
   const pick = (item: LibraryExercise) =>
     run(async () => {
       // "Vetëm sot": ushtrimi hyn te `exercises` para setit të parë (V144).
@@ -431,13 +437,18 @@ export function ChangeExerciseSheet({
       ) : null}
       <section aria-label={t('swap.alternatives')} className="flex shrink-0 flex-col gap-1">
         <h3 className="type-label text-muted-foreground">{t('swap.alternatives')}</h3>
-        {choices === null ? (
+        {choices === null || last === undefined ? (
           <p role="status" className="type-body text-muted-foreground">
             {t('swap.loading')}
           </p>
         ) : (
           <ul className="flex flex-col">
-            {choices.map((item) => (
+            {last ? (
+              <li>
+                <LastSwapRow swap={last} busy={busy} onPick={() => pick(last.exercise)} />
+              </li>
+            ) : null}
+            {rest!.map((item) => (
               <li key={item.id} className="border-t border-border first:border-t-0">
                 <button type="button" disabled={busy} onClick={() => pick(item)} className={cn('flex min-h-row w-full items-center gap-3 py-1.5 text-left disabled:opacity-50', FOCUS_RING)}>
                   <ExercisePhoto libraryId={item.id} size="square" ground="card" />
@@ -468,8 +479,8 @@ function useAlternatives(current: ExerciseRecord | undefined, excluded: string[]
   useEffect(() => {
     let cancelled = false
     if (!current) return
-    void Promise.all([loadLibrary(), readTrainingProfile(store)]).then(([library, profile]) => {
-      if (!cancelled) setChoices({ key, items: alternatives({ library, current, exclude, place: profile?.place ?? null }) })
+    void Promise.all([loadLibrary(), readTrainingProfile(store), hiddenIds(store)]).then(([library, profile, hidden]) => {
+      if (!cancelled) setChoices({ key, items: alternatives({ library, current, exclude, place: profile?.place ?? null, hidden }) })
     })
     return () => {
       cancelled = true

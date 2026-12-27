@@ -24,6 +24,8 @@ import { BackHeader } from '@/components/layout/page'
 import { ChoiceChip, ConfirmSheet, EditorFooter, MoreButton, NotFound, Segmented, SelectButton, SheetAction, StepButton } from './builder-parts'
 import { useEditorPaths, useSheet } from './editor-nav'
 import { PrescriptionSheet } from './prescription-sheet'
+import { useLastSwap } from './swap-last-hook'
+import { LastSwapRow } from './swap-rows'
 import { DEFAULT_PRESCRIPTION } from './prescription-form'
 import { setsText, techniqueName } from './programme-format'
 import { clock } from './training-format'
@@ -213,6 +215,7 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
 
       {sheet === 'ushtrimi' ? (
         <Sheet title={t('builder.slot.changeTitle')} description={t('builder.slot.changeScope', { level: levelName(t, scope, blockNames) })} onClose={close}>
+          <LastForSlot slotId={slotId} current={rules.exerciseId.value} onPick={(item) => void changeExercise(item).then(close)} />
           <LibraryPicker onPick={(item) => void changeExercise(item).then(close)} />
         </Sheet>
       ) : null}
@@ -231,6 +234,12 @@ function SlotEditor({ view, dayId, slotId }: { view: ProgramEditorView; dayId: s
       ) : null}
     </div>
   )
+}
+
+/** Zëvendësuesi i herës së fundit i slotit, mbi kërkimin (V243). */
+function LastForSlot({ slotId, current, onPick }: { slotId: string; current: string; onPick: (item: LibraryExercise) => void }) {
+  const last = useLastSwap(slotId, null, [current])
+  return last ? <LastSwapRow swap={last} busy={false} onPick={() => onPick(last.exercise)} /> : null
 }
 
 /**

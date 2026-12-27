@@ -2,6 +2,7 @@ import { localDate, localDay, shiftDate } from '@/lib/calendar'
 import { templateOf } from './program-template'
 import { typedName } from '@/i18n/domain'
 import { planSession } from '@/program/engine'
+import { templateSubstitutes } from '@/program/hidden'
 import { workoutMinutes } from '@/program/week-plan'
 import { mondayOf } from '@/progress/weekly-goals'
 import { type LibraryExercise, libraryTracking, loadLibrary, muscleKeys } from '@/program/library'
@@ -11,6 +12,7 @@ import { MAX_GROUP_SIZE, supersetGroups, supersetPlaces } from '@/program/supers
 import { isTemplateId, type ProgramTemplate, type TemplateId, templateById } from '@/program/templates'
 import type { Block, Prescription, Program, ProgramWeek, ProgressionRule, SessionPlan, Technique } from '@/program/types'
 import { forgetDays } from './program-days'
+import { hiddenIds } from './hidden-exercises'
 import { keepingSeconds } from './slot-seconds'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -515,15 +517,19 @@ async function templateExerciseValues(template: ProgramTemplate): Promise<(id: s
   return (id) => {
     const entry = library.get(id)
     if (!entry) throw new Error(`Ushtrimi ${id} mungon te biblioteka.`)
-    const primary = muscleKeys(entry.primary)
-    return {
-      library_id: entry.id,
-      name: entry.name,
-      equipment: entry.equipment,
-      tracking: source.tracking[id] ?? libraryTracking(entry),
-      primary_muscles: primary,
-      secondary_muscles: muscleKeys(entry.secondary).filter((key) => !primary.includes(key)),
-    }
+    return libraryValues(entry, source.tracking[id] ?? libraryTracking(entry))
+  }
+}
+
+function libraryValues(entry: LibraryExercise, tracking: string): ExerciseValues {
+  const primary = muscleKeys(entry.primary)
+  return {
+    library_id: entry.id,
+    name: entry.name,
+    equipment: entry.equipment,
+    tracking,
+    primary_muscles: primary,
+    secondary_muscles: muscleKeys(entry.secondary).filter((key) => !primary.includes(key)),
   }
 }
 
@@ -537,14 +543,18 @@ async function templateExercises(store: LocalStore, template: ProgramTemplate): 
     ...template.program.overrides.flatMap((row) => (row.exerciseId ? [row.exerciseId] : [])),
   ])
   const rows = await store.all('exercises')
+  // "Mos e propozo" (V243): një program i propozuar e merr alternativën në vend të ushtrimit të hequr.
+  const hidden = await hiddenIds(store)
+  const substitutes = hidden.size ? templateSubstitutes(template, await loadLibrary(), hidden) : new Map<string, LibraryExercise>()
   const byLibrary = new Map(rows.filter((row) => row.library_id).map((row) => [String(row.library_id), row.id]))
   const byName = new Map(rows.map((row) => [String(row.name).toLowerCase(), row.id]))
   const valuesOf = await templateExerciseValues(template)
   const found = new Map<string, string>()
   for (const id of used) {
-    const values = valuesOf(id)
+    const substitute = substitutes.get(id)
+    const values = substitute ? libraryValues(substitute, libraryTracking(substitute)) : valuesOf(id)
     // Shortcut to Size i gjen ushtrimet sipas emrit (si ensureShortcutToSize); biblioteka sipas ID-së, pastaj emrit.
-    const existing = (template.source.kind === 'library' ? byLibrary.get(id) : undefined) ?? byName.get(values.name.toLowerCase())
+    const existing = (substitute || template.source.kind === 'library' ? byLibrary.get(substitute?.id ?? id) : undefined) ?? byName.get(values.name.toLowerCase())
     const row = existing ? rows.find((candidate) => candidate.id === existing) : undefined
     if (row && values.tracking === 'timed') await holdByTime(store, row)
     const rowId = existing ?? (await store.put('exercises', values)).id

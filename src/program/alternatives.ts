@@ -8,7 +8,7 @@ import type { Equipment, Tracking } from './types'
 
 // Alternativat për "Ndrysho ushtrimin" (V111, SPEC §0.3k), pa UI dhe pa bazë: ushtrimet e bibliotekës me
 // të njëjtin muskul kryesor të parë si ushtrimi i tanishëm, pa vetë ushtrimin dhe pa ushtrimet e tjera të
-// seancës. Radha: pajisja që ka vendi i stërvitjes (shtëpia: dumbbell, pesha e trupit, llastiku,
+// seancës, pa ato "Mos e propozo" (V243). Radha: pajisja që ka vendi i stërvitjes (shtëpia: dumbbell, pesha e trupit, llastiku,
 // kettlebell; palestra: çdo pajisje), i njëjti lloj regjistrimi, më shumë muskuj kryesorë të përbashkët,
 // me foto në app, pastaj emri. Deri në 6.
 
@@ -45,6 +45,8 @@ export interface AlternativesInput {
   /** ID-të e bibliotekës me foto në app; parazgjedhja `exercise-photos.json`. */
   photos?: ReadonlySet<string>
   limit?: number
+  /** ID-të e bibliotekës që përdoruesi s'do t'i propozohen (V243). */
+  hidden?: ReadonlySet<string>
 }
 
 export function alternatives(input: AlternativesInput): LibraryExercise[] {
@@ -56,7 +58,7 @@ export function alternatives(input: AlternativesInput): LibraryExercise[] {
   const skip = [{ name: current.name, libraryId: current.libraryId }, ...input.exclude]
   const skipIds = new Set(skip.map((item) => item.libraryId).filter((id): id is string => id !== null))
   const skipNames = new Set(skip.map((item) => normalName(item.name)))
-  const candidates = library.filter((item) => item.primary[0] === first && !skipIds.has(item.id) && !skipNames.has(normalName(item.name)))
+  const candidates = library.filter((item) => item.primary[0] === first && !skipIds.has(item.id) && !input.hidden?.has(item.id) && !skipNames.has(normalName(item.name)))
   const rank = (item: LibraryExercise) => [
     place === 'home' && !HOME_EQUIPMENT.includes(item.equipment) ? 1 : 0,
     libraryTracking(item) === current.tracking ? 0 : 1,

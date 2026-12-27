@@ -91,26 +91,76 @@ describe('warmupDue', () => {
   const heavy = { weightKg: 60, tracking: 'weight_reps' as const }
 
   it('del para setit të parë të ushtrimit të parë me peshë pune nga 30 kg', () => {
-    expect(warmupDue({ tracking: 'weight_reps', workKg: 30, doneInSlot: 0, saved: [] })).toBe(true)
-    expect(warmupDue({ tracking: 'weight_reps', workKg: 60, doneInSlot: 0, saved: [{ weightKg: 12, tracking: 'weight_reps' }] })).toBe(true)
+    expect(warmupDue({ tracking: 'weight_reps', workKg: 30, doneInSlot: 0, saved: [] })).toBe('first')
+    expect(warmupDue({ tracking: 'weight_reps', workKg: 60, doneInSlot: 0, saved: [{ weightKg: 12, tracking: 'weight_reps' }] })).toBe('first')
   })
 
   it('ikën pasi ruhet seti i parë i punës', () => {
-    expect(warmupDue({ tracking: 'weight_reps', workKg: 60, doneInSlot: 1, saved: [heavy] })).toBe(false)
+    expect(warmupDue({ tracking: 'weight_reps', workKg: 60, doneInSlot: 1, saved: [heavy] })).toBeNull()
   })
 
   it('nuk del te ushtrimi i dytë i rëndë i seancës', () => {
-    expect(warmupDue({ tracking: 'weight_reps', workKg: 80, doneInSlot: 0, saved: [heavy] })).toBe(false)
+    expect(warmupDue({ tracking: 'weight_reps', workKg: 80, doneInSlot: 0, saved: [heavy] })).toBeNull()
   })
 
   it('setet e rënda pa peshë pune (pesha e trupit me shtesë, me kohë) nuk e mbyllin ngrohjen', () => {
-    expect(warmupDue({ tracking: 'weight_reps', workKg: 60, doneInSlot: 0, saved: [{ weightKg: 40, tracking: 'bodyweight_reps' }, { weightKg: null, tracking: 'timed' }] })).toBe(true)
+    expect(warmupDue({ tracking: 'weight_reps', workKg: 60, doneInSlot: 0, saved: [{ weightKg: 40, tracking: 'bodyweight_reps' }, { weightKg: null, tracking: 'timed' }] })).toBe('first')
   })
 
   it('nuk del nën 30 kg, pa peshë, ose te ushtrimet pa peshë', () => {
-    expect(warmupDue({ tracking: 'weight_reps', workKg: 27.5, doneInSlot: 0, saved: [] })).toBe(false)
-    expect(warmupDue({ tracking: 'weight_reps', workKg: 0, doneInSlot: 0, saved: [] })).toBe(false)
-    expect(warmupDue({ tracking: 'bodyweight_reps', workKg: 40, doneInSlot: 0, saved: [] })).toBe(false)
-    expect(warmupDue({ tracking: 'timed', workKg: 40, doneInSlot: 0, saved: [] })).toBe(false)
+    expect(warmupDue({ tracking: 'weight_reps', workKg: 27.5, doneInSlot: 0, saved: [] })).toBeNull()
+    expect(warmupDue({ tracking: 'weight_reps', workKg: 0, doneInSlot: 0, saved: [] })).toBeNull()
+    expect(warmupDue({ tracking: 'bodyweight_reps', workKg: 40, doneInSlot: 0, saved: [] })).toBeNull()
+    expect(warmupDue({ tracking: 'timed', workKg: 40, doneInSlot: 0, saved: [] })).toBeNull()
+  })
+})
+
+describe('ngrohja e muskulit të ftohtë (V245)', () => {
+  const bench = { name: 'Bench Press', primary: ['pectoralis_major_sternocostal'], secondary: ['deltoid_anterior', 'triceps_brachii'] }
+  const row = { name: 'Seated Cable Row', primary: ['latissimus_dorsi'], secondary: ['biceps_brachii'] }
+  const closeGrip = { name: 'Close-Grip Bench Press', primary: ['triceps_brachii'], secondary: ['pectoralis_major_sternocostal'] }
+  const squat = { name: 'Squat', primary: ['rectus_femoris'], secondary: ['biceps_femoris'] }
+  const curl = { name: 'Barbell Curl', primary: ['biceps_brachii'], secondary: ['brachioradialis'] }
+  const raise = { name: 'Dumbbell Lateral Raise', primary: ['deltoid_lateral'], secondary: ['trapezius'] }
+  const shrugRow = { name: 'Upright Row', primary: ['trapezius'], secondary: [] }
+  const done = (exercise: typeof bench, weightKg: number | null = 60, tracking: 'weight_reps' | 'bodyweight_reps' = 'weight_reps') => ({ weightKg, tracking, exercise })
+  const due = (exercise: typeof bench, saved: ReturnType<typeof done>[], extra: Partial<Parameters<typeof warmupDue>[0]> = {}) =>
+    warmupDue({ tracking: 'weight_reps', workKg: 60, doneInSlot: 0, saved, exercise, ...extra })
+
+  it('ushtrimi i përbërë më vonë me muskul që s’ka punuar merr dy sete; me muskul të ngrohtë asnjë', () => {
+    expect(due(squat, [done(bench)])).toBe('cold')
+    expect(due(row, [done(bench)])).toBe('cold')
+    expect(due(bench, [done(bench)])).toBeNull()
+  })
+
+  it('ndihmësi i një lëvizjeje të përbërë vlen si i ngrohur (tricepsi pas bench-it)', () => {
+    expect(due(closeGrip, [done(bench)])).toBeNull()
+  })
+
+  it('ndihmësi i një izolimi nuk ngroh', () => {
+    expect(due(shrugRow, [done(raise)])).toBe('cold')
+  })
+
+  it('izolimet nuk marrin ngrohje', () => {
+    expect(due(curl, [done(bench)])).toBeNull()
+    expect(due(raise, [done(squat)])).toBeNull()
+  })
+
+  it('çdo set pune i seancës ngroh, edhe i lehtë ose me peshën e trupit', () => {
+    expect(due(row, [done(bench), done(row, 20)])).toBeNull()
+    expect(due(row, [done(bench), done({ ...row, name: 'Pullups' }, null, 'bodyweight_reps')])).toBeNull()
+  })
+
+  it('mes një superset-i të nisur nuk del; pas setit të parë të slotit dhe nën 30 kg as', () => {
+    expect(due(row, [done(bench)], { groupStarted: true })).toBeNull()
+    expect(due(row, [done(bench)], { doneInSlot: 1 })).toBeNull()
+    expect(due(row, [done(bench)], { workKg: 25 })).toBeNull()
+  })
+
+  it('dy setet janë 60 % dhe 80 %', () => {
+    expect(warmupSets({ workKg: 100, round: down(2.5), barKg: 20, kind: 'cold' }).map((set) => [set.percent, set.weightKg, set.reps])).toEqual([
+      [60, 60, 5],
+      [80, 80, 3],
+    ])
   })
 })

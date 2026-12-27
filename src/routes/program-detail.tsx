@@ -8,9 +8,11 @@ import { openBeforeSwitch } from '@/data/training'
 import { createFromTemplate, programList } from '@/data/program-editor'
 import { daysForTemplate, startTemplate } from '@/data/program-start'
 import { readProfile } from '@/data/profile'
+import { hiddenIds } from '@/data/hidden-exercises'
 import { muscleName, programBlockName, programDayName, programName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { type LibraryExercise, loadLibrary } from '@/program/library'
+import { templateSubstitutes } from '@/program/hidden'
 import { MUSCLE_GROUPS } from '@/program/muscles'
 import { supersetGroups } from '@/program/supersets'
 import { blockOutline, blockWeek, sessionMinutes, templateMuscles, weeklySets } from '@/program/template-facts'
@@ -57,7 +59,12 @@ function Detail({ template }: { template: ProgramTemplate }) {
   const blockName = (name: string) => (template.localized ? (names.block[name] ?? name) : programBlockName(t, name, template.id))
   const dayName = (name: string) => (template.localized ? (names.day[name] ?? name) : programDayName(t, name, template.id))
   const muscles = templateMuscles(template, library)
+  // "Mos e propozo" (V243): pamja tregon ushtrimet që do të ketë programi i ri.
+  const hidden = useLocalQuery(() => hiddenIds(store), [])
+  const substitutes = templateSubstitutes(template, library, hidden ?? new Set())
   const exerciseName = (exerciseId: string) => {
+    const substitute = substitutes.get(exerciseId)
+    if (substitute) return substitute.name
     if (template.source.kind === 'defs') return template.source.exercises.find((exercise) => exercise.id === exerciseId)?.name ?? exerciseId
     return library.find((exercise) => exercise.id === exerciseId)?.name ?? exerciseId.replaceAll('_', ' ')
   }

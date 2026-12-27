@@ -131,6 +131,7 @@ describe('"Vetëm sot" te seanca (V111)', () => {
     expect(sheet).toHaveTextContent('Zëvendëson Dumbbell Bench Press vetëm në këtë seancë.')
     await user.click(within(sheet).getByRole('button', { name: 'Kthe ushtrimin e programit: Bench Press' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Bench Press' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ndrysho ushtrimin' })).not.toBeInTheDocument())
     expect(screen.queryByText('Vetëm sot')).not.toBeInTheDocument()
   })
 

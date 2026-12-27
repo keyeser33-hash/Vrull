@@ -7,6 +7,7 @@ import { ExercisePhoto } from '@/components/ui/exercise-photo'
 import { Icon } from '@/components/ui/icons'
 import { store, useLocalQuery } from '@/data/app-data'
 import { exerciseCatalog } from '@/data/exercises'
+import { hiddenIds } from '@/data/hidden-exercises'
 import { equipmentName } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
 import { cn } from '@/lib/cn'
@@ -47,7 +48,14 @@ export function LibraryPage() {
       { replace: true },
     )
   }
-  const items = useMemo(() => (catalog ? filterCatalog(catalog.items, { query, area, equipment }) : []), [catalog, query, area, equipment])
+  // "Mos e propozo" (V243): shenja te rreshti, dhe çipi që i sjell bashkë për t'i kthyer.
+  const hidden = useLocalQuery(() => hiddenIds(store), [])
+  const hiddenCount = hidden?.size ?? 0
+  const onlyHidden = params.get('fshehur') === '1' && hiddenCount > 0
+  const items = useMemo(() => {
+    const found = catalog ? filterCatalog(catalog.items, { query, area, equipment }) : []
+    return onlyHidden ? found.filter((item) => item.libraryId && hidden!.has(item.libraryId)) : found
+  }, [catalog, query, area, equipment, onlyHidden, hidden])
   const filters = [area ? t(`programme.area.${area}`) : null, equipment ? equipmentName(t, equipment) : null]
   // Me kërkim renditja është sipas përputhjes (V216), jo A–Z.
   const searching = query.trim() !== ''
@@ -91,12 +99,26 @@ export function LibraryPage() {
 
       <CatalogFilters area={area} equipment={equipment} onArea={(value) => update('muskujt', value)} onEquipment={(value) => update('pajisja', value)} />
 
+      {hiddenCount ? (
+        <button
+          type="button"
+          aria-pressed={onlyHidden}
+          onClick={() => update('fshehur', onlyHidden ? null : '1')}
+          className={cn(
+            'h-touch self-start rounded-pill border px-3.5 text-sm font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+            onlyHidden ? 'border-foreground bg-foreground text-background' : 'border-subtle bg-surface text-foreground',
+          )}
+        >
+          {t('swaps.hidden.filter', { count: hiddenCount })}
+        </button>
+      ) : null}
+
       <section aria-labelledby="library-list" className="flex flex-col">
         <div className="flex min-h-touch items-center justify-between gap-2">
           <h2 id="library-list" className="type-label text-muted-foreground">
             {title}
           </h2>
-          {area || equipment || query ? (
+          {area || equipment || query || onlyHidden ? (
             <button
               type="button"
               onClick={() => setParams({}, { replace: true })}
@@ -112,7 +134,7 @@ export function LibraryPage() {
           <>
             <ul className="flex flex-col">
               {items.slice(0, limit).map((item) => (
-                <LibraryRow key={item.key} item={item} />
+                <LibraryRow key={item.key} item={item} hidden={Boolean(item.libraryId && hidden?.has(item.libraryId))} />
               ))}
             </ul>
             {items.length > limit ? (
@@ -131,7 +153,7 @@ export function LibraryPage() {
   )
 }
 
-function LibraryRow({ item }: { item: CatalogItem }) {
+function LibraryRow({ item, hidden }: { item: CatalogItem; hidden: boolean }) {
   const { t } = useI18n()
   const detail = musclesLine(t, groupsOf(item.primary), groupsOf(item.secondary))
   return (
@@ -145,6 +167,7 @@ function LibraryRow({ item }: { item: CatalogItem }) {
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="type-body-strong">{item.name}</span>
           {detail ? <span className="truncate type-caption text-muted-foreground">{detail}</span> : null}
+          {hidden ? <span className="type-caption font-semibold">{t('swaps.hidden.tag')}</span> : null}
         </span>
         {item.own ? <span className="shrink-0 rounded-pill bg-surface-2 px-2.5 py-1 text-[13px] font-semibold">{t('programme.own')}</span> : null}
       </Link>
