@@ -18,7 +18,7 @@ import { plannedWorkoutMinutes } from './training'
 import { mealPlanOn, readSchedule, skippedOn, trainingTimeOn } from './schedule-settings'
 import { myPlanOn, type MyPlanItem } from './my-plan'
 import { weekdayOf } from './plan-week'
-import { isSupplementSource, mealPowder, type Supplement, supplementList } from './supplements'
+import { isSupplementSource, markOfPowderRow, supplementIdOf, mealPowder, type Supplement, supplementList } from './supplements'
 import { readTargetsProfile, targetsFor, type TargetsSource } from './targets-profile'
 import type { LocalStore } from './store'
 import type { LocalRow } from './tables'
@@ -148,7 +148,9 @@ export async function dayTypeFor(store: LocalStore, date: string, trainingDays: 
   const [target] = await store.where('nutrition_targets', 'date', date)
   if (target?.is_manual) return { dayType: target.day_type as DayType, manual: true, saved: target }
   const saved = target
-  const auto = await autoDayType(store, date, trainingDays, ignorePause)
+  // Një ditë e kaluar merr llojin sipas ditëve të stërvitjes së asaj kohe (V252).
+  const then = (await readTargetsProfile(store)).past?.find((entry) => date < entry.until)
+  const auto = await autoDayType(store, date, then?.trainingDays ?? trainingDays, ignorePause)
   return { dayType: auto, manual: false, saved: saved?.day_type === auto ? saved : undefined }
 }
 
@@ -525,10 +527,7 @@ export async function takeOffDiaryEntry(store: LocalStore, id: string): Promise<
   if (!row) return null
   const food = await store.get('foods', String(row.food_id))
   const sourceId = (food?.source_id as string | null | undefined) ?? null
-  const sameMark = async () =>
-    isSupplementSource(sourceId)
-      ? (await store.where('supplement_logs', 'date', String(row.date))).filter((log) => log.timing === row.meal && `supplement:${String(log.supplement_id)}` === sourceId)
-      : []
+  const sameMark = async () => (isSupplementSource(sourceId) ? markOfPowderRow(store, row, supplementIdOf(sourceId!)) : [])
   const marks = await sameMark()
   const rows = [{ table: 'diary_entries' as const, id }, ...marks.map((mark) => ({ table: 'supplement_logs' as const, id: mark.id }))]
   await store.setDeleted(rows, true)

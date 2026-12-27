@@ -116,6 +116,19 @@ describe('restoreExport', () => {
     expect(exercise.id).toBe(await naturalRowId('exercises', { user_id: NEW, library_id: 'bench-press' }))
   })
 
+  it('llogari tjetër: id-të brenda një çelësi ose teksti (java e lehtë, ndërrimi i mbajtur, gatimi) rimapohen', async () => {
+    const { file, session } = await sample()
+    const at = '2026-11-25T08:00:00.000Z'
+    const settings = { id: 'settings-old', user_id: OLD, created_at: at, updated_at: at, deleted_at: null, reminders: { [`light_weeks:${session.id}|1|${session.id}|2`]: { on: '2026-11-25' }, swap_keep: { [`${session.id}:${session.id}`]: 'no' } } }
+    const food = { id: 'food-old', user_id: OLD, created_at: at, updated_at: at, deleted_at: null, name: 'Pasul', source: 'custom', source_id: `dish:${session.id}#2` }
+    const db = fresh()
+    await restoreExport(db, { ...file, tables: { ...file.tables, user_settings: [settings], foods: [food] } } as never, { userId: NEW, now: () => NOW })
+    const id = await naturalId(['restore', NEW, session.id])
+    const [row] = await db.user_settings.toArray()
+    expect(row.reminders).toEqual({ [`light_weeks:${id}|1|${id}|2`]: { on: '2026-11-25' }, swap_keep: { [`${id}:${id}`]: 'no' } })
+    expect((await db.foods.toArray()).map((entry) => entry.source_id)).toContain(`dish:${id}#2`)
+  })
+
   it('llogari tjetër: rreshti me çelës unik që telefoni e ka bashkohet me të (një rresht cilësimesh), matja merr id-në natyrore', async () => {
     const { file } = await sample()
     const at = '2026-11-25T08:00:00.000Z'

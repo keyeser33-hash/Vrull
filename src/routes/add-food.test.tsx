@@ -159,6 +159,9 @@ describe('Shto ushqim', () => {
     const plan = screen.getByRole('region', { name: 'Plani im · Dreka' })
     await user.click(within(plan).getByRole('button', { name: 'Shto Ton albacore në ujë në shportë' }))
     await waitFor(() => expect(screen.getByText(/^Mbeten /).textContent).toBe('Mbeten 2\u00a0855\u00a0kcal · 226\u00a0g proteinë'))
+    // "Sasia" nga e njëjta mbetje: shporta është zbritur edhe aty (V252).
+    await user.click(await within(screen.getByRole('region', { name: 'Të preferuarat' })).findByRole('button', { name: /^Kos/ }))
+    expect(await screen.findByRole('dialog', { name: 'Kos' })).toHaveTextContent('120 nga 2 855 kcal')
   })
 
   it('sa mbetet: mbi objektiv dhe proteina e mbyllur', async () => {

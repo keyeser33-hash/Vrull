@@ -18,6 +18,8 @@ export interface ShopItem {
   grams: number
   unit: PortionUnit
   unitGrams: number
+  /** Rreshti i Listës së Vrullit për një ushqim të shtuar prej saj (V252): grupi dhe emri anglisht. */
+  listed?: { group: string; nameEn: string }
 }
 
 export type ShoppingAmount =
@@ -33,6 +35,8 @@ export interface ShoppingLine {
   amount: ShoppingAmount
   /** Sasia është para gatimit (oriz i thatë, mish i papjekur): ekrani e quan me emrin e dyqanit. */
   raw: boolean
+  /** Sasia është e gatuar (ushqim i Listës ose gatim): ekrani e thotë (V252). */
+  cooked: boolean
 }
 
 /** Sa feta ka një bukë. */
@@ -77,6 +81,61 @@ export function aisleOf(food: string): ShopAisle {
   return list && food.startsWith('pdf:') ? SWAP_AISLE[list] : 'other'
 }
 
+// Grupet e Listës vijnë nga disa burime (USDA, CIQUAL, CoFID, Livsmedelsverket), ndaj njihen me fjalë. Pjatat dhe
+// pijet mbeten te "të tjerat"; radha ka rëndësi ("Vegetable fat or oil" nuk është perime).
+const GROUP_AISLE: readonly [RegExp, ShopAisle][] = [
+  [/dish|meal|entree|sandwich|burger|pizza|soup|baby|formula|restaurant|fast food|drink|beverage|juice|water|coffee|tea\b|beer|wine|liquor|smoothie|macaroni/i, 'other'],
+  [/fats? (and|or) oil|fats and oils|salad dressing|vegetable fat|margarine|mayonnaise/i, 'pantry'],
+  [/dairy|milk|cheese|yogurt|cream|butter|\beggs?\b(?!.*fish)/i, 'dairy'],
+  [/baked|bread|rolls|bagel|tortilla|biscuit|pastr|bakery/i, 'bakery'],
+  [/beef|pork|poultry|lamb|veal|\bgame\b|fish|seafood|sausage|meat|chicken|turkey|cold cuts|bacon|offal|frankfurter|shellfish/i, 'meat'],
+  [/cereal|grain|pasta|\brice\b|oat|legume(?!.*vegetable)|pulse|beans, peas|nut|seed|sugar|honey|syrup|\bjam|spice|herb|condiment|sauce|cracker|snack|sweet|confectionery/i, 'pantry'],
+  [/vegetable|fruit|potato|apple|banana|melon|berr|broccoli|lettuce|spinach|carrot|tomato|cabbage|onion|corn\b|string beans|mango|peach|pear|mushroom/i, 'produce'],
+]
+
+// Grupet ku fjalët gabojnë: emri i plotë i grupit → rafti, me përjashtime sipas emrit anglisht të ushqimit.
+const NUTS = /\b(almond|walnut|hazelnut|cashew|pistachio|pecan|peanut|macadamia|pine nut|brazil nut|seed)s?\b/i
+const GROUP_EXACT: Readonly<Record<string, ShopAisle | ((nameEn: string) => ShopAisle)>> = {
+  'Fruits and Fruit Juices': (name) => (/\b(juice|nectar|drink)\b/i.test(name) ? 'other' : 'produce'),
+  'fruits, vegetables, legumes and nuts': (name) => (NUTS.test(name) ? 'pantry' : 'produce'),
+  'meat, egg and fish': (name) => (/^eggs?\b/i.test(name) ? 'dairy' : 'meat'),
+  'White potatoes, baked or boiled': 'produce',
+  'Vegetables on a sandwich': 'produce',
+  Oatmeal: 'pantry',
+  Popcorn: 'pantry',
+  'Potato chips': 'pantry',
+  'Tortilla, corn, other chips': 'pantry',
+  'Egg rolls, dumplings, sushi': 'other',
+  'Fried rice and lo/chow mein': 'other',
+  'Stir-fry and soy-based sauce mixtures': 'other',
+}
+
+function aisleOfListed({ group, nameEn }: { group: string; nameEn: string }): ShopAisle {
+  const exact = Object.hasOwn(GROUP_EXACT, group) ? GROUP_EXACT[group] : undefined
+  if (exact) return typeof exact === 'function' ? exact(nameEn) : exact
+  return GROUP_AISLE.find(([pattern]) => pattern.test(group))?.[1] ?? 'other'
+}
+
+const COOKED = /\b(cooked|roasted|baked|boiled|grilled|broiled|fried|steamed|stewed|braised|saut(e|é)ed|poached|microwaved|simmered)\b/i
+// Ushqimet e PDF-së që plani i mat të gatuara (`PDF_FOODS`).
+const PDF_COOKED = new Set(['pdf:brown_rice', 'pdf:wheat_pasta', 'pdf:quinoa', 'pdf:sweet_potato'])
+
+/** A është e gatuar pesha e planit: gatimet, dhe ushqimet e Listës që blihen të papërpunuara (jo buka e pjekur). */
+function isCooked(item: ShopItem, aisle: ShopAisle): boolean {
+  if (item.sourceId?.startsWith('dish:') || PDF_COOKED.has(item.food)) return true
+  return aisle !== 'bakery' && aisle !== 'dairy' && !!item.listed && COOKED.test(item.listed.nameEn) && !/\bdry roasted\b/i.test(item.listed.nameEn)
+}
+
+/**
+ * Një vakt i ruajtur te plani i bën ushqimet e planit `food:<id>`; lista i njeh nga burimi, që orizi të mbetet oriz i
+ * thatë te rafti i vet dhe të mblidhet me të njëjtin ushqim të vakteve të tjera.
+ */
+function planKey(item: ShopItem): string {
+  const source = item.food.startsWith('food:') ? (item.sourceId ?? '') : ''
+  if (source.startsWith('jim:')) return source.slice('jim:'.length)
+  return vrullKey(source) || source.startsWith('pdf:') ? source : item.food
+}
+
 // Gabimi i pikës lundruese nuk e çon një sasi të plotë (200 g) te hapi tjetër.
 const ceil = (value: number) => Math.ceil(value - 1e-6)
 
@@ -108,18 +167,24 @@ function amountOf(item: ShopItem, grams: number): ShoppingAmount {
 export function shoppingList(plans: Readonly<Record<string, readonly ShopItem[]>>, week: readonly string[]): ShoppingLine[] {
   const totals = new Map<string, { item: ShopItem; grams: number }>()
   for (const type of week) {
-    for (const item of plans[type]) {
+    for (const planned of plans[type]) {
+      const item = { ...planned, food: planKey(planned) }
       if (isPowder(item) || !(item.grams > 0)) continue
       const entry = totals.get(item.food)
-      if (entry) entry.grams += item.grams
-      else totals.set(item.food, { item, grams: item.grams })
+      if (!entry) totals.set(item.food, { item, grams: item.grams })
+      else {
+        entry.grams += item.grams
+        // Njësia që numërohet fiton mbi gramët: "6 vezë", jo "300 g".
+        if (entry.item.unit === 'gram') entry.item = item
+      }
     }
   }
   const lines = [...totals.values()].map(({ item, grams }) => {
     // Plani e ka orizin, fasulet dhe mishin të gatuar; blihen të thata ose të papjekura.
     const vrull = vrullKey(item.food)
     const buy = vrull ? (VRULL_FOODS[vrull] as { buy?: number }).buy : undefined
-    return { food: item.food, name: item.name, sourceId: item.sourceId, aisle: aisleOf(item.food), amount: amountOf(item, buy ? grams * buy : grams), raw: buy !== undefined }
+    const aisle = item.listed ? aisleOfListed(item.listed) : aisleOf(item.food)
+    return { food: item.food, name: item.name, sourceId: item.sourceId, aisle, amount: amountOf(item, buy ? grams * buy : grams), raw: buy !== undefined, cooked: isCooked(item, aisle) }
   })
   return lines.sort((a, b) => SHOP_AISLES.indexOf(a.aisle) - SHOP_AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, 'sq'))
 }

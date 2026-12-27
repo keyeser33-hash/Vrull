@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCatalog } from '@/catalog/use-catalog'
 import { FoodTile } from '@/components/food/food-tile'
 import { Group, rowClass } from '@/components/layout/list-group'
 import { BackHeader } from '@/components/layout/page'
@@ -18,7 +19,9 @@ import { isVrullRaw, VRULL_FOODS, vrullKey } from '@/nutrition/vrull-plan'
 
 export function ShoppingListPage() {
   const { t } = useI18n()
-  const data = useLocalQuery(() => shoppingData(store), [])
+  // Ushqimet e shtuara nga Lista marrin raftin e grupit të tyre (V252).
+  const catalog = useCatalog()
+  const data = useLocalQuery(() => shoppingData(store, catalog.index?.foods), [catalog.index])
   const header = <BackHeader title={t('shopping.title')} back={t('food.plan.title')} fallback="/ushqimi/plani" subtitle={data ? t('shopping.subtitle', { training: data.training, rest: data.rest }) : undefined} />
   if (!data) {
     return (
@@ -45,7 +48,8 @@ function ShoppingBody({ data }: { data: ShoppingData }) {
     const { amount } = line
     if (amount.kind === 'count') return portionText(t, fmt, { count: amount.count, unit: amount.unit })
     if (amount.kind === 'loaf') return t('shopping.loaf', { count: amount.loaves, slices: amount.slices })
-    return amount.grams >= 1000 ? fmt.unit(amount.grams / 1000, 'kg') : fmt.unit(amount.grams, 'g')
+    const mass = amount.grams >= 1000 ? fmt.unit(amount.grams / 1000, 'kg') : fmt.unit(amount.grams, 'g')
+    return line.cooked ? t('shopping.cooked', { amount: mass }) : mass
   }
   // Orizi, fasulet dhe mishi blihen të papërpunuara: emri i dyqanit, jo ai i planit ("Oriz i bardhë, i zier").
   const nameOf = (line: ShoppingLine) => {

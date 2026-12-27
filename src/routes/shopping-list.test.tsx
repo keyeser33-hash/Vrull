@@ -13,6 +13,8 @@ vi.mock('@/data/app-data', async () => {
   data.store = store
   return { store, useLocalQuery: (await import('@/test/local-query')).useLocalQueryFor(store) }
 })
+// Lista e Vrullit nuk ngarkohet te kjo provë: plani i Vrullit s'ka ushqime të saj.
+vi.mock('@/catalog/use-catalog', () => ({ useCatalog: () => ({ index: null, complete: false, failed: false }) }))
 const share = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/share-text', () => ({ shareText: share }))
 
@@ -50,7 +52,7 @@ describe('Lista e blerjeve', () => {
     const bakery = screen.getByRole('region', { name: 'Furra' })
     expect(within(bakery).getByText('Bukë integrale')).toBeInTheDocument()
     expect(within(bakery).getByText(/bukë · \d+ feta/)).toBeInTheDocument()
-    expect(screen.getByText('Sasitë vijnë nga Plani im dhe objektivat e tua; ndryshimi i planit e ndryshon listën. Orizi, fasulet, mishi dhe patatet janë në peshën para gatimit.')).toBeInTheDocument()
+    expect(screen.getByText('Sasitë vijnë nga Plani im dhe objektivat e tua; ndryshimi i planit e ndryshon listën. Orizi, fasulet, mishi dhe patatet janë në peshën para gatimit, përveç rreshtave që thonë se pesha është e gatuar.')).toBeInTheDocument()
   })
 
   it('"E mora" mbetet pas rivizatimit dhe rreshti i marrë zbret në fund të grupit', async () => {

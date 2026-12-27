@@ -15,7 +15,7 @@ export const SEXES: readonly Sex[] = ['male', 'female']
 export async function changeSex(sex: Sex, today: string) {
   const current = await readTargetsProfile(store)
   if (current.from !== null && current.choice !== 'jim' && isComplete({ ...current, sex })) {
-    const { from: _from, adjustments: _adjustments, choice: _choice, ...input } = current
+    const { from: _from, adjustments: _adjustments, choice: _choice, past: _past, ...input } = current
     await saveTargetsProfile(store, { ...input, sex }, today)
     return
   }
