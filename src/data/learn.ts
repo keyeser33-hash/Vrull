@@ -263,21 +263,28 @@ export async function saveQuiz(store: LocalStore, monday: string, facts: readonl
   await awardAchievements(store)
 }
 
-/** Përgjigjet e një kuizi që nuk u mbyll (V250e): vetëm në këtë telefon, me javën dhe pyetjet e saj. */
+/** Përgjigjet e një kuizi që nuk u mbyll (V250e): vetëm në këtë telefon, për javën, sipas pyetjes. */
 const quizDraftKey = (monday: string) => `quiz-answers:${monday}`
 
-export async function saveQuizAnswers(store: LocalStore, monday: string, facts: readonly Fact[], chosen: readonly (number | null)[]): Promise<void> {
-  await store.writeDevice(quizDraftKey(monday), { facts: facts.map((fact) => fact.id), chosen: [...chosen] })
+async function quizDraft(store: LocalStore, monday: string): Promise<Record<string, unknown>> {
+  const draft = await store.readDevice(quizDraftKey(monday))
+  return draft && typeof draft === 'object' ? (draft as Record<string, unknown>) : {}
 }
 
-/** Përgjigjet e ruajtura, null ku s'ka; bosh kur janë të pyetjeve të tjera. */
+export async function saveQuizAnswers(store: LocalStore, monday: string, facts: readonly Fact[], chosen: readonly (number | null)[]): Promise<void> {
+  // Edhe përgjigjet e pyetjeve që dolën nga lista mbahen: kuizi mund t'i kthejë.
+  const draft = { ...(await quizDraft(store, monday)) }
+  facts.forEach((fact, index) => {
+    if (chosen[index] !== null) draft[fact.id] = chosen[index]
+  })
+  await store.writeDevice(quizDraftKey(monday), draft)
+}
+
+/** Përgjigjet e ruajtura të këtyre pyetjeve, null ku s'ka. */
 export async function readQuizAnswers(store: LocalStore, monday: string, facts: readonly Fact[]): Promise<(number | null)[]> {
-  const draft = (await store.readDevice(quizDraftKey(monday))) as { facts?: unknown; chosen?: unknown } | null | undefined
-  const ids = draft?.facts
-  const chosen = draft?.chosen
-  const same = Array.isArray(ids) && ids.length === facts.length && facts.every((fact, index) => ids[index] === fact.id)
-  return facts.map((fact, index) => {
-    const value: unknown = same && Array.isArray(chosen) ? chosen[index] : null
+  const draft = await quizDraft(store, monday)
+  return facts.map((fact) => {
+    const value = draft[fact.id]
     return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < fact.quiz.options.length ? value : null
   })
 }

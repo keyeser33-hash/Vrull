@@ -213,7 +213,11 @@ describe('kuizi i së dielës', () => {
     expect(await readQuizAnswers(context.store, view.monday, view.facts!)).toEqual([1, null, null, null, null])
     // Një javë tjetër ose pyetje të tjera: nuk vlejnë.
     expect(await readQuizAnswers(context.store, '2026-11-16', view.facts!)).toEqual([null, null, null, null, null])
-    expect(await readQuizAnswers(context.store, view.monday, [...view.facts!].reverse())).toEqual([null, null, null, null, null])
+    // Përgjigjja shkon me pyetjen: kur lista ndryshon diku, pyetjet që mbetën e mbajnë (V250e).
+    expect(await readQuizAnswers(context.store, view.monday, [...view.facts!].reverse())).toEqual([null, null, null, null, 1])
+    const changed = [...view.facts!.slice(1), factById('squat-1')!]
+    await saveQuizAnswers(context.store, view.monday, changed, [0, null, null, null, null])
+    expect(await readQuizAnswers(context.store, view.monday, view.facts!)).toEqual([1, 0, null, null, null])
     // Një përgjigje jashtë varianteve (skedar i prishur) nuk vlen.
     await saveQuizAnswers(context.store, view.monday, view.facts!, [9, 0, null, null, null])
     expect(await readQuizAnswers(context.store, view.monday, view.facts!)).toEqual([null, 0, null, null, null])

@@ -101,7 +101,7 @@ function yearPages(review: YearReview, i18n: I18n, unit: WeightUnit, replay: () 
         <YearPage kicker={t('year.sessions.kicker')}>
           <BigNumber value={review.sessions} unit={t('year.sessions.unit', { count: review.sessions })} />
           <div className="flex flex-col gap-1.5">
-            <p className="type-title tabular-nums">{t('year.sessions.hours', { count: hoursOf(review.minutes) })}</p>
+            {review.minutes > 0 ? <p className="type-title tabular-nums">{t('year.sessions.hours', { count: hoursOf(review.minutes) })}</p> : null}
             <p className="type-body text-muted-foreground">{t('year.sessions.first', { date: fmt.date(atNoon(review.firstSession)) })}</p>
           </div>
         </YearPage>

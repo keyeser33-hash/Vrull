@@ -146,6 +146,18 @@ describe('Përmbledhja e javës', () => {
     expect(await time('Time')).toHaveAttribute('aria-label', '1 hour 6 minutes')
   })
 
+  it('stërvitje vetëm të shënuara pas faktit: koha nuk është "0 min" (V250c)', async () => {
+    const context = await freshStore()
+    await trainedWeeks(context)
+    for (const row of await context.store.all('workout_sessions')) await context.store.put('workout_sessions', { ...row, ended_at: row.started_at })
+    await renderAt('/progresi/java/2026-10-26')
+    const time = within(await screen.findByRole('region', { name: 'Stërvitja' })).getByText('Koha').nextSibling
+    expect(time).toHaveTextContent(/^–$/)
+    expect(time).toHaveAttribute('aria-label', 'Pa të dhëna')
+    act(() => language.set('en'))
+    expect(within(screen.getByRole('region', { name: 'Training' })).getByText('Time').nextSibling).toHaveAttribute('aria-label', 'No data')
+  })
+
   it('një javë para fillimit nuk ka përmbledhje', async () => {
     await trainedWeeks(await freshStore())
     await renderAt('/progresi/java/2026-12-07')
