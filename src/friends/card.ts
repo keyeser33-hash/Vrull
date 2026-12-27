@@ -5,6 +5,7 @@
 // njohura, me gjatësi dhe numra brenda kufijve.
 
 import { isAvatar } from '@/lib/avatar'
+import { freeThemes } from '@/progress/free-name'
 
 export interface FriendSession {
   /** Data e stërvitjes, "2026-12-07". */
@@ -17,7 +18,15 @@ export interface FriendSession {
   sets: number
   /** `programs.template` i programit të seancës; mungon te kartat e vjetra. */
   template?: string
+  /**
+   * Stërvitje e lirë (V231d): shenja e emrit nga muskujt, që del në gjuhën time (`shownDayName`). `dayName` e ka të shkruar
+   * shqip për telefonat e vjetër, dhe mbetet çelësi i "Bravo".
+   */
+  freeName?: string
 }
+
+/** Emri i stërvitjes për `programDayName`. */
+export const shownDayName = (session: Pick<FriendSession, 'dayName' | 'freeName'>) => session.freeName ?? session.dayName
 
 /** Programi i mikut me pjesët veç, që emri dhe java të dalin në gjuhën time; `program` mbetet për telefonat e vjetër. */
 export interface FriendProgramme {
@@ -105,7 +114,8 @@ export function parseCard(row: unknown): FriendCard | null {
       const entry = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>
       if (typeof entry.date !== 'string' || !DATE.test(entry.date)) return []
       const template = text(entry.template, 40)
-      return [{ date: entry.date, dayName: programText(entry.dayName, 60), minutes: entry.minutes === null || entry.minutes === undefined ? null : count(entry.minutes, 600), sets: count(entry.sets, 200), ...(template ? { template } : {}) }]
+      const freeName = text(entry.freeName, 60)
+      return [{ date: entry.date, dayName: programText(entry.dayName, 60), minutes: entry.minutes === null || entry.minutes === undefined ? null : count(entry.minutes, 600), sets: count(entry.sets, 200), ...(template ? { template } : {}), ...(freeThemes(freeName) ? { freeName } : {}) }]
     })
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_SESSIONS)

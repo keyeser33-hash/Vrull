@@ -162,4 +162,13 @@ describe('emrat e shablloneve (V224f)', () => {
     expect(programDayNameInSentence(en, 'Dita B', 'full_body_3', 'en')).toBe('Day B')
     expect(programDayNameInSentence(sq, null, null, 'sq')).toBe('')
   })
+
+  it('stërvitja e lirë (V231d): emri nga muskujt, në fjali me shkronjë të vogël', () => {
+    expect(programDayName(sq, 'free:arms,shoulders', null)).toBe('Krahë, shpatulla')
+    expect(programDayNameInSentence(sq, 'free:arms,shoulders', null, 'sq')).toBe('krahë, shpatulla')
+    expect(programDayName(en, 'free:arms,shoulders', 'shortcut_to_size')).toBe('Arms, shoulders')
+    expect(programDayName(sq, 'free:full', null)).toBe('Gjithë trupi')
+    expect(programDayName(sq, 'free:', null)).toBe('Stërvitje e lirë')
+    expect(programDayNameInSentence(en, 'free:', null, 'en')).toBe('free workout')
+  })
 })

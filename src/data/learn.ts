@@ -6,6 +6,7 @@ import { localDate, shiftDate } from '@/lib/calendar'
 import { awardAchievements } from './achievements'
 import { lastQuizMonday, learnRows, quizHistory, quizOf, type QuizRow, type SeenRow, type WeekActivity } from './learn-history'
 import { naturalId } from './natural-id'
+import { isFree } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import type { TodayView } from './today'
@@ -171,11 +172,11 @@ export interface QuizDot {
   state: 'done' | 'open' | 'ahead'
 }
 
-/** Java e programit e seancës së fundit të mbyllur të javës. */
+/** Java e programit e seancës së fundit të mbyllur të javës; stërvitja e lirë (V231) nuk ka një. */
 async function programWeekOf(store: LocalStore, monday: string): Promise<number | null> {
   const sunday = shiftDate(monday, 6)
   const sessions = (await store.all('workout_sessions'))
-    .filter((row) => row.status === 'completed' && String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday)
+    .filter((row) => row.status === 'completed' && !isFree(row) && String(row.date).slice(0, 10) >= monday && String(row.date).slice(0, 10) <= sunday)
     .sort((a, b) => String(a.ended_at ?? a.date).localeCompare(String(b.ended_at ?? b.date)))
   const last = sessions.at(-1)
   if (!last) return null

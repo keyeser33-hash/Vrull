@@ -5,8 +5,10 @@ import { pickStretches, planSeconds, roundMinutes, type Stretch } from '@/progra
 import { sessionVolume } from '@/progress/history'
 import { cardioDateAt } from './cardio'
 import { rememberedAvoid } from './session-adapt'
+import { isFree } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
+import { freeDayName } from './training'
 
 // Shtrirja (V191) mbi bazën. Një ditë është një çelës te `user_settings.reminders` (`stretch:<data e ditës së ushqimit>` →
 // sekondat e mbajtura), pa tabelë të re: dy telefona pa rrjet bashkohen sipas çelësit (V119), ndaj ditë të ndryshme mbeten
@@ -44,7 +46,7 @@ export async function stretchPlan(store: LocalStore, sessionId: string | null): 
     MUSCLE_GROUPS,
   )
   return {
-    session: session ? { id: session.id, dayName: String(day?.name ?? '') } : null,
+    session: session ? { id: session.id, dayName: isFree(session) ? await freeDayName(store, session.id) : String(day?.name ?? '') } : null,
     stretches: pickStretches(groups, { avoid, turn: weekNumber(date) }),
     avoid,
   }

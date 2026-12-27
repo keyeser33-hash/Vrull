@@ -4,6 +4,7 @@ import {
   completeWeek,
   foodGoal,
   type GoalSession,
+  holdsStreak,
   lighterWeight,
   mondayOf,
   nextWeekBoundary,
@@ -53,6 +54,62 @@ describe('java kalendarike', () => {
     expect(mondayOf(W2)).toBe(W2)
     expect(mondayOf('2026-11-01')).toBe('2026-10-26')
     expect(weekDates(W1)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08'])
+  })
+})
+
+describe('stërvitja e lirë te java (V231c)', () => {
+  const free = (date: string): GoalSession => ({ ...session(date, null), free: true })
+  const open = { from: W1, until: null }
+
+  it('me program aktiv nuk numërohet te "4 nga 4", por mban vargun', () => {
+    const ledger = trainingLedger({ ...input([...week(W1, [0, 1, 3, 4]), ...week(W2, [0, 1]), free('2026-11-12'), free('2026-11-13')]), programme: open }, W3)
+    expect(ledger.weeks[1]).toMatchObject({ target: 4, done: 2, free: 2, met: false, spare: null, block: 'P1' })
+    expect(holdsStreak(ledger.weeks[1])).toBe(true)
+    expect(streakAt(ledger.weeks, W3)).toBe(2)
+  })
+
+  it('dita rezervë mbetet si pa të: 3 nga 4 e përdor, edhe me një të lirë', () => {
+    const ledger = trainingLedger({ ...input([...week(W1, [0, 1, 3]), free('2026-11-07')]), programme: open }, W2)
+    expect(ledger.weeks[0]).toMatchObject({ done: 3, free: 1, met: true, spare: { block: 'P1' } })
+  })
+
+  it('pa program aktiv numërohet: katër të lira janë 4 nga 4, pa bllok dhe pa ditë rezervë', () => {
+    const days = ['2026-11-02', '2026-11-03', '2026-11-05', '2026-11-06']
+    const { weeks } = trainingLedger(input(days.map(free), {}, null), W2)
+    expect(weeks[0]).toMatchObject({ target: 4, done: 4, met: true, spare: null, block: null })
+    expect(weeks[0].free).toBeUndefined()
+    const [three] = trainingLedger(input(days.slice(0, 3).map(free), {}, null), W2).weeks
+    expect(three).toMatchObject({ done: 3, met: false, spare: null })
+  })
+
+  it('java para nisjes dhe ajo pas mbarimit të programit nuk janë të tij; ajo pa seancë brenda tij po', () => {
+    const programme = { from: '2026-11-10', until: '2026-11-20' }
+    const sessions = [free('2026-11-03'), ...week(W2, [1, 3]), free('2026-11-24')]
+    const { weeks } = trainingLedger({ ...input(sessions), programme }, '2026-11-30')
+    expect(weeks.map((entry) => entry.done)).toEqual([1, 2, 0, 1, 0])
+    const during = trainingLedger({ ...input([...week(W2, [1, 3]), free('2026-11-17')]), programme: { from: W2, until: null } }, W4)
+    expect(during.weeks[2]).toMatchObject({ done: 0, free: 1, met: false })
+  })
+
+  it('java me të lira nuk e merr ditën rezervë të bllokut që vjen', () => {
+    const { weeks, spareUsed } = trainingLedger(input([free('2026-11-02'), free('2026-11-03'), free('2026-11-05'), ...week(W2, [0, 1, 3])]), W3)
+    expect(weeks[0]).toMatchObject({ block: null, spare: null, met: false })
+    expect([...spareUsed]).toEqual([['P1', W2]])
+  })
+
+  it('e shtuara pas mbarimit (importi) e bën ditën, por jo javën dhe as vargun', () => {
+    const imported = [0, 1, 3, 4].map((offset): GoalSession => ({ ...free(shiftDate(W1, offset)), addedAfter: true }))
+    const old: GoalSession = { ...free('2024-03-04'), addedAfter: true }
+    const goals = input([old, ...imported], {}, null)
+    const { weeks } = trainingLedger(goals, W2)
+    expect(weeks.map((entry) => [entry.monday, entry.done, entry.met])).toEqual([[W1, 0, false], [W2, 0, false]])
+    expect(trainingDays(goals, weeks[0], { foodToday: W2, programmeOpen: false })[0]).toMatchObject({ state: 'done', sessionId: imported[0].id })
+  })
+
+  it('dita me një të lirë është e bërë edhe kur java është e programit', () => {
+    const goals = { ...input([session('2026-11-02'), free('2026-11-03')]), programme: open }
+    const { weeks } = trainingLedger(goals, '2026-11-04')
+    expect(trainingDays(goals, weeks[0], { foodToday: '2026-11-04', programmeOpen: true }).slice(0, 2).map((day) => day.state)).toEqual(['done', 'done'])
   })
 })
 

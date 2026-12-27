@@ -1,4 +1,4 @@
-import { type FriendCard, weekCount } from './card'
+import { type FriendCard, shownDayName, weekCount } from './card'
 
 // Sfidat javore dhe "Së fundi" (vala 4b, V89–V93; bordi "19 · Sfidat javore" te kanavaca "Vrull - Propozimi UX").
 // Sfidat maten me qëndrueshmëri, jo me kilogramë, që fillestari dhe i avancuari të garojnë njësoj. Sfidat e
@@ -64,7 +64,7 @@ export interface FriendEvent {
 /** "Së fundi" (V93): stërvitjet e mbyllura dhe rekordet e grupit, më të rejat të parat; të shumtën `limit`. */
 export function recentEvents(cards: readonly FriendCard[], limit = 8): FriendEvent[] {
   const events = cards.flatMap((card): FriendEvent[] => [
-    ...card.sessions.map((session) => ({ subject: `s|${session.date}|${session.dayName.trimEnd()}`, userId: card.userId, name: card.name, kind: 'session' as const, date: session.date, what: session.dayName, template: session.template ?? null })),
+    ...card.sessions.map((session) => ({ subject: `s|${session.date}|${session.dayName.trimEnd()}`, userId: card.userId, name: card.name, kind: 'session' as const, date: session.date, what: shownDayName(session), template: session.template ?? null })),
     ...card.records.map((record) => ({ subject: `r|${record.date}|${record.exercise}`, userId: card.userId, name: card.name, kind: 'record' as const, date: record.date, what: record.exercise, weightKg: record.weightKg, reps: record.reps })),
   ])
   // E njëjta ditë: rekordi para stërvitjes, pastaj sipas emrit, që radha të mos kërcejë mes hapjeve.

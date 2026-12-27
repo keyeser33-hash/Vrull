@@ -1,6 +1,8 @@
 import { createDatabase } from './db'
 import { dayTargets } from './nutrition'
+import { startFreeSession } from './free-session'
 import { completeOnboarding } from './profile'
+import { sessionCloseWeek } from './session-close'
 import { createLocalStore } from './store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from './training'
 import { waterDay } from './water'
@@ -31,6 +33,12 @@ async function train(context: Context, date: string, sets: { weightKg: number; r
   for (const [index, set] of sets.entries()) await saveSet(context.store, { sessionId, slot: first, setNumber: index + 1, ...set })
   context.setClock(at(date, '22:06'))
   await finishWorkout(context.store, sessionId)
+}
+
+/** Si `train`, me id-në e seancës. */
+async function trainOn(context: Context, date: string) {
+  await train(context, date, [{ weightKg: 40, reps: 10 }])
+  return (await context.store.where('workout_sessions', 'date', date))[0].id
 }
 
 const eat = (context: Context, date: string, kcal: number, proteinG: number, loggedAt = at(date, '13:00')) =>
@@ -195,5 +203,52 @@ describe('përmbledhja e javës', () => {
     expect(await weekSummary(context.store, '2026-10-26')).toBeNull()
     // Çdo ditë e javës vlen si e hëna e saj.
     expect((await weekSummary(context.store, '2026-11-12'))?.monday).toBe('2026-11-09')
+  })
+})
+
+describe('stërvitja e lirë te java (V231c)', () => {
+  /** Një stërvitje e lirë 21:00–21:40 me dy sete Bench Press; kthen id-në. */
+  async function freeOn(context: Context, date: string) {
+    context.setClock(at(date, '21:00'))
+    const bench = (await context.store.all('exercises')).find((row) => row.name === 'Bench Press')!
+    const sessionId = await startFreeSession(context.store, [{ exerciseId: bench.id, sets: 2 }])
+    for (const setNumber of [1, 2]) await saveSet(context.store, { sessionId, slot: { slotId: null, exerciseId: bench.id, position: 0 }, setNumber, weightKg: 70, reps: 10 })
+    context.setClock(at(date, '21:40'))
+    await finishWorkout(context.store, sessionId)
+    return sessionId
+  }
+
+  it('me program aktiv: "4 nga 4" dhe stërvitja e radhës nuk e shohin; dita, setet, rekordet dhe vargu po', async () => {
+    const context = await twoWeeks()
+    await train(context, '2026-11-16', [{ weightKg: 40, reps: 10 }])
+    const last = await trainOn(context, '2026-11-17')
+    const freeId = await freeOn(context, '2026-11-18')
+    await freeOn(context, '2026-11-19')
+    const view = await weekGoalsView(context.store)
+    expect(view.training).toMatchObject({ done: 2, target: 4, met: false, free: 2 })
+    expect(view.training.days.map((day) => day.state)).toEqual(['done', 'done', 'done', 'done', 'planned', 'rest', 'rest'])
+    // 2 të programit dhe 2 të lira: java e mban vargun para të dielës.
+    expect(view.streak).toBe(3)
+    expect(await sessionCloseWeek(context.store, freeId)).toBeNull()
+    expect(await sessionCloseWeek(context.store, last)).toMatchObject({ done: 2, sessionIndex: 1, next: { date: '2026-11-19' } })
+    const summary = (await weekSummary(context.store, '2026-11-16'))!
+    expect(summary.goals.training).toMatchObject({ done: 2, target: 4 })
+    expect(summary.training.sessions).toBe(4)
+    expect(summary.training.records.count).toBeGreaterThan(0)
+    expect(summary.programWeek).toMatchObject({ blockName: 'Faza 1', week: 2 })
+  })
+
+  it('pa program aktiv numërohet, dhe një e sjellë nga një app tjetër jo', async () => {
+    const context = setup()
+    await completeOnboarding(context.store, PROFILE, () => at('2026-11-01', '08:00'))
+    const [settings] = await context.store.all('user_settings')
+    await context.store.put('user_settings', { id: settings.id, active_program_id: null })
+    await freeOn(context, '2026-11-02')
+    await context.store.put('workout_sessions', { program_id: null, date: '2026-11-03', status: 'completed', started_at: at('2026-11-01', '18:00').toISOString(), ended_at: at('2026-11-01', '19:00').toISOString() })
+    context.setClock(at('2026-11-04'))
+    const view = await weekGoalsView(context.store)
+    expect(view.training).toMatchObject({ done: 1, target: 4 })
+    expect(view.training.days.slice(0, 3).map((day) => day.state)).toEqual(['done', 'done', 'rest'])
+    expect(view.spare).toBeNull()
   })
 })

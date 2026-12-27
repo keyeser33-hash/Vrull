@@ -1,3 +1,4 @@
+import { NO_BLOCK } from '@/program/free-workout'
 import type { HistorySet } from '@/program/loads'
 import { e1rmByWeek, exerciseRecords, oneRmSource, recentSessions } from './exercise-records'
 
@@ -45,6 +46,26 @@ const history: HistorySet[] = [
 const round1 = (value: number) => Math.round(value * 10) / 10
 
 describe('rekordet e ushtrimit', () => {
+  it('stërvitjet e lira hyjnë sipas javës kalendarike me datën e tyre, jo të gjitha si një javë (V231)', () => {
+    const free = { blockPosition: NO_BLOCK, blockName: '', blockWeeks: 1, week: 1 }
+    const imported = [
+      set({ ...free, sessionId: 'f1', weightKg: 40, reps: 10, loggedAt: '2025-03-03T16:00:00Z' }),
+      set({ ...free, sessionId: 'f2', weightKg: 45, reps: 10, loggedAt: '2025-03-06T16:00:00Z' }),
+      set({ ...free, sessionId: 'f3', weightKg: 50, reps: 10, loggedAt: '2025-03-11T16:00:00Z' }),
+    ]
+    const weeks = e1rmByWeek([...imported, ...history], 'bench')
+    expect(weeks.map((entry) => [entry.day ?? entry.blockName, round1(entry.e1rmKg)])).toEqual([
+      ['2025-03-03', 60],
+      ['2025-03-11', 66.7],
+      ['Java 0', 76.7],
+      ['Faza 1', 86],
+      ['Faza 1', 87.5],
+    ])
+    expect(exerciseRecords([...imported, ...history], 'bench')!.since).toMatchObject({ day: '2025-03-03' })
+    expect(recentSessions(imported, 'bench', 1)).toMatchObject([{ sessionId: 'f3', day: '2025-03-11' }])
+    expect(recentSessions(history, 'bench', 1)[0]).not.toHaveProperty('day')
+  })
+
   it('e1RM më e mirë e çdo jave të programit, me radhë, pa ngrohjet', () => {
     const weeks = e1rmByWeek(history, 'bench')
     expect(weeks.map((entry) => [entry.blockName, entry.week, round1(entry.e1rmKg)])).toEqual([

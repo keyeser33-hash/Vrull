@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icons'
 import { surfaceClass } from '@/components/ui/surface'
 import { store, useLocalQuery } from '@/data/app-data'
 import { isTrainingMode, type TodayView } from '@/data/today'
+import { isAddedAfter } from '@/data/session-days'
 import { settingsRow } from '@/data/settings-row'
 import { programDayName, programName, weekdayInSentence } from '@/i18n/domain'
 import { useI18n } from '@/i18n/use-i18n'
@@ -32,7 +33,7 @@ async function readFirstWeek(view: TodayView): Promise<FirstWeek | null> {
   const input: FirstWeekInput = {
     onboardedAt,
     now: view.now,
-    hasClosedWorkout: sessions.some((row) => row.status === 'completed'),
+    hasClosedWorkout: sessions.some((row) => row.status === 'completed' && !isAddedAfter(row)),
     hasFood: diary.length > 0,
     programmeName: view.snapshot?.programName ?? null,
     workout: plan && view.workout && date && time ? { date, time, dayName: plan.dayName, exercises: view.workout.exercises, minutes: view.workout.minutes } : null,

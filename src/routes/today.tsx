@@ -130,7 +130,7 @@ export function TodayPage() {
       <DayLine view={view} />
       <ReadinessSuggestion view={view} />
       {back ? null : <MissedDayCard view={view} />}
-      {view.mode === 'done' || view.mode === 'completed' ? <DoneTodayRow view={view} /> : null}
+      {view.mode === 'done' || view.mode === 'completed' || view.freeDone ? <DoneTodayRow view={view} /> : null}
       {view.mode === 'none' ? (
         <NoProgramme />
       ) : view.mode === 'completed' ? (

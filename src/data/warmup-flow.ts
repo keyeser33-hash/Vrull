@@ -3,10 +3,10 @@ import { MUSCLE_GROUPS } from '@/program/muscles'
 import { pickWarmupMoves, type WarmupMove } from '@/program/warmup-moves'
 import { sessionVolume } from '@/progress/history'
 import { cardioDateAt } from './cardio'
+import { sessionSnapshot } from './free-session'
 import { rememberedAvoid } from './session-adapt'
 import type { LocalStore } from './store'
 import { weekNumber } from './stretching'
-import { trainingSnapshot } from './training'
 
 // Ngrohja me hapa (V229) mbi bazën. Vetëm lexon: ngrohja nuk ruhet askund, ndaj nuk hyn te setet, volumi ose rekordet.
 
@@ -21,7 +21,7 @@ export interface WarmupPlan {
 /** Para setit të parë nuk ka ende sete: muskujt vijnë nga plani i sotëm i seancës, me ndërrimet dhe përshtatjen. */
 export async function warmupPlan(store: LocalStore, sessionId: string | null): Promise<WarmupPlan> {
   const [snapshot, avoid, date] = await Promise.all([
-    sessionId ? trainingSnapshot(store) : null,
+    sessionId ? sessionSnapshot(store) : null,
     rememberedAvoid(store),
     cardioDateAt(store, store.now()),
   ])

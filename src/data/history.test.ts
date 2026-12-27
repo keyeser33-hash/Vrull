@@ -139,7 +139,7 @@ describe('kardio te Historiku (V145)', () => {
     // Dita e ushqimit është ende e diela 6 dhjetor, por kalendari në 00:30 është e hëna 7.
     await addCardio(context.store, '2026-12-06', { kind: 'walk', minutes: 40, distanceKm: null, intensity: 'moderate' }, new Date(2026, 11, 7, 0, 30))
     await addCardio(context.store, '2026-12-06', { kind: 'walk', minutes: 20, distanceKm: null, intensity: 'moderate' }, new Date(2026, 11, 6, 22, 0))
-    const weeks = (await historyOverview(context.store)).cardioWeeks
+    const weeks = (await historyOverview(context.store)).looseWeeks
     expect(weeks.map((week) => [week.monday, week.entries.map((entry) => entry.minutes)])).toEqual([
       ['2026-12-07', [40]],
       ['2026-11-30', [20]],

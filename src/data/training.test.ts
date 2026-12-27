@@ -677,7 +677,8 @@ describe('fillimi i stërvitjes (V97c)', () => {
     }
     await startWorkout(store)
     await startWorkout(store)
-    for (const heavy of ['all:exercises', 'where:program_slots', 'where:slot_prescriptions', 'all:set_logs', 'all:workout_sessions']) {
+    // Seancat (pa setet) vijnë nga kujtesa (V195): një stërvitje e lirë, që s'është e asnjë programi, gjendet vetëm te ato (V231).
+    for (const heavy of ['all:exercises', 'where:program_slots', 'where:slot_prescriptions', 'all:set_logs']) {
       expect(calls).not.toContain(heavy)
     }
     expect(calls.length).toBeLessThan(25)

@@ -10,6 +10,7 @@ import { MUSCLE_GROUPS } from '@/program/muscles'
 import { isTechniqueBlock, SHORTCUT_TO_SIZE } from '@/program/shortcut-to-size'
 import { PROGRAM_TEMPLATES, type TemplateId } from '@/program/templates'
 import type { Equipment, ProgramWeek } from '@/program/types'
+import { freeThemes } from '@/progress/free-name'
 import type { DayTheme } from '@/progress/history'
 
 // Emrat e domenit sipas gjuhës, për çdo ekran. Emrat e blloqeve dhe të ditëve të Shortcut to Size
@@ -79,9 +80,20 @@ export function muscleName(t: T, groupId: string): string {
   return GROUP_IDS.has(groupId) ? t(`muscle.${groupId}` as MuscleKey) : groupId
 }
 
+/** "krahë, shpatulla" / "arms, shoulders" i një stërvitjeje të lirë (V231d); null kur emri është i një dite programi. */
+function freeWorkoutName(t: T, name: string | null): string | null {
+  const themes = freeThemes(name)
+  if (!themes) return null
+  return themes.length ? themes.map((theme) => t(`free.theme.${theme}`)).join(', ') : t('free.unnamed')
+}
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 /** "Gjoks, triceps, pulpa" / "Chest, triceps, calves"; një emër i përdoruesit mbetet siç është. */
 export function programDayName(t: T, name: string | null, template: Template): string {
   if (!name) return ''
+  const free = freeWorkoutName(t, name)
+  if (free) return upperFirst(free)
   const index = template === STS ? STS_DAYS.indexOf(name) : -1
   return index >= 0 ? t(`plan.stsDay.${index + 1}` as 'plan.stsDay.1') : fromTemplate(t, 'day', name, template)
 }
@@ -91,6 +103,8 @@ export function programDayName(t: T, name: string | null, template: Template): s
  * muskujsh; "Dita A" dhe emrat që shkroi përdoruesi ("Kofshët e Andit") mbeten siç janë.
  */
 export function programDayNameInSentence(t: T, name: string | null, template: Template, lang: string): string {
+  const free = freeWorkoutName(t, name)
+  if (free) return free
   const shown = programDayName(t, name, template)
   return name && template === STS && STS_DAYS.includes(name) ? shown.toLocaleLowerCase(lang) : shown
 }

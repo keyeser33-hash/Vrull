@@ -1,10 +1,12 @@
 import { createDatabase } from '@/data/db'
+import { addFreeExercise, sessionSnapshot, startFreeSession } from '@/data/free-session'
 import { completeOnboarding } from '@/data/profile'
 import { appliedLog } from '@/data/reminder-actions'
 import { createLocalStore } from '@/data/store'
 import { finishWorkout, saveSet, startWorkout, trainingSnapshot } from '@/data/training'
 import { currentI18n, language } from '@/i18n'
 import { programDayName } from '@/i18n/domain'
+import { loadLibrary } from '@/program/library'
 import { applyWidgetTaps, widgetSnapshot } from './widget-data'
 
 // Widget-i "Vrull sot" (V155) nga baza lokale: pjesët e ditës me Sot-in e fillimit të secilës, dhe gotat e radhës.
@@ -75,6 +77,16 @@ describe('pamja e widget-it nga baza', () => {
     expect(label).toBe('Vrull today')
     expect(frames[0].title).toMatch(/ · 1 of \d+ sets$/)
     expect(frames[0]).toMatchObject({ action: 'resume', actionLabel: 'Resume' })
+  })
+
+  it('stërvitja e lirë e hapur (V231): emri i saj dhe "Vazhdo", jo stërvitja e programit', async () => {
+    const { store } = await setup(at(20, 17, 15))
+    const sessionId = await startFreeSession(store)
+    expect((await widgetSnapshot(store, currentI18n())).frames[0]).toMatchObject({ title: 'Stërvitje e lirë', action: 'resume', actionLabel: 'Vazhdo' })
+    await addFreeExercise(store, sessionId, (await loadLibrary()).find((exercise) => exercise.name === 'Barbell Curl')!)
+    const [slot] = (await sessionSnapshot(store))!.plan.slots
+    await saveSet(store, { sessionId, slot, setNumber: 1, weightKg: 20, reps: 12 })
+    expect((await widgetSnapshot(store, currentI18n())).frames[0].title).toBe('Krahë · 1 nga 3 sete')
   })
 })
 

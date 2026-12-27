@@ -386,3 +386,46 @@ describe('radha, "E re" dhe më e afërta', () => {
     expect(nearestAchievement([progress('records_10', 0, 10), progress('first_session', 0, 1)])?.key).toBe('first_session')
   })
 })
+
+describe('stërvitja e lirë dhe arritjet (V231, V236b)', () => {
+  const free = (date: string, extra: Partial<AchievementSession> = {}): AchievementSession => ({
+    id: `s${++counter}`,
+    date,
+    startedAt: `${date}T19:00:00.000Z`,
+    endedAt: `${date}T20:00:00.000Z`,
+    status: 'completed',
+    programId: null,
+    run: 1,
+    blockId: null,
+    week: 1,
+    dayId: null,
+    ...extra,
+  })
+
+  it('numërohet te seancat dhe rekordet, jo te Faza 1', () => {
+    const session = free(W1)
+    const states = achievementStates(input([session], { records: [{ sessionId: session.id }] }))
+    expect(state(states, 'first_session').met).toEqual({ date: W1, sessionId: session.id })
+    expect(state(states, 'first_record').met).toEqual({ date: W1, sessionId: session.id })
+    expect(state(states, 'phase_1').progress).toEqual({ current: 0, target: 16 })
+  })
+
+  it('java e katërt e mbajtur nga e lira e jep vargun, me datën e saj; "Java e plotë" jo', () => {
+    const programme = { from: W1, until: null }
+    // Tri javë me 4 nga 4, dhe java e katërt me 2 nga 4 dhe dy të lira: jo 3 nga 4, që dita rezervë të mos hyjë.
+    const sessions = [...follow(trainingDates(W1, 14)), free('2026-11-26'), free('2026-11-28')]
+    const extra = { today: '2026-11-29', programme, food: [0, 1, 2, 3].flatMap((at) => intake(shiftDate(W1, at * 7), [])), water: [] }
+    const streak = state(achievementStates(input(sessions, extra)), 'streak_4')
+    expect(streak.met).toEqual({ date: '2026-11-28', sessionId: sessions.at(-1)!.id })
+    expect(streak.weeks!.map((entry) => [entry.done, entry.target])).toEqual([[4, 4], [4, 4], [4, 4], [4, 4]])
+    expect(state(achievementStates(input(sessions.slice(0, -1), extra)), 'streak_4').met).toBeNull()
+  })
+
+  it('qindra të sjella nga një app tjetër nuk japin asnjë arritje', () => {
+    const sessions = Array.from({ length: 300 }, (_, index) => free(shiftDate('2024-01-01', index * 2), { addedAfter: true }))
+    const states = achievementStates(input(sessions, { records: sessions.map((session) => ({ sessionId: session.id })) }))
+    expect(states.filter((entry) => entry.met)).toEqual([])
+    expect(state(states, 'sessions_250').progress.current).toBe(0)
+    expect(state(states, 'streak_4').progress.current).toBe(0)
+  })
+})

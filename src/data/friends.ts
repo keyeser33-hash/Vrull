@@ -1,9 +1,12 @@
 import { cleanName, type FriendCard, type FriendProgramme, type FriendRecord, type FriendSession, type FriendWeek, MAX_RECORDS, MAX_SESSIONS, parseCard } from '@/friends/card'
 import { type Challenge, type Cheer, DEFAULT_CHALLENGE, parseChallenge, parseCheer } from '@/friends/challenge'
+import { i18nFor } from '@/i18n'
+import { programDayName } from '@/i18n/domain'
 import { isAvatar } from '@/lib/avatar'
 import { localDate, shiftDate } from '@/lib/calendar'
 import { recordsAtTheTime, sessionRecords } from '@/progress/history'
 import { mondayOf } from '@/progress/weekly-goals'
+import { isAddedAfter } from './session-days'
 import { settingsRow } from './settings-row'
 import type { LocalStore } from './store'
 import { sessionSummary, trainingHistory, trainingSnapshot } from './training'
@@ -34,7 +37,8 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
   const today = localDate(store.now())
   const monday = mondayOf(today)
   const [snapshot, history, rows, goals, now, settings] = await Promise.all([trainingSnapshot(store), trainingHistory(store), store.all('workout_sessions'), weekGoalsView(store), weekNow(store), settingsRow(store)])
-  const completed = rows.filter((row) => row.status === 'completed').sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
+  // Stërvitjet e sjella nga një app tjetër (V236b) nuk i tregohen grupit si të bëra tani.
+  const completed = rows.filter((row) => row.status === 'completed' && !isAddedAfter(row)).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.ended_at ?? '').localeCompare(String(a.ended_at ?? '')))
   const summaries = (await Promise.all(completed.slice(0, MAX_SESSIONS).map((row) => sessionSummary(store, row.id, { history, withLoad: false })))).filter((summary) => summary !== null)
   const dateOf = new Map(completed.map((row) => [row.id, String(row.date).slice(0, 10)]))
   // Rekord është vetëm një më i mirë i thyer: seti i parë i një ushtrimi nuk numërohet.
@@ -61,7 +65,8 @@ export async function myCardPayload(store: LocalStore): Promise<CardPayload> {
     recordsTotal,
     sessions: summaries.map((summary) => ({
       date: dateOf.get(summary.id) ?? today,
-      dayName: summary.dayName,
+      dayName: summary.free ? programDayName(i18nFor('sq').t, summary.dayName, null) : summary.dayName,
+      ...(summary.free ? { freeName: summary.dayName } : {}),
       minutes: summary.durationSeconds === null ? null : Math.max(1, Math.round(summary.durationSeconds / 60)),
       sets: summary.workSets,
       ...(summary.template ? { template: summary.template } : {}),

@@ -1,4 +1,5 @@
 import { planSession } from '@/program/engine'
+import { NO_BLOCK } from '@/program/free-workout'
 import type { Target } from '@/program/types'
 import { type CoachProgress, nextLift, nextOccurrence, sessionProgress } from '@/progress/coach-note'
 import { setRanges } from './set-ranges'
@@ -30,7 +31,8 @@ export async function sessionCoachNote(store: LocalStore, sessionId: string): Pr
   const progress = sessionProgress(
     history.sets.filter((set) => completed.has(set.sessionId)),
     sessionId,
-    (set) => ranges(set)?.range ?? '',
+    // Stërvitja e lirë (V231) s'ka interval plani: krahasohet vetëm me herën e fundit, dhe vetëm me e1RM-në.
+    (set) => ranges(set)?.range ?? (set.blockPosition === NO_BLOCK ? `free:${set.sessionId}` : ''),
   )
   const preferred = progress && 'exerciseId' in progress ? progress.exerciseId : null
   const next = await nextTime(store, session, sessions, preferred)

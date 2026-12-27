@@ -14,6 +14,7 @@ import { minutesInFoodDay } from '@/nutrition/food-day'
 import { currentFoodDate, dayTargets, nutritionDay } from './nutrition'
 import { readProfile } from './profile'
 import { readSchedule, trainingTimeOn } from './schedule-settings'
+import { isFree } from './session-days'
 import type { LocalStore } from './store'
 import { skippedToday, trainingHistory, trainingSnapshot, type TrainingSnapshot } from './training'
 import { pendingWeights } from '@/progress/week-weights'
@@ -191,6 +192,8 @@ export interface TodayView {
    * `nextDate` nesër) deri në "Ktheje për sot". Nuk vlen pasi seanca ka nisur.
    */
   postponed: boolean
+  /** Një stërvitje e lirë u mbyll sot (V231): rreshti "E bërë" del edhe kur stërvitja e programit pret ende. */
+  freeDone: boolean
   /**
    * Peshat e reja të javës së stërvitjes së radhës që presin vendimin (V23); 0 jashtë ditës së pushimit ose të
    * bërë, dhe kur java që shqyrtohet nuk është java e stërvitjes së radhës. Rreshti "N pesha të
@@ -259,7 +262,9 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const completed = sessions
     .filter((row) => row.status === 'completed')
     .sort((a, b) => String(a.ended_at).localeCompare(String(b.ended_at)))
-    .map((row) => ({ date: String(row.date), id: row.id }))
+    .map((row) => ({ date: String(row.date), id: row.id, free: isFree(row) }))
+  // E lira (V231c) e bën ditën te rripi, por stërvitja e programit mbetet ajo e radhës.
+  const programmeDone = completed.some((session) => session.date === today && !session.free)
   // Dita e humbur ndjek ditën e ushqimit (V46): dita e stërvitjes nuk ka mbaruar para ndërrimit të saj.
   // Shtyrja lexohet me datën e kalendarit, atë që tregon karta.
   const [choice, missedInput] = await Promise.all([readDailyChoice(store, today), readMissedInput(store)])
@@ -295,9 +300,9 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
   const openDate = openRow && (await measuresOn(store, openRow)) ? openRow.date : null
   const back = programmeOpen ? await welcomeBack(store, openDate ? String(openDate).slice(0, 10) : today) : null
   // Pa seancë të nisur dhe pa stërvitje të bërë sot, "Shtyje për nesër" vlen; stërvitja e radhës është nesër.
-  const postponed = postponedHere && programmeOpen && !snapshot.session && !completed.some((session) => session.date === today)
+  const postponed = postponedHere && programmeOpen && !snapshot.session && !programmeDone
   // Me seancë të hapur ose pas një stërvitjeje të bërë sot, kapërcimi nuk është më lajmi i ditës.
-  const skipped = !snapshot || snapshot.session || completed.some((session) => session.date === today) ? null : await skippedToday(store)
+  const skipped = !snapshot || snapshot.session || programmeDone ? null : await skippedToday(store)
   const nextDate = nextTrainingDate(now, profile.trainingDays, missedInput.dayTypes)
   // Vetëm seancat e xhiros së tanishme të programit aktiv.
   const lastDone = sessions
@@ -349,6 +354,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     missed,
     welcomeBack: back,
     postponed,
+    freeDone: completed.some((session) => session.date === today && session.free),
   }
   if (!snapshot) return { ...base, pendingWeights: 0, mode: 'none', workout: null }
 
@@ -357,7 +363,7 @@ export async function todayView(store: LocalStore): Promise<TodayView> {
     ? 'completed'
     : session
       ? 'session'
-      : completed.some((session) => session.date === today)
+      : programmeDone
         ? 'done'
         : skipped
           ? 'skipped'

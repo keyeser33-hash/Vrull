@@ -17,7 +17,7 @@ import {
   weekWeights,
 } from '@/progress/week-weights'
 import type { LocalStore } from './store'
-import { activeProgram, openSession, trainingHistory, closedWorkouts } from './training'
+import { activeProgram, closedWorkouts, type ExerciseRecord, openSession, type TrainingHistory, trainingHistory } from './training'
 import { naturalId } from './natural-id'
 import { lightenWeights } from '@/readiness/lighter-session'
 import { lighterDay, lighterSessions, workoutKey } from './lighter-day'
@@ -193,21 +193,27 @@ async function startBody(store: LocalStore): Promise<StartBody | null> {
   return { weightKg: Number(latest.weight_kg), sex, level: profile?.level ?? null }
 }
 
+/** Çfarë i duhet peshës së nisjes; stërvitja e lirë (V231) e jep pa program. */
+export interface StartRead {
+  history: TrainingHistory
+  exercises: Record<string, ExerciseRecord>
+  openId: string | null
+}
+
 /** Shton peshat e nisjes te rreshtat pa asnjë peshë të njohur. */
-async function withStartWeights(store: LocalStore, read: WeekRead, rows: Map<string, WorkoutWeight>): Promise<Map<string, WorkoutWeight>> {
-  const { history, loaded, open } = read
+export async function withStartWeights(store: LocalStore, { history, exercises, openId }: StartRead, rows: Map<string, WorkoutWeight>): Promise<Map<string, WorkoutWeight>> {
   // Një set me peshë jashtë seancës së hapur (edhe i një seance më të lehtë) është peshë e njohur.
-  const known = (exerciseId: string) => history.sets.some((set) => set.exerciseId === exerciseId && set.sessionId !== open?.id && !set.isWarmup && (set.weightKg ?? 0) > 0)
+  const known = (exerciseId: string) => history.sets.some((set) => set.exerciseId === exerciseId && set.sessionId !== openId && !set.isWarmup && (set.weightKg ?? 0) > 0)
   const unknown = [...rows.values()].filter(
-    (row) => row.weightKg === null && row.proposal.basis?.kind === 'choose' && row.target.kind === 'reps' && loaded.exercises[row.exerciseId] && !known(row.exerciseId),
+    (row) => row.weightKg === null && row.proposal.basis?.kind === 'choose' && row.target.kind === 'reps' && exercises[row.exerciseId] && !known(row.exerciseId),
   )
   if (unknown.length === 0) return rows
-  const sources = strengthSources(history.sets, loaded.exercises, store.now())
+  const sources = strengthSources(history.sets, exercises, store.now())
   const body = await startBody(store)
   for (const row of unknown) {
     const { target } = row
     if (target.kind !== 'reps') continue
-    const exercise = loaded.exercises[row.exerciseId]
+    const exercise = exercises[row.exerciseId]
     const start = startWeight({
       exercise,
       target: { min: target.min, max: target.max, rir: target.rir?.min ?? 0 },
@@ -244,7 +250,7 @@ export async function workoutWeights(store: LocalStore, plan: WeekRef & { dayId:
     const weightKg = lighterWeight(row.weightKg, weightStep(equipment, steps))
     return { ...row, weightKg, weekKg: weightKg === row.weightKg ? null : row.weightKg, start: null }
   })
-  const started = (map: Map<string, WorkoutWeight>) => (read ? withStartWeights(store, read, map) : map)
+  const started = (map: Map<string, WorkoutWeight>) => (read ? withStartWeights(store, { history: read.history, exercises: read.loaded.exercises, openId: read.open?.id ?? null }, map) : map)
   // "Seanca më e lehtë" (V50): pesha × 0,9 pa RIR, e njëjta rregull si setet (`lighterSlots`); me "Mirë se u ktheve"
   // pesha është ulur tashmë dhe nuk ulet përsëri. Vlen për stërvitjen e ditës, jo për ditë të tjera të planit.
   if (next && weights.length > 0 && (await lighterDay(store, workoutKey(read.loaded.pointer), read.open ? { startedAt: read.open.started_at as string | null, date: read.open.date as string } : null))) {

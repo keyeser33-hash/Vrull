@@ -91,6 +91,8 @@ function title(i18n: I18n, input: FrameInput): string {
     case 'train':
       return t('widget.train', { day: dayTitle(i18n, input), time: input.trainingTime })
     case 'session':
+      // Stërvitja e lirë ende pa ushtrime (V231): vetëm emri.
+      if (input.sets === 0) return dayTitle(i18n, input)
       return t('widget.session', { day: dayTitle(i18n, input), done: input.loggedSets, count: input.sets })
     case 'rest':
       return t('widget.rest')

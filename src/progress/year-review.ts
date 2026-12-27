@@ -3,7 +3,7 @@ import { e1rm, type HistorySet } from '@/program/loads'
 import type { WeightUnit } from '@/lib/weight-unit'
 import { KG_PER_LB } from '@/lib/weight-unit'
 import { durationMinutes, recordsAtTheTime, sessionRecords } from './history'
-import type { TrainingWeek } from './weekly-goals'
+import { holdsStreak, type TrainingWeek } from './weekly-goals'
 
 // Viti yt në Vrull (V157, SPEC §0.3v), pa UI dhe pa bazë: çfarë ndodhi në stërvitje gjatë një viti kalendarik.
 // Viti numërohet deri sot (dita e ushqimit, V46) kur vazhdon, ose deri më 31 dhjetor. Merr vetëm stërvitjen
@@ -98,7 +98,7 @@ export function longestStreak(weeks: readonly TrainingWeek[], year: number): num
   let run = 0
   for (const week of weeks) {
     if (weekYear(week.monday) !== year || week.met === null) continue
-    if (week.met) best = Math.max(best, ++run)
+    if (holdsStreak(week)) best = Math.max(best, ++run)
     else if (week.closed) run = 0
   }
   return best

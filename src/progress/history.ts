@@ -1,5 +1,5 @@
 import { localDate } from '@/lib/calendar'
-import { e1rm, e1rmRecord, type HistorySet } from '@/program/loads'
+import { e1rm, type HistorySet } from '@/program/loads'
 import type { MuscleGroup } from '@/program/muscles'
 import type { Target, Technique } from '@/program/types'
 
@@ -17,16 +17,16 @@ const chronological = (a: HistorySet, b: HistorySet) => a.loggedAt.localeCompare
 
 /** Rekordi i e1RM-së i çdo seti në kohën kur u bë: krahasuar vetëm me setet e ushtrimit para tij. */
 export function recordsAtTheTime(history: HistorySet[]): Map<string, SetRecord> {
-  const byExercise = new Map<string, HistorySet[]>()
-  for (const entry of [...history].sort(chronological)) {
-    byExercise.set(entry.exerciseId, [...(byExercise.get(entry.exerciseId) ?? []), entry])
-  }
+  const best = new Map<string, number>()
   const records = new Map<string, SetRecord>()
-  for (const sets of byExercise.values()) {
-    sets.forEach((entry, index) => {
-      const record = e1rmRecord(entry, sets.slice(0, index))
-      if (record) records.set(entry.id, record)
-    })
+  for (const entry of [...history].sort(chronological)) {
+    const value = setE1rm(entry)
+    if (value === null) continue
+    // Si `e1rmRecord` (§0.3a: pa një e1RM të mëparshme s'ka rekord), por me më të mirën që ecën: një kalim i vetëm, që
+    // vitet e sjella nga një app tjetër (V236) të mos e ngadalësojnë.
+    const previousBestKg = best.get(entry.exerciseId) ?? 0
+    if (previousBestKg > 0 && value > previousBestKg) records.set(entry.id, { e1rmKg: value, previousBestKg, gainKg: value - previousBestKg })
+    if (value > previousBestKg) best.set(entry.exerciseId, value)
   }
   return records
 }
@@ -56,13 +56,42 @@ export interface ExerciseRecord {
   previous: HistorySet | null
 }
 
+interface HistoryIndex {
+  bySession: ReadonlyMap<string, HistorySet[]>
+  byExercise: ReadonlyMap<string, HistorySet[]>
+}
+
+function indexOf(history: HistorySet[]): HistoryIndex {
+  const bySession = new Map<string, HistorySet[]>()
+  const byExercise = new Map<string, HistorySet[]>()
+  const add = (map: Map<string, HistorySet[]>, key: string, entry: HistorySet) => void (map.get(key)?.push(entry) ?? map.set(key, [entry]))
+  for (const entry of [...history].sort(chronological)) {
+    if (entry.isWarmup) continue
+    add(bySession, entry.sessionId, entry)
+    if (setE1rm(entry) !== null) add(byExercise, entry.exerciseId, entry)
+  }
+  return { bySession, byExercise }
+}
+
+// Kush i lexon rekordet e çdo seance (Historiku, viti, arritjet) jep të njëjtat `records` çdo herë: radhitja bëhet një herë
+// për to, jo një herë për seancë.
+const indexes = new WeakMap<Map<string, SetRecord>, HistoryIndex>()
+
+function indexFor(history: HistorySet[], records: Map<string, SetRecord>): HistoryIndex {
+  const known = indexes.get(records)
+  if (known) return known
+  const index = indexOf(history)
+  indexes.set(records, index)
+  return index
+}
+
 /**
  * Rekordi i çdo ushtrimi të seancës: seti me e1RM-në më të lartë nga ata që thyen rekord, me
- * shtesën kundrejt më të mirit para seancës. Radha: si ushtrimet në seancë.
+ * shtesën kundrejt më të mirit para seancës. Radha: si ushtrimet në seancë. `records` janë ato të së njëjtës `history`.
  */
 export function sessionRecords(history: HistorySet[], sessionId: string, records = recordsAtTheTime(history)): ExerciseRecord[] {
-  const sorted = [...history].sort(chronological)
-  const mine = sorted.filter((entry) => entry.sessionId === sessionId && !entry.isWarmup)
+  const index = indexFor(history, records)
+  const mine = index.bySession.get(sessionId) ?? []
   const exerciseIds = [...new Set(mine.map((entry) => entry.exerciseId))]
   return exerciseIds.flatMap((exerciseId) => {
     const sets = mine.filter((entry) => entry.exerciseId === exerciseId)
@@ -71,7 +100,7 @@ export function sessionRecords(history: HistorySet[], sessionId: string, records
       .reduce<HistorySet | null>((top, entry) => (top && (setE1rm(top) ?? 0) >= (setE1rm(entry) ?? 0) ? top : entry), null)
     if (!best) return []
     const firstAt = sets[0].loggedAt
-    const before = sorted.filter((entry) => entry.exerciseId === exerciseId && entry.sessionId !== sessionId && entry.loggedAt < firstAt && setE1rm(entry) !== null)
+    const before = (index.byExercise.get(exerciseId) ?? []).filter((entry) => entry.sessionId !== sessionId && entry.loggedAt < firstAt)
     // I fundit nga më të mirët e barabartë: referenca më e afërt në kohë.
     const previous = before.reduce<HistorySet | null>((top, entry) => (top && (setE1rm(top) ?? 0) > (setE1rm(entry) ?? 0) ? top : entry), null)
     const e1rmKg = setE1rm(best)!

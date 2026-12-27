@@ -25,13 +25,12 @@ import { AdaptRow } from './adapt-sheet'
 import { rangeText, setsDetail, setValue, targetText } from './session-format'
 import { useLastSwap } from './swap-last-hook'
 import { LastSwapRow } from './swap-rows'
+import { FreeExerciseList, type FreeListActions } from './session-free'
+import { SetCount, SHEET_OUTLINE, Thumb } from './session-parts'
 
 // Fletët e seancës (bordet "Ushtrimet" dhe, nga 0.41, "Seanca · lista" me miniaturat). Hapen me një
 // parametër në adresë (?lista, ?ndrysho, ?shkruaj), që butoni mbrapa i Android-it t'i mbyllë pa dalë nga
 // stërvitja. Çdo ushtrim i listës hapet, edhe i bëri, që setet e tij të shihen dhe të ndryshohen (V58).
-
-/** Kufiri i butonave me kontur mbi fletë: `subtle` (dekor), si te bordi; `border` mbi `surface` del pothuajse i padukshëm. */
-const SHEET_OUTLINE = 'border-subtle'
 
 export function ExerciseListSheet({
   snapshot,
@@ -50,6 +49,7 @@ export function ExerciseListSheet({
   onRestore,
   onAdapt,
   onFinish,
+  free = null,
 }: {
   snapshot: TrainingSnapshot
   progress: SessionProgress
@@ -70,6 +70,8 @@ export function ExerciseListSheet({
   onRestore: (slotId: string) => void
   onAdapt: () => void
   onFinish: () => void
+  /** Stërvitja e lirë (V231): ushtrimet shtohen, lëvizin dhe hiqen, në vend të "Përshtate", "Më vonë" dhe "Jo sot". */
+  free?: FreeListActions | null
 }) {
   const { t } = useI18n()
   const [confirm, setConfirm] = useState(false)
@@ -128,20 +130,26 @@ export function ExerciseListSheet({
     else rows.push({ group, items: [{ entry, index }] })
   })
 
+  // E lira pa asnjë set nuk mbyllet: ajo hiqet, që Historiku të mos mbajë një stërvitje bosh.
+  const empty = free !== null && progress.doneSets === 0
   // "Mbyll stërvitjen" mbetet me kontur derisa të ruhen të gjitha setet, pastaj bëhet veprimi kryesor (§0.3a).
   const footer =
     confirm && remaining > 0 ? (
       <div className="flex flex-col gap-2.5">
-        <p className="type-body">{t('session.list.confirm', { count: remaining })}</p>
+        <p className="type-body">{empty ? t('free.discard.text') : t('session.list.confirm', { count: remaining })}</p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="lg" className={SHEET_OUTLINE} onClick={() => setConfirm(false)}>
             {t('common.cancel')}
           </Button>
-          <Button variant="outline" size="lg" className={SHEET_OUTLINE} disabled={busy} onClick={onFinish}>
-            {t('session.list.confirmFinish')}
+          <Button variant="outline" size="lg" className={SHEET_OUTLINE} disabled={busy} onClick={empty ? free.onDiscard : onFinish}>
+            {t(empty ? 'free.discard.yes' : 'session.list.confirmFinish')}
           </Button>
         </div>
       </div>
+    ) : empty ? (
+      <Button variant="outline" size="lg" className={cn('w-full', SHEET_OUTLINE)} disabled={busy} onClick={() => (remaining > 0 ? setConfirm(true) : free.onDiscard())}>
+        {t('free.discard')}
+      </Button>
     ) : (
       <div className="flex flex-col gap-2.5">
         <p className="type-caption text-muted-foreground">{remaining > 0 ? t('session.list.hint', { count: remaining }) : t('session.list.hintDone')}</p>
@@ -159,20 +167,35 @@ export function ExerciseListSheet({
 
   return (
     <Sheet title={t('session.list.title')} description={t('session.list.summary', { done: progress.doneSets, total: progress.totalSets, elapsed })} onClose={onClose} footer={footer}>
-      <AdaptRow onOpen={onAdapt} />
-      <ol className="flex flex-col gap-1.5">
-        {rows.map((row) =>
-          row.group ? (
-            // Grupi (V110): slotet e tij bashkë, me një vijë anash dhe titullin "Superset A" / "Qark B".
-            <li key={row.group.keys[0]} className="flex flex-col gap-1 border-l-2 border-ember-text pl-2">
-              <p className="px-1 type-label text-ember-text">{t(`superset.name.${row.group.kind}`, { letter: row.group.letter })}</p>
-              <ol className="flex flex-col gap-1.5">{row.items.map(({ entry, index }) => renderRow(entry, index))}</ol>
-            </li>
-          ) : (
-            renderRow(row.items[0].entry, row.items[0].index)
-          ),
-        )}
-      </ol>
+      {free ? (
+        <FreeExerciseList
+          progress={progress}
+          exercises={snapshot.exercises}
+          shownSlotId={shownSlotId}
+          actions={free}
+          onSelect={(slotId) => {
+            if (slotId !== shownSlotId) onSelect(slotId)
+            onClose()
+          }}
+        />
+      ) : (
+        <>
+          <AdaptRow onOpen={onAdapt} />
+          <ol className="flex flex-col gap-1.5">
+            {rows.map((row) =>
+              row.group ? (
+                // Grupi (V110): slotet e tij bashkë, me një vijë anash dhe titullin "Superset A" / "Qark B".
+                <li key={row.group.keys[0]} className="flex flex-col gap-1 border-l-2 border-ember-text pl-2">
+                  <p className="px-1 type-label text-ember-text">{t(`superset.name.${row.group.kind}`, { letter: row.group.letter })}</p>
+                  <ol className="flex flex-col gap-1.5">{row.items.map(({ entry, index }) => renderRow(entry, index))}</ol>
+                </li>
+              ) : (
+                renderRow(row.items[0].entry, row.items[0].index)
+              ),
+            )}
+          </ol>
+        </>
+      )}
       {snapshot.dropped.length ? (
         // "Jo sot" (V171): ushtrimet e hequra, që kthehen me gjithë setet.
         <section aria-label={t('later.dropped')} className="flex shrink-0 flex-col gap-1 border-t border-border pt-2.5">
@@ -193,34 +216,6 @@ export function ExerciseListSheet({
         </section>
       ) : null}
     </Sheet>
-  )
-}
-
-/** "4/4" për syrin, "4 nga 4 sete" për lexuesin e ekranit. */
-function SetCount({ entry }: { entry: SlotProgress }) {
-  const { t, fmt } = useI18n()
-  return (
-    <span className="shrink-0 font-display text-lg font-bold text-muted-foreground tabular-nums">
-      <span aria-hidden>
-        {fmt.number(entry.done)}/{fmt.number(entry.slot.sets)}
-      </span>
-      <span className="sr-only">{t('session.list.countSpoken', { done: entry.done, sets: entry.slot.sets })}</span>
-    </span>
-  )
-}
-
-/** Miniatura e ushtrimit (bardh e zi, 44 px), me shenjën e të bërit kur setet mbaruan. */
-function Thumb({ libraryId, done }: { libraryId: string | null; done: boolean }) {
-  const { t } = useI18n()
-  return (
-    <span className="relative shrink-0">
-      <ExercisePhoto libraryId={libraryId} size="square" ground="card" />
-      {done ? (
-        <span role="img" aria-label={t('session.list.done')} className="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-pill border-2 border-surface bg-foreground text-background">
-          <Icon name="zgjedhur" size={12} />
-        </span>
-      ) : null}
-    </span>
   )
 }
 

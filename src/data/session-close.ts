@@ -3,7 +3,7 @@ import { localDate } from '@/lib/calendar'
 import { planSession } from '@/program/engine'
 import { closesDay, upcomingDates } from '@/program/week-plan'
 import { readMissedInput } from './missed-day'
-import { daySessions } from './session-days'
+import { daySessions, isAddedAfter, isFree } from './session-days'
 import type { LocalStore } from './store'
 import { activeProgram } from './training'
 import { weekGoalsView } from './weekly-goals'
@@ -31,7 +31,7 @@ export interface CloseWeek {
 
 const day = (value: unknown) => String(value ?? '').slice(0, 10)
 
-/** Java e seancës së sapombyllur; null kur seanca nuk është në javën e sotme (një mbyllje e vjetër). */
+/** Java e seancës së sapombyllur; null te stërvitja e lirë (V231f) dhe kur seanca nuk është në javën e sotme. */
 export async function sessionCloseWeek(store: LocalStore, sessionId: string): Promise<CloseWeek | null> {
   const [session, view, rows, loaded, days] = await Promise.all([
     store.get('workout_sessions', sessionId),
@@ -40,11 +40,11 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
     activeProgram(store),
     readMissedInput(store),
   ])
-  if (!session) return null
+  if (!session || isFree(session)) return null
   const date = day(session.date)
   if (date < view.monday || date > view.sunday) return null
   const completed = rows
-    .filter((row) => row.status === 'completed' && day(row.date) >= view.monday && day(row.date) <= view.sunday)
+    .filter((row) => row.status === 'completed' && !(view.training.free && isFree(row)) && !isAddedAfter(row) && day(row.date) >= view.monday && day(row.date) <= view.sunday)
     .sort((a, b) => day(a.date).localeCompare(day(b.date)) || String(a.started_at ?? a.ended_at ?? '').localeCompare(String(b.started_at ?? b.ended_at ?? '')))
   const index = completed.findIndex((row) => row.id === sessionId)
   let next: CloseWeek['next'] = null
@@ -52,7 +52,7 @@ export async function sessionCloseWeek(store: LocalStore, sessionId: string): Pr
     const plan = planSession(loaded.engine, loaded.pointer)
     const now = store.now()
     const today = localDate(now)
-    const trainedToday = rows.some((row) => closesDay(row.status) && day(row.date) === today)
+    const trainedToday = rows.some((row) => closesDay(row.status) && !isFree(row) && day(row.date) === today)
     const [first] = upcomingDates({ count: 1, trainingDays: [...days.trainingDays], today: now, trainedToday, dayTypes: days.dayTypes })
     next = { date: first ? localDate(first) : null, dayNumber: plan.dayNumber, dayName: plan.dayName, template: templateOf(loaded.row) }
   }

@@ -15,6 +15,7 @@ import {
   historyOverview,
   type HistorySession,
   type HistoryWeek,
+  type LooseWeek,
   type PastExercise,
   type PastSession,
   pastSession,
@@ -23,6 +24,7 @@ import {
   deleteSet,
 } from '@/data/history'
 import { useI18n } from '@/i18n/use-i18n'
+import { localDate, localDay } from '@/lib/calendar'
 import { useToday } from '@/lib/use-today'
 import { cn } from '@/lib/cn'
 import { monthMarks } from '@/progress/history'
@@ -30,6 +32,7 @@ import {
   capitalize,
   dayDate,
   dayNameText,
+  dayText,
   durationParts,
   durationText,
   kg1,
@@ -73,6 +76,7 @@ export function HistoryPage() {
   const { t, fmt } = useI18n()
   const overview = useLocalQuery(() => historyOverview(store), [])
   const today = useToday()
+  const [params, setParams] = useSearchParams()
   const header = <ProgressHeader active="history" />
   if (!overview) {
     return (
@@ -82,7 +86,7 @@ export function HistoryPage() {
       </div>
     )
   }
-  if (overview.total === 0 && overview.cardioWeeks.length === 0) {
+  if (overview.total === 0 && overview.looseWeeks.length === 0) {
     return (
       <div className="flex flex-col gap-3.5">
         {header}
@@ -93,9 +97,12 @@ export function HistoryPage() {
       </div>
     )
   }
-  const since = overview.first ? fmt.date(dayDate(overview.first), { weekday: false }) : ''
+  const weeks = weekSections(overview, today)
+  // Te adresa, që kthimi nga një seancë e vjetër ta gjejë listën aty ku ishte.
+  const shown = Math.max(WEEKS_STEP, Number(params.get(WEEKS_PARAM)) || 0)
+  const since = overview.first ? fmt.date(dayDate(overview.first), { weekday: false, year: overview.first.slice(0, 4) !== today.slice(0, 4) }) : ''
   // Emri i programit aktiv thuhet vetëm kur të gjitha stërvitjet e numëruara janë të tij.
-  const allActive = overview.weeks.every((week) => week.sessions.every((session) => session.programId === overview.programId))
+  const allActive = [...overview.weeks, ...overview.looseWeeks].every((week) => week.sessions.every((session) => session.programId === overview.programId))
   const subtitle = overview.programName && allActive
     ? t('history.subtitle', { programme: programName(t, overview.programName, overview.template), count: overview.total, date: since })
     : t('history.subtitleNoProgramme', { count: overview.total, date: since })
@@ -108,23 +115,49 @@ export function HistoryPage() {
           <MonthCard overview={overview} today={today} />
         </>
       ) : null}
-      {/* Javët e programit dhe javët vetëm me kardio (V112) bashkë, nga më e reja, sipas datës së fundit të secilës. */}
-      {[
-        ...overview.weeks.map((week) => ({
-          key: week.key,
-          at: week.sessions.reduce((latest, session) => (session.date > latest ? session.date : latest), ''),
-          node: <WeekSection key={week.key} week={week} today={today} activeProgram={overview.programName} />,
-        })),
-        ...overview.cardioWeeks.map((week) => ({
-          key: `kardio-${week.monday}`,
-          at: week.entries.reduce((latest, entry) => (entry.date > latest ? entry.date : latest), week.monday),
-          node: <CardioWeekSection key={`kardio-${week.monday}`} monday={week.monday} entries={week.entries} />,
-        })),
-      ]
-        .sort((a, b) => b.at.localeCompare(a.at))
-        .map((section) => section.node)}
+      {weeks.slice(0, shown)}
+      {weeks.length > shown ? (
+        <Button
+          variant="outline"
+          size="lg"
+          className="w-full"
+          onClick={() =>
+            setParams(
+              (current) => {
+                const next = new URLSearchParams(current)
+                next.set(WEEKS_PARAM, String(shown + WEEKS_STEP))
+                return next
+              },
+              { replace: true },
+            )
+          }
+        >
+          {t('free.history.older')}
+        </Button>
+      ) : null}
     </div>
   )
+}
+
+/** Historiku vizaton kaq javë njëherësh; stërvitjet e sjella nga një app tjetër (V236) mund të jenë me qindra. */
+const WEEKS_STEP = 26
+const WEEKS_PARAM = 'javet'
+
+/** Javët e programit dhe ato jashtë tij (V112, V231) bashkë, nga më e reja, sipas datës së fundit të secilës. */
+function weekSections(overview: HistoryOverview, today: string) {
+  const latest = (dates: string[], first: string) => dates.reduce((top, date) => (date > top ? date : top), first)
+  return [
+    ...overview.weeks.map((week) => ({
+      at: latest(week.sessions.map((session) => session.date), ''),
+      node: <WeekSection key={week.key} week={week} today={today} activeProgram={overview.programName} />,
+    })),
+    ...overview.looseWeeks.map((week) => ({
+      at: latest([...week.sessions, ...week.entries].map((entry) => entry.date), week.monday),
+      node: <LooseWeekSection key={`jashte-${week.monday}`} week={week} today={today} />,
+    })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((section) => section.node)
 }
 
 /** Kalendari i muajit: një shirit për ditë (seancë, pushim, ditët që vijnë), sot me unazë. */
@@ -150,7 +183,15 @@ function MonthCard({ overview, today }: { overview: HistoryOverview; today: stri
     days.length ? t('history.calendar.sessions', { days: `${listText(t, days)} ${name(month)}` }) : t('history.calendar.none'),
     ...(today.startsWith(month) ? [t('history.calendar.today', { date: fmt.date(dayDate(today), { weekday: false }) })] : []),
   ].join('; ')
-  const go = (key: string) => setParams({ muaji: key }, { replace: true })
+  const go = (key: string) =>
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now)
+        next.set('muaji', key)
+        return next
+      },
+      { replace: true },
+    )
 
   return (
     <section aria-labelledby={titleId} className={cn(surfaceClass, 'flex flex-col gap-2 rounded-lg pt-1 pr-1.5 pb-3 pl-3.5')}>
@@ -237,17 +278,23 @@ function WeekSection({ week, today, activeProgram }: { week: HistoryWeek; today:
   )
 }
 
-/** Kardio e një jave pa stërvitje të mbyllur (V112). */
-function CardioWeekSection({ monday, entries }: { monday: string; entries: CardioEntry[] }) {
+/** Një javë kalendarike jashtë programit: stërvitjet e lira (V231) dhe kardio (V112). */
+function LooseWeekSection({ week, today }: { week: LooseWeek; today: string }) {
   const { t, fmt } = useI18n()
   const id = useId()
+  const date = fmt.date(dayDate(week.monday), { weekday: false, year: week.monday.slice(0, 4) !== today.slice(0, 4) })
   return (
     <section aria-labelledby={id} className="flex flex-col">
       <h2 id={id} className="pb-0.5 type-label text-muted-foreground">
-        {t('cardio.history.week', { date: fmt.date(dayDate(monday), { weekday: false }) })}
+        {t(week.sessions.length ? 'free.history.week' : 'cardio.history.week', { date })}
       </h2>
       <ul className="flex flex-col border-t border-border">
-        <CardioRows entries={entries} />
+        {week.sessions.map((session) => (
+          <li key={session.id} className="border-b border-border last:border-b-0">
+            <SessionLink session={session} today={today} />
+          </li>
+        ))}
+        <CardioRows entries={week.entries} />
       </ul>
     </section>
   )
@@ -299,7 +346,7 @@ function SessionLink({ session, today }: { session: HistorySession; today: strin
       className="flex min-h-[62px] items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
     >
       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-mark font-display text-lg font-bold tabular-nums">
-        {session.dayNumber ?? '–'}
+        {session.free ? <Icon name="muskujt" size={20} /> : (session.dayNumber ?? '–')}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline justify-between gap-2">
@@ -374,8 +421,9 @@ function PastSessionView({ session, here }: { session: PastSession; here: RefObj
   const name = programDayNameInSentence(t, session.dayName, session.template, lang)
   const label = weekLabel(t, session, session.template)
   // V145 (22): emri si kudo tjetër ("Stërvitja 1: gjoks, triceps, pulpa"), jo tema e ditës.
-  const title = session.dayNumber && name ? t('history.sessionTitle', { n: session.dayNumber, name }) : t('history.workout', { n: session.dayNumber ?? 1 })
-  const planLine = label
+  const title = session.free ? dayNameText(t, session.dayName, null) : session.dayNumber && name ? t('history.sessionTitle', { n: session.dayNumber, name }) : t('history.workout', { n: session.dayNumber ?? 1 })
+  // E lira (V231) s'ka javë programi; kur edhe emri i saj është "Stërvitje e lirë", rreshti nuk e përsërit.
+  const planLine = !session.free ? label : title === t('free.title') ? null : t('free.title')
   const duration = session.minutes === null ? null : durationParts(t, session.minutes)
 
   // Ushtrimi me rekordin më të madh hapet si kartë "Rekord i ri" (një në ekran); të tjerët me radhë.
@@ -639,9 +687,9 @@ function RecordCard({ exercise, editing, onPick }: { exercise: PastExercise; edi
         <p className="border-t border-insight-border pt-1.5 text-sm leading-[1.4] tabular-nums">
           <span className="font-semibold text-data">{`+${formatWeight(fmt, record.gainKg, weightUnit, { minDigits: 1, maxDigits: 1 })}`}</span>{' '}
           <span className="text-muted-foreground">
-            {t('history.recordFrom', {
+            {t(previous.blockName ? 'history.recordFrom' : 'free.recordFrom', {
               previous: kg1(fmt, record.previousBestKg),
-              label: weekLabel(t, previous, previous.template ?? null),
+              label: previous.blockName ? weekLabel(t, previous, previous.template ?? null) : dayText(fmt, localDay(previous.loggedAt), localDate(store.now())),
               set: previous.rir === null ? setText(fmt, { ...previous, seconds: null }) : t('history.setWithRir', { set: setText(fmt, { ...previous, seconds: null }), rir: previous.rir }),
             })}
           </span>

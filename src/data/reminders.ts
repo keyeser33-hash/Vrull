@@ -7,7 +7,7 @@ import type { MutableKind, ReminderInput, ReminderToggles, SmartInput, WaterMode
 import type { DayType } from '@/nutrition/targets'
 import { dailyStates } from './daily-state'
 import { readMissedInput } from './missed-day'
-import { daySessions } from './session-days'
+import { daySessions, isFree } from './session-days'
 import { type NutritionDay, nutritionDay, planDay, targetsWeight } from './nutrition'
 import { planWeekdays, weekdayOf } from './plan-week'
 import { readProfile } from './profile'
@@ -171,9 +171,9 @@ export async function reminderInput(store: LocalStore, now: Date): Promise<Remin
   }
 }
 
-/** Datat (kalendari) me një stërvitje të bërë ose të kapërcyer dhe pa seancë të hapur (V210). */
+/** Datat (kalendari) me një stërvitje programi të bërë ose të kapërcyer dhe pa seancë të hapur (V210, V231c). */
 async function closedDates(store: LocalStore): Promise<string[]> {
-  const sessions = await daySessions(store)
+  const sessions = (await daySessions(store)).filter((row) => !isFree(row))
   const dateOf = (row: LocalRow) => String(row.date).slice(0, 10)
   const open = new Set(sessions.filter((row) => row.status === 'in_progress').map(dateOf))
   return sessions.filter((row) => closesDay(row.status) && !open.has(dateOf(row))).map(dateOf)
